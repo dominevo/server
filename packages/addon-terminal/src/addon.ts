@@ -29,7 +29,6 @@ import {
 } from '@dominevo/types'
 import { cursesShimDir, cursesShimDirExists, resolveGlancesCursesShimEnv } from './curses-shim.js'
 import { sanitizeProfileSettings, spawnArgsForInstance } from './profile-settings.js'
-import { ADDON_MIGRATIONS, INSTANCES_TO_RECORDS_ID, terminalPortsOver } from './migrations/index.js'
 import { createNodePtySpawner, resolveExecutable, warmNodePty } from './pty.js'
 import {
   hostLooksLikeContainer,
@@ -157,13 +156,8 @@ export class TerminalAddon extends BaseAddon<TerminalAddonConfig> {
   private instances: RecordIntegrationInstances<TerminalBody> | null = null
   /** The configured instances, as the last read of the records saw them. */
   private instanceRows: readonly TerminalInstance[] = []
-  /**
-   * False until the records are readable and the instances migration landed: a camera is never
-   * withdrawn on a list that may be incomplete.
-   */
+  /** False until the records are readable: a camera is never withdrawn on a list that may be incomplete. */
   private instancesTrusted = false
-  /** The instances migration is applied; until it is, the records are not the list. */
-  private migrationLanded = false
   /** Instance ids whose node was absent from the last topology read (D49 streak). */
   private instancesOnAbsentNodes: ReadonlySet<string> = new Set()
   private readonly absentNodeAlerts = new AbsentNodeAlerts({
@@ -625,9 +619,9 @@ export class TerminalAddon extends BaseAddon<TerminalAddonConfig> {
   }
 
   /**
-   * Hub only: declare the `terminals` kind, serve it through `integration-instances`, move the old
-   * settings list into records (D987), then read the rows. A migration that did not land leaves the
-   * declared cameras exactly as they are (`instancesTrusted` stays false).
+   * Hub only: declare the `terminals` kind, serve it through `integration-instances`, then read
+   * the rows. A failed read leaves the declared cameras exactly as they are (`instancesTrusted`
+   * stays false).
    */
   private async initInstanceRecords(): Promise<void> {
     const records = this.ctx.records
@@ -669,24 +663,13 @@ export class TerminalAddon extends BaseAddon<TerminalAddonConfig> {
       validateWrite: ({ body }) => this.validateInstanceWrite(body),
       onChanged: (id, change) => this.onInstanceChanged(id, change),
     })
-    const report = await this.runMigrations(ADDON_MIGRATIONS, terminalPortsOver)
-    this.migrationLanded =
-      report.declared &&
-      !report.failed.includes(INSTANCES_TO_RECORDS_ID) &&
-      !report.blocked.includes(INSTANCES_TO_RECORDS_ID)
-    if (!this.migrationLanded) {
-      this.ctx.logger.error(
-        'terminal: the instances migration has not landed - the declared cameras are left as they are until it does',
-        { meta: { declared: report.declared, failed: report.failed, blocked: report.blocked } },
-      )
-    }
     await this.refreshInstanceRows()
   }
 
   /** Re-read every configured instance record. A failed read changes nothing (D49). */
   private async refreshInstanceRows(): Promise<void> {
     const handle = this.ctx.records?.kind(terminalInstancesKind)
-    if (handle === undefined || !this.migrationLanded) {
+    if (handle === undefined) {
       this.instancesTrusted = false
       return
     }

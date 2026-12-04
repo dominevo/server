@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- Removed the addon's one-time data migrations; a fresh install builds the end state directly and old ledger rows stay inert
+
 ## [0.1.8] - 2026-12-03
 
 ### Changed

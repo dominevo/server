@@ -7,8 +7,7 @@
  * Zod would reject such a row as a whole and the rule would drop out of the
  * mirror — a rule that notified yesterday going silent. The projection drops
  * ONLY the `actions` block from the in-RAM candidate, so the rule still
- * notifies; its work waits for the boot migration
- * (`migrations/rule-actions-to-actions.ts`) that rewrites the stored row. The
+ * notifies; its work is re-saved by the operator. The
  * store row is never touched here (D49: a read does not destroy).
  */
 import { NcRuleActionsSchema } from '@dominevo/types'

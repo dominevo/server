@@ -23,7 +23,6 @@
 import {
   BaseAddon,
   type ConfigUISchema,
-  defineAddonMigrations,
   EventCategory,
   networkAccessCapability,
   type InferProvider,
@@ -33,8 +32,6 @@ import {
 type NetworkAccessProvider = InferProvider<typeof networkAccessCapability>
 import { randomUUID } from 'node:crypto'
 
-import { ADDON_MIGRATIONS } from './migrations/index.js'
-import { readRawKeys } from '../settings-per-node.js'
 import { TailscaleCli, TailscaleCliError, type UpstreamScheme } from './tailscale-cli.js'
 
 // ── Settings shape (#176) ───────────────────────────────────────────
@@ -110,7 +107,6 @@ export class TailscaleIngressAddon extends BaseAddon<TailscaleIngressConfig> {
   }
 
   protected async onInitialize(): Promise<ProviderRegistration[]> {
-    await this.migrateSettings()
     // Late-construct so the CLI gets the scoped logger; the field was
     // declared with `!:` because TS can't see this assignment.
     this.cli = new TailscaleCli(this.ctx.logger.child('tailscale-cli'))
@@ -530,21 +526,6 @@ export class TailscaleIngressAddon extends BaseAddon<TailscaleIngressConfig> {
       throw new Error('tailscale-ingress: mesh-network cap not exposed on the api surface')
     }
     return await api.meshNetwork.getStatus.query(filter)
-  }
-
-  /**
-   * The bare rows of an older version become the hub's node rows (D986, D987). The config was
-   * resolved before this ran, from node rows that did not exist yet, so it is resolved again
-   * once the copy landed.
-   */
-  private async migrateSettings(): Promise<void> {
-    const report = await this.runMigrations(
-      defineAddonMigrations(ADDON_MIGRATIONS, {
-        readStored: (keys) =>
-          readRawKeys((key) => this.readStoredGlobalKey(key), 'tailscale-ingress', keys),
-      }),
-    )
-    if (report.applied.length > 0) await this.resolveConfig()
   }
 
   /** Every field of this form is a fact of ONE host (D986): rows `<key>@<nodeId>`, nothing cluster-wide. */

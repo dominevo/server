@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto'
-import { z } from 'zod'
 import {
   addonRoutesCapability,
   BaseDeviceProvider,
@@ -39,7 +38,6 @@ import { buildAlexaLoginRoutes } from './alexa-login-routes.js'
 import { AlexaBrokerRegistry } from './alexa-broker-registry.js'
 import { sameConnection } from './alexa-integration-manager.js'
 import type { AlexaRegistration } from './amazon-auth/registration.js'
-import { readNewerSession, removeSessionFile } from './session-file-migration.js'
 import { buildAlexaBrokerProvider } from './alexa-broker-provider.js'
 import { buildAlexaAdoptionProvider } from './alexa-adoption-provider.js'
 import { cascadeRemoveDevicesForBroker } from './alexa-broker-device-cascade.js'
@@ -58,8 +56,7 @@ import {
 import { ALEXA_SIGN_IN_PATH, buildAlexaAccountInstances } from './alexa-account-instances.js'
 import { buildAlexaInstances } from './alexa-instances.js'
 import { AlexaBrokerStore } from './alexa-broker-store.js'
-import { readEchoTargets, type AlexaBrokerEntry } from './config.js'
-import type { EchoSettingPorts } from './migrations/echo-targets-to-records.js'
+import { type AlexaBrokerEntry } from './config.js'
 import { readBrokerSeed } from './speak/broker-seed.js'
 import {
   alexaNotifyRecordKinds,
@@ -68,12 +65,9 @@ import {
   echoRowOf,
   type EchoTargetStore,
   echoTargetStoreOver,
-  legacyEchoTargetsOver,
 } from './speak/echo-store.js'
 import { alexaTargetKind } from './speak/provider.js'
 import { AlexaSpeakController } from './speak/controller.js'
-import { ADDON_MIGRATIONS, BROKER_RECORD_MIGRATION_IDS } from './migrations/index.js'
-import { alexaPortsOver } from './migrations/ports.js'
 import { ALEXA_BROKER_KIND } from './speak/constants.js'
 import { speakIconRoutes } from './speak/icon-routes.js'
 import { RecordsSpeakSessionStore } from './speak/session-store.js'
@@ -155,13 +149,7 @@ export class AlexaImportAddon extends BaseDeviceProvider<AlexaAddonConfig> {
       infoOf: (id) => this.registry?.get(id) ?? null,
       onChanged: (id) => this.syncBrokerRuntime(id),
     })
-    // The stored broker records move to the flat shape, and the integration link off them, BEFORE
-    // anything reads or rewrites them (a rewrite would drop the retired link).
-    await this.runMigrations(ADDON_MIGRATIONS, (api) => alexaPortsOver(api), {
-      only: BROKER_RECORD_MIGRATION_IDS,
-    })
     this.activeBrokers = await this.loadPersistedBrokers()
-    await this.adoptSessionFiles()
 
     this.registry = new AlexaBrokerRegistry(this.ctx.logger, {
       persistRegistration: (brokerId, registration) =>
@@ -218,17 +206,7 @@ export class AlexaImportAddon extends BaseDeviceProvider<AlexaAddonConfig> {
       ...speakIconRoutes(),
     ]
 
-    await this.runMigrations(ADDON_MIGRATIONS, (api) => alexaPortsOver(api), {
-      only: ADDON_MIGRATIONS.map((m) => m.meta.id).filter(
-        (id) => !BROKER_RECORD_MIGRATION_IDS.includes(id),
-      ),
-    })
-
-    // An Echo the migration could not move stays in the setting, and the store keeps serving it.
-    const echoStore = echoTargetStoreOver(records, {
-      logger: this.ctx.logger,
-      legacy: legacyEchoTargetsOver(this.echoSettingPorts()),
-    })
+    const echoStore = echoTargetStoreOver(records, { logger: this.ctx.logger })
     this.echoStore = echoStore
     const speak = new AlexaSpeakController({
       logger: this.ctx.logger.child('speak'),
@@ -271,18 +249,6 @@ export class AlexaImportAddon extends BaseDeviceProvider<AlexaAddonConfig> {
         },
         { capability: notificationOutputCapability, provider: speak.provider },
       ],
-    }
-  }
-
-  /**
-   * The `echoTargets` setting the legacy Echo store still serves: the addon's own durable state
-   * under the key it was always stored at, so a row an older release left there is still read.
-   */
-  private echoSettingPorts(): EchoSettingPorts {
-    const rows = this.state<readonly unknown[]>('echoTargets', z.array(z.unknown()), [])
-    return {
-      readRows: () => rows.get(),
-      writeRows: (next) => rows.set([...readEchoTargets({ echoTargets: next })]),
     }
   }
 
@@ -389,37 +355,6 @@ export class AlexaImportAddon extends BaseDeviceProvider<AlexaAddonConfig> {
 
   private async loadPersistedBrokers(): Promise<readonly AlexaBrokerEntry[]> {
     return this.requireBrokerStore().listResolved()
-  }
-
-  /**
-   * The session file an earlier version kept beside each record moves into the record (when it
-   * is newer) and is deleted. A failure keeps the file for the next boot.
-   */
-  private async adoptSessionFiles(): Promise<void> {
-    const dataDir = this.ctx.dataDir
-    try {
-      const adopted = new Map<string, string>()
-      for (const entry of this.activeBrokers) {
-        const cookie = await readNewerSession(dataDir, entry)
-        if (cookie !== null) adopted.set(entry.id, cookie)
-      }
-      if (adopted.size > 0) {
-        await this.persistBrokerEntries(
-          this.activeBrokers.map((b) => {
-            const cookie = adopted.get(b.id)
-            return cookie === undefined ? b : { ...b, connection: { ...b.connection, cookie } }
-          }),
-        )
-        this.ctx.logger.info('Alexa: session files moved into the broker records', {
-          meta: { count: adopted.size },
-        })
-      }
-      for (const entry of this.activeBrokers) await removeSessionFile(dataDir, entry.id)
-    } catch (err: unknown) {
-      this.ctx.logger.warn('Alexa: could not move the session files into the records', {
-        meta: { error: errMsg(err) },
-      })
-    }
   }
 
   /** Store a registration the client renewed on its broker's record (the secret `cookie` field). */

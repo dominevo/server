@@ -7,8 +7,7 @@
  * cap and edited with the instances table; region, GPU, cost cap, maximum runtime and the
  * failed-job grace period are per-account settings (operator decision 2026-10-08: they depend on
  * the user's account). The token secret is a keychain marker bound to the record. The accounts
- * the settings held before moved into records under their own ids by the migrations of
- * `./migrations`.
+ * the settings held before moved into records under their own ids.
  */
 import {
   type AddonInitResult,
@@ -40,8 +39,6 @@ import {
 import { MODAL_DEFAULT_GPU } from './modal-pricing.js'
 import { ModalAuthError } from './modal-gateway.js'
 import { ModalSdkGateway } from './modal-sdk-gateway.js'
-import { ADDON_MIGRATIONS } from './migrations/index.js'
-import { modalPortsOver } from './migrations/ports.js'
 import {
   type TrainingAccountBody,
   trainingAccountEntryKind,
@@ -116,8 +113,8 @@ export class TrainingModalAddon extends BaseAddon<TrainingModalConfig> {
   private secretsWarned = false
 
   /**
-   * The old `entries[id].tokenSecret` and flat `tokenSecret` stay declared until the migrations of
-   * `./migrations` have moved them: a blocked migration must still resolve them.
+   * The old `entries[id].tokenSecret` and flat `tokenSecret` stay declared so a
+   * leftover legacy marker still resolves.
    */
   protected override readonly secretStatePaths = ['entries[id].tokenSecret', 'tokenSecret']
 
@@ -166,8 +163,6 @@ export class TrainingModalAddon extends BaseAddon<TrainingModalConfig> {
       test: (input) => this.probe(input.id, input.values),
     })
     this.instances = instances
-
-    await this.runMigrations(ADDON_MIGRATIONS, (api) => modalPortsOver(api))
     await this.refreshAll()
 
     this.ledgerState = this.state<Record<string, ModalJobRecord>>(LEDGER_KEY, LedgerSchema, {})

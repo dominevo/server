@@ -4,10 +4,27 @@
  */
 import type { ConfigField, ConfigUISchema } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { CLIENT_SETTING_KEYS } from '../client/migrations/settings-per-node.js'
 import { TailscaleClientAddon } from '../client/tailscale.addon.js'
-import { INGRESS_SETTING_KEYS } from '../ingress/migrations/settings-per-node.js'
 import { TailscaleIngressAddon } from '../ingress/tailscale-ingress.addon.js'
+
+const CLIENT_SETTING_KEYS: readonly string[] = [
+  'clientMode',
+  'hostname',
+  'acceptRoutes',
+  'acceptDns',
+  'advertisedRoutes',
+  'advertisedTags',
+  'exitNodeId',
+  'shieldsUp',
+  'ssh',
+  'authKey',
+]
+const INGRESS_SETTING_KEYS: readonly string[] = [
+  'mode',
+  'sourcePort',
+  'targetPath',
+  'upstreamScheme',
+]
 
 function fieldsOf(schema: ConfigUISchema | null): readonly ConfigField[] {
   if (schema === null) throw new Error('no node schema declared')

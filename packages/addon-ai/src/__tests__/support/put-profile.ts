@@ -1,12 +1,10 @@
 /**
  * Store a `makeProfile` profile the way the two-record model keeps it (planning#880): its
  * connection becomes a provider (`prov-<profileId>`) and the profile row keeps only the provider id,
- * the model and the parameters. The provider type is read off the profile the same way the
- * migration does it.
+ * the model and the parameters. The provider type is read off the profile's kind and base URL.
  */
 import type { LlmProfile } from '@dominevo/types'
 import { LlmProfileBodySchema } from '../../record-kinds.js'
-import { inferProviderType } from '../../migrations/profiles-to-providers.js'
 import type { ProfileDraft, ProfileStore } from '../../profile-store.js'
 import type { ProfileOps } from '../../provider.js'
 import type { ProviderDraft } from '../../provider-store.js'
@@ -57,4 +55,30 @@ export async function saveProfile(
 ): Promise<LlmProfile> {
   await store.providers.upsert(providerDraftOf(profile))
   return ops.save(profileDraftOf(profile))
+}
+
+/** The provider type a profile of `kind` on `config` is. */
+function inferProviderType(kind: string, config: Readonly<Record<string, unknown>>): string {
+  if (kind === 'managed-local' || kind === 'apple-foundation') return kind
+  if (kind === 'anthropic' || kind === 'google' || kind === 'openai') return kind
+  const baseUrl = typeof config.baseUrl === 'string' ? config.baseUrl : ''
+  let host = ''
+  let port = ''
+  try {
+    const url = new URL(baseUrl)
+    host = url.hostname.toLowerCase()
+    port = url.port
+  } catch {
+    return 'openai-compatible'
+  }
+  if (host === 'api.openai.com') return 'openai'
+  if (host === 'api.mistral.ai') return 'mistral'
+  if (host === 'api.x.ai') return 'xai'
+  if (host === 'api.deepseek.com') return 'deepseek'
+  if (host === 'openrouter.ai') return 'openrouter'
+  if (host === 'api.groq.com') return 'groq'
+  if (port === '1234') return 'lmstudio'
+  if (port === '11434') return 'ollama'
+  if (port === '8080') return 'mlx-llamacpp'
+  return 'openai-compatible'
 }

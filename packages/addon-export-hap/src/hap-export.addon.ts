@@ -49,7 +49,6 @@ import {
   type ConfigUISchema,
   type ConfigUISchemaWithValues,
   type DeviceProxy,
-  defineAddonMigrations,
   deviceExportCapability,
   deviceExportStatusInstanceOf,
   EventCategory,
@@ -65,9 +64,7 @@ import {
   memoizePinnedFfmpeg,
   pruneExposedNames,
   RecordIntegrationInstances,
-  RevConflictError,
   readExposedName,
-  SECRET_CLEAR,
   saveExposedName,
   videoclipsCapability,
 } from '@dominevo/types'
@@ -148,15 +145,6 @@ import {
   pickMapperKind,
   SUPPORTED_MAPPER_KINDS,
 } from './mappers/index.js'
-import { readRawKeys } from './migrations/hub-node-fields.js'
-import {
-  ADDON_MIGRATIONS,
-  EXPORT_HAP_ID,
-  type ExposureToRecordPorts,
-  type HapCataloguePorts,
-  type IdentityToInstancePorts,
-  legacyIdentityOf,
-} from './migrations/index.js'
 import { syncStateFromJson, syncStateToJson } from './reconcile/sync-state.js'
 
 /**
@@ -406,11 +394,6 @@ function buildBridgeUuid(bridgeName: string): string {
 }
 
 export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
-  /**
-   * The old `identity.pincode` and `fixedPin` secrets: declared only so the migrations can
-   * release their keychain entries when they clear the old settings. The identity itself is a record now.
-   */
-  protected override readonly secretStatePaths = ['identity.pincode', 'fixedPin']
   /** The running bridges, by instance id: one runtime per ENABLED `hap-bridges` record. */
   protected readonly bridges = new Map<string, BridgeInstance>()
   /** Start / stop / regenerate of bridges run one at a time: they share one HAP storage. */
@@ -503,7 +486,6 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
       configured: (body) => body.username !== '' && body.pincode !== '',
       onChanged: (id, change) => this.enqueue(() => this.applyChange(id, change)),
     })
-    await this.migrateSettings()
     await this.ensureDefaultBridge()
     this.bind = this.config.interfaceName || undefined
 
@@ -1195,40 +1177,6 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     return records
   }
 
-  /** The ports the identity migration reads and writes through. */
-  private identityMigrationPorts(): IdentityToInstancePorts &
-    Pick<HapCataloguePorts, 'patchDefaultName' | 'clearFixedPin'> {
-    const handle = this.requireRecords().kind(hapBridgesKind)
-    return {
-      readLegacyIdentity: async () =>
-        legacyIdentityOf((await this.resolveGlobalStore())['identity']),
-      // `null` is not a record: the secret writer releases the keychain entry the old marker
-      // named and stores `null`, which reads as "no identity".
-      clearLegacyIdentity: () => this.updateGlobalSettingsAsOperator({ identity: null }),
-      readBridgeName: async () => {
-        const name = (await this.resolveGlobalStore())['bridgeName']
-        return typeof name === 'string' ? name : ''
-      },
-      putDefaultRecord: async (body) => {
-        if ((await handle.get(HAP_DEFAULT_INSTANCE_ID)) !== null) return 'exists'
-        try {
-          await handle.put({ id: HAP_DEFAULT_INSTANCE_ID, data: body }, { ifRev: 0 })
-        } catch (err: unknown) {
-          if (err instanceof RevConflictError) return 'exists'
-          throw err
-        }
-        return 'created'
-      },
-      readDefaultRecord: async () =>
-        (await handle.getResolved(HAP_DEFAULT_INSTANCE_ID))?.data ?? null,
-      patchDefaultName: async (name) => {
-        await handle.patch(HAP_DEFAULT_INSTANCE_ID, { name })
-      },
-      // The keychain value and marker of the retired setup-code setting.
-      clearFixedPin: () => this.updateGlobalSettingsAsOperator({ fixedPin: SECRET_CLEAR }),
-    }
-  }
-
   /** The default bridge: read its record, or mint it on a first boot with no bridge at all. */
   private async ensureDefaultBridge(): Promise<void> {
     const handle = this.requireRecords().kind(hapBridgesKind)
@@ -1240,8 +1188,6 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
           ? { kind: 'resolved', body: resolved.body }
           : { kind: 'unavailable' }
       },
-      legacyIdentityPresent: async () =>
-        legacyIdentityOf((await this.resolveGlobalStore())['identity']) !== null,
       otherBridgesExist: async () =>
         (await this.requireInstances().listResolved()).some(
           (row) => row.id !== HAP_DEFAULT_INSTANCE_ID,
@@ -2282,25 +2228,6 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
       : null
   }
 
-  /**
-   * Move the old settings to where they live now (D986, D987): the bare `interfaceName` to its
-   * node row, the identity and exposure into records, the bridge name into the default instance,
-   * and the retired `bridgeName` / `fixedPin` / bare `interfaceName` rows out. Re-resolves the
-   * config when anything landed, so this boot binds the value the migration wrote.
-   */
-  private async migrateSettings(): Promise<void> {
-    const report = await this.runMigrations(
-      defineAddonMigrations(ADDON_MIGRATIONS, {
-        readStored: (keys) =>
-          readRawKeys((key) => this.readStoredGlobalKey(key), EXPORT_HAP_ID, keys),
-        storeFixedPin: (pin) => this.updateGlobalSettingsAsOperator({ fixedPin: pin }),
-        ...this.identityMigrationPorts(),
-        ...this.exposureMigrationPorts(),
-      }),
-    )
-    if (report.applied.length > 0) await this.resolveConfig()
-  }
-
   protected override scopedSettingsCapabilities(): readonly string[] {
     return ['device-export']
   }
@@ -2903,24 +2830,6 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     actions: readonly ActionExportEntry[],
   ): Promise<void> {
     return this.writeExposure(inst, { ...inst.exposure, actions })
-  }
-
-  /** The ports the exposure migration reads and writes through. */
-  private exposureMigrationPorts(): Omit<ExposureToRecordPorts, 'readStored'> {
-    const handle = this.exposureHandle()
-    return {
-      putExposure: async (body) => {
-        if ((await handle.get(HAP_DEFAULT_INSTANCE_ID)) !== null) return 'exists'
-        try {
-          await handle.put({ id: HAP_DEFAULT_INSTANCE_ID, data: body }, { ifRev: 0 })
-        } catch (err: unknown) {
-          if (err instanceof RevConflictError) return 'exists'
-          throw err
-        }
-        return 'created'
-      },
-      readExposure: async () => (await handle.get(HAP_DEFAULT_INSTANCE_ID))?.data ?? null,
-    }
   }
 
   private async updateEntrySettings(

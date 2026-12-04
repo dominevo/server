@@ -40,25 +40,16 @@ import type {
 import {
   BaseAddon,
   BOOT_RECOVERY_BACKOFF_MS,
-  defineAddonMigrations,
   EventCategory,
   integrationInstancesCapability,
   isSecretFieldView,
-  isSecretMarker,
   meshNetworkCapability,
   networkAccessCapability,
   RecordIntegrationInstances,
   REDACTED_SECRET,
-  RevConflictError,
   SECRET_CLEAR,
 } from '@dominevo/types'
 
-import { readRawKeys } from '../settings-per-node.js'
-import {
-  ADDON_MIGRATIONS,
-  type ClientCataloguePorts,
-  type TailnetRecordState,
-} from './migrations/index.js'
 import { effectiveCredentials, type TailnetCredentials } from './tailnet-credentials.js'
 import { probeTailnet, toTestResult } from './tailnet-probe.js'
 import {
@@ -226,7 +217,6 @@ export class TailscaleClientAddon extends BaseAddon<TailscaleConfig> {
       configured: () => true,
       test: (input) => this.probeInstance(input.id, input.values),
     })
-    await this.migrateSettings()
     const cliLogger = this.ctx.logger.child('tailscale-cli')
 
     // Fresh init — clear degraded-state markers from a prior run.
@@ -1004,18 +994,6 @@ export class TailscaleClientAddon extends BaseAddon<TailscaleConfig> {
   }
 
   /**
-   * The bare rows of an older version become the hub's node rows (D986, D987). The config was
-   * resolved before this ran, from node rows that did not exist yet, so it is resolved again
-   * once the copy landed.
-   */
-  private async migrateSettings(): Promise<void> {
-    const report = await this.runMigrations(
-      defineAddonMigrations(ADDON_MIGRATIONS, this.migrationPorts()),
-    )
-    if (report.applied.length > 0) await this.resolveConfig()
-  }
-
-  /**
    * The node form still shows and saves `authKey` and `hostname`, but they live on the tailnet
    * instance now (a record, once it exists, is the only source). The save goes THROUGH to the
    * record under its secret rules (kept, cleared or replaced) and never lands in the node rows; a
@@ -1057,48 +1035,6 @@ export class TailscaleClientAddon extends BaseAddon<TailscaleConfig> {
       else rest[key] = value
     }
     return { moved, rest }
-  }
-
-  /** The ports of the catalogue: the settings in, the `tailnet` record out. */
-  private migrationPorts(): ClientCataloguePorts {
-    const records = this.ctx.records
-    if (records === undefined) throw new Error('records are not available')
-    const handle = records.kind(tailnetKind)
-    return {
-      readStored: (keys) =>
-        readRawKeys((key) => this.readStoredGlobalKey(key), 'tailscale-client', keys),
-      readHub: async (): Promise<Readonly<Record<string, unknown>>> => {
-        const stored = await this.resolveGlobalStore()
-        if (isSecretMarker(stored['authKey'])) {
-          throw new Error('the old Tailscale pre-auth key could not be resolved')
-        }
-        return stored
-      },
-      warn: (message: string) => {
-        this.ctx.logger.warn(message)
-      },
-      readRecord: async (): Promise<TailnetRecordState | null> => {
-        const row = await handle.getResolved(TAILNET_RECORD_ID)
-        if (row === null) return null
-        return {
-          hostname: row.data.hostname,
-          hasAuthKey: (row.data.authKey ?? '').length > 0,
-        }
-      },
-      putRecord: async (body: TailnetBody): Promise<'created' | 'exists'> => {
-        if ((await handle.get(TAILNET_RECORD_ID)) !== null) return 'exists'
-        try {
-          await handle.put({ id: TAILNET_RECORD_ID, data: body }, { ifRev: 0 })
-        } catch (err: unknown) {
-          if (err instanceof RevConflictError) return 'exists'
-          throw err
-        }
-        return 'created'
-      },
-      clearOldAuthKey: async () => {
-        await this.clearSecrets(['authKey'])
-      },
-    }
   }
 
   // ── The tailnet instance ──────────────────────────────────────────

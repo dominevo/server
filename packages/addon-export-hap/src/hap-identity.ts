@@ -1,10 +1,7 @@
 /**
  * Whether the DEFAULT HomeKit bridge exists at boot, and with which identity: the default instance
- * record, and nothing else. There is no fallback to the settings the identity once lived in; the
- * migration moved it. A fresh default identity is minted only when no default record exists, no
- * other bridge exists (the operator may have deleted the default one on purpose) AND no legacy
- * identity is still stored. A legacy identity without a record means the migration did not finish,
- * and minting then would unpair every controller, so the addon refuses to boot with the reason.
+ * record, and nothing else. There is no other source of the identity. A fresh default identity is minted only when no default record exists and no
+ * other bridge exists (the operator may have deleted the default one on purpose).
  *
  * Every other instance is read as it is stored; this module is only about the default one.
  */
@@ -17,8 +14,6 @@ export type StoredBridge =
 
 export interface IdentityPorts {
   readRecord(): Promise<StoredBridge>
-  /** Whether a complete identity is still stored in the old settings (the migration is unfinished). */
-  legacyIdentityPresent(): Promise<boolean>
   /** Whether any bridge record exists beside the default one. */
   otherBridgesExist(): Promise<boolean>
   /** Create the record for a freshly minted identity. */
@@ -39,11 +34,6 @@ export async function resolveDefaultBridge(ports: IdentityPorts): Promise<BootId
   }
   if (stored.kind === 'resolved') {
     return { kind: 'existing', identity: identityOfBody(stored.body) }
-  }
-  if (await ports.legacyIdentityPresent()) {
-    throw new Error(
-      'export-hap: a bridge identity is still in the old settings but its instance record does not exist; the identity migration did not complete. Refusing to boot: a new identity would unpair every HomeKit controller',
-    )
   }
   if (await ports.otherBridgesExist()) return { kind: 'none' }
   const body = ports.mint()

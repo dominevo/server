@@ -8,7 +8,7 @@
  * and no key comes from the environment (`DOMINEVO_SECRET_KEY` is gone).
  *
  * A hub that has not yet run the one-off operator step
- * (`scripts/ops/keychain-migrate-hub.mjs mqtt`) still stores `enc:v1:` strings.
+ * (the retired keychain step) still stores `enc:v1:` strings.
  * So that a release never takes MQTT's credentials away, such a value is
  * DECRYPTED READ-ONLY with the existing `<addon data dir>/.secret-key`. Once
  * the step has run, the stored values are keychain markers, `this.config`
@@ -41,7 +41,7 @@ export class LegacyCiphertextError extends Error {
   constructor(reason: string) {
     super(
       `mqtt-broker: a stored password is still in the retired enc:v1 form and ${reason} — ` +
-        'run the one-off mqtt step of scripts/ops/keychain-migrate-hub.mjs, or re-enter the password',
+        're-enter the password',
     )
     this.name = 'LegacyCiphertextError'
   }

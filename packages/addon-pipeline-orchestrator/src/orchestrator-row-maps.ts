@@ -13,11 +13,15 @@
  * never swallows a failed store: an unanswered read throws, it is never "no entry". An entry
  * that fails its schema is skipped and named in the log, never replaced by a default.
  *
- * The legacy map keys were copied by the migrations of `migrations/index.ts`, whose last step
- * deletes them once every copy is applied; nothing here reads them.
+ * A fresh install writes only rows; the map keys are never written.
  */
 import type { DurableState, IScopedLogger } from '@dominevo/types'
 import type { ZodType } from 'zod'
+
+/** The three id-keyed maps that are rows now; their keys stay declared, nothing reads them. */
+export const NODE_BINDINGS_FIELD = 'nodeBindings'
+export const AGENT_SETTINGS_FIELD = 'agentSettings'
+export const CAMERA_SETTINGS_FIELD = 'cameraSettings'
 
 export interface NodeRowsDeps {
   /** `BaseAddon.state<T>()`: the one write door of a settings key. */

@@ -1,11 +1,8 @@
 import type { ConfigUISchema, ProviderRegistration } from '@dominevo/types'
-import { clusterNodeIds, readRawKeys } from '../node-fields-per-node.js'
-import { ADDON_MIGRATIONS, STREAM_BROKER_ID } from './migrations/index.js'
 import { clientLogTags, createClientLogIngest, entryDeviceId } from './client-log-ingest'
 import { type BrokerFfmpegWiring, wireBrokerFfmpeg } from './stream-broker/ffmpeg-reresolve.js'
 import {
   BaseAddon,
-  defineAddonMigrations,
   EventCategory,
   createEvent,
   streamBrokerCapability,
@@ -300,26 +297,7 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
     return await this.pinnedFfmpeg()
   }
 
-  /**
-   * The cluster-wide `rtspPort` of an older version becomes a node row for every node the hub
-   * knows (D986, D987). The config was resolved before this ran, so it is resolved again once
-   * the copy landed.
-   */
-  private async migrateNodeFields(): Promise<void> {
-    const report = await this.runMigrations(
-      defineAddonMigrations(ADDON_MIGRATIONS, {
-        readStored: (keys) =>
-          readRawKeys((key) => this.readStoredGlobalKey(key), STREAM_BROKER_ID, keys),
-        nodeIds: () =>
-          clusterNodeIds(() => this.ctx.api.nodes.directory.query(), this.ctx.kernel.localNodeId),
-        warn: (message) => this.ctx.logger.warn(message),
-      }),
-    )
-    if (report.applied.length > 0) await this.resolveConfig()
-  }
-
   protected async onInitialize(): Promise<ProviderRegistration[]> {
-    await this.migrateNodeFields()
     // Declare this addon's log channels to the cluster. The import of
     // `./log-channels.js` is what RUNS the declarations; registering the
     // provider is what lets the hub enumerate them and push an armed window

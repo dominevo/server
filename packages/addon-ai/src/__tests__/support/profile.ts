@@ -13,7 +13,7 @@
  * slot), so the profile handed to the code under test is always the real shape.
  */
 import { type LlmProfile, LlmProfileSchema } from '@dominevo/types'
-import { migrateProfileBody } from '../../profile-migration.js'
+import { migrateProfileBody } from './flat-profile-body.js'
 
 function providerConfigOf(body: Record<string, unknown>): Record<string, unknown> {
   const config = body.providerConfig

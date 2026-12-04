@@ -4,26 +4,17 @@
  * Every server is a `servers` record (D985, D996), reachable through the `integration-instances`
  * cap and edited on the TURN Servers page. The broker aggregates this alongside any other
  * `turn-provider` (e.g. cloudflare-turn) and sends the ICE servers to both the hub and the
- * browser. The old single-server settings were moved into a record by `./migrations`.
+ * browser.
  */
-import { randomUUID } from 'node:crypto'
 import {
   BaseAddon,
   type ConfigUISchema,
   type InferProvider,
   type ProviderRegistration,
   RecordIntegrationInstances,
-  RevConflictError,
-  defineAddonMigrations,
   integrationInstancesCapability,
-  isSecretMarker,
   turnProviderCapability,
 } from '@dominevo/types'
-import {
-  ADDON_MIGRATIONS,
-  type TurnCataloguePorts,
-  type TurnRecordState,
-} from './migrations/index.js'
 import {
   TURN_DEFAULT_BODY,
   type TurnServerBody,
@@ -37,15 +28,8 @@ export type StaticTurnConfig = Readonly<Record<string, unknown>>
 type TurnProvider = InferProvider<typeof turnProviderCapability>
 type TurnServerEntry = Awaited<ReturnType<TurnProvider['getTurnServers']>>[number]
 
-const SERVER_LIST_MAX = 200
-
 function errMsg(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
-}
-
-/** Servers are not registry rows: the addon mints their ids. */
-function mintServerId(): string {
-  return `turn-${randomUUID().slice(0, 8)}`
 }
 
 export class StaticTurnAddon extends BaseAddon<StaticTurnConfig> {
@@ -81,8 +65,6 @@ export class StaticTurnAddon extends BaseAddon<StaticTurnConfig> {
         await this.refreshOne(id)
       },
     })
-    // The addon moves the old settings first, then serves the servers.
-    await this.runMigrations(defineAddonMigrations(ADDON_MIGRATIONS, this.migrationPorts()))
     await this.refreshAll()
 
     const provider: TurnProvider = {
@@ -171,55 +153,6 @@ export class StaticTurnAddon extends BaseAddon<StaticTurnConfig> {
       ...(username.length > 0 ? { username } : {}),
       ...(credential.length > 0 ? { credential } : {}),
     })
-  }
-
-  /** The ports of the connection migrations: the old settings in, the record out. */
-  private migrationPorts(): TurnCataloguePorts {
-    const records = this.ctx.records
-    if (records === undefined) throw new Error('records are not available')
-    const handle = records.kind(staticTurnServersKind)
-    return {
-      readStored: async (): Promise<Readonly<Record<string, unknown>>> => {
-        const stored = await this.resolveGlobalStore()
-        // A credential that is still a marker was not resolved: abort before anything is written.
-        if (isSecretMarker(stored['credential'])) {
-          throw new Error('the old TURN credential could not be resolved')
-        }
-        return stored
-      },
-      readRawStored: async () => this.resolveGlobalStore(),
-      warn: (message: string) => {
-        this.ctx.logger.warn(message)
-      },
-      findServerId: async () => (await this.firstServerId()) ?? null,
-      readRecord: async (id: string): Promise<TurnRecordState | null> => {
-        const row = await handle.getResolved(id)
-        if (row === null) return null
-        return { urls: row.data.urls, hasCredential: (row.data.credential ?? '').length > 0 }
-      },
-      ensureServerId: async () => (await this.firstServerId()) ?? mintServerId(),
-      putRecord: async (id: string, body: TurnServerBody): Promise<'created' | 'exists'> => {
-        if ((await handle.get(id)) !== null) return 'exists'
-        try {
-          await handle.put({ id, data: body }, { ifRev: 0 })
-        } catch (err: unknown) {
-          if (err instanceof RevConflictError) return 'exists'
-          throw err
-        }
-        return 'created'
-      },
-      clearOldCredential: async () => {
-        await this.clearSecrets(['credential'])
-      },
-    }
-  }
-
-  /** The id of the first server record; undefined when none. */
-  private async firstServerId(): Promise<string | undefined> {
-    const records = this.ctx.records
-    if (records === undefined) return undefined
-    const page = await records.kind(staticTurnServersKind).query({ limit: SERVER_LIST_MAX })
-    return page.records[0]?.id
   }
 
   // ── Instance form ─────────────────────────────────────────────────

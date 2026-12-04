@@ -31,8 +31,7 @@
  *
  * Lifecycle:
  *   - External broker entries are persisted in `this.activeExternalBrokers`.
- *   - The legacy single embedded broker is an onboard `brokers` record (migrated from the flat
- *     `embedded*` keys, same id); `startEmbeddedBroker` / `stopEmbeddedBroker` act on that record.
+ *   - The legacy single embedded broker is an onboard `brokers` record; `startEmbeddedBroker` / `stopEmbeddedBroker` act on that record.
  *   - `addBroker` / `removeBroker` mutate the records and the runtime state.
  *   - The instance test (`integration-instances.testInstance`) does a one-shot `mqtt.connect`
  *     race against a 3s timeout.
@@ -41,7 +40,6 @@ import {
   BaseAddon,
   brokerCapability,
   composeInstanceKinds,
-  defineAddonMigrations,
   EventCategory,
   integrationInstancesCapability,
   type IBrokerProvider,
@@ -53,7 +51,6 @@ import {
   type ProviderRegistration,
   type RecordKindHandle,
   RecordIntegrationInstances,
-  resolveSecretMarkers,
   isInstanceOn,
 } from '@dominevo/types'
 
@@ -93,18 +90,6 @@ import {
   type MqttLiveState,
 } from './mqtt-broker-instances.js'
 import {
-  ADDON_MIGRATIONS,
-  CLIENTS_ACL_TO_RECORDS_ID,
-  type ClientAclMigrationPorts,
-  type LegacyEmbedded,
-  type MqttBrokerRecordState,
-} from './migrations/index.js'
-import {
-  LEGACY_EMBEDDED_FALLBACK_ID,
-  LEGACY_EMBEDDED_KEYS,
-  LEGACY_EMBEDDED_NAME,
-} from './migrations/embedded-to-onboard.js'
-import {
   activeAcl,
   activeClients,
   buildMqttAclInstances,
@@ -114,17 +99,6 @@ import {
   MQTT_ACL_KIND,
   MQTT_CLIENT_KIND,
 } from './mqtt-embedded-instances.js'
-import {
-  aclRecordId,
-  LEGACY_CLIENT_ACL_KEYS,
-  parseLegacyClientsAcl,
-} from './migrations/clients-acl-to-records.js'
-import {
-  allRecordIds,
-  copyIsRecorded,
-  type EmbeddedEntries,
-  resolveEmbeddedEntries,
-} from './embedded-entries-source.js'
 import {
   type MqttAclBody,
   mqttAclEntryKind,
@@ -181,10 +155,6 @@ export class MqttBrokerAddon extends BaseAddon<Record<string, never>> {
   private activeExternalBrokers: readonly ExternalBrokerEntry[] = []
   private activeEmbeddedClients: readonly EmbeddedClientEntry[] = []
   private activeEmbeddedAcl: readonly EmbeddedAclEntry[] = []
-  /** True once the copy migration is recorded `applied`: from then on the records alone are read. */
-  private clientAclCopyRecorded = false
-  /** The copy is not recorded and the legacy lists cannot be read: no onboard broker opens. */
-  private embeddedAuthUnavailable = false
 
   constructor() {
     super({})
@@ -233,34 +203,8 @@ export class MqttBrokerAddon extends BaseAddon<Record<string, never>> {
     const clients = this.clientInstances
     const acl = this.aclInstances
     if (clients === null || acl === null) return
-    const fromRecords: EmbeddedEntries = {
-      clients: activeClients(await clients.listResolved()),
-      acl: activeAcl(await acl.listResolved()),
-    }
-    const ports = this.migrationPorts()
-    const resolved = await resolveEmbeddedEntries({
-      copyRecorded: this.clientAclCopyRecorded,
-      fromRecords,
-      readLegacy: async () => parseLegacyClientsAcl(await ports.readRawClientsAcl()),
-      readRecordIds: () => ports.readClientAclRecordIds(),
-    })
-    if (resolved.kind === 'unavailable') {
-      this.embeddedAuthUnavailable = true
-      this.activeEmbeddedClients = []
-      this.activeEmbeddedAcl = []
-      this.ctx.logger.error(
-        `the client and ACL copy is not recorded and the legacy lists cannot be read: no embedded broker opens (${resolved.reason})`,
-      )
-      return
-    }
-    for (const r of resolved.rejected) {
-      this.ctx.logger.warn(
-        `legacy ${r.list} entry '${r.id}' cannot be read and is not served: ${r.reason}`,
-      )
-    }
-    this.embeddedAuthUnavailable = false
-    this.activeEmbeddedClients = resolved.entries.clients
-    this.activeEmbeddedAcl = resolved.entries.acl
+    this.activeEmbeddedClients = activeClients(await clients.listResolved())
+    this.activeEmbeddedAcl = activeAcl(await acl.listResolved())
   }
 
   /** A client or a rule changed: reload, then hot-reload the credentials of every onboard broker. */
@@ -294,11 +238,6 @@ export class MqttBrokerAddon extends BaseAddon<Record<string, never>> {
         await this.refreshExternalBrokers()
       },
     })
-    // The addon checks the old settings list against the records, then serves the records.
-    const report = await this.runMigrations(
-      defineAddonMigrations(ADDON_MIGRATIONS, this.migrationPorts()),
-    )
-    this.clientAclCopyRecorded = copyIsRecorded(report, CLIENTS_ACL_TO_RECORDS_ID)
     this.activeExternalBrokers = await this.brokerStore.listResolved()
     this.reportRetiredCiphertext()
     await this.loadEmbeddedEntries()
@@ -598,7 +537,7 @@ export class MqttBrokerAddon extends BaseAddon<Record<string, never>> {
     const id = randomUUID()
     const built = buildOnboardEntry({
       id,
-      name: LEGACY_EMBEDDED_NAME,
+      name: 'Embedded broker',
       port: input.port,
       settings: {
         allowAnonymous: input.allowAnonymous,
@@ -738,12 +677,9 @@ export class MqttBrokerAddon extends BaseAddon<Record<string, never>> {
    * entry disappeared, and respawn runtimes whose port changed.
    */
   private async reconcileOnboardRuntimes(): Promise<void> {
-    if (this.embeddedAuthUnavailable) {
-      this.ctx.logger.error('embedded mqtt brokers stay closed: their users could not be loaded')
-    }
-    const desiredEntries = this.embeddedAuthUnavailable
-      ? []
-      : this.activeExternalBrokers.filter(hasOnboard).filter((b) => isInstanceOn(b.id))
+    const desiredEntries = this.activeExternalBrokers
+      .filter(hasOnboard)
+      .filter((b) => isInstanceOn(b.id))
     const desired = desiredEntries.map((b) => ({ id: b.id, port: b.onboard.port }))
     const runningIds = [...this.onboardRuntimes.keys()]
     const portById = new Map<string, number>()
@@ -1024,8 +960,7 @@ export class MqttBrokerAddon extends BaseAddon<Record<string, never>> {
     if (unreadable.length > 0) {
       this.ctx.logger.error(
         'mqtt-broker: stored passwords in the retired enc:v1 form cannot be read — those brokers ' +
-          'are not used until the one-off scripts/ops/keychain-migrate-hub.mjs mqtt step runs or ' +
-          'the passwords are re-entered',
+          'are not used until the passwords are re-entered',
         {
           meta: { fields: unreadable },
           tags: { topic: 'mqtt-broker', phase: 'retired-ciphertext' },
@@ -1153,104 +1088,6 @@ export class MqttBrokerAddon extends BaseAddon<Record<string, never>> {
         },
       ],
     })
-  }
-
-  /** The ports of the settings migrations: the old `brokers` key in, the records read. */
-  private migrationPorts(): ClientAclMigrationPorts {
-    const handle = this.ctx.records?.kind(mqttBrokersEntryKind)
-    const clientHandle = this.ctx.records?.kind(mqttClientEntryKind)
-    const aclHandle = this.ctx.records?.kind(mqttAclEntryKind)
-    if (handle === undefined || clientHandle === undefined || aclHandle === undefined) {
-      throw new Error('records are not available')
-    }
-    return {
-      readRawClientsAcl: async (): Promise<Readonly<Record<string, unknown>>> => {
-        const raw = (await this.ctx.settings?.readAddonStore()) ?? {}
-        return Object.fromEntries(
-          LEGACY_CLIENT_ACL_KEYS.filter((key) => key in raw).map((key) => [key, raw[key]]),
-        )
-      },
-      readClientAclRecordIds: async () => ({
-        clients: await allRecordIds(clientHandle),
-        acl: await allRecordIds(aclHandle),
-      }),
-      putClient: async (entry): Promise<void> => {
-        const data = mqttClientEntryKind.schema.parse({
-          name: entry.username,
-          passwordHash: entry.passwordHash,
-        })
-        await clientHandle.put({ id: entry.username, data }, { ifRev: 0 })
-      },
-      putAcl: async (entry): Promise<void> => {
-        const data = mqttAclEntryKind.schema.parse({
-          name: `${entry.username} · ${entry.topicPattern}`,
-          username: entry.username,
-          topicPattern: entry.topicPattern,
-          access: entry.access,
-        })
-        await aclHandle.put({ id: aclRecordId(entry), data }, { ifRev: 0 })
-      },
-      // The value as stored, markers unresolved: the plan's precondition is that very row.
-      readRawBrokers: async (): Promise<unknown> =>
-        (await this.ctx.settings?.readAddonStore())?.['brokers'],
-      readLegacyEmbedded: async (): Promise<LegacyEmbedded | null> => {
-        const raw = (await this.ctx.settings?.readAddonStore()) ?? {}
-        // The password as the keychain holds it, then through the retired-codec bridge; an
-        // unreadable value throws, so the migration fails loudly and the keys stay.
-        const secrets = this.ctx.secrets
-        const { value } =
-          secrets === undefined
-            ? { value: raw }
-            : await resolveSecretMarkers(raw, secrets, {
-                unresolved: 'keep-marker',
-                ownedBy: secrets.owner,
-              })
-        const text = (key: string): string | undefined => {
-          const v = value[key]
-          return typeof v === 'string' && v.length > 0 ? v : undefined
-        }
-        const port = value['embeddedPort']
-        const username = text('embeddedUsername')
-        const password = this.storedPassword(text('embeddedPassword'))
-        const enabled = value['embeddedEnabled'] === true
-        // A stopped broker that was never started or given credentials is the form's defaults.
-        const configured =
-          enabled ||
-          text('embeddedId') !== undefined ||
-          username !== undefined ||
-          password !== undefined
-        if (!configured) return null
-        return {
-          enabled,
-          id: text('embeddedId') ?? LEGACY_EMBEDDED_FALLBACK_ID,
-          port: typeof port === 'number' && Number.isInteger(port) ? port : 1883,
-          allowAnonymous: value['embeddedAllowAnonymous'] === true,
-          ...(username !== undefined ? { username } : {}),
-          ...(password !== undefined ? { password } : {}),
-        }
-      },
-      readRawEmbeddedKeys: async (): Promise<Readonly<Record<string, unknown>>> => {
-        const raw = (await this.ctx.settings?.readAddonStore()) ?? {}
-        return Object.fromEntries(
-          LEGACY_EMBEDDED_KEYS.filter((key) => key in raw).map((key) => [key, raw[key]]),
-        )
-      },
-      putOnboardRecord: async (id, body): Promise<void> => {
-        await handle.put({ id, data: mqttBrokersEntryKind.schema.parse(body) }, { ifRev: 0 })
-      },
-      readRecords: async (): Promise<ReadonlyMap<string, MqttBrokerRecordState>> => {
-        const page = await handle.query({ limit: 1000 })
-        return new Map(
-          page.records.map((r): [string, MqttBrokerRecordState] => [
-            r.id,
-            { hasPassword: (r.data.password ?? '').length > 0 },
-          ]),
-        )
-      },
-      warn: (message: string) => {
-        this.ctx.logger.warn(message, { tags: { topic: 'mqtt-broker', phase: 'migration' } })
-      },
-    }
   }
 }
 

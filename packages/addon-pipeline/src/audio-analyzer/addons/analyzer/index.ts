@@ -15,7 +15,6 @@ import {
   AUDIO_BACKEND_CHOICES,
   BaseAddon,
   DEFAULT_AUDIO_ANALYZER_CONFIG,
-  defineAddonMigrations,
   EventCategory,
   audioAnalysisCapability,
   audioAnalyzerCapability,
@@ -31,8 +30,6 @@ import type {
   AudioClassificationResult as AudioPipelineResult,
   IAudioPipeline,
 } from '../../audio-pipeline.js'
-import { clusterNodeIds, readRawKeys } from '../../../node-fields-per-node.js'
-import { ADDON_MIGRATIONS, AUDIO_ANALYZER_ID } from './migrations/index.js'
 import { createAudioPipeline } from '../../audio-pipeline.js'
 import type { AudioAttachRequest } from '../../audio-device-attachments.js'
 import { AudioDeviceAttachments } from '../../audio-device-attachments.js'
@@ -902,24 +899,6 @@ export class AudioAnalyzerAddon extends BaseAddon<AudioAnalyzerGlobalConfig> {
     return ['audio-analyzer']
   }
 
-  /**
-   * The cluster-wide `audioBackend` of an older version becomes a node row for every node the hub
-   * knows (D986, D987). The config was resolved before this ran, so it is resolved again once
-   * the copy landed.
-   */
-  private async migrateNodeFields(): Promise<void> {
-    const report = await this.runMigrations(
-      defineAddonMigrations(ADDON_MIGRATIONS, {
-        readStored: (keys) =>
-          readRawKeys((key) => this.readStoredGlobalKey(key), AUDIO_ANALYZER_ID, keys),
-        nodeIds: () =>
-          clusterNodeIds(() => this.ctx.api.nodes.directory.query(), this.ctx.kernel.localNodeId),
-        warn: (message) => this.ctx.logger.warn(message),
-      }),
-    )
-    if (report.applied.length > 0) await this.resolveConfig()
-  }
-
   private nodeSchema(): ConfigUISchema {
     return {
       sections: [
@@ -1087,7 +1066,6 @@ export class AudioAnalyzerAddon extends BaseAddon<AudioAnalyzerGlobalConfig> {
   }
 
   protected async onInitialize(): Promise<ProviderRegistration[]> {
-    await this.migrateNodeFields()
     const logger = this.ctx.logger as IScopedLogger
 
     // Enable/disable is driven by the binding system (per-device

@@ -54,7 +54,9 @@ import {
 import { RETRAIN_FRAMES_COLLECTION } from '../retrain/retrain-frame-store.js'
 import { SCENE_COLLECTION, SCENE_LATCH_COLLECTION } from '../scene/scene-store.js'
 import { FACE_RESCORE_STATE_COLLECTION } from '../store/face-rescore-state-store.js'
-import { MIGRATION_MARKER_COLLECTION } from '../store/label-tier-migration.js'
+
+/** The records kind that once held the completion markers of the retired one-time passes. */
+const MIGRATION_MARKER_COLLECTION = 'pipeline-analytics:migrations'
 import { SWEEP_CURSOR_COLLECTION } from '../store/sweep-cursor-store.js'
 import {
   AUDIO_COLUMNS,
@@ -314,7 +316,7 @@ export const ANALYTICS_COLLECTIONS: readonly ClassifiedCollection[] = [
     collection: MIGRATION_MARKER_COLLECTION,
     classification: {
       kind: 'never-orphaned',
-      why: 'a one-row completion marker for the label-tier 4g pass. It summarises a one-time event, so there is no entity it can be orphaned from — and its PRESENCE is what stops the migration running again, so deleting it is not cleanup, it is a re-run over every track, face and object-event row.',
+      why: 'completion markers of one-time passes that no longer ship. A marker summarises a one-time event, so there is no entity it can be orphaned from.',
     },
   },
   {

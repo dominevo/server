@@ -12,7 +12,6 @@ import {
   type AddonApi,
   type AddonDataPlaneHandle,
   BaseAddon,
-  defineAddonMigrations,
   type ConfigUISchema,
   type ManagedModelRef,
   type MediaFileKind,
@@ -29,9 +28,7 @@ import { AppleFmHelper } from './runtime/apple/afm-helper.js'
 import { LlamaSupervisor } from './runtime/llama-supervisor.js'
 import { entryForRef } from './runtime/llm-model-catalog.js'
 import type { RuntimeApi } from './runtime-client.js'
-import { ADDON_MIGRATIONS } from './migrations/index.js'
-import { readAllRows } from './record-pages.js'
-import { aiRecordKinds, LlmProfileBodySchema, LlmProviderBodySchema } from './record-kinds.js'
+import { aiRecordKinds } from './record-kinds.js'
 import type { ChatRetention } from './test-chat/chat-store.js'
 import { TEST_CHAT_CONSUMER, TEST_CHAT_PREFIX } from './test-chat/contract.js'
 import type { TrackMediaRow } from './test-chat/media.js'
@@ -148,29 +145,6 @@ export class AiAddon extends BaseAddon<AiConfig> {
     if (isHub) {
       if (records === undefined) throw new Error('addon-ai needs ctx.records')
       await records.declare(aiRecordKinds)
-      // Profiles that carry their own connection become providers plus profiles before anything
-      // reads one (planning#880); flat rows and stray plaintext keys are folded into the same pass.
-      const profiles = records.kind(aiRecordKinds['llm-profiles'])
-      const providers = records.kind(aiRecordKinds['llm-providers'])
-      await this.runMigrations(
-        defineAddonMigrations(ADDON_MIGRATIONS, {
-          listProfileRows: async () =>
-            (await readAllRows(profiles)).map((row) => ({
-              id: row.id,
-              data: row.data,
-            })),
-          readProfileKey: async (profileId) => (await profiles.getResolved(profileId))?.data.apiKey,
-          putProvider: async (id, data) => {
-            await providers.put({ id, data: LlmProviderBodySchema.parse(data) })
-          },
-          putProfile: async (id, data) => {
-            await profiles.put({ id, data: LlmProfileBodySchema.parse(data) })
-          },
-          warn: (message) => {
-            logger.warn(message)
-          },
-        }),
-      )
     }
 
     const appleLogger = logger.child('apple-fm')

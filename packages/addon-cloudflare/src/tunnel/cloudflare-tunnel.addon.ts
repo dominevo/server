@@ -5,9 +5,7 @@ import {
   type ProviderRegistration,
   RecordIntegrationInstances,
   RevConflictError,
-  defineAddonMigrations,
   integrationInstancesCapability,
-  isSecretMarker,
   networkAccessCapability,
   normalizeNodeId,
   userError,
@@ -21,17 +19,12 @@ import { CloudflareApi, type CloudflareDnsRecord } from './cloudflare-api'
 import { cloudflareTunnelActions, type CloudflareTunnelActions } from './cloudflare-actions'
 import { shouldAutoStartTunnel } from './auto-start'
 import {
-  ADDON_MIGRATIONS,
-  type CloudflareTunnelCataloguePorts,
-  type CloudflareTunnelRecordState,
-} from './migrations/index'
-import {
   CLOUDFLARE_TUNNEL_DEFAULT_BODY,
   CLOUDFLARE_TUNNEL_RECORD_ID,
   type CloudflareTunnelBody,
   cloudflareTunnelsKind,
 } from './tunnel-record-kinds'
-import { DEFAULT_NODE_ORIGIN, legacySettingsOf, nodeOriginOf, settingsOf } from './tunnel-settings'
+import { DEFAULT_NODE_ORIGIN, defaultSettingsOf, nodeOriginOf, settingsOf } from './tunnel-settings'
 
 const NETWORK_ACCESS_CAP = 'network-access'
 
@@ -201,8 +194,6 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
         if (id === CLOUDFLARE_TUNNEL_RECORD_ID) await this.reload()
       },
     })
-    // The addon moves the old settings first, then serves the record.
-    await this.runMigrations(defineAddonMigrations(ADDON_MIGRATIONS, this.migrationPorts()))
     await this.refresh()
     // A token file can outlive a hard kill (OOM, SIGKILL) of the previous
     // process; nothing is running yet, so drop it before anything spawns.
@@ -1057,7 +1048,7 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
           tags: { topic: 'tunnel', phase: 'localport-stale' },
         })
       }
-      this.settings = row === null ? legacySettingsOf(store, node) : settingsOf(row.body, origin)
+      this.settings = row === null ? defaultSettingsOf(origin) : settingsOf(row.body, origin)
       this.enabled = row === null ? true : row.enabled
       this.settingsLoaded = this.settingsStoreReady
     } catch (err: unknown) {
@@ -1065,52 +1056,6 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
         meta: { error: err instanceof Error ? err.message : String(err) },
         tags: { topic: 'tunnel', phase: 'settings-read-failed' },
       })
-    }
-  }
-
-  /** The ports of the connection migrations: the old settings in, the record out. */
-  private migrationPorts(): CloudflareTunnelCataloguePorts {
-    const records = this.ctx.records
-    if (records === undefined) throw new Error('records are not available')
-    const handle = records.kind(cloudflareTunnelsKind)
-    return {
-      readStored: async (): Promise<Readonly<Record<string, unknown>>> => {
-        const stored = await this.resolveGlobalStore()
-        // A token that is still a marker was not resolved: abort before anything is written.
-        if (
-          isSecretMarker(stored['customApiToken']) ||
-          isSecretMarker(stored['customTunnelToken'])
-        ) {
-          throw new Error('the old Cloudflare tunnel tokens could not be resolved')
-        }
-        return stored
-      },
-      readRawStored: async () => this.resolveGlobalStore(),
-      warn: (message: string) => {
-        this.ctx.logger.warn(message)
-      },
-      readRecord: async (): Promise<CloudflareTunnelRecordState | null> => {
-        const row = await handle.getResolved(CLOUDFLARE_TUNNEL_RECORD_ID)
-        if (row === null) return null
-        return {
-          hostname: row.data.customHostname,
-          apiToken: row.data.customApiToken ?? '',
-          tunnelToken: row.data.customTunnelToken ?? '',
-        }
-      },
-      putRecord: async (body: CloudflareTunnelBody): Promise<'created' | 'exists'> => {
-        if ((await handle.get(CLOUDFLARE_TUNNEL_RECORD_ID)) !== null) return 'exists'
-        try {
-          await handle.put({ id: CLOUDFLARE_TUNNEL_RECORD_ID, data: body }, { ifRev: 0 })
-        } catch (err: unknown) {
-          if (err instanceof RevConflictError) return 'exists'
-          throw err
-        }
-        return 'created'
-      },
-      clearOldSecrets: async (keys) => {
-        await this.clearSecrets(keys)
-      },
     }
   }
 

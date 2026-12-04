@@ -16,26 +16,15 @@ import {
   BaseAddon,
   buildAddonRouteProvider,
   buildUserScopedNotificationTargetInstances,
-  defineAddonMigrations,
   instanceSourceOverApi,
   instancesOfCap,
   integrationInstancesCapability,
-  retiredTargetsOver,
   notificationOutputCapability,
   publicEndpointReaderFrom,
-  secretKeysOf,
-  targetRowPortsOver,
 } from '@dominevo/types'
-import { EMAIL_KIND, EMAIL_SENDER_CAP, type EmailSmtpClient } from './adapters/email.js'
+import { EMAIL_SENDER_CAP, type EmailSmtpClient } from './adapters/email.js'
 import { buildNotifierAdapters } from './adapters/registry.js'
 import { iconMediaTypeFor, iconRoutes, iconUrlFor } from './icon-routes.js'
-import {
-  ADDON_MIGRATIONS,
-  type LegacySenderCandidate,
-  legacySendersOver,
-  OLD_TARGETS_KIND,
-  oldTargetKinds,
-} from './migrations/index.js'
 import { makeNcTargetHandlers, type NcTargetActions, ncTargetActions } from './nc-target-actions.js'
 import { createNotificationOutputRuntime, NOTIFIERS_ADDON_ID } from './provider.js'
 import { notifierInstancesSpec } from './notifier-instances.js'
@@ -45,9 +34,6 @@ import { TargetStore } from './target-store.js'
 
 /** The notifiers addon has no global settings today — targets are managed via cap CRUD. */
 type NotifiersConfig = Record<string, never>
-
-/** The most email targets the `email-send-with` step reads (a settings list, not a table). */
-const EMAIL_ROWS_MAX = 1000
 
 export class NotifiersAddon extends BaseAddon<NotifiersConfig> {
   constructor() {
@@ -64,37 +50,7 @@ export class NotifiersAddon extends BaseAddon<NotifiersConfig> {
     // Declare notification-targets BEFORE first store access.
     await records.declare(notifiersRecordKinds)
     const descriptors = notifierDescriptors()
-    // The retired single kind is declared on the store's first list, on every boot (not only while
-    // the migration runs), so a stuck row stays visible through `legacy`; never declared here.
-    const legacy = retiredTargetsOver(records, oldTargetKinds[OLD_TARGETS_KIND], this.ctx.logger)
-    const store = TargetStore.of(records, descriptors, {
-      logger: this.ctx.logger,
-      legacy,
-    })
-    const emailRows = store.handlesByKind().get(EMAIL_KIND)
-    if (emailRows === undefined) throw new Error('notifiers: the email record kind is not declared')
-    // The senders `addonId` holds for `smtp-provider`; unregistered or unreadable rejects (retried).
-    const sendersOf = async (addonId: string): Promise<readonly LegacySenderCandidate[]> => {
-      if (api === undefined) throw new Error('notifiers: no api to read the mail senders')
-      return legacySendersOver(instanceSourceOverApi(api), EMAIL_SENDER_CAP)(addonId)
-    }
-    // The old single kind is flattened into the per-kind records BEFORE anything reads a target.
-    await this.runMigrations(
-      defineAddonMigrations(ADDON_MIGRATIONS, {
-        rows: targetRowPortsOver({ legacy, store, logger: this.ctx.logger }),
-        secretKeysOf: (kind) => {
-          const descriptor = descriptors.find((candidate) => candidate.kind === kind)
-          return descriptor === undefined ? [] : secretKeysOf(descriptor)
-        },
-        emailSenders: {
-          list: async () => (await emailRows.query({ limit: EMAIL_ROWS_MAX })).records,
-          replace: async (row) => {
-            await emailRows.put({ id: row.id, data: { ...row.data } }, { ifRev: row.rev })
-          },
-          sendersOf,
-        },
-      }),
-    )
+    const store = TargetStore.of(records, descriptors, { logger: this.ctx.logger })
 
     const smtpClient: EmailSmtpClient | undefined =
       api !== undefined

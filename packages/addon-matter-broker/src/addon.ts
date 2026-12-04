@@ -7,7 +7,6 @@ import {
   type AddonInitResult,
   type IAddonPageProvider,
   createEvent,
-  defineAddonMigrations,
   deviceAdoptionCapability,
   DeviceType,
   errMsg,
@@ -18,7 +17,6 @@ import {
   EventCategory,
   linkUserFinder,
   guardInstanceDelete,
-  flattenPortsOver,
   integrationInstancesCapability,
   type ConfigUISchema,
   type CreateDeviceSpec,
@@ -62,7 +60,6 @@ import {
 } from './broker-record-kinds.js'
 import { buildMatterAccountInstances } from './matter-account-instances.js'
 import { buildMatterInstances } from './matter-instances.js'
-import { ADDON_MIGRATIONS, matterBrokerLinkPorts } from './migrations/index.js'
 import { MatterBrokerStore } from './matter-broker-store.js'
 import type { MatterBrokerEntry } from './config.js'
 
@@ -128,12 +125,6 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
     // The stored fabric records move to the flat shape BEFORE anything reads them.
     const secrets = this.ctx.secrets
     if (secrets === undefined) throw new Error('matter-broker: ctx.secrets is required')
-    await this.runMigrations(
-      defineAddonMigrations(ADDON_MIGRATIONS, {
-        ...flattenPortsOver(records.kind(matterBrokersEntryKind)),
-        ...matterBrokerLinkPorts(records, (message) => this.ctx.logger.warn(message)),
-      }),
-    )
     this.activeBrokers = await this.loadPersistedBrokers()
 
     this.registry = new MatterBrokerRegistry(this.ctx.logger, {

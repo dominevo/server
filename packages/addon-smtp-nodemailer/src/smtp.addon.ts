@@ -5,8 +5,7 @@
  * cap (CRUD + test). Relays are NOT integration-registry rows and are not listed on the
  * Integrations page: they are edited on the page that always showed the SMTP settings
  * (Connectivity → Email). That page reads and writes the addon's global settings, so the addon
- * projects them onto its DEFAULT relay (the first configured one, created on first save). The
- * old settings were moved into a record by the migrations of `./migrations`.
+ * projects them onto its DEFAULT relay (the first configured one, created on first save).
  * A caller of `sendEmail` / `getStatus` may name a relay with `instanceId`; without
  * one the first configured relay answers, so every caller written before relays existed keeps
  * working.
@@ -17,7 +16,6 @@
  * Transporters are rebuilt whenever a relay's record changes; failures are surfaced via each
  * relay's in-memory `lastError` / `lastVerifiedAt` instead of throwing on boot.
  */
-import { randomUUID } from 'node:crypto'
 import {
   BaseAddon,
   type ConfigUISchema,
@@ -28,22 +26,14 @@ import {
   type RecordKindHandle,
   REDACTED_SECRET,
   RecordIntegrationInstances,
-  RevConflictError,
   SMTP_INBOUND_KIND,
   brokerCapability,
   createEvent,
-  defineAddonMigrations,
   composeInstanceKinds,
   integrationInstancesCapability,
   isSecretFieldView,
-  isSecretMarker,
   smtpProviderCapability,
 } from '@dominevo/types'
-import {
-  type SmtpCataloguePorts,
-  type SmtpRecordState,
-  ADDON_MIGRATIONS,
-} from './migrations/index.js'
 import { SmtpInboundBroker, hostFromRole } from './inbound-broker.js'
 import { type ListenerFactory, smtpServerFactory } from './inbound-listener.js'
 import { buildMailboxInstances, MAILBOX_INSTANCE_KIND } from './mailbox-instances.js'
@@ -73,13 +63,6 @@ function errMsg(err: unknown): string {
 function scrub(message: string, secret: string): string {
   return secret.length > 0 ? message.split(secret).join('***') : message
 }
-
-/** Relays are not registry rows: the addon mints their ids. */
-function mintRelayId(): string {
-  return `relay-${randomUUID().slice(0, 8)}`
-}
-
-const RELAY_LIST_MAX = 200
 
 function hasText(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0
@@ -141,8 +124,6 @@ export class SmtpNodemailerAddon extends BaseAddon<SmtpAddonConfig> {
       },
       test: (input) => this.probe(input.id, input.values),
     })
-    // The addon moves the old settings first, then serves the relays.
-    await this.runMigrations(defineAddonMigrations(ADDON_MIGRATIONS, this.migrationPorts()))
     await this.refreshAll()
 
     const provider: ISmtpProvider = {
@@ -298,59 +279,6 @@ export class SmtpNodemailerAddon extends BaseAddon<SmtpAddonConfig> {
       this.secretsWarned = false
     }
     this.pool.apply(id, body)
-  }
-
-  /** The ports of the connection migrations: the old settings in, the record out. */
-  private migrationPorts(): SmtpCataloguePorts {
-    const records = this.ctx.records
-    if (records === undefined) throw new Error('records are not available')
-    const handle = records.kind(smtpRelaysKind)
-    return {
-      readStored: async (): Promise<Readonly<Record<string, unknown>>> => {
-        const stored = await this.resolveGlobalStore()
-        // A password that is still a marker was not resolved: abort before anything is written.
-        if (isSecretMarker(stored['password'])) {
-          throw new Error('the old SMTP password could not be resolved')
-        }
-        return stored
-      },
-      readRawStored: async () => this.resolveGlobalStore(),
-      warn: (message: string) => {
-        this.ctx.logger.warn(message)
-      },
-      findRelayId: async () => (await this.firstRelayId()) ?? null,
-      readRecord: async (id: string): Promise<SmtpRecordState | null> => {
-        const row = await handle.getResolved(id)
-        if (row === null) return null
-        return {
-          host: row.data.host,
-          hasPassword: (row.data.password ?? '').length > 0,
-        }
-      },
-      ensureRelayId: async () => (await this.firstRelayId()) ?? mintRelayId(),
-      putRecord: async (id: string, body: SmtpRelayBody): Promise<'created' | 'exists'> => {
-        if ((await handle.get(id)) !== null) return 'exists'
-        try {
-          await handle.put({ id, data: body }, { ifRev: 0 })
-        } catch (err: unknown) {
-          if (err instanceof RevConflictError) return 'exists'
-          throw err
-        }
-        return 'created'
-      },
-      clearOldPassword: async () => {
-        await this.clearSecrets(['password'])
-      },
-    }
-  }
-
-  /** The id of the default relay: the first configured one, else the first; undefined when none. */
-  private async firstRelayId(): Promise<string | undefined> {
-    const records = this.ctx.records
-    if (records === undefined) return undefined
-    const page = await records.kind(smtpRelaysKind).query({ limit: RELAY_LIST_MAX })
-    const rows = page.records
-    return (rows.find((row) => row.data.host.length > 0) ?? rows[0])?.id
   }
 
   /** Probe a relay (EHLO + AUTH) with the form's values, falling back to the stored ones. */

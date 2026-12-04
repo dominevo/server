@@ -14,15 +14,8 @@ import {
   integrationInstancesCapability,
   type ProviderRegistration,
 } from '@dominevo/types'
-import { z } from 'zod'
 import { wasteCollectionsActions } from './custom-actions.js'
 import { fetchWasteSource } from './fetch-source.js'
-import {
-  ADDON_MIGRATIONS,
-  SOURCES_FROM_SETTINGS_ID,
-  type WasteSourceKindDefinition,
-  wasteSourcePortsOver,
-} from './migrations/index.js'
 import { resolveFetchScript } from './python-paths.js'
 import { sealPlaintextCredentials } from './seal-plaintext.js'
 import { createWasteCalendarSource } from './waste-calendar-source.js'
@@ -38,7 +31,6 @@ import {
   type WasteConfig,
   WasteConfigSchema,
   type WasteSourceConfig,
-  WasteSourceConfigSchema,
 } from './waste-types.js'
 
 export { wasteCollectionsActions as customActions } from './custom-actions.js'
@@ -61,16 +53,6 @@ export class WasteCollectionsAddon extends BaseAddon<WasteConfig> {
   private refreshInFlight: Promise<void> | null = null
   private sourceStore: WasteSourceStore | null = null
   private activeSources: readonly WasteSourceConfig[] = []
-  /**
-   * Legacy source ids the operator deleted while the migration was pending. The legacy setting is
-   * never written (a raw write of the addon blob is gone with the addon-level API, D986); this
-   * list keeps such a row from being copied into a record by the migration when it lands.
-   */
-  private readonly deletedLegacyIds = this.state(
-    'deletedLegacySourceIds',
-    z.array(z.string()),
-    [] as string[],
-  )
 
   constructor() {
     super({ ...DEFAULT_WASTE_CONFIG })
@@ -94,9 +76,7 @@ export class WasteCollectionsAddon extends BaseAddon<WasteConfig> {
       plainBoot ? plainWasteSourceKind : wasteSourceEntryKind,
     )
     this.sourceStore = store
-    await this.migrateLegacySources(plainBoot ? plainWasteSourceKind : wasteSourceEntryKind)
     this.activeSources = await this.loadPersistedSources()
-    this.reportUnservedLegacySources()
     const instances = plainBoot
       ? null
       : new WasteSourceInstances(records, {
@@ -179,7 +159,6 @@ export class WasteCollectionsAddon extends BaseAddon<WasteConfig> {
     this.ctx.logger.info('waste source instance changed', {
       meta: { sourceId: id, change },
     })
-    if (change === 'deleted') await this.forgetLegacyRow(id)
     await this.reloadSources(`instance-${change}`)
   }
 
@@ -194,84 +173,12 @@ export class WasteCollectionsAddon extends BaseAddon<WasteConfig> {
     void this.refreshAll(reason)
   }
 
-  /**
-   * The sources a pre-record install kept in the settings become records (D987). A step that
-   * fails leaves the settings where they are and is logged by id: the sources stay unavailable
-   * until it lands, never half-copied.
-   */
-  private async migrateLegacySources(kind: WasteSourceKindDefinition): Promise<void> {
-    const skipIds = new Set(await this.deletedLegacyIds.get())
-    const report = await this.runMigrations(ADDON_MIGRATIONS, (api) =>
-      wasteSourcePortsOver(api, kind, skipIds),
-    )
-    if (!report.declared) {
-      this.ctx.logger.error(
-        'waste-collections: the migration engine was unreachable - nothing was migrated, and the sources still in the legacy setting are unavailable until a boot where it answers',
-        { meta: { declared: report.declared, failed: report.failed, blocked: report.blocked } },
-      )
-    }
-    if (report.failed.length > 0 || report.blocked.includes(SOURCES_FROM_SETTINGS_ID)) {
-      this.ctx.logger.error(
-        'waste-collections: the sources migration has not landed - the sources still in the legacy setting are unavailable until it does (the records are the only store)',
-        { meta: { declared: report.declared, failed: report.failed, blocked: report.blocked } },
-      )
-    }
-  }
-
-  /**
-   * Sources still sitting in the legacy setting while the records hold none (a restore of an old
-   * backup, or a migration that did not run): they are NOT served, and the operator is told so.
-   */
-  private reportUnservedLegacySources(): void {
-    if (this.activeSources.length > 0) return
-    const legacyCount = this.config.sources.length
-    if (legacyCount === 0) return
-    this.ctx.logger.error(
-      'waste-collections: the legacy setting still holds sources but no record exists - they are not served until the sources migration copies them',
-      { meta: { legacySourceCount: legacyCount } },
-    )
-  }
-
   // ── Custom actions ────────────────────────────────────────────────
-
-  /**
-   * The stored sources, each parsed against the schema. A row that does not parse
-   * is skipped AND logged: a source that silently vanishes reads as a calendar
-   * that never existed.
-   */
-  private parseConfigSources(rawList: readonly unknown[]): WasteSourceConfig[] {
-    const out: WasteSourceConfig[] = []
-    for (const raw of rawList) {
-      const parsed = WasteSourceConfigSchema.safeParse(raw)
-      if (parsed.success) out.push(parsed.data)
-      else {
-        this.ctx.logger.warn('waste-collections: a stored source does not parse - skipped', {
-          meta: {
-            sourceId:
-              typeof raw === 'object' && raw !== null && 'id' in raw && typeof raw.id === 'string'
-                ? raw.id
-                : null,
-          },
-        })
-      }
-    }
-    return out
-  }
 
   private async loadPersistedSources(): Promise<readonly WasteSourceConfig[]> {
     // Records are the one store: an emptied store is empty, never a reason to read the legacy
     // settings back (they would resurrect what the operator deleted).
     return this.sourceStore === null ? [] : this.sourceStore.listResolved()
-  }
-
-  /**
-   * A source deleted at the records is remembered as gone while a legacy row of that id may still
-   * sit in the settings, or it would be copied back by the migration. The legacy setting itself is left as it is.
-   */
-  private async forgetLegacyRow(id: string): Promise<void> {
-    const legacy = this.parseConfigSources(this.config.sources)
-    if (!legacy.some((row) => row.id === id)) return
-    await this.deletedLegacyIds.update((prev) => (prev.includes(id) ? prev : [...prev, id]))
   }
 
   configuredSources(): readonly WasteSourceConfig[] {

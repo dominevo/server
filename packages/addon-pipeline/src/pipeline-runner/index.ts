@@ -88,7 +88,6 @@ import {
   type BackgroundRunContext,
   BaseAddon,
   cameraOwnsMotionViaSensor,
-  defineAddonMigrations,
   createEvent,
   EventCategory,
   errMsg,
@@ -287,8 +286,6 @@ import {
   resolveNativeCropSource,
 } from './native-crop-tier.js'
 import { NativeLeaseSettingsSource } from './native-lease-settings-source.js'
-import { clusterNodeIds, readRawKeys } from '../node-fields-per-node.js'
-import { ADDON_MIGRATIONS, PIPELINE_RUNNER_ID } from './migrations/index.js'
 import { NodeDecodeLimitsSource } from './node-decode-limits-source.js'
 import {
   encodeCrossNodeCrop,
@@ -1433,7 +1430,6 @@ export default class PipelineRunnerAddon
     // node. In-process boot leaves the value untouched.
     const raw = this.ctx.kernel.localNodeId ?? this.ctx.id
     this.nodeId = raw.includes('/') ? raw.split('/')[0]! : raw
-    await this.migrateNodeFields()
     // This node's own decode limits (D365) — read on the lease-knob cadence.
     this.nodeLimits = new NodeDecodeLimitsSource({
       logger: {
@@ -7203,24 +7199,6 @@ export default class PipelineRunnerAddon
   // per-device overrides, no cluster-wide tunables). All four tuning
   // fields live in `getAddonSettings()`. When the UI surface moves in
   // Phase 9 these will be rendered under Pipeline -> node -> Settings.
-
-  /**
-   * The cluster-wide rows of an older version become this runner's node rows (D986, D987), for
-   * every node the hub knows. The config was resolved before this ran, from node rows that did
-   * not exist yet, so it is resolved again once the copy landed.
-   */
-  private async migrateNodeFields(): Promise<void> {
-    const report = await this.runMigrations(
-      defineAddonMigrations(ADDON_MIGRATIONS, {
-        readStored: (keys) =>
-          readRawKeys((key) => this.readStoredGlobalKey(key), PIPELINE_RUNNER_ID, keys),
-        nodeIds: () =>
-          clusterNodeIds(() => this.ctx.api.nodes.directory.query(), this.ctx.kernel.localNodeId),
-        warn: (message) => this.ctx.logger.warn(message),
-      }),
-    )
-    if (report.applied.length > 0) await this.resolveConfig()
-  }
 
   /**
    * Every field of this form is a fact of ONE node's runner (D986): its tuning and its decode

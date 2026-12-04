@@ -15,7 +15,6 @@ import {
   buildAddonRouteProvider,
   calendarSourceCapability,
   composeInstanceKinds,
-  defineAddonMigrations,
   type IIntegrationInstancesProvider,
   integrationInstancesCapability,
   RecordIntegrationInstances,
@@ -71,17 +70,6 @@ import {
   selectedStampedIds,
 } from './google-calendar-instances.js'
 import { buildGoogleInstances, googleAccountKind } from './google-instances.js'
-import { ADDON_MIGRATIONS, type GoogleMigrationPorts } from './migrations/index.js'
-import {
-  type LegacyBrokerPorts,
-  leftoverLegacyKeys,
-} from './migrations/legacy-brokers-to-records.js'
-import {
-  calendarIdsPortsOver,
-  calendarRecordPortsOver,
-  legacyOauthAccountPortsOver,
-  oauthAccountsPortsOver,
-} from './migrations/ports.js'
 import { GoogleBrokerStore } from './google-broker-store.js'
 
 const ADDON_ID = 'google-services'
@@ -100,13 +88,6 @@ const START_PATH = '/oauth/start'
 const DISCONNECT_PATH = '/oauth/disconnect'
 
 export class GoogleServicesAddon extends BaseAddon<GoogleServicesConfig> {
-  // Declared only so the migrations read the legacy `oauthAccounts` state resolved and release its
-  // keychain values; the live session is on the account record (planning#480).
-  protected override readonly secretStatePaths = [
-    'oauthAccounts.accounts[id].refreshToken',
-    'oauthAccounts.accounts[id].accessToken',
-  ]
-
   private registry = new GoogleBrokerRegistry()
   private brokerStore: GoogleBrokerStore | null = null
   /**
@@ -145,7 +126,6 @@ export class GoogleServicesAddon extends BaseAddon<GoogleServicesConfig> {
       onChanged: () => this.refreshCalendarSelection(),
       testAccount: (accountId) => this.probeSavedAccount(accountId),
     })
-    await this.migrateAccounts(records)
     await this.reloadAccounts()
     await this.refreshCalendarSelection()
     await this.refreshPublicOrigin()
@@ -674,81 +654,6 @@ export class GoogleServicesAddon extends BaseAddon<GoogleServicesConfig> {
     const cutoff = Date.now() - 10 * 60_000
     for (const [k, v] of this.pendingStates) {
       if (v.issuedAt < cutoff) this.pendingStates.delete(k)
-    }
-  }
-
-  /**
-   * The `google-services` catalogue (D987): the shared calendar set becomes each broker's own
-   * (D985), each broker's set becomes `calendars` records linked to the account (D1013), and the
-   * `oauthAccounts` state moves onto the account records (planning#480). The registry is seeded
-   * after, from what they wrote.
-   */
-  private async migrateAccounts(records: Pick<RecordsAccess, 'kind'>): Promise<void> {
-    const brokers = records.kind({
-      name: googleBrokersEntryKind.name,
-      declaration: googleBrokersEntryKind.declaration,
-      schema: z.record(z.string(), z.unknown()),
-    })
-    const ports: GoogleMigrationPorts = {
-      ...calendarIdsPortsOver(brokers, (key) => this.readStoredGlobalKey(key)),
-      ...calendarRecordPortsOver({
-        brokers,
-        calendars: records.kind(googleCalendarsEntryKind),
-        warn: (message) => this.ctx.logger.warn(message),
-      }),
-      ...this.legacyBrokerPorts(),
-      ...oauthAccountsPortsOver({
-        store: this.requireBrokerStore(),
-        readStored: (key) => this.readStoredGlobalKey(key),
-        warn: (message) => this.ctx.logger.warn(message),
-        releaseStateSecrets: () => this.writeOwnStore({ oauthAccounts: { accounts: [] } }),
-      }),
-    }
-    const report = await this.runMigrations(defineAddonMigrations(ADDON_MIGRATIONS, ports))
-    if ((await this.requireBrokerStore().listResolved()).length === 0) {
-      const left = await leftoverLegacyKeys(ports)
-      if (left.length > 0) {
-        this.ctx.logger.error(
-          'google-services: legacy account data was NOT copied into broker records — Google stays unavailable until it is',
-          { meta: { leftoverKeys: left, failed: report.failed } },
-        )
-      }
-    }
-  }
-
-  /**
-   * The migrations' write of the legacy `oauthAccounts` key, through the secret-aware door
-   * (markers in, dropped refs released) that a `this.state` handle writes through. Migration-only:
-   * a state handle here would keep the credential blob alive beside the records (planning#480).
-   */
-  private async writeOwnStore(patch: Record<string, unknown>): Promise<void> {
-    const settings = this.ctx.settings
-    if (settings === undefined) throw new Error('google-services: the settings store is not ready')
-    // No migration door writes an addon's own store through the keychain: a plan's `setKeys` is
-    // compared and written RAW (it would store the token in clear, or leave its refs unreleased),
-    // and google-services is still on the D1014 pending list (no ports helper for its store).
-    // biome-ignore lint/plugin: migration-only, secret-aware write of the retired `oauthAccounts` key (the write a state handle makes); no D987 door writes an addon store through the keychain, and a state handle would keep the credential blob alive
-    await settings.writeAddonStore(patch)
-  }
-
-  /** The legacy-broker migration's writes: a broker record and an `oauthAccounts` entry, each read back. */
-  private legacyBrokerPorts(): LegacyBrokerPorts {
-    return {
-      putBroker: async (entry) => {
-        const store = this.brokerStore
-        if (store === null) throw new Error('google-services: the brokers store is not ready')
-        await store.putOne(entry)
-      },
-      readBroker: async (id) => {
-        const store = this.brokerStore
-        if (store === null) throw new Error('google-services: the brokers store is not ready')
-        const found = (await store.listResolved()).find((b) => b.id === id)
-        return found === undefined ? null : found
-      },
-      ...legacyOauthAccountPortsOver({
-        readStored: (key) => this.readStoredGlobalKey(key),
-        writeStored: (patch) => this.writeOwnStore(patch),
-      }),
     }
   }
 

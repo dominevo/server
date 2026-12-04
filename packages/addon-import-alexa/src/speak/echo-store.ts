@@ -4,8 +4,6 @@
  * the controller reads them on every use and writes only the row it changes.
  */
 import {
-  type IScopedLogger,
-  type LegacyTargets,
   NotificationTargetStore,
   type NotificationTargetInstancesSpec,
   type NotificationTargetStoreOptions,
@@ -13,10 +11,7 @@ import {
   type RecordsAccess,
   type Target,
 } from '@dominevo/types'
-import { type AlexaEchoTarget, alexaEchoTargetSchema, readEchoTargets } from '../config.js'
-import type { EchoRecordPorts, EchoSettingPorts } from '../migrations/echo-targets-to-records.js'
-import type { EchoDndRecordPorts } from '../migrations/strip-echo-target-respect-dnd.js'
-import type { PositionalRecordsDoor } from '../migrations/records-door.js'
+import { type AlexaEchoTarget } from '../config.js'
 import { alexaTargetKind, type SpeakBrokerView, validateEchoTarget } from './provider.js'
 import { ALEXA_SPEAK_ADDON_ID } from './constants.js'
 
@@ -37,33 +32,6 @@ export function echoTargetStoreOver(
   )
 }
 
-/** The `echoTargets` setting as the legacy source: a row the migration left there is still served. */
-export function legacyEchoTargetsOver(
-  setting: Pick<EchoSettingPorts, 'readRows' | 'writeRows'>,
-): LegacyTargets {
-  return {
-    list: async () =>
-      readEchoTargets({ echoTargets: await setting.readRows() }).map((row) => ({
-        id: row.id,
-        name: row.name,
-        kind: alexaTargetKind().kind,
-        enabled: row.enabled,
-        config: {
-          ...(row.brokerId.length > 0 ? { brokerId: row.brokerId } : {}),
-          echoId: row.echoId,
-        },
-      })),
-    delete: async (id) => {
-      const rows = await setting.readRows()
-      const rest = rows.filter((row) => {
-        const parsed = alexaEchoTargetSchema.safeParse(row)
-        return !(parsed.success && parsed.data.id === id)
-      })
-      if (rest.length !== rows.length) await setting.writeRows(rest)
-    },
-  }
-}
-
 /** The row a stored target is for the settings page: the account link is '' until one is chosen. */
 export function echoRowOf(target: Target): AlexaEchoTarget {
   return {
@@ -72,44 +40,6 @@ export function echoRowOf(target: Target): AlexaEchoTarget {
     enabled: target.enabled,
     brokerId: typeof target.config['brokerId'] === 'string' ? target.config['brokerId'] : '',
     echoId: typeof target.config['echoId'] === 'string' ? target.config['echoId'] : '',
-  }
-}
-
-/** More Echo targets than any account holds: the migrations read them in one page. */
-const ECHO_RECORDS_MAX = 1000
-
-/** The migrations' ports over the `notify-alexa-echo` record kind. */
-export function echoRecordPortsOver(
-  records: PositionalRecordsDoor,
-  logger: Pick<IScopedLogger, 'warn'>,
-): EchoRecordPorts & EchoDndRecordPorts {
-  const [kind] = Object.values(alexaNotifyRecordKinds)
-  if (kind === undefined)
-    throw new Error('import-alexa: the Echo target record kind is not declared')
-  const handle = records.kind(kind)
-  return {
-    readEchoRecord: async (id) => (await handle.getResolved(id))?.data ?? null,
-    writeEchoRecord: async (id, body) => {
-      await handle.put({ id, data: body })
-    },
-    dropEchoRecord: async (id) => {
-      await handle.delete(id)
-    },
-    listEchoRecords: async () => (await handle.query({ limit: ECHO_RECORDS_MAX })).records,
-    replaceEchoRecord: async (id, data) => {
-      await handle.put({ id, data: { ...data } })
-    },
-    echoDndStripped: (changed) => {
-      logger.warn(
-        'Echo targets lost their Do Not Disturb switch; the priority decides now (wasOff: a normal notification is now quiet in DND)',
-        { meta: { targets: changed } },
-      )
-    },
-    echoSkipped: (row) => {
-      logger.warn('Echo target left in the echoTargets setting; it keeps being served', {
-        meta: { targetId: row.id, reason: row.reason },
-      })
-    },
   }
 }
 

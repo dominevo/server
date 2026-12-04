@@ -7,21 +7,13 @@ import {
   type ProviderRegistration,
   REDACTED_SECRET,
   RecordIntegrationInstances,
-  RevConflictError,
-  defineAddonMigrations,
   integrationInstancesCapability,
   isSecretFieldView,
-  isSecretMarker,
   turnProviderCapability,
 } from '@dominevo/types'
 import { CloudflareTurnService } from './cloudflare-turn'
 import type { CloudflareTurnConfig, TestCredentialsResult } from './cloudflare-turn'
 import { cloudflareTurnActions, type CloudflareTurnActions } from './cloudflare-turn-actions'
-import {
-  ADDON_MIGRATIONS,
-  type CloudflareTurnCataloguePorts,
-  type CloudflareTurnRecordState,
-} from './migrations/index'
 import {
   CLOUDFLARE_TURN_DEFAULT_BODY,
   CLOUDFLARE_TURN_RECORD_ID,
@@ -101,8 +93,6 @@ export class CloudflareTurnAddon extends BaseAddon<CloudflareTurnAddonConfig> {
       },
       test: (input) => this.probe(input.id, input.values),
     })
-    // The addon moves the old settings first, then serves the account.
-    await this.runMigrations(defineAddonMigrations(ADDON_MIGRATIONS, this.migrationPorts()))
     await this.refreshAll()
     this.ctx.logger.info('Cloudflare TURN initialized')
     const providers: ProviderRegistration[] = [
@@ -244,48 +234,6 @@ export class CloudflareTurnAddon extends BaseAddon<CloudflareTurnAddonConfig> {
       success: false,
       status: unauthorised ? 'rejected' : 'inconclusive',
       error: scrub(result.hint ?? result.body, apiToken),
-    }
-  }
-
-  /** The ports of the connection migrations: the old settings in, the record out. */
-  private migrationPorts(): CloudflareTurnCataloguePorts {
-    const records = this.ctx.records
-    if (records === undefined) throw new Error('records are not available')
-    const handle = records.kind(cloudflareTurnAccountsKind)
-    return {
-      readStored: async (): Promise<Readonly<Record<string, unknown>>> => {
-        const stored = await this.resolveGlobalStore()
-        // A token that is still a marker was not resolved: abort before anything is written.
-        if (isSecretMarker(stored['apiToken'])) {
-          throw new Error('the old Cloudflare TURN API token could not be resolved')
-        }
-        return stored
-      },
-      readRawStored: async () => this.resolveGlobalStore(),
-      warn: (message: string) => {
-        this.ctx.logger.warn(message)
-      },
-      readRecord: async (): Promise<CloudflareTurnRecordState | null> => {
-        const row = await handle.getResolved(CLOUDFLARE_TURN_RECORD_ID)
-        if (row === null) return null
-        return {
-          keyId: row.data.keyId,
-          hasApiToken: (row.data.apiToken ?? '').length > 0,
-        }
-      },
-      putRecord: async (body: CloudflareTurnBody): Promise<'created' | 'exists'> => {
-        if ((await handle.get(CLOUDFLARE_TURN_RECORD_ID)) !== null) return 'exists'
-        try {
-          await handle.put({ id: CLOUDFLARE_TURN_RECORD_ID, data: body }, { ifRev: 0 })
-        } catch (err: unknown) {
-          if (err instanceof RevConflictError) return 'exists'
-          throw err
-        }
-        return 'created'
-      },
-      clearOldApiToken: async () => {
-        await this.clearSecrets(['apiToken'])
-      },
     }
   }
 

@@ -116,7 +116,6 @@ import {
   type PrebufferConfig,
   resolvePrebuffer,
 } from '../prebuffer.js'
-import { migrateRetiredPreRollOverride } from '../prebuffer-migration.js'
 import { HTTP_MJPEG_H264_OUTPUT_ARGS } from '../rtsp/ffmpeg-source-reader-args.js'
 import {
   JOIN_BURST_MAX_SPAN_LIMIT_MS,
@@ -221,17 +220,6 @@ export interface DeviceOverride {
    * when the per-node one is not.
    */
   joinBurstMaxSpanMs?: Record<string, number>
-  /**
-   * RETIRED (D381) — the per-camera-stream detection pre-roll (ms).
-   *
-   * Kept in the shape ONLY so a configuration written before that record can
-   * still be read and converted by `migrateRetiredPreRollOverride`. Nothing
-   * writes it, nothing reads it after boot, and it is dropped from the override
-   * the manager keeps. It is declared here rather than deleted because a key
-   * removed from a non-strict `z.object` is stripped in silence on the next
-   * save, which would delete an operator's configured history without a line.
-   */
-  preRollMs?: Record<string, number>
   /**
    * Per-device debug flag for streaming subsystem (broker + WebRTC
    * session + repacketizer). When true, verbose info-level logs about
@@ -6204,18 +6192,7 @@ export class StreamBrokerManager {
   loadPersistedDeviceOverrides(overrides: ReadonlyMap<number, DeviceOverride>): void {
     this.deviceOverrides.clear()
     for (const [deviceId, persisted] of overrides) {
-      // The retired per-stream pre-roll becomes the prebuffer it now means
-      // (D381). Explicit, never a silent strip: the key would otherwise vanish
-      // on the next save through a non-strict `z.object`, taking an operator's
-      // configured history with it.
-      const { override, migrated, superseded } = migrateRetiredPreRollOverride(persisted)
-      if (migrated.length > 0 || superseded.length > 0) {
-        this.logger.info('retired per-stream pre-roll folded into the prebuffer', {
-          tags: { deviceId },
-          meta: { migrated, superseded },
-        })
-      }
-      this.deviceOverrides.set(deviceId, override)
+      this.deviceOverrides.set(deviceId, persisted)
     }
 
     // Queue any persisted derived streams for boot-time hydration.

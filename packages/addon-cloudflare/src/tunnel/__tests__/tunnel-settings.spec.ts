@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { CLOUDFLARE_TUNNEL_DEFAULT_BODY } from '../tunnel-record-kinds.js'
 import {
   DEFAULT_NODE_ORIGIN,
-  legacySettingsOf,
+  defaultSettingsOf,
   nodeOriginOf,
   settingsOf,
 } from '../tunnel-settings.js'
@@ -48,7 +48,7 @@ describe('nodeOriginOf', () => {
   })
 })
 
-describe('settingsOf / legacySettingsOf', () => {
+describe('settingsOf / defaultSettingsOf', () => {
   it('joins the record body and the origin', () => {
     const settings = settingsOf(
       {
@@ -66,21 +66,8 @@ describe('settingsOf / legacySettingsOf', () => {
     })
   })
 
-  it('serves the old keys while no record exists', () => {
-    const settings = legacySettingsOf(
-      {
-        mode: 'custom',
-        customHostname: 'cam.example.com',
-        customTunnelToken: 'jwt',
-        'localPort@hub': 9000,
-      },
-      'hub',
-    )
-    expect(settings).toMatchObject({
-      mode: 'custom',
-      customHostname: 'cam.example.com',
-      customTunnelToken: 'jwt',
-      localPort: 9000,
-    })
+  it('serves the defaults with the node origin while no record exists', () => {
+    const settings = defaultSettingsOf({ ...DEFAULT_NODE_ORIGIN, localPort: 9000 })
+    expect(settings).toMatchObject({ mode: 'quick', localPort: 9000 })
   })
 })

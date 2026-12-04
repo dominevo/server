@@ -9,7 +9,7 @@ export const GoogleBrokerEntrySchema = z.object({
   clientSecret: z.string().default('').meta({ secret: true }),
   /**
    * @deprecated Per-broker filter; the calendars an account imports are `calendars` records
-   * (Connectivity → Calendars). Kept for migrate only.
+   * (Connectivity → Calendars). Kept so a stored value still parses.
    */
   calendarFilter: z.string().default(''),
   /** Default From for Gmail send — usually the connected account email. */

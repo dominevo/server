@@ -2,14 +2,11 @@
  * What the tunnel runs on: the record's body plus where it forwards to, which is a fact of the
  * node (D986). Pure functions, so the reading rules are one place and are specced.
  *
- * The origin keys live in `addon-settings` rows `<key>@<nodeId>`. A node row wins; while none
- * exists (the migration has not copied them yet) the bare row of the old layout is read, so a
- * tunnel never loses its origin because a migration was tolerated.
+ * The origin keys live in `addon-settings` rows `<key>@<nodeId>`; a node row wins over the bare row.
  */
 import { normalizeNodeId } from '@dominevo/types'
 import type { CloudflareTunnelConfig } from './cloudflare-tunnel'
-import { bodyFrom } from './migrations/connection-to-records'
-import type { CloudflareTunnelBody } from './tunnel-record-kinds'
+import { CLOUDFLARE_TUNNEL_DEFAULT_BODY, type CloudflareTunnelBody } from './tunnel-record-kinds'
 
 /** The port the Vite admin-ui dev server used; a tunnel pinned there answered "tunnel error". */
 export const STALE_DEV_PORT = 3001
@@ -71,10 +68,7 @@ export function settingsOf(body: CloudflareTunnelBody, origin: NodeOrigin): Clou
   }
 }
 
-/** The settings of the old layout, while no record exists (a tolerated migration). */
-export function legacySettingsOf(
-  store: Readonly<Record<string, unknown>>,
-  node: string,
-): CloudflareTunnelConfig {
-  return settingsOf(bodyFrom(store), nodeOriginOf(store, node))
+/** The settings while no record exists yet (a fresh install): the defaults plus the node's origin. */
+export function defaultSettingsOf(origin: NodeOrigin): CloudflareTunnelConfig {
+  return settingsOf({ ...CLOUDFLARE_TUNNEL_DEFAULT_BODY, name: 'Cloudflare tunnel' }, origin)
 }

@@ -1,12 +1,8 @@
-import { type CalendarRecordPorts, type IScopedLogger, makeInMemoryRecords } from '@dominevo/types'
-import { moveCalendarIdsToRecords } from '@dominevo/types/node'
+import { type IScopedLogger, makeInMemoryRecords } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { z } from 'zod'
 import { googleBrokersEntryKind, googleCalendarsEntryKind } from '../broker-record-kinds.js'
-import { parseStampedCalendarId } from '../google-broker-registry.js'
 import { buildGoogleCalendarInstances, selectedStampedIds } from '../google-calendar-instances.js'
 import { createGoogleCalendarSource } from '../google-calendar-source.js'
-import { calendarRecordPortsOver } from '../migrations/ports.js'
 
 const silent: IScopedLogger = {
   debug: () => undefined,
@@ -103,56 +99,6 @@ describe('Google calendars as integration instances', () => {
     expect([...(selection.get('google_002') ?? [])]).toEqual([['google_002:home@g', 'cal_b']])
   })
 
-  it('after the move the calendar source answers the SAME stamped ids as before', async () => {
-    const { world, instances } = await setup()
-    const raw = world.records.kind({
-      name: googleBrokersEntryKind.name,
-      declaration: googleBrokersEntryKind.declaration,
-      schema: z.record(z.string(), z.unknown()),
-    })
-    await raw.put({
-      id: 'google_001',
-      data: { name: 'A', clientId: 'c', clientSecret: 's', calendarIds: ['google_001:work@g'] },
-    })
-    const ports: CalendarRecordPorts = calendarRecordPortsOver({
-      brokers: raw,
-      calendars: world.records.kind(googleCalendarsEntryKind),
-      warn: () => undefined,
-    })
-    await moveCalendarIdsToRecords(ports, {
-      calendarIdOf: (accountId, entry) => {
-        const parsed = parseStampedCalendarId(entry)
-        return parsed?.brokerId === accountId ? parsed.googleCalendarId : null
-      },
-    })
-    const selection = selectedStampedIds(await instances.listResolved())
-    const source = createGoogleCalendarSource({
-      logger: silent,
-      accounts: () => [
-        {
-          brokerId: 'google_001',
-          connected: true,
-          api: {
-            listCalendars: async () => [
-              { id: 'work@g', summary: 'Work' },
-              { id: 'not-imported@g', summary: 'Nope' },
-            ],
-            listEvents: async () => [],
-          },
-        },
-      ],
-      selectedCalendarIds: (brokerId) => selection.get(brokerId) ?? new Map(),
-    })
-    expect(await source.listCalendars()).toEqual([
-      {
-        id: 'google_001:work@g',
-        instanceId: expect.any(String),
-        name: 'Work',
-        source: 'addon',
-        enabled: true,
-      },
-    ])
-  })
   it('a switched-off calendar leaves the source answer and its events, and returns when switched on', async () => {
     const { instances } = await setup()
     await instances.createInstance({

@@ -180,21 +180,6 @@ import { SceneStore } from './scene/scene-store.js'
  */
 const ENCODER_INFO_TTL_MS = 60_000
 
-/**
- * Rows of the vector index one orphan pass may examine.
- *
- * Bounded so a retention tick cannot turn into a full-index scan; the rest is
- * left for the next tick, resumed from a cursor. Orphans are not urgent, they
- * are dead weight the search has to skip.
- *
- * **This number is now real.** It used to be handed to a KNN as `topK`, where
- * sqlite-vec silently clamped it to 4,096 — so the audit saw 18.5% of a 22,128-
- * row index and reported `examined: 4096` as if it had walked the whole thing.
- * The pass enumerates through `vectorStore.scan` instead, which has no `k`
- * ceiling because it computes no distance. See `embedding-orphan-scan.ts`.
- */
-/** Staged tracks per camera the retrain backfill reads: far above any staging budget. */
-const RETRAIN_BACKFILL_STAGING_LIMIT = 5_000
 const EMBEDDING_ORPHAN_SCAN_LIMIT = 20_000
 
 /**
@@ -731,7 +716,6 @@ import {
   type FaceSettings,
   FaceSettingsSchema,
   resolveFaceSettings,
-  STORED_MIN_FACE_CONFIDENCE_KEY,
   SUGGESTION_BAND_FACTOR,
 } from './face-settings.js'
 import { FrameState } from './frame/frame-state.js'
@@ -808,19 +792,8 @@ const DEFAULT_ASSIST_MIN_SCORE = 0.3
  */
 const RETRAIN_EXPORT_MAX = 20_000
 
-import { AnalyticsLtsSeriesSchema, defineAddonMigrations } from '@dominevo/types'
+import { AnalyticsLtsSeriesSchema } from '@dominevo/types'
 import { frameworkCatalogUnavailable } from '@dominevo/types/node'
-import { ncRecordKinds } from '../notification-center/record-kinds.js'
-import {
-  ADDON_MIGRATIONS,
-  type NcMigrationActionsPort,
-  type PipelineAnalyticsMigrationPorts,
-  RETRAIN_VERDICT_FRAMES_MIGRATION_ID,
-} from '../migrations/index.js'
-import { NcDetectionVerdictLedger } from '../notification-center/detection-verdict-ledger.js'
-import { copyVerdictFrame } from './boot/verdict-frame-copy.js'
-import { readRawKeys } from '../migrations/split-enabled-key.js'
-import { boundStagedTracks, runBackfillDetached } from '../migrations/retrain-verdict-frames.js'
 import { BUILTIN_CLIP_MODELS } from '../shared/clip/clip-model-registry.js'
 import { encodeClipQuery, pinClipRebuild, resolveClipSearchPlan } from './clip-space-plan.js'
 import {
@@ -1032,11 +1005,7 @@ import {
 } from './retention/orphan-audit-settings.js'
 import { buildOrphanReclaimer, settingsRowDeleterOf } from './retention/orphan-reclaimers.js'
 import { RetentionSweepRunner } from './retention/retention-sweep-runner.js'
-import {
-  announceRetiredFaceConfidenceBar,
-  announceRetiredSuggestionThreshold,
-  RetiredSettingsPurge,
-} from './retention/retired-settings-purge.js'
+import { RetiredSettingsPurge } from './retention/retired-settings-purge.js'
 import { TrackPruneRunner } from './retention/track-prune-runner.js'
 import { BindingCache } from './runtime/binding-cache.js'
 import {
@@ -3388,11 +3357,6 @@ export default class PipelineAnalyticsAddon
     // Declare typed collections up-front so the first insert doesn't race
     // with a CREATE TABLE. Idempotent.
     await step('declareCollections', () => this.declareCollections(api))
-    // The stored notification templates reach their new shape BEFORE the centre
-    // loads them (buildNotificationCenter below). Hub only, like the declaration.
-    if (this.localOwnNodeId() === 'hub') {
-      await step('migrations', () => this.runTemplateMigrations())
-    }
     // The alarm panel: a fixed integration and one device, both get-or-create.
     // ARMED, never awaited — see `armAlarmPanelDeclaration`. Best-effort was
     // always the intent; awaiting it made "best-effort" cost 61 s of the
@@ -3595,7 +3559,6 @@ export default class PipelineAnalyticsAddon
     await step('buildNotificationCenter', () => this.buildNotificationCenter(api, logger, stores))
     // The verdict-marked tracks that hold no frame get one. OFF the boot path:
     // it reads the corpus and copies frame files, work with no bound of its own.
-    if (this.localOwnNodeId() === 'hub') void this.backfillRetrainFramesAfterBoot()
 
     // Event-media data-plane: serve thumbnail JPEGs through the hub's port.
     await step('serveEventMediaDataPlane', () => this.serveEventMediaDataPlane())
@@ -3972,127 +3935,6 @@ export default class PipelineAnalyticsAddon
       },
     })
     return this.collectionsBootInstance
-  }
-
-  /**
-   * The addon's migration catalogue (D987), bound to the notification kinds.
-   *
-   * Two phases of ONE catalogue, because the engine replaces an owner's
-   * catalogue on every declare: the settings-backed migrations run before the
-   * stores exist; the retrain backfill needs the corpus and the alias store, so
-   * it runs once `buildStores` has built them.
-   */
-  private async runTemplateMigrations(): Promise<void> {
-    await this.runMigrations(defineAddonMigrations(ADDON_MIGRATIONS, this.migrationPorts()), {
-      only: ADDON_MIGRATIONS.map((m) => m.meta.id).filter(
-        (id) => id !== RETRAIN_VERDICT_FRAMES_MIGRATION_ID,
-      ),
-    })
-  }
-
-  /**
-   * The retrain backfill: verdict-marked tracks without a frame get one (D987).
-   * Detached from boot and never throws — a port that cannot be built or a
-   * migration that fails is one warn, and the next boot tries again (it is
-   * idempotent). When it re-keyed verdict rows the centre's RAM mirror is
-   * reseeded, so the retrain view sees them without a respawn.
-   */
-  private async backfillRetrainFramesAfterBoot(): Promise<void> {
-    await runBackfillDetached(async () => {
-      await this.runMigrations(defineAddonMigrations(ADDON_MIGRATIONS, this.migrationPorts()), {
-        only: [RETRAIN_VERDICT_FRAMES_MIGRATION_ID],
-      })
-      await this.notificationCenter?.reloadVerdicts()
-    }, this.ctx.logger)
-  }
-
-  /** The Actions cap as the rule-actions migration uses it (planning#473). */
-  private migrationActions(): NcMigrationActionsPort {
-    const api = this.ctx.api
-    return {
-      list: async () =>
-        (await api.actions.list.query({})).map((entry) => ({
-          id: entry.id,
-          name: entry.name,
-          steps: entry.steps ?? [],
-          minDelaySec: entry.minDelaySec,
-        })),
-      create: async (action) => (await api.actions.create.mutate({ action })).action.id,
-    }
-  }
-
-  private migrationPorts(): PipelineAnalyticsMigrationPorts {
-    const records = this.requireRecords()
-    const settings = this.ctx.settings
-    if (settings === undefined) throw new Error('the per-device settings store is unavailable')
-    const verdicts = new NcDetectionVerdictLedger({
-      records,
-      logger: this.ctx.logger.child('detection-verdicts'),
-    })
-    return {
-      rules: records.kind(ncRecordKinds['rules']),
-      timelapseRules: records.kind(ncRecordKinds['timelapse-rules']),
-      tagRuleKinds: {
-        rules: records.kind(ncRecordKinds['rules']),
-        summaryRules: records.kind(ncRecordKinds['summary-rules']),
-        timelapseRules: records.kind(ncRecordKinds['timelapse-rules']),
-        calendarEventsRules: records.kind(ncRecordKinds['calendar-events-rules']),
-      },
-      texts: records.kind(ncRecordKinds.texts),
-      legacySequences: records.kind(ncRecordKinds.sequences),
-      actions: this.migrationActions(),
-      readStored: (keys) => readRawKeys((key) => this.readStoredGlobalKey(key), keys),
-      announceRetired: (key, was) => this.announceRetiredFaceKey(key, was),
-      listDeviceIds: () => settings.listDeviceStoreIds(),
-      readDeviceField: async (deviceIds, field) => {
-        const found = new Map<number, unknown>()
-        for (const [deviceId, blob] of await settings.readDeviceStoreBatch(deviceIds)) {
-          if (field in blob) found.set(deviceId, blob[field])
-        }
-        return found
-      },
-      // Read only by the retrain backfill, which runs after the stores exist.
-      verdicts,
-      resolveTrackAlias: (trackId) =>
-        this.trackAliasStore?.resolve(trackId) ?? Promise.resolve(null),
-      listStagedTracks: async () =>
-        boundStagedTracks(
-          // One past the bound, so a truncation is seen rather than silent.
-          (await this.listRetrainStaging({ limit: RETRAIN_BACKFILL_STAGING_LIMIT + 1 })).map(
-            (t) => ({
-              deviceId: t.deviceId,
-              trackId: t.trackId,
-              frameCount: t.frameCount,
-            }),
-          ),
-          RETRAIN_BACKFILL_STAGING_LIMIT,
-          this.ctx.logger,
-        ),
-      copyBestFrame: (input) =>
-        copyVerdictFrame(
-          {
-            listRetrainFrames: (ask) => this.listRetrainFrames(ask),
-            selectRetrainFrames: (ask) => this.selectRetrainFrames(ask),
-          },
-          this.ctx.logger,
-          input,
-        ),
-      logger: this.ctx.logger,
-    }
-  }
-
-  /** The warn a retired cluster face key gets as the migration deletes it (D222, D662). */
-  private async announceRetiredFaceKey(key: string, was: unknown): Promise<void> {
-    if (key === STORED_MIN_FACE_CONFIDENCE_KEY) {
-      announceRetiredFaceConfidenceBar(this.ctx.logger, { scope: 'global', was })
-      return
-    }
-    const global = resolveFaceSettings(await this.resolveGlobalStore())
-    announceRetiredSuggestionThreshold(this.ctx.logger, {
-      scope: 'global',
-      was,
-      threshold: global.similarityThreshold,
-    })
   }
 
   /** `declare-collections.ts` — declareCollections. */

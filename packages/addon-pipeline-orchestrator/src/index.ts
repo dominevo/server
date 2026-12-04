@@ -109,7 +109,6 @@ import {
   nodeRemovalHookCapability,
   AUTO_SHARE_HEADROOM,
   BaseAddon,
-  defineAddonMigrations,
   cameraPipelineConfigCapability,
   modelScopedStepSettingKeys,
   CLUSTER_MODEL_SCOPED_STEPS,
@@ -138,14 +137,11 @@ import {
   isWrapperBinding,
 } from '@dominevo/types'
 import { z } from 'zod'
-import { readRawKeys } from './migrations/drop-keys.js'
 import {
-  ADDON_MIGRATIONS,
   AGENT_SETTINGS_FIELD,
   CAMERA_SETTINGS_FIELD,
   NODE_BINDINGS_FIELD,
-  PIPELINE_ORCHESTRATOR_ID,
-} from './migrations/index.js'
+} from './orchestrator-row-maps.js'
 import { AgentLoadService } from './agent-load-service.js'
 import type { NodeBenchmarkService } from './node-benchmark/node-benchmark-service.js'
 import { NodeBenchmarkStore } from './node-benchmark/node-benchmark-store.js'
@@ -738,29 +734,10 @@ export default class PipelineOrchestratorAddon
   }
 
   /**
-   * The orchestrator's D987 catalogue: the retired bindings flag is deleted, and the three id-keyed
-   * maps become one row per node / per camera (D986 §2). The readers read the rows, so a failure
-   * here blocks the addon (`block-owner`) instead of letting it serve an empty store.
+   * The three id-keyed maps are rows (D986 §2). Their names stay declared: the node rows
+   * `<field>@<node>` share them, and the stale-key audit must not offer those for removal.
    */
-  private async migrateSettings(): Promise<void> {
-    await this.runMigrations(
-      defineAddonMigrations(ADDON_MIGRATIONS, {
-        readStored: (keys) =>
-          readRawKeys((key) => this.readStoredGlobalKey(key), PIPELINE_ORCHESTRATOR_ID, keys),
-        readDeviceField: async (deviceIds, field) => {
-          const settings = this.ctx.settings
-          if (settings === undefined)
-            throw new Error('the per-device settings store is unavailable')
-          const found = new Map<number, unknown>()
-          for (const [deviceId, blob] of await settings.readDeviceStoreBatch(deviceIds)) {
-            if (field in blob) found.set(deviceId, blob[field])
-          }
-          return found
-        },
-      }),
-    )
-    // The three maps are deleted by the last migration above. Their names stay declared: the node
-    // rows `<field>@<node>` share them, and the stale-key audit must not offer those for removal.
+  private declareRowMapKeys(): void {
     this.state(NODE_BINDINGS_FIELD, NodeBindingsSchema, {})
     this.state(AGENT_SETTINGS_FIELD, AgentSettingsMapSchema, {})
     this.state(CAMERA_SETTINGS_FIELD, CameraSettingsMapSchema, {})
@@ -768,7 +745,7 @@ export default class PipelineOrchestratorAddon
 
   protected async onInitialize(): Promise<AddonInitResult<PipelineOrchestratorActions>> {
     this.initTimestamp = Date.now()
-    await this.migrateSettings()
+    this.declareRowMapKeys()
 
     // Record kinds (D881, phase 2 steps 12-15) — declared FIRST, before any
     // store or controller that depends on them.  hub-only: the addon's
@@ -3791,7 +3768,7 @@ export default class PipelineOrchestratorAddon
 
   /** The cluster form's stored values, written under their bare keys. */
   private clusterStore(): ScopedSettings<Record<string, unknown>> {
-    return this.clusterSettings(PIPELINE_ORCHESTRATOR_ID, CLUSTER_VALUES_SCHEMA)
+    return this.clusterSettings('pipeline-orchestrator', CLUSTER_VALUES_SCHEMA)
   }
 
   protected override async onScopedSettingsChanged(
@@ -3799,7 +3776,7 @@ export default class PipelineOrchestratorAddon
     cap: string,
     keys: readonly string[],
   ): Promise<void> {
-    if (scope !== 'cluster' || cap !== PIPELINE_ORCHESTRATOR_ID) return
+    if (scope !== 'cluster' || cap !== 'pipeline-orchestrator') return
     await this.afterClusterWrite(keys)
   }
 
