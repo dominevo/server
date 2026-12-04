@@ -338,6 +338,54 @@ describe('ZigbeeDevice one press, one event (planning#929)', () => {
   })
 })
 
+describe('ZigbeeDevice dedupe keys on the whole action (planning#929)', () => {
+  afterEach(() => vi.useRealTimers())
+
+  async function pushTwice(
+    first: Record<string, unknown>,
+    second: Record<string, unknown>,
+  ): Promise<number> {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const h = await setup(DeviceType.EventEmitter, '0x9', 'button', buttonExposes)
+    h.net.last.push('button', { action: 'snapshot' })
+    h.net.last.push('button', first)
+    vi.advanceTimersByTime(40)
+    h.net.last.push('button', second)
+    return presses(h).length
+  }
+
+  it('fires rotate_right twice when action_step_size differs', async () => {
+    expect(
+      await pushTwice(
+        { action: 'rotate_right', action_step_size: 10 },
+        { action: 'rotate_right', action_step_size: 12 },
+      ),
+    ).toBe(2)
+  })
+
+  it('never drops a continuous action, even identical', async () => {
+    expect(
+      await pushTwice({ action: 'brightness_step_up' }, { action: 'brightness_step_up' }),
+    ).toBe(2)
+  })
+
+  it('fires the same action from another endpoint', async () => {
+    expect(
+      await pushTwice(
+        { action: 'single', action_endpoint: 1 },
+        { action: 'single', action_endpoint: 2 },
+      ),
+    ).toBe(2)
+    expect(
+      await pushTwice({ action: 'single', endpoint: 1 }, { action: 'single', endpoint: 2 }),
+    ).toBe(2)
+  })
+
+  it('still drops an identical single', async () => {
+    expect(await pushTwice({ action: 'single' }, { action: 'single' })).toBe(1)
+  })
+})
+
 describe('ZigbeeDevice network-link', () => {
   const ROUTER = '0x00124b0000000001'
   const COORDINATOR = '0x00124b0000000000'

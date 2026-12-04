@@ -65,6 +65,26 @@ import type { Z2mDevice, Z2mScalar, Z2mState } from './z2m-protocol.js'
  */
 const ACTION_REPEAT_WINDOW_MS = 150
 
+/**
+ * A continuous action is a stream by design: a rotary dial or a dimmer emits rotate_*, *_step*, *_hold,
+ * *_repeat, *_move*, *_stop and *_release every 50-150 ms, and every message is a real step. Never deduped.
+ */
+function isContinuousAction(action: string): boolean {
+  return /^rotate_|_step|_hold$|_repeat$|_release$|_move|_stop$/.test(action)
+}
+
+/**
+ * The identity of one press: the action plus every `action_*` and endpoint field of the message, with keys
+ * sorted. A radio repeat is byte-identical; a different payload or endpoint is a different press.
+ */
+function actionKey(action: string, delta: Z2mState): string {
+  const extras = Object.keys(delta)
+    .filter((k) => k.startsWith('action_') || k.toLowerCase().includes('endpoint'))
+    .sort()
+    .map((k) => [k, delta[k]])
+  return JSON.stringify([action, extras])
+}
+
 const METER_QUANTITY = {
   power: 'power',
   energy: 'energy',
@@ -151,7 +171,7 @@ export class ZigbeeDevice extends BaseDevice<typeof zigbeeDeviceSchema> {
   private available: boolean | null = null
   private readonly registered = new Set<Z2mCap>()
   private eventSeq = 0
-  private lastAction: { readonly action: string; readonly at: number } | null = null
+  private lastAction: { readonly key: string; readonly at: number } | null = null
   private eventCount = 0
 
   constructor(ctx: DeviceContext) {
@@ -206,6 +226,7 @@ export class ZigbeeDevice extends BaseDevice<typeof zigbeeDeviceSchema> {
   /** The device is removed or unregistered: drop its subscriptions, its binding and what it held. */
   override async removeDevice(): Promise<void> {
     this.releaseSubscriptions()
+    this.lastAction = null
     z2mHub.unbindDevice(this.persisted.integrationId, this.persisted.equipment, this.id)
     this.lastState = {}
     this.entry = null
@@ -609,15 +630,21 @@ export class ZigbeeDevice extends BaseDevice<typeof zigbeeDeviceSchema> {
     const action = asString(delta[property])
     if (action === null || action === '') return
     const now = Date.now()
+    const key = actionKey(action, delta)
     const last = this.lastAction
-    if (last !== null && last.action === action && now - last.at < ACTION_REPEAT_WINDOW_MS) {
+    if (
+      !isContinuousAction(action) &&
+      last !== null &&
+      last.key === key &&
+      now - last.at < ACTION_REPEAT_WINDOW_MS
+    ) {
       this.ctx.logger.debug('zigbee2mqtt: repeated action dropped', {
         tags: { deviceId: this.id },
         meta: { action, gapMs: now - last.at },
       })
       return
     }
-    this.lastAction = { action, at: now }
+    this.lastAction = { key, at: now }
     const fire: EventFire = {
       deviceId: this.id,
       eventType: action,
