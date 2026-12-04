@@ -47,5 +47,6 @@
   "fault.LOWBAT": "Battery low",
   "fault.CONFIG_PENDING": "Configuration pending",
   "fault.DUTY_CYCLE": "Radio duty cycle exhausted",
-  "fault.deviceError": "Device error: {name}"
+  "fault.deviceError": "Device error: {name}",
+  "apps.homematicCcu": "Homematic CCU"
 }

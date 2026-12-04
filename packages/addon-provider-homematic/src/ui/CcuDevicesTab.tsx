@@ -33,6 +33,7 @@ import type { CcuTrpc } from './ccu-client.js'
 import { centralKey } from './central-key.js'
 import { DeleteDeviceDialog, type DeleteDraft } from './DeleteDeviceDialog.js'
 import { devicePath } from '@dominevo/types'
+import { deviceIssue } from './ccu-health.js'
 import { DEVICE_PARAM, resolveDeviceSelection } from './device-route.js'
 import { percentOrDash, textOrDash } from './format.js'
 import { deviceKeyEventState, EVENTS_LABEL, keyEventStatuses } from './key-event-programs.js'
@@ -40,16 +41,7 @@ import { type DeviceRenameDraft, RenameDeviceDialog } from './RenameDeviceDialog
 import { useCcuData } from './use-ccu-data.js'
 import { useCcuWrite } from './use-ccu-write.js'
 
-type DeviceIssue = 'unreach' | 'sabotage' | 'lowBattery' | 'configPending' | 'ok'
-
-/** The most urgent thing wrong with a device, for the filter chips. */
-export function deviceIssue(row: CcuDeviceRow): DeviceIssue {
-  if (row.unreach === true) return 'unreach'
-  if (row.sabotage === true) return 'sabotage'
-  if (row.lowBattery === true) return 'lowBattery'
-  if (row.configPending === true) return 'configPending'
-  return 'ok'
-}
+export { deviceIssue }
 
 const FILTER_CONFIG: DataTableFilterConfig<CcuDeviceRow> = {
   searchText: (row) => [row.name ?? '', row.address, row.type, ...row.rooms, ...row.functions],

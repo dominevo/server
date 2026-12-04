@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import {
   type AddonInitResult,
   addonPagesSourceCapability,
@@ -19,6 +20,7 @@ import {
   errMsg,
   type IAddonPageProvider,
   type IAddonWidgetsSourceProvider,
+  type IAppSourceProvider,
   type IConnectionProbe,
   type IDevice,
   type IDeviceAdoptionProvider,
@@ -27,7 +29,7 @@ import {
   type SavedDevice,
   type SystemEvent,
 } from '@dominevo/types'
-import { createHomematicAppSourceProvider } from './app-source.js'
+import { buildHomematicApps } from './app-source.js'
 import { buildButtonEventHandlers } from './ccu/ccu-button-events.js'
 import { buildCcuConfigHandlers } from './ccu/ccu-config-actions.js'
 import { buildCcuDeviceStateHandlers } from './ccu/ccu-device-state-actions.js'
@@ -71,6 +73,7 @@ import {
 import { cascadeRemoveDevicesForIntegration } from './homematic-integration-device-cascade.js'
 import { type OfflineTarget, setIntegrationDevicesOnline } from './homematic-integration-offline.js'
 import { HomematicReconciler, type IntegrationLifecycleKind } from './homematic-reconciler.js'
+import { readPluginVersion } from './rn-app/plugin-version.js'
 import { homematicWidgets } from './widget-catalog.js'
 
 /**
@@ -171,7 +174,7 @@ export class HomematicProviderAddon extends BaseDeviceProvider {
         },
         {
           capability: appSourceCapability,
-          provider: createHomematicAppSourceProvider(),
+          provider: this.buildAppsProvider(),
         },
         {
           capability: addonWidgetsSourceCapability,
@@ -216,6 +219,11 @@ export class HomematicProviderAddon extends BaseDeviceProvider {
   }
 
   /** The device page panel widget (`widget-catalog.ts`), mounted by `HmContainerDevice`. */
+  private buildAppsProvider(): IAppSourceProvider {
+    // `dist/` of the built addon sits one level under its package directory, like the plugin bundles.
+    return { listApps: async () => buildHomematicApps(readPluginVersion(join(__dirname, '..'))) }
+  }
+
   private buildWidgetsProvider(): IAddonWidgetsSourceProvider {
     return { listWidgets: async () => homematicWidgets }
   }

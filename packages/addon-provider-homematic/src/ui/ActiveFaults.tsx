@@ -18,16 +18,14 @@ import {
 } from '../ccu/ccu-schemas.js'
 import { useT } from '../i18n/index.js'
 import type { CcuTrpc } from './ccu-client.js'
+import { severityRank } from './ccu-health.js'
 import { deviceDetailPath } from './device-route.js'
 import { dateTimeOrDash } from './format.js'
 import { TableBlock } from './TableBlock.js'
 import { useCcuData } from './use-ccu-data.js'
 import { useCcuWrite } from './use-ccu-write.js'
 
-/** Errors above warnings: the table's default order. */
-export function severityRank(severity: CcuFaultRow['severity']): number {
-  return severity === 'error' ? 0 : 1
-}
+export { severityRank }
 
 /**
  * The faults Dominevo derives from the CCU, one row per device. A failed read
