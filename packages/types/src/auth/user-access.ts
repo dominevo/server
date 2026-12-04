@@ -24,6 +24,11 @@ export const GrantItemSchema = z.discriminatedUnion('kind', [
     deviceId: z.number().int().nonnegative(),
   }),
   z.object({ kind: z.literal('app'), addonId: z.string().min(1) }),
+  z.object({
+    kind: z.literal('feature'),
+    featureId: z.string().min(1),
+    effect: z.enum(['grant', 'revoke']),
+  }),
 ])
 export type GrantItem = z.infer<typeof GrantItemSchema>
 
@@ -48,22 +53,29 @@ export type GrantsScope = z.infer<typeof GrantsScopeSchema>
 export const NO_GRANTS_ACCESS: UserAccess = { kind: 'grants', items: [] }
 
 /** What a method is for a person. */
-export const METHOD_ROLES = ['public', 'admin', 'device', 'baseline', 'app'] as const
+export const METHOD_ROLES = ['public', 'admin', 'device', 'baseline', 'app', 'feature'] as const
 export type MethodRole = (typeof METHOD_ROLES)[number]
 
 /** The explicit label a cap author writes (method- or cap-level). `app` names the owning addon. */
-export type MethodRoleDecl = 'admin' | 'device' | 'baseline' | { readonly app: string }
+export type MethodRoleDecl =
+  | 'admin'
+  | 'device'
+  | 'baseline'
+  | { readonly app: string }
+  | { readonly feature: string }
 
 /** A resolved label: the role, and the addon an `app` role belongs to. */
 export interface ResolvedMethodRole {
   readonly role: MethodRole
   readonly appAddonId: string | null
+  /** The feature a `feature` role needs; absent for every other role. */
+  readonly featureId?: string
 }
 
 function resolveDecl(decl: MethodRoleDecl): ResolvedMethodRole {
-  return typeof decl === 'string'
-    ? { role: decl, appAddonId: null }
-    : { role: 'app', appAddonId: decl.app }
+  if (typeof decl === 'string') return { role: decl, appAddonId: null }
+  if ('feature' in decl) return { role: 'feature', appAddonId: null, featureId: decl.feature }
+  return { role: 'app', appAddonId: decl.app }
 }
 
 /** The inputs {@link resolveMethodRole} reads. */
@@ -154,6 +166,9 @@ export function grantsHoldRole(
       return false
     case 'app':
       return appAddonId !== null && grantsHoldApp(items, appAddonId)
+    case 'feature':
+      // Enforced through the effective-feature set (needs the catalog); fail closed here.
+      return false
   }
 }
 

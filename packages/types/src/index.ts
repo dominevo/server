@@ -626,6 +626,23 @@ export {
   UserAccessSchema,
 } from './auth/user-access.js'
 export {
+  appRootId,
+  type FeatureCatalog,
+  type FeatureCatalogEntry,
+  FeatureCatalogEntrySchema,
+  type FeatureDeclaration,
+  FeatureDeclarationSchema,
+  type FeatureOverrideEffect,
+  FeatureOverrideEffectSchema,
+  type FeatureRole,
+  FeatureRoleSchema,
+  holdsFeature,
+  type ResolveEffectiveFeaturesInput,
+  type RoleOverrides,
+  RoleOverridesSchema,
+  resolveEffectiveFeatures,
+} from './auth/features.js'
+export {
   type PreferenceNamespace,
   PreferenceNamespaceSchema,
   type PreferenceRow,
