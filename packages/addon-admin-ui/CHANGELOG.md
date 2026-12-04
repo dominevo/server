@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Integrations › Calendars can import a CSV or Excel (.xlsx) file as a calendar, with a preview of the rows and the lines that cannot be read, and a Re-import action on an imported calendar that replaces its events.
+
 ## [0.1.61] - 2026-12-04
 
 ### Changed

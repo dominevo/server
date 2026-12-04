@@ -7973,7 +7973,8 @@
       "allSwitchedOff": "Tutti i calendari sono disattivati. Attiva un calendario nell'elenco per vederne gli eventi.",
       "switchedOff": "Disattivato",
       "switchesUnavailable": "Impossibile caricare gli interruttori dei calendari, quindi sono nascosti. I calendari disattivati non sono elencati finche' non vengono caricati.",
-      "manageSources": "Gestisci le sorgenti"
+      "manageSources": "Gestisci le sorgenti",
+      "sourceImported": "File importato"
     },
     "terminal": {
       "executable": "Eseguibile",
@@ -14989,5 +14990,33 @@
       "granted": "Concesso",
       "revoked": "Revocato"
     }
+  },
+  "calendarImport": {
+    "xls": "I vecchi file .xls non sono supportati. Salva il foglio come .xlsx o .csv e sceglilo di nuovo.",
+    "unsupported": "Scegli un file .csv o .xlsx.",
+    "unreadable": "Impossibile leggere il file.",
+    "previewOrder": "Mostrato nell'ordine del file",
+    "colDate": "Data",
+    "colTime": "Ora",
+    "allDay": "Tutto il giorno",
+    "colTitle": "Titolo",
+    "colLine": "Riga",
+    "colReason": "Problema",
+    "titleCreate": "Importa un calendario da file",
+    "titleReimport": "Reimporta {{name}}",
+    "descCreate": "Scegli un file .csv o .xlsx con una colonna data e una colonna titolo. Viene letto nel browser; non viene inviato nulla finché non importi.",
+    "descReimport": "Gli eventi del file sostituiscono tutti gli eventi che questo calendario ha ora.",
+    "name": "Nome del calendario",
+    "chooseFile": "Scegli file",
+    "rowCount_one": "{{count}} evento pronto da importare",
+    "rowCount_other": "{{count}} eventi pronti da importare",
+    "overLimit": "Il file ha troppi eventi per un calendario. Dividilo e importa le parti come calendari separati.",
+    "errorCount_one": "{{count}} riga non può essere importata",
+    "errorCount_other": "{{count}} righe non possono essere importate",
+    "result": "{{imported}} eventi importati, {{rejected}} scartati.",
+    "import": "Importa",
+    "replace": "Sostituisci gli eventi",
+    "importFile": "Importa file",
+    "reimportLabel": "Reimporta {{name}} da file"
   }
 }
