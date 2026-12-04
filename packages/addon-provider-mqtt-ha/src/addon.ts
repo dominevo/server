@@ -47,6 +47,15 @@ type MqttHaProviderConfig = Record<string, never>
 const MQTT_BROKER_ADDON_ID = 'mqtt-broker'
 
 /**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = [
+  'provider-mqtt-ha/2026-11-05-integration-rows-to-record',
+  'provider-mqtt-ha/2026-11-07-mqtt-link-required',
+]
+
+/**
  * MQTT Home Assistant discovery IMPORT addon. Subscribes to
  * `homeassistant/<component>/[<node_id>/]<object_id>/config` on a broker from the
  * `mqtt-broker` cap and adopts one device per physical device (zigbee2mqtt included) via `device-adoption`.
@@ -73,6 +82,7 @@ export class MqttHaProviderAddon extends BaseDeviceProvider<MqttHaProviderConfig
   }
 
   protected override async onInitialize(): Promise<AddonInitResult> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     const regs = this.providerRegistrationsFromSuper(await super.onInitialize())
     const records = this.ctx.records
     if (records === undefined)

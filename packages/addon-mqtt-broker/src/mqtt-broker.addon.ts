@@ -31,7 +31,7 @@
  *
  * Lifecycle:
  *   - External broker entries are persisted in `this.activeExternalBrokers`.
- *   - The legacy single embedded broker is an onboard `brokers` record; `startEmbeddedBroker` / `stopEmbeddedBroker` act on that record.
+ *   - The embedded broker is an onboard `brokers` record; `startEmbeddedBroker` / `stopEmbeddedBroker` act on that record.
  *   - `addBroker` / `removeBroker` mutate the records and the runtime state.
  *   - The instance test (`integration-instances.testInstance`) does a one-shot `mqtt.connect`
  *     race against a 3s timeout.
@@ -143,6 +143,19 @@ interface EmbeddedRuntime {
   credentialsSnapshot: ReadonlyMap<string, string>
 }
 
+/**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = [
+  'mqtt-broker/2026-11-03-brokers-settings-to-records',
+  'mqtt-broker/2026-11-03-drop-brokers-key',
+  'mqtt-broker/2026-11-05-drop-embedded-keys',
+  'mqtt-broker/2026-11-05-embedded-broker-to-onboard-record',
+  'mqtt-broker/2026-11-08-clients-acl-settings-to-records',
+  'mqtt-broker/2026-11-08-drop-clients-acl-keys',
+]
+
 export class MqttBrokerAddon extends BaseAddon<Record<string, never>> {
   /** Per-record onboard `aedes` runtimes, keyed by `ExternalBrokerEntry.id`. */
   private onboardRuntimes = new Map<string, EmbeddedRuntime>()
@@ -214,6 +227,7 @@ export class MqttBrokerAddon extends BaseAddon<Record<string, never>> {
   }
 
   protected async onInitialize(): Promise<ProviderRegistration[]> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     const records = this.ctx.records
     if (records === undefined) {
       throw new Error('mqtt-broker: ctx.records is required (hub-only addon)')

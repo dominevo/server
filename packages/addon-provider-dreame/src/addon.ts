@@ -38,6 +38,14 @@ import { serveMapImage, setMapBaseUrl } from './dreame-map-store.js'
 import { dreameSession } from './dreame-session.js'
 
 /**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = [
+  'provider-dreame/2026-11-05-integration-rows-to-record',
+]
+
+/**
  * Dreame device-provider addon — `mode: account` (multi-account, broker-less).
  *
  * Wraps the `@apocaliss92/nodedreame` Dreamehome cloud client. Each Dreame
@@ -77,6 +85,7 @@ export class DreameProviderAddon extends BaseDeviceProvider {
   }
 
   protected override async onInitialize(): Promise<AddonInitResult> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     const regs = this.providerRegistrationsFromSuper(await super.onInitialize())
     const records = this.ctx.records
     if (records === undefined)

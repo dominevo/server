@@ -357,6 +357,18 @@ interface InferenceDeviceProbe {
 /** The cluster form is read and written key by key; the declared schema refuses any other key. */
 const CLUSTER_VALUES_SCHEMA = z.record(z.string(), z.unknown())
 
+/**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = [
+  'pipeline-orchestrator/2026-11-03-agent-settings-to-node-rows',
+  'pipeline-orchestrator/2026-11-03-camera-settings-to-device-rows',
+  'pipeline-orchestrator/2026-11-03-drop-bindings-migration-flag',
+  'pipeline-orchestrator/2026-11-03-node-bindings-to-node-rows',
+  'pipeline-orchestrator/2026-11-11-drop-moved-maps',
+]
+
 export default class PipelineOrchestratorAddon
   extends BaseAddon
   implements IPipelineOrchestratorLocalProvider
@@ -744,6 +756,7 @@ export default class PipelineOrchestratorAddon
   }
 
   protected async onInitialize(): Promise<AddonInitResult<PipelineOrchestratorActions>> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     this.initTimestamp = Date.now()
     this.declareRowMapKeys()
 

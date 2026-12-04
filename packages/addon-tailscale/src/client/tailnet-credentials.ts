@@ -1,8 +1,8 @@
 /**
  * Which pre-auth key and hostname the client joins with. The tailnet instance is the source; the
- * node settings (`authKey`, `hostname`) answer only while no instance exists, i.e. before the
- * `authkey-to-instance` migration has run on this hub. Once a record exists the node settings are
- * never consulted again, so a stale leftover cannot out-vote what the operator saved.
+ * node settings (`authKey`, `hostname`) answer only while no instance exists. Once a record
+ * exists the node settings are never consulted again, so a stale leftover cannot out-vote what
+ * the operator saved.
  */
 import type { ResolvedInstance } from '@dominevo/types'
 import type { TailnetBody } from './tailnet-record-kinds.js'

@@ -262,6 +262,20 @@ interface ExportedDevice {
   readonly cameraFunctions: readonly CameraFunction[] | null
 }
 
+/**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = [
+  'homeassistant-export/2026-11-02-drop-public-base-url',
+  'homeassistant-export/2026-11-03-drop-per-broker-flags',
+  'homeassistant-export/2026-11-03-per-broker-flags-to-integration',
+  'homeassistant-export/2026-11-04-drop-links-and-cache',
+  'homeassistant-export/2026-11-04-drop-moved-links',
+  'homeassistant-export/2026-11-04-links-to-record',
+  'homeassistant-export/2026-11-04-targets-from-links',
+]
+
 export class HaExportAddon extends BaseAddon<Record<string, never>> {
   private links = new Map<string, BrokerLink>()
   private instances: RecordIntegrationInstances<HaExportTargetBody> | null = null
@@ -398,6 +412,7 @@ export class HaExportAddon extends BaseAddon<Record<string, never>> {
   }
 
   protected async onInitialize(): Promise<ProviderRegistration[]> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     const records = this.ctx.records
     if (records === undefined) throw new Error('ha-export: records are not available')
     await records.declare({ 'ha-export-targets': haExportTargetsKind })

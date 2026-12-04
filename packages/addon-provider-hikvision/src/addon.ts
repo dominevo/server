@@ -197,6 +197,15 @@ function isMeaningfulIdentifier(s: string): boolean {
   return distinct.size >= 1
 }
 
+/**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = [
+  'provider-hikvision/2026-11-04-claim-devices-to-default-integration',
+  'provider-hikvision/2026-11-04-integration-rows-to-record',
+]
+
 export class HikvisionProviderAddon extends BaseDeviceProvider {
   protected readonly addonId = HIKVISION_ADDON_ID
   protected readonly providerName = 'Hikvision'
@@ -265,6 +274,7 @@ export class HikvisionProviderAddon extends BaseDeviceProvider {
   }
 
   protected override async onInitialize(): Promise<AddonInitResult> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     const regs = this.providerRegistrationsFromSuper(await super.onInitialize())
     const records = this.ctx.records
     if (records === undefined)

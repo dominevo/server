@@ -258,18 +258,12 @@ treated as absent: a call through that provider returns `unavailable` naming the
 without a new key keeps the stored one), and TOTP `verify`/`confirm` throw, so no code is
 accepted. `backup_encryption_keys` holds public keys only (D800) and stays as it is.
 
-A row written before D878 keeps working inline until the operator runs the migration:
-
-```bash
-npx tsx scripts/hub/migrate-raw-secrets.ts --server <host>           # dry run
-npx tsx scripts/hub/migrate-raw-secrets.ts --server <host> --apply
-```
-
-It calls `userManagement.migrateRawSecrets`,
-`coreBlocks.migrateRawSecrets` and the waste-collections `migrateSources` action (D880, below);
-each owner puts the value, reads it back, and only then rewrites the row. Counts only,
-idempotent, exit 1 unless every row is a marker and every marker resolves. There is no
-boot-time move.
+A row written before D878 keeps working inline until the operator moves it. The offline script that
+did so was removed (planning#916); the move is the owners' own methods,
+`userManagement.migrateRawSecrets`, `coreBlocks.migrateRawSecrets` and the waste-collections
+`migrateSources` action (D880, below), called through `scripts/hub/hub.mjs` with `apply: false`
+first. Each owner puts the value, reads it back, and only then rewrites the row; counts only,
+idempotent. There is no boot-time move. `scripts/hub/scan-raw-secrets.ts` finds what is still raw.
 `scripts/check-keychain-backed-rows.ts` keeps the writers to the owner files.
 
 ## Block passwords and waste credentials (D880)
@@ -296,7 +290,6 @@ their owner's schema, with ONE copy each:
 
 ```bash
 npx tsx scripts/hub/scan-raw-secrets.ts --server <host>              # exit 1 if anything is raw
-npx tsx scripts/hub/migrate-raw-secrets.ts --server <host> --apply   # blocks + waste included
 ```
 
 ## The save path

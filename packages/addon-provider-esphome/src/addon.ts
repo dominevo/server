@@ -59,6 +59,14 @@ export { espServiceActions as customActions } from './custom-actions.js'
 const DEFAULTS: EspAddonConfig = {}
 
 /**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = [
+  'provider-esphome/2026-11-05-integration-rows-to-record',
+]
+
+/**
  * ESPHome device-provider addon. An integration holds a list of boards and the
  * registry keeps one live native-API session per board; `device-adoption` turns
  * each connected board into its own container with one child per entity, and the
@@ -81,6 +89,7 @@ export class ESPHomeProviderAddon extends BaseDeviceProvider<EspAddonConfig> {
   }
 
   protected override async onInitialize(): Promise<AddonInitResult<typeof espServiceActions>> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     const regs = this.providerRegistrationsFromSuper(await super.onInitialize())
 
     const records = this.ctx.records

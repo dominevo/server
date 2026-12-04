@@ -310,6 +310,17 @@ async function enrichHostIdentifiersFromLiveApi(
   }
 }
 
+/**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = [
+  'provider-reolink/2026-11-02-drop-webhook-intake-settings',
+  'provider-reolink/2026-11-02-email-push-to-mailbox',
+  'provider-reolink/2026-11-04-claim-devices-to-default-integration',
+  'provider-reolink/2026-11-05-integration-rows-to-record',
+]
+
 export class ReolinkProviderAddon extends BaseDeviceProvider {
   /** The email-push SMTP password is hidden state — kept in the keychain (D787). */
   protected override readonly secretStatePaths = ['emailPushAuthPassword', 'mailboxPendingPassword']
@@ -786,6 +797,7 @@ export class ReolinkProviderAddon extends BaseDeviceProvider {
   // the addon-level clip refresh default.
 
   protected override async onInitialize(): Promise<AddonInitResult> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     const regs = this.providerRegistrationsFromSuper(await super.onInitialize())
 
     // Declare this addon's log channels to the cluster. Importing

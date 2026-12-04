@@ -1469,6 +1469,20 @@ interface TrackLeafStoreSet {
   readonly mediaLeg: SparingMediaLeaf
 }
 
+/**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = [
+  'pipeline-analytics/2026-11-01-template-camera-to-device',
+  'pipeline-analytics/2026-11-05-split-enabled-key',
+  'pipeline-analytics/2026-11-07-retire-face-keys',
+  'pipeline-analytics/2026-11-07-retrain-verdict-frames',
+  'pipeline-analytics/2026-11-07-system-event-delivery-modes',
+  'pipeline-analytics/2026-11-09-rule-actions-to-actions',
+  'pipeline-analytics/2026-11-23-rule-tag-ids',
+]
+
 export default class PipelineAnalyticsAddon
   extends BaseAddon
   implements IPipelineAnalyticsProvider
@@ -3309,6 +3323,7 @@ export default class PipelineAnalyticsAddon
   }
 
   protected async onInitialize(): Promise<AddonInitResult<NcActions>> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     // Armed FIRST, above every gate: this addon's own boot has gone silent for
     // 5m13s on a live hub, and an inert (non-post-processing) node that freezes
     // is still a finding. Follows `detection-pipeline` and `recorder` exactly.

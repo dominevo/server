@@ -104,6 +104,15 @@ function initialAccountBody(name: string): TrainingAccountBody {
   }
 }
 
+/**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = [
+  'training-modal/2026-11-04-drop-moved-settings',
+  'training-modal/2026-11-04-entries-to-records',
+]
+
 export class TrainingModalAddon extends BaseAddon<TrainingModalConfig> {
   private ledgerState: DurableState<Record<string, ModalJobRecord>> | null = null
   private readonly gateways = new Map<string, { key: string; gateway: ModalSdkGateway }>()
@@ -133,6 +142,7 @@ export class TrainingModalAddon extends BaseAddon<TrainingModalConfig> {
   }
 
   protected async onInitialize(): Promise<AddonInitResult> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     const records = this.ctx.records
     if (records === undefined) {
       throw new Error('training-modal: ctx.records is required (hub-only addon)')

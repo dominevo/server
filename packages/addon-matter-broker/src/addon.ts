@@ -67,6 +67,15 @@ import type { MatterBrokerEntry } from './config.js'
 const DEFAULTS: MatterAddonConfig = {}
 
 /**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = [
+  'matter-broker/2026-11-04-flatten-broker-records',
+  'matter-broker/2026-11-05-broker-links-to-connections',
+]
+
+/**
  * Matter broker addon (hub-only). Owns a Matter fabric per broker entry via an
  * embedded matter.js controller (behind the {@link matterCommands} /
  * {@link matterNodes} seams). One registered fabric = one "broker"; each
@@ -105,6 +114,7 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
   }
 
   protected override async onInitialize(): Promise<AddonInitResult<typeof meshPageActions>> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     const regs = this.providerRegistrationsFromSuper(await super.onInitialize())
 
     const records = this.ctx.records

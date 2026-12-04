@@ -49,6 +49,15 @@ import {
 import { veluxGateways } from './velux-node-resolver.js'
 
 /**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = [
+  'provider-velux/2026-11-05-integration-rows-to-record',
+  'provider-velux/2026-11-21-drop-power-restart-keys',
+]
+
+/**
  * Velux KLF-200 — `mode: account`, one integration per gateway.
  *
  * The integration holds the connection (host + keychain password) and owns one
@@ -78,6 +87,7 @@ export class VeluxProviderAddon extends BaseDeviceProvider {
   }
 
   protected override async onInitialize(): Promise<AddonInitResult<typeof veluxActions>> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     const regs = this.providerRegistrationsFromSuper(await super.onInitialize())
     const records = this.ctx.records
     if (records === undefined)

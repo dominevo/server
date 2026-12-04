@@ -58,6 +58,14 @@ function isStoredValue(v: unknown): boolean {
 }
 
 /**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = [
+  'provider-wyze/2026-11-05-integration-rows-to-record',
+]
+
+/**
  * Wyze device-provider addon — `mode: account` (multi-account).
  *
  * Each Wyze integration carries its own account credentials in its
@@ -95,6 +103,7 @@ export class WyzeProviderAddon extends BaseDeviceProvider {
   // ── Lifecycle ────────────────────────────────────────────────────────
 
   protected override async onInitialize(): Promise<AddonInitResult> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     // Restore DigiCert Global Root CA before any Wyze cloud fetch. Ubuntu
     // 24.04's ca-certificates dropped it; api.wyzecam.com still chains to it.
     applyWyzeCloudTlsTrust()

@@ -50,6 +50,11 @@ async function boot(seed: Omit<CloudflareTurnBody, 'name'> | null) {
       { ifRev: 0 },
     )
   }
+  const declareOwner = vi.fn(async (_input: unknown) => ({
+    bootId: 'b',
+    snapshot: 'none',
+    steps: [],
+  }))
   const ctx = {
     id: 'cloudflare-turn',
     logger: logger(),
@@ -64,6 +69,8 @@ async function boot(seed: Omit<CloudflareTurnBody, 'name'> | null) {
     },
     eventBus: { emit: vi.fn(), subscribe: vi.fn(() => () => undefined) },
     kernel: { localNodeId: 'hub' },
+    // Only the declaration is read here: the registry switch binds ports lazily.
+    migrationApi: { records: { kind: () => ({}) }, log: { warn: async () => undefined } },
     api: {
       // The registry answers with no rows: an instance nobody switched off reads on.
       integrations: {
@@ -73,13 +80,7 @@ async function boot(seed: Omit<CloudflareTurnBody, 'name'> | null) {
         },
       },
       migrations: {
-        declareOwner: {
-          mutate: vi.fn(async () => ({
-            bootId: 'b',
-            snapshot: 'none',
-            steps: [],
-          })),
-        },
+        declareOwner: { mutate: declareOwner },
         startMigration: { mutate: vi.fn() },
         finishMigration: { mutate: vi.fn() },
       },
@@ -98,6 +99,7 @@ async function boot(seed: Omit<CloudflareTurnBody, 'name'> | null) {
   }
   return {
     addon,
+    declareOwner,
     getTurnServers: async () => provider.getTurnServers(),
     instances: instances?.provider as IIntegrationInstancesProvider,
   }
@@ -124,6 +126,23 @@ describe('CloudflareTurnAddon: the account is an integration instance (D996)', (
       kinds: [expect.objectContaining({ id: 'accounts', functionCap: 'turn-provider' })],
     })
     expect((await w.instances.listInstances()).map((i) => i.id)).toEqual(['cloudflare-turn'])
+  })
+
+  it('declares the ids of the migrations it used to ship as retired, so their applied rows are not read as newer', async () => {
+    const w = await boot(CONFIGURED)
+    addons.push(w.addon)
+    const declared = w.declareOwner.mock.calls.map(([input]) => input)
+    expect(declared.length).toBeGreaterThan(0)
+    for (const input of declared) {
+      expect(input).toEqual(
+        expect.objectContaining({
+          retired: [
+            'cloudflare-turn/2026-11-02-connection-to-records',
+            'cloudflare-turn/2026-11-02-drop-moved-settings',
+          ],
+        }),
+      )
+    }
   })
 
   it('serves ICE servers fetched with the record credentials; unconfigured fetches nothing', async () => {

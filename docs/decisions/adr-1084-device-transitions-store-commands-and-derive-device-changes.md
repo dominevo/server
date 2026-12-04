@@ -7,7 +7,6 @@ supersedes:
 applies-to:
   - packages/system/src/builtins/device-manager/transitions/**
   - packages/system/src/builtins/device-history/transitions/**
-  - packages/system/src/migrations/hub/2026-11-22-device-transitions-commands-only.ts
   - packages/types/src/audit/**
   - packages/types/src/capabilities/device-transitions.cap.ts
   - packages/addon-post-analysis/src/notification-center/**
@@ -74,6 +73,5 @@ filter shrink to `ok | failed`.
 `transitions-service.spec.ts` (merge order, cursor stable across sources, disarmed
 by removing the source tie-break), `change-coalescing.spec.ts`,
 `history-change-port.spec.ts` (real runtime), `command-recorder.spec.ts`,
-`migration-device-transitions-commands-only.spec.ts` (marked row mapped, device
-rows gone, rollback) and the migration-ledger guard
-`scripts/check-migrations-well-formed.ts`.
+and the migration-ledger guard
+`scripts/check-migrations-well-formed.ts` (the migration's own spec went with it, planning#916).

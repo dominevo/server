@@ -202,6 +202,14 @@ const PROBE_SNAPSHOTS_PERSIST_INTERVAL_MS = 60_000
  * the sample as absent (the RTCP Receiver-Report path drives the ladder anyway). */
 const NETWORK_QUALITY_STATS_TIMEOUT_MS = 2_000
 
+/**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = [
+  'stream-broker/2026-11-03-unmarked-node-fields-per-node',
+]
+
 export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
   /** The restream tokens of a camera are a per-device setting held in the keychain (D870). */
   protected override readonly secretStatePaths = ['rtspTokens']
@@ -298,6 +306,7 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
   }
 
   protected async onInitialize(): Promise<ProviderRegistration[]> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     // Declare this addon's log channels to the cluster. The import of
     // `./log-channels.js` is what RUNS the declarations; registering the
     // provider is what lets the hub enumerate them and push an armed window

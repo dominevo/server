@@ -393,6 +393,21 @@ function buildBridgeUuid(bridgeName: string): string {
   return HapUuid.generate(`dominevo:bridge:${bridgeName}:${Date.now()}`)
 }
 
+/**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = [
+  'export-hap/2026-11-03-fixed-pin-to-keychain',
+  'export-hap/2026-11-03-interface-name-per-node',
+  'export-hap/2026-11-04-bridge-name-to-instance',
+  'export-hap/2026-11-04-drop-exposure-keys',
+  'export-hap/2026-11-04-drop-global-knob-rows',
+  'export-hap/2026-11-04-drop-global-knobs',
+  'export-hap/2026-11-04-exposure-to-record',
+  'export-hap/2026-11-04-identity-to-default-instance',
+]
+
 export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
   /** The running bridges, by instance id: one runtime per ENABLED `hap-bridges` record. */
   protected readonly bridges = new Map<string, BridgeInstance>()
@@ -450,6 +465,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
   }
 
   protected async onInitialize(): Promise<AddonInitResult<ExportHapActions>> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     const records = this.ctx.records
     if (records === undefined) {
       throw new Error('export-hap needs ctx.records — check execution.placement (hub-only)')

@@ -29,6 +29,15 @@ import { greeScanScope, sweepGreeSubnets } from './gree-sweep.js'
 import { bindOnce, GreeIntegrationManager } from './gree-integration-manager.js'
 
 /**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = [
+  'provider-gree/2026-11-04-claim-devices-to-default-integration',
+  'provider-gree/2026-11-04-integration-rows-to-record',
+]
+
+/**
  * Gree air-conditioner device-provider addon — `mode: standalone` (the Reolink /
  * Ecowitt pattern). No broker, no device-adoption cap. An AC is added as a DEVICE
  * via the manual-creation form: the CONNECTION (host IP + optional broadcastAddr
@@ -63,6 +72,7 @@ export class GreeProviderAddon extends BaseDeviceProvider {
    * The integrations are `connections` records (D1007).
    */
   protected override async onInitialize(): Promise<AddonInitResult> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     const regs = this.providerRegistrationsFromSuper(await super.onInitialize())
     const records = this.ctx.records
     if (records === undefined)

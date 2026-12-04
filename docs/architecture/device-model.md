@@ -17,7 +17,6 @@ applies-to:
   - packages/system/src/builtins/core-blocks/composition-sources.ts
   - packages/addon-admin-ui/src/components/device/customize/customize-registry.ts
   - packages/addon-admin-ui/src/components/device/customize/customize-spec.ts
-  - packages/system/src/builtins/core-blocks/migrations/customize-kind-discriminant.ts
   - packages/types/src/composition/legacy-customize-kind.ts
   - packages/types/src/stale-stamp.ts
   - packages/system/src/builtins/shared/serialise-per-key.ts
@@ -539,9 +538,8 @@ the code and in the tests.
 Links of kind `power-source`, `lock-door-sensor` and `follow-switch` carry a
 stored `customizeKind` discriminant. The readers (`powerSourceLinkOfComposition`,
 `lockDoorLinkOfComposition`, `isRunningOptOut`) accept only that shape. Rows
-written before the discriminant are converted by the core-blocks migration
-`2026-11-26-customize-kind-discriminant` (sequence 9), which runs at core-blocks
-`onInitialize` and keeps its ledger in the owner store's own SQLite database.
+written before the discriminant were converted once by a core-blocks migration that has since
+been removed (planning#916); a fresh install writes the discriminant from the start.
 `legacyCustomizeKindsOf` logs a warning for any old shape still found, so a
 missed row is reported rather than read as "no link".
 

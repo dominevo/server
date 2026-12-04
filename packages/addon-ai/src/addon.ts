@@ -69,6 +69,15 @@ interface DistributorApi {
   }
 }
 
+/**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = [
+  'ai/2026-11-06-profile-raw-keys-to-keychain',
+  'ai/2026-12-02-profiles-to-providers',
+]
+
 export class AiAddon extends BaseAddon<AiConfig> {
   private supervisor: LlamaSupervisor | undefined
   private appleHelper: AppleFmHelper | undefined
@@ -128,6 +137,7 @@ export class AiAddon extends BaseAddon<AiConfig> {
   }
 
   protected async onInitialize(): Promise<ProviderRegistration[]> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     const ctx = this.ctx
     const logger = ctx.logger
     const raw = ctx.kernel?.localNodeId ?? ctx.id

@@ -39,6 +39,17 @@ const ADDON_ID = 'provider-onvif'
  */
 type OnvifGlobalConfig = Record<string, never>
 
+/**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = [
+  'provider-onvif/2026-11-03-drop-default-credential-keys',
+  'provider-onvif/2026-11-03-drop-default-credentials',
+  'provider-onvif/2026-11-05-claim-devices-to-default-integration',
+  'provider-onvif/2026-11-05-integration-rows-to-record',
+]
+
 export class OnvifProviderAddon extends BaseDeviceProvider<OnvifGlobalConfig> {
   protected readonly addonId = ADDON_ID
   protected readonly providerName = 'ONVIF'
@@ -51,6 +62,7 @@ export class OnvifProviderAddon extends BaseDeviceProvider<OnvifGlobalConfig> {
   }
 
   protected override async onInitialize(): Promise<ProviderRegistration[]> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     const records = this.ctx.records
     if (records === undefined)
       throw new Error('provider-onvif: ctx.records is required (hub-only addon)')

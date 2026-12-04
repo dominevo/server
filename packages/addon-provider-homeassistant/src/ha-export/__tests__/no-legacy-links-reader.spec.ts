@@ -39,10 +39,6 @@ const FORBIDDEN: readonly {
     pattern: /^(?!.*\breadStored:).*\bresolveGlobalStore\b/,
   },
   {
-    what: 'the instance settings of an integration',
-    pattern: /ha-instance-settings/,
-  },
-  {
     what: 'the integrations capability',
     pattern: /\bapi\.integrations\b/,
   },

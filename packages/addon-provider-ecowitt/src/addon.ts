@@ -65,6 +65,16 @@ import {
 } from './ecowitt-instances.js'
 
 /**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = [
+  'provider-ecowitt/2026-11-01-hub-to-integration-gateway',
+  'provider-ecowitt/2026-11-05-integration-rows-to-record',
+  'provider-ecowitt/2026-11-14-retype-outdoor-station',
+]
+
+/**
  * Ecowitt weather-station provider, `mode: account` and broker-less. An integration is one
  * gateway: its transport, host/port, password (keychain) or listener port live on the
  * integration's settings, and the addon keeps one live `@apocaliss92/nodewitt` client per
@@ -90,6 +100,7 @@ export class EcowittProviderAddon extends BaseDeviceProvider {
   }
 
   protected override async onInitialize(): Promise<AddonInitResult> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     const regs = this.providerRegistrationsFromSuper(await super.onInitialize())
     const records = this.ctx.records
     if (records === undefined) {

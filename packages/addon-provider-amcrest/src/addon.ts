@@ -194,6 +194,15 @@ function isMeaningfulIdentifier(s: string): boolean {
   return distinct.size >= 1
 }
 
+/**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = [
+  'provider-amcrest/2026-11-04-claim-devices-to-default-integration',
+  'provider-amcrest/2026-11-04-integration-rows-to-record',
+]
+
 export class AmcrestProviderAddon extends BaseDeviceProvider {
   protected readonly addonId = AMCREST_ADDON_ID
   protected readonly providerName = 'Amcrest'
@@ -233,6 +242,7 @@ export class AmcrestProviderAddon extends BaseDeviceProvider {
   }
 
   protected override async onInitialize(): Promise<AddonInitResult> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     const regs = this.providerRegistrationsFromSuper(await super.onInitialize())
     const records = this.ctx.records
     if (records === undefined)

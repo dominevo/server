@@ -42,6 +42,14 @@ interface CacheFile {
   readonly bySourceId: Readonly<Record<string, readonly WasteCollectionEntry[]>>
 }
 
+/**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = [
+  'waste-collections/2026-11-06-sources-from-settings-and-argsjson',
+]
+
 export class WasteCollectionsAddon extends BaseAddon<WasteConfig> {
   /** A source's credential arguments are keychain-backed (D880). */
   protected override readonly secretStatePaths = WASTE_SECRET_STATE_PATHS
@@ -59,6 +67,7 @@ export class WasteCollectionsAddon extends BaseAddon<WasteConfig> {
   }
 
   protected async onInitialize(): Promise<AddonInitResult<typeof wasteCollectionsActions>> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     this.scriptPath = resolveFetchScript()
     this.loadCacheFromDisk()
 

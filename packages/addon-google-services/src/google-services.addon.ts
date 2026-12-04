@@ -87,6 +87,21 @@ const CALLBACK_PATH = '/oauth/callback'
 const START_PATH = '/oauth/start'
 const DISCONNECT_PATH = '/oauth/disconnect'
 
+/**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = [
+  'google-services/2026-11-03-calendar-ids-to-brokers',
+  'google-services/2026-11-03-drop-shared-calendar-ids',
+  'google-services/2026-11-06-drop-config-brokers-and-legacy-oauth',
+  'google-services/2026-11-06-legacy-brokers-to-records',
+  'google-services/2026-11-07-calendar-ids-to-calendar-records',
+  'google-services/2026-11-10-drop-oauth-accounts-state',
+  'google-services/2026-11-10-oauth-accounts-to-records',
+  'google-services/2026-11-10-release-oauth-accounts-secrets',
+]
+
 export class GoogleServicesAddon extends BaseAddon<GoogleServicesConfig> {
   private registry = new GoogleBrokerRegistry()
   private brokerStore: GoogleBrokerStore | null = null
@@ -114,6 +129,7 @@ export class GoogleServicesAddon extends BaseAddon<GoogleServicesConfig> {
   }
 
   protected async onInitialize(): Promise<AddonInitResult> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     const records = this.ctx.records
     if (records === undefined) {
       throw new Error('google-services: ctx.records is required (hub-only addon)')

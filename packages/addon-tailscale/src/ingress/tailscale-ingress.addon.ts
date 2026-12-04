@@ -86,6 +86,12 @@ interface ResolvedEndpoint {
   readonly protocol: 'https'
 }
 
+/**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = ['tailscale-ingress/2026-11-03-settings-per-node']
+
 export class TailscaleIngressAddon extends BaseAddon<TailscaleIngressConfig> {
   private cli!: TailscaleCli
   /**
@@ -107,6 +113,7 @@ export class TailscaleIngressAddon extends BaseAddon<TailscaleIngressConfig> {
   }
 
   protected async onInitialize(): Promise<ProviderRegistration[]> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     // Late-construct so the CLI gets the scoped logger; the field was
     // declared with `!:` because TS can't see this assignment.
     this.cli = new TailscaleCli(this.ctx.logger.child('tailscale-cli'))

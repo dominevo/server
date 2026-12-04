@@ -36,6 +36,14 @@ import { setIntegrationDevicesOnline } from './enpal-integration-offline.js'
 import { enpalConnections } from './enpal-resolver.js'
 
 /**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = [
+  'provider-enpal/2026-11-05-integration-rows-to-record',
+]
+
+/**
  * Enpal solar box provider, `mode: account` and broker-less. An integration is one box: its
  * host, InfluxDB access and token live on the integration's settings, and the addon polls it
  * with one manager per `integrationId`. Discovery offers three pieces, each adopted only when
@@ -66,6 +74,7 @@ export class EnpalProviderAddon extends BaseDeviceProvider {
   }
 
   protected override async onInitialize(): Promise<AddonInitResult> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     const regs = this.providerRegistrationsFromSuper(await super.onInitialize())
     const records = this.ctx.records
     if (records === undefined)

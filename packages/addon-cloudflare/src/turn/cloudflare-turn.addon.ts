@@ -47,6 +47,15 @@ function hasText(value: unknown): value is string {
 }
 
 /**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = [
+  'cloudflare-turn/2026-11-02-connection-to-records',
+  'cloudflare-turn/2026-11-02-drop-moved-settings',
+]
+
+/**
  * Cloudflare TURN (D985, D996): every account is an `accounts` record (a TURN app each),
  * reachable through the `integration-instances` cap and edited on the TURN Servers page. The
  * ICE servers a session receives are the union over the ENABLED accounts. The first account
@@ -64,6 +73,7 @@ export class CloudflareTurnAddon extends BaseAddon<CloudflareTurnAddonConfig> {
   }
 
   protected async onInitialize(): Promise<AddonInitResult<CloudflareTurnActions>> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     const records = this.ctx.records
     if (records === undefined) {
       throw new Error('cloudflare-turn needs ctx.records — check execution.placement (hub-only)')

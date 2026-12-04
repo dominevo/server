@@ -1035,6 +1035,14 @@ const METRICS_SNAPSHOT_INTERVAL_MS = 1_000
  */
 const METRICS_HEARTBEAT_MS = 30_000
 
+/**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = [
+  'pipeline-runner/2026-11-03-unmarked-node-fields-per-node',
+]
+
 export default class PipelineRunnerAddon
   extends BaseAddon<RunnerAddonConfig>
   implements IPipelineRunnerProvider
@@ -1421,6 +1429,7 @@ export default class PipelineRunnerAddon
   }
 
   protected async onInitialize(): Promise<AddonInitResult<PipelineRunnerBenchActions>> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     // Use the cluster node id (hub, dev-agent-0, etc.) for dispatch routing,
     // not the addon id (pipeline-runner). The orchestrator uses this to track
     // which cluster node a camera is assigned to.

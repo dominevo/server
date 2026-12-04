@@ -68,6 +68,15 @@ function hasText(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0
 }
 
+/**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = [
+  'smtp-nodemailer/2026-11-02-connection-to-records',
+  'smtp-nodemailer/2026-11-02-drop-moved-settings',
+]
+
 export class SmtpNodemailerAddon extends BaseAddon<SmtpAddonConfig> {
   private readonly pool: RelayPool
   private instances: RecordIntegrationInstances<SmtpRelayBody> | null = null
@@ -101,6 +110,7 @@ export class SmtpNodemailerAddon extends BaseAddon<SmtpAddonConfig> {
   }
 
   protected async onInitialize(): Promise<ProviderRegistration[]> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     const records = this.ctx.records
     if (records === undefined) {
       throw new Error('smtp-nodemailer needs ctx.records — check execution.placement (hub-only)')

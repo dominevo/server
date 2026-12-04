@@ -140,6 +140,12 @@ const CAMERA_RECONCILE_MS = 60_000
 /** The integration the Terminal cameras were declared under before they were blocks (planning#580). */
 const LEGACY_CAMERA_INTEGRATION = 'Terminal'
 
+/**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = ['terminal/2026-11-07-instances-to-records']
+
 export class TerminalAddon extends BaseAddon<TerminalAddonConfig> {
   private manager: TerminalSessionManager | null = null
   private dataPlane: AddonDataPlaneHandle | null = null
@@ -184,6 +190,7 @@ export class TerminalAddon extends BaseAddon<TerminalAddonConfig> {
   }
 
   protected async onInitialize(): Promise<AddonInitResult> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     await warmNodePty()
     this.glancesPythonPath = (await this.ctx.deps.ensurePython()) ?? ''
     const shimDir = cursesShimDir()

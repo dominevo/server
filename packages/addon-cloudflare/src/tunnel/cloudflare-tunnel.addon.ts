@@ -45,6 +45,16 @@ export { cloudflareTunnelActions as customActions } from './cloudflare-actions'
 type CloudflareTunnelAddonConfig = Readonly<Record<string, unknown>>
 
 /**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = [
+  'cloudflare-tunnel/2026-11-03-connection-to-records',
+  'cloudflare-tunnel/2026-11-03-drop-moved-settings',
+  'cloudflare-tunnel/2026-11-03-local-origin-to-node',
+]
+
+/**
  * Cloudflare Tunnel — exposes Dominevo via Cloudflare's network.
  *
  * The connection is ONE `tunnels` record named after the addon, edited on the Remote Access
@@ -165,6 +175,7 @@ export class CloudflareTunnelAddon extends BaseAddon<CloudflareTunnelAddonConfig
   // (the service already emits them) and tracks the hostname there.
 
   protected async onInitialize(): Promise<AddonInitResult<CloudflareTunnelActions>> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     const records = this.ctx.records
     if (records === undefined) {
       throw new Error('cloudflare-tunnel needs ctx.records — check execution.placement (hub-only)')

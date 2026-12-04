@@ -217,6 +217,12 @@ function returnBaseOf(redirectUri: string, callbackPath: string): string {
 // Addon
 // ---------------------------------------------------------------------------
 
+/**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = ['auth-oidc/2026-12-03-rehome-group-secrets']
+
 export class AuthOidcAddon extends BaseAddon<OidcConfig> {
   /** Per-provider runtime state, keyed by `provider.id`. */
   private instances = new Map<string, InstanceRuntime>()
@@ -232,6 +238,7 @@ export class AuthOidcAddon extends BaseAddon<OidcConfig> {
   }
 
   protected async onInitialize(): Promise<ProviderRegistration[]> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     const records = this.ctx.records
     if (records === undefined) {
       throw new Error('auth-oidc: ctx.records is required (hub-only addon)')

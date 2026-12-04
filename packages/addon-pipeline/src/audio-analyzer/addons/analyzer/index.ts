@@ -142,6 +142,14 @@ function float32FromBytes(raw: Uint8Array): Float32Array {
   return new Float32Array(bytes.buffer, bytes.byteOffset, Math.floor(bytes.byteLength / 4))
 }
 
+/**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = [
+  'audio-analyzer/2026-11-03-unmarked-node-fields-per-node',
+]
+
 export class AudioAnalyzerProvider implements IAudioAnalyzer {
   private readonly log: IScopedLogger
   private classifyCallCount = 0
@@ -1066,6 +1074,7 @@ export class AudioAnalyzerAddon extends BaseAddon<AudioAnalyzerGlobalConfig> {
   }
 
   protected async onInitialize(): Promise<ProviderRegistration[]> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     const logger = this.ctx.logger as IScopedLogger
 
     // Enable/disable is driven by the binding system (per-device

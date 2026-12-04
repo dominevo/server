@@ -91,6 +91,19 @@ const ALEXA_DEVICE_TYPES: readonly DeviceType[] = [
 ]
 
 /**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = [
+  'import-alexa/2026-11-01-strip-echo-target-volume-and-mode',
+  'import-alexa/2026-11-04-flatten-broker-records',
+  'import-alexa/2026-11-05-broker-links-to-connections',
+  'import-alexa/2026-11-05-integration-rows-to-record',
+  'import-alexa/2026-11-06-echo-targets-to-records',
+  'import-alexa/2026-11-11-strip-echo-target-respect-dnd',
+]
+
+/**
  * Alexa device-import addon (any-node). Imports the smart-home devices in an
  * Amazon Alexa account via the unofficial alexa-remote2 cookie/token client
  * (behind the {@link alexaCommands} / {@link alexaAccounts} seams). One Amazon
@@ -135,6 +148,7 @@ export class AlexaImportAddon extends BaseDeviceProvider<AlexaAddonConfig> {
   }
 
   protected override async onInitialize(): Promise<AddonInitResult> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     const regs = this.providerRegistrationsFromSuper(await super.onInitialize())
 
     const records = this.ctx.records

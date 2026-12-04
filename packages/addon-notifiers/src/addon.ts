@@ -35,12 +35,22 @@ import { TargetStore } from './target-store.js'
 /** The notifiers addon has no global settings today — targets are managed via cap CRUD. */
 type NotifiersConfig = Record<string, never>
 
+/**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = [
+  'notifiers/2026-11-06-targets-config-to-body',
+  'notifiers/2026-11-13-email-send-with',
+]
+
 export class NotifiersAddon extends BaseAddon<NotifiersConfig> {
   constructor() {
     super({})
   }
 
   protected async onInitialize(): Promise<AddonInitResult<NcTargetActions>> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     const api = this.ctx.api
     // `execution.placement: hub-only` guarantees ctx.records is present.
     const records = this.ctx.records

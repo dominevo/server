@@ -43,6 +43,12 @@ const DEFAULTS: OsdManagerConfig = {
   tickSeconds: DEFAULT_TICK_MS / 1000,
 }
 
+/**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = ['osd-manager/2026-11-10-bindings-to-templates']
+
 export class OsdManagerAddon extends BaseAddon<OsdManagerConfig> {
   readonly id = 'osd-manager'
 
@@ -74,6 +80,7 @@ export class OsdManagerAddon extends BaseAddon<OsdManagerConfig> {
   }
 
   protected async onInitialize(): Promise<ProviderRegistration[]> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     const ctx = this.ctx
     const store = new OsdBindingsStore((deviceId, key, schema, fallback) =>
       this.deviceState(deviceId, key, schema, fallback),

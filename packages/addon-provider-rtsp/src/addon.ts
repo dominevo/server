@@ -131,6 +131,15 @@ function buildCreationFormSchema(): ConfigUISchema {
   }
 }
 
+/**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = [
+  'provider-rtsp/2026-11-04-claim-devices-to-default-integration',
+  'provider-rtsp/2026-11-04-integration-rows-to-record',
+]
+
 export class RtspProviderAddon extends BaseDeviceProvider {
   protected readonly addonId = 'provider-rtsp'
   protected readonly providerName = 'RTSP'
@@ -143,6 +152,7 @@ export class RtspProviderAddon extends BaseDeviceProvider {
   }
 
   protected override async onInitialize(): Promise<AddonInitResult> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     const regs = this.providerRegistrationsFromSuper(await super.onInitialize())
     const records = this.ctx.records
     if (records === undefined)

@@ -127,6 +127,16 @@ const DEFAULT_HUB_PORT = 4443
  */
 const AUTO_REJOIN_BACKOFF_MS = BOOT_RECOVERY_BACKOFF_MS
 
+/**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = [
+  'tailscale-client/2026-11-03-settings-per-node',
+  'tailscale-client/2026-11-06-authkey-to-instance',
+  'tailscale-client/2026-11-06-drop-moved-keys',
+]
+
 export class TailscaleClientAddon extends BaseAddon<TailscaleConfig> {
   /**
    * The Tailscale CLI wrapper. `null` only in the degraded state where
@@ -187,6 +197,7 @@ export class TailscaleClientAddon extends BaseAddon<TailscaleConfig> {
   }
 
   protected async onInitialize(): Promise<ProviderRegistration[]> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     const records = this.ctx.records
     if (records === undefined) {
       throw new Error('tailscale-client needs ctx.records — check execution.placement (hub-only)')

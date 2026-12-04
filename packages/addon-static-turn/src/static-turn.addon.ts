@@ -32,6 +32,15 @@ function errMsg(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
 }
 
+/**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = [
+  'static-turn/2026-11-02-connection-to-records',
+  'static-turn/2026-11-02-drop-moved-settings',
+]
+
 export class StaticTurnAddon extends BaseAddon<StaticTurnConfig> {
   private instances: RecordIntegrationInstances<TurnServerBody> | null = null
   /** The servers being served, by record id: only enabled, configured ones. */
@@ -43,6 +52,7 @@ export class StaticTurnAddon extends BaseAddon<StaticTurnConfig> {
   }
 
   protected async onInitialize(): Promise<ProviderRegistration[]> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     const records = this.ctx.records
     if (records === undefined) {
       throw new Error('static-turn needs ctx.records — check execution.placement (hub-only)')

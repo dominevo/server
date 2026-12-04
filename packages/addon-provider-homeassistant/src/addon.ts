@@ -133,6 +133,21 @@ type HaProviderConfig = Record<string, never>
 const DEFAULT_CONFIG: HaProviderConfig = {}
 
 /**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = [
+  'provider-homeassistant/2026-11-03-calendar-ids-to-integration',
+  'provider-homeassistant/2026-11-03-drop-shared-calendar-ids',
+  'provider-homeassistant/2026-11-04-flatten-broker-records',
+  'provider-homeassistant/2026-11-05-broker-links-to-connections',
+  'provider-homeassistant/2026-11-05-clear-instance-settings-rows',
+  'provider-homeassistant/2026-11-05-instance-settings-to-record',
+  'provider-homeassistant/2026-11-06-notify-targets-config-to-body',
+  'provider-homeassistant/2026-11-07-calendar-ids-to-calendar-records',
+]
+
+/**
  * Home Assistant provider addon.
  *
  * Registers two cap providers on top of the standard BaseAddon
@@ -218,6 +233,7 @@ export class HaProviderAddon extends BaseDeviceProvider<HaProviderConfig> {
   }
 
   protected async onInitialize(): Promise<ProviderRegistration[]> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     const records = this.ctx.records
     if (records === undefined) {
       throw new Error('provider-homeassistant: ctx.records is required (hub-only addon)')

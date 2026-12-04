@@ -73,6 +73,14 @@ import { unraidInstances } from './unraid-node-resolver.js'
 /** The stable id of a UPS device: `unraid:<integrationId>:ups:<local id>`. */
 const UPS_STABLE_ID = /:ups:[^:]+$/
 
+/**
+ * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
+ * in the database; declaring the ids keeps the engine from reading those rows as a newer database.
+ */
+const RETIRED_MIGRATION_IDS: readonly string[] = [
+  'provider-unraid/2026-11-05-integration-rows-to-record',
+]
+
 export class UnraidProviderAddon extends BaseDeviceProvider {
   protected readonly addonId = 'provider-unraid'
   protected readonly providerName = 'Unraid'
@@ -131,6 +139,7 @@ export class UnraidProviderAddon extends BaseDeviceProvider {
   }
 
   protected override async onInitialize(): Promise<AddonInitResult> {
+    this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     const regs = this.providerRegistrationsFromSuper(await super.onInitialize())
     const records = this.ctx.records
     if (records === undefined)
