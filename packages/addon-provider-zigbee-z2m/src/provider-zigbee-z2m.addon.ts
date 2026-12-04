@@ -10,6 +10,7 @@
 import {
   type AddonInitResult,
   addonPagesSourceCapability,
+  appSourceCapability,
   BaseDeviceProvider,
   type ConfigUISchema,
   type CreateDeviceSpec,
@@ -21,6 +22,7 @@ import {
   errMsg,
   EventCategory,
   type IAddonPageProvider,
+  type IAppSourceProvider,
   type IDevice,
   type InitialDeviceMeta,
   type IntegrationTestConnectionResult,
@@ -52,6 +54,8 @@ import { ZigbeeUpdateDevice } from './z2m-update-device.js'
 import { z2mHub } from './z2m-hub.js'
 import { buildZ2mMeshPageHandlers } from './z2m-mesh-page-actions.js'
 import { Z2M_PAGES } from './mesh-page.js'
+import { buildApp } from './app-source.js'
+import { readPluginVersion } from './rn-app/plugin-version.js'
 import { Z2mMapStore, z2mMapRecordKinds } from './z2m-map-store.js'
 import { probeZ2m } from './z2m-probe.js'
 import { Z2mSessionFault, z2mSessionHealth } from './z2m-session-health.js'
@@ -181,6 +185,7 @@ export class ProviderZigbeeZ2mAddon extends BaseDeviceProvider {
           provider: instances.toProvider(),
         },
         { capability: addonPagesSourceCapability, provider: this.buildPagesProvider() },
+        { capability: appSourceCapability, provider: this.buildAppsProvider() },
         {
           capability: deviceRemovalHookCapability,
           // This addon keeps no per-device data of its own (state is held in memory and live from the
@@ -239,6 +244,12 @@ export class ProviderZigbeeZ2mAddon extends BaseDeviceProvider {
   /** The Zigbee2MQTT network page, mirroring the manifest `pages[]` entry. */
   private buildPagesProvider(): IAddonPageProvider {
     return { id: this.addonId, listPages: () => Z2M_PAGES }
+  }
+
+  /** The Zigbee network app (the plugin the build emitted next to this file's dist); none when it is not built. */
+  private buildAppsProvider(): IAppSourceProvider {
+    // dist/provider-zigbee-z2m.addon.js → the package root is one level up.
+    return { listApps: async () => buildApp(readPluginVersion(join(__dirname, '..'))) }
   }
 
   protected override async onShutdown(): Promise<void> {

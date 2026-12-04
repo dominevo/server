@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The Zigbee network is now an app in the viewer shell (admins): scan, permit join, node list and node details with removal, the same as the admin page
+
 ## [0.1.12] - 2026-12-04
 
 ### Changed

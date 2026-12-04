@@ -95,7 +95,7 @@ this column exists to stop.
 | `provider-velux` | `@dominevo/addon-provider-velux` | providers | own runner | `hub-only` | — | multiple | `device-adoption` `device-provider` `integration-instances` |
 | `provider-vesync` | `@dominevo/addon-provider-vesync` | providers | own runner | `hub-only` | — | multiple | `device-adoption` `device-provider` `integration-instances` |
 | `provider-wyze` | `@dominevo/addon-provider-wyze` | providers | own runner | `hub-only` | — | multiple | `device-adoption` `device-provider` `integration-instances` `stream-params` |
-| `provider-zigbee-z2m` | `@dominevo/addon-provider-zigbee-z2m` | providers | own runner | `hub-only` | — | multiple | `addon-pages-source` `device-adoption` `device-provider` `device-removal-hook` `integration-instances` |
+| `provider-zigbee-z2m` | `@dominevo/addon-provider-zigbee-z2m` | providers | own runner | `hub-only` | — | multiple | `addon-pages-source` `app-source` `device-adoption` `device-provider` `device-removal-hook` `integration-instances` |
 | `record-entries` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `record-entries` |
 | `recorder` | `@dominevo/addon-pipeline` | pipeline | own runner | `any-node` | — | — | `device-removal-hook` `load-contribution` `recording` `recording-archive` `recording-export` `storage-evictable` `storage-occupancy` `videoclips` |
 | `remote-access-orchestrator` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `remote-access` |

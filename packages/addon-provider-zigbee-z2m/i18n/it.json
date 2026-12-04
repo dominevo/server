@@ -21,5 +21,6 @@
   "connection.s_connection.tls.label": "Usa TLS (wss)",
   "connection.s_connection.token.label": "Token di autenticazione (facoltativo)",
   "manifest.provider-zigbee-z2m.name": "Zigbee2MQTT",
-  "manifest.provider-zigbee-z2m.description": "Si collega a un server Zigbee2MQTT esistente ed espone i suoi dispositivi."
+  "manifest.provider-zigbee-z2m.description": "Si collega a un server Zigbee2MQTT esistente ed espone i suoi dispositivi.",
+  "apps.zigbeeNetwork": "Rete Zigbee"
 }

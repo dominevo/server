@@ -49,6 +49,9 @@
           },
           {
             "name": "addon-pages-source"
+          },
+          {
+            "name": "app-source"
           }
         ],
         "pages": [
@@ -79,7 +82,7 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "build": "vite build && vite build -c vite.page.config.ts",
+    "build": "vite build && vite build -c vite.page.config.ts && tsx ../../scripts/build-rn-plugin.ts src/rn-app/index.tsx dist/rn-app",
     "typecheck": "tsc --noEmit -p tsconfig.spec.json",
     "test": "vitest run",
     "build:server": "vite build",
