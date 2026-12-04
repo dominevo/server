@@ -2,7 +2,7 @@
  * The Homematic CCU as an app in the shell drawer (`app-source`, D1096, planning#909): the addon's own
  * React Native plugin (`rn-app/`), run inside the viewer. Admin-only, like the admin page it mirrors:
  * the aggregator drops it for any other caller, and the CCU actions it calls are admin-gated on the
- * server as well. The admin page (`/addon/homematic-ccu`) stays, for the parts the app does not do yet.
+ * server as well. The admin page (`/addon/homematic-ccu`) stays for the admin UI; the app matches it.
  */
 import type { AppDeclaration } from '@dominevo/types'
 import { PLUGIN_NATIVE_ASSET, PLUGIN_WEB_ASSET } from './rn-app/plugin-version.js'
