@@ -7,3 +7,8 @@ export function useNcT(): Translate {
   const { resolved } = useKitLanguage()
   return useMemo(() => translatorFor(resolved), [resolved])
 }
+
+/** The viewer's resolved language tag (`en`, `it`), for the shared dictionaries. */
+export function useNcLanguage(): string {
+  return useKitLanguage().resolved
+}

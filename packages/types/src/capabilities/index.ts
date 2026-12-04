@@ -1216,6 +1216,7 @@ export {
   SendResultSchema,
   type Target,
   type TargetKind,
+  TargetKindAttachmentsCapsSchema,
   type TargetKindCaps,
   TargetKindCapsSchema,
   type TargetKindLevel,

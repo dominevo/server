@@ -15,7 +15,6 @@ import {
   NcSuccessSchema,
   ownTargetsOf,
   sortRules,
-  type NcCamera,
   type NcRuleFilter,
   type NcTargetInstance,
   type NcViewerRule,
@@ -33,20 +32,19 @@ import {
   ReadWarning,
   SearchField,
 } from './NcUi.js'
-import { RuleEditor } from './RuleEditor.js'
+import { RuleEditorScreen } from './editor/RuleEditorScreen.js'
 import { SPACING, TYPOGRAPHY } from './nc-tokens.js'
 import { useNcT } from './use-nc-t.js'
 
 const NO_INPUT = {}
 const FILTERS: readonly NcRuleFilter[] = ['all', 'mine', 'shared']
 
-type Editing = { readonly rule: NcViewerRule | null } | null
+/** The rule being edited: a stored id, or `new` (the editor opens on its kind picker). */
+type Editing = { readonly ruleId: string } | null
 
 export function RulesTab({
-  cameras,
   notifiers,
 }: {
-  readonly cameras: NcData<readonly NcCamera[]>
   readonly notifiers: NcData<readonly NcTargetInstance[]>
 }): React.JSX.Element {
   const t = useNcT()
@@ -114,7 +112,7 @@ export function RulesTab({
         label={t('app.rules.new')}
         icon="plus"
         tone="primary"
-        onPress={() => setEditing({ rule: null })}
+        onPress={() => setEditing({ ruleId: 'new' })}
       />
 
       {shown.length === 0 ? (
@@ -128,17 +126,15 @@ export function RulesTab({
             notifiers={notifiers.data ?? []}
             onSetEnabled={(enabled) => void setEnabled(rule, enabled)}
             onSetTarget={(targetId, enabled) => void setTargetEnabled(rule, targetId, enabled)}
-            onEdit={() => setEditing({ rule })}
+            onEdit={() => setEditing({ ruleId: rule.id })}
             onDelete={() => void remove(rule)}
           />
         ))
       )}
 
-      {editing === null || cameras.data === undefined || notifiers.data === undefined ? null : (
-        <RuleEditor
-          rule={editing.rule}
-          cameras={cameras.data}
-          notifiers={notifiers.data}
+      {editing === null ? null : (
+        <RuleEditorScreen
+          ruleId={editing.ruleId}
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null)

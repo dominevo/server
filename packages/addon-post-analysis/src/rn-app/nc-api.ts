@@ -17,8 +17,6 @@ import {
   type NcMe,
   type NcTargetInstance,
 } from './nc-model.js'
-import { choicesFrom, mergeChoices, type NcChoice } from './nc-rule-conditions.js'
-import { NcRuleAiAnswerSchema, type NcRuleAiWire } from './nc-rule-ai.js'
 import {
   NcDiscoveredAnswerSchema,
   NcTargetKindsAnswerSchema,
@@ -236,16 +234,6 @@ export function useNcConfirmedWrite() {
   )
 }
 
-/** The rule's AI section (`undefined` data until answered; `null` = none stored). A new rule has none to read. */
-export function useNcRuleAi(ruleId: string | null): NcData<NcRuleAiWire | null> {
-  const client = useCapClient()
-  return useNcRead(ruleId === null ? null : `rule-ai:${ruleId}`, async () => {
-    if (ruleId === null) return null
-    const answer = await callNcAction(client, 'nc.getRuleAi', { ruleId }, NcRuleAiAnswerSchema)
-    return answer.sections[0]?.ai ?? null
-  })
-}
-
 /**
  * The instances an `instance-select` lists: every provider of `functionCap` that also holds
  * `integration-instances`, then its instances whose kind serves the cap (the same read the admin picker makes).
@@ -309,28 +297,5 @@ export function useNcDiscovered(
         ...(request.targetId !== undefined ? { targetId: request.targetId } : {}),
       }),
     ),
-  )
-}
-
-/** The zones of the chosen cameras (`zones.listZones` per camera, merged); none until a camera is chosen. */
-export function useNcZones(deviceIds: readonly number[]): NcData<readonly NcChoice[]> {
-  const client = useCapClient()
-  const ids = [...deviceIds].sort((a, b) => a - b)
-  return useNcRead(ids.length === 0 ? null : `zones:${ids.join(',')}`, async () =>
-    mergeChoices(
-      await Promise.all(
-        ids.map(async (deviceId) =>
-          choicesFrom(await client.query('zones', 'listZones', { deviceId })),
-        ),
-      ),
-    ),
-  )
-}
-
-/** The people of the face gallery, for the identity condition. */
-export function useNcIdentities(): NcData<readonly NcChoice[]> {
-  const client = useCapClient()
-  return useNcRead('identities', async () =>
-    choicesFrom(await client.query('faceGallery', 'listIdentities', {})),
   )
 }

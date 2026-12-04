@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1222 shared schemas.**
+**1223 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -8078,10 +8078,17 @@ Enum: `"jwt-signing-key"`
 - `tampered`: `boolean`
 - `lastChangedAt`: `number`
 
+### `TargetKindAttachmentsCapsSchema`
+
+- `mediaTypes`: `AttachmentMediaTypeSchema[]`
+- `mode`: `"url" \| "bytes" \| "both"`
+- `max`: `number`
+- `maxBytes?`: `number`
+
 ### `TargetKindCapsSchema`
 
 - `text?`: `TargetKindTextCapsSchema`
-- `attachments`: `{ mediaTypes: AttachmentMediaTypeSchema[]; mode: "url" \| "bytes" \| "both"; max: number; maxBytes?: number }`
+- `attachments`: `TargetKindAttachmentsCapsSchema`
 - `actions`: `number`
 - `actionIcons?`: `boolean`
 - `levels`: `TargetKindLevelSchema[]`

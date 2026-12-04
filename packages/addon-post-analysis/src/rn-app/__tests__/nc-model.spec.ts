@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   appendHistory,
-  buildCreateInput,
   canOfferGlobal,
   HISTORY_PAGE_SIZE,
   historyHasMore,
@@ -10,14 +9,9 @@ import {
   toggleClass,
   type NcHistoryEntry,
   buildSnoozeInput,
-  buildUpdateInput,
   cameraOptions,
   classOptions,
-  draftBlock,
-  draftFromRule,
-  EMPTY_DRAFT,
   filterRules,
-  isDraftDirty,
   isOptedOut,
   isSnoozeActive,
   isSnoozeComplete,
@@ -28,7 +22,6 @@ import {
   sectionsFor,
   sortRules,
   sortSnoozes,
-  toggled,
   type NcSnooze,
   type NcViewerRule,
 } from '../nc-model.js'
@@ -93,63 +86,6 @@ describe('the rule list', () => {
     const r = rule({ id: 'x', disabledTargetIds: ['t1'] })
     expect(isOptedOut(r, 't1')).toBe(true)
     expect(isOptedOut(r, 't2')).toBe(false)
-  })
-})
-
-describe('the personal-rule draft', () => {
-  const stored = rule({
-    id: 'r1',
-    name: 'Door',
-    conditions: { devices: [7], classes: ['person'] },
-    targets: [{ targetId: 'mine' }, { targetId: 'admins-pager' }],
-  })
-  it('starts from the stored rule and is clean until something changes', () => {
-    const saved = draftFromRule(stored, ['mine'])
-    expect(saved.targetIds).toEqual(['mine'])
-    expect(isDraftDirty(saved, saved)).toBe(false)
-    expect(isDraftDirty({ ...saved, classes: [] }, saved)).toBe(true)
-    expect(isDraftDirty({ ...saved, devices: [7, 8] }, saved)).toBe(true)
-  })
-  it('refuses a nameless rule and a rule nobody receives, unless others still receive it', () => {
-    expect(draftBlock({ ...EMPTY_DRAFT, targetIds: ['t'] }, false)).toBe('name')
-    expect(draftBlock({ ...EMPTY_DRAFT, name: 'x' }, false)).toBe('targets')
-    expect(draftBlock({ ...EMPTY_DRAFT, name: 'x' }, true)).toBeNull()
-  })
-  it('omits an empty camera or class list on create (absent = all)', () => {
-    const input = buildCreateInput({ ...EMPTY_DRAFT, name: ' Door ', targetIds: ['mine'] })
-    expect(input.rule.name).toBe('Door')
-    expect(input.rule.conditions).toEqual({})
-    expect(input.rule.targets).toEqual([{ targetId: 'mine' }])
-    const scoped = buildCreateInput({
-      ...EMPTY_DRAFT,
-      name: 'x',
-      devices: [7],
-      classes: ['cat'],
-      targetIds: ['mine'],
-    })
-    expect(scoped.rule.conditions).toEqual({ devices: [7], classes: ['cat'] })
-  })
-  it("keeps targets that are not the person's own and the other conditions on update", () => {
-    const withExtra = rule({
-      id: 'r2',
-      conditions: { devices: [7], minConfidence: 0.6 },
-      targets: [{ targetId: 'mine' }, { targetId: 'admins-pager' }],
-    })
-    const draft = {
-      ...draftFromRule(withExtra, ['mine', 'phone2']),
-      targetIds: ['phone2'],
-      devices: [],
-    }
-    const out = buildUpdateInput(withExtra, draft, ['mine', 'phone2'])
-    expect(out.patch.targets.map((t) => t.targetId).sort()).toEqual(['admins-pager', 'phone2'])
-    expect(out.patch.conditions).toEqual({ minConfidence: 0.6 })
-    expect(out.ruleId).toBe('r2')
-  })
-  it('toggles a value in and out without mutating', () => {
-    const a = [1, 2] as const
-    expect(toggled(a, 3)).toEqual([1, 2, 3])
-    expect(toggled(a, 1)).toEqual([2])
-    expect(a).toEqual([1, 2])
   })
 })
 

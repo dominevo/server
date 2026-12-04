@@ -69,7 +69,7 @@ export function NcPluginApp(): React.JSX.Element {
         active={active}
         onChange={setTab}
       />
-      {active === 'rules' ? <RulesTab cameras={cameras} notifiers={notifiers} /> : null}
+      {active === 'rules' ? <RulesTab notifiers={notifiers} /> : null}
       {active === 'history' ? <HistoryTab /> : null}
       {active === 'snooze' ? <SnoozeTab cameras={cameras} me={me.data} /> : null}
       {active === 'targets' ? <TargetsTab notifiers={notifiers} userId={me.data.id} /> : null}

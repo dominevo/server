@@ -37,6 +37,7 @@ export function createTranslate(active: NcCatalog, fallback: NcCatalog): Transla
       const text = catalog.strings[k]
       if (text !== undefined) return interpolate(text, vars)
     }
-    return key
+    const fallbackText = vars?.defaultValue
+    return typeof fallbackText === 'string' ? interpolate(fallbackText, vars) : key
   }
 }

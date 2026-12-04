@@ -22,3 +22,16 @@ export const TYPOGRAPHY: KitTheme['typography'] = {
 }
 /** The page gutter. */
 export const SCREEN_GUTTER = SPACING.xl
+
+/** Control and icon sizes (the viewer's own). */
+export const CONTROL = { sm: 28, md: 34, lg: 44 } as const
+export const ICON = { sm: 14, md: 16, lg: 18 } as const
+export function controlHitSlop(size: number): {
+  readonly top: number
+  readonly bottom: number
+  readonly left: number
+  readonly right: number
+} {
+  const pad = Math.max(0, Math.ceil((44 - size) / 2))
+  return { top: pad, bottom: pad, left: pad, right: pad }
+}
