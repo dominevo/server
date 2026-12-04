@@ -25,6 +25,7 @@ import {
   appRootId,
   resolveEffectiveFeatures,
   type AppDeclaration,
+  type AppInfo,
   type FeatureCatalog,
   type FeatureCatalogDeclaration,
   type FeatureCatalogEntry,
@@ -172,7 +173,13 @@ export class FeaturePolicy {
       return
     }
     try {
-      this.current = await buildCatalog(api, this.staticFeatures, this.queryTimeoutMs)
+      this.current = await buildCatalog(
+        api,
+        this.staticFeatures,
+        this.queryTimeoutMs,
+        this.current,
+        this.deps.logger,
+      )
     } catch (err: unknown) {
       this.deps.logger.warn('feature-policy: catalog refresh failed, keeping the previous one', {
         meta: { error: errorText(err) },
@@ -261,6 +268,8 @@ async function buildCatalog(
   api: FeaturePolicyApi,
   staticFeatures: readonly FeatureCatalogDeclaration[],
   timeoutMs: number,
+  previous: FeatureCatalog,
+  logger: IScopedLogger,
 ): Promise<FeatureCatalog> {
   // The aggregator filters by caller: an admin misses a `roles: ['user']` app and a
   // non-admin misses an `adminOnly` one, so the catalog asks as both and unions them.
@@ -277,6 +286,25 @@ async function buildCatalog(
   for (const { addonId, app } of answers.flat()) {
     const id = appRootId(app.id)
     if (!roots.has(id)) roots.set(id, toRootEntry(app, addonId))
+  }
+  // The aggregator serves a slow or failed source from its last snapshot or skips it, so
+  // an app-source that is still registered but absent from the answer keeps its previous roots.
+  const sources = await bounded(
+    api.addons.listCapabilityProviders.query({ capName: 'app-source' }),
+    timeoutMs,
+    'feature-policy: app-source providers',
+  )
+  const registered = new Set(sources.map((source) => source.addonId))
+  const warned = new Set<string>()
+  for (const entry of previous) {
+    if (entry.kind !== 'app-root' || roots.has(entry.id) || !registered.has(entry.addonId)) continue
+    roots.set(entry.id, entry)
+    if (!warned.has(entry.addonId)) {
+      warned.add(entry.addonId)
+      logger.warn('feature-policy: app-source answered no apps, keeping its previous roots', {
+        meta: { addonId: entry.addonId },
+      })
+    }
   }
   const appIds = new Set([...roots.values()].map((root) => root.app))
 

@@ -60,6 +60,7 @@ interface World {
   stored: StoredKeyRead
   writes: Record<string, unknown>[]
   failApps: boolean
+  asks: boolean[]
   hang: boolean
 }
 
@@ -74,6 +75,7 @@ function world(): World {
     stored: { kind: 'absent' },
     writes: [],
     failApps: false,
+    asks: [],
     hang: false,
   }
 }
@@ -94,6 +96,7 @@ function build(w: World, extra: { queryTimeoutMs?: number } = {}) {
       listApps: {
         query: async ({ caller }) => {
           if (w.failApps) throw new Error('boom')
+          w.asks.push(caller.isAdmin)
           return Object.entries(w.apps).flatMap(([addonId, list]) =>
             list
               .filter((a) => {
@@ -159,6 +162,38 @@ describe('FeaturePolicy catalog', () => {
     const roots = policy.catalog().filter((e) => e.kind === 'app-root')
     expect(roots.map((e) => e.id).sort()).toEqual(['app:admin', 'app:media', 'app:viewer'])
     expect(policy.catalog().map((e) => e.id)).toContain('analytics.faces')
+  })
+
+  it('asks the aggregator exactly twice, as an admin and as a non-admin', async () => {
+    const w = world()
+    const { policy } = build(w)
+    await policy.refresh()
+    expect([...w.asks].sort()).toEqual([false, true])
+  })
+
+  it('keeps the roots of a registered source that answers nothing, and warns', async () => {
+    const w = world()
+    const { policy, warn } = build(w)
+    await policy.refresh()
+    w.apps = { 'media-addon': [app('media', false)] }
+    await policy.refresh()
+    const ids = policy.catalog().map((e) => e.id)
+    expect(ids).toContain('app:viewer')
+    expect(ids).toContain('analytics.faces')
+    expect(warn).toHaveBeenCalledWith(
+      'feature-policy: app-source answered no apps, keeping its previous roots',
+      { meta: { addonId: 'viewer-addon' } },
+    )
+  })
+
+  it('drops the roots of a source that is no longer registered', async () => {
+    const w = world()
+    const { policy } = build(w)
+    await policy.refresh()
+    w.apps = { 'media-addon': [app('media', false)] }
+    w.capProviders['app-source'] = ['media-addon']
+    await policy.refresh()
+    expect(policy.catalog().map((e) => e.id)).not.toContain('app:viewer')
   })
 
   it('defaults an adminOnly app root to admin only', async () => {
@@ -289,6 +324,7 @@ describe('permissions.getCatalog reconciles (D8)', () => {
     expect((await provider.getCatalog()).entries.some((e) => e.id === 'media.library')).toBe(true)
     // The media app is uninstalled and no event reached the policy.
     w.apps['media-addon'] = []
+    w.capProviders['app-source'] = ['viewer-addon']
     const answer = await provider.getCatalog()
     expect(answer.entries.some((e) => e.id === 'media.library')).toBe(false)
     expect(answer.entries.some((e) => e.id === 'app:media')).toBe(false)
