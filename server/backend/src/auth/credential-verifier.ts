@@ -270,7 +270,7 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
       return cached.scopes
     }
     const fresh = (await listUsersOnce())?.find((u) => u.id === userId)
-    const scopes = fresh === undefined ? null : normalizeTokenScopes(fresh.scopes ?? [])
+    const scopes = fresh === undefined ? null : readableScopes(fresh.scopes ?? [], userId)
     scopeMemo.set(userId, { at, scopes })
     if (scopeMemo.size > SCOPE_MEMO_MAX) {
       for (const [key, entry] of scopeMemo) {
@@ -292,8 +292,8 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
   const usage = deps.usage ?? getCredentialUsageRecorder()
 
   const warnedDroppedScopes = new Set<string>()
-  /** An account link's claim rows, cut to the rows this build knows; a dropped row (the retired viewer row) is said once per subject, never silently. */
-  const integrationScopes = (raw: unknown, userId: string): UserScope[] => {
+  /** The ONE place stored or claimed scope rows are cut to the rows this build knows (the live user row, a link's claims, the JWT fallback); a dropped row (the retired viewer row) is said once per subject, never silently. */
+  const readableScopes = (raw: unknown, userId: string): UserScope[] => {
     const scopes = normalizeTokenScopes(raw)
     const claimed = Array.isArray(raw) ? raw.length : 0
     if (claimed > scopes.length && !warnedDroppedScopes.has(userId)) {
@@ -450,7 +450,7 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
       return {
         subjectId: userId,
         username,
-        scopes: integrationScopes(payload.scopes ?? [], userId),
+        scopes: readableScopes(payload.scopes ?? [], userId),
         isAdmin: false,
         credentialId: identity.sessionId ?? `oauth:${userId}`,
         auditTag: 'integration',
@@ -488,7 +488,7 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
       return { ...base, scopes: [ADMIN_SCOPE, PREFERENCES_SELF_SCOPE], isAdmin: true }
     }
     const fresh = await liveScopes(userId)
-    const capability = fresh ?? normalizeTokenScopes(payload.scopes ?? [])
+    const capability = fresh ?? readableScopes(payload.scopes ?? [], userId)
     return {
       ...base,
       // The stored rows may still be a pre-viewer grant set. A person is

@@ -204,20 +204,23 @@ export function scopedEventVisibility(
 }
 
 /**
- * `addonPages.listPages` for a person (D1130): the page of an addon is part of
- * its app, so a person lists exactly the pages of the addons whose
- * `app:<addonId>` item it holds. A principal with no grants row (a token, an
- * integration) is not a person and is answered unchanged.
+ * The `addonPages.listPages` answer for a person, as the middleware applies it. Fail closed: an
+ * answer this build cannot parse as pages is an empty list, never handed to a person raw.
  */
 export function projectAddonPagesResponse(
   data: unknown,
   scopes: readonly UserScope[],
 ): readonly unknown[] {
   const parsed = z.array(AddonPageInfoSchema).safeParse(data)
-  // Fail closed: an answer this build cannot read is never handed to a person raw.
   return parsed.success ? projectAddonPagesForPrincipal(parsed.data, scopes) : []
 }
 
+/**
+ * `addonPages.listPages` for a person (D1130): the page of an addon is part of
+ * its app, so a person lists exactly the pages of the addons whose
+ * `app:<addonId>` item it holds. A principal with no grants row (a token, an
+ * integration) is not a person and is answered unchanged.
+ */
 export function projectAddonPagesForPrincipal<T extends { readonly addonId: string }>(
   pages: readonly T[],
   scopes: readonly UserScope[],
