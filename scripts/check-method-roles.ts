@@ -1,15 +1,16 @@
 #!/usr/bin/env tsx
 /**
- * Method roles (D921): what each cap method is for a VIEWER.
+ * Method roles (D1130): what each cap method is for a PERSON.
  *
  * `METHOD_ACCESS_MAP[path].role` is resolved from the cap definitions by
  * `resolveMethodRole` — the one source. This guard refuses:
- *   - a role outside `public | viewer | admin | feature:<catalog id>`;
- *   - a catalog feature no method carries (an empty toggle in the admin UI);
- *   - a credential / account / installation method a viewer could reach;
- *   - an actuation method (D403's list) a viewer could NOT reach;
- *   - a cap-level `role: 'viewer'` — it would hand a viewer every admin method
- *     of the cap at once; baseline is decided method by method;
+ *   - a role outside `public | admin | device | baseline | app`;
+ *   - an `app` role that names no addon, or an addon no package manifest
+ *     declares, or one that does not provide the method's own capability;
+ *   - a credential / account / installation method a person could reach;
+ *   - an actuation method (D403's list) a person could NOT reach;
+ *   - a cap-level `role: 'baseline'` or `'device'` — it would hand a person
+ *     every method of the cap at once; those are decided method by method;
  *   - any change against `scripts/method-role-baseline.json` that was not
  *     accepted with `--update` (the diff a reviewer reads, as for tiers).
  *
@@ -20,16 +21,15 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import {
   ALL_CAPABILITY_DEFINITIONS,
-  featureOfRole,
   METHOD_ACCESS_MAP,
-  VIEWER_FEATURE_IDS,
+  METHOD_ROLES,
 } from '../packages/types/src/index.js'
 import { ACTUATION_CAPS } from './lib/actuation-caps.ts'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
 const BASELINE_FILE = path.join(ROOT, 'scripts/method-role-baseline.json')
 
-/** Never reachable by a viewer, whatever a label says. */
+/** Never reachable by a person, whatever a label says. */
 const ADMIN_ONLY: readonly RegExp[] = [
   // `getStatus` is the password-free status slice (camera-credentials.cap.ts).
   /^cameraCredentials\.(?!getStatus$)/,
@@ -47,35 +47,67 @@ export interface RoleViolation {
   readonly reason: string
 }
 
+/** addon id -> the capability names its manifest provides, over every package. */
+function addonProvides(): ReadonlyMap<string, ReadonlySet<string>> {
+  const out = new Map<string, Set<string>>()
+  for (const dir of fs.readdirSync(path.join(ROOT, 'packages'))) {
+    const file = path.join(ROOT, 'packages', dir, 'package.json')
+    if (!fs.existsSync(file)) continue
+    const raw: unknown = JSON.parse(fs.readFileSync(file, 'utf8'))
+    if (raw === null || typeof raw !== 'object') continue
+    const addons = Reflect.get(Reflect.get(raw, 'dominevo') ?? {}, 'addons')
+    if (!Array.isArray(addons)) continue
+    for (const addon of addons) {
+      const id: unknown = Reflect.get(addon, 'id')
+      const caps: unknown = Reflect.get(addon, 'capabilities')
+      if (typeof id !== 'string' || !Array.isArray(caps)) continue
+      const names = out.get(id) ?? new Set<string>()
+      for (const c of caps) {
+        const name: unknown = typeof c === 'string' ? c : Reflect.get(c, 'name')
+        if (typeof name === 'string') names.add(name)
+      }
+      out.set(id, names)
+    }
+  }
+  return out
+}
+
 export function roleViolations(): RoleViolation[] {
   const out: RoleViolation[] = []
-  const used = new Set<string>()
+  const provides = addonProvides()
+  const roles: readonly string[] = METHOD_ROLES
   for (const [p, rec] of Object.entries(METHOD_ACCESS_MAP)) {
     const role = rec.role
-    const feature = featureOfRole(role)
-    if (role.startsWith('feature:')) {
-      if (feature === null) out.push({ path: p, reason: `unknown feature in role '${role}'` })
-      else used.add(feature)
-    } else if (role !== 'public' && role !== 'viewer' && role !== 'admin') {
-      out.push({ path: p, reason: `unknown role '${role}'` })
+    if (!roles.includes(role)) out.push({ path: p, reason: `unknown role '${role}'` })
+    if (role === 'app') {
+      const addonId = rec.appAddonId
+      if (addonId === null) {
+        out.push({ path: p, reason: "role 'app' names no addon" })
+      } else if (!provides.get(addonId)?.has(rec.capName)) {
+        out.push({
+          path: p,
+          reason: `role 'app' names '${addonId}', which no manifest declares as a provider of '${rec.capName}'`,
+        })
+      }
+    } else if (rec.appAddonId !== null) {
+      out.push({ path: p, reason: `role '${role}' carries an addon id` })
     }
     if (role !== 'admin' && ADMIN_ONLY.some((re) => re.test(p))) {
       out.push({ path: p, reason: `credential/administration method labelled '${role}'` })
     }
-    if (ACTUATION_CAPS.includes(rec.capName) && role !== 'viewer') {
+    if (ACTUATION_CAPS.includes(rec.capName) && role !== 'device') {
       out.push({
         path: p,
-        reason: `actuation method labelled '${role}' — a viewer must operate it`,
+        reason: `actuation method labelled '${role}' — a person with the device must operate it`,
       })
     }
   }
-  for (const id of VIEWER_FEATURE_IDS) {
-    if (!used.has(id))
-      out.push({ path: `feature:${id}`, reason: 'catalog feature no method carries' })
-  }
   for (const def of ALL_CAPABILITY_DEFINITIONS) {
-    if (def.role === 'viewer') {
-      out.push({ path: def.name, reason: "cap-level role 'viewer' — label methods one by one" })
+    if (def.role === 'baseline' || def.role === 'device') {
+      out.push({
+        path: def.name,
+        reason: `cap-level role '${def.role}' — label methods one by one`,
+      })
     }
   }
   return out
@@ -85,7 +117,7 @@ function currentRoles(): Record<string, string> {
   const out: Record<string, string> = {}
   for (const p of Object.keys(METHOD_ACCESS_MAP).sort()) {
     const rec = METHOD_ACCESS_MAP[p]
-    if (rec !== undefined) out[p] = rec.role
+    if (rec !== undefined) out[p] = rec.appAddonId === null ? rec.role : `app:${rec.appAddonId}`
   }
   return out
 }

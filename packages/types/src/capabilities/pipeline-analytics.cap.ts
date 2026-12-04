@@ -3501,7 +3501,7 @@ export const pipelineAnalyticsCapability = {
         limit: z.number().int().min(1).max(500).optional(),
       }),
       z.array(RetrainTrackSchema).readonly(),
-      { role: { feature: 'retrain' }, kind: 'query', auth: 'admin' },
+      { role: { app: 'pipeline-analytics' }, kind: 'query', auth: 'admin' },
     ),
 
     /**
@@ -3513,7 +3513,7 @@ export const pipelineAnalyticsCapability = {
      * wins over a stray `complete` flag).
      */
     listRetrainCorpusPage: method(RetrainCorpusFilterSchema, RetrainCorpusPageSchema, {
-      role: { feature: 'retrain' },
+      role: { app: 'pipeline-analytics' },
       kind: 'query',
       auth: 'admin',
     }),
@@ -3523,7 +3523,7 @@ export const pipelineAnalyticsCapability = {
      * `complete(camera) / corpus total`, or `null` when the corpus is empty.
      */
     getRetrainCorpusKpi: method(z.object({}), RetrainCorpusKpiSchema, {
-      role: { feature: 'retrain' },
+      role: { app: 'pipeline-analytics' },
       kind: 'query',
       auth: 'admin',
     }),
@@ -3541,7 +3541,7 @@ export const pipelineAnalyticsCapability = {
      * and a detector trained on it learns to find a green line.
      */
     listRetrainFrames: method(z.object({ trackId: z.string() }), RetrainFrameListSchema, {
-      role: { feature: 'retrain' },
+      role: { app: 'pipeline-analytics' },
       kind: 'query',
       auth: 'admin',
     }),
@@ -3567,7 +3567,7 @@ export const pipelineAnalyticsCapability = {
         mediaIds: z.array(z.number().int()).min(1),
       }),
       RetrainFrameSelectionSchema,
-      { role: { feature: 'retrain' }, kind: 'mutation', auth: 'admin' },
+      { role: { app: 'pipeline-analytics' }, kind: 'mutation', auth: 'admin' },
     ),
 
     /** Un-select a frame: its annotations go first, then the copy and its blob.
@@ -3580,7 +3580,7 @@ export const pipelineAnalyticsCapability = {
         frameId: z.string(),
       }),
       z.object({ removed: z.boolean(), removedAnnotations: z.number().int() }),
-      { role: { feature: 'retrain' }, kind: 'mutation', auth: 'admin' },
+      { role: { app: 'pipeline-analytics' }, kind: 'mutation', auth: 'admin' },
     ),
 
     /**
@@ -3605,7 +3605,7 @@ export const pipelineAnalyticsCapability = {
         width: z.number().int(),
         height: z.number().int(),
       }),
-      { role: { feature: 'retrain' }, kind: 'query', auth: 'admin' },
+      { role: { app: 'pipeline-analytics' }, kind: 'query', auth: 'admin' },
     ),
 
     /**
@@ -3633,7 +3633,7 @@ export const pipelineAnalyticsCapability = {
         nodeId: z.string().optional(),
       }),
       RetrainAssistResultSchema,
-      { role: { feature: 'retrain' }, kind: 'mutation', auth: 'admin' },
+      { role: { app: 'pipeline-analytics' }, kind: 'mutation', auth: 'admin' },
     ),
 
     /** Every annotation on a track, or on named frames (a recording still has
@@ -3644,7 +3644,7 @@ export const pipelineAnalyticsCapability = {
         frameIds: z.array(z.string()).max(2000).optional(),
       }),
       z.array(RetrainAnnotationSchema).readonly(),
-      { role: { feature: 'retrain' }, kind: 'query', auth: 'admin' },
+      { role: { app: 'pipeline-analytics' }, kind: 'query', auth: 'admin' },
     ),
 
     /**
@@ -3682,7 +3682,7 @@ export const pipelineAnalyticsCapability = {
         dismissed: z.array(RetrainDismissedSchema).optional(),
       }),
       z.array(RetrainAnnotationSchema).readonly(),
-      { role: { feature: 'retrain' }, kind: 'mutation', auth: 'admin' },
+      { role: { app: 'pipeline-analytics' }, kind: 'mutation', auth: 'admin' },
     ),
 
     /**
@@ -3727,7 +3727,7 @@ export const pipelineAnalyticsCapability = {
     completeRetrainTrack: method(
       z.object({ deviceId: z.number(), trackId: z.string() }),
       RetrainTransitionResultSchema,
-      { role: { feature: 'retrain' }, kind: 'mutation', auth: 'admin' },
+      { role: { app: 'pipeline-analytics' }, kind: 'mutation', auth: 'admin' },
     ),
 
     /**
@@ -3743,7 +3743,7 @@ export const pipelineAnalyticsCapability = {
     restageRetrainTrack: method(
       z.object({ deviceId: z.number(), trackId: z.string() }),
       RetrainTransitionResultSchema,
-      { role: { feature: 'retrain' }, kind: 'mutation', auth: 'admin' },
+      { role: { app: 'pipeline-analytics' }, kind: 'mutation', auth: 'admin' },
     ),
 
     /**
@@ -3779,7 +3779,7 @@ export const pipelineAnalyticsCapability = {
         complete: z.boolean(),
       }),
       RetrainFrameSchema,
-      { role: { feature: 'retrain' }, kind: 'mutation', auth: 'admin' },
+      { role: { app: 'pipeline-analytics' }, kind: 'mutation', auth: 'admin' },
     ),
 
     /**
@@ -3826,7 +3826,7 @@ export const pipelineAnalyticsCapability = {
     listRetrainAssistProfiles: method(
       z.object({}),
       z.array(RetrainAssistProfileSchema).readonly(),
-      { role: { feature: 'retrain' }, kind: 'query', auth: 'admin' },
+      { role: { app: 'pipeline-analytics' }, kind: 'query', auth: 'admin' },
     ),
 
     /**
@@ -3869,12 +3869,12 @@ export const pipelineAnalyticsCapability = {
     createRetrainCollection: method(
       z.object({ name: z.string().max(120) }),
       RetrainCollectionCreateResultSchema,
-      { role: { feature: 'retrain' }, kind: 'mutation', auth: 'admin' },
+      { role: { app: 'pipeline-analytics' }, kind: 'mutation', auth: 'admin' },
     ),
 
     /** Every collection, newest first, with its frame count. */
     listRetrainCollections: method(z.object({}), z.array(RetrainCollectionSchema).readonly(), {
-      role: { feature: 'retrain' },
+      role: { app: 'pipeline-analytics' },
       kind: 'query',
       auth: 'admin',
     }),
@@ -3894,7 +3894,7 @@ export const pipelineAnalyticsCapability = {
     renameRetrainCollection: method(
       z.object({ id: z.string(), name: z.string().max(120) }),
       RetrainCollectionRenameResultSchema,
-      { role: { feature: 'retrain' }, kind: 'mutation', auth: 'admin' },
+      { role: { app: 'pipeline-analytics' }, kind: 'mutation', auth: 'admin' },
     ),
 
     /**
@@ -3905,7 +3905,7 @@ export const pipelineAnalyticsCapability = {
     deleteRetrainCollection: method(
       z.object({ id: z.string() }),
       z.object({ deleted: z.boolean(), removedFrames: z.number().int() }),
-      { role: { feature: 'retrain' }, kind: 'mutation', auth: 'admin' },
+      { role: { app: 'pipeline-analytics' }, kind: 'mutation', auth: 'admin' },
     ),
 
     /**
@@ -3925,7 +3925,7 @@ export const pipelineAnalyticsCapability = {
       }),
       AddRetrainFrameFromRecordingResultSchema,
       {
-        role: { feature: 'retrain' },
+        role: { app: 'pipeline-analytics' },
         kind: 'mutation',
         auth: 'admin',
         timeoutMs: 60_000,
@@ -3943,7 +3943,7 @@ export const pipelineAnalyticsCapability = {
         alreadyMember: z.number().int(),
         unknownFrameIds: z.array(z.string()).readonly(),
       }),
-      { role: { feature: 'retrain' }, kind: 'mutation', auth: 'admin' },
+      { role: { app: 'pipeline-analytics' }, kind: 'mutation', auth: 'admin' },
     ),
 
     /** Remove a frame from a collection. A recording still left in no
@@ -3951,14 +3951,14 @@ export const pipelineAnalyticsCapability = {
     removeRetrainFrameFromCollection: method(
       z.object({ collectionId: z.string(), frameId: z.string() }),
       z.object({ removed: z.boolean(), deletedFrame: z.boolean() }),
-      { role: { feature: 'retrain' }, kind: 'mutation', auth: 'admin' },
+      { role: { app: 'pipeline-analytics' }, kind: 'mutation', auth: 'admin' },
     ),
 
     /** The frames of a collection, with their pipeline boxes. */
     listRetrainCollectionFrames: method(
       z.object({ collectionId: z.string() }),
       z.array(RetrainFrameSchema).readonly(),
-      { role: { feature: 'retrain' }, kind: 'query', auth: 'admin' },
+      { role: { app: 'pipeline-analytics' }, kind: 'query', auth: 'admin' },
     ),
 
     // ── Media ─────────────────────────────────────────────────

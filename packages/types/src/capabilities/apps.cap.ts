@@ -30,12 +30,12 @@ export const appsCapability = {
     listApps: method(z.object({}), z.array(AppInfoSchema).readonly(), {
       auth: 'protected',
       caller: 'required',
-      role: 'viewer',
+      role: 'baseline',
     }),
     getNavBadges: method(z.object({ appId: z.string() }), z.record(z.string(), AppNavBadgeSchema), {
       auth: 'protected',
       caller: 'required',
-      role: 'viewer',
+      role: 'baseline',
     }),
   },
   vocabulary: { notOperatorFacing: NOT_A_DEVICE.UI_PLUMBING },

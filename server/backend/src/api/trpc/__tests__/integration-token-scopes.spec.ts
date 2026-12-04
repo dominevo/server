@@ -118,7 +118,7 @@ describe('an account-link token keeps its own grant', () => {
 
   it('an ordinary session JWT reads the store, not the JWT (the 2026-08-15 fix stands)', async () => {
     const userId = 'user-session-viewer'
-    const stored = [{ type: 'viewer', allow: '*', block: [], features: [] }]
+    const stored = [{ type: 'grants', items: [{ kind: 'all-devices' }] }]
     const ctx = await createTrpcContext(
       reqWithBearer('session-token'),
       // No `kind` claim — that is what makes a JWT a session.
@@ -129,7 +129,7 @@ describe('an account-link token keeps its own grant', () => {
     // reaches no addon route (planning#857). The JWT's empty
     // copy is not consulted.
     expect(ctx.user?.scopes).toMatchObject([
-      { type: 'viewer', allow: '*', block: [], features: [] },
+      { type: 'grants', items: [{ kind: 'all-devices' }] },
       { type: 'preferences-self' },
     ])
   })

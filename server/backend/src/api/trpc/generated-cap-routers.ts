@@ -16770,14 +16770,14 @@ export function createCapRouter_userManagement(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.resetPassword(methodInput as any)
       }),
-    setUserScopes: adminProcedure
-      .input(userManagementCapability.methods.setUserScopes.input.loose())
-      .output(userManagementCapability.methods.setUserScopes.output)
+    setUserAccess: adminProcedure
+      .input(userManagementCapability.methods.setUserAccess.input.loose())
+      .output(userManagementCapability.methods.setUserAccess.output)
       .mutation(async ({ input, ctx }) => {
         const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
         const p = resolveProvider('user-management', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
-        return p.setUserScopes(methodInput as any)
+        return p.setUserAccess(methodInput as any)
       }),
     validateCredentials: protectedProcedure
       .input(userManagementCapability.methods.validateCredentials.input.loose())

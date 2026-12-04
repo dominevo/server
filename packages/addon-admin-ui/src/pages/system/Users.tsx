@@ -19,7 +19,7 @@ import {
   useUserManagementDeleteUser,
   useUserManagementListUsers,
   useUserManagementResetPassword,
-  useUserManagementSetUserScopes,
+  useUserManagementSetUserAccess,
   useUserManagementUpdateUser,
 } from '@dominevo/ui-library'
 import { useQueryClient } from '@tanstack/react-query'
@@ -89,7 +89,7 @@ export function UsersPage() {
   const deleteMutation = useUserManagementDeleteUser({ onSuccess: invalidateUsers })
   const updateMutation = useUserManagementUpdateUser({ onSuccess: invalidateUsers })
   const resetPasswordMutation = useUserManagementResetPassword({ onSuccess: invalidateUsers })
-  const setScopesMutation = useUserManagementSetUserScopes()
+  const setScopesMutation = useUserManagementSetUserAccess()
 
   // Active role modal (one user at a time). `null` = closed.
   const [scopesEditor, setScopesEditor] = useState<SafeUser | null>(null)
@@ -197,7 +197,7 @@ export function UsersPage() {
 
   /**
    * The admin flag first, then the scope set (D921): a viewer is
-   * `isAdmin: false` + `[viewerRow]`, an admin `isAdmin: true` + `[]`.
+   * `isAdmin: false` + a grants row, an admin `isAdmin: true` + `[]`.
    */
   async function handleRoleSave(user: SafeUser, request: RoleSaveRequest): Promise<void> {
     setRoleSaving(true)
@@ -206,7 +206,7 @@ export function UsersPage() {
       if (request.isAdmin !== user.isAdmin) {
         await updateMutation.mutateAsync({ id: user.id, isAdmin: request.isAdmin })
       }
-      await setScopesMutation.mutateAsync({ userId: user.id, scopes: [...request.scopes] })
+      await setScopesMutation.mutateAsync({ userId: user.id, access: request.access })
       setScopesEditor(null)
     } catch (err: unknown) {
       setRoleError(errorMessage(err))
@@ -617,16 +617,15 @@ function AccessSummary({ user }: { readonly user: SafeUser }): React.ReactElemen
       </span>
     )
   }
-  const { allow, block, features } = draft.viewer
+  const features = draft.apps
   const devices =
-    allow === '*'
+    draft.mode === 'all'
       ? t('users.accessSummary.allDevices')
-      : t('users.accessSummary.devices', { count: allow.length })
+      : t('users.accessSummary.devices', { count: draft.pickedIds.length })
   return (
     <span className="text-foreground-subtle">
       <span className="font-medium text-foreground">{t('users.accessSummary.viewer')}</span> ·{' '}
       {devices}
-      {block.length > 0 && <> · {t('users.accessSummary.blocked', { count: block.length })}</>}
       {features.length > 0 && (
         <> · {t('users.accessSummary.features', { count: features.length })}</>
       )}

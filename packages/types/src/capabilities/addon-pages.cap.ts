@@ -45,7 +45,10 @@ export const addonPagesCapability = {
   mode: 'singleton',
   methods: {
     /** List the pages addons contribute to the admin UI, with versioned bundle URLs. */
-    listPages: method(z.void(), z.array(AddonPageInfoSchema).readonly()),
+    listPages: method(z.void(), z.array(AddonPageInfoSchema).readonly(), {
+      // A person lists only the pages of the apps it holds: the hub cuts the answer (D1130).
+      role: 'baseline',
+    }),
   },
   vocabulary: { notOperatorFacing: NOT_A_DEVICE.UI_PLUMBING },
 } as const satisfies CapabilityDefinition

@@ -82,8 +82,8 @@ export function addonRouteCaller(principal: Principal): AddonRouteCaller {
           scopedToken: {
             id: principal.credentialId,
             userId: principal.subjectId,
-            // Capability rows only: an addon reads grants, never a viewer row (D921).
-            scopes: capabilityScopesOf(scoped).flatMap((s) => (s.type === 'viewer' ? [] : [s])),
+            // Capability rows only: an addon reads grants, never a grants row (D1130).
+            scopes: capabilityScopesOf(scoped).flatMap((s) => (s.type === 'grants' ? [] : [s])),
           },
         }),
   }

@@ -53,7 +53,7 @@ export interface SafeUser {
   readonly allowedDevices: Record<string, string[] | '*'>
   /**
    * Granted scopes — empty for admins (who bypass the check anyway) and
-   * for non-admins until an admin assigns scopes via `setUserScopes`.
+   * for non-admins until an admin assigns scopes via `setUserAccess`.
    * Wire-side default `[]` from the Zod schema.
    */
   readonly scopes: readonly import('../schemas/auth-records.js').UserScope[]

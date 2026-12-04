@@ -620,7 +620,7 @@ export const localNetworkCapability = {
      * `follow: 'connection'` with no endpoints.
      */
     getRoleEndpoints: method(z.object({ roleId: z.string().min(1) }), RoleEndpointsSchema, {
-      role: 'viewer',
+      role: 'baseline',
       auth: 'protected',
     }),
 

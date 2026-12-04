@@ -403,6 +403,8 @@ export const MigrationDryRunResultSchema = z.object({
       after: z.number().int().nonnegative(),
     }),
   ),
+  /** What the body said about itself (the per-user before/after of an access migration). */
+  note: z.record(z.string(), z.unknown()).optional(),
 })
 export type MigrationDryRunResult = z.infer<typeof MigrationDryRunResultSchema>
 

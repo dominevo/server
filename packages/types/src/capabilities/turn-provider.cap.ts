@@ -36,7 +36,7 @@ export const turnProviderCapability = {
      * (e.g. Cloudflare API) — consumers SHOULD call this per-session.
      */
     getTurnServers: method(z.void(), z.array(TurnServerSchema).readonly(), {
-      role: 'viewer',
+      role: 'baseline',
     }),
   },
   vocabulary: { notOperatorFacing: NOT_A_DEVICE.NETWORK },

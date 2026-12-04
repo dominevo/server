@@ -1666,7 +1666,7 @@ export const pipelineOrchestratorCapability = {
      * directly via `composeSwitchedOff`.
      */
     getCameraSwitches: method(z.object({ deviceId: z.number() }), CameraSwitchGroupSchema, {
-      role: 'viewer',
+      role: 'baseline',
     }),
     /**
      * Turn one of a camera's function switches on or off.

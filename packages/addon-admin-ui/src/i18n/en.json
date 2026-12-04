@@ -5895,7 +5895,8 @@
       "modeOnly": "Only these devices…",
       "pickAllowedDevice": "Pick at least one allowed device, or turn on All devices.",
       "features": "Features",
-      "saveAccess": "Save access"
+      "saveAccess": "Save access",
+      "modeAll": "All devices"
     },
     "userSessionsModal": {
       "signOutThisSession": "Sign out this session",
@@ -5974,6 +5975,16 @@
       "scenes": {
         "label": "Scenes",
         "description": "Create, check and reset monitored scenes."
+      }
+    },
+    "viewerApps": {
+      "pipeline-analytics": {
+        "label": "Analytics",
+        "description": "Faces, plates, training data and monitored scenes."
+      },
+      "media-library": {
+        "label": "Media",
+        "description": "Browse the media library and play its series and movies."
       }
     }
   },

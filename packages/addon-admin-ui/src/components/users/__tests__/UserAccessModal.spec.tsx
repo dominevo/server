@@ -1,8 +1,8 @@
 /**
- * The role modal (D921) as an operator meets it:
+ * The role modal (D1130) as an operator meets it:
  *
  *  - two roles only: Admin or Viewer, and Admin hides every viewer control;
- *  - a new non-admin opens as "All devices except…" with nothing picked;
+ *  - a new non-admin opens as "All devices" with nothing picked;
  *  - "Only these devices…" with nothing picked refuses Save until one is picked;
  *  - switching mode keeps the picked ids;
  *  - the shared DevicePicker lists parents, not a camera's children;
@@ -107,88 +107,60 @@ describe('UserAccessModal', () => {
     expect(radios.map((radio) => (radio as HTMLInputElement).value)).toEqual(['admin', 'viewer'])
   })
 
-  it('opens a new non-admin as except-everything and says it has no access yet', () => {
+  it('opens a new non-admin as all-devices and says it has no access yet', () => {
     const { onSubmit } = renderModal(makeUser([]))
     expect(screen.getByText('No access yet')).toBeDefined()
     expect((screen.getByRole('radio', { name: /^Viewer/ }) as HTMLInputElement).checked).toBe(true)
-    expect(
-      screen.getByRole('radio', { name: 'All devices except…' }).getAttribute('aria-checked'),
-    ).toBe('true')
-    expect(screen.getByTestId('viewer-device-picker').getAttribute('data-devices')).toBe('1,2')
+    expect(screen.getByRole('radio', { name: 'All devices' }).getAttribute('aria-checked')).toBe(
+      'true',
+    )
     fireEvent.click(save())
     expect(onSubmit).toHaveBeenCalledWith({
       isAdmin: false,
-      scopes: [{ type: 'viewer', allow: '*', block: [], features: [] }],
+      access: { kind: 'grants', items: [{ kind: 'all-devices' }] },
     })
   })
 
-  it('switching to Admin hides the device list and features and saves isAdmin', () => {
+  it('switching to Admin hides the device list and apps and saves isAdmin', () => {
     const { onSubmit } = renderModal(
-      makeUser([{ type: 'viewer', allow: '*', block: [], features: ['scenes'] }]),
+      makeUser([{ type: 'grants', items: [{ kind: 'app', addonId: 'media-library' }] }]),
     )
     expect(screen.getByText('Features')).toBeDefined()
     fireEvent.click(screen.getByRole('radio', { name: /^Admin/ }))
     expect(screen.queryByText('Features')).toBeNull()
     expect(screen.queryByTestId('viewer-device-picker')).toBeNull()
     fireEvent.click(save())
-    expect(onSubmit).toHaveBeenCalledWith({ isAdmin: true, scopes: [] })
+    expect(onSubmit).toHaveBeenCalledWith({ isAdmin: true, access: { kind: 'admin' } })
   })
 
   it('"only" with nothing picked refuses Save until a device is picked', () => {
     const { onSubmit } = renderModal(
-      makeUser([{ type: 'viewer', allow: '*', block: [], features: [] }]),
+      makeUser([{ type: 'grants', items: [{ kind: 'all-devices' }] }]),
     )
     fireEvent.click(screen.getByRole('radio', { name: 'Only these devices…' }))
     expect(save().disabled).toBe(true)
-    expect(screen.getByTestId('role-preview').textContent).toBe(
-      'Pick at least one allowed device, or turn on All devices.',
-    )
     fireEvent.click(screen.getByTestId('viewer-device-picker'))
     expect(save().disabled).toBe(false)
     fireEvent.click(save())
     expect(onSubmit).toHaveBeenCalledWith({
       isAdmin: false,
-      scopes: [{ type: 'viewer', allow: [2], block: [], features: [] }],
+      access: { kind: 'grants', items: [{ kind: 'device', deviceId: 2 }] },
     })
   })
 
-  it('keeps the picked ids when the mode changes, and saves them as the block or the allow list', () => {
+  it('saves the ticked apps beside the devices', () => {
     const { onSubmit } = renderModal(
-      makeUser([{ type: 'viewer', allow: '*', block: [1], features: [] }]),
+      makeUser([{ type: 'grants', items: [{ kind: 'all-devices' }] }]),
     )
-    expect(screen.getByTestId('viewer-device-picker').getAttribute('data-value')).toBe('1')
-    fireEvent.click(screen.getByRole('radio', { name: 'Only these devices…' }))
-    expect(screen.getByTestId('viewer-device-picker').getAttribute('data-value')).toBe('1')
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Media/ }))
     fireEvent.click(save())
     expect(onSubmit).toHaveBeenCalledWith({
       isAdmin: false,
-      scopes: [{ type: 'viewer', allow: [1], block: [], features: [] }],
+      access: {
+        kind: 'grants',
+        items: [{ kind: 'all-devices' }, { kind: 'app', addonId: 'media-library' }],
+      },
     })
-  })
-
-  it('saves the ticked features beside an except list', () => {
-    const { onSubmit } = renderModal(
-      makeUser([{ type: 'viewer', allow: '*', block: [1], features: [] }]),
-    )
-    fireEvent.click(screen.getByRole('checkbox', { name: /^Faces/ }))
-    fireEvent.click(screen.getByRole('checkbox', { name: /^Scenes/ }))
-    fireEvent.click(save())
-    expect(onSubmit).toHaveBeenCalledWith({
-      isAdmin: false,
-      scopes: [{ type: 'viewer', allow: '*', block: [1], features: ['face-assignment', 'scenes'] }],
-    })
-  })
-
-  it('shows no legacy copy for a stored grant set that is not a viewer row', () => {
-    renderModal(
-      makeUser([
-        { type: 'device', selector: { kind: 'ids', ids: [1, 11] }, access: ['view'] },
-        { type: 'category', target: 'system', access: ['view'] },
-      ]),
-    )
-    expect(screen.queryByText(/legacy/i)).toBeNull()
-    expect(screen.queryByText(/convert/i)).toBeNull()
-    expect(screen.getByText('No access yet')).toBeDefined()
   })
 
   it('does not let the operator demote themself', () => {

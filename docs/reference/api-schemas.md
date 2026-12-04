@@ -1632,7 +1632,7 @@ Enum: `"open" \| "opening" \| "closing" \| "closed" \| "stopped"`
 - `isAdmin?`: `boolean = false`
 - `allowedProviders?`: `string[] \| "*"`
 - `allowedDevices?`: `Record<string, string[] \| "*">`
-- `scopes?`: `({ type: "viewer"; allow: "*" \| number[]; block: number[]; features: ("face-assignment" \| "plate-assignment" \| "retrain" \| "scenes" \| "media")[] } \| pipe)[]`
+- `scopes?`: `({ type: "grants"; items: ({ kind: "all-devices" } \| { kind: "device"; deviceId: number } \| { kind: "app"; addonId: string })[] } \| pipe)[]`
 
 ### `CustomActionInputSchema`
 
@@ -8659,7 +8659,7 @@ Enum: `"uninstalled" \| "not-installed" \| "refused" \| "failed" \| "pending-rec
 - `isAdmin?`: `boolean`
 - `allowedProviders?`: `string[] \| "*"`
 - `allowedDevices?`: `Record<string, string[] \| "*">`
-- `scopes?`: `({ type: "viewer"; allow: "*" \| number[]; block: number[]; features: ("face-assignment" \| "plate-assignment" \| "retrain" \| "scenes" \| "media")[] } \| pipe)[]`
+- `scopes?`: `({ type: "grants"; items: ({ kind: "all-devices" } \| { kind: "device"; deviceId: number } \| { kind: "app"; addonId: string })[] } \| pipe)[]`
 
 ### `UserSummarySchema`
 
@@ -8668,7 +8668,7 @@ Enum: `"uninstalled" \| "not-installed" \| "refused" \| "failed" \| "pending-rec
 - `isAdmin?`: `boolean = false`
 - `allowedProviders`: `string[] \| "*"`
 - `allowedDevices`: `Record<string, string[] \| "*">`
-- `scopes?`: `({ type: "viewer"; allow: "*" \| number[]; block: number[]; features: ("face-assignment" \| "plate-assignment" \| "retrain" \| "scenes" \| "media")[] } \| pipe)[] = []`
+- `scopes?`: `({ type: "grants"; items: ({ kind: "all-devices" } \| { kind: "device"; deviceId: number } \| { kind: "app"; addonId: string })[] } \| pipe)[] = []`
 - `totpEnabled?`: `boolean = false`
 - `createdAt`: `number`
 - `updatedAt`: `number`

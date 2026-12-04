@@ -1,0 +1,202 @@
+/**
+ * A person's grant items through the ONE matcher (D1130): role x method label x
+ * device item / all-devices x child of a granted camera x unknown parentage x
+ * app item on/off — and a legacy grant set beside it, unchanged.
+ *
+ * `checkScopeAccess` is what `protectedProcedure`, the event firehose filter,
+ * share-link minting and the enumeration projection all ask, so the matrix is
+ * asserted there.
+ */
+import type { GrantItem, UserScope } from '@dominevo/types'
+import { describe, expect, it } from 'vitest'
+import { checkScopeAccess, type DeviceScopeLookup } from '@dominevo/server/system'
+import {
+  isBroadEventViewer,
+  projectAddonPagesForPrincipal,
+  projectListAllForPrincipal,
+} from '../principal-visibility.js'
+import { intersectScopes, scopesWithin } from '../../../auth/scope-escalation.js'
+
+const CAMERA = 3628
+const SIREN = 3630 // child of CAMERA
+const OTHER_CAMERA = 5000
+const OTHER_SIREN = 5001 // child of OTHER_CAMERA
+const UNKNOWN = 9999 // not in the persisted mirror
+
+const PARENT: ReadonlyMap<number, number> = new Map([
+  [SIREN, CAMERA],
+  [OTHER_SIREN, OTHER_CAMERA],
+])
+const KNOWN: ReadonlySet<number> = new Set([CAMERA, SIREN, OTHER_CAMERA, OTHER_SIREN])
+
+const lookup: DeviceScopeLookup = {
+  getAncestors: (id) => {
+    const p = PARENT.get(id)
+    return p === undefined ? [] : [p]
+  },
+  getType: (id) => (KNOWN.has(id) ? (PARENT.has(id) ? 'siren' : 'camera') : null),
+  getLocation: () => null,
+}
+
+function grants(...items: GrantItem[]): readonly UserScope[] {
+  return [{ type: 'grants', items }]
+}
+const ALL: GrantItem = { kind: 'all-devices' }
+const device = (deviceId: number): GrantItem => ({ kind: 'device', deviceId })
+const app = (addonId: string): GrantItem => ({ kind: 'app', addonId })
+
+function ok(scopes: readonly UserScope[], path: string, input?: unknown): boolean {
+  return checkScopeAccess(scopes, path, input, lookup).ok
+}
+
+describe('person: method role', () => {
+  it('reaches a device-labelled method (actuation, status) and a baseline system method', () => {
+    const s = grants(ALL)
+    expect(ok(s, 'switch.setState', { deviceId: SIREN, on: true })).toBe(true)
+    expect(ok(s, 'motionTrigger.setMotionTrigger', { deviceId: SIREN, enabled: true })).toBe(true)
+    expect(ok(s, 'snapshot.getSnapshot', { deviceId: CAMERA })).toBe(true)
+    expect(ok(s, 'deviceManager.listAll', {})).toBe(true)
+  })
+
+  it('is refused an admin-labelled method, with the reason', () => {
+    const r = checkScopeAccess(grants(ALL), 'alerts.list', {}, lookup)
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.reason).toContain('for administrators')
+    expect(ok(grants(ALL), 'deviceState.getAllSnapshots', {})).toBe(false)
+  })
+
+  it('reaches an app method only with the app item of its addon', () => {
+    const path = 'faceGallery.assignFace'
+    const input = { faceId: 'f', identityId: 'i' }
+    const r = checkScopeAccess(grants(ALL), path, input, lookup)
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.reason).toContain("'pipeline-analytics' app")
+    expect(ok(grants(ALL, app('pipeline-analytics')), path, input)).toBe(true)
+    expect(ok(grants(ALL, app('media-library')), path, input)).toBe(false)
+  })
+})
+
+describe('person: names in events are shown to everyone who sees the event', () => {
+  it('the face and plate of a track resolve without any app item', () => {
+    const s = grants(ALL)
+    expect(ok(s, 'faceGallery.getFaceByTrack', { deviceId: CAMERA, trackId: 't' })).toBe(true)
+    expect(ok(s, 'faceGallery.listIdentities', {})).toBe(true)
+    expect(ok(s, 'plateGallery.getPlateByTrack', { deviceId: CAMERA, trackId: 't' })).toBe(true)
+  })
+
+  it('but only on a granted camera', () => {
+    const s = grants(device(OTHER_CAMERA))
+    expect(ok(s, 'faceGallery.getFaceByTrack', { deviceId: CAMERA, trackId: 't' })).toBe(false)
+  })
+})
+
+describe('person: devices (device items, children follow the parent)', () => {
+  const set = (deviceId: number) => ({ deviceId, on: true })
+
+  it('a granted camera admits itself and its children, never another camera', () => {
+    const s = grants(device(CAMERA))
+    expect(ok(s, 'snapshot.getSnapshot', { deviceId: CAMERA })).toBe(true)
+    expect(ok(s, 'switch.setState', set(SIREN))).toBe(true)
+    expect(ok(s, 'switch.setState', set(OTHER_SIREN))).toBe(false)
+    expect(ok(s, 'snapshot.getSnapshot', { deviceId: OTHER_CAMERA })).toBe(false)
+  })
+
+  it('a child item does not admit its parent', () => {
+    const s = grants(device(SIREN))
+    expect(ok(s, 'switch.setState', set(SIREN))).toBe(true)
+    expect(ok(s, 'snapshot.getSnapshot', { deviceId: CAMERA })).toBe(false)
+  })
+
+  it('a system method naming a device is cut the same way', () => {
+    const s = grants(device(OTHER_CAMERA))
+    expect(ok(s, 'recordingArchive.getDeviceConfig', { deviceId: CAMERA })).toBe(false)
+    expect(ok(s, 'recordingArchive.getDeviceConfig', { deviceId: OTHER_CAMERA })).toBe(true)
+  })
+
+  it('unknown parentage fails closed; all-devices still covers it', () => {
+    expect(ok(grants(ALL), 'switch.setState', set(UNKNOWN))).toBe(true)
+    expect(ok(grants(device(CAMERA)), 'switch.setState', set(UNKNOWN))).toBe(false)
+    expect(ok(grants(device(UNKNOWN)), 'switch.setState', set(UNKNOWN))).toBe(true)
+  })
+
+  it('a grants row is decided ALONE: a leftover broad grant beside it widens nothing', () => {
+    const s: readonly UserScope[] = [
+      ...grants(device(OTHER_CAMERA)),
+      { type: 'category', target: 'device', access: ['view', 'create', 'delete'] },
+      { type: 'category', target: 'system', access: ['view', 'create', 'delete'] },
+    ]
+    expect(ok(s, 'switch.setState', set(SIREN))).toBe(false)
+    expect(ok(s, 'alerts.list', {})).toBe(false)
+  })
+})
+
+describe('person: enumeration and the event firehose', () => {
+  const fleet = [
+    { id: CAMERA, type: 'camera', location: null, parentDeviceId: null },
+    { id: SIREN, type: 'siren', location: null, parentDeviceId: CAMERA },
+    { id: OTHER_CAMERA, type: 'camera', location: null, parentDeviceId: null },
+  ]
+  const rows = fleet.map((d) => ({ id: d.id, name: `d${d.id}`, type: d.type }))
+
+  it('listAll is cut to the granted devices', () => {
+    const out = projectListAllForPrincipal(rows, false, grants(device(OTHER_CAMERA)), fleet)
+    expect(Array.isArray(out) ? out.map((r) => Reflect.get(r, 'id')) : out).toEqual([OTHER_CAMERA])
+  })
+
+  it('the firehose is unfiltered only with all-devices', () => {
+    expect(isBroadEventViewer(grants(ALL))).toBe(true)
+    expect(isBroadEventViewer(grants(device(CAMERA)))).toBe(false)
+    expect(isBroadEventViewer(grants(app('media-library')))).toBe(false)
+  })
+})
+
+describe('legacy grants are decided exactly as before', () => {
+  it('a category:system[view] user still reaches a protected system method', () => {
+    const s: readonly UserScope[] = [{ type: 'category', target: 'system', access: ['view'] }]
+    expect(ok(s, 'alerts.list', {})).toBe(true)
+  })
+})
+
+describe('person: minting', () => {
+  const held = grants(device(OTHER_CAMERA), app('pipeline-analytics'))
+
+  it('a person mints its own identical grant, never a wider one', () => {
+    expect(scopesWithin(held, held, lookup).ok).toBe(true)
+    expect(scopesWithin(grants(device(OTHER_CAMERA)), held, lookup).ok).toBe(false)
+    expect(scopesWithin(grants(ALL, app('pipeline-analytics')), held, lookup).ok).toBe(false)
+  })
+
+  it('a person mints a share link only over devices it is granted', () => {
+    const share = (deviceIds: number[]) => [
+      { type: 'share-view' as const, grant: { kind: 'grid-view' as const, deviceIds } },
+    ]
+    expect(scopesWithin(share([OTHER_CAMERA]), held, lookup).ok).toBe(true)
+    expect(scopesWithin(share([CAMERA]), held, lookup).ok).toBe(false)
+  })
+
+  it("a token's grants row dies when the admin edits the subject's grant", () => {
+    expect(intersectScopes(held, held, lookup)).toEqual(held)
+    expect(intersectScopes(held, grants(device(OTHER_CAMERA)), lookup)).toEqual([])
+  })
+})
+
+describe('person: an addon page follows the app item', () => {
+  const pages = [
+    { addonId: 'media-library', bundleUrl: 'a' },
+    { addonId: 'pipeline-analytics', bundleUrl: 'b' },
+    { addonId: 'benchmark', bundleUrl: 'c' },
+  ]
+  const ids = (out: readonly { addonId: string }[]) => out.map((p) => p.addonId)
+
+  it('a person lists only the pages of the addons whose app item it holds', () => {
+    expect(ids(projectAddonPagesForPrincipal(pages, grants(ALL, app('media-library'))))).toEqual([
+      'media-library',
+    ])
+    expect(ids(projectAddonPagesForPrincipal(pages, grants(ALL)))).toEqual([])
+  })
+
+  it('a principal with no grants row (a token) is not cut here', () => {
+    const token: readonly UserScope[] = [{ type: 'category', target: 'system', access: ['view'] }]
+    expect(ids(projectAddonPagesForPrincipal(pages, token))).toEqual(ids(pages))
+  })
+})

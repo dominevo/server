@@ -156,7 +156,7 @@ export interface SystemProxy {
   readonly toast: Pick<InferProvider<typeof toastCapability>, 'onToast'>
   readonly training: Pick<InferProvider<typeof trainingCapability>, 'listBaseModels' | 'planJob' | 'startJob' | 'startJobBatch' | 'listJobs' | 'getJob' | 'cancelJob' | 'getJobResult' | 'listCanaryTargets' | 'registerResult' | 'canaryResult' | 'rollbackCanary' | 'discardResult'>
   readonly turnProvider: Pick<InferProvider<typeof turnProviderCapability>, 'getTurnServers'>
-  readonly userManagement: Pick<InferProvider<typeof userManagementCapability>, 'listUsers' | 'getAdminBootstrapStatus' | 'createUser' | 'updateUser' | 'deleteUser' | 'resetPassword' | 'setUserScopes' | 'validateCredentials' | 'setupTotp' | 'confirmTotp' | 'disableTotp' | 'getTotpStatus' | 'migrateRawSecrets' | 'verifyTotp' | 'oauthIssueCode' | 'oauthExchangeCode' | 'oauthRefresh' | 'oauthVerifyAccessToken' | 'listExternalIdentities' | 'findUserByExternalIdentity' | 'unlinkExternalIdentity' | 'listOauthSessions' | 'revokeOauthSession'>
+  readonly userManagement: Pick<InferProvider<typeof userManagementCapability>, 'listUsers' | 'getAdminBootstrapStatus' | 'createUser' | 'updateUser' | 'deleteUser' | 'resetPassword' | 'setUserAccess' | 'validateCredentials' | 'setupTotp' | 'confirmTotp' | 'disableTotp' | 'getTotpStatus' | 'migrateRawSecrets' | 'verifyTotp' | 'oauthIssueCode' | 'oauthExchangeCode' | 'oauthRefresh' | 'oauthVerifyAccessToken' | 'listExternalIdentities' | 'findUserByExternalIdentity' | 'unlinkExternalIdentity' | 'listOauthSessions' | 'revokeOauthSession'>
 }
 
 /**
@@ -1171,7 +1171,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     updateUser: (input?: unknown) => dispatch('userManagement', 'updateUser', 'mutation', input),
     deleteUser: (input?: unknown) => dispatch('userManagement', 'deleteUser', 'mutation', input),
     resetPassword: (input?: unknown) => dispatch('userManagement', 'resetPassword', 'mutation', input),
-    setUserScopes: (input?: unknown) => dispatch('userManagement', 'setUserScopes', 'mutation', input),
+    setUserAccess: (input?: unknown) => dispatch('userManagement', 'setUserAccess', 'mutation', input),
     validateCredentials: (input?: unknown) => dispatch('userManagement', 'validateCredentials', 'mutation', input),
     setupTotp: (input?: unknown) => dispatch('userManagement', 'setupTotp', 'mutation', input),
     confirmTotp: (input?: unknown) => dispatch('userManagement', 'confirmTotp', 'mutation', input),

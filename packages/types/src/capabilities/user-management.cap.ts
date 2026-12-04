@@ -3,6 +3,7 @@ import { z } from 'zod'
 // cap-router types out of sync with `auth-records` once already. One source
 // of truth, imported.
 import { TokenScopeSchema, UserScopeSchema } from '../schemas/auth-records.js'
+import { UserAccessSchema } from '../auth/user-access.js'
 import {
   RawSecretMigrationInputSchema,
   RawSecretMigrationReportSchema,
@@ -16,7 +17,7 @@ const UserSummarySchema = z.object({
   isAdmin: z.boolean().default(false),
   allowedProviders: z.union([z.array(z.string()), z.literal('*')]),
   allowedDevices: z.record(z.string(), z.union([z.array(z.string()), z.literal('*')])),
-  /** Capability rows, or ONE viewer row (D921) — see `UserScopeSchema`. */
+  /** The stored rows: nothing for an admin, or ONE grants row (D1130) — see `UserScopeSchema`. */
   scopes: z.array(UserScopeSchema).default([]),
   /**
    * True iff this user has a CONFIRMED TOTP enrollment. Surfaced on
@@ -86,7 +87,7 @@ const TotpStatusSchema = z.object({
  * user-management — singleton capability for user accounts.
  *
  * v2 model: every method gated by `auth: 'admin'`. Admin-only delegation
- * — the subset check on `setUserScopes` is moot
+ * — the subset check on `setUserAccess` is moot
  * because non-admins never reach these. If/when we open non-admin
  * delegation, structural caller-scope subset check goes inside the
  * provider.
@@ -156,9 +157,13 @@ export const userManagementCapability = {
       z.object({ success: z.literal(true) }),
       { kind: 'mutation', auth: 'admin', access: 'create' },
     ),
-    /** Replace the camera and feature scopes a user is allowed to access. */
-    setUserScopes: method(
-      z.object({ userId: z.string(), scopes: z.array(UserScopeSchema) }),
+    /**
+     * Replace what a person may do: `admin`, or a list of grant items (a
+     * device, an app, "all devices"). An admin keeps no grants; a person with an
+     * empty list reaches nothing but the baseline.
+     */
+    setUserAccess: method(
+      z.object({ userId: z.string(), access: UserAccessSchema }),
       z.object({ success: z.literal(true) }),
       { kind: 'mutation', auth: 'admin', access: 'create' },
     ),

@@ -1,20 +1,25 @@
 import { getCatalogRegistry } from '@dominevo/server/system'
 import {
+  AddonPageInfoSchema,
   capabilityScopesOf,
   DEFAULT_CATALOG_LANG,
   localizeConfigTree,
-  viewerScopeOf,
+  grantItemsOf,
 } from '@dominevo/types'
 import { authPrincipalOf } from './device-access.js'
 import { logPersonWithoutViewer } from './person-without-viewer.js'
 import { initTRPC, TRPCError } from '@trpc/server'
 import superjson from 'superjson'
+import { z } from 'zod'
 import { formatTrpcError } from './cap-route-error-formatter.js'
 import {
   ALL_PRINCIPALS_REDACTED_METHODS,
   NON_ADMIN_CONFIG_REDACTED_METHODS,
 } from './device-config-secret-redaction.js'
-import { projectListAllForPrincipal } from './principal-visibility.js'
+import {
+  projectAddonPagesForPrincipal,
+  projectListAllForPrincipal,
+} from './principal-visibility.js'
 import { LOCALIZED_SCHEMA_PATHS } from './localized-schema-paths.js'
 import {
   authorize,
@@ -130,6 +135,9 @@ export const createCallerFactory = t.createCallerFactory
  *
  * What kind of credential the principal came from is never read here.
  */
+/** The one cap method whose answer is cut to the apps a person holds. */
+const ADDON_PAGES_LIST_PATH = 'addonPages.listPages'
+
 export const protectedProcedure = localized.use(async ({ ctx, next, path, getRawInput }) => {
   if (!ctx.user) {
     throw new TRPCError({ code: 'UNAUTHORIZED' })
@@ -147,8 +155,8 @@ export const protectedProcedure = localized.use(async ({ ctx, next, path, getRaw
   }
   const user = ctx.user
   const rawScopes = user.scopes ?? []
-  // A person is an admin or a viewer (D921). Grant rows on the user record
-  // are not a role: the session is decided by its viewer row alone, and a
+  // A person is an admin or holds grant items (D1130). Grant rows on the user record
+  // are not a role: the session is decided by its grants row alone, and a
   // person with none reaches no labelled method. Tokens keep their rows.
   // `auth.deviceAccess` answers from the same scopes (`enforcedScopesOf`).
   const verdict = authorize(authPrincipalOf(user), {
@@ -161,7 +169,7 @@ export const protectedProcedure = localized.use(async ({ ctx, next, path, getRaw
     if (
       user.interactive === true &&
       !user.isAdmin &&
-      viewerScopeOf(capabilityScopesOf(rawScopes)) === null
+      grantItemsOf(capabilityScopesOf(rawScopes)) === null
     ) {
       logPersonWithoutViewer(ctx.logger, user.id)
     }
@@ -215,6 +223,13 @@ export const protectedProcedure = localized.use(async ({ ctx, next, path, getRaw
     return {
       ...out,
       data: redactConfigSecrets ? redactConfigSecrets(projected) : projected,
+    }
+  }
+  // A person lists the pages of the addons whose app item it holds (D1130).
+  if (path === ADDON_PAGES_LIST_PATH && verdict.projection === 'grants') {
+    const parsed = z.array(AddonPageInfoSchema).safeParse(out.data)
+    if (parsed.success) {
+      return { ...out, data: projectAddonPagesForPrincipal(parsed.data, verdict.scopes) }
     }
   }
   // Batch device methods need no response projection: the matcher already

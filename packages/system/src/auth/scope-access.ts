@@ -28,18 +28,17 @@ import type {
   DeviceMetaLike,
   DeviceTokenScope,
   MethodAccess,
+  GrantItem,
   UserScope,
-  ViewerTokenScope,
 } from '@dominevo/types'
 import {
   deviceSelectorMatches,
-  featureOfRole,
+  grantItemsOf,
+  grantsCoverDevice,
+  grantsHoldRole,
   METHOD_ACCESS_MAP,
   METHOD_DEVICE_SELECTORS,
   scopeInherits,
-  viewerAdmitsDevice,
-  viewerHoldsRole,
-  viewerScopeOf,
 } from '@dominevo/types'
 
 export type ScopeAccessResult = { ok: true; access: MethodAccess } | { ok: false; reason: string }
@@ -235,30 +234,29 @@ function deviceRefsSatisfied(
 }
 
 /**
- * The viewer role's matcher (D921). The method's ROLE decides what a viewer
- * may call (`viewer` baseline, `feature:<id>` when granted, never `admin`),
- * and every device the request names must be admitted by the viewer's
- * allow/block lists — through itself or an ancestor, with unknown parentage
- * failing closed (`viewerAdmitsDevice`). A method that names no device is
- * cross-device by nature (an enumeration, a gallery): its answer is cut where
- * one exists (`DEVICE_ENUMERATION_METHODS`, the event firehose filter).
+ * A person's matcher (D1130). The method's ROLE decides what a person may call
+ * (`baseline` and `device` always, `app` when the `app:<addonId>` item is held,
+ * never `admin`), and every device the request names must be covered by a
+ * `device` item — itself or an ancestor, unknown parentage failing closed — or
+ * by `all-devices`. A method that names no device is cross-device by nature (an
+ * enumeration, a gallery): its answer is cut where one exists
+ * (`DEVICE_ENUMERATION_METHODS`, the event firehose filter).
  */
-function checkViewerAccess(
-  viewer: ViewerTokenScope,
+function checkGrantsAccess(
+  items: readonly GrantItem[],
   path: string,
   input: unknown,
   lookup: DeviceScopeLookup | undefined,
 ): ScopeAccessResult {
   const meta = METHOD_ACCESS_MAP[path]
   if (!meta) return { ok: false, reason: `Unknown method '${path}' — codegen drift` }
-  if (!viewerHoldsRole(viewer, meta.role)) {
-    const feature = featureOfRole(meta.role)
+  if (!grantsHoldRole(items, meta.role, meta.appAddonId)) {
     return {
       ok: false,
       reason:
-        feature !== null
-          ? `'${path}' needs the '${feature}' feature, which this viewer does not have`
-          : `'${path}' is for administrators — a viewer cannot call it`,
+        meta.role === 'app'
+          ? `'${path}' needs the '${meta.appAddonId}' app, which this person does not have`
+          : `'${path}' is for administrators — a person cannot call it`,
     }
   }
   const ancestors =
@@ -267,8 +265,8 @@ function checkViewerAccess(
       : (id: number): readonly number[] | null =>
           lookup.getType(id) === null ? null : lookup.getAncestors(id)
   for (const deviceId of referencedDeviceIds(path, input)) {
-    if (!viewerAdmitsDevice(viewer, deviceId, ancestors)) {
-      return { ok: false, reason: `Device ${deviceId} is outside this viewer's devices` }
+    if (!grantsCoverDevice(items, deviceId, ancestors)) {
+      return { ok: false, reason: `Device ${deviceId} is outside this person's devices` }
     }
   }
   return { ok: true, access: meta.access }
@@ -280,9 +278,9 @@ export function checkScopeAccess(
   input?: unknown,
   lookup?: DeviceScopeLookup,
 ): ScopeAccessResult {
-  // A viewer is decided by its own rules, alone (D921).
-  const viewer = viewerScopeOf(scopes)
-  if (viewer !== null) return checkViewerAccess(viewer, path, input, lookup)
+  // A person's grants decide alone (D1130).
+  const grants = grantItemsOf(scopes)
+  if (grants !== null) return checkGrantsAccess(grants, path, input, lookup)
   const meta = METHOD_ACCESS_MAP[path]
   if (!meta) {
     return { ok: false, reason: `Unknown method '${path}' — codegen drift` }
@@ -322,8 +320,8 @@ export function checkScopeAccess(
             : DEVICE_ENUMERATION_METHODS.has(path)
         break
       }
-      case 'viewer':
-        // Unreachable: a viewer row is decided above, alone.
+      case 'grants':
+        // Unreachable: a grants row is decided above, alone.
         continue
     }
     if (!targetMatches) continue
@@ -349,7 +347,7 @@ export function checkScopeAccess(
     }). Have: ${
       scopes
         .map((s) => {
-          if (s.type === 'viewer') return 'viewer'
+          if (s.type === 'grants') return 'grants'
           const target = s.type === 'device' ? `[${describeSelector(s)}]` : s.target
           return `${s.type}:${target}[${s.access.join(',')}]`
         })

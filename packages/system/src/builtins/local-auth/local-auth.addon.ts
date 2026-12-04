@@ -29,6 +29,7 @@ import {
   buildDeviceEnrollmentLink,
   deviceCredentialsCapability,
   formatDeviceRevoker,
+  scopesOfAccess,
   userManagementCapability,
 } from '@dominevo/types'
 import { DeviceCaStore } from '../../auth/device-ca-store.js'
@@ -359,6 +360,7 @@ export class LocalAuthAddon extends BaseAddon {
       },
       createUser: async (input) => {
         if (!this.userManager) throw new Error('User management not available')
+        assertPersonScopes(input.scopes ?? [])
         const record = await this.userManager.create(input)
         const { passwordHash: _, ...summary } = record
         return { ...summary, totpEnabled: false }
@@ -366,6 +368,7 @@ export class LocalAuthAddon extends BaseAddon {
       updateUser: async (input) => {
         if (!this.userManager) throw new Error('User management not available')
         const { id, ...data } = input
+        assertPersonScopes(data.scopes ?? [])
         await this.userManager.update(id, data)
         return { success: true as const }
       },
@@ -394,26 +397,17 @@ export class LocalAuthAddon extends BaseAddon {
         await this.revokeDeviceCredentialsForReset(input.id)
         return { success: true as const }
       },
-      setUserScopes: async (input) => {
+      setUserAccess: async (input) => {
         if (!this.userManager) throw new Error('User management not available')
-        // A person stores nothing (admin) or one viewer row. Token rows are
-        // refused here; they are minted onto tokens, not onto users (D921).
-        assertPersonScopes(input.scopes)
-        // Authorization model — caps-only refactor v1:
-        //   • `auth: 'admin'` on the cap method gates this to admin
-        //     callers in `protectedProcedure` (admin bypass + role check
-        //     in `adminProcedure`).
-        //   • Admins are intentionally unscoped — their scope set is
-        //     ignored everywhere. There's nothing for a subset check
-        //     to clamp against; admin is the universe.
-        //   • The UI clamps the picker via `clampToParent` to the
-        //     caller's scopes; for admin callers that's null (no clamp).
-        //
-        // If we ever expose `setUserScopes` to a non-admin role (e.g.
-        // delegating team-leads), wire a structural caller-scope subset
-        // check here using a ctx-injection pattern (see cap-router
-        // codegen TODO).
-        await this.userManager.update(input.userId, { scopes: input.scopes })
+        // Authorization: `auth: 'admin'` on the cap method gates this to admin
+        // callers. An admin keeps no grant rows (its scope set is ignored
+        // everywhere); a person stores exactly one grants row (D1130).
+        const scopes = [...scopesOfAccess(input.access)]
+        assertPersonScopes(scopes)
+        await this.userManager.update(input.userId, {
+          isAdmin: input.access.kind === 'admin',
+          scopes,
+        })
         return { success: true as const }
       },
       validateCredentials: async (input) => {

@@ -327,36 +327,32 @@ classified by asking the hub (`GET /api/auth/whoami`), never by its shape. The M
 admin its ops tools answer with the exact command to run (`dominevo login`, or the
 checkout-local form when the binary is not on PATH).
 
-## A person is an admin or a viewer (D921)
+## A person is an admin or a list of grant items (D1130)
 
-A non-admin person holds ONE viewer row in their scopes:
-`{ type: 'viewer', allow: '*' | ids, block: ids, features }`.
-A set that holds it is decided by it alone:
+A non-admin person holds ONE grants row in their scopes: `{ type: 'grants', items }`, where an
+item is `device` (the device and its children), `all-devices` (also devices added later) or
+`app` (one addon's user functions). A set that holds it is decided by it alone.
 
-- **What:** every cap method has a role for a viewer, `METHOD_ACCESS_MAP[path].role`:
-  - `viewer`: the baseline, every protected device read and actuation plus the
-    system methods the viewer app calls;
-  - `feature:<id>`: granted per user from `VIEWER_FEATURES`
-    (`packages/types/src/auth/viewer-access.ts`): `face-assignment`,
-    `plate-assignment`, `retrain`, `scenes`;
-  - `admin`: never.
-
-  Names in events are shown to anyone who sees the event, so the reads that
-  resolve a face or plate in an event are baseline.
-- **Where:** the devices `allow` minus `block`. A device is admitted through
-  itself or an ancestor, so a camera's children follow it. Unknown parentage
-  fails closed.
+- **What:** every cap method has a label, `METHOD_ACCESS_MAP[path].role`: `public`, `admin`,
+  `device` (a read or actuation of one device), `baseline` (a system method every person's app
+  needs) or `app` (with `appAddonId`, the owning addon). A person reaches `device` and `baseline`
+  methods, and an `app` method only with that addon's app item. Names in events are shown to
+  anyone who sees the event, so the reads that resolve a face or plate in an event are baseline.
+- **Where:** a `device` item covers the device and its ancestors' children (the ancestor walk);
+  unknown parentage fails closed; `all-devices` covers every device.
 - **How it is checked:** `checkScopeAccess` (`packages/system/src/auth/scope-access.ts`)
-  checks the role and every named device. `adminProcedure` lets a viewer pass
-  only on a feature it holds. The enumeration projection, the event firehose
-  and share-link minting ask the same matcher.
+  checks the label and every named device. An addon page, an `authenticated` addon route and a
+  `protected` custom action follow the app item. The enumeration projection, the event firehose,
+  the addon page list and share-link minting ask the same matcher.
+- **Stored as:** `userManagement.setUserAccess({ userId, access })`, with `access` either
+  `{ kind: 'admin' }` or `{ kind: 'grants', items }`. Tokens and account links keep their
+  capability rows, cut to the live grant (D895).
+- **Migration:** `hub/2026-12-04-person-access-grants` converted every D921 viewer row once;
+  its ledger note lists each user before and after.
 
-Grant sets without a viewer row are decided as before. That covers legacy
-users, the HA, Alexa and Google links, share links and tokens.
-`auth.me` reports `scope.role` (`admin | viewer | scoped`) and
-`scope.features`. Adding a feature means one catalog entry, then
-`role: { feature }` labels, then codegen; the guards are
-`check-method-roles` and `check-viewer-calls-allowed`.
+Grant sets without a grants row are decided as before: the HA, Alexa and Google links, share
+links and tokens. `auth.me` reports `scope.role` (`admin | grants | scoped`) and `scope.apps`.
+The guards are `check-method-roles` and `check-method-tiers`.
 
 ## Addon route and custom-action tiers (D1126)
 

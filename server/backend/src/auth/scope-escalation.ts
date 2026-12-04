@@ -54,9 +54,9 @@ function accessCovered(asked: readonly MethodAccess[], held: readonly MethodAcce
 
 /** The grant without its access list, as a comparable key. */
 function grantKey(scope: UserScope): string {
-  // A viewer row (D921) is compared WHOLE: its lists and features are the
-  // grant, there is no access flavour to cut.
-  if (scope.type === 'viewer') return JSON.stringify(scope)
+  // A grants row (D1130) is compared WHOLE: its items are the grant, there is
+  // no access flavour to cut.
+  if (scope.type === 'grants') return JSON.stringify(scope)
   if (scope.type === 'device') {
     return JSON.stringify({
       type: scope.type,
@@ -72,7 +72,7 @@ function describe(scope: CredentialScope): string {
   if (scope.type === 'share-view') return `share-view:${scope.grant.kind}`
   if (scope.type === 'addon-routes') return `addon-routes[${scope.access.join(',')}]`
   if (scope.type === 'preferences-self') return 'preferences-self'
-  if (scope.type === 'viewer') return 'viewer'
+  if (scope.type === 'grants') return 'grants'
   if (scope.type === 'device') return `device[${scope.access.join(',')}]`
   return `${scope.type}:${scope.target}[${scope.access.join(',')}]`
 }
@@ -113,19 +113,19 @@ export function scopesWithin(
       }
     }
     const key = grantKey(scope)
-    if (scope.type === 'viewer') {
-      // Only the SAME viewer grant the caller holds — a viewer mints a token
+    if (scope.type === 'grants') {
+      // Only the SAME grants row the caller holds — a person mints a token
       // for itself, never a wider (or differently shaped) one.
       if (!heldCapability.some((h) => grantKey(h) === key)) {
         return {
           ok: false,
-          reason: `you do not hold ${describe(scope)} with these devices and features`,
+          reason: `you do not hold ${describe(scope)} with these items`,
         }
       }
       continue
     }
     const covered = heldCapability.some(
-      (h) => h.type !== 'viewer' && grantKey(h) === key && accessCovered(scope.access, h.access),
+      (h) => h.type !== 'grants' && grantKey(h) === key && accessCovered(scope.access, h.access),
     )
     if (!covered) return { ok: false, reason: `you do not hold ${describe(scope)}` }
   }
@@ -183,15 +183,15 @@ export function intersectScopes(
       continue
     }
     const key = grantKey(scope)
-    if (scope.type === 'viewer') {
-      // Kept only while the subject still holds the identical viewer grant:
-      // an admin who edits a viewer's devices or features ends that viewer's
+    if (scope.type === 'grants') {
+      // Kept only while the subject still holds the identical grants row:
+      // an admin who edits a person's items ends that person's
       // tokens rather than letting them keep (or gain) another reach.
       if (held.some((h) => grantKey(h) === key)) out.push(scope)
       continue
     }
     const heldAccess = new Set(
-      held.flatMap((h) => (h.type !== 'viewer' && grantKey(h) === key ? [...h.access] : [])),
+      held.flatMap((h) => (h.type !== 'grants' && grantKey(h) === key ? [...h.access] : [])),
     )
     const access = scope.access.filter((a) => heldAccess.has(a))
     if (access.length > 0) out.push({ ...scope, access })

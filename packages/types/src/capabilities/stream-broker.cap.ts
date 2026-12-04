@@ -803,7 +803,7 @@ export const streamBrokerCapability = {
      * with its own stream-broker is asked with a `nodeId` pin.
      */
     getLiveViewerCounts: method(z.void(), z.array(LiveViewerCountSchema).readonly(), {
-      role: 'viewer',
+      role: 'baseline',
     }),
     /** Disconnect one RTSP or audio client from a stream broker. */
     killClient: method(

@@ -30,7 +30,7 @@ const adminTier = (scopes: readonly CredentialScope[], path: string): boolean =>
   authorize(asPrincipal(scopes, false), { kind: 'admin-tier', path }).ok
 
 const ADMIN = ['*'] as const
-const VIEWER = [{ type: 'viewer' as const, allow: '*' as const, block: [], features: [] }]
+const VIEWER = [{ type: 'grants' as const, items: [{ kind: 'all-devices' as const }] }]
 const SHARE = [
   { type: 'share-view' as const, grant: { kind: 'grid-view' as const, deviceIds: [5] } },
 ]

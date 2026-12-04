@@ -9,7 +9,7 @@
  * Convention: each schema is named `<Type>Schema`, the inferred TS type
  * keeps the original name for backward compatibility.
  */
-import { ViewerTokenScopeSchema } from '../auth/viewer-access.js'
+import { GrantsScopeSchema } from '../auth/user-access.js'
 import { z } from 'zod'
 import { LocaleSchema } from '../i18n/locales.js'
 import { DeviceType } from '../device/device-type.js'
@@ -179,7 +179,7 @@ export type TokenScope = z.infer<typeof TokenScopeSchema>
  * own rules alone. Kept apart from {@link TokenScope} so every surface that
  * edits capability rows (the scope picker, token minting) keeps its shape.
  */
-export const UserScopeSchema = z.union([ViewerTokenScopeSchema, TokenScopeSchema])
+export const UserScopeSchema = z.union([GrantsScopeSchema, TokenScopeSchema])
 export type UserScope = z.infer<typeof UserScopeSchema>
 /** The `device`-typed member of {@link TokenScope}, narrowed for matchers. */
 export type DeviceTokenScope = z.infer<typeof DeviceTokenScopeSchema>

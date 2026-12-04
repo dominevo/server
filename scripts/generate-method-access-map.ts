@@ -58,6 +58,8 @@ interface MethodEntry {
   readonly addonId: string | null
   readonly access: CapabilityMethodAccess
   readonly role: MethodRole
+  /** The addon an `app` role belongs to; `null` for every other role. */
+  readonly appAddonId: string | null
 }
 
 function kebabToCamel(str: string): string {
@@ -99,18 +101,20 @@ async function loadCaps(): Promise<MethodEntry[]> {
     // coverage.ts` now fails the build if this list and the routers disagree.
     const methods = expandCapMethods(capDef) as Record<string, CapabilityMethodSchema>
     for (const [methodName, m] of Object.entries(methods)) {
+      const resolved = resolveMethodRole({
+        capScope,
+        capRole: capDef.role,
+        methodRole: m.role,
+        auth: resolveMethodAuth(capDef, m),
+      })
       out.push({
         path: `${routerKey}.${methodName}`,
         capName: capDef.name,
         capScope,
         addonId: null,
         access: deriveAccess(methodName, m),
-        role: resolveMethodRole({
-          capScope,
-          capRole: capDef.role,
-          methodRole: m.role,
-          auth: resolveMethodAuth(capDef, m),
-        }),
+        role: resolved.role,
+        appAddonId: resolved.appAddonId,
       })
     }
   }
@@ -145,7 +149,7 @@ async function main(): Promise<void> {
     ...new Set(entries.filter((e) => e.capScope === 'system').map((e) => e.capName)),
   ].sort()
 
-  const body = `import type { MethodRole } from '../auth/viewer-access.js'
+  const body = `import type { MethodRole } from '../auth/user-access.js'
 import type { CapabilityMethodAccess } from '../capabilities/capability-definition.js'
 
 export interface MethodAccessRecord {
@@ -153,15 +157,17 @@ export interface MethodAccessRecord {
   readonly capScope: 'device' | 'system'
   readonly addonId: string | null
   readonly access: CapabilityMethodAccess
-  /** What the method is for a viewer (D921): \`public\`, \`viewer\`, \`admin\` or \`feature:<id>\`. */
+  /** What the method is for a person (D1130): \`public\`, \`admin\`, \`device\`, \`baseline\` or \`app\`. */
   readonly role: MethodRole
+  /** The addon an \`app\` role belongs to (the grant needs \`app:<addonId>\`); null otherwise. */
+  readonly appAddonId: string | null
 }
 
 export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = Object.freeze({
 ${entries
   .map(
     (e) =>
-      `  '${e.path}': { capName: ${quote(e.capName)}, capScope: ${quote(e.capScope)}, addonId: ${quote(e.addonId)}, access: ${quote(e.access)}, role: ${quote(e.role)} } as const,`,
+      `  '${e.path}': { capName: ${quote(e.capName)}, capScope: ${quote(e.capScope)}, addonId: ${quote(e.addonId)}, access: ${quote(e.access)}, role: ${quote(e.role)}, appAddonId: ${quote(e.appAddonId)} } as const,`,
   )
   .join('\n')}
 } as const)

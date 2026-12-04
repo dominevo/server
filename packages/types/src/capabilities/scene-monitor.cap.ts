@@ -300,7 +300,7 @@ export type SceneMonitorStatusForDevice = z.infer<typeof SceneMonitorStatusForDe
 export const sceneMonitorCapability = {
   name: 'scene-monitor',
   // Every method is the 'scenes' feature a viewer may be granted (D921).
-  role: { feature: 'scenes' },
+  role: { app: 'pipeline-analytics' },
   scope: 'device',
   mode: 'singleton',
   kind: 'wrapper',

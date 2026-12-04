@@ -26,11 +26,11 @@ const METHODS = [
 
 describe('powerSource tier', () => {
   it('is a viewer-role device method, not an admin one', () => {
-    for (const path of METHODS) expect(METHOD_ACCESS_MAP[path]?.role).toBe('viewer')
+    for (const path of METHODS) expect(METHOD_ACCESS_MAP[path]?.role).toBe('device')
   })
 
   it('a viewer with access to the camera can force a restart; one without is refused', () => {
-    const scopes: UserScope[] = [{ type: 'viewer', allow: [5], block: [], features: [] }]
+    const scopes: UserScope[] = [{ type: 'grants', items: [{ kind: 'device', deviceId: 5 }] }]
     expect(checkScopeAccess(scopes, 'powerSource.forceRestart', { deviceId: 5 }, lookup).ok).toBe(
       true,
     )

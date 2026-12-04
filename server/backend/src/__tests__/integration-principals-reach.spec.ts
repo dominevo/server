@@ -68,7 +68,7 @@ const CASES: ReadonlyArray<{
 describe('integration principals (D921: unchanged)', () => {
   for (const c of CASES) {
     it(`${c.name} carries no viewer row`, () => {
-      expect(c.scopes.some((s) => s.type === 'viewer')).toBe(false)
+      expect(c.scopes.some((s) => s.type === 'grants')).toBe(false)
     })
 
     it(`${c.name} still reaches every method it calls`, () => {

@@ -17,7 +17,7 @@ import { type DeviceRole, DeviceType } from '../device/device-type.js'
 import type { CommandOriginRequestOptions } from '../cap-call-context.js'
 import type { ConfigUISchemaWithValues } from '../interfaces/config-ui.js'
 import type { ExtensionSlotDescriptor } from '../device-extension/slot-descriptor.js'
-import type { MethodRoleDecl } from '../auth/viewer-access.js'
+import type { MethodRoleDecl } from '../auth/user-access.js'
 import type { CapabilityCustomizeSpec } from './customize-spec.js'
 import type {
   CapVocabularyDecl,
@@ -138,8 +138,8 @@ export interface CapabilityMethodSchema<
   /** Per-method access flavour. When unset, codegen derives it from `kind` + name heuristic. */
   readonly access?: CapabilityMethodAccess
   /**
-   * What this method is for a VIEWER (D921): baseline `viewer`, `admin`, or a
-   * named `{ feature }` an admin grants. Unset → the cap's `role`, else derived
+   * What this method is for a PERSON (D1130): `device`, `baseline`, `admin` or
+   * `{ app: '<addonId>' }`. Unset → the cap's `role`, else derived
    * from `auth` and the cap scope (`resolveMethodRole`).
    */
   readonly role?: MethodRoleDecl

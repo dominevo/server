@@ -12,7 +12,7 @@ const AuthResultSchema = z.object({
    * surface returns this so the server's login flow can mint a JWT
    * with the correct bypass flag. Non-admin users authenticated via
    * an external IdP still need their scopes assigned by an admin via
-   * `setUserScopes` — the SSO flow doesn't carry permissions.
+   * `setUserAccess` — the SSO flow doesn't carry permissions.
    */
   isAdmin: z.boolean().default(false),
 })

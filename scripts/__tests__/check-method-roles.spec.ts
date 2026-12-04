@@ -1,6 +1,6 @@
 /**
- * D921 guards: every method's viewer role is legal and pinned, and the viewer
- * app's calls are reachable by a viewer in the section that makes them.
+ * D1130 guards: every method's person role is legal and pinned, and the viewer
+ * app's calls are reachable by a person in the section that makes them.
  */
 import { describe, expect, it } from 'vitest'
 import { roleViolations } from '../check-method-roles.ts'
@@ -44,22 +44,22 @@ describe('check-viewer-calls-allowed', () => {
     ])
   })
 
-  it("a feature section may call its own feature, not another's", () => {
+  it("an app section may call its own addon's methods, not another's", () => {
     const refused = refusedCalls([
       { path: 'faceGallery.listRecentFaces', file: 'screens/faces/FaceReviewScreen.tsx' },
-      { path: 'plateGallery.listPlates', file: 'screens/faces/FaceReviewScreen.tsx' },
+      { path: 'mediaLibrary.getItem', file: 'screens/faces/FaceReviewScreen.tsx' },
     ])
     expect(refused.map((r) => `${r.call.path} ${r.section}`)).toEqual([
-      'plateGallery.listPlates feature:face-assignment',
+      'mediaLibrary.getItem app:pipeline-analytics',
     ])
   })
 
-  it('a gated feature call in a baseline file passes for its own feature only', () => {
+  it('a gated app call in a baseline file passes for its own addon only', () => {
     const file = 'components/camera/theater/detail/use-face-info.ts'
     expect(refusedCalls([{ path: 'faceGallery.assignFace', file }])).toEqual([])
-    expect(
-      refusedCalls([{ path: 'plateGallery.deletePlate', file }]).map((r) => r.call.path),
-    ).toEqual(['plateGallery.deletePlate'])
+    expect(refusedCalls([{ path: 'mediaLibrary.getItem', file }]).map((r) => r.call.path)).toEqual([
+      'mediaLibrary.getItem',
+    ])
   })
 
   it('an admin section is not checked', () => {

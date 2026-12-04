@@ -6,7 +6,7 @@ date: 2026-12-02
 supersedes:
 applies-to:
   - packages/types/src/capabilities/app-source.cap.ts
-  - packages/types/src/auth/viewer-access.ts
+  - packages/types/src/auth/user-access.ts
   - packages/types/src/interfaces/addon-data-plane.ts
 ---
 

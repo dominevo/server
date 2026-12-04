@@ -4,7 +4,7 @@
 
 # Decisions
 
-1095 architecture decision records. One file per decision, never
+1096 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -899,7 +899,7 @@ that rots.
 | D918 | [A camera grant operates its accessories, and the motion-trigger toggle is operate, not configure](adr-0918-a-camera-grant-operates-its-accessories-and-the-motion-trigger-toggle-is-operate.md) | ✅ accepted | 2026-10-23 |
 | D919 | [An accelerator is what the bus shows, re-probed every minute, and a device that left is absent](adr-0919-an-accelerator-is-what-the-bus-shows-re-probed-every-minute-and-a-device-that-left-is-absent.md) | ✅ accepted | 2026-10-23 |
 | D920 | [A device's vocabulary is one cap-keyed map outside the caps](adr-0920-a-devices-vocabulary-is-one-cap-keyed-map-outside-the-caps.md) | ↩︎ superseded | 2026-10-23 |
-| D921 | [A person is an admin or a viewer, and a viewer is its devices and its named features](adr-0921-a-person-is-an-admin-or-a-viewer-and-a-viewer-is-its-devices-and-its-features.md) | ✅ accepted | 2026-10-23 |
+| D921 | [A person is an admin or a viewer, and a viewer is its devices and its named features](adr-0921-a-person-is-an-admin-or-a-viewer-and-a-viewer-is-its-devices-and-its-features.md) | ↩︎ superseded | 2026-10-23 |
 | D922 | [A birth suppression names its reason and carries the score the crop really held](adr-0922-a-birth-suppression-names-its-reason-and-carries-the-score-the-crop-really-held.md) | ✅ accepted | 2026-10-23 |
 | D923 | [A camera-recorded clip carries our detections, joined by its provider with the one overlap rule](adr-0923-a-camera-recorded-clip-carries-our-detections-joined-by-its-provider-with-the-one-overlap-rule.md) | ✅ accepted | 2026-10-23 |
 | D924 | [A track keeps where it opened and where it closed, and a fused track spans its pieces](adr-0924-a-track-keeps-where-it-opened-and-closed-and-a-fused-track-spans-its-pieces.md) | ✅ accepted | 2026-10-23 |
@@ -1109,6 +1109,7 @@ that rots.
 | D1127 | [One authorize(principal, target) is the only door, and the mesh gate asks it with a node principal](adr-1127-one-authorize-is-the-only-door-and-the-mesh-gate-asks-it.md) | ✅ accepted | 2026-12-03 |
 | D1128 | [A passkey bound to another origin is approved from that origin, never bypassed](adr-1128-a-passkey-bound-to-another-origin-is-approved-from-that-origin-never-bypassed.md) | ✅ accepted | 2026-12-03 |
 | D1129 | [Egress routes are node-owned, fronted by a loopback port that fails closed, and never relayed](adr-1129-egress-routes-are-node-owned-fronted-and-fail-closed-with-no-relay.md) | ✅ accepted | 2026-12-03 |
+| D1130 | [A person is an admin or a list of grant items — device, all-devices and app](adr-1130-a-person-is-an-admin-or-a-list-of-grant-items-device-all-devices-and-app.md) | ✅ accepted (supersedes D921) | 2026-12-04 |
 | DNNN | [A rule groups system events that arrive within a few seconds into one summary](adr-DNNN-a-rule-groups-system-events-arriving-together.md) | 💭 proposed | 2026-11-12 |
 
 Conventions, and why the numbering looks the way it does:
