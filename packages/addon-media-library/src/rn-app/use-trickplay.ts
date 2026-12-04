@@ -13,35 +13,42 @@ export interface TrickplayData {
   readonly sourceOf: (cue: TrickplayCue) => ReturnType<typeof authedSource> | null
 }
 
+interface LoadedCues {
+  readonly url: string
+  readonly cues: readonly TrickplayCue[]
+}
+
+const NO_CUES: readonly TrickplayCue[] = []
+
 export function useTrickplay(
   trickplay: MediaItemDetail['trickplay'] | undefined,
   urls: MediaUrls,
 ): TrickplayData | null {
   const indexPath = trickplay?.status === 'ready' ? trickplay.path : null
   const indexUrl = indexPath === null ? null : urls.resolve(indexPath)
-  const [cues, setCues] = useState<readonly TrickplayCue[]>([])
+  // Cues are kept with the index they were read from, so a stale index is never shown and the
+  // effect never has to reset state (a reset on every run looped the render when `urls` is rebuilt).
+  const [loaded, setLoaded] = useState<LoadedCues | null>(null)
   const { headersFor } = urls
 
   useEffect(() => {
-    setCues([])
     if (indexUrl === null) return
     let cancelled = false
     const headers = headersFor(indexUrl)
     fetch(indexUrl, headers === undefined ? undefined : { headers })
       .then((res) => (res.ok ? res.text() : Promise.reject(new Error(`HTTP ${res.status}`))))
       .then((text) => {
-        if (!cancelled) setCues(parseTrickplayVtt(text))
+        if (!cancelled) setLoaded({ url: indexUrl, cues: parseTrickplayVtt(text) })
       })
       .catch((err: unknown) => {
-        logger.warn('media', 'trickplay index unreadable', {
-          error: String(err),
-        })
+        if (!cancelled) logger.warn('media', 'trickplay index unreadable', { error: String(err) })
       })
     return () => {
       cancelled = true
     }
   }, [indexUrl, headersFor])
 
+  const cues = loaded !== null && loaded.url === indexUrl ? loaded.cues : NO_CUES
   return useMemo(() => {
     if (indexPath === null || cues.length === 0) return null
     return {
