@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**227 capabilities · 1628 methods.**
+**227 capabilities · 1629 methods.**
 
 ## Method index
 
@@ -167,6 +167,7 @@
 | `calendarSource.listEvents` | query | admin | calendar-source |
 | `calendars.listCalendars` | query | admin | calendars |
 | `calendars.listEvents` | query | admin | calendars |
+| `calendars.importCalendarEvents` | mutation | admin | calendars |
 | `calendars.getPreferences` | query | admin | calendars |
 | `calendars.setCalendarPreference` | mutation | admin | calendars |
 | `cameraCredentials.getStatus` | query | protected | camera-credentials (auto) |
@@ -2143,7 +2144,7 @@
 
 ### `calendars` → `calendars.*`
 
-- **Source:** `packages/types/src/capabilities/calendars.cap.ts:71`
+- **Source:** `packages/types/src/capabilities/calendars.cap.ts:87`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `ICalendarsProvider`
@@ -2152,6 +2153,7 @@
 |---|---|---|---|---|---|
 | listCalendars | `calendars.listCalendars` | query | admin | `void` | `CalendarEntrySchema[]` |
 | listEvents | `calendars.listEvents` | query | admin | `CalendarListEventsInputSchema` | `CalendarEventSchema[]` |
+| importCalendarEvents | `calendars.importCalendarEvents` | mutation | admin | `CalendarImportEventsInputSchema` | `CalendarImportEventsResultSchema` |
 | getPreferences | `calendars.getPreferences` | query | admin | `{}` | `CalendarPreferencesSchema` |
 | setCalendarPreference | `calendars.setCalendarPreference` | mutation | admin | `CalendarSetPreferenceInputSchema` | `CalendarPreferencesSchema` |
 

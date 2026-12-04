@@ -6,6 +6,7 @@ import {
   CalendarListEventsInputSchema,
   CalendarSourceKindSchema,
 } from './calendar-source.cap.js'
+import { ImportedCalendarRowSchema } from './calendar-table.js'
 
 /**
  * `calendars` — system-scoped singleton. Public surface admin-ui and the
@@ -68,6 +69,21 @@ export const CalendarSetPreferenceInputSchema = z.object({
 })
 export type CalendarSetPreferenceInput = z.infer<typeof CalendarSetPreferenceInputSchema>
 
+/** The most rows one import carries. */
+export const IMPORTED_CALENDAR_MAX_ROWS = 5000
+
+export const CalendarImportEventsInputSchema = z.object({
+  instanceId: z.string().min(1),
+  rows: z.array(ImportedCalendarRowSchema).max(IMPORTED_CALENDAR_MAX_ROWS),
+})
+export type CalendarImportEventsInput = z.infer<typeof CalendarImportEventsInputSchema>
+
+export const CalendarImportEventsResultSchema = z.object({
+  imported: z.number().int().min(0),
+  rejected: z.number().int().min(0),
+})
+export type CalendarImportEventsResult = z.infer<typeof CalendarImportEventsResultSchema>
+
 export const calendarsCapability = {
   name: 'calendars',
   scope: 'system',
@@ -81,6 +97,18 @@ export const calendarsCapability = {
     listEvents: method(CalendarListEventsInputSchema, z.array(CalendarEventSchema).readonly(), {
       auth: 'admin',
     }),
+    /**
+     * Replace the events of an imported calendar (an `imported-calendar` instance of the
+     * `calendars` builtin): after the call the instance holds exactly `rows`.
+     */
+    importCalendarEvents: method(
+      CalendarImportEventsInputSchema,
+      CalendarImportEventsResultSchema,
+      {
+        auth: 'admin',
+        kind: 'mutation',
+      },
+    ),
     /** The calling user's calendar preferences. */
     getPreferences: method(z.object({}), CalendarPreferencesSchema, {
       auth: 'admin',

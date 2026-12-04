@@ -356,6 +356,12 @@
         "capabilities": [
           {
             "name": "calendars"
+          },
+          {
+            "name": "calendar-source"
+          },
+          {
+            "name": "integration-instances"
           }
         ]
       },

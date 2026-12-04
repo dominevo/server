@@ -34,7 +34,7 @@ this column exists to stop.
 | `bosch-home-connect` | `@dominevo/addon-provider-bosch` | providers | own runner | `hub-only` | — | multiple | `consumables` `device-adoption` `device-provider` `dishwasher` `integration-instances` `running-state` |
 | `bosch-homecom` | `@dominevo/addon-provider-bosch` | providers | own runner | `hub-only` | — | multiple | `climate-control` `device-adoption` `device-provider` `heat-pump-control` `heat-pump-status` `integration-instances` `water-heater` |
 | `bosch-shc` | `@dominevo/addon-provider-bosch` | providers | own runner | `hub-only` | — | multiple | `device-adoption` `device-provider` `integration-instances` |
-| `calendars` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `calendars` |
+| `calendars` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `calendar-source` `calendars` `integration-instances` |
 | `camera-grid` | `@dominevo/server-framework` | system | own runner | `any-node` | — | unique | `camera-grid-layout` `motion` |
 | `cloudflare-tunnel` | `@dominevo/addon-cloudflare` | networking | own runner | `hub-only` | `net-access` | — | `integration-instances` `network-access` |
 | `cloudflare-turn` | `@dominevo/addon-cloudflare` | networking | own runner | `hub-only` | `net-access` | — | `integration-instances` `turn-provider` |

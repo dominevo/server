@@ -24543,6 +24543,12 @@
           "doc": ""
         },
         {
+          "name": "secondaryAction",
+          "type": "EmptyStateAction",
+          "optional": true,
+          "doc": "A way out under the main action (Back to the Viewer): same look, never the primary choice."
+        },
+        {
           "name": "tone",
           "type": "'neutral' | 'danger'",
           "optional": true,
@@ -24568,7 +24574,7 @@
       "area": "viewer",
       "file": "viewer/src/components/ui/EmptyState.tsx",
       "summary": "A load that FAILED: the danger glyph and, when the page can, Retry.",
-      "propsExtends": ["Omit<EmptyStateProps, 'tone' | 'action' | 'icon'>"],
+      "propsExtends": ["Omit<EmptyStateProps, 'tone' | 'action' | 'secondaryAction' | 'icon'>"],
       "props": [
         {
           "name": "onRetry",
@@ -25131,9 +25137,9 @@
         },
         {
           "name": "primary",
-          "type": "LibraryPrimaryDef",
+          "type": "LibraryPrimaryDef & { readonly inShell: LibraryPrimaryInShell }",
           "optional": true,
-          "doc": "The page's ONE primary action, drawn as \"+\" at the right end."
+          "doc": "The menu of the page's ONE primary action; its button is in the shell's top bar (`inShell`)."
         },
         {
           "name": "more",

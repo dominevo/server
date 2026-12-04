@@ -157,6 +157,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "broker.unsubscribe": "Cancel a broker subscription.",
   "button.press": "Press the button to trigger its action.",
   "calendars.getPreferences": "The calling user's calendar preferences.",
+  "calendars.importCalendarEvents": "Replace the events of an imported calendar (an imported-calendar instance of the calendars builtin): after the call the instance holds exactly rows.",
   "calendars.listCalendars": "List the calendars from every calendar source.",
   "calendars.listEvents": "List calendar events in a time window.",
   "calendars.setCalendarPreference": "Change the calling user's preference for one calendar.",

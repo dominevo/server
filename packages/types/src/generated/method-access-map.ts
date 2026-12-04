@@ -175,6 +175,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'broker.unsubscribe': { capName: "broker", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'button.press': { capName: "button", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'calendars.getPreferences': { capName: "calendars", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'calendars.importCalendarEvents': { capName: "calendars", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'calendars.listCalendars': { capName: "calendars", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'calendars.listEvents': { capName: "calendars", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'calendars.setCalendarPreference': { capName: "calendars", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,

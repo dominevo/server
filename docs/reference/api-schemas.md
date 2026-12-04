@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1219 shared schemas.**
+**1222 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -888,6 +888,16 @@ Enum: `"idle" \| "connecting" \| "streaming" \| "error" \| "stopped"`
 - `description?`: `string`
 - `location?`: `string`
 
+### `CalendarImportEventsInputSchema`
+
+- `instanceId`: `string`
+- `rows`: `ImportedCalendarRowSchema[]`
+
+### `CalendarImportEventsResultSchema`
+
+- `imported`: `number`
+- `rejected`: `number`
+
 ### `CalendarInfoSchema`
 
 - `id`: `string`
@@ -919,7 +929,7 @@ Enum: `"idle" \| "connecting" \| "streaming" \| "error" \| "stopped"`
 
 ### `CalendarSourceKindSchema`
 
-Enum: `"ha" \| "addon"`
+Enum: `"ha" \| "addon" \| "imported"`
 
 ### `CameraAssignmentStatusSchema`
 
@@ -3353,6 +3363,15 @@ Enum: `"0" \| "90" \| "180" \| "270"`
 
 - `url`: `string \| null`
 - `lastUpdated`: `number \| null`
+
+### `ImportedCalendarRowSchema`
+
+- `date`: `string`
+- `title`: `string`
+- `time?`: `string`
+- `endTime?`: `string`
+- `description?`: `string`
+- `location?`: `string`
 
 ### `ImportModelBundleInputSchema`
 
