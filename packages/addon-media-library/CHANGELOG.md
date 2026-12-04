@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Search shows titles missing from the library with an Open in link for the streaming services you subscribe to (new Where to watch settings: region and services; needs the TMDB token)
+
 ## [0.1.18] - 2026-12-04
 
 ### Changed

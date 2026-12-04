@@ -51,5 +51,10 @@
   "mediaLibraryAddon.clusterSettings.s_plex.__plex-import-preview.label": "Preview the Plex import",
   "mediaLibraryAddon.clusterSettings.s_plex.__plex-import-preview.description": "Reads Plex and works out what would be imported per user. Writes nothing. Save the settings first.",
   "mediaLibraryAddon.clusterSettings.s_plex.__plex-import-run.label": "Import from Plex",
-  "mediaLibraryAddon.clusterSettings.s_plex.__plex-import-run.description": "Imports watched state, resume positions and Plex's TMDB/TVDB/IMDb ids. Safe to run again: a newer Dominevo position is never overwritten."
+  "mediaLibraryAddon.clusterSettings.s_plex.__plex-import-run.description": "Imports watched state, resume positions and Plex's TMDB/TVDB/IMDb ids. Safe to run again: a newer Dominevo position is never overwritten.",
+  "mediaLibraryAddon.clusterSettings.s_streaming.title": "Where to watch",
+  "mediaLibraryAddon.clusterSettings.s_streaming.streamingRegion.label": "Region",
+  "mediaLibraryAddon.clusterSettings.s_streaming.streamingRegion.description": "Two-letter country code, for example DE. Empty uses the region of the server language. Needs the TMDB token.",
+  "mediaLibraryAddon.clusterSettings.s_streaming.streamingServices.label": "Streaming services",
+  "mediaLibraryAddon.clusterSettings.s_streaming.streamingServices.description": "Search shows titles missing from the library with an \"Open in\" link for the services you pick. Another service: type its TMDB watch-provider id. Empty turns it off."
 }

@@ -51,5 +51,10 @@
   "mediaLibraryAddon.clusterSettings.s_plex.__plex-import-preview.label": "Anteprima dell'importazione da Plex",
   "mediaLibraryAddon.clusterSettings.s_plex.__plex-import-preview.description": "Legge Plex e calcola cosa verrebbe importato per utente. Non scrive nulla. Salva prima le impostazioni.",
   "mediaLibraryAddon.clusterSettings.s_plex.__plex-import-run.label": "Importa da Plex",
-  "mediaLibraryAddon.clusterSettings.s_plex.__plex-import-run.description": "Importa visti, posizioni di ripresa e gli id TMDB/TVDB/IMDb di Plex. Si può rilanciare: una posizione Dominevo più recente non viene mai sovrascritta."
+  "mediaLibraryAddon.clusterSettings.s_plex.__plex-import-run.description": "Importa visti, posizioni di ripresa e gli id TMDB/TVDB/IMDb di Plex. Si può rilanciare: una posizione Dominevo più recente non viene mai sovrascritta.",
+  "mediaLibraryAddon.clusterSettings.s_streaming.title": "Dove guardare",
+  "mediaLibraryAddon.clusterSettings.s_streaming.streamingRegion.label": "Regione",
+  "mediaLibraryAddon.clusterSettings.s_streaming.streamingRegion.description": "Codice paese di due lettere, per esempio DE. Se vuoto usa la regione della lingua del server. Richiede il token TMDB.",
+  "mediaLibraryAddon.clusterSettings.s_streaming.streamingServices.label": "Servizi di streaming",
+  "mediaLibraryAddon.clusterSettings.s_streaming.streamingServices.description": "La ricerca mostra i titoli assenti dalla libreria con un link \"Apri in\" per i servizi scelti. Un altro servizio: scrivi il suo id TMDB watch-provider. Se vuoto è disattivato."
 }

@@ -6,7 +6,7 @@
  * An unanswered query is not an empty library: each hook returns the TanStack result, and a
  * failed read THROWS so a screen can say "could not load" instead of painting an empty shelf.
  */
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   keepPreviousData,
   useMutation,
@@ -23,6 +23,7 @@ import {
   parsePage,
   parseProgress,
   parseSeasons,
+  parseStreamingList,
   parseSummaryList,
   type MediaContinueEntry,
   type MediaItemDetail,
@@ -31,6 +32,7 @@ import {
   type MediaItemSummary,
   type MediaProgress,
   type MediaSeason,
+  type StreamingTitle,
 } from './media-model.js'
 import { nextUpHeads, selectNextEpisode, stampedWrite } from './media-progress.js'
 import { seasonsWatchActions, type WatchAction } from './media-watched.js'
@@ -55,6 +57,7 @@ export const MEDIA_METHODS = [
   'listSeries',
   'listMovies',
   'search',
+  'searchElsewhere',
   'getItem',
   'listSeasons',
   'listEpisodes',
@@ -88,7 +91,9 @@ async function read(
   method: string,
   input: Readonly<Record<string, unknown>>,
 ): Promise<unknown> {
-  const raw = await client.query(MEDIA_CAP, method, input, { deadlineMs: BULK_QUERY_DEADLINE_MS })
+  const raw = await client.query(MEDIA_CAP, method, input, {
+    deadlineMs: BULK_QUERY_DEADLINE_MS,
+  })
   // A hub with no such capability answers null: the library is absent, never "empty".
   if (raw === null || raw === undefined) throw new Error('media library not available')
   return raw
@@ -176,6 +181,38 @@ export function useMediaSearch(query: string): UseQueryResult<readonly MediaItem
     queryFn: async () =>
       parseSummaryList(
         await read(client(), 'search', withMediaLanguage({ query: trimmed, limit: 60 }, language)),
+      ),
+  })
+}
+
+/** How long typing must pause before the online search asks: each ask costs TMDB requests. */
+export const ELSEWHERE_DEBOUNCE_MS = 400
+
+/**
+ * Titles outside the library with the subscribed services that stream them. A separate query from
+ * the library search: its failure or its absence leaves the library hits untouched.
+ */
+export function useMediaElsewhere(query: string): UseQueryResult<readonly StreamingTitle[]> {
+  const { client, connected } = useClientRef()
+  const language = useMediaLanguage()
+  const trimmed = query.trim()
+  const [settled, setSettled] = useState('')
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(trimmed), ELSEWHERE_DEBOUNCE_MS)
+    return () => clearTimeout(timer)
+  }, [trimmed])
+  return useQuery({
+    queryKey: [...MEDIA_KEY, 'elsewhere', settled, language],
+    enabled: connected && settled.length > 0 && settled === trimmed,
+    staleTime: 5 * 60_000,
+    retry: false,
+    queryFn: async () =>
+      parseStreamingList(
+        await read(
+          client(),
+          'searchElsewhere',
+          withMediaLanguage({ query: settled, limit: 10 }, language),
+        ),
       ),
   })
 }
@@ -317,7 +354,10 @@ export function useNextUp(entries: readonly MediaContinueEntry[] | undefined): {
   })
   const items: MediaItemSummary[] = []
   for (const r of results) if (r.data !== undefined && r.data !== null) items.push(r.data)
-  return { items, pending: entries === undefined || results.some((r) => r.isPending) }
+  return {
+    items,
+    pending: entries === undefined || results.some((r) => r.isPending),
+  }
 }
 
 export interface ProgressWrite {
@@ -343,7 +383,9 @@ export function useMediaProgressWriter(): MediaProgressWriter {
   const setProgress = useMutation({
     mutationFn: async (input: ProgressWrite): Promise<MediaProgress | null> => {
       return parseProgress(
-        await client().mutate(MEDIA_CAP, 'setProgress', { ...stampedWrite(input, Date.now()) }),
+        await client().mutate(MEDIA_CAP, 'setProgress', {
+          ...stampedWrite(input, Date.now()),
+        }),
       )
     },
   })
@@ -353,7 +395,9 @@ export function useMediaProgressWriter(): MediaProgressWriter {
       watched: boolean
     }): Promise<MediaProgress | null> => {
       return parseProgress(
-        await client().mutate(MEDIA_CAP, 'markWatched', { ...stampedWrite(input, Date.now()) }),
+        await client().mutate(MEDIA_CAP, 'markWatched', {
+          ...stampedWrite(input, Date.now()),
+        }),
       )
     },
     onSuccess: () => {
@@ -454,7 +498,10 @@ export function useSetWatchlisted(): (itemId: string, on: boolean) => Promise<Wa
         itemId,
         on,
         async () => {
-          const raw = await client().mutate(MEDIA_CAP, 'setWatchlisted', { itemId, on })
+          const raw = await client().mutate(MEDIA_CAP, 'setWatchlisted', {
+            itemId,
+            on,
+          })
           if (!isWatchlistAnswer(raw, on)) throw new Error('watchlist write refused')
           return on
         },

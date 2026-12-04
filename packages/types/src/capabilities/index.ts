@@ -2585,6 +2585,8 @@ export type {
   MediaProgress,
   MediaScanStatus,
   MediaSeason,
+  StreamingProvider,
+  StreamingTitle,
 } from './media-library.cap.js'
 export {
   EXTERNAL_SUBTITLE_FORMATS,
@@ -2607,6 +2609,8 @@ export {
   MediaProgressSchema,
   MediaScanStatusSchema,
   MediaSeasonSchema,
+  StreamingProviderSchema,
+  StreamingTitleSchema,
   mediaLibraryCapability,
 } from './media-library.cap.js'
 export type {

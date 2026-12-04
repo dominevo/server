@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The slim client entry exports the notification rule, snooze, taxonomy, target-kind and tag schemas and constants a client bundle needs, plus the locale list.
+- Media library capability gains searchElsewhere (titles outside the library with the subscribed streaming services)
 
 ## [0.1.44] - 2026-12-04
 

@@ -17,7 +17,11 @@ function box(tag: string) {
   return (p: BoxProps): ReturnType<typeof createElement> =>
     createElement(
       tag,
-      { 'data-testid': p.testID, 'aria-label': p.accessibilityLabel, role: p.accessibilityRole },
+      {
+        'data-testid': p.testID,
+        'aria-label': p.accessibilityLabel,
+        role: p.accessibilityRole,
+      },
       p.children,
     )
 }
@@ -92,16 +96,30 @@ export const StyleSheet = {
   hairlineWidth: 1,
 }
 
-export const useWindowDimensions = (): { width: number; height: number; scale: number } => ({
+export const useWindowDimensions = (): {
+  width: number
+  height: number
+  scale: number
+} => ({
   width: 390,
   height: 844,
   scale: 3,
 })
-export const Dimensions = { get: () => ({ width: 390, height: 844, scale: 3 }) }
+export const Dimensions = {
+  get: () => ({ width: 390, height: 844, scale: 3 }),
+}
 export const AppState = {
   currentState: 'active',
   addEventListener: (): { remove: () => void } => ({ remove: () => undefined }),
 }
 export const PanResponder = {
   create: (): { panHandlers: Record<string, never> } => ({ panHandlers: {} }),
+}
+
+/** Records what a spec asked the platform to open. */
+export const Linking = {
+  opened: [] as string[],
+  openURL: async (url: string): Promise<void> => {
+    Linking.opened.push(url)
+  },
 }

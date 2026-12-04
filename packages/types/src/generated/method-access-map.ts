@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1629 method paths across 227 capabilities.
+ * Coverage: 1630 method paths across 227 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -760,6 +760,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'mediaLibrary.markWatched': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "media.library" } as const,
   'mediaLibrary.rescan': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'mediaLibrary.search': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library" } as const,
+  'mediaLibrary.searchElsewhere': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library" } as const,
   'mediaLibrary.setProgress': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "media.library" } as const,
   'mediaLibrary.setWatchlisted': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "media.library" } as const,
   'mediaPlayer.channelDown': { capName: "media-player", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,

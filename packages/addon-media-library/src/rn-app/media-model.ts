@@ -20,6 +20,8 @@ import type {
   MediaPerson,
   MediaProgress,
   MediaSeason,
+  StreamingProvider,
+  StreamingTitle,
 } from '@dominevo/types'
 
 export type {
@@ -33,6 +35,8 @@ export type {
   MediaPerson,
   MediaProgress,
   MediaSeason,
+  StreamingProvider,
+  StreamingTitle,
 }
 
 type Wire = Readonly<Record<string, unknown>>
@@ -65,11 +69,19 @@ export function parseProgress(raw: unknown): MediaProgress | null {
   const updatedAt = int(raw.updatedAt)
   if (itemId === null || positionMs === null || durationMs === null || updatedAt === null)
     return null
-  return { itemId, positionMs, durationMs, updatedAt, watched: raw.watched === true }
+  return {
+    itemId,
+    positionMs,
+    durationMs,
+    updatedAt,
+    watched: raw.watched === true,
+  }
 }
 
 /** A list row that may carry the episode's overview once the hub's list returns it. */
-export type MediaSummaryRow = MediaItemSummary & { readonly overview?: string | null }
+export type MediaSummaryRow = MediaItemSummary & {
+  readonly overview?: string | null
+}
 
 export function parseSummary(raw: unknown): MediaSummaryRow | null {
   if (!isWire(raw)) return null
@@ -122,7 +134,11 @@ export function parseSeasons(raw: unknown): readonly MediaSeason[] {
     const seasonNumber = int(row.seasonNumber)
     const episodeCount = int(row.episodeCount)
     if (seasonNumber === null || episodeCount === null) continue
-    out.push({ seasonNumber, episodeCount, watchedCount: int(row.watchedCount) ?? 0 })
+    out.push({
+      seasonNumber,
+      episodeCount,
+      watchedCount: int(row.watchedCount) ?? 0,
+    })
   }
   return out
 }
@@ -179,7 +195,14 @@ function parseExternalSubtitles(raw: unknown): MediaItemDetail['externalSubtitle
     const label = str(e.label)
     if (id === null || path === null || label === null || !isSubtitleFormat(e.format)) return []
     return [
-      { id, language: str(e.language), forced: e.forced === true, format: e.format, label, path },
+      {
+        id,
+        language: str(e.language),
+        forced: e.forced === true,
+        format: e.format,
+        label,
+        path,
+      },
     ]
   })
 }
@@ -258,7 +281,11 @@ function parseCast(raw: unknown): readonly MediaCastMember[] {
   for (const r of raw) {
     const person = parsePerson(r)
     if (person === null || !isWire(r)) continue
-    out.push({ ...person, character: str(r.character), order: int(r.order) ?? 0 })
+    out.push({
+      ...person,
+      character: str(r.character),
+      order: int(r.order) ?? 0,
+    })
   }
   return out.sort((a, b) => a.order - b.order)
 }
@@ -281,4 +308,52 @@ export function parseItemDetails(raw: unknown): MediaItemDetails | null {
     cast: parseCast(raw.cast),
     guestStars: parseCast(raw.guestStars),
   }
+}
+
+function parseStreamingProvider(raw: unknown): StreamingProvider | null {
+  if (!isWire(raw)) return null
+  const id = int(raw.id)
+  const name = str(raw.name)
+  if (id === null || name === null || name === '') return null
+  return { id, name, logoUrl: str(raw.logoUrl) }
+}
+
+function parseStreamingTitle(raw: unknown): StreamingTitle | null {
+  if (!isWire(raw)) return null
+  const tmdbId = int(raw.tmdbId)
+  const title = str(raw.title)
+  const kind = raw.kind
+  if (tmdbId === null || title === null || (kind !== 'series' && kind !== 'movie')) return null
+  const providers: StreamingProvider[] = []
+  if (Array.isArray(raw.providers)) {
+    for (const entry of raw.providers) {
+      const provider = parseStreamingProvider(entry)
+      if (provider !== null) providers.push(provider)
+    }
+  }
+  return {
+    kind,
+    tmdbId,
+    title,
+    year: int(raw.year),
+    posterUrl: str(raw.posterUrl),
+    providers,
+    watchLink: str(raw.watchLink),
+  }
+}
+
+/** The titles found outside the library; a row that cannot be read is dropped. */
+export function parseStreamingList(raw: unknown): readonly StreamingTitle[] {
+  if (!Array.isArray(raw)) return []
+  const out: StreamingTitle[] = []
+  for (const row of raw) {
+    const title = parseStreamingTitle(row)
+    if (title !== null) out.push(title)
+  }
+  return out
+}
+
+/** A link is opened only when it is a plain web address: a title row is data from outside. */
+export function isWebLink(link: string | null): link is string {
+  return link !== null && /^https?:\/\//i.test(link)
 }

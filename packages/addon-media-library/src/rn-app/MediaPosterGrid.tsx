@@ -21,9 +21,15 @@ export interface MediaPosterGridProps {
   readonly items: readonly MediaItemSummary[]
   /** Bottom padding the page needs (the capsule, when it is drawn). */
   readonly bottomInset: number
+  /** Drawn under the last row, inside the same scroll. */
+  readonly footer?: React.ReactNode
 }
 
-export function MediaPosterGrid({ items, bottomInset }: MediaPosterGridProps): React.JSX.Element {
+export function MediaPosterGrid({
+  items,
+  bottomInset,
+  footer,
+}: MediaPosterGridProps): React.JSX.Element {
   const { width } = useWindowDimensions()
   const { colors } = useKitTheme()
   const nav = useMediaNav()
@@ -78,6 +84,7 @@ export function MediaPosterGrid({ items, bottomInset }: MediaPosterGridProps): R
           </Pressable>
         )}
         ItemSeparatorComponent={Separator}
+        ListFooterComponent={footer}
       />
       {watchMenu.sheet}
     </>

@@ -153,6 +153,10 @@ export const MediaLibrarySettingsSchema = z.object({
   plexPathFrom: z.string().default(''),
   plexPathTo: z.string().default(''),
   plexUserMap: z.string().default(''),
+  /** The region "where to watch" asks for (ISO 3166-1 alpha-2); empty derives it from the language. */
+  streamingRegion: z.string().default(''),
+  /** The TMDB watch-provider ids of the services the operator subscribes to, as text. */
+  streamingServices: z.array(z.string()).default([]),
 })
 export type MediaLibrarySettings = z.infer<typeof MediaLibrarySettingsSchema>
 
@@ -231,6 +235,37 @@ export function resolvePlex(settings: MediaLibrarySettings): PlexImportSettings 
     pathTo: settings.plexPathTo.trim(),
     userMap: settings.plexUserMap,
   }
+}
+
+/** The services offered in the picker: TMDB's own provider ids. Any other id can be typed in. */
+export const STREAMING_SERVICE_OPTIONS: readonly {
+  readonly value: string
+  readonly label: string
+}[] = [
+  { value: '8', label: 'Netflix' },
+  { value: '9', label: 'Amazon Prime Video' },
+  { value: '337', label: 'Disney Plus' },
+  { value: '350', label: 'Apple TV Plus' },
+  { value: '1899', label: 'Max' },
+  { value: '531', label: 'Paramount Plus' },
+  { value: '15', label: 'Hulu' },
+  { value: '386', label: 'Peacock' },
+  { value: '283', label: 'Crunchyroll' },
+]
+
+export interface StreamingSettings {
+  readonly region: string
+  readonly services: readonly number[]
+}
+
+/** The configured services as TMDB ids; an entry that is not a positive integer is dropped. */
+export function resolveStreaming(settings: MediaLibrarySettings): StreamingSettings {
+  const services: number[] = []
+  for (const raw of settings.streamingServices) {
+    const id = Number(raw.trim())
+    if (Number.isInteger(id) && id > 0 && !services.includes(id)) services.push(id)
+  }
+  return { region: settings.streamingRegion.trim(), services }
 }
 
 export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
@@ -423,6 +458,37 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
               showWhen: { field: 'id', in: [...KEYED_STEPS] },
             },
           ],
+        },
+      ],
+    },
+    {
+      id: 'streaming',
+      title: 'Where to watch',
+      titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_streaming.title',
+      fields: [
+        {
+          type: 'text',
+          key: 'streamingRegion',
+          label: 'Region',
+          labelKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_streaming.streamingRegion.label',
+          description:
+            'Two-letter country code, for example DE. Empty uses the region of the server language. Needs the TMDB token.',
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_streaming.streamingRegion.description',
+        },
+        {
+          type: 'multiselect',
+          key: 'streamingServices',
+          label: 'Streaming services',
+          labelKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_streaming.streamingServices.label',
+          description:
+            'Search shows titles missing from the library with an "Open in" link for the services you pick. Another service: type its TMDB watch-provider id. Empty turns it off.',
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_streaming.streamingServices.description',
+          options: STREAMING_SERVICE_OPTIONS,
+          creatable: true,
         },
       ],
     },

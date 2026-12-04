@@ -675,6 +675,7 @@
   "mediaLibrary.markWatched": "protected",
   "mediaLibrary.rescan": "admin",
   "mediaLibrary.search": "protected",
+  "mediaLibrary.searchElsewhere": "protected",
   "mediaLibrary.setProgress": "protected",
   "mediaLibrary.setWatchlisted": "protected",
   "mediaPlayer.channelDown": "protected",

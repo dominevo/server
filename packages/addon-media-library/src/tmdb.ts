@@ -168,6 +168,10 @@ export function tmdbLanguageOf(language: string): string {
   return language
 }
 
+export function tmdbYearOf(date: string | null | undefined): number | null {
+  return yearOf(date)
+}
+
 function yearOf(date: string | null | undefined): number | null {
   const match = /^(\d{4})/.exec(date ?? '')
   return match?.[1] === undefined ? null : Number(match[1])
@@ -176,6 +180,11 @@ function yearOf(date: string | null | undefined): number | null {
 function text(value: string | null | undefined): string | null {
   const trimmed = value?.trim() ?? ''
   return trimmed === '' ? null : trimmed
+}
+
+/** A TMDB picture URL for a path in a size, `null` for no path. */
+export function tmdbImage(size: string, path: string | null | undefined): string | null {
+  return image(size, path)
 }
 
 function image(size: string, path: string | null | undefined): string | null {
@@ -297,15 +306,20 @@ const nameOf = (entry: SearchResult): string => entry.title ?? entry.name ?? ''
 const yearIn = (entry: SearchResult): number | null =>
   yearOf(entry.release_date ?? entry.first_air_date)
 
-/** TMDB: movies and series, with the installation's own read token. All calls go through the shared remote fetch. */
-export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
+/** The paced, authenticated TMDB caller: one per token and language, so the request spacing is shared. */
+export interface TmdbClient {
+  /** The TMDB language tag every call asks in. */
+  readonly language: string
+  call(path: string, query?: Readonly<Record<string, string>>): Promise<unknown>
+}
+
+/** The TMDB caller: 20 requests a second at most, one bounded wait on a 429, a 401 named once. */
+export function createTmdbClient(deps: TmdbDeps): TmdbClient {
   const language = deps.language ?? DEFAULT_LANGUAGE
-  const region = tmdbRegionOf(language)
   const headers = {
     Authorization: `Bearer ${deps.token}`,
     Accept: 'application/json',
   }
-  const segment = (kind: IdentifyKind): 'movie' | 'tv' => (kind === 'movie' ? 'movie' : 'tv')
 
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)))
   const clock = deps.now ?? Date.now
@@ -348,6 +362,15 @@ export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
       throw error
     }
   }
+
+  return { language, call }
+}
+
+/** TMDB: movies and series, with the installation's own read token. All calls go through the shared remote fetch. */
+export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
+  const { language, call } = createTmdbClient(deps)
+  const region = tmdbRegionOf(language)
+  const segment = (kind: IdentifyKind): 'movie' | 'tv' => (kind === 'movie' ? 'movie' : 'tv')
 
   const matchOf = (details: Details): ProviderMatch => ({
     providerId: TMDB_ID,

@@ -735,6 +735,7 @@
   "mediaLibrary.markWatched": "feature:media.library",
   "mediaLibrary.rescan": "admin",
   "mediaLibrary.search": "feature:media.library",
+  "mediaLibrary.searchElsewhere": "feature:media.library",
   "mediaLibrary.setProgress": "feature:media.library",
   "mediaLibrary.setWatchlisted": "feature:media.library",
   "mediaPlayer.channelDown": "device",

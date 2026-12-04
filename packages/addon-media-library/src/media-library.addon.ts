@@ -33,7 +33,7 @@ import { createAnilistProvider } from './anilist.js'
 import { createFanartProvider } from './fanart.js'
 import { createOmdbProvider } from './omdb.js'
 import { ServerLanguage } from './server-language.js'
-import { createTmdbProvider, tmdbLanguageOf } from './tmdb.js'
+import { createTmdbClient, createTmdbProvider, tmdbLanguageOf, type TmdbClient } from './tmdb.js'
 import { createTvdbProvider } from './tvdb.js'
 import { createTvmazeProvider } from './tvmaze.js'
 import { createFfmpegFrameGrabber } from './image-source.js'
@@ -48,6 +48,7 @@ import {
 } from './library-store.js'
 import { createFfmpegProber } from './probe.js'
 import { createMediaLibraryProvider } from './provider.js'
+import { StreamingSearch } from './streaming.js'
 import { ScanController } from './scan-controller.js'
 import {
   MEDIA_LIBRARY_CLUSTER_SCHEMA,
@@ -56,6 +57,7 @@ import {
   SETTINGS_CAP,
   resolvePlex,
   resolveSources,
+  resolveStreaming,
 } from './settings.js'
 
 const IMG_CACHE_DIR = 'img-cache'
@@ -171,6 +173,34 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     )
     this.scans = scans
 
+    // One TMDB caller per token and language, so the request pacing is shared across searches.
+    const tmdbClients = new Map<string, TmdbClient>()
+    const streaming = new StreamingSearch({
+      config: async () => {
+        const settings = await this.readSettings()
+        return {
+          token: resolveSources(settings).tmdbToken ?? '',
+          ...resolveStreaming(settings),
+        }
+      },
+      client: (token, language) => {
+        const key = `${language}\n${token}`
+        const known = tmdbClients.get(key)
+        if (known !== undefined) return known
+        const made = createTmdbClient({
+          fetch: httpRemoteFetch,
+          token,
+          language,
+        })
+        tmdbClients.set(key, made)
+        return made
+      },
+      library: () => store.tmdbIds(),
+      defaultLanguage: () => serverLanguage.current(),
+      logger,
+      now: () => Date.now(),
+    })
+
     const plexImports = new PlexImportController(logger, () => Date.now())
     const startPlex = async (
       mode: 'preview' | 'run',
@@ -269,7 +299,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       providers: [
         {
           capability: mediaLibraryCapability,
-          provider: createMediaLibraryProvider(store, scans),
+          provider: createMediaLibraryProvider(store, scans, streaming),
         },
         { capability: appSourceCapability, provider: apps },
         { capability: addressRoleSourceCapability, provider: addressRoles },

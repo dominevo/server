@@ -157,6 +157,7 @@ declare module 'react-native' {
     readonly contentContainerStyle?: StyleProp<ViewStyle>
     readonly columnWrapperStyle?: StyleProp<ViewStyle>
     readonly ItemSeparatorComponent?: ComponentType
+    readonly ListFooterComponent?: ReactNode
   }
 
   export const View: ComponentType<ViewProps>
@@ -174,6 +175,8 @@ declare module 'react-native' {
     readonly create: <T extends Readonly<Record<string, ViewStyle | TextStyle>>>(styles: T) => T
   }
   export const Platform: { readonly OS: string }
+  /** Opens a URL in the platform's handler (the browser, or the installed app that claims it). */
+  export const Linking: { readonly openURL: (url: string) => Promise<void> }
   export const AppState: {
     readonly addEventListener: (
       type: 'change',

@@ -1,11 +1,13 @@
 import type { IMediaLibraryProvider } from '@dominevo/types'
 import type { LibraryStore } from './library-store.js'
+import type { StreamingSearch } from './streaming.js'
 import type { ScanController } from './scan-controller.js'
 
 /** The `media-library` capability over the store. A caller reads and writes only their own progress. */
 export function createMediaLibraryProvider(
   store: LibraryStore,
   scans: ScanController,
+  streaming: StreamingSearch,
 ): IMediaLibraryProvider {
   return {
     listSeries: ({ limit, offset, language, caller }) =>
@@ -18,6 +20,7 @@ export function createMediaLibraryProvider(
     getItem: ({ itemId, language, caller }) => store.getItem(caller.userId, itemId, language),
     search: ({ query, limit, language, caller }) =>
       store.search(caller.userId, query, limit, language),
+    searchElsewhere: ({ query, limit, language }) => streaming.search(query, limit, language),
     listRecentlyAdded: ({ limit, language, caller }) =>
       store.listRecentlyAdded(caller.userId, limit, language),
     listWatchlist: ({ limit, offset, language, caller }) =>

@@ -5,9 +5,10 @@
  */
 import { MediaErrorState } from './MediaErrorState.js'
 import React, { useState } from 'react'
-import { StyleSheet, TextInput, View } from 'react-native'
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { RADIUS, SCREEN_GUTTER, SPACING } from './media-tokens.js'
+import { MediaElsewhereSection } from './MediaElsewhereSection.js'
 import { MediaPosterGrid } from './MediaPosterGrid.js'
 import { useMediaSearch } from './use-media.js'
 import { EmptyState, useKitTheme } from '@dominevo/viewer-kit'
@@ -49,9 +50,20 @@ export function MediaSearchScreen(): React.JSX.Element {
       ) : results.isError ? (
         <MediaErrorState title={t('media.search.failed')} onRetry={() => void results.refetch()} />
       ) : results.data === undefined ? null : results.data.length === 0 ? (
-        <EmptyState icon="search" title={t('media.search.none', { query: query.trim() })} />
+        <ScrollView
+          contentContainerStyle={{
+            paddingBottom: insets.bottom + SPACING['2xl'],
+          }}
+        >
+          <EmptyState icon="search" title={t('media.search.none', { query: query.trim() })} />
+          <MediaElsewhereSection query={query} />
+        </ScrollView>
       ) : (
-        <MediaPosterGrid items={results.data} bottomInset={insets.bottom + SPACING['2xl']} />
+        <MediaPosterGrid
+          items={results.data}
+          bottomInset={insets.bottom + SPACING['2xl']}
+          footer={<MediaElsewhereSection query={query} />}
+        />
       )}
     </View>
   )

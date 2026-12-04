@@ -246,6 +246,29 @@ export type MediaScanStatus = z.infer<typeof MediaScanStatusSchema>
  * regional form (`it-IT`) reads as its language. Absent means the server's default language. A language
  * the item has no text in falls back to the server default, then to the text stored with the item.
  */
+/** One streaming service a title is offered on, in the operator's region. */
+export const StreamingProviderSchema = z.object({
+  /** The TMDB watch-provider id. */
+  id: z.number().int(),
+  name: z.string(),
+  logoUrl: z.string().nullable(),
+})
+export type StreamingProvider = z.infer<typeof StreamingProviderSchema>
+
+/** A title that is NOT in the library, with where the operator can watch it. */
+export const StreamingTitleSchema = z.object({
+  kind: z.enum(['series', 'movie']),
+  tmdbId: z.number().int(),
+  title: z.string(),
+  year: z.number().int().nullable(),
+  posterUrl: z.string().nullable(),
+  /** Subscribed services that stream it (flatrate, in the configured region); empty when none does. */
+  providers: z.array(StreamingProviderSchema).readonly(),
+  /** The region's page listing every offer for the title; `null` when TMDB gave none. */
+  watchLink: z.string().nullable(),
+})
+export type StreamingTitle = z.infer<typeof StreamingTitleSchema>
+
 const LanguageInputSchema = z.string().min(2).max(35).optional()
 
 const PageInputSchema = z.object({
@@ -309,6 +332,19 @@ export const mediaLibraryCapability = {
         language: LanguageInputSchema,
       }),
       z.array(MediaItemSummarySchema).readonly(),
+      { caller: 'required' },
+    ),
+    /**
+     * Titles that are NOT in the library, found online, with the subscribed streaming services that
+     * offer them. Empty when no TMDB token or no service is configured.
+     */
+    searchElsewhere: method(
+      z.object({
+        query: z.string().min(1),
+        limit: z.number().int().positive().max(20).optional(),
+        language: LanguageInputSchema,
+      }),
+      z.array(StreamingTitleSchema).readonly(),
       { caller: 'required' },
     ),
     /** The series and movies added most recently. */

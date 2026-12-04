@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**227 capabilities · 1629 methods.**
+**227 capabilities · 1630 methods.**
 
 ## Method index
 
@@ -741,6 +741,7 @@
 | `mediaLibrary.listEpisodes` | query | protected | media-library |
 | `mediaLibrary.getItem` | query | protected | media-library |
 | `mediaLibrary.search` | query | protected | media-library |
+| `mediaLibrary.searchElsewhere` | query | protected | media-library |
 | `mediaLibrary.listRecentlyAdded` | query | protected | media-library |
 | `mediaLibrary.listWatchlist` | query | protected | media-library |
 | `mediaLibrary.setWatchlisted` | mutation | protected | media-library |
@@ -3619,7 +3620,7 @@
 
 ### `media-library` → `mediaLibrary.*`
 
-- **Source:** `packages/types/src/capabilities/media-library.cap.ts:257`
+- **Source:** `packages/types/src/capabilities/media-library.cap.ts:280`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IMediaLibraryProvider`
@@ -3632,6 +3633,7 @@
 | listEpisodes | `mediaLibrary.listEpisodes` | query | protected | `{ seriesId: string; seasonNumber: number; language?: string }` | `MediaEpisodeSummarySchema[]` |
 | getItem | `mediaLibrary.getItem` | query | protected | `{ itemId: string; language?: string }` | `MediaItemDetailSchema \| null` |
 | search | `mediaLibrary.search` | query | protected | `{ query: string; limit?: number; language?: string }` | `MediaItemSummarySchema[]` |
+| searchElsewhere | `mediaLibrary.searchElsewhere` | query | protected | `{ query: string; limit?: number; language?: string }` | `StreamingTitleSchema[]` |
 | listRecentlyAdded | `mediaLibrary.listRecentlyAdded` | query | protected | `{ limit?: number; language?: string }` | `MediaItemSummarySchema[]` |
 | listWatchlist | `mediaLibrary.listWatchlist` | query | protected | `{ language?: string; limit?: number; offset?: number }` | `MediaItemPageSchema` |
 | setWatchlisted | `mediaLibrary.setWatchlisted` | mutation | protected | `{ itemId: string; on: boolean }` | `{ on: boolean }` |

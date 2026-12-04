@@ -266,6 +266,22 @@ export class LibraryStore {
     return this.summaries(rows, userId, language)
   }
 
+  /** The TMDB ids the library holds, per kind: what "not in your library" is measured against. */
+  async tmdbIds(): Promise<{
+    series: ReadonlySet<number>
+    movie: ReadonlySet<number>
+  }> {
+    const rows = await this.queryAllItems({ where: { topLevel: true } })
+    const series = new Set<number>()
+    const movie = new Set<number>()
+    for (const row of rows) {
+      if (row.tmdbId === null) continue
+      if (row.kind === 'series') series.add(row.tmdbId)
+      else if (row.kind === 'movie') movie.add(row.tmdbId)
+    }
+    return { series, movie }
+  }
+
   async search(
     userId: string,
     query: string,
