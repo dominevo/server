@@ -125,9 +125,9 @@ describe('UserAccessModal', () => {
     const { onSubmit } = renderModal(
       makeUser([{ type: 'grants', items: [{ kind: 'app', addonId: 'media-library' }] }]),
     )
-    expect(screen.getByText('Features')).toBeDefined()
+    expect(screen.getByText('Apps')).toBeDefined()
     fireEvent.click(screen.getByRole('radio', { name: /^Admin/ }))
-    expect(screen.queryByText('Features')).toBeNull()
+    expect(screen.queryByText('Apps')).toBeNull()
     expect(screen.queryByTestId('viewer-device-picker')).toBeNull()
     fireEvent.click(save())
     expect(onSubmit).toHaveBeenCalledWith({ isAdmin: true, access: { kind: 'admin' } })

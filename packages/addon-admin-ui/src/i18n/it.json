@@ -5960,7 +5960,7 @@
       "admin": "Amministratore",
       "adminDescription": "Tutto, su ogni dispositivo — utenti, impostazioni e l’intero sistema.",
       "viewer": "Visualizzatore",
-      "viewerDescription": "Usa l’app viewer sui dispositivi qui sotto, più le funzioni che selezioni.",
+      "viewerDescription": "Usa l'app viewer sui dispositivi qui sotto, più le app che selezioni.",
       "cannotDemoteSelf": "Non puoi rimuovere il tuo ruolo di amministratore.",
       "noAccessYet": "Nessun accesso",
       "noAccessYetDetail": "{{name}} non vede nulla finché non salvi un ruolo.",
@@ -5969,7 +5969,7 @@
       "modeExcept": "Tutti i dispositivi tranne…",
       "modeOnly": "Solo questi dispositivi…",
       "pickAllowedDevice": "Scegli almeno un dispositivo consentito, oppure attiva Tutti i dispositivi.",
-      "features": "Funzioni",
+      "features": "App",
       "saveAccess": "Salva accesso",
       "modeAll": "Tutti i dispositivi"
     },
@@ -6031,8 +6031,8 @@
       "devices_other": "{{count}} dispositivi",
       "blocked_one": "{{count}} bloccato",
       "blocked_other": "{{count}} bloccati",
-      "features_one": "{{count}} funzione",
-      "features_other": "{{count}} funzioni"
+      "features_one": "{{count}} app",
+      "features_other": "{{count}} app"
     },
     "viewerFeatures": {
       "face-assignment": {

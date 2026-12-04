@@ -5885,7 +5885,7 @@
       "admin": "Admin",
       "adminDescription": "Everything, on every device — users, settings and the whole system.",
       "viewer": "Viewer",
-      "viewerDescription": "Uses the viewer app on the devices below, plus the features you tick.",
+      "viewerDescription": "Uses the viewer app on the devices below, plus the apps you tick.",
       "cannotDemoteSelf": "You cannot remove your own admin role.",
       "noAccessYet": "No access yet",
       "noAccessYetDetail": "{{name}} cannot see anything until you save a role.",
@@ -5894,7 +5894,7 @@
       "modeExcept": "All devices except…",
       "modeOnly": "Only these devices…",
       "pickAllowedDevice": "Pick at least one allowed device, or turn on All devices.",
-      "features": "Features",
+      "features": "Apps",
       "saveAccess": "Save access",
       "modeAll": "All devices"
     },
@@ -5956,8 +5956,8 @@
       "devices_other": "{{count}} devices",
       "blocked_one": "{{count}} blocked",
       "blocked_other": "{{count}} blocked",
-      "features_one": "{{count}} feature",
-      "features_other": "{{count}} features"
+      "features_one": "{{count}} app",
+      "features_other": "{{count}} apps"
     },
     "viewerFeatures": {
       "face-assignment": {
