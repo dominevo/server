@@ -32,9 +32,7 @@ export const OnvifInstancesKind = defineEntryKind('instances', {
     addressing: AddressingSchema.optional(),
     basePort: z.number().int().min(1024).max(60000).optional(),
     /** Macvlan mode only. Flat on purpose: the instance form is a flat field list. */
-    macvlanParent: z.string().optional(),
-    macvlanSubnet: z.string().optional(),
-    macvlanGateway: z.string().optional(),
+    macvlanNetwork: z.string().optional(),
     macvlanIpRangeStart: z.string().optional(),
   }),
   writeTrigger: 'an operator adds, edits, switches or deletes an ONVIF export target',
@@ -156,21 +154,12 @@ export function buildInstanceForm(): ConfigUISchema {
         fields: [
           {
             type: 'text',
-            key: 'macvlanParent',
-            label: 'Parent interface',
-            labelKey: 'export-onvif:instanceForm.s_macvlan.macvlanParent.label',
-          },
-          {
-            type: 'text',
-            key: 'macvlanSubnet',
-            label: 'Subnet (CIDR)',
-            labelKey: 'export-onvif:instanceForm.s_macvlan.macvlanSubnet.label',
-          },
-          {
-            type: 'text',
-            key: 'macvlanGateway',
-            label: 'Gateway',
-            labelKey: 'export-onvif:instanceForm.s_macvlan.macvlanGateway.label',
+            key: 'macvlanNetwork',
+            label: 'Docker macvlan network',
+            labelKey: 'export-onvif:instanceForm.s_macvlan.macvlanNetwork.label',
+            description:
+              'Blank: the macvlan network the hub container is on. The hub must be on it: a macvlan child cannot reach its own host.',
+            descriptionKey: 'export-onvif:instanceForm.s_macvlan.macvlanNetwork.description',
           },
           {
             type: 'text',

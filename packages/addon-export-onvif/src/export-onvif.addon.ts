@@ -29,6 +29,7 @@ import { MacvlanManager } from './macvlan/macvlan-manager.js'
 import { Discovery } from './onvif/discovery.js'
 import { createOnvifExportProvider, type OnvifInstanceRow } from './device-export-provider.js'
 import { EndpointBook } from './endpoint-book.js'
+import { InstanceLifecycle } from './instance-lifecycle.js'
 import {
   buildInstanceForm,
   ONVIF_ADDON_ID,
@@ -47,6 +48,7 @@ export class ExportOnvifAddon extends BaseAddon<Readonly<Record<string, never>>>
   private runtime: EndpointRuntime | null = null
   private book: EndpointBook | null = null
   private discovery: Discovery | null = null
+  private lifecycle: InstanceLifecycle | null = null
 
   constructor() {
     super({})
@@ -86,10 +88,7 @@ export class ExportOnvifAddon extends BaseAddon<Readonly<Record<string, never>>>
           : { status: { state: 'off', label: 'Off' } },
       configured: (body) => (body.username ?? '').length > 0,
       onChanged: async (id, change) => {
-        if (change === 'deleted') {
-          await book.dropInstance(id)
-          await this.pruneNames(id)
-        }
+        await this.lifecycle?.apply(id, change)
       },
     })
     this.instances = instances
@@ -97,15 +96,31 @@ export class ExportOnvifAddon extends BaseAddon<Readonly<Record<string, never>>>
     const logger = this.ctx.logger
     const discovery = new Discovery({ logger })
     this.discovery = discovery
-    const docker = createSocketTransport()
+    const macvlan = new MacvlanManager(createSocketTransport(), logger)
     const runtime = new EndpointRuntime({
       gateway: createApiCameraGateway({ api: this.ctx.api, eventBus: this.ctx.eventBus, logger }),
       logger,
       book,
       discovery,
-      macvlanFor: (network) => new MacvlanManager(docker, network, logger),
+      macvlan,
     })
     this.runtime = runtime
+    this.lifecycle = new InstanceLifecycle({
+      logger,
+      read: async (id) => {
+        const resolved = await instances.readResolved(id)
+        return resolved === null
+          ? null
+          : { row: { id, body: resolved.body }, enabled: resolved.enabled }
+      },
+      start: (row, endpoint) => runtime.start(row, endpoint),
+      stopInstance: (id) => runtime.stopInstance(id),
+      endpoints: (id) => book.list(id),
+      reassignPorts: (id, basePort) => book.reassignPorts(id, basePort),
+      clearIps: (id) => book.clearIps(id),
+      dropInstance: (id) => book.dropInstance(id),
+      pruneNames: (id) => this.pruneNames(id),
+    })
 
     const provider = createOnvifExportProvider({
       addonId: this.ctx.id,
@@ -168,12 +183,18 @@ export class ExportOnvifAddon extends BaseAddon<Readonly<Record<string, never>>>
     await this.discovery?.start().catch((err: unknown) => {
       this.ctx.logger.warn('WS-Discovery could not start', { meta: { error: errMsg(err) } })
     })
+    const claimed = new Set<string>()
     for (const row of await this.listInstanceRows()) {
       if (!isInstanceOn(row.id)) continue
+      this.lifecycle?.remember(row)
       for (const endpoint of this.book?.list(row.id) ?? []) {
-        if (endpoint.exposed) await runtime.start(row, endpoint)
+        if (!endpoint.exposed) continue
+        claimed.add(`${row.id}:${endpoint.deviceId}`)
+        await runtime.start(row, endpoint)
       }
     }
+    // A proxy no endpoint claims (a crash, a deleted target) is removed.
+    await runtime.sweepOrphans(claimed)
   }
 
   protected override async onShutdown(): Promise<void> {

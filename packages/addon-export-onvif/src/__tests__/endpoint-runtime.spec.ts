@@ -6,7 +6,7 @@ import type { BrokerProfile, CameraGateway } from '../camera-bridge.js'
 import { EndpointBook } from '../endpoint-book.js'
 import { EndpointRuntime, nextMacvlanIp } from '../endpoint-runtime.js'
 import type { OnvifInstanceRow } from '../device-export-provider.js'
-import { DockerSocketMissingError } from '../macvlan/docker-client.js'
+import type { DockerReply, DockerTransport } from '../macvlan/docker-client.js'
 import { MacvlanManager } from '../macvlan/macvlan-manager.js'
 import type { DiscoveredDevice } from '../onvif/discovery.js'
 import { OnvifEndpointsKind } from '../settings-schema.js'
@@ -52,10 +52,25 @@ async function reachable(port: number): Promise<boolean> {
   })
 }
 
+function fakeDocker(calls: string[], hubDriver = 'macvlan'): DockerTransport {
+  return async (method, path): Promise<DockerReply> => {
+    calls.push(`${method} ${path.split('?')[0]}`)
+    if (path.startsWith('/containers/self-ref/json')) {
+      return {
+        status: 200,
+        body: { NetworkSettings: { Networks: { br0: { IPAddress: '192.0.2.9' } } } },
+      }
+    }
+    if (path.startsWith('/networks/')) return { status: 200, body: { Driver: hubDriver } }
+    if (path.startsWith('/containers/create')) return { status: 201, body: { Id: 'c1' } }
+    return { status: 200, body: [] }
+  }
+}
+
 async function setup(
   profiles: readonly BrokerProfile[],
   instanceBody: OnvifInstanceRow['body'],
-  macvlanDocker?: () => Promise<never>,
+  options: { hubDriver?: string; gw?: CameraGateway; discoveryAdd?: () => void } = {},
 ) {
   const world = makeInMemoryRecords('export-onvif')
   await world.records.declare({ endpoints: OnvifEndpointsKind })
@@ -63,20 +78,24 @@ async function setup(
   await book.load()
   const discovered = new Map<string, DiscoveredDevice>()
   const logger = new RecordingLogger()
+  const calls: string[] = []
+  const macvlan = new MacvlanManager(fakeDocker(calls, options.hubDriver), logger, {
+    selfRefs: () => ['self-ref'],
+    probe: async () => true,
+    probeBudgetMs: 300,
+  })
   const runtime = new EndpointRuntime({
-    gateway: gateway(profiles),
+    gateway: options.gw ?? gateway(profiles),
     logger,
     book,
-    discovery: { add: (d) => discovered.set(d.uuid, d), remove: (uuid) => discovered.delete(uuid) },
-    macvlanFor: (network) =>
-      new MacvlanManager(
-        macvlanDocker ??
-          (async () => {
-            throw new DockerSocketMissingError('/var/run/docker.sock')
-          }),
-        network,
-        logger,
-      ),
+    discovery: {
+      add: (d) => {
+        options.discoveryAdd?.()
+        discovered.set(d.uuid, d)
+      },
+      remove: (uuid) => discovered.delete(uuid),
+    },
+    macvlan,
   })
   const instance: OnvifInstanceRow = { id: 'onvif-a', body: instanceBody }
   const port = await freePort()
@@ -86,7 +105,7 @@ async function setup(
     name: 'Garage',
     basePort: port,
   })
-  return { runtime, instance, endpoint, discovered, logger, book }
+  return { runtime, instance, endpoint, discovered, logger, book, calls }
 }
 
 describe('endpoint runtime', () => {
@@ -122,21 +141,68 @@ describe('endpoint runtime', () => {
     expect(logger.taggedWith(11).length).toBeGreaterThan(0)
   })
 
-  it('macvlan without a Docker socket names the problem and keeps serving on the hub port', async () => {
-    const { runtime, instance, endpoint, book } = await setup([PROFILE], {
+  it('a hub that is not on a macvlan network serves nothing and creates no container', async () => {
+    const { runtime, instance, endpoint, discovered, calls } = await setup(
+      [PROFILE],
+      {
+        name: 'NVR',
+        username: 'nvr',
+        password: 'secret',
+        addressing: 'macvlan',
+        macvlanIpRangeStart: '192.0.2.50',
+      },
+      { hubDriver: 'bridge' },
+    )
+    await runtime.start(instance, endpoint)
+    expect(runtime.status('onvif-a')).toEqual({ state: 'error', error: 'hub-not-on-macvlan' })
+    expect(discovered.size).toBe(0)
+    expect(await reachable(endpoint.port)).toBe(false)
+    expect(calls.some((c) => c.includes('/containers/create'))).toBe(false)
+  })
+
+  it('macvlan forwards to the hub on its own network and stopInstance removes the proxy', async () => {
+    const { runtime, instance, endpoint, book, calls } = await setup([PROFILE], {
       name: 'NVR',
       username: 'nvr',
       password: 'secret',
       addressing: 'macvlan',
-      macvlanParent: 'eth0',
-      macvlanSubnet: '192.0.2.0/24',
-      macvlanGateway: '192.0.2.1',
       macvlanIpRangeStart: '192.0.2.50',
     })
     await runtime.start(instance, endpoint)
-    expect(runtime.status('onvif-a')).toEqual({ state: 'error', error: 'docker-socket-missing' })
+    expect(runtime.status('onvif-a')).toEqual({ state: 'ok' })
     expect(book.get('onvif-a', 11)?.ip).toBe('192.0.2.50')
-    await runtime.stopAll()
+    await runtime.stopInstance('onvif-a')
+    expect(calls.some((c) => c.startsWith('DELETE /containers/dominevo-onvif-onvif-a-11'))).toBe(
+      true,
+    )
+    expect(await reachable(endpoint.port)).toBe(false)
+  })
+
+  it('a start that fails after the servers opened closes them all', async () => {
+    const { runtime, instance, endpoint, discovered } = await setup(
+      [PROFILE],
+      { name: 'NVR', username: 'nvr', password: 'secret', addressing: 'port' },
+      {
+        discoveryAdd: () => {
+          throw new Error('discovery down')
+        },
+      },
+    )
+    await runtime.start(instance, endpoint)
+    expect(runtime.status('onvif-a')).toEqual({ state: 'error', error: 'discovery down' })
+    expect(discovered.size).toBe(0)
+    expect(await reachable(endpoint.port)).toBe(false)
+    expect(await reachable(endpoint.port + 1000)).toBe(false)
+  })
+
+  it('a failure of one instance never reads as the status of another whose id starts the same way', async () => {
+    const { runtime, instance, endpoint } = await setup([PROFILE], {
+      name: 'NVR',
+      addressing: 'port',
+    })
+    await runtime.start(instance, endpoint)
+    expect(runtime.status('onvif-a').state).toBe('error')
+    expect(runtime.status('onvif-a2')).toEqual({ state: 'ok' })
   })
 
   it('an instance without credentials is refused and serves nothing', async () => {

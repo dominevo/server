@@ -7,6 +7,7 @@
  * camera's RTSP front sits `RTSP_PORT_OFFSET` above its ONVIF port, so both must be free.
  */
 import { createHash } from 'node:crypto'
+import { createServer } from 'node:net'
 import type { RecordKindHandle } from '@dominevo/types'
 import {
   DEFAULT_BASE_PORT,
@@ -14,6 +15,15 @@ import {
   type OnvifEndpointBody,
   RTSP_PORT_OFFSET,
 } from './settings-schema.js'
+
+/** True when the host lets this process bind the port right now. */
+export function portIsBindable(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const probe = createServer()
+    probe.once('error', () => resolve(false))
+    probe.listen(port, () => probe.close(() => resolve(true)))
+  })
+}
 
 export interface AllocateInput {
   readonly instanceId: string
@@ -56,7 +66,10 @@ export class EndpointBook {
   private readonly rows = new Map<string, OnvifEndpointBody>()
   private writes: Promise<unknown> = Promise.resolve()
 
-  constructor(private readonly store: RecordKindHandle<OnvifEndpointBody>) {}
+  constructor(
+    private readonly store: RecordKindHandle<OnvifEndpointBody>,
+    private readonly bindable: (port: number) => Promise<boolean> = portIsBindable,
+  ) {}
 
   async load(): Promise<void> {
     this.rows.clear()
@@ -93,7 +106,7 @@ export class EndpointBook {
         if (existing.exposed && existing.name === input.name) return existing
         return this.write({ ...existing, name: input.name, exposed: true })
       }
-      const port = this.freePort(input.basePort ?? DEFAULT_BASE_PORT)
+      const port = await this.freePort(input.basePort ?? DEFAULT_BASE_PORT)
       return this.write({
         name: input.name,
         instanceId: input.instanceId,
@@ -114,6 +127,39 @@ export class EndpointBook {
       const existing = this.get(instanceId, deviceId)
       if (existing === undefined || existing.exposed === exposed) return
       await this.write({ ...existing, exposed })
+    })
+  }
+
+  /**
+   * The operator changed the first port of an instance: its cameras move to ports from the new
+   * base, in device order. Identity (uuid, MAC, serial) stays, so an NVR finds them again by
+   * discovery. Other instances' ports are untouched.
+   */
+  reassignPorts(instanceId: string, basePort: number): Promise<void> {
+    return this.serialized(async () => {
+      const mine = this.list(instanceId)
+      for (const row of mine) this.rows.delete(endpointKey(row.instanceId, row.deviceId))
+      try {
+        for (const row of mine) {
+          await this.write({ ...row, port: await this.freePort(basePort) })
+        }
+      } finally {
+        for (const row of mine) {
+          const key = endpointKey(row.instanceId, row.deviceId)
+          if (!this.rows.has(key)) this.rows.set(key, row)
+        }
+      }
+    })
+  }
+
+  /** Forget the macvlan addresses of an instance (its range or network changed). */
+  clearIps(instanceId: string): Promise<void> {
+    return this.serialized(async () => {
+      for (const row of this.list(instanceId)) {
+        if (row.ip === undefined) continue
+        const { ip: _dropped, ...rest } = row
+        await this.write(rest)
+      }
     })
   }
 
@@ -164,14 +210,16 @@ export class EndpointBook {
     })
   }
 
-  private freePort(from: number): number {
+  /** The lowest port at or above `from` that neither the book nor the host holds, with its RTSP twin. */
+  private async freePort(from: number): Promise<number> {
     const taken = new Set<number>()
     for (const row of this.rows.values()) {
       taken.add(row.port)
       taken.add(row.port + RTSP_PORT_OFFSET)
     }
     for (let port = from; port < 65535 - RTSP_PORT_OFFSET; port += 1) {
-      if (!taken.has(port) && !taken.has(port + RTSP_PORT_OFFSET)) return port
+      if (taken.has(port) || taken.has(port + RTSP_PORT_OFFSET)) continue
+      if ((await this.bindable(port)) && (await this.bindable(port + RTSP_PORT_OFFSET))) return port
     }
     throw new Error(`export-onvif: no free port at or above ${from}`)
   }

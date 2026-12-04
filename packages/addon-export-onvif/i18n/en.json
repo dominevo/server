@@ -14,8 +14,7 @@
   "instanceForm.s_connection.basePort.description": "Cameras take the next free port from here (default 8100). Each camera also uses its port plus 1000 for RTSP.",
   "instanceForm.s_macvlan.title": "Macvlan network",
   "instanceForm.s_macvlan.description": "Used only when addressing is macvlan.",
-  "instanceForm.s_macvlan.macvlanParent.label": "Parent interface",
-  "instanceForm.s_macvlan.macvlanSubnet.label": "Subnet (CIDR)",
-  "instanceForm.s_macvlan.macvlanGateway.label": "Gateway",
-  "instanceForm.s_macvlan.macvlanIpRangeStart.label": "First camera IP"
+  "instanceForm.s_macvlan.macvlanIpRangeStart.label": "First camera IP",
+  "instanceForm.s_macvlan.macvlanNetwork.label": "Docker macvlan network",
+  "instanceForm.s_macvlan.macvlanNetwork.description": "Blank: the macvlan network the hub container is on. The hub must be on it: a macvlan child cannot reach its own host."
 }

@@ -14,8 +14,7 @@
   "instanceForm.s_connection.basePort.description": "Le telecamere prendono la prima porta libera da qui (predefinita 8100). Ognuna usa anche la porta più 1000 per l'RTSP.",
   "instanceForm.s_macvlan.title": "Rete macvlan",
   "instanceForm.s_macvlan.description": "Usata solo con l'indirizzamento macvlan.",
-  "instanceForm.s_macvlan.macvlanParent.label": "Interfaccia padre",
-  "instanceForm.s_macvlan.macvlanSubnet.label": "Sottorete (CIDR)",
-  "instanceForm.s_macvlan.macvlanGateway.label": "Gateway",
-  "instanceForm.s_macvlan.macvlanIpRangeStart.label": "Primo IP delle telecamere"
+  "instanceForm.s_macvlan.macvlanIpRangeStart.label": "Primo IP delle telecamere",
+  "instanceForm.s_macvlan.macvlanNetwork.label": "Rete macvlan Docker",
+  "instanceForm.s_macvlan.macvlanNetwork.description": "Vuoto: la rete macvlan su cui si trova il container dell'hub. L'hub deve essere su quella rete: un figlio macvlan non raggiunge il proprio host."
 }
