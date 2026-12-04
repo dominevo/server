@@ -66,7 +66,7 @@ export class CalendarsAddon extends BaseAddon {
     await records.declare(calendarsRecordKinds)
     await records.declare(importedCalendarRecordKinds)
     this.prefsStore = CalendarPrefsStore.of(records)
-    const imported = new ImportedCalendars(records)
+    const imported = new ImportedCalendars(records, this.ctx.logger)
     this.imported = imported
     const provider: ICalendarsProvider = {
       listCalendars: async () => this.listCalendars(),
