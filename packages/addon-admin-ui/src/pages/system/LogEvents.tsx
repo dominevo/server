@@ -42,20 +42,23 @@ export function parseCategoriesParam(raw: string | null): readonly string[] | un
  * The declared-kind filter, shown only while the stream follows `addon.event`. Until the
  * kinds query answers it says so: not-yet-known is never "no kinds" (D315).
  */
-function AddonKindFilter({
-  selected,
-  onChange,
-}: {
+interface AddonKindFilterProps {
   readonly selected: readonly string[]
   readonly onChange: (next: readonly string[]) => void
-}) {
-  const { t } = useTranslation()
+}
+
+function AddonKindFilter({ selected, onChange }: AddonKindFilterProps) {
+  const { t, i18n } = useTranslation()
+  const locale = i18n.language.startsWith('it') ? 'it' : 'en'
   const system = useSystem()
   const kinds = useQuery({
     queryKey: ['nodes', 'listAddonEventKinds'],
     queryFn: () => system.trpcClient.nodes.listAddonEventKinds.query(),
   })
-  const options = useMemo(() => addonEventKindOptions(kinds.data ?? []), [kinds.data])
+  const options = useMemo(
+    () => addonEventKindOptions(kinds.data ?? [], locale),
+    [kinds.data, locale],
+  )
   if (kinds.isError) return <ErrorBox message={t('system.logEvents.addonKinds.error')} />
   const answered = kinds.data !== undefined
   return (

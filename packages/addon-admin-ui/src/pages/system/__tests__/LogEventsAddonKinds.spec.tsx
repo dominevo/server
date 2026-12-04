@@ -24,7 +24,7 @@ vi.mock('../../../components/AdminPage', () => ({
   AdminPage: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }))
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }),
 }))
 
 import { LogEventsTab } from '../LogEvents'

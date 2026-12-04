@@ -32,14 +32,21 @@ describe('parseAddonKindsParam', () => {
 
 describe('addonEventKindOptions', () => {
   it('groups by addon, labelled from the declaration', () => {
-    const options = addonEventKindOptions([
-      declared('series-scraper', 'new-episode', 'New episode'),
-      declared('other', 'ping', 'Ping'),
-    ])
+    const options = addonEventKindOptions(
+      [declared('series-scraper', 'new-episode', 'New episode'), declared('other', 'ping', 'Ping')],
+      'en',
+    )
     expect(options).toEqual([
       { value: 'other/ping', label: 'Ping', group: 'other' },
       { value: 'series-scraper/new-episode', label: 'New episode', group: 'series-scraper' },
     ])
+  })
+})
+
+describe('addonEventKindOptions label language', () => {
+  it('falls back to the declared English when the key has no catalog entry', () => {
+    const [option] = addonEventKindOptions([declared('a', 'x', 'Declared English')], 'it')
+    expect(option?.label).toBe('Declared English')
   })
 })
 

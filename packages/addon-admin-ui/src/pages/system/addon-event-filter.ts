@@ -4,7 +4,7 @@
  * of `<addonId>/<kind>` ids, kept in the URL; an empty list means every kind.
  */
 import type { ListedAddonEventKind } from '@dominevo/types'
-import { EventCategory, qualifyAddonEventKind } from '@dominevo/types'
+import { EventCategory, qualifyAddonEventKind, vocabTextFor, type Locale } from '@dominevo/types'
 import type { OptionSelectOption } from '@dominevo/ui-library'
 
 export const EVENTS_ADDON_KINDS_PARAM = 'addonKinds'
@@ -17,15 +17,19 @@ export function parseAddonKindsParam(raw: string | null): readonly string[] {
     .filter((id) => id !== '')
 }
 
-/** One option per declared kind, listed under its addon, labelled as declared. */
+/**
+ * One option per declared kind, listed under its addon, labelled as declared: the
+ * label's catalog entry in the admin language, else its English.
+ */
 export function addonEventKindOptions(
   kinds: readonly ListedAddonEventKind[],
+  locale: Locale,
 ): readonly OptionSelectOption[] {
   return kinds
     .map(
       (k): OptionSelectOption => ({
         value: qualifyAddonEventKind(k.addonId, k.kind),
-        label: k.label.en,
+        label: vocabTextFor(locale).text(k.label),
         group: k.addonId,
       }),
     )
