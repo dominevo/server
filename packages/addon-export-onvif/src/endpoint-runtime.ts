@@ -81,6 +81,12 @@ export class EndpointRuntime {
     await this.stop(instance.id, endpoint.deviceId)
     this.errors.delete(key)
     try {
+      if (
+        (instance.body.username ?? '').length === 0 ||
+        (instance.body.password ?? '').length === 0
+      ) {
+        throw new Error('credentials-missing')
+      }
       const facts = await loadCameraFacts(gateway, endpoint.deviceId)
       if (facts.profiles.length === 0) throw new Error('the camera has no enabled stream profile')
       const hubHost = await gateway.hubHost()

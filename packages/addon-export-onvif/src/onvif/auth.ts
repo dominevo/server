@@ -15,6 +15,8 @@ export interface Credentials {
 
 const NONCE_TTL_MS = 300_000
 const MAX_NONCES = 1000
+const CREATED_WINDOW_MS = 300_000
+const PASSWORD_TEXT = /PasswordText$/
 const REALM = 'ONVIF'
 
 function safeEqual(a: string, b: string): boolean {
@@ -37,7 +39,10 @@ function parseDigest(header: string): Readonly<Record<string, string>> {
 }
 
 export class Authenticator {
-  private readonly nonces = new Map<string, number>()
+  /** HTTP Digest nonces we issued: expiry and the highest `nc` seen. */
+  private readonly nonces = new Map<string, { expiry: number; nc: number }>()
+  /** WS-Security nonces already accepted, so a captured token cannot be replayed. */
+  private readonly seenWsNonces = new Map<string, number>()
 
   constructor(private readonly credentials: Credentials) {}
 
@@ -48,7 +53,7 @@ export class Authenticator {
       const oldest = this.nonces.keys().next().value
       if (oldest !== undefined) this.nonces.delete(oldest)
     }
-    this.nonces.set(nonce, Date.now() + NONCE_TTL_MS)
+    this.nonces.set(nonce, { expiry: Date.now() + NONCE_TTL_MS, nc: 0 })
     return [`Digest realm="${REALM}", qop="auth", nonce="${nonce}"`, `Basic realm="${REALM}"`]
   }
 
@@ -58,7 +63,8 @@ export class Authenticator {
     readonly authorization: string | undefined
   }): AuthVerdict {
     const { username, password } = this.credentials
-    if (username.length === 0) return 'ok'
+    // An empty username is never "open": the runtime refuses to start such an endpoint.
+    if (username.length === 0) return 'denied'
 
     const wsUser = valueOf(input.body, 'Username')
     if (wsUser !== null) return this.verifyWsSecurity(input.body, wsUser)
@@ -82,24 +88,41 @@ export class Authenticator {
     const { username, password } = this.credentials
     if (!safeEqual(wsUser, username)) return 'denied'
     const sent = valueOf(body, 'Password') ?? ''
+    const type = /<(?:[A-Za-z0-9_]+:)?Password\b[^>]*\sType="([^"]*)"/.exec(body)?.[1] ?? ''
+    if (PASSWORD_TEXT.test(type))
+      return sent.length > 0 && safeEqual(sent, password) ? 'ok' : 'denied'
     const nonce = valueOf(body, 'Nonce')
     const created = valueOf(body, 'Created')
-    if (nonce !== null && created !== null) {
-      const digest = createHash('sha1')
-        .update(Buffer.from(nonce, 'base64'))
-        .update(created)
-        .update(password)
-        .digest('base64')
-      if (safeEqual(sent, digest)) return 'ok'
+    if (nonce === null || created === null) return 'denied'
+    const at = Date.parse(created)
+    const now = Date.now()
+    if (Number.isNaN(at) || Math.abs(now - at) > CREATED_WINDOW_MS) return 'denied'
+    const digest = createHash('sha1')
+      .update(Buffer.from(nonce, 'base64'))
+      .update(created)
+      .update(password)
+      .digest('base64')
+    if (!safeEqual(sent, digest)) return 'denied'
+    const key = `${nonce}|${created}`
+    if (this.seenWsNonces.has(key)) return 'denied'
+    for (const [k, expiry] of this.seenWsNonces) {
+      if (expiry >= now) break
+      this.seenWsNonces.delete(k)
     }
-    return sent.length > 0 && safeEqual(sent, password) ? 'ok' : 'denied'
+    if (this.seenWsNonces.size >= MAX_NONCES) {
+      const oldest = this.seenWsNonces.keys().next().value
+      if (oldest !== undefined) this.seenWsNonces.delete(oldest)
+    }
+    this.seenWsNonces.set(key, now + CREATED_WINDOW_MS * 2)
+    return 'ok'
   }
 
   private verifyDigest(method: string, p: Readonly<Record<string, string>>): AuthVerdict {
     const { username, password } = this.credentials
     const nonce = p['nonce']
-    const expiry = nonce === undefined ? undefined : this.nonces.get(nonce)
-    if (nonce === undefined || expiry === undefined || expiry < Date.now()) return 'challenge'
+    const issued = nonce === undefined ? undefined : this.nonces.get(nonce)
+    if (nonce === undefined || issued === undefined || issued.expiry < Date.now())
+      return 'challenge'
     if (!safeEqual(p['username'] ?? '', username)) return 'denied'
     const ha1 = md5(`${username}:${p['realm'] ?? REALM}:${password}`)
     const ha2 = md5(`${method}:${p['uri'] ?? '/'}`)
@@ -108,6 +131,14 @@ export class Authenticator {
         ? md5(`${ha1}:${nonce}:${p['nc'] ?? ''}:${p['cnonce'] ?? ''}:auth:${ha2}`)
         : md5(`${ha1}:${nonce}:${ha2}`)
     if (!safeEqual(p['response'] ?? '', expected)) return 'denied'
+    if (p['qop'] === 'auth') {
+      // nc must rise: a replayed request reuses an old counter.
+      const nc = Number.parseInt(p['nc'] ?? '', 16)
+      if (!Number.isInteger(nc) || nc <= issued.nc) return 'denied'
+      issued.nc = nc
+    } else {
+      this.nonces.delete(nonce)
+    }
     return 'ok'
   }
 }

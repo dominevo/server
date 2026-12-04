@@ -125,6 +125,8 @@ describe('endpoint runtime', () => {
   it('macvlan without a Docker socket names the problem and keeps serving on the hub port', async () => {
     const { runtime, instance, endpoint, book } = await setup([PROFILE], {
       name: 'NVR',
+      username: 'nvr',
+      password: 'secret',
       addressing: 'macvlan',
       macvlanParent: 'eth0',
       macvlanSubnet: '192.0.2.0/24',
@@ -135,6 +137,18 @@ describe('endpoint runtime', () => {
     expect(runtime.status('onvif-a')).toEqual({ state: 'error', error: 'docker-socket-missing' })
     expect(book.get('onvif-a', 11)?.ip).toBe('192.0.2.50')
     await runtime.stopAll()
+  })
+
+  it('an instance without credentials is refused and serves nothing', async () => {
+    const { runtime, instance, endpoint, discovered } = await setup([PROFILE], {
+      name: 'NVR',
+      addressing: 'port',
+    })
+    await runtime.start(instance, endpoint)
+    expect(runtime.status('onvif-a')).toEqual({ state: 'error', error: 'credentials-missing' })
+    expect(runtime.addressOf(endpoint)).toBeNull()
+    expect(discovered.size).toBe(0)
+    expect(await reachable(endpoint.port)).toBe(false)
   })
 
   it('hands out the next free address of the range', () => {
