@@ -56,7 +56,7 @@ export async function startOnvifServer(
 
   const context = (): ServiceContext => ({
     config,
-    base: `http://${config.advertiseHost}:${boundPort}/onvif`,
+    base: `http://${config.advertiseHost}:${config.advertisePort ?? boundPort}/onvif`,
   })
 
   const snapshot = async (res: ServerResponse): Promise<void> => {

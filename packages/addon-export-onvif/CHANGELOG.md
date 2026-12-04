@@ -10,3 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Initial release.
+
+### Changed
+
+- New ONVIF Export addon: expose cameras to an NVR as ONVIF Profile S devices with snapshot, PTZ, events, audio backchannel and optional one IP per camera.

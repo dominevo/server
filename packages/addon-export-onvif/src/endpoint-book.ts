@@ -117,6 +117,16 @@ export class EndpointBook {
     })
   }
 
+  /** Keep the macvlan address chosen for the pair. */
+  setIp(instanceId: string, deviceId: number, ip: string): Promise<OnvifEndpointBody | undefined> {
+    return this.serialized(async () => {
+      const existing = this.get(instanceId, deviceId)
+      if (existing === undefined) return undefined
+      if (existing.ip === ip) return existing
+      return this.write({ ...existing, ip })
+    })
+  }
+
   /** Give the pair up entirely: its port is free again. */
   release(instanceId: string, deviceId: number): Promise<boolean> {
     return this.serialized(async () => {

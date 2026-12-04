@@ -32,6 +32,8 @@ export interface OnvifServiceConfig {
   readonly firmwareVersion: string
   /** The IP the NVR reaches this device on (put into every XAddr). */
   readonly advertiseHost: string
+  /** Port put into every XAddr when it differs from the bound one (macvlan proxy); absent = the bound port. */
+  readonly advertisePort?: number
   /** Port to listen on; 0 = ephemeral (specs). */
   readonly port: number
   /** Address to bind; absent = every interface. */

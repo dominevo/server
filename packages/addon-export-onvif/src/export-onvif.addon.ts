@@ -10,6 +10,7 @@ import {
   type AddonApi,
   BaseAddon,
   deviceExportCapability,
+  deviceRemovalHookCapability,
   errMsg,
   exposedNameStoreOf,
   freeTextNameValidator,
@@ -20,11 +21,13 @@ import {
   RecordIntegrationInstances,
   saveExposedName,
 } from '@dominevo/types'
-import {
-  createOnvifExportProvider,
-  type InstanceRuntimeStatus,
-  type OnvifInstanceRow,
-} from './device-export-provider.js'
+import { createApiCameraGateway } from './camera-bridge.js'
+import { createOnvifRemovalHook } from './device-removal-hook.js'
+import { EndpointRuntime } from './endpoint-runtime.js'
+import { createSocketTransport } from './macvlan/docker-client.js'
+import { MacvlanManager } from './macvlan/macvlan-manager.js'
+import { Discovery } from './onvif/discovery.js'
+import { createOnvifExportProvider, type OnvifInstanceRow } from './device-export-provider.js'
 import { EndpointBook } from './endpoint-book.js'
 import {
   buildInstanceForm,
@@ -32,7 +35,6 @@ import {
   ONVIF_INSTANCE_KIND,
   OnvifEndpointsKind,
   OnvifInstancesKind,
-  type OnvifEndpointBody,
   type OnvifInstanceBody,
 } from './settings-schema.js'
 
@@ -42,6 +44,9 @@ const CAMERA_TYPE = 'camera'
 
 export class ExportOnvifAddon extends BaseAddon<Readonly<Record<string, never>>> {
   private instances: RecordIntegrationInstances<OnvifInstanceBody> | null = null
+  private runtime: EndpointRuntime | null = null
+  private book: EndpointBook | null = null
+  private discovery: Discovery | null = null
 
   constructor() {
     super({})
@@ -55,6 +60,7 @@ export class ExportOnvifAddon extends BaseAddon<Readonly<Record<string, never>>>
     await records.declare({ instances: OnvifInstancesKind, endpoints: OnvifEndpointsKind })
     const book = new EndpointBook(records.kind(OnvifEndpointsKind))
     await book.load()
+    this.book = book
 
     const instances = new RecordIntegrationInstances(records, OnvifInstancesKind, {
       description: {
@@ -88,6 +94,19 @@ export class ExportOnvifAddon extends BaseAddon<Readonly<Record<string, never>>>
     })
     this.instances = instances
 
+    const logger = this.ctx.logger
+    const discovery = new Discovery({ logger })
+    this.discovery = discovery
+    const docker = createSocketTransport()
+    const runtime = new EndpointRuntime({
+      gateway: createApiCameraGateway({ api: this.ctx.api, eventBus: this.ctx.eventBus, logger }),
+      logger,
+      book,
+      discovery,
+      macvlanFor: (network) => new MacvlanManager(docker, network, logger),
+    })
+    this.runtime = runtime
+
     const provider = createOnvifExportProvider({
       addonId: this.ctx.id,
       logger: this.ctx.logger,
@@ -95,19 +114,26 @@ export class ExportOnvifAddon extends BaseAddon<Readonly<Record<string, never>>>
       book,
       deviceKnown: (deviceId) => this.isCamera(deviceId),
       nameOf: (deviceId) => this.deviceName(deviceId),
-      serve: async (instance, endpoint) => this.serve(instance, endpoint),
-      stop: async (instanceId, deviceId) => this.stop(instanceId, deviceId),
-      runtimeStatus: (instanceId) => this.runtimeStatus(instanceId),
-      addressOf: () => null,
+      serve: (instance, endpoint) => runtime.start(instance, endpoint),
+      stop: (instanceId, deviceId) => runtime.stop(instanceId, deviceId),
+      runtimeStatus: (instanceId) => runtime.status(instanceId),
+      addressOf: (endpoint) => runtime.addressOf(endpoint),
       exposedNameOf: (instanceId, deviceId) => this.exposedNameOf(instanceId, deviceId),
       setExposedName: (instanceId, deviceId, name, dryRun) =>
         this.saveName(instanceId, deviceId, name, dryRun),
       isOn: (instanceId) => isInstanceOn(instanceId),
     })
 
+    const removalHook = createOnvifRemovalHook({
+      logger,
+      book,
+      stop: (instanceId, deviceId) => runtime.stop(instanceId, deviceId),
+    })
+
     return {
       providers: [
         { capability: deviceExportCapability, provider },
+        { capability: deviceRemovalHookCapability, provider: removalHook },
         { capability: integrationInstancesCapability, provider: instances.toProvider() },
       ],
     }
@@ -134,20 +160,25 @@ export class ExportOnvifAddon extends BaseAddon<Readonly<Record<string, never>>>
     return device?.name ?? null
   }
 
-  /** The ONVIF servers of an endpoint start here (next tasks); the allocation itself is the book's. */
-  private serve(instance: OnvifInstanceRow, endpoint: OnvifEndpointBody): void {
-    this.ctx.logger.debug('endpoint allocated', {
-      tags: { deviceId: endpoint.deviceId },
-      meta: { instanceId: instance.id, port: endpoint.port },
+  /** Start every exposed endpoint again after a boot, and announce them. */
+  override async onHubReachable(): Promise<void> {
+    const runtime = this.runtime
+    const instances = this.instances
+    if (runtime === null || instances === null) return
+    await this.discovery?.start().catch((err: unknown) => {
+      this.ctx.logger.warn('WS-Discovery could not start', { meta: { error: errMsg(err) } })
     })
+    for (const row of await this.listInstanceRows()) {
+      if (!isInstanceOn(row.id)) continue
+      for (const endpoint of this.book?.list(row.id) ?? []) {
+        if (endpoint.exposed) await runtime.start(row, endpoint)
+      }
+    }
   }
 
-  private stop(instanceId: string, deviceId: number): void {
-    this.ctx.logger.debug('endpoint stopped', { tags: { deviceId }, meta: { instanceId } })
-  }
-
-  private runtimeStatus(_instanceId: string): InstanceRuntimeStatus {
-    return { state: 'ok' }
+  protected override async onShutdown(): Promise<void> {
+    await this.runtime?.stopAll()
+    await this.discovery?.stop()
   }
 
   private async exposedNameOf(instanceId: string, deviceId: number): Promise<string | null> {
