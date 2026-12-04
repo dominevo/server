@@ -443,6 +443,9 @@ export const useCalendarsListCalendars: typeof trpc.calendars.listCalendars.useQ
 /** Generated alias around `trpc.calendars.listEvents.useQuery`. */
 export const useCalendarsListEvents: typeof trpc.calendars.listEvents.useQuery = /*#__PURE__*/ alias(() => trpc.calendars.listEvents.useQuery)
 
+/** Generated alias around `trpc.calendars.importCalendarEvents.useMutation`. */
+export const useCalendarsImportCalendarEvents: typeof trpc.calendars.importCalendarEvents.useMutation = /*#__PURE__*/ alias(() => trpc.calendars.importCalendarEvents.useMutation)
+
 /** Generated alias around `trpc.calendars.getPreferences.useQuery`. */
 export const useCalendarsGetPreferences: typeof trpc.calendars.getPreferences.useQuery = /*#__PURE__*/ alias(() => trpc.calendars.getPreferences.useQuery)
 

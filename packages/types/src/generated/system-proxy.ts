@@ -101,7 +101,7 @@ export interface SystemProxy {
   readonly backup: Pick<InferProvider<typeof backupCapability>, 'listDestinations' | 'trigger' | 'listRuns' | 'cancel' | 'list' | 'listLocations' | 'getEntries' | 'restore' | 'getEncryption' | 'setupEncryption' | 'disableEncryption' | 'checkBackupKey' | 'delete' | 'listArchives' | 'upsertDestinationPolicy' | 'previewSchedule' | 'listSchedules' | 'listAvailableDatabases' | 'upsertSchedule' | 'deleteSchedule'>
   readonly boardKeySource: Pick<InferProvider<typeof boardKeySourceCapability>, 'listSources' | 'listBoards' | 'getBoardKey'>
   readonly broker: Pick<InferProvider<typeof brokerCapability>, 'getBrokerConfig' | 'publish' | 'subscribe' | 'unsubscribe' | 'getState' | 'getStatus'>
-  readonly calendars: Pick<InferProvider<typeof calendarsCapability>, 'listCalendars' | 'listEvents' | 'getPreferences' | 'setCalendarPreference'>
+  readonly calendars: Pick<InferProvider<typeof calendarsCapability>, 'listCalendars' | 'listEvents' | 'importCalendarEvents' | 'getPreferences' | 'setCalendarPreference'>
   readonly clusterUpdate: Pick<InferProvider<typeof clusterUpdateCapability>, 'previewClusterUpdate' | 'startClusterUpdate' | 'getClusterUpdateJob'>
   readonly coreBlocks: Pick<InferProvider<typeof coreBlocksCapability>, 'list' | 'get' | 'create' | 'update' | 'delete' | 'setEnabled' | 'restart' | 'compile' | 'getBlockSettings' | 'updateBlockSettings' | 'migrateRawSecrets' | 'getTypeDefs' | 'createComposition' | 'updateComposition' | 'getComposition' | 'listTemplateInstances' | 'listCompositions' | 'getCustomization' | 'migrateCapLinks' | 'listComposableCaps' | 'validateComposition' | 'reportAutomationRun' | 'getAutomationRunState' | 'getTraces'>
   readonly daylightPhase: Pick<InferProvider<typeof daylightPhaseCapability>, 'getPhase' | 'getSettings' | 'setSettings'>
@@ -330,6 +330,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
   const calendarsInterface = {
     listCalendars: (input?: unknown) => dispatch('calendars', 'listCalendars', 'query', input),
     listEvents: (input?: unknown) => dispatch('calendars', 'listEvents', 'query', input),
+    importCalendarEvents: (input?: unknown) => dispatch('calendars', 'importCalendarEvents', 'mutation', input),
     getPreferences: (input?: unknown) => dispatch('calendars', 'getPreferences', 'query', input),
     setCalendarPreference: (input?: unknown) => dispatch('calendars', 'setCalendarPreference', 'mutation', input),
   }

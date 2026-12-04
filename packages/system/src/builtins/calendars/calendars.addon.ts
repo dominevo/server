@@ -6,7 +6,9 @@
 
 import {
   BaseAddon,
+  calendarSourceCapability,
   calendarsCapability,
+  integrationInstancesCapability,
   type CalendarEntry,
   type CalendarEvent,
   type CalendarListEventsInput,
@@ -19,6 +21,7 @@ import {
 import { settleSourcesWithTimeout } from '../shared/settle-sources.js'
 import { defaultCalendarColor } from './calendar-color.js'
 import { CalendarPrefsStore, patchCalendarPreference } from './calendar-prefs-store.js'
+import { ImportedCalendars, importedCalendarRecordKinds } from './imported-calendar.js'
 import { calendarsRecordKinds } from './record-kinds.js'
 
 /** Listing calendars is a cache walk; listing events hits HA once per broker. */
@@ -49,6 +52,7 @@ function withSystemColors(
 export class CalendarsAddon extends BaseAddon {
   readonly id = 'calendars'
   private prefsStore: CalendarPrefsStore | null = null
+  private imported: ImportedCalendars | null = null
 
   constructor() {
     super({})
@@ -60,16 +64,32 @@ export class CalendarsAddon extends BaseAddon {
       throw new Error('calendars needs ctx.records on the hub')
     }
     await records.declare(calendarsRecordKinds)
+    await records.declare(importedCalendarRecordKinds)
     this.prefsStore = CalendarPrefsStore.of(records)
+    const imported = new ImportedCalendars(records)
+    this.imported = imported
     const provider: ICalendarsProvider = {
       listCalendars: async () => this.listCalendars(),
       listEvents: async (input) => this.listEvents(input),
       getPreferences: async ({ caller }) => this.getPreferences(caller),
       setCalendarPreference: async ({ caller, calendarId, visible, color }) =>
         this.setCalendarPreference(caller, { calendarId, visible, color }),
+      importCalendarEvents: async ({ instanceId, rows }) =>
+        this.importer().replaceEvents(instanceId, rows),
     }
     this.ctx.logger.info('Initialized — aggregating calendar-source providers')
-    return [{ capability: calendarsCapability, provider }]
+    return [
+      { capability: calendarsCapability, provider },
+      { capability: calendarSourceCapability, provider: imported.source() },
+      { capability: integrationInstancesCapability, provider: imported.instances.toProvider() },
+    ]
+  }
+
+  private importer(): ImportedCalendars {
+    if (this.imported === null) {
+      throw new Error('calendars import store not initialized')
+    }
+    return this.imported
   }
 
   private prefs(): CalendarPrefsStore {

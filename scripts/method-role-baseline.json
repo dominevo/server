@@ -152,6 +152,7 @@
   "calendarSource.listCalendars": "admin",
   "calendarSource.listEvents": "admin",
   "calendars.getPreferences": "admin",
+  "calendars.importCalendarEvents": "admin",
   "calendars.listCalendars": "admin",
   "calendars.listEvents": "admin",
   "calendars.setCalendarPreference": "admin",

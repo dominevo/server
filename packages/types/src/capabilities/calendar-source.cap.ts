@@ -12,7 +12,7 @@ import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
  * (source-stamped ids) and lives on the aggregator.
  */
 
-export const CalendarSourceKindSchema = z.enum(['ha', 'addon'])
+export const CalendarSourceKindSchema = z.enum(['ha', 'addon', 'imported'])
 export type CalendarSourceKind = z.infer<typeof CalendarSourceKindSchema>
 
 export const CalendarInfoSchema = z.object({

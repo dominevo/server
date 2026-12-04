@@ -2609,14 +2609,30 @@ export {
   mediaLibraryCapability,
 } from './media-library.cap.js'
 export type {
+  CalendarTableError,
+  ImportedCalendarRow,
+  ParsedCalendarTable,
+} from './calendar-table.js'
+export {
+  CalendarTableErrorSchema,
+  ImportedCalendarRowSchema,
+  parseCalendarTable,
+  parseCsvText,
+} from './calendar-table.js'
+export type {
   CalendarColor,
   CalendarEntry,
   CalendarPreferenceEntry,
   CalendarPreferences,
   CalendarSetPreferenceInput,
+  CalendarImportEventsInput,
+  CalendarImportEventsResult,
   ICalendarsProvider,
 } from './calendars.cap.js'
 export {
+  CalendarImportEventsInputSchema,
+  CalendarImportEventsResultSchema,
+  IMPORTED_CALENDAR_MAX_ROWS,
   CalendarColorSchema,
   CalendarEntrySchema,
   CalendarPreferenceEntrySchema,
