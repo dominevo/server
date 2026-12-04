@@ -234,6 +234,7 @@ function withoutAddedRoles(cap: string, entry: unknown): unknown {
 const ADDED_EXCUSES: Readonly<Record<string, readonly string[]>> = {
   switch: ['powerCycle'],
   'timed-run': ['setSettings'],
+  'pipeline-analytics': ['setTrackFavourite'],
 }
 
 /** The entry with the listed method excuses taken out. */
