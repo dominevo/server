@@ -13,7 +13,12 @@ import { HomeConnectConnectionResolver } from '../home-connect-gateway.js'
 import { dishwasherCompactJson, HA_ID } from './dishwasher-iddf-fixture.js'
 import { makeFakeClient } from './fake-client.js'
 
-const APPLIANCE = { haId: HA_ID, name: 'Kitchen', type: 'Dishwasher', availablePrograms: [] }
+const APPLIANCE = {
+  haId: HA_ID,
+  name: 'Kitchen',
+  type: 'Dishwasher',
+  availablePrograms: [],
+}
 const CONTAINER = 28
 
 function logger(): IScopedLogger {
@@ -43,7 +48,11 @@ describe('a container whose IDDF arrives after boot', () => {
       brokerId: 'int_0004',
       haId: HA_ID,
       children: [
-        { role: 'energy-forecast', stableIdSuffix: 'energy-forecast', name: 'Energy forecast' },
+        {
+          role: 'energy-forecast',
+          stableIdSuffix: 'energy-forecast',
+          name: 'Energy forecast',
+        },
         {
           role: 'remote-control-level',
           stableIdSuffix: 'remote-control-level',
@@ -63,7 +72,10 @@ describe('a container whose IDDF arrives after boot', () => {
       debounceMs: 100,
     })
     // Boots degraded: connected, values flowing, no IDDF yet.
-    const client = makeFakeClient({ appliances: [APPLIANCE], link: 'connected' })
+    const client = makeFakeClient({
+      appliances: [APPLIANCE],
+      link: 'connected',
+    })
     resolver.set('int_0004', { appliances: [APPLIANCE], client })
 
     // The forked runner's order: onInitialize runs BEFORE the device restore, so the
@@ -126,7 +138,11 @@ describe('a container whose IDDF arrives after boot', () => {
         { id: CONTAINER, type: DeviceType.Container },
         { id: 29, type: DeviceType.Dishwasher },
       ],
-      loadConfig: async () => ({ system: 'home-connect', brokerId: 'int_0004', haId: HA_ID }),
+      loadConfig: async () => ({
+        system: 'home-connect',
+        brokerId: 'int_0004',
+        haId: HA_ID,
+      }),
       reconciler,
       logger: logger(),
     }

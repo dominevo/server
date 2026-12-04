@@ -22,7 +22,10 @@ const legacyRow = {
   iv64: IV,
 }
 
-const legacySettings = { token: 'access', appliances: JSON.stringify([legacyRow]) }
+const legacySettings = {
+  token: 'access',
+  appliances: JSON.stringify([legacyRow]),
+}
 
 function noSecretsIn(value: unknown): void {
   const text = JSON.stringify(value)
@@ -55,9 +58,15 @@ describe('appliance credentials are keychain secrets, not row data', () => {
     const connection = connectionFromSettings({
       token: 'access',
       appliances: [rowOnly],
-      [APPLIANCE_SECRETS_KEY]: JSON.stringify({ 'HAI-1': { psk: PSK, iv64: IV } }),
+      [APPLIANCE_SECRETS_KEY]: JSON.stringify({
+        'HAI-1': { psk: PSK, iv64: IV },
+      }),
     })
-    expect(connection?.appliances?.[0]).toMatchObject({ haId: 'HAI-1', psk: PSK, iv64: IV })
+    expect(connection?.appliances?.[0]).toMatchObject({
+      haId: 'HAI-1',
+      psk: PSK,
+      iv64: IV,
+    })
   })
 
   it('still reads a pre-migration row with the key inline (so a boot before the move still connects)', () => {
@@ -94,7 +103,10 @@ describe('appliance credentials are keychain secrets, not row data', () => {
 
 describe('unreadable stored secrets are unknown, not empty', () => {
   it('never plans a write over an applianceSecrets value it cannot parse', () => {
-    const settings = { ...legacySettings, [APPLIANCE_SECRETS_KEY]: '{not json' }
+    const settings = {
+      ...legacySettings,
+      [APPLIANCE_SECRETS_KEY]: '{not json',
+    }
     expect(homeConnectSettingsForPersist(settings)[APPLIANCE_SECRETS_KEY]).toBe('{not json')
     // the inline key is left on the row, not lost
     expect(JSON.stringify(homeConnectSettingsForPersist(settings)['appliances'])).toContain(PSK)
@@ -103,8 +115,18 @@ describe('unreadable stored secrets are unknown, not empty', () => {
 
 describe('mergeAppliancesForPersist', () => {
   it('keeps a paired appliance that has no credential and refreshes the ones the connection knows', () => {
-    const keyless = { haId: 'HAI-2', name: 'Oven', type: 'Dishwasher', host: 'h2', mode: 'TLS' }
-    const known = { ...legacyRow, mode: 'TLS' as const, deviceDescription: { version: 2 } }
+    const keyless = {
+      haId: 'HAI-2',
+      name: 'Oven',
+      type: 'Dishwasher',
+      host: 'h2',
+      mode: 'TLS',
+    }
+    const known = {
+      ...legacyRow,
+      mode: 'TLS' as const,
+      deviceDescription: { version: 2 },
+    }
     const rows = mergeAppliancesForPersist(
       [{ ...legacyRow, psk: undefined, iv64: undefined }, keyless],
       [{ ...known, psk: PSK, iv64: IV }],

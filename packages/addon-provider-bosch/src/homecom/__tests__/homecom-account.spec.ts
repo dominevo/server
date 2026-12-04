@@ -15,10 +15,8 @@ import {
 import { HomeComClientRegistry, type ManagerLike } from '../homecom-client-registry.js'
 import {
   buildHomeComInstances,
-  HOMECOM_MIGRATIONS,
   homeComConnectionOf,
   homeComRecordKinds,
-  homeComRowsPorts,
 } from '../homecom-instances.js'
 import { reconcileHomeComIntegrations } from '../homecom-reconcile.js'
 import type { HomeComFinishedSignIn } from '../homecom-sign-in.js'
@@ -26,9 +24,15 @@ import type { HomeComFinishedSignIn } from '../homecom-sign-in.js'
 const TOKEN = 'access-CANARY-1'
 const REFRESH = 'refresh-CANARY-1'
 const EMAIL = 'me-CANARY@example.com'
-const INTEGRATION = { id: 'int_0040', addonId: 'bosch-homecom', name: 'Home account' }
+const INTEGRATION = {
+  id: 'int_0040',
+  addonId: 'bosch-homecom',
+  name: 'Home account',
+}
 
-const tester = { testSettings: async () => ({ outcome: 'validated' as const }) }
+const tester = {
+  testSettings: async () => ({ outcome: 'validated' as const }),
+}
 
 function logger(): IScopedLogger {
   const l: IScopedLogger = {
@@ -97,21 +101,25 @@ async function setup(opts: SetupOptions = {}) {
   const w = await boschWorld({
     addonId: 'bosch-homecom',
     declare: (records) => records.declare(homeComRecordKinds),
-    migrations: HOMECOM_MIGRATIONS,
-    ports: homeComRowsPorts,
-    integration: INTEGRATION,
-    rows: {
-      username: EMAIL,
-      token: TOKEN,
-      refresh: REFRESH,
-      brand: 'bosch',
-      region: 'eu',
-      gatewayId: 'gw-77',
-      accountLabel: 'Me',
-      gatewayCount: 1,
-    },
+    seed: (records) =>
+      records.kind(homeComRecordKinds.connections).put(
+        {
+          id: INTEGRATION.id,
+          data: {
+            name: INTEGRATION.name,
+            username: EMAIL,
+            token: TOKEN,
+            refresh: REFRESH,
+            brand: 'bosch',
+            region: 'eu',
+            gatewayId: 'gw-77',
+            accountLabel: 'Me',
+            gatewayCount: 1,
+          },
+        },
+        { ifRev: 0 },
+      ),
   })
-  await w.run()
   const connected: string[] = []
   const disconnected: string[] = []
   const signedOut: string[] = []
@@ -140,7 +148,10 @@ async function setup(opts: SetupOptions = {}) {
       onVanished: async (id) => void vanished.push(id),
       logger: logger(),
     })
-  const built = buildHomeComInstances(w.mem.records, { onChanged: reconcile, tester })
+  const built = buildHomeComInstances(w.mem.records, {
+    onChanged: reconcile,
+    tester,
+  })
   await reconcile()
   return {
     w,
@@ -279,6 +290,10 @@ describe('HomeCom sign in on an existing instance — what the browser gets back
     expect(JSON.stringify(result)).not.toMatch(/SECRET/)
     expect(result.token).toMatchObject({ set: true })
     expect(result.refresh).toMatchObject({ set: true })
-    expect(result).toMatchObject({ accountLabel: 'Me', gatewayCount: 1, gatewayId: 'gw-77' })
+    expect(result).toMatchObject({
+      accountLabel: 'Me',
+      gatewayCount: 1,
+      gatewayId: 'gw-77',
+    })
   })
 })

@@ -266,7 +266,10 @@ describe('HomeCom resource explorer', () => {
       expect(isResourcePath(bad)).toBe(false)
       expect(exploreResourcesInput.safeParse({ root: bad }).success).toBe(false)
       await expect(
-        exploreHomeComResources({ read: async () => ({ status: 200, body: {} }), root: bad }),
+        exploreHomeComResources({
+          read: async () => ({ status: 200, body: {} }),
+          root: bad,
+        }),
       ).rejects.toThrow(/Not a resource path/)
     }
     expect(isResourcePath('/heatSources/hs1.v2')).toBe(true)
@@ -289,7 +292,11 @@ describe('HomeCom resource explorer', () => {
       sleep: async () => undefined,
     })
     expect(calls.map((c) => c.path)).toEqual(['/', '/ok'])
-    expect(result.resources[0]).toMatchObject({ path: '/', childCount: 4, droppedReferences: 3 })
+    expect(result.resources[0]).toMatchObject({
+      path: '/',
+      childCount: 4,
+      droppedReferences: 3,
+    })
     expect(result.droppedReferences).toBe(3)
     expect(result.droppedSamples).toEqual([
       '/ -> /a/../../x',
@@ -321,7 +328,11 @@ describe('HomeCom resource explorer', () => {
     const out = await explore({ root: '/heatSources' })
     expect(calls[0]?.path).toBe('/heatSources')
     expect(calls.every((c) => c.method === 'GET')).toBe(true)
-    expect(out).toMatchObject({ integrationId: 'int-1', gatewayId: 'g1', stoppedBy: 'complete' })
+    expect(out).toMatchObject({
+      integrationId: 'int-1',
+      gatewayId: 'g1',
+      stoppedBy: 'complete',
+    })
     expect(info).toHaveBeenCalledTimes(1)
     expect(info.mock.calls[0]?.[1]).toMatchObject({
       tags: { integrationId: 'int-1' },

@@ -1,9 +1,7 @@
-import { userError, rowsDepsOver } from '@dominevo/types'
+import { userError } from '@dominevo/types'
 import {
   BaseDeviceProvider,
   integrationInstancesCapability,
-  integrationRowsMigration,
-  integrationRowsPortsOver,
   DeviceType,
   EventCategory,
   deviceAdoptionCapability,
@@ -47,9 +45,6 @@ function getString(obj: Record<string, unknown>, key: string): string {
   const v = obj[key]
   return typeof v === 'string' ? v : ''
 }
-
-/** The date of the integration-rows-to-record migration (D1007). */
-const WYZE_MIGRATIONS_DATE = '2026-11-05'
 
 /**
  * Keys the account form declares. They belong to `integration.settings`; in
@@ -114,17 +109,6 @@ export class WyzeProviderAddon extends BaseDeviceProvider {
       kind: wyzeConnectionsEntryKind,
       initialBody: (name) => ({ name }),
     })
-    await this.runMigrations(
-      [
-        integrationRowsMigration({
-          addonId: this.addonId,
-          date: WYZE_MIGRATIONS_DATE,
-          kind: wyzeConnectionsEntryKind,
-          fixtureMark: 'email',
-        }),
-      ],
-      (api) => integrationRowsPortsOver({ ...rowsDepsOver(api), kind: wyzeConnectionsEntryKind }),
-    )
     this.instances = buildWyzeInstances(records, {
       onChanged: () => this.reconcileIntegrations(),
       tester: this.buildConnectionTestProvider(),

@@ -19,16 +19,13 @@ import {
   type IDeviceAdoptionProvider,
   type RecordIntegrationInstances,
   type SystemEvent,
-  rowsDepsOver,
 } from '@dominevo/types'
 import { boschShcActions } from './custom-actions.js'
 import { shcClimateRowKind } from './shc-domain-mapping.js'
 import {
   buildShcInstances,
-  SHC_MIGRATIONS,
   shcConnectionOf,
   shcRecordKinds,
-  shcRowsPorts,
   type ShcConnectionBody,
   shcConnectionsEntryKind,
 } from './shc-instances.js'
@@ -91,8 +88,10 @@ export class BoschShcProviderAddon extends BaseDeviceProvider {
       throw new Error('bosch-shc: ctx.records is required (hub-only addon)')
     await records.declare(shcRecordKinds)
     // Before the provider registers: while it is registered the hub answers from the record.
-    this.declareRegistrySwitch({ kind: shcConnectionsEntryKind, initialBody: (name) => ({ name }) })
-    await this.runMigrations(SHC_MIGRATIONS, (api) => shcRowsPorts({ ...rowsDepsOver(api) }))
+    this.declareRegistrySwitch({
+      kind: shcConnectionsEntryKind,
+      initialBody: (name) => ({ name }),
+    })
     const built = buildShcInstances(records, {
       onChanged: () => this.reconcileIntegrations(),
       tester: this.buildConnectionTestProvider(),

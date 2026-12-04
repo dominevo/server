@@ -10,7 +10,12 @@ import { HomeConnectConnectionResolver } from '../home-connect-gateway.js'
 import { dishwasherCompactJson, dishwasherDescription, HA_ID } from './dishwasher-iddf-fixture.js'
 import { makeFakeClient } from './fake-client.js'
 
-const APPLIANCE = { haId: HA_ID, name: 'Kitchen', type: 'Dishwasher', availablePrograms: [] }
+const APPLIANCE = {
+  haId: HA_ID,
+  name: 'Kitchen',
+  type: 'Dishwasher',
+  availablePrograms: [],
+}
 
 function logger(): IScopedLogger {
   const l: IScopedLogger = {
@@ -91,7 +96,10 @@ describe('HomeConnectChildReconciler', () => {
   it('a value that appears later adds its child; applying the same set twice is a no-op', async () => {
     vi.useFakeTimers()
     const h = harness()
-    const client = makeFakeClient({ appliances: [APPLIANCE], description: dishwasherCompactJson() })
+    const client = makeFakeClient({
+      appliances: [APPLIANCE],
+      description: dishwasherCompactJson(),
+    })
     h.resolver.set('int', { appliances: [APPLIANCE], client })
     h.reconciler.track({ deviceId: 42, brokerId: 'int', haId: HA_ID })
     await vi.advanceTimersByTimeAsync(100)
@@ -130,7 +138,10 @@ describe('HomeConnectChildReconciler', () => {
   it('stop() ends every watch and timer', async () => {
     vi.useFakeTimers()
     const h = harness()
-    const client = makeFakeClient({ appliances: [APPLIANCE], description: dishwasherCompactJson() })
+    const client = makeFakeClient({
+      appliances: [APPLIANCE],
+      description: dishwasherCompactJson(),
+    })
     h.resolver.set('int', { appliances: [APPLIANCE], client })
     h.reconciler.track({ deviceId: 42, brokerId: 'int', haId: HA_ID })
     h.reconciler.stop()
@@ -167,8 +178,14 @@ describe('mergeChildBindings', () => {
 
 describe('parsePersistedBindings', () => {
   it('counts malformed rows instead of throwing or hiding them', () => {
-    expect(parsePersistedBindings(undefined)).toEqual({ bindings: [], malformed: 0 })
-    expect(parsePersistedBindings([{ nope: true }, null])).toEqual({ bindings: [], malformed: 2 })
+    expect(parsePersistedBindings(undefined)).toEqual({
+      bindings: [],
+      malformed: 0,
+    })
+    expect(parsePersistedBindings([{ nope: true }, null])).toEqual({
+      bindings: [],
+      malformed: 2,
+    })
   })
 })
 
@@ -177,7 +194,10 @@ describe('HomeConnectChildReconciler — unreadable persisted rows', () => {
     vi.useFakeTimers()
     const h = harness()
     h.setMalformed(1)
-    const client = makeFakeClient({ appliances: [APPLIANCE], description: dishwasherCompactJson() })
+    const client = makeFakeClient({
+      appliances: [APPLIANCE],
+      description: dishwasherCompactJson(),
+    })
     h.resolver.set('int', { appliances: [APPLIANCE], client })
     h.reconciler.track({ deviceId: 42, brokerId: 'int', haId: HA_ID })
     await vi.advanceTimersByTimeAsync(100)

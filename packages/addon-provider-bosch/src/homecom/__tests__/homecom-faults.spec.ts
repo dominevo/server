@@ -25,7 +25,11 @@ describe('HomeCom gateway faults on the error cap', () => {
       ],
       9,
     )
-    expect(slice).toMatchObject({ active: true, code: 'A11-1010', severity: 'error' })
+    expect(slice).toMatchObject({
+      active: true,
+      code: 'A11-1010',
+      severity: 'error',
+    })
     expect(slice.faults?.map((f) => f.code)).toEqual(['H00-2', 'A11-1010'])
   })
 

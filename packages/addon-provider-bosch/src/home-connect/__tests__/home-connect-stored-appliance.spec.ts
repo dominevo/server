@@ -12,7 +12,11 @@ describe('listedApplianceFromStored', () => {
       psk: 'psk',
       mode: 'TLS' as const,
       deviceDescription: {
-        info: { deviceID: 'HAI-DW-1', deviceType: 'Dishwasher', model: 'Kitchen' },
+        info: {
+          deviceID: 'HAI-DW-1',
+          deviceType: 'Dishwasher',
+          model: 'Kitchen',
+        },
         program: [],
         entities: {
           '552': { uid: 552, name: 'BSH.Common.Status.OperationState' },

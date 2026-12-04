@@ -11,13 +11,25 @@ describe('accountClient', () => {
           haId: 'A',
           name: 'Sala',
           type: 'Dishwasher',
-          connection: { host: 'a', psk: 'k', mode: 'AES', iv64: '', deviceDescription: '{}' },
+          connection: {
+            host: 'a',
+            psk: 'k',
+            mode: 'AES',
+            iv64: '',
+            deviceDescription: '{}',
+          },
         },
         {
           haId: 'B',
           name: 'Kitchen',
           type: 'Dishwasher',
-          connection: { host: 'b', psk: 'k', mode: 'AES', iv64: '', deviceDescription: '{}' },
+          connection: {
+            host: 'b',
+            psk: 'k',
+            mode: 'AES',
+            iv64: '',
+            deviceDescription: '{}',
+          },
         },
       ],
       (config) =>
@@ -41,7 +53,13 @@ describe('accountClient', () => {
           haId: 'A',
           name: 'Sala',
           type: 'Dishwasher',
-          connection: { host: 'a', psk: 'k', mode: 'AES', iv64: '', deviceDescription: '{}' },
+          connection: {
+            host: 'a',
+            psk: 'k',
+            mode: 'AES',
+            iv64: '',
+            deviceDescription: '{}',
+          },
         },
       ],
       (config) => {

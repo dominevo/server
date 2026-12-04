@@ -5,21 +5,13 @@
  * is the stored shape and the addon reads nothing else.
  */
 import {
-  type AddonMigration,
   defineEntryKind,
   entryBody,
   type IConnectionProbe,
-  type IntegrationRowsApi,
-  type RowsRecordsDoor,
-  type SecretsAccess,
-  type IntegrationRowsPorts,
   type IntegrationTestConnectionResult,
-  integrationRowsPortsOverApi,
-  moveIntegrationRowsToRecords,
   REDACTED_SECRET,
   RecordIntegrationInstances,
   type RecordsAccess,
-  type RowsMigrationLog,
 } from '@dominevo/types'
 import { z } from 'zod'
 import { buildConnectionFormSchema, connectionFromSettings, type PetkitConfig } from './config.js'
@@ -41,93 +33,6 @@ export type PetkitConnectionBody = z.infer<typeof petkitConnectionsEntryKind.sch
 export const petkitRecordKinds = {
   connections: petkitConnectionsEntryKind,
 } as const
-
-/** The legacy row keys the record carries over; any other key is dropped and named. */
-const LEGACY_KEYS: readonly string[] = ['email', 'password', 'region', 'timezone', 'pollIntervalMs']
-
-function text(value: unknown): string | undefined {
-  return typeof value === 'string' && value.length > 0 ? value : undefined
-}
-
-function whole(value: unknown): number | undefined {
-  if (typeof value === 'number' && Number.isFinite(value)) return value
-  const parsed = typeof value === 'string' && value.trim() !== '' ? Number(value) : Number.NaN
-  return Number.isFinite(parsed) ? parsed : undefined
-}
-
-/** The record body of one integration, from its legacy rows (secrets resolved). */
-export function petkitBodyFromRows(
-  values: Readonly<Record<string, unknown>>,
-  log: RowsMigrationLog,
-  integration: { readonly id: string; readonly name: string },
-): PetkitConnectionBody {
-  const dropped = Object.keys(values).filter((key) => !LEGACY_KEYS.includes(key))
-  if (dropped.length > 0) {
-    log.warn(
-      `integration '${integration.id}': legacy settings nothing reads any more are dropped: ${dropped.join(', ')}`,
-    )
-  }
-  const email = text(values['email'])
-  const password = text(values['password'])
-  const region = text(values['region'])
-  const timezone = text(values['timezone'])
-  const pollIntervalMs = whole(values['pollIntervalMs'])
-  return {
-    name: integration.name,
-    ...(email !== undefined ? { email } : {}),
-    ...(password !== undefined ? { password } : {}),
-    ...(region !== undefined ? { region } : {}),
-    ...(timezone !== undefined ? { timezone } : {}),
-    ...(pollIntervalMs !== undefined ? { pollIntervalMs } : {}),
-  }
-}
-
-export const PETKIT_ROWS_TO_RECORD_ID = 'provider-petkit/2026-11-05-integration-rows-to-record'
-
-/** The whole `provider-petkit` catalogue (D987): offered to the engine at `onInitialize`. */
-export const PETKIT_MIGRATIONS: readonly AddonMigration<IntegrationRowsPorts>[] = [
-  {
-    meta: {
-      id: PETKIT_ROWS_TO_RECORD_ID,
-      owner: 'provider-petkit',
-      level: 'addon-state',
-      seq: 1,
-      dependsOn: [],
-      store: 'settings',
-      scope: 'cluster',
-      onFailure: 'block-owner',
-      bodyKind: 'procedure',
-      description:
-        'Move every PetKit account into a typed instance record keyed by its registry id, then clear the legacy integration settings rows and their keychain values',
-      fixtureMark: 'a legacy setting key the migration does not know',
-    },
-    procedure: (ports) =>
-      moveIntegrationRowsToRecords(ports, {
-        addonId: 'provider-petkit',
-        secretPaths: petkitConnectionsEntryKind.declaration.secretPaths,
-        bodyFrom: petkitBodyFromRows,
-      }),
-  },
-]
-
-/** The hub side and the records side of the move, over `ctx.api` and `ctx.records`. */
-export function petkitRowsPorts(deps: {
-  readonly api: IntegrationRowsApi
-  readonly records: RowsRecordsDoor
-  readonly warn: (message: string) => void
-  readonly secrets?: Pick<SecretsAccess, 'resolve' | 'delete'> | null
-}): IntegrationRowsPorts {
-  return integrationRowsPortsOverApi({
-    api: deps.api,
-    ...(deps.secrets !== undefined ? { secrets: deps.secrets } : {}),
-    records: deps.records.kind({
-      name: petkitConnectionsEntryKind.name,
-      declaration: petkitConnectionsEntryKind.declaration,
-      schema: z.record(z.string(), z.unknown()),
-    }),
-    log: { warn: deps.warn },
-  })
-}
 
 /**
  * The live account of one instance, read from its record. null while the credentials are missing;
@@ -169,7 +74,12 @@ export function buildPetkitInstances(
       kind: 'account',
       canTest: true,
       kinds: [
-        { id: 'connection', label: 'PetKit', functionCap: 'device-provider', role: 'devices' },
+        {
+          id: 'connection',
+          label: 'PetKit',
+          functionCap: 'device-provider',
+          role: 'devices',
+        },
       ],
     },
     formSchema: () => buildConnectionFormSchema(),

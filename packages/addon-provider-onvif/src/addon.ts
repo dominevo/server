@@ -11,17 +11,11 @@ import type {
 } from '@dominevo/types'
 import {
   BaseDeviceProvider,
-  defaultIntegrationApiOver,
-  defaultIntegrationMigrations,
-  defaultIntegrationPortsOver,
-  defineAddonMigrations,
   DeviceType,
   errMsg,
   integrationInstancesCapability,
 } from '@dominevo/types'
-import type { ProviderRegistration, RecordsAccess } from '@dominevo/types'
-import { ADDON_MIGRATIONS, PROVIDER_ONVIF_ID } from './migrations/index.js'
-import { readRawKeys } from './migrations/drop-keys.js'
+import type { ProviderRegistration } from '@dominevo/types'
 import {
   buildOnvifInstances,
   onvifConnectionsEntryKind,
@@ -38,13 +32,10 @@ import {
 import type { DiscoveredOnvifCamera } from './onvif-types.js'
 
 const ADDON_ID = 'provider-onvif'
-/** The date of the integration-rows and device-claim migrations (D1007). */
-const ONVIF_INTEGRATION_MIGRATIONS_DATE = '2026-11-05'
 /** Stored flat, under its dotted schema key — the store is not nested. */
 
 /**
- * The addon has no global settings. The type admits any key only so the migration can clear a
- * retired keychain secret by name (`clearSecrets`).
+ * The addon has no global settings.
  */
 type OnvifGlobalConfig = Record<string, never>
 
@@ -59,49 +50,15 @@ export class OnvifProviderAddon extends BaseDeviceProvider<OnvifGlobalConfig> {
     super({})
   }
 
-  /**
-   * Retire the addon-wide default credentials (D986 Q8, D987): clear the password from the
-   * keychain, then delete both rows. Nothing reads them; each camera holds its own.
-   */
-  private async migrateSettings(records: RecordsAccess): Promise<void> {
-    // The WHOLE catalogue in one declaration (#417): the two earlier migrations, then the
-    // integration rows move into a record and the cameras carrying no integration are claimed (D1007).
-    this.declareRegistrySwitch({
-      kind: onvifConnectionsEntryKind,
-      initialBody: (name) => ({ name }),
-    })
-    await this.runMigrations([
-      ...defineAddonMigrations(ADDON_MIGRATIONS, {
-        readStored: (keys) =>
-          readRawKeys((key) => this.readStoredGlobalKey(key), PROVIDER_ONVIF_ID, keys),
-        clearDefaultPassword: () => this.clearSecrets(['defaultPassword']),
-      }),
-      ...defineAddonMigrations(
-        defaultIntegrationMigrations({
-          addonId: ADDON_ID,
-          date: ONVIF_INTEGRATION_MIGRATIONS_DATE,
-          seq: ADDON_MIGRATIONS.length + 1,
-        }),
-        defaultIntegrationPortsOver({
-          api: defaultIntegrationApiOver(this.ctx.api),
-          secrets: this.ctx.secrets ?? null,
-          records,
-          kind: onvifConnectionsEntryKind,
-          info: (message) => this.ctx.logger.info(message),
-          warn: (message) => this.ctx.logger.warn(message),
-          warnDevice: (message, deviceId) => this.ctx.logger.warn(message, { tags: { deviceId } }),
-        }),
-      ),
-    ])
-  }
-
   protected override async onInitialize(): Promise<ProviderRegistration[]> {
     const records = this.ctx.records
     if (records === undefined)
       throw new Error('provider-onvif: ctx.records is required (hub-only addon)')
     await records.declare(onvifRecordKinds)
-    // Before the provider registers: while it is registered the hub answers from the record.
-    await this.migrateSettings(records)
+    this.declareRegistrySwitch({
+      kind: onvifConnectionsEntryKind,
+      initialBody: (name) => ({ name }),
+    })
     return [
       ...this.providerRegistrationsFromSuper(await super.onInitialize()),
       {

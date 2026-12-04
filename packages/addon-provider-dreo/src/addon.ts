@@ -12,12 +12,9 @@ import {
   type IDevice,
   type IDeviceAdoptionProvider,
   integrationInstancesCapability,
-  integrationRowsMigration,
-  integrationRowsPortsOver,
   type RecordIntegrationInstances,
   type SystemEvent,
   collectOwnerIntegrationIds,
-  rowsDepsOver,
 } from '@dominevo/types'
 import { DreoReconciler, type IntegrationLifecycleKind } from './dreo-reconciler.js'
 import { DreoContainerDevice } from './devices/dreo-container-device.js'
@@ -38,9 +35,6 @@ import type { DreoBridgeFactory } from './dreo-integration-manager.js'
 import { resolveDreoWorker } from './dreo-python-paths.js'
 import { type OfflineTarget, setIntegrationDevicesOnline } from './dreo-integration-offline.js'
 import { dreoSession } from './dreo-session.js'
-
-/** The date of the integration-rows-to-record migration (D1007). */
-const DREO_MIGRATIONS_DATE = '2026-11-05'
 
 /**
  * Dreo device-provider addon — one integration instance per Dreo account (D1007).
@@ -97,17 +91,6 @@ export class DreoProviderAddon extends BaseDeviceProvider {
       kind: dreoConnectionsEntryKind,
       initialBody: (name) => ({ name }),
     })
-    await this.runMigrations(
-      [
-        integrationRowsMigration({
-          addonId: this.addonId,
-          date: DREO_MIGRATIONS_DATE,
-          kind: dreoConnectionsEntryKind,
-          fixtureMark: 'email',
-        }),
-      ],
-      (api) => integrationRowsPortsOver({ ...rowsDepsOver(api), kind: dreoConnectionsEntryKind }),
-    )
     this.instances = buildDreoInstances(records, {
       onChanged: () => this.reconcileIntegrations(),
       tester: this.buildConnectionTestProvider(),
@@ -118,9 +101,13 @@ export class DreoProviderAddon extends BaseDeviceProvider {
       logger: this.ctx.logger,
       getAlerts: () => this.ctx.api.alerts,
     })
-    this.clients = new DreoClientRegistry(this.ctx.logger, { makeBridge: this.bridgeFactory() })
+    this.clients = new DreoClientRegistry(this.ctx.logger, {
+      makeBridge: this.bridgeFactory(),
+    })
     this.clients.setOnConnected((integrationId) => {
-      this.ctx.logger.info('Dreo: integration connected', { meta: { integrationId } })
+      this.ctx.logger.info('Dreo: integration connected', {
+        meta: { integrationId },
+      })
       this.setIntegrationDevicesOnline(integrationId, true)
     })
     this.clients.setOnDisconnected((integrationId) => {
@@ -140,7 +127,10 @@ export class DreoProviderAddon extends BaseDeviceProvider {
     return {
       providers: [
         ...regs,
-        { capability: deviceAdoptionCapability, provider: this.buildAdoptionProvider() },
+        {
+          capability: deviceAdoptionCapability,
+          provider: this.buildAdoptionProvider(),
+        },
         {
           capability: integrationInstancesCapability,
           provider: this.requireInstances().toProvider(),
@@ -153,7 +143,9 @@ export class DreoProviderAddon extends BaseDeviceProvider {
     try {
       await this.clients?.shutdown()
     } catch (err) {
-      this.ctx.logger.warn('Dreo: provider shutdown error', { meta: { error: errMsg(err) } })
+      this.ctx.logger.warn('Dreo: provider shutdown error', {
+        meta: { error: errMsg(err) },
+      })
     }
     this.clients = null
     this.integrationReconciler?.dispose()
@@ -351,7 +343,10 @@ export class DreoProviderAddon extends BaseDeviceProvider {
           integrationId,
         })
         const children = await devices.getChildren(device.id)
-        return { deviceId: device.id, accessoryDeviceIds: children.map((c) => c.id) }
+        return {
+          deviceId: device.id,
+          accessoryDeviceIds: children.map((c) => c.id),
+        }
       },
       removeDevice: async (id) => {
         await this.ctx.kernel.devices?.remove(id)

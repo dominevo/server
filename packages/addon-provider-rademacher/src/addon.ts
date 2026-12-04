@@ -17,16 +17,13 @@ import {
   type SystemEvent,
   collectOwnerIntegrationIds,
   type RecordIntegrationInstances,
-  rowsDepsOver,
 } from '@dominevo/types'
 import type { RademacherConnectionBody } from './rademacher-instances.js'
 import { RademacherReconciler, type IntegrationLifecycleKind } from './rademacher-reconciler.js'
 import {
   buildRademacherInstances,
-  RADEMACHER_MIGRATIONS,
   rademacherConnectionOf,
   rademacherRecordKinds,
-  rademacherRowsPorts,
 } from './rademacher-instances.js'
 import { RademacherCoverDevice } from './devices/rademacher-cover-device.js'
 import { RademacherGatewayDevice } from './devices/rademacher-gateway-device.js'
@@ -75,9 +72,6 @@ export class RademacherProviderAddon extends BaseDeviceProvider {
       kind: rademacherConnectionsEntryKind,
       initialBody: (name) => ({ name }),
     })
-    await this.runMigrations(RADEMACHER_MIGRATIONS, (api) =>
-      rademacherRowsPorts({ ...rowsDepsOver(api) }),
-    )
     const instances = buildRademacherInstances(records, {
       onChanged: () => this.reconcileIntegrations(),
       tester: this.buildConnectionTestProvider(),

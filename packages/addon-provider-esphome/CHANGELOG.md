@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The settings schemas carry catalog keys, so the forms show in Italian
 - The addon name and description are translated; Italian included
 
+### Removed
+
+- Removed the addon's one-time data migrations; a fresh install builds the end state directly and old ledger rows stay inert
+
 ## [0.1.1] - 2026-11-28
 
 ### Changed

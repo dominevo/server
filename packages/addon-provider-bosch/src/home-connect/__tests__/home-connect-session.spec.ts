@@ -128,7 +128,10 @@ describe('HomeConnectSession commands', () => {
   async function connected(
     respondToPost?: Parameters<typeof createScriptedHomeConnectWire>[0]['respondToPost'],
   ) {
-    const wire = createScriptedHomeConnectWire({ mandatoryValues: [], respondToPost })
+    const wire = createScriptedHomeConnectWire({
+      mandatoryValues: [],
+      respondToPost,
+    })
     const features: [string, unknown][] = []
     const session = new HomeConnectSession({
       wire,
@@ -285,7 +288,11 @@ describe('HomeConnectSession values', () => {
   it('reads /ci/info and /ni/info and hands every scalar field on', async () => {
     const wire = createScriptedHomeConnectWire({
       mandatoryValues: [],
-      ciInfo: { vib: 'SMV4HCX48E/01', brand: 'Bosch', nested: { ignored: true } },
+      ciInfo: {
+        vib: 'SMV4HCX48E/01',
+        brand: 'Bosch',
+        nested: { ignored: true },
+      },
       niInfo: { ssid: 'home', rssi: -61 },
     })
     const info: [string, unknown][] = []

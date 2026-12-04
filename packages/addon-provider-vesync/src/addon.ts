@@ -6,24 +6,16 @@ import {
   type DeviceConstructor,
   DeviceType,
   deviceAdoptionCapability,
-  defaultIntegrationApiOver,
-  defineAddonMigrations,
   errMsg,
   EventCategory,
   type IDevice,
   integrationInstancesCapability,
-  integrationRowsPortsOver,
   type RecordIntegrationInstances,
   type SystemEvent,
 } from '@dominevo/types'
 import { VESYNC_SYSTEM, type VeSyncConnectionConfig } from './config.js'
 import { VeSyncHumidifierDevice } from './devices/vesync-humidifier-device.js'
 import { VeSyncPurifierDevice } from './devices/vesync-purifier-device.js'
-import {
-  VESYNC_RETIRED_MIGRATION_IDS,
-  VESYNC_ROWS_TO_RECORD_ID,
-  VESYNC_ROWS_TO_RECORD_MIGRATION,
-} from './migrations/index.js'
 import { vesyncAccounts } from './vesync-account-resolver.js'
 import { buildVeSyncAdoptionProvider } from './vesync-adoption-provider.js'
 import {
@@ -82,13 +74,10 @@ export class VeSyncProviderAddon extends BaseDeviceProvider {
       onChanged: () => this.reconcileIntegrations(),
     })
     this.instances = instances
-    // Rows move before the instances provider registers.
     this.declareRegistrySwitch({
       kind: vesyncConnectionsEntryKind,
       initialBody: (name) => ({ name }),
     })
-    this.declareRetiredMigrations(VESYNC_RETIRED_MIGRATION_IDS)
-    await this.runMigrations(this.migrationCatalogue(), { only: [VESYNC_ROWS_TO_RECORD_ID] })
     await this.reconcileIntegrations()
     this.subscribeIntegrationLifecycle()
     return {
@@ -165,18 +154,6 @@ export class VeSyncProviderAddon extends BaseDeviceProvider {
   private requireInstances(): RecordIntegrationInstances<VeSyncConnectionBody> {
     if (!this.instances) throw new Error('VeSync provider not initialised')
     return this.instances
-  }
-
-  private migrationCatalogue() {
-    const records = this.requireRecords()
-    const rowsPorts = integrationRowsPortsOver({
-      api: defaultIntegrationApiOver(this.ctx.api),
-      secrets: this.ctx.secrets ?? null,
-      records,
-      kind: vesyncConnectionsEntryKind,
-      warn: (message) => this.ctx.logger.warn(message),
-    })
-    return defineAddonMigrations([VESYNC_ROWS_TO_RECORD_MIGRATION], rowsPorts)
   }
 
   private async reconcileIntegrations(): Promise<void> {

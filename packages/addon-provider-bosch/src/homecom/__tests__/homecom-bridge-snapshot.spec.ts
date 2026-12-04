@@ -20,11 +20,17 @@ function snapshotOf(reading: HomeComBridgeReading) {
 
 function withHc(patch: Partial<HomeComBridgeHeatingCircuit>): HomeComBridgeReading {
   const r = k40Reading()
-  return { ...r, heatingCircuits: r.heatingCircuits.map((c) => ({ ...c, ...patch })) }
+  return {
+    ...r,
+    heatingCircuits: r.heatingCircuits.map((c) => ({ ...c, ...patch })),
+  }
 }
 
 const AUTO: Partial<HomeComBridgeHeatingCircuit> = {
-  operationMode: setting('auto', { allowed: ['off', 'manual', 'auto'], writeable: true }),
+  operationMode: setting('auto', {
+    allowed: ['off', 'manual', 'auto'],
+    writeable: true,
+  }),
   currentRoomSetpoint: setting(19),
   comfortSetpoint: setting(22, { min: 15, max: 28, writeable: true }),
   ecoSetpoint: setting(19, { min: 10, max: 25, writeable: true }),
@@ -42,7 +48,9 @@ describe('HomeCom heating circuit setpoint (bridge)', () => {
   })
 
   it('reports no limits, and refuses a write, when the gateway states none', () => {
-    const reading = withHc({ manualRoomSetpoint: setting(30, { writeable: true }) })
+    const reading = withHc({
+      manualRoomSetpoint: setting(30, { writeable: true }),
+    })
     const [hc] = snapshotOf(reading).circuits
     expect(hc?.minTemp).toBeNull()
     expect(hc?.maxTemp).toBeNull()
@@ -51,7 +59,11 @@ describe('HomeCom heating circuit setpoint (bridge)', () => {
 
   it('in auto mode writes the level the circuit runs on now, within that level’s limits', () => {
     const eco = withHc(AUTO)
-    expect(snapshotOf(eco).circuits[0]).toMatchObject({ setpoint: 19, minTemp: 10, maxTemp: 25 })
+    expect(snapshotOf(eco).circuits[0]).toMatchObject({
+      setpoint: 19,
+      minTemp: 10,
+      maxTemp: 25,
+    })
     expect(bridgeSetpointWrite(eco, 'hc1', 18)).toEqual({
       op: 'hcEcoSetpoint',
       circuitId: 'hc1',
@@ -74,7 +86,10 @@ describe('HomeCom heating circuit setpoint (bridge)', () => {
       currentRoomSetpoint: setting(22),
     })
     expect(() => bridgeSetpointWrite(both, 'hc1', 21)).toThrow(/active level/)
-    expect(snapshotOf(both).circuits[0]).toMatchObject({ minTemp: null, maxTemp: null })
+    expect(snapshotOf(both).circuits[0]).toMatchObject({
+      minTemp: null,
+      maxTemp: null,
+    })
   })
 })
 

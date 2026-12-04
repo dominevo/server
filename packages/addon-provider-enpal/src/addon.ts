@@ -11,12 +11,9 @@ import {
   type IDevice,
   type IDeviceAdoptionProvider,
   integrationInstancesCapability,
-  integrationRowsMigration,
-  integrationRowsPortsOver,
   type RecordIntegrationInstances,
   type SystemEvent,
   collectOwnerIntegrationIds,
-  rowsDepsOver,
 } from '@dominevo/types'
 import { ENPAL_SYSTEM } from './config.js'
 import { EnpalEquipmentDevice } from './devices/enpal-equipment-device.js'
@@ -37,9 +34,6 @@ import { EnpalGatewayDevice } from './devices/enpal-gateway-device.js'
 import { ENPAL_BOX_ID } from './enpal-discovery.js'
 import { setIntegrationDevicesOnline } from './enpal-integration-offline.js'
 import { enpalConnections } from './enpal-resolver.js'
-
-/** The date of the integration-rows-to-record migration (D1007). */
-const ENPAL_MIGRATIONS_DATE = '2026-11-05'
 
 /**
  * Enpal solar box provider, `mode: account` and broker-less. An integration is one box: its
@@ -81,21 +75,6 @@ export class EnpalProviderAddon extends BaseDeviceProvider {
       kind: enpalConnectionsEntryKind,
       initialBody: (name) => ({ name }),
     })
-    await this.runMigrations(
-      [
-        integrationRowsMigration({
-          addonId: this.addonId,
-          date: ENPAL_MIGRATIONS_DATE,
-          kind: enpalConnectionsEntryKind,
-          fixtureMark: 'host',
-        }),
-      ],
-      (api) =>
-        integrationRowsPortsOver({
-          ...rowsDepsOver(api),
-          kind: enpalConnectionsEntryKind,
-        }),
-    )
     this.instances = buildEnpalInstances(records, {
       onChanged: () => this.reconcileIntegrations(),
       blazor: () => this.blazorReader ?? undefined,

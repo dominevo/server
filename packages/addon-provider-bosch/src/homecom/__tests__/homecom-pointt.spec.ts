@@ -99,7 +99,10 @@ function router(bodies: (path: string) => unknown | 'missing', hits: Hit[]): Fet
       return {
         ok: true,
         status: 200,
-        json: async () => ({ access_token: 'access-new', refresh_token: 'refresh-new' }),
+        json: async () => ({
+          access_token: 'access-new',
+          refresh_token: 'refresh-new',
+        }),
       }
     }
     const path = resourceOf(url)
@@ -220,7 +223,11 @@ describe('HomeCom pointt resource API', () => {
     const hits: Hit[] = []
     let access = 'access-new'
     const fetchFn: FetchFn = async (url, init) => {
-      hits.push({ url, method: init?.method ?? 'GET', body: init?.body ?? null })
+      hits.push({
+        url,
+        method: init?.method ?? 'GET',
+        body: init?.body ?? null,
+      })
       if (url.endsWith('/auth/connect/token')) {
         const form = new URLSearchParams(init?.body ?? '')
         expect(form.get('grant_type')).toBe('refresh_token')
@@ -229,7 +236,10 @@ describe('HomeCom pointt resource API', () => {
         return {
           ok: true,
           status: 200,
-          json: async () => ({ access_token: 'access-new', refresh_token: 'refresh-new' }),
+          json: async () => ({
+            access_token: 'access-new',
+            refresh_token: 'refresh-new',
+          }),
         }
       }
       if (init?.headers?.['Authorization'] !== `Bearer ${access}`) {
@@ -244,7 +254,11 @@ describe('HomeCom pointt resource API', () => {
         }
       }
       if (path === '/dhwCircuits') {
-        return { ok: true, status: 200, json: async () => ({ references: [] }) }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ references: [] }),
+        }
       }
       return { ok: false, status: 404, json: async () => ({}) }
     }
@@ -260,12 +274,19 @@ describe('HomeCom pointt resource API', () => {
 
     const stuck: Hit[] = []
     const stillUnauthorized: FetchFn = async (url, init) => {
-      stuck.push({ url, method: init?.method ?? 'GET', body: init?.body ?? null })
+      stuck.push({
+        url,
+        method: init?.method ?? 'GET',
+        body: init?.body ?? null,
+      })
       if (url.endsWith('/auth/connect/token')) {
         return {
           ok: true,
           status: 200,
-          json: async () => ({ access_token: 'access-2', refresh_token: 'refresh-2' }),
+          json: async () => ({
+            access_token: 'access-2',
+            refresh_token: 'refresh-2',
+          }),
         }
       }
       return { ok: false, status: 401, json: async () => ({}) }
@@ -301,13 +322,17 @@ describe('HomeCom pointt resource API', () => {
     const rac = (path: string): unknown | 'missing' => {
       switch (path) {
         case '/airConditioning/operationMode':
-          return envelope('cool', { allowedValues: ['auto', 'heat', 'cool', 'dry', 'fanOnly'] })
+          return envelope('cool', {
+            allowedValues: ['auto', 'heat', 'cool', 'dry', 'fanOnly'],
+          })
         case '/airConditioning/temperatureSetpoint':
           return envelope(23, { minValue: 16, maxValue: 30 })
         case '/airConditioning/acControl':
           return envelope('on')
         case '/airConditioning/fanSpeed':
-          return envelope('auto', { allowedValues: ['auto', 'low', 'mid', 'high'] })
+          return envelope('auto', {
+            allowedValues: ['auto', 'low', 'mid', 'high'],
+          })
         case '/airConditioning/airFlowVertical':
           return envelope('swing')
         case '/airConditioning/airFlowHorizontal':
@@ -396,14 +421,26 @@ describe('HomeCom connection test probe', () => {
         }
       }
       if (url.endsWith('/resource/gateway/DateTime')) {
-        return { ok: true, status: 200, json: async () => envelope('2024-06-01T12:00:00') }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => envelope('2024-06-01T12:00:00'),
+        }
       }
       return { ok: false, status: 404, json: async () => ({}) }
     }
     const provider = buildHomeComConnectionTestProvider({
-      logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } as never,
+      logger: {
+        info: vi.fn(),
+        warn: vi.fn(),
+        error: vi.fn(),
+        debug: vi.fn(),
+      } as never,
       makeClient: (config, gatewayId) =>
-        createHomeComApiClient(config, gatewayId, { fetchFn, refreshOnUnauthorized: false }),
+        createHomeComApiClient(config, gatewayId, {
+          fetchFn,
+          refreshOnUnauthorized: false,
+        }),
     })
     const outcome = await provider.testSettings({ settings: settings() })
     expect(outcome.outcome).toBe('validated')
@@ -425,14 +462,26 @@ describe('HomeCom connection test probe', () => {
         }
       }
       if (url.endsWith('/resource/gateway/DateTime')) {
-        return { ok: true, status: 200, json: async () => envelope('2024-06-01T12:00:00') }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => envelope('2024-06-01T12:00:00'),
+        }
       }
       return { ok: false, status: 404, json: async () => ({}) }
     }
     const provider = buildHomeComConnectionTestProvider({
-      logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } as never,
+      logger: {
+        info: vi.fn(),
+        warn: vi.fn(),
+        error: vi.fn(),
+        debug: vi.fn(),
+      } as never,
       makeClient: (config, gatewayId) =>
-        createHomeComApiClient(config, gatewayId, { fetchFn, refreshOnUnauthorized: false }),
+        createHomeComApiClient(config, gatewayId, {
+          fetchFn,
+          refreshOnUnauthorized: false,
+        }),
     })
     const outcome = await provider.testSettings({ settings: settings() })
     expect(outcome.outcome).toBe('rejected')

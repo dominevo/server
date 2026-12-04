@@ -14,8 +14,6 @@ import {
   type DiscoveryCandidate,
   type DiscoveryHit,
   type DiscoveryMode,
-  defaultIntegrationApiOver,
-  defineAddonMigrations,
   deviceAdoptionCapability,
   EventCategory,
   errMsg,
@@ -25,12 +23,10 @@ import {
   type IDevice,
   type IDeviceAdoptionProvider,
   integrationInstancesCapability,
-  integrationRowsPortsOverApi,
   type RecordIntegrationInstances,
   type SavedDevice,
   type SystemEvent,
 } from '@dominevo/types'
-import { z } from 'zod'
 import { createHomematicAppSourceProvider } from './app-source.js'
 import { buildButtonEventHandlers } from './ccu/ccu-button-events.js'
 import { buildCcuConfigHandlers } from './ccu/ccu-config-actions.js'
@@ -75,7 +71,6 @@ import {
 import { cascadeRemoveDevicesForIntegration } from './homematic-integration-device-cascade.js'
 import { type OfflineTarget, setIntegrationDevicesOnline } from './homematic-integration-offline.js'
 import { HomematicReconciler, type IntegrationLifecycleKind } from './homematic-reconciler.js'
-import { HOMEMATIC_ROWS_TO_RECORD_MIGRATION } from './migrations/index.js'
 import { homematicWidgets } from './widget-catalog.js'
 
 /**
@@ -130,21 +125,6 @@ export class HomematicProviderAddon extends BaseDeviceProvider {
       kind: homematicConnectionsEntryKind,
       initialBody: (name) => ({ name }),
     })
-    await this.runMigrations(
-      defineAddonMigrations(
-        [HOMEMATIC_ROWS_TO_RECORD_MIGRATION],
-        integrationRowsPortsOverApi({
-          api: defaultIntegrationApiOver(this.ctx.api),
-          secrets: this.ctx.secrets ?? null,
-          records: records.kind({
-            name: homematicConnectionsEntryKind.name,
-            declaration: homematicConnectionsEntryKind.declaration,
-            schema: z.record(z.string(), z.unknown()),
-          }),
-          log: { warn: (message) => this.ctx.logger.warn(message) },
-        }),
-      ),
-    )
 
     this.clients = new HmClientRegistry(this.ctx.logger)
     this.clients.setOnConnected((integrationId) => {

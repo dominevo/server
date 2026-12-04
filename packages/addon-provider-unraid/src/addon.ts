@@ -17,13 +17,10 @@ import {
   type IDevice,
   type IDeviceAdoptionProvider,
   integrationInstancesCapability,
-  integrationRowsMigration,
-  integrationRowsPortsOver,
   type RecordIntegrationInstances,
   type SavedDevice,
   type SystemEvent,
   collectOwnerIntegrationIds,
-  rowsDepsOver,
 } from '@dominevo/types'
 import { UNRAID_SYSTEM } from './config.js'
 import { UnraidEntityDevice } from './devices/unraid-entity-device.js'
@@ -54,9 +51,6 @@ import {
   unraidRecordKinds,
 } from './unraid-instances.js'
 import { unraidInstances } from './unraid-node-resolver.js'
-
-/** The date of the integration-rows-to-record migration (D1007). */
-const UNRAID_MIGRATIONS_DATE = '2026-11-05'
 
 /**
  * Unraid device-provider addon, `mode: account` and broker-less. An integration is one
@@ -146,21 +140,6 @@ export class UnraidProviderAddon extends BaseDeviceProvider {
       kind: unraidConnectionsEntryKind,
       initialBody: (name) => ({ name }),
     })
-    await this.runMigrations(
-      [
-        integrationRowsMigration({
-          addonId: this.addonId,
-          date: UNRAID_MIGRATIONS_DATE,
-          kind: unraidConnectionsEntryKind,
-          fixtureMark: 'host',
-        }),
-      ],
-      (api) =>
-        integrationRowsPortsOver({
-          ...rowsDepsOver(api),
-          kind: unraidConnectionsEntryKind,
-        }),
-    )
     this.instances = buildUnraidInstances(records, {
       onChanged: () => this.reconcileIntegrations(),
       makeClient: makeLiveUnraidClient,

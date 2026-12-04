@@ -187,6 +187,11 @@ export function buildHubConnectionSections(): ConfigUISchema {
 /** Stamped on an integration that was created from a Hub device. Not a device type. */
 export const MIGRATED_FROM_HUB_KEY = 'migratedFromHubDeviceId'
 
+/** An integration that is not a hub's own device group can be the default one for standalone cameras. */
+export const isNotHubMigrated = (integration: {
+  readonly info: Readonly<Record<string, unknown>>
+}): boolean => integration.info[MIGRATED_FROM_HUB_KEY] === undefined
+
 /** What tells a hub integration from the default one. */
 export interface HubIntegrationEvidence {
   readonly originStableId?: string | undefined

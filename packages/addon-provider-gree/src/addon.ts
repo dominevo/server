@@ -1,8 +1,6 @@
 import {
   type AddonInitResult,
   BaseDeviceProvider,
-  defaultIntegrationMigrations,
-  defaultIntegrationPortsOver,
   integrationInstancesCapability,
   userError,
   type ConfigUISchema,
@@ -14,7 +12,6 @@ import {
   type DiscoveryMode,
   errMsg,
   type IDevice,
-  defaultIntegrationDepsOver,
 } from '@dominevo/types'
 import { buildConnectionFormSchema, type GreeConfig, settingsToGreeConfig } from './config.js'
 import {
@@ -50,9 +47,6 @@ import { bindOnce, GreeIntegrationManager } from './gree-integration-manager.js'
  * — the same one ONVIF uses and the aggregated "Scan network" modal fans out to.
  * Manual add-one-AC-by-IP (directed bind) remains available in parallel.
  */
-/** The date of the integration-rows and device-claim migrations (D1007). */
-const GREE_MIGRATIONS_DATE = '2026-11-04'
-
 export class GreeProviderAddon extends BaseDeviceProvider {
   protected readonly addonId = 'provider-gree'
   protected readonly providerName = 'Gree'
@@ -66,9 +60,7 @@ export class GreeProviderAddon extends BaseDeviceProvider {
   }
 
   /**
-   * The integrations are `connections` records (D1007). Before the provider is offered, the legacy
-   * integration rows move into them and the devices that carry no integration are claimed to the
-   * default one (`./migrations`).
+   * The integrations are `connections` records (D1007).
    */
   protected override async onInitialize(): Promise<AddonInitResult> {
     const regs = this.providerRegistrationsFromSuper(await super.onInitialize())
@@ -81,17 +73,6 @@ export class GreeProviderAddon extends BaseDeviceProvider {
       kind: greeConnectionsEntryKind,
       initialBody: (name) => ({ name }),
     })
-    await this.runMigrations(
-      defaultIntegrationMigrations({
-        addonId: this.addonId,
-        date: GREE_MIGRATIONS_DATE,
-      }),
-      (api) =>
-        defaultIntegrationPortsOver({
-          ...defaultIntegrationDepsOver(api),
-          kind: greeConnectionsEntryKind,
-        }),
-    )
     return {
       providers: [
         ...regs,

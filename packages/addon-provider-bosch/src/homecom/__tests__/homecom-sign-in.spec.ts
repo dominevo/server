@@ -97,7 +97,12 @@ describe('finishHomeComSignIn', () => {
               ok: true,
               status: 200,
               json: async () => [
-                { deviceId: '101', name: 'Boiler', deviceType: 'k40', serialNumber: 'SN1' },
+                {
+                  deviceId: '101',
+                  name: 'Boiler',
+                  deviceType: 'k40',
+                  serialNumber: 'SN1',
+                },
               ],
             }
           }
@@ -256,7 +261,9 @@ describe('finishHomeComSignIn', () => {
       store,
       { fetchFn: tokenFetch([]) },
     )
-    await expect(mismatched).rejects.toMatchObject({ reason: 'state-mismatch' })
+    await expect(mismatched).rejects.toMatchObject({
+      reason: 'state-mismatch',
+    })
 
     const expiredStart = publishHomeComSignIn(store, 0)
     const expired = finishHomeComSignIn(
@@ -273,12 +280,20 @@ describe('finishHomeComSignIn', () => {
 
     const reused = publishHomeComSignIn(store, 10)
     await finishHomeComSignIn(
-      { attemptId: reused.attemptId, callback: callbackFor(reused.authorizeUrl), nowMs: 10 },
+      {
+        attemptId: reused.attemptId,
+        callback: callbackFor(reused.authorizeUrl),
+        nowMs: 10,
+      },
       store,
       { fetchFn: tokenFetch([]), listGateways: async () => [] },
     )
     const second = finishHomeComSignIn(
-      { attemptId: reused.attemptId, callback: callbackFor(reused.authorizeUrl), nowMs: 11 },
+      {
+        attemptId: reused.attemptId,
+        callback: callbackFor(reused.authorizeUrl),
+        nowMs: 11,
+      },
       store,
       { fetchFn: tokenFetch([]) },
     )

@@ -5,10 +5,7 @@ import {
   errMsg,
   EventCategory,
   type AddonInitResult,
-  defaultIntegrationApiOver,
-  defineAddonMigrations,
   integrationInstancesCapability,
-  integrationRowsPortsOverApi,
   type ConfigUISchema,
   type ConfigUISchemaWithValues,
   type CreateDeviceOrigin,
@@ -22,7 +19,6 @@ import {
   type IDeviceAdoptionProvider,
   type SystemEvent,
 } from '@dominevo/types'
-import { z } from 'zod'
 import {
   buildBoardCreationSchema,
   espBoardCreationSchema,
@@ -30,8 +26,6 @@ import {
   type EspBoardCreation,
 } from './config.js'
 import { intakeBoard } from './esphome-board-intake.js'
-import { espBrokersEntryKind } from './broker-record-kinds.js'
-import { EspBrokerStore } from './esphome-broker-store.js'
 import { EspBrokerRegistry } from './esphome-registry.js'
 import { buildEspAdoptionProvider } from './esphome-adoption-provider.js'
 import {
@@ -47,7 +41,6 @@ import {
   buildEspInstances,
   espConnectionsEntryKind,
 } from './esphome-instances.js'
-import { ESPHOME_ROWS_TO_RECORD_MIGRATION } from './migrations/index.js'
 import { EspContainerDevice } from './devices/esp-container-device.js'
 import { EspServiceRunner } from './esphome-services.js'
 import { espIrOverrides, loadIrOverrides } from './esphome-ir-overrides.js'
@@ -80,7 +73,6 @@ export class ESPHomeProviderAddon extends BaseDeviceProvider<EspAddonConfig> {
 
   private registry: EspBrokerRegistry | null = null
   private services: EspServiceRunner | null = null
-  private brokerStore: EspBrokerStore | null = null
   private integrationBoards: EspIntegrationBoards | null = null
   private keyRotation: EspKeyRotation | null = null
 
@@ -95,32 +87,11 @@ export class ESPHomeProviderAddon extends BaseDeviceProvider<EspAddonConfig> {
     if (records === undefined) {
       throw new Error('provider-esphome: ctx.records is required (hub-only addon)')
     }
-    // The single-board layout kept its boards in `brokers`: read once, by the migration below.
-    await records.declare({ brokers: espBrokersEntryKind, connections: espConnectionsEntryKind })
-    this.brokerStore = EspBrokerStore.of(records)
-    const brokerStore = this.brokerStore
+    await records.declare({ connections: espConnectionsEntryKind })
     const instances = buildEspInstances(records, {
       onChanged: () => this.requireBoards().reconcile(),
     })
-    // The rows move BEFORE the instances provider registers (below): while it is registered the
-    // hub answers from the record, not from the rows.
     this.declareRegistrySwitch({ kind: espConnectionsEntryKind, initialBody: (name) => ({ name }) })
-    await this.runMigrations(
-      defineAddonMigrations([ESPHOME_ROWS_TO_RECORD_MIGRATION], {
-        ...integrationRowsPortsOverApi({
-          api: defaultIntegrationApiOver(this.ctx.api),
-          secrets: this.ctx.secrets ?? null,
-          records: records.kind({
-            name: espConnectionsEntryKind.name,
-            declaration: espConnectionsEntryKind.declaration,
-            schema: z.record(z.string(), z.unknown()),
-          }),
-          log: { warn: (message) => this.ctx.logger.warn(message) },
-        }),
-        listLegacy: () => brokerStore.listResolved(),
-        removeLegacy: (ids) => brokerStore.remove(ids),
-      }),
-    )
     await this.loadAllIrOverrides()
 
     this.registry = new EspBrokerRegistry({

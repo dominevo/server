@@ -39,7 +39,11 @@ function rotatingCloud(refreshesSeen: string[]): FetchFn {
       const presented = form.get('refresh_token') ?? ''
       refreshesSeen.push(presented)
       if (presented !== validRefresh) {
-        return { ok: false, status: 400, json: async () => ({ error: 'invalid_grant' }) }
+        return {
+          ok: false,
+          status: 400,
+          json: async () => ({ error: 'invalid_grant' }),
+        }
       }
       n += 1
       validAccess = `access-${n}`
@@ -75,7 +79,10 @@ function rotatingCloud(refreshesSeen: string[]): FetchFn {
 
 function manager(
   fetchFn: FetchFn,
-  extra: { onAuthFailed?: (id: string) => void; onConnected?: (id: string) => void } = {},
+  extra: {
+    onAuthFailed?: (id: string) => void
+    onConnected?: (id: string) => void
+  } = {},
 ): HomeComIntegrationManager {
   return new HomeComIntegrationManager({
     id: 'int-1',
@@ -133,7 +140,11 @@ describe('HomeCom refresh refusal', () => {
   it('the manager says "authentication failed — sign in again" and reports the failure', async () => {
     const fetchFn: FetchFn = async (url) =>
       url.endsWith('/auth/connect/token')
-        ? { ok: false, status: 400, json: async () => ({ error: 'invalid_grant' }) }
+        ? {
+            ok: false,
+            status: 400,
+            json: async () => ({ error: 'invalid_grant' }),
+          }
         : { ok: false, status: 401, json: async () => ({}) }
     const onAuthFailed = vi.fn()
     const m = manager(fetchFn, { onAuthFailed })
@@ -169,7 +180,10 @@ describe('HomeCom sign-in alert', () => {
     expect(JSON.stringify(emitted[0])).not.toMatch(/refresh-\d|access-\d/)
     await alert.connected('int-1')
     expect(updates).toEqual([
-      { alertId: emitted[0]?.id, patch: expect.objectContaining({ status: 'completed' }) },
+      {
+        alertId: emitted[0]?.id,
+        patch: expect.objectContaining({ status: 'completed' }),
+      },
     ])
     alert.dispose()
   })

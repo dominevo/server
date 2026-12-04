@@ -9,9 +9,6 @@ import {
   bestLocationMatch,
   brokerCapability,
   type ConfigUISchema,
-  defineAddonMigrations,
-  flattenPortsOver,
-  type RecordsAccess,
   composeInstanceKinds,
   notificationTargetParts,
   type IIntegrationInstancesProvider,
@@ -87,25 +84,13 @@ import {
   type HaBrokerBody,
   type HaCalendarBody,
   type HaConnectionBody,
-  haBrokersEntryKind,
-  haCalendarsEntryKind,
 } from './broker-record-kinds.js'
 import { buildHaAccountInstances } from './ha-account-instances.js'
 import { buildHaInstances } from './ha-instances.js'
-import { haBrokerLinkPorts } from './migrations/index.js'
 import { listHaCalendarCatalog } from './ha-calendar-source.js'
 import { haAllRecordKinds } from './record-kinds.js'
 import { createHaBoardKeyProvider, HaBoardKeySource } from './ha-board-key-source.js'
-import { haCalendarRecordPortsOver } from './migrations/calendar-ports.js'
 import { buildHaCalendarInstances, selectedEntityIds } from './ha-calendar-instances.js'
-import { haLegacyTargetsOver } from './migrations/notify-targets-to-body.js'
-import { haInstanceSettingsPortsOver } from './migrations/legacy-integration-rows.js'
-import {
-  ADDON_MIGRATIONS,
-  haInstanceRecordPortsOver,
-  haNotifyPortsOver,
-  type HaMigrationPorts,
-} from './migrations/index.js'
 import { createHaCalendarSource } from './ha-calendar-source.js'
 import {
   childDeviceIdsByEntity,
@@ -232,38 +217,6 @@ export class HaProviderAddon extends BaseDeviceProvider<HaProviderConfig> {
     super({ ...DEFAULT_CONFIG })
   }
 
-  private flattenPorts(records: RecordsAccess): HaMigrationPorts {
-    const brokers = records.kind({
-      name: haBrokersEntryKind.name,
-      declaration: haBrokersEntryKind.declaration,
-      schema: z.record(z.string(), z.unknown()),
-    })
-    const secrets = this.ctx.secrets
-    if (secrets === undefined) throw new Error('provider-homeassistant: ctx.secrets is required')
-    return {
-      readStored: (key) => this.readStoredGlobalKey(key),
-      // The old rows: read by the migrations only (planning#416).
-      ...haInstanceSettingsPortsOver(
-        {
-          list: this.ctx.api.integrations.list,
-          readLegacyIntegrationRows: this.ctx.api.migrations.readLegacyIntegrationRows,
-          patchLegacyIntegrationRows: this.ctx.api.migrations.patchLegacyIntegrationRows,
-          deleteLegacyIntegrationRowKeys: this.ctx.api.migrations.deleteLegacyIntegrationRowKeys,
-        },
-        this.ctx.secrets ?? null,
-      ),
-      ...haInstanceRecordPortsOver(brokers),
-      ...flattenPortsOver(brokers),
-      ...haCalendarRecordPortsOver({
-        brokers,
-        calendars: records.kind(haCalendarsEntryKind),
-        warn: (message) => this.ctx.logger.warn(message),
-      }),
-      ...haBrokerLinkPorts(records, (message) => this.ctx.logger.warn(message)),
-      ...haNotifyPortsOver(records, this.ctx.logger),
-    }
-  }
-
   protected async onInitialize(): Promise<ProviderRegistration[]> {
     const records = this.ctx.records
     if (records === undefined) {
@@ -282,9 +235,6 @@ export class HaProviderAddon extends BaseDeviceProvider<HaProviderConfig> {
       catalog: (id) => (this.registry ? listHaCalendarCatalog(this.registry, id) : []),
       onChanged: () => this.refreshCalendarSelection(),
     })
-    // The stored broker records move to the flat shape, and every integration link onto its own
-    // `connections` record, BEFORE anything reads them (a rewrite of a broker drops the old link).
-    await this.runMigrations(defineAddonMigrations(ADDON_MIGRATIONS, this.flattenPorts(records)))
     await this.refreshCalendarSelection()
     this.activeBrokers = await this.loadPersistedBrokers()
 
@@ -387,10 +337,7 @@ export class HaProviderAddon extends BaseDeviceProvider<HaProviderConfig> {
     if (records === undefined) {
       throw new Error('ha notification-output: ctx.records is required (hub-only addon)')
     }
-    const store = HaTargetStore.of(records, {
-      logger: this.ctx.logger,
-      legacy: haLegacyTargetsOver(records, this.ctx.logger),
-    })
+    const store = HaTargetStore.of(records, { logger: this.ctx.logger })
     return createHaNotificationOutputProvider({
       addonId: this.ctx.id,
       iconUrl: HA_NOTIFICATION_ICON_URL,

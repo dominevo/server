@@ -61,7 +61,10 @@ describe('IDDF -> description model', () => {
     })
     expect(index.get(FX.pauseCmd)?.kind).toBe('command')
     expect(index.get(FX.abortCmd)?.available).toBe(false)
-    expect(index.get(FX.childLock)).toMatchObject({ kind: 'setting', access: 'readWrite' })
+    expect(index.get(FX.childLock)).toMatchObject({
+      kind: 'setting',
+      access: 'readWrite',
+    })
   })
 
   it('does not drop entities the feature mapping does not name', () => {
@@ -107,7 +110,11 @@ describe('IDDF -> description model', () => {
     const store = new HomeConnectDescriptionStore(JSON.parse(JSON.stringify(compact())))
     const touched = store.applyChanges([{ uid: FX.startInRelative, max: 3600, available: false }])
     expect(touched).toEqual(['BSH.Common.Option.StartInRelative'])
-    expect(store.entity(FX.startInRelative)).toMatchObject({ max: 3600, available: false, min: 0 })
+    expect(store.entity(FX.startInRelative)).toMatchObject({
+      max: 3600,
+      available: false,
+      min: 0,
+    })
     // a uid the stored description does not list changes nothing
     expect(store.applyChanges([{ uid: 0x7777, available: false }])).toEqual([])
   })
@@ -125,7 +132,9 @@ describe('isCurrentDescription', () => {
     const legacy = {
       info: { deviceID: 'X', deviceType: 'Dishwasher', model: 'M' },
       program: [],
-      entities: { '552': { uid: 552, name: 'BSH.Common.Status.OperationState' } },
+      entities: {
+        '552': { uid: 552, name: 'BSH.Common.Status.OperationState' },
+      },
     }
     expect(isCurrentDescription(legacy)).toBe(false)
     expect(isCurrentDescription(JSON.parse(JSON.stringify(compact())))).toBe(true)
@@ -145,7 +154,11 @@ describe('enrichHomeConnectConnection', () => {
   it('never substitutes another model: a failed IDDF fetch leaves the appliance without entities and lists it as missing', async () => {
     const result = await enrichHomeConnectConnection(
       { token: 'access', appliances: [baseRow] },
-      async () => ({ status: 503, headers: { get: () => null }, text: async () => '' }),
+      async () => ({
+        status: 503,
+        headers: { get: () => null },
+        text: async () => '',
+      }),
     )
     expect(result.changed).toBe(false)
     expect(result.missing).toEqual(['BOSCH-DW-1'])
@@ -157,10 +170,15 @@ describe('enrichHomeConnectConnection', () => {
     const legacy = {
       info: { deviceID: 'BOSCH-DW-1', deviceType: 'Dishwasher', model: 'M' },
       program: [],
-      entities: { '552': { uid: 552, name: 'BSH.Common.Status.OperationState' } },
+      entities: {
+        '552': { uid: 552, name: 'BSH.Common.Status.OperationState' },
+      },
     }
     const result = await enrichHomeConnectConnection(
-      { token: 'access', appliances: [{ ...baseRow, deviceDescription: legacy }] },
+      {
+        token: 'access',
+        appliances: [{ ...baseRow, deviceDescription: legacy }],
+      },
       async () => ({
         status: 200,
         headers: { get: () => null },

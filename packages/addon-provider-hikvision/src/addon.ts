@@ -13,8 +13,6 @@ import type {
 import {
   BaseDeviceProvider,
   clipEventLabelDepsFromApi,
-  defaultIntegrationMigrations,
-  defaultIntegrationPortsOver,
   DeviceType,
   failureContributionCapability,
   integrationInstancesCapability,
@@ -23,7 +21,6 @@ import {
   videoclipsCapability,
   widenDeviceConstructor,
   withClipEventLabels,
-  defaultIntegrationDepsOver,
 } from '@dominevo/types'
 import { type ClipService, createClipService } from './clips/clip-service.js'
 import { HIKVISION_ADDON_ID, HikvisionCamera, hikvisionCameraSchema } from './hikvision-camera.js'
@@ -200,9 +197,6 @@ function isMeaningfulIdentifier(s: string): boolean {
   return distinct.size >= 1
 }
 
-/** The date of the integration-rows and device-claim migrations (D1007). */
-const HIKVISION_MIGRATIONS_DATE = '2026-11-04'
-
 export class HikvisionProviderAddon extends BaseDeviceProvider {
   protected readonly addonId = HIKVISION_ADDON_ID
   protected readonly providerName = 'Hikvision'
@@ -280,14 +274,6 @@ export class HikvisionProviderAddon extends BaseDeviceProvider {
       kind: hikvisionConnectionsEntryKind,
       initialBody: (name) => ({ name }),
     })
-    await this.runMigrations(
-      defaultIntegrationMigrations({ addonId: this.addonId, date: HIKVISION_MIGRATIONS_DATE }),
-      (api) =>
-        defaultIntegrationPortsOver({
-          ...defaultIntegrationDepsOver(api),
-          kind: hikvisionConnectionsEntryKind,
-        }),
-    )
 
     // The broker PULLS each camera's `stream-catalog` cap to (re)build
     // its registry — no provider-side re-publish on broker ready. The

@@ -222,7 +222,11 @@ describe('Home Connect IDDF fetch refreshes the account token', () => {
 
   it('an unparsable body logs its first 16 bytes and the encoding headers, never the token', async () => {
     const body = Buffer.from('this is not a zip archive at all')
-    const c = cloud({ validToken: FRESH, refreshAnswer: jsonResponse(500, {}), zip: body })
+    const c = cloud({
+      validToken: FRESH,
+      refreshAnswer: jsonResponse(500, {}),
+      zip: body,
+    })
     const h = hooks()
     await enrichHomeConnectConnection(connection(FRESH), c.fetchImpl, h)
 
@@ -265,7 +269,10 @@ describe('the rotated token is persisted to the record', () => {
 
     expect(x.patch).toHaveBeenCalledTimes(1)
     expect(x.patch.mock.calls[0]?.[0]).toBe('int-1')
-    expect(x.patch.mock.calls[0]?.[1]).toMatchObject({ token: FRESH, refresh: 'ref-new' })
+    expect(x.patch.mock.calls[0]?.[1]).toMatchObject({
+      token: FRESH,
+      refresh: 'ref-new',
+    })
   })
 
   it('writes nothing while the stored secrets cannot be read from the keychain', async () => {

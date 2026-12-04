@@ -1,10 +1,5 @@
-import { userError, defaultIntegrationDepsOver } from '@dominevo/types'
-import {
-  type AddonInitResult,
-  defaultIntegrationMigrations,
-  defaultIntegrationPortsOver,
-  integrationInstancesCapability,
-} from '@dominevo/types'
+import { userError } from '@dominevo/types'
+import { type AddonInitResult, integrationInstancesCapability } from '@dominevo/types'
 import { buildRtspInstances, rtspConnectionsEntryKind, rtspRecordKinds } from './rtsp-instances.js'
 import type {
   ConfigUISchema,
@@ -157,17 +152,6 @@ export class RtspProviderAddon extends BaseDeviceProvider {
       kind: rtspConnectionsEntryKind,
       initialBody: (name) => ({ name }),
     })
-    await this.runMigrations(
-      defaultIntegrationMigrations({
-        addonId: this.addonId,
-        date: '2026-11-04',
-      }),
-      (api) =>
-        defaultIntegrationPortsOver({
-          ...defaultIntegrationDepsOver(api),
-          kind: rtspConnectionsEntryKind,
-        }),
-    )
     // NOTE: `device.online` is NO LONGER mirrored from stream-broker health.
     // `online` must reflect CONTROL-PLANE reachability — an on-demand RTSP
     // camera with no consumer attached is reachable yet has no active stream,

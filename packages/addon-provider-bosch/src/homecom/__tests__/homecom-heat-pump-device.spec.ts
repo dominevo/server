@@ -208,7 +208,12 @@ describe('HomeComHeatPumpDevice', () => {
     const device = new HomeComHeatPumpDevice(ctx)
     await device.onActivate()
     expect(refreshPolicies).toEqual([
-      { integrationId: 'int-1', minIntervalMs: 60_000, batch: true, push: 'none' },
+      {
+        integrationId: 'int-1',
+        minIntervalMs: 60_000,
+        batch: true,
+        push: 'none',
+      },
     ])
     expect(
       device.runtimeState.getCapState<HeatPumpStatus>('heat-pump-status')?.power.compressorPct,
@@ -314,7 +319,9 @@ describe('HomeComHeatPumpDevice', () => {
     connect(noCharge, api)
     const device = new HomeComHeatPumpDevice(ctx)
     await device.onActivate()
-    await providers['heat-pump-control']?.['startExtraHotWater']?.({ circuitId: 'dhw1' })
+    await providers['heat-pump-control']?.['startExtraHotWater']?.({
+      circuitId: 'dhw1',
+    })
     expect(api.writeHeatPump).toHaveBeenCalledWith([
       { op: 'dhwCharge', circuitId: 'dhw1', value: 'start' },
     ])
@@ -326,13 +333,21 @@ describe('HomeComHeatPumpDevice', () => {
   it('names the registry child of each circuit, and says once when the lookup fails', async () => {
     const getChildren = {
       query: vi.fn(async () => [
-        { id: 5631, name: 'Living room', type: DeviceType.Climate, config: { circuitId: 'hc1' } },
+        {
+          id: 5631,
+          name: 'Living room',
+          type: DeviceType.Climate,
+          config: { circuitId: 'hc1' },
+        },
         { id: 5633, name: 'Boiler', type: DeviceType.WaterHeater, config: {} },
       ]),
     }
     const { ctx, providers } = rig({ deviceManager: { getChildren } })
     const bridge = k40Reading()
-    const withCircuits = { ...READING, circuits: heatPumpReadingFrom(bridge).circuits }
+    const withCircuits = {
+      ...READING,
+      circuits: heatPumpReadingFrom(bridge).circuits,
+    }
     connect(
       withCircuits,
       client(async () => snapshot(withCircuits, bridge)),
@@ -356,7 +371,10 @@ describe('HomeComHeatPumpDevice', () => {
   it('keeps the circuits without a device id, and logs it with the device tag, when the children cannot be listed', async () => {
     const { ctx, logger } = rig({})
     const bridge = k40Reading()
-    const withCircuits = { ...READING, circuits: heatPumpReadingFrom(bridge).circuits }
+    const withCircuits = {
+      ...READING,
+      circuits: heatPumpReadingFrom(bridge).circuits,
+    }
     connect(
       withCircuits,
       client(async () => snapshot(withCircuits, bridge)),
@@ -392,9 +410,14 @@ describe('HomeComHeatPumpDevice', () => {
           ])
           .mockRejectedValue(new Error('registry down')),
       }
-      const { ctx, providers, logger } = rig({ deviceManager: { getChildren } })
+      const { ctx, providers, logger } = rig({
+        deviceManager: { getChildren },
+      })
       const bridge = k40Reading()
-      const withCircuits = { ...READING, circuits: heatPumpReadingFrom(bridge).circuits }
+      const withCircuits = {
+        ...READING,
+        circuits: heatPumpReadingFrom(bridge).circuits,
+      }
       connect(
         withCircuits,
         client(async () => snapshot(withCircuits, bridge)),
@@ -487,9 +510,16 @@ describe('HomeComHeatPumpDevice', () => {
     const device = new HomeComHeatPumpDevice(ctx)
     await device.onActivate()
     const control = providers['heat-pump-control']
-    await control?.['setCircuitControlType']?.({ circuitId: 'hc1', controlType: 'ISRC' })
+    await control?.['setCircuitControlType']?.({
+      circuitId: 'hc1',
+      controlType: 'ISRC',
+    })
     await control?.['setCircuitTargetTemp']?.({ circuitId: 'hc1', temp: 21 })
-    await control?.['setDhwLevelTemp']?.({ circuitId: 'dhw1', level: 'eco', temp: 55 })
+    await control?.['setDhwLevelTemp']?.({
+      circuitId: 'dhw1',
+      level: 'eco',
+      temp: 55,
+    })
     expect(api.writeHeatPump).toHaveBeenNthCalledWith(1, [
       { op: 'hcControlType', circuitId: 'hc1', value: 'ISRC' },
     ])
@@ -503,7 +533,11 @@ describe('HomeComHeatPumpDevice', () => {
       control?.['setCircuitTargetTemp']?.({ circuitId: 'hc1', temp: 99 }),
     ).rejects.toThrow(/outside/)
     await expect(
-      control?.['setDhwLevelTemp']?.({ circuitId: 'dhw1', level: 'eco', temp: 99 }),
+      control?.['setDhwLevelTemp']?.({
+        circuitId: 'dhw1',
+        level: 'eco',
+        temp: 99,
+      }),
     ).rejects.toThrow(/outside/)
     homeComConnections.clear()
   })

@@ -18,12 +18,8 @@ import {
   type SystemEvent,
   collectOwnerIntegrationIds,
   integrationInstancesCapability,
-  integrationRowsMigration,
-  integrationRowsPortsOver,
   type RecordIntegrationInstances,
-  rowsDepsOver,
 } from '@dominevo/types'
-import { VELUX_DROP_POWER_RESTART_KEYS_MIGRATION } from './migrations/drop-power-restart-keys.js'
 import { VeluxReconciler, type IntegrationLifecycleKind } from './velux-reconciler.js'
 import { veluxActions } from './custom-actions.js'
 import { VeluxCoverDevice } from './devices/velux-cover-device.js'
@@ -51,9 +47,6 @@ import {
   veluxRecordKinds,
 } from './velux-instances.js'
 import { veluxGateways } from './velux-node-resolver.js'
-
-/** The date of the integration-rows-to-record migration (D1007). */
-const VELUX_MIGRATIONS_DATE = '2026-11-05'
 
 /**
  * Velux KLF-200 — `mode: account`, one integration per gateway.
@@ -94,23 +87,6 @@ export class VeluxProviderAddon extends BaseDeviceProvider {
       kind: veluxConnectionsEntryKind,
       initialBody: (name) => ({ name }),
     })
-    await this.runMigrations(
-      [
-        integrationRowsMigration({
-          addonId: this.addonId,
-          date: VELUX_MIGRATIONS_DATE,
-          kind: veluxConnectionsEntryKind,
-          fixtureMark: 'host',
-        }),
-      ],
-      (api) => integrationRowsPortsOver({ ...rowsDepsOver(api), kind: veluxConnectionsEntryKind }),
-    )
-    await this.runMigrations([VELUX_DROP_POWER_RESTART_KEYS_MIGRATION], (api) => ({
-      storedKeys: async () => Object.keys((await api.settings.read({})).store),
-      deleteKeys: async (keys) => {
-        await api.settings.deleteKeys({ keys: [...keys] })
-      },
-    }))
     this.instances = buildVeluxInstances(records, {
       onChanged: () => this.reconcileIntegrations(),
       tester: this.buildConnectionTestProvider(),

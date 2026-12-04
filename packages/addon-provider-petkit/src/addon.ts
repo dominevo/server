@@ -16,17 +16,14 @@ import {
   type IDeviceAdoptionProvider,
   type SystemEvent,
   collectOwnerIntegrationIds,
-  rowsDepsOver,
 } from '@dominevo/types'
 import { PetkitReconciler, type IntegrationLifecycleKind } from './petkit-reconciler.js'
 import { toNodepetkitOptions, toPetkitCredentials } from './config.js'
 import {
   buildPetkitInstances,
-  PETKIT_MIGRATIONS,
   petkitConnectionOf,
   type PetkitConnectionBody,
   petkitRecordKinds,
-  petkitRowsPorts,
   petkitConnectionsEntryKind,
 } from './petkit-instances.js'
 import { PetkitFeederDevice } from './devices/petkit-feeder-device.js'
@@ -77,7 +74,6 @@ export class PetkitProviderAddon extends BaseDeviceProvider {
       kind: petkitConnectionsEntryKind,
       initialBody: (name) => ({ name }),
     })
-    await this.runMigrations(PETKIT_MIGRATIONS, (api) => petkitRowsPorts({ ...rowsDepsOver(api) }))
     const instances = buildPetkitInstances(records, {
       onChanged: () => this.reconcileIntegrations(),
       tester: this.buildConnectionTestProvider(),

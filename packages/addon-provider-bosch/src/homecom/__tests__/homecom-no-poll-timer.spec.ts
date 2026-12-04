@@ -15,7 +15,11 @@ const SNAPSHOT: HomeComSystemSnapshot = {
 }
 
 function conn(): HomeComConfig {
-  const parsed = connectionFromSettings({ token: 't', refresh: 'r', gatewayId: 'g1' })
+  const parsed = connectionFromSettings({
+    token: 't',
+    refresh: 'r',
+    gatewayId: 'g1',
+  })
   if (parsed === null) throw new Error('settings did not parse')
   return parsed
 }
@@ -40,7 +44,12 @@ function rig(fetchSystem: HomeComApiClient['fetchSystem']) {
     readResource: unused,
   }
   const resolver = new HomeComConnectionResolver()
-  const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }
+  const logger = {
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    debug: vi.fn(),
+  }
   const manager = new HomeComIntegrationManager({
     id: 'int-1',
     name: 'Home',
@@ -91,7 +100,9 @@ describe('HomeCom manager under the core state refresh (D1062)', () => {
     await expect(manager.poll()).rejects.toThrow('cloud down')
     expect(logger.warn).toHaveBeenCalledWith(
       'HomeCom poll failed',
-      expect.objectContaining({ meta: expect.objectContaining({ integrationId: 'int-1' }) }),
+      expect.objectContaining({
+        meta: expect.objectContaining({ integrationId: 'int-1' }),
+      }),
     )
     await manager.stop()
   })

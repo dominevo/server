@@ -231,7 +231,10 @@ describe('HomeCom heat pump batch A (planning#741)', () => {
       ...r,
       dhwCircuits: r.dhwCircuits.map((d) => ({
         ...d,
-        charge: setting('stop', { allowed: ['start', 'stop'], writeable: false }),
+        charge: setting('stop', {
+          allowed: ['start', 'stop'],
+          writeable: false,
+        }),
       })),
     }))
     expect(() => extraHotWaterWrite(readOnly, 'dhw1')).toThrow(/read-only/)
@@ -243,7 +246,12 @@ describe('HomeCom heat pump batch A (planning#741)', () => {
       ...r,
       heatingCircuits: r.heatingCircuits.map((c) => ({
         ...c,
-        maxFlowTemp: setting(60, { min: 30, max: 60, writeable: true, step: 0.5 }),
+        maxFlowTemp: setting(60, {
+          min: 30,
+          max: 60,
+          writeable: true,
+          step: 0.5,
+        }),
         ecoSetpoint: setting(18, { min: 10, max: 25, writeable: true }),
       })),
     }))
@@ -260,8 +268,14 @@ describe('HomeCom heat pump batch A (planning#741)', () => {
         holiday: setting('', { allowed: ['', 'hm1', 'hm2'], writeable: true }),
       },
     }))
-    expect(systemModeWrite(r, 'holiday', 'off')).toEqual({ op: 'holidayMode', value: '' })
-    expect(systemModeWrite(r, 'holiday', 'hm1')).toEqual({ op: 'holidayMode', value: 'hm1' })
+    expect(systemModeWrite(r, 'holiday', 'off')).toEqual({
+      op: 'holidayMode',
+      value: '',
+    })
+    expect(systemModeWrite(r, 'holiday', 'hm1')).toEqual({
+      op: 'holidayMode',
+      value: 'hm1',
+    })
   })
 })
 
@@ -352,7 +366,10 @@ describe('HomeCom heat pump batch B (planning#741)', () => {
       1,
     )
     const [hc, dhw] = status.circuits
-    expect(hc?.controlType).toEqual({ value: 'wdcoptimized', allowed: ['wdcoptimized', 'ISRC'] })
+    expect(hc?.controlType).toEqual({
+      value: 'wdcoptimized',
+      allowed: ['wdcoptimized', 'ISRC'],
+    })
     expect(dhw?.levelTemperatures).toEqual({
       eco: { value: 51, min: 30, max: 60, step: null },
     })
@@ -400,8 +417,18 @@ describe('HomeCom heat pump batch B (planning#741)', () => {
     const circuits = reading().circuits
     const found = circuitIdentitiesFrom(
       [
-        { id: 5631, name: 'Living room', type: DeviceType.Climate, config: { circuitId: 'hc1' } },
-        { id: 5632, name: 'Elsewhere', type: DeviceType.Climate, config: { circuitId: 'hc9' } },
+        {
+          id: 5631,
+          name: 'Living room',
+          type: DeviceType.Climate,
+          config: { circuitId: 'hc1' },
+        },
+        {
+          id: 5632,
+          name: 'Elsewhere',
+          type: DeviceType.Climate,
+          config: { circuitId: 'hc9' },
+        },
         { id: 5633, name: 'Boiler', type: DeviceType.WaterHeater, config: {} },
         { id: 5634, name: 'Other', type: DeviceType.Climate, config: {} },
       ],

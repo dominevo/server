@@ -40,7 +40,11 @@ function rig(circuitId = 'hc1') {
       system: 'homecom',
     },
     initialRuntimeState: {},
-    eventBus: { emit: vi.fn(), subscribe: vi.fn(() => () => {}), getRecent: vi.fn(() => []) },
+    eventBus: {
+      emit: vi.fn(),
+      subscribe: vi.fn(() => () => {}),
+      getRecent: vi.fn(() => []),
+    },
     persistConfig: vi.fn(async () => {}),
     bindRuntimeState: (rs: IDeviceRuntimeState) => {
       runtime = rs
@@ -152,7 +156,9 @@ describe('HomeCom heating circuit presets (planning#741 A5)', () => {
     const presetOf = (d: HomeComClimateDevice) =>
       d.runtimeState.getCapState<ClimateControlStatus>('climate-control')?.preset
     expect([presetOf(a), presetOf(b)]).toEqual(['none', 'none'])
-    await first.providers['climate-control']?.['setPreset']?.({ preset: 'away' })
+    await first.providers['climate-control']?.['setPreset']?.({
+      preset: 'away',
+    })
     expect(writeHeatPump).toHaveBeenCalledTimes(1)
     expect([presetOf(a), presetOf(b)]).toEqual(['away', 'away'])
     homeComConnections.clear()

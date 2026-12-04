@@ -87,7 +87,14 @@ describe('ShcClient', () => {
   it('listDevices calls smarthome REST with mTLS fetch seam', async () => {
     const fetchImpl = vi.fn(async () =>
       Response.json({
-        devices: [{ id: 'd1', deviceModel: 'TWR_SWITCH', name: 'Plug', deviceServiceData: [] }],
+        devices: [
+          {
+            id: 'd1',
+            deviceModel: 'TWR_SWITCH',
+            name: 'Plug',
+            deviceServiceData: [],
+          },
+        ],
       }),
     )
     const client = new ShcClient(
@@ -120,7 +127,10 @@ describe('ShcClient', () => {
       'https://shc.local:8444/smarthome/devices/dev1/services/RoomClimateControl/state',
       expect.objectContaining({
         method: 'PUT',
-        body: JSON.stringify({ '@type': 'climateControlState', setpointTemperature: 22 }),
+        body: JSON.stringify({
+          '@type': 'climateControlState',
+          setpointTemperature: 22,
+        }),
       }),
     )
   })

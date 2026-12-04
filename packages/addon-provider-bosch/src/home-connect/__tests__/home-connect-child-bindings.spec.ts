@@ -43,14 +43,24 @@ describe('deriveChildBindings — everything the description declares is exposed
   })
 
   it('binds statuses, settings, options and events by value type', () => {
-    expect(byKey(all, 'BSH.Common.Status.OperationState')).toMatchObject({ cap: 'enum-sensor' })
-    expect(byKey(all, 'BSH.Common.Status.DoorState')).toMatchObject({ cap: 'enum-sensor' })
-    expect(byKey(all, 'BSH.Common.Setting.PowerState')).toMatchObject({ cap: 'enum-sensor' })
+    expect(byKey(all, 'BSH.Common.Status.OperationState')).toMatchObject({
+      cap: 'enum-sensor',
+    })
+    expect(byKey(all, 'BSH.Common.Status.DoorState')).toMatchObject({
+      cap: 'enum-sensor',
+    })
+    expect(byKey(all, 'BSH.Common.Setting.PowerState')).toMatchObject({
+      cap: 'enum-sensor',
+    })
     expect(byKey(all, 'BSH.Common.Option.RemainingProgramTime')).toMatchObject({
       cap: 'numeric-sensor',
     })
-    expect(byKey(all, 'BSH.Common.Setting.Brightness')).toMatchObject({ cap: 'numeric-sensor' })
-    expect(byKey(all, 'BSH.Common.Setting.ChildLock')).toMatchObject({ cap: 'binary' })
+    expect(byKey(all, 'BSH.Common.Setting.Brightness')).toMatchObject({
+      cap: 'numeric-sensor',
+    })
+    expect(byKey(all, 'BSH.Common.Setting.ChildLock')).toMatchObject({
+      cap: 'binary',
+    })
     expect(byKey(all, 'BSH.Common.Status.RemoteControlStartAllowed')).toMatchObject({
       cap: 'binary',
     })
@@ -71,7 +81,9 @@ describe('deriveChildBindings — everything the description declares is exposed
   })
 
   it('exposes an entity the feature mapping does not name instead of dropping it', () => {
-    expect(byKey(all, 'Unmapped.0999')).toMatchObject({ cap: 'numeric-sensor' })
+    expect(byKey(all, 'Unmapped.0999')).toMatchObject({
+      cap: 'numeric-sensor',
+    })
     expect(byKey(all, 'Unmapped.0998')).toBeUndefined() // type unknown until a value shows it
     const withValue = bindingsOf({ 'Unmapped.0998': true })
     expect(byKey(withValue, 'Unmapped.0998')).toMatchObject({ cap: 'binary' })
@@ -105,7 +117,9 @@ describe('deriveChildBindings — everything the description declares is exposed
       [`${HOME_CONNECT_NETWORK_PREFIX}rssi`]: -61,
       [`${HOME_CONNECT_NETWORK_PREFIX}ssid`]: 'home',
     })
-    expect(byKey(withInfo, 'HomeConnect.Info.vib')).toMatchObject({ cap: 'enum-sensor' })
+    expect(byKey(withInfo, 'HomeConnect.Info.vib')).toMatchObject({
+      cap: 'enum-sensor',
+    })
     expect(byKey(withInfo, `${HOME_CONNECT_NETWORK_PREFIX}rssi`)).toMatchObject({
       cap: 'numeric-sensor',
       unit: 'dBm',
@@ -161,7 +175,10 @@ describe('energy and water — one key per child, units from the description', (
   it('the cumulative counter is a power meter, the per-cycle figure a separate gauge', () => {
     const total = byKey(bindings, 'BSH.Common.Statistic.EnergyConsumption')
     const cycle = byKey(bindings, 'BSH.Common.Option.EnergyConsumption')
-    expect(total).toMatchObject({ cap: 'power-meter', convert: 'energy-total-kwh' })
+    expect(total).toMatchObject({
+      cap: 'power-meter',
+      convert: 'energy-total-kwh',
+    })
     expect(cycle).toMatchObject({ cap: 'numeric-sensor', convert: 'none' })
     expect(total?.stableIdSuffix).not.toBe(cycle?.stableIdSuffix)
     expect(total?.name).toBe('Energy total')
@@ -209,19 +226,34 @@ describe('energy and water — one key per child, units from the description', (
     })[0]
     if (!binding) throw new Error('no binding')
     expect(
-      childSliceFromValue({ binding, entity: kwh.entityByName(binding.key), raw: 12.5, nowMs: 1 }),
-    ).toEqual({ cap: 'power-meter', status: { energy: 12.5, lastFetchedAt: 1 } })
+      childSliceFromValue({
+        binding,
+        entity: kwh.entityByName(binding.key),
+        raw: 12.5,
+        nowMs: 1,
+      }),
+    ).toEqual({
+      cap: 'power-meter',
+      status: { energy: 12.5, lastFetchedAt: 1 },
+    })
   })
 
   it('a counter whose unit is not declared is not a kWh meter — it is published raw and unitless', () => {
     const undeclared = describe_({
-      '1': { name: 'BSH.Common.Statistic.EnergyConsumption', kind: 'status', valueType: 'number' },
+      '1': {
+        name: 'BSH.Common.Statistic.EnergyConsumption',
+        kind: 'status',
+        valueType: 'number',
+      },
     })
     const binding = deriveChildBindings({
       description: undeclared,
       features: new Map([['BSH.Common.Statistic.EnergyConsumption', 12_500]]),
     })[0]
-    expect(binding).toMatchObject({ cap: 'numeric-sensor', name: 'Energy used (total)' })
+    expect(binding).toMatchObject({
+      cap: 'numeric-sensor',
+      name: 'Energy used (total)',
+    })
     if (!binding) throw new Error('no binding')
     const slice = childSliceFromValue({
       binding,
@@ -229,15 +261,28 @@ describe('energy and water — one key per child, units from the description', (
       raw: 12_500,
       nowMs: 1,
     })
-    expect(slice).toEqual({ cap: 'numeric-sensor', status: { value: 12_500, lastFetchedAt: 1 } })
+    expect(slice).toEqual({
+      cap: 'numeric-sensor',
+      status: { value: 12_500, lastFetchedAt: 1 },
+    })
   })
 
   it('water stays litres whatever the magnitude', () => {
     const water = byKey(bindings, 'BSH.Common.Option.WaterConsumption')
     if (!water) throw new Error('no water binding')
     const entity = description.entityByName(water.key)
-    const small = childSliceFromValue({ binding: water, entity, raw: 9.5, nowMs: 1 })
-    const large = childSliceFromValue({ binding: water, entity, raw: 20_000, nowMs: 2 })
+    const small = childSliceFromValue({
+      binding: water,
+      entity,
+      raw: 9.5,
+      nowMs: 1,
+    })
+    const large = childSliceFromValue({
+      binding: water,
+      entity,
+      raw: 20_000,
+      nowMs: 2,
+    })
     expect(small).toMatchObject({ status: { value: 9.5 } })
     expect(large).toMatchObject({ status: { value: 20_000 } })
   })
@@ -245,8 +290,14 @@ describe('energy and water — one key per child, units from the description', (
   it('forecasts are percentages and not energy sensors', () => {
     const energy = byKey(bindings, 'BSH.Common.Option.EnergyForecast')
     const water = byKey(bindings, 'BSH.Common.Option.WaterForecast')
-    expect(energy).toMatchObject({ cap: 'numeric-sensor', role: DeviceRole.NumericSensor })
-    expect(water).toMatchObject({ cap: 'numeric-sensor', role: DeviceRole.NumericSensor })
+    expect(energy).toMatchObject({
+      cap: 'numeric-sensor',
+      role: DeviceRole.NumericSensor,
+    })
+    expect(water).toMatchObject({
+      cap: 'numeric-sensor',
+      role: DeviceRole.NumericSensor,
+    })
     if (!energy) throw new Error('no forecast binding')
     expect(
       childSliceFromValue({
@@ -255,7 +306,10 @@ describe('energy and water — one key per child, units from the description', (
         raw: 69,
         nowMs: 1,
       }),
-    ).toEqual({ cap: 'numeric-sensor', status: { value: 69, lastFetchedAt: 1 } })
+    ).toEqual({
+      cap: 'numeric-sensor',
+      status: { value: 69, lastFetchedAt: 1 },
+    })
   })
 })
 
@@ -271,12 +325,26 @@ describe('childSliceFromValue — unknown publishes nothing', () => {
 
   it('undefined, null and non-numbers yield no slice rather than 0', () => {
     for (const raw of [undefined, null, 'abc', Number.NaN]) {
-      expect(childSliceFromValue({ binding: numeric, entity: undefined, raw, nowMs: 1 })).toBeNull()
+      expect(
+        childSliceFromValue({
+          binding: numeric,
+          entity: undefined,
+          raw,
+          nowMs: 1,
+        }),
+      ).toBeNull()
     }
   })
 
   it('a real zero is a measurement', () => {
-    expect(childSliceFromValue({ binding: numeric, entity: undefined, raw: 0, nowMs: 1 })).toEqual({
+    expect(
+      childSliceFromValue({
+        binding: numeric,
+        entity: undefined,
+        raw: 0,
+        nowMs: 1,
+      }),
+    ).toEqual({
       cap: 'numeric-sensor',
       status: { value: 0, lastFetchedAt: 1 },
     })
@@ -284,28 +352,56 @@ describe('childSliceFromValue — unknown publishes nothing', () => {
 
   it('binary: only a boolean or a known event state counts', () => {
     const binary: HomeConnectChildBinding = { ...numeric, cap: 'binary' }
-    const event: HomeConnectChildBinding = { ...binary, convert: 'event-active' }
+    const event: HomeConnectChildBinding = {
+      ...binary,
+      convert: 'event-active',
+    }
     expect(
-      childSliceFromValue({ binding: binary, entity: undefined, raw: false, nowMs: 5 }),
+      childSliceFromValue({
+        binding: binary,
+        entity: undefined,
+        raw: false,
+        nowMs: 5,
+      }),
     ).toEqual({
       cap: 'binary',
       status: { on: false, lastChangedAt: 5 },
     })
     expect(
-      childSliceFromValue({ binding: binary, entity: undefined, raw: 'maybe', nowMs: 5 }),
+      childSliceFromValue({
+        binding: binary,
+        entity: undefined,
+        raw: 'maybe',
+        nowMs: 5,
+      }),
     ).toBeNull()
     expect(
-      childSliceFromValue({ binding: event, entity: undefined, raw: 'Present', nowMs: 5 }),
+      childSliceFromValue({
+        binding: event,
+        entity: undefined,
+        raw: 'Present',
+        nowMs: 5,
+      }),
     ).toMatchObject({
       status: { on: true },
     })
     expect(
-      childSliceFromValue({ binding: event, entity: undefined, raw: 'Off', nowMs: 5 }),
+      childSliceFromValue({
+        binding: event,
+        entity: undefined,
+        raw: 'Off',
+        nowMs: 5,
+      }),
     ).toMatchObject({
       status: { on: false },
     })
     expect(
-      childSliceFromValue({ binding: event, entity: undefined, raw: 'Weird', nowMs: 5 }),
+      childSliceFromValue({
+        binding: event,
+        entity: undefined,
+        raw: 'Weird',
+        nowMs: 5,
+      }),
     ).toBeNull()
   })
 })

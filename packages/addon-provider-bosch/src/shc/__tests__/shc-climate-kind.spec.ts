@@ -19,7 +19,10 @@ describe('Bosch SHC climate kinds (D1033)', () => {
 
   it('a stored valve row (standalone or under a room) is rebuilt as a valve', () => {
     expect(
-      shcClimateRowKind({ stableId: 'bosch-shc-x', config: { deviceModel: 'TRV_GEN2_DUAL' } }),
+      shcClimateRowKind({
+        stableId: 'bosch-shc-x',
+        config: { deviceModel: 'TRV_GEN2_DUAL' },
+      }),
     ).toBe('trv')
     expect(shcClimateRowKind({ stableId: 'room-1-trv-hdm1_trv2' })).toBe('trv')
   })

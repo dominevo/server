@@ -6,33 +6,21 @@
  * instances page edits is the stored shape and the addon reads nothing else.
  */
 import {
-  type AddonMigration,
   defineEntryKind,
   entryBody,
   type IConnectionProbe,
-  type IntegrationRowsApi,
-  type RowsRecordsDoor,
-  type IntegrationRowsPorts,
   RecordIntegrationInstances,
   type RecordKindHandle,
   type RecordsAccess,
-  type SecretsAccess,
-  type RowsMigrationLog,
 } from '@dominevo/types'
 import { z } from 'zod'
-import {
-  boschRowsMigration,
-  boschRowsPorts,
-  keepBodyKeys,
-  testBoschInstance,
-} from '../shared/bosch-instances.js'
+import { keepBodyKeys, testBoschInstance } from '../shared/bosch-instances.js'
 import {
   APPLIANCE_SECRETS_KEY,
   buildHomeConnectFormSchema,
   connectionFromSettings,
   type HomeConnectConfig,
   homeConnectApplianceRowSchema,
-  homeConnectSettingsForPersist,
 } from './config.js'
 
 /** The device descriptions ride on the appliance rows, so a body outgrows the 64 KiB default. */
@@ -55,118 +43,11 @@ export const homeConnectConnectionsEntryKind = defineEntryKind('connections', {
 export type HomeConnectConnectionBody = z.infer<typeof homeConnectConnectionsEntryKind.schema>
 
 /** Every kind this addon declares, keyed by its name. */
-export const homeConnectRecordKinds = { connections: homeConnectConnectionsEntryKind } as const
+export const homeConnectRecordKinds = {
+  connections: homeConnectConnectionsEntryKind,
+} as const
 
-const LEGACY_KEYS: readonly string[] = [
-  'token',
-  'refresh',
-  APPLIANCE_SECRETS_KEY,
-  'appliances',
-  'accountLabel',
-  // The sign-in's own working keys: never settings, dropped without a word.
-  'accountEmail',
-  'accountPassword',
-  'authorizeUrl',
-  'verifier',
-  'callback',
-  'state',
-]
 const SECRET_KEYS: readonly string[] = ['token', 'refresh', APPLIANCE_SECRETS_KEY]
-
-/** The `appliances` row value as an array: a JSON string is parsed, anything else is as stored. */
-function parseStoredRows(raw: unknown): unknown {
-  if (typeof raw !== 'string') return raw
-  try {
-    return JSON.parse(raw)
-  } catch {
-    return undefined
-  }
-}
-
-function text(value: unknown): string | undefined {
-  return typeof value === 'string' && value.length > 0 ? value : undefined
-}
-
-/**
- * The record body of one account, from its legacy rows (secrets resolved). A pairing key still
- * sitting on an appliance row (the shape before the keychain move) is carried into
- * `applianceSecrets` here, once, and never again.
- */
-export function homeConnectBodyFromRows(
-  values: Readonly<Record<string, unknown>>,
-  log: RowsMigrationLog,
-  integration: { readonly id: string; readonly name: string },
-): HomeConnectConnectionBody {
-  const dropped = Object.keys(values).filter((key) => !LEGACY_KEYS.includes(key))
-  if (dropped.length > 0) {
-    log.warn(
-      `integration '${integration.id}': legacy settings nothing reads any more are dropped: ${dropped.join(', ')}`,
-    )
-  }
-  const normalized = homeConnectSettingsForPersist({ ...values })
-  // Judged on the rows as stored: the inline-key move above already leaves an unreadable one out.
-  const storedRows: unknown = parseStoredRows(values['appliances'])
-  if (Array.isArray(storedRows)) {
-    for (const row of storedRows) {
-      const parsed = homeConnectApplianceRowSchema.safeParse(row)
-      if (parsed.success) continue
-      // The appliance id is not a secret; the failing paths name the field, never its value.
-      const haId =
-        typeof row === 'object' && row !== null && typeof Reflect.get(row, 'haId') === 'string'
-          ? String(Reflect.get(row, 'haId'))
-          : '(no haId)'
-      const paths = parsed.error.issues.map((issue) => issue.path.join('.') || '(row)').join(', ')
-      log.warn(
-        `integration '${integration.id}': appliance row '${haId}' could not be read and is dropped (invalid: ${paths})`,
-      )
-    }
-  }
-  const appliances: z.infer<typeof homeConnectApplianceRowSchema>[] = []
-  const keptRows: unknown = normalized['appliances']
-  if (Array.isArray(keptRows)) {
-    for (const row of keptRows) {
-      const parsed = homeConnectApplianceRowSchema.safeParse(row)
-      if (parsed.success) appliances.push(parsed.data)
-    }
-  }
-  const token = text(normalized['token'])
-  const refresh = text(normalized['refresh'])
-  const applianceSecrets = text(normalized[APPLIANCE_SECRETS_KEY])
-  const accountLabel = text(normalized['accountLabel'])
-  return {
-    name: integration.name,
-    ...(token !== undefined ? { token } : {}),
-    ...(refresh !== undefined ? { refresh } : {}),
-    ...(applianceSecrets !== undefined ? { applianceSecrets } : {}),
-    ...(appliances.length > 0 ? { appliances } : {}),
-    ...(accountLabel !== undefined ? { accountLabel } : {}),
-  }
-}
-
-export const HOME_CONNECT_ROWS_TO_RECORD_ID =
-  'bosch-home-connect/2026-11-05-integration-rows-to-record'
-
-/** The whole `bosch-home-connect` catalogue (D987): offered to the engine at `onInitialize`. */
-export const HOME_CONNECT_MIGRATIONS: readonly AddonMigration<IntegrationRowsPorts>[] = [
-  boschRowsMigration({
-    addonId: 'bosch-home-connect',
-    id: HOME_CONNECT_ROWS_TO_RECORD_ID,
-    description:
-      'Move every Home Connect account into a typed instance record keyed by its registry id (pairing keys still on an appliance row go to the appliance secrets), then clear the legacy integration settings rows and their keychain values',
-    fixtureMark: 'a legacy setting key the migration does not know',
-    kind: homeConnectConnectionsEntryKind,
-    bodyFrom: homeConnectBodyFromRows,
-  }),
-]
-
-export function homeConnectRowsPorts(deps: {
-  readonly api: IntegrationRowsApi
-  readonly records: RowsRecordsDoor
-  readonly warn: (message: string) => void
-  readonly secrets?: Pick<SecretsAccess, 'resolve' | 'delete'> | null
-}): IntegrationRowsPorts {
-  return boschRowsPorts({ ...deps, kind: homeConnectConnectionsEntryKind })
-}
 
 /** A record read for the connection code: the body as the settings map it parses, or null. */
 export interface HomeConnectStored {
@@ -243,7 +124,12 @@ export function buildHomeConnectInstances(
         if (change !== 'deleted') await deps.onChanged()
       },
       test: (input) =>
-        testBoschInstance({ ...input, tester: deps.tester, handle, secretKeys: SECRET_KEYS }),
+        testBoschInstance({
+          ...input,
+          tester: deps.tester,
+          handle,
+          secretKeys: SECRET_KEYS,
+        }),
     },
   )
   return {

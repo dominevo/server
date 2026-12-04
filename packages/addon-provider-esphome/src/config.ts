@@ -174,15 +174,3 @@ export function connectionOfRow(row: Readonly<EspBoardRow>): EspConnection {
     password: row.password,
   }
 }
-
-/** The row an existing connection becomes (migration of a single-board record). */
-export function rowOfEntry(entry: Readonly<EspBrokerEntry>): EspBoardRow {
-  return {
-    id: entry.id,
-    host: entry.connection.host,
-    port: entry.connection.port,
-    name: entry.name,
-    encryptionKey: entry.connection.noisePsk,
-    password: entry.connection.password,
-  }
-}

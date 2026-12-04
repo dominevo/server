@@ -24,7 +24,10 @@ function view(
 const NOW = 1_700_000_000_000
 
 function status(features: Record<string, unknown>, overrides: Partial<HomeConnectView> = {}) {
-  return dishwasherStatusFromFeatures({ ...view(features, overrides), lastValueAt: NOW })
+  return dishwasherStatusFromFeatures({
+    ...view(features, overrides),
+    lastValueAt: NOW,
+  })
 }
 
 describe('dishwasherStatusFromFeatures — unknown is not off', () => {
@@ -68,8 +71,10 @@ describe('dishwasherStatusFromFeatures — unknown is not off', () => {
   it('stamps lastFetchedAt with the time of the last value, never "now"', () => {
     expect(status({}).lastFetchedAt).toBe(NOW)
     expect(
-      dishwasherStatusFromFeatures({ ...view({}, { link: 'disconnected' }), lastValueAt: 0 })
-        .lastFetchedAt,
+      dishwasherStatusFromFeatures({
+        ...view({}, { link: 'disconnected' }),
+        lastValueAt: 0,
+      }).lastFetchedAt,
     ).toBe(0)
   })
 })
@@ -208,7 +213,9 @@ describe('dishwasherStatusFromFeatures — events', () => {
   })
 
   it('carries no salt or rinse-aid field — those are consumables items (D915)', () => {
-    const s = status({ 'Dishcare.Dishwasher.Event.SaltNearlyEmpty': 'Present' })
+    const s = status({
+      'Dishcare.Dishwasher.Event.SaltNearlyEmpty': 'Present',
+    })
     expect('saltLevel' in s).toBe(false)
     expect('rinseAidLevel' in s).toBe(false)
   })
@@ -313,7 +320,11 @@ describe("dishwasherOptionsFromDescription — the descriptor is the appliance's
       step: 60,
     })
     const zone = eco?.options.find((o) => o.key === 'Dishcare.Dishwasher.Option.IntensivZone')
-    expect(zone).toMatchObject({ access: 'read', available: false, defaultValue: true })
+    expect(zone).toMatchObject({
+      access: 'read',
+      available: false,
+      defaultValue: true,
+    })
   })
 
   it('reports the commands the description declares, not commands it merely could have', () => {

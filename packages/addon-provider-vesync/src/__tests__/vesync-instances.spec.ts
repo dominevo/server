@@ -1,22 +1,11 @@
 /**
- * VeSync accounts are `connections` records (planning#416, D1007): legacy rows move into
- * the record with the password, and the runtime reads the record.
+ * VeSync accounts are `connections` records (planning#416, D1007): the runtime reads the record,
+ * password included, and the password never sits in the stored data.
  */
-import {
-  defineAddonMigrations,
-  integrationRowsPortsOver,
-  makeInMemoryRecords,
-} from '@dominevo/types'
+import { DeviceType, makeInMemoryRecords } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { DeviceType } from '@dominevo/types'
 import { buildVeSyncCandidates } from '../vesync-discovery.js'
-import {
-  buildVeSyncInstances,
-  vesyncConnectionOf,
-  vesyncConnectionsEntryKind,
-  vesyncRecordKinds,
-} from '../vesync-instances.js'
-import { VESYNC_ROWS_TO_RECORD_MIGRATION } from '../migrations/index.js'
+import { buildVeSyncInstances, vesyncConnectionOf, vesyncRecordKinds } from '../vesync-instances.js'
 
 const ADDON = 'provider-vesync'
 const SECRET = 'vesync-password-the-spec-must-see-again'
@@ -24,42 +13,26 @@ const SECRET = 'vesync-password-the-spec-must-see-again'
 async function world() {
   const mem = makeInMemoryRecords(ADDON)
   await mem.records.declare(vesyncRecordKinds)
-  const rows = new Map<string, Record<string, unknown>>([
-    [
-      'int_0001',
-      { email: 'me@example.com', password: SECRET, region: 'EU', pollIntervalMs: 15_000 },
-    ],
-  ])
-  const cleared: string[] = []
-  const api = {
-    list: async () => [{ id: 'int_0001', addonId: ADDON, name: 'Home' }],
-    readLegacyIntegrationRows: async ({ integrationId: id }: { integrationId: string }) => ({
-      ...rows.get(id),
-    }),
-    clearLegacyIntegrationRows: async ({ integrationId: id }: { integrationId: string }) => {
-      cleared.push(id)
-      rows.set(id, {})
+  await mem.records.kind(vesyncRecordKinds.connections).put(
+    {
+      id: 'int_0001',
+      data: {
+        name: 'Home',
+        email: 'me@example.com',
+        password: SECRET,
+        region: 'EU',
+        pollIntervalMs: 15_000,
+      },
     },
-  }
-  const [migration] = defineAddonMigrations(
-    [VESYNC_ROWS_TO_RECORD_MIGRATION],
-    integrationRowsPortsOver({
-      api,
-      records: mem.records,
-      kind: vesyncConnectionsEntryKind,
-      warn: () => undefined,
-    }),
+    { ifRev: 0 },
   )
-  if (migration === undefined) throw new Error('no migration')
   const instances = buildVeSyncInstances(mem.records, { onChanged: async () => undefined })
-  return { mem, rows, cleared, migration, instances }
+  return { mem, instances }
 }
 
 describe('vesync integration instances', () => {
-  it('moves the email and the password into the record and clears the rows', async () => {
+  it('the runtime reads the account from the record, password included', async () => {
     const w = await world()
-    const result = await w.migration.execute()
-    expect(result).toMatchObject({ kind: 'procedure', result: { outcome: 'done' } })
     const read = await vesyncConnectionOf(w.instances, 'int_0001')
     expect(read?.passwordLocked).toBe(false)
     expect(read?.connection).toMatchObject({
@@ -71,9 +44,6 @@ describe('vesync integration instances', () => {
     expect(JSON.stringify(w.mem.tables.get('connections')?.get('int_0001')?.data)).not.toContain(
       SECRET,
     )
-    expect(w.cleared).toEqual(['int_0001'])
-    expect(w.rows.get('int_0001')).toEqual({})
-    expect(await w.migration.execute()).toMatchObject({ result: { outcome: 'already-done' } })
   })
 
   it('reads no account from a record without an email', async () => {

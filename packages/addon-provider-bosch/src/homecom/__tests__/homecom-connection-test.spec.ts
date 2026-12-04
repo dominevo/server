@@ -88,7 +88,10 @@ describe('HomeCom connection-test', () => {
         refreshTokens: async () => ({ token: 't', refresh: 'r' }),
         listGateways: async () => [],
         fetchSystem: async () => emptySnapshot,
-        probeGateway: async () => ({ resource: '/gateway/DateTime', value: '2024-01-01T00:00:00' }),
+        probeGateway: async () => ({
+          resource: '/gateway/DateTime',
+          value: '2024-01-01T00:00:00',
+        }),
         setCircuitSetpoint: async () => undefined,
         setCircuitMode: async () => undefined,
         setDhwTarget: async () => undefined,
@@ -121,7 +124,10 @@ describe('HomeCom connection-test', () => {
           throw new Error('The gateway list failed (HTTP 404).')
         },
         fetchSystem: async () => emptySnapshot,
-        probeGateway: async () => ({ resource: '/gateway/DateTime', value: '2024-01-01T00:00:00' }),
+        probeGateway: async () => ({
+          resource: '/gateway/DateTime',
+          value: '2024-01-01T00:00:00',
+        }),
         setCircuitSetpoint: async () => undefined,
         setCircuitMode: async () => undefined,
         setDhwTarget: async () => undefined,

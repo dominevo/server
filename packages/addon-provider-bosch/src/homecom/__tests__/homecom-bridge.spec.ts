@@ -87,7 +87,11 @@ describe('HomeCom bridge - the answer contract', () => {
       scriptPath: recordingWorker({ ok: true, reading: full }).file,
     })
     expect(await bridge.read(TARGET)).toMatchObject({
-      heatSource: { workingTimeS: 7200, heatDemand: 'ch', compressorRunning: true },
+      heatSource: {
+        workingTimeS: 7200,
+        heatDemand: 'ch',
+        compressorRunning: true,
+      },
       solarCircuits: [{ id: 'sc1', yieldKwh: 12 }],
     })
 
@@ -96,12 +100,19 @@ describe('HomeCom bridge - the answer contract', () => {
     expect([solarCircuits, zones, workingTimeS, heatDemand, compressorRunning]).toBeDefined()
     const oldBridge = createHomeComBridge({
       pythonPath: process.execPath,
-      scriptPath: recordingWorker({ ok: true, reading: { ...older, heatSource } }).file,
+      scriptPath: recordingWorker({
+        ok: true,
+        reading: { ...older, heatSource },
+      }).file,
     })
     expect(await oldBridge.read(TARGET)).toMatchObject({
       solarCircuits: [],
       zones: [],
-      heatSource: { workingTimeS: null, heatDemand: null, compressorRunning: null },
+      heatSource: {
+        workingTimeS: null,
+        heatDemand: null,
+        compressorRunning: null,
+      },
     })
   })
 

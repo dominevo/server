@@ -5,21 +5,13 @@
  * the instances page edits is the stored shape and the addon reads nothing else.
  */
 import {
-  type AddonMigration,
   defineEntryKind,
   entryBody,
-  type IntegrationRowsApi,
-  type RowsRecordsDoor,
-  type SecretsAccess,
-  type IntegrationRowsPorts,
   type IntegrationTestConnectionResult,
   type IConnectionProbe,
-  integrationRowsPortsOverApi,
-  moveIntegrationRowsToRecords,
   REDACTED_SECRET,
   RecordIntegrationInstances,
   type RecordsAccess,
-  type RowsMigrationLog,
 } from '@dominevo/types'
 import { z } from 'zod'
 import {
@@ -44,92 +36,6 @@ export type RademacherConnectionBody = z.infer<typeof rademacherConnectionsEntry
 export const rademacherRecordKinds = {
   connections: rademacherConnectionsEntryKind,
 } as const
-
-/** The legacy row keys the record carries over; any other key is dropped and named. */
-const LEGACY_KEYS: readonly string[] = ['host', 'password', 'basePath', 'pollIntervalMs']
-
-function text(value: unknown): string | undefined {
-  return typeof value === 'string' && value.length > 0 ? value : undefined
-}
-
-function whole(value: unknown): number | undefined {
-  if (typeof value === 'number' && Number.isFinite(value)) return value
-  const parsed = typeof value === 'string' && value.trim() !== '' ? Number(value) : Number.NaN
-  return Number.isFinite(parsed) ? parsed : undefined
-}
-
-/** The record body of one integration, from its legacy rows (secrets resolved). */
-export function rademacherBodyFromRows(
-  values: Readonly<Record<string, unknown>>,
-  log: RowsMigrationLog,
-  integration: { readonly id: string; readonly name: string },
-): RademacherConnectionBody {
-  const dropped = Object.keys(values).filter((key) => !LEGACY_KEYS.includes(key))
-  if (dropped.length > 0) {
-    log.warn(
-      `integration '${integration.id}': legacy settings nothing reads any more are dropped: ${dropped.join(', ')}`,
-    )
-  }
-  const host = text(values['host'])
-  const password = text(values['password'])
-  const basePath = text(values['basePath'])
-  const pollIntervalMs = whole(values['pollIntervalMs'])
-  return {
-    name: integration.name,
-    ...(host !== undefined ? { host } : {}),
-    ...(password !== undefined ? { password } : {}),
-    ...(basePath !== undefined ? { basePath } : {}),
-    ...(pollIntervalMs !== undefined ? { pollIntervalMs } : {}),
-  }
-}
-
-export const RADEMACHER_ROWS_TO_RECORD_ID =
-  'provider-rademacher/2026-11-05-integration-rows-to-record'
-
-/** The whole `provider-rademacher` catalogue (D987): offered to the engine at `onInitialize`. */
-export const RADEMACHER_MIGRATIONS: readonly AddonMigration<IntegrationRowsPorts>[] = [
-  {
-    meta: {
-      id: RADEMACHER_ROWS_TO_RECORD_ID,
-      owner: 'provider-rademacher',
-      level: 'addon-state',
-      seq: 1,
-      dependsOn: [],
-      store: 'settings',
-      scope: 'cluster',
-      onFailure: 'block-owner',
-      bodyKind: 'procedure',
-      description:
-        'Move every Rademacher hub connection into a typed instance record keyed by its registry id, then clear the legacy integration settings rows and their keychain values',
-      fixtureMark: 'a legacy setting key the migration does not know',
-    },
-    procedure: (ports) =>
-      moveIntegrationRowsToRecords(ports, {
-        addonId: 'provider-rademacher',
-        secretPaths: rademacherConnectionsEntryKind.declaration.secretPaths,
-        bodyFrom: rademacherBodyFromRows,
-      }),
-  },
-]
-
-/** The hub side and the records side of the move, over `ctx.api` and `ctx.records`. */
-export function rademacherRowsPorts(deps: {
-  readonly api: IntegrationRowsApi
-  readonly records: RowsRecordsDoor
-  readonly warn: (message: string) => void
-  readonly secrets?: Pick<SecretsAccess, 'resolve' | 'delete'> | null
-}): IntegrationRowsPorts {
-  return integrationRowsPortsOverApi({
-    api: deps.api,
-    ...(deps.secrets !== undefined ? { secrets: deps.secrets } : {}),
-    records: deps.records.kind({
-      name: rademacherConnectionsEntryKind.name,
-      declaration: rademacherConnectionsEntryKind.declaration,
-      schema: z.record(z.string(), z.unknown()),
-    }),
-    log: { warn: deps.warn },
-  })
-}
 
 export interface RademacherInstancesDeps {
   /** Bring the runtime in line with the records after a change. */

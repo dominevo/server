@@ -13,7 +13,6 @@ import {
   type IDevice,
   type IDeviceAdoptionProvider,
   type SystemEvent,
-  rowsDepsOver,
 } from '@dominevo/types'
 import { cascadeRemoveDevicesForIntegration } from '../shared/account-integration-cascade.js'
 import { setIntegrationDevicesOnline } from '../shared/account-integration-offline.js'
@@ -42,11 +41,9 @@ import { resolveHomeComWorker } from './homecom-python-paths.js'
 import { buildHomeComConnectionTestProvider } from './homecom-connection-test.js'
 import {
   buildHomeComInstances,
-  HOMECOM_MIGRATIONS,
   type HomeComInstances,
   homeComConnectionOf,
   homeComRecordKinds,
-  homeComRowsPorts,
   homeComStoredOf,
   homeComConnectionsEntryKind,
 } from './homecom-instances.js'
@@ -86,9 +83,6 @@ export class BoschHomeComProviderAddon extends BaseDeviceProvider {
       kind: homeComConnectionsEntryKind,
       initialBody: (name) => ({ name }),
     })
-    await this.runMigrations(HOMECOM_MIGRATIONS, (api) =>
-      homeComRowsPorts({ ...rowsDepsOver(api) }),
-    )
     const built = buildHomeComInstances(records, {
       onChanged: () => this.reconcileIntegrations(),
       tester: this.buildConnectionTestProvider(),

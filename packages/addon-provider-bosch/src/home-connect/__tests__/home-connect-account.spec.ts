@@ -11,10 +11,8 @@ import { signOutHomeConnectInstance } from '../home-connect-account.js'
 import { HomeConnectClientRegistry, type ManagerLike } from '../home-connect-client-registry.js'
 import {
   buildHomeConnectInstances,
-  HOME_CONNECT_MIGRATIONS,
   homeConnectConnectionOf,
   homeConnectRecordKinds,
-  homeConnectRowsPorts,
   homeConnectStoredOf,
 } from '../home-connect-instances.js'
 import { reconcileHomeConnectIntegrations } from '../home-connect-reconcile.js'
@@ -22,17 +20,22 @@ import { reconcileHomeConnectIntegrations } from '../home-connect-reconcile.js'
 const TOKEN = 'access-CANARY-1'
 const REFRESH = 'refresh-CANARY-1'
 const PSK = 'psk-CANARY-AAAA'
-const INTEGRATION = { id: 'int_0050', addonId: 'bosch-home-connect', name: 'Home account' }
-const APPLIANCE = {
+const INTEGRATION = {
+  id: 'int_0050',
+  addonId: 'bosch-home-connect',
+  name: 'Home account',
+}
+const APPLIANCE_ROW = {
   haId: 'HAI-1',
   name: 'Kitchen',
   type: 'Dishwasher',
   host: 'BOSCH-Dishwasher-HAI-1',
-  mode: 'TLS',
-  psk: PSK,
+  mode: 'TLS' as const,
 }
 
-const tester = { testSettings: async () => ({ outcome: 'validated' as const }) }
+const tester = {
+  testSettings: async () => ({ outcome: 'validated' as const }),
+}
 
 function logger(): IScopedLogger {
   const l: IScopedLogger = {
@@ -90,17 +93,24 @@ async function setup() {
   const w = await boschWorld({
     addonId: 'bosch-home-connect',
     declare: (records) => records.declare(homeConnectRecordKinds),
-    migrations: HOME_CONNECT_MIGRATIONS,
-    ports: homeConnectRowsPorts,
-    integration: INTEGRATION,
-    rows: {
-      token: TOKEN,
-      refresh: REFRESH,
-      accountLabel: 'me@example.com',
-      appliances: [APPLIANCE],
-    },
+    seed: (records) =>
+      records.kind(homeConnectRecordKinds.connections).put(
+        {
+          id: INTEGRATION.id,
+          data: {
+            name: INTEGRATION.name,
+            token: TOKEN,
+            refresh: REFRESH,
+            accountLabel: 'me@example.com',
+            appliances: [APPLIANCE_ROW],
+            applianceSecrets: JSON.stringify({
+              [APPLIANCE_ROW.haId]: { psk: PSK },
+            }),
+          },
+        },
+        { ifRev: 0 },
+      ),
   })
-  await w.run()
   const disconnected: string[] = []
   const signedOut: string[] = []
   const vanished: string[] = []
@@ -120,7 +130,10 @@ async function setup() {
       onVanished: async (id) => void vanished.push(id),
       logger: logger(),
     })
-  const built = buildHomeConnectInstances(w.mem.records, { onChanged: reconcile, tester })
+  const built = buildHomeConnectInstances(w.mem.records, {
+    onChanged: reconcile,
+    tester,
+  })
   await reconcile()
   return {
     w,
@@ -151,7 +164,7 @@ describe('Home Connect sign out on an existing instance', () => {
     expect(stored?.settings['accountLabel']).toBe('')
     // The paired appliance list stays for the next sign in.
     expect(stored?.settings['appliances']).toEqual([
-      expect.objectContaining({ haId: APPLIANCE.haId }),
+      expect.objectContaining({ haId: APPLIANCE_ROW.haId }),
     ])
     // No secret is left anywhere in the store: not in clear, not in the keychain table.
     expect(JSON.stringify([...s.w.mem.tables.values()].map((t) => [...t.values()]))).not.toMatch(

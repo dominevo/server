@@ -10,14 +10,11 @@ import {
   type DiscoveryCandidate,
   type DiscoveryHit,
   type DiscoveryMode,
-  defaultIntegrationApiOver,
-  defineAddonMigrations,
   errMsg,
   EventCategory,
   type IDevice,
   type IDeviceAdoptionProvider,
   integrationInstancesCapability,
-  integrationRowsPortsOverApi,
   type AddonInitResult,
   type RecordIntegrationInstances,
   type SavedDevice,
@@ -25,7 +22,6 @@ import {
   type DeviceSummary,
   userError,
 } from '@dominevo/types'
-import { z } from 'zod'
 import { ECOWITT_SYSTEM, gatewayKeyOf } from './config.js'
 import { EcowittContainerDevice } from './devices/ecowitt-container-device.js'
 import {
@@ -67,13 +63,6 @@ import {
   ecowittRecordKinds,
   settingsReadOf,
 } from './ecowitt-instances.js'
-import {
-  ECOWITT_RETIRED_MIGRATION_IDS,
-  ECOWITT_RETYPE_OUTDOOR_STATION_ID,
-  ECOWITT_RETYPE_OUTDOOR_STATION_MIGRATION,
-  ECOWITT_ROWS_TO_RECORD_ID,
-  ECOWITT_ROWS_TO_RECORD_MIGRATION,
-} from './migrations/index.js'
 
 /**
  * Ecowitt weather-station provider, `mode: account` and broker-less. An integration is one
@@ -112,15 +101,9 @@ export class EcowittProviderAddon extends BaseDeviceProvider {
       makeProbe: liveEcowittProbe,
     })
     this.instances = instances
-    // The rows move BEFORE the instances provider registers (below): while it is registered the
-    // hub answers from the record, not from the rows.
     this.declareRegistrySwitch({
       kind: ecowittConnectionsEntryKind,
       initialBody: (name) => ({ name }),
-    })
-    this.declareRetiredMigrations(ECOWITT_RETIRED_MIGRATION_IDS)
-    await this.runMigrations(this.migrationCatalogue(), {
-      only: [ECOWITT_ROWS_TO_RECORD_ID, ECOWITT_RETYPE_OUTDOOR_STATION_ID],
     })
     this.clients = new EcowittClientRegistry(this.ctx.logger, {
       onOnline: (_integrationId, gatewayKey, online) =>
@@ -149,51 +132,6 @@ export class EcowittProviderAddon extends BaseDeviceProvider {
         { capability: integrationInstancesCapability, provider: instances.toProvider() },
       ],
     }
-  }
-
-  /** The rows-to-record catalogue. `only` names the phase that runs at initialise. */
-  private migrationCatalogue() {
-    const records = this.ctx.records
-    if (records === undefined) {
-      throw new Error('provider-ecowitt: ctx.records is required (hub-only addon)')
-    }
-    const rowsPorts = integrationRowsPortsOverApi({
-      api: defaultIntegrationApiOver(this.ctx.api),
-      secrets: this.ctx.secrets ?? null,
-      records: records.kind({
-        name: ecowittConnectionsEntryKind.name,
-        declaration: ecowittConnectionsEntryKind.declaration,
-        schema: z.record(z.string(), z.unknown()),
-      }),
-      log: { warn: (message) => this.ctx.logger.warn(message) },
-    })
-    return [
-      ...defineAddonMigrations([ECOWITT_ROWS_TO_RECORD_MIGRATION], rowsPorts),
-      ...defineAddonMigrations([ECOWITT_RETYPE_OUTDOOR_STATION_MIGRATION], {
-        listDevices: async () => {
-          const rows = await this.ctx.api.deviceManager.listAll.query({
-            addonId: this.addonId,
-            projection: 'full',
-          })
-          return rows.map((row) => ({
-            id: row.id,
-            stableId: row.stableId,
-            type: row.type,
-            parentDeviceId: row.parentDeviceId,
-            config: row.config,
-          }))
-        },
-        setType: async (deviceId, type) => {
-          if (type !== DeviceType.WeatherStation) {
-            throw new Error(`ecowitt retype: refused type ${type}`)
-          }
-          await this.ctx.api.deviceManager.setType.mutate({
-            deviceId,
-            type: DeviceType.WeatherStation,
-          })
-        },
-      }),
-    ]
   }
 
   protected override async onShutdown(): Promise<void> {

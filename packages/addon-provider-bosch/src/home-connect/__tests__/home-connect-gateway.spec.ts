@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { HomeConnectConnectionResolver } from '../home-connect-gateway.js'
 import { makeFakeClient } from './fake-client.js'
 
-const DW = { haId: 'HAI-1', name: 'DW', type: 'Dishwasher', availablePrograms: [] }
+const DW = {
+  haId: 'HAI-1',
+  name: 'DW',
+  type: 'Dishwasher',
+  availablePrograms: [],
+}
 
 describe('HomeConnectConnectionResolver.watch', () => {
   it('a watcher registered before the client exists is told when it appears', () => {
@@ -66,7 +71,9 @@ describe('HomeConnectConnectionResolver.watch', () => {
     const client = makeFakeClient({
       appliances: [DW],
       description: {
-        entities: { '1': { uid: 1, name: 'BSH.Common.Option.HalfLoad', kind: 'option' } },
+        entities: {
+          '1': { uid: 1, name: 'BSH.Common.Option.HalfLoad', kind: 'option' },
+        },
       },
     })
     resolver.set('int', { appliances: [DW], client })

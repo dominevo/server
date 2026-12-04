@@ -28,9 +28,18 @@ function stubContext(): DeviceContext {
       addonId: 'bosch-homecom',
       metadata: {},
     },
-    persistedConfig: { nativeId: 'hc:1', brokerId: 'int-1', circuitId: 'hc1', system: 'homecom' },
+    persistedConfig: {
+      nativeId: 'hc:1',
+      brokerId: 'int-1',
+      circuitId: 'hc1',
+      system: 'homecom',
+    },
     initialRuntimeState: {},
-    eventBus: { emit: vi.fn(), subscribe: vi.fn(() => () => {}), getRecent: vi.fn(() => []) },
+    eventBus: {
+      emit: vi.fn(),
+      subscribe: vi.fn(() => () => {}),
+      getRecent: vi.fn(() => []),
+    },
     persistConfig: vi.fn(async () => {}),
     bindRuntimeState: (rs: IDeviceRuntimeState) => {
       runtime = rs

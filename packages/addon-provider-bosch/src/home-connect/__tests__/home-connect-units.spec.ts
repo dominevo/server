@@ -4,7 +4,12 @@ import { energyToKwh, isEnergyUnit, resolveUnit, secondsFrom } from '../home-con
 describe('resolveUnit', () => {
   it('prefers the unit the description declares', () => {
     expect(resolveUnit({ name: 'BSH.Common.Option.EnergyConsumption', unit: 'Wh' })).toBe('Wh')
-    expect(resolveUnit({ name: 'BSH.Common.Option.RemainingProgramTime', unit: 'min' })).toBe('min')
+    expect(
+      resolveUnit({
+        name: 'BSH.Common.Option.RemainingProgramTime',
+        unit: 'min',
+      }),
+    ).toBe('min')
   })
 
   it('knows the durations and percentages the interface itself defines', () => {

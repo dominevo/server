@@ -1,23 +1,12 @@
 /**
- * Enpal integrations are `connections` records (planning#416, D1007): the rows move into the
- * record with their API key, the addon's runtime reads the record, and nothing reads the legacy
- * rows afterwards.
+ * Enpal integrations are `connections` records (planning#416, D1007): the addon's runtime reads
+ * the record, API key included.
  */
-import {
-  defineAddonMigrations,
-  integrationRowsMigration,
-  integrationRowsPortsOver,
-  makeInMemoryRecords,
-} from '@dominevo/types'
+import { makeInMemoryRecords } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { EnpalError } from '../enpal-client.js'
 import { createSnapshot } from '../enpal-snapshot.js'
-import {
-  buildEnpalInstances,
-  enpalConnectionOf,
-  enpalConnectionsEntryKind,
-  enpalRecordKinds,
-} from '../enpal-instances.js'
+import { buildEnpalInstances, enpalConnectionOf, enpalRecordKinds } from '../enpal-instances.js'
 
 const ADDON = 'provider-enpal'
 const MARK_HOST = '192.0.2.77'
@@ -26,10 +15,11 @@ const SECRET = 'enpal-token-the-spec-must-see-again'
 async function world() {
   const mem = makeInMemoryRecords(ADDON)
   await mem.records.declare(enpalRecordKinds)
-  const rows = new Map<string, Record<string, unknown>>([
-    [
-      'int_0001',
-      {
+  await mem.records.kind(enpalRecordKinds.connections).put(
+    {
+      id: 'int_0001',
+      data: {
+        name: 'Box',
         host: MARK_HOST,
         source: 'influx',
         influxPort: 8087,
@@ -40,47 +30,19 @@ async function world() {
         pollIntervalMs: 20_000,
         invertBatteryPower: true,
       },
-    ],
-  ])
-  const cleared: string[] = []
-  const api = {
-    list: async () => [{ id: 'int_0001', addonId: ADDON, name: 'Box' }],
-    readLegacyIntegrationRows: async ({ integrationId: id }: { integrationId: string }) => ({
-      ...rows.get(id),
-    }),
-    clearLegacyIntegrationRows: async ({ integrationId: id }: { integrationId: string }) => {
-      cleared.push(id)
-      rows.set(id, {})
     },
-  }
-  const [migration] = defineAddonMigrations(
-    [
-      integrationRowsMigration({
-        addonId: ADDON,
-        date: '2026-11-05',
-        kind: enpalConnectionsEntryKind,
-        fixtureMark: 'host',
-      }),
-    ],
-    integrationRowsPortsOver({
-      api,
-      records: mem.records,
-      kind: enpalConnectionsEntryKind,
-      warn: () => undefined,
-    }),
+    { ifRev: 0 },
   )
-  if (migration === undefined) throw new Error('no migration')
-  const instances = buildEnpalInstances(mem.records, { onChanged: async () => undefined })
-  return { mem, rows, cleared, migration, instances }
+  const instances = buildEnpalInstances(mem.records, {
+    onChanged: async () => undefined,
+  })
+  return { mem, instances }
 }
 
 describe('enpal integration instances', () => {
-  it('moves the marked field and the API key into the record and clears the rows', async () => {
+  it('reads the marked field and the API key from the record', async () => {
     const w = await world()
 
-    const result = await w.migration.execute()
-
-    expect(result).toMatchObject({ kind: 'procedure', result: { outcome: 'done' } })
     const read = await enpalConnectionOf(w.instances, 'int_0001')
     expect(read?.tokenLocked).toBe(false)
     expect(read?.connection).toMatchObject({
@@ -97,9 +59,6 @@ describe('enpal integration instances', () => {
     expect(JSON.stringify(w.mem.tables.get('connections')?.get('int_0001')?.data)).not.toContain(
       SECRET,
     )
-    expect(w.cleared).toEqual(['int_0001'])
-    expect(w.rows.get('int_0001')).toEqual({})
-    expect(await w.migration.execute()).toMatchObject({ result: { outcome: 'already-done' } })
   })
 
   it('tests a connection from the host alone; the token stays optional', async () => {
@@ -116,11 +75,17 @@ describe('enpal integration instances', () => {
     })
     expect((await instances.describe()).canTest).toBe(true)
 
-    const missing = await instances.testInstance({ id: null, values: { token: 'secret' } })
+    const missing = await instances.testInstance({
+      id: null,
+      values: { token: 'secret' },
+    })
     expect(missing).toMatchObject({ success: false, status: 'rejected' })
     expect(probed).toEqual([])
 
-    const ok = await instances.testInstance({ id: null, values: { host: '192.0.2.10' } })
+    const ok = await instances.testInstance({
+      id: null,
+      values: { host: '192.0.2.10' },
+    })
     expect(ok).toMatchObject({ success: true, status: 'validated' })
     expect(probed).toEqual(['192.0.2.10'])
 

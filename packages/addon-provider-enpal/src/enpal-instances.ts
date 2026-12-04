@@ -42,7 +42,9 @@ export const enpalConnectionsEntryKind = defineEntryKind('connections', {
 export type EnpalConnectionBody = z.infer<typeof enpalConnectionsEntryKind.schema>
 
 /** Every kind this addon declares, keyed by its name. */
-export const enpalRecordKinds = { connections: enpalConnectionsEntryKind } as const
+export const enpalRecordKinds = {
+  connections: enpalConnectionsEntryKind,
+} as const
 
 export interface EnpalInstancesDeps {
   readonly onChanged: () => Promise<void>
@@ -73,7 +75,11 @@ function testFailure(error: unknown): IntegrationTestConnectionResult {
       error: error.message,
     }
   }
-  return { success: false, status: 'inconclusive', error: 'The Enpal box did not answer' }
+  return {
+    success: false,
+    status: 'inconclusive',
+    error: 'The Enpal box did not answer',
+  }
 }
 
 function liveProbe(
@@ -118,7 +124,11 @@ export function buildEnpalInstances(
     test: async ({ values }): Promise<IntegrationTestConnectionResult> => {
       const connection = connectionForTest(values)
       if (connection === null) {
-        return { success: false, status: 'rejected', error: 'Host is required' }
+        return {
+          success: false,
+          status: 'rejected',
+          error: 'Host is required',
+        }
       }
       try {
         await probe(connection)

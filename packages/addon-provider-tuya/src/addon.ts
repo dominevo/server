@@ -13,11 +13,8 @@ import {
   type IDevice,
   type IDeviceAdoptionProvider,
   integrationInstancesCapability,
-  integrationRowsMigration,
-  integrationRowsPortsOver,
   type RecordIntegrationInstances,
   type SystemEvent,
-  rowsDepsOver,
 } from '@dominevo/types'
 import { toTuyaCloudOptions } from './config.js'
 import { TuyaKettleContainerDevice } from './devices/tuya-kettle-container-device.js'
@@ -34,9 +31,6 @@ import {
   type TuyaConnectionBody,
   tuyaRecordKinds,
 } from './tuya-instances.js'
-
-/** The date of the integration-rows-to-record migration (D1007). */
-const TUYA_MIGRATIONS_DATE = '2026-11-05'
 
 /**
  * Tuya / Smart Life device-provider addon — `mode: account` (multi-account,
@@ -82,17 +76,6 @@ export class TuyaProviderAddon extends BaseDeviceProvider {
       kind: tuyaConnectionsEntryKind,
       initialBody: (name) => ({ name }),
     })
-    await this.runMigrations(
-      [
-        integrationRowsMigration({
-          addonId: this.addonId,
-          date: TUYA_MIGRATIONS_DATE,
-          kind: tuyaConnectionsEntryKind,
-          fixtureMark: 'accessId',
-        }),
-      ],
-      (api) => integrationRowsPortsOver({ ...rowsDepsOver(api), kind: tuyaConnectionsEntryKind }),
-    )
     this.instances = buildTuyaInstances(records, {
       onChanged: () => this.reconcileIntegrations(),
       tester: this.buildConnectionTestProvider(),
@@ -100,10 +83,14 @@ export class TuyaProviderAddon extends BaseDeviceProvider {
 
     this.clients = new TuyaClientRegistry(this.ctx.logger, tuyaConnections)
     this.clients.setOnConnected((integrationId) => {
-      this.ctx.logger.info('Tuya: integration connected', { meta: { integrationId } })
+      this.ctx.logger.info('Tuya: integration connected', {
+        meta: { integrationId },
+      })
     })
     this.clients.setOnDisconnected((integrationId) => {
-      this.ctx.logger.debug('Tuya: integration disconnected', { meta: { integrationId } })
+      this.ctx.logger.debug('Tuya: integration disconnected', {
+        meta: { integrationId },
+      })
     })
 
     await this.reconcileIntegrations()
@@ -116,7 +103,10 @@ export class TuyaProviderAddon extends BaseDeviceProvider {
     return {
       providers: [
         ...regs,
-        { capability: deviceAdoptionCapability, provider: this.buildAdoptionProvider() },
+        {
+          capability: deviceAdoptionCapability,
+          provider: this.buildAdoptionProvider(),
+        },
         {
           capability: integrationInstancesCapability,
           provider: this.requireInstances().toProvider(),
@@ -141,7 +131,9 @@ export class TuyaProviderAddon extends BaseDeviceProvider {
     try {
       await this.clients?.shutdown()
     } catch (err) {
-      this.ctx.logger.warn('Tuya: provider shutdown error', { meta: { error: errMsg(err) } })
+      this.ctx.logger.warn('Tuya: provider shutdown error', {
+        meta: { error: errMsg(err) },
+      })
     }
     this.clients = null
     tuyaConnections.clear()
@@ -193,7 +185,9 @@ export class TuyaProviderAddon extends BaseDeviceProvider {
       }
       await reg.retain(surviving)
     } catch (err) {
-      this.ctx.logger.warn('Tuya integration reconcile failed', { meta: { error: errMsg(err) } })
+      this.ctx.logger.warn('Tuya integration reconcile failed', {
+        meta: { error: errMsg(err) },
+      })
     }
   }
 
@@ -244,7 +238,10 @@ export class TuyaProviderAddon extends BaseDeviceProvider {
           integrationId,
         })
         const children = await devices.getChildren(device.id)
-        return { deviceId: device.id, accessoryDeviceIds: children.map((c) => c.id) }
+        return {
+          deviceId: device.id,
+          accessoryDeviceIds: children.map((c) => c.id),
+        }
       },
       removeDevice: async (id) => {
         await this.ctx.kernel.devices?.remove(id)

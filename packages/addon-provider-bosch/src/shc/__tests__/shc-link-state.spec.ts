@@ -19,7 +19,9 @@ function controller(initial: Mode = 'ok') {
   const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
     if (url.endsWith('/devices') || url.endsWith('/rooms')) return Response.json([])
     if (state.mode === 'fail') {
-      throw Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' })
+      throw Object.assign(new Error('connect ECONNREFUSED'), {
+        code: 'ECONNREFUSED',
+      })
     }
     const body = JSON.parse(String(init?.body)) as { method?: string }
     if (body.method === 'RE/subscribe') return Response.json({ result: 'sub-1', jsonrpc: '2.0' })
@@ -110,7 +112,11 @@ describe('ShcIntegrationManager link state', () => {
       onDisconnected,
       surfaceSink: { set: vi.fn() },
       makeClient: (config, deps) =>
-        new ShcClient(config, { ...deps, fetchImpl: ctl.fetchImpl, retryDelayMs: 1 }),
+        new ShcClient(config, {
+          ...deps,
+          fetchImpl: ctl.fetchImpl,
+          retryDelayMs: 1,
+        }),
     })
     await manager.start()
     expect(manager.getInfo().status).toBe('connected')
@@ -122,7 +128,9 @@ describe('ShcIntegrationManager link state', () => {
     await new Promise<void>((resolve) => setTimeout(resolve, 30))
     expect(onDisconnected).toHaveBeenCalledTimes(1)
     expect(warn).toHaveBeenCalledTimes(1)
-    expect(warn.mock.calls[0]?.[1]).toMatchObject({ tags: { integrationId: 'int_1' } })
+    expect(warn.mock.calls[0]?.[1]).toMatchObject({
+      tags: { integrationId: 'int_1' },
+    })
 
     ctl.state.mode = 'ok'
     await vi.waitFor(() => expect(manager.getInfo().status).toBe('connected'))
@@ -145,7 +153,11 @@ describe('ShcIntegrationManager link state', () => {
       onDisconnected: (id) => setIntegrationDevicesOnline(all, id, false),
       surfaceSink: { set: vi.fn() },
       makeClient: (config, deps) =>
-        new ShcClient(config, { ...deps, fetchImpl: ctl.fetchImpl, retryDelayMs: 1 }),
+        new ShcClient(config, {
+          ...deps,
+          fetchImpl: ctl.fetchImpl,
+          retryDelayMs: 1,
+        }),
     })
     await manager.start()
     ctl.state.mode = 'fail'

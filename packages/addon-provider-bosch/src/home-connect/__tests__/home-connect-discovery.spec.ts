@@ -32,13 +32,21 @@ describe('buildHomeConnectCandidates', () => {
   it('marks an adopted appliance and skips appliance types it cannot serve', () => {
     const cands = buildHomeConnectCandidates({
       appliances: [
-        { haId: 'ha-1', name: 'Kitchen', type: 'Dishwasher', availablePrograms: [] },
+        {
+          haId: 'ha-1',
+          name: 'Kitchen',
+          type: 'Dishwasher',
+          availablePrograms: [],
+        },
         { haId: 'ha-2', name: 'Oven', type: 'Oven', availablePrograms: [] },
       ],
       adopted: new Map([['ha-1', 77]]),
     })
     expect(cands.map((c) => c.childNativeId)).toEqual(['ha-1'])
-    expect(cands[0]).toMatchObject({ alreadyAdopted: true, adoptedDeviceId: 77 })
+    expect(cands[0]).toMatchObject({
+      alreadyAdopted: true,
+      adoptedDeviceId: 77,
+    })
   })
 })
 

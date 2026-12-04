@@ -17,17 +17,14 @@ import {
   type SystemEvent,
   userError,
   collectOwnerIntegrationIds,
-  rowsDepsOver,
 } from '@dominevo/types'
 import { DreameReconciler, type IntegrationLifecycleKind } from './dreame-reconciler.js'
 import { toNodreameOptions } from './config.js'
 import {
   buildDreameInstances,
-  DREAME_MIGRATIONS,
   dreameConnectionOf,
   type DreameConnectionBody,
   dreameRecordKinds,
-  dreameRowsPorts,
   dreameConnectionsEntryKind,
 } from './dreame-instances.js'
 import { DreameContainerDevice } from './devices/dreame-container-device.js'
@@ -90,7 +87,6 @@ export class DreameProviderAddon extends BaseDeviceProvider {
       kind: dreameConnectionsEntryKind,
       initialBody: (name) => ({ name }),
     })
-    await this.runMigrations(DREAME_MIGRATIONS, (api) => dreameRowsPorts({ ...rowsDepsOver(api) }))
     const instances = buildDreameInstances(records, {
       onChanged: () => this.reconcileIntegrations(),
       tester: this.buildConnectionTestProvider(),

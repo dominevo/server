@@ -5,20 +5,11 @@
  * broker's host or credentials, which stay with the broker.
  */
 import {
-  type AddonMigration,
   type ConfigUISchema,
   declareLinkKind,
-  type IntegrationRowsApi,
-  type RowsRecordsDoor,
-  type SecretsAccess,
-  type IntegrationRowsPorts,
-  integrationRowsPortsOverApi,
   linkFieldDescriptor,
-  type MigrationProcedureResult,
-  moveIntegrationRowsToRecords,
   RecordIntegrationInstances,
   type RecordsAccess,
-  type RowsMigrationLog,
 } from '@dominevo/types'
 import { z } from 'zod'
 
@@ -34,7 +25,9 @@ export const mqttHaConnectionsEntryKind = declareLinkKind({
 export type MqttHaConnectionBody = z.infer<typeof mqttHaConnectionsEntryKind.schema>
 
 /** Every kind this addon declares, keyed by its name. */
-export const mqttHaRecordKinds = { connections: mqttHaConnectionsEntryKind } as const
+export const mqttHaRecordKinds = {
+  connections: mqttHaConnectionsEntryKind,
+} as const
 
 /** The form: one picker over the `mqtt` brokers; the link is stored as that broker's id. */
 export function buildMqttHaConnectionForm(): ConfigUISchema {
@@ -67,145 +60,6 @@ export function buildMqttHaConnectionForm(): ConfigUISchema {
         ],
       },
     ],
-  }
-}
-
-/** The legacy rows named the link `mqttBrokerId`, or `brokerId` before that. */
-const LEGACY_KEYS: readonly string[] = ['mqttBrokerId', 'brokerId']
-
-function text(value: unknown): string | undefined {
-  return typeof value === 'string' && value.length > 0 ? value : undefined
-}
-
-/** The record body of one integration, from its legacy rows. The older `brokerId` spelling ends here. */
-export function mqttHaBodyFromRows(
-  values: Readonly<Record<string, unknown>>,
-  log: RowsMigrationLog,
-  integration: { readonly id: string; readonly name: string },
-): MqttHaConnectionBody {
-  const dropped = Object.keys(values).filter((key) => !LEGACY_KEYS.includes(key))
-  if (dropped.length > 0) {
-    log.warn(
-      `integration '${integration.id}': legacy settings nothing reads any more are dropped: ${dropped.join(', ')}`,
-    )
-  }
-  const mqttBrokerId = text(values['mqttBrokerId']) ?? text(values['brokerId'])
-  return { name: integration.name, mqttBrokerId: mqttBrokerId ?? '' }
-}
-
-export const MQTT_HA_ROWS_TO_RECORD_ID = 'provider-mqtt-ha/2026-11-05-integration-rows-to-record'
-export const MQTT_HA_LINK_REQUIRED_ID = 'provider-mqtt-ha/2026-11-07-mqtt-link-required'
-
-/** What the link backfill found in one integration record. */
-export type MqttLinkState = 'filled' | 'linked' | 'unlinked' | 'no-record'
-
-/** The rows move's ports plus the one the link backfill needs. */
-export interface MqttHaMigrationPorts extends IntegrationRowsPorts {
-  /**
-   * Give a record that has no `mqttBrokerId` key the empty link, keeping every other field, and
-   * read it back. `linked` / `unlinked` say what an untouched record holds.
-   */
-  ensureLinkField(id: string): Promise<MqttLinkState>
-}
-
-/**
- * The link became a REQUIRED string (`''` while unlinked): a record written before that has no key.
- * Give it one; an integration with no broker stays unconfigured and is counted in a warning. Never
- * deletes, never invents a broker.
- */
-export async function backfillMqttLinks(
-  ports: MqttHaMigrationPorts,
-): Promise<MigrationProcedureResult> {
-  const integrations = await ports.listIntegrations('provider-mqtt-ha')
-  const counts = { filled: 0, linked: 0, unlinked: 0, 'no-record': 0 }
-  for (const integration of integrations) counts[await ports.ensureLinkField(integration.id)] += 1
-  const unconfigured = counts.filled + counts.unlinked
-  if (unconfigured > 0) {
-    ports.warn(
-      `${unconfigured} MQTT Discovery integration(s) link to no MQTT broker and stay unconfigured until one is picked`,
-    )
-  }
-  return {
-    outcome: counts.filled > 0 ? 'done' : 'already-done',
-    summary: { ...counts },
-  }
-}
-
-/** The whole `provider-mqtt-ha` catalogue (D987): offered to the engine at `onInitialize`. */
-export const MQTT_HA_MIGRATIONS: readonly AddonMigration<MqttHaMigrationPorts>[] = [
-  {
-    meta: {
-      id: MQTT_HA_ROWS_TO_RECORD_ID,
-      owner: 'provider-mqtt-ha',
-      level: 'addon-state',
-      seq: 1,
-      dependsOn: [],
-      store: 'settings',
-      scope: 'cluster',
-      onFailure: 'block-owner',
-      bodyKind: 'procedure',
-      description:
-        'Move every MQTT Discovery integration into a typed instance record keyed by its registry id (its broker link as `mqttBrokerId`), then clear the legacy integration settings rows',
-      fixtureMark: 'a legacy setting key the migration does not know',
-    },
-    procedure: (ports) =>
-      moveIntegrationRowsToRecords(ports, {
-        addonId: 'provider-mqtt-ha',
-        secretPaths: mqttHaConnectionsEntryKind.declaration.secretPaths,
-        bodyFrom: mqttHaBodyFromRows,
-      }),
-  },
-  {
-    meta: {
-      id: MQTT_HA_LINK_REQUIRED_ID,
-      owner: 'provider-mqtt-ha',
-      level: 'addon-state',
-      seq: 2,
-      dependsOn: [MQTT_HA_ROWS_TO_RECORD_ID],
-      store: 'settings',
-      scope: 'cluster',
-      onFailure: 'tolerate',
-      bodyKind: 'procedure',
-      description:
-        'The broker link of an MQTT Discovery integration is a required instance link: give a record that has no `mqttBrokerId` key the empty link, and warn about the integrations that link to no broker',
-      fixtureMark: 'a record field the migration does not know',
-    },
-    procedure: (ports) => backfillMqttLinks(ports),
-  },
-]
-
-/** The hub side and the records side of the move, over `ctx.api` and `ctx.records`. */
-export function mqttHaRowsPorts(deps: {
-  readonly api: IntegrationRowsApi
-  readonly records: RowsRecordsDoor
-  readonly warn: (message: string) => void
-  readonly secrets?: Pick<SecretsAccess, 'resolve' | 'delete'> | null
-}): MqttHaMigrationPorts {
-  const handle = deps.records.kind({
-    name: mqttHaConnectionsEntryKind.name,
-    declaration: mqttHaConnectionsEntryKind.declaration,
-    schema: z.record(z.string(), z.unknown()),
-  })
-  const base = integrationRowsPortsOverApi({
-    api: deps.api,
-    ...(deps.secrets !== undefined ? { secrets: deps.secrets } : {}),
-    records: handle,
-    log: { warn: deps.warn },
-  })
-  return {
-    ...base,
-    ensureLinkField: async (id) => {
-      const stored = await handle.get(id)
-      if (stored === null) return 'no-record'
-      const current = stored.data[MQTT_BROKER_LINK_FIELD]
-      if (typeof current === 'string') return current === '' ? 'unlinked' : 'linked'
-      await handle.put({ id, data: { ...stored.data, [MQTT_BROKER_LINK_FIELD]: '' } })
-      const back = await handle.get(id)
-      if (typeof back?.data[MQTT_BROKER_LINK_FIELD] !== 'string') {
-        throw new Error(`integration '${id}': the link field did not read back after the write`)
-      }
-      return 'filled'
-    },
   }
 }
 

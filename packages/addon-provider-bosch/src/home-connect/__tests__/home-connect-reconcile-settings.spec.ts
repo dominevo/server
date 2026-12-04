@@ -33,7 +33,10 @@ describe('logHomeConnectSettingsGap (reconcile skip warn)', () => {
     const integrationId = 'int-1'
     const marker = makeSecretMarker('secret://owner/integration/int-1/token')
 
-    logHomeConnectSettingsGap(logger, integrationId, { token: marker, refresh: 'refresh-1' })
+    logHomeConnectSettingsGap(logger, integrationId, {
+      token: marker,
+      refresh: 'refresh-1',
+    })
 
     expect(warn).toHaveBeenCalledOnce()
     expect(warn.mock.calls[0]?.[0]).toBe(
@@ -54,7 +57,10 @@ describe('logHomeConnectSettingsGap (reconcile skip warn)', () => {
   it('does not warn when settings are complete', () => {
     const warn = vi.fn()
     const logger = { warn } as Pick<IScopedLogger, 'warn'>
-    logHomeConnectSettingsGap(logger, 'int-2', { token: 'access', refresh: 'refresh-1' })
+    logHomeConnectSettingsGap(logger, 'int-2', {
+      token: 'access',
+      refresh: 'refresh-1',
+    })
     expect(warn).not.toHaveBeenCalled()
   })
 })

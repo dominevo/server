@@ -15,7 +15,12 @@ import { dishwasherCompactJson, HA_ID } from './dishwasher-iddf-fixture.js'
 import { makeFakeClient, type FakeHomeConnectClient } from './fake-client.js'
 
 const BROKER = 'broker-1'
-const APPLIANCE = { haId: HA_ID, name: 'Kitchen DW', type: 'Dishwasher', availablePrograms: [] }
+const APPLIANCE = {
+  haId: HA_ID,
+  name: 'Kitchen DW',
+  type: 'Dishwasher',
+  availablePrograms: [],
+}
 
 function connect(client: FakeHomeConnectClient): void {
   homeConnectConnections.set(BROKER, { appliances: [APPLIANCE], client })
@@ -184,7 +189,12 @@ describe('HomeConnectSensorDevice — a child persisted before the description-d
       stableId: `home-connect:${BROKER}:${HA_ID}:${sensorKind}`,
       type: DeviceType.Sensor,
       parentDeviceId: 42,
-      config: { haId: HA_ID, brokerId: BROKER, sensorKind, system: 'home-connect' },
+      config: {
+        haId: HA_ID,
+        brokerId: BROKER,
+        sensorKind,
+        system: 'home-connect',
+      },
     })
   }
 

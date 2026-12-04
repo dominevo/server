@@ -13,15 +13,12 @@ import {
   type IDevice,
   type IDeviceAdoptionProvider,
   type SystemEvent,
-  rowsDepsOver,
 } from '@dominevo/types'
 import {
   buildMqttHaInstances,
-  MQTT_HA_MIGRATIONS,
   type MqttHaConnectionBody,
   mqttHaBrokerIdOf,
   mqttHaRecordKinds,
-  mqttHaRowsPorts,
   mqttHaConnectionsEntryKind,
 } from './mqtt-ha-instances.js'
 import { buildMqttHaAdoptionProvider } from './mqtt-ha-adoption-provider.js'
@@ -86,7 +83,6 @@ export class MqttHaProviderAddon extends BaseDeviceProvider<MqttHaProviderConfig
       kind: mqttHaConnectionsEntryKind,
       initialBody: (name) => ({ name, mqttBrokerId: '' }),
     })
-    await this.runMigrations(MQTT_HA_MIGRATIONS, (api) => mqttHaRowsPorts({ ...rowsDepsOver(api) }))
     const instances = buildMqttHaInstances(records, {
       onChanged: () => this.reconcileIntegrationsToBrokers(),
     })

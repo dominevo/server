@@ -31,7 +31,12 @@ function wires(scripts: readonly ScriptedWireScript[]) {
 
 function makeClient(factory: () => ScriptedHomeConnectWire) {
   const client = createHomeConnectWsClient(
-    { host: 'bosch-dw', psk: 'psk', mode: 'TLS', deviceDescription: deviceDescription() },
+    {
+      host: 'bosch-dw',
+      psk: 'psk',
+      mode: 'TLS',
+      deviceDescription: deviceDescription(),
+    },
     {
       wireFactory: factory,
       backoffMs: [100, 200],
@@ -127,7 +132,12 @@ describe('protocol client link lifecycle', () => {
     const w = wires([RUNNING])
     let release: (host: string) => void = () => undefined
     const client = createHomeConnectWsClient(
-      { host: 'bosch-dw', psk: 'psk', mode: 'TLS', deviceDescription: deviceDescription() },
+      {
+        host: 'bosch-dw',
+        psk: 'psk',
+        mode: 'TLS',
+        deviceDescription: deviceDescription(),
+      },
       {
         wireFactory: w.factory,
         backoffMs: [100],
@@ -148,7 +158,12 @@ describe('protocol client link lifecycle', () => {
     vi.useFakeTimers()
     const silent = createSilentHomeConnectWire()
     const client = createHomeConnectWsClient(
-      { host: 'bosch-dw', psk: 'psk', mode: 'TLS', deviceDescription: deviceDescription() },
+      {
+        host: 'bosch-dw',
+        psk: 'psk',
+        mode: 'TLS',
+        deviceDescription: deviceDescription(),
+      },
       {
         wireFactory: () => silent,
         backoffMs: [100],
@@ -171,7 +186,12 @@ describe('protocol client link lifecycle', () => {
     vi.useFakeTimers()
     const w = wires([{ failConnect: true }])
     const client = createHomeConnectWsClient(
-      { host: 'bosch-dw', psk: 'psk', mode: 'TLS', deviceDescription: deviceDescription() },
+      {
+        host: 'bosch-dw',
+        psk: 'psk',
+        mode: 'TLS',
+        deviceDescription: deviceDescription(),
+      },
       {
         wireFactory: w.factory,
         backoffMs: [1000],
@@ -238,7 +258,9 @@ describe('protocol client link lifecycle', () => {
         host: 'bosch-dw',
         psk: 'psk',
         mode: 'TLS',
-        deviceDescription: { info: { deviceID: HA_ID, deviceType: 'Dishwasher', model: 'M' } },
+        deviceDescription: {
+          info: { deviceID: HA_ID, deviceType: 'Dishwasher', model: 'M' },
+        },
       },
       {
         wireFactory: w.factory,

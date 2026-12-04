@@ -15,7 +15,10 @@ describe('SHC connection form', () => {
     expect(register?.type).toBe('addon-action-button')
     if (register?.type !== 'addon-action-button') return
     expect(register.action).toBe('registerClient')
-    expect(register.paramsFromForm).toEqual({ host: 'host', systemPassword: 'systemPassword' })
+    expect(register.paramsFromForm).toEqual({
+      host: 'host',
+      systemPassword: 'systemPassword',
+    })
     expect(register.assignResult).toEqual({
       sslCertificate: 'sslCertificate',
       sslKey: 'sslKey',
@@ -36,12 +39,18 @@ describe('SHC connection form', () => {
       })
     }
     if (sslKey && 'showWhen' in sslKey) {
-      expect(sslKey.showWhen).toEqual({ field: 'host', equals: SHC_PAIRING_ONLY_SHOW_WHEN })
+      expect(sslKey.showWhen).toEqual({
+        field: 'host',
+        equals: SHC_PAIRING_ONLY_SHOW_WHEN,
+      })
     }
     const token = fields.find((f) => 'key' in f && f.key === 'token')
     expect(token?.type).toBe('password')
     if (token && 'showWhen' in token) {
-      expect(token.showWhen).toEqual({ field: 'host', equals: SHC_PAIRING_ONLY_SHOW_WHEN })
+      expect(token.showWhen).toEqual({
+        field: 'host',
+        equals: SHC_PAIRING_ONLY_SHOW_WHEN,
+      })
     }
     expect(collectKeychainStoredKeys(schema).has('sslCertificate')).toBe(true)
     expect(collectKeychainStoredKeys(schema).has('sslKey')).toBe(true)

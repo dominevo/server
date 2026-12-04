@@ -15,7 +15,12 @@ describe('createInMemoryHomeConnectClient', () => {
   it('setFeature posts WS-style commands when connected', async () => {
     const client = createInMemoryHomeConnectClient({
       appliances: [
-        { haId: 'HAI-DW-1', name: 'Kitchen DW', type: 'Dishwasher', availablePrograms: [] },
+        {
+          haId: 'HAI-DW-1',
+          name: 'Kitchen DW',
+          type: 'Dishwasher',
+          availablePrograms: [],
+        },
       ],
     })
     await client.connect()
@@ -83,10 +88,17 @@ describe('createHomeConnectWsClient deviceDescription', () => {
       },
       program: [
         { name: 'Eco50', uid: 'BSH.Common.Program.Eco50', available: true },
-        { name: 'Intensive', uid: 'BSH.Common.Program.Intensive', available: true },
+        {
+          name: 'Intensive',
+          uid: 'BSH.Common.Program.Intensive',
+          available: true,
+        },
       ],
     })
-    const client = createHomeConnectWsClient({ ...baseConfig, deviceDescription })
+    const client = createHomeConnectWsClient({
+      ...baseConfig,
+      deviceDescription,
+    })
     expect(client.getAppliances()).toEqual([
       {
         haId: 'HAI-DW-HA-1',
@@ -130,7 +142,11 @@ describe('createHomeConnectWsClient deviceDescription', () => {
   it('warns but does not throw when AES mode has entities (falls back to legacy client)', () => {
     const warned: string[] = []
     const deviceDescription = {
-      info: { deviceID: 'HAI-DW-AES-1', deviceType: 'Dishwasher', model: 'SMS' },
+      info: {
+        deviceID: 'HAI-DW-AES-1',
+        deviceType: 'Dishwasher',
+        model: 'SMS',
+      },
       program: [],
       entities: {
         '552': { uid: 552, name: HC_FEATURE_OPERATION_STATE },
@@ -156,7 +172,10 @@ describe('createHomeConnectWsClient deviceDescription', () => {
         },
       ],
     })
-    const client = createHomeConnectWsClient({ ...baseConfig, deviceDescription })
+    const client = createHomeConnectWsClient({
+      ...baseConfig,
+      deviceDescription,
+    })
     expect(client.getAppliances()).toEqual([
       {
         haId: 'HAI-LEG-1',

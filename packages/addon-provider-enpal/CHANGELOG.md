@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Removes unused translation entries; no change in behaviour.
 - The two consumption meter names are phrases whose Italian lives in the addon catalog
 
+### Removed
+
+- Removed the addon's one-time data migrations; a fresh install builds the end state directly and old ledger rows stay inert
+
 ## [0.1.2] - 2026-11-30
 
 ### Changed

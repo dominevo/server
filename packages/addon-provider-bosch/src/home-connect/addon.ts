@@ -14,7 +14,6 @@ import {
   type IDeviceAdoptionProvider,
   type SavedDevice,
   type SystemEvent,
-  rowsDepsOver,
 } from '@dominevo/types'
 import { homeConnectActions } from './custom-actions.js'
 import { trackHomeConnectContainers } from './home-connect-container-tracker.js'
@@ -45,10 +44,8 @@ import {
 } from './home-connect-child-reconciler.js'
 import {
   buildHomeConnectInstances,
-  HOME_CONNECT_MIGRATIONS,
   type HomeConnectInstances,
   homeConnectRecordKinds,
-  homeConnectRowsPorts,
   homeConnectStoredOf,
   homeConnectConnectionsEntryKind,
 } from './home-connect-instances.js'
@@ -82,9 +79,6 @@ export class BoschHomeConnectProviderAddon extends BaseDeviceProvider {
       kind: homeConnectConnectionsEntryKind,
       initialBody: (name) => ({ name }),
     })
-    await this.runMigrations(HOME_CONNECT_MIGRATIONS, (api) =>
-      homeConnectRowsPorts({ ...rowsDepsOver(api) }),
-    )
     const built = buildHomeConnectInstances(records, {
       onChanged: () => this.reconcileIntegrations(),
       tester: this.buildConnectionTestProvider(),

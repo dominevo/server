@@ -28,10 +28,7 @@ import {
   clipEventLabelDepsFromApi,
   createLogChannelsProvider,
   DeviceType,
-  defaultIntegrationApiOver,
   defaultIntegrationOf,
-  defaultIntegrationPortsOver,
-  defineAddonMigrations,
   deviceAdoptionCapability,
   deviceRemovalHookCapability,
   EventCategory,
@@ -76,16 +73,9 @@ import { buildCreationFormSchema, buildDiscoveryParamsFormSchema } from './creat
 import { createBrokerPort, EmailPushBridge } from './email-push-bridge.js'
 import { createEmailPushRemovalHook } from './email-push-removal-hook.js'
 import { type LegacyWebhookIntake, startLegacyWebhookIntake } from './legacy-webhook-intake.js'
+import { isNotHubMigrated } from './hub-connection.js'
 import { mailboxLinkStoreOver } from './mailbox-link-store.js'
-import {
-  type EmailPushMigrationPorts,
-  type LegacyMailboxSettings,
-  type PendingMailbox,
-  PendingMailboxSchema,
-  REOLINK_CLAIM_ELIGIBLE,
-  REOLINK_INTEGRATION_MIGRATIONS,
-  REOLINK_MIGRATIONS,
-} from './migrations/index.js'
+import { type PendingMailbox, PendingMailboxSchema } from './pending-mailbox.js'
 import { buildReolinkAdoptionProvider } from './reolink-adoption-provider.js'
 import { liveReolinkHubProbe } from './reolink-connection-test.js'
 import {
@@ -407,21 +397,7 @@ export class ReolinkProviderAddon extends BaseDeviceProvider {
   }
 
   /**
-   * The legacy SMTP AUTH password: hidden state, kept in the keychain (D787). Only the
-   * `email-push-to-mailbox` migration reads it, to carry it into the mailbox.
-   */
-  private _emailPushAuthPasswordState: DurableState<string> | null = null
-
-  private get emailPushAuthPasswordState(): DurableState<string> {
-    if (!this._emailPushAuthPasswordState) {
-      this._emailPushAuthPasswordState = this.state<string>('emailPushAuthPassword', z.string(), '')
-    }
-    return this._emailPushAuthPasswordState
-  }
-
-  /**
-   * The mailbox the old intake described, waiting for a provider to create it: the migration
-   * writes it (no network), the bridge reads it when it creates the mailbox and clears it after.
+   * The mailbox the old intake described, waiting for a provider to create it: the bridge reads it when it creates the mailbox and clears it after.
    * The password is a keychain secret of its own (`mailboxPendingPassword`).
    */
   private _mailboxPendingState: DurableState<PendingMailbox | null> | null = null
@@ -443,12 +419,6 @@ export class ReolinkProviderAddon extends BaseDeviceProvider {
       '',
     )
     return this._mailboxPendingPasswordState
-  }
-
-  private async stashPendingMailbox(settings: LegacyMailboxSettings): Promise<void> {
-    const { password, ...rest } = settings
-    await this.mailboxPendingPasswordState.set(password)
-    await this.mailboxPendingState.set(rest)
   }
 
   /** The pending settings, or null; throws when the stored password cannot be resolved. */
@@ -486,7 +456,7 @@ export class ReolinkProviderAddon extends BaseDeviceProvider {
     const mine = all
       .filter((i) => i.addonId === this.ctx.id)
       .map((i) => ({ id: i.id, name: i.name, info: { ...i.info } }))
-    return defaultIntegrationOf(mine, REOLINK_CLAIM_ELIGIBLE)?.id ?? null
+    return defaultIntegrationOf(mine, isNotHubMigrated)?.id ?? null
   }
 
   /** The camera mailbox bridge, built once. */
@@ -503,20 +473,6 @@ export class ReolinkProviderAddon extends BaseDeviceProvider {
       },
     })
     return this.emailBridge
-  }
-
-  /**
-   * The stored intake settings the migration carries into the mailbox. A password that is
-   * stored but cannot be resolved (a locked keychain) aborts: it is never read as empty.
-   */
-  private async readLegacyEmailPush(): Promise<Readonly<Record<string, unknown>>> {
-    const raw = await this.resolveGlobalStore()
-    const password = await this.emailPushAuthPasswordState.get()
-    const stored = raw['emailPushAuthPassword']
-    if (password.length === 0 && stored !== undefined && stored !== '' && isSecretMarker(stored)) {
-      throw new Error('the legacy email-push password could not be resolved')
-    }
-    return password.length > 0 ? { ...raw, emailPushAuthPassword: password } : raw
   }
 
   /**
@@ -976,18 +932,6 @@ export class ReolinkProviderAddon extends BaseDeviceProvider {
       throw new Error('provider-reolink: ctx.records is required (hub-only addon)')
     }
     await records.declare(reolinkRecordKinds)
-    // The integrations' own record door and the migration ports over the hub API. The rows move
-    // BEFORE the instances provider registers (below): while it is registered the hub answers
-    // from the record, not from the rows.
-    const integrationPorts = defaultIntegrationPortsOver({
-      api: defaultIntegrationApiOver(this.ctx.api),
-      secrets: this.ctx.secrets ?? null,
-      records,
-      kind: reolinkConnectionsEntryKind,
-      info: (message) => this.ctx.logger.info(message),
-      warn: (message) => this.ctx.logger.warn(message),
-      warnDevice: (message, deviceId) => this.ctx.logger.warn(message, { tags: { deviceId } }),
-    })
     const registryEvidenceOf = async (
       id: string,
     ): Promise<{
@@ -1020,10 +964,6 @@ export class ReolinkProviderAddon extends BaseDeviceProvider {
       kind: reolinkConnectionsEntryKind,
       initialBody: (name) => ({ name }),
     })
-    await this.runMigrations([
-      ...defineAddonMigrations(REOLINK_MIGRATIONS, this.migrationPorts()),
-      ...defineAddonMigrations(REOLINK_INTEGRATION_MIGRATIONS, integrationPorts),
-    ])
     this.wireEmailBridge()
 
     // Wire the per-camera Auto-configure resolvers (SMTP + HaCfg) into each
@@ -1109,18 +1049,6 @@ export class ReolinkProviderAddon extends BaseDeviceProvider {
     })
 
     return { providers: regs }
-  }
-
-  /** What the catalogue's migration reads and writes (D987). */
-  private migrationPorts(): EmailPushMigrationPorts {
-    return {
-      readStored: () => this.readLegacyEmailPush(),
-      readStoredRaw: () => this.resolveGlobalStore(),
-      stashPending: (settings) => this.stashPendingMailbox(settings),
-      warn: (message) => {
-        this.ctx.logger.warn(message)
-      },
-    }
   }
 
   /** Listen to the mailbox's messages and keep the declared recipients current. */

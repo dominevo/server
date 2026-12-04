@@ -16,13 +16,10 @@ import {
   type IDevice,
   type IDeviceAdoptionProvider,
   integrationInstancesCapability,
-  integrationRowsMigration,
-  integrationRowsPortsOver,
   type RecordIntegrationInstances,
   type SavedDevice,
   type SystemEvent,
   collectOwnerIntegrationIds,
-  rowsDepsOver,
 } from '@dominevo/types'
 import { UNIFI_SYSTEM } from './config.js'
 import { UnifiFeatureDevice } from './devices/unifi-feature-device.js'
@@ -56,9 +53,6 @@ import {
   unifiRecordKinds,
 } from './unifi-instances.js'
 import { unifiControllers } from './unifi-node-resolver.js'
-
-/** The date of the integration-rows-to-record migration (D1007). */
-const UNIFI_MIGRATIONS_DATE = '2026-11-05'
 
 /**
  * UniFi Network device-provider addon, `mode: account` and broker-less. An integration is one
@@ -153,21 +147,6 @@ export class UnifiProviderAddon extends BaseDeviceProvider {
       kind: unifiConnectionsEntryKind,
       initialBody: (name) => ({ name }),
     })
-    await this.runMigrations(
-      [
-        integrationRowsMigration({
-          addonId: this.addonId,
-          date: UNIFI_MIGRATIONS_DATE,
-          kind: unifiConnectionsEntryKind,
-          fixtureMark: 'host',
-        }),
-      ],
-      (api) =>
-        integrationRowsPortsOver({
-          ...rowsDepsOver(api),
-          kind: unifiConnectionsEntryKind,
-        }),
-    )
     this.instances = buildUnifiInstances(records, {
       onChanged: () => this.reconcileIntegrations(),
       makeClient: this.clientFactory(),

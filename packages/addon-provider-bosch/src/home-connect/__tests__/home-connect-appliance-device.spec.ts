@@ -8,7 +8,12 @@ import { dishwasherCompactJson, dishwasherDescription, HA_ID } from './dishwashe
 import { makeFakeClient } from './fake-client.js'
 
 const BROKER = 'broker-1'
-const APPLIANCE = { haId: HA_ID, name: 'Kitchen', type: 'Dishwasher', availablePrograms: [] }
+const APPLIANCE = {
+  haId: HA_ID,
+  name: 'Kitchen',
+  type: 'Dishwasher',
+  availablePrograms: [],
+}
 
 function container(entities: readonly unknown[]) {
   return makeDeviceCtx({
@@ -91,13 +96,21 @@ describe('HomeConnectApplianceDevice — children survive the upgrade', () => {
         haId: HA_ID,
         brokerId: BROKER,
         children: [
-          { role: 'dishwasher', stableIdSuffix: 'dishwasher', name: 'Dishwasher Kitchen' },
+          {
+            role: 'dishwasher',
+            stableIdSuffix: 'dishwasher',
+            name: 'Dishwasher Kitchen',
+          },
           {
             role: 'energy-forecast',
             stableIdSuffix: 'energy-forecast',
             name: 'Kitchen — Energy forecast',
           },
-          { role: 'connectivity', stableIdSuffix: 'connectivity', name: 'Kitchen — Connectivity' },
+          {
+            role: 'connectivity',
+            stableIdSuffix: 'connectivity',
+            name: 'Kitchen — Connectivity',
+          },
         ],
         system: 'home-connect',
       },

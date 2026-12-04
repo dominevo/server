@@ -13,7 +13,12 @@ import { dishwasherCompactJson, FX, HA_ID } from './dishwasher-iddf-fixture.js'
 import { makeFakeClient, type FakeHomeConnectClient } from './fake-client.js'
 
 const BROKER = 'broker-1'
-const APPLIANCE = { haId: HA_ID, name: 'Kitchen DW', type: 'Dishwasher', availablePrograms: [] }
+const APPLIANCE = {
+  haId: HA_ID,
+  name: 'Kitchen DW',
+  type: 'Dishwasher',
+  availablePrograms: [],
+}
 
 interface DishwasherProvider {
   getStatus(): Promise<DishwasherStatus>
@@ -131,7 +136,9 @@ describe('HomeConnectDishwasherDevice — what it publishes', () => {
     const { slice } = await activate()
     expect(slice()?.operationState).toBe('Run')
 
-    const second = liveClient({ 'BSH.Common.Status.OperationState': 'Finished' })
+    const second = liveClient({
+      'BSH.Common.Status.OperationState': 'Finished',
+    })
     connect(second)
     expect(slice()?.operationState).toBe('Finished')
 
@@ -204,7 +211,11 @@ describe('HomeConnectDishwasherDevice — commands', () => {
     const { provider } = await activate()
     await provider.start({})
     expect(client.startCalls).toEqual([
-      { haId: HA_ID, program: 'Dishcare.Dishwasher.Program.Auto2', options: undefined },
+      {
+        haId: HA_ID,
+        program: 'Dishcare.Dishwasher.Program.Auto2',
+        options: undefined,
+      },
     ])
     expect(client.setFeatureCalls).toEqual([]) // no value is written under a made-up command key
   })
@@ -242,7 +253,11 @@ describe('HomeConnectDishwasherDevice — commands', () => {
     const { provider } = await activate()
     await provider.setProgram({ program: 'Dishcare.Dishwasher.Program.Eco50' })
     expect(client.selectCalls).toEqual([
-      { haId: HA_ID, program: 'Dishcare.Dishwasher.Program.Eco50', options: undefined },
+      {
+        haId: HA_ID,
+        program: 'Dishcare.Dishwasher.Program.Eco50',
+        options: undefined,
+      },
     ])
     expect(client.startCalls).toEqual([])
     await expect(
@@ -255,12 +270,19 @@ describe('HomeConnectDishwasherDevice — commands', () => {
     const entities = compact['entities'] as Record<string, Record<string, unknown>>
     const zone = entities[String(FX.intensivZone)]
     if (zone) zone['name'] = 'Dishcare.Dishwasher.Option.IntensiveZone'
-    const client = makeFakeClient({ appliances: [APPLIANCE], description: compact })
+    const client = makeFakeClient({
+      appliances: [APPLIANCE],
+      description: compact,
+    })
     connect(client)
     const { provider } = await activate()
     await provider.setIntensiveZone({ on: true })
     expect(client.setFeatureCalls).toEqual([
-      { haId: HA_ID, key: 'Dishcare.Dishwasher.Option.IntensiveZone', value: true },
+      {
+        haId: HA_ID,
+        key: 'Dishcare.Dishwasher.Option.IntensiveZone',
+        value: true,
+      },
     ])
   })
 
@@ -281,7 +303,10 @@ describe('HomeConnectDishwasherDevice — commands', () => {
       provider.setOption({ key: 'BSH.Common.Setting.Brightness', value: 9 }),
     ).rejects.toThrow(/at most 5/)
     expect(client.setFeatureCalls).toEqual([])
-    await provider.setOption({ key: 'BSH.Common.Setting.Brightness', value: 3 })
+    await provider.setOption({
+      key: 'BSH.Common.Setting.Brightness',
+      value: 3,
+    })
     expect(client.setFeatureCalls).toEqual([
       { haId: HA_ID, key: 'BSH.Common.Setting.Brightness', value: 3 },
     ])
@@ -339,7 +364,9 @@ describe('HomeConnectDishwasherDevice — salt and rinse aid are consumables (D9
   })
 
   it('an event that clears moves the item, and a dropped link keeps the last observation', async () => {
-    const client = liveClient({ 'Dishcare.Dishwasher.Event.SaltNearlyEmpty': 'Present' })
+    const client = liveClient({
+      'Dishcare.Dishwasher.Event.SaltNearlyEmpty': 'Present',
+    })
     connect(client)
     const { consumables } = await activate()
     client.emitFeature(HA_ID, 'Dishcare.Dishwasher.Event.SaltNearlyEmpty', 'Off')
@@ -350,7 +377,9 @@ describe('HomeConnectDishwasherDevice — salt and rinse aid are consumables (D9
 
   it('refuses a reset — refilling is the reset', async () => {
     const { t } = await activate()
-    const cap = t.providers.get('consumables') as { reset(i: { key: string }): Promise<void> }
+    const cap = t.providers.get('consumables') as {
+      reset(i: { key: string }): Promise<void>
+    }
     await expect(cap.reset({ key: 'salt' })).rejects.toThrow(/refill/i)
   })
 })

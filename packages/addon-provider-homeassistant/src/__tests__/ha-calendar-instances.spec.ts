@@ -1,10 +1,7 @@
 import { makeInMemoryRecords } from '@dominevo/types'
-import { moveCalendarIdsToRecords } from '@dominevo/types/node'
 import { describe, expect, it } from 'vitest'
 import { haBrokersEntryKind, haCalendarsEntryKind } from '../broker-record-kinds.js'
 import { buildHaCalendarInstances, selectedEntityIds } from '../ha-calendar-instances.js'
-import { haCalendarRecordPortsOver } from '../migrations/calendar-ports.js'
-import { rawBrokers } from './raw-brokers.js'
 
 async function setup() {
   const world = makeInMemoryRecords('provider-homeassistant')
@@ -54,24 +51,6 @@ describe('Home Assistant calendars as integration instances', () => {
     expect([...(selection.get('ha_002') ?? [])]).toEqual([['calendar.home', 'cal_b']])
   })
 
-  it('after the move the connection selects the SAME entity ids as before', async () => {
-    const { world, instances } = await setup()
-    const raw = rawBrokers(world.records)
-    await raw.put({
-      id: 'ha_001',
-      data: { name: 'A', authKind: 'supervisor', calendarIds: ['calendar.work'] },
-    })
-    await moveCalendarIdsToRecords(
-      haCalendarRecordPortsOver({
-        brokers: raw,
-        calendars: world.records.kind(haCalendarsEntryKind),
-        warn: () => undefined,
-      }),
-      { calendarIdOf: (_accountId, entry) => entry },
-    )
-    const selection = selectedEntityIds(await instances.listResolved())
-    expect([...(selection.get('ha_001')?.keys() ?? [])]).toEqual(['calendar.work'])
-  })
   it('a switched-off calendar leaves the connection selection and returns when switched on', async () => {
     const { instances } = await setup()
     await instances.createInstance({

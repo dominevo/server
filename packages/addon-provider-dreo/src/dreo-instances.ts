@@ -28,7 +28,9 @@ export const dreoConnectionsEntryKind = defineEntryKind('connections', {
 export type DreoConnectionBody = z.infer<typeof dreoConnectionsEntryKind.schema>
 
 /** Every kind this addon declares, keyed by its name. */
-export const dreoRecordKinds = { connections: dreoConnectionsEntryKind } as const
+export const dreoRecordKinds = {
+  connections: dreoConnectionsEntryKind,
+} as const
 
 export function buildDreoInstances(
   records: Pick<RecordsAccess, 'kind' | 'owner'>,
@@ -45,7 +47,14 @@ export function buildDreoInstances(
       instanceMode: 'multiple',
       kind: 'account',
       canTest: true,
-      kinds: [{ id: 'connection', label: 'Dreo', functionCap: 'device-provider', role: 'devices' }],
+      kinds: [
+        {
+          id: 'connection',
+          label: 'Dreo',
+          functionCap: 'device-provider',
+          role: 'devices',
+        },
+      ],
     },
     formSchema: () => buildConnectionFormSchema(),
     initialBody: (name): DreoConnectionBody => ({ name }),
@@ -72,7 +81,11 @@ export function buildDreoInstances(
           ...(outcome.detail !== undefined ? { detail: outcome.detail } : {}),
         }
       }
-      return { success: false, status: outcome.outcome, error: outcome.error }
+      return {
+        success: false,
+        status: outcome.outcome,
+        error: outcome.error,
+      }
     },
   })
 }

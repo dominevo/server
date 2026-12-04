@@ -41,7 +41,11 @@ function rig(zoneId = 'zn1') {
       system: 'homecom',
     },
     initialRuntimeState: {},
-    eventBus: { emit: vi.fn(), subscribe: vi.fn(() => () => {}), getRecent: vi.fn(() => []) },
+    eventBus: {
+      emit: vi.fn(),
+      subscribe: vi.fn(() => () => {}),
+      getRecent: vi.fn(() => []),
+    },
     persistConfig: vi.fn(async () => {}),
     bindRuntimeState: (rs: IDeviceRuntimeState) => {
       runtime = rs
@@ -96,7 +100,10 @@ function connect(
 
 const ZONE: HomeComBridgeZone = {
   id: 'zn1',
-  userMode: setting('manual', { allowed: ['manual', 'clock'], writeable: true }),
+  userMode: setting('manual', {
+    allowed: ['manual', 'clock'],
+    writeable: true,
+  }),
   setpointTemp: 21,
   currentTemp: 20.5,
   manualTemp: setting(21, { min: 5, max: 30, writeable: true }),
@@ -146,7 +153,12 @@ describe('HomeCom zone climate child (planning#741 B-zone)', () => {
   it('publishes no slice, so the mode reads unknown, when the gateway refused the zone mode', async () => {
     const { ctx } = rig()
     connect(
-      snapshotWith({ ...ZONE, userMode: null, setpointTemp: null, manualTemp: null }),
+      snapshotWith({
+        ...ZONE,
+        userMode: null,
+        setpointTemp: null,
+        manualTemp: null,
+      }),
       vi.fn(async () => {}),
     )
     const device = new HomeComClimateDevice(ctx)

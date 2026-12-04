@@ -48,7 +48,9 @@ describe('Home Connect connection-test', () => {
   })
 
   it('rejects incomplete settings', async () => {
-    const provider = buildHomeConnectConnectionTestProvider({ logger: logger() as never })
+    const provider = buildHomeConnectConnectionTestProvider({
+      logger: logger() as never,
+    })
     const outcome = await provider.testSettings({ settings: {} })
     expect(outcome.outcome).toBe('rejected')
   })

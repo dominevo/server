@@ -248,7 +248,11 @@ describe('HomeCom discovery from the bridge reading', () => {
     if (heatPump === undefined) throw new Error('expected a heat pump')
     expect(buildDiscoverables(snapshot).map((d) => d.nativeId)).toEqual(['gateway:0', 'hp:0'])
     const status = heatPumpStatusFrom(heatPump, 1)
-    expect(status.power).toEqual({ thermalW: null, electricalW: null, compressorPct: null })
+    expect(status.power).toEqual({
+      thermalW: null,
+      electricalW: null,
+      compressorPct: null,
+    })
     expect(status.system).toEqual({
       silent: null,
       away: null,
@@ -277,7 +281,10 @@ describe('HomeCom discovery from the bridge reading', () => {
     const r = k40Reading()
     const named: HomeComBridgeReading = {
       ...r,
-      heatingCircuits: r.heatingCircuits.map((c) => ({ ...c, name: 'Living room' })),
+      heatingCircuits: r.heatingCircuits.map((c) => ({
+        ...c,
+        name: 'Living room',
+      })),
     }
     const snapshot = await client(fakeBridge([named])).api.fetchSystem()
     const picks = buildDiscoverables(snapshot).flatMap((d) => [d, ...(d.children ?? [])])

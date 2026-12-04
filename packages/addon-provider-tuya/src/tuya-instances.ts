@@ -33,7 +33,9 @@ export const tuyaConnectionsEntryKind = defineEntryKind('connections', {
 export type TuyaConnectionBody = z.infer<typeof tuyaConnectionsEntryKind.schema>
 
 /** Every kind this addon declares, keyed by its name. */
-export const tuyaRecordKinds = { connections: tuyaConnectionsEntryKind } as const
+export const tuyaRecordKinds = {
+  connections: tuyaConnectionsEntryKind,
+} as const
 
 export function buildTuyaInstances(
   records: Pick<RecordsAccess, 'kind' | 'owner'>,
@@ -50,7 +52,14 @@ export function buildTuyaInstances(
       instanceMode: 'multiple',
       kind: 'account',
       canTest: true,
-      kinds: [{ id: 'connection', label: 'Tuya', functionCap: 'device-provider', role: 'devices' }],
+      kinds: [
+        {
+          id: 'connection',
+          label: 'Tuya',
+          functionCap: 'device-provider',
+          role: 'devices',
+        },
+      ],
     },
     formSchema: () => buildConnectionFormSchema(),
     initialBody: (name): TuyaConnectionBody => ({ name }),
@@ -77,7 +86,11 @@ export function buildTuyaInstances(
           ...(outcome.detail !== undefined ? { detail: outcome.detail } : {}),
         }
       }
-      return { success: false, status: outcome.outcome, error: outcome.error }
+      return {
+        success: false,
+        status: outcome.outcome,
+        error: outcome.error,
+      }
     },
   })
 }

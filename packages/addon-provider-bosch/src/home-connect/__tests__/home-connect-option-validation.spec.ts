@@ -84,15 +84,21 @@ describe('programs', () => {
   it('accepts only options the program lists and offers', () => {
     const eco = 'Dishcare.Dishwasher.Program.Eco50'
     expect(() =>
-      assertProgramOptions(d, eco, { 'Dishcare.Dishwasher.Option.ExtraDry': true }),
+      assertProgramOptions(d, eco, {
+        'Dishcare.Dishwasher.Option.ExtraDry': true,
+      }),
     ).not.toThrow()
     // HygienePlus belongs to Auto2, not Eco50
     expect(() =>
-      assertProgramOptions(d, eco, { 'Dishcare.Dishwasher.Option.HygienePlus': true }),
+      assertProgramOptions(d, eco, {
+        'Dishcare.Dishwasher.Option.HygienePlus': true,
+      }),
     ).toThrow(/not an option of/)
     // IntensivZone is listed by Eco50 but read-only and unavailable there
     expect(() =>
-      assertProgramOptions(d, eco, { 'Dishcare.Dishwasher.Option.IntensivZone': true }),
+      assertProgramOptions(d, eco, {
+        'Dishcare.Dishwasher.Option.IntensivZone': true,
+      }),
     ).toThrow(/cannot be set/)
   })
 })

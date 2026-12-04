@@ -9,7 +9,12 @@ const HEAT_PUMP: HomeComDiscoverableDevice = {
   name: 'Heat pump',
   kind: 'heat-pump',
   children: [
-    { nativeId: 'hc:hc1', name: 'Heating circuit 1', kind: 'heating-circuit', circuitId: 'hc1' },
+    {
+      nativeId: 'hc:hc1',
+      name: 'Heating circuit 1',
+      kind: 'heating-circuit',
+      circuitId: 'hc1',
+    },
     { nativeId: 'dhw:0', name: 'Hot water', kind: 'dhw' },
   ],
 }
@@ -78,7 +83,10 @@ describe('planHomeComAdoption', () => {
 describe('HomeCom heat-pump adopt', () => {
   it('creates children under the heat pump and logs a top-level circuit once', async () => {
     const log = logger()
-    const calls: { readonly nativeId: string; readonly parentDeviceId: number | null }[] = []
+    const calls: {
+      readonly nativeId: string
+      readonly parentDeviceId: number | null
+    }[] = []
     let nextId = 10
     const provider = buildHomeComAdoptionProvider({
       registry: {
@@ -96,7 +104,10 @@ describe('HomeCom heat-pump adopt', () => {
         },
       ],
       adoptDevice: async (input) => {
-        calls.push({ nativeId: input.nativeId, parentDeviceId: input.parentDeviceId })
+        calls.push({
+          nativeId: input.nativeId,
+          parentDeviceId: input.parentDeviceId,
+        })
         nextId += 1
         return { deviceId: input.nativeId === 'hp:0' ? 10 : nextId }
       },
@@ -104,8 +115,14 @@ describe('HomeCom heat-pump adopt', () => {
       findDeviceConfig: async () => null,
       logger: log,
     })
-    const first = await provider.adopt({ integrationId: 'int-1', childNativeIds: ['hp:0'] })
-    const second = await provider.adopt({ integrationId: 'int-1', childNativeIds: ['hp:0'] })
+    const first = await provider.adopt({
+      integrationId: 'int-1',
+      childNativeIds: ['hp:0'],
+    })
+    const second = await provider.adopt({
+      integrationId: 'int-1',
+      childNativeIds: ['hp:0'],
+    })
     expect(first.adopted[0]?.parentDeviceId).toBe(10)
     expect(first.adopted[0]?.accessoryDeviceIds).toEqual([12])
     expect(calls.filter((call) => call.nativeId === 'hc:hc1')).toEqual([])

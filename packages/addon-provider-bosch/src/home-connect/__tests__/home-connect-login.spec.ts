@@ -46,8 +46,20 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 const PAIRED = {
   appliances: [
-    { haId: 'HAI-A', brand: 'BOSCH', haType: 'Dishwasher', vib: 'Sala', isDemo: false },
-    { haId: 'HAI-B', brand: 'BOSCH', haType: 'Dishwasher', vib: 'Kitchen', isDemo: false },
+    {
+      haId: 'HAI-A',
+      brand: 'BOSCH',
+      haType: 'Dishwasher',
+      vib: 'Sala',
+      isDemo: false,
+    },
+    {
+      haId: 'HAI-B',
+      brand: 'BOSCH',
+      haType: 'Dishwasher',
+      vib: 'Kitchen',
+      isDemo: false,
+    },
   ],
 }
 
@@ -182,7 +194,11 @@ describe('completeHomeConnectSignIn', () => {
   it('refuses a pasted address whose state does not match the login link', async () => {
     await expect(
       completeHomeConnectSignIn(
-        { verifier: 'v', state: 'expected', callback: 'hcauth://auth/prod?code=1&state=other' },
+        {
+          verifier: 'v',
+          state: 'expected',
+          callback: 'hcauth://auth/prod?code=1&state=other',
+        },
         async () => {
           throw new Error('should not fetch')
         },

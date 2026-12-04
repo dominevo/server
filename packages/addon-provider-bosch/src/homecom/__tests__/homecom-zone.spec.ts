@@ -9,7 +9,10 @@ import { k40Reading, setting } from './homecom-bridge-fixture.js'
 
 const ZONE: HomeComBridgeZone = {
   id: 'zn1',
-  userMode: setting('manual', { allowed: ['manual', 'clock'], writeable: true }),
+  userMode: setting('manual', {
+    allowed: ['manual', 'clock'],
+    writeable: true,
+  }),
   setpointTemp: 21,
   currentTemp: 20.5,
   manualTemp: setting(21, { min: 5, max: 30, writeable: true }),
@@ -36,7 +39,10 @@ describe('HomeCom zone as a climate child (planning#741)', () => {
       maxTemp: 30,
       lastFetchedAt: 5,
     })
-    const clock = { ...ZONE, userMode: setting('clock', { allowed: ['manual', 'clock'] }) }
+    const clock = {
+      ...ZONE,
+      userMode: setting('clock', { allowed: ['manual', 'clock'] }),
+    }
     expect(zoneClimateSlice(clock, 5)?.mode).toBe('auto')
   })
 
@@ -72,7 +78,10 @@ describe('HomeCom zone as a climate child (planning#741)', () => {
       value: 22,
     })
     expect(() => zoneTargetWrite(ZONE, 40)).toThrow(/outside/)
-    const clock = { ...ZONE, userMode: setting('clock', { allowed: ['manual', 'clock'] }) }
+    const clock = {
+      ...ZONE,
+      userMode: setting('clock', { allowed: ['manual', 'clock'] }),
+    }
     expect(() => zoneTargetWrite(clock, 22)).toThrow(/manual/)
   })
 
@@ -94,10 +103,18 @@ describe('HomeCom zone as a climate child (planning#741)', () => {
     expect(homeComDeviceType('zone')).toBe(DeviceType.Climate)
     const [candidate] = buildHomeComCandidates({
       devices: [
-        { nativeId: 'zone:zn1', name: 'Zone configuration', kind: 'zone', circuitId: 'zn1' },
+        {
+          nativeId: 'zone:zn1',
+          name: 'Zone configuration',
+          kind: 'zone',
+          circuitId: 'zn1',
+        },
       ],
       adopted: new Map(),
     })
-    expect(candidate).toMatchObject({ type: DeviceType.Climate, capabilities: ['climate-control'] })
+    expect(candidate).toMatchObject({
+      type: DeviceType.Climate,
+      capabilities: ['climate-control'],
+    })
   })
 })

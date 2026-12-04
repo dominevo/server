@@ -43,7 +43,6 @@ import {
   type IntegrationInstanceStatus,
   integrationInstancesCapability,
   type RecordIntegrationInstances,
-  defineAddonMigrations,
   deviceExportCapability,
   EventCategory,
   type IAddonHttpRoute,
@@ -92,9 +91,6 @@ import {
   parseComponentReport,
   supportSignature,
 } from './component-support.js'
-import { ADDON_MIGRATIONS } from './migrations/index.js'
-import { haExportMigrationPorts } from './migrations/bind-ports.js'
-import { declareLegacyLinks } from './migrations/legacy-links-kind.js'
 import {
   ExportTargets,
   HA_TARGET_KIND,
@@ -406,26 +402,6 @@ export class HaExportAddon extends BaseAddon<Record<string, never>> {
     if (records === undefined) throw new Error('ha-export: records are not available')
     await records.declare({ 'ha-export-targets': haExportTargetsKind })
     const targetsHandle = records.kind(haExportTargetsKind)
-    // The retired link kind is declared for the migrations only; nothing below reads it.
-    const legacyLinks = await declareLegacyLinks(records)
-    await this.runMigrations(
-      defineAddonMigrations(
-        ADDON_MIGRATIONS,
-        haExportMigrationPorts({
-          readStored: async () => this.resolveGlobalStore(),
-          api: this.ctx.api,
-          secrets: this.ctx.secrets ?? null,
-          links: legacyLinks,
-          targets: targetsHandle,
-          clearSettingKeys: async (keys) => {
-            await this.updateGlobalSettingsAsOperator(
-              Object.fromEntries(keys.map((key) => [key, null])),
-            )
-          },
-          warn: (message) => this.ctx.logger.warn(message),
-        }),
-      ),
-    )
     // A failed read stops the boot, and the boot reconcile starts only after this: serving an
     // empty membership would unexport every device on the next reconcile.
     this.targetBook = await ExportTargets.load(targetsHandle)
@@ -2660,7 +2636,7 @@ export class HaExportAddon extends BaseAddon<Record<string, never>> {
    */
   private enabled: readonly string[] = []
 
-  /** The `ha-export-targets` records, loaded at boot after the migrations. */
+  /** The `ha-export-targets` records, loaded at boot. */
   private targetBook: ExportTargets | null = null
 
   private book(): ExportTargets {

@@ -7,7 +7,12 @@ import { dishwasherCompactJson, HA_ID } from './dishwasher-iddf-fixture.js'
 import { makeFakeClient, type FakeHomeConnectClient } from './fake-client.js'
 
 const BROKER = 'broker-1'
-const APPLIANCE = { haId: HA_ID, name: 'Kitchen DW', type: 'Dishwasher', availablePrograms: [] }
+const APPLIANCE = {
+  haId: HA_ID,
+  name: 'Kitchen DW',
+  type: 'Dishwasher',
+  availablePrograms: [],
+}
 const FINISHED = 'BSH.Common.Event.ProgramFinished'
 const SALT = 'Dishcare.Dishwasher.Event.SaltNearlyEmpty'
 
