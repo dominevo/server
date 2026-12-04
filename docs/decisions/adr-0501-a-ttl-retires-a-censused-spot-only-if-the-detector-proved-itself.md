@@ -8,6 +8,8 @@ applies-to:
   - packages/addon-post-analysis/src/pipeline-analytics/pipeline/stationary/**
 ---
 
+> Amended by D1131: the proof is a same-class read overlapping THIS entry's box, not the class seen anywhere on the camera.
+
 ## Context
 
 The census retires an entry whose `lastConfirmedAt` is older than a TTL. That

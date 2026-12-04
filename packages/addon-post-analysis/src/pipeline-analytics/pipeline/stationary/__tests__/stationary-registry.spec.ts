@@ -28,7 +28,7 @@ function makeEntry(over: Partial<StationaryEntry> = {}): StationaryEntry {
 }
 
 /**
- * One frame carrying a same-class detection somewhere else in the view.
+ * One frame carrying a same-class read that overlaps each entry's spot.
  *
  * Since 2026-09-15 a TTL retirement requires the detector to have PROVED
  * ITSELF — produced this class somewhere since the entry was last confirmed —
@@ -37,9 +37,15 @@ function makeEntry(over: Partial<StationaryEntry> = {}): StationaryEntry {
  * establish that precondition rather than assert around it.
  */
 function proveDetectorWorks(reg: StationaryObjectRegistry, deviceId: number, at: number): void {
+  // planning#923: the proof is a read that OVERLAPS the entry's spot (IoU above
+  // the association floor, short of confirming it), not a vehicle elsewhere.
+  const detections = reg.list(deviceId).map((e) => ({
+    bbox: { x: e.bbox.x + e.bbox.w * 0.7, y: e.bbox.y, w: e.bbox.w, h: e.bbox.h },
+    className: 'vehicle',
+  }))
   reg.filter({
     deviceId,
-    detections: [{ bbox: { x: 900, y: 900, w: 40, h: 40 }, className: 'vehicle' }],
+    detections,
     frameWidth: 1920,
     frameHeight: 1080,
     timestamp: at,

@@ -934,6 +934,29 @@ describe('oversize parked entries hold strong reads only (102, 0.36 of 4K)', () 
     expect(res.woken).toEqual([])
   })
 
+  it('a weak overlap whose centre has slid OUT is a departing read that arms a strike (planning#923)', () => {
+    const leaving = { bbox: { x: 2000, y: 200, w: 1669, h: 1796 }, className: 'vehicle' }
+    const res = partitionDetectionsAgainstRegistry({
+      entries: [EXPLODED],
+      detections: [leaving],
+      config: DEFAULT_MATCH_CONFIG,
+      now: NOW,
+    })
+    expect(res.strikeChanges.map((c) => c.reason)).toEqual(['armed'])
+  })
+
+  it('a SCENE-sized entry keeps the miss rule even for a departing centre', () => {
+    const huge = entry({ id: 'suv', bbox: { x: 0, y: 0, w: 3164, h: 2059 } })
+    const edge = { bbox: { x: 3000, y: 800, w: 800, h: 700 }, className: 'vehicle' }
+    const res = partitionDetectionsAgainstRegistry({
+      entries: [huge],
+      detections: [edge],
+      config: DEFAULT_MATCH_CONFIG,
+      now: NOW,
+    })
+    expect(res.strikeChanges).toEqual([])
+  })
+
   it('still holds its OWN box, which is what the operator asked for', () => {
     const own = { bbox: { x: 1010, y: 210, w: 1660, h: 1780 }, className: 'vehicle' }
     const res = partitionDetectionsAgainstRegistry({

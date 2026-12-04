@@ -249,6 +249,19 @@ const FRAGMENT_MIN_CONTAINMENT = 0.9
 
 type ParkedMatchEntry = Pick<StationaryEntry, 'bbox' | 'className' | 'frameWidth' | 'frameHeight'>
 
+/**
+ * Fraction at which an entry covers the view (3829's 0.78 SUV). It keeps the
+ * miss rule for a weak overlap even for a departing centre: a vehicle at the
+ * edge of the frame overlaps almost any scene-sized box. 0.55 is the number
+ * `OVERSIZE_AREA_FRAC` replaced for reach; here it only gates arming.
+ */
+export const SCENE_SIZED_AREA_FRAC = 0.55
+
+function isSceneSizedBox(bbox: StationaryBbox, frameWidth: number, frameHeight: number): boolean {
+  const frame = frameWidth * frameHeight
+  return frame > 0 && (bbox.w * bbox.h) / frame >= SCENE_SIZED_AREA_FRAC
+}
+
 export function isOversizeBox(
   bbox: StationaryBbox,
   frameWidth: number,
@@ -641,7 +654,18 @@ export function partitionDetectionsAgainstRegistry(input: {
     // No detection holds this entry → MISS. A scene-sized entry's weak overlap
     // is a different object in the same scene, not this parked box departing.
     const oversize = isOversizeBox(entry.bbox, entry.frameWidth, entry.frameHeight)
-    if (oversize || bestIdx < 0 || bestIou < config.wakeAssocIou) {
+    // An OVERSIZE entry (not scene-sized) can still DEPART (planning#923): a
+    // same-class box that overlaps it and whose centre has slid OUT is the
+    // car driving off, and with no departing read at all only the TTL could
+    // ever retire it. A centre still inside stays a miss (another object in
+    // the same scene); a scene-sized entry keeps the miss rule entirely.
+    const departingRead =
+      bestIdx >= 0 &&
+      bestIou >= config.wakeAssocIou &&
+      (!oversize ||
+        (!isSceneSizedBox(entry.bbox, entry.frameWidth, entry.frameHeight) &&
+          !centroidInside(entry.bbox, centroid(detections[bestIdx]!.bbox))))
+    if (!departingRead) {
       if (strike === undefined) continue
       const absentReads = strike.absentReads + 1
       if (strikeAgeMs >= departure.confirmMinGapMs && absentReads >= departure.absenceMinReads) {

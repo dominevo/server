@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Parked-object diagnostics: one rate-limited debug line per entry says why a frame confirmed, struck or ignored it, and every TTL retirement now names its proof basis (planning#923).
+- A large parked car that drives away now frees its zone within seconds, and a parked car is no longer retired by the TTL just because another vehicle was seen elsewhere (planning#923).
 
 ## [0.1.16] - 2026-12-04
 
