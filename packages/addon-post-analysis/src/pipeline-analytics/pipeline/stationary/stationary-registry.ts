@@ -326,6 +326,12 @@ export class StationaryObjectRegistry {
    * camera, each one a fresh flood.
    */
   private readonly classSeenAt = new Map<number, Map<string, number>>()
+  /**
+   * When a same-class detection last OVERLAPPED an entry's box (IoU at or above
+   * `wakeAssocIou`) without confirming it — the evidence a TTL retirement rests
+   * on (planning#923). A vehicle seen elsewhere says nothing about THIS spot.
+   */
+  private readonly overlapSeenAt = new Map<string, number>()
   /** Last traced outcome per entry — rate-limits {@link traceEntryReads}. */
   private readonly entryTraceAt = new Map<string, { outcome: string; at: number }>()
   /** Latest processed-frame timestamp per device — expiry counts OBSERVED
@@ -537,6 +543,12 @@ export class StationaryObjectRegistry {
     // cannot be decided without it.
     this.noteClassesSeen(deviceId, input.detections, timestamp)
     const entries = this.list(deviceId)
+    this.noteOverlapReads(
+      entries,
+      input.detections,
+      timestamp,
+      (config ?? this.matchConfig).wakeAssocIou,
+    )
     if (entries.length === 0) {
       return {
         suppressedIndices: new Set(),
@@ -959,8 +971,8 @@ export class StationaryObjectRegistry {
               // camera (not necessarily on this spot), and how long ago.
               classLastSeenAt:
                 this.classSeenAt.get(deviceId)?.get(normaliseStationaryClass(e.className)) ?? null,
-              classSeenAfterConfirmMs: this.classSeenAfterConfirmMs(e),
-              proofKind: proven ? 'class-seen-elsewhere' : 'backstop',
+              proofKind: proven ? 'overlapping-read' : 'backstop',
+              overlapSeenAt: this.overlapSeenAt.get(id) ?? null,
             },
           })
           // A TTL expiry: nothing ever READ a departure, the entry simply
@@ -1104,6 +1116,7 @@ export class StationaryObjectRegistry {
       this.weakRuns.delete(id)
       this.unconfirmedWatched.delete(id)
       this.entryTraceAt.delete(id)
+      this.overlapSeenAt.delete(id)
       this.ledger.evict(id)
     }
     this.idsByDevice.delete(deviceId)
@@ -1448,24 +1461,42 @@ export class StationaryObjectRegistry {
     }
   }
 
-  /**
-   * Has the detector produced this entry's class since the entry was last
-   * confirmed? `undefined` when nothing of that class has EVER been seen on the
-   * device — which is also not evidence.
-   */
-  private classSeenAfterConfirmMs(entry: StationaryEntry): number | null {
-    const at = this.classSeenAt.get(entry.deviceId)?.get(normaliseStationaryClass(entry.className))
-    return at === undefined ? null : at - entry.lastConfirmedAt
+  /** Fold this frame's same-class overlaps into {@link overlapSeenAt}. */
+  private noteOverlapReads(
+    entries: readonly StationaryEntry[],
+    detections: readonly StationaryDetectionLike[],
+    timestamp: number,
+    wakeAssocIou: number,
+  ): void {
+    if (detections.length === 0) return
+    for (const e of entries) {
+      const cls = normaliseStationaryClass(e.className)
+      for (const d of detections) {
+        if (normaliseStationaryClass(d.className) !== cls) continue
+        if (iou(e.bbox, d.bbox) >= wakeAssocIou) {
+          this.overlapSeenAt.set(e.id, timestamp)
+          break
+        }
+      }
+    }
   }
 
+  /**
+   * Did the detector read THIS spot since the entry was last confirmed? A
+   * same-class box overlapping the entry that did not confirm it says the
+   * object is not there; a vehicle elsewhere says nothing about it
+   * (planning#923, D501 amended). Absent after a restart, which holds — the
+   * safe direction.
+   */
   private detectorProvedItself(entry: StationaryEntry): boolean {
-    const at = this.classSeenAt.get(entry.deviceId)?.get(normaliseStationaryClass(entry.className))
+    const at = this.overlapSeenAt.get(entry.id)
     return at !== undefined && at > entry.lastConfirmedAt
   }
 
   private dropEntry(deviceId: number, id: string): void {
     this.unconfirmedWatched.delete(id)
     this.entryTraceAt.delete(id)
+    this.overlapSeenAt.delete(id)
     const dropped = this.ledger.get(id)
     this.idsByDevice.get(deviceId)?.delete(id)
     this.dirty.delete(id)
