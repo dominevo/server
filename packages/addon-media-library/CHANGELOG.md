@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.16] - 2026-12-04
+
 ### Changed
 
 - Media opens as the addon's own app inside the Viewer (needs Viewer 0.1.44)
