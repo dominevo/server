@@ -14063,6 +14063,15 @@ export function createCapRouter_remote(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.listCommands(methodInput as any)
       }),
+    getLayout: protectedProcedure
+      .input(remoteCapability.methods.getLayout.input.loose())
+      .output(remoteCapability.methods.getLayout.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('remote', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getLayout(methodInput as any)
+      }),
     sendCommand: protectedProcedure
       .input(remoteCapability.methods.sendCommand.input.loose())
       .output(remoteCapability.methods.sendCommand.output)

@@ -35,6 +35,7 @@ function world(config: RemoteConfig, native = false) {
       sentAt.push(clock.at)
     },
     templateExists: async () => true,
+    layoutPayloadOf: async () => null,
     isMediaPlayer: async () => true,
     reportedStatus: async () => null,
     runningState: async () => null,
@@ -123,6 +124,7 @@ describe('remoteCallRedirect — precedence at dispatch (D963)', () => {
         throw new Error('board is off')
       },
       templateExists: async () => true,
+      layoutPayloadOf: async () => null,
       isMediaPlayer: async () => true,
       reportedStatus: async () => null,
       runningState: async () => null,

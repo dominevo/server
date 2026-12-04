@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1614 of 1626 methods.
+ * Coverage: 1615 of 1627 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1266,6 +1266,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "records.transact": "Several single-row writes (put / patch / delete) in ONE SQLite transaction: all land or none does. Every op's kind must sit in one file and share one transactFamily (records/transact-refused otherwise). Results are in op order.",
   "remote.getAssumedStatus": "The state the remote ASSUMES for the device (what it last sent), or null when it knows none. Power is NOT read here from a plug: that is the media-player status's own composition (D967 amendment).",
   "remote.getConfig": "The remote-control button layout bound to a device.",
+  "remote.getLayout": "The button grid of the layout template linked to a device, or null when none is linked or the template is gone. The narrow read a remote screen draws from, so it never needs the whole template list.",
   "remote.listCommands": "List the commands a device's remote can send.",
   "remote.sendCommand": "Send a remote button role to the device, optionally repeated.",
   "remote.sendMediaCommand": "Send a media command (play, pause, volume, source, channel) to the device's remote.",

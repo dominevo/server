@@ -1175,6 +1175,7 @@
   "records.transact": "admin",
   "remote.getAssumedStatus": "protected",
   "remote.getConfig": "admin",
+  "remote.getLayout": "protected",
   "remote.listCommands": "protected",
   "remote.sendCommand": "protected",
   "remote.sendMediaCommand": "protected",

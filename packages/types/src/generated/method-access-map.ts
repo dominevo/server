@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1626 method paths across 227 capabilities.
+ * Coverage: 1627 method paths across 227 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1291,11 +1291,12 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'records.query': { capName: "records", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'records.secretRefs': { capName: "records", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'records.transact': { capName: "records", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
-  'remote.getAssumedStatus': { capName: "remote", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'remote.getAssumedStatus': { capName: "remote", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "device.remote" } as const,
   'remote.getConfig': { capName: "remote", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
-  'remote.listCommands': { capName: "remote", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
-  'remote.sendCommand': { capName: "remote", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
-  'remote.sendMediaCommand': { capName: "remote", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'remote.getLayout': { capName: "remote", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "device.remote" } as const,
+  'remote.listCommands': { capName: "remote", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "device.remote" } as const,
+  'remote.sendCommand': { capName: "remote", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "device.remote" } as const,
+  'remote.sendMediaCommand': { capName: "remote", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "device.remote" } as const,
   'remote.setConfig': { capName: "remote", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'remoteLayoutComponents.listComponents': { capName: "remote-layout-components", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'resync.resync': { capName: "resync", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null } as const,

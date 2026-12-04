@@ -61,6 +61,8 @@ function world(
     readonly formats?: readonly 'tuya'[]
     readonly reported?: MediaPlayerStatus | null
     readonly templates?: readonly string[]
+    /** Stored `remote` template payloads by id (what `getLayout` reads). */
+    readonly payloads?: Readonly<Record<string, unknown>>
     readonly mediaPlayer?: boolean
     readonly running?: boolean | null
     /** The linked plug: true on, false off, null none / unknown. */
@@ -105,6 +107,7 @@ function world(
     },
     nativeFormats: async () => options.formats ?? [],
     templateExists: async (id) => (options.templates ?? ['tpl']).includes(id),
+    layoutPayloadOf: async (id) => options.payloads?.[id] ?? null,
     isMediaPlayer: async () => {
       if (options.reads) options.reads.count += 1
       return options.mediaPlayer ?? true
@@ -1130,5 +1133,32 @@ describe('declared sources (planning#460)', () => {
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(tags(w.calls)).toEqual(['d2'])
     expect(w.kept()?.source ?? null).toBeNull()
+  })
+})
+
+describe('RemoteService.getLayout', () => {
+  const GRID = {
+    columns: 1,
+    rows: 1,
+    buttons: [{ id: 'a', role: 'power', col: 0, row: 0, colSpan: 1, rowSpan: 1 }],
+  }
+
+  it('answers the grid of the linked template and nothing else', async () => {
+    const w = world(config({ layoutTemplateId: 'tpl' }), { payloads: { tpl: GRID } })
+    const layout = await w.service.getLayout({ deviceId: TV })
+    expect(layout).toMatchObject({ columns: 1, rows: 1 })
+    expect(layout?.buttons).toHaveLength(1)
+  })
+
+  it('answers null when no template is linked', async () => {
+    const w = world(config({ layoutTemplateId: null }), { payloads: { tpl: GRID } })
+    expect(await w.service.getLayout({ deviceId: TV })).toBeNull()
+  })
+
+  it('answers null, not a throw, when the template is gone or unreadable', async () => {
+    const gone = world(config({ layoutTemplateId: 'tpl' }))
+    expect(await gone.service.getLayout({ deviceId: TV })).toBeNull()
+    const bad = world(config({ layoutTemplateId: 'tpl' }), { payloads: { tpl: { columns: 0 } } })
+    expect(await bad.service.getLayout({ deviceId: TV })).toBeNull()
   })
 })

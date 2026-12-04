@@ -50,6 +50,7 @@ import {
   type RemoteMediaCommand,
   type RemoteSendResult,
   type RemoteSource,
+  RemoteLayoutPayloadSchema,
   remoteSourceSteps,
   resolveRemoteSource,
   toTimings,
@@ -101,6 +102,8 @@ export interface RemoteServiceDeps {
   /** The native code formats the transmitter replays verbatim; empty when unknown or unreachable. */
   nativeFormats(transmitterId: number): Promise<readonly IrNativeFormat[]>
   templateExists(templateId: string): Promise<boolean>
+  /** The stored payload of a `remote` template, or null when there is none. */
+  layoutPayloadOf(templateId: string): Promise<unknown>
   isMediaPlayer(deviceId: number): Promise<boolean>
   /** The native media-player slice, or null when no running source answers. */
   reportedStatus(deviceId: number): Promise<MediaPlayerStatus | null>
@@ -227,6 +230,20 @@ export class RemoteService implements IRemoteProvider {
       commands,
       sources: config.sources,
     }
+  }
+
+  readonly getLayout: IRemoteProvider['getLayout'] = async ({ deviceId }) => {
+    const { layoutTemplateId } = await this.deps.store.read(deviceId)
+    if (layoutTemplateId === null) return null
+    const parsed = RemoteLayoutPayloadSchema.safeParse(
+      await this.deps.layoutPayloadOf(layoutTemplateId),
+    )
+    if (parsed.success) return parsed.data
+    this.deps.logger.warn('remote: the linked layout template is missing or unreadable', {
+      tags: { deviceId },
+      meta: { templateId: layoutTemplateId },
+    })
+    return null
   }
 
   readonly sendCommand: IRemoteProvider['sendCommand'] = async ({ deviceId, role, repeat }) => {

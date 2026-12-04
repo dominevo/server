@@ -349,6 +349,10 @@ export function buildRemoteRuntime(deps: RemoteRuntimeDeps): RemoteRuntime {
     store: remoteConfigStoreOver(deps.settings, deps.logger.child('remote')),
     invoke: invokeCapOver(deps.api),
     templateExists: async (id) => (await templateRows.get(id)) !== null,
+    layoutPayloadOf: async (id) => {
+      const row = await templateRows.get(id)
+      return row !== null && row.data.kind === 'remote' ? row.data.payload : null
+    },
     isMediaPlayer: async (deviceId) => {
       const found = await deps.api()?.deviceManager.getDevice.query({ deviceId })
       return found?.type === DeviceType.MediaPlayer

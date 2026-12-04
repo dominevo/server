@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Capabilities can declare features, and cap methods name the feature a person needs; the viewer app's face, plate, scene, retrain and media-library methods now name features instead of an addon
 - Effective-scope summaries and the access model carry features instead of per-addon app grants.
+- The device remote is now available to every viewer by default (feature device.remote, revocable per person) and its button layout is read through remote.getLayout.
 
 ## [0.1.41] - 2026-12-04
 

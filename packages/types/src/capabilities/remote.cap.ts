@@ -3,7 +3,7 @@ import { method, type CapabilityDefinition, type InferProvider } from './capabil
 import type { CapabilityCustomizeSpec } from './customize-spec.js'
 import { DeviceType } from '../device/device-type.js'
 import { MediaPlayerStatusSchema } from './media-player.cap.js'
-import { RemoteConfigSchema } from '../remote/remote-config.js'
+import { RemoteConfigSchema, RemoteLayoutPayloadSchema } from '../remote/remote-config.js'
 import { RemoteRoleSchema } from '../remote/remote-roles.js'
 import { RemoteSourceSchema } from '../remote/remote-sources.js'
 
@@ -148,11 +148,26 @@ const remoteCustomize = {
 
 export const remoteCapability = {
   name: 'remote',
+  // Every method not labelled otherwise is the 'device.remote' feature (D921): on for
+  // every viewer by default, revocable per person. The configuration stays admin.
+  role: { feature: 'device.remote' },
+  features: [
+    {
+      id: 'device.remote',
+      app: 'viewer',
+      label: { key: 'feature.device.remote', fallback: 'Device remote' },
+      description: {
+        key: 'feature.device.remote.description',
+        fallback: 'Use the remote control of a device the person can reach.',
+      },
+      defaultRoles: ['admin', 'viewer'],
+    },
+  ],
   scope: 'system',
   mode: 'singleton',
   methods: {
     /** The remote-control button layout bound to a device. */
-    getConfig: method(deviceInput, RemoteConfigSchema, { auth: 'admin' }),
+    getConfig: method(deviceInput, RemoteConfigSchema, { auth: 'admin', role: 'admin' }),
     /** Save the remote-control button layout of a device. */
     setConfig: method(
       deviceInput.extend({ config: RemoteConfigSchema }),
@@ -160,10 +175,19 @@ export const remoteCapability = {
       {
         kind: 'mutation',
         auth: 'admin',
+        role: 'admin',
       },
     ),
     /** List the commands a device's remote can send. */
     listCommands: method(deviceInput, RemoteCommandListSchema, {
+      auth: 'protected',
+    }),
+    /**
+     * The button grid of the layout template linked to a device, or null when none is
+     * linked or the template is gone. The narrow read a remote screen draws from, so
+     * it never needs the whole template list.
+     */
+    getLayout: method(deviceInput, RemoteLayoutPayloadSchema.nullable(), {
       auth: 'protected',
     }),
     /** Send a remote button role to the device, optionally repeated. */

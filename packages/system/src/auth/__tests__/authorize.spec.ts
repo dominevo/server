@@ -453,3 +453,61 @@ describe('authorize: feature enforcement (planning#921)', () => {
     ).toBe('ok')
   })
 })
+
+describe('authorize: the device remote (device.remote, on by default)', () => {
+  const REMOTE_FEATURE = 'device.remote'
+  const SENDING = ['remote.sendCommand', 'remote.sendMediaCommand'] as const
+  const READING = ['remote.listCommands', 'remote.getAssumedStatus', 'remote.getLayout'] as const
+  const lookup = {
+    getType: (id: number): string | null => (id === 7 || id === 8 ? 'media-player' : null),
+    getLocation: (): string | null => null,
+    getAncestors: (): readonly number[] => [],
+  }
+  const person = (...items: GrantItem[]): AuthPrincipal =>
+    principal('p', [{ type: 'grants', items }], true)
+  const on = (path: string, deviceId: number): AuthTarget => ({
+    kind: 'procedure',
+    path,
+    input: { deviceId },
+    lookup,
+  })
+  const DEVICE_7: GrantItem = { kind: 'device', deviceId: 7 }
+
+  it('a person with device access and no explicit grant is allowed (on by default)', () => {
+    const p = person(DEVICE_7)
+    for (const path of [...SENDING, ...READING]) expect(outcome(p, on(path, 7))).toBe('ok')
+  })
+
+  it('the configuration stays admin: a person cannot read or save it', () => {
+    const p = person(DEVICE_7)
+    for (const path of ['remote.getConfig', 'remote.setConfig']) {
+      expect(outcome(p, on(path, 7))).toBe(403)
+    }
+  })
+
+  it('a revoked feature is refused by a message naming the feature', () => {
+    const p = person(DEVICE_7, { kind: 'feature', featureId: REMOTE_FEATURE, effect: 'revoke' })
+    for (const path of [...SENDING, ...READING]) {
+      const verdict = authorize(p, on(path, 7))
+      expect(verdict.ok).toBe(false)
+      if (!verdict.ok) expect(verdict.reason).toContain(REMOTE_FEATURE)
+    }
+  })
+
+  it('the feature does not open a device the person has no access to', () => {
+    const p = person(DEVICE_7)
+    for (const path of [...SENDING, ...READING]) {
+      const verdict = authorize(p, on(path, 8))
+      expect(verdict.ok).toBe(false)
+      if (!verdict.ok) expect(verdict.reason).toContain('Device 8')
+    }
+  })
+
+  it('an unknown device (not in the mirror) fails closed even for an ancestor-less person', () => {
+    expect(outcome(person(DEVICE_7), on('remote.sendCommand', 99))).toBe(403)
+  })
+
+  it('an admin keeps the remote', () => {
+    expect(outcome(ADMIN, on('remote.sendCommand', 8))).toBe('ok')
+  })
+})

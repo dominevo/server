@@ -50,6 +50,7 @@ function chain() {
       sent.push({ call, at: Date.now() })
     },
     templateExists: async () => true,
+    layoutPayloadOf: async () => null,
     isMediaPlayer: async () => true,
     reportedStatus: async () => null,
     runningState: async () => null,

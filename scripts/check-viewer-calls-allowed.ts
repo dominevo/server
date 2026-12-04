@@ -97,10 +97,6 @@ export const ADMIN_CALLS_IN_BASELINE_FILES: Readonly<Record<string, string>> = {
   'actions.list@data/use-actions-list.ts': 'useActionsList asks only for useIsAdmin()',
   'localNetwork.getAddresses@data/use-hub-public-endpoint.ts':
     'useHubPublicEndpoint asks only for useIsAdmin(); a viewer gets the public link disabled',
-  'remote.listCommands@data/use-remote.ts':
-    'useRemoteCommands asks only for useIsAdmin(); a viewer gets no Remote button',
-  'template.list@data/use-remote.ts':
-    'useRemoteLayout asks only for useIsAdmin(); a viewer gets no remote layout',
 }
 
 /**
@@ -117,6 +113,9 @@ export const FEATURE_CALLS_IN_BASELINE_FILES: Readonly<Record<string, string>> =
   'faceGallery.unassignFace@components/camera/theater/detail/use-face-info.ts': 'analytics.faces',
   'faceGallery.unassignFaces@components/camera/theater/detail/use-face-info.ts': 'analytics.faces',
   'faceGallery.createIdentity@components/camera/theater/detail/use-face-info.ts': 'analytics.faces',
+  // The device remote is on for every viewer by default; the viewer asks only while it holds the feature.
+  'remote.listCommands@data/use-remote.ts': 'device.remote',
+  'remote.getLayout@data/use-remote.ts': 'device.remote',
 }
 
 function sectionOf(rel: string): Section {
