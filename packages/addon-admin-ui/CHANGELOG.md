@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.59] - 2026-12-04
+
 ### Changed
 
 - The Users access dialog no longer offers the per-addon Apps checklist; a person's feature grants are kept as they are until the feature tree replaces it.
