@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.19] - 2026-12-04
+
 ### Changed
 
 - A parked car whose motion session closed now keeps counting in its zone until two spaced, non-blind reads confirm it left, so a weaker node reading nothing no longer fires a false free edge and a duplicate occupied one.
