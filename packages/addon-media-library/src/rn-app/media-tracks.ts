@@ -160,7 +160,7 @@ export function applyPreferences({
 
 export interface TrackSelection {
   readonly type: SelectedTrackType
-  readonly value?: number
+  readonly value?: number | string
 }
 
 /** The player's `selectedTextTrack`: disabled when off, the picked index otherwise. */

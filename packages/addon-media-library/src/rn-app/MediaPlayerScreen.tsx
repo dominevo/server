@@ -53,7 +53,15 @@ import { MediaTrackSheet } from './MediaTrackSheet.js'
 import { PlayerSeekBar, PlayerTopBar } from './MediaPlayerBars.js'
 import { MediaNextCard } from './MediaNextCard.js'
 import { PlayerActions, SeekHint, UnlockLayer, VolumeHint } from './MediaPlayerControls.js'
-import { MediaSpeedSheet, MediaSubtitleSizeSheet } from './MediaPlayerSheets.js'
+import { MediaChaptersSheet, MediaSpeedSheet, MediaSubtitleSheet } from './MediaPlayerSheets.js'
+import { chapterIndexAt } from './media-chapters.js'
+import {
+  externalSelection,
+  externalSubtitlePath,
+  externalTextTrack,
+  isExternalTrackTitle,
+} from './media-subtitles.js'
+import { useTrickplay } from './use-trickplay.js'
 import {
   countdownSeconds,
   enterPlayer,
@@ -83,6 +91,7 @@ import {
   useKitTheme,
 } from '@dominevo/viewer-kit'
 import { useMediaT } from './use-media-t.js'
+import type { MediaItemDetail } from './media-model.js'
 import { useMediaImmersive, useMediaNav } from './use-media-nav.js'
 
 /** The controls fade after this long while playing. */
@@ -136,6 +145,10 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
   const [sheetOpen, setSheetOpen] = useState(false)
   const [speedOpen, setSpeedOpen] = useState(false)
   const [subtitleOpen, setSubtitleOpen] = useState(false)
+  const [chaptersOpen, setChaptersOpen] = useState(false)
+  // The external subtitle file shown (instead of an embedded track) and its delay, for this playback.
+  const [externalId, setExternalId] = useState<string | null>(null)
+  const [delayMs, setDelayMs] = useState(0)
   const [locked, setLocked] = useState(false)
   const [nextDismissed, setNextDismissed] = useState(false)
   // Episodes that started by themselves in a row, this one included; a touch zeroes it.
@@ -146,6 +159,8 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
   const pickedTracks = useRef(false)
   const loadedFor = useRef<string | null>(null)
   const latest = useRef({ positionMs: 0, durationMs: 0 })
+  // A change of the external subtitle reloads the source: where to be again once it has loaded.
+  const reloadAt = useRef<number | null>(null)
 
   useEffect(() => {
     void hydratePrefs()
@@ -216,6 +231,16 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
   })
   const url = urls.resolve(detail?.playPath ?? null)
   const nextEpisode = next.data ?? null
+  const chapters = detail?.chapters ?? NO_CHAPTERS
+  const externalSubtitles = detail?.externalSubtitles ?? NO_EXTERNAL
+  const trickplay = useTrickplay(detail?.trickplay, urls)
+  const externalSub = externalSubtitles.find((sub) => sub.id === externalId) ?? null
+
+  // Another item starts with the subtitles of its own file.
+  useEffect(() => {
+    setExternalId(null)
+    setDelayMs(0)
+  }, [itemId])
 
   const goNext = useCallback(
     (auto: boolean): void => {
@@ -280,7 +305,12 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
       setDurationMs(duration)
       latest.current = { ...latest.current, durationMs: duration }
       setAudioTracks(data.audioTracks.map(toPlayerTrack))
-      setTextTracks(data.textTracks.map(toPlayerTrack))
+      setTextTracks(embeddedTracks(data.textTracks))
+      if (reloadAt.current !== null) {
+        seekTo(reloadAt.current)
+        reloadAt.current = null
+        return
+      }
       if (loadedFor.current === itemId) return
       loadedFor.current = itemId
       const start = resumePositionMs(saved.data ?? null, duration)
@@ -295,7 +325,7 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
     [],
   )
   const onTextTracks = useCallback(
-    (data: OnTextTracksData): void => setTextTracks(data.textTracks.map(toPlayerTrack)),
+    (data: OnTextTracksData): void => setTextTracks(embeddedTracks(data.textTracks)),
     [],
   )
 
@@ -352,7 +382,20 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
 
   const pickText = (index: number | null): void => {
     pickedTracks.current = true
+    if (externalId !== null) reloadAt.current = latest.current.positionMs
+    setExternalId(null)
     setText(index)
+  }
+
+  const pickExternal = (id: string): void => {
+    pickedTracks.current = true
+    reloadAt.current = latest.current.positionMs
+    setExternalId(id)
+  }
+
+  const changeDelay = (ms: number): void => {
+    reloadAt.current = latest.current.positionMs
+    setDelayMs(ms)
   }
 
   const enterPip = (): void => {
@@ -383,6 +426,20 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
   useEffect(() => {
     if (playUrl === null && ready) setPlayUrl(url)
   }, [playUrl, ready, url])
+
+  // The source the player is given: the file, plus the chosen external subtitle carrying its delay.
+  const videoSource = useMemo(() => {
+    if (playUrl === null) return null
+    const base = authedSource(playUrl, urls.headersFor)
+    if (externalSub === null) return base
+    const subUrl = urls.resolve(externalSubtitlePath(externalSub.path, delayMs))
+    return subUrl === null
+      ? base
+      : {
+          ...base,
+          textTracks: [externalTextTrack(externalSub, subUrl, urls.headersFor(subUrl))],
+        }
+  }, [playUrl, urls, externalSub, delayMs])
 
   if (
     item.isError ||
@@ -416,7 +473,7 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
       {ready && playUrl !== null ? (
         <Video
           ref={videoRef}
-          source={authedSource(playUrl, urls.headersFor)}
+          source={videoSource ?? authedSource(playUrl, urls.headersFor)}
           style={StyleSheet.absoluteFill}
           resizeMode="contain"
           controls={false}
@@ -424,7 +481,9 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
           rate={speed}
           subtitleStyle={subtitleStyleFor(Platform.OS, subtitleSize)}
           selectedAudioTrack={audioSelection(audio)}
-          selectedTextTrack={textSelection(text)}
+          selectedTextTrack={
+            externalSub === null ? textSelection(text) : externalSelection(externalSub.id)
+          }
           onAudioTracks={onAudioTracks}
           onTextTracks={onTextTracks}
           allowsExternalPlayback
@@ -434,7 +493,10 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
           onProgress={onProgress}
           onEnd={onEnd}
           onError={(e: unknown) => {
-            logger.warn('media', 'playback failed', { itemId, error: String(e) })
+            logger.warn('media', 'playback failed', {
+              itemId,
+              error: String(e),
+            })
             setFailed(true)
             // A failed elected origin falls back to the connected hub at once.
             urls.reportOriginFailure()
@@ -524,7 +586,13 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
               paddingHorizontal: Math.max(insets.left, SPACING.xl),
             }}
           >
-            <PlayerSeekBar positionMs={positionMs} durationMs={durationMs} onSeek={seekTo} />
+            <PlayerSeekBar
+              positionMs={positionMs}
+              durationMs={durationMs}
+              onSeek={seekTo}
+              chapters={chapters}
+              trickplay={trickplay}
+            />
             <PlayerActions
               speed={speed}
               onSpeed={() => setSpeedOpen(true)}
@@ -533,8 +601,11 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
                 setLocked(true)
               }}
               onSubtitleStyle={
-                subtitleStyleAvailable(Platform.OS) ? () => setSubtitleOpen(true) : undefined
+                subtitleStyleAvailable(Platform.OS) || externalSubtitles.length > 0
+                  ? () => setSubtitleOpen(true)
+                  : undefined
               }
+              onChapters={chapters.length > 0 ? () => setChaptersOpen(true) : undefined}
               onNext={nextEpisode === null ? undefined : () => goNext(false)}
             />
           </View>
@@ -568,6 +639,7 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
           textTracks={textTracks}
           audio={audio}
           text={text}
+          externalActive={externalSub !== null}
           onAudio={pickAudio}
           onText={pickText}
           onClose={() => setSheetOpen(false)}
@@ -577,14 +649,46 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
         <MediaSpeedSheet speed={speed} onPick={setSpeed} onClose={() => setSpeedOpen(false)} />
       ) : null}
       {subtitleOpen ? (
-        <MediaSubtitleSizeSheet
+        <MediaSubtitleSheet
+          textTracks={textTracks}
+          externalSubtitles={externalSubtitles}
+          text={text}
+          externalId={externalSub?.id ?? null}
+          delayMs={delayMs}
+          sizeAvailable={subtitleStyleAvailable(Platform.OS)}
           size={subtitleSize}
-          onPick={setSubtitleSize}
+          onText={pickText}
+          onExternal={pickExternal}
+          onDelay={changeDelay}
+          onSize={setSubtitleSize}
           onClose={() => setSubtitleOpen(false)}
+        />
+      ) : null}
+      {chaptersOpen ? (
+        <MediaChaptersSheet
+          chapters={chapters}
+          current={chapterIndexAt(chapters, positionMs)}
+          onPick={seekTo}
+          onClose={() => setChaptersOpen(false)}
         />
       ) : null}
     </View>
   )
+}
+
+const NO_CHAPTERS: NonNullable<MediaItemDetail['chapters']> = []
+const NO_EXTERNAL: NonNullable<MediaItemDetail['externalSubtitles']> = []
+
+/** The file's own text tracks: the one the plugin added for an external subtitle is not among them. */
+function embeddedTracks(
+  tracks: readonly {
+    index: number
+    title?: string
+    language?: string
+    selected?: boolean
+  }[],
+): readonly PlayerTrack[] {
+  return tracks.filter((track) => !isExternalTrackTitle(track.title)).map(toPlayerTrack)
 }
 
 function toPlayerTrack(track: {
@@ -624,7 +728,12 @@ function CloseButton({
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  hit: { width: HIT, height: HIT, alignItems: 'center', justifyContent: 'center' },
+  hit: {
+    width: HIT,
+    height: HIT,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   close: {
     position: 'absolute',
     left: SPACING.lg,
@@ -640,8 +749,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: SPACING['3xl'],
   },
-  skip: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
-  skipText: { fontSize: 13, fontWeight: TYPOGRAPHY.weight.bold, position: 'absolute' },
+  skip: {
+    width: 56,
+    height: 56,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  skipText: {
+    fontSize: 13,
+    fontWeight: TYPOGRAPHY.weight.bold,
+    position: 'absolute',
+  },
   playPause: {
     width: 72,
     height: 72,

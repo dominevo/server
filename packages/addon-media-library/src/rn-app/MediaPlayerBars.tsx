@@ -3,14 +3,22 @@
  * titles, DIRECT badge, tracks, picture in picture) and the seek bar with the
  * elapsed and remaining clocks.
  */
-import React, { useRef } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import React, { useMemo, useRef, useState } from 'react'
+import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native'
 import { RADIUS, SPACING, TABULAR, TYPOGRAPHY, withAlpha } from './media-tokens.js'
 import { formatClock } from './media-progress.js'
 import { Icon, useKitTheme } from '@dominevo/viewer-kit'
 import { useMediaT } from './use-media-t.js'
+import { useLatest } from './use-latest.js'
+import { chapterIndexAt, chapterName, chapterTicks, type PlayerChapter } from './media-chapters.js'
+import { scrubPositionMs } from './media-trickplay.js'
+import { PlayerScrubPreview, SCRUB_PREVIEW_WIDTH } from './MediaPlayerScrub.js'
+import type { TrickplayData } from './use-trickplay.js'
 
 const HIT = 44
+const NO_CHAPTERS: readonly PlayerChapter[] = []
+const TICK_HEIGHT = 10
+const THUMB = 14
 
 export interface PlayerTopBarProps {
   readonly paddingTop: number
@@ -89,55 +97,146 @@ export interface PlayerSeekBarProps {
   readonly positionMs: number
   readonly durationMs: number
   readonly onSeek: (ms: number) => void
+  /** The file's chapters: ticks on the bar and the chapter's name while scrubbing; none draws nothing. */
+  readonly chapters?: readonly PlayerChapter[] | undefined
+  /** The scrub thumbnails; absent unless the hub has them ready. */
+  readonly trickplay?: TrickplayData | null | undefined
 }
 
 export function PlayerSeekBar({
   positionMs,
   durationMs,
   onSeek,
+  chapters = NO_CHAPTERS,
+  trickplay = null,
 }: PlayerSeekBarProps): React.JSX.Element {
   const t = useMediaT()
   const { colors } = useKitTheme()
   const trackWidth = useRef(0)
-  const fraction = durationMs > 0 ? Math.min(1, positionMs / durationMs) : 0
+  const startX = useRef(0)
+  const scrubRef = useRef<number | null>(null)
+  const [scrubX, setScrubX] = useState<number | null>(null)
+  const [width, setWidth] = useState(0)
+
+  const begin = useLatest((x: number): void => {
+    startX.current = x
+    scrubRef.current = x
+    setScrubX(x)
+  })
+  const move = useLatest((dx: number): void => {
+    scrubRef.current = startX.current + dx
+    setScrubX(startX.current + dx)
+  })
+  const finish = useLatest((commit: boolean): void => {
+    const x = scrubRef.current
+    scrubRef.current = null
+    setScrubX(null)
+    if (commit && x !== null && durationMs > 0)
+      onSeek(scrubPositionMs(x, trackWidth.current, durationMs))
+  })
+  const responder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderGrant: (e) => begin(e.nativeEvent.locationX),
+        onPanResponderMove: (_e, g) => move(g.dx),
+        onPanResponderRelease: () => finish(true),
+        onPanResponderTerminate: () => finish(false),
+      }),
+    [begin, move, finish],
+  )
+
+  const scrubMs = scrubX === null ? null : scrubPositionMs(scrubX, width, durationMs)
+  const shownMs = scrubMs ?? positionMs
+  const fraction = durationMs > 0 ? Math.min(1, shownMs / durationMs) : 0
+  const ticks = chapterTicks(chapters, durationMs)
+  const chapterLabel =
+    scrubMs === null
+      ? null
+      : chapterName(chapters, chapterIndexAt(chapters, scrubMs), (n) =>
+          t('media.player.chapterNumber', { number: n }),
+        )
+  const previewLeft =
+    scrubX === null
+      ? 0
+      : Math.min(
+          Math.max(0, width - SCRUB_PREVIEW_WIDTH),
+          Math.max(0, scrubX - SCRUB_PREVIEW_WIDTH / 2),
+        )
   return (
     <View style={styles.seekRow}>
       <Text style={[styles.clock, TABULAR, { color: colors.onPicture }]}>
-        {formatClock(positionMs)}
+        {formatClock(shownMs)}
       </Text>
-      <Pressable
-        accessibilityRole="adjustable"
-        accessibilityLabel={t('media.player.seek')}
-        style={styles.trackHit}
-        onPress={(e) => {
-          if (durationMs <= 0) return
-          if (trackWidth.current > 0)
-            onSeek(Math.round((e.nativeEvent.locationX / trackWidth.current) * durationMs))
-        }}
-        onLayout={(e) => {
-          trackWidth.current = e.nativeEvent.layout.width
-        }}
-      >
-        <View style={[styles.track, { backgroundColor: withAlpha(colors.onPicture, 0.25) }]}>
+      <View style={styles.trackWrap}>
+        <View
+          accessibilityRole="adjustable"
+          accessibilityLabel={t('media.player.seek')}
+          style={styles.trackHit}
+          onLayout={(e) => {
+            trackWidth.current = e.nativeEvent.layout.width
+            setWidth(e.nativeEvent.layout.width)
+          }}
+          {...responder.panHandlers}
+        >
           <View
-            style={{
-              height: 4,
-              width: `${Math.round(fraction * 100)}%`,
-              backgroundColor: colors.primary,
-              borderRadius: RADIUS.sm,
-            }}
-          />
+            pointerEvents="none"
+            style={[styles.track, { backgroundColor: withAlpha(colors.onPicture, 0.25) }]}
+          >
+            <View
+              style={{
+                height: 4,
+                width: `${Math.round(fraction * 100)}%`,
+                backgroundColor: colors.primary,
+                borderRadius: RADIUS.sm,
+              }}
+            />
+          </View>
+          {ticks.map((tick) => (
+            <View
+              key={tick}
+              pointerEvents="none"
+              testID="media-chapter-tick"
+              style={[
+                styles.tick,
+                {
+                  left: `${tick * 100}%`,
+                  backgroundColor: withAlpha(colors.onPicture, 0.9),
+                },
+              ]}
+            />
+          ))}
+          {scrubX === null ? null : (
+            <View
+              pointerEvents="none"
+              style={[
+                styles.thumb,
+                { left: `${fraction * 100}%`, backgroundColor: colors.primary },
+              ]}
+            />
+          )}
         </View>
-      </Pressable>
+        {scrubMs === null ? null : (
+          <View pointerEvents="none" style={[styles.preview, { left: previewLeft }]}>
+            <PlayerScrubPreview positionMs={scrubMs} chapter={chapterLabel} trickplay={trickplay} />
+          </View>
+        )}
+      </View>
       <Text
         style={[styles.clockRight, TABULAR, { color: colors.onPicture }]}
-      >{`-${formatClock(Math.max(0, durationMs - positionMs))}`}</Text>
+      >{`-${formatClock(Math.max(0, durationMs - shownMs))}`}</Text>
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-  hit: { width: HIT, height: HIT, alignItems: 'center', justifyContent: 'center' },
+  hit: {
+    width: HIT,
+    height: HIT,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   top: { flexDirection: 'row', alignItems: 'center', gap: SPACING.lg },
   titles: { flex: 1 },
   title: { fontSize: TYPOGRAPHY.size.lg, fontWeight: TYPOGRAPHY.weight.medium },
@@ -149,10 +248,31 @@ const styles = StyleSheet.create({
     paddingVertical: SPACING.xs,
     opacity: 0.85,
   },
-  badgeText: { fontSize: TYPOGRAPHY.size.xs, fontWeight: TYPOGRAPHY.weight.bold },
+  badgeText: {
+    fontSize: TYPOGRAPHY.size.xs,
+    fontWeight: TYPOGRAPHY.weight.bold,
+  },
   seekRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.lg },
   clock: { width: 52, fontSize: TYPOGRAPHY.size.sm },
   clockRight: { width: 60, fontSize: TYPOGRAPHY.size.sm, textAlign: 'right' },
+  trackWrap: { flex: 1, height: HIT },
   trackHit: { flex: 1, height: HIT, justifyContent: 'center' },
+  tick: {
+    position: 'absolute',
+    top: (HIT - TICK_HEIGHT) / 2,
+    width: 2,
+    height: TICK_HEIGHT,
+    marginLeft: -1,
+    borderRadius: RADIUS.sm,
+  },
+  thumb: {
+    position: 'absolute',
+    top: (HIT - THUMB) / 2,
+    width: THUMB,
+    height: THUMB,
+    marginLeft: -THUMB / 2,
+    borderRadius: RADIUS.pill,
+  },
+  preview: { position: 'absolute', bottom: HIT },
   track: { height: 4, borderRadius: RADIUS.sm, overflow: 'hidden' },
 })

@@ -19,6 +19,8 @@ export interface MediaTrackSheetProps {
   readonly audio: number | null
   /** The shown subtitle track index; null is off. */
   readonly text: number | null
+  /** An external subtitle file is showing: no embedded track, and not Off. */
+  readonly externalActive?: boolean | undefined
   readonly onAudio: (index: number) => void
   readonly onText: (index: number | null) => void
   readonly onClose: () => void
@@ -29,6 +31,7 @@ export function MediaTrackSheet({
   textTracks,
   audio,
   text,
+  externalActive = false,
   onAudio,
   onText,
   onClose,
@@ -69,16 +72,16 @@ export function MediaTrackSheet({
             {heading(t('media.player.subtitles'))}
             <MenuRow
               label={t('media.player.subtitlesOff')}
-              selected={text === null}
-              trailing={mark(text === null)}
+              selected={text === null && !externalActive}
+              trailing={mark(text === null && !externalActive)}
               onPress={() => onText(null)}
             />
             {textTracks.map((track) => (
               <MenuRow
                 key={`t${track.index}`}
                 label={trackLabel(track, language, numbered)}
-                selected={text === track.index}
-                trailing={mark(text === track.index)}
+                selected={!externalActive && text === track.index}
+                trailing={mark(!externalActive && text === track.index)}
                 onPress={() => onText(track.index)}
               />
             ))}

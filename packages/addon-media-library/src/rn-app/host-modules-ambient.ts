@@ -191,6 +191,10 @@ declare module 'react-native' {
     readonly onPanResponderGrant?: (e: GestureResponderEvent, g: PanResponderGestureState) => void
     readonly onPanResponderMove?: (e: GestureResponderEvent, g: PanResponderGestureState) => void
     readonly onPanResponderRelease?: (e: GestureResponderEvent, g: PanResponderGestureState) => void
+    readonly onPanResponderTerminate?: (
+      e: GestureResponderEvent,
+      g: PanResponderGestureState,
+    ) => void
   }
   export const PanResponder: { readonly create: (config: PanResponderConfig) => PanResponderHandle }
 }
@@ -242,6 +246,14 @@ declare module 'react-native-video' {
   export interface VideoSource {
     readonly uri: string
     readonly headers?: Readonly<Record<string, string>> | undefined
+    /** Text tracks the player loads beside the file's own. */
+    readonly textTracks?: readonly {
+      readonly title: string
+      readonly language: string
+      readonly type: 'text/vtt'
+      readonly uri: string
+      readonly headers?: Readonly<Record<string, string>>
+    }[]
   }
   export interface VideoTrack {
     readonly index: number
@@ -270,11 +282,12 @@ declare module 'react-native-video' {
   export enum SelectedTrackType {
     SYSTEM = 'system',
     DISABLED = 'disabled',
+    TITLE = 'title',
     INDEX = 'index',
   }
   export interface SelectedTrack {
     readonly type: SelectedTrackType
-    readonly value?: number
+    readonly value?: number | string
   }
   export interface VideoProps {
     readonly source: VideoSource

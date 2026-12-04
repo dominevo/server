@@ -1,12 +1,23 @@
 /**
- * MediaPlayerSheets — the two small pickers of the player's bottom row: the
- * playback speed (this playback only) and the subtitle size (a stored
- * preference). A pick applies at once and closes the sheet.
+ * MediaPlayerSheets — the pickers of the player's bottom row: the playback
+ * speed (this playback only), the subtitles ("Aa": which track, the delay of an
+ * external one, the stored size) and the chapter jump list. A pick applies at
+ * once and closes the sheet; the delay steps keep it open.
  */
 import React from 'react'
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SUBTITLE_SIZES, type SubtitleSize } from './media-prefs-store.js'
-import { SPEED_OPTIONS, speedLabel } from './media-tracks.js'
-import { Icon, MenuRow, PickerSheet, useKitTheme } from '@dominevo/viewer-kit'
+import { SPEED_OPTIONS, speedLabel, trackLabel, type PlayerTrack } from './media-tracks.js'
+import { chapterName, type PlayerChapter } from './media-chapters.js'
+import {
+  externalLabel,
+  formatSubtitleDelay,
+  stepSubtitleDelay,
+  type ExternalSubtitle,
+} from './media-subtitles.js'
+import { SPACING, TABULAR, TYPOGRAPHY } from './media-tokens.js'
+import { formatClock } from './media-progress.js'
+import { Icon, MenuRow, PickerSheet, useKitLanguage, useKitTheme } from '@dominevo/viewer-kit'
 import { SheetCloseButton } from './components/SheetCloseButton.js'
 import { useMediaT } from './use-media-t.js'
 
@@ -63,42 +74,247 @@ export function MediaSpeedSheet({
   )
 }
 
-export interface MediaSubtitleSizeSheetProps {
+export interface MediaSubtitleSheetProps {
+  /** The embedded text tracks the player reported (the plugin's own external ones left out). */
+  readonly textTracks: readonly PlayerTrack[]
+  readonly externalSubtitles: readonly ExternalSubtitle[]
+  /** The shown embedded track; null with none (or an external one). */
+  readonly text: number | null
+  /** The shown external subtitle, if any. */
+  readonly externalId: string | null
+  readonly delayMs: number
+  /** Whether the player styles subtitles here (Android only). */
+  readonly sizeAvailable: boolean
   readonly size: SubtitleSize
-  readonly onPick: (size: SubtitleSize) => void
+  readonly onText: (index: number | null) => void
+  readonly onExternal: (id: string) => void
+  readonly onDelay: (ms: number) => void
+  readonly onSize: (size: SubtitleSize) => void
   readonly onClose: () => void
 }
 
-export function MediaSubtitleSizeSheet({
+/** The "Aa" sheet: which subtitles show, the delay of an external one, and the size. */
+export function MediaSubtitleSheet({
+  textTracks,
+  externalSubtitles,
+  text,
+  externalId,
+  delayMs,
+  sizeAvailable,
   size,
-  onPick,
+  onText,
+  onExternal,
+  onDelay,
+  onSize,
   onClose,
-}: MediaSubtitleSizeSheetProps): React.JSX.Element {
+}: MediaSubtitleSheetProps): React.JSX.Element {
   const t = useMediaT()
+  const language = useKitLanguage().resolved
   const { colors } = useKitTheme()
-  const labels: Readonly<Record<SubtitleSize, string>> = {
+  const numbered = (n: number): string => t('media.player.trackNumber', { number: n })
+  const mark = (on: boolean): React.ReactNode =>
+    on ? <Icon name="check" size={18} color={colors.primary} /> : null
+  const heading = (label: string): React.JSX.Element => (
+    <Text style={[styles.heading, { color: colors.foregroundMuted }]}>{label}</Text>
+  )
+  const sizeLabels: Readonly<Record<SubtitleSize, string>> = {
     small: t('media.player.subtitleSizeSmall'),
     medium: t('media.player.subtitleSizeMedium'),
     large: t('media.player.subtitleSizeLarge'),
   }
+  const off = text === null && externalId === null
   return (
     <SheetFrame
-      title={t('media.player.subtitleStyle')}
+      title={t('media.player.subtitles')}
       testID="media-subtitle-style-sheet"
       onClose={onClose}
     >
-      {SUBTITLE_SIZES.map((option) => (
-        <MenuRow
-          key={option}
-          label={labels[option]}
-          selected={size === option}
-          trailing={size === option ? <Icon name="check" size={18} color={colors.primary} /> : null}
-          onPress={() => {
-            onPick(option)
-            onClose()
-          }}
-        />
-      ))}
+      <ScrollView contentContainerStyle={styles.list}>
+        {textTracks.length + externalSubtitles.length > 0 ? (
+          <View>
+            {heading(t('media.player.subtitles'))}
+            <MenuRow
+              label={t('media.player.subtitlesOff')}
+              selected={off}
+              trailing={mark(off)}
+              onPress={() => {
+                onText(null)
+                onClose()
+              }}
+            />
+            {textTracks.map((track) => (
+              <MenuRow
+                key={`t${track.index}`}
+                label={trackLabel(track, language, numbered)}
+                selected={externalId === null && text === track.index}
+                trailing={mark(externalId === null && text === track.index)}
+                onPress={() => {
+                  onText(track.index)
+                  onClose()
+                }}
+              />
+            ))}
+            {externalSubtitles.map((sub) => (
+              <MenuRow
+                key={`e${sub.id}`}
+                label={`${externalLabel(sub, language, numbered)} · ${t('media.player.subtitleFile')}`}
+                selected={externalId === sub.id}
+                trailing={mark(externalId === sub.id)}
+                onPress={() => {
+                  onExternal(sub.id)
+                  onClose()
+                }}
+              />
+            ))}
+          </View>
+        ) : null}
+        {externalSubtitles.length > 0 ? (
+          <View>
+            {heading(t('media.player.subtitleDelay'))}
+            {externalId === null ? (
+              <Text style={[styles.note, { color: colors.foregroundMuted }]}>
+                {t('media.player.subtitleDelayExternalOnly')}
+              </Text>
+            ) : (
+              <View style={styles.delayRow} testID="media-subtitle-delay">
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('media.player.subtitleDelayEarlier')}
+                  onPress={() => onDelay(stepSubtitleDelay(delayMs, -1))}
+                  style={styles.hit}
+                >
+                  <Icon name="minus" size={22} color={colors.foreground} />
+                </Pressable>
+                <Text style={[styles.delayValue, TABULAR, { color: colors.foreground }]}>
+                  {formatSubtitleDelay(delayMs)}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('media.player.subtitleDelayLater')}
+                  onPress={() => onDelay(stepSubtitleDelay(delayMs, 1))}
+                  style={styles.hit}
+                >
+                  <Icon name="plus" size={22} color={colors.foreground} />
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('media.player.subtitleDelayReset')}
+                  disabled={delayMs === 0}
+                  onPress={() => onDelay(0)}
+                  style={[styles.reset, delayMs === 0 ? styles.disabled : null]}
+                >
+                  <Text style={[styles.resetText, { color: colors.primary }]}>
+                    {t('media.player.subtitleDelayReset')}
+                  </Text>
+                </Pressable>
+              </View>
+            )}
+          </View>
+        ) : null}
+        {sizeAvailable ? (
+          <View>
+            {heading(t('media.player.subtitleStyle'))}
+            {SUBTITLE_SIZES.map((option) => (
+              <MenuRow
+                key={option}
+                label={sizeLabels[option]}
+                selected={size === option}
+                trailing={mark(size === option)}
+                onPress={() => {
+                  onSize(option)
+                  onClose()
+                }}
+              />
+            ))}
+          </View>
+        ) : null}
+      </ScrollView>
     </SheetFrame>
   )
 }
+
+export interface MediaChaptersSheetProps {
+  readonly chapters: readonly PlayerChapter[]
+  /** The chapter playing now, `-1` for none. */
+  readonly current: number
+  readonly onPick: (startMs: number) => void
+  readonly onClose: () => void
+}
+
+/** The jump list: every chapter with its start time; a pick seeks there and closes. */
+export function MediaChaptersSheet({
+  chapters,
+  current,
+  onPick,
+  onClose,
+}: MediaChaptersSheetProps): React.JSX.Element {
+  const t = useMediaT()
+  const { colors } = useKitTheme()
+  const numbered = (n: number): string => t('media.player.chapterNumber', { number: n })
+  return (
+    <SheetFrame title={t('media.player.chapters')} testID="media-chapters-sheet" onClose={onClose}>
+      <ScrollView contentContainerStyle={styles.list}>
+        {chapters.map((chapter, index) => (
+          <MenuRow
+            key={`${chapter.startSec}-${index}`}
+            label={chapterName(chapters, index, numbered) ?? numbered(index + 1)}
+            selected={current === index}
+            trailing={
+              <Text style={[styles.time, TABULAR, { color: colors.foregroundMuted }]}>
+                {formatClock(chapter.startSec * 1000)}
+              </Text>
+            }
+            onPress={() => {
+              onPick(Math.round(chapter.startSec * 1000))
+              onClose()
+            }}
+          />
+        ))}
+      </ScrollView>
+    </SheetFrame>
+  )
+}
+
+const styles = StyleSheet.create({
+  list: { paddingBottom: SPACING.lg },
+  heading: {
+    fontSize: TYPOGRAPHY.size.sm,
+    fontWeight: TYPOGRAPHY.weight.medium,
+    paddingHorizontal: SPACING.xl,
+    paddingTop: SPACING.lg,
+    paddingBottom: SPACING.sm,
+  },
+  note: {
+    fontSize: TYPOGRAPHY.size.sm,
+    paddingHorizontal: SPACING.xl,
+    paddingBottom: SPACING.sm,
+  },
+  delayRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: SPACING.xl,
+    gap: SPACING.md,
+  },
+  hit: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  delayValue: {
+    minWidth: 72,
+    textAlign: 'center',
+    fontSize: TYPOGRAPHY.size.lg,
+  },
+  reset: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.lg,
+  },
+  resetText: {
+    fontSize: TYPOGRAPHY.size.md,
+    fontWeight: TYPOGRAPHY.weight.medium,
+  },
+  disabled: { opacity: 0.4 },
+  time: { fontSize: TYPOGRAPHY.size.sm },
+})

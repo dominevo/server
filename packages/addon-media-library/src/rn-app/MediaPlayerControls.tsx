@@ -1,7 +1,6 @@
 /**
  * MediaPlayerControls — the pieces the player draws over the picture besides
- * its top bar and seek row: the bottom row of icon buttons (speed, lock, subtitle
- * size, next episode), the unlock button of the locked screen, and the brief
+ * its top bar and seek row: the bottom row of icon buttons (speed, lock, subtitles, chapters, next episode), the unlock button of the locked screen, and the brief
  * hints for a double-tap seek and a volume swipe.
  */
 import React, { useEffect, useState } from 'react'
@@ -25,8 +24,8 @@ export interface PlayerActionsProps {
   readonly onSubtitleStyle?: (() => void) | undefined
   /** Offered only for an episode with a next one. */
   readonly onNext?: (() => void) | undefined
-  /** Room for the chapters button once the hub sends chapters. */
-  readonly chapters?: React.ReactNode
+  /** Offered only when the file has chapters. */
+  readonly onChapters?: (() => void) | undefined
 }
 
 export function PlayerActions({
@@ -35,7 +34,7 @@ export function PlayerActions({
   onLock,
   onSubtitleStyle,
   onNext,
-  chapters,
+  onChapters,
 }: PlayerActionsProps): React.JSX.Element {
   const t = useMediaT()
   const { colors } = useKitTheme()
@@ -70,7 +69,16 @@ export function PlayerActions({
           {label('Aa')}
         </Pressable>
       )}
-      {chapters}
+      {onChapters === undefined ? null : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('media.player.chapters')}
+          onPress={onChapters}
+          style={styles.hit}
+        >
+          <Icon name="list" size={22} color={colors.onPicture} />
+        </Pressable>
+      )}
       {onNext === undefined ? null : (
         <Pressable
           accessibilityRole="button"

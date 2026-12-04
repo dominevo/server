@@ -1,0 +1,96 @@
+/**
+ * media-subtitles — the pure part of the external subtitle tracks (sidecar files the hub serves as
+ * WebVTT): the delay and the URL that carries it, the text track the player is given, and its selection.
+ * Embedded tracks cannot be shifted: only a track the plugin loads itself takes `offsetMs`.
+ */
+import type { MediaItemDetail } from './media-model.js'
+import { SelectedTrackType } from 'react-native-video'
+import { normalizeLanguage, trackLabel, type TrackSelection } from './media-tracks.js'
+
+/** One external subtitle file of an item. */
+export type ExternalSubtitle = MediaItemDetail['externalSubtitles'][number]
+
+/** One press of the delay buttons. */
+export const SUBTITLE_DELAY_STEP_MS = 100
+/** The most the hub shifts a track either way. */
+export const SUBTITLE_DELAY_MAX_MS = 600_000
+
+/** A track the player was given by the plugin carries this in its title; embedded tracks never do. */
+const EXTERNAL_TITLE_PREFIX = 'dominevo-ext:'
+
+export function clampSubtitleDelay(ms: number): number {
+  return Math.min(SUBTITLE_DELAY_MAX_MS, Math.max(-SUBTITLE_DELAY_MAX_MS, Math.round(ms)))
+}
+
+/** One step later (`1`) or earlier (`-1`), kept on the 0.1 s grid. */
+export function stepSubtitleDelay(delayMs: number, direction: 1 | -1): number {
+  const next = delayMs + direction * SUBTITLE_DELAY_STEP_MS
+  return clampSubtitleDelay(Math.round(next / SUBTITLE_DELAY_STEP_MS) * SUBTITLE_DELAY_STEP_MS)
+}
+
+/** "+0.3 s", "-1.2 s", "0.0 s". */
+export function formatSubtitleDelay(delayMs: number): string {
+  const seconds = (delayMs / 1000).toFixed(1)
+  return delayMs > 0 ? `+${seconds} s` : `${seconds} s`
+}
+
+/** The hub path of the track with the delay applied; no query at all for a zero delay. */
+export function externalSubtitlePath(path: string, delayMs: number): string {
+  const delay = clampSubtitleDelay(delayMs)
+  if (delay === 0) return path
+  return `${path}${path.includes('?') ? '&' : '?'}offsetMs=${delay}`
+}
+
+export function externalTrackTitle(id: string): string {
+  return `${EXTERNAL_TITLE_PREFIX}${id}`
+}
+
+/** True for a track the plugin itself added to the source. */
+export function isExternalTrackTitle(title: string | undefined): boolean {
+  return title !== undefined && title.startsWith(EXTERNAL_TITLE_PREFIX)
+}
+
+export interface ExternalTextTrack {
+  readonly title: string
+  readonly language: string
+  readonly type: 'text/vtt'
+  readonly uri: string
+  readonly headers?: Readonly<Record<string, string>>
+}
+
+/** The text track handed to the player for the chosen external subtitle. */
+export function externalTextTrack(
+  subtitle: ExternalSubtitle,
+  uri: string,
+  headers?: Readonly<Record<string, string>>,
+): ExternalTextTrack {
+  return {
+    title: externalTrackTitle(subtitle.id),
+    language: normalizeLanguage(subtitle.language) ?? 'und',
+    type: 'text/vtt',
+    uri,
+    ...(headers === undefined ? {} : { headers }),
+  }
+}
+
+/** `selectedTextTrack` for the external subtitle `id`. */
+export function externalSelection(id: string): TrackSelection {
+  return { type: SelectedTrackType.TITLE, value: externalTrackTitle(id) }
+}
+
+/** "Italiano · Forced"-style label: the language and the file's own label. */
+export function externalLabel(
+  subtitle: ExternalSubtitle,
+  locale: string,
+  fallback: (n: number) => string,
+): string {
+  return trackLabel(
+    {
+      index: 0,
+      title: subtitle.label,
+      language: subtitle.language ?? undefined,
+    },
+    locale,
+    fallback,
+  )
+}
