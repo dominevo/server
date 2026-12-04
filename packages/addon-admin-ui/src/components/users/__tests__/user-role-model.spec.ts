@@ -15,6 +15,7 @@ import {
   saveRequestOf,
   withMode,
   withPickedIds,
+  withFeatureChoice,
   withRole,
 } from '../user-role-model'
 
@@ -114,6 +115,39 @@ describe('role switch', () => {
     expect(saveRequestOf(withRole(withRole(viewer, 'admin'), 'viewer'))?.access).toEqual({
       kind: 'grants',
       items: [{ kind: 'device', deviceId: 3 }],
+    })
+  })
+})
+
+describe('feature items round-trip', () => {
+  const items = [
+    { kind: 'device', deviceId: 3 },
+    { kind: 'device', deviceId: 9 },
+    { kind: 'feature', featureId: 'analytics.faces', effect: 'grant' },
+    { kind: 'feature', featureId: 'app:viewer', effect: 'revoke' },
+    { kind: 'feature', featureId: 'removed.addon', effect: 'grant' },
+  ] as const
+
+  it('a user with feature and device items, saved unchanged, keeps equal items', () => {
+    const d = draftFromUser({
+      isAdmin: false,
+      scopes: [{ type: 'grants', items: [...items] }],
+    })
+    expect(saveRequestOf(d)?.access).toEqual({
+      kind: 'grants',
+      items: [...items],
+    })
+  })
+
+  it('a feature choice changes only that feature', () => {
+    const d = draftFromUser({
+      isAdmin: false,
+      scopes: [{ type: 'grants', items: [...items] }],
+    })
+    const next = withFeatureChoice(d, 'analytics.faces', 'default')
+    expect(saveRequestOf(next)?.access).toEqual({
+      kind: 'grants',
+      items: items.filter((i) => !(i.kind === 'feature' && i.featureId === 'analytics.faces')),
     })
   })
 })

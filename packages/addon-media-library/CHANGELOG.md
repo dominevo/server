@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The media plugin app is now offered to viewers as well as admins by default
+
 ## [0.1.14] - 2026-12-04
 
 ### Removed

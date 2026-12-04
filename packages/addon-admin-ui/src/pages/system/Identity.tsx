@@ -1,5 +1,5 @@
 /**
- * Identity & Access — Users / Tokens & sessions / Certificates / Authentication.
+ * Identity & Access — Users / Permissions / Tokens & sessions / Certificates / Authentication.
  *
  * Shell is library `SectionedPage` (OSD template): sidebar title/icon + section
  * Tabs. Retired `?tab=api-keys|linked-sessions` redirect into Tokens & sessions.
@@ -27,6 +27,7 @@ import {
 } from './Access'
 import { AuthenticationPage } from './Authentication'
 import { CertificatesPage } from './Certificates'
+import { PermissionsPage } from './Permissions'
 import { UsersPage } from './Users'
 import i18n from '../../i18n/index'
 
@@ -81,6 +82,11 @@ export function IdentityPage() {
       actions={headerActions}
       sections={[
         { id: 'users', label: t('systemPage.identity.users', 'Users'), content: <UsersPage /> },
+        {
+          id: 'permissions',
+          label: t('systemPage.identity.permissions', 'Permissions'),
+          content: <PermissionsPage />,
+        },
         {
           id: INTEGRATION_HUB_PAGES.access.tab,
           label: t('systemPage.identity.tokensSessions', 'Tokens & sessions'),

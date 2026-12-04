@@ -5971,7 +5971,8 @@
       "pickAllowedDevice": "Scegli almeno un dispositivo consentito, oppure attiva Tutti i dispositivi.",
       "features": "App",
       "saveAccess": "Salva accesso",
-      "modeAll": "Tutti i dispositivi"
+      "modeAll": "Tutti i dispositivi",
+      "permissions": "Permessi"
     },
     "userSessionsModal": {
       "signOutThisSession": "Disconnetti questa sessione",
@@ -7906,7 +7907,8 @@
       "users": "Utenti",
       "tokensSessions": "Token e sessioni",
       "certificates": "Certificati",
-      "authentication": "Autenticazione"
+      "authentication": "Autenticazione",
+      "permissions": "Permessi"
     },
     "network": {
       "localAccess": "Accesso locale",
@@ -14972,6 +14974,20 @@
     "range": "{{from}}–{{to}} di {{total}}",
     "adoption": {
       "title": "Adozione da {{addonId}} ({{total}} trovati)"
+    }
+  },
+  "permissions": {
+    "summary_one": "{{count}} permesso modificato rispetto al predefinito",
+    "summary_other": "{{count}} permessi modificati rispetto al predefinito",
+    "loadFailed": "Impossibile caricare i permessi.",
+    "page": {
+      "intro": "Cosa può usare ogni visualizzatore. Una scelta qui sostituisce il valore predefinito dichiarato da ogni app; a una singola persona si può comunque concedere o negare un permesso."
+    },
+    "tree": {
+      "defaultOn": "Predefinito (attivo)",
+      "defaultOff": "Predefinito (disattivo)",
+      "granted": "Concesso",
+      "revoked": "Revocato"
     }
   }
 }

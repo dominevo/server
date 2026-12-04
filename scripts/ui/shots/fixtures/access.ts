@@ -207,7 +207,13 @@ const SCOPED_TOKENS = [
     id: 'st-1',
     subjectId: 'u-ops',
     label: 'Home Assistant',
-    scopes: [{ type: 'addon', target: 'export-homeassistant', access: ['view', 'control'] }],
+    scopes: [
+      {
+        type: 'addon',
+        target: 'export-homeassistant',
+        access: ['view', 'control'],
+      },
+    ],
     createdAt: NOW - 33 * D,
     expiresAt: NOW + 57 * D,
     lastUsedAt: NOW - 3 * MINUTE,
@@ -227,7 +233,13 @@ const SCOPED_TOKENS = [
     id: 'st-3',
     subjectId: 'u-family',
     label: 'Kitchen tablet',
-    scopes: [{ type: 'device', selector: { kind: 'ids', ids: [101, 106] }, access: ['view'] }],
+    scopes: [
+      {
+        type: 'device',
+        selector: { kind: 'ids', ids: [101, 106] },
+        access: ['view'],
+      },
+    ],
     createdAt: NOW - 5 * D,
     expiresAt: NOW + 85 * D,
     lastUsedAt: NOW - 50 * MINUTE,
@@ -313,6 +325,77 @@ const identities = (userId: string) =>
         ]
       : []
 
+/** One catalog row: an app root or a feature, with an invented owner. */
+const permission = (
+  kind: 'app-root' | 'feature',
+  id: string,
+  app: string,
+  label: string,
+  description: string | null,
+  defaultRoles: readonly string[],
+): Record<string, unknown> => ({
+  kind,
+  id,
+  app,
+  addonId: `addon-${app}`,
+  label: { key: `shots.permission.${id}`, fallback: label },
+  ...(description === null
+    ? {}
+    : {
+        description: {
+          key: `shots.permission.${id}.description`,
+          fallback: description,
+        },
+      }),
+  defaultRoles,
+})
+
+/** Three apps, one of them admin-only by default, so every tree state shows. */
+const PERMISSION_CATALOG = [
+  permission(
+    'app-root',
+    'app:viewer',
+    'viewer',
+    'Viewer app',
+    'Live view, events and recordings.',
+    ['admin', 'viewer'],
+  ),
+  permission(
+    'feature',
+    'analytics.faces',
+    'viewer',
+    'Face gallery',
+    'Browse and name detected faces.',
+    ['admin', 'viewer'],
+  ),
+  permission('feature', 'analytics.plates', 'viewer', 'Plate gallery', null, ['admin', 'viewer']),
+  permission(
+    'feature',
+    'analytics.retrain',
+    'viewer',
+    'Send frames to training',
+    'Correct detections and queue them for retraining.',
+    ['admin'],
+  ),
+  permission('app-root', 'app:media-plugin', 'media-plugin', 'Media library', null, [
+    'admin',
+    'viewer',
+  ]),
+  permission('feature', 'media.library', 'media-plugin', 'Browse the library', null, [
+    'admin',
+    'viewer',
+  ]),
+  permission(
+    'app-root',
+    'app:scraper',
+    'scraper',
+    'Series scraper',
+    'Downloads and the show list.',
+    ['admin'],
+  ),
+  permission('feature', 'scraper.downloads', 'scraper', 'Start downloads', null, ['admin']),
+]
+
 const AUDIT = [
   {
     id: 'aa1',
@@ -390,9 +473,19 @@ export default defineFixtures({
       },
     }),
     'auth.listLoginMethods': [
-      { kind: 'redirect', id: 'auth-oidc', label: 'Authentik', startUrl: '#', stage: 'primary' },
+      {
+        kind: 'redirect',
+        id: 'auth-oidc',
+        label: 'Authentik',
+        startUrl: '#',
+        stage: 'primary',
+      },
     ],
     'auth.listSessions': SESSIONS,
+    'permissions.getCatalog': { entries: PERMISSION_CATALOG },
+    'permissions.getRoleOverrides': {
+      viewer: { 'analytics.plates': 'revoke', 'scraper.downloads': 'grant' },
+    },
     // Ages are relative to the real clock: the card words them as "N s ago".
     'auth.cliLoginPending': () => [
       {
@@ -421,7 +514,10 @@ export default defineFixtures({
     'localNetwork.getConnectionEndpoints': {
       endpoints: [{ baseUrl: 'https://192.0.2.10:4443', kind: 'lan-ipv4', label: 'LAN' }],
     },
-    'auth.getOwnTotpStatus': { enabled: true, confirmedAt: Date.UTC(2026, 7, 20) },
+    'auth.getOwnTotpStatus': {
+      enabled: true,
+      confirmedAt: Date.UTC(2026, 7, 20),
+    },
     'auth.listOwnPasskeys': [
       {
         credentialId: 'cred-1',
@@ -454,7 +550,10 @@ export default defineFixtures({
     ],
     'auth.listTokens': TOKENS,
     'auth.listAuthAudit': AUDIT,
-    'mut:auth.revokeCredentials': (i: { ids: string[] }) => ({ revoked: i.ids, skipped: [] }),
+    'mut:auth.revokeCredentials': (i: { ids: string[] }) => ({
+      revoked: i.ids,
+      skipped: [],
+    }),
     'userManagement.listUsers': USERS,
     'userManagement.listOauthSessions': OAUTH,
     'userManagement.listExternalIdentities': (i: { userId: string }) => identities(i.userId),

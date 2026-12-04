@@ -5896,7 +5896,8 @@
       "pickAllowedDevice": "Pick at least one allowed device, or turn on All devices.",
       "features": "Apps",
       "saveAccess": "Save access",
-      "modeAll": "All devices"
+      "modeAll": "All devices",
+      "permissions": "Permissions"
     },
     "userSessionsModal": {
       "signOutThisSession": "Sign out this session",
@@ -7831,7 +7832,8 @@
       "users": "Users",
       "tokensSessions": "Tokens & sessions",
       "certificates": "Certificates",
-      "authentication": "Authentication"
+      "authentication": "Authentication",
+      "permissions": "Permissions"
     },
     "network": {
       "localAccess": "Local access",
@@ -14950,6 +14952,20 @@
     "range": "{{from}}–{{to}} of {{total}}",
     "adoption": {
       "title": "Adopting from {{addonId}} ({{total}} found)"
+    }
+  },
+  "permissions": {
+    "summary_one": "{{count}} permission changed from default",
+    "summary_other": "{{count}} permissions changed from default",
+    "loadFailed": "The permissions could not be loaded.",
+    "page": {
+      "intro": "What every viewer may use. A choice here overrides the default each app declares; a person can still be given or refused a permission on their own."
+    },
+    "tree": {
+      "defaultOn": "Default (on)",
+      "defaultOff": "Default (off)",
+      "granted": "Granted",
+      "revoked": "Revoked"
     }
   }
 }

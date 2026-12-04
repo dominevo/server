@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The Users access dialog no longer offers the per-addon Apps checklist; a person's feature grants are kept as they are until the feature tree replaces it.
+- Identity has a Permissions tab, and the Users modal edits per-person permissions, as one tree of apps and their features (default, granted or revoked)
 
 ## [0.1.58] - 2026-12-04
 

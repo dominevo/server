@@ -22,19 +22,29 @@ import {
   DialogTitle,
   ErrorBox,
   SegmentedChoice,
+  Skeleton,
   type DeviceListState,
   type PickerItem,
   useDeviceManagerListAll,
+  usePermissionsGetCatalog,
+  usePermissionsGetRoleOverrides,
   Radio,
 } from '@dominevo/ui-library'
 import { useTranslation } from 'react-i18next'
 
+import { PermissionTree } from '../permissions/PermissionTree'
+import {
+  changedCount,
+  overridesOfItems,
+  type PermissionChoice,
+} from '../permissions/permission-tree-model'
 import { DevicePicker } from '../../pages/system/DevicePicker'
 import { RolePreview } from './RolePreview'
 import {
   draftFromUser,
   invalidReasonOf,
   saveRequestOf,
+  withFeatureChoice,
   withMode,
   withPickedIds,
   withRole,
@@ -111,6 +121,13 @@ export function UserAccessModal({
     [listState, rows],
   )
 
+  const catalogQuery = usePermissionsGetCatalog()
+  const roleQuery = usePermissionsGetRoleOverrides()
+  const featureOverrides = useMemo(() => overridesOfItems(draft.featureItems), [draft.featureItems])
+  const pickFeature = (id: string, choice: PermissionChoice): void => {
+    setDraft(withFeatureChoice(draft, id, choice))
+  }
+
   const reason = invalidReasonOf(draft)
   const request = saveRequestOf(draft)
   const reasonText =
@@ -120,7 +137,10 @@ export function UserAccessModal({
     setDraft(withRole(draft, role))
   }
 
-  const modeOptions: readonly { readonly value: ViewerDeviceMode; readonly label: string }[] = [
+  const modeOptions: readonly {
+    readonly value: ViewerDeviceMode
+    readonly label: string
+  }[] = [
     { value: 'all', label: t('users.userAccessModal.modeAll', 'All devices') },
     { value: 'only', label: t('users.userAccessModal.modeOnly') },
   ]
@@ -136,7 +156,9 @@ export function UserAccessModal({
             <ErrorBox
               variant="warning"
               title={t('users.userAccessModal.noAccessYet')}
-              message={t('users.userAccessModal.noAccessYetDetail', { name: user.username })}
+              message={t('users.userAccessModal.noAccessYetDetail', {
+                name: user.username,
+              })}
             />
           )}
 
@@ -193,6 +215,28 @@ export function UserAccessModal({
                   scopes={request === null ? [] : scopesOfAccess(request.access)}
                   invalidReason={reasonText}
                 />
+              </section>
+              <section className="space-y-3">
+                <div className="flex items-baseline justify-between gap-2">
+                  <h3 className={SECTION_HEADING}>{t('users.userAccessModal.permissions')}</h3>
+                  <span className="text-[10px] text-foreground-subtle">
+                    {t('permissions.summary', {
+                      count: changedCount(featureOverrides),
+                    })}
+                  </span>
+                </div>
+                {catalogQuery.isError || roleQuery.isError ? (
+                  <ErrorBox message={t('permissions.loadFailed')} />
+                ) : catalogQuery.data === undefined || roleQuery.data === undefined ? (
+                  <Skeleton className="h-24 w-full" />
+                ) : (
+                  <PermissionTree
+                    catalog={catalogQuery.data.entries}
+                    overrides={featureOverrides}
+                    baseline={roleQuery.data.viewer}
+                    onChange={pickFeature}
+                  />
+                )}
               </section>
             </>
           )}

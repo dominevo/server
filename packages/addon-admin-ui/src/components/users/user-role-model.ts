@@ -4,13 +4,19 @@
  *
  *   - "All devices" stores `all-devices`; "Only these devices" stores one `device` item per
  *     picked id (an empty list cannot be saved). A child follows its parent on the server.
- *   - The `feature` items (planning#921) are not edited here yet: they are carried through
- *     unchanged, so a Save never drops what a person holds. The feature tree replaces this.
+ *   - The `feature` items (planning#921) are the person's permission overrides, edited in the
+ *     permission tree. Every other item, including a feature the catalog no longer lists, is kept
+ *     as it is, so a Save never drops what a person holds.
  *
  * Switching mode keeps the picked ids. Pure: no React, no I/O, so every decision the modal makes
  * about what it will SAVE is pinned by a unit spec rather than by clicking.
  */
 import { accessOfUser, type GrantItem, type UserAccess, type UserScope } from '@dominevo/types'
+
+import {
+  withFeatureChoice as withItemChoice,
+  type PermissionChoice,
+} from '../permissions/permission-tree-model'
 
 /** Which devices the grant covers. */
 export type ViewerDeviceMode = 'all' | 'only'
@@ -24,7 +30,7 @@ export interface RoleDraft {
   readonly mode: ViewerDeviceMode
   /** The ids in the picker. The same list survives a mode switch. */
   readonly pickedIds: readonly number[]
-  /** The `feature` items the person holds, carried through a Save untouched. */
+  /** The `feature` items the person holds: their permission overrides. */
   readonly featureItems: readonly GrantItem[]
   /** A non-admin nobody has given any grant yet. */
   readonly unconfigured: boolean
@@ -47,7 +53,10 @@ export interface RoleSubject {
 
 /** Read a stored user back into a draft. */
 export function draftFromUser(user: RoleSubject): RoleDraft {
-  const access = accessOfUser({ isAdmin: user.isAdmin, scopes: user.scopes ?? [] })
+  const access = accessOfUser({
+    isAdmin: user.isAdmin,
+    scopes: user.scopes ?? [],
+  })
   const items: readonly GrantItem[] = access.kind === 'grants' ? access.items : []
   const pickedIds = uniqueIds(items.flatMap((i) => (i.kind === 'device' ? [i.deviceId] : [])))
   const featureItems = items.filter((i) => i.kind === 'feature')
@@ -71,6 +80,18 @@ export function withMode(draft: RoleDraft, mode: ViewerDeviceMode): RoleDraft {
   return { ...draft, mode }
 }
 
+/** Set one permission override; every other item stays as it was. */
+export function withFeatureChoice(
+  draft: RoleDraft,
+  featureId: string,
+  choice: PermissionChoice,
+): RoleDraft {
+  return {
+    ...draft,
+    featureItems: withItemChoice(draft.featureItems, featureId, choice),
+  }
+}
+
 /** Replace the picked ids. */
 export function withPickedIds(draft: RoleDraft, ids: readonly number[]): RoleDraft {
   return { ...draft, pickedIds: uniqueIds(ids) }
@@ -92,7 +113,10 @@ export function saveRequestOf(draft: RoleDraft): RoleSaveRequest | null {
     draft.mode === 'all'
       ? [{ kind: 'all-devices' }]
       : draft.pickedIds.map((deviceId) => ({ kind: 'device', deviceId }))
-  return { isAdmin: false, access: { kind: 'grants', items: [...devices, ...draft.featureItems] } }
+  return {
+    isAdmin: false,
+    access: { kind: 'grants', items: [...devices, ...draft.featureItems] },
+  }
 }
 
 function uniqueIds(ids: readonly number[]): number[] {

@@ -12,7 +12,7 @@
  * What Save writes is pinned in `user-role-model.spec.ts`.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import type { SafeUser, UserScope } from '@dominevo/types'
 
 vi.mock('@dominevo/ui-library', async () => {
@@ -20,11 +20,58 @@ vi.mock('@dominevo/ui-library', async () => {
     await vi.importActual<typeof import('@dominevo/ui-library')>('@dominevo/ui-library')
   return {
     ...actual,
+    usePermissionsGetCatalog: () => ({
+      data: {
+        entries: [
+          {
+            kind: 'app-root',
+            id: 'app:viewer',
+            app: 'viewer',
+            addonId: 'addon-viewer',
+            label: { key: 'p.viewer', fallback: 'Viewer app' },
+            defaultRoles: ['admin', 'viewer'],
+          },
+          {
+            kind: 'feature',
+            id: 'media.library',
+            app: 'viewer',
+            addonId: 'addon-media',
+            label: { key: 'p.media', fallback: 'Media library' },
+            defaultRoles: ['admin'],
+          },
+        ],
+      },
+      isError: false,
+      isLoading: false,
+    }),
+    usePermissionsGetRoleOverrides: () => ({
+      data: { viewer: {} },
+      isError: false,
+      isLoading: false,
+    }),
     useDeviceManagerListAll: () => ({
       data: [
-        { id: 1, name: 'Front door', type: 'camera', location: 'Garden', parentDeviceId: null },
-        { id: 2, name: 'Garage', type: 'camera', location: 'Garage', parentDeviceId: null },
-        { id: 11, name: 'Siren', type: 'siren', location: 'Garden', parentDeviceId: 1 },
+        {
+          id: 1,
+          name: 'Front door',
+          type: 'camera',
+          location: 'Garden',
+          parentDeviceId: null,
+        },
+        {
+          id: 2,
+          name: 'Garage',
+          type: 'camera',
+          location: 'Garage',
+          parentDeviceId: null,
+        },
+        {
+          id: 11,
+          name: 'Siren',
+          type: 'siren',
+          location: 'Garden',
+          parentDeviceId: 1,
+        },
       ],
       isError: false,
     }),
@@ -134,7 +181,10 @@ describe('UserAccessModal', () => {
     fireEvent.click(screen.getByRole('radio', { name: /^Admin/ }))
     expect(screen.queryByTestId('viewer-device-picker')).toBeNull()
     fireEvent.click(save())
-    expect(onSubmit).toHaveBeenCalledWith({ isAdmin: true, access: { kind: 'admin' } })
+    expect(onSubmit).toHaveBeenCalledWith({
+      isAdmin: true,
+      access: { kind: 'admin' },
+    })
   })
 
   it('"only" with nothing picked refuses Save until a device is picked', () => {
@@ -152,20 +202,28 @@ describe('UserAccessModal', () => {
     })
   })
 
-  it('keeps the feature items a person holds when the devices are saved (no checklist yet)', () => {
-    const feature = {
+  it('keeps the feature items a person holds and saves a tree pick as a feature item', () => {
+    const held = {
       kind: 'feature' as const,
-      featureId: 'media.library',
-      effect: 'grant' as const,
+      featureId: 'removed.addon',
+      effect: 'revoke' as const,
     }
     const { onSubmit } = renderModal(
-      makeUser([{ type: 'grants', items: [{ kind: 'all-devices' }, feature] }]),
+      makeUser([{ type: 'grants', items: [{ kind: 'all-devices' }, held] }]),
     )
-    expect(screen.queryByRole('checkbox', { name: /^Media/ })).toBeNull()
+    const media = screen.getByTestId('permission-row-media.library')
+    fireEvent.click(within(media).getByRole('radio', { name: 'Granted' }))
     fireEvent.click(save())
     expect(onSubmit).toHaveBeenCalledWith({
       isAdmin: false,
-      access: { kind: 'grants', items: [{ kind: 'all-devices' }, feature] },
+      access: {
+        kind: 'grants',
+        items: [
+          { kind: 'all-devices' },
+          held,
+          { kind: 'feature', featureId: 'media.library', effect: 'grant' },
+        ],
+      },
     })
   })
 

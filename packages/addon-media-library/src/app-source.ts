@@ -43,7 +43,7 @@ export function buildPluginApp(version: string): AppDeclaration {
       version,
     },
     reach: { kind: 'hub' },
-    adminOnly: true,
+    adminOnly: false,
     nav: [],
     takesSharedSearch: false,
     settings: null,
