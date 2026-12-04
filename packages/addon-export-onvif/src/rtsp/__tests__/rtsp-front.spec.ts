@@ -5,7 +5,7 @@ import type { CameraGateway, TalkCodec } from '../../camera-bridge.js'
 import { RecordingLogger } from '../../__tests__/fakes.js'
 import { TalkRelay, withBackchannelTrack } from '../backchannel.js'
 import { frame, headerOf, type RtspMessage, RtspParser, serialize } from '../parser.js'
-import { startRtspFront, type RtspFrontHandle } from '../rtsp-front.js'
+import { startRtspFront, type RtspFrontConfig, type RtspFrontHandle } from '../rtsp-front.js'
 
 const AUTH = `Basic ${Buffer.from('nvr:secret').toString('base64')}`
 const UPSTREAM_SDP = 'v=0\r\nm=video 0 RTP/AVP 96\r\na=control:track1\r\n'
@@ -51,7 +51,10 @@ async function settle(): Promise<void> {
 }
 
 /** A fake broker restream: answers DESCRIBE with a fixed SDP and acknowledges everything else. */
-async function fakeUpstream(seen: string[]): Promise<{ server: Server; port: number }> {
+async function fakeUpstream(
+  seen: string[],
+  flood = false,
+): Promise<{ server: Server; port: number }> {
   const server = createServer((socket) => {
     const parser = new RtspParser()
     socket.on('data', (chunk: Buffer) => {
@@ -61,16 +64,26 @@ async function fakeUpstream(seen: string[]): Promise<{ server: Server; port: num
         const cseq = headerOf(unit, 'CSeq') ?? '0'
         const describe = unit.startLine.startsWith('DESCRIBE')
         const body = describe ? Buffer.from(UPSTREAM_SDP) : Buffer.alloc(0)
+        const setup = unit.startLine.startsWith('SETUP')
         socket.write(
           serialize({
             startLine: 'RTSP/1.0 200 OK',
             headers: [
               ['CSeq', cseq],
               ...(describe ? [['Content-Type', 'application/sdp'] as const] : []),
+              ...(setup ? [['Session', 'up123;timeout=60'] as const] : []),
             ],
             body,
           }),
         )
+        if (flood && setup) {
+          const chunk = frame(0, Buffer.alloc(60000))
+          const pump = (): void => {
+            while (!socket.destroyed && socket.write(chunk)) continue
+            if (!socket.destroyed) socket.once('drain', pump)
+          }
+          pump()
+        }
       }
     })
   })
@@ -119,9 +132,16 @@ describe('rtsp front', () => {
   async function setup(
     backchannel: boolean,
     calls: TalkCall[],
-  ): Promise<{ front: RtspFrontHandle; seen: string[]; upstreamPort: number }> {
+    extra: Partial<RtspFrontConfig> & { flood?: boolean; upstreamUrl?: string } = {},
+  ): Promise<{
+    front: RtspFrontHandle
+    seen: string[]
+    upstreamPort: number
+    logger: RecordingLogger
+  }> {
     const seen: string[] = []
-    const upstream = await fakeUpstream(seen)
+    const logger = new RecordingLogger()
+    const upstream = await fakeUpstream(seen, extra.flood === true)
     closers.push(() => new Promise<void>((resolve) => upstream.server.close(() => resolve())))
     const front = await startRtspFront(
       {
@@ -130,14 +150,20 @@ describe('rtsp front', () => {
         bindHost: '127.0.0.1',
         username: 'nvr',
         password: 'secret',
-        profiles: [{ name: 'profile_0', upstreamUrl: `rtsp://127.0.0.1:${upstream.port}/11/high` }],
+        profiles: [
+          {
+            name: 'profile_0',
+            upstreamUrl: extra.upstreamUrl ?? `rtsp://127.0.0.1:${upstream.port}/11/high`,
+          },
+        ],
         backchannel,
         silenceMs: 60,
+        ...extra,
       },
-      { gateway: gatewayRecording(calls), logger: new RecordingLogger() },
+      { gateway: gatewayRecording(calls), logger },
     )
     closers.push(() => front.close())
-    return { front, seen, upstreamPort: upstream.port }
+    return { front, seen, upstreamPort: upstream.port, logger }
   }
 
   const describeHeaders = (
@@ -247,5 +273,88 @@ describe('rtsp front', () => {
 
   it('leaves the SDP untouched when the backchannel is not offered', () => {
     expect(withBackchannelTrack(UPSTREAM_SDP, false)).toBe(UPSTREAM_SDP)
+  })
+
+  it('answers a backchannel SETUP before the video SETUP with the same Session id', async () => {
+    const { front } = await setup(true, [])
+    const client = await Client.open(front.port)
+    closers.push(() => {
+      client.socket.destroy()
+    })
+    const base = `rtsp://127.0.0.1:${front.port}/profile_0`
+    const required: readonly (readonly [string, string])[] = [
+      ['Require', 'www.onvif.org/ver20/backchannel'],
+    ]
+    await client.request(`DESCRIBE ${base} RTSP/1.0`, describeHeaders(required))
+    const first = await client.request(`SETUP ${base}/backchannel RTSP/1.0`, [
+      ['CSeq', '2'],
+      ['Authorization', AUTH],
+      ['Transport', 'RTP/AVP/TCP;unicast;interleaved=2-3'],
+      ...required,
+    ])
+    const second = await client.request(`SETUP ${base}/track1 RTSP/1.0`, [
+      ['CSeq', '3'],
+      ['Authorization', AUTH],
+      ['Transport', 'RTP/AVP/TCP;unicast;interleaved=0-1'],
+    ])
+    const idOf = (m: RtspMessage): string => (headerOf(m, 'Session') ?? '').split(';')[0] ?? ''
+    expect(idOf(first)).not.toBe('')
+    expect(idOf(second)).toBe(idOf(first))
+  })
+
+  it('drops a client that stays silent past the idle bound, and says so with the device tag', async () => {
+    const { front, logger } = await setup(true, [], { idleMs: 80 })
+    const client = await Client.open(front.port)
+    closers.push(() => {
+      client.socket.destroy()
+    })
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    expect(logger.taggedWith(11).some((l) => /idle/i.test(l.message))).toBe(true)
+  })
+
+  it('cuts a peer that never drains instead of buffering for it', async () => {
+    const { front, logger } = await setup(true, [], { flood: true, drainMs: 150 })
+    const client = await Client.open(front.port)
+    closers.push(() => {
+      client.socket.destroy()
+    })
+    const base = `rtsp://127.0.0.1:${front.port}/profile_0`
+    client.socket.pause()
+    client.socket.write(
+      serialize({
+        startLine: `SETUP ${base}/track1 RTSP/1.0`,
+        headers: [
+          ['CSeq', '1'],
+          ['Authorization', AUTH],
+          ['Transport', 'RTP/AVP/TCP;unicast;interleaved=0-1'],
+        ],
+        body: Buffer.alloc(0),
+      }),
+    )
+    await new Promise((resolve) => setTimeout(resolve, 900))
+    expect(logger.taggedWith(11).some((l) => /drain/i.test(l.message))).toBe(true)
+  })
+
+  it('does not wait forever for an upstream that never answers the connect', async () => {
+    const { front, logger } = await setup(true, [], {
+      connectMs: 100,
+      upstreamUrl: 'rtsp://192.0.2.1:554/11/high',
+    })
+    const client = await Client.open(front.port)
+    closers.push(() => {
+      client.socket.destroy()
+    })
+    client.socket.write(
+      serialize({
+        startLine: `DESCRIBE rtsp://127.0.0.1:${front.port}/profile_0 RTSP/1.0`,
+        headers: [
+          ['CSeq', '1'],
+          ['Authorization', AUTH],
+        ],
+        body: Buffer.alloc(0),
+      }),
+    )
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    expect(logger.taggedWith(11).some((l) => /upstream/i.test(l.message))).toBe(true)
   })
 })

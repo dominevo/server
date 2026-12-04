@@ -42,6 +42,12 @@ export interface RtspFrontConfig {
   /** The camera has an `intercom` provider: the backchannel may be offered. */
   readonly backchannel: boolean
   readonly silenceMs?: number
+  /** A socket silent this long is dropped (client and upstream). */
+  readonly idleMs?: number
+  /** A peer that has not drained a full write buffer this long is cut. */
+  readonly drainMs?: number
+  /** The upstream connect gives up after this long. */
+  readonly connectMs?: number
 }
 
 export interface RtspFrontDeps {
@@ -53,6 +59,10 @@ export interface RtspFrontHandle {
   readonly port: number
   close(): Promise<void>
 }
+
+const DEFAULT_IDLE_MS = 60_000
+const DEFAULT_DRAIN_MS = 10_000
+const DEFAULT_CONNECT_MS = 5_000
 
 const PUBLIC_METHODS = 'OPTIONS, DESCRIBE, SETUP, PLAY, PAUSE, TEARDOWN, GET_PARAMETER'
 
@@ -107,6 +117,9 @@ export async function startRtspFront(
   const sockets = new Set<Socket>()
   const { logger, gateway } = deps
   const tags = { deviceId: config.deviceId }
+  const idleMs = config.idleMs ?? DEFAULT_IDLE_MS
+  const drainMs = config.drainMs ?? DEFAULT_DRAIN_MS
+  const connectMs = config.connectMs ?? DEFAULT_CONNECT_MS
 
   const handleClient = (client: Socket): void => {
     sockets.add(client)
@@ -127,27 +140,61 @@ export async function startRtspFront(
     let upstreamSetup = false
     const localSession = randomBytes(6).toString('hex')
 
-    const close = (): void => {
+    let ended = false
+    const close = (reason = 'closed'): void => {
+      if (!ended) {
+        ended = true
+        logger.info('RTSP session ended', { tags, meta: { reason } })
+      }
       void relay.end()
       upstream?.destroy()
       client.destroy()
     }
     client.on('close', () => {
       sockets.delete(client)
-      void relay.end()
-      upstream?.destroy()
+      close('client closed')
     })
-    client.on('error', () => close())
+    client.on('error', (err) => close(`client error: ${err.message}`))
+    client.setTimeout(idleMs, () => {
+      logger.warn('RTSP client idle, dropped', { tags, meta: { idleMs } })
+      close('client idle')
+    })
 
-    const toClient = (data: Buffer): void => {
-      if (!client.destroyed) client.write(data)
+    // A write the peer cannot take pauses whoever feeds it and starts a clock: a peer that does
+    // not drain in time is cut, never buffered for.
+    const write = (target: Socket, source: Socket | null, data: Buffer): void => {
+      if (target.destroyed) return
+      if (target.write(data)) return
+      if (source === null || source.isPaused()) return
+      source.pause()
+      const timer = setTimeout(() => {
+        logger.warn('RTSP peer did not drain, cut', { tags, meta: { drainMs } })
+        close('peer did not drain')
+      }, drainMs)
+      target.once('drain', () => {
+        clearTimeout(timer)
+        if (!source.destroyed) source.resume()
+      })
+      target.once('close', () => clearTimeout(timer))
     }
+
+    const toClient = (data: Buffer): void => write(client, upstream, data)
 
     const connectUpstream = (target: Target): Socket => {
       if (upstream !== null) return upstream
       const url = new URL(target.profile.upstreamUrl)
       const socket = connect(Number(url.port || 554), url.hostname)
       upstream = socket
+      const connectTimer = setTimeout(() => {
+        logger.warn('RTSP upstream connect timed out', { tags, meta: { connectMs } })
+        close('upstream connect timeout')
+      }, connectMs)
+      socket.once('connect', () => clearTimeout(connectTimer))
+      socket.once('close', () => clearTimeout(connectTimer))
+      socket.setTimeout(idleMs, () => {
+        logger.warn('RTSP upstream idle, dropped', { tags, meta: { idleMs } })
+        close('upstream idle')
+      })
       socket.on('data', (chunk: Buffer) => {
         try {
           for (const unit of upstreamParser.push(chunk)) {
@@ -159,14 +206,14 @@ export async function startRtspFront(
             tags,
             meta: { error: err instanceof Error ? err.message : String(err) },
           })
-          close()
+          close('upstream unreadable')
         }
       })
       socket.on('error', (err) => {
         logger.warn('RTSP upstream connection failed', { tags, meta: { error: err.message } })
-        close()
+        close('upstream error')
       })
-      socket.on('close', () => client.destroy())
+      socket.on('close', () => close('upstream closed'))
       return socket
     }
 
@@ -185,7 +232,12 @@ export async function startRtspFront(
       }
       if (method === 'SETUP') {
         const session = headerOf(response, 'Session')
-        if (session !== undefined) upstreamSession = session.split(';')[0]?.trim() ?? null
+        if (session !== undefined) {
+          upstreamSession = session.split(';')[0]?.trim() ?? null
+          // The client only ever sees one Session id, whichever SETUP came first.
+          const params = session.includes(';') ? session.slice(session.indexOf(';')) : ''
+          headers = withHeader(headers, 'Session', `${localSession}${params}`)
+        }
         upstreamSetup = true
       }
       toClient(serialize({ startLine: response.startLine, headers, body }))
@@ -247,7 +299,7 @@ export async function startRtspFront(
         toClient(
           respond('200 OK', cseq, [
             ['Transport', `RTP/AVP/TCP;unicast;interleaved=${channels[1]}-${channels[2]}`],
-            ['Session', upstreamSession ?? localSession],
+            ['Session', localSession],
           ]),
         )
         return
@@ -263,7 +315,9 @@ export async function startRtspFront(
       headers = withHeader(headers, 'Session', upstreamSession)
       headers = withHeader(headers, 'Authorization', null)
       pending.push(method)
-      connectUpstream(target).write(
+      write(
+        connectUpstream(target),
+        client,
         serialize({
           startLine: `${method} ${target.upstreamBase}${target.rest} RTSP/1.0`,
           headers,
@@ -282,13 +336,13 @@ export async function startRtspFront(
           } else if (backchannelChannel !== null && unit.channel === backchannelChannel + 1) {
             // RTCP of the backchannel: nothing to relay.
           } else {
-            upstream?.write(frame(unit.channel, unit.payload))
+            if (upstream !== null) write(upstream, client, frame(unit.channel, unit.payload))
           }
         }
       } catch (err) {
         if (err instanceof RtspParseError)
           logger.warn('RTSP client sent garbage', { tags, meta: { error: err.message } })
-        close()
+        close('client protocol error')
       }
     })
   }
