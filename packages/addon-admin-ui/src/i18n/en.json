@@ -7898,7 +7898,8 @@
       "allSwitchedOff": "All calendars are switched off. Switch one on in the list to see its events.",
       "switchedOff": "Switched off",
       "switchesUnavailable": "The calendar switches could not be loaded, so they are hidden. Calendars switched off are not listed until they load.",
-      "manageSources": "Manage sources"
+      "manageSources": "Manage sources",
+      "sourceImported": "Imported file"
     },
     "terminal": {
       "executable": "Executable",
@@ -14967,5 +14968,33 @@
       "granted": "Granted",
       "revoked": "Revoked"
     }
+  },
+  "calendarImport": {
+    "xls": "Old .xls files are not supported. Save the sheet as .xlsx or .csv and pick it again.",
+    "unsupported": "Pick a .csv or .xlsx file.",
+    "unreadable": "The file could not be read.",
+    "previewOrder": "Shown in file order",
+    "colDate": "Date",
+    "colTime": "Time",
+    "allDay": "All day",
+    "colTitle": "Title",
+    "colLine": "Line",
+    "colReason": "Problem",
+    "titleCreate": "Import a calendar from a file",
+    "titleReimport": "Re-import {{name}}",
+    "descCreate": "Pick a .csv or .xlsx file with a date column and a title column. It is read in your browser; nothing is sent until you import.",
+    "descReimport": "The events in the file replace every event this calendar has now.",
+    "name": "Calendar name",
+    "chooseFile": "Choose file",
+    "rowCount_one": "{{count}} event ready to import",
+    "rowCount_other": "{{count}} events ready to import",
+    "overLimit": "The file has too many events for one calendar. Split it and import the parts as separate calendars.",
+    "errorCount_one": "{{count}} line cannot be imported",
+    "errorCount_other": "{{count}} lines cannot be imported",
+    "result": "{{imported}} events imported, {{rejected}} rejected.",
+    "import": "Import",
+    "replace": "Replace events",
+    "importFile": "Import file",
+    "reimportLabel": "Re-import {{name}} from a file"
   }
 }

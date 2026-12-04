@@ -125,6 +125,7 @@ function providerLabel(cal: CalendarEntry): string {
   if (cal.providerAddonId !== undefined && cal.providerAddonId.length > 0) {
     return cal.providerAddonId
   }
+  if (cal.source === 'imported') return i18n.t('systemPage.calendars.sourceImported')
   return cal.source === 'ha' ? 'Home Assistant' : cal.source // i18n-ignore: product name
 }
 

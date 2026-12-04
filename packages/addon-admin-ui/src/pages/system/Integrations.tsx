@@ -28,6 +28,10 @@ import {
   wasteFetchAllAction,
   wasteFetchNowAction,
 } from '../../components/integrations/waste-fetch-now'
+import {
+  importCalendarFileAction,
+  reimportCalendarAction,
+} from '../../components/calendars/calendar-import-actions'
 import type { TFunction } from 'i18next'
 
 interface KindDescriptor {
@@ -134,8 +138,18 @@ const KINDS: readonly KindDescriptor[] = [
       subtitleDefault: 'The calendars this hub reads events from.',
       addLabelKey: 'system.connectivity.calendarsAdd',
       addLabelDefault: 'Add calendar',
-      rowActions: wasteFetchNowAction,
-      pageActions: wasteFetchAllAction,
+      rowActions: (row) => (
+        <>
+          {wasteFetchNowAction(row)}
+          {reimportCalendarAction(row)}
+        </>
+      ),
+      pageActions: (rows) => (
+        <>
+          {wasteFetchAllAction(rows)}
+          {importCalendarFileAction()}
+        </>
+      ),
     },
   },
 ]
