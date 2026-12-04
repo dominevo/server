@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.76] - 2026-12-04
+
 ### Changed
 
 - Calendars: import a CSV or Excel table as a calendar that automations and notifications read like any other

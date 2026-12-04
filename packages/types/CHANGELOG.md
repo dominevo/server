@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.44] - 2026-12-04
+
 ### Changed
 
 - Imported calendars: a shared CSV / Excel table parser and the importCalendarEvents capability method

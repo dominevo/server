@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.12] - 2026-12-04
+
 ### Changed
 
 - A button press fires its automation once: a repeated identical button event within 150 ms is ignored, and the device no longer subscribes twice. Dimmer and rotary streams are unaffected.
