@@ -50,6 +50,9 @@ const SKIPPED: readonly string[] = [
   'packages/system/src/builtins/core-blocks/composition-api.ts',
   'packages/system/src/builtins/core-blocks/core-blocks.addon.ts',
   'packages/system/src/builtins/core-blocks/link-contributions.ts',
+  // `features` here are a PERSON's feature grants (D1132), not DeviceFeature.
+  'packages/system/src/builtins/local-auth/feature-policy.ts',
+  'packages/system/src/migrations/hub/2026-12-04-person-access-grants.ts',
 ]
 
 /** Lines still hand-setting features, per file. Lower a number in the commit that removes the hit. */
