@@ -18,7 +18,10 @@ import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-/** The modules the host registry provides (`HOST_API = 1`). Never bundled. */
+/**
+ * The modules the host registry provides (`HOST_API = 2`; a plugin of API 1 uses a subset). Never
+ * bundled. Pure-JS dependencies (zustand, ...) are bundled by the plugin itself.
+ */
 export const RN_PLUGIN_HOST_MODULES = [
   'react',
   'react-native',
@@ -29,6 +32,9 @@ export const RN_PLUGIN_HOST_MODULES = [
   '@tanstack/react-query',
   '@react-navigation/native',
   '@react-navigation/native-stack',
+  '@react-native-async-storage/async-storage',
+  'expo-screen-orientation',
+  'react-native-volume-manager',
   '@dominevo/viewer-kit',
 ] as const
 

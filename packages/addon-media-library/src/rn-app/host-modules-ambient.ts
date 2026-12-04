@@ -1,95 +1,373 @@
 /**
- * The slice of the host's shared React Native modules a plugin of this addon uses. The host
- * provides the real modules at runtime (`HOST_API = 1`); these declarations only type the calls.
+ * The slice of the host's shared React Native modules the media plugin uses. The host provides the
+ * real modules at runtime (`HOST_API = 2`); these declarations only type the calls. Everything the
+ * plugin does not call is left out on purpose: adding a prop here is the review point for "does the
+ * host module really take it".
  */
 declare module 'react-native' {
-  import type { ComponentType, ReactNode } from 'react'
+  import type { ComponentType, ForwardRefExoticComponent, ReactNode, RefAttributes } from 'react'
+
+  export type StyleProp<T> = T | readonly StyleProp<T>[] | null | undefined | false
+  type Size = number | string
 
   export interface ViewStyle {
     readonly flex?: number
     readonly flexDirection?: 'row' | 'column'
     readonly flexWrap?: 'wrap' | 'nowrap'
-    readonly width?: number | string
-    readonly height?: number | string
+    readonly flexShrink?: number
+    readonly flexGrow?: number
+    readonly width?: Size
+    readonly height?: Size
+    readonly minWidth?: Size
+    readonly maxWidth?: Size
     readonly aspectRatio?: number
     readonly padding?: number
+    readonly paddingTop?: number
+    readonly paddingBottom?: number
+    readonly paddingLeft?: number
+    readonly paddingRight?: number
+    readonly paddingHorizontal?: number
+    readonly paddingVertical?: number
     readonly margin?: number
+    readonly marginTop?: number
+    readonly marginRight?: number
+    readonly gap?: number
     readonly backgroundColor?: string
     readonly borderRadius?: number
+    readonly borderTopLeftRadius?: number
+    readonly borderTopRightRadius?: number
+    readonly borderWidth?: number
+    readonly borderBottomWidth?: number
+    readonly borderColor?: string
+    readonly borderBottomColor?: string
     readonly overflow?: 'hidden' | 'visible'
     readonly justifyContent?: 'center' | 'flex-start' | 'flex-end' | 'space-between'
     readonly alignItems?: 'center' | 'flex-start' | 'flex-end' | 'stretch'
+    readonly alignSelf?: 'center' | 'flex-start' | 'flex-end' | 'stretch'
+    readonly position?: 'absolute' | 'relative'
+    readonly top?: Size
+    readonly left?: Size
+    readonly right?: Size
+    readonly bottom?: Size
+    readonly opacity?: number
   }
   export interface TextStyle extends ViewStyle {
     readonly color?: string
     readonly fontSize?: number
-    readonly fontWeight?: 'normal' | 'bold' | '600'
+    readonly fontWeight?: 'normal' | 'bold' | '500' | '600' | '700'
+    readonly lineHeight?: number
+    readonly textAlign?: 'left' | 'center' | 'right'
+    readonly textTransform?: 'uppercase' | 'lowercase' | 'none'
+    readonly letterSpacing?: number
+    readonly fontVariant?: readonly 'tabular-nums'[]
   }
-  export interface ViewProps {
-    readonly style?: ViewStyle
+  export type ImageStyle = ViewStyle
+
+  export interface LayoutChangeEvent {
+    readonly nativeEvent: {
+      readonly layout: {
+        readonly x: number
+        readonly y: number
+        readonly width: number
+        readonly height: number
+      }
+    }
+  }
+  export interface GestureResponderEvent {
+    readonly nativeEvent: { readonly locationX: number; readonly locationY: number }
+  }
+  export interface PanResponderGestureState {
+    readonly dx: number
+    readonly dy: number
+  }
+  export interface GestureResponderHandlers {
+    readonly onStartShouldSetResponder?: (e: GestureResponderEvent) => boolean
+    readonly onMoveShouldSetResponder?: (e: GestureResponderEvent) => boolean
+    readonly onStartShouldSetResponderCapture?: (e: GestureResponderEvent) => boolean
+    readonly onMoveShouldSetResponderCapture?: (e: GestureResponderEvent) => boolean
+    readonly onResponderGrant?: (e: GestureResponderEvent) => void
+    readonly onResponderMove?: (e: GestureResponderEvent) => void
+    readonly onResponderRelease?: (e: GestureResponderEvent) => void
+    readonly onResponderTerminate?: (e: GestureResponderEvent) => void
+    readonly onResponderTerminationRequest?: (e: GestureResponderEvent) => boolean
+  }
+
+  export interface AccessibilityProps {
+    readonly accessible?: boolean
+    readonly accessibilityRole?: 'button' | 'header' | 'tab' | 'adjustable' | 'image'
+    readonly accessibilityLabel?: string
+    readonly accessibilityState?: {
+      readonly selected?: boolean
+      readonly disabled?: boolean
+      readonly expanded?: boolean
+    }
+    readonly testID?: string
+  }
+  export interface ViewProps extends AccessibilityProps, GestureResponderHandlers {
+    readonly style?: StyleProp<ViewStyle>
     readonly children?: ReactNode
+    readonly pointerEvents?: 'none' | 'box-none' | 'box-only' | 'auto'
+    readonly onLayout?: (e: LayoutChangeEvent) => void
+    readonly onTouchStart?: () => void
   }
-  export interface TextProps {
-    readonly style?: TextStyle
+  export interface TextProps extends AccessibilityProps {
+    readonly style?: StyleProp<TextStyle>
     readonly numberOfLines?: number
     readonly children?: ReactNode
   }
-  export interface PressableProps {
-    readonly style?: ViewStyle
-    readonly onPress?: () => void
+  export interface PressableProps extends AccessibilityProps {
+    readonly style?: StyleProp<ViewStyle>
     readonly children?: ReactNode
+    readonly disabled?: boolean
+    readonly hitSlop?: number
+    readonly onPress?: (e: GestureResponderEvent) => void
+    readonly onLongPress?: () => void
+    readonly onLayout?: (e: LayoutChangeEvent) => void
+  }
+  export interface ScrollViewProps {
+    readonly style?: StyleProp<ViewStyle>
+    readonly contentContainerStyle?: StyleProp<ViewStyle>
+    readonly horizontal?: boolean
+    readonly showsHorizontalScrollIndicator?: boolean
+    readonly children?: ReactNode
+  }
+  /** The imperative handle of a ScrollView ref. */
+  export interface ScrollViewHandle {
+    readonly scrollTo: (options: {
+      readonly x?: number
+      readonly y?: number
+      readonly animated?: boolean
+    }) => void
+  }
+  export interface TextInputProps extends AccessibilityProps {
+    readonly style?: StyleProp<TextStyle>
+    readonly value?: string
+    readonly onChangeText?: (text: string) => void
+    readonly placeholder?: string
+    readonly placeholderTextColor?: string
+    readonly autoFocus?: boolean
+    readonly autoCorrect?: boolean
+    readonly returnKeyType?: 'search' | 'done'
   }
   export interface FlatListProps<TItem> {
     readonly data: readonly TItem[]
     readonly numColumns?: number
     readonly keyExtractor: (item: TItem) => string
     readonly renderItem: (info: { readonly item: TItem }) => ReactNode
-    readonly contentContainerStyle?: ViewStyle
+    readonly contentContainerStyle?: StyleProp<ViewStyle>
+    readonly columnWrapperStyle?: StyleProp<ViewStyle>
+    readonly ItemSeparatorComponent?: ComponentType
   }
+
   export const View: ComponentType<ViewProps>
   export const Text: ComponentType<TextProps>
   export const Pressable: ComponentType<PressableProps>
+  export const ScrollView: ForwardRefExoticComponent<
+    ScrollViewProps & RefAttributes<ScrollViewHandle>
+  >
+  export const TextInput: ComponentType<TextInputProps>
   export function FlatList<TItem>(props: FlatListProps<TItem>): ReactNode
+
+  export const StyleSheet: {
+    readonly hairlineWidth: number
+    readonly absoluteFill: ViewStyle
+    readonly create: <T extends Readonly<Record<string, ViewStyle | TextStyle>>>(styles: T) => T
+  }
+  export const Platform: { readonly OS: string }
+  export const AppState: {
+    readonly addEventListener: (
+      type: 'change',
+      listener: (state: string) => void,
+    ) => { readonly remove: () => void }
+  }
+  export function useWindowDimensions(): { readonly width: number; readonly height: number }
+
+  export interface PanResponderHandle {
+    readonly panHandlers: GestureResponderHandlers
+  }
+  export interface PanResponderConfig {
+    readonly onStartShouldSetPanResponder?: () => boolean
+    readonly onPanResponderTerminationRequest?: () => boolean
+    readonly onPanResponderGrant?: (e: GestureResponderEvent, g: PanResponderGestureState) => void
+    readonly onPanResponderMove?: (e: GestureResponderEvent, g: PanResponderGestureState) => void
+    readonly onPanResponderRelease?: (e: GestureResponderEvent, g: PanResponderGestureState) => void
+  }
+  export const PanResponder: { readonly create: (config: PanResponderConfig) => PanResponderHandle }
 }
 
 declare module 'expo-image' {
   import type { ComponentType } from 'react'
+  import type { ImageStyle, StyleProp } from 'react-native'
   export interface ImageSource {
     readonly uri: string
     readonly headers?: Readonly<Record<string, string>> | undefined
   }
   export interface ImageProps {
     readonly source: ImageSource
-    readonly style?: {
-      readonly width?: number | string
-      readonly height?: number | string
-      readonly aspectRatio?: number
-      readonly borderRadius?: number
-    }
+    readonly style?: StyleProp<ImageStyle>
     readonly contentFit?: 'cover' | 'contain'
+    readonly cachePolicy?: 'memory-disk' | 'memory' | 'disk' | 'none'
+    readonly transition?: number
+    readonly recyclingKey?: string
+    readonly accessibilityIgnoresInvertColors?: boolean
   }
   export const Image: ComponentType<ImageProps>
 }
 
-declare module 'react-native-video' {
+declare module 'expo-linear-gradient' {
   import type { ComponentType } from 'react'
+  import type { StyleProp, ViewStyle } from 'react-native'
+  export interface LinearGradientProps {
+    readonly colors: readonly [string, string, ...string[]]
+    readonly style?: StyleProp<ViewStyle>
+    readonly pointerEvents?: 'none' | 'box-none' | 'box-only' | 'auto'
+  }
+  export const LinearGradient: ComponentType<LinearGradientProps>
+}
+
+declare module 'react-native-safe-area-context' {
+  export interface EdgeInsets {
+    readonly top: number
+    readonly bottom: number
+    readonly left: number
+    readonly right: number
+  }
+  export function useSafeAreaInsets(): EdgeInsets
+}
+
+declare module 'react-native-video' {
+  import type { ComponentType, RefAttributes } from 'react'
+  import type { StyleProp, ViewStyle } from 'react-native'
+
   export interface VideoSource {
     readonly uri: string
     readonly headers?: Readonly<Record<string, string>> | undefined
   }
+  export interface VideoTrack {
+    readonly index: number
+    readonly title?: string
+    readonly language?: string
+    readonly selected?: boolean
+  }
+  export interface OnLoadData {
+    readonly duration: number
+    readonly audioTracks: readonly VideoTrack[]
+    readonly textTracks: readonly VideoTrack[]
+  }
+  export interface OnProgressData {
+    readonly currentTime: number
+  }
+  export interface OnAudioTracksData {
+    readonly audioTracks: readonly VideoTrack[]
+  }
+  export interface OnTextTracksData {
+    readonly textTracks: readonly VideoTrack[]
+  }
+  export interface VideoRef {
+    readonly seek: (seconds: number) => void
+    readonly enterPictureInPicture: () => void
+  }
+  export enum SelectedTrackType {
+    SYSTEM = 'system',
+    DISABLED = 'disabled',
+    INDEX = 'index',
+  }
+  export interface SelectedTrack {
+    readonly type: SelectedTrackType
+    readonly value?: number
+  }
   export interface VideoProps {
     readonly source: VideoSource
-    readonly style?: {
-      readonly flex?: number
-      readonly width?: number | string
-      readonly height?: number | string
-      readonly backgroundColor?: string
-    }
+    readonly style?: StyleProp<ViewStyle>
     readonly controls?: boolean
     readonly resizeMode?: 'contain' | 'cover'
     readonly paused?: boolean
-    readonly onError?: () => void
+    readonly rate?: number
+    readonly subtitleStyle?: { readonly fontSize: number } | undefined
+    readonly selectedAudioTrack?: SelectedTrack
+    readonly selectedTextTrack?: SelectedTrack
+    readonly allowsExternalPlayback?: boolean
+    readonly enterPictureInPictureOnLeave?: boolean
+    readonly progressUpdateInterval?: number
+    readonly onLoad?: (data: OnLoadData) => void
+    readonly onProgress?: (data: OnProgressData) => void
+    readonly onAudioTracks?: (data: OnAudioTracksData) => void
+    readonly onTextTracks?: (data: OnTextTracksData) => void
+    readonly onEnd?: () => void
+    readonly onError?: (error: unknown) => void
   }
-  const Video: ComponentType<VideoProps>
+  const Video: ComponentType<VideoProps & RefAttributes<VideoRef>>
   export default Video
+}
+
+declare module 'react-native-volume-manager' {
+  export function getVolume(): Promise<{ readonly volume: number }>
+  export function setVolume(level: number, options?: { readonly showUI?: boolean }): Promise<void>
+}
+
+declare module '@react-native-async-storage/async-storage' {
+  interface AsyncStorageStatic {
+    readonly getItem: (key: string) => Promise<string | null>
+    readonly setItem: (key: string, value: string) => Promise<void>
+  }
+  const AsyncStorage: AsyncStorageStatic
+  export default AsyncStorage
+}
+
+declare module 'expo-screen-orientation' {
+  export function unlockAsync(): Promise<void>
+}
+
+declare module '@react-navigation/native' {
+  import type { ComponentType, ReactNode, Ref } from 'react'
+
+  export interface NavigationRouteState {
+    readonly index: number
+    readonly routes: readonly { readonly name: string; readonly params?: object }[]
+  }
+  /** The imperative handle of a container ref: what the Back handler reads. */
+  export interface NavigationContainerRefHandle {
+    readonly isReady: () => boolean
+    readonly canGoBack: () => boolean
+    readonly goBack: () => void
+  }
+  export function createNavigationContainerRef(): NavigationContainerRefHandle
+  export interface NavigationContainerProps {
+    readonly ref?: Ref<NavigationContainerRefHandle>
+    readonly initialState?: NavigationRouteState
+    readonly children?: ReactNode
+  }
+  export const NavigationContainer: ComponentType<NavigationContainerProps>
+  export function useIsFocused(): boolean
+  /** The navigation object of a screen, typed by the caller's own route map. */
+  export function useNavigation<TNavigation>(): TNavigation
+}
+
+declare module '@react-navigation/native-stack' {
+  import type { ComponentType, ReactNode } from 'react'
+
+  export interface NativeStackScreenOptions {
+    readonly headerShown?: boolean
+    readonly animation?: 'default' | 'fade' | 'none' | 'slide_from_right'
+    readonly contentStyle?: { readonly backgroundColor?: string }
+  }
+  export interface ScreenComponentProps<TParams> {
+    readonly route: { readonly name: string; readonly params: TParams }
+  }
+  export interface StackNavigatorProps {
+    readonly initialRouteName?: string
+    readonly screenOptions?: NativeStackScreenOptions
+    readonly children?: ReactNode
+  }
+  export interface StackScreenProps<TParams> {
+    readonly name: string
+    readonly component: ComponentType<ScreenComponentProps<TParams>>
+    readonly initialParams?: TParams
+    readonly options?: NativeStackScreenOptions
+  }
+  export interface NativeStack {
+    readonly Navigator: ComponentType<StackNavigatorProps>
+    readonly Screen: <TParams>(props: StackScreenProps<TParams>) => ReactNode
+  }
+  export function createNativeStackNavigator(): NativeStack
 }

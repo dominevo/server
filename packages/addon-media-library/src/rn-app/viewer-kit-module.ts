@@ -1,13 +1,13 @@
 /**
- * `@dominevo/viewer-kit` v1 (host API 1), resolved at runtime from the viewer shell's module registry.
+ * `@dominevo/viewer-kit` v2 (host API 2), resolved at runtime from the viewer shell's module registry.
  * Types only; nothing of it is bundled into the plugin.
  *
  * Source of truth: the viewer's `docs/plugin-host-api.md` and `src/plugins/viewer-kit.ts` (another
- * repository). `__tests__/viewer-kit-contract.spec.ts` pins the exported names to the doc's list.
+ * repository), agreed in the #908 kit-2 contract. Every v2 export is additive over v1.
  */
 declare module '@dominevo/viewer-kit' {
   import type { ReactElement, ReactNode } from 'react'
-  import type { ViewStyle } from 'react-native'
+  import type { StyleProp, ViewStyle } from 'react-native'
   import type { mediaLibraryCapability } from '@dominevo/types'
   import type { z } from 'zod'
 
@@ -89,6 +89,10 @@ declare module '@dominevo/viewer-kit' {
     readonly enabled?: boolean
     readonly staleTimeMs?: number
     readonly refetchIntervalMs?: number
+    /** Gives up on the call after this long (a hub that never answers must not hold a page). */
+    readonly deadlineMs?: number
+    /** Keeps the previous answer on screen while the next input loads. */
+    readonly keepPrevious?: boolean
   }
   /** The slice of react-query's `UseQueryResult` a plugin reads. `data` is `null` when the hub has no such cap or method. */
   export interface CapQueryResult<TData = unknown> {
@@ -125,6 +129,22 @@ declare module '@dominevo/viewer-kit' {
     input: CapQueryInput<K, M>,
     opts?: CapQueryOpts,
   ): CapQueryResult<CapQueryOutput<K, M>>
+
+  /** The cap client for fan-out reads (`useQueries`) and writers; answers are `unknown`, validated by the caller. */
+  export interface CapClient {
+    readonly query: (
+      cap: keyof PluginCaps,
+      method: string,
+      input: Readonly<Record<string, unknown>>,
+      opts?: { readonly deadlineMs?: number },
+    ) => Promise<unknown>
+    readonly mutate: (
+      cap: keyof PluginCaps,
+      method: string,
+      input: Readonly<Record<string, unknown>>,
+    ) => Promise<unknown>
+  }
+  export function useCapClient(): CapClient
 
   export interface CapMutationResult {
     readonly mutate: (input: Readonly<Record<string, unknown>>) => void
@@ -205,10 +225,91 @@ declare module '@dominevo/viewer-kit' {
   export function ScreenHeader(props: ScreenHeaderProps): ReactElement
 
   /**
-   * Optional (viewer 0.1.37+; absent on older hosts): answers the shell strip's Back. Return `true`
-   * when the plugin went back inside itself, `false` to let the host leave the app.
+   * Answers the shell strip's Back (and the ‹ of an `inner` bar). Return `true` when the plugin went
+   * back inside itself, `false` to let the host leave the app.
    */
-  export const useHostBack: ((handler: () => boolean) => void) | undefined
+  export function useHostBack(handler: () => boolean): void
+
+  /** A glyph of the viewer's icon catalog (lucide names, e.g. `search`). */
+  export type KitIconName = string
+  export interface KitHeaderAction {
+    readonly id: string
+    readonly icon: KitIconName
+    readonly label: string
+    readonly onPress: () => void
+    readonly badge?: boolean
+  }
+  export interface KitHeaderSpec {
+    readonly title?: string
+    readonly subtitle?: string
+    readonly actions?: readonly KitHeaderAction[]
+    /** A transparent bar floating over the content (hero pages). */
+    readonly overlay?: boolean
+    /** `root` = avatar + title + actions (section roots); `inner` = ‹ + title + actions. */
+    readonly form?: 'root' | 'inner'
+  }
+  /** Declares the shell's top bar for the screen that calls it; `null` releases it. */
+  export function useKitShellHeader(spec: KitHeaderSpec | null): void
+  /** No shell bars or rail while `on`. */
+  export function useKitShellImmersive(on: boolean): void
+  /** The top inset the page must still spend itself (0 when the bar spent it). */
+  export function useKitShellTopInset(): number
+
+  /** The viewer's language setting; re-renders on change. */
+  export function useKitLanguage(): { readonly preference: string; readonly resolved: string }
+
+  /** The hub origin for media bytes (the viewer races its candidate origins). */
+  export function useKitMediaOrigin(): { readonly origin: string | null; readonly ready: boolean }
+
+  export const kitOrientation: {
+    readonly unlock: () => Promise<void>
+    readonly lockPortrait: () => Promise<void>
+  }
+
+  export interface GlassSurfaceProps {
+    readonly children?: ReactNode
+    readonly style?: StyleProp<ViewStyle>
+    readonly contentStyle?: StyleProp<ViewStyle>
+    readonly variant?: 'floating' | 'bar'
+    readonly radius?: number
+    readonly tint?: string
+    readonly fill?: boolean
+    readonly interactive?: boolean
+    readonly shadow?: boolean
+    readonly testID?: string
+  }
+  export function GlassSurface(props: GlassSurfaceProps): ReactElement
+
+  export interface SectionProps {
+    readonly title?: string
+    readonly children: ReactNode
+    readonly testID?: string
+  }
+  export function Section(props: SectionProps): ReactElement
+
+  export interface ToggleRowProps {
+    readonly label: string
+    readonly description?: string
+    readonly value: boolean
+    readonly onValueChange: (value: boolean) => void
+    readonly last?: boolean
+    readonly disabled?: boolean
+  }
+  export function ToggleRow(props: ToggleRowProps): ReactElement
+
+  export interface SelectOption<T extends string | number> {
+    readonly value: T
+    readonly label: string
+    readonly detail?: string
+  }
+  export interface SelectRowProps<T extends string | number> {
+    readonly label: string
+    readonly options: readonly SelectOption<T>[]
+    readonly value: T
+    readonly onChange: (value: T) => void
+    readonly last?: boolean
+  }
+  export function SelectRow<T extends string | number>(props: SelectRowProps<T>): ReactElement
 
   export function useT(): (key: string, fallback: string) => string
 
