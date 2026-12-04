@@ -53,7 +53,7 @@ describe('the read-only enc:v1 bridge', () => {
     expect(legacy.kind).toBe('absent')
     const value = encrypt('broker-pw', randomBytes(32))
     expect(() => resolveStoredPassword(value, legacy)).toThrow(LegacyCiphertextError)
-    expect(() => resolveStoredPassword(value, legacy)).toThrow(/mqtt step/)
+    expect(() => resolveStoredPassword(value, legacy)).toThrow(/re-enter the password/)
   })
 
   it('a wrong key is an error too, and the message never carries the value', () => {
