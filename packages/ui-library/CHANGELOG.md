@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The generated system hooks follow the permissions capability: the feature catalog and role overrides.
+
 ## [0.1.28] - 2026-12-04
 
 ### Changed

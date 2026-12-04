@@ -373,6 +373,7 @@ describe('dispatchCustomAction — feature on a protected action', () => {
     await expect(run(held, 'faces.rename')).resolves.toEqual({})
     await expect(run(person([{ kind: 'all-devices' }]), 'faces.rename')).rejects.toMatchObject({
       code: 'FORBIDDEN',
+      message: expect.stringContaining('analytics.faces'),
     })
   })
 

@@ -391,6 +391,28 @@ describe('authorize: feature enforcement (planning#921)', () => {
     expect(outcome(TOKEN, action())).toBe('ok')
   })
 
+  it('a refused addon route names the feature it needs', () => {
+    const verdict = authorize(VIEWER, addonRoute({ feature: 'analytics.faces' }))
+    expect(verdict.ok).toBe(false)
+    if (verdict.ok) return
+    expect(verdict.error).toContain('analytics.faces')
+    expect(verdict.error).not.toBe('Token scope mismatch')
+    expect(verdict.reason).toContain('analytics.faces')
+  })
+
+  it('a refused protected custom action names the feature it needs', () => {
+    const verdict = authorize(VIEWER, {
+      kind: 'custom-action',
+      addonId: 'x',
+      level: 'protected',
+      feature: 'analytics.faces',
+    })
+    expect(verdict.ok).toBe(false)
+    if (verdict.ok) return
+    expect(verdict.reason).toContain('analytics.faces')
+    expect(verdict.reason).not.toBe('custom action requires admin')
+  })
+
   it('a device item covers the device and its child, not another device; unknown parentage fails closed', () => {
     const parents = new Map<number, readonly number[]>([
       [7, []],

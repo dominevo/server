@@ -370,6 +370,10 @@ function authorizeAddonRoute(principal: AuthPrincipal, target: AddonRouteTarget)
   ) {
     return ALLOW_ALL
   }
+  if (personSession && target.access === 'authenticated' && target.feature !== undefined) {
+    const named = `needs the '${target.feature}' feature, which this person does not have`
+    return refuse(`route ${named}`, `This route ${named}`)
+  }
   return refuse(`holds no addon:${target.addonId}[${access}] grant`, 'Token scope mismatch')
 }
 
@@ -397,6 +401,9 @@ function authorizeCustomAction(
     }
   }
   if (holdsAdminScope(principal.scopes)) return ALLOW_ALL
+  if (level === 'protected' && feature !== undefined) {
+    return refuse(`custom action needs the '${feature}' feature, which this person does not have`)
+  }
   return refuse('custom action requires admin')
 }
 

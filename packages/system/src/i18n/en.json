@@ -433,6 +433,7 @@
   "auth.browser-handoff-unavailable": "Browser handoff is not available",
   "auth.login-unavailable-addon-failed": "Login unavailable — `user-management` capability not registered. The `local-auth` addon failed to initialize; check server logs for an error tagged `[hub/local-auth]`.",
   "capability.custom-action-admin-only": "custom action requires admin",
+  "capability.custom-action-feature-required": "custom action needs the '{feature}' feature, which this person does not have",
   "notification.service-unavailable": "Notification service unavailable",
   "stream-probe.service-unavailable": "StreamProbeService not available",
   "app.confirm.title": "Sign in the Dominevo app",

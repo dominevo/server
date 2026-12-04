@@ -9,7 +9,6 @@ import type {
   UserScope,
 } from '@dominevo/types'
 import { GrantItemSchema, UserRecordSchema } from '@dominevo/types'
-import { z } from 'zod'
 import type { AuthManager } from './auth-manager.js'
 import { parseRecord } from './parse-record.js'
 import { readAllRows } from '../records/read-all-rows.js'
@@ -69,24 +68,30 @@ export type UserManagerLog = Pick<IScopedLogger, 'warn'>
 
 /**
  * A stored grants row may still hold an item kind the model retired (the
- * per-addon `app` item, planning#921). Such a row grants nothing: its items are
- * dropped whole (fail closed) and the read is logged, so the account stays
- * readable and an operator sees which one to re-grant.
+ * per-addon `app` item, planning#921). Only those items are dropped (fail
+ * closed: they grant nothing); every valid item, the device grants included,
+ * is kept so a re-save of the user cannot wipe them. What was dropped is
+ * logged with the user id, so an operator sees which one to re-grant.
  */
 function failClosedStaleGrants(data: Record<string, unknown>, log: UserManagerLog | null): unknown {
   const scopes: unknown = data['scopes']
   if (!Array.isArray(scopes)) return data
-  let stale = false
+  const dropped: string[] = []
   const next = scopes.map((scope: unknown) => {
     if (scope === null || typeof scope !== 'object') return scope
     if (!('type' in scope) || scope.type !== 'grants' || !('items' in scope)) return scope
-    if (z.array(GrantItemSchema).safeParse(scope.items).success) return scope
-    stale = true
-    return { type: 'grants', items: [] }
+    if (!Array.isArray(scope.items)) return scope
+    const kept: unknown[] = []
+    const items: unknown[] = scope.items
+    for (const item of items) {
+      if (GrantItemSchema.safeParse(item).success) kept.push(item)
+      else dropped.push(JSON.stringify(item))
+    }
+    return kept.length === scope.items.length ? scope : { ...scope, items: kept }
   })
-  if (!stale) return data
+  if (dropped.length === 0) return data
   log?.warn(
-    `user ${String(data['id'])} holds a grants row with a retired item kind: read as no grants until re-granted`,
+    `user ${String(data['id'])} holds retired grant items, dropped until re-granted: ${dropped.join(', ')}`,
   )
   return { ...data, scopes: next }
 }

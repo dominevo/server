@@ -433,6 +433,7 @@
   "auth.browser-handoff-unavailable": "Il passaggio al browser non è disponibile",
   "auth.login-unavailable-addon-failed": "Accesso non disponibile — la capability `user-management` non è registrata. L'addon `local-auth` non si è inizializzato: controlla i log del server per un errore con tag `[hub/local-auth]`.",
   "capability.custom-action-admin-only": "L'azione personalizzata richiede un amministratore",
+  "capability.custom-action-feature-required": "L'azione personalizzata richiede la funzione '{feature}', che questa persona non ha",
   "notification.service-unavailable": "Il servizio di notifica non è disponibile",
   "stream-probe.service-unavailable": "Il servizio di analisi dei flussi non è disponibile",
   "app.confirm.title": "Accedi all'app Dominevo",

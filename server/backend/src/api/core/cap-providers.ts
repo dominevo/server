@@ -1423,6 +1423,14 @@ function ensureCustomActionAuth(
         `custom action '${id}' declares no feature: a person is refused it, only an admin may call it`,
       )
     }
+    if (level === 'protected' && feature !== undefined) {
+      throw trpcUserError(
+        'FORBIDDEN',
+        'capability.custom-action-feature-required',
+        { feature },
+        `custom action needs the '${feature}' feature, which this person does not have`,
+      )
+    }
     throw trpcUserError(
       'FORBIDDEN',
       'capability.custom-action-admin-only',

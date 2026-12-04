@@ -39,8 +39,9 @@ const STATIC: readonly FeatureCatalogDeclaration[] = [
   },
 ]
 
-function app(id: string, adminOnly: boolean) {
+function app(id: string, adminOnly: boolean, roles?: readonly ('admin' | 'user')[]) {
   return {
+    ...(roles !== undefined ? { roles: [...roles] } : {}),
     id,
     label: { key: `app.${id}`, fallback: id },
     icon: { kind: 'glyph' as const, name: 'x' },
@@ -144,6 +145,21 @@ describe('FeaturePolicy catalog', () => {
     await policy.refresh()
     expect(policy.catalog().find((e) => e.id === 'app:viewer')?.defaultRoles).toEqual(['admin'])
     expect(policy.catalog().find((e) => e.id === 'app:media')?.defaultRoles).toEqual([
+      'admin',
+      'viewer',
+    ])
+  })
+
+  it('defaults an app declared roles:[admin] (adminOnly unset) to admin only, as the old rule hid it', async () => {
+    const w = world()
+    w.apps['viewer-addon'] = [
+      app('viewer', false, ['admin']),
+      app('both', false, ['admin', 'user']),
+    ]
+    const { policy } = build(w)
+    await policy.refresh()
+    expect(policy.catalog().find((e) => e.id === 'app:viewer')?.defaultRoles).toEqual(['admin'])
+    expect(policy.catalog().find((e) => e.id === 'app:both')?.defaultRoles).toEqual([
       'admin',
       'viewer',
     ])

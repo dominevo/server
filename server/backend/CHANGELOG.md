@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Feature declarations and the generated feature catalog join the server closure (permissions groundwork, no behaviour change yet)
 - Permissions: a new admin capability serves the feature catalog and stores the viewer role's overrides
+- People reach methods, actions, routes, pages and apps only through the features they hold; the per-addon app grant is gone and a stale one reads as no grant.
 
 ## [0.1.72] - 2026-12-04
 

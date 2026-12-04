@@ -215,12 +215,18 @@ function toFeatureEntry(decl: FeatureCatalogDeclaration, addonId: string): Featu
   return { ...declaration, kind: 'feature', addonId }
 }
 
+/** The declaration's own rule for a non-admin: not `adminOnly`, and `roles` (when set) names `user`. */
+function offeredToViewers(app: AppDeclaration): boolean {
+  if (app.adminOnly) return false
+  return app.roles === undefined || app.roles.includes('user')
+}
+
 function toRootEntry(app: AppDeclaration, addonId: string): FeatureCatalogEntry {
   return {
     id: appRootId(app.id),
     app: app.id,
     label: app.label,
-    defaultRoles: app.adminOnly ? ['admin'] : ['admin', 'viewer'],
+    defaultRoles: offeredToViewers(app) ? ['admin', 'viewer'] : ['admin'],
     kind: 'app-root',
     addonId,
   }
