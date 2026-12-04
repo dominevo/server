@@ -88,3 +88,10 @@ listed in `sideEffects` instead of the flag being dropped.
   refuses a value import of a `*.cap` module in the generated name table;
   `device-local-state-cap-names.spec.ts` proves the names equal the live table's.
 - `scripts/__tests__/pure-initializers.spec.ts` pins what the plugin marks and what it never does.
+- Addon builds run with `treeshake: { propertyReadSideEffects: false }`
+  (`tools/build/treeshake.ts`, passed by `tools/build/vite-lib.preset.ts`). Under the default
+  setting, the bundler drops an unused pure initializer but keeps its argument reads
+  (`DeviceType.Cover`) as bare statements, and those keep every symbol the statement
+  names alive. Addon code must therefore never rely on a getter's side effect from a bare
+  property read. `scripts/__tests__/addon-treeshake.spec.ts` pins the option (2026-12-04,
+  planning#916).
