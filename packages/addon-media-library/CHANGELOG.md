@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.18] - 2026-12-04
+
 ### Changed
 
 - The Media player shows chapters (ticks on the seek bar, the chapter name while scrubbing, a jump list), lets you pick external subtitle files and shift their delay in 0.1 s steps, and shows a thumbnail above the seek bar while scrubbing.
