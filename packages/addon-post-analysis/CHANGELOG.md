@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Favouriting a track is served by the new setTrackFavourite method
+
 ## [0.1.17] - 2026-12-04
 
 ### Changed

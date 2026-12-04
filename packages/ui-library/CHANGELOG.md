@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Generated hooks include the new setTrackFavourite track method
+
 ## [0.1.29] - 2026-12-04
 
 ### Changed

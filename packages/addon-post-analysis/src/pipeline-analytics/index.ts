@@ -14708,6 +14708,22 @@ export default class PipelineAnalyticsAddon
     return out
   }
 
+  /**
+   * Favourite or un-favourite one track: the `setTrackFlags` write with a patch
+   * that carries ONLY `favourited`, so no other flag can move through it.
+   */
+  async setTrackFavourite(input: {
+    deviceId: number
+    trackId: string
+    favourited: boolean
+  }): Promise<TrackFlags> {
+    return this.setTrackFlags({
+      deviceId: input.deviceId,
+      trackId: input.trackId,
+      flags: { favourited: input.favourited },
+    })
+  }
+
   /** The ground-truth body's deps (D681) — hub only, like the flags body. */
   private trackRelationsDeps(): TrackRelationsDeps {
     const store = this.trackRelations

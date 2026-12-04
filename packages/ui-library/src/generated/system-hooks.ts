@@ -2561,6 +2561,9 @@ export const usePipelineAnalyticsDeleteTracks: typeof trpc.pipelineAnalytics.del
 /** Generated alias around `trpc.pipelineAnalytics.setTrackFlags.useMutation`. */
 export const usePipelineAnalyticsSetTrackFlags: typeof trpc.pipelineAnalytics.setTrackFlags.useMutation = /*#__PURE__*/ alias(() => trpc.pipelineAnalytics.setTrackFlags.useMutation)
 
+/** Generated alias around `trpc.pipelineAnalytics.setTrackFavourite.useMutation`. */
+export const usePipelineAnalyticsSetTrackFavourite: typeof trpc.pipelineAnalytics.setTrackFavourite.useMutation = /*#__PURE__*/ alias(() => trpc.pipelineAnalytics.setTrackFavourite.useMutation)
+
 /** Generated alias around `trpc.pipelineAnalytics.listArchivedDebugNotes.useQuery`. */
 export const usePipelineAnalyticsListArchivedDebugNotes: typeof trpc.pipelineAnalytics.listArchivedDebugNotes.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineAnalytics.listArchivedDebugNotes.useQuery)
 

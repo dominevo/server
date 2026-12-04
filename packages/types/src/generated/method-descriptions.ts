@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1615 of 1627 methods.
+ * Coverage: 1616 of 1628 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1005,6 +1005,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "pipelineAnalytics.searchObjectEvents": "Search object events by text query using CLIP cosine similarity. Encodes text via the embedding-encoder cap, queries the ObjectEmbeddingStore with optional prefilters, ranks all matching embeddings by cosine similarity, and joins winners to their ObjectEvents by trackId. Returns up to limit events scored ≥ minScore, sorted descending by score.",
   "pipelineAnalytics.selectRetrainFrames": "COPY-ON-SELECT — the write that makes trained safe to evict.",
   "pipelineAnalytics.setRetrainFrameComplete": "The operator's \"every subject in this frame is boxed\" — set and cleared by hand, never derived: a frame with no box may be a complete hard negative, and a frame with three boxes may still miss a fourth person.",
+  "pipelineAnalytics.setTrackFavourite": "Favourite or un-favourite ONE track. Open to any person who can use the camera (role device): a favourite pins the track against pruning and nothing else. It writes ONLY the favourited flag; the curation flags (debug, markForTrain, the note) stay on admin-only setTrackFlags. Answers the resolved flag state, like setTrackFlags.",
   "pipelineAnalytics.setTrackFlags": "Set the per-track operator flags (markForTrain, debug, favourited) on ONE track. The patch is PARTIAL — an omitted key is left untouched — because the three surfaces that write it (admin Events grid, viewer track detail, viewer cluster detail) each own one toggle and must not clobber the other.",
   "pipelineAnalytics.setTrackPurity": "A track that is not ONE subject: mixed (two subjects, optionally switching at switchAtMs) or not-a-subject. pure clears the mark and answers { purity: null } (D681).",
   "pipelineAnalytics.setTrackRelation": "Tracking-bench ground truth (D681): \"this track and that one are the same subject\" / \"different subjects\". One row per unordered pair — re-marking replaces it — and a mark that contradicts an existing chain is REFUSED with the chain named. Writing a mark also sets debug on both tracks. Admin only, matching setTrackFlags: curating ground truth is an operator task, not something a granted person does.",

@@ -5181,6 +5181,7 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
     noun: { key: 'caps:pipeline-analytics.noun', en: 'Tracking' },
     notOperatorFacing: {
       setTrackFlags: 'curating a recorded track in the review UI, not a live step',
+      setTrackFavourite: 'pinning a recorded track in the review UI, not a live step',
       setTrackRelation: 'curating recorded tracks in the review UI, not a live step',
       clearTrackRelation: 'curating recorded tracks in the review UI, not a live step',
       setTrackPurity: 'curating a recorded track in the review UI, not a live step',

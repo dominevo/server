@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1627 method paths across 227 capabilities.
+ * Coverage: 1628 method paths across 227 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1032,6 +1032,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'pipelineAnalytics.searchObjectEvents': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'pipelineAnalytics.selectRetrainFrames': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "create", role: "feature", featureId: "analytics.retrain" } as const,
   'pipelineAnalytics.setRetrainFrameComplete': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "create", role: "feature", featureId: "analytics.retrain" } as const,
+  'pipelineAnalytics.setTrackFavourite': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'pipelineAnalytics.setTrackFlags': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'pipelineAnalytics.setTrackPurity': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'pipelineAnalytics.setTrackRelation': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null } as const,

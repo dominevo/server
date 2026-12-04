@@ -1007,6 +1007,7 @@
   "pipelineAnalytics.searchObjectEvents": "device",
   "pipelineAnalytics.selectRetrainFrames": "feature:analytics.retrain",
   "pipelineAnalytics.setRetrainFrameComplete": "feature:analytics.retrain",
+  "pipelineAnalytics.setTrackFavourite": "device",
   "pipelineAnalytics.setTrackFlags": "admin",
   "pipelineAnalytics.setTrackPurity": "device",
   "pipelineAnalytics.setTrackRelation": "admin",

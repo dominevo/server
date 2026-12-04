@@ -928,6 +928,7 @@
   "pipelineAnalytics.searchObjectEvents": "protected",
   "pipelineAnalytics.selectRetrainFrames": "admin",
   "pipelineAnalytics.setRetrainFrameComplete": "admin",
+  "pipelineAnalytics.setTrackFavourite": "protected",
   "pipelineAnalytics.setTrackFlags": "protected",
   "pipelineAnalytics.setTrackPurity": "protected",
   "pipelineAnalytics.setTrackRelation": "protected",

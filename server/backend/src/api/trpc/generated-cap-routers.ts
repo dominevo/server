@@ -11026,6 +11026,15 @@ export function createCapRouter_pipelineAnalytics(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.setTrackFlags(methodInput as any)
       }),
+    setTrackFavourite: protectedProcedure
+      .input(pipelineAnalyticsCapability.methods.setTrackFavourite.input.loose())
+      .output(pipelineAnalyticsCapability.methods.setTrackFavourite.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('pipeline-analytics', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.setTrackFavourite(methodInput as any)
+      }),
     listArchivedDebugNotes: protectedProcedure
       .input(pipelineAnalyticsCapability.methods.listArchivedDebugNotes.input.loose())
       .output(pipelineAnalyticsCapability.methods.listArchivedDebugNotes.output)

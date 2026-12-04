@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**227 capabilities · 1627 methods.**
+**227 capabilities · 1628 methods.**
 
 ## Method index
 
@@ -964,6 +964,7 @@
 | `pipelineAnalytics.reconcileFromDisk` | mutation | admin | pipeline-analytics |
 | `pipelineAnalytics.deleteTracks` | mutation | admin | pipeline-analytics |
 | `pipelineAnalytics.setTrackFlags` | mutation | protected | pipeline-analytics |
+| `pipelineAnalytics.setTrackFavourite` | mutation | protected | pipeline-analytics |
 | `pipelineAnalytics.listArchivedDebugNotes` | query | protected | pipeline-analytics |
 | `pipelineAnalytics.setTrackRelation` | mutation | protected | pipeline-analytics |
 | `pipelineAnalytics.clearTrackRelation` | mutation | protected | pipeline-analytics |
@@ -4184,6 +4185,7 @@
 | reconcileFromDisk | `pipelineAnalytics.reconcileFromDisk` | mutation | admin | `{ deviceId: number }` | `{ mediaDropped: number; tracks: number; events: number }` |
 | deleteTracks | `pipelineAnalytics.deleteTracks` | mutation | admin | `{ deviceId: number; trackIds: string[] }` | `{ deleted: number; failed: string[]; sparedMediaIds?: number[] }` |
 | setTrackFlags | `pipelineAnalytics.setTrackFlags` | mutation | protected | `{ deviceId: number; trackId: string; flags: TrackFlagsPatchSchema }` | `TrackFlagsSchema` |
+| setTrackFavourite | `pipelineAnalytics.setTrackFavourite` | mutation | protected | `{ deviceId: number; trackId: string; favourited: boolean }` | `TrackFlagsSchema` |
 | listArchivedDebugNotes | `pipelineAnalytics.listArchivedDebugNotes` | query | protected | `{ deviceId?: number; limit?: number }` | `({ id: string; note: string; deviceId: number; sourceTrackId: string; archivedAt: number; trackStartedAt: number \| null; trackClass: string \| null; trackLabel: string \| null })[]` |
 | setTrackRelation | `pipelineAnalytics.setTrackRelation` | mutation | protected | `{ deviceId: number; trackId: string; otherTrackId: string; relation: "same-subject" \| "different-subjects"; presence?: "continuous"; trackSide?: "before" \| "after"; otherSide?: "before" \| "after" }` | `{ id: string; deviceId: number; leftTrackId: string; rightTrackId: string; leftSide: "before" \| "after" \| null; rightSide: "before" \| "after" \| null; relation: "same-subject" \| "different-subjects"; presence: "continuous" \| null; leftStartedAt: number \| null; rightStartedAt: number \| null; createdAt: number; updatedAt: number; author: string \| null }` |
 | clearTrackRelation | `pipelineAnalytics.clearTrackRelation` | mutation | protected | `{ deviceId: number; trackId: string; otherTrackId: string }` | `{ cleared: boolean }` |

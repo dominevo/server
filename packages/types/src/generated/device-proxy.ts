@@ -962,6 +962,7 @@ export function createDeviceProxy(
     reconcileFromDisk: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('pipeline-analytics', 'pipelineAnalytics', 'reconcileFromDisk', 'mutation', input, undefined, options),
     deleteTracks: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('pipeline-analytics', 'pipelineAnalytics', 'deleteTracks', 'mutation', input, undefined, options),
     setTrackFlags: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('pipeline-analytics', 'pipelineAnalytics', 'setTrackFlags', 'mutation', input, undefined, options),
+    setTrackFavourite: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('pipeline-analytics', 'pipelineAnalytics', 'setTrackFavourite', 'mutation', input, undefined, options),
     listArchivedDebugNotes: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('pipeline-analytics', 'pipelineAnalytics', 'listArchivedDebugNotes', 'query', input, undefined, options),
     setTrackRelation: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('pipeline-analytics', 'pipelineAnalytics', 'setTrackRelation', 'mutation', input, undefined, options),
     clearTrackRelation: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('pipeline-analytics', 'pipelineAnalytics', 'clearTrackRelation', 'mutation', input, undefined, options),

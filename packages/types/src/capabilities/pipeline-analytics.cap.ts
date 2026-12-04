@@ -3161,6 +3161,27 @@ export const pipelineAnalyticsCapability = {
     ),
 
     /**
+     * Favourite or un-favourite ONE track. Open to any person who can use the
+     * camera (role `device`): a favourite pins the track against pruning and
+     * nothing else. It writes ONLY the `favourited` flag; the curation flags
+     * (`debug`, `markForTrain`, the note) stay on admin-only `setTrackFlags`.
+     * Answers the resolved flag state, like `setTrackFlags`.
+     */
+    setTrackFavourite: method(
+      z.object({
+        /** Log/audit scope only — the trackId is globally unique on its own. */
+        deviceId: z.number(),
+        trackId: z.string(),
+        favourited: z.boolean(),
+      }),
+      TrackFlagsSchema,
+      {
+        kind: 'mutation',
+        notOperatorFacing: 'pinning a recorded track in the review UI, not a live step',
+      },
+    ),
+
+    /**
      * The archived debug notes, newest first — the corpus of what operators
      * have asked to be checked, across tracks that no longer exist (D405).
      *

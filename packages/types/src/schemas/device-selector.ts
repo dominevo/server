@@ -261,9 +261,11 @@ function deviceReach(
   if (isAdmin) return { all: true, deviceCount: fleet.length }
   const items = grantItemsOf(scopes)
   if (items !== null) {
-    // Grants never manage a device's lifecycle: the gate is role-based, and the
-    // methods that create, delete, rename or configure a device are role admin.
-    // `create` is "operate" in this vocabulary (PTZ move, switch toggle).
+    // Grants report no `delete`: device lifecycle (create, delete, rename,
+    // configure) is admin-only, and the gate is role-based. Feature-granted
+    // deletes (faces, plates, scenes, retrain galleries) are reported by the
+    // feature list, not here. `create` is "operate" in this vocabulary (PTZ
+    // move, switch toggle).
     if (access === 'delete') return { all: false, deviceCount: 0 }
     const admitted = grantedDeviceIds(items, fleet)
     return { all: grantsAllDevices(items), deviceCount: admitted.size }
