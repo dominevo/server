@@ -10,19 +10,21 @@ import { z } from 'zod'
  */
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+const TITLE_MAX = 200
+const NOTE_MAX = 1000
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
 
 /** One row of an imported calendar, as the `importCalendarEvents` method takes it. */
 export const ImportedCalendarRowSchema = z.object({
   /** Calendar date, `YYYY-MM-DD`. */
   date: z.string().regex(DATE_PATTERN, 'expected YYYY-MM-DD'),
-  title: z.string().min(1),
+  title: z.string().min(1).max(TITLE_MAX),
   /** Start time `HH:MM` (hub local time); absent means an all-day event. */
   time: z.string().regex(TIME_PATTERN, 'expected HH:MM').optional(),
   /** End time `HH:MM`; absent means one hour after `time`. */
   endTime: z.string().regex(TIME_PATTERN, 'expected HH:MM').optional(),
-  description: z.string().optional(),
-  location: z.string().optional(),
+  description: z.string().max(NOTE_MAX).optional(),
+  location: z.string().max(NOTE_MAX).optional(),
 })
 export type ImportedCalendarRow = z.infer<typeof ImportedCalendarRowSchema>
 
@@ -162,6 +164,10 @@ export function parseCalendarTable(table: readonly (readonly string[])[]): Parse
       errors.push({ line: lineNo, reason: 'missing title' })
       continue
     }
+    if (title.length > TITLE_MAX) {
+      errors.push({ line: lineNo, reason: `title longer than ${TITLE_MAX} characters` })
+      continue
+    }
     const rawTime = cell(line, 'time')
     const rawEnd = cell(line, 'endTime')
     const time = rawTime === '' ? undefined : normalizeTime(rawTime)
@@ -176,6 +182,14 @@ export function parseCalendarTable(table: readonly (readonly string[])[]): Parse
     }
     const description = cell(line, 'description')
     const location = cell(line, 'location')
+    if (description.length > NOTE_MAX) {
+      errors.push({ line: lineNo, reason: `description longer than ${NOTE_MAX} characters` })
+      continue
+    }
+    if (location.length > NOTE_MAX) {
+      errors.push({ line: lineNo, reason: `location longer than ${NOTE_MAX} characters` })
+      continue
+    }
     rows.push({
       date,
       title,

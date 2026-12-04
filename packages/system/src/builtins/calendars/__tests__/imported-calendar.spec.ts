@@ -3,13 +3,14 @@ import { describe, expect, it } from 'vitest'
 import { makeRecordsWorld } from '../../sqlite-storage/__tests__/support/records-world.js'
 import {
   ImportedCalendars,
+  type ImportedCalendarsLogger,
   importedCalendarRecordKinds,
   importedRowToEvent,
 } from '../imported-calendar.js'
 
 const DAY = 24 * 60 * 60 * 1000
 
-async function setup(): Promise<ImportedCalendars> {
+async function setup(logger?: ImportedCalendarsLogger): Promise<ImportedCalendars> {
   const world = makeRecordsWorld()
   await world.provider.init()
   const records = createRecordsAccess({
@@ -18,7 +19,7 @@ async function setup(): Promise<ImportedCalendars> {
     secrets: null,
   })
   await records.declare(importedCalendarRecordKinds)
-  return new ImportedCalendars(records)
+  return new ImportedCalendars(records, logger)
 }
 
 const WINDOW = { startMs: Date.UTC(2020, 0, 1), endMs: Date.UTC(2030, 0, 1) }
@@ -109,5 +110,38 @@ describe('ImportedCalendars', () => {
     await cals.instances.deleteInstance({ id })
     expect(await cals.rowsOf(id)).toEqual([])
     expect(await cals.source().listCalendars()).toEqual([])
+  })
+
+  it('refuses an import over the record size with a readable error and keeps the previous rows', async () => {
+    const cals = await setup()
+    const { id } = await cals.instances.createInstance({ name: 'R' })
+    await cals.replaceEvents(id, rows)
+    const huge: ImportedCalendarRow[] = Array.from({ length: 1000 }, (_, i) => ({
+      date: '2026-05-05',
+      title: `t${i}`,
+      description: 'd'.repeat(1000),
+    }))
+    await expect(cals.replaceEvents(id, huge)).rejects.toThrow(
+      /too large to import: \d+ KB of events, the limit is 1024 KB\. Split the file/,
+    )
+    expect(await cals.rowsOf(id)).toEqual(rows)
+  })
+
+  it('logs the rejected rows with the instance id, the count and the first reasons', async () => {
+    const lines: { message: string; meta: Record<string, unknown> | undefined }[] = []
+    const cals = await setup({
+      info: (message, extra) => lines.push({ message, meta: extra?.meta }),
+    })
+    const { id } = await cals.instances.createInstance({ name: 'R' })
+    await cals.replaceEvents(id, [
+      { date: '2026-05-05', title: 'ok' },
+      { date: '2026-02-31', title: 'Bad' },
+    ])
+    expect(lines).toHaveLength(1)
+    expect(lines[0]?.meta).toMatchObject({ instanceId: id, rejected: 1 })
+    expect(JSON.stringify(lines[0]?.meta)).toContain('2026-02-31')
+    lines.length = 0
+    await cals.replaceEvents(id, [{ date: '2026-05-05', title: 'ok' }])
+    expect(lines).toEqual([])
   })
 })

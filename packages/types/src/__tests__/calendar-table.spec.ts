@@ -82,3 +82,20 @@ describe('parseCalendarTable', () => {
     expect(errors[0]?.line).toBe(2)
   })
 })
+
+describe('parseCalendarTable — cell length bounds', () => {
+  it('rejects an absurd title, description or location with a line-numbered reason', () => {
+    const { rows, errors } = parseCalendarTable([
+      ['data', 'titolo', 'note', 'luogo'],
+      ['2026-12-07', 'x'.repeat(201), '', ''],
+      ['2026-12-08', 'ok', 'y'.repeat(1001), ''],
+      ['2026-12-09', 'ok', '', 'z'.repeat(1001)],
+      ['2026-12-10', 'fine', 'note', 'here'],
+    ])
+    expect(rows.map((r) => r.title)).toEqual(['fine'])
+    expect(errors.map((e) => e.line)).toEqual([2, 3, 4])
+    expect(errors[0]?.reason).toMatch(/title.*200/)
+    expect(errors[1]?.reason).toMatch(/description.*1000/)
+    expect(errors[2]?.reason).toMatch(/location.*1000/)
+  })
+})
