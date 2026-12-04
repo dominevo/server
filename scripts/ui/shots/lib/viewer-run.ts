@@ -12,7 +12,7 @@ import * as fs from 'node:fs'
 import * as http from 'node:http'
 import * as https from 'node:https'
 import * as path from 'node:path'
-import type { Browser } from 'playwright'
+import type { Browser, BrowserContext } from 'playwright'
 import type { Theme, Viewport } from './args.js'
 import {
   defaultDominevoDir,
@@ -194,11 +194,42 @@ export function serveViewer(
   })
 }
 
+/** The signed-in browser state every shot starts from (cookies + storage). */
+type SessionState = Awaited<ReturnType<BrowserContext['storageState']>>
+
+/**
+ * Sign in ONCE through the hub's admin-ui form on the local origin and keep the
+ * session: the hub rate-limits logins, and a login per shot locked a run out
+ * after about eleven shots.
+ */
+async function signIn(browser: Browser, origin: string, password: string): Promise<SessionState> {
+  const ctx = await browser.newContext({ serviceWorkers: 'block' })
+  try {
+    const page = await ctx.newPage()
+    await page.goto(`${origin}/`)
+    const username = page.getByPlaceholder('Username')
+    await loginAs(
+      {
+        fillUsername: (v) => username.fill(v),
+        fillPassword: (v) => page.getByPlaceholder('Password').fill(v),
+        submit: () => page.getByRole('button', { name: 'Log in' }).click(),
+        formGone: () => username.waitFor({ state: 'detached', timeout: LOGIN_TIMEOUT_MS }),
+      },
+      TEST_USER,
+      password,
+    )
+    return await ctx.storageState()
+  } finally {
+    await ctx.close()
+  }
+}
+
 async function shoot(
   browser: Browser,
   args: ViewerShotsArgs,
   origin: string,
   password: string,
+  session: SessionState,
   route: string,
   viewport: Viewport,
   theme: Theme,
@@ -208,6 +239,7 @@ async function shoot(
     deviceScaleFactor: 1,
     colorScheme: theme,
     serviceWorkers: 'block',
+    storageState: session,
   })
   try {
     await ctx.addInitScript('globalThis.__name = (f) => f')
@@ -226,18 +258,6 @@ async function shoot(
     const pageErrors: string[] = []
     page.on('pageerror', (e) =>
       pageErrors.push(redact(e.message.split('\n')[0] ?? e.message, password)),
-    )
-    await page.goto(`${origin}/`)
-    const username = page.getByPlaceholder('Username')
-    await loginAs(
-      {
-        fillUsername: (v) => username.fill(v),
-        fillPassword: (v) => page.getByPlaceholder('Password').fill(v),
-        submit: () => page.getByRole('button', { name: 'Log in' }).click(),
-        formGone: () => username.waitFor({ state: 'detached', timeout: LOGIN_TIMEOUT_MS }),
-      },
-      TEST_USER,
-      password,
     )
     // The viewer exchanges the same-origin admin cookie for its own session.
     await page.goto(`${origin}${VIEWER_MOUNT}${route}`)
@@ -306,14 +326,24 @@ export async function runViewerShots(
   }
   const shots: ShotRecord[] = []
   try {
+    const session = await signIn(browser, site.origin, password).catch((err: unknown) => {
+      throw new Error(redact(err instanceof Error ? err.message : String(err), password))
+    })
     for (const route of args.routes) {
       for (const viewport of args.viewports) {
         for (const theme of args.themes) {
-          const s = await shoot(browser, args, site.origin, password, route, viewport, theme).catch(
-            (err: unknown) => {
-              throw new Error(redact(err instanceof Error ? err.message : String(err), password))
-            },
-          )
+          const s = await shoot(
+            browser,
+            args,
+            site.origin,
+            password,
+            session,
+            route,
+            viewport,
+            theme,
+          ).catch((err: unknown) => {
+            throw new Error(redact(err instanceof Error ? err.message : String(err), password))
+          })
           const m = s.measurement
           log(
             `  ${route} ${viewport.name} ${theme}: overflow doc=${m.overflowDoc} main=${m.overflowMain ?? '—'} wide=${m.wide.length}${s.pageErrors.length > 0 ? ` errors=${s.pageErrors.length}` : ''}`,
