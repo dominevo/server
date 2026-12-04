@@ -54,9 +54,9 @@ export function buildStationaryFrameRead(
 /**
  * Why a read cannot be used as proof that something is ABSENT, or `undefined`
  * when it can. BLIND = a known entry of the held class came back
- * `no-same-class-detection`, or the class had no box at all while parked
- * entries exist on the camera (D49: a read that would destroy state is never
- * one of those).
+ * `no-same-class-detection`, or the camera has no entry of that class and the
+ * detector returned no box of ANY class (D49: a read that would destroy state
+ * is never one of those).
  */
 export function blindReadReason(read: StationaryFrameRead, className: string): string | undefined {
   const cls = normaliseStationaryClass(className)
@@ -64,9 +64,14 @@ export function blindReadReason(read: StationaryFrameRead, className: string): s
     (e) => normaliseStationaryClass(e.className) === cls && e.sameClassDetections === 0,
   )
   if (blindEntry !== undefined) return `known entry ${blindEntry.entryId} no-same-class-detection`
-  const sameClass = read.boxesByClass.get(cls)?.length ?? 0
-  if (sameClass === 0 && read.entries.length > 0) {
-    return 'no same-class detection while parked entries exist'
+  const hasSameClassEntry = read.entries.some((e) => normaliseStationaryClass(e.className) === cls)
+  if (!hasSameClassEntry) {
+    // No known entry vouches that this detector sees the class here: the read
+    // is usable only when it saw SOMETHING (a box of any class at or above the
+    // floor). A model that returned nothing at all is blind, not proof of absence.
+    let anyBox = 0
+    for (const boxes of read.boxesByClass.values()) anyBox += boxes.length
+    if (anyBox === 0) return 'no detection of any class and no known entry to vouch for the model'
   }
   return undefined
 }

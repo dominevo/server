@@ -14,8 +14,11 @@
  *
  * ## The rule
  *
- * A track that ends still, inside a zone, becomes a HELD candidate that counts
- * next to the registry's entries. It is released only by
+ * A VEHICLE that ends still, inside a zone, becomes a HELD candidate that
+ * counts next to the registry's entries (a person is never held: promoting or
+ * holding one is a blinding decision, D683 — a still subject is the
+ * parked-object registry's business, and only the registry's vehicle census
+ * has the evidence to back it). It is released only by
  *  - `entry-handoff`: a registry entry of its class was born over it (silent:
  *    the entry counts instead, so the total does not move);
  *  - `track-resumed`: a live track of its class associates with it (the track
@@ -24,8 +27,15 @@
  *    saw nothing there, at least {@link ABSENCE_MIN_GAP_MS} apart, none of them
  *    BLIND (`blindReadReason`);
  *  - `ttl`: the registry's own watched-time TTL, so a hold is never forever.
+ *
+ * ## Timing
+ *
+ * The hold is registered SYNCHRONOUSLY by {@link OccupancyHolds.closeTrack}:
+ * the zones, bars and class set it needs were noted by the last
+ * {@link OccupancyHolds.frame}, so nothing awaits between the live track
+ * leaving the tracked list and the hold counting.
  */
-import type { IScopedLogger } from '@dominevo/types'
+import type { IScopedLogger, Zone } from '@dominevo/types'
 import { iou, normaliseStationaryClass } from './stationary-match.js'
 import { blindReadReason, type StationaryFrameRead } from './stationary-frame-read.js'
 import {
@@ -35,7 +45,6 @@ import {
   type StationaryBbox,
 } from './stationary-types.js'
 import { computeStationaryEntryZones } from './stationary-zones.js'
-import type { Zone } from '@dominevo/types'
 
 /** Absence reads needed before a hold lets go (D49: one read never destroys). */
 export const ABSENCE_READS_REQUIRED = 2
@@ -48,6 +57,9 @@ export const ABSENCE_READS_REQUIRED = 2
  */
 export const ABSENCE_MIN_GAP_MS = DEPARTURE_CONFIRM_MIN_GAP_MS
 
+/** The macro-classes a hold covers: the registry's vehicle census. */
+const HELD_CLASSES: ReadonlySet<string> = new Set(['vehicle'])
+
 /** Per-device cap, so a noisy camera cannot grow the map without bound. */
 const MAX_HELD_PER_DEVICE = 16
 /** A sighting nobody closed within this long is forgotten. */
@@ -56,6 +68,18 @@ const SIGHTING_MAX_AGE_MS = 60 * 60_000
 const BLIND_LOG_EVERY_MS = 30_000
 
 export type HoldReleaseReason = 'entry-handoff' | 'track-resumed' | 'confirmed-absence' | 'ttl'
+
+/** Why a closed track opened no hold (`opened` is the only success). */
+export type HoldOpenOutcome =
+  | 'opened'
+  | 'no-sighting'
+  | 'no-context'
+  | 'not-still'
+  | 'no-zone'
+  | 'class-not-held'
+  | 'entry-overlap'
+  | 'duplicate'
+  | 'cap'
 
 /** The last frame a live track was seen on. */
 export interface TrackSighting {
@@ -78,6 +102,14 @@ export interface HeldCandidate {
   readonly frameHeight: number
 }
 
+/** A held candidate as one occupancy row — the census, present and standing. */
+export interface OccupancyHoldRow {
+  readonly trackId: string
+  readonly className: string
+  readonly zones: readonly string[]
+  readonly standing: true
+}
+
 interface HoldState extends HeldCandidate {
   watchedMs: number
   absentReads: number
@@ -85,41 +117,120 @@ interface HoldState extends HeldCandidate {
   lastBlindLogAt: number
 }
 
-export interface HoldStepInput {
+export interface HoldBox {
+  readonly className: string
+  readonly bbox: StationaryBbox
+}
+
+/** One live track of a frame, as the holds read it. */
+export interface HoldTrackedInput extends HoldBox {
+  readonly trackId: string
+  /** The tracker's stillness verdict is `idle`. */
+  readonly still: boolean
+  /** A real detection matched it this frame (a coasting box is not a sighting). */
+  readonly sighted: boolean
+}
+
+export interface HoldFrameInput {
   readonly deviceId: number
   readonly timestamp: number
-  /** The registry's entries now, same-class matching by `className`. */
-  readonly entries: readonly { readonly className: string; readonly bbox: StationaryBbox }[]
+  readonly frameWidth: number
+  readonly frameHeight: number
   /** This frame's live tracks. */
-  readonly tracked: readonly { readonly className: string; readonly bbox: StationaryBbox }[]
+  readonly tracked: readonly HoldTrackedInput[]
+  /** The registry's entries now. */
+  readonly entries: readonly HoldBox[]
   /** The detector read of this frame, when the gate produced one for it. */
   readonly read: StationaryFrameRead | undefined
+  readonly zones: readonly Zone[]
+  readonly minOverlap: number
   /** The IoU at which a box is "the same subject" (the registry's wake bar). */
   readonly associationIou: number
   /** Watched-time TTL for this camera; the registry's when absent. */
   readonly ttlMs?: number
 }
 
-export interface HoldOpenInput {
-  readonly deviceId: number
-  readonly trackId: string
-  /** The zones the sighting's box lies in; an empty list opens nothing. */
-  readonly zones: readonly string[]
-  readonly entries: readonly { readonly className: string; readonly bbox: StationaryBbox }[]
+/** What the last frame told the holds about this camera. */
+interface DeviceContext {
+  readonly zones: readonly Zone[]
+  readonly minOverlap: number
   readonly associationIou: number
-  /** Classes the dedicated package path owns, never held here. */
-  readonly excludedClasses: ReadonlySet<string>
 }
 
 export class OccupancyHolds {
   private readonly sightings = new Map<number, Map<string, TrackSighting>>()
   private readonly holds = new Map<number, Map<string, HoldState>>()
   private readonly lastFrameAt = new Map<number, number>()
+  private readonly contexts = new Map<number, DeviceContext>()
 
   constructor(private readonly logger: IScopedLogger) {}
 
-  /** Remember where each live track was last seen, and whether it was still. */
-  noteSightings(deviceId: number, sightings: readonly TrackSighting[]): void {
+  /** Forget everything about a camera that was removed or switched off. */
+  forgetDevice(deviceId: number): void {
+    this.sightings.delete(deviceId)
+    this.holds.delete(deviceId)
+    this.lastFrameAt.delete(deviceId)
+    this.contexts.delete(deviceId)
+  }
+
+  /**
+   * One processed frame: remember the sightings and the camera's zones, release
+   * what is due, and return the holds that still count.
+   */
+  frame(input: HoldFrameInput): readonly OccupancyHoldRow[] {
+    const { deviceId } = input
+    this.contexts.set(deviceId, {
+      zones: input.zones,
+      minOverlap: input.minOverlap,
+      associationIou: input.associationIou,
+    })
+    this.noteSightings(
+      deviceId,
+      input.tracked
+        .filter((t) => t.sighted)
+        .map((t) => ({
+          trackId: t.trackId,
+          className: t.className,
+          bbox: { ...t.bbox },
+          frameWidth: input.frameWidth,
+          frameHeight: input.frameHeight,
+          still: t.still,
+          at: input.timestamp,
+        })),
+    )
+    this.step(input)
+    return this.list(deviceId).map((h) => ({
+      trackId: h.id,
+      className: h.className,
+      zones: computeStationaryEntryZones(h, input.zones, input.minOverlap),
+      standing: true as const,
+    }))
+  }
+
+  /**
+   * A live track closed. Registers a hold NOW (no await) when its last
+   * sighting was still, in a zone, a vehicle, and no registry entry already
+   * stands over it. Every refusal is logged with its reason.
+   */
+  closeTrack(deviceId: number, trackId: string, entries: readonly HoldBox[]): HoldOpenOutcome {
+    const outcome = this.tryOpen(deviceId, trackId, entries)
+    if (outcome !== 'opened') {
+      const level = outcome === 'cap' ? 'warn' : 'debug'
+      this.logger[level]('occupancy hold not opened', {
+        tags: { deviceId },
+        meta: { deviceId, trackId, reason: outcome },
+      })
+    }
+    return outcome
+  }
+
+  /** The holds counting for this camera right now. */
+  list(deviceId: number): readonly HeldCandidate[] {
+    const held = this.holds.get(deviceId)
+    return held === undefined ? [] : [...held.values()]
+  }
+
+  private noteSightings(deviceId: number, sightings: readonly TrackSighting[]): void {
     let byTrack = this.sightings.get(deviceId)
     if (byTrack === undefined) {
       byTrack = new Map()
@@ -135,36 +246,27 @@ export class OccupancyHolds {
     }
   }
 
-  /** The last sighting of a track, when one is remembered. */
-  sightingOf(deviceId: number, trackId: string): TrackSighting | undefined {
-    return this.sightings.get(deviceId)?.get(trackId)
-  }
-
-  /**
-   * A live track ended because its session closed. Opens a hold when its last
-   * sighting was still, in a zone, of a class this path owns, and no registry
-   * entry already stands over it. Returns whether one opened.
-   */
-  open(input: HoldOpenInput): boolean {
-    const { deviceId, trackId } = input
+  private tryOpen(deviceId: number, trackId: string, entries: readonly HoldBox[]): HoldOpenOutcome {
     const byTrack = this.sightings.get(deviceId)
     const sighting = byTrack?.get(trackId)
-    if (sighting === undefined) return false
+    if (sighting === undefined) return 'no-sighting'
     byTrack?.delete(trackId)
-    if (!sighting.still) return false
-    if (input.zones.length === 0) return false
+    const ctx = this.contexts.get(deviceId)
+    if (ctx === undefined) return 'no-context'
+    if (!sighting.still) return 'not-still'
+    const zones = computeStationaryEntryZones(sighting, ctx.zones, ctx.minOverlap)
+    if (zones.length === 0) return 'no-zone'
     const cls = normaliseStationaryClass(sighting.className)
-    if (input.excludedClasses.has(sighting.className) || input.excludedClasses.has(cls)) {
-      return false
-    }
-    if (overlapsSameClass(cls, sighting.bbox, input.entries, input.associationIou)) return false
+    if (!HELD_CLASSES.has(cls)) return 'class-not-held'
+    if (overlapsSameClass(cls, sighting.bbox, entries, ctx.associationIou)) return 'entry-overlap'
     let held = this.holds.get(deviceId)
     if (held === undefined) {
       held = new Map()
       this.holds.set(deviceId, held)
     }
     const id = `held:${trackId}`
-    if (held.has(id) || held.size >= MAX_HELD_PER_DEVICE) return false
+    if (held.has(id)) return 'duplicate'
+    if (held.size >= MAX_HELD_PER_DEVICE) return 'cap'
     held.set(id, {
       id,
       trackId,
@@ -184,23 +286,22 @@ export class OccupancyHolds {
         heldId: id,
         trackId,
         className: sighting.className,
-        zones: input.zones,
+        zones,
         bbox: sighting.bbox,
       },
     })
-    return true
+    return 'opened'
   }
 
   /** Advance every hold of this camera by one frame and release what is due. */
-  step(input: HoldStepInput): readonly { id: string; reason: HoldReleaseReason }[] {
+  private step(input: HoldFrameInput): void {
     const { deviceId, timestamp } = input
     const known = this.lastFrameAt.get(deviceId)
     if (known === undefined || timestamp > known) this.lastFrameAt.set(deviceId, timestamp)
     const delta =
       known === undefined ? 0 : Math.max(0, Math.min(timestamp - known, WATCHED_GAP_CAP_MS))
     const held = this.holds.get(deviceId)
-    const released: { id: string; reason: HoldReleaseReason }[] = []
-    if (held === undefined) return released
+    if (held === undefined) return
     const ttl = input.ttlMs ?? ENTRY_TTL_MS
     const read =
       input.read !== undefined && input.read.timestamp === timestamp ? input.read : undefined
@@ -219,7 +320,6 @@ export class OccupancyHolds {
       }
       if (reason === undefined) continue
       held.delete(h.id)
-      released.push({ id: h.id, reason })
       this.logger.info('occupancy hold released', {
         tags: { deviceId },
         meta: {
@@ -233,43 +333,13 @@ export class OccupancyHolds {
       })
     }
     if (held.size === 0) this.holds.delete(deviceId)
-    return released
-  }
-
-  /** The holds counting for this camera right now. */
-  list(deviceId: number): readonly HeldCandidate[] {
-    const held = this.holds.get(deviceId)
-    return held === undefined ? [] : [...held.values()]
-  }
-
-  /**
-   * The holds as occupancy rows, zoned through the same engine and bar as a
-   * parked entry. `standing`: they are the census, present and not going
-   * anywhere.
-   */
-  asTracked(
-    deviceId: number,
-    zones: readonly Zone[],
-    minOverlap: number,
-  ): readonly {
-    readonly trackId: string
-    readonly className: string
-    readonly zones: readonly string[]
-    readonly standing: true
-  }[] {
-    return this.list(deviceId).map((h) => ({
-      trackId: h.id,
-      className: h.className,
-      zones: computeStationaryEntryZones(h, zones, minOverlap),
-      standing: true as const,
-    }))
   }
 
   private absenceConfirmed(
     deviceId: number,
     h: HoldState,
     read: StationaryFrameRead,
-    input: HoldStepInput,
+    input: HoldFrameInput,
   ): boolean {
     const blind = blindReadReason(read, h.className)
     if (blind !== undefined) {
@@ -304,7 +374,7 @@ export class OccupancyHolds {
 function overlapsSameClass(
   cls: string,
   bbox: StationaryBbox,
-  others: readonly { readonly className: string; readonly bbox: StationaryBbox }[],
+  others: readonly HoldBox[],
   associationIou: number,
 ): boolean {
   return others.some(

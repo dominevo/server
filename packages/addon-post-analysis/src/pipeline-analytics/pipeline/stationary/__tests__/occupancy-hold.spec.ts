@@ -13,7 +13,7 @@ import type { IScopedLogger, LogTags, Zone } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 
 import { computeSnapshot } from '../../../zone-analytics-provider.js'
-import { ABSENCE_MIN_GAP_MS, OccupancyHolds, type TrackSighting } from '../occupancy-hold.js'
+import { ABSENCE_MIN_GAP_MS, OccupancyHolds, type HoldOpenOutcome } from '../occupancy-hold.js'
 import { buildStationaryFrameRead } from '../stationary-frame-read.js'
 import { ENTRY_TTL_MS, type StationaryBbox, type StationaryEntry } from '../stationary-types.js'
 import { computeStationaryEntryZones } from '../stationary-zones.js'
@@ -79,17 +79,21 @@ function entry(id: string, bbox: StationaryBbox): StationaryEntry {
   }
 }
 
-function sighting(over: Partial<TrackSighting> = {}): TrackSighting {
-  return {
-    trackId: 'tn274dkwgm',
-    className: 'vehicle',
-    bbox: CAR,
-    frameWidth: W,
-    frameHeight: H,
-    still: true,
-    at: T0,
-    ...over,
-  }
+const TRACK_ID = 'tn274dkwgm'
+
+interface LiveTrack {
+  readonly trackId?: string
+  readonly className: string
+  readonly bbox: StationaryBbox
+  readonly still?: boolean
+  readonly sighted?: boolean
+}
+
+interface FrameArgs {
+  readonly at: number
+  readonly entries?: readonly StationaryEntry[]
+  readonly detections?: readonly StationaryBbox[]
+  readonly tracked?: readonly LiveTrack[]
 }
 
 /** The harness: the hold manager, a count series for the zone, and its edges. */
@@ -97,75 +101,86 @@ function scene(): {
   readonly holds: OccupancyHolds
   readonly lines: LogLine[]
   readonly counts: number[]
-  open(over?: Partial<TrackSighting>): boolean
-  frame(input: {
-    at: number
-    entries?: readonly StationaryEntry[]
-    detections?: readonly StationaryBbox[]
-    tracked?: readonly { className: string; bbox: StationaryBbox }[]
-  }): void
+  frame(input: FrameArgs): void
+  /** The car, live and still, on one frame (the sighting the close reads). */
+  live(at: number, over?: Partial<LiveTrack>): void
+  /** The live track closed — the close hook of the pipeline. */
+  close(entries?: readonly StationaryEntry[], trackId?: string): HoldOpenOutcome
   edges(): { occupied: number; free: number }
 } {
   const lines: LogLine[] = []
   const holds = new OccupancyHolds(recordingLogger(lines))
   const counts: number[] = []
+  const frame = ({ at, entries = [], detections = [], tracked = [] }: FrameArgs): void => {
+    const views = entries.map((e) => ({ className: e.className, bbox: e.bbox }))
+    const heldRows = holds.frame({
+      deviceId: DEV,
+      timestamp: at,
+      frameWidth: W,
+      frameHeight: H,
+      tracked: tracked.map((t, i) => ({
+        trackId: t.trackId ?? `t${i}`,
+        className: t.className,
+        bbox: t.bbox,
+        still: t.still ?? true,
+        sighted: t.sighted ?? true,
+      })),
+      entries: views,
+      read: buildStationaryFrameRead(
+        at,
+        entries,
+        detections.map((bbox) => ({ bbox, className: 'vehicle' })),
+      ),
+      zones: [SPOT_ZONE],
+      minOverlap: MIN_OVERLAP,
+      associationIou: ASSOC,
+    })
+    const rows = [
+      ...tracked.map((t, i) => ({
+        trackId: t.trackId ?? `t${i}`,
+        className: t.className,
+        zones: computeStationaryEntryZones(
+          { bbox: t.bbox, frameWidth: W, frameHeight: H },
+          [SPOT_ZONE],
+          MIN_OVERLAP,
+        ),
+      })),
+      ...entries.map((e) => ({
+        trackId: `stationary:${e.id}`,
+        className: e.className,
+        zones: computeStationaryEntryZones(e, [SPOT_ZONE], MIN_OVERLAP),
+        standing: true,
+      })),
+      ...heldRows,
+    ]
+    const snap = computeSnapshot({
+      deviceId: DEV,
+      timestamp: at,
+      frameWidth: W,
+      frameHeight: H,
+      tracked: rows,
+      zones: [SPOT_ZONE],
+    })
+    counts.push(snap.zones.find((z) => z.zoneId === SPOT_ZONE.id)?.totalObjects ?? 0)
+  }
   return {
     holds,
     lines,
     counts,
-    open(over = {}) {
-      const s = sighting(over)
-      holds.noteSightings(DEV, [s])
-      return holds.open({
-        deviceId: DEV,
-        trackId: s.trackId,
-        zones: computeStationaryEntryZones(s, [SPOT_ZONE], MIN_OVERLAP),
-        entries: [],
-        associationIou: ASSOC,
-        excludedClasses: new Set(),
+    frame,
+    live(at, over = {}) {
+      frame({
+        at,
+        detections: [CAR],
+        tracked: [{ trackId: TRACK_ID, className: 'vehicle', bbox: CAR, ...over }],
       })
     },
-    frame({ at, entries = [], detections = [], tracked = [] }) {
-      const views = entries.map((e) => ({ id: e.id, className: e.className, bbox: e.bbox }))
-      holds.step({
-        deviceId: DEV,
-        timestamp: at,
-        entries: views,
-        tracked,
-        read: buildStationaryFrameRead(
-          at,
-          entries,
-          detections.map((bbox) => ({ bbox, className: 'vehicle' })),
-        ),
-        associationIou: ASSOC,
-      })
-      const rows = [
-        ...tracked.map((t, i) => ({
-          trackId: `t${i}`,
-          className: t.className,
-          zones: computeStationaryEntryZones(
-            { bbox: t.bbox, frameWidth: W, frameHeight: H },
-            [SPOT_ZONE],
-            MIN_OVERLAP,
-          ),
-        })),
-        ...entries.map((e) => ({
-          trackId: `stationary:${e.id}`,
-          className: e.className,
-          zones: computeStationaryEntryZones(e, [SPOT_ZONE], MIN_OVERLAP),
-          standing: true,
-        })),
-        ...holds.asTracked(DEV, [SPOT_ZONE], MIN_OVERLAP),
-      ]
-      const snap = computeSnapshot({
-        deviceId: DEV,
-        timestamp: at,
-        frameWidth: W,
-        frameHeight: H,
-        tracked: rows,
-        zones: [SPOT_ZONE],
-      })
-      counts.push(snap.zones.find((z) => z.zoneId === SPOT_ZONE.id)?.totalObjects ?? 0)
+    close(entries = [], trackId = TRACK_ID) {
+      return holds.closeTrack(
+        DEV,
+        trackId,
+        entries.map((e) => ({ className: e.className, bbox: e.bbox })),
+      )
     },
     edges() {
       let occupied = 0
@@ -187,7 +202,8 @@ const KNOWN = [entry('14a62193', OTHER_A), entry('4d9986b5', OTHER_B)]
 describe('occupancy hold — planning#923', () => {
   it('cam 617: a blind session after the close, then an entry born at the spot — no free edge, no second occupied edge', () => {
     const s = scene()
-    expect(s.open()).toBe(true)
+    s.live(T0)
+    expect(s.close()).toBe('opened')
     // The weaker model on the other node: nothing detected, not even the two
     // parked cars (no-same-class-detection), for 40 s of observed time.
     for (let t = 0; t <= 40_000; t += 1_000) s.frame({ at: T0 + 240_000 + t, entries: KNOWN })
@@ -216,7 +232,8 @@ describe('occupancy hold — planning#923', () => {
 
   it('a real departure: two non-blind empty reads, properly spaced, make one free edge', () => {
     const s = scene()
-    expect(s.open()).toBe(true)
+    s.live(T0)
+    expect(s.close()).toBe('opened')
     const seen = { entries: KNOWN, detections: [OTHER_A, OTHER_B] }
     // One read of the empty spot is not a departure.
     s.frame({ at: T0 + 10_000, ...seen })
@@ -235,7 +252,8 @@ describe('occupancy hold — planning#923', () => {
 
   it('a blind read between two absences does not count and does not reset', () => {
     const s = scene()
-    s.open()
+    s.live(T0)
+    s.close()
     const seen = { entries: KNOWN, detections: [OTHER_A, OTHER_B] }
     s.frame({ at: T0 + 10_000, ...seen })
     s.frame({ at: T0 + 12_000, entries: KNOWN })
@@ -247,7 +265,8 @@ describe('occupancy hold — planning#923', () => {
 
   it('a live track that associates with the hold releases it and counts itself once', () => {
     const s = scene()
-    s.open()
+    s.live(T0)
+    s.close()
     s.frame({ at: T0 + 5_000, entries: KNOWN, tracked: [{ className: 'vehicle', bbox: CAR }] })
     expect(s.counts.at(-1)).toBe(1)
     expect(s.holds.list(DEV)).toEqual([])
@@ -258,7 +277,8 @@ describe('occupancy hold — planning#923', () => {
 
   it('a passing car — moving when its session closed — creates no hold', () => {
     const s = scene()
-    expect(s.open({ still: false })).toBe(false)
+    s.live(T0, { still: false })
+    expect(s.close()).toBe('not-still')
     s.frame({ at: T0 + 10_000, entries: KNOWN, detections: [OTHER_A, OTHER_B] })
     expect(s.counts.at(-1)).toBe(0)
     expect(s.lines.some((l) => l.message.startsWith('occupancy hold born'))).toBe(false)
@@ -266,17 +286,96 @@ describe('occupancy hold — planning#923', () => {
 
   it('a still subject outside every zone creates no hold', () => {
     const s = scene()
-    expect(s.open({ bbox: OTHER_A })).toBe(false)
+    s.live(T0, { bbox: OTHER_A })
+    expect(s.close()).toBe('no-zone')
   })
 
   it('the TTL cap releases a hold no read could settle', () => {
     const s = scene()
-    s.open()
+    s.live(T0)
+    s.close()
     // Blind all the way: absence can never confirm, only the cap can let go.
     for (let t = 0; t <= ENTRY_TTL_MS + 20_000; t += 5_000) {
       s.frame({ at: T0 + t, entries: KNOWN })
     }
     expect(s.counts.at(-1)).toBe(0)
     expect(s.lines.find((l) => l.message === 'occupancy hold released')?.meta['reason']).toBe('ttl')
+  })
+
+  it('a camera with no parked entry: a weak model that returns nothing is blind, only the TTL releases', () => {
+    const s = scene()
+    s.live(T0)
+    s.close([])
+    for (let t = 5_000; t <= 60_000; t += 5_000) s.frame({ at: T0 + t })
+    expect(s.counts.at(-1)).toBe(1)
+    expect(Math.min(...s.counts.slice(1))).toBe(1)
+    expect(s.lines.some((l) => l.message === 'absence read ignored: blind')).toBe(true)
+    for (let t = 65_000; t <= ENTRY_TTL_MS + 20_000; t += 5_000) s.frame({ at: T0 + t })
+    expect(s.counts.at(-1)).toBe(0)
+    expect(s.lines.find((l) => l.message === 'occupancy hold released')?.meta['reason']).toBe('ttl')
+  })
+
+  it('a camera with no parked entry: other boxes seen but not the spot, twice and spaced, is one free edge', () => {
+    const s = scene()
+    s.live(T0)
+    s.close([])
+    s.frame({ at: T0 + 10_000, detections: [OTHER_A] })
+    expect(s.counts.at(-1)).toBe(1)
+    s.frame({ at: T0 + 10_000 + ABSENCE_MIN_GAP_MS, detections: [OTHER_A] })
+    expect(s.counts.at(-1)).toBe(0)
+    expect(s.edges()).toEqual({ occupied: 0, free: 1 })
+  })
+
+  it('wiring: close then the very next frame, then a later blind frame, never counts 0', () => {
+    const s = scene()
+    // The car counted live; the track closes between two frames.
+    s.live(T0)
+    s.live(T0 + 1_000)
+    expect(s.close(KNOWN)).toBe('opened')
+    // The first frame after the close, with the live track already gone.
+    s.frame({ at: T0 + 2_000, entries: KNOWN })
+    // A later session reading nothing at all.
+    s.frame({ at: T0 + 30_000, entries: KNOWN })
+    expect(s.counts).toEqual([1, 1, 1, 1])
+    expect(s.edges()).toEqual({ occupied: 0, free: 0 })
+  })
+
+  it('a coasting frame is no sighting: a closed track only counts when it was seen for real', () => {
+    const s = scene()
+    s.frame({
+      at: T0,
+      tracked: [{ trackId: TRACK_ID, className: 'vehicle', bbox: CAR, sighted: false }],
+    })
+    expect(s.close()).toBe('no-sighting')
+  })
+
+  it('an idle person in a zone at close gets no hold', () => {
+    const s = scene()
+    s.live(T0, { className: 'person' })
+    expect(s.close()).toBe('class-not-held')
+    s.frame({ at: T0 + 10_000, entries: KNOWN, detections: [OTHER_A, OTHER_B] })
+    expect(s.counts.at(-1)).toBe(0)
+    expect(s.holds.list(DEV)).toEqual([])
+  })
+
+  it('every refusal is logged with the device tag and a reason', () => {
+    const s = scene()
+    s.live(T0)
+    // A registry entry already stands over the spot.
+    expect(s.close([entry('2bd4fb28', CAR)])).toBe('entry-overlap')
+    expect(s.close([], 'never-seen')).toBe('no-sighting')
+    const refused = s.lines.filter((l) => l.message === 'occupancy hold not opened')
+    expect(refused.map((l) => l.meta['reason'])).toEqual(['entry-overlap', 'no-sighting'])
+    expect(refused.every((l) => l.tags?.['deviceId'] === DEV)).toBe(true)
+  })
+
+  it('forgetting a device drops its holds and sightings', () => {
+    const s = scene()
+    s.live(T0)
+    s.close()
+    expect(s.holds.list(DEV)).toHaveLength(1)
+    s.holds.forgetDevice(DEV)
+    expect(s.holds.list(DEV)).toEqual([])
+    expect(s.close()).toBe('no-sighting')
   })
 })

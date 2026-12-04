@@ -933,7 +933,7 @@ import {
   OVERSIZE_AREA_FRAC,
   trackIsStill,
 } from './pipeline/stationary/stationary-match.js'
-import { OccupancyHolds } from './pipeline/stationary/occupancy-hold.js'
+import { OccupancyHolds, type OccupancyHoldRow } from './pipeline/stationary/occupancy-hold.js'
 import { StationaryObjectRegistry } from './pipeline/stationary/stationary-registry.js'
 import {
   disposeStationaryTracks,
@@ -1189,6 +1189,19 @@ import { ZoneAnalyticsProvider } from './zone-analytics-provider.js'
 const SENSOR_HANDLER_DRAIN_MS = 2_700
 
 /** What {@link PipelineAnalyticsAddon.handOffLinkedSensorEvent} needs of one state change. */
+/** What one frame hands the occupancy holds (planning#923). */
+interface OccupancyHoldFrameArgs {
+  readonly deviceId: number
+  readonly timestamp: number
+  readonly plane: boolean
+  readonly tracked: readonly TrackedDetectionOut[]
+  readonly stationaryViews: readonly StationaryObjectView[]
+  readonly frameWidth: number
+  readonly frameHeight: number
+  readonly zones: readonly Zone[]
+  readonly minOverlap: number
+}
+
 interface LinkedSensorHandOff {
   readonly data: SensorStateChangedData
   readonly timestamp: number
@@ -2797,7 +2810,7 @@ export default class PipelineAnalyticsAddon
         // owns evaluation, throttling and the durable outbox.
         onTrackClosed: (track, ownedMedia, info) => {
           this.noteShortMotionlessTrack(track)
-          void this.openOccupancyHold(track.deviceId, track.trackId)
+          this.closeOccupancyTrack(track.deviceId, track.trackId)
           return this.notificationCenter?.onTrackClosed(track, ownedMedia, info)
         },
         // #27-A part 3: both persisted variants derive from the ONE keyFrame
@@ -5463,6 +5476,7 @@ export default class PipelineAnalyticsAddon
       // Wrapper turned off — forget the device's parked objects from RAM
       // (keep persisted rows: a re-activation reloads them from the store).
       this.stationaryRegistry?.forgetDevice(data.deviceId)
+      this.occupancyHoldsInstance?.forgetDevice(data.deviceId)
       this.frameState.packageStillness.forgetDevice(data.deviceId)
       this.packageDropDetector?.forgetDevice(data.deviceId)
       this.packageScene?.forget(data.deviceId)
@@ -5496,6 +5510,7 @@ export default class PipelineAnalyticsAddon
     // the closure-state map — the other per-track containers leaked).
     this.residents.closeDevice(deviceId)
     this.stationaryRegistry?.forgetDevice(deviceId)
+    this.occupancyHoldsInstance?.forgetDevice(deviceId)
     this.frameState.packageStillness.forgetDevice(deviceId)
     this.packageDropDetector?.forgetDevice(deviceId)
     this.packageScene?.forget(deviceId)
@@ -8699,72 +8714,39 @@ export default class PipelineAnalyticsAddon
 
   /** One frame of the occupancy holds: remember the sightings, release what is
    *  due, return the holds that still count (planning#923). */
-  private stepOccupancyHolds(input: {
-    deviceId: number
-    timestamp: number
-    plane: boolean
-    tracked: readonly TrackedDetectionOut[]
-    stationaryViews: readonly StationaryObjectView[]
-    frameWidth: number
-    frameHeight: number
-    zones: readonly Zone[]
-    minOverlap: number
-  }): ReturnType<OccupancyHolds['asTracked']> {
+  private stepOccupancyHolds(input: OccupancyHoldFrameArgs): readonly OccupancyHoldRow[] {
     const { deviceId, timestamp } = input
-    if (!input.plane || !this.stationaryRegistry) return []
-    const holds = this.occupancyHolds
-    holds.noteSightings(
-      deviceId,
-      input.tracked.filter(trackOffersEvidence).map((t) => ({
-        trackId: t.trackId,
-        className: t.className,
-        bbox: { ...t.bbox },
-        frameWidth: input.frameWidth,
-        frameHeight: input.frameHeight,
-        still: t.state === 'idle',
-        at: timestamp,
-      })),
-    )
-    holds.step({
+    const registry = this.stationaryRegistry
+    if (!input.plane || !registry) return []
+    return this.occupancyHolds.frame({
       deviceId,
       timestamp,
+      frameWidth: input.frameWidth,
+      frameHeight: input.frameHeight,
+      tracked: input.tracked.map((t) => ({
+        trackId: t.trackId,
+        className: t.className,
+        bbox: t.bbox,
+        still: t.state === 'idle',
+        sighted: trackOffersEvidence(t),
+      })),
       entries: input.stationaryViews,
-      tracked: input.tracked,
-      read: this.stationaryRegistry.lastRead(deviceId),
+      read: registry.lastRead(deviceId),
+      zones: input.zones,
+      minOverlap: input.minOverlap,
       associationIou: this.stationarySettingsFromCache(deviceId).wakeAssocIou,
     })
-    return holds.asTracked(deviceId, input.zones, input.minOverlap)
   }
 
   /**
-   * A live track just closed. When it ended STILL, inside a zone, its subject
-   * keeps counting toward occupancy until a confirmed absence (planning#923).
-   * Never throws into the close path: a failed zone read opens no hold and says so.
+   * A live track just closed. SYNCHRONOUS: the zones and bars were noted by the
+   * last frame, so a still vehicle that ends inside a zone counts from this
+   * very call on (planning#923). Never throws into the close path.
    */
-  private async openOccupancyHold(deviceId: number, trackId: string): Promise<void> {
-    if (!this.stationaryRegistry) return
-    try {
-      const zones = await this.deviceZones.resolve(deviceId)
-      const trk = await this.resolveDeviceTrackingSettings(deviceId)
-      const gate = this.stationarySettingsFromCache(deviceId)
-      const sighting = this.occupancyHolds.sightingOf(deviceId, trackId)
-      if (sighting === undefined) return
-      this.occupancyHolds.open({
-        deviceId,
-        trackId,
-        zones: computeStationaryEntryZones(sighting, zones, trk.zoneMembershipMinOverlap),
-        entries: this.stationaryRegistry.listViews(deviceId),
-        associationIou: gate.wakeAssocIou,
-        excludedClasses: new Set(
-          this.packageDropSettingsFromCache(deviceId).packageDropClassFilter,
-        ),
-      })
-    } catch (err) {
-      this.ctx.logger.warn('occupancy hold not opened — the zone read failed', {
-        tags: { deviceId },
-        meta: { deviceId, trackId, error: err instanceof Error ? err.message : String(err) },
-      })
-    }
+  private closeOccupancyTrack(deviceId: number, trackId: string): void {
+    const registry = this.stationaryRegistry
+    if (!registry) return
+    this.occupancyHolds.closeTrack(deviceId, trackId, registry.listViews(deviceId))
   }
 
   private stationarySettingsFromCache(deviceId: number): StationarySettings {
@@ -11850,6 +11832,7 @@ export default class PipelineAnalyticsAddon
     this.residents.closeDevice(input.deviceId)
     // Operator clear = also forget the device's parked objects (delete rows).
     void this.stationaryRegistry?.clearDevice(input.deviceId)
+    this.occupancyHoldsInstance?.forgetDevice(input.deviceId)
     // The scene this camera's phantom cells describe is gone with it. A
     // wrapper-off / unregister deliberately does NOT do this: the plant is
     // still there when the camera comes back.
