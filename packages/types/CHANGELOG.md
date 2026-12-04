@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A person with granted access previews as able to operate their devices but never to create or delete them, and curating track flags and relations is admin only
+
 ## [0.1.42] - 2026-12-04
 
 ### Changed

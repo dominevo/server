@@ -3155,6 +3155,7 @@ export const pipelineAnalyticsCapability = {
       TrackFlagsSchema,
       {
         kind: 'mutation',
+        role: 'admin',
         notOperatorFacing: 'curating a recorded track in the review UI, not a live step',
       },
     ),
@@ -3170,10 +3171,8 @@ export const pipelineAnalyticsCapability = {
      * and the ones that survived aged out with their tracks. This method is the
      * only way to read what was kept.
      *
-     * `auth: 'protected'`, matching `setTrackFlags` next door and for the same
-     * reason: the notes are written from the viewer, by an authenticated
-     * non-admin session, and a corpus only an admin can read is a corpus the
-     * person who wrote it cannot use. It carries operator prose about cameras
+     * `auth: 'protected'` (readable by any signed-in person) while the writer
+     * `setTrackFlags` is admin only. It carries operator prose about cameras
      * and nothing else — no media, no paths, no identities beyond a track's
      * own display label.
      *
@@ -3194,16 +3193,18 @@ export const pipelineAnalyticsCapability = {
      * same subject" / "different subjects". One row per unordered pair —
      * re-marking replaces it — and a mark that contradicts an existing chain
      * is REFUSED with the chain named. Writing a mark also sets `debug` on
-     * both tracks. `protected`, matching `setTrackFlags`: marking is done from
-     * the viewer's track detail by an authenticated non-admin session.
+     * both tracks. Admin only, matching `setTrackFlags`: curating ground truth is an
+     * operator task, not something a granted person does.
      */
     setTrackRelation: method(SetTrackRelationInputSchema, TrackRelationSchema, {
       kind: 'mutation',
+      role: 'admin',
       notOperatorFacing: 'curating recorded tracks in the review UI, not a live step',
     }),
     /** Remove the mark between two tracks. */
     clearTrackRelation: method(ClearTrackRelationInputSchema, ClearTrackRelationResultSchema, {
       kind: 'mutation',
+      role: 'admin',
       notOperatorFacing: 'curating recorded tracks in the review UI, not a live step',
     }),
     /**

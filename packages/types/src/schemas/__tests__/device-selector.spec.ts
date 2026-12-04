@@ -201,6 +201,14 @@ describe('summarizeEffectiveScope — the auth.me contract', () => {
     expect(s.features).toEqual(['analytics.faces', 'app:media', 'media.library'])
   })
 
+  it('a grants person reaches the admitted set to view and operate, but never deletes a device', () => {
+    const grants: UserScope[] = [{ type: 'grants', items: [{ kind: 'all-devices' }] }]
+    const s = summarizeEffectiveScope(grants, FLEET, false, new Set())
+    expect(s.device.view).toEqual({ all: true, deviceCount: FLEET.length })
+    expect(s.device.create).toEqual({ all: true, deviceCount: FLEET.length })
+    expect(s.device.delete).toEqual({ all: false, deviceCount: 0 })
+  })
+
   it('a token (capability rows only) reports no features', () => {
     const s = summarizeEffectiveScope(
       [{ type: 'category', target: 'system', access: ['view'] }],
