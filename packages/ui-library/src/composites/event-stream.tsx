@@ -55,7 +55,7 @@ import { EventCategoryPicker } from './event-category-picker'
 // Types
 // ---------------------------------------------------------------------------
 
-interface EventEntry {
+export interface EventStreamEntry {
   readonly id: string
   readonly timestamp: string
   readonly source: {
@@ -80,7 +80,7 @@ interface EventEntry {
  * scoped events).
  */
 function matchesScope(
-  e: EventEntry,
+  e: EventStreamEntry,
   agentId?: string,
   addonId?: string,
   deviceId?: number,
@@ -129,13 +129,19 @@ export interface EventStreamProps {
   /** Called with the new selection (exact ids and `prefix.*` patterns) whenever the user changes it in the picker or resets it. */
   readonly onCategoriesChange?: (next: readonly string[]) => void
   /**
+   * An extra, caller-owned filter applied to history and live rows alike (e.g. one addon
+   * kind of the `addon.event` category). Keep its identity stable across renders that do
+   * not change the filter; a new function re-filters the visible list.
+   */
+  readonly entryFilter?: (entry: EventStreamEntry) => boolean
+  /**
    * Optional controlled live buffer. When provided, the stream reads
    * + appends to this external store rather than its own `useState`,
    * so the visible list survives an unmount/remount of the component
    * (used by `DeviceActivityPanel` to keep tab content alive across
    * tab switches without keeping subscriptions open in inactive tabs).
    */
-  readonly liveBuffer?: LiveBuffer<EventEntry>
+  readonly liveBuffer?: LiveBuffer<EventStreamEntry>
   readonly onClose?: () => void
   readonly className?: string
 }
@@ -565,7 +571,7 @@ export function summarizeEvent(
 }
 
 /** Returns false for detection/audio events with empty frames. */
-function hasContent(entry: EventEntry): boolean {
+function hasContent(entry: EventStreamEntry): boolean {
   const cat = entry.category
   if (cat === EventCategory.DetectionResult || cat === EventCategory.PipelineAudioInferenceResult) {
     return summarizeEvent(cat, entry.data) !== null
@@ -595,6 +601,7 @@ export function EventStream({
   showCategoryFilter = true,
   showFilters: _showFilters = false,
   onCategoriesChange,
+  entryFilter,
   liveBuffer: externalBuffer,
   onClose,
   className,
@@ -637,7 +644,7 @@ export function EventStream({
   // parent provides an external buffer (DeviceActivityPanel) the local
   // one stays empty; when no parent provides one, the component still
   // works standalone with its own buffer.
-  const fallbackBuffer = useLiveBuffer<EventEntry>(MAX_LIVE_ENTRIES)
+  const fallbackBuffer = useLiveBuffer<EventStreamEntry>(MAX_LIVE_ENTRIES)
   const buffer = externalBuffer ?? fallbackBuffer
   const liveEvents = buffer.entries
   const [autoScroll, setAutoScroll] = useState(true)
@@ -733,15 +740,20 @@ export function EventStream({
   useEffect(() => {
     categoryMatcherRef.current = categoryMatcher
   }, [categoryMatcher])
+  const entryFilterRef = useRef(entryFilter)
+  useEffect(() => {
+    entryFilterRef.current = entryFilter
+  }, [entryFilter])
   const subInput: Record<string, unknown> = scopeInput
   trpc.systemEvents.subscribe.useSubscription(subInput, {
     onData: (raw: unknown) => {
-      const entry = raw as EventEntry
+      const entry = raw as EventStreamEntry
       if (!entry?.id) return
       if (!matchesScope(entry, agentId, addonId, deviceId)) return
       // Skip categories the user has filtered out. Prevents the
       // 300-slot ring from being clobbered by background noise.
       if (!categoryMatcherRef.current(entry.category)) return
+      if (entryFilterRef.current && !entryFilterRef.current(entry)) return
       buffer.append(entry)
     },
   })
@@ -772,11 +784,14 @@ export function EventStream({
 
   // Merged + filtered (client-side)
   const allEvents = useMemo(() => {
-    const byId = new Map<string, EventEntry>()
-    for (const e of (initialEvents ?? []) as EventEntry[]) byId.set(e.id, e)
+    const byId = new Map<string, EventStreamEntry>()
+    for (const e of (initialEvents ?? []) as EventStreamEntry[]) byId.set(e.id, e)
     for (const e of liveEvents) byId.set(e.id, e)
 
-    let list = [...byId.values()].filter((e) => categoryMatcher(e.category)).filter(hasContent)
+    let list = [...byId.values()]
+      .filter((e) => categoryMatcher(e.category))
+      .filter((e) => entryFilter === undefined || entryFilter(e))
+      .filter(hasContent)
     if (clearedAt > 0) {
       list = list.filter((e) => new Date(e.timestamp).getTime() > clearedAt)
     }
@@ -811,7 +826,7 @@ export function EventStream({
     return list.toSorted(
       (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime(),
     )
-  }, [initialEvents, liveEvents, categoryMatcher, searchText, clearedAt, t])
+  }, [initialEvents, liveEvents, categoryMatcher, entryFilter, searchText, clearedAt, t])
 
   const toggleRow = useCallback((id: string) => {
     setExpandedRows((prev) => {
@@ -840,7 +855,7 @@ export function EventStream({
   const [copiedAll, setCopiedAll] = useState(false)
   const [copiedRowId, setCopiedRowId] = useState<string | null>(null)
   const formatEventForCopy = useCallback(
-    (event: EventEntry): string => {
+    (event: EventStreamEntry): string => {
       const time = new Date(event.timestamp).toISOString()
       const summary = summarizeEvent(event.category, event.data, t) ?? ''
       const summaryStr = summary ? `  ${summary}` : ''
@@ -857,7 +872,7 @@ export function EventStream({
     })
   }, [allEvents, formatEventForCopy])
   const copyOne = useCallback(
-    (event: EventEntry) => {
+    (event: EventStreamEntry) => {
       void navigator.clipboard.writeText(formatEventForCopy(event)).then(() => {
         setCopiedRowId(event.id)
         setTimeout(() => setCopiedRowId((prev) => (prev === event.id ? null : prev)), 1200)

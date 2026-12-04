@@ -5668,6 +5668,13 @@
       "summary": "The English names of the unit fields, when no host translates them."
     },
     {
+      "name": "DEFAULT_EVENT_CATEGORIES",
+      "kind": "constant",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/event-stream.tsx",
+      "summary": "Categories visible in the events tab by default. The \"All\" badge reflects this set, not the raw enum."
+    },
+    {
       "name": "DEFAULT_LAYOUT_COLUMNS",
       "kind": "constant",
       "area": "composites",
@@ -9401,8 +9408,14 @@
           "doc": "Called with the new selection (exact ids and `prefix.*` patterns) whenever the user changes it in the picker or resets it."
         },
         {
+          "name": "entryFilter",
+          "type": "(entry: EventStreamEntry) => boolean",
+          "optional": true,
+          "doc": "An extra, caller-owned filter applied to history and live rows alike (e.g. one addon kind of the `addon.event` category). Keep its identity "
+        },
+        {
           "name": "liveBuffer",
-          "type": "LiveBuffer<EventEntry>",
+          "type": "LiveBuffer<EventStreamEntry>",
           "optional": true,
           "doc": "Optional controlled live buffer. When provided, the stream reads + appends to this external store rather than its own `useState`, so the vis"
         },
@@ -13386,6 +13399,13 @@
       "area": "root",
       "file": "packages/ui-library/src/index.ts",
       "summary": "Lazy-wrapped `MaskShapeCanvas` — code-split off the main bundle. Render inside `<Suspense>` at all call sites."
+    },
+    {
+      "name": "matchesCategorySelection",
+      "kind": "function",
+      "area": "lib",
+      "file": "packages/ui-library/src/lib/event-category-selection.ts",
+      "summary": "True when `category` is one of the selection's exact ids or under one of its `prefix.*`."
     },
     {
       "name": "matchesCombo",

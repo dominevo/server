@@ -146,6 +146,57 @@ const EVENT_ROWS: readonly {
       addonId: 'notifier-mail',
     },
   },
+  {
+    id: 'e-5',
+    ageMin: 3,
+    category: 'addon.event',
+    data: {
+      kind: 'new-episode',
+      label: { key: 'kind.newEpisode', en: 'New episode' },
+      noise: false,
+      payload: { series: 'Harbour Lights', season: 3 },
+    },
+    source: {
+      type: 'addon',
+      id: 'series-scraper',
+      nodeId: 'hub',
+      addonId: 'series-scraper',
+    },
+  },
+  {
+    id: 'e-6',
+    ageMin: 7,
+    category: 'addon.event',
+    data: {
+      kind: 'scan-finished',
+      label: { key: 'kind.scanFinished', en: 'Scan finished' },
+      noise: false,
+      payload: { found: 4 },
+    },
+    source: {
+      type: 'addon',
+      id: 'series-scraper',
+      nodeId: 'hub',
+      addonId: 'series-scraper',
+    },
+  },
+  {
+    id: 'e-7',
+    ageMin: 11,
+    category: 'addon.event',
+    data: {
+      kind: 'low-stock',
+      label: { key: 'kind.lowStock', en: 'Low stock' },
+      noise: false,
+      payload: { item: 'Filter cartridge' },
+    },
+    source: {
+      type: 'addon',
+      id: 'shed-inventory',
+      nodeId: 'hub',
+      addonId: 'shed-inventory',
+    },
+  },
 ]
 
 const FILTERS = {
@@ -194,6 +245,20 @@ export default defineFixtures({
         metadata: {},
       },
     ],
+    'nodes.listAddonEventKinds': [
+      ['series-scraper', 'new-episode', 'New episode'],
+      ['series-scraper', 'scan-finished', 'Scan finished'],
+      ['shed-inventory', 'low-stock', 'Low stock'],
+    ].map(([addonId, kind, en]) => ({
+      id: `${addonId}/${kind}`,
+      addonId,
+      kind,
+      nodeId: 'hub',
+      label: { key: `kind.${kind}`, en },
+      group: 'integrations',
+      noise: false,
+      payload: { type: 'object', properties: {} },
+    })),
     'systemEvents.getRecent': EVENT_ROWS.map((e) => ({
       id: e.id,
       timestamp: iso(NOW - e.ageMin * MINUTE),

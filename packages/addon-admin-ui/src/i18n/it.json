@@ -1546,6 +1546,15 @@
       "notRunningTitle": "Rotta non in esecuzione",
       "notRunningHere": "La rotta non è in esecuzione su quel nodo, quindi non c'è nulla da fare.",
       "deleteFailed": "Impossibile eliminare {{name}}"
+    },
+    "logEvents": {
+      "addonKinds": {
+        "label": "Tipi di evento degli addon",
+        "placeholder": "Tutti i tipi",
+        "loading": "Caricamento dei tipi dichiarati...",
+        "error": "Impossibile caricare i tipi dichiarati.",
+        "none": "Nessun addon dichiara tipi di evento."
+      }
     }
   },
   "common": {

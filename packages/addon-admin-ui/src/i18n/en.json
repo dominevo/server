@@ -1546,6 +1546,15 @@
       "notRunningTitle": "Route not running",
       "notRunningHere": "The route is not running on that node, so there is nothing to act on.",
       "deleteFailed": "Could not delete {{name}}"
+    },
+    "logEvents": {
+      "addonKinds": {
+        "label": "Addon event kinds",
+        "placeholder": "All kinds",
+        "loading": "Loading declared kinds...",
+        "error": "The declared kinds could not be loaded.",
+        "none": "No addon declares event kinds."
+      }
     }
   },
   "common": {

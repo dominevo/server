@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The events view can filter addon events by declared kind, grouped by addon, and the choice survives a reload
+
 ## [0.1.56] - 2026-12-04
 
 ### Changed
