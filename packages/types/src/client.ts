@@ -230,6 +230,7 @@ export type { PaletteReady, PaletteResult, PaletteEntryId, PalettePresetId } fro
 export type { RemoteRoleVocabEntry, VocabEntryText, VocabLocale, VocabText } from './index.js'
 export { englishVocabText, vocabTextFor } from './index.js'
 export { LocaleSchema, SUPPORTED_LOCALES } from './i18n/locales.js'
+export { TagIdsFieldSchema, TagsFieldSchema } from './index.js'
 export type { Locale } from './i18n/locales.js'
 export type { DeviceIconKey } from './index.js'
 // Vocabulary phrases (D1112) — pure, no node:fs.

@@ -286,6 +286,8 @@ export type NcHistoryEntry = z.infer<typeof NcHistoryEntrySchema>
 /** `nc.listHistory`: only deliveries addressed to a notifier the caller owns, newest first. */
 export const NcHistoryAnswerSchema = z.object({
   entries: z.array(NcHistoryEntrySchema),
+  /** The hub's scan hit its bound before the page filled: older rows may exist. */
+  truncated: z.boolean().optional(),
 })
 
 /** How many rows one page asks for. */
@@ -299,11 +301,25 @@ export function historyTone(status: NcHistoryEntry['status']): NcHistoryTone {
   return 'warning'
 }
 
-/** The paging cursor of the next page: just older than the oldest row held, `undefined` with no rows. */
-export function nextHistoryCursor(entries: readonly NcHistoryEntry[]): number | undefined {
-  let oldest: number | undefined
-  for (const e of entries) if (oldest === undefined || e.createdAt < oldest) oldest = e.createdAt
-  return oldest === undefined ? undefined : oldest - 1
+/** The paging cursor: the oldest row held, as the hub orders it (a shared millisecond is broken by id). */
+export interface NcHistoryCursor {
+  readonly until: number
+  readonly untilId: string
+}
+
+/** The cursor of the next page, `undefined` with no rows. Rows of the same millisecond are not skipped. */
+export function nextHistoryCursor(entries: readonly NcHistoryEntry[]): NcHistoryCursor | undefined {
+  let oldest: NcHistoryEntry | undefined
+  for (const e of entries) {
+    if (
+      oldest === undefined ||
+      e.createdAt < oldest.createdAt ||
+      (e.createdAt === oldest.createdAt && e.id < oldest.id)
+    ) {
+      oldest = e
+    }
+  }
+  return oldest === undefined ? undefined : { until: oldest.createdAt, untilId: oldest.id }
 }
 
 /** Append a page to what is held, without repeating a row the cursor overlap returned twice. */
@@ -315,7 +331,7 @@ export function appendHistory(
   return [...held, ...page.filter((e) => !seen.has(e.id))]
 }
 
-/** A full page means there may be more; a short one is the end. */
-export function historyHasMore(page: readonly NcHistoryEntry[]): boolean {
-  return page.length >= HISTORY_PAGE_SIZE
+/** A full page means there may be more; a short one is the end, unless the hub says its scan was cut. */
+export function historyHasMore(page: readonly NcHistoryEntry[], truncated = false): boolean {
+  return truncated || page.length >= HISTORY_PAGE_SIZE
 }

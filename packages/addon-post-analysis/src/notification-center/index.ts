@@ -254,7 +254,7 @@ import {
 } from './granted-actions.js'
 import type { GrantedActionsHost } from './granted-actions.js'
 import { buildProvider as runBuildProvider, outboxEntryToHistory } from './rules-provider.js'
-import { listOwnHistory, type OwnHistoryQuery } from './own-history.js'
+import { listOwnHistory, type OwnHistoryPage, type OwnHistoryQuery } from './own-history.js'
 import type { RulesProviderHost, NcSnoozeCaller } from './rules-provider.js'
 import {
   buildEntries as runBuildEntries,
@@ -2060,7 +2060,7 @@ export class NotificationCenter implements NcEventConsumer {
   listOwnHistory(
     ownTargetIds: () => Promise<readonly string[]>,
     query: OwnHistoryQuery,
-  ): Promise<readonly NcHistoryEntry[]> {
+  ): Promise<OwnHistoryPage> {
     return listOwnHistory(
       {
         ownTargetIds,

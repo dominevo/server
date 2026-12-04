@@ -6,7 +6,7 @@
 import type { NcHistoryEntry } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { makeNcActionHandlers, ncActions, type NcActionDeps } from '../nc-actions.js'
-import { listOwnHistory, type OwnHistoryDeps } from '../own-history.js'
+import { listOwnHistory, OWN_HISTORY_MAX_BATCHES, type OwnHistoryDeps } from '../own-history.js'
 import { NcRuleAiStore } from '../rule-ai-store.js'
 import { NcRuleStore } from '../rule-store.js'
 import { ncRecordKinds } from '../record-kinds.js'
@@ -46,7 +46,7 @@ describe('listOwnHistory', () => {
       { ...outbox(rows), ownTargetIds: async () => ['mine'] },
       { limit: 100 },
     )
-    expect(out.map((e) => e.targetId)).toEqual(['mine', 'mine'])
+    expect(out.entries.map((e) => e.targetId)).toEqual(['mine', 'mine'])
   })
 
   it('returns nothing, and never reads the outbox, for a caller who owns no target', async () => {
@@ -61,7 +61,7 @@ describe('listOwnHistory', () => {
       },
       { limit: 100 },
     )
-    expect(out).toEqual([])
+    expect(out).toEqual({ entries: [], truncated: false })
     expect(reads).toBe(0)
   })
 
@@ -75,7 +75,8 @@ describe('listOwnHistory', () => {
       { ...outbox(rows), ownTargetIds: async () => ['mine'] },
       { limit: 10 },
     )
-    expect(out.map((e) => e.id)).toEqual(['h1300', 'h1301'])
+    expect(out.entries.map((e) => e.id)).toEqual(['h1300', 'h1301'])
+    expect(out.truncated).toBe(false)
   })
 
   it('stops at the limit', async () => {
@@ -84,7 +85,78 @@ describe('listOwnHistory', () => {
       { ...outbox(rows), ownTargetIds: async () => ['mine'] },
       { limit: 5 },
     )
-    expect(out).toHaveLength(5)
+    expect(out.entries).toHaveLength(5)
+    expect(out.truncated).toBe(false)
+  })
+})
+
+describe('listOwnHistory scan bound and ties', () => {
+  /** `n` rows sharing ONE millisecond, ids `t000…`, newest id first like the page order. */
+  const sameMs = (n: number, ms: number, targetId: string): NcHistoryEntry[] =>
+    Array.from({ length: n }, (_v, i) => ({
+      ...entry(0, targetId),
+      id: `t${String(n - i).padStart(4, '0')}`,
+      createdAt: ms,
+      updatedAt: ms,
+    }))
+
+  it('says so when the scan stops at its bound with older rows unread', async () => {
+    const rows = Array.from({ length: OWN_HISTORY_MAX_BATCHES * 500 + 10 }, (_v, i) => ({
+      ...entry(0, 'theirs'),
+      id: `x${i}`,
+      createdAt: 5_000_000 - i,
+    }))
+    const out = await listOwnHistory(
+      { ...outbox(rows), ownTargetIds: async () => ['mine'] },
+      { limit: 10 },
+    )
+    expect(out.entries).toEqual([])
+    expect(out.truncated).toBe(true)
+  })
+
+  it('does not skip rows that share the millisecond a batch is cut at', async () => {
+    // 300 newer rows, then 400 sharing one millisecond: the 500-row batch ends INSIDE that millisecond.
+    const newer = Array.from({ length: 300 }, (_v, i) => ({
+      ...entry(0, i % 5 === 0 ? 'mine' : 'theirs'),
+      id: `n${String(i).padStart(4, '0')}`,
+      createdAt: 2_100_000 - i,
+    }))
+    const tie = sameMs(400, 2_000_000, 'theirs').map((r, i) =>
+      i % 7 === 0 ? { ...r, targetId: 'mine' } : r,
+    )
+    const rows = [...newer, ...tie]
+    const out = await listOwnHistory(
+      { ...outbox(rows), ownTargetIds: async () => ['mine'] },
+      { limit: 500 },
+    )
+    const expected = rows.filter((r) => r.targetId === 'mine').map((r) => r.id)
+    expect(out.entries.map((e) => e.id)).toEqual(expected)
+    expect(out.truncated).toBe(false)
+  })
+
+  it('reports truncation when one millisecond holds more rows than a batch can split', async () => {
+    const rows = sameMs(600, 2_000_000, 'mine')
+    const out = await listOwnHistory(
+      { ...outbox(rows), ownTargetIds: async () => ['mine'] },
+      { limit: 1000 },
+    )
+    expect(out.truncated).toBe(true)
+  })
+
+  it('pages through a shared millisecond with the (createdAt, id) cursor and loses nothing', async () => {
+    const rows = sameMs(12, 3_000_000, 'mine')
+    const deps = { ...outbox(rows), ownTargetIds: async () => ['mine'] }
+    const first = await listOwnHistory(deps, { limit: 5 })
+    const last = first.entries[first.entries.length - 1]
+    if (last === undefined) throw new Error('empty page')
+    const second = await listOwnHistory(deps, {
+      limit: 20,
+      until: last.createdAt,
+      untilId: last.id,
+    })
+    const all = [...first.entries, ...second.entries].map((e) => e.id)
+    expect(all).toEqual(rows.map((r) => r.id))
+    expect(new Set(all).size).toBe(12)
   })
 })
 

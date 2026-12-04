@@ -1,6 +1,8 @@
 /**
  * SegmentedControl — equal-width segments, one chosen: the active segment is filled with the primary
  * colour on a track that reads as a control inside a card. Generic over the option value.
+ *
+ * Local on purpose: the host kit exports no segmented control (SelectRow is a sheet picker, not a row of segments).
  */
 import React from 'react'
 import { haptics, useKitTheme } from '@dominevo/viewer-kit'

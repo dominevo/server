@@ -202,9 +202,16 @@ describe('history paging', () => {
     updatedAt: createdAt,
     subject: { className: 'person', zones: [], timestamp: createdAt },
   })
-  it('the cursor is just older than the oldest row held', () => {
-    expect(nextHistoryCursor([row('a', 50), row('b', 20), row('c', 30)])).toBe(19)
+  it('the cursor is the oldest row held, its id breaking a shared millisecond', () => {
+    expect(nextHistoryCursor([row('a', 50), row('b', 20), row('c', 30)])).toEqual({
+      until: 20,
+      untilId: 'b',
+    })
+    expect(nextHistoryCursor([row('b', 20), row('a', 20)])).toEqual({ until: 20, untilId: 'a' })
     expect(nextHistoryCursor([])).toBeUndefined()
+  })
+  it('a truncated scan keeps "more" on even for a short page', () => {
+    expect(historyHasMore([row('a', 1)], true)).toBe(true)
   })
   it('appending a page never repeats a row', () => {
     const held = [row('a', 50)]

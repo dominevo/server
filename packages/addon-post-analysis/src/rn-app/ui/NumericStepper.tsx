@@ -4,6 +4,8 @@
  * Extracted from `ConditionField` so `OccupancyField` can use the same control
  * without importing the dispatcher that renders it (which would be a cycle),
  * and so `ConditionField` stops growing.
+ *
+ * Local on purpose: the host kit exports no stepper (its slice has SelectRow and ToggleRow only).
  */
 import { useKitTheme } from '@dominevo/viewer-kit'
 import React from 'react'

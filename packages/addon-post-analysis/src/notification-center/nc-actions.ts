@@ -38,7 +38,6 @@ import {
   NcHistoryStatusSchema,
   NC_HISTORY_LIMIT_DEFAULT,
   NC_HISTORY_LIMIT_MAX,
-  type NcHistoryEntry,
   type AlarmArmMode,
   AlarmArmModeSchema,
   assertTimelapseCadences,
@@ -83,7 +82,7 @@ import {
   TimelapseRuleSchema,
   servedTemplateVars,
 } from '@dominevo/types'
-import type { OwnHistoryQuery } from './own-history.js'
+import type { OwnHistoryPage, OwnHistoryQuery } from './own-history.js'
 import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
 import { type NcAlarmArmOutcome, NcAlarmArmOutcomeSchema } from './alarm/alarm-arm-guard.js'
@@ -490,7 +489,9 @@ export const ncActions = defineCustomActions({
   /**
    * The caller's own delivery history: only rows addressed to a target the caller owns, newest first.
    * Ownership is not negotiable (an admin sees his own targets here too; the whole outbox is the admin
-   * `getHistory`). `until` is the paging cursor: pass the oldest row's `createdAt - 1`.
+   * `getHistory`). The paging cursor is the oldest row's `createdAt` as `until` and its `id` as `untilId`
+   * (rows of one millisecond are ordered by id), so a page boundary inside a millisecond loses nothing.
+   * `truncated` says the scan hit its bound before the page filled: older rows may exist.
    */
   'nc.listHistory': customAction(
     z.object({
@@ -498,9 +499,10 @@ export const ncActions = defineCustomActions({
       deviceId: z.number().optional(),
       status: NcHistoryStatusSchema.optional(),
       until: z.number().optional(),
+      untilId: z.string().optional(),
       limit: z.number().int().min(1).max(NC_HISTORY_LIMIT_MAX).default(NC_HISTORY_LIMIT_DEFAULT),
     }),
-    z.object({ entries: z.array(NcHistoryEntrySchema) }),
+    z.object({ entries: z.array(NcHistoryEntrySchema), truncated: z.boolean().optional() }),
     { auth: 'viewer', caller: 'required' },
   ),
   'nc.cancelSnooze': customAction(
@@ -943,7 +945,7 @@ export interface NcActionDeps {
   readonly listOwnHistory?: (
     ownTargetIds: () => Promise<readonly string[]>,
     query: OwnHistoryQuery,
-  ) => Promise<readonly NcHistoryEntry[]>
+  ) => Promise<OwnHistoryPage>
   /**
    * Drop every MOSAIC a rule owns — the digest group shots filed under
    * `ownerKind: 'mosaic'`, `ownerId: <ruleId>` (D480).
@@ -1483,8 +1485,16 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
     'nc.listHistory': async (input, caller) => {
       const c = requireCaller(caller)
       if (deps.listOwnHistory === undefined) return { entries: [] }
-      const entries = await deps.listOwnHistory(() => deps.listCallerTargetIds(c.userId), input)
-      return { entries: [...entries] }
+      const page = await deps.listOwnHistory(() => deps.listCallerTargetIds(c.userId), input)
+      if (page.truncated) {
+        deps.logger.warn(
+          'nc.listHistory: the own-history scan hit its bound before the page filled',
+          {
+            meta: { userId: c.userId, returned: page.entries.length, limit: input.limit },
+          },
+        )
+      }
+      return { entries: [...page.entries], ...(page.truncated ? { truncated: true } : {}) }
     },
     'nc.listRules': async (_input, caller) => {
       const c = requireCaller(caller)

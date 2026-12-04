@@ -17,13 +17,18 @@ export interface OwnHistoryQuery {
   readonly ruleId?: string
   readonly deviceId?: number
   readonly status?: NcHistoryEntry['status']
-  /** Fire-time upper bound (inclusive), epoch ms: the cursor for the next page is the last row's `createdAt - 1`. */
+  /**
+   * The page cursor, a COMPOUND one: the last row's `createdAt` (inclusive) with its id as `untilId`. Rows
+   * of that same millisecond whose id sorts below `untilId` are still to come; without `untilId` the
+   * whole millisecond is served.
+   */
   readonly until?: number
+  readonly untilId?: string
   readonly limit: number
 }
 
 export interface OwnHistoryDeps {
-  /** One newest-first batch of the history VIEW (already mapped), bounded by `until`. */
+  /** One newest-first batch of the history VIEW (already mapped), bounded (inclusively) by `until`. */
   readonly readBatch: (query: {
     readonly ruleId?: string
     readonly deviceId?: number
@@ -35,29 +40,73 @@ export interface OwnHistoryDeps {
   readonly ownTargetIds: () => Promise<readonly string[]>
 }
 
+export interface OwnHistoryPage {
+  readonly entries: readonly NcHistoryEntry[]
+  /**
+   * The scan stopped at {@link OWN_HISTORY_MAX_BATCHES} with the page still short and older rows left
+   * unread, or met more rows in one millisecond than a batch holds: "no more rows" would be a lie, so the
+   * caller must say the page is incomplete.
+   */
+  readonly truncated: boolean
+}
+
+/** The total order of the history: newest first, a shared millisecond broken by id, descending. */
+function newestFirst(a: NcHistoryEntry, b: NcHistoryEntry): number {
+  if (a.createdAt !== b.createdAt) return b.createdAt - a.createdAt
+  return a.id < b.id ? 1 : a.id > b.id ? -1 : 0
+}
+
+/** Is the row strictly after the cursor in {@link newestFirst} order? */
+function pastCursor(
+  row: NcHistoryEntry,
+  until: number | undefined,
+  untilId: string | undefined,
+): boolean {
+  if (until === undefined) return true
+  if (row.createdAt !== until) return row.createdAt < until
+  return untilId === undefined ? true : row.id < untilId
+}
+
 export async function listOwnHistory(
   deps: OwnHistoryDeps,
   query: OwnHistoryQuery,
-): Promise<readonly NcHistoryEntry[]> {
+): Promise<OwnHistoryPage> {
   const own = new Set(await deps.ownTargetIds())
-  if (own.size === 0) return []
+  if (own.size === 0) return { entries: [], truncated: false }
   const out: NcHistoryEntry[] = []
+  const seen = new Set<string>()
   let until = query.until
+  let exhausted = false
+  let lossy = false
   for (let batch = 0; batch < OWN_HISTORY_MAX_BATCHES && out.length < query.limit; batch++) {
-    const rows = await deps.readBatch({
+    const read = await deps.readBatch({
       ...(query.ruleId !== undefined ? { ruleId: query.ruleId } : {}),
       ...(query.deviceId !== undefined ? { deviceId: query.deviceId } : {}),
       ...(query.status !== undefined ? { status: query.status } : {}),
       ...(until !== undefined ? { until } : {}),
       limit: SCAN_BATCH,
     })
-    for (const row of rows) {
+    const full = read.length >= SCAN_BATCH
+    const sorted = [...read].sort(newestFirst)
+    // A full batch is cut at an arbitrary row, so the rows at its oldest millisecond may be only some of
+    // that millisecond: drop them here and read them whole, inclusively, at the head of the next batch.
+    // A batch that is ONE millisecond cannot be split: keep it and step past it.
+    const edge = sorted[sorted.length - 1]?.createdAt
+    const wholeMs = full && edge !== undefined && sorted.every((r) => r.createdAt === edge)
+    const usable =
+      full && edge !== undefined && !wholeMs ? sorted.filter((r) => r.createdAt !== edge) : sorted
+    for (const row of usable) {
+      if (seen.has(row.id)) continue
+      seen.add(row.id)
+      if (!pastCursor(row, query.until, query.untilId)) continue
       if (own.has(row.targetId) && out.length < query.limit) out.push(row)
     }
-    if (rows.length < SCAN_BATCH) break
-    const oldest = rows[rows.length - 1]
-    if (oldest === undefined) break
-    until = oldest.createdAt - 1
+    if (!full || edge === undefined) {
+      exhausted = true
+      break
+    }
+    if (wholeMs) lossy = true
+    until = wholeMs ? edge - 1 : edge
   }
-  return out
+  return { entries: out, truncated: lossy || (!exhausted && out.length < query.limit) }
 }

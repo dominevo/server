@@ -10,6 +10,7 @@ import {
   appendHistory,
   errorText,
   historyHasMore,
+  type NcHistoryCursor,
   HISTORY_PAGE_SIZE,
   historyTone,
   NcHistoryAnswerSchema,
@@ -40,19 +41,19 @@ export function HistoryTab(): React.JSX.Element {
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(
-    async (until: number | undefined): Promise<void> => {
+    async (cursor: NcHistoryCursor | undefined): Promise<void> => {
       setBusy(true)
       try {
         const answer = await callNcAction(
           client,
           'nc.listHistory',
-          { limit: HISTORY_PAGE_SIZE, ...(until !== undefined ? { until } : {}) },
+          { limit: HISTORY_PAGE_SIZE, ...(cursor !== undefined ? cursor : {}) },
           NcHistoryAnswerSchema,
         )
         setEntries((held) =>
-          until === undefined ? answer.entries : appendHistory(held ?? [], answer.entries),
+          cursor === undefined ? answer.entries : appendHistory(held ?? [], answer.entries),
         )
-        setMore(historyHasMore(answer.entries))
+        setMore(historyHasMore(answer.entries, answer.truncated === true))
         setError(null)
       } catch (err) {
         setError(errorText(err))

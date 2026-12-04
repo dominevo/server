@@ -1,6 +1,8 @@
 /**
  * PickerSheet — the kit's sheet with the viewer's picker header: a title and a done button. The body
  * is the caller's (a list that scrolls itself, or a form).
+ *
+ * A wrapper, not a copy: the kit's PickerSheet leaves its header buttons to the caller, this supplies the done one.
  */
 import type React from 'react'
 import { Pressable, StyleSheet, Text } from 'react-native'

@@ -58,6 +58,8 @@ import {
   NcTargetAttachmentSchema,
   NcTargetOverrideSchema,
   NcTargetOverridesSchema,
+  TagIdsFieldSchema,
+  TagsFieldSchema,
   NcTaxonomyEntrySchema,
   NcTaxonomySchema,
   NcTemplateFamilySchema,
@@ -810,8 +812,8 @@ export const NcSummaryWindowSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('schedule'), schedule: NcScheduleSchema }),
   z.object({
     kind: z.literal('motion'),
-    quietSeconds: z.number().int(),
-    maxWindowSeconds: z.number().int(),
+    quietSeconds: z.number().int().min(30).max(3600),
+    maxWindowSeconds: z.number().int().min(60).max(86_400),
   }),
 ])
 export type NcSummaryWindow = z.infer<typeof NcSummaryWindowSchema>
@@ -874,6 +876,11 @@ export type NcSummaryAi = z.infer<typeof NcSummaryAiSchema>
 
 /** The fields every shape below shares — declared once. */
 const NcSummaryAuthoredShape = {
+  /** Per-target settings keyed by target id; absent = every target follows the rule. */
+  targetOverrides: NcTargetOverridesSchema.optional(),
+  /** Operator labels, admin-only; absent keeps the stored ones, `[]` clears. */
+  tags: TagsFieldSchema.optional(),
+  tagIds: TagIdsFieldSchema.optional(),
   filters: NcSummaryFiltersSchema.optional(),
   maxTiles: z.number().int().min(1).max(24).optional(),
   maxAiImages: z.number().int().min(1).max(8).optional(),

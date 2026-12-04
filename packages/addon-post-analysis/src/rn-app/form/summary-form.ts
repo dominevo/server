@@ -69,8 +69,9 @@ import {
 
 // ── The bounds, mirrored from the addon's own constraint schemas ────
 //
-// `summary-rule.ts` in addon-post-analysis; `summary-form.spec.ts` pins each
-// against a save the hub would refuse.
+// `summary-rule.ts` in addon-post-analysis. `summary-bounds.spec.ts` probes each constant on both sides of
+// its edge through the hub's own input schema (accepted at the bound, refused one past it), and pins the
+// app's schema mirror to the hub's key set.
 
 export const SUMMARY_QUIET_MIN_SEC = 30
 export const SUMMARY_QUIET_MAX_SEC = 3600

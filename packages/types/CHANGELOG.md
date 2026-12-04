@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Notification rule, snooze and taxonomy schemas are available from the slim client entry.
-- Client entry also exports the notification target kind, rule input/update and default snooze schemas
-- More notification-rules schemas and constants on the client entry
+- The slim client entry exports the notification rule, snooze, taxonomy, target-kind and tag schemas and constants a client bundle needs, plus the locale list.
 
 ## [0.1.44] - 2026-12-04
 
