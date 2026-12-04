@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-provider-petkit",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "PetKit smart-feeder device-provider addon for Dominevo — wraps the @apocaliss92/nodepetkit PetKit cloud client",
   "keywords": [
     "dominevo",
@@ -68,7 +68,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.36"
+      "server": ">=0.1.69"
     }
   },
   "files": [

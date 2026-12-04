@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-matter-broker",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "description": "Matter broker addon for Dominevo — owns a Matter fabric (commissioning + the long-lived controller) via the matter.js controller and brokers commissioned Matter nodes into Dominevo",
   "keywords": [
     "dominevo",
@@ -79,9 +79,9 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.41",
+      "server": ">=0.1.69",
       "addons": {
-        "@dominevo/addon-admin-ui": ">=0.1.36"
+        "@dominevo/addon-admin-ui": ">=0.1.56"
       }
     }
   },

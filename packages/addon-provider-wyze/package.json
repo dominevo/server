@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-provider-wyze",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Wyze camera device-provider addon for Dominevo — wraps the @apocaliss92/wyze-bridge-js P2P/DTLS client, feeding the stream-broker via the pull-rfc4571 lazy-publish path (a structural twin of addon-provider-reolink)",
   "keywords": [
     "dominevo",
@@ -66,7 +66,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.26"
+      "server": ">=0.1.69"
     }
   },
   "files": [

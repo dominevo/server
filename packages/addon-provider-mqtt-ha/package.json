@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-provider-mqtt-ha",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Home Assistant MQTT discovery import provider for Dominevo — adopts entities published on homeassistant/+/+/config",
   "keywords": [
     "dominevo",
@@ -62,7 +62,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.26"
+      "server": ">=0.1.69"
     }
   },
   "files": [

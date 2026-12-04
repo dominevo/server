@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-cloudflare",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Cloudflare bundle — Tunnel (network-access) + TURN relay (turn-provider). Multi-entry npm package shipping 2 addons under a single bundle.",
   "keywords": [
     "dominevo",
@@ -87,7 +87,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.26"
+      "server": ">=0.1.69"
     }
   },
   "files": [

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.69] - 2026-12-04
+
 ### Changed
 
 - Addons that no longer ship data migrations declare their retired migration ids, so applied ledger rows read as history and raise no newer-database warning

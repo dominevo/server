@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-ai",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "AI addon for Dominevo — the `llm` collection provider (cloud, LAN, and dominevo-managed local llama.cpp profiles) plus the per-node `llm-runtime` managed executor.",
   "keywords": [
     "dominevo",
@@ -61,7 +61,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.49"
+      "server": ">=0.1.69"
     }
   },
   "files": [

@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-provider-amcrest",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Amcrest/Dahua camera device provider addon for Dominevo — Dahua CGI over HTTP(S) with digest auth (snapshot, RTSP catalog, PTZ, image/day-night config)",
   "keywords": [
     "dominevo",
@@ -85,7 +85,7 @@
       "onvif"
     ],
     "requires": {
-      "server": ">=0.1.52"
+      "server": ">=0.1.69"
     }
   },
   "files": [

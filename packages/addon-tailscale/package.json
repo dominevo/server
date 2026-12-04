@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-tailscale",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Tailscale bundle for Dominevo — joins the host to a tailnet (client) and exposes the hub via Serve/Funnel (ingress). Multi-entry npm package shipping 2 addons under a single bundle.",
   "keywords": [
     "dominevo",
@@ -87,7 +87,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.26"
+      "server": ">=0.1.69"
     }
   },
   "files": [

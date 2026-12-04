@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-google-services",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Google — Google brokers (OAuth2): Calendar as calendar-source, Gmail send as smtp-provider.",
   "keywords": [
     "dominevo",
@@ -64,7 +64,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.26"
+      "server": ">=0.1.69"
     }
   },
   "files": [
