@@ -1,0 +1,650 @@
+/**
+ * MediaPlayerScreen — direct play of one episode or movie. It plays the file as
+ * the hub serves it (HTTP Range), resumes from the caller's saved position, skips
+ * 10 s either way, offers audio / subtitle tracks and speed, enters picture in
+ * picture, writes progress while playing (and on pause and exit) and marks the
+ * item watched at the end, then offers the next episode in a card during the
+ * credits. Touch: a tap toggles the controls, a double tap on a side third seeks 10 s,
+ * a vertical swipe on the right half is the volume; the bottom row has speed, lock,
+ * subtitle size and the next episode.
+ */
+import { MediaErrorState } from './MediaErrorState.js'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  AppState,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native'
+import Video, {
+  type OnAudioTracksData,
+  type OnLoadData,
+  type OnProgressData,
+  type OnTextTracksData,
+  type VideoRef,
+} from 'react-native-video'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { RADIUS, SPACING, TYPOGRAPHY, withAlpha } from './media-tokens.js'
+import {
+  episodeCode,
+  isFinished,
+  resumePositionMs,
+  SEEK_STEP_MS,
+  seekTarget,
+} from './media-progress.js'
+import { bindBackgroundFlush } from './media-background-flush.js'
+import { createProgressReporter } from './media-progress-reporter.js'
+import { useMediaPrefsStore } from './media-prefs-store.js'
+import {
+  applyPreferences,
+  audioSelection,
+  DEFAULT_SPEED,
+  pipAvailable,
+  pipOnLeave,
+  type PlayerTrack,
+  subtitleStyleAvailable,
+  subtitleStyleFor,
+  textSelection,
+} from './media-tracks.js'
+import { MediaTrackSheet } from './MediaTrackSheet.js'
+import { PlayerSeekBar, PlayerTopBar } from './MediaPlayerBars.js'
+import { MediaNextCard } from './MediaNextCard.js'
+import { PlayerActions, SeekHint, UnlockLayer, VolumeHint } from './MediaPlayerControls.js'
+import { MediaSpeedSheet, MediaSubtitleSizeSheet } from './MediaPlayerSheets.js'
+import {
+  countdownSeconds,
+  enterPlayer,
+  nextCardVisible,
+  noteAutoplayHandoff,
+  resetStreak,
+  shouldAskStillWatching,
+} from './media-next-episode.js'
+import { usePlayerGestures } from './use-player-gestures.js'
+import { episodeThumbPath } from './media-watched.js'
+import { playPath } from './media-routes.js'
+import { authedSource, pageOrigin, videoPlaybackSupported } from './media-urls.js'
+import {
+  useItem,
+  useMediaProgressWriter,
+  useMediaUrls,
+  useNextEpisode,
+  useProgress,
+  useRefreshMedia,
+} from './use-media.js'
+import {
+  Icon,
+  haptics,
+  kitOrientation,
+  logger,
+  useConfirm,
+  useKitTheme,
+} from '@dominevo/viewer-kit'
+import { useMediaT } from './use-media-t.js'
+import { useMediaImmersive, useMediaNav } from './use-media-nav.js'
+
+/** The controls fade after this long while playing. */
+/** The shortest side from which a screen is a tablet, which keeps its free rotation after the player. */
+const TABLET_MIN_SIDE = 768
+
+export const CONTROLS_HIDE_MS = 3_500
+const HIT = 44
+
+export interface MediaPlayerScreenProps {
+  readonly itemId: string
+}
+
+export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX.Element {
+  const t = useMediaT()
+  const { colors } = useKitTheme()
+  const nav = useMediaNav()
+  const insets = useSafeAreaInsets()
+  // The picture owns the window: no shell bars, its own controls.
+  useMediaImmersive(true)
+  const urls = useMediaUrls()
+  const item = useItem(itemId)
+  const saved = useProgress(itemId)
+  const parent = useItem(item.data?.seriesId ?? null)
+  const next = useNextEpisode(item.data ?? null)
+  const autoplayNext = useMediaPrefsStore((s) => s.autoplayNext)
+  const hydratePrefs = useMediaPrefsStore((s) => s.hydrate)
+  const preferredAudio = useMediaPrefsStore((s) => s.audioLanguage)
+  const preferredSubtitle = useMediaPrefsStore((s) => s.subtitleLanguage)
+  const stillWatching = useMediaPrefsStore((s) => s.stillWatching)
+  const stillWatchingAfter = useMediaPrefsStore((s) => s.stillWatchingAfter)
+  const subtitleSize = useMediaPrefsStore((s) => s.subtitleSize)
+  const setSubtitleSize = useMediaPrefsStore((s) => s.setSubtitleSize)
+  const confirm = useConfirm()
+  const prefsHydrated = useMediaPrefsStore((s) => s.hydrated)
+  const writer = useMediaProgressWriter()
+  const refresh = useRefreshMedia()
+
+  const videoRef = useRef<VideoRef | null>(null)
+  const [paused, setPaused] = useState(false)
+  const [positionMs, setPositionMs] = useState(0)
+  const [durationMs, setDurationMs] = useState(0)
+  const [controls, setControls] = useState(true)
+  const [ended, setEnded] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [audioTracks, setAudioTracks] = useState<readonly PlayerTrack[]>([])
+  const [textTracks, setTextTracks] = useState<readonly PlayerTrack[]>([])
+  const [audio, setAudio] = useState<number | null>(null)
+  const [text, setText] = useState<number | null>(null)
+  const [speed, setSpeed] = useState(DEFAULT_SPEED)
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [speedOpen, setSpeedOpen] = useState(false)
+  const [subtitleOpen, setSubtitleOpen] = useState(false)
+  const [locked, setLocked] = useState(false)
+  const [nextDismissed, setNextDismissed] = useState(false)
+  // Episodes that started by themselves in a row, this one included; a touch zeroes it.
+  const autoplayed = useRef<number | null>(null)
+  if (autoplayed.current === null) autoplayed.current = enterPlayer()
+  const endHandled = useRef(false)
+  // A pick in the sheet wins over the preferred languages for the rest of this playback.
+  const pickedTracks = useRef(false)
+  const loadedFor = useRef<string | null>(null)
+  const latest = useRef({ positionMs: 0, durationMs: 0 })
+
+  useEffect(() => {
+    void hydratePrefs()
+  }, [hydratePrefs])
+
+  // Free rotation while playing; leaving restores the portrait lock on a phone only
+  // (the lock is app-wide — the same rule as the camera wall).
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions()
+  const screenMinSide = Math.min(windowWidth, windowHeight)
+  useEffect(() => {
+    if (Platform.OS === 'web') return
+    void kitOrientation.unlock()
+    return () => {
+      if (screenMinSide < TABLET_MIN_SIDE) void kitOrientation.lockPortrait()
+    }
+  }, [screenMinSide])
+
+  const reporter = useMemo(
+    () =>
+      createProgressReporter({
+        itemId,
+        now: Date.now,
+        write: (sample) => {
+          void writer.write(sample)
+        },
+      }),
+    [itemId, writer],
+  )
+
+  // Exit always writes where the person got to.
+  useEffect(
+    () => () => {
+      reporter.flush(latest.current.positionMs, latest.current.durationMs)
+      refresh()
+    },
+    [reporter, refresh],
+  )
+
+  // Leaving the foreground never runs the cleanup above: write the position now.
+  useEffect(
+    () =>
+      bindBackgroundFlush({
+        appState: AppState,
+        document: Platform.OS === 'web' && typeof document !== 'undefined' ? document : null,
+        flush: () => reporter.flush(latest.current.positionMs, latest.current.durationMs),
+      }),
+    [reporter],
+  )
+
+  // The controls fade while playing; any touch brings them back.
+  useEffect(() => {
+    if (!controls || paused || ended) return
+    const timer = setTimeout(() => setControls(false), CONTROLS_HIDE_MS)
+    return () => clearTimeout(timer)
+  }, [controls, paused, ended, positionMs])
+
+  // Any touch ends the streak of autoplayed episodes.
+  const touched = useCallback((): void => {
+    resetStreak()
+    autoplayed.current = 0
+  }, [])
+
+  const detail = item.data ?? null
+  const supported = videoPlaybackSupported({
+    platform: Platform.OS,
+    serverUrl: urls.serverUrl,
+    pageOrigin: pageOrigin(),
+  })
+  const url = urls.resolve(detail?.playPath ?? null)
+  const nextEpisode = next.data ?? null
+
+  const goNext = useCallback(
+    (auto: boolean): void => {
+      if (nextEpisode === null) return
+      reporter.flush(latest.current.positionMs, latest.current.durationMs)
+      // Leaving in the credits counts as watched; the end of the file already marked it.
+      if (!ended && isFinished(latest.current.positionMs, latest.current.durationMs))
+        void writer.markWatched(itemId, true)
+      if (auto) noteAutoplayHandoff()
+      nav.replace(playPath(nextEpisode.id))
+    },
+    [nextEpisode, ended, itemId, reporter, nav, writer],
+  )
+
+  // The end of the file opens the next episode, unless the person closed the card or "Still watching?" asks first.
+  useEffect(() => {
+    if (!ended || nextEpisode === null || !autoplayNext || nextDismissed || endHandled.current)
+      return
+    endHandled.current = true
+    if (
+      shouldAskStillWatching({
+        enabled: stillWatching,
+        after: stillWatchingAfter,
+        autoplayed: autoplayed.current ?? 0,
+      })
+    ) {
+      void confirm({
+        title: t('media.player.stillWatching'),
+        message: t('media.player.stillWatchingBody'),
+        confirmLabel: t('media.player.stillWatchingContinue'),
+        cancelLabel: t('media.player.stillWatchingStop'),
+      }).then((yes) => {
+        if (!yes) return
+        touched()
+        goNext(false)
+      })
+      return
+    }
+    goNext(true)
+  }, [
+    ended,
+    nextEpisode,
+    autoplayNext,
+    nextDismissed,
+    stillWatching,
+    stillWatchingAfter,
+    confirm,
+    goNext,
+    t,
+    touched,
+  ])
+
+  const seekTo = useCallback((ms: number): void => {
+    videoRef.current?.seek(ms / 1000)
+    latest.current = { ...latest.current, positionMs: ms }
+    setPositionMs(ms)
+  }, [])
+
+  const onLoad = useCallback(
+    (data: OnLoadData): void => {
+      const duration = Math.round(data.duration * 1000)
+      setDurationMs(duration)
+      latest.current = { ...latest.current, durationMs: duration }
+      setAudioTracks(data.audioTracks.map(toPlayerTrack))
+      setTextTracks(data.textTracks.map(toPlayerTrack))
+      if (loadedFor.current === itemId) return
+      loadedFor.current = itemId
+      const start = resumePositionMs(saved.data ?? null, duration)
+      if (start > 0) seekTo(start)
+    },
+    [itemId, saved.data, seekTo],
+  )
+
+  // Android reports the tracks after the load; the same preference rule applies to them.
+  const onAudioTracks = useCallback(
+    (data: OnAudioTracksData): void => setAudioTracks(data.audioTracks.map(toPlayerTrack)),
+    [],
+  )
+  const onTextTracks = useCallback(
+    (data: OnTextTracksData): void => setTextTracks(data.textTracks.map(toPlayerTrack)),
+    [],
+  )
+
+  // The preferred languages choose the tracks once the preferences are read and the file's tracks are known; a pick in the sheet wins.
+  useEffect(() => {
+    const choice = applyPreferences({
+      picked: pickedTracks.current,
+      hydrated: prefsHydrated,
+      current: { audio, text },
+      audioTracks,
+      textTracks,
+      preferredAudio,
+      preferredSubtitle,
+    })
+    setAudio(choice.audio)
+    setText(choice.text)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-run on the inputs; the current choice is what it replaces
+  }, [prefsHydrated, audioTracks, textTracks, preferredAudio, preferredSubtitle])
+
+  const onProgress = useCallback(
+    (data: OnProgressData): void => {
+      const pos = Math.round(data.currentTime * 1000)
+      latest.current = { ...latest.current, positionMs: pos }
+      setPositionMs(pos)
+      reporter.tick(pos, latest.current.durationMs)
+    },
+    [reporter],
+  )
+
+  const onEnd = useCallback((): void => {
+    setEnded(true)
+    setControls(true)
+    reporter.flush(latest.current.durationMs, latest.current.durationMs)
+    void writer.markWatched(itemId, true)
+  }, [itemId, reporter, writer])
+
+  const togglePause = (): void => {
+    haptics.tap()
+    if (ended) {
+      setEnded(false)
+      endHandled.current = false
+      seekTo(0)
+      setPaused(false)
+      return
+    }
+    if (!paused) reporter.flush(latest.current.positionMs, latest.current.durationMs)
+    setPaused(!paused)
+  }
+
+  const pickAudio = (index: number): void => {
+    pickedTracks.current = true
+    setAudio(index)
+  }
+
+  const pickText = (index: number | null): void => {
+    pickedTracks.current = true
+    setText(index)
+  }
+
+  const enterPip = (): void => {
+    haptics.tap()
+    void videoRef.current?.enterPictureInPicture()
+  }
+
+  const close = (): void => {
+    haptics.tap()
+    nav.back()
+  }
+
+  const gestures = usePlayerGestures({
+    enabled: !locked,
+    onSingle: () => setControls((c) => !c),
+    onSeek: (direction) => {
+      haptics.tap()
+      seekTo(
+        seekTarget(latest.current.positionMs, direction * SEEK_STEP_MS, latest.current.durationMs),
+      )
+    },
+  })
+
+  // The picture waits for the saved position so the file never starts at 0 first.
+  const ready = url !== null && urls.settled && !saved.isPending
+  // The source is frozen once playback starts: the origin election landing late must not restart the picture.
+  const [playUrl, setPlayUrl] = useState<string | null>(null)
+  useEffect(() => {
+    if (playUrl === null && ready) setPlayUrl(url)
+  }, [playUrl, ready, url])
+
+  if (
+    item.isError ||
+    (item.isSuccess && (detail === null || detail.playPath === null)) ||
+    failed ||
+    !supported
+  ) {
+    return (
+      <View style={[styles.page, { backgroundColor: colors.mediaBlack }]}>
+        <MediaErrorState
+          title={t(supported ? 'media.player.failed' : 'media.player.unsupported')}
+          onRetry={() => {
+            setFailed(false)
+            void item.refetch()
+          }}
+        />
+        <CloseButton top={insets.top} onPress={close} />
+      </View>
+    )
+  }
+
+  const height = detail?.file?.streams.find((s) => s.kind === 'video')?.height ?? null
+  const subtitle =
+    detail === null
+      ? ''
+      : detail.kind === 'episode'
+        ? `${episodeCode(detail)} · ${detail.title}`
+        : (detail.year?.toString() ?? '')
+  return (
+    <View style={[styles.page, { backgroundColor: colors.mediaBlack }]} onTouchStart={touched}>
+      {ready && playUrl !== null ? (
+        <Video
+          ref={videoRef}
+          source={authedSource(playUrl, urls.headersFor)}
+          style={StyleSheet.absoluteFill}
+          resizeMode="contain"
+          controls={false}
+          paused={paused || ended}
+          rate={speed}
+          subtitleStyle={subtitleStyleFor(Platform.OS, subtitleSize)}
+          selectedAudioTrack={audioSelection(audio)}
+          selectedTextTrack={textSelection(text)}
+          onAudioTracks={onAudioTracks}
+          onTextTracks={onTextTracks}
+          allowsExternalPlayback
+          enterPictureInPictureOnLeave={pipOnLeave(Platform.OS, paused, ended)}
+          progressUpdateInterval={500}
+          onLoad={onLoad}
+          onProgress={onProgress}
+          onEnd={onEnd}
+          onError={(e: unknown) => {
+            logger.warn('media', 'playback failed', { itemId, error: String(e) })
+            setFailed(true)
+            setPlayUrl(null)
+          }}
+        />
+      ) : null}
+
+      <View
+        accessibilityLabel={t('media.player.toggleControls')}
+        style={StyleSheet.absoluteFill}
+        onLayout={gestures.onLayout}
+        {...gestures.handlers}
+      />
+      <SeekHint hint={gestures.seekHint} />
+      <VolumeHint level={gestures.volume} />
+
+      {locked ? (
+        <UnlockLayer top={insets.top + SPACING.md} onUnlock={() => setLocked(false)} />
+      ) : null}
+
+      {controls && !locked ? (
+        <View
+          style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(colors.mediaBlack, 0.45) }]}
+          pointerEvents="box-none"
+        >
+          <PlayerTopBar
+            paddingTop={insets.top + SPACING.md}
+            paddingHorizontal={Math.max(insets.left, SPACING.xl)}
+            title={
+              detail?.kind === 'episode'
+                ? (parent.data?.title ?? detail.title)
+                : (detail?.title ?? '')
+            }
+            subtitle={subtitle}
+            height={height}
+            pip={pipAvailable(Platform.OS)}
+            onClose={close}
+            onTracks={() => setSheetOpen(true)}
+            onPip={enterPip}
+          />
+
+          <View style={styles.centre} pointerEvents="box-none">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('media.player.back10')}
+              style={styles.skip}
+              onPress={() => {
+                haptics.tap()
+                seekTo(seekTarget(latest.current.positionMs, -SEEK_STEP_MS, durationMs))
+              }}
+            >
+              <Icon name="rotate-ccw" size={28} color={colors.onPicture} />
+              <Text style={[styles.skipText, { color: colors.onPicture }]}>10</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                paused || ended ? t('media.player.play') : t('media.player.pause')
+              }
+              style={[styles.playPause, { backgroundColor: withAlpha(colors.onPicture, 0.18) }]}
+              onPress={togglePause}
+            >
+              {paused || ended ? (
+                <Icon name="play" size={30} color={colors.onPicture} />
+              ) : (
+                <Icon name="pause" size={30} color={colors.onPicture} />
+              )}
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('media.player.forward10')}
+              style={styles.skip}
+              onPress={() => {
+                haptics.tap()
+                seekTo(seekTarget(latest.current.positionMs, SEEK_STEP_MS, durationMs))
+              }}
+            >
+              <Icon name="rotate-cw" size={28} color={colors.onPicture} />
+              <Text style={[styles.skipText, { color: colors.onPicture }]}>10</Text>
+            </Pressable>
+          </View>
+
+          <View
+            style={{
+              paddingBottom: insets.bottom + SPACING.md,
+              paddingHorizontal: Math.max(insets.left, SPACING.xl),
+            }}
+          >
+            <PlayerSeekBar positionMs={positionMs} durationMs={durationMs} onSeek={seekTo} />
+            <PlayerActions
+              speed={speed}
+              onSpeed={() => setSpeedOpen(true)}
+              onLock={() => {
+                setControls(false)
+                setLocked(true)
+              }}
+              onSubtitleStyle={
+                subtitleStyleAvailable(Platform.OS) ? () => setSubtitleOpen(true) : undefined
+              }
+              onNext={nextEpisode === null ? undefined : () => goNext(false)}
+            />
+          </View>
+        </View>
+      ) : null}
+
+      {nextEpisode !== null &&
+      !locked &&
+      nextCardVisible({
+        positionMs,
+        durationMs,
+        ended,
+        hasNext: true,
+        dismissed: nextDismissed,
+      }) ? (
+        <MediaNextCard
+          label={`${episodeCode(nextEpisode)} · ${nextEpisode.title}`}
+          thumb={urls.resolve(episodeThumbPath(nextEpisode, parent.data ?? null))}
+          headersFor={urls.headersFor}
+          seconds={autoplayNext ? countdownSeconds(positionMs, durationMs) : null}
+          bottom={insets.bottom + (controls ? 128 : SPACING.xl)}
+          right={Math.max(insets.right, SPACING.xl)}
+          onPlay={() => goNext(false)}
+          onDismiss={() => setNextDismissed(true)}
+        />
+      ) : null}
+
+      {sheetOpen ? (
+        <MediaTrackSheet
+          audioTracks={audioTracks}
+          textTracks={textTracks}
+          audio={audio}
+          text={text}
+          onAudio={pickAudio}
+          onText={pickText}
+          onClose={() => setSheetOpen(false)}
+        />
+      ) : null}
+      {speedOpen ? (
+        <MediaSpeedSheet speed={speed} onPick={setSpeed} onClose={() => setSpeedOpen(false)} />
+      ) : null}
+      {subtitleOpen ? (
+        <MediaSubtitleSizeSheet
+          size={subtitleSize}
+          onPick={setSubtitleSize}
+          onClose={() => setSubtitleOpen(false)}
+        />
+      ) : null}
+    </View>
+  )
+}
+
+function toPlayerTrack(track: {
+  index: number
+  title?: string
+  language?: string
+  selected?: boolean
+}): PlayerTrack {
+  return {
+    index: track.index,
+    title: track.title,
+    language: track.language,
+    selected: track.selected,
+  }
+}
+
+function CloseButton({
+  top,
+  onPress,
+}: {
+  readonly top: number
+  readonly onPress: () => void
+}): React.JSX.Element {
+  const t = useMediaT()
+  const { colors } = useKitTheme()
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t('media.player.close')}
+      onPress={onPress}
+      style={[styles.close, { top: top + SPACING.md }]}
+    >
+      <Icon name="chevron-left" size={22} color={colors.onPicture} />
+    </Pressable>
+  )
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1 },
+  hit: { width: HIT, height: HIT, alignItems: 'center', justifyContent: 'center' },
+  close: {
+    position: 'absolute',
+    left: SPACING.lg,
+    width: HIT,
+    height: HIT,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  centre: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACING['3xl'],
+  },
+  skip: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
+  skipText: { fontSize: 13, fontWeight: TYPOGRAPHY.weight.bold, position: 'absolute' },
+  playPause: {
+    width: 72,
+    height: 72,
+    borderRadius: RADIUS.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+})

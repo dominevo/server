@@ -4,26 +4,37 @@ import { describe, expect, it } from 'vitest'
 
 /**
  * The names `@dominevo/viewer-kit` v1 exports, copied from the viewer's `docs/plugin-host-api.md`
- * (section "@dominevo/viewer-kit v1"; another repository, so it cannot be imported). When the viewer
+ * (section "@dominevo/viewer-kit 2"; another repository, so it cannot be imported). When the viewer
  * adds, renames or removes an export of API 1, this list and `rn-app/viewer-kit-module.ts` change together.
  */
-const VIEWER_KIT_V1_EXPORTS = [
+const VIEWER_KIT_EXPORTS = [
   'EmptyState',
+  'GlassSurface',
   'Icon',
   'MenuRow',
   'PickerSheet',
   'ScreenHeader',
+  'Section',
+  'SelectRow',
   'SheetHeader',
   'SheetModal',
   'SkeletonBox',
+  'ToggleRow',
   'haptics',
+  'kitOrientation',
   'logger',
   'useAuthHeaders',
+  'useCapClient',
   'useCapMutation',
   'useCapQuery',
   'useConfirm',
   'useHostBack',
   'useHubUrl',
+  'useKitLanguage',
+  'useKitMediaOrigin',
+  'useKitShellHeader',
+  'useKitShellImmersive',
+  'useKitShellTopInset',
   'useKitTheme',
   'useT',
 ] as const
@@ -40,8 +51,8 @@ function declaredValueExports(source: string): readonly string[] {
 }
 
 describe('viewer-kit ambient module', () => {
-  it('declares exactly the value exports of the viewer-kit v1 contract', () => {
-    expect(declaredValueExports(MODULE)).toEqual([...VIEWER_KIT_V1_EXPORTS].sort())
+  it('declares exactly the value exports of the viewer-kit 2 contract', () => {
+    expect(declaredValueExports(MODULE)).toEqual([...VIEWER_KIT_EXPORTS].sort())
   })
 
   it('uses the contract spellings the plugin relies on', () => {

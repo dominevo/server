@@ -200,6 +200,13 @@ declare module '@dominevo/viewer-kit' {
     readonly destructive?: boolean
     readonly selected?: boolean
     readonly disabled?: boolean
+    /**
+     * Requested kit additions: the host's MenuRow spreads the rest of its props into the viewer's row,
+     * which draws `trailing` (a node after the label), `leading` (a node before it) and `testID`.
+     */
+    readonly trailing?: ReactNode
+    readonly leading?: ReactNode
+    readonly testID?: string
   }
   export function MenuRow(props: KitMenuRowProps): ReactElement
 

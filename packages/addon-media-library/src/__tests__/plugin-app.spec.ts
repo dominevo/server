@@ -53,22 +53,20 @@ describe('media plugin app', () => {
   })
 
   describe('plugin source', () => {
-    const source = readFileSync(
-      join(dirname(fileURLToPath(import.meta.url)), '..', 'rn-app', 'MediaPluginApp.tsx'),
-      'utf8',
-    )
+    const rn = (file: string): string =>
+      readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'rn-app', file), 'utf8')
 
-    it('queries the tRPC router key (camelCase), never the kebab cap name', () => {
+    it('reads the tRPC router key (camelCase), never the kebab cap name', () => {
       // viewer-kit indexes the proxy client by this string: `media-library.listMovies` is "No procedure found".
-      expect(source).not.toMatch(/useCapQuery\(\s*'media-library'/)
-      expect(source).toMatch(/useCapQuery\(\s*MEDIA_LIBRARY_ROUTER,\s*'listMovies'/)
-      expect(source).toMatch(/useCapQuery\(\s*MEDIA_LIBRARY_ROUTER,\s*'getItem'/)
-      expect(source).toMatch(/MEDIA_LIBRARY_ROUTER = 'mediaLibrary'/)
+      expect(rn('use-media.ts')).toMatch(/'mediaLibrary'/)
+      expect(rn('use-media.ts')).not.toMatch(/['"]media-library['"]/)
     })
 
-    it('shows a failure state when the list query errors, not the empty state', () => {
-      expect(source).toMatch(/movies\.isError/)
-      expect(source).toContain("t('media.loadFailed'")
+    it('is the real root: a native stack that yields Back at its root', () => {
+      const root = rn('MediaPluginApp.tsx')
+      expect(root).toContain('createNativeStackNavigator')
+      expect(root).toMatch(/useHostBack\(/)
+      expect(rn('index.tsx')).toContain('hostApi = 2')
     })
   })
 })

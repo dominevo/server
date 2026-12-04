@@ -1,156 +1,100 @@
-import React, { useState } from 'react'
-import { FlatList, Pressable, Text, View } from 'react-native'
-import { Image } from 'expo-image'
-import Video from 'react-native-video'
-import * as ViewerKit from '@dominevo/viewer-kit'
-import type { PluginRootProps } from '@dominevo/viewer-kit'
-const {
-  EmptyState,
-  ScreenHeader,
-  SkeletonBox,
-  useAuthHeaders,
-  useCapQuery,
-  useHubUrl,
-  useKitTheme,
-  useT,
-} = ViewerKit
-
 /**
- * `useHostBack` exists from viewer 0.1.37; an older host's kit has no such export, so it is read off
- * the module object at call time and falls back to a no-op there (the bundle must still evaluate).
+ * MediaPluginApp — the root of the media library's native plugin. It owns a native stack (Browse
+ * with the capsule, series and movie pages, the player, search, settings); the host owns the top bar
+ * and the system Back, which pops this stack and yields at its root.
  */
-function noHostBack(_handler: () => boolean): void {}
-const useHostBack = ViewerKit.useHostBack ?? noHostBack
-/** Decided once: a host without the hook draws no shell strip, so the plugin keeps its own back header. */
-const HOST_HAS_BACK = typeof ViewerKit.useHostBack === 'function'
+import React, { useMemo, useRef } from 'react'
+import {
+  NavigationContainer,
+  type NavigationContainerRefHandle,
+  type NavigationRouteState,
+} from '@react-navigation/native'
+import { createNativeStackNavigator } from '@react-navigation/native-stack'
+import { useHostBack, useKitTheme } from '@dominevo/viewer-kit'
+import type { PluginRootProps } from '@dominevo/viewer-kit'
+import { MediaBrowseRoot, type MediaBrowseRootProps } from './MediaBrowseRoot.js'
+import { MediaMovieScreen } from './MediaMovieScreen.js'
+import { MediaPlayerScreen } from './MediaPlayerScreen.js'
+import { MediaSearchScreen } from './MediaSearchScreen.js'
+import { MediaSeriesScreen } from './MediaSeriesScreen.js'
+import { MediaSettingsScreen } from './MediaSettingsScreen.js'
+import {
+  parseMediaPath,
+  type ItemParams,
+  type NoParams,
+  type SeriesParams,
+} from './media-routes.js'
 
-/** A deep link `/play/<itemId>` opens the player directly. */
-function playingFromPath(path: string): string | null {
-  const m = /^\/play\/([^/]+)$/.exec(path)
-  return m?.[1] ?? null
+const Stack = createNativeStackNavigator()
+
+interface RouteProps<TParams> {
+  readonly route: { readonly name: string; readonly params: TParams }
 }
 
-/** The tRPC router key of the `media-library` cap (typed by `PluginCaps`: the kebab name does not compile). */
-const MEDIA_LIBRARY_ROUTER = 'mediaLibrary'
-
-const PAGE_SIZE = 60
-const COLUMNS = 3
-
-function Player({
-  itemId,
-  onClose,
-}: {
-  readonly itemId: string
-  readonly onClose: () => void
-}): React.ReactElement {
-  const t = useT()
-  const theme = useKitTheme()
-  const hubUrl = useHubUrl()
-  const headersFor = useAuthHeaders()
-  const detail = useCapQuery(MEDIA_LIBRARY_ROUTER, 'getItem', { itemId })
-  const title = detail.data?.title ?? ''
-  const playPath = detail.data?.playPath ?? null
-  return (
-    <View style={{ flex: 1, backgroundColor: '#000000' }}>
-      {HOST_HAS_BACK ? (
-        title !== '' ? (
-          <Text
-            numberOfLines={1}
-            style={{
-              color: theme.colors.onMedia,
-              fontSize: theme.typography.size.md,
-              padding: theme.spacing.md,
-            }}
-          >
-            {title}
-          </Text>
-        ) : null
-      ) : (
-        <ScreenHeader title={title} onBack={onClose} />
-      )}
-      {playPath !== null ? (
-        <Video
-          source={{ uri: hubUrl(playPath), headers: headersFor(hubUrl(playPath)) }}
-          style={{ flex: 1, backgroundColor: '#000000' }}
-          controls
-          resizeMode="contain"
-        />
-      ) : detail.isLoading ? (
-        <SkeletonBox style={{ flex: 1 }} />
-      ) : (
-        <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-          <EmptyState title={t('media.player.failed', 'This cannot be played')} />
-        </View>
-      )}
-    </View>
-  )
+function SeriesRoute({ route }: RouteProps<SeriesParams>): React.JSX.Element {
+  const { id, season } = route.params
+  return <MediaSeriesScreen seriesId={id} season={season === 0 ? null : season} />
 }
 
-export function MediaPluginApp(props: PluginRootProps): React.ReactElement {
-  const t = useT()
-  const theme = useKitTheme()
-  const hubUrl = useHubUrl()
-  const headersFor = useAuthHeaders()
-  const [playing, setPlaying] = useState<string | null>(playingFromPath(props.initialPath))
-  const movies = useCapQuery(MEDIA_LIBRARY_ROUTER, 'listMovies', { limit: PAGE_SIZE })
+function MovieRoute({ route }: RouteProps<ItemParams>): React.JSX.Element {
+  return <MediaMovieScreen movieId={route.params.id} />
+}
 
-  // The host strip's Back closes the player first; with the list showing, the host leaves the app.
+/** Keyed by the item so each episode gets a fresh player (no state carried from the previous one). */
+function PlayRoute({ route }: RouteProps<ItemParams>): React.JSX.Element {
+  return <MediaPlayerScreen key={route.params.id} itemId={route.params.id} />
+}
+
+function SearchRoute(_props: RouteProps<NoParams>): React.JSX.Element {
+  return <MediaSearchScreen />
+}
+
+function SettingsRoute(_props: RouteProps<NoParams>): React.JSX.Element {
+  return <MediaSettingsScreen />
+}
+
+const HOME_PARAMS: MediaBrowseRootProps['route']['params'] = { section: 'home' }
+
+/** The stack state a deep link opens on: Home underneath, so Back from a deep link lands on Home. */
+export function initialStateFor(path: string): NavigationRouteState {
+  const target = parseMediaPath(path)
+  const home = { name: 'Browse', params: HOME_PARAMS }
+  if (target === null || (target.name === 'Browse' && target.params.section === 'home')) {
+    return { index: 0, routes: [home] }
+  }
+  if (target.name === 'Browse') {
+    return { index: 0, routes: [{ name: target.name, params: target.params }] }
+  }
+  return { index: 1, routes: [home, { name: target.name, params: target.params }] }
+}
+
+export function MediaPluginApp({ initialPath }: PluginRootProps): React.JSX.Element {
+  const { colors } = useKitTheme()
+  const navRef = useRef<NavigationContainerRefHandle | null>(null)
+  // read at mount only: the host never changes a running plugin's path
+  const initialState = useMemo(() => initialStateFor(initialPath), [])
   useHostBack(() => {
-    if (playing === null) return false
-    setPlaying(null)
+    const nav = navRef.current
+    if (nav === null || !nav.isReady() || !nav.canGoBack()) return false
+    nav.goBack()
     return true
   })
-
-  if (playing !== null) return <Player itemId={playing} onClose={() => setPlaying(null)} />
-
-  const items = (movies.data?.items ?? []).filter((item) => item.playable)
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      {movies.isLoading ? (
-        <SkeletonBox style={{ height: 240 }} />
-      ) : movies.isError ? (
-        <EmptyState
-          tone="danger"
-          title={t('media.loadFailed', 'Could not load the library')}
-          body={movies.error?.message}
-        />
-      ) : items.length === 0 ? (
-        <EmptyState title={t('media.empty', 'Nothing to watch yet')} />
-      ) : (
-        <FlatList
-          data={items}
-          numColumns={COLUMNS}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={{ padding: theme.spacing.md }}
-          renderItem={({ item }) => (
-            <Pressable
-              style={{ flex: 1, padding: theme.spacing.sm }}
-              onPress={() => setPlaying(item.id)}
-            >
-              {item.posterPath !== null ? (
-                <Image
-                  source={{
-                    uri: hubUrl(item.posterPath),
-                    headers: headersFor(hubUrl(item.posterPath)),
-                  }}
-                  style={{ width: '100%', aspectRatio: 2 / 3, borderRadius: theme.radius.lg }}
-                  contentFit="cover"
-                />
-              ) : (
-                <View
-                  style={{ width: '100%', aspectRatio: 2 / 3, borderRadius: theme.radius.lg }}
-                />
-              )}
-              <Text
-                numberOfLines={1}
-                style={{ color: theme.colors.foreground, fontSize: theme.typography.size.sm }}
-              >
-                {item.title}
-              </Text>
-            </Pressable>
-          )}
-        />
-      )}
-    </View>
+    <NavigationContainer ref={navRef} initialState={initialState}>
+      <Stack.Navigator
+        screenOptions={{
+          headerShown: false,
+          animation: 'slide_from_right',
+          contentStyle: { backgroundColor: colors.background },
+        }}
+      >
+        <Stack.Screen name="Browse" component={MediaBrowseRoot} initialParams={HOME_PARAMS} />
+        <Stack.Screen name="Series" component={SeriesRoute} />
+        <Stack.Screen name="Movie" component={MovieRoute} />
+        <Stack.Screen name="Play" component={PlayRoute} options={{ animation: 'fade' }} />
+        <Stack.Screen name="Search" component={SearchRoute} />
+        <Stack.Screen name="Settings" component={SettingsRoute} />
+      </Stack.Navigator>
+    </NavigationContainer>
   )
 }

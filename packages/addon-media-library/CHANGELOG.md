@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The media plugin app is now offered to viewers as well as admins by default
+- The Media app now ships from the addon as a native plugin (full browse, details and player)
 
 ## [0.1.14] - 2026-12-04
 

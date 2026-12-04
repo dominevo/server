@@ -32,6 +32,15 @@ export function absoluteMediaPath(
   return pathOrUrl.startsWith('/') ? `${base}${pathOrUrl}` : `${base}/${pathOrUrl}`
 }
 
+/** An image / video source for a hub URL, carrying the credential the kit says that URL needs. */
+export function authedSource(
+  uri: string,
+  headersFor: MediaUrls['headersFor'],
+): { readonly uri: string; readonly headers?: Readonly<Record<string, string>> } {
+  const headers = headersFor(uri)
+  return headers === undefined ? { uri } : { uri, headers }
+}
+
 export function buildMediaUrls(
   origin: string | null,
   settled: boolean,
@@ -62,4 +71,12 @@ export function videoPlaybackSupported(input: VideoSupportInput): boolean {
   } catch {
     return false
   }
+}
+
+/** The origin of the page the app runs in (the web build); `null` on a phone. */
+export function pageOrigin(): string | null {
+  const loc: unknown = Reflect.get(globalThis, 'location')
+  if (typeof loc !== 'object' || loc === null) return null
+  const origin: unknown = Reflect.get(loc, 'origin')
+  return typeof origin === 'string' && origin.length > 0 ? origin : null
 }

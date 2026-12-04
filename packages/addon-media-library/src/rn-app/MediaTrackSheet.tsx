@@ -1,0 +1,101 @@
+/**
+ * MediaTrackSheet — "Audio & subtitles" of the player: the embedded audio tracks,
+ * and the subtitle tracks with an Off entry. A pick applies
+ * at once to this playback only (the preferred languages live in the media
+ * settings).
+ */
+import React from 'react'
+import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import { SPACING, TYPOGRAPHY } from './media-tokens.js'
+import { trackLabel, type PlayerTrack } from './media-tracks.js'
+import { Icon, MenuRow, PickerSheet, useKitLanguage, useKitTheme } from '@dominevo/viewer-kit'
+import { SheetCloseButton } from './components/SheetCloseButton.js'
+import { useMediaT } from './use-media-t.js'
+
+export interface MediaTrackSheetProps {
+  readonly audioTracks: readonly PlayerTrack[]
+  readonly textTracks: readonly PlayerTrack[]
+  /** The playing audio track index; null is the system default. */
+  readonly audio: number | null
+  /** The shown subtitle track index; null is off. */
+  readonly text: number | null
+  readonly onAudio: (index: number) => void
+  readonly onText: (index: number | null) => void
+  readonly onClose: () => void
+}
+
+export function MediaTrackSheet({
+  audioTracks,
+  textTracks,
+  audio,
+  text,
+  onAudio,
+  onText,
+  onClose,
+}: MediaTrackSheetProps): React.JSX.Element {
+  const t = useMediaT()
+  const language = useKitLanguage().resolved
+  const { colors } = useKitTheme()
+  const numbered = (n: number): string => t('media.player.trackNumber', { number: n })
+  const mark = (on: boolean): React.ReactNode =>
+    on ? <Icon name="check" size={18} color={colors.primary} /> : null
+  const heading = (label: string): React.JSX.Element => (
+    <Text style={[styles.heading, { color: colors.foregroundMuted }]}>{label}</Text>
+  )
+  return (
+    <PickerSheet
+      title={t('media.player.tracks')}
+      testID="media-track-sheet"
+      onClose={onClose}
+      headerRight={<SheetCloseButton onPress={onClose} />}
+    >
+      <ScrollView contentContainerStyle={styles.list}>
+        {audioTracks.length > 0 ? (
+          <View>
+            {heading(t('media.player.audio'))}
+            {audioTracks.map((track) => (
+              <MenuRow
+                key={`a${track.index}`}
+                label={trackLabel(track, language, numbered)}
+                selected={audio === track.index}
+                trailing={mark(audio === track.index)}
+                onPress={() => onAudio(track.index)}
+              />
+            ))}
+          </View>
+        ) : null}
+        {textTracks.length > 0 ? (
+          <View>
+            {heading(t('media.player.subtitles'))}
+            <MenuRow
+              label={t('media.player.subtitlesOff')}
+              selected={text === null}
+              trailing={mark(text === null)}
+              onPress={() => onText(null)}
+            />
+            {textTracks.map((track) => (
+              <MenuRow
+                key={`t${track.index}`}
+                label={trackLabel(track, language, numbered)}
+                selected={text === track.index}
+                trailing={mark(text === track.index)}
+                onPress={() => onText(track.index)}
+              />
+            ))}
+          </View>
+        ) : null}
+      </ScrollView>
+    </PickerSheet>
+  )
+}
+
+const styles = StyleSheet.create({
+  list: { paddingBottom: SPACING.lg },
+  heading: {
+    fontSize: TYPOGRAPHY.size.sm,
+    fontWeight: TYPOGRAPHY.weight.medium,
+    paddingHorizontal: SPACING.xl,
+    paddingTop: SPACING.lg,
+    paddingBottom: SPACING.sm,
+  },
+})
