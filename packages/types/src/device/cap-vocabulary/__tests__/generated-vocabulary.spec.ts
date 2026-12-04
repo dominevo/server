@@ -124,6 +124,8 @@ const CAPS_ADDED_SINCE_FIXTURE: readonly string[] = [
   'ai-actions',
   // planning#858 P1: per-route egress (VPN / proxy) served by local-network.
   'egress-routes',
+  // planning#921 (D1132): the feature catalog and the per-role feature overrides.
+  'permissions',
 ]
 
 /**
