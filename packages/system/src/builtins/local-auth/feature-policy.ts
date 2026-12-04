@@ -25,7 +25,6 @@ import {
   appRootId,
   resolveEffectiveFeatures,
   type AppDeclaration,
-  type AppInfo,
   type FeatureCatalog,
   type FeatureCatalogDeclaration,
   type FeatureCatalogEntry,
@@ -48,22 +47,13 @@ export interface FeaturePolicyApi {
       }): Promise<readonly { readonly addonId: string; readonly isActive: boolean }[]>
     }
   }
-  /** The `apps` aggregator: every `app-source` provider merged, filtered by the caller. */
-  readonly apps: {
-    readonly listApps: {
-      query(input: { caller: AppsCatalogCaller }): Promise<readonly AppInfo[]>
-    }
-  }
 }
 
-/** The internal caller the catalog reads the aggregator as (no session, not a person). */
-export interface AppsCatalogCaller {
-  readonly userId: string
-  readonly isAdmin: boolean
+/** One `app-source` provider as the hub-wide registry holds it. */
+export interface AppSourceRef {
+  readonly id: string
+  listApps(): Promise<readonly AppDeclaration[]>
 }
-
-/** Identity of the catalog's own reads of the aggregator. */
-const CATALOG_CALLER_ID = 'feature-policy-catalog'
 
 /** The settings reads and the write the policy uses. */
 export interface FeaturePolicySettings {
@@ -73,6 +63,8 @@ export interface FeaturePolicySettings {
 
 export interface FeaturePolicyDeps {
   readonly api: FeaturePolicyApi | undefined
+  /** The `app-source` providers registered hub-wide, read at each refresh. */
+  readonly listAppSources: () => readonly AppSourceRef[]
   readonly settings: FeaturePolicySettings | undefined
   readonly logger: IScopedLogger
   /** Defaults to the generated `FEATURE_CATALOG`. */
@@ -177,6 +169,7 @@ export class FeaturePolicy {
         api,
         this.staticFeatures,
         this.queryTimeoutMs,
+        this.deps.listAppSources(),
         this.current,
         this.deps.logger,
       )
@@ -268,42 +261,33 @@ async function buildCatalog(
   api: FeaturePolicyApi,
   staticFeatures: readonly FeatureCatalogDeclaration[],
   timeoutMs: number,
+  sources: readonly AppSourceRef[],
   previous: FeatureCatalog,
   logger: IScopedLogger,
 ): Promise<FeatureCatalog> {
-  // The aggregator filters by caller: an admin misses a `roles: ['user']` app and a
-  // non-admin misses an `adminOnly` one, so the catalog asks as both and unions them.
-  const asks: readonly AppsCatalogCaller[] = [
-    { userId: CATALOG_CALLER_ID, isAdmin: true },
-    { userId: CATALOG_CALLER_ID, isAdmin: false },
-  ]
-  const answers = await Promise.all(
-    asks.map((caller) =>
-      bounded(api.apps.listApps.query({ caller }), timeoutMs, 'feature-policy: apps'),
-    ),
-  )
   const roots = new Map<string, FeatureCatalogEntry>()
-  for (const { addonId, app } of answers.flat()) {
-    const id = appRootId(app.id)
-    if (!roots.has(id)) roots.set(id, toRootEntry(app, addonId))
-  }
-  // The aggregator serves a slow or failed source from its last snapshot or skips it, so
-  // an app-source that is still registered but absent from the answer keeps its previous roots.
-  const sources = await bounded(
-    api.addons.listCapabilityProviders.query({ capName: 'app-source' }),
-    timeoutMs,
-    'feature-policy: app-source providers',
-  )
-  const registered = new Set(sources.map((source) => source.addonId))
-  const warned = new Set<string>()
-  for (const entry of previous) {
-    if (entry.kind !== 'app-root' || roots.has(entry.id) || !registered.has(entry.addonId)) continue
-    roots.set(entry.id, entry)
-    if (!warned.has(entry.addonId)) {
-      warned.add(entry.addonId)
-      logger.warn('feature-policy: app-source answered no apps, keeping its previous roots', {
-        meta: { addonId: entry.addonId },
+  for (const source of sources) {
+    try {
+      const apps = await bounded(
+        source.listApps(),
+        timeoutMs,
+        `feature-policy: apps of ${source.id}`,
+      )
+      for (const app of apps) {
+        const id = appRootId(app.id)
+        if (!roots.has(id)) roots.set(id, toRootEntry(app, source.id))
+      }
+    } catch (err: unknown) {
+      // A source that fails keeps what it declared last time; one that left the collection
+      // is simply not here, so its roots go.
+      logger.warn('feature-policy: app-source failed, keeping its previous roots', {
+        meta: { addonId: source.id, error: errorText(err) },
       })
+      for (const entry of previous) {
+        if (entry.kind === 'app-root' && entry.addonId === source.id && !roots.has(entry.id)) {
+          roots.set(entry.id, entry)
+        }
+      }
     }
   }
   const appIds = new Set([...roots.values()].map((root) => root.app))

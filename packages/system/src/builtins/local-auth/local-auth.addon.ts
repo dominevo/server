@@ -62,6 +62,7 @@ import { createOauthGrants } from './oauth-grants.js'
 import { createUserLanguageAccess } from '../../auth/user-language-access.js'
 import { localAuthPreferencesRecordKinds } from './preferences-record-kinds.js'
 import { UserPreferencesStore } from './user-preferences-store.js'
+import type { AppSourceEntry } from '../apps-aggregator/aggregate-apps.js'
 import { FeaturePolicy, permissionsProviderOf } from './feature-policy.js'
 import { clearFeaturePolicy, publishFeaturePolicy } from './feature-policy-slot.js'
 import { OauthSessionManager } from './oauth-session-manager.js'
@@ -551,6 +552,7 @@ export class LocalAuthAddon extends BaseAddon {
   private buildPermissionsProvider(): IPermissionsProvider {
     const policy = new FeaturePolicy({
       api: this.ctx.api,
+      listAppSources: () => this.capabilities?.getCollection<AppSourceEntry>('app-source') ?? [],
       settings: this.ctx.settings,
       logger: this.ctx.logger,
     })
