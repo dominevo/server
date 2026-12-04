@@ -37,9 +37,15 @@ function parked(over: Partial<StationaryEntry> = {}): StationaryEntry {
 }
 
 function passingVehicle(reg: StationaryObjectRegistry, at: number): void {
+  // planning#923: the proof is a read that OVERLAPS the entry's spot (IoU above
+  // the association floor, short of confirming it), not a vehicle elsewhere.
+  const detections = reg.list(DEV).map((e) => ({
+    bbox: { x: e.bbox.x + e.bbox.w * 0.7, y: e.bbox.y, w: e.bbox.w, h: e.bbox.h },
+    className: 'vehicle',
+  }))
   reg.filter({
     deviceId: DEV,
-    detections: [{ bbox: { x: 10, y: 10, w: 100, h: 100 }, className: 'vehicle' }],
+    detections,
     frameWidth: 3840,
     frameHeight: 2160,
     timestamp: at,

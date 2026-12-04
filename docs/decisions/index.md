@@ -4,7 +4,7 @@
 
 # Decisions
 
-1096 architecture decision records. One file per decision, never
+1097 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1110,6 +1110,7 @@ that rots.
 | D1128 | [A passkey bound to another origin is approved from that origin, never bypassed](adr-1128-a-passkey-bound-to-another-origin-is-approved-from-that-origin-never-bypassed.md) | ✅ accepted | 2026-12-03 |
 | D1129 | [Egress routes are node-owned, fronted by a loopback port that fails closed, and never relayed](adr-1129-egress-routes-are-node-owned-fronted-and-fail-closed-with-no-relay.md) | ✅ accepted | 2026-12-03 |
 | D1130 | [A person is an admin or a list of grant items — device, all-devices and app](adr-1130-a-person-is-an-admin-or-a-list-of-grant-items-device-all-devices-and-app.md) | ✅ accepted (supersedes D921) | 2026-12-04 |
+| D1131 | [An oversize parked car can depart, and a TTL retirement needs proof at its spot](adr-1131-an-oversize-parked-car-can-depart-and-a-ttl-retirement-needs-proof-at-its-spot.md) | ✅ accepted | 2026-12-04 |
 | DNNN | [A rule groups system events that arrive within a few seconds into one summary](adr-DNNN-a-rule-groups-system-events-arriving-together.md) | 💭 proposed | 2026-11-12 |
 
 Conventions, and why the numbering looks the way it does:

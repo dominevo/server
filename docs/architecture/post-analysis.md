@@ -923,7 +923,12 @@ a burst. The damage an oversize ENTRY does is its reach, so that is where it
 is answered: at or above `OVERSIZE_AREA_FRAC` (0.30 — formerly
 `SCENE_BOX_AREA_FRAC` at 0.55, which 3829's 0.78 SUV is far above either
 way) an entry holds a detection on a STRONG read only, no jitter hold and no
-fragment hold, and a weak overlap on it is a miss and never a departing read.
+fragment hold, and a weak overlap whose centre is still inside it is a miss.
+A same-class read at or above `wakeAssocIou` with its centre OUTSIDE the box is
+a departing read for an oversize entry below `SCENE_SIZED_AREA_FRAC` (0.55): it
+arms a strike, so a car that drives off frees the zone through D279 instead of
+waiting for the TTL (D1131, 617 held a departed car 26 minutes). A scene-sized
+entry keeps the miss rule.
 Measured on 102 before the number moved (03:26–06:50, the 0.353 car as the
 only entry): 1 717 reads absorbed, `continuable: 0`. The mirror is the same
 fraction: a detection at or above `OVERSIZE_AREA_FRAC` is not a swallow of a
@@ -995,6 +1000,15 @@ as soon as a passing vehicle let the detector prove itself. A hydrated entry
 starts at zero. The retirement line carries `unconfirmedForMs` (watched) and
 `wallGapMs` (the old span, for diagnosis); the 12-TTL unproven backstop uses the
 same watched time.
+
+**A TTL retirement needs proof AT the spot** (D1131, amending D501). The proof is
+a same-class read overlapping the entry's box (IoU at or above `wakeAssocIou`)
+since its last confirmation, or the 12-TTL backstop. A vehicle detected elsewhere
+proves nothing about this spot: on 617 it retired an 8.9 h-parked oversize car
+twice in a night and the zone flapped. A restart forgets the evidence, which holds
+the entry. The `stationary entry retired` line names its basis (`proofKind`
+`overlapping-read` or `backstop`), and a debug `stationary entry read` line per
+entry says why a frame confirmed, struck or ignored it, rate-limited.
 
 Cost of getting this wrong, measured over 24 h on the live hub while promotion
 was still anchored to track survival: 119 promotions, 65% of the entries retired

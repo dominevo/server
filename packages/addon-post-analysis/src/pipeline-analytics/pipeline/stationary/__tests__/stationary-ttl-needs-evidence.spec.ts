@@ -43,7 +43,7 @@ function entry(over: Partial<StationaryEntry> = {}): StationaryEntry {
 }
 
 /** One frame carrying a same-class detection somewhere ELSE in the view — the
- *  detector visibly working, and this object not there. */
+ *  detector visibly working, and says nothing about THIS spot. */
 function frameWithAPassingVehicle(reg: StationaryObjectRegistry, at: number): void {
   reg.filter({
     deviceId: DEV,
@@ -76,10 +76,26 @@ describe('a TTL retirement needs evidence, not just a clock', () => {
     expect(reg.count(DEV)).toBe(1)
   })
 
-  it('RETIRES it once the detector visibly works and the object is still not there', async () => {
+  // planning#923: the proof is AT the spot. A vehicle elsewhere never retires it.
+  it('does NOT retire it because a vehicle was seen elsewhere', async () => {
     await reg.promote(entry())
-    // A different vehicle crosses the view: the detector is provably fine.
     frameWithAPassingVehicle(reg, T0 + TTL + 1_000)
+    watchFrames(reg, DEV, T0, T0 + TTL * 2)
+    await reg.sweep(T0 + TTL * 2)
+    expect(reg.count(DEV)).toBe(1)
+  })
+
+  it('RETIRES it once a read overlaps its box and does not confirm it', async () => {
+    await reg.promote(entry())
+    // A vehicle box overlapping the spot (IoU ~0.2, centre outside the entry,
+    // below the suppress bar): the detector looked HERE and saw something else.
+    reg.filter({
+      deviceId: DEV,
+      detections: [{ bbox: { x: 3300, y: 356, w: 452, h: 420 }, className: 'vehicle' }],
+      frameWidth: 3840,
+      frameHeight: 2160,
+      timestamp: T0 + TTL + 1_000,
+    })
     watchFrames(reg, DEV, T0, T0 + TTL * 2)
     await reg.sweep(T0 + TTL * 2)
     expect(reg.count(DEV)).toBe(0)

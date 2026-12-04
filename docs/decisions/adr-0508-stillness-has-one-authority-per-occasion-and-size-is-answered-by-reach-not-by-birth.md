@@ -13,6 +13,8 @@ applies-to:
   - packages/addon-pipeline/src/pipeline-runner/runner.ts
 ---
 
+> Amended by D1131: a weak overlap with the centre OUTSIDE an oversize (not scene-sized) entry is a departing read that arms a strike; a centre inside stays a miss.
+
 ## Context
 
 In two days the stationary mechanism produced three distinct defects on device
