@@ -51,6 +51,8 @@ import {
   type DepartureStrikeChange,
   findParkedOccupant,
   normaliseStationaryClass,
+  iou,
+  isOversizeBox,
   oversizeDetectionKeptApart,
   partitionDetectionsAgainstRegistry,
   type StationaryConfirmation,
@@ -324,6 +326,8 @@ export class StationaryObjectRegistry {
    * camera, each one a fresh flood.
    */
   private readonly classSeenAt = new Map<number, Map<string, number>>()
+  /** Last traced outcome per entry — rate-limits {@link traceEntryReads}. */
+  private readonly entryTraceAt = new Map<string, { outcome: string; at: number }>()
   /** Latest processed-frame timestamp per device — expiry counts OBSERVED
    *  time, not wall-clock. A session-dispatch camera produces no frames
    *  between motion sessions; that silence is not evidence the object left,
@@ -559,6 +563,7 @@ export class StationaryObjectRegistry {
       ...(strikes !== undefined ? { strikes } : {}),
     })
     this.applyStrikeChanges(deviceId, result.strikeChanges)
+    this.traceEntryReads(input, entries, result, warmUp, strikes)
     if (result.warmUpDepartureReads > 0) {
       this.bumpStrikeCounters(deviceId, { warmUpIgnored: result.warmUpDepartureReads })
     }
@@ -950,6 +955,12 @@ export class StationaryObjectRegistry {
               unconfirmedForMs: watchedMs,
               wallGapMs: observedAt - e.lastConfirmedAt,
               parkedForMs: observedAt - e.becameStationaryAt,
+              // The proof basis: WHEN the class was last seen ANYWHERE on the
+              // camera (not necessarily on this spot), and how long ago.
+              classLastSeenAt:
+                this.classSeenAt.get(deviceId)?.get(normaliseStationaryClass(e.className)) ?? null,
+              classSeenAfterConfirmMs: this.classSeenAfterConfirmMs(e),
+              proofKind: proven ? 'class-seen-elsewhere' : 'backstop',
             },
           })
           // A TTL expiry: nothing ever READ a departure, the entry simply
@@ -1092,6 +1103,7 @@ export class StationaryObjectRegistry {
       this.dirty.delete(id)
       this.weakRuns.delete(id)
       this.unconfirmedWatched.delete(id)
+      this.entryTraceAt.delete(id)
       this.ledger.evict(id)
     }
     this.idsByDevice.delete(deviceId)
@@ -1353,10 +1365,99 @@ export class StationaryObjectRegistry {
   }
 
   /**
+   * Why did this frame confirm, strike or leave each entry alone? One debug line
+   * per entry, emitted when the outcome CHANGES or {@link ENTRY_TRACE_EVERY_MS}
+   * of observed time has passed — never one per frame. A frame that neither
+   * confirmed nor struck an entry is the branch that decided nothing, and it
+   * names its reason (D391): no same-class box, a box under the association
+   * floor, an oversize entry (a weak overlap is a miss by rule), or warm-up.
+   */
+  private traceEntryReads(
+    input: {
+      readonly deviceId: number
+      readonly detections: readonly StationaryDetectionLike[]
+      readonly timestamp: number
+    },
+    entries: readonly StationaryEntry[],
+    result: PartitionResultLike,
+    warmUp: boolean,
+    strikes: ReadonlyMap<string, DepartureStrike> | undefined,
+  ): void {
+    const { deviceId, timestamp } = input
+    const confirmedById = new Map(result.confirmed.map((c) => [c.entryId, c]))
+    const changeById = new Map(result.strikeChanges.map((c) => [c.entryId, c.reason]))
+    const wokenById = new Map(result.woken.map((w) => [w.entryId, w.cause]))
+    for (const e of entries) {
+      const cls = normaliseStationaryClass(e.className)
+      let bestIou = 0
+      let sameClass = 0
+      for (const d of input.detections) {
+        if (normaliseStationaryClass(d.className) !== cls) continue
+        sameClass += 1
+        bestIou = Math.max(bestIou, iou(e.bbox, d.bbox))
+      }
+      const confirmed = confirmedById.get(e.id)
+      const woke = wokenById.get(e.id)
+      const change = changeById.get(e.id)
+      const outcome =
+        woke !== undefined
+          ? `woken:${woke}`
+          : confirmed !== undefined
+            ? confirmed.strong
+              ? 'confirmed-strong'
+              : 'confirmed-weak'
+            : change !== undefined
+              ? `struck:${change}`
+              : 'neither'
+      const last = this.entryTraceAt.get(e.id)
+      if (
+        last !== undefined &&
+        last.outcome === outcome &&
+        timestamp - last.at < ENTRY_TRACE_EVERY_MS
+      ) {
+        continue
+      }
+      this.entryTraceAt.set(e.id, { outcome, at: timestamp })
+      const oversize = isOversizeBox(e.bbox, e.frameWidth, e.frameHeight)
+      this.logger.debug('stationary entry read', {
+        tags: { deviceId },
+        meta: {
+          deviceId,
+          entryId: e.id,
+          className: e.className,
+          outcome,
+          sameClassDetections: sameClass,
+          bestIou: Math.round(bestIou * 1000) / 1000,
+          oversize,
+          armed: strikes?.has(e.id) === true,
+          absentReads: strikes?.get(e.id)?.absentReads ?? 0,
+          warmUp,
+          // Why nothing happened, when nothing did.
+          ...(outcome === 'neither'
+            ? {
+                reason:
+                  sameClass === 0
+                    ? 'no-same-class-detection'
+                    : oversize
+                      ? 'oversize-weak-overlap-is-a-miss'
+                      : 'below-association-floor',
+              }
+            : {}),
+        },
+      })
+    }
+  }
+
+  /**
    * Has the detector produced this entry's class since the entry was last
    * confirmed? `undefined` when nothing of that class has EVER been seen on the
    * device — which is also not evidence.
    */
+  private classSeenAfterConfirmMs(entry: StationaryEntry): number | null {
+    const at = this.classSeenAt.get(entry.deviceId)?.get(normaliseStationaryClass(entry.className))
+    return at === undefined ? null : at - entry.lastConfirmedAt
+  }
+
   private detectorProvedItself(entry: StationaryEntry): boolean {
     const at = this.classSeenAt.get(entry.deviceId)?.get(normaliseStationaryClass(entry.className))
     return at !== undefined && at > entry.lastConfirmedAt
@@ -1364,6 +1465,7 @@ export class StationaryObjectRegistry {
 
   private dropEntry(deviceId: number, id: string): void {
     this.unconfirmedWatched.delete(id)
+    this.entryTraceAt.delete(id)
     const dropped = this.ledger.get(id)
     this.idsByDevice.get(deviceId)?.delete(id)
     this.dirty.delete(id)
@@ -1379,6 +1481,13 @@ export class StationaryObjectRegistry {
     if (dropped !== undefined) this.onEntryDropped?.(dropped)
   }
 }
+
+const ENTRY_TRACE_EVERY_MS = 30_000
+
+type PartitionResultLike = Pick<
+  ReturnType<typeof partitionDetectionsAgainstRegistry>,
+  'confirmed' | 'strikeChanges' | 'woken'
+>
 
 /** The persisted column map for an entry (the `id` PK is passed separately). */
 function entryToValue(e: StationaryEntry): Record<string, unknown> {
