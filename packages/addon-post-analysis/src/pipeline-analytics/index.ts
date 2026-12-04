@@ -129,6 +129,7 @@ import {
   nodePin,
   aiActionsCapability,
   notificationRulesCapability,
+  appSourceCapability,
   pipelineAnalyticsCapability,
   plateGalleryCapability,
   readMotionTriggeredBy,
@@ -793,6 +794,8 @@ const DEFAULT_ASSIST_MIN_SCORE = 0.3
 const RETRAIN_EXPORT_MAX = 20_000
 
 import { AnalyticsLtsSeriesSchema } from '@dominevo/types'
+import { buildNotificationsApps } from '../app-source.js'
+import { packageRootOf, readPluginVersion } from '../rn-app/plugin-version.js'
 import { frameworkCatalogUnavailable } from '@dominevo/types/node'
 import { BUILTIN_CLIP_MODELS } from '../shared/clip/clip-model-registry.js'
 import { encodeClipQuery, pinClipRebuild, resolveClipSearchPlan } from './clip-space-plan.js'
@@ -6208,6 +6211,13 @@ export default class PipelineAnalyticsAddon
       {
         capability: failureContributionCapability,
         provider: { list: () => this.failureReport.list() },
+      },
+      // The Notifications app (rn-plugin) for every user; undeclared in a checkout whose bundle is not built.
+      {
+        capability: appSourceCapability,
+        provider: {
+          listApps: async () => buildNotificationsApps(readPluginVersion(packageRootOf(__dirname))),
+        },
       },
       // Notification Center rule surface — the center is always built in
       // onInitialize before registrations are collected.

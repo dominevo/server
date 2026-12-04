@@ -1,0 +1,228 @@
+/**
+ * RulesTab — the rules a person can see: their own (editable) and the global ones (read-only, the server's
+ * verdict). Each row has an enabled switch and, for the person's own notifiers, an opt-out switch. Both are
+ * instant per-row switches, as in the viewer they replace; the full edit goes through the editor's Save /
+ * Discard. Delete asks first.
+ */
+import React, { useMemo, useState } from 'react'
+import { StyleSheet, Text, View } from 'react-native'
+import { ToggleRow, useKitTheme } from '@dominevo/viewer-kit'
+import {
+  filterRules,
+  isOptedOut,
+  NcRulesAnswerSchema,
+  NcAnySchema,
+  NcSuccessSchema,
+  ownTargetsOf,
+  sortRules,
+  type NcCamera,
+  type NcRuleFilter,
+  type NcTargetInstance,
+  type NcViewerRule,
+} from './nc-model.js'
+import { useNcAction, useNcConfirmedWrite, useNcSend, type NcData } from './nc-api.js'
+import {
+  ActionButton,
+  Block,
+  BlockSkeleton,
+  CardRow,
+  Chip,
+  Muted,
+  Pill,
+  Primary,
+  ReadWarning,
+  SearchField,
+} from './NcUi.js'
+import { RuleEditor } from './RuleEditor.js'
+import { SPACING, TYPOGRAPHY } from './nc-tokens.js'
+import { useNcT } from './use-nc-t.js'
+
+const NO_INPUT = {}
+const FILTERS: readonly NcRuleFilter[] = ['all', 'mine', 'shared']
+
+type Editing = { readonly rule: NcViewerRule | null } | null
+
+export function RulesTab({
+  cameras,
+  notifiers,
+}: {
+  readonly cameras: NcData<readonly NcCamera[]>
+  readonly notifiers: NcData<readonly NcTargetInstance[]>
+}): React.JSX.Element {
+  const t = useNcT()
+  const rules = useNcAction('nc.listRules', NO_INPUT, NcRulesAnswerSchema)
+  const send = useNcSend()
+  const write = useNcConfirmedWrite()
+  const [filter, setFilter] = useState<NcRuleFilter>('all')
+  const [query, setQuery] = useState('')
+  const [editing, setEditing] = useState<Editing>(null)
+
+  const ownIds = useMemo(() => (notifiers.data ?? []).map((n) => n.id), [notifiers.data])
+  const shown = useMemo(
+    () => sortRules(filterRules(rules.data?.rules ?? [], filter, query)),
+    [rules.data, filter, query],
+  )
+
+  if (rules.error !== null) {
+    return (
+      <ReadWarning title={t('app.rules.loadFailed')} message={rules.error} onRetry={rules.reload} />
+    )
+  }
+  if (rules.data === undefined) return <BlockSkeleton />
+
+  // save-discard: instant per-rule switch, parity with the viewer screen it replaces (planning#675)
+  const setEnabled = async (rule: NcViewerRule, enabled: boolean): Promise<void> => {
+    await send('nc.updateRule', { ruleId: rule.id, patch: { enabled } }, NcAnySchema)
+    rules.reload()
+  }
+  // save-discard: instant per-user opt-out of one own notifier, parity with the viewer (planning#675)
+  const setTargetEnabled = async (
+    rule: NcViewerRule,
+    targetId: string,
+    enabled: boolean,
+  ): Promise<void> => {
+    await send('nc.setRuleTargetEnabled', { ruleId: rule.id, targetId, enabled }, NcSuccessSchema)
+    rules.reload()
+  }
+  const remove = async (rule: NcViewerRule): Promise<void> => {
+    const done = await write({
+      action: 'nc.deleteRule',
+      input: { ruleId: rule.id },
+      schema: NcSuccessSchema,
+      title: t('app.rules.deleteTitle'),
+      message: t('app.rules.deleteMessage', { name: rule.name }),
+      confirmLabel: t('app.rules.delete'),
+      destructive: true,
+    })
+    if (done !== null) rules.reload()
+  }
+
+  return (
+    <View style={styles.stack}>
+      <SearchField value={query} onChangeText={setQuery} placeholder={t('app.rules.search')} />
+      <View style={styles.chips}>
+        {FILTERS.map((id) => (
+          <Chip
+            key={id}
+            label={t(`app.rules.filter.${id}`)}
+            selected={filter === id}
+            onPress={() => setFilter(id)}
+          />
+        ))}
+      </View>
+      <ActionButton
+        label={t('app.rules.new')}
+        icon="plus"
+        tone="primary"
+        onPress={() => setEditing({ rule: null })}
+      />
+
+      {shown.length === 0 ? (
+        <Muted text={t(rules.data.rules.length === 0 ? 'app.rules.none' : 'app.rules.noMatch')} />
+      ) : (
+        shown.map((rule) => (
+          <RuleCard
+            key={rule.id}
+            rule={rule}
+            ownIds={ownIds}
+            notifiers={notifiers.data ?? []}
+            onSetEnabled={(enabled) => void setEnabled(rule, enabled)}
+            onSetTarget={(targetId, enabled) => void setTargetEnabled(rule, targetId, enabled)}
+            onEdit={() => setEditing({ rule })}
+            onDelete={() => void remove(rule)}
+          />
+        ))
+      )}
+
+      {editing === null || cameras.data === undefined || notifiers.data === undefined ? null : (
+        <RuleEditor
+          rule={editing.rule}
+          cameras={cameras.data}
+          notifiers={notifiers.data}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null)
+            rules.reload()
+          }}
+        />
+      )}
+    </View>
+  )
+}
+
+function RuleCard({
+  rule,
+  ownIds,
+  notifiers,
+  onSetEnabled,
+  onSetTarget,
+  onEdit,
+  onDelete,
+}: {
+  readonly rule: NcViewerRule
+  readonly ownIds: readonly string[]
+  readonly notifiers: readonly NcTargetInstance[]
+  readonly onSetEnabled: (enabled: boolean) => void
+  readonly onSetTarget: (targetId: string, enabled: boolean) => void
+  readonly onEdit: () => void
+  readonly onDelete: () => void
+}): React.JSX.Element {
+  const t = useNcT()
+  const { colors } = useKitTheme()
+  const own = ownTargetsOf(rule, ownIds)
+  return (
+    <Block
+      title={rule.name}
+      action={rule.readOnly ? <Pill label={t('app.rules.shared')} tone="info" /> : undefined}
+    >
+      <CardRow first>
+        <View style={styles.grow}>
+          <Primary text={rule.enabled ? t('app.rules.on') : t('app.rules.off')} />
+          <Text style={[styles.meta, { color: colors.foregroundSubtle }]}>
+            {t('app.rules.summary', {
+              cameras: rule.conditions.devices?.length ?? 0,
+              classes: rule.conditions.classes?.length ?? 0,
+            })}
+          </Text>
+        </View>
+      </CardRow>
+      {rule.readOnly ? null : (
+        <ToggleRow
+          label={t('app.rules.enabled')}
+          value={rule.enabled}
+          onValueChange={onSetEnabled}
+          last
+        />
+      )}
+      {own.map((targetId) => (
+        <ToggleRow
+          key={targetId}
+          label={t('app.rules.notifyMe', {
+            name: notifiers.find((n) => n.id === targetId)?.name ?? targetId,
+          })}
+          value={!isOptedOut(rule, targetId)}
+          onValueChange={(enabled) => onSetTarget(targetId, enabled)}
+          last
+        />
+      ))}
+      {rule.readOnly ? null : (
+        <CardRow>
+          <ActionButton label={t('app.edit')} icon="pencil" onPress={onEdit} />
+          <ActionButton
+            label={t('app.rules.delete')}
+            icon="trash"
+            tone="danger"
+            onPress={onDelete}
+          />
+        </CardRow>
+      )}
+    </Block>
+  )
+}
+
+const styles = StyleSheet.create({
+  stack: { gap: SPACING.xl },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md },
+  grow: { flex: 1, gap: SPACING.sm },
+  meta: { fontSize: TYPOGRAPHY.size.sm },
+})

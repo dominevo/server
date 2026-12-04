@@ -95,6 +95,9 @@
             "name": "notification-rules"
           },
           {
+            "name": "app-source"
+          },
+          {
             "name": "ai-actions"
           },
           {
@@ -151,7 +154,7 @@
     }
   },
   "scripts": {
-    "build": "vite build && vite build --config vite.widgets.pipeline-analytics.config.ts",
+    "build": "vite build && vite build --config vite.widgets.pipeline-analytics.config.ts && tsx ../../scripts/build-rn-plugin.ts src/rn-app/index.tsx dist/rn-app",
     "build:server": "vite build",
     "build:widgets": "vite build --config vite.widgets.pipeline-analytics.config.ts",
     "dev": "vite build --watch",

@@ -12,6 +12,11 @@ const typesEntry = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
   '../types/dist/index.mjs',
 )
+/** The Notifications rn-plugin imports the slim `/client` entry (the bare one is not tree-shaken). */
+const typesClientEntry = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../types/dist/client.mjs',
+)
 
 /**
  * Vitest config for `@dominevo/addon-post-analysis`.
@@ -30,7 +35,10 @@ const typesEntry = path.join(
  */
 export default defineConfig({
   resolve: {
-    alias: [{ find: /^@dominevo\/types$/, replacement: typesEntry }],
+    alias: [
+      { find: /^@dominevo\/types$/, replacement: typesEntry },
+      { find: /^@dominevo\/types\/client$/, replacement: typesClientEntry },
+    ],
   },
   test: {
     ...vitestWorkers(),

@@ -1,0 +1,15 @@
+import { APP_EN, APP_IT } from './app-strings.js'
+import { createTranslate, type NcCatalog, type Translate } from './translate.js'
+
+/** The app's own strings, one flat map per language. */
+export const EN: NcCatalog = { locale: 'en', strings: APP_EN }
+export const IT: NcCatalog = { locale: 'it', strings: APP_IT }
+
+const CATALOGS: readonly NcCatalog[] = [EN, IT]
+
+/** The translator for a resolved viewer language; a language the app has no catalog for reads English. */
+export function translatorFor(language: string): Translate {
+  return createTranslate(CATALOGS.find((c) => c.locale === language) ?? EN, EN)
+}
+
+export type { Translate }

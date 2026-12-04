@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Notification rule, snooze and taxonomy schemas are available from the slim client entry.
+
 ## [0.1.44] - 2026-12-04
 
 ### Changed

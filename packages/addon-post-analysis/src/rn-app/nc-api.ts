@@ -1,0 +1,170 @@
+/**
+ * nc-api — the app's one way to the hub: the addon's custom actions (`addons.custom`, the SAME `nc.*`
+ * actions the viewer's screens call, each gated and owner-checked server side), the session, the camera
+ * list and the person's own notifier instances. Answers are parsed by the cap's own schemas; a malformed
+ * answer is an error, never a silent empty. Every write goes through `runConfirmedWrite`.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCapClient, useConfirm, useNotice, type CapClient } from '@dominevo/viewer-kit'
+import { z } from 'zod'
+import {
+  errorText,
+  NcCameraListSchema,
+  NcMeSchema,
+  NcTargetInstanceListSchema,
+  NOTIFIERS_ADDON_ID,
+  type NcCamera,
+  type NcMe,
+  type NcTargetInstance,
+} from './nc-model.js'
+import { runConfirmedWrite, type NcWriteRequest } from './nc-write.js'
+import { useNcT } from './use-nc-t.js'
+
+/** The addon that owns the `notification-rules` cap; the bridge dispatches custom actions to it. */
+export const NC_ADDON_ID = 'pipeline-analytics'
+
+export type NcActionInput = Readonly<Record<string, unknown>>
+
+/** One `nc.*` custom action, its answer parsed by `schema`. */
+export async function callNcAction<S extends z.ZodType>(
+  client: CapClient,
+  action: string,
+  input: NcActionInput,
+  schema: S,
+): Promise<z.infer<S>> {
+  const raw = await client.mutate('addons', 'custom', { addonId: NC_ADDON_ID, action, input })
+  return schema.parse(raw)
+}
+
+export interface NcData<T> {
+  /** `undefined` until the first answer: not-yet-known is never "empty". */
+  readonly data: T | undefined
+  readonly error: string | null
+  readonly loading: boolean
+  readonly reload: () => void
+}
+
+/**
+ * One read as state. `key === null` means "not ready to ask": nothing is fetched. An answer that
+ * arrives after the key changed is dropped.
+ */
+export function useNcRead<T>(key: string | null, load: () => Promise<T>): NcData<T> {
+  const [data, setData] = useState<T | undefined>(undefined)
+  const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(key !== null)
+  const [nonce, setNonce] = useState(0)
+  const latest = useRef(0)
+  const loader = useRef(load)
+  loader.current = load
+
+  useEffect(() => {
+    if (key === null) {
+      setData(undefined)
+      setLoading(false)
+      return
+    }
+    const ticket = ++latest.current
+    setLoading(true)
+    loader.current().then(
+      (answer) => {
+        if (latest.current !== ticket) return
+        setData(answer)
+        setError(null)
+        setLoading(false)
+      },
+      (err: unknown) => {
+        if (latest.current !== ticket) return
+        setError(errorText(err))
+        setLoading(false)
+      },
+    )
+    return () => {
+      latest.current++
+    }
+  }, [key, nonce])
+
+  const reload = useCallback(() => setNonce((n) => n + 1), [])
+  return { data, error, loading, reload }
+}
+
+/** The signed-in person; the role comes from the hub's own answer, never from a local flag. */
+export function useNcMe(): NcData<NcMe> {
+  const client = useCapClient()
+  return useNcRead('me', async () => NcMeSchema.parse(await client.query('auth', 'me', {})))
+}
+
+/** An `nc.*` read as state. */
+export function useNcAction<S extends z.ZodType>(
+  action: string,
+  input: NcActionInput,
+  schema: S,
+): NcData<z.infer<S>> {
+  const client = useCapClient()
+  const key = `${action}:${JSON.stringify(input)}`
+  return useNcRead(key, () => callNcAction(client, action, input, schema))
+}
+
+export function useNcCameras(): NcData<readonly NcCamera[]> {
+  const client = useCapClient()
+  return useNcRead('cameras', async () =>
+    NcCameraListSchema.parse(
+      await client.query('deviceManager', 'listAll', { isCamera: true, projection: 'slim' }),
+    ),
+  )
+}
+
+/** The person's own notifier instances (`mine: true`; the owner key is re-checked by `ownTargets`). */
+export function useNcNotifiers(): NcData<readonly NcTargetInstance[]> {
+  const client = useCapClient()
+  return useNcRead('notifiers', async () =>
+    NcTargetInstanceListSchema.parse(
+      await client.query('integrationInstances', 'listInstances', {
+        addonId: NOTIFIERS_ADDON_ID,
+        mine: true,
+      }),
+    ),
+  )
+}
+
+/** A write that needs no confirmation (a draft saved with Save, one explicit tap): reports its failure. */
+export function useNcSend() {
+  const client = useCapClient()
+  const notice = useNotice()
+  const t = useNcT()
+  return useCallback(
+    async <S extends z.ZodType>(
+      action: string,
+      input: NcActionInput,
+      schema: S,
+    ): Promise<z.infer<S> | null> => {
+      try {
+        return await callNcAction(client, action, input, schema)
+      } catch (err) {
+        notice({ title: t('app.write.failedTitle'), message: errorText(err) })
+        return null
+      }
+    },
+    [client, notice, t],
+  )
+}
+
+/** A destructive write: the person confirms first (`runConfirmedWrite`), a decline sends nothing. */
+export function useNcConfirmedWrite() {
+  const client = useCapClient()
+  const confirm = useConfirm()
+  const notice = useNotice()
+  const t = useNcT()
+  return useMemo(
+    () =>
+      <S extends z.ZodType>(request: NcWriteRequest<S>): Promise<z.infer<S> | null> =>
+        runConfirmedWrite(
+          {
+            confirm,
+            call: (action, input) => callNcAction(client, action, input, z.unknown()),
+            onFailure: (message) => notice({ title: t('app.write.failedTitle'), message }),
+          },
+          request,
+        ),
+    [client, confirm, notice, t],
+  )
+}

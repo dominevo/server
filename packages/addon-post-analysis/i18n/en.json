@@ -246,5 +246,6 @@
   "manifest.embedding-encoder.name": "Embedding Encoder",
   "manifest.embedding-encoder.description": "ONNX-Runtime image-embedding encoder. Produces semantic vectors from detection crops for similarity search + scene-state tracking.",
   "manifest.pipeline-analytics.name": "Pipeline Analytics",
-  "manifest.pipeline-analytics.description": "Zone analytics + audio metrics aggregator. Consumes pipeline events to surface per-camera zone counters and audio-level histograms."
+  "manifest.pipeline-analytics.description": "Zone analytics + audio metrics aggregator. Consumes pipeline events to surface per-camera zone counters and audio-level histograms.",
+  "apps.notifications": "Notifications"
 }
