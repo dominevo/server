@@ -1,30 +1,25 @@
 import { describe, expect, it, vi } from 'vitest'
 import { AppDeclarationSchema, type IAppSourceProvider } from '@dominevo/types'
-import { createHomematicAppSourceProvider } from '../../../addon-provider-homematic/src/app-source'
+import { buildHomematicApps } from '../../../addon-provider-homematic/src/app-source'
 import {
   aggregateApps,
   type AppSourceEntry,
 } from '../../../system/src/builtins/apps-aggregator/aggregate-apps.js'
 
-// planning#734: the Homematic CCU page is an admin-only app
-// in the shell drawer. This is the real provider behind the aggregator.
+// planning#734 / #909: the Homematic CCU is an admin-only app in the shell drawer, now the addon's own
+// React Native plugin. These are the real declarations behind the aggregator.
 const sources: readonly AppSourceEntry[] = [
-  { id: 'provider-homematic', ...createHomematicAppSourceProvider() },
+  { id: 'provider-homematic', listApps: async () => buildHomematicApps('0.0.0+test') },
 ]
 const logger = { warn: vi.fn() }
 
 describe('admin-only addon page apps', () => {
-  it('offers the page to an admin, as the addon page it is today', async () => {
+  it('offers the app to an admin, as the rn-plugin it is', async () => {
     const out = await aggregateApps(sources, { isAdmin: true }, logger)
     expect(out.map((i) => i.app.id)).toEqual(['homematic-ccu'])
-    expect(out.map((i) => i.app.entry)).toEqual([
-      { kind: 'addon-page', pageId: 'homematic-ccu' },
-    ])
+    expect(out.map((i) => i.app.entry.kind)).toEqual(['rn-plugin'])
     for (const info of out) {
       expect(AppDeclarationSchema.safeParse(info.app).success).toBe(true)
-      expect(info.app.nav.flatMap((s) => s.items.map((n) => n.path))).toEqual([
-        `/addon/${info.app.id}`,
-      ])
     }
   })
 
