@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The Homematic page no longer repeats the CCU name above its tabs; the CCU picker appears only when there is more than one CCU
+
 ## [0.1.7] - 2026-12-04
 
 ### Removed

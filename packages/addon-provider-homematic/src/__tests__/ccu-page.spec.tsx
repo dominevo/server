@@ -108,6 +108,30 @@ describe('HomematicCcuPage overview', () => {
     for (const table of screen.getAllByRole('table')) expectOneTableFrame(table)
   })
 
+  it('with one CCU shows no instance name and no CCU selector', async () => {
+    const { trpc } = fakeTrpc(base)
+    mountPage(trpc)
+    expect(await screen.findByText('3.75.7')).toBeTruthy()
+    expect(screen.queryByText('Casa')).toBeNull()
+    expect(screen.queryByRole('combobox', { name: /ccu/i })).toBeNull()
+  })
+
+  it('with two CCUs shows the selector naming the selected one', async () => {
+    const { trpc } = fakeTrpc({
+      ...base,
+      listCcus: () => [
+        { integrationId: 'hm_1', name: 'Casa', connected: true },
+        { integrationId: 'hm_2', name: 'Garage', connected: true },
+      ],
+    })
+    mountPage(trpc)
+    expect(await screen.findByText('3.75.7')).toBeTruthy()
+    const picker = screen.getByRole('combobox', { name: /ccu/i })
+    expect(within(picker).getByText('Casa')).toBeTruthy()
+    // the name is the selector's value only: exactly one place shows it
+    expect(screen.getAllByText('Casa')).toHaveLength(1)
+  })
+
   it('says why the CCU details are missing instead of showing blanks', async () => {
     const { trpc } = fakeTrpc({
       ...base,

@@ -73,7 +73,6 @@ export default function HomematicCcuPage(props: AddonPageProps) {
   const integrationId = selected?.integrationId ?? ''
   return (
     <SectionedPage
-      subtitle={selected === null ? t('page.subtitle') : selected.name}
       defaultSection="overview"
       sectionsLabel={t('page.sectionsLabel')}
       activeSection={tabParam ?? 'overview'}
