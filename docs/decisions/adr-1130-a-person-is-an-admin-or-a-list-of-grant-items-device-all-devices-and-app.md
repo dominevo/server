@@ -48,8 +48,13 @@ it `baseline` or `app`.
 use (D895); a grants row is compared whole.
 
 **The migration is one-shot** (`hub/2026-12-04-person-access-grants`): `allow '*'` with nothing
-blocked becomes `all-devices`; `'*'` minus a block becomes a `device` item for every root device
-outside the block and its subtree; a list minus a block becomes its remaining devices; each
+blocked becomes `all-devices`; the model has no deny, so a block is itemised: every root (or
+listed device) whose subtree holds no blocked device, and for one that does, its clean child
+subtrees instead (never a node that would cover a blocked child). The result is a fixed snapshot
+(a later device is not covered) and the note names each device that lost direct coverage. A block or
+list with an unreadable or empty device mirror FAILS the migration (retried next boot). Minted-token
+rows (`credential-tokens`, `oauth-sessions`) holding a viewer row are converted the same way; a JWT
+claim cannot be, so it is dropped with a warn naming the subject. Each
 feature becomes the `app` item of its owning addon (faces, plates, retrain, scenes ->
 `pipeline-analytics`; media -> `media-library`); an admin keeps `isAdmin` and loses every row; a
 non-admin with no viewer row gets an empty list. The ledger note names every user before and after.

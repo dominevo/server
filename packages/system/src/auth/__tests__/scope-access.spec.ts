@@ -99,4 +99,12 @@ describe('checkScopeAccess', () => {
       expect(result.reason).toContain('capability:devices[view]')
     }
   })
+
+  it('a legacy viewer row (no access list) is a clean 403 with reason legacy-viewer-row, never a throw', () => {
+    const legacy: unknown = { type: 'viewer', allow: '*', block: [], features: [] }
+    const rows = [legacy].filter((r): r is TokenScope => typeof r === 'object' && r !== null)
+    const result = checkScopeAccess(rows, 'backup.list')
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.reason).toContain('legacy-viewer-row')
+  })
 })

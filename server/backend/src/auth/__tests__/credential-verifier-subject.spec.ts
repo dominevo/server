@@ -49,7 +49,11 @@ interface DirectoryUser {
   scopes: TokenScope[]
 }
 
-async function setup(users: DirectoryUser[], unreadable = false) {
+interface SpyLogger {
+  warn(message: string, options?: { meta?: Record<string, unknown> }): void
+}
+
+async function setup(users: DirectoryUser[], unreadable = false, logger: SpyLogger | null = null) {
   const auth = new AuthService(
     { get: () => undefined, update: () => undefined } as never,
     undefined,
@@ -84,7 +88,7 @@ async function setup(users: DirectoryUser[], unreadable = false) {
   bindHubCredentialStores({ tokenRows: tokens })
   const principalFor = async (bearer: string) => {
     const req = { headers: { authorization: `Bearer ${bearer}` } } as unknown as TrpcRequest
-    return (await createTrpcContext(req, auth, registry)).user
+    return (await createTrpcContext(req, auth, registry, logger)).user
   }
   return { auth, tokens, principalFor, reads: () => reads }
 }
@@ -183,6 +187,27 @@ describe('an account link authenticates only for a user that exists', () => {
       id: 'u-frank',
       scopes: [VIEW_USERS],
     })
+  })
+
+  it('a legacy viewer row in the claims is dropped LOUDLY: a warn names the subject', async () => {
+    const warns: Record<string, unknown>[] = []
+    const h = await setup([{ id: 'u-old', isAdmin: false, scopes: [] }], false, {
+      warn: (_message, o) => warns.push(o?.meta ?? {}),
+    })
+    const legacy: unknown = { type: 'viewer', allow: '*', block: [], features: [] }
+    const rows = [VIEW_USERS, legacy].filter(
+      (r): r is TokenScope => typeof r === 'object' && r !== null,
+    )
+    const token = h.auth.signSsoBridgeToken({
+      provider: 'oauth-access',
+      userId: 'u-old',
+      username: 'u-old',
+      isAdmin: false,
+      scopes: rows,
+      sessionId: 'oa-old',
+    })
+    expect(await h.principalFor(token)).toMatchObject({ scopes: [VIEW_USERS] })
+    expect(warns.some((m) => m['subjectId'] === 'u-old')).toBe(true)
   })
 
   it('SECURITY: a link whose user was deleted authenticates nobody', async () => {

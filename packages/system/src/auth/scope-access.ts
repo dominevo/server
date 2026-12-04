@@ -272,6 +272,20 @@ function checkGrantsAccess(
   return { ok: true, access: meta.access }
 }
 
+/** A row of a kind this build still decides on; anything else is a retired shape. */
+function isKnownScopeRow(s: UserScope): boolean {
+  switch (s.type) {
+    case 'category':
+    case 'capability':
+    case 'addon':
+    case 'device':
+    case 'grants':
+      return true
+    default:
+      return false
+  }
+}
+
 export function checkScopeAccess(
   scopes: readonly UserScope[],
   path: string,
@@ -339,6 +353,11 @@ export function checkScopeAccess(
       }
     }
     return { ok: true, access: meta.access }
+  }
+  // A row this build no longer knows (the retired viewer row) has no access list: say so
+  // cleanly instead of throwing while the reason is built.
+  if (scopes.some((s) => !isKnownScopeRow(s))) {
+    return { ok: false, reason: 'legacy-viewer-row' }
   }
   return {
     ok: false,

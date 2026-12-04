@@ -21,7 +21,9 @@
  */
 import { METHOD_ACCESS_MAP } from '@dominevo/server/system'
 import type { CredentialScope, DeviceMetaLike, UserScope } from '@dominevo/types'
+import { z } from 'zod'
 import {
+  AddonPageInfoSchema,
   capabilityScopesOf,
   resolveViewableDeviceIds,
   grantItemsOf,
@@ -207,6 +209,15 @@ export function scopedEventVisibility(
  * `app:<addonId>` item it holds. A principal with no grants row (a token, an
  * integration) is not a person and is answered unchanged.
  */
+export function projectAddonPagesResponse(
+  data: unknown,
+  scopes: readonly UserScope[],
+): readonly unknown[] {
+  const parsed = z.array(AddonPageInfoSchema).safeParse(data)
+  // Fail closed: an answer this build cannot read is never handed to a person raw.
+  return parsed.success ? projectAddonPagesForPrincipal(parsed.data, scopes) : []
+}
+
 export function projectAddonPagesForPrincipal<T extends { readonly addonId: string }>(
   pages: readonly T[],
   scopes: readonly UserScope[],
