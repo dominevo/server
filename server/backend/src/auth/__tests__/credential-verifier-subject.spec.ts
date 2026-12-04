@@ -170,6 +170,28 @@ describe('a minted token never outgrows its non-admin subject', () => {
   })
 })
 
+describe('a legacy viewer row on the live user row is dropped loudly too', () => {
+  it('a minted token whose subject still stores a viewer row warns with the subject id', async () => {
+    const warns: Record<string, unknown>[] = []
+    const legacy: unknown = { type: 'viewer', allow: '*', block: [], features: [] }
+    const stored = [VIEW_USERS, legacy].filter(
+      (r): r is TokenScope => typeof r === 'object' && r !== null,
+    )
+    const h = await setup([{ id: 'u-live', isAdmin: false, scopes: stored }], false, {
+      warn: (_message, o) => warns.push(o?.meta ?? {}),
+    })
+    const { token } = await h.tokens.mint({
+      subjectId: 'u-live',
+      createdBy: 'u-live',
+      label: 'ci',
+      scopes: [VIEW_USERS],
+      expiresAt: Date.now() + DAY_MS,
+    })
+    expect((await h.principalFor(token))?.scopes).toEqual([VIEW_USERS])
+    expect(warns.some((m) => m['subjectId'] === 'u-live')).toBe(true)
+  })
+})
+
 describe('an account link authenticates only for a user that exists', () => {
   const link = (auth: AuthService, userId: string) =>
     auth.signSsoBridgeToken({
