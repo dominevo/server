@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A Notifications app in the drawer for every user: your rules (create, edit, enable, delete, opt out per device), snooze windows and your notification devices.
+- Notifications app: History tab of your own deliveries, snooze for everyone and by class, create/edit/test your notification devices, and the rule editor's notification and advanced sections
 
 ## [0.1.19] - 2026-12-04
 

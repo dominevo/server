@@ -1,14 +1,19 @@
 /**
  * SnoozeTab — the windows that silence notifications: the live ones with their end, the recent ones,
  * and a composer for a personal window (everything, one rule or one camera, for 10 / 30 / 60 minutes).
- * Opening a window is one explicit tap on a duration; ending one is one tap. Global windows and class
- * narrowing are not offered here.
+ * Opening a window is one explicit tap on a duration; ending one is one tap. A global window (when allowed) and a
+ * class narrowing are chosen before the tap.
  */
 import React, { useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { SelectRow, useKitTheme } from '@dominevo/viewer-kit'
 import {
   buildSnoozeInput,
+  canOfferGlobal,
+  classOptions,
+  NcConditionCatalogAnswerSchema,
+  toggleClass,
+  type NcMe,
   cameraOptions,
   isSnoozeActive,
   isSnoozeComplete,
@@ -24,7 +29,16 @@ import {
   type NcSnoozeScope,
 } from './nc-model.js'
 import { useNcAction, useNcSend, type NcData } from './nc-api.js'
-import { ActionButton, Block, BlockSkeleton, CardRow, Muted, Primary, ReadWarning } from './NcUi.js'
+import {
+  ActionButton,
+  Block,
+  Chip,
+  BlockSkeleton,
+  CardRow,
+  Muted,
+  Primary,
+  ReadWarning,
+} from './NcUi.js'
 import { SPACING, TYPOGRAPHY } from './nc-tokens.js'
 import { useNcT } from './use-nc-t.js'
 
@@ -32,14 +46,19 @@ const NO_INPUT = {}
 
 export function SnoozeTab({
   cameras,
+  me,
 }: {
   readonly cameras: NcData<readonly NcCamera[]>
+  readonly me: NcMe
 }): React.JSX.Element {
   const t = useNcT()
   const { colors } = useKitTheme()
   const snoozes = useNcAction('nc.listSnoozes', NO_INPUT, NcSnoozesAnswerSchema)
   const rules = useNcAction('nc.listRules', NO_INPUT, NcRulesAnswerSchema)
+  const catalog = useNcAction('nc.getConditionCatalog', NO_INPUT, NcConditionCatalogAnswerSchema)
   const send = useNcSend()
+  const [global, setGlobal] = useState(false)
+  const [classes, setClasses] = useState<readonly string[]>([])
   const [scope, setScope] = useState<NcSnoozeScope>('all')
   const [ruleId, setRuleId] = useState<string | null>(null)
   const [deviceId, setDeviceId] = useState<number | null>(null)
@@ -65,6 +84,14 @@ export function SnoozeTab({
   const draftRuleId = ruleId ?? ruleChoices[0]?.value ?? null
   const draftDeviceId = deviceId ?? cameraChoices[0]?.value ?? null
 
+  const chosenRule = rules.data?.rules.find((r) => r.id === draftRuleId)
+  const offerGlobal = canOfferGlobal({
+    scope,
+    ruleAllowsGlobal: chosenRule?.snoozeAllowGlobal === true,
+    isAdmin: me.isAdmin === true,
+  })
+  const classChoices = classOptions(catalog.data?.taxonomy)
+
   const nameOf = (s: NcSnooze): string =>
     rules.data?.rules.find((r) => r.id === s.ruleId)?.name ??
     cameraChoices.find((c) => c.value === s.deviceId)?.label ??
@@ -79,6 +106,8 @@ export function SnoozeTab({
         ruleId: draftRuleId,
         deviceId: draftDeviceId,
         durationMinutes,
+        global: offerGlobal && global,
+        classes,
       })
       if ((await send('nc.createSnooze', input, NcSnoozeAnswerSchema)) !== null) snoozes.reload()
     } finally {
@@ -155,6 +184,34 @@ export function SnoozeTab({
           />
         ) : null}
       </Block>
+      {offerGlobal ? (
+        <Block title={t('app.snooze.globalTitle')}>
+          <View style={styles.durations}>
+            <Chip
+              label={t('app.snooze.global')}
+              selected={global}
+              // save-discard: a composer choice for one explicit snooze tap, not a stored setting (planning#675)
+              onPress={() => setGlobal(!global)}
+            />
+          </View>
+        </Block>
+      ) : null}
+      {classChoices.length > 0 ? (
+        <Block title={t('app.snooze.classesTitle')}>
+          <View style={styles.durations}>
+            {classChoices.map((c) => (
+              <Chip
+                key={c.value}
+                label={c.label}
+                selected={classes.includes(c.value)}
+                // save-discard: a composer choice for one explicit snooze tap, not a stored setting (planning#675)
+                onPress={() => setClasses(toggleClass(classes, c.value))}
+              />
+            ))}
+          </View>
+          <Muted text={t('app.snooze.classesHint')} />
+        </Block>
+      ) : null}
       <View style={styles.durations}>
         {SNOOZE_DURATIONS.map((d) => (
           <ActionButton

@@ -1,23 +1,48 @@
 /**
- * TargetsTab — the person's own notifiers (their push devices), read from the notifier instances the hub
- * serves for them. Listing only: pairing a new device and editing one stay in the viewer for now.
+ * TargetsTab — the person's own notifiers: create one from a kind, edit, turn on or off, send a test,
+ * delete. Rows come from the notifier instances the hub serves for them and every write re-checks that
+ * the row is theirs (`nc-target-writes`). The on/off switch is instant, as it is in the viewer; the form
+ * behind Edit is a draft with Save and Discard.
  */
-import React from 'react'
+import React, { useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
-import { useKitTheme } from '@dominevo/viewer-kit'
-import { type NcTargetInstance } from './nc-model.js'
-import { type NcData } from './nc-api.js'
-import { Block, BlockSkeleton, CardRow, Muted, Pill, Primary, ReadWarning } from './NcUi.js'
+import { useConfirm, useKitTheme, useNotice } from '@dominevo/viewer-kit'
+import { errorText, type NcTargetInstance } from './nc-model.js'
+import { useNcTargetKinds, useNcTargetWrites, type NcData } from './nc-api.js'
+import type { NcTestOutcome } from './nc-target-writes.js'
+import {
+  ActionButton,
+  Block,
+  BlockSkeleton,
+  CardRow,
+  Muted,
+  Pill,
+  Primary,
+  ReadWarning,
+} from './NcUi.js'
 import { SPACING, TYPOGRAPHY } from './nc-tokens.js'
+import { TargetEditor } from './TargetEditor.js'
 import { useNcT } from './use-nc-t.js'
+
+type Editing = { readonly target: NcTargetInstance | null } | null
 
 export function TargetsTab({
   notifiers,
+  userId,
 }: {
   readonly notifiers: NcData<readonly NcTargetInstance[]>
+  readonly userId: string
 }): React.JSX.Element {
   const t = useNcT()
   const { colors } = useKitTheme()
+  const confirm = useConfirm()
+  const notice = useNotice()
+  const kinds = useNcTargetKinds()
+  const writes = useNcTargetWrites(userId)
+  const [editing, setEditing] = useState<Editing>(null)
+  const [outcome, setOutcome] = useState<{ id: string; result: NcTestOutcome } | null>(null)
+  const [busyId, setBusyId] = useState<string | null>(null)
+
   if (notifiers.error !== null) {
     return (
       <ReadWarning
@@ -28,6 +53,48 @@ export function TargetsTab({
     )
   }
   if (notifiers.data === undefined) return <BlockSkeleton />
+
+  const guarded = async (id: string, run: () => Promise<void>): Promise<void> => {
+    setBusyId(id)
+    try {
+      await run()
+      notifiers.reload()
+    } catch (err) {
+      notice({ title: t('app.write.failedTitle'), message: errorText(err) })
+    } finally {
+      setBusyId(null)
+    }
+  }
+  // save-discard: instant on/off of one own notifier, parity with the viewer screen it replaces (planning#675)
+  const toggle = (n: NcTargetInstance): Promise<void> =>
+    guarded(n.id, () => writes.setEnabled(n.id, n.enabled === false))
+  const test = async (n: NcTargetInstance): Promise<void> => {
+    setOutcome(null)
+    setBusyId(n.id)
+    try {
+      setOutcome({ id: n.id, result: await writes.test(n.id) })
+    } catch (err) {
+      notice({ title: t('app.write.failedTitle'), message: errorText(err) })
+    } finally {
+      setBusyId(null)
+    }
+  }
+  const remove = async (n: NcTargetInstance): Promise<void> => {
+    const agreed = await confirm({
+      title: t('app.targets.deleteTitle'),
+      message: t('app.targets.deleteMessage', { name: n.name }),
+      confirmLabel: t('app.rules.delete'),
+      destructive: true,
+    })
+    if (agreed) await guarded(n.id, () => writes.remove(n.id))
+  }
+  const outcomeText = (result: NcTestOutcome): string =>
+    result.kind === 'ok'
+      ? t('app.targets.testOk')
+      : result.kind === 'untestable'
+        ? t('app.targets.testUnavailable')
+        : (result.error ?? t('app.targets.testFail'))
+
   return (
     <View style={styles.stack}>
       <Block title={t('app.targets.title')}>
@@ -41,6 +108,30 @@ export function TargetsTab({
               <View style={styles.grow}>
                 <Primary text={n.name} />
                 <Text style={[styles.meta, { color: colors.foregroundSubtle }]}>{n.kind}</Text>
+                {outcome?.id === n.id ? <Muted text={outcomeText(outcome.result)} /> : null}
+                <View style={styles.actions}>
+                  <ActionButton
+                    label={n.enabled === false ? t('app.targets.turnOn') : t('app.targets.turnOff')}
+                    disabled={busyId === n.id}
+                    onPress={() => void toggle(n)}
+                  />
+                  <ActionButton
+                    label={t('app.targets.test')}
+                    disabled={busyId === n.id}
+                    onPress={() => void test(n)}
+                  />
+                  <ActionButton
+                    label={t('app.edit')}
+                    disabled={kinds.data === undefined || busyId === n.id}
+                    onPress={() => setEditing({ target: n })}
+                  />
+                  <ActionButton
+                    label={t('app.rules.delete')}
+                    tone="danger"
+                    disabled={busyId === n.id}
+                    onPress={() => void remove(n)}
+                  />
+                </View>
               </View>
               <Pill
                 label={n.enabled === false ? t('app.off') : t('app.on')}
@@ -50,6 +141,25 @@ export function TargetsTab({
           ))
         )}
       </Block>
+      {kinds.error !== null ? <Muted text={kinds.error} /> : null}
+      <ActionButton
+        label={t('app.targets.new')}
+        tone="primary"
+        disabled={kinds.data === undefined || kinds.data.length === 0}
+        onPress={() => setEditing({ target: null })}
+      />
+      {editing !== null && kinds.data !== undefined ? (
+        <TargetEditor
+          kinds={kinds.data}
+          target={editing.target}
+          writes={writes}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null)
+            notifiers.reload()
+          }}
+        />
+      ) : null}
     </View>
   )
 }
@@ -58,4 +168,5 @@ const styles = StyleSheet.create({
   stack: { gap: SPACING.xl },
   grow: { flex: 1, gap: SPACING.sm },
   meta: { fontSize: TYPOGRAPHY.size.sm },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md },
 })

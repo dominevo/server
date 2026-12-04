@@ -9,6 +9,7 @@ import { useKitShellHeader } from '@dominevo/viewer-kit'
 import { ownTargets, roleOf, sectionsFor, type NcSectionId } from './nc-model.js'
 import { useNcCameras, useNcMe, useNcNotifiers } from './nc-api.js'
 import { BlockSkeleton, ReadWarning, TabBar } from './NcUi.js'
+import { HistoryTab } from './HistoryTab.js'
 import { RulesTab } from './RulesTab.js'
 import { SnoozeTab } from './SnoozeTab.js'
 import { TargetsTab } from './TargetsTab.js'
@@ -69,8 +70,9 @@ export function NcPluginApp(): React.JSX.Element {
         onChange={setTab}
       />
       {active === 'rules' ? <RulesTab cameras={cameras} notifiers={notifiers} /> : null}
-      {active === 'snooze' ? <SnoozeTab cameras={cameras} /> : null}
-      {active === 'targets' ? <TargetsTab notifiers={notifiers} /> : null}
+      {active === 'history' ? <HistoryTab /> : null}
+      {active === 'snooze' ? <SnoozeTab cameras={cameras} me={me.data} /> : null}
+      {active === 'targets' ? <TargetsTab notifiers={notifiers} userId={me.data.id} /> : null}
     </ScrollView>
   )
 }

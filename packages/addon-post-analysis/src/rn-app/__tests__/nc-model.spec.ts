@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
+  appendHistory,
   buildCreateInput,
+  canOfferGlobal,
+  HISTORY_PAGE_SIZE,
+  historyHasMore,
+  historyTone,
+  nextHistoryCursor,
+  toggleClass,
+  type NcHistoryEntry,
   buildSnoozeInput,
   buildUpdateInput,
   cameraOptions,
@@ -54,7 +62,7 @@ function snooze(over: Partial<NcSnooze> & { id: string }): NcSnooze {
 
 describe('sections by role', () => {
   it('shows a user the user sections and keeps the order', () => {
-    expect(sectionsFor('user').map((s) => s.id)).toEqual(['rules', 'snooze', 'targets'])
+    expect(sectionsFor('user').map((s) => s.id)).toEqual(['rules', 'history', 'snooze', 'targets'])
   })
   it('lets an admin see at least what a user sees', () => {
     const admin = sectionsFor('admin').map((s) => s.id)
@@ -239,5 +247,68 @@ describe('notifier rows', () => {
     expect(
       ownTargets([row('a', 'u1'), row('b', 'u2'), row('c', undefined)], 'u1').map((r) => r.id),
     ).toEqual(['a'])
+  })
+})
+
+describe('history paging', () => {
+  const row = (id: string, createdAt: number): NcHistoryEntry => ({
+    id,
+    ruleId: 'r',
+    ruleName: 'R',
+    delivery: 'immediate',
+    targetId: 't',
+    deviceId: 1,
+    recordKind: 'object-event',
+    recordId: id,
+    status: 'sent',
+    attempts: 1,
+    createdAt,
+    updatedAt: createdAt,
+    subject: { className: 'person', zones: [], timestamp: createdAt },
+  })
+  it('the cursor is just older than the oldest row held', () => {
+    expect(nextHistoryCursor([row('a', 50), row('b', 20), row('c', 30)])).toBe(19)
+    expect(nextHistoryCursor([])).toBeUndefined()
+  })
+  it('appending a page never repeats a row', () => {
+    const held = [row('a', 50)]
+    expect(appendHistory(held, [row('a', 50), row('b', 40)]).map((e) => e.id)).toEqual(['a', 'b'])
+  })
+  it('only a full page may have more', () => {
+    expect(
+      historyHasMore(Array.from({ length: HISTORY_PAGE_SIZE }, (_v, i) => row(`x${i}`, i))),
+    ).toBe(true)
+    expect(historyHasMore([row('a', 1)])).toBe(false)
+  })
+  it('tones the status', () => {
+    expect([historyTone('sent'), historyTone('dead'), historyTone('pending')]).toEqual([
+      'success',
+      'danger',
+      'warning',
+    ])
+  })
+})
+
+describe('snooze global and classes', () => {
+  it('offers global to an admin, or on a rule that allows it', () => {
+    expect(canOfferGlobal({ scope: 'device', ruleAllowsGlobal: false, isAdmin: true })).toBe(true)
+    expect(canOfferGlobal({ scope: 'rule', ruleAllowsGlobal: true, isAdmin: false })).toBe(true)
+    expect(canOfferGlobal({ scope: 'rule', ruleAllowsGlobal: false, isAdmin: false })).toBe(false)
+    expect(canOfferGlobal({ scope: 'all', ruleAllowsGlobal: true, isAdmin: false })).toBe(false)
+  })
+  it('sends global and classes only when chosen', () => {
+    const base = { scope: 'all' as const, ruleId: null, deviceId: null, durationMinutes: 10 }
+    expect(buildSnoozeInput(base).snooze).toEqual({ scope: 'all', durationMinutes: 10 })
+    expect(buildSnoozeInput({ ...base, global: true, classes: ['cat'] }).snooze).toEqual({
+      scope: 'all',
+      durationMinutes: 10,
+      global: true,
+      classes: ['cat'],
+    })
+    expect(buildSnoozeInput({ ...base, classes: [] }).snooze).not.toHaveProperty('classes')
+  })
+  it('toggles a class', () => {
+    expect(toggleClass(['a'], 'b')).toEqual(['a', 'b'])
+    expect(toggleClass(['a', 'b'], 'a')).toEqual(['b'])
   })
 })

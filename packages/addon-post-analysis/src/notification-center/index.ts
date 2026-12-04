@@ -14,6 +14,7 @@ import type {
   NcAlarmProfilesView,
   NcAlarmSkipReason,
   NcClipRetentionAsk,
+  NcHistoryEntry,
   NcConditions,
   NcOccupancyCondition,
   NcRule,
@@ -252,7 +253,8 @@ import {
   runGrantedRunAction as runRunGrantedRunAction,
 } from './granted-actions.js'
 import type { GrantedActionsHost } from './granted-actions.js'
-import { buildProvider as runBuildProvider } from './rules-provider.js'
+import { buildProvider as runBuildProvider, outboxEntryToHistory } from './rules-provider.js'
+import { listOwnHistory, type OwnHistoryQuery } from './own-history.js'
 import type { RulesProviderHost, NcSnoozeCaller } from './rules-provider.js'
 import {
   buildEntries as runBuildEntries,
@@ -2049,6 +2051,42 @@ export class NotificationCenter implements NcEventConsumer {
   /** D692: the open grouped windows — the tester, the status and the specs read it. */
   groupedOpenWindows(): readonly NcGroupedWindow[] {
     return this.grouped.openWindows()
+  }
+
+  /**
+   * The delivery history of the targets in `ownTargetIds` only (`nc.listHistory`): the same view
+   * `getHistory` serves, narrowed to the person's own targets.
+   */
+  listOwnHistory(
+    ownTargetIds: () => Promise<readonly string[]>,
+    query: OwnHistoryQuery,
+  ): Promise<readonly NcHistoryEntry[]> {
+    return listOwnHistory(
+      {
+        ownTargetIds,
+        readBatch: async (batch) => {
+          const rows = await this.outbox.queryHistory({
+            ...(batch.ruleId !== undefined ? { ruleId: batch.ruleId } : {}),
+            ...(batch.deviceId !== undefined ? { deviceId: batch.deviceId } : {}),
+            ...(batch.status !== undefined ? { status: batch.status } : {}),
+            ...(batch.until !== undefined ? { until: batch.until } : {}),
+            limit: batch.limit,
+          })
+          const mapped: NcHistoryEntry[] = []
+          for (const row of rows) {
+            try {
+              mapped.push(outboxEntryToHistory(this.texts, row))
+            } catch {
+              this.logger.debug('listOwnHistory: skipping malformed outbox row', {
+                meta: { id: row.id },
+              })
+            }
+          }
+          return mapped
+        },
+      },
+      query,
+    )
   }
 
   /**

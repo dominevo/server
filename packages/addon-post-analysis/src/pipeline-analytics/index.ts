@@ -3751,6 +3751,7 @@ export default class PipelineAnalyticsAddon
         create: (input, caller) => center.createSnooze(input, caller),
         cancel: (snoozeId, caller) => center.cancelSnooze(snoozeId, caller),
       },
+      listOwnHistory: (ownTargetIds, query) => center.listOwnHistory(ownTargetIds, query),
       listCallerTargetIds: async (userId) => {
         const { targets } = await listNotificationTargets(api)
         return targets.filter((t) => t.ownerUserId === userId).map((t) => t.id)

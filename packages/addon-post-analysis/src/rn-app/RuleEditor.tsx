@@ -26,6 +26,7 @@ import {
 import { useNcAction, useNcSend } from './nc-api.js'
 import { ActionButton, Block, CardRow, Chip, Muted } from './NcUi.js'
 import { RADIUS, SPACING, TYPOGRAPHY } from './nc-tokens.js'
+import { RuleExtrasSections } from './RuleExtrasSections.js'
 import { SheetFrame } from './SheetFrame.js'
 import { useNcT } from './use-nc-t.js'
 
@@ -173,6 +174,11 @@ export function RuleEditor({
           ))
         )}
       </Block>
+
+      <RuleExtrasSections
+        extras={draft.extras}
+        onChange={(extras) => setDraft({ ...draft, extras })}
+      />
 
       {block === null ? null : <Muted text={t(`app.rules.block.${block}`)} />}
 

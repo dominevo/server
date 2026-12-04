@@ -17,6 +17,8 @@ import {
   type NcMe,
   type NcTargetInstance,
 } from './nc-model.js'
+import { NcTargetKindsAnswerSchema, type NcTargetKind } from './nc-target-form.js'
+import { makeNcTargetWrites, type NcTargetWrites } from './nc-target-writes.js'
 import { runConfirmedWrite, type NcWriteRequest } from './nc-write.js'
 import { useNcT } from './use-nc-t.js'
 
@@ -32,7 +34,18 @@ export async function callNcAction<S extends z.ZodType>(
   input: NcActionInput,
   schema: S,
 ): Promise<z.infer<S>> {
-  const raw = await client.mutate('addons', 'custom', { addonId: NC_ADDON_ID, action, input })
+  return callAddonAction(client, NC_ADDON_ID, action, input, schema)
+}
+
+/** One custom action of any addon (the target kinds belong to the notifiers addon), the answer parsed. */
+export async function callAddonAction<S extends z.ZodType>(
+  client: CapClient,
+  addonId: string,
+  action: string,
+  input: NcActionInput,
+  schema: S,
+): Promise<z.infer<S>> {
+  const raw = await client.mutate('addons', 'custom', { addonId, action, input })
   return schema.parse(raw)
 }
 
@@ -123,6 +136,39 @@ export function useNcNotifiers(): NcData<readonly NcTargetInstance[]> {
         mine: true,
       }),
     ),
+  )
+}
+
+/** The notifier kinds the person can create (descriptors + their config schema), from the notifiers addon. */
+export function useNcTargetKinds(): NcData<readonly NcTargetKind[]> {
+  const client = useCapClient()
+  return useNcRead('target-kinds', async () => {
+    const answer = await callAddonAction(
+      client,
+      NOTIFIERS_ADDON_ID,
+      'nc.listTargetKinds',
+      {},
+      NcTargetKindsAnswerSchema,
+    )
+    return answer.kinds
+  })
+}
+
+/** The own-target writes, bound to the signed-in person's id; each re-checks ownership first. */
+export function useNcTargetWrites(userId: string): NcTargetWrites {
+  const client = useCapClient()
+  return useMemo(
+    () =>
+      makeNcTargetWrites(
+        {
+          call: (method, input) =>
+            method === 'getInstance'
+              ? client.query('integrationInstances', method, input)
+              : client.mutate('integrationInstances', method, input),
+        },
+        userId,
+      ),
+    [client, userId],
   )
 }
 

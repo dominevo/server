@@ -6,6 +6,18 @@
  */
 import { z } from 'zod'
 import {
+  areExtrasDirty,
+  EMPTY_EXTRAS,
+  extrasBlock,
+  extrasForCreate,
+  extrasFromRule,
+  extrasPatch,
+  type ExtrasPatch,
+  type NcRuleClearKey,
+  type RuleExtras,
+} from './nc-rule-extras.js'
+import {
+  NcHistoryEntrySchema,
   NcRuleSchema,
   NcSnoozeInputSchema,
   NcSnoozeSchema,
@@ -30,7 +42,7 @@ export function roleOf(me: NcMe): NcRole {
 
 // ── Sections: the slots the admin part of planning#927 step 2 fills ─────────
 
-export type NcSectionId = 'rules' | 'snooze' | 'targets'
+export type NcSectionId = 'rules' | 'history' | 'snooze' | 'targets'
 
 export interface NcSection {
   readonly id: NcSectionId
@@ -42,6 +54,7 @@ export interface NcSection {
 
 export const NC_SECTIONS: readonly NcSection[] = [
   { id: 'rules', labelKey: 'app.sections.rules', minRole: 'user' },
+  { id: 'history', labelKey: 'app.sections.history', minRole: 'user' },
   { id: 'snooze', labelKey: 'app.sections.snooze', minRole: 'user' },
   { id: 'targets', labelKey: 'app.sections.targets', minRole: 'user' },
 ]
@@ -107,6 +120,8 @@ export interface RuleDraft {
   readonly classes: readonly string[]
   /** The person's own notifier ids the rule delivers to. */
   readonly targetIds: readonly string[]
+  /** The notification and advanced sections (`nc-rule-extras`). */
+  readonly extras: RuleExtras
 }
 
 export const EMPTY_DRAFT: RuleDraft = {
@@ -115,6 +130,7 @@ export const EMPTY_DRAFT: RuleDraft = {
   devices: [],
   classes: [],
   targetIds: [],
+  extras: EMPTY_EXTRAS,
 }
 
 export function draftFromRule(rule: NcViewerRule, ownIds: readonly string[]): RuleDraft {
@@ -124,6 +140,7 @@ export function draftFromRule(rule: NcViewerRule, ownIds: readonly string[]): Ru
     devices: rule.conditions.devices ?? [],
     classes: rule.conditions.classes ?? [],
     targetIds: ownTargetsOf(rule, ownIds),
+    extras: extrasFromRule(rule),
   }
 }
 
@@ -137,16 +154,17 @@ export function isDraftDirty(draft: RuleDraft, saved: RuleDraft): boolean {
     draft.enabled !== saved.enabled ||
     !sameSet(draft.devices, saved.devices) ||
     !sameSet(draft.classes, saved.classes) ||
-    !sameSet(draft.targetIds, saved.targetIds)
+    !sameSet(draft.targetIds, saved.targetIds) ||
+    areExtrasDirty(draft.extras, saved.extras)
   )
 }
 
 /** Why a draft cannot be saved; `null` when it can. A rule nobody receives is refused up front. */
-export type DraftBlock = 'name' | 'targets'
+export type DraftBlock = 'name' | 'targets' | 'window-days'
 export function draftBlock(draft: RuleDraft, keepsForeignTargets: boolean): DraftBlock | null {
   if (draft.name.trim() === '') return 'name'
   if (draft.targetIds.length === 0 && !keepsForeignTargets) return 'targets'
-  return null
+  return extrasBlock(draft.extras)
 }
 
 export function toggled<T>(list: readonly T[], value: T): readonly T[] {
@@ -174,7 +192,7 @@ export function buildCreateInput(draft: RuleDraft): {
     readonly delivery: 'immediate'
     readonly conditions: NcViewerRule['conditions']
     readonly targets: readonly { readonly targetId: string }[]
-  }
+  } & ReturnType<typeof extrasForCreate>
 } {
   return {
     rule: {
@@ -183,6 +201,7 @@ export function buildCreateInput(draft: RuleDraft): {
       delivery: 'immediate',
       conditions: draftConditions(draft, undefined),
       targets: draft.targetIds.map((targetId) => ({ targetId })),
+      ...extrasForCreate(draft.extras),
     },
   }
 }
@@ -203,13 +222,15 @@ export function buildUpdateInput(
     readonly enabled: boolean
     readonly conditions: NcViewerRule['conditions']
     readonly targets: readonly NcViewerRule['targets'][number][]
-  }
+  } & ExtrasPatch['patch']
+  readonly clear?: readonly NcRuleClearKey[]
 } {
   const foreign = rule.targets.filter((t) => !ownIds.includes(t.targetId))
   const kept = rule.targets.filter((t) => draft.targetIds.includes(t.targetId))
   const added = draft.targetIds
     .filter((id) => !rule.targets.some((t) => t.targetId === id))
     .map((targetId) => ({ targetId }))
+  const extras = extrasPatch(rule, draft.extras)
   return {
     ruleId: rule.id,
     patch: {
@@ -217,7 +238,9 @@ export function buildUpdateInput(
       enabled: draft.enabled,
       conditions: draftConditions(draft, rule.conditions),
       targets: [...foreign, ...kept.filter((t) => ownIds.includes(t.targetId)), ...added],
+      ...extras.patch,
     },
+    ...(extras.clear.length > 0 ? { clear: extras.clear } : {}),
   }
 }
 
@@ -314,6 +337,25 @@ export interface SnoozeDraft {
   readonly ruleId: string | null
   readonly deviceId: number | null
   readonly durationMinutes: number
+  /** Silence it for everyone (the hub checks the rule's `snoozeAllowGlobal`, or admin). */
+  readonly global?: boolean
+  /** Narrow the window to these classes; empty = every class. */
+  readonly classes?: readonly string[]
+}
+
+/** The global window is offered to an admin, or on a rule that allows it; never on a camera or on everything. */
+export function canOfferGlobal(input: {
+  readonly scope: NcSnoozeScope
+  readonly ruleAllowsGlobal: boolean
+  readonly isAdmin: boolean
+}): boolean {
+  if (input.isAdmin) return true
+  return input.scope === 'rule' && input.ruleAllowsGlobal
+}
+
+/** Add the class when absent, drop it when held. */
+export function toggleClass(held: readonly string[], value: string): readonly string[] {
+  return held.includes(value) ? held.filter((c) => c !== value) : [...held, value]
 }
 
 /** A scoped window with nothing to scope to matches NOTHING; the hub refuses it, so the button does first. */
@@ -335,6 +377,10 @@ export function buildSnoozeInput(draft: SnoozeDraft): { readonly snooze: NcSnooz
       ...(draft.scope === 'rule' && draft.ruleId !== null ? { ruleId: draft.ruleId } : {}),
       ...(draft.scope === 'device' && draft.deviceId !== null ? { deviceId: draft.deviceId } : {}),
       durationMinutes: draft.durationMinutes,
+      ...(draft.global === true ? { global: true } : {}),
+      ...(draft.classes !== undefined && draft.classes.length > 0
+        ? { classes: [...draft.classes] }
+        : {}),
     },
   }
 }
@@ -368,4 +414,42 @@ export function ownTargets(
 
 export function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
+}
+
+// ── History: the person's own deliveries ───────────────────────────────────
+
+export type NcHistoryEntry = z.infer<typeof NcHistoryEntrySchema>
+/** `nc.listHistory`: only deliveries addressed to a notifier the caller owns, newest first. */
+export const NcHistoryAnswerSchema = z.object({ entries: z.array(NcHistoryEntrySchema) })
+
+/** How many rows one page asks for. */
+export const HISTORY_PAGE_SIZE = 30
+
+export type NcHistoryTone = 'success' | 'warning' | 'danger'
+
+export function historyTone(status: NcHistoryEntry['status']): NcHistoryTone {
+  if (status === 'sent') return 'success'
+  if (status === 'dead') return 'danger'
+  return 'warning'
+}
+
+/** The paging cursor of the next page: just older than the oldest row held, `undefined` with no rows. */
+export function nextHistoryCursor(entries: readonly NcHistoryEntry[]): number | undefined {
+  let oldest: number | undefined
+  for (const e of entries) if (oldest === undefined || e.createdAt < oldest) oldest = e.createdAt
+  return oldest === undefined ? undefined : oldest - 1
+}
+
+/** Append a page to what is held, without repeating a row the cursor overlap returned twice. */
+export function appendHistory(
+  held: readonly NcHistoryEntry[],
+  page: readonly NcHistoryEntry[],
+): readonly NcHistoryEntry[] {
+  const seen = new Set(held.map((e) => e.id))
+  return [...held, ...page.filter((e) => !seen.has(e.id))]
+}
+
+/** A full page means there may be more; a short one is the end. */
+export function historyHasMore(page: readonly NcHistoryEntry[]): boolean {
+  return page.length >= HISTORY_PAGE_SIZE
 }
