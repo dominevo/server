@@ -16,9 +16,12 @@ import { useCcuTrpc } from './ccu-api.js'
 import { CCU_TABS, selectCcu, showsCcuPicker, type CcuTabId } from './ccu-model.js'
 import { BlockSkeleton, Muted, Primary, ReadWarning, TabBar } from './CcuUi.js'
 import { DevicesTab } from './DevicesTab.js'
+import { HeatingTab } from './HeatingTab.js'
+import { LinksTab } from './LinksTab.js'
 import { OverviewTab } from './OverviewTab.js'
 import { PairingTab } from './PairingTab.js'
 import { ProgramsTab } from './ProgramsTab.js'
+import { RoomsTab } from './RoomsTab.js'
 import { SCREEN_GUTTER, SPACING } from './ccu-tokens.js'
 import { useCcuT } from './use-ccu-t.js'
 
@@ -102,6 +105,12 @@ export function CcuPluginApp(): React.JSX.Element {
         reload={programs.reload}
       />
     )
+  } else if (tab === 'links') {
+    body = <LinksTab trpc={trpc} integrationId={integrationId} />
+  } else if (tab === 'heating') {
+    body = <HeatingTab trpc={trpc} integrationId={integrationId} />
+  } else if (tab === 'rooms') {
+    body = <RoomsTab trpc={trpc} integrationId={integrationId} />
   } else {
     body = <PairingTab trpc={trpc} integrationId={integrationId} />
   }

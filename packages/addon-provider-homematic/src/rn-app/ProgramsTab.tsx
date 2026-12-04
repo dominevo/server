@@ -9,6 +9,7 @@ import { OkResultSchema, type CcuProgram, type CcuProgramsResult } from '../ccu/
 import { relativeRun } from '../ui/relative-run.js'
 import { sortPrograms, whenText } from './ccu-model.js'
 import { useCcuWrite } from './ccu-api.js'
+import { ProgramSheet, type ProgramDraft } from './ProgramSheet.js'
 import {
   ActionButton,
   Block,
@@ -43,6 +44,7 @@ export function ProgramsTab({
   const language = useKitLanguage().resolved
   const write = useCcuWrite(trpc)
   const [search, setSearch] = useState('')
+  const [form, setForm] = useState<{ readonly program: CcuProgram | null } | null>(null)
   const now = Date.now()
   const rows = useMemo(() => {
     const words = search
@@ -72,6 +74,25 @@ export function ProgramsTab({
     if (done !== null) reload()
   }
 
+  const save = async (program: CcuProgram | null, draft: ProgramDraft): Promise<void> => {
+    const name =
+      program?.name ??
+      data?.keys.find((key) => key.deviceAddress === draft.deviceAddress)?.deviceName ??
+      draft.deviceAddress
+    const done = await write({
+      action: 'ensureCcuKeyEventProgram',
+      input: { integrationId, ...draft },
+      schema: OkResultSchema,
+      title: t(program === null ? 'programs.createTitle' : 'programs.updateTitle'),
+      message: t(program === null ? 'programs.createMessage' : 'programs.updateMessage', { name }),
+      confirmLabel: t(program === null ? 'programs.createConfirm' : 'programs.updateConfirm'),
+    })
+    if (done !== null) {
+      setForm(null)
+      reload()
+    }
+  }
+
   if (error !== null) {
     return <ReadWarning title={t('programs.loadFailed')} message={error} onRetry={reload} />
   }
@@ -84,7 +105,18 @@ export function ProgramsTab({
         onChangeText={setSearch}
         placeholder={t('programs.searchPlaceholder')}
       />
-      <Block title={t('programs.title')}>
+      <Block
+        title={t('programs.title')}
+        action={
+          data.keys.length === 0 ? undefined : (
+            <ActionButton
+              label={t('programs.newProgram')}
+              icon="plus"
+              onPress={() => setForm({ program: null })}
+            />
+          )
+        }
+      >
         {rows.length === 0 ? (
           <CardRow first>
             <Muted text={data.programs.length === 0 ? t('programs.none') : t('programs.noMatch')} />
@@ -138,17 +170,34 @@ export function ProgramsTab({
                       )
                     }
                   />
-                  <ActionButton
-                    label={t('programs.delete')}
-                    tone="danger"
-                    onPress={() => void act(program, 'deleteCcuProgram', 'delete', {})}
-                  />
+                  {program.createdByDominevo ? (
+                    <ActionButton
+                      label={t('programs.edit')}
+                      tone="neutral"
+                      onPress={() => setForm({ program })}
+                    />
+                  ) : null}
+                  {program.internal ? null : (
+                    <ActionButton
+                      label={t('programs.delete')}
+                      tone="danger"
+                      onPress={() => void act(program, 'deleteCcuProgram', 'delete', {})}
+                    />
+                  )}
                 </View>
               </CardRow>
             )
           })
         )}
       </Block>
+      {form === null ? null : (
+        <ProgramSheet
+          program={form.program}
+          keys={data.keys}
+          onClose={() => setForm(null)}
+          onSave={(draft) => save(form.program, draft)}
+        />
+      )}
     </View>
   )
 }

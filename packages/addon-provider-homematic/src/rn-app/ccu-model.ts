@@ -2,10 +2,23 @@
  * ccu-model — the app's pure decisions: which CCU is shown, the tabs, the device search and health
  * filter, the pairing window length. No React, no host module: specced on its own.
  */
-import type { CcuDeviceRow, CcuListItem, CcuProgram } from '../ccu/ccu-schemas.js'
+import type {
+  CcuDeviceRow,
+  CcuLink,
+  CcuListItem,
+  CcuProgram,
+  ProgramKey,
+} from '../ccu/ccu-schemas.js'
 import { deviceIssue, type DeviceIssue } from '../ui/ccu-health.js'
 
-export type CcuTabId = 'overview' | 'devices' | 'programs' | 'pairing'
+export type CcuTabId =
+  | 'overview'
+  | 'devices'
+  | 'programs'
+  | 'links'
+  | 'heating'
+  | 'rooms'
+  | 'pairing'
 
 export interface CcuTab {
   readonly id: CcuTabId
@@ -17,6 +30,9 @@ export const CCU_TABS: readonly CcuTab[] = [
   { id: 'overview', labelKey: 'page.tabOverview' },
   { id: 'devices', labelKey: 'page.tabDevices' },
   { id: 'programs', labelKey: 'page.tabPrograms' },
+  { id: 'links', labelKey: 'page.tabLinks' },
+  { id: 'heating', labelKey: 'page.tabHeating' },
+  { id: 'rooms', labelKey: 'rooms.title' },
   { id: 'pairing', labelKey: 'page.tabPairing' },
 ]
 
@@ -116,4 +132,65 @@ export function errorText(err: unknown): string {
 export function whenText(epochMs: number | null, language: string): string {
   if (epochMs === null) return '—'
   return new Date(epochMs).toLocaleString(language)
+}
+
+/** The list with `item` added when absent, removed when present; the list itself is never changed. */
+export function toggleIn(list: readonly string[], item: string): readonly string[] {
+  return list.includes(item) ? list.filter((entry) => entry !== item) : [...list, item]
+}
+
+/** Whether a link matches every search word in its ends, names or profile. */
+export function linkMatches(link: CcuLink, search: string): boolean {
+  const words = search
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((w) => w !== '')
+  if (words.length === 0) return true
+  const profile =
+    link.profile === null
+      ? []
+      : link.profile.kind === 'switch'
+        ? [link.profile.kind, link.profile.short, link.profile.long]
+        : [link.profile.kind]
+  const text = [
+    link.sender.address,
+    link.sender.name ?? '',
+    link.sender.deviceName ?? '',
+    link.sender.deviceType ?? '',
+    link.receiver.address,
+    link.receiver.name ?? '',
+    link.receiver.deviceName ?? '',
+    link.receiver.deviceType ?? '',
+    link.name,
+    link.description,
+    ...profile,
+  ]
+    .join('\n')
+    .toLowerCase()
+  return words.every((word) => text.includes(word))
+}
+
+export interface DeviceChoice {
+  readonly address: string
+  readonly label: string
+  readonly keys: readonly ProgramKey[]
+}
+
+/** The device a channel address belongs to (`ADDR:3` is `ADDR`). */
+export function deviceAddressOf(channelAddress: string): string {
+  const idx = channelAddress.lastIndexOf(':')
+  return idx === -1 ? channelAddress : channelAddress.slice(0, idx)
+}
+
+/** The HmIP keys grouped by device, in the order the CCU listed them. */
+export function deviceChoices(keys: readonly ProgramKey[]): readonly DeviceChoice[] {
+  const grouped = new Map<string, ProgramKey[]>()
+  for (const key of keys) {
+    grouped.set(key.deviceAddress, [...(grouped.get(key.deviceAddress) ?? []), key])
+  }
+  return [...grouped.entries()].map(([address, deviceKeys]) => ({
+    address,
+    label: deviceKeys[0]?.deviceName ?? address,
+    keys: deviceKeys,
+  }))
 }

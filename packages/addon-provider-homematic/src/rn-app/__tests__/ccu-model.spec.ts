@@ -1,12 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import { CcuDeviceRowSchema, type CcuDeviceRow, type CcuProgram } from '../../ccu/ccu-schemas.js'
 import {
+  CcuDeviceRowSchema,
+  CcuLinkSchema,
+  ProgramKeySchema,
+  type CcuDeviceRow,
+  type CcuLink,
+  type CcuProgram,
+} from '../../ccu/ccu-schemas.js'
+import {
+  CCU_TABS,
+  deviceAddressOf,
+  deviceChoices,
   filterDevices,
   issueCounts,
+  linkMatches,
   parsePairingSeconds,
   selectCcu,
   showsCcuPicker,
   sortPrograms,
+  toggleIn,
 } from '../ccu-model.js'
 
 function device(over: Partial<CcuDeviceRow> & { readonly address: string }): CcuDeviceRow {
@@ -96,5 +108,74 @@ describe('programs', () => {
       { ...base, id: '3', name: 'Alpha', createdByDominevo: false },
     ]
     expect(sortPrograms(programs).map((p) => p.id)).toEqual(['3', '1', '2'])
+  })
+})
+
+describe('toggleIn', () => {
+  it('adds a missing item and removes a present one without touching the input', () => {
+    const list = ['a', 'b']
+    expect(toggleIn(list, 'c')).toEqual(['a', 'b', 'c'])
+    expect(toggleIn(list, 'a')).toEqual(['b'])
+    expect(list).toEqual(['a', 'b'])
+  })
+})
+
+describe('linkMatches', () => {
+  const link: CcuLink = CcuLinkSchema.parse({
+    sender: { address: 'ABC:1', name: 'Wall key', deviceName: 'Hall key', deviceType: 'HmIP-WRC2' },
+    receiver: { address: 'DEF:3', name: null, deviceName: 'Lamp', deviceType: null },
+    name: 'Hall light',
+    description: '',
+    profile: null,
+  })
+
+  it('matches every word across the ends and the name', () => {
+    expect(linkMatches(link, '')).toBe(true)
+    expect(linkMatches(link, 'hall lamp')).toBe(true)
+    expect(linkMatches(link, 'abc:1')).toBe(true)
+  })
+  it('rejects a word found nowhere', () => {
+    expect(linkMatches(link, 'hall garage')).toBe(false)
+  })
+})
+
+describe('key program devices', () => {
+  const key = (address: string, deviceAddress: string, deviceName: string | null) =>
+    ProgramKeySchema.parse({
+      address,
+      name: null,
+      deviceAddress,
+      deviceName,
+      deviceType: 'HmIP-WRC2',
+    })
+
+  it('derives the device address of a channel', () => {
+    expect(deviceAddressOf('ABC:2')).toBe('ABC')
+    expect(deviceAddressOf('ABC')).toBe('ABC')
+  })
+  it('groups the keys by device in listed order, named by the device', () => {
+    const choices = deviceChoices([
+      key('A:1', 'A', 'Hall'),
+      key('B:1', 'B', null),
+      key('A:2', 'A', 'Hall'),
+    ])
+    expect(choices.map((choice) => [choice.address, choice.label, choice.keys.length])).toEqual([
+      ['A', 'Hall', 2],
+      ['B', 'B', 1],
+    ])
+  })
+})
+
+describe('the tab list', () => {
+  it('offers every section of the admin page', () => {
+    expect(CCU_TABS.map((tab) => tab.id)).toEqual([
+      expect.any(String),
+      expect.any(String),
+      expect.any(String),
+      'links',
+      'heating',
+      'rooms',
+      'pairing',
+    ])
   })
 })

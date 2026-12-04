@@ -16,6 +16,8 @@ import {
   type CcuLink,
   type CcuProgramsResult,
   type ChannelValues,
+  type ConfigValue,
+  type ValueParam,
   type KeyChannelLink,
 } from '../ccu/ccu-schemas.js'
 import type { CcuTrpc } from '../ui/ccu-client.js'
@@ -23,6 +25,8 @@ import { centralKey } from '../ui/central-key.js'
 import { deviceIssue } from '../ui/ccu-health.js'
 import { belongsToDevice, ccuInterfaceOf } from '../ui/device-route.js'
 import { percentOrDash, textOrDash } from '../ui/format.js'
+import { asEditable } from '../ui/param-edit.js'
+import { valueText } from '../ui/value-format.js'
 import { EVENTS_LABEL, keyEventStatuses, type KeyEventStatus } from '../ui/key-event-programs.js'
 import { useCcuData } from '../ui/use-ccu-data.js'
 import { useCcuWrite } from './ccu-api.js'
@@ -39,7 +43,9 @@ import {
   ReadWarning,
   type Tone,
 } from './CcuUi.js'
+import { ConfigSheet } from './ConfigSheet.js'
 import { DeleteSheet } from './DeleteSheet.js'
+import { SetValueSheet } from './SetValueSheet.js'
 import { RenameSheet } from './RenameSheet.js'
 import { SheetFrame } from './SheetFrame.js'
 import { useCcuT } from './use-ccu-t.js'
@@ -72,7 +78,7 @@ function endpointLabel(endpoint: CcuLink['sender']): string {
   return name === null ? endpoint.address : `${name} (${endpoint.address})`
 }
 
-type Mode = 'detail' | 'rename' | 'delete'
+type Mode = 'detail' | 'rename' | 'delete' | 'config'
 
 export function DeviceSheet(props: DeviceSheetProps): React.JSX.Element {
   const { trpc, integrationId, device, programs, onClose, onChanged } = props
@@ -80,6 +86,10 @@ export function DeviceSheet(props: DeviceSheetProps): React.JSX.Element {
   const language = useKitLanguage().resolved
   const write = useCcuWrite(trpc)
   const [mode, setMode] = useState<Mode>('detail')
+  const [setting, setSetting] = useState<{
+    readonly channel: ChannelValues
+    readonly param: ValueParam
+  } | null>(null)
   const device$ = useMemo(
     () => ({ integrationId, address: device.address }),
     [integrationId, device.address],
@@ -106,6 +116,16 @@ export function DeviceSheet(props: DeviceSheetProps): React.JSX.Element {
         device={device}
         onClose={() => setMode('detail')}
         onChanged={onChanged}
+      />
+    )
+  }
+  if (mode === 'config') {
+    return (
+      <ConfigSheet
+        trpc={trpc}
+        integrationId={integrationId}
+        device={device}
+        onClose={() => setMode('detail')}
       />
     )
   }
@@ -155,26 +175,42 @@ export function DeviceSheet(props: DeviceSheetProps): React.JSX.Element {
     }
   }
 
-  const press = async (channelAddress: string, parameter: string): Promise<void> => {
-    const channel = stateChannels.find((candidate) => candidate.address === channelAddress)
+  const send = async (
+    channel: ChannelValues,
+    param: ValueParam,
+    value: ConfigValue,
+  ): Promise<boolean> => {
+    const isPress = param.type === 'ACTION'
     const done = await write({
       action: 'setCcuValue',
       input: {
         integrationId,
-        channel: channelAddress,
-        parameter,
-        value: true,
+        channel: channel.address,
+        parameter: param.parameter,
+        value,
         ...(device.deviceId === null ? {} : { deviceId: device.deviceId }),
       },
       schema: OkResultSchema,
       title: t('panel.writeTitle'),
-      message: t('panel.pressMessage', {
-        parameter,
-        channel: channel === undefined ? channelAddress : channelLabel(channel),
-      }),
+      message: isPress
+        ? t('panel.pressMessage', { parameter: param.parameter, channel: channelLabel(channel) })
+        : t('panel.writeMessage', {
+            parameter: param.parameter,
+            channel: channelLabel(channel),
+            value: String(asEditable({ ...param, value }).value),
+          }),
       confirmLabel: t('panel.writeConfirm'),
     })
-    if (done !== null) onChanged()
+    if (done === null) return false
+    onChanged()
+    state.reload()
+    return true
+  }
+
+  const press = async (channelAddress: string, parameter: string): Promise<void> => {
+    const channel = stateChannels.find((candidate) => candidate.address === channelAddress)
+    const param = channel?.values.find((candidate) => candidate.parameter === parameter)
+    if (channel !== undefined && param !== undefined) await send(channel, param, true)
   }
 
   const createProgram = async (): Promise<void> => {
@@ -212,9 +248,9 @@ export function DeviceSheet(props: DeviceSheetProps): React.JSX.Element {
     belongsToDevice(message.address, device.address),
   )
   const unreported = faults.data?.unreported.includes(device.address) === true
-  const readValues = stateChannels.flatMap((channel) =>
+  const liveValues = stateChannels.flatMap((channel) =>
     channel.values
-      .filter((param) => param.readable)
+      .filter((param) => param.readable || param.writable)
       .map((param) => ({ channel, param, key: `${channel.address}/${param.parameter}` })),
   )
 
@@ -277,21 +313,42 @@ export function DeviceSheet(props: DeviceSheetProps): React.JSX.Element {
           <CardRow>
             <BlockSkeleton />
           </CardRow>
-        ) : readValues.length === 0 ? (
+        ) : liveValues.length === 0 ? (
           <CardRow>
             <Muted text={t('detail.noValues')} />
           </CardRow>
         ) : (
-          readValues.map(({ channel, param, key }) => (
+          liveValues.map(({ channel, param, key }) => (
             <CardRow key={key}>
               <Fact
                 label={`${channelLabel(channel)} · ${param.parameter}`}
                 value={
-                  param.value === null
-                    ? '—'
-                    : `${String(param.value)}${param.unit === null ? '' : ` ${param.unit}`}`
+                  param.readable && typeof param.value === 'boolean'
+                    ? param.value
+                      ? t('panel.yes')
+                      : t('panel.no')
+                    : (valueText(param) ?? '—')
                 }
               />
+              {param.writable ? (
+                <ActionButton
+                  tone="neutral"
+                  label={
+                    param.type === 'ACTION'
+                      ? t('panel.press')
+                      : param.type === 'BOOL'
+                        ? param.value === true
+                          ? t('panel.turnOff')
+                          : t('panel.turnOn')
+                        : t('panel.setAction')
+                  }
+                  onPress={() => {
+                    if (param.type === 'ACTION') void send(channel, param, true)
+                    else if (param.type === 'BOOL') void send(channel, param, param.value !== true)
+                    else setSetting({ channel, param })
+                  }}
+                />
+              ) : null}
             </CardRow>
           ))
         )}
@@ -494,7 +551,16 @@ export function DeviceSheet(props: DeviceSheetProps): React.JSX.Element {
         tone="danger"
         onPress={() => setMode('delete')}
       />
-      <Muted text={t('app.missing')} />
+      {setting === null ? null : (
+        <SetValueSheet
+          param={setting.param}
+          channelLabel={channelLabel(setting.channel)}
+          onClose={() => setSetting(null)}
+          onSet={async (value) => {
+            if (await send(setting.channel, setting.param, value)) setSetting(null)
+          }}
+        />
+      )}
     </SheetFrame>
   )
 }

@@ -1,17 +1,9 @@
 import { Checkbox, FormField, Input, Select } from '@dominevo/ui-library'
-import type { ConfigParam, ConfigValue } from '../ccu/ccu-schemas.js'
+import type { ConfigParam } from '../ccu/ccu-schemas.js'
 import { useT } from '../i18n/index.js'
+import { parseEdit } from './param-edit.js'
 
-/** The value an edit field holds, turned back into what the CCU takes; `undefined` = not a valid value yet. */
-export function parseEdit(param: ConfigParam, raw: string | boolean): ConfigValue | undefined {
-  if (typeof raw === 'boolean') return raw
-  if (param.type === 'INTEGER' || param.type === 'FLOAT') {
-    if (raw.trim() === '') return undefined
-    const parsed = Number(raw)
-    return Number.isFinite(parsed) ? parsed : undefined
-  }
-  return raw
-}
+export { parseEdit }
 
 export function ParamField(props: {
   readonly param: ConfigParam
