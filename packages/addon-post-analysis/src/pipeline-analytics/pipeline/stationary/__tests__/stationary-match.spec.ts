@@ -945,6 +945,30 @@ describe('oversize parked entries hold strong reads only (102, 0.36 of 4K)', () 
     expect(res.strikeChanges.map((c) => c.reason)).toEqual(['armed'])
   })
 
+  it('a strong read of the parked car CANCELS a strike a passing car armed, and the entry stays', () => {
+    const passing = { bbox: { x: 2000, y: 200, w: 1669, h: 1796 }, className: 'vehicle' }
+    const own = { bbox: { x: 1010, y: 210, w: 1660, h: 1780 }, className: 'vehicle' }
+    // Frame 1: only the passing car — a departing read arms.
+    const armed = partitionDetectionsAgainstRegistry({
+      entries: [EXPLODED],
+      detections: [passing],
+      config: DEFAULT_MATCH_CONFIG,
+      now: NOW,
+    })
+    expect(armed.strikeChanges.map((c) => c.reason)).toEqual(['armed'])
+    // Frame 2: the parked car is read strongly, the passing car still there.
+    const res = partitionDetectionsAgainstRegistry({
+      entries: [EXPLODED],
+      detections: [own, passing],
+      config: DEFAULT_MATCH_CONFIG,
+      now: NOW + 1_000,
+      strikes: strikeMap('exploded', 1_000),
+    })
+    expect(res.strikeChanges.map((c) => c.reason)).toEqual(['cancelled-strong'])
+    expect(res.woken).toEqual([])
+    expect(res.confirmed.map((c) => c.entryId)).toEqual(['exploded'])
+  })
+
   it('a SCENE-sized entry keeps the miss rule even for a departing centre', () => {
     const huge = entry({ id: 'suv', bbox: { x: 0, y: 0, w: 3164, h: 2059 } })
     const edge = { bbox: { x: 3000, y: 800, w: 800, h: 700 }, className: 'vehicle' }

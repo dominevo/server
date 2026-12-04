@@ -84,6 +84,17 @@ describe('an oversize parked vehicle (planning#923)', () => {
     expect(reg.count(DEV)).toBe(0)
   })
 
+  it('a passing car arms a strike, a strong read of the parked car cancels it, the entry stays', () => {
+    for (let t = 0; t < 8_000; t += 1_000) frame(reg, T0 + t, [PARKED])
+    const passing = { x: 900, y: 100, w: 1100, h: 840 }
+    frame(reg, T0 + 10_000, [passing])
+    expect(reg.strikesFor(DEV).map((s) => s.entryId)).toEqual(['093b9dbb'])
+    frame(reg, T0 + 11_000, [PARKED, passing])
+    expect(reg.strikesFor(DEV)).toEqual([])
+    for (let t = 12_000; t < 40_000; t += 1_000) frame(reg, T0 + t, [PARKED])
+    expect(reg.count(DEV)).toBe(1)
+  })
+
   it('B: is not retired as departed because a vehicle was seen elsewhere', async () => {
     // The detector works elsewhere (a small vehicle far from the parked box)
     // and never reads the parked car for longer than the TTL.
