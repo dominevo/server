@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildRnPlugin, RN_PLUGIN_HOST_MODULES } from '../build-rn-plugin.js'
 
 const ENTRY = join(__dirname, 'fixtures', 'rn-plugin', 'entry.tsx')
+const LAZY_ENTRY = join(__dirname, 'fixtures', 'rn-plugin', 'lazy-entry.ts')
 
 describe('buildRnPlugin', () => {
   let outDir = ''
@@ -58,6 +59,32 @@ describe('buildRnPlugin', () => {
       true,
     )
   })
+  it('turns a dynamic import() into a require: the phone runtime cannot evaluate import() in a bundle', async () => {
+    const lazyOut = mkdtempSync(join(tmpdir(), 'rn-plugin-lazy-'))
+    try {
+      await buildRnPlugin({ entry: LAZY_ENTRY, outDir: lazyOut })
+      const src = readFileSync(join(lazyOut, 'index.native.js'), 'utf8')
+      expect(src).not.toMatch(/\bimport\(/)
+      expect(src).not.toMatch(/process\.env/)
+      const asked: string[] = []
+      const orientation = { unlockAsync: () => undefined }
+      const mod: { exports: { loadOrientation?: () => Promise<unknown> } } = { exports: {} }
+      new Function('require', 'module', 'exports', src)(
+        (id: string): unknown => {
+          asked.push(id)
+          return orientation
+        },
+        mod,
+        mod.exports,
+      )
+      const loaded = await mod.exports.loadOrientation?.()
+      expect(asked).toContain('expo-screen-orientation')
+      expect(loaded).toMatchObject({ unlockAsync: orientation.unlockAsync })
+    } finally {
+      rmSync(lazyOut, { recursive: true, force: true })
+    }
+  })
+
   it('has no let/const declaration: the phone runtime does not implement block scoping', async () => {
     await buildRnPlugin({ entry: ENTRY, outDir })
     const src = readFileSync(join(outDir, 'index.native.js'), 'utf8')

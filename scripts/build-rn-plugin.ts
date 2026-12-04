@@ -90,6 +90,11 @@ export async function buildRnPlugin(input: BuildRnPluginInput): Promise<readonly
       format: 'cjs',
       platform: 'neutral',
       target: 'es2020',
+      // The bundle is evaluated with `new Function` on the phone, where `import()` does not parse: the
+      // whole plugin would fail to load. A lazy host module becomes `Promise.resolve().then(() => require(id))`.
+      supported: { 'dynamic-import': false },
+      // A bundled dependency reads `process.env.NODE_ENV`; a browser has no `process`, so it is inlined.
+      define: { 'process.env.NODE_ENV': '"production"' },
       mainFields: ['module', 'main'],
       jsx: 'transform',
       jsxFactory: 'React.createElement',
