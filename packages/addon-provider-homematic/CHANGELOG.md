@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-04
+
 ### Changed
 
 - The Homematic CCU is now a native app in the viewer: overview with faults and interfaces, devices (health, live values, button events, rename, delete), programs and pairing, with the CCU selector shown only when there is more than one CCU.
