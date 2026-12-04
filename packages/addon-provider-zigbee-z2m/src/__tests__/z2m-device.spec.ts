@@ -43,6 +43,7 @@ interface Harness {
   readonly slice: (cap: string) => unknown
   readonly setRole: ReturnType<typeof vi.fn>
   readonly warn: ReturnType<typeof vi.fn>
+  readonly debug: ReturnType<typeof vi.fn>
 }
 
 /**
@@ -62,6 +63,7 @@ async function setup(
   const providers: Harness['providers'] = new Map()
   const setRole = vi.fn(async () => {})
   const warn = vi.fn()
+  const debug = vi.fn()
   const ctx = {
     id: 9,
     stableId: `provider-zigbee-z2m:${INTEGRATION}:${ieee}`,
@@ -105,7 +107,7 @@ async function setup(
       },
     },
     logger: {
-      debug: vi.fn(),
+      debug,
       info: vi.fn(),
       warn,
       error: vi.fn(),
@@ -135,6 +137,7 @@ async function setup(
     providers,
     setRole,
     warn,
+    debug,
     slice: (cap) => {
       if (runtime === null) throw new Error('runtime state not bound')
       return runtime.getCapState(cap)
@@ -283,6 +286,55 @@ describe('ZigbeeDevice buttons', () => {
     })
     h.net.last.push('button', { battery: 89 }) // merged state still holds `double`: not a second press
     expect(presses(h)).toHaveLength(1)
+  })
+})
+
+describe('ZigbeeDevice one press, one event (planning#929)', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('a second onActivate leaves one device listener, not two', async () => {
+    const h = await setup(DeviceType.EventEmitter, '0x6', 'button', buttonExposes)
+    const real = z2mHub.subscribeDevice.bind(z2mHub)
+    let live = 0
+    vi.spyOn(z2mHub, 'subscribeDevice').mockImplementation((...args) => {
+      live++
+      const unsub = real(...args)
+      return () => {
+        live--
+        unsub()
+      }
+    })
+    await h.device.onActivate()
+    await h.device.onActivate()
+    expect(live).toBe(1)
+    vi.restoreAllMocks()
+  })
+
+  it('drops an identical action repeated inside the window, and says so', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const h = await setup(DeviceType.EventEmitter, '0x7', 'button', buttonExposes)
+    h.net.last.push('button', { action: 'single' }) // the snapshot
+    h.net.last.push('button', { action: 'double' })
+    vi.advanceTimersByTime(3)
+    h.net.last.push('button', { action: 'double' })
+    expect(presses(h)).toHaveLength(1)
+    expect(h.debug).toHaveBeenCalledWith(
+      expect.stringContaining('repeated action'),
+      expect.objectContaining({ tags: { deviceId: 9 } }),
+    )
+  })
+
+  it('fires a different action inside the window, and the same one after it', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const h = await setup(DeviceType.EventEmitter, '0x8', 'button', buttonExposes)
+    h.net.last.push('button', { action: 'single' }) // the snapshot
+    h.net.last.push('button', { action: 'double' })
+    vi.advanceTimersByTime(10)
+    h.net.last.push('button', { action: 'single' })
+    expect(presses(h)).toHaveLength(2)
+    vi.advanceTimersByTime(200)
+    h.net.last.push('button', { action: 'single' })
+    expect(presses(h)).toHaveLength(3)
   })
 })
 
