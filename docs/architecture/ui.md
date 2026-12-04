@@ -1338,7 +1338,7 @@ the apps (an addon's user functions) it may open:
 | what Save writes (`draftFromUser`, `withMode`, `saveRequestOf`) | `components/users/user-role-model.ts`                                                     | pure, so every write decision is pinned by `user-role-model.spec.ts`  |
 | the device list                                                 | the shared `DevicePicker` (`pages/system/DevicePicker.tsx`), parents only                 | the picker used everywhere else (D636); a camera's children follow it |
 | the mode                                                        | `SegmentedChoice`: "All devices" or "Only these devices..."                               | `all-devices`, or one `device` item per picked id                     |
-| the app list                                                    | `GRANTABLE_APPS` in `user-role-model.ts`, labels under `users.viewerApps.<addonId>`       | one `app` item per ticked addon; the redesign of this list is separate |
+| the feature items                                               | none yet: `RoleDraft.featureItems` carries a person's `feature` items through a Save      | the feature tree replaces the old apps checklist (planning#921)       |
 | the device count (`auth.previewScope`)                          | `server/backend/src/api/core/auth.router.ts`, shown by `components/users/RolePreview.tsx` | see below                                                             |
 
 Rules that each cost something to learn:

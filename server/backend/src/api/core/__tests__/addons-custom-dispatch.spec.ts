@@ -19,12 +19,14 @@
  * gate is covered by the generic cap-router auth matrix, not here — this file
  * exercises the per-action dispatch logic.
  */
-import { describe, it, expect, beforeEach } from 'vitest'
+import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest'
 import { z } from 'zod'
 import { TRPCError } from '@trpc/server'
 import { customAction, defineCustomActions } from '@dominevo/types'
 import type { CustomActionCaller } from '@dominevo/types'
 import { CustomActionRegistry } from '@dominevo/server/system'
+import type { IScopedLogger, UserScope } from '@dominevo/types'
+import { installPolicy, removePolicy } from '../../../__tests__/feature-policy-fixture.js'
 import { dispatchCustomAction } from '../cap-providers.js'
 import { makeCtx } from '../../../__tests__/cap-routers/harness.js'
 
@@ -333,5 +335,64 @@ describe('dispatchCustomAction — protected tier', () => {
     await expect(call(makeCtx('user', { interactive: false }))).resolves.toEqual({
       sawCaller: false,
     })
+  })
+})
+
+// ── protected is reached by a person through the action's feature (planning#921) ──
+describe('dispatchCustomAction — feature on a protected action', () => {
+  beforeEach(async () => {
+    await installPolicy()
+  })
+  afterEach(removePolicy)
+
+  const catalogWithFeature = defineCustomActions({
+    'faces.rename': customAction(z.object({}), z.object({}), {
+      auth: 'protected',
+      feature: 'analytics.faces',
+    }),
+    'debug.dump': customAction(z.object({}), z.object({}), { auth: 'protected' }),
+  })
+  const registry = new CustomActionRegistry()
+  registry.registerAddon('pipeline-analytics', catalogWithFeature, async () => ({}))
+
+  const person = (items: Extract<UserScope, { type: 'grants' }>['items']) =>
+    makeCtx('user', { interactive: true, scopes: [{ type: 'grants', items: [...items] }] })
+  const run = (ctx: ReturnType<typeof makeCtx>, action: string, logger?: IScopedLogger) =>
+    dispatchCustomAction(
+      registry,
+      ctx,
+      { addonId: 'pipeline-analytics', action, input: {} },
+      logger,
+    )
+
+  it('a person holding the action feature is served; without it, refused', async () => {
+    const held = person([
+      { kind: 'all-devices' },
+      { kind: 'feature', featureId: 'analytics.faces', effect: 'grant' },
+    ])
+    await expect(run(held, 'faces.rename')).resolves.toEqual({})
+    await expect(run(person([{ kind: 'all-devices' }]), 'faces.rename')).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    })
+  })
+
+  it('an action with no feature is refused to a person and logged once, never to an admin', async () => {
+    const warn = vi.fn()
+    const logger: IScopedLogger = {
+      debug: vi.fn(),
+      info: vi.fn(),
+      warn,
+      error: vi.fn(),
+      child: () => logger,
+      withTags: () => logger,
+    }
+    const ctx = person([{ kind: 'all-devices' }])
+    await expect(run(ctx, 'debug.dump', logger)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(run(ctx, 'debug.dump', logger)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(String(warn.mock.calls[0]?.[0])).toContain('pipeline-analytics.debug.dump')
+    await expect(
+      run(makeCtx('admin', { interactive: true }), 'debug.dump', logger),
+    ).resolves.toEqual({})
   })
 })

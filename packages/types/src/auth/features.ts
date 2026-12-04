@@ -29,12 +29,25 @@ export function appRootId(appId: string): string {
   return `app:${appId}`
 }
 
-export const FeatureCatalogEntrySchema = FeatureDeclarationSchema.extend({
-  /** A feature id, or an app root id (`app:<appId>`, which has no dot). */
-  id: z.string().min(1),
-  kind: z.enum(['app-root', 'feature']),
+/** What every catalog entry carries beyond its declaration. */
+const CatalogEntryBase = FeatureDeclarationSchema.omit({ id: true }).extend({
   addonId: z.string(),
 })
+
+/**
+ * One catalog row: a declared `feature` (dotted id) or an `app-root` (`app:<appId>`,
+ * which has no dot). The two id shapes never overlap, so the kind decides the id.
+ */
+export const FeatureCatalogEntrySchema = z.discriminatedUnion('kind', [
+  CatalogEntryBase.extend({
+    kind: z.literal('feature'),
+    id: FeatureDeclarationSchema.shape.id,
+  }),
+  CatalogEntryBase.extend({
+    kind: z.literal('app-root'),
+    id: z.string().regex(/^app:.+/),
+  }),
+])
 export type FeatureCatalogEntry = z.infer<typeof FeatureCatalogEntrySchema>
 export type FeatureCatalog = readonly FeatureCatalogEntry[]
 

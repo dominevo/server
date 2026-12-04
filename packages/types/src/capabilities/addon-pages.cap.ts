@@ -30,6 +30,8 @@ const AddonPageDeclarationSchema = z.object({
   section: z.string().optional(),
   sectionLabel: z.string().optional(),
   utilitiesCss: z.string().optional(),
+  /** The feature a person needs to see this page; absent = admin only (planning#921). */
+  feature: z.string().optional(),
 })
 
 const AddonPageInfoSchema = z.object({

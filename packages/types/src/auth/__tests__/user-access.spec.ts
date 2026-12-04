@@ -2,7 +2,7 @@
  * A person's grant items (planning#857 P2, D1130): how a method's label is
  * resolved, which devices a list covers (children follow their parent, unknown
  * parentage fails closed, `all-devices` also covers a device added later) and
- * which `app` items open a method.
+ * which feature items open a method.
  */
 import { describe, expect, it } from 'vitest'
 import {
@@ -10,9 +10,7 @@ import {
   type GrantItem,
   GrantItemSchema,
   grantsCoverDevice,
-  grantsHoldApp,
   grantsHoldRole,
-  appsOfGrants,
   resolveMethodRole,
   scopesOfAccess,
   UserAccessSchema,
@@ -34,7 +32,11 @@ const lookup: GrantAncestorLookup = (id) => PARENTS.get(id) ?? null
 
 const device = (deviceId: number): GrantItem => ({ kind: 'device', deviceId })
 const ALL: GrantItem = { kind: 'all-devices' }
-const app = (addonId: string): GrantItem => ({ kind: 'app', addonId })
+const feat = (featureId: string): GrantItem => ({
+  kind: 'feature',
+  featureId,
+  effect: 'grant',
+})
 
 describe('resolveMethodRole', () => {
   const base = { capRole: undefined, methodRole: undefined } as const
@@ -56,18 +58,18 @@ describe('resolveMethodRole', () => {
       resolveMethodRole({
         capScope: 'system',
         auth: 'admin',
-        capRole: { app: 'pipeline-analytics' },
+        capRole: { feature: 'analytics.faces' },
         methodRole: undefined,
       }),
-    ).toEqual({ role: 'app', appAddonId: 'pipeline-analytics' })
+    ).toEqual({ role: 'feature', featureId: 'analytics.faces' })
     expect(
       resolveMethodRole({
         capScope: 'system',
         auth: 'protected',
-        capRole: { app: 'pipeline-analytics' },
+        capRole: { feature: 'analytics.faces' },
         methodRole: 'admin',
       }),
-    ).toEqual({ role: 'admin', appAddonId: null })
+    ).toEqual({ role: 'admin' })
   })
 })
 
@@ -95,30 +97,26 @@ describe('grantsCoverDevice', () => {
     expect(grantsCoverDevice([ALL], UNKNOWN, lookup)).toBe(true)
   })
 
-  it('an app item covers no device', () => {
-    expect(grantsCoverDevice([app('media-library')], CAMERA, lookup)).toBe(false)
+  it('a feature item covers no device', () => {
+    expect(grantsCoverDevice([feat('media.library')], CAMERA, lookup)).toBe(false)
   })
 })
 
-describe('app items and roles', () => {
-  it('an app role needs the app item of its addon', () => {
-    const items = [app('pipeline-analytics')]
-    expect(grantsHoldApp(items, 'pipeline-analytics')).toBe(true)
-    expect(grantsHoldApp(items, 'media-library')).toBe(false)
-    expect(grantsHoldRole(items, 'app', 'pipeline-analytics')).toBe(true)
-    expect(grantsHoldRole(items, 'app', 'media-library')).toBe(false)
-    expect(grantsHoldRole(items, 'app', null)).toBe(false)
+describe('roles', () => {
+  it('a feature role needs the feature in the effective set', () => {
+    const held = new Set(['analytics.faces'])
+    expect(grantsHoldRole('feature', 'analytics.faces', held)).toBe(true)
+    expect(grantsHoldRole('feature', 'analytics.plates', held)).toBe(false)
+    expect(grantsHoldRole('feature', null, held)).toBe(false)
+    expect(grantsHoldRole('feature', 'analytics.faces', new Set())).toBe(false)
   })
 
-  it('baseline, device and public are held by anyone; admin by no grant list', () => {
-    expect(grantsHoldRole([], 'baseline', null)).toBe(true)
-    expect(grantsHoldRole([], 'device', null)).toBe(true)
-    expect(grantsHoldRole([], 'public', null)).toBe(true)
-    expect(grantsHoldRole([ALL, app('x')], 'admin', null)).toBe(false)
-  })
-
-  it('appsOfGrants lists each addon once', () => {
-    expect(appsOfGrants([app('a'), ALL, app('b'), app('a')])).toEqual(['a', 'b'])
+  it('baseline, device and public are held by anyone; admin by no one', () => {
+    const none = new Set<string>()
+    expect(grantsHoldRole('baseline', null, none)).toBe(true)
+    expect(grantsHoldRole('device', null, none)).toBe(true)
+    expect(grantsHoldRole('public', null, none)).toBe(true)
+    expect(grantsHoldRole('admin', null, new Set(['a.b']))).toBe(false)
   })
 })
 
@@ -126,7 +124,7 @@ describe('schemas', () => {
   it('parses the three items and both accesses, and refuses the retired viewer shape', () => {
     expect(GrantItemSchema.safeParse({ kind: 'device', deviceId: 7 }).success).toBe(true)
     expect(UserAccessSchema.safeParse({ kind: 'admin' }).success).toBe(true)
-    expect(UserAccessSchema.safeParse({ kind: 'grants', items: [ALL, app('x')] }).success).toBe(
+    expect(UserAccessSchema.safeParse({ kind: 'grants', items: [ALL, feat('x.y')] }).success).toBe(
       true,
     )
     expect(

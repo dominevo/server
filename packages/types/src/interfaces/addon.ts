@@ -1185,6 +1185,8 @@ export interface AddonPageDeclaration {
    * build scans (D747); `check-addon-page-css` refuses that combination.
    */
   readonly utilitiesCss?: string
+  /** The feature a person needs to see this page; absent = admin only (planning#921). */
+  readonly feature?: string
 }
 
 /** Provider interface for addons that expose UI pages */

@@ -1421,6 +1421,9 @@ async function bootstrap() {
               method,
               access,
               share: dpMatch.endpoint.share ?? [],
+              ...(dpMatch.endpoint.feature !== undefined
+                ? { feature: dpMatch.endpoint.feature }
+                : {}),
             },
             facts: requestFacts(request),
             logger: addonGateLogger,
@@ -1519,7 +1522,12 @@ async function bootstrap() {
         const auth = await authorizeAddonBearer({
           bearer: token,
           verifier: addonVerifier,
-          target: { addonId, method, access: match.route.access },
+          target: {
+            addonId,
+            method,
+            access: match.route.access,
+            ...(match.route.feature !== undefined ? { feature: match.route.feature } : {}),
+          },
           facts: requestFacts(request),
           logger: addonGateLogger,
         })

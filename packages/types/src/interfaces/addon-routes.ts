@@ -70,6 +70,11 @@ export interface IAddonHttpRoute {
   readonly method: 'GET' | 'POST' | 'PUT' | 'DELETE'
   readonly path: string
   readonly access: RouteAccess
+  /**
+   * The feature (planning#921) a person needs on an `authenticated` route.
+   * Absent: only an admin passes it.
+   */
+  readonly feature?: string
   readonly description?: string
   readonly rateLimit?: RouteRateLimit
   /**

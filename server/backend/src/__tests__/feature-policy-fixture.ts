@@ -1,0 +1,72 @@
+/**
+ * Backend twin of the system fixture: a real FeaturePolicy over the generated FEATURE_CATALOG with two installed
+ * apps (`viewer`, `media`), published to the process slot the way local-auth
+ * does. A spec calls `installPolicy()` in `beforeEach` and `removePolicy()`
+ * in `afterEach`.
+ */
+import type { AppDeclaration, IScopedLogger, RoleOverrides } from '@dominevo/types'
+import { vi } from 'vitest'
+import { FeaturePolicy, clearFeaturePolicy, publishFeaturePolicy } from '@dominevo/server/system'
+
+function app(id: string): AppDeclaration {
+  return {
+    id,
+    label: { key: `app.${id}`, fallback: id },
+    icon: { kind: 'glyph', name: 'x' },
+    entry: { kind: 'native', route: `/${id}` },
+    reach: { kind: 'hub' },
+    adminOnly: false,
+    nav: [],
+    takesSharedSearch: false,
+    settings: null,
+  }
+}
+
+const APPS: Readonly<Record<string, readonly AppDeclaration[]>> = {
+  'viewer-addon': [app('viewer')],
+  'media-addon': [app('media')],
+}
+
+function silentLogger(): IScopedLogger {
+  const logger: IScopedLogger = {
+    debug: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    child: () => logger,
+    withTags: () => logger,
+  }
+  return logger
+}
+
+let installed: FeaturePolicy | null = null
+
+export async function installPolicy(roleOverrides: RoleOverrides = {}): Promise<FeaturePolicy> {
+  const policy = new FeaturePolicy({
+    api: {
+      addons: {
+        listCapabilityProviders: {
+          query: async ({ capName }) =>
+            capName === 'app-source'
+              ? Object.keys(APPS).map((addonId) => ({ addonId, isActive: true }))
+              : [{ addonId: 'provider-addon', isActive: true }],
+        },
+      },
+      appSource: { listApps: { query: async ({ addonId }) => APPS[addonId] ?? [] } },
+    },
+    settings: {
+      readAddonStoreKeyResult: async () => ({ kind: 'present', value: roleOverrides }),
+      writeAddonStore: async () => undefined,
+    },
+    logger: silentLogger(),
+  })
+  await policy.refresh()
+  publishFeaturePolicy(policy)
+  installed = policy
+  return policy
+}
+
+export function removePolicy(): void {
+  if (installed !== null) clearFeaturePolicy(installed)
+  installed = null
+}

@@ -6,6 +6,12 @@ export const APPS_PER_SOURCE_TIMEOUT_MS = 2_500
 
 export interface AppsCaller {
   readonly isAdmin: boolean
+  /**
+   * The hub-resolved effective feature ids of a person. When set, a non-admin
+   * sees an app iff its `app:<id>` root is in it; unset (a token, no person)
+   * keeps the declaration's own `adminOnly` / `roles` rule.
+   */
+  readonly features?: readonly string[]
 }
 
 export interface AppsLogger {
@@ -16,6 +22,9 @@ export type AppSourceEntry = IAppSourceProvider & { readonly id: string }
 
 function offeredTo(app: AppDeclaration, caller: AppsCaller): boolean {
   if (app.adminOnly && !caller.isAdmin) return false
+  if (!caller.isAdmin && caller.features !== undefined) {
+    return caller.features.includes(`app:${app.id}`)
+  }
   if (app.roles !== undefined && !app.roles.includes(caller.isAdmin ? 'admin' : 'user')) {
     return false
   }

@@ -604,13 +604,11 @@ export {
 } from './auth/credential-scope.js'
 export {
   accessOfUser,
-  appsOfGrants,
   type GrantAncestorLookup,
   type GrantItem,
   GrantItemSchema,
   grantsAllDevices,
   grantsCoverDevice,
-  grantsHoldApp,
   grantsHoldRole,
   type GrantsScope,
   GrantsScopeSchema,

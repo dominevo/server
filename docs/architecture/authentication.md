@@ -335,14 +335,15 @@ item is `device` (the device and its children), `all-devices` (also devices adde
 
 - **What:** every cap method has a label, `METHOD_ACCESS_MAP[path].role`: `public`, `admin`,
   `device` (a read or actuation of one device), `baseline` (a system method every person's app
-  needs) or `app` (with `appAddonId`, the owning addon). A person reaches `device` and `baseline`
-  methods, and an `app` method only with that addon's app item. Names in events are shown to
+  needs) or `{ feature }` (a feature id, planning#921). A person reaches `device` and `baseline`
+  methods, and a `{ feature }` method only while that feature is effective for them (the app
+  root `app:<id>` of its addon included; a refusal names the feature). Names in events are shown to
   anyone who sees the event, so the reads that resolve a face or plate in an event are baseline.
 - **Where:** a `device` item covers the device and its ancestors' children (the ancestor walk);
   unknown parentage fails closed; `all-devices` covers every device.
 - **How it is checked:** `checkScopeAccess` (`packages/system/src/auth/scope-access.ts`)
   checks the label and every named device. An addon page, an `authenticated` addon route and a
-  `protected` custom action follow the app item. The enumeration projection, the event firehose,
+  `protected` custom action follow the `feature` they declare; one that declares none is admin only. The enumeration projection, the event firehose,
   the addon page list and share-link minting ask the same matcher.
 - **Stored as:** `userManagement.setUserAccess({ userId, access })`, with `access` either
   `{ kind: 'admin' }` or `{ kind: 'grants', items }`. Tokens and account links keep their

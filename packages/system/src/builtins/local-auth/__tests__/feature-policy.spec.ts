@@ -18,6 +18,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   FeaturePolicy,
   type FeaturePolicyApi,
+  permissionsProviderOf,
   type FeaturePolicySettings,
 } from '../feature-policy.js'
 
@@ -58,6 +59,7 @@ interface World {
   stored: StoredKeyRead
   writes: Record<string, unknown>[]
   failApps: boolean
+  hang: boolean
 }
 
 function world(): World {
@@ -71,15 +73,18 @@ function world(): World {
     stored: { kind: 'absent' },
     writes: [],
     failApps: false,
+    hang: false,
   }
 }
 
-function build(w: World) {
+function build(w: World, extra: { queryTimeoutMs?: number } = {}) {
   const api: FeaturePolicyApi = {
     addons: {
       listCapabilityProviders: {
-        query: async ({ capName }) =>
-          (w.capProviders[capName] ?? []).map((addonId) => ({ addonId, isActive: true })),
+        query: async ({ capName }) => {
+          if (w.hang) return new Promise<never>(() => undefined)
+          return (w.capProviders[capName] ?? []).map((addonId) => ({ addonId, isActive: true }))
+        },
       },
     },
     appSource: {
@@ -108,7 +113,10 @@ function build(w: World) {
     child: () => logger,
     withTags: () => logger,
   }
-  return { policy: new FeaturePolicy({ staticFeatures: STATIC, api, settings, logger }), warn }
+  return {
+    policy: new FeaturePolicy({ staticFeatures: STATIC, api, settings, logger, ...extra }),
+    warn,
+  }
 }
 
 const viewer: UserAccess = { kind: 'grants', items: [] }
@@ -180,7 +188,6 @@ describe('FeaturePolicy overrides', () => {
     expect(policy.roleOverrides()).toEqual({ 'analytics.faces': 'grant' })
     expect(policy.effectiveFor(viewer).has('analytics.faces')).toBe(true)
     expect(warn).toHaveBeenCalled()
-    expect(w.writes).toEqual([])
   })
 
   it('keeps the prior catalog when an app-source read fails', async () => {
@@ -207,5 +214,44 @@ describe('FeaturePolicy before the first refresh', () => {
     const { policy } = build(w)
     await policy.refresh()
     expect(policy.effectiveFor(viewer).size).toBe(0)
+  })
+})
+
+describe('FeaturePolicy refresh is bounded', () => {
+  it('a hung api call cannot wedge refresh: it settles, keeps the previous catalog and warns', async () => {
+    const w = world()
+    const { policy, warn } = build(w, { queryTimeoutMs: 20 })
+    await policy.refresh()
+    expect(policy.catalog().some((e) => e.id === 'app:viewer')).toBe(true)
+    w.hang = true
+    await policy.refresh()
+    expect(policy.catalog().some((e) => e.id === 'app:viewer')).toBe(true)
+    expect(warn).toHaveBeenCalled()
+  })
+
+  it('recovers on the next refresh once the api answers again', async () => {
+    const w = world()
+    const { policy } = build(w, { queryTimeoutMs: 20 })
+    w.hang = true
+    await policy.refresh()
+    expect(policy.catalog().some((e) => e.kind === 'app-root')).toBe(false)
+    w.hang = false
+    await policy.refresh()
+    expect(policy.catalog().some((e) => e.id === 'app:viewer')).toBe(true)
+  })
+})
+
+describe('permissions.getCatalog reconciles (D8)', () => {
+  it('answers from a fresh read, so a dropped lifecycle event heals on the next admin read', async () => {
+    const w = world()
+    const { policy } = build(w)
+    await policy.refresh()
+    const provider = permissionsProviderOf(policy)
+    expect((await provider.getCatalog()).entries.some((e) => e.id === 'media.library')).toBe(true)
+    // The media app is uninstalled and no event reached the policy.
+    w.apps['media-addon'] = []
+    const answer = await provider.getCatalog()
+    expect(answer.entries.some((e) => e.id === 'media.library')).toBe(false)
+    expect(answer.entries.some((e) => e.id === 'app:media')).toBe(false)
   })
 })

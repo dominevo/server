@@ -61,8 +61,6 @@ interface MethodEntry {
   readonly addonId: string | null
   readonly access: CapabilityMethodAccess
   readonly role: MethodRole
-  /** The addon an `app` role belongs to; `null` for every other role. */
-  readonly appAddonId: string | null
   /** The feature a `feature` role needs; `null` for every other role. */
   readonly featureId: string | null
 }
@@ -131,7 +129,6 @@ async function loadCaps(): Promise<LoadedCaps> {
         addonId: null,
         access: deriveAccess(methodName, m),
         role: resolved.role,
-        appAddonId: resolved.appAddonId,
         featureId: resolved.featureId ?? null,
       })
     }
@@ -197,10 +194,8 @@ export interface MethodAccessRecord {
   readonly capScope: 'device' | 'system'
   readonly addonId: string | null
   readonly access: CapabilityMethodAccess
-  /** What the method is for a person (D1130): \`public\`, \`admin\`, \`device\`, \`baseline\`, \`app\` or \`feature\`. */
+  /** What the method is for a person (D1130): \`public\`, \`admin\`, \`device\`, \`baseline\` or \`feature\`. */
   readonly role: MethodRole
-  /** The addon an \`app\` role belongs to (the grant needs \`app:<addonId>\`); null otherwise. */
-  readonly appAddonId: string | null
   /** The feature a \`feature\` role needs (planning#921); null for every other role. */
   readonly featureId: string | null
 }
@@ -209,7 +204,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
 ${entries
   .map(
     (e) =>
-      `  '${e.path}': { capName: ${quote(e.capName)}, capScope: ${quote(e.capScope)}, addonId: ${quote(e.addonId)}, access: ${quote(e.access)}, role: ${quote(e.role)}, appAddonId: ${quote(e.appAddonId)}, featureId: ${quote(e.featureId)} } as const,`,
+      `  '${e.path}': { capName: ${quote(e.capName)}, capScope: ${quote(e.capScope)}, addonId: ${quote(e.addonId)}, access: ${quote(e.access)}, role: ${quote(e.role)}, featureId: ${quote(e.featureId)} } as const,`,
   )
   .join('\n')}
 } as const)

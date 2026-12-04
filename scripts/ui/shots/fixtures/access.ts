@@ -32,7 +32,7 @@ const SCOPES_BY_USER: Readonly<Record<string, readonly unknown[]>> = {
         { kind: 'device', deviceId: 102 },
         { kind: 'device', deviceId: 103 },
         { kind: 'device', deviceId: 108 },
-        { kind: 'app', addonId: 'pipeline-analytics' },
+        { kind: 'feature', featureId: 'analytics.faces', effect: 'grant' },
       ],
     },
   ],

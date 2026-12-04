@@ -115,7 +115,7 @@ function userOf(world: MigrationWorld, id: string): Record<string, unknown> {
 const grants = (...items: unknown[]) => [{ type: 'grants', items }]
 const ALL = { kind: 'all-devices' }
 const dev = (deviceId: number) => ({ kind: 'device', deviceId })
-const app = (addonId: string) => ({ kind: 'app', addonId })
+const feat = (featureId: string) => ({ kind: 'feature', featureId, effect: 'grant' })
 
 async function migrated(mirror = true): Promise<MigrationWorld> {
   const world = await makeMigrationWorld({
@@ -127,14 +127,22 @@ async function migrated(mirror = true): Promise<MigrationWorld> {
 }
 
 describe('person access migration', () => {
-  it('allow * with nothing blocked becomes all-devices, and a feature becomes its addon app item', async () => {
+  it('allow * with nothing blocked becomes all-devices, and a feature becomes its feature grant', async () => {
     const w = await migrated()
-    expect(userOf(w, 'A')['scopes']).toEqual(grants(ALL, app('media-library')))
+    expect(userOf(w, 'A')['scopes']).toEqual(grants(ALL, feat('media.library')))
   })
 
-  it('allow * minus a block becomes the root devices outside the block and its subtree; the four features collapse into one app item', async () => {
+  it('allow * minus a block becomes the root devices outside the block and its subtree; each of the four features becomes its own feature grant', async () => {
     const w = await migrated()
-    expect(userOf(w, 'B')['scopes']).toEqual(grants(dev(1), app('pipeline-analytics')))
+    expect(userOf(w, 'B')['scopes']).toEqual(
+      grants(
+        dev(1),
+        feat('analytics.faces'),
+        feat('analytics.plates'),
+        feat('analytics.retrain'),
+        feat('analytics.scenes'),
+      ),
+    )
   })
 
   it('an allow list minus its block becomes device items for the difference', async () => {
@@ -187,7 +195,7 @@ describe('person access migration', () => {
         .get(id)
       return JSON.parse(String(Reflect.get(row ?? {}, 'data')))
     }
-    expect(read('T1')['scopes']).toEqual(grants(dev(1), dev(10), app('media-library')))
+    expect(read('T1')['scopes']).toEqual(grants(dev(1), dev(10), feat('media.library')))
     expect(read('T1')['tag']).toBe('t1')
     const minted = w.db
       .prepare(`SELECT json(data) AS data FROM records WHERE kind_id = 3 AND id = 'M1'`)

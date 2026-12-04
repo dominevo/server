@@ -78,11 +78,12 @@ Enum: `"off" \| "latest" \| "beta" \| "inherit"`
 - `section?`: `string`
 - `sectionLabel?`: `string`
 - `utilitiesCss?`: `string`
+- `feature?`: `string`
 
 ### `AddonPageInfoSchema`
 
 - `addonId`: `string`
-- `page`: `{ id: string; label: string; icon: string; path: string; remoteName: string; bundle: string; section?: string; sectionLabel?: string; utilitiesCss?: string }`
+- `page`: `{ id: string; label: string; icon: string; path: string; remoteName: string; bundle: string; section?: string; sectionLabel?: string; utilitiesCss?: string; feature?: string }`
 - `bundleUrl`: `string`
 - `utilitiesCssUrl?`: `string`
 
@@ -1632,7 +1633,7 @@ Enum: `"open" \| "opening" \| "closing" \| "closed" \| "stopped"`
 - `isAdmin?`: `boolean = false`
 - `allowedProviders?`: `string[] \| "*"`
 - `allowedDevices?`: `Record<string, string[] \| "*">`
-- `scopes?`: `({ type: "grants"; items: ({ kind: "all-devices" } \| { kind: "device"; deviceId: number } \| { kind: "app"; addonId: string } \| { kind: "feature"; featureId: string; effect: "grant" \| "revoke" })[] } \| pipe)[]`
+- `scopes?`: `({ type: "grants"; items: ({ kind: "all-devices" } \| { kind: "device"; deviceId: number } \| { kind: "feature"; featureId: string; effect: "grant" \| "revoke" })[] } \| pipe)[]`
 
 ### `CustomActionInputSchema`
 
@@ -6011,7 +6012,7 @@ Enum: `"f32le" \| "s16le"`
 
 ### `PermissionsCatalogSchema`
 
-- `entries`: `({ id: string; app: string; label: AppLabelSchema; description?: AppLabelSchema; defaultRoles: ("admin" \| "viewer")[]; kind: "app-root" \| "feature"; addonId: string })[]`
+- `entries`: `({ app: string; label: AppLabelSchema; description?: AppLabelSchema; defaultRoles: ("admin" \| "viewer")[]; addonId: string; kind: "feature"; id: string } \| { app: string; label: AppLabelSchema; description?: AppLabelSchema; defaultRoles: ("admin" \| "viewer")[]; addonId: string; kind: "app-root"; id: string })[]`
 
 ### `PermissionsRoleOverridesSchema`
 
@@ -8667,7 +8668,7 @@ Enum: `"uninstalled" \| "not-installed" \| "refused" \| "failed" \| "pending-rec
 - `isAdmin?`: `boolean`
 - `allowedProviders?`: `string[] \| "*"`
 - `allowedDevices?`: `Record<string, string[] \| "*">`
-- `scopes?`: `({ type: "grants"; items: ({ kind: "all-devices" } \| { kind: "device"; deviceId: number } \| { kind: "app"; addonId: string } \| { kind: "feature"; featureId: string; effect: "grant" \| "revoke" })[] } \| pipe)[]`
+- `scopes?`: `({ type: "grants"; items: ({ kind: "all-devices" } \| { kind: "device"; deviceId: number } \| { kind: "feature"; featureId: string; effect: "grant" \| "revoke" })[] } \| pipe)[]`
 
 ### `UserSummarySchema`
 
@@ -8676,7 +8677,7 @@ Enum: `"uninstalled" \| "not-installed" \| "refused" \| "failed" \| "pending-rec
 - `isAdmin?`: `boolean = false`
 - `allowedProviders`: `string[] \| "*"`
 - `allowedDevices`: `Record<string, string[] \| "*">`
-- `scopes?`: `({ type: "grants"; items: ({ kind: "all-devices" } \| { kind: "device"; deviceId: number } \| { kind: "app"; addonId: string } \| { kind: "feature"; featureId: string; effect: "grant" \| "revoke" })[] } \| pipe)[] = []`
+- `scopes?`: `({ type: "grants"; items: ({ kind: "all-devices" } \| { kind: "device"; deviceId: number } \| { kind: "feature"; featureId: string; effect: "grant" \| "revoke" })[] } \| pipe)[] = []`
 - `totpEnabled?`: `boolean = false`
 - `createdAt`: `number`
 - `updatedAt`: `number`

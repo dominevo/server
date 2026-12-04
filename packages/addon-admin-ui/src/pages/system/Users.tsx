@@ -617,7 +617,7 @@ function AccessSummary({ user }: { readonly user: SafeUser }): React.ReactElemen
       </span>
     )
   }
-  const features = draft.apps
+  const features = draft.featureItems.filter((i) => i.kind === 'feature' && i.effect === 'grant')
   const devices =
     draft.mode === 'all'
       ? t('users.accessSummary.allDevices')

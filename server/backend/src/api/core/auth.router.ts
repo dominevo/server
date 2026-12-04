@@ -15,6 +15,7 @@
  */
 
 import type { CapabilityRegistry } from '@dominevo/server/system'
+import { effectiveFeaturesOfScopes } from '@dominevo/server/system'
 import type { ILoginMethodProvider, IScopedLogger } from '@dominevo/types'
 import {
   advertisedHubOrigins,
@@ -339,8 +340,8 @@ const EffectiveScopeSchema = z.object({
   isAdmin: z.boolean(),
   /** `admin`, `grants` (D1130: a person's grant items), or `scoped` — a token's capability rows. */
   role: z.enum(['admin', 'grants', 'scoped']),
-  /** The addons whose `app` item the person holds (D1130); empty for every other role. */
-  apps: z.array(z.string()).readonly(),
+  /** The effective feature ids (app roots included), sorted: an admin holds every one, a person what its grants resolve to, a token none (planning#921). */
+  features: z.array(z.string()).readonly(),
   allDevicesViewable: z.boolean(),
   viewableDeviceCount: z.number().int(),
   device: z.object({
@@ -1149,10 +1150,12 @@ export function createAuthRouter(
         // hide surfaces from a single probe (F1 #5). Admins summarise to
         // "everything"; a scoped principal's selectors expand to counts.
         const fleet = ctx.deviceFleet?.() ?? []
+        const scopeRows = capabilityScopesOf(ctx.user.scopes ?? [])
         const scope = summarizeEffectiveScope(
-          capabilityScopesOf(ctx.user.scopes ?? []),
+          scopeRows,
           fleet,
           ctx.user.isAdmin,
+          effectiveFeaturesOfScopes(ctx.user.isAdmin, scopeRows),
         )
         // A failed lookup is "not chosen" here too: `me` never throws on it.
         const language =
@@ -1240,7 +1243,12 @@ export function createAuthRouter(
       )
       .output(EffectiveScopeSchema)
       .query(({ ctx, input }) =>
-        summarizeEffectiveScope(input.scopes, ctx.deviceFleet?.() ?? [], input.isAdmin),
+        summarizeEffectiveScope(
+          input.scopes,
+          ctx.deviceFleet?.() ?? [],
+          input.isAdmin,
+          effectiveFeaturesOfScopes(input.isAdmin, input.scopes),
+        ),
       ),
 
     // ── Self-service profile operations ───────────────────────────────

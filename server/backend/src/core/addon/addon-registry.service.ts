@@ -359,6 +359,7 @@ interface ParsedRouteDescriptor {
   readonly description?: string
   readonly rateLimit?: import('@dominevo/types').RouteRateLimit
   readonly perInstance?: true
+  readonly feature?: string
 }
 
 export function parseSerializableRouteDescriptors(raw: unknown): readonly ParsedRouteDescriptor[] {
@@ -378,6 +379,7 @@ export function parseSerializableRouteDescriptors(raw: unknown): readonly Parsed
     // An unknown limit name is dropped, never widened into "no limit" silently
     // by a typo on the hub side: only names the hub implements are kept.
     const rateLimit = Reflect.get(entry, 'rateLimit') === 'auth' ? ('auth' as const) : undefined
+    const feature = Reflect.get(entry, 'feature')
     return {
       method: asRouteMethod(method),
       path: routePath,
@@ -385,6 +387,7 @@ export function parseSerializableRouteDescriptors(raw: unknown): readonly Parsed
       ...(typeof description === 'string' ? { description } : {}),
       ...(rateLimit !== undefined ? { rateLimit } : {}),
       ...(Reflect.get(entry, 'perInstance') === true ? { perInstance: true as const } : {}),
+      ...(typeof feature === 'string' ? { feature } : {}),
     }
   })
 }
@@ -411,12 +414,14 @@ export function parseDataPlaneEndpoints(
       throw new Error('data-planes: endpoint descriptor missing prefix/baseUrl/secret')
     }
     const share = parseDataPlaneShare(Reflect.get(entry, 'share'))
+    const feature = Reflect.get(entry, 'feature')
     return {
       prefix,
       access: asRouteAccess(Reflect.get(entry, 'access')),
       baseUrl,
       secret,
       ...(share !== undefined ? { share } : {}),
+      ...(typeof feature === 'string' ? { feature } : {}),
     }
   })
 }
@@ -3569,6 +3574,7 @@ export class AddonRegistryService {
       ...(route.description !== undefined ? { description: route.description } : {}),
       ...(route.rateLimit !== undefined ? { rateLimit: route.rateLimit } : {}),
       ...(route.perInstance === true ? { perInstance: true } : {}),
+      ...(route.feature !== undefined ? { feature: route.feature } : {}),
       handler: async (req, reply) => {
         const envelope = await invoker.invoke({
           method: route.method,

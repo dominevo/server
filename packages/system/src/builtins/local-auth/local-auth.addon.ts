@@ -62,7 +62,7 @@ import { createOauthGrants } from './oauth-grants.js'
 import { createUserLanguageAccess } from '../../auth/user-language-access.js'
 import { localAuthPreferencesRecordKinds } from './preferences-record-kinds.js'
 import { UserPreferencesStore } from './user-preferences-store.js'
-import { FeaturePolicy } from './feature-policy.js'
+import { FeaturePolicy, permissionsProviderOf } from './feature-policy.js'
 import { clearFeaturePolicy, publishFeaturePolicy } from './feature-policy-slot.js'
 import { OauthSessionManager } from './oauth-session-manager.js'
 import { userError } from '@dominevo/types'
@@ -163,6 +163,7 @@ export class LocalAuthAddon extends BaseAddon {
       this.userManager = new UserManager(
         { usersKind: authStores.users, legacyStore: store },
         this.authManager,
+        this.ctx.logger,
       )
       this.oauthSessionManager = new OauthSessionManager({
         oauthSessionsKind: authStores.oauthSessions,
@@ -571,13 +572,7 @@ export class LocalAuthAddon extends BaseAddon {
       },
     )
     void policy.refresh()
-    return {
-      getCatalog: async () => ({ entries: policy.catalog() }),
-      getRoleOverrides: async () => ({ viewer: policy.roleOverrides() }),
-      setRoleOverrides: async (input) => {
-        await policy.setRoleOverrides(input.viewer)
-      },
-    }
+    return permissionsProviderOf(policy)
   }
 
   private async readDeviceCertificateSettings(): Promise<{

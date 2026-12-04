@@ -48,6 +48,8 @@ const AddonPageDeclarationSchema = z.object({
   sectionLabel: z.string().optional(),
   /** Utilities-only stylesheet of a page from a standalone repository; see `AddonPageDeclaration`. */
   utilitiesCss: z.string().optional(),
+  /** The feature a person needs to see this page; absent = admin only (planning#921). */
+  feature: z.string().optional(),
 })
 
 export const addonPagesSourceCapability = {

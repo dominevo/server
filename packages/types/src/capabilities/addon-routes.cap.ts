@@ -11,6 +11,8 @@ const AddonHttpRouteSchema = z.object({
   rateLimit: z.enum(['auth']).optional(),
   /** Served once per integration instance; the handler reads `instanceId`. */
   perInstance: z.boolean().optional(),
+  /** The feature a person needs on an `authenticated` route (planning#921). */
+  feature: z.string().optional(),
 })
 
 /**

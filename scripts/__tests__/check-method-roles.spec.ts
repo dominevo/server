@@ -21,7 +21,6 @@ describe('check-method-roles: features (planning#921)', () => {
     addonId: null,
     access: 'view',
     role: 'feature',
-    appAddonId: null,
     featureId: 'analytics.faces',
     ...over,
   })
@@ -60,22 +59,6 @@ describe('check-method-roles: features (planning#921)', () => {
     )
     expect(v).toHaveLength(1)
     expect(v[0]?.reason).toContain('analytics.faces')
-  })
-
-  it("refuses a leftover 'app' label: a person-reachable system method needs a feature", () => {
-    const v = roleViolations(
-      input(
-        {
-          'faceGallery.a': rec({
-            role: 'app',
-            appAddonId: 'x',
-            featureId: null,
-          }),
-        },
-        [],
-      ),
-    )
-    expect(v.some((x) => x.path === 'faceGallery.a' && x.reason.includes('feature'))).toBe(true)
   })
 
   it("refuses a 'feature' role that carries no feature id", () => {

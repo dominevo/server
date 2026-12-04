@@ -49,7 +49,9 @@ import {
   type CapabilityMethodSchema,
   type CapabilityMountKind,
   type CapCaller,
+  type GrantItem,
   expandCapMethods,
+  GrantItemSchema,
   extractNestedAddonId,
   isArrayOutputSchema,
   isObjectInput,
@@ -65,6 +67,7 @@ import {
   resolveMethodAuth,
 } from '@dominevo/types'
 import { z } from 'zod'
+import { effectiveFeaturesOfItems } from '../auth/effective-features.js'
 import {
   commandActorFromContext,
   runObservedCommand,
@@ -426,7 +429,31 @@ function extractCallerIdentity(ctx: unknown): CapCaller | null {
   const id: unknown = user.id
   const isAdmin: unknown = user.isAdmin
   if (typeof id !== 'string' || id.length === 0 || typeof isAdmin !== 'boolean') return null
-  return { userId: id, isAdmin }
+  if (isAdmin || !('interactive' in user) || user.interactive !== true) {
+    return { userId: id, isAdmin }
+  }
+  const items = grantItemsOfUser(user)
+  return {
+    userId: id,
+    isAdmin,
+    features: items === null ? [] : [...effectiveFeaturesOfItems(items)],
+  }
+}
+
+/**
+ * The grant items of a person's session, read structurally (the builder cannot
+ * import the server's context type). A row whose items do not parse is
+ * unparsable, so a person with no valid grants row (null) holds nothing.
+ */
+function grantItemsOfUser(user: object): GrantItem[] | null {
+  if (!('scopes' in user) || !Array.isArray(user.scopes)) return null
+  for (const scope of user.scopes) {
+    if (scope === null || typeof scope !== 'object') continue
+    if (!('type' in scope) || scope.type !== 'grants' || !('items' in scope)) continue
+    const parsed = z.array(GrantItemSchema).safeParse(scope.items)
+    return parsed.success ? parsed.data : null
+  }
+  return null
 }
 
 /**

@@ -71,6 +71,8 @@ export interface AddonDataPlaneProxyOptions {
   readonly allowLoopback?: boolean
   /** Close an upstream connection that moves no bytes for this long. Default 120 s. */
   readonly idleTimeoutMs?: number
+  /** See {@link AddonDataPlaneServeOptions.feature}. */
+  readonly feature?: string
 }
 
 export type UpstreamProxyErrorCode =
@@ -112,6 +114,11 @@ export interface AddonDataPlaneServeOptions {
    * never by the client — and MUST refuse a device outside that list.
    */
   readonly share?: readonly ShareViewKind[]
+  /**
+   * The feature (planning#921) a person needs on an `authenticated` plane.
+   * Absent: only an admin passes it.
+   */
+  readonly feature?: string
 }
 
 export interface AddonDataPlaneHandle {
@@ -139,4 +146,6 @@ export interface AddonDataPlaneEndpoint {
   readonly secret: string
   /** See {@link AddonDataPlaneServeOptions.share}. */
   readonly share?: readonly ShareViewKind[]
+  /** See {@link AddonDataPlaneServeOptions.feature}. */
+  readonly feature?: string
 }

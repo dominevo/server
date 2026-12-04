@@ -1,14 +1,14 @@
 /**
  * A person's grant items through the ONE matcher (D1130): role x method label x
  * device item / all-devices x child of a granted camera x unknown parentage x
- * app item on/off — and a legacy grant set beside it, unchanged.
+ * feature grant on/off — and a legacy grant set beside it, unchanged.
  *
  * `checkScopeAccess` is what `protectedProcedure`, the event firehose filter,
  * share-link minting and the enumeration projection all ask, so the matrix is
  * asserted there.
  */
 import type { GrantItem, UserScope } from '@dominevo/types'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { checkScopeAccess, type DeviceScopeLookup } from '@dominevo/server/system'
 import {
   isBroadEventViewer,
@@ -16,6 +16,7 @@ import {
   projectAddonPagesResponse,
   projectListAllForPrincipal,
 } from '../principal-visibility.js'
+import { installPolicy, removePolicy } from '../../../__tests__/feature-policy-fixture.js'
 import { intersectScopes, scopesWithin } from '../../../auth/scope-escalation.js'
 
 const CAMERA = 3628
@@ -44,7 +45,12 @@ function grants(...items: GrantItem[]): readonly UserScope[] {
 }
 const ALL: GrantItem = { kind: 'all-devices' }
 const device = (deviceId: number): GrantItem => ({ kind: 'device', deviceId })
-const app = (addonId: string): GrantItem => ({ kind: 'app', addonId })
+const feat = (featureId: string): GrantItem => ({ kind: 'feature', featureId, effect: 'grant' })
+
+beforeEach(async () => {
+  await installPolicy()
+})
+afterEach(removePolicy)
 
 function ok(scopes: readonly UserScope[], path: string, input?: unknown): boolean {
   return checkScopeAccess(scopes, path, input, lookup).ok
@@ -66,19 +72,19 @@ describe('person: method role', () => {
     expect(ok(grants(ALL), 'deviceState.getAllSnapshots', {})).toBe(false)
   })
 
-  it('reaches an app method only with the app item of its addon', () => {
+  it('reaches a feature method only with its feature, and says which one is missing', () => {
     const path = 'faceGallery.assignFace'
     const input = { faceId: 'f', identityId: 'i' }
     const r = checkScopeAccess(grants(ALL), path, input, lookup)
     expect(r.ok).toBe(false)
-    if (!r.ok) expect(r.reason).toContain("'pipeline-analytics' app")
-    expect(ok(grants(ALL, app('pipeline-analytics')), path, input)).toBe(true)
-    expect(ok(grants(ALL, app('media-library')), path, input)).toBe(false)
+    if (!r.ok) expect(r.reason).toContain("'analytics.faces' feature")
+    expect(ok(grants(ALL, feat('analytics.faces')), path, input)).toBe(true)
+    expect(ok(grants(ALL, feat('media.library')), path, input)).toBe(false)
   })
 })
 
 describe('person: names in events are shown to everyone who sees the event', () => {
-  it('the face and plate of a track resolve without any app item', () => {
+  it('the face and plate of a track resolve without any feature', () => {
     const s = grants(ALL)
     expect(ok(s, 'faceGallery.getFaceByTrack', { deviceId: CAMERA, trackId: 't' })).toBe(true)
     expect(ok(s, 'faceGallery.listIdentities', {})).toBe(true)
@@ -147,7 +153,7 @@ describe('person: enumeration and the event firehose', () => {
   it('the firehose is unfiltered only with all-devices', () => {
     expect(isBroadEventViewer(grants(ALL))).toBe(true)
     expect(isBroadEventViewer(grants(device(CAMERA)))).toBe(false)
-    expect(isBroadEventViewer(grants(app('media-library')))).toBe(false)
+    expect(isBroadEventViewer(grants(feat('media.library')))).toBe(false)
   })
 })
 
@@ -159,12 +165,12 @@ describe('legacy grants are decided exactly as before', () => {
 })
 
 describe('person: minting', () => {
-  const held = grants(device(OTHER_CAMERA), app('pipeline-analytics'))
+  const held = grants(device(OTHER_CAMERA), feat('analytics.faces'))
 
   it('a person mints its own identical grant, never a wider one', () => {
     expect(scopesWithin(held, held, lookup).ok).toBe(true)
     expect(scopesWithin(grants(device(OTHER_CAMERA)), held, lookup).ok).toBe(false)
-    expect(scopesWithin(grants(ALL, app('pipeline-analytics')), held, lookup).ok).toBe(false)
+    expect(scopesWithin(grants(ALL, feat('analytics.faces')), held, lookup).ok).toBe(false)
   })
 
   it('a person mints a share link only over devices it is granted', () => {
@@ -181,24 +187,37 @@ describe('person: minting', () => {
   })
 })
 
-describe('person: an addon page follows the app item', () => {
+describe('person: an addon page follows its feature', () => {
+  const page = (addonId: string, feature?: string) => ({
+    addonId,
+    bundleUrl: addonId,
+    page: { feature },
+  })
   const pages = [
-    { addonId: 'media-library', bundleUrl: 'a' },
-    { addonId: 'pipeline-analytics', bundleUrl: 'b' },
-    { addonId: 'benchmark', bundleUrl: 'c' },
+    page('media-library', 'media.library'),
+    page('pipeline-analytics'),
+    page('benchmark', 'analytics.faces'),
   ]
   const ids = (out: readonly { addonId: string }[]) => out.map((p) => p.addonId)
 
-  it('a person lists only the pages of the addons whose app item it holds', () => {
-    expect(ids(projectAddonPagesForPrincipal(pages, grants(ALL, app('media-library'))))).toEqual([
-      'media-library',
-    ])
-    expect(ids(projectAddonPagesForPrincipal(pages, grants(ALL)))).toEqual([])
+  it('a person lists only the pages whose feature it holds; a page with no feature is admin only', () => {
+    // media.library is a viewer default; analytics.faces is not (admin by default).
+    expect(ids(projectAddonPagesForPrincipal(pages, grants(ALL)))).toEqual(['media-library'])
+    expect(ids(projectAddonPagesForPrincipal(pages, grants(ALL, feat('analytics.faces'))))).toEqual(
+      ['media-library', 'benchmark'],
+    )
+    const revoked: GrantItem = { kind: 'feature', featureId: 'media.library', effect: 'revoke' }
+    expect(ids(projectAddonPagesForPrincipal(pages, grants(ALL, revoked)))).toEqual([])
+  })
+
+  it('a feature whose app root is revoked hides its page', () => {
+    const root: GrantItem = { kind: 'feature', featureId: 'app:media', effect: 'revoke' }
+    expect(ids(projectAddonPagesForPrincipal(pages, grants(ALL, root)))).toEqual([])
   })
 
   it('a response that does not parse as pages is an EMPTY list for a person (fail closed), never the raw answer', () => {
     const malformed: unknown = [{ addonId: 'media-library' }, 'junk']
-    expect(projectAddonPagesResponse(malformed, grants(ALL, app('media-library')))).toEqual([])
+    expect(projectAddonPagesResponse(malformed, grants(ALL, feat('media.library')))).toEqual([])
     expect(projectAddonPagesResponse({ not: 'a list' }, grants(ALL))).toEqual([])
   })
 

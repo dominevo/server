@@ -48,6 +48,7 @@ export function toForkedCustomActionsSpec(
       auth: action.auth,
       scope: action.scope,
       ...(action.caller === 'required' ? { caller: 'required' as const } : {}),
+      ...(action.feature !== undefined ? { feature: action.feature } : {}),
     }
   }
   return spec

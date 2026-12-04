@@ -206,8 +206,13 @@ export {
 export { HubForwarderAddon, HubForwarderDestination } from './builtins/hub-forwarder/index.js'
 export { LivenessMonitorAddon } from './builtins/liveness-monitor/index.js'
 export { LocalAuthAddon } from './builtins/local-auth/index.js'
+export { effectiveFeaturesOfItems, effectiveFeaturesOfScopes } from './auth/effective-features.js'
 export { FeaturePolicy } from './builtins/local-auth/feature-policy.js'
-export { getFeaturePolicy } from './builtins/local-auth/feature-policy-slot.js'
+export {
+  clearFeaturePolicy,
+  getFeaturePolicy,
+  publishFeaturePolicy,
+} from './builtins/local-auth/feature-policy-slot.js'
 export type { LokiConfig, LokiStatus } from './builtins/loki-logging/index.js'
 export { LokiDestination, LokiLoggingAddon } from './builtins/loki-logging/index.js'
 export { default as NativeMetricsAddon } from './builtins/native-metrics/native-metrics.addon.js'

@@ -14,13 +14,14 @@
  * fleet) and the parity test below fails.
  */
 
-import type { DeviceMetaLike, TokenScope } from '@dominevo/types'
+import type { DeviceMetaLike, TokenScope, UserScope } from '@dominevo/types'
 import { buildRoleScopes, DeviceType } from '@dominevo/types'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AuthService } from '../../../core/auth/auth.service.js'
 import type { AuthenticatedAgent, TrpcContext } from '../../trpc/trpc.context.js'
 import { createAuthRouter } from '../auth.router.js'
 import { staticJwtSigningKey } from '@dominevo/server/system'
+import { installPolicy, removePolicy } from '../../../__tests__/feature-policy-fixture.js'
 
 function makeConfig(): { get<T>(p: string): T; update(): void } {
   const store: Record<string, unknown> = {}
@@ -65,6 +66,24 @@ function caller(user: AuthenticatedAgent = makeUser()) {
 }
 
 describe('auth.previewScope', () => {
+  beforeEach(async () => {
+    await installPolicy()
+  })
+  afterEach(removePolicy)
+
+  it('previews the effective features of a proposed grant set, the way `me` will report them', async () => {
+    const scopes: UserScope[] = [
+      {
+        type: 'grants',
+        items: [{ kind: 'feature', featureId: 'media.library', effect: 'grant' }],
+      },
+    ]
+    const preview = await caller()?.previewScope({ scopes, isAdmin: false })
+    const me = await caller(makeUser({ isAdmin: false, scopes }))?.me()
+    expect(preview.features).toContain('media.library')
+    expect(preview.features).toEqual(me?.scope?.features)
+  })
+
   it('resolves a proposed grant set against the LIVE fleet', async () => {
     const res = await caller()?.previewScope({
       scopes: buildRoleScopes({

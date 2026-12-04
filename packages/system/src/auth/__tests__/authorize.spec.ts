@@ -12,8 +12,8 @@
  * exclusion of a `protected` custom action; drop the `access === 'admin'`
  * refusal of an addon route; drop the forbidden-action list of the mesh.
  */
-import type { CredentialScope, TokenScope } from '@dominevo/types'
-import { describe, expect, it } from 'vitest'
+import type { CredentialScope, GrantItem, TokenScope } from '@dominevo/types'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   type AuthPrincipal,
   type AuthSubject,
@@ -21,18 +21,22 @@ import {
   authorize,
   nodePrincipal,
 } from '../authorize.js'
+import { installPolicy, removePolicy } from './__fixtures__/feature-policy-fixture.js'
+
+beforeEach(async () => {
+  await installPolicy()
+})
+afterEach(removePolicy)
 
 const VIEWER_SCOPE: CredentialScope = {
   type: 'grants',
   items: [{ kind: 'all-devices' }],
 }
-/** A person holding the `app:x` item and one device (7) — its child is 9. */
-const APP_X_SCOPE: CredentialScope = {
+const FACES_GRANT: GrantItem = { kind: 'feature', featureId: 'analytics.faces', effect: 'grant' }
+/** A person holding `analytics.faces` and one device (7) — its child is 9. */
+const FACES_SCOPE: CredentialScope = {
   type: 'grants',
-  items: [
-    { kind: 'app', addonId: 'x' },
-    { kind: 'device', deviceId: 7 },
-  ],
+  items: [FACES_GRANT, { kind: 'device', deviceId: 7 }],
 }
 const ADDON_X: TokenScope = { type: 'addon', target: 'x', access: ['view'] }
 const SHARE_5: CredentialScope = {
@@ -292,57 +296,99 @@ describe('upload-route', () => {
   })
 })
 
-describe('authorize: grant items (D1130)', () => {
-  const APP_X = principal('carol', [APP_X_SCOPE], true)
-  const customAction = (addonId: string, level: 'protected' | 'admin'): AuthTarget => ({
-    kind: 'custom-action',
-    addonId,
-    level,
+describe('authorize: feature enforcement (planning#921)', () => {
+  const FACES = principal('carol', [FACES_SCOPE], true)
+  const person = (...items: GrantItem[]): AuthPrincipal =>
+    principal('p', [{ type: 'grants', items }], true)
+  const call = (path: string): AuthTarget => ({ kind: 'procedure', path, input: undefined })
+  const FACE_METHOD = 'faceGallery.auditIdentitySamples'
+  const REVOKE_ROOT: GrantItem = { kind: 'feature', featureId: 'app:viewer', effect: 'revoke' }
+
+  it('a feature method is refused without the feature, by a message naming the feature', () => {
+    const verdict = authorize(VIEWER, call(FACE_METHOD))
+    expect(verdict.ok).toBe(false)
+    if (verdict.ok) return
+    expect(verdict.status).toBe(403)
+    expect(verdict.reason).toContain('analytics.faces')
+    expect(verdict.reason).not.toContain('administrators')
   })
 
-  it('an app item reaches the addon user routes, never another addon or its admin tier', () => {
-    expect(outcome(APP_X, addonRoute())).toBe('ok')
-    expect(outcome(APP_X, addonRoute({ method: 'POST' }))).toBe('ok')
-    expect(outcome(APP_X, addonRoute({ addonId: 'y' }))).toBe(403)
-    expect(outcome(APP_X, ADDON_ADMIN)).toBe(403)
+  it('an admin-only method still says it is for administrators', () => {
+    const verdict = authorize(VIEWER, call('userManagement.listUsers'))
+    expect(verdict.ok).toBe(false)
+    if (!verdict.ok) expect(verdict.reason).toContain('administrators')
   })
 
-  it('an app item reaches the protected custom actions of its addon, not admin ones or another addon', () => {
-    expect(outcome(APP_X, customAction('x', 'protected'))).toBe('ok')
-    expect(outcome(APP_X, customAction('y', 'protected'))).toBe(403)
-    expect(outcome(APP_X, customAction('x', 'admin'))).toBe(403)
+  it('with the feature the call passes, and its admin tier does too', () => {
+    expect(outcome(FACES, call(FACE_METHOD))).toBe('ok')
+    expect(outcome(FACES, { kind: 'admin-tier', path: FACE_METHOD })).toBe('ok')
+    expect(outcome(VIEWER, { kind: 'admin-tier', path: FACE_METHOD })).toBe(403)
+    expect(outcome(FACES, { kind: 'admin-tier', path: 'userManagement.listUsers' })).toBe(403)
   })
 
-  it('an app item opens the app-role cap methods of its addon only', () => {
-    const analytics = principal(
-      'dan',
-      [
-        {
-          type: 'grants',
-          items: [{ kind: 'app', addonId: 'pipeline-analytics' }],
-        },
-      ],
-      true,
+  it('a feature does not open a method of another feature', () => {
+    expect(outcome(FACES, call('plateGallery.assignPlate'))).toBe(403)
+  })
+
+  it('with the app:viewer root revoked the feature no longer holds', () => {
+    const rootless = person(FACES_GRANT, REVOKE_ROOT)
+    expect(outcome(rootless, call(FACE_METHOD))).toBe(403)
+  })
+
+  it('a role override grants every viewer the feature', async () => {
+    await installPolicy({ 'analytics.faces': 'grant' })
+    expect(outcome(VIEWER, call(FACE_METHOD))).toBe('ok')
+  })
+
+  it('a null policy slot means a person holds no feature (fail closed)', () => {
+    removePolicy()
+    expect(outcome(FACES, call(FACE_METHOD))).toBe(403)
+    expect(outcome(FACES, { kind: 'admin-tier', path: FACE_METHOD })).toBe(403)
+    expect(outcome(ADMIN, call(FACE_METHOD))).toBe('ok')
+  })
+
+  it('device references are checked after the feature, as before', () => {
+    const lookup = {
+      getType: (id: number): string | null => (id === 7 ? 'camera' : null),
+      getLocation: (): string | null => null,
+      getAncestors: (): readonly number[] => [],
+    }
+    const retrain = person(
+      { kind: 'feature', featureId: 'analytics.retrain', effect: 'grant' },
+      { kind: 'device', deviceId: 7 },
     )
-    const call = (path: string): AuthTarget => ({
+    const withDevice = (deviceId: number): AuthTarget => ({
       kind: 'procedure',
-      path,
-      input: undefined,
+      path: 'pipelineAnalytics.addRetrainFrameFromRecording',
+      input: { deviceId },
+      lookup,
     })
-    expect(outcome(analytics, call('faceGallery.auditIdentitySamples'))).toBe('ok')
-    expect(outcome(VIEWER, call('faceGallery.auditIdentitySamples'))).toBe(403)
-    expect(
-      outcome(analytics, {
-        kind: 'admin-tier',
-        path: 'faceGallery.auditIdentitySamples',
-      }),
-    ).toBe('ok')
-    expect(
-      outcome(analytics, {
-        kind: 'admin-tier',
-        path: 'userManagement.listUsers',
-      }),
-    ).toBe(403)
+    expect(outcome(retrain, withDevice(7))).toBe('ok')
+    expect(outcome(retrain, withDevice(8))).toBe(403)
+    expect(outcome(VIEWER, withDevice(7))).toBe(403)
+  })
+
+  it('an addon route needs the feature the route declares; none declared means admin only', () => {
+    expect(outcome(FACES, addonRoute({ feature: 'analytics.faces' }))).toBe('ok')
+    expect(outcome(VIEWER, addonRoute({ feature: 'analytics.faces' }))).toBe(403)
+    expect(outcome(FACES, addonRoute())).toBe(403)
+    expect(outcome(FACES, addonRoute({ access: 'admin', feature: 'analytics.faces' }))).toBe(403)
+    expect(outcome(ADMIN, addonRoute())).toBe('ok')
+    expect(outcome(TOKEN, addonRoute({ feature: 'analytics.faces' }))).toBe('ok')
+  })
+
+  it('a custom action needs its feature; none declared means admin or a non-person only', () => {
+    const action = (feature?: string): AuthTarget => ({
+      kind: 'custom-action',
+      addonId: 'x',
+      level: 'protected',
+      ...(feature !== undefined ? { feature } : {}),
+    })
+    expect(outcome(FACES, action('analytics.faces'))).toBe('ok')
+    expect(outcome(VIEWER, action('analytics.faces'))).toBe(403)
+    expect(outcome(FACES, action())).toBe(403)
+    expect(outcome(ADMIN, action())).toBe('ok')
+    expect(outcome(TOKEN, action())).toBe('ok')
   })
 
   it('a device item covers the device and its child, not another device; unknown parentage fails closed', () => {
@@ -357,7 +403,7 @@ describe('authorize: grant items (D1130)', () => {
       getAncestors: (id: number): readonly number[] => parents.get(id) ?? [],
     }
     const ask = (deviceId: number): Outcome =>
-      outcome(APP_X, {
+      outcome(FACES, {
         kind: 'procedure',
         path: 'snapshot.getSnapshot',
         input: { deviceId },

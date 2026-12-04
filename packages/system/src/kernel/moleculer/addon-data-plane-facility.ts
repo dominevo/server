@@ -42,6 +42,7 @@ interface ServedPrefix {
   readonly access: RouteAccess
   readonly handler: DataPlaneHandler
   readonly share?: readonly ShareViewKind[]
+  readonly feature?: string
 }
 
 function trimSlashes(s: string): string {
@@ -115,6 +116,7 @@ export function createAddonDataPlaneFacility(args: {
       baseUrl,
       secret,
       ...(entry.share !== undefined ? { share: entry.share } : {}),
+      ...(entry.feature !== undefined ? { feature: entry.feature } : {}),
     }))
     args.sink?.set(args.addonId, endpoints)
   }
@@ -124,6 +126,7 @@ export function createAddonDataPlaneFacility(args: {
       dataPlane.serve({
         prefix: options.prefix,
         access: options.access,
+        ...(options.feature !== undefined ? { feature: options.feature } : {}),
         handler: createUpstreamProxyHandler({
           addonId: args.addonId,
           logger: args.logger,
@@ -140,6 +143,7 @@ export function createAddonDataPlaneFacility(args: {
         access: options.access,
         handler: options.handler,
         ...(options.share !== undefined ? { share: options.share } : {}),
+        ...(options.feature !== undefined ? { feature: options.feature } : {}),
       })
       publish()
       args.logger.info('data-plane endpoint served', {

@@ -1386,18 +1386,43 @@ export function buildIntegrationsProvider(
 // codegen passes ctx into `getProvider(ctx)` so we can close over
 // `ctx.user` and reject before dispatching.
 
-function ensureCustomActionAuth(ctx: TrpcContext, addonId: string, level: CustomActionAuth): void {
+/** `protected` actions that declare no feature and were already reported (once per action id). */
+const featurelessActionsReported = new Set<string>()
+
+function ensureCustomActionAuth(
+  ctx: TrpcContext,
+  addonId: string,
+  action: string,
+  level: CustomActionAuth,
+  feature: string | undefined,
+  logger: IScopedLogger | undefined,
+): void {
   if (level === 'public') return
   if (!ctx.user) {
     throw new TRPCError({ code: 'UNAUTHORIZED' })
   }
-  if (
-    !authorize(authPrincipalOf(ctx.user), {
-      kind: 'custom-action',
-      addonId,
-      level,
-    }).ok
-  ) {
+  const principal = authPrincipalOf(ctx.user)
+  const verdict = authorize(principal, {
+    kind: 'custom-action',
+    addonId,
+    level,
+    ...(feature !== undefined ? { feature } : {}),
+  })
+  if (!verdict.ok) {
+    const id = `${addonId}.${action}`
+    if (
+      logger !== undefined &&
+      level === 'protected' &&
+      feature === undefined &&
+      principal.interactive &&
+      !principal.isAdmin &&
+      !featurelessActionsReported.has(id)
+    ) {
+      featurelessActionsReported.add(id)
+      logger.warn(
+        `custom action '${id}' declares no feature: a person is refused it, only an admin may call it`,
+      )
+    }
     throw trpcUserError(
       'FORBIDDEN',
       'capability.custom-action-admin-only',
@@ -1477,6 +1502,7 @@ export async function dispatchCustomAction(
   registry: CustomActionRegistry,
   ctx: TrpcContext,
   input: CustomActionDispatchInput,
+  logger?: IScopedLogger,
 ): Promise<unknown> {
   const entry = registry.resolve(input.addonId, input.action)
   if (!entry) {
@@ -1485,7 +1511,14 @@ export async function dispatchCustomAction(
       message: describeUnresolved(registry, input),
     })
   }
-  ensureCustomActionAuth(ctx, input.addonId, entry.spec.auth)
+  ensureCustomActionAuth(
+    ctx,
+    input.addonId,
+    input.action,
+    entry.spec.auth,
+    entry.spec.feature,
+    logger,
+  )
   const parsedInput = entry.spec.input.parse(input.input)
   const caller =
     entry.spec.caller === 'required' && ctx.user
@@ -1913,7 +1946,13 @@ export function buildAddonsProvider(
     listJobs: async (input) => lifecycleRunner.listJobs({ activeOnly: input.activeOnly }),
     cancelJob: async (input) => lifecycleRunner.cancelJob(input.jobId),
 
-    custom: async (input) => dispatchCustomAction(ar.getCustomActionRegistry(), ctx, input),
+    custom: async (input) =>
+      dispatchCustomAction(
+        ar.getCustomActionRegistry(),
+        ctx,
+        input,
+        ls.createLogger('custom-actions'),
+      ),
     onAddonLogs: (input, push) => {
       const unsubscribe = ls.subscribe(
         { tags: { addonId: input.addonId }, level: input.level },

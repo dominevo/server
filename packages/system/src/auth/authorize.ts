@@ -31,7 +31,6 @@ import {
   ADMIN_SCOPE,
   capabilityScopesOf,
   grantItemsOf,
-  grantsHoldApp,
   grantsHoldRole,
   METHOD_ACCESS_MAP,
   methodAccessForHttpMethod,
@@ -40,6 +39,7 @@ import {
   shareViewGrantOf,
 } from '@dominevo/types'
 import { CORE_ROUTE_TIERS } from './core-route-tiers.js'
+import { effectiveFeaturesOfItems } from './effective-features.js'
 import { checkScopeAccess, type DeviceScopeLookup } from './scope-access.js'
 import { SHARE_DEVICES_HEADER, SHARE_KIND_HEADER } from './share-gate-headers.js'
 import { checkShareViewAccess } from './share-view-access.js'
@@ -105,11 +105,15 @@ export type AuthTarget =
       readonly access: Exclude<RouteAccess, 'public'>
       /** The share kinds a data plane opted in to. Absent for a control route. */
       readonly share?: readonly ShareViewKind[]
+      /** The feature a person needs on an `authenticated` route; absent = admin only. */
+      readonly feature?: string
     }
   | {
       readonly kind: 'custom-action'
       readonly addonId: string
       readonly level: CustomActionLevel
+      /** The feature a person needs on a `protected` action; absent = admin only. */
+      readonly feature?: string
     }
   /** An action or event (`event:<name>`) another node sends to this one. */
   | {
@@ -182,7 +186,7 @@ export function authorize(subject: AuthSubject, target: AuthTarget): AuthVerdict
     case 'addon-route':
       return authorizeAddonRoute(subject, target)
     case 'custom-action':
-      return authorizeCustomAction(subject, target.addonId, target.level)
+      return authorizeCustomAction(subject, target.level, target.feature)
     case 'mesh-action':
       return refuse('only a mesh node may ask for a mesh action')
   }
@@ -287,7 +291,7 @@ function authorizeAdminTier(scopes: readonly CredentialScope[], path: string): A
     items !== null &&
     meta !== undefined &&
     meta.role !== 'admin' &&
-    grantsHoldRole(items, meta.role, meta.appAddonId)
+    grantsHoldRole(meta.role, meta.featureId, effectiveFeaturesOfItems(items))
   ) {
     return {
       ok: true,
@@ -342,11 +346,19 @@ function authorizeAddonRoute(principal: AuthPrincipal, target: AddonRouteTarget)
   if (holdsAdminScope(scopes)) return ALLOW_ALL
   if (target.access === 'admin') return refuse('admin route', 'Admin required')
   // `viewer` is the tier a client app's own login reaches; `authenticated` is
-  // reached by a person only through the `app:<addonId>` item of that addon
-  // (D1130), never its admin tier. Every other principal falls through to its scopes.
+  // reached by a person only when it holds the feature the route declares
+  // (planning#921), and by an admin otherwise. Every other principal falls
+  // through to its scopes.
   if (personSession && target.access === 'viewer') return ALLOW_ALL
   const items = grantItemsOf(capabilityScopesOf(scopes))
-  if (personSession && items !== null && grantsHoldApp(items, target.addonId)) return ALLOW_ALL
+  if (
+    personSession &&
+    items !== null &&
+    target.feature !== undefined &&
+    effectiveFeaturesOfItems(items).has(target.feature)
+  ) {
+    return ALLOW_ALL
+  }
   const access = methodAccessForHttpMethod(target.method)
   if (
     scopesAllowAddonRoutes(scopes, access) ||
@@ -366,21 +378,23 @@ function authorizeAddonRoute(principal: AuthPrincipal, target: AddonRouteTarget)
 /**
  * - `public` and `viewer`: anyone authenticated, a non-admin person included;
  * - `protected`: an admin, a non-person principal (token, agent, internal), or a
- *   person holding the `app:<addonId>` item;
+ *   person holding the action's feature (none declared: admin only);
  * - `admin`: the admin scope.
  */
 function authorizeCustomAction(
   principal: AuthPrincipal,
-  addonId: string,
   level: CustomActionLevel,
+  feature: string | undefined,
 ): AuthVerdict {
   const personSession = principal.interactive && !principal.isAdmin
   if (level === 'public' || level === 'viewer') return ALLOW_ALL
   if (level === 'protected' && !personSession) return ALLOW_ALL
   if (level === 'protected') {
-    // A person reaches a protected action of an addon whose app item it holds (D1130).
+    // A person reaches a protected action only through the feature it declares.
     const items = grantItemsOf(capabilityScopesOf(principal.scopes))
-    if (items !== null && grantsHoldApp(items, addonId)) return ALLOW_ALL
+    if (items !== null && feature !== undefined && effectiveFeaturesOfItems(items).has(feature)) {
+      return ALLOW_ALL
+    }
   }
   if (holdsAdminScope(principal.scopes)) return ALLOW_ALL
   return refuse('custom action requires admin')

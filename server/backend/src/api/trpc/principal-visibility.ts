@@ -28,10 +28,13 @@ import {
   resolveViewableDeviceIds,
   grantItemsOf,
   grantsAllDevices,
-  grantsHoldApp,
 } from '@dominevo/types'
 import { personSessionScopes } from '../../auth/person-session-scopes.js'
-import { checkScopeAccess, type DeviceScopeLookup } from '@dominevo/server/system'
+import {
+  checkScopeAccess,
+  effectiveFeaturesOfItems,
+  type DeviceScopeLookup,
+} from '@dominevo/server/system'
 import { projectListAllForDeviceIds, type ShareFilterableEvent } from '@dominevo/server/system'
 
 /**
@@ -216,16 +219,16 @@ export function projectAddonPagesResponse(
 }
 
 /**
- * `addonPages.listPages` for a person (D1130): the page of an addon is part of
- * its app, so a person lists exactly the pages of the addons whose
- * `app:<addonId>` item it holds. A principal with no grants row (a token, an
+ * `addonPages.listPages` for a person (planning#921): a page is listed when its
+ * `feature` is effective for the person. A page declaring no feature is admin
+ * only, so a person never sees it. A principal with no grants row (a token, an
  * integration) is not a person and is answered unchanged.
  */
-export function projectAddonPagesForPrincipal<T extends { readonly addonId: string }>(
-  pages: readonly T[],
-  scopes: readonly UserScope[],
-): readonly T[] {
+export function projectAddonPagesForPrincipal<
+  T extends { readonly page: { readonly feature?: string | undefined } },
+>(pages: readonly T[], scopes: readonly UserScope[]): readonly T[] {
   const items = grantItemsOf(scopes)
   if (items === null) return pages
-  return pages.filter((p) => grantsHoldApp(items, p.addonId))
+  const held = effectiveFeaturesOfItems(items)
+  return pages.filter((p) => p.page.feature !== undefined && held.has(p.page.feature))
 }

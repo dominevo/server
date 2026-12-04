@@ -40,6 +40,7 @@ import {
   METHOD_DEVICE_SELECTORS,
   scopeInherits,
 } from '@dominevo/types'
+import { effectiveFeaturesOfItems } from './effective-features.js'
 
 export type ScopeAccessResult = { ok: true; access: MethodAccess } | { ok: false; reason: string }
 
@@ -235,8 +236,8 @@ function deviceRefsSatisfied(
 
 /**
  * A person's matcher (D1130). The method's ROLE decides what a person may call
- * (`baseline` and `device` always, `app` when the `app:<addonId>` item is held,
- * never `admin`), and every device the request names must be covered by a
+ * (`baseline` and `device` always, `feature` when the person's effective
+ * features hold it, never `admin`), and every device the request names must be covered by a
  * `device` item — itself or an ancestor, unknown parentage failing closed — or
  * by `all-devices`. A method that names no device is cross-device by nature (an
  * enumeration, a gallery): its answer is cut where one exists
@@ -250,12 +251,12 @@ function checkGrantsAccess(
 ): ScopeAccessResult {
   const meta = METHOD_ACCESS_MAP[path]
   if (!meta) return { ok: false, reason: `Unknown method '${path}' — codegen drift` }
-  if (!grantsHoldRole(items, meta.role, meta.appAddonId)) {
+  if (!grantsHoldRole(meta.role, meta.featureId, effectiveFeaturesOfItems(items))) {
     return {
       ok: false,
       reason:
-        meta.role === 'app'
-          ? `'${path}' needs the '${meta.appAddonId}' app, which this person does not have`
+        meta.role === 'feature'
+          ? `'${path}' needs the '${meta.featureId}' feature, which this person does not have`
           : `'${path}' is for administrators — a person cannot call it`,
     }
   }

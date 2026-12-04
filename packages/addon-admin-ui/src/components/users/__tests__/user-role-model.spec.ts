@@ -13,7 +13,6 @@ import {
   draftFromUser,
   invalidReasonOf,
   saveRequestOf,
-  withApp,
   withMode,
   withPickedIds,
   withRole,
@@ -26,21 +25,29 @@ describe('draftFromUser', () => {
     expect(d.unconfigured).toBe(false)
   })
 
-  it('reads all-devices plus an app item', () => {
+  it('reads all-devices plus a feature item and carries the feature through a Save', () => {
     const d = draftFromUser({
       isAdmin: false,
       scopes: [
         {
           type: 'grants',
-          items: [{ kind: 'all-devices' }, { kind: 'app', addonId: 'media-library' }],
+          items: [
+            { kind: 'all-devices' },
+            { kind: 'feature', featureId: 'media.library', effect: 'grant' },
+          ],
         },
       ],
     })
     expect(d.mode).toBe('all')
-    expect(d.apps).toEqual(['media-library'])
+    expect(d.featureItems).toEqual([
+      { kind: 'feature', featureId: 'media.library', effect: 'grant' },
+    ])
     expect(saveRequestOf(d)?.access).toEqual({
       kind: 'grants',
-      items: [{ kind: 'all-devices' }, { kind: 'app', addonId: 'media-library' }],
+      items: [
+        { kind: 'all-devices' },
+        { kind: 'feature', featureId: 'media.library', effect: 'grant' },
+      ],
     })
   })
 
@@ -108,15 +115,5 @@ describe('role switch', () => {
       kind: 'grants',
       items: [{ kind: 'device', deviceId: 3 }],
     })
-  })
-})
-
-describe('apps', () => {
-  it('grants and withdraws one app at a time, never duplicating', () => {
-    const start = draftFromUser({ isAdmin: false, scopes: [] })
-    const on = withApp(withApp(start, 'pipeline-analytics', true), 'pipeline-analytics', true)
-    expect(on.apps).toEqual(['pipeline-analytics'])
-    const two = withApp(on, 'media-library', true)
-    expect(withApp(two, 'pipeline-analytics', false).apps).toEqual(['media-library'])
   })
 })

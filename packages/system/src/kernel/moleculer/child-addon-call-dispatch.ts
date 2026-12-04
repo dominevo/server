@@ -16,6 +16,7 @@ export interface SerializableRouteDescriptor {
   readonly description?: string
   readonly rateLimit?: string
   readonly perInstance?: boolean
+  readonly feature?: string
 }
 
 /**
@@ -69,6 +70,7 @@ function toSerializableRoute(route: unknown): SerializableRouteDescriptor {
   const description = route['description']
   const rateLimit = route['rateLimit']
   const perInstance = route['perInstance']
+  const feature = route['feature']
   return {
     method,
     path,
@@ -76,6 +78,7 @@ function toSerializableRoute(route: unknown): SerializableRouteDescriptor {
     ...(typeof description === 'string' ? { description } : {}),
     ...(typeof rateLimit === 'string' ? { rateLimit } : {}),
     ...(perInstance === true ? { perInstance } : {}),
+    ...(typeof feature === 'string' ? { feature } : {}),
   }
 }
 

@@ -59,6 +59,12 @@ export type CapabilityMethodAuth = 'public' | 'protected' | 'admin'
 export interface CapCaller {
   readonly userId: string
   readonly isAdmin: boolean
+  /**
+   * The feature ids a PERSON holds (planning#921), stamped by the hub from its
+   * FeaturePolicy; absent for an admin and for a principal that is not a
+   * person (a token). A person with no policy yet holds an empty list.
+   */
+  readonly features?: readonly string[]
 }
 
 /**

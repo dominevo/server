@@ -1,13 +1,15 @@
 import { userError } from '@dominevo/types'
 import * as crypto from 'node:crypto'
 import type {
+  IScopedLogger,
   Locale,
   RecordKindHandle,
   SettingsStoreClient,
   UserRecord,
   UserScope,
 } from '@dominevo/types'
-import { UserRecordSchema } from '@dominevo/types'
+import { GrantItemSchema, UserRecordSchema } from '@dominevo/types'
+import { z } from 'zod'
 import type { AuthManager } from './auth-manager.js'
 import { parseRecord } from './parse-record.js'
 import { readAllRows } from '../records/read-all-rows.js'
@@ -62,8 +64,35 @@ export interface UserRecordsDeps {
   readonly legacyStore?: SettingsStoreClient
 }
 
-function parseUser(data: Record<string, unknown>): UserRecord {
-  return parseRecord('user', UserRecordSchema, data)
+/** The one log method the manager needs. */
+export type UserManagerLog = Pick<IScopedLogger, 'warn'>
+
+/**
+ * A stored grants row may still hold an item kind the model retired (the
+ * per-addon `app` item, planning#921). Such a row grants nothing: its items are
+ * dropped whole (fail closed) and the read is logged, so the account stays
+ * readable and an operator sees which one to re-grant.
+ */
+function failClosedStaleGrants(data: Record<string, unknown>, log: UserManagerLog | null): unknown {
+  const scopes: unknown = data['scopes']
+  if (!Array.isArray(scopes)) return data
+  let stale = false
+  const next = scopes.map((scope: unknown) => {
+    if (scope === null || typeof scope !== 'object') return scope
+    if (!('type' in scope) || scope.type !== 'grants' || !('items' in scope)) return scope
+    if (z.array(GrantItemSchema).safeParse(scope.items).success) return scope
+    stale = true
+    return { type: 'grants', items: [] }
+  })
+  if (!stale) return data
+  log?.warn(
+    `user ${String(data['id'])} holds a grants row with a retired item kind: read as no grants until re-granted`,
+  )
+  return { ...data, scopes: next }
+}
+
+function parseUser(data: Record<string, unknown>, log: UserManagerLog | null): UserRecord {
+  return parseRecord('user', UserRecordSchema, failClosedStaleGrants(data, log))
 }
 
 function userToBody(user: UserRecord): UserBody {
@@ -71,8 +100,8 @@ function userToBody(user: UserRecord): UserBody {
   return body
 }
 
-function rowToUser(id: string, body: UserBody): UserRecord {
-  return parseUser({ id, ...body })
+function rowToUser(id: string, body: UserBody, log: UserManagerLog | null): UserRecord {
+  return parseUser({ id, ...body }, log)
 }
 
 export class UserManager {
@@ -82,6 +111,7 @@ export class UserManager {
   constructor(
     private readonly storageAccess: UserStorageAccess | UserRecordsDeps,
     private readonly auth: AuthManager,
+    private readonly log: UserManagerLog | null = null,
   ) {
     if ('getStore' in storageAccess) {
       this.usersKind = null
@@ -145,28 +175,28 @@ export class UserManager {
       const page = await kind.query({ where: { username }, limit: 1 })
       const row = page.records[0]
       if (row === undefined) return null
-      return rowToUser(row.id, row.data)
+      return rowToUser(row.id, row.data, this.log)
     }
     const results = await this.store.query.query({
       collection: USERS_COLLECTION,
       filter: { where: { username } },
     })
     if (results.length === 0) return null
-    return parseUser(results[0]!.data)
+    return parseUser(results[0]!.data, this.log)
   }
 
   async findById(id: string): Promise<UserRecord | null> {
     const kind = this.usersKind
     if (kind !== null) {
       const row = await kind.get(id)
-      return row === null ? null : rowToUser(row.id, row.data)
+      return row === null ? null : rowToUser(row.id, row.data, this.log)
     }
     const results = await this.store.query.query({
       collection: USERS_COLLECTION,
       filter: { where: { id } },
     })
     if (results.length === 0) return null
-    return parseUser(results[0]!.data)
+    return parseUser(results[0]!.data, this.log)
   }
 
   async validateCredentials(username: string, password: string): Promise<UserRecord | null> {
@@ -181,14 +211,14 @@ export class UserManager {
     if (kind !== null) {
       const rows = await readAllRows(kind)
       return rows.map((row) => {
-        const parsed = rowToUser(row.id, row.data)
+        const parsed = rowToUser(row.id, row.data, this.log)
         const { passwordHash: _ph, ...rest } = parsed
         return rest
       })
     }
     const results = await this.store.query.query({ collection: USERS_COLLECTION })
     return results.map((r) => {
-      const parsed = parseUser(r.data)
+      const parsed = parseUser(r.data, this.log)
       const { passwordHash: _ph, ...rest } = parsed
       return rest
     })
@@ -310,10 +340,10 @@ export class UserManager {
     const kind = this.usersKind
     if (kind !== null) {
       const rows = await readAllRows(kind)
-      return rows.map((row) => rowToUser(row.id, row.data))
+      return rows.map((row) => rowToUser(row.id, row.data, this.log))
     }
     const results = await this.store.query.query({ collection: USERS_COLLECTION })
-    return results.map((r) => parseUser(r.data))
+    return results.map((r) => parseUser(r.data, this.log))
   }
 
   async hasPassword(username: string, password: string): Promise<boolean> {

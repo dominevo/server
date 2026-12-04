@@ -121,13 +121,17 @@ describe('UserAccessModal', () => {
     })
   })
 
-  it('switching to Admin hides the device list and apps and saves isAdmin', () => {
+  it('switching to Admin hides the device list and saves isAdmin', () => {
     const { onSubmit } = renderModal(
-      makeUser([{ type: 'grants', items: [{ kind: 'app', addonId: 'media-library' }] }]),
+      makeUser([
+        {
+          type: 'grants',
+          items: [{ kind: 'feature', featureId: 'media.library', effect: 'grant' }],
+        },
+      ]),
     )
-    expect(screen.getByText('Apps')).toBeDefined()
+    expect(screen.getByTestId('viewer-device-picker')).toBeDefined()
     fireEvent.click(screen.getByRole('radio', { name: /^Admin/ }))
-    expect(screen.queryByText('Apps')).toBeNull()
     expect(screen.queryByTestId('viewer-device-picker')).toBeNull()
     fireEvent.click(save())
     expect(onSubmit).toHaveBeenCalledWith({ isAdmin: true, access: { kind: 'admin' } })
@@ -148,18 +152,20 @@ describe('UserAccessModal', () => {
     })
   })
 
-  it('saves the ticked apps beside the devices', () => {
+  it('keeps the feature items a person holds when the devices are saved (no checklist yet)', () => {
+    const feature = {
+      kind: 'feature' as const,
+      featureId: 'media.library',
+      effect: 'grant' as const,
+    }
     const { onSubmit } = renderModal(
-      makeUser([{ type: 'grants', items: [{ kind: 'all-devices' }] }]),
+      makeUser([{ type: 'grants', items: [{ kind: 'all-devices' }, feature] }]),
     )
-    fireEvent.click(screen.getByRole('checkbox', { name: /^Media/ }))
+    expect(screen.queryByRole('checkbox', { name: /^Media/ })).toBeNull()
     fireEvent.click(save())
     expect(onSubmit).toHaveBeenCalledWith({
       isAdmin: false,
-      access: {
-        kind: 'grants',
-        items: [{ kind: 'all-devices' }, { kind: 'app', addonId: 'media-library' }],
-      },
+      access: { kind: 'grants', items: [{ kind: 'all-devices' }, feature] },
     })
   })
 

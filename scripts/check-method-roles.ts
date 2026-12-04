@@ -94,12 +94,6 @@ export function roleViolations(input: RoleGuardInput = currentInput()): RoleViol
           reason: `names feature '${rec.featureId}', which no capability declares`,
         })
       }
-    } else if (role === 'app') {
-      out.push({
-        path: p,
-        reason:
-          "leftover 'app' label — a person-reachable method is baseline, device or a declared feature",
-      })
     } else if (rec.featureId !== null) {
       out.push({ path: p, reason: `role '${role}' carries a feature id` })
     }
@@ -131,13 +125,7 @@ function currentRoles(): Record<string, string> {
   const out: Record<string, string> = {}
   for (const p of Object.keys(METHOD_ACCESS_MAP).sort()) {
     const rec = METHOD_ACCESS_MAP[p]
-    if (rec !== undefined)
-      out[p] =
-        rec.featureId !== null
-          ? `feature:${rec.featureId}`
-          : rec.appAddonId === null
-            ? rec.role
-            : `app:${rec.appAddonId}`
+    if (rec !== undefined) out[p] = rec.featureId !== null ? `feature:${rec.featureId}` : rec.role
   }
   return out
 }

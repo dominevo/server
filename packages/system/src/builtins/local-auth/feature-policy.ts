@@ -12,8 +12,12 @@
  * - Fail closed: before the first good catalog refresh there are no app roots,
  *   so the resolver drops every viewer feature. A failed refresh keeps the
  *   previous state and logs.
- * - Refresh triggers (none is a timer, D3): boot, `setRoleOverrides`, and the
- *   addon lifecycle events the owner subscribes to. Refreshes coalesce.
+ * - Refresh triggers (none is a timer, D3): boot, `setRoleOverrides`, the
+ *   addon lifecycle events the owner subscribes to, and every `getCatalog`
+ *   (events are telemetry and may be dropped, D8: an admin read reconciles).
+ *   Refreshes coalesce.
+ * - Every read through `ctx.api` or the store is bounded (`queryTimeoutMs`),
+ *   so one hung call cannot wedge the refresh and, with it, the next admin read.
  */
 import {
   FEATURE_CATALOG,
@@ -24,6 +28,7 @@ import {
   type FeatureCatalog,
   type FeatureCatalogDeclaration,
   type FeatureCatalogEntry,
+  type IPermissionsProvider,
   type IScopedLogger,
   type RoleOverrides,
   type StoredKeyRead,
@@ -61,7 +66,12 @@ export interface FeaturePolicyDeps {
   readonly logger: IScopedLogger
   /** Defaults to the generated `FEATURE_CATALOG`. */
   readonly staticFeatures?: readonly FeatureCatalogDeclaration[]
+  /** Ceiling of ONE read through `ctx.api` or the store. Defaults to {@link QUERY_TIMEOUT_MS}. */
+  readonly queryTimeoutMs?: number
 }
+
+/** One read may take this long before the refresh gives up on it and keeps the previous state. */
+export const QUERY_TIMEOUT_MS = 10_000
 
 /** A feature whose provider is not resolved yet carries no addon. */
 const UNRESOLVED_ADDON = ''
@@ -70,15 +80,26 @@ function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
 }
 
+/** `work`, or a rejection once `ms` have passed; the timer never outlives the race. */
+function bounded<T>(work: Promise<T>, ms: number, what: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const deadline = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error(`${what} did not answer within ${ms} ms`)), ms)
+  })
+  return Promise.race([work, deadline]).finally(() => clearTimeout(timer))
+}
+
 export class FeaturePolicy {
   private readonly staticFeatures: readonly FeatureCatalogDeclaration[]
   private current: FeatureCatalog
   private overrides: RoleOverrides = {}
   private running: Promise<void> | null = null
   private again = false
+  private readonly queryTimeoutMs: number
 
   constructor(private readonly deps: FeaturePolicyDeps) {
     this.staticFeatures = deps.staticFeatures ?? FEATURE_CATALOG
+    this.queryTimeoutMs = deps.queryTimeoutMs ?? QUERY_TIMEOUT_MS
     // No app roots yet: every viewer feature is gated off until the first refresh.
     this.current = this.staticFeatures.map((decl) => toFeatureEntry(decl, UNRESOLVED_ADDON))
   }
@@ -141,7 +162,7 @@ export class FeaturePolicy {
       return
     }
     try {
-      this.current = await buildCatalog(api, this.staticFeatures)
+      this.current = await buildCatalog(api, this.staticFeatures, this.queryTimeoutMs)
     } catch (err: unknown) {
       this.deps.logger.warn('feature-policy: catalog refresh failed, keeping the previous one', {
         meta: { error: errorText(err) },
@@ -157,7 +178,11 @@ export class FeaturePolicy {
     }
     let result: StoredKeyRead
     try {
-      result = await read.call(this.deps.settings, FEATURE_ROLE_OVERRIDES_STORE_KEY)
+      result = await bounded(
+        read.call(this.deps.settings, FEATURE_ROLE_OVERRIDES_STORE_KEY),
+        this.queryTimeoutMs,
+        'feature-policy: role overrides read',
+      )
     } catch (err: unknown) {
       this.deps.logger.warn('feature-policy: role overrides read threw, keeping the previous', {
         meta: { error: errorText(err) },
@@ -202,8 +227,16 @@ function toRootEntry(app: AppDeclaration, addonId: string): FeatureCatalogEntry 
 }
 
 /** The addon serving a cap: the active provider, else the first one. */
-async function providerAddon(api: FeaturePolicyApi, capName: string): Promise<string | null> {
-  const providers = await api.addons.listCapabilityProviders.query({ capName })
+async function providerAddon(
+  api: FeaturePolicyApi,
+  capName: string,
+  timeoutMs: number,
+): Promise<string | null> {
+  const providers = await bounded(
+    api.addons.listCapabilityProviders.query({ capName }),
+    timeoutMs,
+    `feature-policy: providers of ${capName}`,
+  )
   const chosen = providers.find((p) => p.isActive) ?? providers[0]
   return chosen?.addonId ?? null
 }
@@ -211,11 +244,20 @@ async function providerAddon(api: FeaturePolicyApi, capName: string): Promise<st
 async function buildCatalog(
   api: FeaturePolicyApi,
   staticFeatures: readonly FeatureCatalogDeclaration[],
+  timeoutMs: number,
 ): Promise<FeatureCatalog> {
-  const sources = await api.addons.listCapabilityProviders.query({ capName: 'app-source' })
+  const sources = await bounded(
+    api.addons.listCapabilityProviders.query({ capName: 'app-source' }),
+    timeoutMs,
+    'feature-policy: app-source providers',
+  )
   const roots = new Map<string, FeatureCatalogEntry>()
   for (const source of sources) {
-    const apps = await api.appSource.listApps.query({ addonId: source.addonId })
+    const apps = await bounded(
+      api.appSource.listApps.query({ addonId: source.addonId }),
+      timeoutMs,
+      `feature-policy: apps of ${source.addonId}`,
+    )
     for (const app of apps) {
       const id = appRootId(app.id)
       if (!roots.has(id)) roots.set(id, toRootEntry(app, source.addonId))
@@ -228,11 +270,29 @@ async function buildCatalog(
   for (const decl of staticFeatures) {
     if (!appIds.has(decl.app)) continue
     if (!capAddons.has(decl.capName)) {
-      capAddons.set(decl.capName, await providerAddon(api, decl.capName))
+      capAddons.set(decl.capName, await providerAddon(api, decl.capName, timeoutMs))
     }
     const addonId = capAddons.get(decl.capName)
     if (addonId === null || addonId === undefined) continue
     features.push(toFeatureEntry(decl, addonId))
   }
   return [...roots.values(), ...features]
+}
+
+/**
+ * The `permissions` cap over a policy. `getCatalog` reconciles first: addon
+ * lifecycle events are telemetry and may be dropped (D8), so an admin read
+ * re-reads the apps instead of trusting the last event it happened to get.
+ */
+export function permissionsProviderOf(policy: FeaturePolicy): IPermissionsProvider {
+  return {
+    getCatalog: async () => {
+      await policy.refresh()
+      return { entries: policy.catalog() }
+    },
+    getRoleOverrides: async () => ({ viewer: policy.roleOverrides() }),
+    setRoleOverrides: async (input) => {
+      await policy.setRoleOverrides(input.viewer)
+    },
+  }
 }

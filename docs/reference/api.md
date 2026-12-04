@@ -1694,7 +1694,7 @@
 
 ### `addon-pages` → `addonPages.*`
 
-- **Source:** `packages/types/src/capabilities/addon-pages.cap.ts:42`
+- **Source:** `packages/types/src/capabilities/addon-pages.cap.ts:44`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IAddonPagesAggregatorProvider`
@@ -1705,7 +1705,7 @@
 
 ### `addon-pages-source` → `addonPagesSource.*`
 
-- **Source:** `packages/types/src/capabilities/addon-pages-source.cap.ts:53`
+- **Source:** `packages/types/src/capabilities/addon-pages-source.cap.ts:55`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection`
 - **Archetypes:** internal
 - **Provider interface:** `IAddonPagesSourceProvider`
@@ -1716,14 +1716,14 @@
 
 ### `addon-routes` → `addonRoutes.*`
 
-- **Source:** `packages/types/src/capabilities/addon-routes.cap.ts:56`
+- **Source:** `packages/types/src/capabilities/addon-routes.cap.ts:58`
 - **Meta:** scope: `system` · mode: `collection` · mount: `skip`
 - **Archetypes:** internal
 - **Provider interface:** `IAddonRoutesProvider`
 
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
-| getRoutes | `addonRoutes.getRoutes` | query | admin | `void` | `({ method: "GET" \| "POST" \| "PUT" \| "DELETE" \| "PATCH"; path: string; access?: "public" \| "viewer" \| "authenticated" \| "admin"; description?: string; rateLimit?: "auth"; perInstance?: boolean })[]` |
+| getRoutes | `addonRoutes.getRoutes` | query | admin | `void` | `({ method: "GET" \| "POST" \| "PUT" \| "DELETE" \| "PATCH"; path: string; access?: "public" \| "viewer" \| "authenticated" \| "admin"; description?: string; rateLimit?: "auth"; perInstance?: boolean; feature?: string })[]` |
 | invoke | `addonRoutes.invoke` | mutation | admin | `{ method: string; path: string; params: Record<string, string>; query: Record<string, string>; body: unknown; headers: Record<string, string>; instanceId?: string; user?: { id: string; username: string; isAdmin: boolean }; scopedToken?: unknown }` | `{ status: number; headers: Record<string, string>; redirectUrl: string \| null; body?: unknown; contentType?: string }` |
 
 ### `addon-settings` → `addonSettings.*`
@@ -5385,8 +5385,8 @@
 | updateUser | `userManagement.updateUser` | mutation | admin | `UpdateUserInputSchema` | `{ success: true }` |
 | deleteUser | `userManagement.deleteUser` | mutation | admin | `{ id: string }` | `{ success: true }` |
 | resetPassword | `userManagement.resetPassword` | mutation | admin | `{ id: string; newPassword: string }` | `{ success: true }` |
-| setUserAccess | `userManagement.setUserAccess` | mutation | admin | `{ userId: string; access: { kind: "admin" } \| { kind: "grants"; items: ({ kind: "all-devices" } \| { kind: "device"; deviceId: number } \| { kind: "app"; addonId: string } \| { kind: "feature"; featureId: string; effect: "grant" \| "revoke" })[] } }` | `{ success: true }` |
-| validateCredentials | `userManagement.validateCredentials` | mutation | protected | `{ username: string; password: string }` | `{ id: string; username: string; isAdmin?: boolean = false; allowedProviders: string[] \| "*"; allowedDevices: Record<string, string[] \| "*">; scopes?: ({ type: "grants"; items: ({ kind: "all-devices" } \| { kind: "device"; deviceId: number } \| { kind: "app"; addonId: string } \| { kind: "feature"; featureId: string; effect: "grant" \| "revoke" })[] } \| pipe)[] = []; totpEnabled?: boolean = false; createdAt: number; updatedAt: number; passwordHash: string } \| null` |
+| setUserAccess | `userManagement.setUserAccess` | mutation | admin | `{ userId: string; access: { kind: "admin" } \| { kind: "grants"; items: ({ kind: "all-devices" } \| { kind: "device"; deviceId: number } \| { kind: "feature"; featureId: string; effect: "grant" \| "revoke" })[] } }` | `{ success: true }` |
+| validateCredentials | `userManagement.validateCredentials` | mutation | protected | `{ username: string; password: string }` | `{ id: string; username: string; isAdmin?: boolean = false; allowedProviders: string[] \| "*"; allowedDevices: Record<string, string[] \| "*">; scopes?: ({ type: "grants"; items: ({ kind: "all-devices" } \| { kind: "device"; deviceId: number } \| { kind: "feature"; featureId: string; effect: "grant" \| "revoke" })[] } \| pipe)[] = []; totpEnabled?: boolean = false; createdAt: number; updatedAt: number; passwordHash: string } \| null` |
 | setupTotp | `userManagement.setupTotp` | mutation | admin | `{ userId: string }` | `{ secret: string; otpauthUrl: string }` |
 | confirmTotp | `userManagement.confirmTotp` | mutation | admin | `{ userId: string; code: string }` | `{ success: true }` |
 | disableTotp | `userManagement.disableTotp` | mutation | admin | `{ userId: string }` | `{ success: true }` |

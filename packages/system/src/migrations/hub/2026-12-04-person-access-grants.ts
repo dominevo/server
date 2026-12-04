@@ -7,7 +7,7 @@
  *     device) its clean child subtrees, never a node that covers a blocked descendant;
  *   - `{ allow: L, block: B }`     -> the same itemisation for every id of L (a blocked id and
  *     anything under one is dropped);
- *   - each feature                 -> the `app` item of the addon that owns it;
+ *   - each feature                 -> the `feature` grant item that replaces it (planning#921);
  *   - an admin                     -> no scope row (`isAdmin` stays);
  *   - a non-admin without a viewer row -> an empty grant list.
  *
@@ -47,13 +47,13 @@ const META: MigrationMeta = {
 
 const DEVICES_TABLE = 'device-manager:devices'
 
-/** The addon that owns each retired viewer feature. */
-const FEATURE_ADDON: Readonly<Record<string, string>> = {
-  'face-assignment': 'pipeline-analytics',
-  'plate-assignment': 'pipeline-analytics',
-  retrain: 'pipeline-analytics',
-  scenes: 'pipeline-analytics',
-  media: 'media-library',
+/** The feature id that replaces each retired viewer feature. */
+const FEATURE_ID: Readonly<Record<string, string>> = {
+  'face-assignment': 'analytics.faces',
+  'plate-assignment': 'analytics.plates',
+  retrain: 'analytics.retrain',
+  scenes: 'analytics.scenes',
+  media: 'media.library',
 }
 
 /** Where a minted token or an account link keeps scopes: the same viewer row is converted. */
@@ -197,16 +197,16 @@ function devicesOf(row: ViewerRow, parents: ReadonlyMap<number, number | null>):
 
 function itemsOf(row: ViewerRow, parents: ReadonlyMap<number, number | null>): Itemised {
   const devices = devicesOf(row, parents)
-  const apps: GrantItem[] = []
+  const features: GrantItem[] = []
   const seen = new Set<string>()
   for (const feature of row.features) {
-    const addonId = FEATURE_ADDON[feature]
-    if (addonId !== undefined && !seen.has(addonId)) {
-      seen.add(addonId)
-      apps.push({ kind: 'app', addonId })
+    const featureId = FEATURE_ID[feature]
+    if (featureId !== undefined && !seen.has(featureId)) {
+      seen.add(featureId)
+      features.push({ kind: 'feature', featureId, effect: 'grant' })
     }
   }
-  return { items: [...devices.items, ...apps], lost: devices.lost }
+  return { items: [...devices.items, ...features], lost: devices.lost }
 }
 
 function describeItems(items: readonly GrantItem[]): string {
@@ -217,7 +217,7 @@ function describeItems(items: readonly GrantItem[]): string {
         ? 'all-devices'
         : i.kind === 'device'
           ? `device ${i.deviceId}`
-          : `app ${i.addonId}`,
+          : `${i.effect} ${i.featureId}`,
     )
     .join(', ')
 }

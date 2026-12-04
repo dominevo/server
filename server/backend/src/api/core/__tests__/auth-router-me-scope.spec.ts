@@ -12,11 +12,12 @@
 
 import type { DeviceMetaLike } from '@dominevo/types'
 import { DeviceType } from '@dominevo/types'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AuthService } from '../../../core/auth/auth.service.js'
 import type { AuthenticatedAgent, TrpcContext } from '../../trpc/trpc.context.js'
 import { createAuthRouter } from '../auth.router.js'
-import { staticJwtSigningKey } from '@dominevo/server/system'
+import { effectiveFeaturesOfItems, staticJwtSigningKey } from '@dominevo/server/system'
+import { installPolicy, removePolicy } from '../../../__tests__/feature-policy-fixture.js'
 
 function makeConfig(): { get<T>(p: string): T; update(): void } {
   const store: Record<string, unknown> = {}
@@ -107,5 +108,44 @@ describe('auth.me — effective scope (v3)', () => {
     expect(res?.scope?.system).toEqual(['view'])
     expect(res?.scope?.capabilities).toEqual([{ name: 'addons', access: ['view', 'create'] }])
     expect(res?.scope?.addons).toEqual([{ name: 'homeassistant', access: ['view'] }])
+  })
+})
+
+describe('auth.me — effective features (planning#921)', () => {
+  beforeEach(async () => {
+    await installPolicy()
+  })
+  afterEach(removePolicy)
+
+  it('a person reports exactly what the resolver says its grants resolve to, sorted', async () => {
+    const items = [
+      { kind: 'all-devices' as const },
+      { kind: 'feature' as const, featureId: 'analytics.faces', effect: 'grant' as const },
+    ]
+    const res = await caller(makeUser({ scopes: [{ type: 'grants', items }] }))?.me()
+    const expected = [...effectiveFeaturesOfItems(items)].sort()
+    expect(expected).toContain('analytics.faces')
+    expect(res?.scope?.features).toEqual(expected)
+  })
+
+  it('a person with no grants row holds no feature', async () => {
+    const res = await caller(makeUser())?.me()
+    expect(res?.scope?.features).toEqual([])
+  })
+
+  it('an admin holds every catalog id', async () => {
+    const res = await caller(makeUser({ isAdmin: true }))?.me()
+    expect(res?.scope?.features).toEqual(
+      expect.arrayContaining(['analytics.faces', 'media.library', 'app:viewer']),
+    )
+  })
+
+  it('with the policy slot empty a person holds nothing (fail closed)', async () => {
+    removePolicy()
+    const items = [
+      { kind: 'feature' as const, featureId: 'analytics.faces', effect: 'grant' as const },
+    ]
+    const res = await caller(makeUser({ scopes: [{ type: 'grants', items }] }))?.me()
+    expect(res?.scope?.features).toEqual([])
   })
 })

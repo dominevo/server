@@ -77,6 +77,31 @@ describe('aggregateApps', () => {
     expect(asAdmin[2]?.app.nav[0]?.items.map((i) => i.id)).toEqual(['pub', 'adm'])
   })
 
+  it('shows a person only the apps whose app:<id> root is effective for them (planning#921)', async () => {
+    const logger = makeLogger()
+    const sources = [
+      source('viewer', [makeApp('viewer')]),
+      source('media', [makeApp('media')]),
+      source('admin', [makeApp('admin', { adminOnly: true })]),
+      source('homematic-ccu', [makeApp('homematic-ccu')]),
+    ]
+    const asPerson = await aggregateApps(
+      sources,
+      { isAdmin: false, features: ['app:viewer', 'app:media', 'media.library'] },
+      logger,
+    )
+    expect(asPerson.map((i) => i.app.id)).toEqual(['viewer', 'media'])
+  })
+
+  it('shows a person with no effective features no app at all', async () => {
+    const out = await aggregateApps(
+      [source('viewer', [makeApp('viewer')])],
+      { isAdmin: false, features: [] },
+      makeLogger(),
+    )
+    expect(out).toEqual([])
+  })
+
   it('skips a failing provider, logs its reason and still serves the others', async () => {
     const logger = makeLogger()
     const out = await aggregateApps(

@@ -5,11 +5,10 @@
  *   - `device`: the device and all its functions and children (the ancestor
  *     walk; unknown parentage fails closed);
  *   - `all-devices`: every device, and every device added later;
- *   - `app`: every user function of one addon — its user routes, its cap
- *     methods labelled `app`, its addon page and its `protected` custom
- *     actions. Never the addon's admin settings.
+ *   - `feature`: a user override of one feature (planning#921), `grant` or
+ *     `revoke`; what a person holds is resolved by `resolveEffectiveFeatures`.
  *
- * A method's label (`public | admin | device | baseline | app`) is resolved by
+ * A method's label (`public | admin | device | baseline | feature`) is resolved by
  * {@link resolveMethodRole} from the cap definition and written by codegen into
  * `METHOD_ACCESS_MAP[path]`, the one table the matcher reads.
  *
@@ -23,7 +22,6 @@ export const GrantItemSchema = z.discriminatedUnion('kind', [
     kind: z.literal('device'),
     deviceId: z.number().int().nonnegative(),
   }),
-  z.object({ kind: z.literal('app'), addonId: z.string().min(1) }),
   z.object({
     kind: z.literal('feature'),
     featureId: z.string().min(1),
@@ -53,29 +51,22 @@ export type GrantsScope = z.infer<typeof GrantsScopeSchema>
 export const NO_GRANTS_ACCESS: UserAccess = { kind: 'grants', items: [] }
 
 /** What a method is for a person. */
-export const METHOD_ROLES = ['public', 'admin', 'device', 'baseline', 'app', 'feature'] as const
+export const METHOD_ROLES = ['public', 'admin', 'device', 'baseline', 'feature'] as const
 export type MethodRole = (typeof METHOD_ROLES)[number]
 
-/** The explicit label a cap author writes (method- or cap-level). `app` names the owning addon. */
-export type MethodRoleDecl =
-  | 'admin'
-  | 'device'
-  | 'baseline'
-  | { readonly app: string }
-  | { readonly feature: string }
+/** The explicit label a cap author writes (method- or cap-level). `feature` names the feature a person needs. */
+export type MethodRoleDecl = 'admin' | 'device' | 'baseline' | { readonly feature: string }
 
-/** A resolved label: the role, and the addon an `app` role belongs to. */
+/** A resolved label: the role, and the feature a `feature` role needs. */
 export interface ResolvedMethodRole {
   readonly role: MethodRole
-  readonly appAddonId: string | null
   /** The feature a `feature` role needs; absent for every other role. */
   readonly featureId?: string
 }
 
 function resolveDecl(decl: MethodRoleDecl): ResolvedMethodRole {
-  if (typeof decl === 'string') return { role: decl, appAddonId: null }
-  if ('feature' in decl) return { role: 'feature', appAddonId: null, featureId: decl.feature }
-  return { role: 'app', appAddonId: decl.app }
+  if (typeof decl === 'string') return { role: decl }
+  return { role: 'feature', featureId: decl.feature }
 }
 
 /** The inputs {@link resolveMethodRole} reads. */
@@ -90,19 +81,16 @@ export interface MethodRoleSource {
  * The label of one method. Explicit wins (method, then cap). Otherwise:
  * `public` stays public, `admin` stays admin, a `protected` method of a DEVICE
  * cap is `device` (a read or an actuation of one device), and a `protected`
- * method of a SYSTEM cap is admin until someone labels it `baseline` or `app` —
+ * method of a SYSTEM cap is admin until someone labels it `baseline` or a `feature` —
  * a system method reaches the whole installation, so it joins a person's
  * reach only by a reviewed decision.
  */
 export function resolveMethodRole(src: MethodRoleSource): ResolvedMethodRole {
   if (src.methodRole !== undefined) return resolveDecl(src.methodRole)
   if (src.capRole !== undefined) return resolveDecl(src.capRole)
-  if (src.auth === 'public') return { role: 'public', appAddonId: null }
-  if (src.auth === 'admin' || src.auth === 'superAdmin') return { role: 'admin', appAddonId: null }
-  return {
-    role: src.capScope === 'device' ? 'device' : 'admin',
-    appAddonId: null,
-  }
+  if (src.auth === 'public') return { role: 'public' }
+  if (src.auth === 'admin' || src.auth === 'superAdmin') return { role: 'admin' }
+  return { role: src.capScope === 'device' ? 'device' : 'admin' }
 }
 
 /**
@@ -137,25 +125,16 @@ export function grantsCoverDevice(
   return [deviceId, ...known].some((id) => named.has(id))
 }
 
-/** Does the item list hold the `app` item of this addon? */
-export function grantsHoldApp(items: readonly GrantItem[], addonId: string): boolean {
-  return items.some((item) => item.kind === 'app' && item.addonId === addonId)
-}
-
-/** The addons a list opens, in order, once each. */
-export function appsOfGrants(items: readonly GrantItem[]): readonly string[] {
-  const out: string[] = []
-  for (const item of items) {
-    if (item.kind === 'app' && !out.includes(item.addonId)) out.push(item.addonId)
-  }
-  return out
-}
-
-/** Does a person's grant list satisfy the label (`app` needs the addon it names)? */
+/**
+ * Does a person satisfy the label? `public`, `device` and `baseline` always;
+ * `admin` never; a `feature` only when the person's EFFECTIVE feature set
+ * holds it. The set comes from `resolveEffectiveFeatures`; an empty set (no
+ * policy yet) holds nothing, so the answer fails closed.
+ */
 export function grantsHoldRole(
-  items: readonly GrantItem[],
   role: MethodRole,
-  appAddonId: string | null,
+  featureId: string | null | undefined,
+  effective: ReadonlySet<string>,
 ): boolean {
   switch (role) {
     case 'public':
@@ -164,11 +143,8 @@ export function grantsHoldRole(
       return true
     case 'admin':
       return false
-    case 'app':
-      return appAddonId !== null && grantsHoldApp(items, appAddonId)
     case 'feature':
-      // Enforced through the effective-feature set (needs the catalog); fail closed here.
-      return false
+      return featureId !== null && featureId !== undefined && effective.has(featureId)
   }
 }
 

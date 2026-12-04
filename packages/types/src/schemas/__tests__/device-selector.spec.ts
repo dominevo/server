@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { DeviceType } from '../../device/device-type.js'
-import type { DeviceSelector, TokenScope } from '../auth-records.js'
+import type { DeviceSelector, TokenScope, UserScope } from '../auth-records.js'
 import type { DeviceMetaLike } from '../device-selector.js'
 import {
   deviceSelectorMatches,
@@ -182,14 +182,37 @@ describe('normalizeTokenScopes — v2 → v3 migration', () => {
 
 describe('summarizeEffectiveScope — the auth.me contract', () => {
   it('admin is omnipotent', () => {
-    const s = summarizeEffectiveScope([], FLEET, true)
+    const s = summarizeEffectiveScope([], FLEET, true, new Set(['app:viewer', 'analytics.faces']))
     expect(s.isAdmin).toBe(true)
     expect(s.allDevicesViewable).toBe(true)
     expect(s.viewableDeviceCount).toBe(FLEET.length)
+    expect(s.features).toEqual(['analytics.faces', 'app:viewer'])
+  })
+
+  it('a person reports the effective features sorted, whatever the set order', () => {
+    const grants: UserScope[] = [{ type: 'grants', items: [{ kind: 'all-devices' }] }]
+    const s = summarizeEffectiveScope(
+      grants,
+      FLEET,
+      false,
+      new Set(['media.library', 'app:media', 'analytics.faces']),
+    )
+    expect(s.role).toBe('grants')
+    expect(s.features).toEqual(['analytics.faces', 'app:media', 'media.library'])
+  })
+
+  it('a token (capability rows only) reports no features', () => {
+    const s = summarizeEffectiveScope(
+      [{ type: 'category', target: 'system', access: ['view'] }],
+      FLEET,
+      false,
+      new Set(['analytics.faces']),
+    )
+    expect(s.features).toEqual([])
   })
 
   it('a zero-scope non-admin sees nothing', () => {
-    const s = summarizeEffectiveScope([], FLEET, false)
+    const s = summarizeEffectiveScope([], FLEET, false, new Set())
     expect(s.isAdmin).toBe(false)
     expect(s.allDevicesViewable).toBe(false)
     expect(s.viewableDeviceCount).toBe(0)
@@ -200,7 +223,7 @@ describe('summarizeEffectiveScope — the auth.me contract', () => {
     const scopes: TokenScope[] = [
       { type: 'device', selector: { kind: 'types', types: [DeviceType.Camera] }, access: ['view'] },
     ]
-    const s = summarizeEffectiveScope(scopes, FLEET, false)
+    const s = summarizeEffectiveScope(scopes, FLEET, false, new Set())
     expect(s.allDevicesViewable).toBe(false)
     expect(s.viewableDeviceCount).toBe(7) // 3 cameras + 4 accessories
     expect(s.device.view.deviceCount).toBe(7)
@@ -213,7 +236,7 @@ describe('summarizeEffectiveScope — the auth.me contract', () => {
       { type: 'capability', target: 'addons', access: ['view', 'create'] },
       { type: 'addon', target: 'homeassistant', access: ['view'] },
     ]
-    const s = summarizeEffectiveScope(scopes, FLEET, false)
+    const s = summarizeEffectiveScope(scopes, FLEET, false, new Set())
     expect(s.system).toEqual(['view'])
     expect(s.capabilities).toEqual([{ name: 'addons', access: ['view', 'create'] }])
     expect(s.addons).toEqual([{ name: 'homeassistant', access: ['view'] }])

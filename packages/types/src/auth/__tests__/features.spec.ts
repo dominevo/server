@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest'
 import {
   appRootId,
   type FeatureCatalog,
+  FeatureCatalogEntrySchema,
   FeatureDeclarationSchema,
   holdsFeature,
   type RoleOverrides,
   resolveEffectiveFeatures,
 } from '../features.js'
-import { type GrantItem, grantsHoldApp, grantsHoldRole, type UserAccess } from '../user-access.js'
+import type { GrantItem, UserAccess } from '../user-access.js'
 
 const label = (key: string) => ({ key, fallback: key })
 
@@ -92,21 +93,6 @@ describe('resolveEffectiveFeatures', () => {
     expect(set.has('media.library')).toBe(false)
   })
 
-  it("grantsHoldRole fails closed for 'feature' whatever the items", () => {
-    expect(grantsHoldRole([fx('analytics.faces', 'grant')], 'feature', null)).toBe(false)
-  })
-
-  it('an old app / device item still resolves unchanged', () => {
-    const items: GrantItem[] = [
-      { kind: 'app', addonId: 'pipeline-analytics' },
-      { kind: 'device', deviceId: 7 },
-    ]
-    expect([...resolve(viewer(items))]).toEqual(['app:viewer'])
-    expect(grantsHoldApp(items, 'pipeline-analytics')).toBe(true)
-    expect(grantsHoldRole(items, 'app', 'pipeline-analytics')).toBe(true)
-    expect(grantsHoldRole(items, 'app', 'other')).toBe(false)
-  })
-
   it('viewer gets addon defaults only', () => {
     expect([...resolve(viewer([]))]).toEqual(['app:viewer'])
   })
@@ -149,5 +135,30 @@ describe('FeatureDeclarationSchema', () => {
     const base = { app: 'a', label: label('l'), defaultRoles: ['viewer'] }
     expect(FeatureDeclarationSchema.safeParse({ ...base, id: 'nodot' }).success).toBe(false)
     expect(FeatureDeclarationSchema.safeParse({ ...base, id: 'a.b' }).success).toBe(true)
+  })
+})
+
+describe('FeatureCatalogEntrySchema', () => {
+  const base = { app: 'a', label: label('l'), defaultRoles: ['viewer'], addonId: 'x' }
+
+  it('a feature entry needs a dotted id', () => {
+    expect(
+      FeatureCatalogEntrySchema.safeParse({ ...base, kind: 'feature', id: 'a.b' }).success,
+    ).toBe(true)
+    expect(
+      FeatureCatalogEntrySchema.safeParse({ ...base, kind: 'feature', id: 'nodot' }).success,
+    ).toBe(false)
+    expect(
+      FeatureCatalogEntrySchema.safeParse({ ...base, kind: 'feature', id: 'app:a' }).success,
+    ).toBe(false)
+  })
+
+  it('an app-root entry must be app:<id>', () => {
+    expect(
+      FeatureCatalogEntrySchema.safeParse({ ...base, kind: 'app-root', id: 'app:a' }).success,
+    ).toBe(true)
+    expect(
+      FeatureCatalogEntrySchema.safeParse({ ...base, kind: 'app-root', id: 'a.b' }).success,
+    ).toBe(false)
   })
 })

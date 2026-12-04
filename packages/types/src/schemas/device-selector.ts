@@ -21,12 +21,7 @@ import type {
   UserScope,
 } from './auth-records.js'
 import { UserScopeSchema } from './auth-records.js'
-import {
-  appsOfGrants,
-  type GrantItem,
-  grantsAllDevices,
-  grantsCoverDevice,
-} from '../auth/user-access.js'
+import { type GrantItem, grantsAllDevices, grantsCoverDevice } from '../auth/user-access.js'
 
 /**
  * The grant items that decide this principal, or `null`. A set holding a
@@ -238,8 +233,8 @@ export interface EffectiveScope {
    * capability-row set (a token or an account link).
    */
   readonly role: 'admin' | 'grants' | 'scoped'
-  /** The addons a person's `app` items open; empty for every other role. */
-  readonly apps: readonly string[]
+  /** The feature ids (app roots included) the caller holds, sorted; empty for a token. */
+  readonly features: readonly string[]
   /** true iff every device is viewable (admin, `category:device[view]`, or a
    *  device grant with an `all` selector). */
   readonly allDevicesViewable: boolean
@@ -293,11 +288,16 @@ function addonGrants(scopes: readonly UserScope[]): ScopeGrantSummary[] {
   return out
 }
 
-/** Build the {@link EffectiveScope} for a caller from their scopes + the fleet. */
+/**
+ * Build the {@link EffectiveScope} for a caller from their scopes + the fleet.
+ * `effectiveFeatures` is what the hub's FeaturePolicy resolved for this person
+ * (types cannot depend on system); a token or account link reports none.
+ */
 export function summarizeEffectiveScope(
   scopes: readonly UserScope[],
   fleet: readonly DeviceMetaLike[],
   isAdmin: boolean,
+  effectiveFeatures: ReadonlySet<string>,
 ): EffectiveScope {
   const device: Record<MethodAccess, DeviceReachSummary> = {
     view: deviceReach(scopes, fleet, 'view', isAdmin),
@@ -313,7 +313,7 @@ export function summarizeEffectiveScope(
   return {
     isAdmin,
     role: isAdmin ? 'admin' : items !== null ? 'grants' : 'scoped',
-    apps: items === null ? [] : appsOfGrants(items),
+    features: isAdmin || items !== null ? [...effectiveFeatures].sort() : [],
     allDevicesViewable: device.view.all,
     viewableDeviceCount: device.view.deviceCount,
     device,

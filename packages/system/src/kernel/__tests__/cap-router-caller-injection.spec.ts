@@ -23,7 +23,7 @@ import {
   type InferNativeProvider,
   type InferProvider,
 } from '@dominevo/types'
-import { describe, expect, expectTypeOf, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it } from 'vitest'
 import { z } from 'zod'
 import {
   buildOneCapRouter,
@@ -31,6 +31,10 @@ import {
   type CapRouterServices,
   type ProcedureBuilder,
 } from '../cap-router-builder.js'
+import {
+  installPolicy,
+  removePolicy,
+} from '../../auth/__tests__/__fixtures__/feature-policy-fixture.js'
 
 // ── Recording doubles (mirrors cap-router-builder.spec.ts) ──────────────
 
@@ -178,6 +182,61 @@ function buildRouter(def: CapabilityDefinition, services: CapRouterServices): Ro
 
 const adminCtx = { user: { id: 'user-7', isAdmin: true } }
 const viewerCtx = { user: { id: 'user-9', isAdmin: false } }
+
+// ── Person features (planning#921) ───────────────────────────────────────
+
+describe('caller: required — a person is stamped with the features the hub resolved', () => {
+  beforeEach(async () => {
+    await installPolicy()
+  })
+  afterEach(removePolicy)
+
+  function personCtx(items: readonly unknown[]) {
+    return {
+      user: {
+        id: 'p-1',
+        isAdmin: false,
+        interactive: true,
+        scopes: [{ type: 'grants', items }],
+      },
+    }
+  }
+
+  it('stamps the effective feature ids, sorted source of truth being the policy', () => {
+    const { services, calls } = makeServices()
+    const router = buildRouter(callerCap, services)
+    router.listRules!.call(
+      {},
+      personCtx([{ kind: 'feature', featureId: 'media.library', effect: 'grant' }]),
+    )
+    expect(calls[0]!.args[0]).toEqual({
+      caller: {
+        userId: 'p-1',
+        isAdmin: false,
+        features: expect.arrayContaining(['media.library', 'app:media', 'app:viewer']),
+      },
+    })
+  })
+
+  it('stamps an empty list for a person with no grants row', () => {
+    const { services, calls } = makeServices()
+    const router = buildRouter(callerCap, services)
+    router.listRules!.call(
+      {},
+      { user: { id: 'p-2', isAdmin: false, interactive: true, scopes: [] } },
+    )
+    expect(calls[0]!.args[0]).toEqual({ caller: { userId: 'p-2', isAdmin: false, features: [] } })
+  })
+
+  it('stamps nothing for a token and for an admin', () => {
+    const { services, calls } = makeServices()
+    const router = buildRouter(callerCap, services)
+    router.listRules!.call({}, viewerCtx)
+    router.listRules!.call({}, adminCtx)
+    expect(calls[0]!.args[0]).toEqual({ caller: { userId: 'user-9', isAdmin: false } })
+    expect(calls[1]!.args[0]).toEqual({ caller: { userId: 'user-7', isAdmin: true } })
+  })
+})
 
 // ── Injection ────────────────────────────────────────────────────────────
 

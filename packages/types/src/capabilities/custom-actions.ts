@@ -55,6 +55,11 @@ export interface CustomActionSpec<
    * the handler is invoked with input only (legacy behavior).
    */
   readonly caller?: 'required'
+  /**
+   * The feature (planning#921) a person needs to run a `protected` action. An
+   * action with no feature is for an admin (or a non-person principal) only.
+   */
+  readonly feature?: string
 }
 
 export type CustomActionsSpec = Record<string, CustomActionSpec>
@@ -81,6 +86,8 @@ export interface CustomActionOptions<
   readonly scope?: CustomActionScope
   /** When `'required'`, the dispatcher forwards the authenticated caller. */
   readonly caller?: 'required'
+  /** The feature a person needs to run a `protected` action (admin only when absent). */
+  readonly feature?: string
 }
 
 export function customAction<
@@ -100,6 +107,7 @@ export function customAction<
     auth: (options?.auth ?? 'protected') as TAuth,
     scope: (options?.scope ?? { kind: 'system' as const }) as { readonly kind: 'system' },
     ...(options?.caller ? { caller: 'required' as const } : {}),
+    ...(options?.feature !== undefined ? { feature: options.feature } : {}),
   }
 }
 
@@ -150,6 +158,8 @@ export interface CustomActionDescriptor {
   readonly scope: CustomActionScope
   /** See {@link CustomActionSpec.caller}. */
   readonly caller?: 'required'
+  /** See {@link CustomActionSpec.feature}. */
+  readonly feature?: string
 }
 
 /** One addon's catalog, schemas stripped. Keyed by action name. */
@@ -172,6 +182,7 @@ export function describeCustomActions(catalog: CustomActionsSpec): CustomActionC
       auth: spec.auth,
       scope: spec.scope,
       ...(spec.caller === 'required' ? { caller: 'required' as const } : {}),
+      ...(spec.feature !== undefined ? { feature: spec.feature } : {}),
     }
   }
   return out
