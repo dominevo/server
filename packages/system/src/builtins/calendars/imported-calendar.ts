@@ -194,12 +194,22 @@ export interface ImportResult {
   readonly rejected: number
 }
 
+/** The slice of the addon logger the import writes to. */
+export interface ImportedCalendarsLogger {
+  info(message: string, extra?: { readonly meta?: Record<string, unknown> }): void
+}
+
+const REJECT_REASONS_LOGGED = 5
+
 export class ImportedCalendars {
   private readonly calendars: RecordKindHandle<ImportedCalendarBody>
   private readonly events: RecordKindHandle<ImportedEventsBody>
   readonly instances: RecordIntegrationInstances<ImportedCalendarBody>
 
-  constructor(records: Pick<RecordsAccess, 'kind' | 'owner'>) {
+  constructor(
+    records: Pick<RecordsAccess, 'kind' | 'owner'>,
+    private readonly logger?: ImportedCalendarsLogger,
+  ) {
     this.calendars = records.kind(importedCalendarEntryKind)
     this.events = records.kind(importedEventsKind)
     this.instances = new RecordIntegrationInstances<ImportedCalendarBody>(
@@ -255,11 +265,32 @@ export class ImportedCalendars {
       throw new Error(`imported calendar '${instanceId}' not found`)
     }
     const accepted: ImportedCalendarRow[] = []
-    for (const row of rows) {
+    const reasons: string[] = []
+    rows.forEach((row, index) => {
       const parsed = ImportedCalendarRowSchema.safeParse(row)
       if (parsed.success && parseDate(parsed.data.date) !== null) accepted.push(parsed.data)
+      else {
+        const why = parsed.success ? 'the date does not exist' : parsed.error.issues[0]?.message
+        reasons.push(`row ${index + 1} (${row.date}): ${why ?? 'invalid'}`)
+      }
+    })
+    const data: ImportedEventsBody = { instanceId, rows: accepted }
+    const bytes = Buffer.byteLength(JSON.stringify(data))
+    if (bytes > RECORD_MAX_DATA_BYTES) {
+      throw new Error(
+        `This calendar is too large to import: ${Math.ceil(bytes / 1024)} KB of events, the limit is ${Math.floor(RECORD_MAX_DATA_BYTES / 1024)} KB. Split the file or shorten titles and notes.`,
+      )
     }
-    await this.events.put({ id: instanceId, data: { instanceId, rows: accepted } })
+    if (reasons.length > 0) {
+      this.logger?.info('imported calendar rows rejected', {
+        meta: {
+          instanceId,
+          rejected: reasons.length,
+          firstReasons: reasons.slice(0, REJECT_REASONS_LOGGED),
+        },
+      })
+    }
+    await this.events.put({ id: instanceId, data })
     return { imported: accepted.length, rejected: rows.length - accepted.length }
   }
 
