@@ -9,6 +9,7 @@ import {
   formatSubtitleDelay,
   isExternalTrackTitle,
   stepSubtitleDelay,
+  withExternalTrack,
   type ExternalSubtitle,
 } from '../media-subtitles.js'
 
@@ -65,5 +66,25 @@ describe('external track', () => {
     expect(externalLabel({ ...sub, label: 'SDH', language: null }, 'en', (n) => `Track ${n}`)).toBe(
       'SDH',
     )
+  })
+})
+
+describe('withExternalTrack', () => {
+  const base = { uri: 'https://hub/file', headers: { Authorization: 'Bearer t' } }
+  const track = externalTextTrack(sub, 'https://hub/s1')
+  it('hands the track to the player under the credential of the video source', () => {
+    const source = withExternalTrack(base, track, { Authorization: 'Bearer t' })
+    expect(source.headers).toEqual({ Authorization: 'Bearer t' })
+    expect(source.textTracks).toEqual([track])
+    // the player ignores a track's own headers: none is invented
+    expect(Object.keys(source.textTracks?.[0] ?? {})).not.toContain('headers')
+  })
+  it('leaves the track out when it would be fetched without the file credential', () => {
+    expect(withExternalTrack(base, track, undefined)).toBe(base)
+    expect(withExternalTrack(base, track, { Authorization: 'Bearer other' })).toBe(base)
+  })
+  it('needs no credential when neither side has one', () => {
+    expect(withExternalTrack({ uri: 'u' }, track, undefined).textTracks).toEqual([track])
+    expect(withExternalTrack(base, null, undefined)).toBe(base)
   })
 })

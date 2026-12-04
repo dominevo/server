@@ -55,21 +55,15 @@ export interface ExternalTextTrack {
   readonly language: string
   readonly type: 'text/vtt'
   readonly uri: string
-  readonly headers?: Readonly<Record<string, string>>
 }
 
 /** The text track handed to the player for the chosen external subtitle. */
-export function externalTextTrack(
-  subtitle: ExternalSubtitle,
-  uri: string,
-  headers?: Readonly<Record<string, string>>,
-): ExternalTextTrack {
+export function externalTextTrack(subtitle: ExternalSubtitle, uri: string): ExternalTextTrack {
   return {
     title: externalTrackTitle(subtitle.id),
     language: normalizeLanguage(subtitle.language) ?? 'und',
     type: 'text/vtt',
     uri,
-    ...(headers === undefined ? {} : { headers }),
   }
 }
 
@@ -93,4 +87,35 @@ export function externalLabel(
     locale,
     fallback,
   )
+}
+
+/** The video source the player is given. */
+export interface PlayerSource {
+  readonly uri: string
+  readonly headers?: Readonly<Record<string, string>> | undefined
+  readonly textTracks?: readonly ExternalTextTrack[]
+}
+
+function sameHeaders(
+  a: Readonly<Record<string, string>> | undefined,
+  b: Readonly<Record<string, string>> | undefined,
+): boolean {
+  const left = Object.entries(a ?? {})
+  const right = b ?? {}
+  return left.length === Object.keys(right).length && left.every(([k, v]) => right[k] === v)
+}
+
+/**
+ * The file plus the chosen external track. The player loads a side-loaded track with the credential of
+ * the VIDEO source (iOS reuses its asset options, Android its data source factory; a text track's own
+ * `headers` are ignored by both), so the track travels only when the hub asks the same credential for
+ * it as for the file; otherwise it is left out rather than fetched without one.
+ */
+export function withExternalTrack(
+  base: PlayerSource,
+  track: ExternalTextTrack | null,
+  trackHeaders: Readonly<Record<string, string>> | undefined,
+): PlayerSource {
+  if (track === null || !sameHeaders(base.headers, trackHeaders)) return base
+  return { ...base, textTracks: [track] }
 }

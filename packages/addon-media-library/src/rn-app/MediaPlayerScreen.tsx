@@ -35,6 +35,7 @@ import {
   SEEK_STEP_MS,
   seekTarget,
 } from './media-progress.js'
+import { reloadPositionFor, resolveLoadSeek } from './media-player-reload.js'
 import { bindBackgroundFlush } from './media-background-flush.js'
 import { createProgressReporter } from './media-progress-reporter.js'
 import { useMediaPrefsStore } from './media-prefs-store.js'
@@ -59,6 +60,7 @@ import {
   externalSelection,
   externalSubtitlePath,
   externalTextTrack,
+  withExternalTrack,
   isExternalTrackTitle,
 } from './media-subtitles.js'
 import { useTrickplay } from './use-trickplay.js'
@@ -306,15 +308,14 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
       latest.current = { ...latest.current, durationMs: duration }
       setAudioTracks(data.audioTracks.map(toPlayerTrack))
       setTextTracks(embeddedTracks(data.textTracks))
-      if (reloadAt.current !== null) {
-        seekTo(reloadAt.current)
-        reloadAt.current = null
-        return
-      }
-      if (loadedFor.current === itemId) return
-      loadedFor.current = itemId
-      const start = resumePositionMs(saved.data ?? null, duration)
-      if (start > 0) seekTo(start)
+      const load = resolveLoadSeek(
+        reloadAt.current,
+        loadedFor.current === itemId,
+        resumePositionMs(saved.data ?? null, duration),
+      )
+      if (load.consumeReload) reloadAt.current = null
+      if (load.markLoaded) loadedFor.current = itemId
+      if (load.seekMs !== null) seekTo(load.seekMs)
     },
     [itemId, saved.data, seekTo],
   )
@@ -382,19 +383,31 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
 
   const pickText = (index: number | null): void => {
     pickedTracks.current = true
-    if (externalId !== null) reloadAt.current = latest.current.positionMs
+    reloadAt.current = reloadPositionFor(
+      { externalId, delayMs },
+      { externalId: null, delayMs },
+      latest.current.positionMs,
+    )
     setExternalId(null)
     setText(index)
   }
 
   const pickExternal = (id: string): void => {
     pickedTracks.current = true
-    reloadAt.current = latest.current.positionMs
+    reloadAt.current = reloadPositionFor(
+      { externalId, delayMs },
+      { externalId: id, delayMs },
+      latest.current.positionMs,
+    )
     setExternalId(id)
   }
 
   const changeDelay = (ms: number): void => {
-    reloadAt.current = latest.current.positionMs
+    reloadAt.current = reloadPositionFor(
+      { externalId, delayMs },
+      { externalId, delayMs: ms },
+      latest.current.positionMs,
+    )
     setDelayMs(ms)
   }
 
@@ -433,12 +446,8 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
     const base = authedSource(playUrl, urls.headersFor)
     if (externalSub === null) return base
     const subUrl = urls.resolve(externalSubtitlePath(externalSub.path, delayMs))
-    return subUrl === null
-      ? base
-      : {
-          ...base,
-          textTracks: [externalTextTrack(externalSub, subUrl, urls.headersFor(subUrl))],
-        }
+    if (subUrl === null) return base
+    return withExternalTrack(base, externalTextTrack(externalSub, subUrl), urls.headersFor(subUrl))
   }, [playUrl, urls, externalSub, delayMs])
 
   if (
@@ -497,6 +506,7 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
               itemId,
               error: String(e),
             })
+            reloadAt.current = null
             setFailed(true)
             // A failed elected origin falls back to the connected hub at once.
             urls.reportOriginFailure()

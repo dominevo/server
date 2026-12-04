@@ -252,7 +252,6 @@ declare module 'react-native-video' {
       readonly language: string
       readonly type: 'text/vtt'
       readonly uri: string
-      readonly headers?: Readonly<Record<string, string>>
     }[]
   }
   export interface VideoTrack {

@@ -12,6 +12,7 @@ import { useMediaT } from './use-media-t.js'
 import { useLatest } from './use-latest.js'
 import { chapterIndexAt, chapterName, chapterTicks, type PlayerChapter } from './media-chapters.js'
 import { scrubPositionMs } from './media-trickplay.js'
+import { scrubBegin, scrubEnd, scrubMove, type ScrubState } from './media-seek-gesture.js'
 import { PlayerScrubPreview, SCRUB_PREVIEW_WIDTH } from './MediaPlayerScrub.js'
 import type { TrickplayData } from './use-trickplay.js'
 
@@ -113,26 +114,25 @@ export function PlayerSeekBar({
   const t = useMediaT()
   const { colors } = useKitTheme()
   const trackWidth = useRef(0)
-  const startX = useRef(0)
-  const scrubRef = useRef<number | null>(null)
+  const scrubRef = useRef<ScrubState | null>(null)
   const [scrubX, setScrubX] = useState<number | null>(null)
   const [width, setWidth] = useState(0)
 
   const begin = useLatest((x: number): void => {
-    startX.current = x
-    scrubRef.current = x
-    setScrubX(x)
+    const next = scrubBegin(x)
+    scrubRef.current = next
+    setScrubX(next.x)
   })
   const move = useLatest((dx: number): void => {
-    scrubRef.current = startX.current + dx
-    setScrubX(startX.current + dx)
+    const next = scrubMove(scrubRef.current, dx)
+    scrubRef.current = next
+    setScrubX(next === null ? null : next.x)
   })
   const finish = useLatest((commit: boolean): void => {
-    const x = scrubRef.current
+    const target = scrubEnd(scrubRef.current, commit, trackWidth.current, durationMs)
     scrubRef.current = null
     setScrubX(null)
-    if (commit && x !== null && durationMs > 0)
-      onSeek(scrubPositionMs(x, trackWidth.current, durationMs))
+    if (target !== null) onSeek(target)
   })
   const responder = useMemo(
     () =>
