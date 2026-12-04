@@ -14,7 +14,7 @@ The single root package every node boots. Hub vs agent is `DOMINEVO_ROLE`, not a
 
 | Package | Directory | Version | Reaches a node via | What it is |
 | --- | --- | --- | --- | --- |
-| `@dominevo/server` | `server/backend` | 0.1.67 | the update itself | — |
+| `@dominevo/server` | `server/backend` | 0.1.68 | the update itself | — |
 
 ## Framework (4)
 
@@ -61,7 +61,7 @@ Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/ad
 | `@dominevo/addon-provider-ecowitt` | `packages/addon-provider-ecowitt` | 0.1.2 | addons dir | Ecowitt weather-station device-provider addon for Dominevo — wraps the @apocaliss92/nodewitt local-poll / push client |
 | `@dominevo/addon-provider-enpal` | `packages/addon-provider-enpal` | 0.1.4 | addons dir | Enpal solar-box device-provider addon for Dominevo — PV, battery, grid, house and heat-pump readings from the box's own web-page channel, its local InfluxDB or its device page |
 | `@dominevo/addon-provider-esphome` | `packages/addon-provider-esphome` | 0.1.3 | addons dir | ESPHome device-provider addon for Dominevo: one broker per board, spoken over the native API (Noise) with esphome-client |
-| `@dominevo/addon-provider-gree` | `packages/addon-provider-gree` | 0.1.2 | addons dir | Gree air-conditioner device-provider addon for Dominevo — wraps the @apocaliss92/nodegree local-UDP client (LAN discovery + AES control), exposing climate-control and fan-control |
+| `@dominevo/addon-provider-gree` | `packages/addon-provider-gree` | 0.1.3 | addons dir | Gree air-conditioner device-provider addon for Dominevo — wraps the @apocaliss92/nodegree local-UDP client (LAN discovery + AES control), exposing climate-control and fan-control |
 | `@dominevo/addon-provider-hikvision` | `packages/addon-provider-hikvision` | 0.1.4 | addons dir | Hikvision camera device provider addon for Dominevo — ISAPI over HTTP(S) with digest auth (snapshot, alarm stream, RTSP discovery) |
 | `@dominevo/addon-provider-homeassistant` | `packages/addon-provider-homeassistant` | 0.1.3 | addons dir | Home Assistant device provider addon for Dominevo |
 | `@dominevo/addon-provider-homematic` | `packages/addon-provider-homematic` | 0.1.6 | addons dir | Homematic / HomematicIP (CCU3 / RaspberryMatic) device-provider addon for Dominevo — wraps the nodehomematic library |

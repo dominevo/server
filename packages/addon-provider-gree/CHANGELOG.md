@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-04
+
 ### Fixed
 
 - An air conditioner that misses an occasional reply is no longer reported offline.
