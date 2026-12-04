@@ -29,6 +29,24 @@ describe('seedDefaults (declaration-driven)', () => {
     expect(svc.getLocationById('logs:default')?.displayName).toBe('Logs')
   })
 
+  it('a fresh install seeds every type with exactly one active location and no isDefault', () => {
+    const svc = new StorageOrchestratorService(logger, () => [], null)
+    svc.setRegistry({ cardinalityOf: () => 'multi', accessOf: () => 'local-path', list: () => [] })
+    svc.seedDefaults({
+      providerId: 'filesystem-storage',
+      basePath: '/data',
+      declarations: [
+        { id: 'recordings', displayName: 'Recordings', cardinality: 'multi' },
+        { id: 'logs', displayName: 'Logs', cardinality: 'single' },
+      ],
+    })
+    for (const type of ['recordings', 'logs']) {
+      const ofType = svc.listLocations({ type })
+      expect(ofType.map((l) => l.mode)).toEqual(['active'])
+      expect(ofType.every((l) => l.enabled && !('isDefault' in l))).toBe(true)
+    }
+  })
+
   it('routes defaultRoot:media declarations onto mediaBasePath (parent + defaultsTo child)', () => {
     const svc = new StorageOrchestratorService(logger, () => [], null)
     svc.setRegistry({ cardinalityOf: () => 'multi', accessOf: () => 'local-path', list: () => [] })

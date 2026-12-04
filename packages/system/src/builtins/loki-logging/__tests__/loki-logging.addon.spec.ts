@@ -4,8 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LokiLoggingAddon } from '../loki-logging.addon.js'
 
 /**
- * Loki has ONE enable: the per-destination toggle (D777). The retirement of the legacy `enabled`
- * key is a ledger migration (`migrations/__tests__/retired-enabled-flag.sqlite.spec.ts`).
+ * Loki has ONE enable: the per-destination toggle (D777).
  */
 
 function makeLogger(): IScopedLogger {

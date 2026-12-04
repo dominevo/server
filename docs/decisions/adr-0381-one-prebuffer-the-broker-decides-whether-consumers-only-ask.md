@@ -6,7 +6,6 @@ date: 2026-09-07
 supersedes:
 applies-to:
   - packages/addon-pipeline/src/stream-broker/prebuffer.ts
-  - packages/addon-pipeline/src/stream-broker/prebuffer-migration.ts
   - packages/addon-pipeline/src/stream-broker/pre-roll.ts
   - packages/addon-pipeline/src/stream-broker/stream-broker/stream-broker.ts
   - packages/addon-pipeline/src/recorder/addon/band-decision.ts

@@ -8,7 +8,6 @@ supersedes: D950 (the integrationId foreign key on a broker), D1007 (the registr
 applies-to:
   - packages/types/src/addon/instance-link.ts
   - packages/types/src/addon/instance-in-use.ts
-  - packages/types/src/migrations/broker-links-to-connections.ts
   - packages/addon-import-alexa/src/**
   - packages/addon-matter-broker/src/**
   - packages/addon-provider-homeassistant/src/**

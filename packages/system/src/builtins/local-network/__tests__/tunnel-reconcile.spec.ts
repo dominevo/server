@@ -8,7 +8,6 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import type { ILocalNetworkProvider, IScopedLogger, NetworkAccessStatus } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { makeMigrationsApi } from './migrations-api.js'
 import { stubAddonContext } from './addon-context-stub.js'
 import { LocalNetworkAddon } from '../local-network.addon.js'
 
@@ -55,7 +54,7 @@ async function start(dataDir: string, getStatus: StatusReader): Promise<ILocalNe
     addonConfig: {},
     dataDir,
     kernel: { localNodeId: 'hub' },
-    api: { ...makeMigrationsApi(), networkAccess: { getStatus: { query: vi.fn(getStatus) } } },
+    api: { networkAccess: { getStatus: { query: vi.fn(getStatus) } } },
     settings: {
       readAddonStore: vi.fn(async () => ({ ...store })),
       writeAddonStore: vi.fn(async (patch: Record<string, unknown>) => {

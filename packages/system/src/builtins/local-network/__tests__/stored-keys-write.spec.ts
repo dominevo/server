@@ -9,7 +9,6 @@ import * as path from 'node:path'
 import type { ILocalNetworkProvider, IScopedLogger } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { stubAddonContext } from './addon-context-stub.js'
-import { makeMigrationsApi } from './migrations-api.js'
 import { LocalNetworkAddon } from '../local-network.addon.js'
 
 vi.mock('../hub-mdns-ciao.js', () => ({
@@ -35,7 +34,7 @@ async function start(dataDir: string, store: Record<string, unknown>) {
     addonConfig: {},
     dataDir,
     kernel: { localNodeId: 'hub' },
-    api: makeMigrationsApi(),
+    api: {},
     settings: {
       readAddonStore: vi.fn(async () => ({ ...store })),
       writeAddonStore: vi.fn(async (patch: Record<string, unknown>) => {

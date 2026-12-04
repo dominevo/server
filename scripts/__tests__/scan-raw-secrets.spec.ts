@@ -3,7 +3,7 @@
  * string, and NEVER the string. Every canary below is fabricated.
  */
 import { describe, expect, it } from 'vitest'
-import type { HubCall } from '../hub/migrate-raw-secrets.ts'
+import type { HubCall } from '../hub/scan-raw-secrets.ts'
 import {
   formatReport,
   parseArgs,

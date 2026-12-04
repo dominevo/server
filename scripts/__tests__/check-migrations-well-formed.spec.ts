@@ -130,10 +130,10 @@ describe('catalogueEntryFiles', () => {
     expect(found).toEqual(['migrations/index.ts', 'turn/migrations/index.ts'])
   })
 
-  it('sees the real cloudflare turn catalogue', () => {
-    const src = path.resolve(__dirname, '../../packages/addon-cloudflare/src')
+  it('sees a real catalogue', () => {
+    const src = path.resolve(__dirname, '../../packages/addon-export-alexa/src')
     expect(catalogueEntryFiles(src).map((file) => path.relative(src, file))).toContain(
-      'turn/migrations/index.ts',
+      'migrations/index.ts',
     )
   })
 })

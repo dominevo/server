@@ -1297,7 +1297,7 @@ their `-wal` sidecar (`:337`), opens each and runs
 it is a genuine second opener, and a phase-2 guard must whitelist it explicitly
 rather than pretend it is not there.
 
-**B6 — `scripts/migrate-auth-caps-only.ts`.** Uses **`node:sqlite`**
+**B6 — `scripts/migrate-auth-caps-only.ts`.** Uses **`node:sqlite`** <!-- drift-ok -->
 (`:29`), not `better-sqlite3` — so it **evades every `better-sqlite3` grep**,
 including the one the phase-2 guard is specified as. It hardcodes the DB path
 (`:38`) and runs raw `PRAGMA table_info`, `ALTER TABLE`, `UPDATE`, `DELETE` and

@@ -3,14 +3,30 @@
  * step must not wait for it (the settings pass runs first and has never seen it), while a lower-seq
  * step of the SAME file still gates it. Two real passes over a real settings file.
  */
-import { defineAddonMigrations, runAddonMigrations, type AddonMigration } from '@dominevo/types'
+import {
+  defineAddonMigrations,
+  type MigrationMeta,
+  runAddonMigrations,
+  type AddonMigration,
+} from '@dominevo/types'
 import { afterEach, describe, expect, it } from 'vitest'
-import { RECORDS_GROUP_OWNER_REHOME_MIGRATION } from '../../../migrations/hub/2026-12-03-records-group-owner-rehome.js'
 import type { HubMigration } from '../migrations/migration-types.js'
 import { recordingLogger } from './support/owned-files-harness.js'
 import { makeMigrationWorld, type MigrationWorld } from './support/migration-world.js'
 
-const BASE = RECORDS_GROUP_OWNER_REHOME_MIGRATION.meta
+const BASE: MigrationMeta = {
+  id: 't/base',
+  owner: 'hub',
+  level: 'hub-store',
+  seq: 1,
+  dependsOn: [],
+  store: 'settings',
+  scope: 'cluster',
+  onFailure: 'tolerate',
+  bodyKind: 'sql',
+  description: 'A test step',
+  fixtureMark: 'mark',
+}
 
 function step(
   id: string,

@@ -10,7 +10,6 @@ applies-to:
   - server/backend/src/api/core/auth-tokens.procedures.ts
   - server/backend/src/api/trpc/trpc.context.ts
   - scripts/hub/hub.mjs
-  - scripts/ops/keychain-migrate-hub.mjs
 ---
 
 ## Context

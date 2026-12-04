@@ -247,8 +247,6 @@ export * from './audit/device-transition.js'
 export * from './migrations/migration.js'
 export * from './migrations/migration-record-edits.js'
 export * from './migrations/addon-migration.js'
-export * from './migrations/flatten-nested-records.js'
-export * from './migrations/integration-migration-ports.js'
 export * from './migrations/integration-rows-to-record.js'
 export * from './migrations/integration-rows-migration.js'
 export * from './migrations/integration-rows-api-ports.js'
@@ -3140,18 +3138,6 @@ export {
   optionalLinkField,
 } from './addon/instance-link.js'
 export type { ListedFieldRow } from './addon/instance-in-use.js'
-export type { BrokerLinkPorts, BrokerLinkRow } from './migrations/broker-links-to-connections.js'
-export type {
-  AccountCalendarRow,
-  CalendarIdsSpec,
-  CalendarRecordBody,
-  CalendarRecordPorts,
-} from './migrations/calendar-ids-to-records.js'
-// `calendarRecordId` / `moveCalendarIdsToRecords` hash with `node:crypto`: `@dominevo/types/node`.
-export {
-  brokerLinkPortsOver,
-  moveBrokerLinksToConnections,
-} from './migrations/broker-links-to-connections.js'
 export * from './migrations/api/migration-api.v1.js'
 export * from './migrations/api/migration-api.v1.schema.js'
 export * from './migrations/api/migration-api-ports.js'

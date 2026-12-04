@@ -9,7 +9,6 @@ applies-to:
   - packages/types/src/notification/system-event-classes.ts
   - packages/types/src/notification/system-event-summary.ts
   - packages/addon-post-analysis/src/notification-center/evaluate-and-enqueue.ts
-  - packages/addon-post-analysis/src/migrations/system-event-delivery-modes.ts
 ---
 
 ## Context

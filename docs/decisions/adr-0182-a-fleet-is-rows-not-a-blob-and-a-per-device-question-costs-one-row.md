@@ -83,7 +83,7 @@ registering.
 - **A column added later must be nullable or carry a `defaultValue`.** Anything
   else is non-additive, and `declareCollection` answers non-additive by DROPPING
   the collection.
-- **The cutover is not automatic.** `scripts/migrate-device-manager-blobs.mjs`
+- **The cutover is not automatic.** `scripts/migrate-device-manager-blobs.mjs` <!-- drift-ok -->
   is an offline pass the operator runs with the hub STOPPED. The blobs are
   retired as whole rows (`RETIRED_SETTINGS_ROWS`) by the device-manager itself
   at the first boot that finds `device-manager:devices` non-empty — never

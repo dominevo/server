@@ -44,7 +44,6 @@ import type {
 } from '@dominevo/types'
 import {
   BaseAddon,
-  defineAddonMigrations,
   DOMINEVO_APP_LINK_ORIGIN,
   checkDeclaredRoleAddress,
   checkRoleAddress,
@@ -65,8 +64,6 @@ import {
   withDeclaredRoleSet,
   validateCustomAddress,
 } from '@dominevo/types'
-import { ADDON_MIGRATIONS, LOCAL_NETWORK_ID } from './migrations/index.js'
-import { readRawKeys } from './migrations/hub-node-fields.js'
 import { applyLanHttp, DEFAULT_LAN_HTTP_PORT, readLanHttpState } from '../../http/lan-http-bind.js'
 import {
   applyCertificateToListener,
@@ -774,27 +771,12 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
     )
   }
 
-  /**
-   * Copy each bare LAN access setting to its hub node row (D986, D987), then re-resolve the
-   * config so this boot binds the node values.
-   */
-  private async migrateNodeFields(): Promise<void> {
-    const report = await this.runMigrations(
-      defineAddonMigrations(ADDON_MIGRATIONS, {
-        readStored: (keys) =>
-          readRawKeys((key) => this.readStoredGlobalKey(key), LOCAL_NETWORK_ID, keys),
-      }),
-    )
-    if (report.applied.length > 0) await this.resolveConfig()
-  }
-
   protected async onInitialize(): Promise<ProviderRegistration[]> {
     // An agent boots this addon only for `egress-routes` (the provider on every node runs the
     // routes that name its node). The address palette, mDNS advertisement, LAN HTTP and the
     // discovery watcher are the HUB's: the agent registers no `local-network`, so a hub-side
     // singleton reader can never be handed an agent's instance.
     if (!isHubNode(this.ctx.kernel.localNodeId)) return this.startEgressOnly()
-    await this.migrateNodeFields()
     // First-boot auto-seed: on fresh installs, pre-populate the
     // allowlist with addresses from interfaces classified as `lan` or
     // `wifi`. Operators usually want those participating; docker/vpn

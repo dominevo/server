@@ -11,7 +11,6 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import type { AddonContext, IScopedLogger } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { makeMigrationsApi } from './migrations-api.js'
 import { readTlsEnabled } from '../../../tls/tls-status.js'
 import { LocalNetworkAddon } from '../local-network.addon.js'
 
@@ -40,7 +39,7 @@ async function startAddon(dataDir: string, stored: Record<string, unknown>): Pro
     addonConfig: {},
     dataDir,
     kernel: { localNodeId: 'hub' },
-    api: makeMigrationsApi(),
+    api: {},
     settings: {
       readAddonStore: vi.fn(async () => ({ ...addonStore })),
       writeAddonStore: vi.fn(async (patch: Record<string, unknown>) => {

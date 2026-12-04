@@ -15,7 +15,6 @@ import type {
   IScopedLogger,
 } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
-import { makeMigrationsApi } from './migrations-api.js'
 import { normalizeAddressBook, withLanHttpsCounterparts } from '../address-book.js'
 import { LocalNetworkAddon } from '../local-network.addon.js'
 
@@ -61,7 +60,7 @@ function makeCtx(addonStore: Record<string, unknown>): AddonContext {
     addonConfig: {},
     dataDir: '/tmp/local-network-test',
     kernel: { localNodeId: 'hub' },
-    api: makeMigrationsApi(),
+    api: {},
     settings: {
       readAddonStore: vi.fn(async () => ({ ...addonStore })),
       writeAddonStore: vi.fn(async (patch: Record<string, unknown>) => {

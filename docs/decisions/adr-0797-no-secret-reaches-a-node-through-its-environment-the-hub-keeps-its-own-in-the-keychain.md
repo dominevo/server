@@ -24,7 +24,6 @@ applies-to:
   - packages/addon-mqtt-broker/src/mqtt-broker.addon.ts
   - packages/addon-ai/src/runtime/hf-ref.ts
   - packages/system/src/download/model-downloader.ts
-  - scripts/ops/keychain-migrate-hub.mjs
 ---
 
 ## Context

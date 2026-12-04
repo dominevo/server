@@ -112,15 +112,9 @@ const READ_ONLY_LISTERS: ReadonlyArray<{ readonly file: string; readonly why: st
  * The files allowed to name the RETIRED `isDefault`, and why.
  *
  * A key removed from a non-strict `z.object` is stripped in silence (D380,
- * D381), so the retired one is migrated deliberately in the ledger (D987), not
- * deleted and hoped about. That one migration is the only reader.
+ * D381). The retired `isDefault` has no reader left: a fresh install never writes it.
  */
-const LEGACY_DEFAULT_READERS: ReadonlyArray<{ readonly file: string; readonly why: string }> = [
-  {
-    file: 'packages/system/src/migrations/hub/2026-11-08-storage-locations-write-set.ts',
-    why: 'the ledger migration that turns the old default flag into the enabled write set and removes the field',
-  },
-]
+const LEGACY_DEFAULT_READERS: ReadonlyArray<{ readonly file: string; readonly why: string }> = []
 
 /**
  * The write-target pickers, each with the filter EXPRESSION that must survive.

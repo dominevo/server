@@ -5,7 +5,7 @@
  * operator supplies a URL: `url` defaults to empty and `LokiDestination` treats
  * that as inert. Whether it is used at all is the per-destination
  * `log-destination` capability toggle — the ONE enable (D777); the old private
- * `enabled` setting is retired by a ledger migration (`migrations/retired-enabled-flag.ts`). The provider is
+ * `enabled` setting is retired. The provider is
  * registered either way, so the Logging page can show it and the operator can
  * turn it on without a restart of anything else.
  *
@@ -24,32 +24,20 @@ import type {
 import {
   BaseAddon,
   type ResolvedInstance,
-  defineAddonMigrations,
   integrationInstancesCapability,
   logDestinationCapability,
   isSecretFieldView,
-  isSecretMarker,
   REDACTED_SECRET,
   RecordIntegrationInstances,
-  RevConflictError,
-  bareAddonId,
   isInstanceOn,
-  isSameAddonId,
 } from '@dominevo/types'
 import type { LokiConfig } from './loki-destination.js'
 import { LokiDestinationSet } from './loki-destination-set.js'
-import {
-  type LokiCataloguePorts,
-  type LokiRecordState,
-  type RegistryState,
-  REGISTRY_TOGGLE_TO_RECORD_ID,
-} from './migrations/index.js'
 import {
   LOKI_DEFAULT_BODY,
   type LokiDestinationBody,
   lokiDestinationsKind,
 } from './loki-record-kinds.js'
-import { ADDON_MIGRATIONS, INITIALIZE_MIGRATIONS } from './migrations/index.js'
 
 /**
  * The addon keeps NO connection setting of its own (D985): the connection is a `destinations`
@@ -141,11 +129,6 @@ export class LokiLoggingAddon extends BaseAddon<LokiAddonConfig> {
         test: (input) => this.probe(input.id, input.values),
       })
       if (hub) {
-        // The hub owns the integration row and the record: it moves the old settings
-        // first, then offers the connection to the Integrations page (D985).
-        await this.runMigrations(
-          defineAddonMigrations(await this.initializeCatalogue(), this.migrationPorts()),
-        )
         registrations.push({
           capability: integrationInstancesCapability,
           provider: this.instances.toProvider(),
@@ -227,112 +210,6 @@ export class LokiLoggingAddon extends BaseAddon<LokiAddonConfig> {
     await this.destination?.apply(configs, keep)
   }
 
-  /**
-   * The catalogue to offer while initialising. Seq 3 cannot decide before registration, so it is
-   * left out (`INITIALIZE_MIGRATIONS`) — unless the ledger already holds it APPLIED: then the full
-   * catalogue is offered and the engine skips it, whereas a subset would make it log the id as a
-   * database newer than this code on every boot. A ledger that cannot be read offers the subset.
-   */
-  private async initializeCatalogue(): Promise<typeof ADDON_MIGRATIONS> {
-    try {
-      const { entries } = await this.ctx.api.migrations.listLedger.query({})
-      const done = entries.some(
-        (e) => e.id === REGISTRY_TOGGLE_TO_RECORD_ID && e.status === 'applied',
-      )
-      return done ? ADDON_MIGRATIONS : INITIALIZE_MIGRATIONS
-    } catch {
-      return INITIALIZE_MIGRATIONS
-    }
-  }
-
-  /**
-   * The id of the registry row of this addon's own instance, or null. Read through `listByAddon`:
-   * the row of a services instance carries `info.serviceInstance`, which `getByAddonId` (the
-   * devices-role row) skips on purpose.
-   */
-  private async ownRegistryRowId(): Promise<string | null> {
-    const rows = await this.ctx.api.integrations.listByAddon.query({ addonId: this.ctx.id })
-    return rows[0]?.id ?? null
-  }
-
-  /** The ports of the connection migrations: the old settings in, the record out. */
-  private migrationPorts(): LokiCataloguePorts {
-    const records = this.ctx.records
-    const instances = this.instances
-    if (records === undefined || instances === null) throw new Error('records are not available')
-    const handle = records.kind(lokiDestinationsKind)
-    return {
-      readStored: async (): Promise<Readonly<Record<string, unknown>>> => {
-        const stored = await this.resolveGlobalStore()
-        // A password that is still a marker was not resolved: abort before anything is written.
-        const password = stored['password']
-        if (isSecretMarker(password)) throw new Error('the old Loki password could not be resolved')
-        return stored
-      },
-      readRawStored: async () => this.resolveGlobalStore(),
-      info: (message: string) => {
-        this.ctx.logger.info(message)
-      },
-      warn: (message: string) => {
-        this.ctx.logger.warn(message)
-      },
-      findIntegration: async () => this.ownRegistryRowId(),
-      readRecord: async (id: string): Promise<LokiRecordState | null> => {
-        const row = await handle.getResolved(id)
-        if (row === null) return null
-        return {
-          url: row.data.url,
-          hasPassword: (row.data.password ?? '').length > 0,
-        }
-      },
-      ensureIntegration: async (name: string) => {
-        const existing = await this.ownRegistryRowId()
-        if (existing !== null) return existing
-        const created = await this.ctx.api.integrationInstances.createInstance.mutate({
-          addonId: this.ctx.id,
-          name,
-          seed: { info: {} },
-        })
-        return created.id
-      },
-      putRecord: async (id: string, body: LokiDestinationBody): Promise<'created' | 'exists'> => {
-        if ((await handle.get(id)) !== null) return 'exists'
-        try {
-          await handle.put({ id, data: body }, { ifRev: 0 })
-        } catch (err: unknown) {
-          if (err instanceof RevConflictError) return 'exists'
-          throw err
-        }
-        return 'created'
-      },
-      readRegistryState: async (): Promise<RegistryState> => {
-        const providers = await this.ctx.api.addons.listCapabilityProviders.query({
-          capName: logDestinationCapability.name,
-        })
-        const own = providers.find((p) => isSameAddonId(p.addonId, this.ctx.id))
-        if (own === undefined) return 'unregistered'
-        return own.isActive ? 'active' : 'inactive'
-      },
-      findToggleRecord: async () => {
-        const [first] = await instances.listResolved()
-        return first === undefined ? null : { id: first.id, enabled: first.enabled }
-      },
-      disableRecord: async (id: string) => {
-        await handle.patch(id, { enabled: false })
-      },
-      enableRegistry: async () => {
-        await this.ctx.api.addons.setCapabilityProviderEnabled.mutate({
-          capName: logDestinationCapability.name,
-          addonId: bareAddonId(this.ctx.id),
-          enabled: true,
-        })
-      },
-      clearOldPassword: async () => {
-        await this.clearSecrets(['password'])
-      },
-    }
-  }
-
   /** Probe a Loki instance (`/ready`) with the form's values, falling back to the stored ones. */
   private async probe(
     id: string | null,
@@ -381,35 +258,6 @@ export class LokiLoggingAddon extends BaseAddon<LokiAddonConfig> {
         status: 'inconclusive',
         error: stripUserinfo(err instanceof Error ? err.message : String(err), url),
       }
-    }
-  }
-
-  /**
-   * Registration is done: the hub calls this after the providers are registered, so
-   * `listCapabilityProviders` now sees Loki. The registry-toggle migration cannot decide before
-   * that (the pass inside `onInitialize` fails, tolerated), so it runs ONCE here, hub-only. A
-   * failure is logged and writes nothing; the `tolerate` ledger row keeps it for the next boot.
-   */
-  override postBrokerStart(): void {
-    super.postBrokerStart()
-    if (!this.isHub() || this.instances === null || this.shuttingDown) return
-    void this.runRegistryToggleMigration()
-  }
-
-  private async runRegistryToggleMigration(): Promise<void> {
-    try {
-      const report = await this.runMigrations(
-        defineAddonMigrations(ADDON_MIGRATIONS, this.migrationPorts()),
-      )
-      if (report.failed.includes(REGISTRY_TOGGLE_TO_RECORD_ID)) {
-        this.ctx.logger.warn('Loki logging: the registry-toggle migration is kept for next boot')
-        return
-      }
-      await this.refreshFromRecord()
-    } catch (err: unknown) {
-      this.ctx.logger.warn('Loki logging: the registry-toggle migration could not run', {
-        meta: { error: err instanceof Error ? err.message : String(err) },
-      })
     }
   }
 

@@ -150,7 +150,7 @@ Plus the 4 code-review-graph single-file skills. `.claude/agents/frontend-archit
 - `npm run codegen` / `codegen:check`, `docs:check`, `typecheck`, `test:affected`, `lint`.
 - `scripts/hub/{hub.mjs, retrain-census, model-pin-census, keyframe-presence}.mjs`.
 - `scripts/eval/` (Python, with pytest): `evaluate.py` compares a baseline and a candidate on the hub's annotated export using D739 floors; `evaluate_variants.py` handles COCO, pseudo-GT or the export, with a detections cache.
-- `scripts/ops/keychain-migrate-hub.mjs`.
+- `scripts/ops/keychain-migrate-hub.mjs`. <!-- drift-ok -->
 
 **ui-library**
 - `packages/ui-library/src/{primitives (46), composites (187), widgets, theme, tailwind/dominevo-theme.css (73 tokens)}`.

@@ -8,7 +8,6 @@ applies-to:
   - packages/addon-ai/src/profile-store.ts
   - packages/addon-ai/src/provider.ts
   - packages/system/src/auth/totp-manager.ts
-  - scripts/hub/migrate-raw-secrets.ts
   - scripts/check-keychain-backed-rows.ts
 ---
 

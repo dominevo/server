@@ -11,7 +11,6 @@ import type { IScopedLogger } from '@dominevo/types'
 import { makeInMemoryRecords } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { stubAddonContext } from './addon-context-stub.js'
-import { makeMigrationsApi } from './migrations-api.js'
 import { LocalNetworkAddon } from '../local-network.addon.js'
 
 const ciao = vi.hoisted(() => ({ publish: vi.fn() }))
@@ -49,7 +48,7 @@ async function boot(dataDir: string, localNodeId: string) {
     dataDir,
     records: mem.records,
     kernel: { localNodeId },
-    api: makeMigrationsApi(),
+    api: {},
     settings: {
       readAddonStore: vi.fn(async () => ({})),
       writeAddonStore,

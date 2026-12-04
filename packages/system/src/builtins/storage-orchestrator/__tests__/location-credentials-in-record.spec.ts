@@ -26,7 +26,6 @@ import {
   makeRecordsWorld,
 } from '../../sqlite-storage/__tests__/support/records-world.js'
 import { locationSecretRef } from '../location-secret-refs.js'
-import { legacyLocationSecretRef } from '../migrations/legacy-location-secret-refs.js'
 import { storageOrchestratorRecordKinds } from '../record-kinds.js'
 import { StorageOrchestratorAddon } from '../storage-orchestrator.addon.js'
 import { SqliteLocationStore } from '../location-store.js'
@@ -200,7 +199,6 @@ describe('a location credential kept in its own record', () => {
     await settle()
     expect(id).toBe('backups:nas')
     expect(w.kc.values.get(locationSecretRef(id, 'password'))).toBe(PASSWORD)
-    expect(w.kc.values.has(legacyLocationSecretRef(id, 'password'))).toBe(false)
     expect(JSON.stringify(await first.storage.listLocations({}))).not.toContain(PASSWORD)
     const [view] = await first.instances.listInstances()
     expect(JSON.stringify(view)).not.toContain(PASSWORD)

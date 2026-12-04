@@ -2842,7 +2842,7 @@ that fails or exceeds the cap still sends the mail, and the omission is logged w
 when the notification has one.
 
 Targets written before `sendWith` pinned a provider (`smtpAddonId`) and optionally a relay
-(`smtpInstanceId`). The `email-send-with` migration (`packages/addon-notifiers/src/migrations/`)
+(`smtpInstanceId`). The `email-send-with` migration (`packages/addon-notifiers/src/migrations/`) <!-- drift-ok -->
 rewrites each such row to a `sendWith` link, keeping its recipients, switch and owner:
 
 - a pinned relay links that relay;

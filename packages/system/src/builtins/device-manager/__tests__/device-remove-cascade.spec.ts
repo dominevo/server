@@ -12,7 +12,6 @@ import {
   registerCamera,
   setup,
 } from './device-manager-harness.js'
-import { orphansOf } from '../migrations/orphan-children.js'
 import { readDeviceRow, readDeviceRows } from './settings-store-api.js'
 
 async function registerChild(
@@ -66,7 +65,8 @@ describe('removeDevice cascades to what the device owns', () => {
       id: Number(r['deviceId']),
       parentDeviceId: typeof r['parentDeviceId'] === 'number' ? r['parentDeviceId'] : null,
     }))
-    expect(orphansOf(rows)).toEqual([])
+    const ids = new Set(rows.map((r) => r.id))
+    expect(rows.filter((r) => r.parentDeviceId !== null && !ids.has(r.parentDeviceId))).toEqual([])
     const unregistered = h.events
       .filter((e) => e.category === 'device.unregistered')
       .map((e) => e.data['deviceId'])

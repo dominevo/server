@@ -6,7 +6,6 @@ date: 2026-08-20
 supersedes:
 applies-to:
   - packages/addon-post-analysis/src/pipeline-analytics/store/audio-track-class.ts
-  - packages/addon-post-analysis/src/pipeline-analytics/store/audio-track-class-migration.ts
   - packages/addon-post-analysis/src/pipeline-analytics/services/synthetic-track.ts
   - packages/addon-post-analysis/src/pipeline-analytics/services/audio-marker-projector.ts
 ---

@@ -1,8 +1,6 @@
 import path from 'node:path'
 import type { ConfigUISchema, ProviderRegistration } from '@dominevo/types'
-import { BaseAddon, defineAddonMigrations, logDestinationCapability } from '@dominevo/types'
-import { ADDON_MIGRATIONS, WINSTON_LOGGING_ID } from './migrations/index.js'
-import { clusterNodeIds, readRawKeys } from './migrations/node-fields.js'
+import { BaseAddon, logDestinationCapability } from '@dominevo/types'
 import { WinstonDestination } from './winston-destination.js'
 
 interface WinstonConfig {
@@ -22,24 +20,7 @@ export class WinstonLoggingAddon extends BaseAddon<WinstonConfig> {
     super({ level: 'info', retentionDays: 30 })
   }
 
-  /**
-   * Copy the bare level and retention to a node row of every node (D986, D987), then re-resolve
-   * the config so this boot opens its files with the node values.
-   */
-  private async migrateNodeFields(): Promise<void> {
-    const report = await this.runMigrations(
-      defineAddonMigrations(ADDON_MIGRATIONS, {
-        readStored: (keys) =>
-          readRawKeys((key) => this.readStoredGlobalKey(key), WINSTON_LOGGING_ID, keys),
-        nodeIds: () =>
-          clusterNodeIds(() => this.ctx.api.nodes.directory.query(), this.ctx.kernel.localNodeId),
-      }),
-    )
-    if (report.applied.length > 0) await this.resolveConfig()
-  }
-
   protected async onInitialize(): Promise<ProviderRegistration[]> {
-    await this.migrateNodeFields()
     // Node-local logs dir — anchored at this node's data root (never the
     // hub-singleton `storage` cap, which would write to the hub's path).
     const logsDir = path.join(this.ctx.nodeDataDir, 'logs')

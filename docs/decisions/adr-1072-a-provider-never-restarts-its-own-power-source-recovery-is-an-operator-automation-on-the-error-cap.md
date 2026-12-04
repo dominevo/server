@@ -6,7 +6,6 @@ date: 2026-11-21
 supersedes: D997
 applies-to:
   - packages/addon-provider-velux/src/velux-integration-manager.ts
-  - packages/addon-provider-velux/src/migrations/drop-power-restart-keys.ts
 ---
 
 ## Context

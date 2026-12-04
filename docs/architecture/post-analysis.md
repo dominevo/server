@@ -46,7 +46,6 @@ applies-to:
   - packages/addon-post-analysis/src/pipeline-analytics/pipeline/key-frame-retry.ts
   - packages/addon-post-analysis/src/pipeline-analytics/pipeline/label-tier.ts
   - packages/addon-post-analysis/src/pipeline-analytics/pipeline/stationary/phantom-cells.ts
-  - packages/addon-post-analysis/src/pipeline-analytics/store/label-tier-migration.ts
   - packages/addon-post-analysis/src/pipeline-analytics/store/sweep-cursor-store.ts
   - packages/addon-post-analysis/src/pipeline-analytics/__tests__/audio-episode-off-still-persists.spec.ts
   - scripts/check-age-keyed-retention.ts

@@ -7,7 +7,6 @@ supersedes:
 applies-to:
   - packages/types/src/capabilities/llm.cap.ts
   - packages/addon-ai/src/kinds/**
-  - packages/addon-ai/src/profile-migration.ts
   - packages/addon-admin-ui/src/pages/system/AiProfiles.tsx
 ---
 
@@ -65,7 +64,7 @@ has no branch on a kind id.
 
 ## Enforcement
 
-`packages/addon-ai/src/__tests__/profile-migration.spec.ts` (marked fixture,
+`packages/addon-ai/src/__tests__/profile-migration.spec.ts` (marked fixture, <!-- drift-ok -->
 same keychain ref before and after), `list-models.spec.ts` and
 `list-models-provider.spec.ts` (draft vs saved key, never echoed),
 `AiProfiles.spec.tsx` (a fake provider's open kind renders and saves with no UI

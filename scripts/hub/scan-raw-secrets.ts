@@ -31,7 +31,10 @@
 import * as path from 'node:path'
 import { CREDENTIAL_NAME } from '../check-secret-fields-declared.ts'
 import { LEFTOVER_ROW_IDS } from './entries-leftover-targets.js'
-import { type HubCall, hubMjsCall } from './migrate-raw-secrets.ts'
+import { hubMjsCall } from './hub-call.js'
+
+/** One read call on the hub: the route and its input, the answer as the hub sent it. */
+export type HubCall = (route: string, input: unknown) => Promise<unknown>
 
 export interface TableInfo {
   readonly name: string
@@ -314,7 +317,10 @@ async function main(): Promise<void> {
     console.error(args)
     process.exit(2)
   }
-  const report = await scanHub(hubMjsCall(args.server, 'GET'), args.options)
+  const report = await scanHub(
+    (route, input) => hubMjsCall(args.server).query(route, input),
+    args.options,
+  )
   if (args.json) console.log(JSON.stringify(report, null, 2))
   else for (const line of formatReport(report)) console.log(line)
   if (report.findings.length > 0) process.exit(1)

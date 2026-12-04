@@ -24,8 +24,6 @@
  *   - live operations previously served by `device-management.router.ts`
  */
 
-import { ORPHAN_CHILDREN_MIGRATIONS, ROOMS_AND_TAGS_MIGRATIONS } from './migrations/index.js'
-import { deviceManagerMigrationPorts } from './migrations/ports.js'
 import { randomUUID } from 'node:crypto'
 import type {
   DeviceBindingEntry,
@@ -36,7 +34,6 @@ import type {
 } from '@dominevo/types'
 import {
   BaseAddon,
-  defineAddonMigrations,
   deviceManagerCapability,
   deviceProviderCapability,
   deviceExtensionCapability,
@@ -125,7 +122,7 @@ import { DeviceTombstoneStore } from './device-tombstone-store.js'
 import { DiscoveryProposalService } from './discovery-proposal-service.js'
 import { DiscoveryProposalStore } from './discovery-proposal-store.js'
 import { deviceManagerRecordKinds } from './record-kinds.js'
-import { DEVICE_ROWS_FLEET_LIMIT, DeviceRowStore, deviceRowBackendOf } from './device-row-store.js'
+import { DeviceRowStore, deviceRowBackendOf } from './device-row-store.js'
 import {
   createDeviceManagerCallCensus,
   DEVICE_MANAGER_CALL_CENSUS_WINDOW_MS,
@@ -830,19 +827,6 @@ export class DeviceManagerAddon extends BaseAddon {
       throw new Error('[device-manager] ctx.records is required on the hub')
     }
     await records.declare(deviceManagerRecordKinds)
-    // Rooms, zones and tag ids become records BEFORE the first read resolves a name (D1089).
-    await this.runMigrations(
-      defineAddonMigrations(
-        ROOMS_AND_TAGS_MIGRATIONS,
-        deviceManagerMigrationPorts({
-          readStoredKey: (key) => this.readStoredGlobalKey(key),
-          rows: deviceRows,
-          rooms: records.kind(deviceManagerRecordKinds.rooms),
-          zones: records.kind(deviceManagerRecordKinds.zones),
-          report: (message, meta) => this.ctx.logger.info(message, { meta }),
-        }),
-      ),
-    )
     const rooms = RoomStore.of(records)
     await rooms.load()
     const tagApi = this.ctx.api?.tags
@@ -1119,30 +1103,6 @@ export class DeviceManagerAddon extends BaseAddon {
           meta: { error: errMsg(err) },
         },
       )
-    }
-
-    // One-shot (D987): accessory rows left behind by a removal that did not cascade.
-    // Housekeeping again: a failure never stops the fleet coming up.
-    try {
-      await this.runMigrations(
-        defineAddonMigrations(ORPHAN_CHILDREN_MIGRATIONS, {
-          listRows: async () =>
-            (await deviceRows.listAll()).map((row) => ({
-              id: row.meta.id,
-              parentDeviceId: row.meta.parentDeviceId,
-            })),
-          rowLimit: DEVICE_ROWS_FLEET_LIMIT,
-          removeDevice: (deviceId) => metaActions.removeDevice(pctx, { deviceId }),
-          summary: (counts) =>
-            this.ctx.logger.info('device-manager: orphan children found', { meta: counts }),
-          info: (message, deviceId, parentDeviceId) =>
-            this.ctx.logger.info(message, { tags: { deviceId }, meta: { parentDeviceId } }),
-        }),
-      )
-    } catch (err) {
-      this.ctx.logger.warn('orphan-children migration failed — rows stay as they are', {
-        meta: { error: errMsg(err) },
-      })
     }
 
     const provider: IDeviceManagerProvider & {

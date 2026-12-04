@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - MediaItemDetail carries trickplay (status and the WebVTT index path)
 
+### Removed
+
+- Removed every hub data migration and the migration-only helpers; the engine stays, and old ledger rows for removed migrations are inert
+
 ## [0.1.39] - 2026-12-03
 
 ### Changed

@@ -99,7 +99,7 @@ also where `resolveConfig` reads the operator's fields.
   only non-PK column is `data` is the settings engine's KV-blob shape and would
   silently stop destructuring the projected columns. `id` + `value` is the
   existing `notification-center:meta` shape.
-- **The cutover is not automatic.** `scripts/migrate-recorder-broker-blobs.mjs`
+- **The cutover is not automatic.** `scripts/migrate-recorder-broker-blobs.mjs` <!-- drift-ok -->
   is an offline pass run with the hub STOPPED. Each addon retires its own keys
   (`retireRootKeys`) at the first boot that finds the successor collection
   non-empty — never before, because until then the key is the only copy, and

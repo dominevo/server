@@ -32,6 +32,7 @@ import {
   errMsg,
 } from '@dominevo/types'
 import { applyEdits } from './migration-edits.js'
+import { knownHubMigrationIds } from './retired-hub-migrations.js'
 import {
   type AppliedPass,
   type ApplyPassInput,
@@ -252,7 +253,7 @@ export function prepareFile(
 ): PreparedPass {
   ensureLedger(db)
   const rows = readRows(db)
-  const knownIds = new Set(catalogue.map((m) => m.meta.id))
+  const knownIds = knownHubMigrationIds(catalogue)
   const own = orderedCatalogue(ownEntries(catalogue, databaseId))
   const statuses: Record<string, PassStatus> = {}
   const runnable: string[] = []
@@ -416,7 +417,7 @@ export function ledgerOf(
   catalogue: readonly HubMigration[],
 ): readonly MigrationLedgerEntry[] {
   ensureLedger(db)
-  const knownIds = new Set(catalogue.map((m) => m.meta.id))
+  const knownIds = knownHubMigrationIds(catalogue)
   return [...readRows(db).values()].map((row) => entryOf(row, databaseId, knownIds))
 }
 

@@ -42,7 +42,6 @@ import type {
 } from '@dominevo/types'
 import {
   BaseAddon,
-  defineAddonMigrations,
   EventCategory,
   evictionPolicyOfLocation,
   gbToBytes,
@@ -61,13 +60,6 @@ import {
 } from '@dominevo/types'
 import { z } from 'zod'
 import { buildStorageLocationRegistry } from '../../kernel/storage-location-registry.js'
-import {
-  ADDON_MIGRATIONS,
-  LOCATION_SECRETS_TO_RECORD_ID,
-  RESEED_PRUNED_DEFAULTS_ID,
-  type StorageCataloguePorts,
-} from './migrations/index.js'
-import { locationSecretPortsOver } from './migrations/location-secret-ports.js'
 import { LocationRepointer, type RepointTarget } from './location-repointer.js'
 import { canProbeOccupancyLocally, resolveRefusalFor } from './access-guards.js'
 import { createDataStoreDispatch } from './data-store-dispatch.js'
@@ -1732,8 +1724,6 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
 
   private declarersSeen: StorageLocationDeclarer[] | null = null
   private seedAnswered = false
-  private reseedRepairDone = false
-  private reseedRepairRunning = false
   private writabilityMonitor: StorageWritabilityMonitor | null = null
 
   /** Built on first use: `this.ctx` does not exist in a field initializer. */
@@ -1776,7 +1766,6 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
    */
   private async seedFromDeclarations(): Promise<void> {
     if (!this.service) return
-    await this.moveLocationSecrets()
     // Refresh the node-local snapshot first so the upsert guard fired by
     // `seedDefaults` + the post-seed backfill classify providers correctly.
     await this.refreshNodeLocalCache()
@@ -1820,94 +1809,7 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
     await this.service.backfillNodeIds(HUB_NODE_ID)
     this.declarersSeen = declarers ?? null
     this.seedAnswered = seedOutcome.deferred === undefined
-    await this.repairPrunedDefaults(seedInput, declarers)
     this.evaluateWritability()
-  }
-
-  /**
-   * One-shot ledger migration (D987): re-create the default of a declared type whose
-   * seed marker survived the 2026-11-01 prune with no rows left. It is offered ONLY
-   * when the whole picture is known: the kernel listed its declarers, every one of them
-   * is loaded and readable, and the seed pass answered. Otherwise it is not offered and
-   * the next seed pass tries again; it never guesses (D49/D315).
-   */
-  private async repairPrunedDefaults(
-    seedInput: SeedDefaultsInput,
-    declarers: readonly StorageLocationDeclarer[] | undefined,
-  ): Promise<void> {
-    const service = this.service
-    if (!service || this.reseedRepairDone || this.reseedRepairRunning) return
-    if (declarers === undefined || declarers.some((d) => !d.loaded || d.addonId === null)) return
-    if (!this.seedAnswered || !service.locationsAuthoritative()) return
-    this.reseedRepairRunning = true
-    try {
-      await this.runMigrations(
-        defineAddonMigrations(ADDON_MIGRATIONS, this.cataloguePorts(service, seedInput)),
-        { only: [RESEED_PRUNED_DEFAULTS_ID] },
-      )
-      this.reseedRepairDone = true
-    } catch (err) {
-      this.ctx.logger.warn('storage-orchestrator: the pruned-default repair did not run', {
-        meta: { error: err instanceof Error ? err.message : String(err) },
-      })
-    } finally {
-      this.reseedRepairRunning = false
-    }
-  }
-
-  /**
-   * Every port of the catalogue, bound once. The reseed port only answers inside the seed pass
-   * (it needs the declarations); the credential ports need the hub's records and keychain, so
-   * a node without them runs neither step.
-   */
-  private cataloguePorts(
-    service: StorageOrchestratorService,
-    seedInput: SeedDefaultsInput | null,
-  ): StorageCataloguePorts {
-    const locations = this.locationsKind
-    const secrets = this.ctx.secrets
-    if (locations === null || secrets === undefined) {
-      throw new Error(
-        'storage-orchestrator: the credential move needs the records and the keychain',
-      )
-    }
-    return {
-      reseed: () => (seedInput === null ? [] : service.reseedPrunedDefaults(seedInput)),
-      ...locationSecretPortsOver({
-        locations,
-        secrets,
-        refreshLocations: () => service.refreshConfigsFromStore(),
-      }),
-    }
-  }
-
-  private secretsMoveDone = false
-  private secretsMoveRunning = false
-
-  /**
-   * D987: move the credentials of every location from the per-row keychain refs into the
-   * location's own record. Runs once the persisted rows are loaded; a refusal (keychain locked,
-   * a value gone) leaves every row as it was and the next seed pass asks again.
-   */
-  private async moveLocationSecrets(): Promise<void> {
-    const service = this.service
-    if (!service || this.secretsMoveDone || this.secretsMoveRunning) return
-    if (!service.hasStore() || this.locationsKind === null || this.ctx.secrets === undefined) return
-    this.secretsMoveRunning = true
-    try {
-      await this.runMigrations(
-        defineAddonMigrations(ADDON_MIGRATIONS, this.cataloguePorts(service, null)),
-        { only: [LOCATION_SECRETS_TO_RECORD_ID] },
-      )
-      this.secretsMoveDone = true
-    } catch (err) {
-      this.ctx.logger.error(
-        'storage-orchestrator: the location credentials were NOT moved to their records; they stay where they were',
-        { meta: { error: err instanceof Error ? err.message : String(err) } },
-      )
-    } finally {
-      this.secretsMoveRunning = false
-    }
   }
 
   /**

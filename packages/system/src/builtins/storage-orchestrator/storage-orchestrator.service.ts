@@ -1291,43 +1291,6 @@ export class StorageOrchestratorService {
   }
 
   /**
-   * Re-create the default of a type whose seed marker survived the loss of every
-   * row (the 2026-11-01 prune: it deleted the rows and, until D1006, left the
-   * marker). That state cannot be an operator action — the service refuses to
-   * delete or disable the LAST enabled location of a type — so it is repaired
-   * with the normal seed rules (media/backup roots, `defaultsTo`), each one
-   * logged with its reason. Returns the types that got their default back.
-   *
-   * The caller states that every declaring addon is loaded and the store has
-   * answered: this never guesses (D49, D315).
-   */
-  reseedPrunedDefaults(input: SeedDefaultsInput): readonly string[] {
-    const seeded = this.seededTypes
-    if (seeded === null) return []
-    const candidates = input.declarations.filter(
-      (d) => seeded.has(d.id) && !this.hasAnyLocationOfType(d.id),
-    )
-    if (candidates.length === 0) return []
-    // The marker says "seeded once"; the repair is exactly the case where that
-    // seed is gone. Forget it in memory so the normal seed path applies; the
-    // seed re-writes the marker.
-    for (const d of candidates) seeded.delete(d.id)
-    this.seedDefaults(input)
-    const restored = candidates.filter((d) => this.hasAnyLocationOfType(d.id)).map((d) => d.id)
-    for (const d of candidates) {
-      if (restored.includes(d.id)) {
-        this.logger.info('storage-orchestrator: re-seeded a default that a prune had removed', {
-          meta: { type: d.id, reason: 'seed-marker-without-rows' },
-        })
-      } else {
-        // Not restorable now (provider unclassified): the marker stays valid.
-        this.rememberSeeded(d.id)
-      }
-    }
-    return restored
-  }
-
-  /**
    * The same-type physical-root refusal (D389).
    *
    * An unresolvable root — another node's disk, a remote provider, a path that

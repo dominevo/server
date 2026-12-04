@@ -47,7 +47,7 @@ covers:
 > `schema_version`. The guard this phase names does not exist, and the rule it
 > would enforce is visibly broken: `better-sqlite3` is imported today by
 > `addon-post-analysis`, `system-backup`, `device-manager` and `node-root`,
-> and `scripts/migrate-auth-caps-only.ts` still reaches the engine through
+> and `scripts/migrate-auth-caps-only.ts` still reaches the engine through <!-- drift-ok -->
 > `node:sqlite` — the exact B6 lesson this page records.
 >
 > **STARTED 2026-08-19 — phase 3.** Two tables are gone, and the mechanism this
@@ -211,7 +211,7 @@ From the map's bypass list, in the order their risk suggests:
    `device-persistence` capability that does not exist. Delete the leftovers:
    a comment describing the right design reads as verification.
 5. B5 `system-backup` opening every `.db` it finds; B7 the `StorageManager`
-   shim; B6 `scripts/migrate-auth-caps-only.ts`.
+   shim; B6 `scripts/migrate-auth-caps-only.ts`. <!-- drift-ok -->
 
 **The guard lesson from B6:** it uses `node:sqlite`, not `better-sqlite3`. The
 guard this plan originally proposed would not have caught it. Check every route

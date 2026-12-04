@@ -213,7 +213,10 @@ function seedCheck(): readonly string[] {
   const hubSeed = 'packages/system/src/migrations/hub/__fixtures__/seed.ts'
   return [
     ...seedProblems(entries, pendingList(), (file) => existsSync(path.join(ROOT, file))),
-    ...(existsSync(path.join(ROOT, hubSeed)) ? [] : [`hub: no replay seed (${hubSeed})`]),
+    // An empty hub catalogue replays nothing: its seed is due with its first entry.
+    ...(HUB_MIGRATIONS.length === 0 || existsSync(path.join(ROOT, hubSeed))
+      ? []
+      : [`hub: no replay seed (${hubSeed})`]),
   ]
 }
 

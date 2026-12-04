@@ -29,7 +29,7 @@ A device-scoped capability names a value field after its QUANTITY (`power`,
 D944 base of that quantity, converted and labelled at the display edge. A
 rename is a hard cut: every writer and reader changes in the same piece of work,
 there is no alias, and stored data is moved once by the offline script
-`scripts/migrations/2026-10-27-quantity-field-names.ts`, run by hand with the hub
+`scripts/migrations/2026-10-27-quantity-field-names.ts`, run by hand with the hub <!-- drift-ok -->
 stopped (D679, D693).
 
 Durations stay as they are (`...Ms`, `...Sec`): a duration is configuration, not

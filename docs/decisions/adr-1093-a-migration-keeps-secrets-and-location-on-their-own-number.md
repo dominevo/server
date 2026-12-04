@@ -33,7 +33,7 @@ fails the migration with the exact `repairMigrationSecrets` call that finishes
 it, and is never swallowed. There is no keychain-side exchange.
 `swapIds` leaves the room on the number, children included. A pair crossed by
 the old code is repaired with `deviceManager.repairMigrationSecrets` (admin,
-idempotent, dry-run by default) through `scripts/hub/repair-migration-pair.ts`.
+idempotent, dry-run by default) through `scripts/hub/repair-migration-pair.ts`. <!-- drift-ok -->
 
 ## Consequences
 

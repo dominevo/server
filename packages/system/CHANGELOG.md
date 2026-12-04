@@ -171,6 +171,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Device history no longer special-cases the retired Hub device type
 - Drop the legacy integration settings table once every owning addon's copy migration is applied
 - The settings addon-call no longer carries getIntegrationFormSchema
+- Removed every hub data migration and the migration-only helpers; the engine stays, and old ledger rows for removed migrations are inert
 
 ### Fixed
 

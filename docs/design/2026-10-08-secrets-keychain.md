@@ -2,7 +2,6 @@
 title: Secrets keychain — design and decisions (2026-10-08)
 last-verified: 2026-10-08
 covers:
-  - scripts/ops/keychain-migrate-hub.mjs
 ---
 
 # Secrets keychain — design and decisions (2026-10-08)
@@ -145,7 +144,7 @@ dumps; library-owned files (v1); a secret typed into a non-secret field.
 
 Operator decision: **no migration code in the product.** No owner-run
 migration, no modes, no plan/report, no rollback. The hub that holds plaintext
-is migrated ONCE by `scripts/ops/keychain-migrate-hub.mjs`, which is not in
+is migrated ONCE by `scripts/ops/keychain-migrate-hub.mjs`, which is not in <!-- drift-ok -->
 any package. It talks to the admin API with the operator's own token, never
 prints a value, and every write goes through the product's ordinary OPERATOR
 write paths (`addonSettings.updateGlobalSettings`,
@@ -165,19 +164,19 @@ write paths (`addonSettings.updateGlobalSettings`,
    /data/.keychain/master.key`, restart, open System → Secrets and Rotate.
    Check: state unlocked, source = key file, fingerprint shown. Download the
    recovery key into the password manager.
-2. `node scripts/ops/keychain-migrate-hub.mjs plan` — the inline secrets by
+2. `node scripts/ops/keychain-migrate-hub.mjs plan` — the inline secrets by <!-- drift-ok -->
    path (addon settings, device configs, integrations) and the stale
    `system-settings` rows. Compare with the survey inventory; anything
    missing is a bug — stop.
-3. `node scripts/ops/keychain-migrate-hub.mjs backup` — a manual system
+3. `node scripts/ops/keychain-migrate-hub.mjs backup` — a manual system <!-- drift-ok -->
    backup (it is plaintext; it is deleted in step 7), recorded in
    `scratchpad/keychain-migration-state.json`.
-4. `node scripts/ops/keychain-migrate-hub.mjs apply` — refuses without a
+4. `node scripts/ops/keychain-migrate-hub.mjs apply` — refuses without a <!-- drift-ok -->
    verified backup or with a locked keychain. Moves every inline secret, then
    deletes the stale `auth.jwtSecret` / `auth.adminPassword` rows (operator
    decision Q3: those stay env / `config.yaml`).
 5. One hub restart (not per-addon restarts).
-6. `node scripts/ops/keychain-migrate-hub.mjs verify` — no inline secret left,
+6. `node scripts/ops/keychain-migrate-hub.mjs verify` — no inline secret left, <!-- drift-ok -->
    keychain unlocked, stored values in use. Then the function smoke: cameras
    101 / 587 / 104 stream, HA broker connected, Cloudflare tunnel up, OIDC
    login, Loki shipping, Alexa token refresh, plus catalog catalog from the
@@ -294,7 +293,7 @@ mqtt-broker — which keeps reading its `enc:v1` values read-only, see step 5).
    signing key and logged everyone out once — expected. The operator signs in
    once (no pre-release token survives, and no `cst_` token is admin) and
    refreshes the token the script uses (`scripts/hub/hub.mjs login`).
-2. `node scripts/ops/keychain-migrate-hub.mjs import-system --values-file /root/hub-secrets.env --config-yaml /mnt/user/appdata/dominevo/config.yaml`
+2. `node scripts/ops/keychain-migrate-hub.mjs import-system --values-file /root/hub-secrets.env --config-yaml /mnt/user/appdata/dominevo/config.yaml` <!-- drift-ok -->
    — imports the session signing key (old tokens valid again) and the cluster
    secret (only if set; also from a plaintext `cluster.secret` settings row),
    and removes `auth.jwtSecret` / `auth.adminUsername` / `auth.adminPassword`
@@ -308,7 +307,7 @@ mqtt-broker — which keeps reading its `enc:v1` values read-only, see step 5).
    the current one). Restart the agent; it must show connected.
 5. After the release, whenever convenient — nothing breaks in between, the
    addon reads the `enc:v1` values read-only meanwhile:
-   `node scripts/ops/keychain-migrate-hub.mjs mqtt --mqtt-key-file <copy of /data/addons-data/mqtt-broker/.secret-key>`.
+   `node scripts/ops/keychain-migrate-hub.mjs mqtt --mqtt-key-file <copy of /data/addons-data/mqtt-broker/.secret-key>`. <!-- drift-ok -->
    Then restart mqtt-broker, check every broker connects, and only then delete
    the `.secret-key` on the hub and the local copy (deleting it earlier makes
    the leftover values an error).

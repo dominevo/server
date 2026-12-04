@@ -90,10 +90,6 @@ export const ALLOWLIST: ReadonlyMap<string, string> = new Map<string, string>([
     'a bcrypt hash (one-way, cost 10) the operator pastes into the `mqtt-client` record form; it cannot be turned back into the password, and the broker compares against it on every CONNECT',
   ],
   [
-    'packages/addon-mqtt-broker/src/migrations/clients-acl-to-records.ts#passwordHash',
-    'parses the legacy `embeddedClients` list (bcrypt hashes, one-way) once, to move it into `mqtt-client` records; not a config field',
-  ],
-  [
     'packages/addon-export-alexa/src/handlers/data-controller.ts#nextToken',
     'Alexa pagination cursor, not a credential',
   ],

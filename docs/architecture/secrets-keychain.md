@@ -25,7 +25,6 @@ covers:
   - packages/system/src/builtins/device-manager/removal-cleanup.ts
   - packages/addon-ai/src/profile-store.ts
   - packages/system/src/auth/totp-manager.ts
-  - scripts/hub/migrate-raw-secrets.ts
   - scripts/hub/scan-raw-secrets.ts
   - packages/system/src/builtins/core-blocks/block-settings-store.ts
   - packages/addon-waste-collections/src/waste-secrets.ts

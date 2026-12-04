@@ -8,7 +8,6 @@ import type { HubMdnsAnnouncement } from '../hub-mdns.js'
 import type { ILocalNetworkProvider, IScopedLogger } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { stubAddonContext } from './addon-context-stub.js'
-import { makeMigrationsApi } from './migrations-api.js'
 import { LocalNetworkAddon } from '../local-network.addon.js'
 
 const published: HubMdnsAnnouncement[] = []
@@ -63,7 +62,7 @@ async function start(store: Record<string, unknown>): Promise<ILocalNetworkProvi
     addonConfig: {},
     dataDir: '/tmp/local-network-mdns-spec',
     kernel: { localNodeId: 'hub' },
-    api: makeMigrationsApi(),
+    api: {},
     settings: {
       readAddonStore: vi.fn(async () => ({ ...store })),
       writeAddonStore: vi.fn(async (patch: Record<string, unknown>) => {

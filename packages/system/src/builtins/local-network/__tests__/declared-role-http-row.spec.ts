@@ -7,7 +7,6 @@ import type { NetworkInterfaceInfo } from 'node:os'
 import type { ILocalNetworkProvider, IScopedLogger } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { stubAddonContext } from './addon-context-stub.js'
-import { makeMigrationsApi } from './migrations-api.js'
 import { LocalNetworkAddon } from '../local-network.addon.js'
 
 const LAN = '192.0.2.10'
@@ -65,7 +64,6 @@ async function start(): Promise<ILocalNetworkProvider> {
     dataDir: '/tmp/local-network-declared-http',
     kernel: { localNodeId: 'hub' },
     api: {
-      ...makeMigrationsApi(),
       addressRoleSource: { listAddressRoles: { query: vi.fn(async () => [MEDIA]) } },
     },
     settings: {

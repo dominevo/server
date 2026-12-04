@@ -96,17 +96,6 @@ async function boot(localNodeId: string, options: BootOptions = {}) {
           mutate: vi.fn(async () => ({ success: true })),
         },
       },
-      migrations: {
-        declareOwner: {
-          mutate: vi.fn(async () => ({
-            bootId: 'b',
-            snapshot: 'none',
-            steps: [],
-          })),
-        },
-        startMigration: { mutate: vi.fn() },
-        finishMigration: { mutate: vi.fn() },
-      },
     },
   } as unknown as AddonContext
   const addon = new LokiLoggingAddon()

@@ -6,7 +6,6 @@ date: 2026-11-09
 supersedes:
 applies-to:
   - packages/addon-post-analysis/src/notification-center/rule-actions.ts
-  - packages/addon-post-analysis/src/migrations/rule-actions-to-actions.ts
   - packages/types/src/capabilities/notification-rules.cap.ts
   - scripts/check-nc-no-executor.ts
 ---

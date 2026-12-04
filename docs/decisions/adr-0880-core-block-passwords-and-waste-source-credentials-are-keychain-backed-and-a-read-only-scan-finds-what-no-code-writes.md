@@ -9,7 +9,6 @@ applies-to:
   - packages/system/src/builtins/core-blocks/block-package.ts
   - packages/addon-waste-collections/src/waste-secrets.ts
   - packages/addon-waste-collections/src/waste-types.ts
-  - scripts/hub/migrate-raw-secrets.ts
   - scripts/hub/scan-raw-secrets.ts
 ---
 
@@ -62,7 +61,7 @@ because nothing in the code names them:
   fetched (it says why), never fetched without it. A row that still carries `argsJson` is legacy:
   that JSON is its truth until migrated.
 - **Owner-run verified migrations, dry run first, counts only**, through the existing
-  `scripts/hub/migrate-raw-secrets.ts` (now four owners):
+  `scripts/hub/migrate-raw-secrets.ts` (now four owners): <!-- drift-ok -->
   - `coreBlocks.migrateRawSecrets` - per block: gather (rows win, a key only the blob holds is
     carried over), put, READ BACK and compare, write the marker, and only then delete the legacy
     blob; a block that fails stays exactly as it was. A blob of a block that no longer exists is
