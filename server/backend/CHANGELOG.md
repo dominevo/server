@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.71] - 2026-12-04
+
 ### Changed
 
 - A person's access is now a list of grants (all devices, a device list, apps); existing viewers are converted once at boot
