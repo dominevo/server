@@ -8,8 +8,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { RADIUS, SPACING } from '../media-tokens.js'
 import type { WatchAction } from '../media-watched.js'
 import type { WatchlistMenuEntry } from '../media-watchlist.js'
-import { MenuRow, SheetHeader, SheetModal, useKitTheme } from '@dominevo/viewer-kit'
+import { Icon, MenuRow, SheetHeader, SheetModal, useKitTheme } from '@dominevo/viewer-kit'
 import { useMediaT } from '../use-media-t.js'
+
+/** The glyph size of a menu row (the viewer's own row draws 18). */
+const MENU_ICON = 18
 
 export interface MediaWatchTarget {
   readonly title: string
@@ -44,6 +47,14 @@ export function MediaWatchSheet({ target, onClose }: MediaWatchSheetProps): Reac
         {(target?.actions ?? []).map((action) => (
           <MenuRow
             key={action}
+            testID={`media-watch-${action}`}
+            leading={
+              <Icon
+                name={action === 'watched' ? 'check' : 'eye-off'}
+                size={MENU_ICON}
+                color={colors.foregroundMuted}
+              />
+            }
             label={t(
               action === 'watched' ? 'media.watch.markWatched' : 'media.watch.markUnwatched',
             )}
@@ -55,6 +66,14 @@ export function MediaWatchSheet({ target, onClose }: MediaWatchSheetProps): Reac
         ))}
         {target?.watchlist !== undefined ? (
           <MenuRow
+            testID={`media-watchlist-${target.watchlist.entry}`}
+            leading={
+              <Icon
+                name={target.watchlist.entry === 'add' ? 'plus' : 'minus'}
+                size={MENU_ICON}
+                color={colors.foregroundMuted}
+              />
+            }
             label={t(
               target.watchlist.entry === 'add'
                 ? 'media.watchlist.menuAdd'

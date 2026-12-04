@@ -6,6 +6,8 @@
  * and Movies are one `Browse` route that shares a header and a floating capsule;
  * a series page, a movie page and the player are full screens above it.
  */
+import { parseSeasonParam } from './media-series.js'
+
 export type MediaSection = 'home' | 'series' | 'movies'
 
 export interface MediaSectionSpec {
@@ -30,8 +32,8 @@ export interface BrowseParams {
 }
 export interface SeriesParams {
   readonly id: string
-  /** The season to open on; 0 means "choose" (a param cannot be `undefined` in a route state). */
-  readonly season: number
+  /** The season to open on (0 is Specials); `null` means "choose the usual one". */
+  readonly season: number | null
 }
 export interface ItemParams {
   readonly id: string
@@ -116,6 +118,29 @@ export function parseMediaPath(path: string): MediaRoute | null {
   if (id === null) return null
   if (m[1] === 'movie') return { name: 'Movie', params: { id } }
   if (m[1] === 'play') return { name: 'Play', params: { id } }
-  const season = /(?:^|&)season=(\d+)(?:&|$)/.exec(query)
-  return { name: 'Series', params: { id, season: season === null ? 0 : Number(season[1]) } }
+  const season = /(?:^|&)season=([^&]*)(?:&|$)/.exec(query)
+  return { name: 'Series', params: { id, season: parseSeasonParam(season?.[1]) } }
+}
+
+export interface MediaStackState {
+  readonly index: number
+  readonly routes: readonly {
+    readonly name: MediaRoute['name']
+    readonly params: MediaRoute['params']
+  }[]
+}
+
+const HOME_ROUTE: MediaStackState['routes'][number] = {
+  name: 'Browse',
+  params: { section: 'home' },
+}
+
+/** The stack a deep link opens on: Home underneath a screen, so Back from a deep link lands on Home. */
+export function initialStateFor(path: string): MediaStackState {
+  const target = parseMediaPath(path)
+  if (target === null || (target.name === 'Browse' && target.params.section === 'home')) {
+    return { index: 0, routes: [HOME_ROUTE] }
+  }
+  if (target.name === 'Browse') return { index: 0, routes: [target] }
+  return { index: 1, routes: [HOME_ROUTE, target] }
 }

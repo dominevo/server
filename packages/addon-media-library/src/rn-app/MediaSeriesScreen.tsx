@@ -59,6 +59,7 @@ import {
   useSetWatchlisted,
 } from './use-media.js'
 import { Icon, SkeletonBox, haptics, useKitTheme } from '@dominevo/viewer-kit'
+import { useLatest } from './use-latest.js'
 import { useMediaT } from './use-media-t.js'
 import { useMediaHeader, useMediaNav } from './use-media-nav.js'
 
@@ -187,21 +188,17 @@ export function MediaSeriesScreen({
   }
 
   // The shell's inner bar draws Back and the menu; the hero already carries the title, so the bar is title-less and floats over the hero.
-  useMediaHeader({
-    form: 'inner',
-    overlay: true,
-    actions:
-      detail === null
-        ? []
-        : [
-            {
-              id: 'media-series-menu',
-              icon: 'more-horizontal',
-              label: t('media.watch.seriesMenu'),
-              onPress: openSeriesMenu,
-            },
-          ],
-  })
+  const onMenu = useLatest(openSeriesMenu)
+  const hasDetail = detail !== null
+  const menuLabel = t('media.watch.seriesMenu')
+  const actions = useMemo(
+    () =>
+      hasDetail
+        ? [{ id: 'media-series-menu', icon: 'more', label: menuLabel, onPress: onMenu }]
+        : [],
+    [hasDetail, menuLabel, onMenu],
+  )
+  useMediaHeader({ form: 'inner', overlay: true, actions })
 
   if (item.isError || (item.isSuccess && detail === null)) {
     return (

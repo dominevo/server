@@ -65,7 +65,8 @@ export const MEDIA_METHODS = [
   'setWatchlisted',
   'getItemDetails',
 ] as const
-export const MEDIA_KEY = ['v2', 'media'] as const
+/** The plugin's own cache namespace: the host's QueryClient is shared with the viewer's own screens. */
+export const MEDIA_KEY = ['plugin', 'media'] as const
 export const HOME_ROW_LIMIT = 20
 export const BROWSE_PAGE_LIMIT = 500
 
@@ -100,9 +101,12 @@ export function useMediaLanguage(): string {
 
 /** The media data plane: the host's elected origin, joined to hub-relative paths. */
 export function useMediaUrls(): MediaUrls {
-  const { origin, ready } = useKitMediaOrigin()
+  const { origin, ready, reportFailure } = useKitMediaOrigin()
   const headersFor = useAuthHeaders()
-  return useMemo(() => buildMediaUrls(origin, ready, headersFor), [origin, ready, headersFor])
+  return useMemo(
+    () => buildMediaUrls(origin, ready, headersFor, reportFailure),
+    [origin, ready, headersFor, reportFailure],
+  )
 }
 
 export type { MediaUrls } from './media-urls.js'

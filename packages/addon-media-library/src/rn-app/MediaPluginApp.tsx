@@ -4,22 +4,20 @@
  * and the system Back, which pops this stack and yields at its root.
  */
 import React, { useMemo, useRef } from 'react'
-import {
-  NavigationContainer,
-  type NavigationContainerRefHandle,
-  type NavigationRouteState,
-} from '@react-navigation/native'
+import { NavigationContainer, type NavigationContainerRefHandle } from '@react-navigation/native'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { useHostBack, useKitTheme } from '@dominevo/viewer-kit'
 import type { PluginRootProps } from '@dominevo/viewer-kit'
-import { MediaBrowseRoot, type MediaBrowseRootProps } from './MediaBrowseRoot.js'
+import { MediaBrowseRoot } from './MediaBrowseRoot.js'
 import { MediaMovieScreen } from './MediaMovieScreen.js'
 import { MediaPlayerScreen } from './MediaPlayerScreen.js'
 import { MediaSearchScreen } from './MediaSearchScreen.js'
 import { MediaSeriesScreen } from './MediaSeriesScreen.js'
 import { MediaSettingsScreen } from './MediaSettingsScreen.js'
+import { popStack } from './media-back.js'
 import {
-  parseMediaPath,
+  initialStateFor,
+  type BrowseParams,
   type ItemParams,
   type NoParams,
   type SeriesParams,
@@ -33,7 +31,7 @@ interface RouteProps<TParams> {
 
 function SeriesRoute({ route }: RouteProps<SeriesParams>): React.JSX.Element {
   const { id, season } = route.params
-  return <MediaSeriesScreen seriesId={id} season={season === 0 ? null : season} />
+  return <MediaSeriesScreen seriesId={id} season={season} />
 }
 
 function MovieRoute({ route }: RouteProps<ItemParams>): React.JSX.Element {
@@ -53,32 +51,14 @@ function SettingsRoute(_props: RouteProps<NoParams>): React.JSX.Element {
   return <MediaSettingsScreen />
 }
 
-const HOME_PARAMS: MediaBrowseRootProps['route']['params'] = { section: 'home' }
-
-/** The stack state a deep link opens on: Home underneath, so Back from a deep link lands on Home. */
-export function initialStateFor(path: string): NavigationRouteState {
-  const target = parseMediaPath(path)
-  const home = { name: 'Browse', params: HOME_PARAMS }
-  if (target === null || (target.name === 'Browse' && target.params.section === 'home')) {
-    return { index: 0, routes: [home] }
-  }
-  if (target.name === 'Browse') {
-    return { index: 0, routes: [{ name: target.name, params: target.params }] }
-  }
-  return { index: 1, routes: [home, { name: target.name, params: target.params }] }
-}
+const HOME_PARAMS: BrowseParams = { section: 'home' }
 
 export function MediaPluginApp({ initialPath }: PluginRootProps): React.JSX.Element {
   const { colors } = useKitTheme()
   const navRef = useRef<NavigationContainerRefHandle | null>(null)
   // read at mount only: the host never changes a running plugin's path
   const initialState = useMemo(() => initialStateFor(initialPath), [])
-  useHostBack(() => {
-    const nav = navRef.current
-    if (nav === null || !nav.isReady() || !nav.canGoBack()) return false
-    nav.goBack()
-    return true
-  })
+  useHostBack(() => popStack(navRef.current))
   return (
     <NavigationContainer ref={navRef} initialState={initialState}>
       <Stack.Navigator

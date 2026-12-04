@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest'
+import {
+  activeMediaSection,
+  initialStateFor,
+  itemPath,
+  openPath,
+  parseMediaPath,
+  playPath,
+} from '../media-routes.js'
+
+const HOME = { name: 'Browse', params: { section: 'home' } }
+
+describe('initialStateFor — every path of the host contract', () => {
+  it('opens a section root alone', () => {
+    expect(initialStateFor('/')).toEqual({ index: 0, routes: [HOME] })
+    expect(initialStateFor('/series')).toEqual({
+      index: 0,
+      routes: [{ name: 'Browse', params: { section: 'series' } }],
+    })
+    expect(initialStateFor('/movies')).toEqual({
+      index: 0,
+      routes: [{ name: 'Browse', params: { section: 'movies' } }],
+    })
+  })
+
+  it('puts Home underneath every other screen', () => {
+    const cases: readonly [string, unknown][] = [
+      ['/search', { name: 'Search', params: {} }],
+      ['/settings', { name: 'Settings', params: {} }],
+      ['/movie/m1', { name: 'Movie', params: { id: 'm1' } }],
+      ['/play/e9', { name: 'Play', params: { id: 'e9' } }],
+      ['/series/s1', { name: 'Series', params: { id: 's1', season: null } }],
+      ['/series/s1?season=2', { name: 'Series', params: { id: 's1', season: 2 } }],
+    ]
+    for (const [path, top] of cases) {
+      expect(initialStateFor(path)).toEqual({ index: 1, routes: [HOME, top] })
+    }
+  })
+
+  it('keeps season 0 (Specials); only an absent or invalid season means "choose"', () => {
+    expect(parseMediaPath('/series/s1?season=0')).toEqual({
+      name: 'Series',
+      params: { id: 's1', season: 0 },
+    })
+    for (const bad of ['', '?season=', '?season=x', '?season=-1', '?season=2.5']) {
+      expect(parseMediaPath(`/series/s1${bad}`)).toEqual({
+        name: 'Series',
+        params: { id: 's1', season: null },
+      })
+    }
+  })
+
+  it('opens Home for an unknown path', () => {
+    expect(initialStateFor('/nope')).toEqual({ index: 0, routes: [HOME] })
+    expect(initialStateFor('/series/')).toEqual(initialStateFor('/series'))
+  })
+
+  it('a Continue card of a Specials episode opens Specials', () => {
+    const path = openPath({ id: 'e1', kind: 'episode', seriesId: 's1', seasonNumber: 0 })
+    expect(path).toBe('/series/s1?season=0')
+    expect(parseMediaPath(path)).toEqual({ name: 'Series', params: { id: 's1', season: 0 } })
+  })
+})
+
+describe('openPath', () => {
+  it('opens an episode on its series season, never the player', () => {
+    expect(openPath({ id: 'e1', kind: 'episode', seriesId: 's1', seasonNumber: 3 })).toBe(
+      '/series/s1?season=3',
+    )
+  })
+  it('opens a series on its page and a movie on its detail page', () => {
+    expect(openPath({ id: 's1', kind: 'series' })).toBe('/series/s1')
+    expect(openPath({ id: 'm1', kind: 'movie' })).toBe('/movie/m1')
+  })
+  it('the grid route (itemPath) opens a movie on its page; play stays the player', () => {
+    expect(itemPath({ id: 'm1', kind: 'movie' })).toBe('/movie/m1')
+    expect(playPath('m1')).toBe('/play/m1')
+  })
+  it('keeps the Movies section active on a movie page', () => {
+    expect(activeMediaSection('/movie/m1')).toBe('movies')
+  })
+})

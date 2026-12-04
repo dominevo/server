@@ -1,0 +1,63 @@
+/**
+ * The state a screen spec drives and reads: what the fake hub answers, what the shell was told
+ * (header claims, immersive), and which navigation calls the screens made. One module instance is
+ * shared by the stand-ins for the kit and for react-navigation.
+ */
+import type { ReactNode } from 'react'
+
+export type HubAnswer = unknown | ((input: Readonly<Record<string, unknown>>) => unknown)
+
+export interface HeaderClaim {
+  readonly form?: 'root' | 'inner'
+  readonly title?: string
+  readonly overlay?: boolean
+  readonly actions?: readonly {
+    readonly id: string
+    readonly icon: string
+    readonly label: string
+    readonly onPress: () => void
+  }[]
+}
+
+export interface NavCall {
+  readonly method: string
+  readonly args: readonly unknown[]
+}
+
+export interface FakeHost {
+  /** `mediaLibrary.getItem` → value, or a function of the input (a thrown error fails the call). */
+  hub: Record<string, HubAnswer>
+  mutations: { method: string; input: Readonly<Record<string, unknown>> }[]
+  header: HeaderClaim | null
+  /** Every distinct spec object a screen claimed the bar with (identity matters to the shell). */
+  claims: HeaderClaim[]
+  immersive: boolean
+  navCalls: NavCall[]
+  hostBack: (() => boolean) | null
+  confirms: { title: string }[]
+  mediaOrigin: { origin: string | null; ready: boolean; reportFailure: () => void }
+  focused: boolean
+}
+
+export function freshHost(): FakeHost {
+  return {
+    hub: {},
+    mutations: [],
+    header: null,
+    claims: [],
+    immersive: false,
+    navCalls: [],
+    hostBack: null,
+    confirms: [],
+    mediaOrigin: { origin: 'https://hub.example', ready: true, reportFailure: () => undefined },
+    focused: true,
+  }
+}
+
+export const fakeHost: FakeHost = freshHost()
+
+export function resetFakeHost(): void {
+  Object.assign(fakeHost, freshHost())
+}
+
+export type Children = { readonly children?: ReactNode }

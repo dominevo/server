@@ -18,6 +18,8 @@ export interface MediaUrls {
   readonly resolve: (path: string | null) => string | null
   /** The credential headers for one absolute URL, or `undefined` when none travels. */
   readonly headersFor: (url: string) => Readonly<Record<string, string>> | undefined
+  /** The elected origin failed a media request: the kit falls back to the connected hub at once. */
+  readonly reportOriginFailure: () => void
 }
 
 /** Absolute URL of a path or URL against the origin; `data:` and absolute URLs pass through. */
@@ -45,12 +47,14 @@ export function buildMediaUrls(
   origin: string | null,
   settled: boolean,
   headersFor: MediaUrls['headersFor'],
+  reportOriginFailure: () => void = () => undefined,
 ): MediaUrls {
   return {
     settled,
     serverUrl: origin,
     resolve: (path) => (path === null ? null : absoluteMediaPath(origin, path)),
     headersFor,
+    reportOriginFailure,
   }
 }
 

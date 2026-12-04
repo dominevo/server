@@ -65,7 +65,7 @@ describe('media plugin app', () => {
     it('is the real root: a native stack that yields Back at its root', () => {
       const root = rn('MediaPluginApp.tsx')
       expect(root).toContain('createNativeStackNavigator')
-      expect(root).toMatch(/useHostBack\(/)
+      expect(root).toMatch(/useHostBack\(\(\) => popStack\(navRef\.current\)\)/)
       expect(rn('index.tsx')).toContain('hostApi = 2')
     })
   })

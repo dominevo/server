@@ -1,4 +1,10 @@
-/** The slice of the host's kit the data layer reads at import time, for specs that do not render (the host provides the real one). */
+/**
+ * A stand-in for the host's `@dominevo/viewer-kit` (kit 2), for the plugin's specs: the data and
+ * shell hooks run against `fakeHost`, the components are plain DOM. The host provides the real kit.
+ */
+import { createElement, useCallback, useEffect, useMemo, type ReactNode } from 'react'
+import { fakeHost, type HeaderClaim } from './fake-host.js'
+
 export const useKitLanguage = (): { readonly preference: string; readonly resolved: string } => ({
   preference: 'en',
   resolved: 'en',
@@ -6,11 +12,182 @@ export const useKitLanguage = (): { readonly preference: string; readonly resolv
 export const useKitMediaOrigin = (): {
   readonly origin: string | null
   readonly ready: boolean
-} => ({
-  origin: null,
-  ready: true,
-})
+  readonly reportFailure: () => void
+} => fakeHost.mediaOrigin
 export const useAuthHeaders = (): ((url: string) => undefined) => () => undefined
-export const useCapClient = (): never => {
-  throw new Error('useCapClient is mocked by the specs that call it')
+
+const unanswered = Symbol('unanswered')
+function answer(method: string, input: Readonly<Record<string, unknown>>): unknown {
+  const entry: unknown = fakeHost.hub[method]
+  if (entry === undefined) return unanswered
+  return typeof entry === 'function'
+    ? (entry as (i: Readonly<Record<string, unknown>>) => unknown)(input)
+    : entry
 }
+
+export const useCapClient = (): {
+  readonly query: (
+    cap: string,
+    method: string,
+    input: Readonly<Record<string, unknown>>,
+  ) => Promise<unknown>
+  readonly mutate: (
+    cap: string,
+    method: string,
+    input: Readonly<Record<string, unknown>>,
+  ) => Promise<unknown>
+} =>
+  useMemo(
+    () => ({
+      query: async (cap, method, input) => {
+        const value = answer(`${cap}.${method}`, input)
+        return value === unanswered ? null : value
+      },
+      mutate: async (cap, method, input) => {
+        fakeHost.mutations.push({ method, input })
+        const value = answer(`${cap}.${method}`, input)
+        return value === unanswered ? null : value
+      },
+    }),
+    [],
+  )
+
+const claim = (spec: HeaderClaim): void => {
+  fakeHost.header = spec
+  if (!fakeHost.claims.includes(spec)) fakeHost.claims.push(spec)
+}
+/** Like the host: keyed on the spec's fields, so `actions` must keep its identity or the bar is re-claimed. */
+export function useKitShellHeader(spec: HeaderClaim | null): void {
+  const present = spec !== null
+  const { form, title, overlay, actions } = spec ?? {}
+  const shellSpec = useMemo<HeaderClaim>(
+    () => ({
+      ...(form !== undefined ? { form } : {}),
+      ...(title !== undefined ? { title } : {}),
+      ...(overlay !== undefined ? { overlay } : {}),
+      ...(actions !== undefined ? { actions } : {}),
+    }),
+    [form, title, overlay, actions],
+  )
+  useEffect(() => {
+    if (!present) return undefined
+    claim(shellSpec)
+    return () => {
+      if (fakeHost.header === shellSpec) fakeHost.header = null
+    }
+  }, [present, shellSpec])
+}
+export function useKitShellImmersive(on: boolean): void {
+  useEffect(() => {
+    if (!on) return undefined
+    fakeHost.immersive = true
+    return () => {
+      fakeHost.immersive = false
+    }
+  }, [on])
+}
+export const useKitShellTopInset = (): number => 0
+export function useHostBack(handler: () => boolean): void {
+  fakeHost.hostBack = handler
+}
+
+export const useConfirm = (): ((o: { readonly title: string }) => Promise<boolean>) =>
+  useCallback(async (o) => {
+    fakeHost.confirms.push({ title: o.title })
+    return true
+  }, [])
+
+export const haptics = {
+  tap: (): void => undefined,
+  action: (): void => undefined,
+  detent: (): void => undefined,
+  result: (): void => undefined,
+}
+export const logger = {
+  debug: (): void => undefined,
+  info: (): void => undefined,
+  warn: (): void => undefined,
+  error: (): void => undefined,
+}
+export const kitOrientation = {
+  unlock: async (): Promise<void> => undefined,
+  lockPortrait: async (): Promise<void> => undefined,
+}
+
+export const useKitTheme = (): {
+  readonly mode: 'dark'
+  readonly colors: Record<string, string>
+} => ({ mode: 'dark', colors: new Proxy({}, { get: () => '#808080' }) })
+
+interface Kids {
+  readonly children?: ReactNode
+  readonly testID?: string
+}
+const div = (p: Kids): ReturnType<typeof createElement> =>
+  createElement('div', { 'data-testid': p.testID }, p.children)
+
+export const Icon = (p: { readonly name: string }): ReturnType<typeof createElement> =>
+  createElement('i', { 'data-icon': p.name })
+export const SkeletonBox = (): ReturnType<typeof createElement> =>
+  createElement('div', { 'data-skeleton': '' })
+export const GlassSurface = div
+export const Section = (p: Kids & { readonly title?: string }): ReturnType<typeof createElement> =>
+  createElement('section', null, p.title, p.children)
+export const SheetHeader = (p: { readonly title?: string }): ReturnType<typeof createElement> =>
+  createElement('h2', null, p.title)
+export const SheetModal = (
+  p: Kids & { readonly visible?: boolean },
+): ReturnType<typeof createElement> | null => (p.visible === false ? null : div(p))
+export const PickerSheet = SheetModal
+
+export const EmptyState = (p: {
+  readonly title: string
+  readonly body?: string
+  readonly icon?: string
+  readonly action?: { readonly label: string; readonly onPress: () => void }
+}): ReturnType<typeof createElement> =>
+  createElement(
+    'div',
+    { 'data-empty': p.icon ?? '' },
+    createElement('p', null, p.title),
+    p.body === undefined ? null : createElement('p', null, p.body),
+    p.action === undefined
+      ? null
+      : createElement('button', { type: 'button', onClick: p.action.onPress }, p.action.label),
+  )
+
+export const MenuRow = (p: {
+  readonly label: string
+  readonly onPress: () => void
+  readonly testID?: string
+  readonly leading?: ReactNode
+  readonly trailing?: ReactNode
+}): ReturnType<typeof createElement> =>
+  createElement(
+    'button',
+    { type: 'button', 'data-testid': p.testID, onClick: p.onPress },
+    p.leading,
+    p.label,
+    p.trailing,
+  )
+
+export const ToggleRow = (p: {
+  readonly label: string
+  readonly value: boolean
+  readonly onValueChange: (v: boolean) => void
+}): ReturnType<typeof createElement> =>
+  createElement(
+    'button',
+    {
+      type: 'button',
+      role: 'switch',
+      'aria-checked': p.value,
+      onClick: () => p.onValueChange(!p.value),
+    },
+    p.label,
+  )
+export const SelectRow = (p: {
+  readonly label: string
+  readonly onPress?: () => void
+}): ReturnType<typeof createElement> =>
+  createElement('button', { type: 'button', onClick: p.onPress }, p.label)

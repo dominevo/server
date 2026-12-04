@@ -34,6 +34,7 @@ export function MediaBrowseScreen({ kind }: MediaBrowseScreenProps): React.JSX.E
   if (browse.data.items.length === 0) {
     return (
       <EmptyState
+        icon="video"
         title={t(kind === 'series' ? 'media.browse.noSeries' : 'media.browse.noMovies')}
       />
     )

@@ -3,9 +3,9 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /**
- * The names `@dominevo/viewer-kit` v1 exports, copied from the viewer's `docs/plugin-host-api.md`
+ * The names `@dominevo/viewer-kit` 2 exports, copied from the viewer's `docs/plugin-host-api.md`
  * (section "@dominevo/viewer-kit 2"; another repository, so it cannot be imported). When the viewer
- * adds, renames or removes an export of API 1, this list and `rn-app/viewer-kit-module.ts` change together.
+ * adds, renames or removes an export of kit 2, this list and `rn-app/viewer-kit-module.ts` change together.
  */
 const VIEWER_KIT_EXPORTS = [
   'EmptyState',

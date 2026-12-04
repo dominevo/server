@@ -200,12 +200,10 @@ declare module '@dominevo/viewer-kit' {
     readonly destructive?: boolean
     readonly selected?: boolean
     readonly disabled?: boolean
-    /**
-     * Requested kit additions: the host's MenuRow spreads the rest of its props into the viewer's row,
-     * which draws `trailing` (a node after the label), `leading` (a node before it) and `testID`.
-     */
-    readonly trailing?: ReactNode
+    /** Drawn in place of `icon` (the caller sizes it). */
     readonly leading?: ReactNode
+    /** After the label: a value, a check, a chevron. */
+    readonly trailing?: ReactNode
     readonly testID?: string
   }
   export function MenuRow(props: KitMenuRowProps): ReactElement
@@ -222,12 +220,10 @@ declare module '@dominevo/viewer-kit' {
   export interface ScreenHeaderProps {
     readonly title?: string
     readonly subtitle?: string
-    readonly left?: ReactNode
+    /** Not typed here: the host's `actions` take icon COMPONENTS a plugin cannot make; a plugin declares its bar through `useKitShellHeader`. */
     readonly right?: ReactNode
     readonly onBack?: () => void
     readonly bordered?: boolean
-    readonly inset?: boolean
-    readonly menu?: boolean
   }
   export function ScreenHeader(props: ScreenHeaderProps): ReactElement
 
@@ -266,7 +262,12 @@ declare module '@dominevo/viewer-kit' {
   export function useKitLanguage(): { readonly preference: string; readonly resolved: string }
 
   /** The hub origin for media bytes (the viewer races its candidate origins). */
-  export function useKitMediaOrigin(): { readonly origin: string | null; readonly ready: boolean }
+  export function useKitMediaOrigin(): {
+    readonly origin: string | null
+    readonly ready: boolean
+    /** The elected origin failed a media request: the host falls back to the connected hub and re-elects later. */
+    readonly reportFailure: () => void
+  }
 
   export const kitOrientation: {
     readonly unlock: () => Promise<void>

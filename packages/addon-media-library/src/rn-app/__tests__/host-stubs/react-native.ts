@@ -1,2 +1,107 @@
-/** The slice of react-native the plugin's pure modules read, for specs (the host provides the real one). */
+/**
+ * The slice of react-native the plugin's specs read: `Platform` for the pure modules, and plain DOM
+ * stand-ins for the components so a screen can be mounted under jsdom (the host provides the real one).
+ */
+import { createElement, type ReactNode } from 'react'
+
 export const Platform = { OS: 'ios' as string }
+
+interface BoxProps {
+  readonly children?: ReactNode
+  readonly testID?: string
+  readonly accessibilityLabel?: string
+  readonly accessibilityRole?: string
+}
+
+function box(tag: string) {
+  return (p: BoxProps): ReturnType<typeof createElement> =>
+    createElement(
+      tag,
+      { 'data-testid': p.testID, 'aria-label': p.accessibilityLabel, role: p.accessibilityRole },
+      p.children,
+    )
+}
+
+export const View = box('div')
+export const Text = box('span')
+export const ScrollView = box('div')
+
+interface PressableProps extends BoxProps {
+  readonly onPress?: () => void
+  readonly disabled?: boolean
+}
+export function Pressable(p: PressableProps): ReturnType<typeof createElement> {
+  return createElement(
+    'button',
+    {
+      type: 'button',
+      'data-testid': p.testID,
+      'aria-label': p.accessibilityLabel,
+      disabled: p.disabled === true,
+      onClick: () => p.onPress?.(),
+    },
+    p.children,
+  )
+}
+
+interface TextInputProps extends BoxProps {
+  readonly value?: string
+  readonly onChangeText?: (text: string) => void
+}
+export function TextInput(p: TextInputProps): ReturnType<typeof createElement> {
+  return createElement('input', {
+    'data-testid': p.testID,
+    'aria-label': p.accessibilityLabel,
+    value: p.value ?? '',
+    onChange: (e: { target: { value: string } }) => p.onChangeText?.(e.target.value),
+  })
+}
+
+interface FlatListProps<T> {
+  readonly data?: readonly T[] | null
+  readonly renderItem: (info: { item: T; index: number }) => ReactNode
+  readonly keyExtractor?: (item: T, index: number) => string
+  readonly ListHeaderComponent?: ReactNode
+  readonly ListFooterComponent?: ReactNode
+  readonly ListEmptyComponent?: ReactNode
+}
+export function FlatList<T>(p: FlatListProps<T>): ReturnType<typeof createElement> {
+  const items = p.data ?? []
+  return createElement(
+    'div',
+    null,
+    p.ListHeaderComponent,
+    items.length === 0
+      ? p.ListEmptyComponent
+      : items.map((item, index) =>
+          createElement(
+            'div',
+            { key: p.keyExtractor?.(item, index) ?? index },
+            p.renderItem({ item, index }),
+          ),
+        ),
+    p.ListFooterComponent,
+  )
+}
+
+export const StyleSheet = {
+  create: <T>(styles: T): T => styles,
+  flatten: (style: unknown): unknown => style,
+  absoluteFill: {},
+  absoluteFillObject: {},
+  hairlineWidth: 1,
+}
+
+export const useWindowDimensions = (): { width: number; height: number; scale: number } => ({
+  width: 390,
+  height: 844,
+  scale: 3,
+})
+export const Dimensions = { get: () => ({ width: 390, height: 844, scale: 3 }) }
+export const AppState = {
+  currentState: 'active',
+  addEventListener: (): { remove: () => void } => ({ remove: () => undefined }),
+}
+export const PanResponder = {
+  create: (): { panHandlers: Record<string, never> } => ({ panHandlers: {} }),
+}

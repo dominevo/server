@@ -14,6 +14,10 @@ export default defineConfig({
       'react-native-volume-manager': stub('react-native-volume-manager'),
       'react-native': stub('react-native'),
       '@dominevo/viewer-kit': stub('viewer-kit'),
+      'expo-image': stub('expo-image'),
+      'expo-linear-gradient': stub('expo-linear-gradient'),
+      'react-native-safe-area-context': stub('safe-area'),
+      '@react-navigation/native': stub('react-navigation-native'),
     },
   },
   test: {

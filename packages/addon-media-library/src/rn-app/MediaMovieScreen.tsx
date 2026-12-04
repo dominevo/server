@@ -5,7 +5,7 @@
  */
 import { MediaErrorState } from './MediaErrorState.js'
 import { authedSource } from './media-urls.js'
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { Image } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
@@ -27,6 +27,7 @@ import {
   useSetWatchlisted,
 } from './use-media.js'
 import { Icon, SkeletonBox, haptics, useKitTheme } from '@dominevo/viewer-kit'
+import { useLatest } from './use-latest.js'
 import { useMediaT } from './use-media-t.js'
 import { useMediaHeader, useMediaNav } from './use-media-nav.js'
 
@@ -71,21 +72,17 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
     })
 
   // The shell's inner bar draws Back and the menu; the hero already carries the title, so the bar is title-less and floats over the hero.
-  useMediaHeader({
-    form: 'inner',
-    overlay: true,
-    actions:
-      detail === undefined || detail === null
-        ? []
-        : [
-            {
-              id: 'media-movie-menu',
-              icon: 'more-horizontal',
-              label: t('media.movie.menu'),
-              onPress: openMenu,
-            },
-          ],
-  })
+  const onMenu = useLatest(openMenu)
+  const hasDetail = detail !== undefined && detail !== null
+  const menuLabel = t('media.movie.menu')
+  const actions = useMemo(
+    () =>
+      hasDetail
+        ? [{ id: 'media-movie-menu', icon: 'more', label: menuLabel, onPress: onMenu }]
+        : [],
+    [hasDetail, menuLabel, onMenu],
+  )
+  useMediaHeader({ form: 'inner', overlay: true, actions })
 
   if (item.isError || (item.isSuccess && detail === null)) {
     return (

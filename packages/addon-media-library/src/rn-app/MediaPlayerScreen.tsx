@@ -436,6 +436,8 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
           onError={(e: unknown) => {
             logger.warn('media', 'playback failed', { itemId, error: String(e) })
             setFailed(true)
+            // A failed elected origin falls back to the connected hub at once.
+            urls.reportOriginFailure()
             setPlayUrl(null)
           }}
         />
