@@ -69,11 +69,16 @@ function rowCell(s: ShotRecord): string {
 /** The prefix `viewer-run` puts on a page error when the viewer showed its error screen. */
 export const CRASH_PREFIX = 'viewer error boundary'
 
+/** The prefix `viewer-run` puts on a page error when the shot landed on a sign-in screen. */
+export const SIGNED_OUT_PREFIX = 'viewer signed out'
+
+/** True when the shot is not the screen asked for: the error screen, or a sign-in screen. */
 export function crashed(s: ShotRecord): boolean {
-  return s.pageErrors.some((e) => e.startsWith(CRASH_PREFIX))
+  return s.pageErrors.some((e) => e.startsWith(CRASH_PREFIX) || e.startsWith(SIGNED_OUT_PREFIX))
 }
 
 function status(s: ShotRecord): string {
+  if (s.pageErrors.some((e) => e.startsWith(SIGNED_OUT_PREFIX))) return '**FAIL (signed out)**'
   if (crashed(s)) return '**FAIL (error screen)**'
   const m = s.measurement
   const bad =

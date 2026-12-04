@@ -2,6 +2,7 @@ import type * as http from 'node:http'
 import * as path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
+  signedOutAt,
   browserHeaders,
   hubHeaders,
   staticRoute,
@@ -56,5 +57,14 @@ describe('ui:shots --viewer local origin', () => {
     const req = { headers: { origin: LOCAL, referer: `${LOCAL}/x`, host: '127.0.0.1:5123' } }
     const out = hubHeaders(req, HUB, LOCAL)
     expect(out).toMatchObject({ host: HUB.host, origin: HUB.origin, referer: `${HUB.origin}/x` })
+  })
+
+  it('names a shot that landed on a sign-in screen', () => {
+    expect(signedOutAt('/viewer/dominevo/auth')).toBe(true)
+    expect(signedOutAt('/viewer/dominevo/connect')).toBe(true)
+    expect(signedOutAt('/')).toBe(true)
+    expect(signedOutAt('/viewer/dominevo/cameras')).toBe(false)
+    expect(signedOutAt('/viewer/dominevo/settings/cameras')).toBe(false)
+    expect(signedOutAt('/viewer/dominevo/authorizations')).toBe(false)
   })
 })

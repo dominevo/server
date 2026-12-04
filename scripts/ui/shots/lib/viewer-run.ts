@@ -25,6 +25,7 @@ import {
 import { measureInPage, scrollForSticky, stickyProbe, summarizeMeasure } from './measure.js'
 import {
   CRASH_PREFIX,
+  SIGNED_OUT_PREFIX,
   imageName,
   parseShotsReport,
   renderReport,
@@ -194,6 +195,20 @@ export function serveViewer(
   })
 }
 
+/** The viewer's own sign-in and server-picking screens, under the mount. */
+const SIGNED_OUT_ROUTES: readonly string[] = ['/auth', '/connect', '/add-server', '/enroll']
+
+/**
+ * True when the browser ended on a screen that asks to sign in instead of the
+ * route asked for — the shot would measure the login form and pass.
+ */
+export function signedOutAt(pathname: string): boolean {
+  if (pathname === '/' || pathname === '/login') return true
+  if (!pathname.startsWith(VIEWER_MOUNT)) return false
+  const inner = pathname.slice(VIEWER_MOUNT.length)
+  return SIGNED_OUT_ROUTES.some((r) => inner === r || inner.startsWith(`${r}/`))
+}
+
 /** The signed-in browser state every shot starts from (cookies + storage). */
 type SessionState = Awaited<ReturnType<BrowserContext['storageState']>>
 
@@ -262,6 +277,8 @@ async function shoot(
     // The viewer exchanges the same-origin admin cookie for its own session.
     await page.goto(`${origin}${VIEWER_MOUNT}${route}`)
     await page.waitForTimeout(args.wait)
+    const landed = new URL(page.url()).pathname
+    if (signedOutAt(landed)) pageErrors.push(`${SIGNED_OUT_PREFIX}: landed on ${landed}`)
     const crashed = await page.getByText('Something went wrong while drawing the screen').count()
     if (crashed > 0) {
       const detail = await page.locator('text=/TypeError|Error:/').first().textContent()
