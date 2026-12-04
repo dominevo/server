@@ -90,6 +90,17 @@ export const SECTION_RULES: readonly SectionRule[] = [
 export const ADMIN_CALLS_IN_BASELINE_FILES: Readonly<Record<string, string>> = {
   'pipelineOrchestrator.setCameraSwitch@data/use-camera-switches.ts':
     'CameraSwitchGroup renders the toggles only for useIsAdmin()',
+  'addons.list@data/device-provider-label.ts':
+    'useDeviceProviderLabel asks only for useIsAdmin(); a viewer gets no chip',
+  'integrations.get@data/device-provider-label.ts':
+    'useDeviceProviderLabel asks only for useIsAdmin(); a viewer gets no chip',
+  'actions.list@data/use-actions-list.ts': 'useActionsList asks only for useIsAdmin()',
+  'localNetwork.getAddresses@data/use-hub-public-endpoint.ts':
+    'useHubPublicEndpoint asks only for useIsAdmin(); a viewer gets the public link disabled',
+  'remote.listCommands@data/use-remote.ts':
+    'useRemoteCommands asks only for useIsAdmin(); a viewer gets no Remote button',
+  'template.list@data/use-remote.ts':
+    'useRemoteLayout asks only for useIsAdmin(); a viewer gets no remote layout',
 }
 
 /**
