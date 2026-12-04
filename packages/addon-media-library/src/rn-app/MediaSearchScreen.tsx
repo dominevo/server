@@ -45,11 +45,11 @@ export function MediaSearchScreen(): React.JSX.Element {
         />
       </View>
       {!asked ? (
-        <EmptyState title={t('media.search.hint')} />
+        <EmptyState icon="search" title={t('media.search.hint')} />
       ) : results.isError ? (
         <MediaErrorState title={t('media.search.failed')} onRetry={() => void results.refetch()} />
       ) : results.data === undefined ? null : results.data.length === 0 ? (
-        <EmptyState title={t('media.search.none', { query: query.trim() })} />
+        <EmptyState icon="search" title={t('media.search.none', { query: query.trim() })} />
       ) : (
         <MediaPosterGrid items={results.data} bottomInset={insets.bottom + SPACING['2xl']} />
       )}

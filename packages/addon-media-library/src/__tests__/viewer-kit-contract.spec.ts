@@ -36,6 +36,7 @@ const VIEWER_KIT_EXPORTS = [
   'useKitShellImmersive',
   'useKitShellTopInset',
   'useKitTheme',
+  'useNotice',
   'useT',
 ] as const
 

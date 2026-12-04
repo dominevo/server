@@ -103,7 +103,11 @@ export function MediaHomeScreen(): React.JSX.Element {
   }
   if (!pending && continues.length === 0 && recents.length === 0 && listed.length === 0) {
     return (
-      <EmptyState icon="library" title={t('media.home.empty')} body={t('media.home.emptyBody')} />
+      <EmptyState
+        icon="clapperboard"
+        title={t('media.home.empty')}
+        body={t('media.home.emptyBody')}
+      />
     )
   }
 

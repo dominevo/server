@@ -35,6 +35,7 @@ export interface FakeHost {
   navCalls: NavCall[]
   hostBack: (() => boolean) | null
   confirms: { title: string }[]
+  notices: { title: string; dismissLabel: string | null }[]
   mediaOrigin: { origin: string | null; ready: boolean; reportFailure: () => void }
   focused: boolean
 }
@@ -49,6 +50,7 @@ export function freshHost(): FakeHost {
     navCalls: [],
     hostBack: null,
     confirms: [],
+    notices: [],
     mediaOrigin: { origin: 'https://hub.example', ready: true, reportFailure: () => undefined },
     focused: true,
   }

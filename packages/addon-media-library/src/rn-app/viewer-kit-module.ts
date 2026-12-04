@@ -217,6 +217,15 @@ declare module '@dominevo/viewer-kit' {
   }
   export function useConfirm(): (options: ConfirmOptions) => Promise<boolean>
 
+  export interface NoticeOptions {
+    readonly title: string
+    readonly message?: string
+    /** Defaults to the host's OK. */
+    readonly dismissLabel?: string
+  }
+  /** A one-button notice; nothing waits on its answer. */
+  export function useNotice(): (options: NoticeOptions) => void
+
   export interface ScreenHeaderProps {
     readonly title?: string
     readonly subtitle?: string

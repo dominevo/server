@@ -97,6 +97,14 @@ export const useConfirm = (): ((o: { readonly title: string }) => Promise<boolea
     return true
   }, [])
 
+export const useNotice = (): ((o: {
+  readonly title: string
+  readonly dismissLabel?: string
+}) => void) =>
+  useCallback((o) => {
+    fakeHost.notices.push({ title: o.title, dismissLabel: o.dismissLabel ?? null })
+  }, [])
+
 export const haptics = {
   tap: (): void => undefined,
   action: (): void => undefined,
