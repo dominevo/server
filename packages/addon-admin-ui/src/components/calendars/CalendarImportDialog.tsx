@@ -20,8 +20,10 @@ import {
   FormField,
   Input,
   TABLE_SCROLL_MAX_H,
+  useAlert,
   useCalendarsImportCalendarEvents,
   useIntegrationInstancesCreateInstance,
+  useSystem,
 } from '@dominevo/ui-library'
 import type {
   CalendarImportEventsResult,
@@ -33,13 +35,22 @@ import { FileUp, Loader2 } from 'lucide-react'
 import { type ChangeEvent, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { readCalendarFile } from './calendar-import-file'
-import { type CalendarImportPreview, previewCalendarTable } from './calendar-import-model'
+import { HOLDER_QUERY_KEY } from '../instances/use-instances-data'
+import {
+  type CalendarImportPreview,
+  discardCreatedCalendar,
+  previewCalendarTable,
+} from './calendar-import-model'
 
-/** The registry kind the imported calendars have; `addonId` is the provider that serves it. */
+/**
+ * The kind a Re-import row is matched on. The row only carries its `kindId`, and the served-kind
+ * lookup (`useInstanceKinds`) answers per provider, not per row, so the match keeps the constant;
+ * the CREATE path sends the kind the lookup returns.
+ */
 export const IMPORTED_CALENDAR_INSTANCE_KIND = 'imported-calendar'
 
 export type CalendarImportTarget =
-  | { readonly mode: 'create'; readonly addonId: string }
+  | { readonly mode: 'create'; readonly addonId: string; readonly kind: string }
   | { readonly mode: 'reimport'; readonly instanceId: string; readonly name: string }
 
 export interface CalendarImportDialogProps {
@@ -50,6 +61,8 @@ export interface CalendarImportDialogProps {
 export function CalendarImportDialog({ target, onClose }: CalendarImportDialogProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
+  const system = useSystem()
+  const alert = useAlert()
   const fileInput = useRef<HTMLInputElement>(null)
   const [name, setName] = useState('')
   const [fileName, setFileName] = useState<string | null>(null)
@@ -101,7 +114,7 @@ export function CalendarImportDialog({ target, onClose }: CalendarImportDialogPr
           addonId: target.addonId,
           name: name.trim(),
           values: {},
-          kind: IMPORTED_CALENDAR_INSTANCE_KIND,
+          kind: target.kind,
         })
         instanceId = created.id
         setCreatedId(created.id)
@@ -109,10 +122,41 @@ export function CalendarImportDialog({ target, onClose }: CalendarImportDialogPr
       if (instanceId === null) instanceId = target.mode === 'reimport' ? target.instanceId : null
       if (instanceId === null) return
       setResult(await importEvents.mutateAsync({ instanceId, rows: [...preview.rows] }))
-      void queryClient.invalidateQueries()
+      refreshCalendars()
     } catch (err) {
       setFailure(err instanceof Error ? err.message : String(err))
     }
+  }
+
+  const refreshCalendars = (): void => {
+    void queryClient.invalidateQueries({ queryKey: [['calendars']] })
+    void queryClient.invalidateQueries({ queryKey: [['integrationInstances']] })
+    void queryClient.invalidateQueries({ queryKey: [HOLDER_QUERY_KEY] })
+  }
+
+  // Closing after a create whose import failed would leave an empty calendar behind: remove it.
+  const close = async (): Promise<void> => {
+    if (target.mode === 'create' && result === null) {
+      const outcome = await discardCreatedCalendar(createdId, async (id) => {
+        await system.trpcClient.integrationInstances.deleteInstance.mutate({
+          addonId: target.addonId,
+          id,
+        })
+      })
+      if (outcome !== 'none') refreshCalendars()
+      if (outcome === 'kept') {
+        await alert({
+          title: t('calendarImport.keptTitle', 'An empty calendar was created'),
+          message: t(
+            'calendarImport.keptMessage',
+            '{{name}} exists without events because the import failed. Re-import it from the calendars list or delete it.',
+            { name: name.trim() },
+          ),
+          variant: 'danger',
+        })
+      }
+    }
+    onClose()
   }
 
   const rowColumns: readonly DataColumn<ImportedCalendarRow>[] = [
@@ -161,7 +205,7 @@ export function CalendarImportDialog({ target, onClose }: CalendarImportDialogPr
   ]
 
   return (
-    <Dialog open onOpenChange={(next) => !next && !busy && onClose()}>
+    <Dialog open onOpenChange={(next) => !next && !busy && void close()}>
       <DialogContent width="lg" placement="sheet-on-mobile" scroll="body">
         <DialogHeader>
           <DialogTitle>
@@ -181,6 +225,12 @@ export function CalendarImportDialog({ target, onClose }: CalendarImportDialogPr
                   'calendarImport.descReimport',
                   'The events in the file replace every event this calendar has now.',
                 )}
+          </DialogDescription>
+          <DialogDescription>
+            {t(
+              'calendarImport.descDatetime',
+              'A cell holding both a date and a time imports as an all-day date: put the time in its own column.',
+            )}
           </DialogDescription>
         </DialogHeader>
         <DialogBody className="space-y-3">
@@ -268,7 +318,7 @@ export function CalendarImportDialog({ target, onClose }: CalendarImportDialogPr
         <DialogFooter>
           {result === null ? (
             <>
-              <Button variant="ghost" disabled={busy} onClick={onClose}>
+              <Button variant="ghost" disabled={busy} onClick={() => void close()}>
                 {t('common.cancel', 'Cancel')}
               </Button>
               <Button disabled={!canImport} onClick={() => void runImport()}>
@@ -279,7 +329,7 @@ export function CalendarImportDialog({ target, onClose }: CalendarImportDialogPr
               </Button>
             </>
           ) : (
-            <Button onClick={onClose}>{t('common.close', 'Close')}</Button>
+            <Button onClick={() => void close()}>{t('common.close', 'Close')}</Button>
           )}
         </DialogFooter>
       </DialogContent>

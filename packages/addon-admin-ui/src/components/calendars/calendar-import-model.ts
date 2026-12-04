@@ -53,6 +53,25 @@ export function sheetTable(rows: readonly (readonly SheetCell[])[]): string[][] 
   return rows.map((row) => row.map(sheetCellText))
 }
 
+export type DiscardOutcome = 'none' | 'deleted' | 'kept'
+
+/**
+ * The dialog is closed after a calendar was created but its events never landed: remove the empty
+ * calendar. `kept` means it could not be removed and the operator has to be told it exists.
+ */
+export async function discardCreatedCalendar(
+  createdId: string | null,
+  deleteInstance: (id: string) => Promise<void>,
+): Promise<DiscardOutcome> {
+  if (createdId === null) return 'none'
+  try {
+    await deleteInstance(createdId)
+    return 'deleted'
+  } catch {
+    return 'kept'
+  }
+}
+
 export interface CalendarImportPreview {
   readonly rows: readonly ImportedCalendarRow[]
   /** The first {@link PREVIEW_ROW_COUNT} rows. */
