@@ -50,9 +50,22 @@ export interface PtzMove {
   readonly zoom: number
 }
 
+export interface PtzPreset {
+  readonly token: string
+  readonly name: string
+}
+
 export interface PtzActions {
   continuousMove(move: PtzMove): Promise<void>
   stop(): Promise<void>
+  /** A relative step; the `ptz` capability has no absolute move, so AbsoluteMove is not offered. */
+  relativeMove(move: PtzMove): Promise<void>
+  goHome(): Promise<void>
+  presets(): Promise<readonly PtzPreset[]>
+  gotoPreset(token: string): Promise<void>
+  /** Save the current position under `token`; returns the token it was saved as. */
+  savePreset(token: string, name: string): Promise<string>
+  removePreset(token: string): Promise<void>
 }
 
 export interface OnvifDeps {
@@ -62,12 +75,12 @@ export interface OnvifDeps {
   readonly logger: IScopedLogger
 }
 
-export type OnvifEventKind = 'motion' | 'object'
+export type OnvifEventKind = 'motion' | 'object' | 'sound'
 
 export interface OnvifEvent {
   readonly kind: OnvifEventKind
   readonly at: Date
-  /** Motion: whether motion is on. Object: always true. */
+  /** Motion and sound: whether it is on. Object: always true. */
   readonly active: boolean
   /** Object label (`person`, `vehicle`...) for an object event. */
   readonly label?: string

@@ -2,7 +2,7 @@
 import { connect, createServer, type Server, type Socket } from 'node:net'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { CameraGateway, TalkCodec } from '../../camera-bridge.js'
-import { RecordingLogger } from '../../__tests__/fakes.js'
+import { idlePtz, RecordingLogger } from '../../__tests__/fakes.js'
 import { TalkRelay, withBackchannelTrack } from '../backchannel.js'
 import { frame, headerOf, type RtspMessage, RtspParser, serialize } from '../parser.js'
 import { startRtspFront, type RtspFrontConfig, type RtspFrontHandle } from '../rtsp-front.js'
@@ -23,6 +23,7 @@ function gatewayRecording(calls: TalkCall[]): CameraGateway {
     snapshot: async () => null,
     ptzMove: async () => undefined,
     ptzStop: async () => undefined,
+    ...idlePtz,
     talkStart: async () => {
       calls.push({ kind: 'start' })
     },

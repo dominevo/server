@@ -8,6 +8,7 @@
  */
 import { type AddonApi, EventCategory, type IEventBus, type IScopedLogger } from '@dominevo/types'
 import type { OnvifCapabilities, OnvifEvent, PtzMove } from './onvif/types.js'
+import { describeHasAudio } from './rtsp/describe-probe.js'
 
 export type ProfileName = 'high' | 'mid' | 'low'
 
@@ -18,11 +19,23 @@ export interface BrokerProfile {
   readonly width: number
   readonly height: number
   readonly videoCodec: 'H264' | 'H265'
+  /** The restream carries an audio track (found by asking it). */
+  readonly hasAudio?: boolean
 }
 
 export type TalkCodec = 'g711ulaw' | 'g711alaw'
 
-export interface CameraGateway {
+/** The PTZ operations the `ptz` capability has, beyond a continuous move and stop. */
+export interface PtzGateway {
+  ptzRelative(deviceId: number, move: PtzMove): Promise<void>
+  ptzHome(deviceId: number): Promise<void>
+  ptzPresets(deviceId: number): Promise<readonly { id: string; name: string }[]>
+  ptzGoto(deviceId: number, presetId: string): Promise<void>
+  ptzSave(deviceId: number, presetId: string, name: string): Promise<void>
+  ptzRemove(deviceId: number, presetId: string): Promise<void>
+}
+
+export interface CameraGateway extends PtzGateway {
   /** The camera's enabled profile restreams, high to low. */
   profiles(deviceId: number): Promise<readonly BrokerProfile[]>
   /** Names of the capabilities bound to the device. */
@@ -66,7 +79,7 @@ export async function loadCameraFacts(
     capabilities: {
       hasPtz: caps.has('ptz'),
       hasBackchannel: caps.has('intercom'),
-      hasAudio: false,
+      hasAudio: ordered[0]?.hasAudio === true,
       hasMotion: true,
       hasObjectDetection: true,
     },
@@ -84,6 +97,16 @@ export interface ApiCameraGatewayDeps {
   readonly logger: IScopedLogger
 }
 
+/** A sound event on the rising and the falling edge of sound, not on every analysed window. */
+export function soundEmitter(emit: (event: OnvifEvent) => void): (heard: boolean) => void {
+  let sounding = false
+  return (heard) => {
+    if (heard === sounding) return
+    sounding = heard
+    emit({ kind: 'sound', at: new Date(), active: heard })
+  }
+}
+
 const DEFAULT_WIDTH = 1920
 const DEFAULT_HEIGHT = 1080
 
@@ -92,15 +115,18 @@ export function createApiCameraGateway(deps: ApiCameraGatewayDeps): CameraGatewa
   return {
     profiles: async (deviceId) => {
       const entries = await api.cameraStreams.getProfileRtspEntries.query({ deviceId })
-      return entries
-        .filter((e) => e.enabled)
-        .map((e) => ({
-          profile: e.profile,
-          url: e.url,
-          width: e.resolution?.width ?? DEFAULT_WIDTH,
-          height: e.resolution?.height ?? DEFAULT_HEIGHT,
-          videoCodec: codecOf(e.codec),
-        }))
+      return Promise.all(
+        entries
+          .filter((e) => e.enabled)
+          .map(async (e) => ({
+            profile: e.profile,
+            url: e.url,
+            width: e.resolution?.width ?? DEFAULT_WIDTH,
+            height: e.resolution?.height ?? DEFAULT_HEIGHT,
+            videoCodec: codecOf(e.codec),
+            hasAudio: await describeHasAudio(e.url),
+          })),
+      )
     },
     capNames: async (deviceId) => {
       const bindings = await api.deviceManager.getBindings.query({ deviceId })
@@ -115,6 +141,25 @@ export function createApiCameraGateway(deps: ApiCameraGatewayDeps): CameraGatewa
     },
     ptzStop: async (deviceId) => {
       await api.ptz.stop.mutate({ deviceId })
+    },
+    ptzRelative: async (deviceId, move) => {
+      await api.ptz.move.mutate({ deviceId, ...move })
+    },
+    ptzHome: async (deviceId) => {
+      await api.ptz.goHome.mutate({ deviceId })
+    },
+    ptzPresets: async (deviceId) => {
+      const presets = await api.ptz.getPresets.query({ deviceId })
+      return presets.map((p) => ({ id: p.id, name: p.name }))
+    },
+    ptzGoto: async (deviceId, presetId) => {
+      await api.ptz.goToPreset.mutate({ deviceId, presetId })
+    },
+    ptzSave: async (deviceId, presetId, name) => {
+      await api.ptz.savePreset.mutate({ deviceId, presetId, name })
+    },
+    ptzRemove: async (deviceId, presetId) => {
+      await api.ptz.deletePreset.mutate({ deviceId, presetId })
     },
     talkStart: async (deviceId) => {
       await api.intercom.startTalkSession.mutate({ deviceId })
@@ -156,9 +201,18 @@ export function createApiCameraGateway(deps: ApiCameraGatewayDeps): CameraGatewa
         if (event.data.deviceId !== deviceId) return
         emit({ kind: 'object', at: new Date(), active: true, label: event.data.label ?? 'unknown' })
       })
+      const heard = soundEmitter(emit)
+      const offSound = eventBus.subscribe(
+        { category: EventCategory.PipelineAudioInferenceResult },
+        (event) => {
+          if (event.data.deviceId !== deviceId) return
+          heard(event.data.frame.detections.length > 0)
+        },
+      )
       return () => {
         offMotion()
         offObject()
+        offSound()
       }
     },
   }

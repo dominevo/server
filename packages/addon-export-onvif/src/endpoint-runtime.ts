@@ -166,6 +166,19 @@ export class EndpointRuntime {
             ? {
                 continuousMove: (move) => gateway.ptzMove(endpoint.deviceId, move),
                 stop: () => gateway.ptzStop(endpoint.deviceId),
+                relativeMove: (move) => gateway.ptzRelative(endpoint.deviceId, move),
+                goHome: () => gateway.ptzHome(endpoint.deviceId),
+                presets: async () =>
+                  (await gateway.ptzPresets(endpoint.deviceId)).map((p) => ({
+                    token: p.id,
+                    name: p.name,
+                  })),
+                gotoPreset: (token) => gateway.ptzGoto(endpoint.deviceId, token),
+                savePreset: async (token, name) => {
+                  await gateway.ptzSave(endpoint.deviceId, token, name)
+                  return token
+                },
+                removePreset: (token) => gateway.ptzRemove(endpoint.deviceId, token),
               }
             : null,
           logger,

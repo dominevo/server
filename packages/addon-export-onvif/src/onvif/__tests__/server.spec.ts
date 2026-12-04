@@ -1,5 +1,5 @@
 /** The ONVIF SOAP surface over real HTTP on an ephemeral port. */
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { afterEach, describe, expect, it } from 'vitest'
 import { RecordingLogger } from '../../__tests__/fakes.js'
 import { startOnvifServer } from '../server.js'
@@ -57,6 +57,15 @@ const deps = (hasPtz: boolean): OnvifDeps => ({
     ? {
         continuousMove: async (m) => void moves.push(`${m.pan},${m.tilt},${m.zoom}`),
         stop: async () => void moves.push('stop'),
+        relativeMove: async (m) => void moves.push(`rel:${m.pan},${m.tilt},${m.zoom}`),
+        goHome: async () => void moves.push('home'),
+        presets: async () => [{ token: '1', name: 'Door' }],
+        gotoPreset: async (token) => void moves.push(`goto:${token}`),
+        savePreset: async (token, name) => {
+          moves.push(`save:${token}:${name}`)
+          return token
+        },
+        removePreset: async (token) => void moves.push(`remove:${token}`),
       }
     : null,
   logger,
@@ -73,7 +82,7 @@ afterEach(async () => {
 })
 
 function wsse(password: string): string {
-  const nonce = Buffer.from('0123456789abcdef')
+  const nonce = randomBytes(16)
   const created = new Date().toISOString()
   const digest = createHash('sha1').update(nonce).update(created).update(password).digest('base64')
   return `<s:Header><Security xmlns="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-secext-1.0.xsd"><UsernameToken><Username>${USER}</Username><Password>${digest}</Password><Nonce>${nonce.toString('base64')}</Nonce><Created xmlns="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.0.xsd">${created}</Created></UsernameToken></Security></s:Header>`
@@ -182,5 +191,54 @@ describe('onvif server', () => {
     })
     expect(res.status).toBe(200)
     expect(await res.text()).toBe('jpeg')
+  })
+
+  it('RelativeMove, GotoHome and the preset operations reach the ptz actions', async () => {
+    const handle = await boot()
+    moves.length = 0
+    await call(
+      handle,
+      'ptz_service',
+      'RelativeMove',
+      '<Translation><PanTilt x="0.1" y="0.2"/><Zoom x="0"/></Translation>',
+      wsse(PASS),
+    )
+    await call(handle, 'ptz_service', 'GotoHomePosition', '', wsse(PASS))
+    const presets = await call(handle, 'ptz_service', 'GetPresets', '', wsse(PASS))
+    expect(presets.text).toContain('token="1"')
+    expect(presets.text).toContain('Door')
+    await call(handle, 'ptz_service', 'GotoPreset', '<PresetToken>1</PresetToken>', wsse(PASS))
+    const saved = await call(
+      handle,
+      'ptz_service',
+      'SetPreset',
+      '<PresetName>Gate</PresetName>',
+      wsse(PASS),
+    )
+    expect(saved.text).toContain('<tptz:PresetToken>2</tptz:PresetToken>')
+    await call(handle, 'ptz_service', 'RemovePreset', '<PresetToken>1</PresetToken>', wsse(PASS))
+    expect(moves).toEqual(['rel:0.1,0.2,0', 'home', 'goto:1', 'save:2:Gate', 'remove:1'])
+  })
+
+  it('AbsoluteMove is refused: the ptz capability has no absolute move', async () => {
+    const handle = await boot()
+    const res = await call(handle, 'ptz_service', 'AbsoluteMove', '', wsse(PASS))
+    expect(res.text).toContain('ActionNotSupported')
+  })
+
+  it('a motion event also lands on the rule-engine topic, and a sound event on DetectedSound', async () => {
+    const handle = await boot()
+    await call(handle, 'event_service', 'CreatePullPointSubscription', '', wsse(PASS))
+    handle.emit({ kind: 'motion', at: new Date(), active: true })
+    handle.emit({ kind: 'sound', at: new Date(), active: true })
+    const pulled = await call(handle, 'event_service', 'PullMessages', '', wsse(PASS))
+    expect(pulled.text).toContain('tns1:RuleEngine/CellMotionDetector/Motion')
+    expect(pulled.text).toContain('tns1:AudioAnalytics/Audio/DetectedSound')
+    expect(pulled.text).toContain('Name="IsSound" Value="true"')
+    const props = await call(handle, 'event_service', 'GetEventProperties', '', wsse(PASS))
+    expect(props.text).toContain('DetectedSound')
+    const quiet = await boot({ ...CAPS, hasAudio: false })
+    const quietProps = await call(quiet, 'event_service', 'GetEventProperties', '', wsse(PASS))
+    expect(quietProps.text).not.toContain('DetectedSound')
   })
 })

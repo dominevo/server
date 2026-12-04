@@ -8,6 +8,8 @@ const MAX_SUBSCRIPTIONS = 50
 const MAX_QUEUED = 200
 const LEASE_MS = 3_600_000
 export const MOTION_TOPIC = 'tns1:VideoSource/MotionAlarm'
+export const RULE_MOTION_TOPIC = 'tns1:RuleEngine/CellMotionDetector/Motion'
+export const SOUND_TOPIC = 'tns1:AudioAnalytics/Audio/DetectedSound'
 export const OBJECT_TOPIC = 'tns1:RuleEngine/ObjectDetector/ObjectDetection'
 const WSTOP = 'xmlns:wstop="http://docs.oasis-open.org/wsn/t-1"'
 
@@ -17,13 +19,36 @@ interface Subscription {
   expires: number
 }
 
+function notification(topic: string, at: Date, source: string, items: string): string {
+  return `<wsnt:NotificationMessage xmlns:wsnt="http://docs.oasis-open.org/wsn/b-2"><wsnt:Topic Dialect="http://www.onvif.org/ver10/tev/topicExpression/ConcreteSet">${topic}</wsnt:Topic><wsnt:Message><tt:Message UtcTime="${at.toISOString()}" PropertyOperation="Changed"><tt:Source>${source}</tt:Source><tt:Data>${items}</tt:Data></tt:Message></wsnt:Message></wsnt:NotificationMessage>`
+}
+
+const VIDEO_SOURCE = '<tt:SimpleItem Name="VideoSourceConfigurationToken" Value="vsrc_0"/>'
+const AUDIO_SOURCE = '<tt:SimpleItem Name="AudioSourceConfigurationToken" Value="asrc_0"/>'
+
+/** One event as the notification messages an NVR subscribed to any of its topics expects. */
 function messageXml(event: OnvifEvent): string {
-  const topic = event.kind === 'motion' ? MOTION_TOPIC : OBJECT_TOPIC
-  const items =
-    event.kind === 'motion'
-      ? `<tt:SimpleItem Name="IsMotion" Value="${event.active}"/>`
-      : `<tt:SimpleItem Name="ObjectType" Value="${escXml(event.label ?? 'unknown')}"/>`
-  return `<wsnt:NotificationMessage xmlns:wsnt="http://docs.oasis-open.org/wsn/b-2"><wsnt:Topic Dialect="http://www.onvif.org/ver10/tev/topicExpression/ConcreteSet">${topic}</wsnt:Topic><wsnt:Message><tt:Message UtcTime="${event.at.toISOString()}" PropertyOperation="Changed"><tt:Source><tt:SimpleItem Name="VideoSourceConfigurationToken" Value="vsrc_0"/></tt:Source><tt:Data>${items}</tt:Data></tt:Message></wsnt:Message></wsnt:NotificationMessage>`
+  if (event.kind === 'motion') {
+    const items = `<tt:SimpleItem Name="IsMotion" Value="${event.active}"/>`
+    return (
+      notification(MOTION_TOPIC, event.at, VIDEO_SOURCE, items) +
+      notification(RULE_MOTION_TOPIC, event.at, VIDEO_SOURCE, items)
+    )
+  }
+  if (event.kind === 'sound') {
+    return notification(
+      SOUND_TOPIC,
+      event.at,
+      AUDIO_SOURCE,
+      `<tt:SimpleItem Name="IsSound" Value="${event.active}"/>`,
+    )
+  }
+  return notification(
+    OBJECT_TOPIC,
+    event.at,
+    VIDEO_SOURCE,
+    `<tt:SimpleItem Name="ObjectType" Value="${escXml(event.label ?? 'unknown')}"/>`,
+  )
 }
 
 export class EventHub {
@@ -53,7 +78,15 @@ export class EventHub {
       case 'GetEventProperties': {
         const topics = [
           ...(caps.hasMotion
-            ? [`<tt:VideoSource><tt:MotionAlarm ${WSTOP} wstop:topic="true"/></tt:VideoSource>`]
+            ? [
+                `<tt:VideoSource><tt:MotionAlarm ${WSTOP} wstop:topic="true"/></tt:VideoSource>`,
+                `<tt:RuleEngine><tt:CellMotionDetector><tt:Motion ${WSTOP} wstop:topic="true"/></tt:CellMotionDetector></tt:RuleEngine>`,
+              ]
+            : []),
+          ...(caps.hasAudio
+            ? [
+                `<tt:AudioAnalytics><tt:Audio><tt:DetectedSound ${WSTOP} wstop:topic="true"/></tt:Audio></tt:AudioAnalytics>`,
+              ]
             : []),
           ...(caps.hasObjectDetection
             ? [

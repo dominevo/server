@@ -10,7 +10,7 @@ import type { DockerReply, DockerTransport } from '../macvlan/docker-client.js'
 import { MacvlanManager } from '../macvlan/macvlan-manager.js'
 import type { DiscoveredDevice } from '../onvif/discovery.js'
 import { OnvifEndpointsKind } from '../settings-schema.js'
-import { RecordingLogger } from './fakes.js'
+import { idlePtz, RecordingLogger } from './fakes.js'
 
 const PROFILE: BrokerProfile = {
   profile: 'high',
@@ -27,6 +27,7 @@ function gateway(profiles: readonly BrokerProfile[]): CameraGateway {
     snapshot: async () => null,
     ptzMove: async () => undefined,
     ptzStop: async () => undefined,
+    ...idlePtz,
     talkStart: async () => undefined,
     talkPush: async () => true,
     talkEnd: async () => undefined,

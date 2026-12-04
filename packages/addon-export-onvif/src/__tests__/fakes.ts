@@ -37,3 +37,13 @@ export class RecordingLogger implements IScopedLogger {
     return this.lines.filter((line) => line.extras?.tags?.deviceId === deviceId)
   }
 }
+
+/** The PTZ operations beyond move and stop, for a gateway fixture that does not exercise them. */
+export const idlePtz = {
+  ptzRelative: async (): Promise<void> => undefined,
+  ptzHome: async (): Promise<void> => undefined,
+  ptzPresets: async (): Promise<readonly { id: string; name: string }[]> => [],
+  ptzGoto: async (): Promise<void> => undefined,
+  ptzSave: async (): Promise<void> => undefined,
+  ptzRemove: async (): Promise<void> => undefined,
+}
