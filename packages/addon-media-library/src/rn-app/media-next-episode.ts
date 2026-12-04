@@ -1,0 +1,89 @@
+/**
+ * media-next-episode — when the player offers the next episode, how long the
+ * countdown reads, and the "Still watching?" counter that stops a chain of
+ * autoplayed episodes. The next episode itself is resolved by
+ * `selectNextEpisode` (media-progress) behind `useNextEpisode`.
+ */
+
+/** The next card appears this long before the end, until credit markers exist. */
+export const NEXT_CARD_LEAD_MS = 30_000
+/** The countdown reads from this many seconds before the end. */
+export const NEXT_COUNTDOWN_SECONDS = 10
+
+/**
+ * The single trigger of the next card: true from the start of the credits.
+ * Credit markers will replace the fixed lead here and nowhere else.
+ */
+export function creditsStarted(positionMs: number, durationMs: number): boolean {
+  return durationMs > NEXT_CARD_LEAD_MS && positionMs >= durationMs - NEXT_CARD_LEAD_MS
+}
+
+export interface NextCardInput {
+  readonly positionMs: number
+  readonly durationMs: number
+  readonly ended: boolean
+  readonly hasNext: boolean
+  /** The person closed the card for this episode. */
+  readonly dismissed: boolean
+}
+
+export function nextCardVisible({
+  positionMs,
+  durationMs,
+  ended,
+  hasNext,
+  dismissed,
+}: NextCardInput): boolean {
+  if (!hasNext || dismissed) return false
+  return ended || creditsStarted(positionMs, durationMs)
+}
+
+/** Whole seconds to the end while 10 or fewer remain, else `null`. */
+export function countdownSeconds(positionMs: number, durationMs: number): number | null {
+  if (durationMs <= 0) return null
+  const left = Math.max(0, durationMs - positionMs)
+  if (left > NEXT_COUNTDOWN_SECONDS * 1000) return null
+  return Math.ceil(left / 1000)
+}
+
+/** The choices of "ask after N autoplayed episodes". */
+export const STILL_WATCHING_OPTIONS: readonly number[] = [2, 3, 4]
+export const DEFAULT_STILL_WATCHING_AFTER = 3
+
+export interface StillWatchingInput {
+  readonly enabled: boolean
+  readonly after: number
+  /** Episodes that started by themselves since the last touch. */
+  readonly autoplayed: number
+}
+
+export function shouldAskStillWatching({
+  enabled,
+  after,
+  autoplayed,
+}: StillWatchingInput): boolean {
+  return enabled && autoplayed >= after
+}
+
+// The player is keyed by item, so a hand-off to the next episode is a new mount:
+// the streak lives here, in memory, and dies with the app.
+let streak = 0
+let handoff = false
+
+/** The player is about to replace itself with the next episode on its own. */
+export function noteAutoplayHandoff(): void {
+  handoff = true
+}
+
+/** A player mounted: returns how many episodes in a row started by themselves, this one included. */
+export function enterPlayer(): number {
+  streak = handoff ? streak + 1 : 0
+  handoff = false
+  return streak
+}
+
+/** The person touched the player or answered the prompt. */
+export function resetStreak(): void {
+  streak = 0
+  handoff = false
+}

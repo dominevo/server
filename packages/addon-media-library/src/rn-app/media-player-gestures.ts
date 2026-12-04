@@ -1,0 +1,109 @@
+/**
+ * media-player-gestures — the pure part of the player's touch layer: which
+ * third of the screen a tap landed in, how a single tap is told apart from a
+ * double tap, and how a vertical swipe on the right half becomes a volume.
+ */
+
+/** A second tap inside this window makes a double tap; a single tap waits this long. */
+export const DOUBLE_TAP_MS = 280
+/** A vertical move shorter than this is a tap, not a volume swipe. */
+export const VOLUME_SLOP_PX = 8
+
+export type TapZone = 'left' | 'centre' | 'right'
+
+/** The third of the screen an x position falls in; the centre until the width is known. */
+export function tapZone(x: number, width: number): TapZone {
+  if (width <= 0) return 'centre'
+  if (x < width / 3) return 'left'
+  if (x > (width * 2) / 3) return 'right'
+  return 'centre'
+}
+
+export type SeekDirection = -1 | 1
+
+export interface TapResolverOptions {
+  /** A tap that was not the first half of a double tap. */
+  readonly onSingle: () => void
+  /** A double tap (or a tap that continues one) on the left (-1) or right (+1) third. */
+  readonly onSeek: (direction: SeekDirection) => void
+  readonly windowMs?: number
+}
+
+export interface TapResolver {
+  tap: (x: number, width: number) => void
+  cancel: () => void
+}
+
+/**
+ * Tells a single tap from a double tap. A tap waits one window for a partner:
+ * a second tap on the same side third is a seek, anything else (taps on
+ * different thirds included) is one single tap. While a seek streak is alive every further tap on that side seeks again.
+ * Two taps in the centre toggle once.
+ */
+export function createTapResolver({
+  onSingle,
+  onSeek,
+  windowMs = DOUBLE_TAP_MS,
+}: TapResolverOptions): TapResolver {
+  let pending: ReturnType<typeof setTimeout> | null = null
+  let pendingZone: TapZone | null = null
+  let streak: ReturnType<typeof setTimeout> | null = null
+  let streakZone: TapZone | null = null
+
+  const clearPending = (): void => {
+    if (pending !== null) clearTimeout(pending)
+    pending = null
+    pendingZone = null
+  }
+  const clearStreak = (): void => {
+    if (streak !== null) clearTimeout(streak)
+    streak = null
+    streakZone = null
+  }
+  const seek = (zone: 'left' | 'right'): void => {
+    clearPending()
+    streakZone = zone
+    if (streak !== null) clearTimeout(streak)
+    streak = setTimeout(clearStreak, windowMs)
+    onSeek(zone === 'left' ? -1 : 1)
+  }
+
+  return {
+    tap: (x, width) => {
+      const zone = tapZone(x, width)
+      if (zone !== 'centre' && (streakZone === zone || pendingZone === zone)) {
+        seek(zone)
+        return
+      }
+      // Anything else ends a streak and may be the start of a double tap.
+      clearStreak()
+      if (pending !== null) clearTimeout(pending)
+      pendingZone = zone
+      pending = setTimeout(() => {
+        pending = null
+        pendingZone = null
+        onSingle()
+      }, windowMs)
+    },
+    cancel: () => {
+      clearPending()
+      clearStreak()
+    },
+  }
+}
+
+/** A swipe is a volume swipe when it began on the right half and moves mostly up or down. */
+export function isVolumeGesture(startX: number, width: number, dx: number, dy: number): boolean {
+  return (
+    width > 0 &&
+    startX >= width / 2 &&
+    Math.abs(dy) >= VOLUME_SLOP_PX &&
+    Math.abs(dy) > Math.abs(dx)
+  )
+}
+
+/** The level after dragging `dy` px (negative is up) over a surface `height` px tall: the full height is the full range. */
+export function volumeAfterDrag(start: number, dy: number, height: number): number {
+  if (height <= 0) return start
+  return Math.min(1, Math.max(0, start - dy / height))
+}

@@ -1,0 +1,478 @@
+/**
+ * use-media — the data hooks of the media app over the `media-library` capability
+ * (router key `mediaLibrary`), through the host's cap client and query cache. Every method
+ * is per-caller: a person reads and writes only their own progress.
+ *
+ * An unanswered query is not an empty library: each hook returns the TanStack result, and a
+ * failed read THROWS so a screen can say "could not load" instead of painting an empty shelf.
+ */
+import { useCallback, useMemo } from 'react'
+import {
+  keepPreviousData,
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+  type UseQueryResult,
+} from '@tanstack/react-query'
+import * as ViewerKit from '@dominevo/viewer-kit'
+import {
+  parseContinue,
+  parseDetail,
+  parseItemDetails,
+  parsePage,
+  parseProgress,
+  parseSeasons,
+  parseSummaryList,
+  type MediaContinueEntry,
+  type MediaItemDetail,
+  type MediaItemDetails,
+  type MediaItemPage,
+  type MediaItemSummary,
+  type MediaProgress,
+  type MediaSeason,
+} from './media-model.js'
+import { nextUpHeads, selectNextEpisode, stampedWrite } from './media-progress.js'
+import { seasonsWatchActions, type WatchAction } from './media-watched.js'
+import { buildMediaUrls, type MediaUrls } from './media-urls.js'
+import { withMediaLanguage } from './media-language.js'
+import {
+  liveWatchlisted,
+  toggleWatchlistOptimistically,
+  type WatchlistOutcome,
+} from './media-watchlist.js'
+
+const { useAuthHeaders, useCapClient, useKitLanguage, useKitMediaOrigin } = ViewerKit
+
+/** One bulk read gives up after this long: a shelf says "could not load" rather than spinning. */
+const BULK_QUERY_DEADLINE_MS = 12_000
+
+export const MEDIA_CAP = 'mediaLibrary'
+/** Every method this surface calls; the spec checks each against the capability the hub serves. */
+export const MEDIA_METHODS = [
+  'listContinue',
+  'listRecentlyAdded',
+  'listSeries',
+  'listMovies',
+  'search',
+  'getItem',
+  'listSeasons',
+  'listEpisodes',
+  'getProgress',
+  'setProgress',
+  'markWatched',
+  'listWatchlist',
+  'setWatchlisted',
+  'getItemDetails',
+] as const
+export const MEDIA_KEY = ['v2', 'media'] as const
+export const HOME_ROW_LIMIT = 20
+export const BROWSE_PAGE_LIMIT = 500
+
+type CapClient = ReturnType<typeof useCapClient>
+
+interface ClientRef {
+  readonly client: () => CapClient
+  readonly connected: boolean
+}
+
+/** The host connects before it mounts a plugin; a read that cannot be answered throws and the screen says so. */
+function useClientRef(): ClientRef {
+  const capClient = useCapClient()
+  return useMemo(() => ({ client: () => capClient, connected: true }), [capClient])
+}
+
+async function read(
+  client: CapClient,
+  method: string,
+  input: Readonly<Record<string, unknown>>,
+): Promise<unknown> {
+  const raw = await client.query(MEDIA_CAP, method, input, { deadlineMs: BULK_QUERY_DEADLINE_MS })
+  // A hub with no such capability answers null: the library is absent, never "empty".
+  if (raw === null || raw === undefined) throw new Error('media library not available')
+  return raw
+}
+
+/** The active UI language of the viewer, as a language code. */
+export function useMediaLanguage(): string {
+  return useKitLanguage().resolved
+}
+
+/** The media data plane: the host's elected origin, joined to hub-relative paths. */
+export function useMediaUrls(): MediaUrls {
+  const { origin, ready } = useKitMediaOrigin()
+  const headersFor = useAuthHeaders()
+  return useMemo(() => buildMediaUrls(origin, ready, headersFor), [origin, ready, headersFor])
+}
+
+export type { MediaUrls } from './media-urls.js'
+
+export function useContinue(): UseQueryResult<readonly MediaContinueEntry[]> {
+  const { client, connected } = useClientRef()
+  const language = useMediaLanguage()
+  return useQuery({
+    queryKey: [...MEDIA_KEY, 'continue', language],
+    enabled: connected,
+    queryFn: async () =>
+      parseContinue(
+        await read(
+          client(),
+          'listContinue',
+          withMediaLanguage({ limit: HOME_ROW_LIMIT }, language),
+        ),
+      ),
+  })
+}
+
+export function useRecentlyAdded(): UseQueryResult<readonly MediaItemSummary[]> {
+  const { client, connected } = useClientRef()
+  const language = useMediaLanguage()
+  return useQuery({
+    queryKey: [...MEDIA_KEY, 'recent', language],
+    enabled: connected,
+    queryFn: async () =>
+      parseSummaryList(
+        await read(
+          client(),
+          'listRecentlyAdded',
+          withMediaLanguage({ limit: HOME_ROW_LIMIT }, language),
+        ),
+      ),
+  })
+}
+
+export function useBrowse(kind: 'series' | 'movie'): UseQueryResult<MediaItemPage> {
+  const { client, connected } = useClientRef()
+  const language = useMediaLanguage()
+  return useQuery({
+    queryKey: [...MEDIA_KEY, 'browse', kind, language],
+    enabled: connected,
+    queryFn: async () => {
+      const page = parsePage(
+        await read(
+          client(),
+          kind === 'series' ? 'listSeries' : 'listMovies',
+          withMediaLanguage({ limit: BROWSE_PAGE_LIMIT }, language),
+        ),
+      )
+      if (page === null) throw new Error('unreadable page')
+      return page
+    },
+  })
+}
+
+export function useMediaSearch(query: string): UseQueryResult<readonly MediaItemSummary[]> {
+  const { client, connected } = useClientRef()
+  const language = useMediaLanguage()
+  const trimmed = query.trim()
+  return useQuery({
+    queryKey: [...MEDIA_KEY, 'search', trimmed, language],
+    enabled: connected && trimmed.length > 0,
+    placeholderData: keepPreviousData,
+    queryFn: async () =>
+      parseSummaryList(
+        await read(client(), 'search', withMediaLanguage({ query: trimmed, limit: 60 }, language)),
+      ),
+  })
+}
+
+export function useItem(itemId: string | null): UseQueryResult<MediaItemDetail | null> {
+  const { client, connected } = useClientRef()
+  const language = useMediaLanguage()
+  return useQuery({
+    queryKey: [...MEDIA_KEY, 'item', itemId, language],
+    enabled: connected && itemId !== null,
+    queryFn: async () =>
+      parseDetail(await read(client(), 'getItem', withMediaLanguage({ itemId }, language))),
+  })
+}
+
+export function useSeasons(seriesId: string | null): UseQueryResult<readonly MediaSeason[]> {
+  const { client, connected } = useClientRef()
+  return useQuery({
+    queryKey: [...MEDIA_KEY, 'seasons', seriesId],
+    enabled: connected && seriesId !== null,
+    queryFn: async () => parseSeasons(await read(client(), 'listSeasons', { seriesId })),
+  })
+}
+
+export function useEpisodes(
+  seriesId: string | null,
+  seasonNumber: number | null,
+): UseQueryResult<readonly MediaItemSummary[]> {
+  const { client, connected } = useClientRef()
+  const language = useMediaLanguage()
+  return useQuery({
+    queryKey: [...MEDIA_KEY, 'episodes', seriesId, seasonNumber, language],
+    enabled: connected && seriesId !== null && seasonNumber !== null,
+    queryFn: async () =>
+      parseSummaryList(
+        await read(
+          client(),
+          'listEpisodes',
+          withMediaLanguage({ seriesId, seasonNumber }, language),
+        ),
+      ),
+  })
+}
+
+/** The caller's saved position in one item; the player resumes from it. */
+export function useProgress(itemId: string | null): UseQueryResult<MediaProgress | null> {
+  const { client, connected } = useClientRef()
+  return useQuery({
+    queryKey: [...MEDIA_KEY, 'progress', itemId],
+    enabled: connected && itemId !== null,
+    // The player owns the live position; the saved one is read once on open.
+    staleTime: Number.POSITIVE_INFINITY,
+    queryFn: async () => parseProgress(await read(client(), 'getProgress', { itemId })),
+  })
+}
+
+/** The series behind a set of episodes (their title and poster), keyed by series id. */
+export function useSeriesMap(
+  ids: readonly (string | null)[],
+): ReadonlyMap<string, MediaItemDetail> {
+  const { client, connected } = useClientRef()
+  const language = useMediaLanguage()
+  const unique = useMemo(() => [...new Set(ids.filter((id): id is string => id !== null))], [ids])
+  const results = useQueries({
+    queries: unique.map((itemId) => ({
+      // Same key as `useItem`, so a series page already open answers this from cache.
+      queryKey: [...MEDIA_KEY, 'item', itemId, language],
+      enabled: connected,
+      queryFn: async () =>
+        parseDetail(await read(client(), 'getItem', withMediaLanguage({ itemId }, language))),
+    })),
+  })
+  return useMemo(() => {
+    const out = new Map<string, MediaItemDetail>()
+    for (const r of results) if (r.data !== undefined && r.data !== null) out.set(r.data.id, r.data)
+    return out
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [results.map((r) => r.dataUpdatedAt).join(',')])
+}
+
+type EpisodeRef = Pick<MediaItemSummary, 'id' | 'seriesId' | 'seasonNumber' | 'episodeNumber'>
+
+/** The episode after `current`: the rest of its season, then the next season's first. */
+async function fetchNextEpisode(
+  c: CapClient,
+  current: EpisodeRef,
+  language: string,
+): Promise<MediaItemSummary | null> {
+  const seriesId = current.seriesId
+  const season = current.seasonNumber
+  if (seriesId === null || season === null) return null
+  const same = parseSummaryList(
+    await read(c, 'listEpisodes', withMediaLanguage({ seriesId, seasonNumber: season }, language)),
+  )
+  const within = selectNextEpisode(current, same, [])
+  if (within !== null) return within
+  const following = parseSummaryList(
+    await read(
+      c,
+      'listEpisodes',
+      withMediaLanguage({ seriesId, seasonNumber: season + 1 }, language),
+    ),
+  )
+  return selectNextEpisode(current, [], following)
+}
+
+export function useNextEpisode(
+  current: MediaItemDetail | null,
+): UseQueryResult<MediaItemSummary | null> {
+  const { client, connected } = useClientRef()
+  const language = useMediaLanguage()
+  return useQuery({
+    queryKey: [...MEDIA_KEY, 'next', current?.id ?? null, language],
+    enabled: connected && current !== null && current.kind === 'episode',
+    queryFn: async () => (current === null ? null : fetchNextEpisode(client(), current, language)),
+  })
+}
+
+/** How many series the "next episode" shelf follows. */
+export const NEXT_UP_LIMIT = 8
+
+/**
+ * The next-episode shelf: for each series the caller has an episode in progress
+ * in, the episode that follows it. One entry per series, in continue order.
+ */
+export function useNextUp(entries: readonly MediaContinueEntry[] | undefined): {
+  readonly items: readonly MediaItemSummary[]
+  readonly pending: boolean
+} {
+  const { client, connected } = useClientRef()
+  const language = useMediaLanguage()
+  const heads = useMemo(() => nextUpHeads(entries ?? [], NEXT_UP_LIMIT), [entries])
+  const results = useQueries({
+    queries: heads.map((head) => ({
+      queryKey: [...MEDIA_KEY, 'next', head.id, language],
+      enabled: connected,
+      queryFn: async () => fetchNextEpisode(client(), head, language),
+    })),
+  })
+  const items: MediaItemSummary[] = []
+  for (const r of results) if (r.data !== undefined && r.data !== null) items.push(r.data)
+  return { items, pending: entries === undefined || results.some((r) => r.isPending) }
+}
+
+export interface ProgressWrite {
+  readonly itemId: string
+  readonly positionMs: number
+  readonly durationMs: number
+}
+
+export interface MediaProgressWriter {
+  readonly write: (input: ProgressWrite) => Promise<MediaProgress | null>
+  readonly markWatched: (itemId: string, watched: boolean) => Promise<MediaProgress | null>
+}
+
+/**
+ * The two writes of the player. They are RPCs stamped with the client clock
+ * (`updatedAt`): the hub keeps the later write, so a retry that arrives late
+ * cannot rewind a position. A failed write resolves `null` and is retried by
+ * the next tick; the shelves are re-asked once playback ends.
+ */
+export function useMediaProgressWriter(): MediaProgressWriter {
+  const { client } = useClientRef()
+  const queryClient = useQueryClient()
+  const setProgress = useMutation({
+    mutationFn: async (input: ProgressWrite): Promise<MediaProgress | null> => {
+      return parseProgress(
+        await client().mutate(MEDIA_CAP, 'setProgress', { ...stampedWrite(input, Date.now()) }),
+      )
+    },
+  })
+  const mark = useMutation({
+    mutationFn: async (input: {
+      itemId: string
+      watched: boolean
+    }): Promise<MediaProgress | null> => {
+      return parseProgress(
+        await client().mutate(MEDIA_CAP, 'markWatched', { ...stampedWrite(input, Date.now()) }),
+      )
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: MEDIA_KEY })
+    },
+  })
+  return useMemo(
+    () => ({
+      write: (input) => setProgress.mutateAsync(input).catch(() => null),
+      markWatched: (itemId, watched) => mark.mutateAsync({ itemId, watched }).catch(() => null),
+    }),
+    [setProgress.mutateAsync, mark.mutateAsync],
+  )
+}
+
+/** Re-ask every shelf and series page (after playback: the continue row and watched marks moved). */
+export function useRefreshMedia(): () => void {
+  const queryClient = useQueryClient()
+  return useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: MEDIA_KEY })
+  }, [queryClient])
+}
+
+/**
+ * For a series, how to ask which marks it offers: its seasons' counts, through
+ * the cache the series page shares (a stale answer is refetched when the sheet opens).
+ */
+export function useSeriesWatchActions(): (
+  seriesId: string,
+) => () => Promise<readonly WatchAction[]> {
+  const { client } = useClientRef()
+  const queryClient = useQueryClient()
+  return useCallback(
+    (seriesId) => async () => {
+      const seasons = await queryClient.fetchQuery({
+        queryKey: [...MEDIA_KEY, 'seasons', seriesId],
+        staleTime: 5_000,
+        queryFn: async () => parseSeasons(await read(client(), 'listSeasons', { seriesId })),
+      })
+      return seasonsWatchActions(seasons)
+    },
+    [client, queryClient],
+  )
+}
+
+/** The caller's My list, latest added first (the home shelf asks for one row's worth). */
+export function useWatchlist(): UseQueryResult<MediaItemPage> {
+  const { client, connected } = useClientRef()
+  const language = useMediaLanguage()
+  return useQuery({
+    queryKey: [...MEDIA_KEY, 'watchlist', language],
+    enabled: connected,
+    queryFn: async () => {
+      const page = parsePage(
+        await read(
+          client(),
+          'listWatchlist',
+          withMediaLanguage({ offset: 0, limit: HOME_ROW_LIMIT }, language),
+        ),
+      )
+      if (page === null) throw new Error('unreadable page')
+      return page
+    },
+  })
+}
+
+/** Genres, runtime, credits and cast of one item; `null` when the hub has none. */
+export function useItemDetails(itemId: string | null): UseQueryResult<MediaItemDetails | null> {
+  const { client, connected } = useClientRef()
+  const language = useMediaLanguage()
+  return useQuery({
+    queryKey: [...MEDIA_KEY, 'details', itemId, language],
+    enabled: connected && itemId !== null,
+    queryFn: async () =>
+      parseItemDetails(
+        await read(client(), 'getItemDetails', withMediaLanguage({ itemId }, language)),
+      ),
+  })
+}
+
+function isWatchlistAnswer(raw: unknown, on: boolean): boolean {
+  return typeof raw === 'object' && raw !== null && 'on' in raw && raw.on === on
+}
+
+/**
+ * Put a series or a movie on My list or take it off. The shelves and buttons
+ * flip at once and are put back when the hub refuses. One write per item at a
+ * time: a tap while one is in flight resolves `busy` and does nothing.
+ */
+export function useSetWatchlisted(): (itemId: string, on: boolean) => Promise<WatchlistOutcome> {
+  const { client } = useClientRef()
+  const queryClient = useQueryClient()
+  return useCallback(
+    (itemId, on) =>
+      toggleWatchlistOptimistically(
+        queryClient,
+        { all: MEDIA_KEY, list: [...MEDIA_KEY, 'watchlist'] },
+        itemId,
+        on,
+        async () => {
+          const raw = await client().mutate(MEDIA_CAP, 'setWatchlisted', { itemId, on })
+          if (!isWatchlistAnswer(raw, on)) throw new Error('watchlist write refused')
+          return on
+        },
+      ),
+    [client, queryClient],
+  )
+}
+
+/**
+ * Flip an item's list state from what the cache says AT THE TAP — a menu that
+ * opened earlier must not act on the value it captured. `fallbackOn` is used
+ * only when no cached row says.
+ */
+export function useToggleWatchlisted(): (
+  itemId: string,
+  fallbackOn: boolean,
+) => Promise<WatchlistOutcome> {
+  const set = useSetWatchlisted()
+  const queryClient = useQueryClient()
+  return useCallback(
+    (itemId, fallbackOn) =>
+      set(itemId, !(liveWatchlisted(queryClient, MEDIA_KEY, itemId) ?? fallbackOn)),
+    [set, queryClient],
+  )
+}

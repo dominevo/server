@@ -1,0 +1,139 @@
+/**
+ * media-prefs-store — the media surface's own preferences, kept on this device.
+ *
+ * Only a preference the player really reads lives here: "play the next episode
+ * automatically", "still watching?", the subtitle size and the preferred audio /
+ * subtitle language. The playback speed is per session and is never stored. In memory first, so a screen opens on the value with no
+ * storage round trip; storage carries it across a restart. Unreadable storage
+ * is "the default", never a throw.
+ */
+import { create } from 'zustand'
+import AsyncStorage from '@react-native-async-storage/async-storage'
+import { DEFAULT_STILL_WATCHING_AFTER, STILL_WATCHING_OPTIONS } from './media-next-episode.js'
+
+export const MEDIA_PREFS_STORAGE_KEY = 'viewer-media-prefs-v1'
+
+export interface MediaPrefs {
+  /** At the end of an episode, start the next one after the countdown. */
+  readonly autoplayNext: boolean
+  /** Preferred audio language, two letters; empty is "no preference". */
+  readonly audioLanguage: string
+  /** Preferred subtitle language, two letters; empty is "no preference". */
+  readonly subtitleLanguage: string
+  /** Ask "Still watching?" instead of autoplaying after `stillWatchingAfter` episodes in a row. */
+  readonly stillWatching: boolean
+  readonly stillWatchingAfter: number
+  readonly subtitleSize: SubtitleSize
+}
+
+export type SubtitleSize = 'small' | 'medium' | 'large'
+export const SUBTITLE_SIZES: readonly SubtitleSize[] = ['small', 'medium', 'large']
+
+export const DEFAULT_MEDIA_PREFS: MediaPrefs = {
+  autoplayNext: true,
+  audioLanguage: '',
+  subtitleLanguage: '',
+  stillWatching: false,
+  stillWatchingAfter: DEFAULT_STILL_WATCHING_AFTER,
+  subtitleSize: 'medium',
+}
+
+function isSubtitleSize(v: unknown): v is SubtitleSize {
+  return SUBTITLE_SIZES.some((size) => size === v)
+}
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v)
+}
+
+export function parseMediaPrefs(raw: string | null | undefined): MediaPrefs {
+  if (raw === null || raw === undefined) return DEFAULT_MEDIA_PREFS
+  try {
+    const v: unknown = JSON.parse(raw)
+    if (isRecord(v)) {
+      const o = v
+      return {
+        autoplayNext: o.autoplayNext !== false,
+        audioLanguage: typeof o.audioLanguage === 'string' ? o.audioLanguage : '',
+        subtitleLanguage: typeof o.subtitleLanguage === 'string' ? o.subtitleLanguage : '',
+        stillWatching: o.stillWatching === true,
+        stillWatchingAfter:
+          STILL_WATCHING_OPTIONS.find((n) => n === o.stillWatchingAfter) ??
+          DEFAULT_STILL_WATCHING_AFTER,
+        subtitleSize: isSubtitleSize(o.subtitleSize)
+          ? o.subtitleSize
+          : DEFAULT_MEDIA_PREFS.subtitleSize,
+      }
+    }
+  } catch {
+    // fall through to the default
+  }
+  return DEFAULT_MEDIA_PREFS
+}
+
+interface MediaPrefsState extends MediaPrefs {
+  readonly hydrated: boolean
+  hydrate: () => Promise<void>
+  setAutoplayNext: (value: boolean) => void
+  setAudioLanguage: (value: string) => void
+  setSubtitleLanguage: (value: string) => void
+  setStillWatching: (value: boolean) => void
+  setStillWatchingAfter: (value: number) => void
+  setSubtitleSize: (value: SubtitleSize) => void
+}
+
+function persist(prefs: MediaPrefs): void {
+  const {
+    autoplayNext,
+    audioLanguage,
+    subtitleLanguage,
+    stillWatching,
+    stillWatchingAfter,
+    subtitleSize,
+  } = prefs
+  void AsyncStorage.setItem(
+    MEDIA_PREFS_STORAGE_KEY,
+    JSON.stringify({
+      autoplayNext,
+      audioLanguage,
+      subtitleLanguage,
+      stillWatching,
+      stillWatchingAfter,
+      subtitleSize,
+    }),
+  ).catch(() => undefined)
+}
+
+export const useMediaPrefsStore = create<MediaPrefsState>((set, get) => ({
+  ...DEFAULT_MEDIA_PREFS,
+  hydrated: false,
+  hydrate: async () => {
+    if (get().hydrated) return
+    const raw = await AsyncStorage.getItem(MEDIA_PREFS_STORAGE_KEY).catch(() => null)
+    set({ ...parseMediaPrefs(raw), hydrated: true })
+  },
+  setAutoplayNext: (value) => {
+    set({ autoplayNext: value })
+    persist(get())
+  },
+  setAudioLanguage: (value) => {
+    set({ audioLanguage: value })
+    persist(get())
+  },
+  setSubtitleLanguage: (value) => {
+    set({ subtitleLanguage: value })
+    persist(get())
+  },
+  setStillWatching: (value) => {
+    set({ stillWatching: value })
+    persist(get())
+  },
+  setStillWatchingAfter: (value) => {
+    set({ stillWatchingAfter: value })
+    persist(get())
+  },
+  setSubtitleSize: (value) => {
+    set({ subtitleSize: value })
+    persist(get())
+  },
+}))

@@ -230,7 +230,7 @@ declare module '@dominevo/viewer-kit' {
    */
   export function useHostBack(handler: () => boolean): void
 
-  /** A glyph of the viewer's icon catalog (lucide names, e.g. `search`). */
+  /** A glyph name of the viewer's icon catalog (search, settings, filter, refresh, heart, star, plus, pencil, share, download, trash, info, check, close, more); an unknown name draws a neutral glyph. */
   export type KitIconName = string
   export interface KitHeaderAction {
     readonly id: string
@@ -245,7 +245,7 @@ declare module '@dominevo/viewer-kit' {
     readonly actions?: readonly KitHeaderAction[]
     /** A transparent bar floating over the content (hero pages). */
     readonly overlay?: boolean
-    /** `root` = avatar + title + actions (section roots); `inner` = ‹ + title + actions. */
+    /** `root` = avatar + title + actions (section roots); `inner` (the default) = ‹ + title + actions. */
     readonly form?: 'root' | 'inner'
   }
   /** Declares the shell's top bar for the screen that calls it; `null` releases it. */

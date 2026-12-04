@@ -1,0 +1,121 @@
+/**
+ * media-routes — where the media app's screens live, pure.
+ *
+ * A screen has a path (the host's `initialPath` and the in-app links speak
+ * paths) and a route (what the plugin's own stack navigates by). Home, Series
+ * and Movies are one `Browse` route that shares a header and a floating capsule;
+ * a series page, a movie page and the player are full screens above it.
+ */
+export type MediaSection = 'home' | 'series' | 'movies'
+
+export interface MediaSectionSpec {
+  readonly id: MediaSection
+  readonly path: string
+  /** Full i18n key of the label (a literal, so a catalog census reads it). */
+  readonly labelKey: string
+}
+
+export const MEDIA_SECTIONS: readonly MediaSectionSpec[] = [
+  { id: 'home', path: '/', labelKey: 'media.nav.home' },
+  { id: 'series', path: '/series', labelKey: 'media.nav.series' },
+  { id: 'movies', path: '/movies', labelKey: 'media.nav.movies' },
+]
+
+export const MEDIA_HOME = '/'
+export const MEDIA_SEARCH = '/search'
+export const MEDIA_SETTINGS = '/settings'
+
+export interface BrowseParams {
+  readonly section: MediaSection
+}
+export interface SeriesParams {
+  readonly id: string
+  /** The season to open on; 0 means "choose" (a param cannot be `undefined` in a route state). */
+  readonly season: number
+}
+export interface ItemParams {
+  readonly id: string
+}
+export type NoParams = Readonly<Record<string, never>>
+
+export type MediaRoute =
+  | { readonly name: 'Browse'; readonly params: BrowseParams }
+  | { readonly name: 'Series'; readonly params: SeriesParams }
+  | { readonly name: 'Movie'; readonly params: ItemParams }
+  | { readonly name: 'Play'; readonly params: ItemParams }
+  | { readonly name: 'Search'; readonly params: NoParams }
+  | { readonly name: 'Settings'; readonly params: NoParams }
+
+/** The section a path belongs to; Home for the root and anything unknown. */
+export function activeMediaSection(path: string): MediaSection {
+  if (path === '/series' || path.startsWith('/series/')) return 'series'
+  if (path === '/movies' || path.startsWith('/movies/') || path.startsWith('/movie/'))
+    return 'movies'
+  return 'home'
+}
+
+export function seriesPath(seriesId: string, seasonNumber?: number | null): string {
+  const base = `/series/${encodeURIComponent(seriesId)}`
+  return seasonNumber === undefined || seasonNumber === null
+    ? base
+    : `${base}?season=${seasonNumber}`
+}
+
+export function moviePath(movieId: string): string {
+  return `/movie/${encodeURIComponent(movieId)}`
+}
+
+export function playPath(itemId: string): string {
+  return `/play/${encodeURIComponent(itemId)}`
+}
+
+export type MediaItemRef = { readonly id: string; readonly kind: 'series' | 'movie' | 'episode' }
+
+/** Where a tapped item goes: an episode plays, a series and a movie open their page. */
+export function itemPath(item: MediaItemRef): string {
+  if (item.kind === 'series') return seriesPath(item.id)
+  if (item.kind === 'movie') return moviePath(item.id)
+  return playPath(item.id)
+}
+
+/**
+ * Where a tapped Continue / shelf card opens: an episode opens its series on the
+ * episode's season, a series and a movie open their page. Never plays directly
+ * (the cover's play button does).
+ */
+export function openPath(
+  item: MediaItemRef & { readonly seriesId?: string | null; readonly seasonNumber?: number | null },
+): string {
+  if (item.kind === 'episode' && item.seriesId !== null && item.seriesId !== undefined) {
+    return seriesPath(item.seriesId, item.seasonNumber)
+  }
+  return itemPath(item)
+}
+
+function decodeId(raw: string | undefined): string | null {
+  if (raw === undefined || raw === '') return null
+  try {
+    return decodeURIComponent(raw)
+  } catch {
+    return null
+  }
+}
+
+/** The route a path names; `null` for a path the app does not know (the host then opens Home). */
+export function parseMediaPath(path: string): MediaRoute | null {
+  const [pathname = '', query = ''] = path.split('?')
+  const clean = pathname.replace(/\/+$/, '')
+  if (clean === '') return { name: 'Browse', params: { section: 'home' } }
+  if (clean === '/series') return { name: 'Browse', params: { section: 'series' } }
+  if (clean === '/movies') return { name: 'Browse', params: { section: 'movies' } }
+  if (clean === '/search') return { name: 'Search', params: {} }
+  if (clean === '/settings') return { name: 'Settings', params: {} }
+  const m = /^\/(series|movie|play)\/([^/]+)$/.exec(clean)
+  if (m === null) return null
+  const id = decodeId(m[2])
+  if (id === null) return null
+  if (m[1] === 'movie') return { name: 'Movie', params: { id } }
+  if (m[1] === 'play') return { name: 'Play', params: { id } }
+  const season = /(?:^|&)season=(\d+)(?:&|$)/.exec(query)
+  return { name: 'Series', params: { id, season: season === null ? 0 : Number(season[1]) } }
+}
