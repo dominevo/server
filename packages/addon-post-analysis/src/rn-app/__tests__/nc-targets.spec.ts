@@ -2,11 +2,15 @@ import { describe, expect, it } from 'vitest'
 import {
   buildInitialConfig,
   configFromStored,
+  discoverReady,
+  discoveryConfig,
   missingFields,
+  optionsFromCandidates,
   parseConfigSchema,
   serializeConfig,
   type NcSchemaSource,
 } from '../nc-target-form.js'
+import { instanceOptionsFrom } from '../nc-instance-options.js'
 import { makeNcTargetWrites, type NcInstanceMethod } from '../nc-target-writes.js'
 
 const kind: NcSchemaSource = {
@@ -24,8 +28,18 @@ const kind: NcSchemaSource = {
           },
           { key: 'retries', type: 'slider', default: 2 },
           { key: 'silent', type: 'boolean' },
-          { key: 'device', type: 'select', discoverOptions: { kind: 'x', dependsOn: [] } },
-          { key: 'link', type: 'instance-select' },
+          {
+            key: 'device',
+            type: 'select',
+            discoverOptions: { kind: 'x', dependsOn: ['topic'] },
+          },
+          {
+            key: 'link',
+            type: 'instance-select',
+            functionCap: 'broker',
+            kind: 'mqtt',
+            noneLabel: 'None',
+          },
           { type: 'separator' },
         ],
       },
@@ -34,13 +48,78 @@ const kind: NcSchemaSource = {
 }
 
 describe('target form', () => {
-  it('flattens groups, maps slider to number and drops discovery, instance links and chrome', () => {
+  it('flattens groups, maps slider to number, keeps discovery and instance links, drops chrome', () => {
     expect(parseConfigSchema(kind.configSchema).map((f) => [f.key, f.type])).toEqual([
       ['topic', 'text'],
       ['token', 'password'],
       ['priority', 'select'],
       ['retries', 'number'],
       ['silent', 'boolean'],
+      ['device', 'select'],
+      ['link', 'instance-select'],
+    ])
+  })
+  it('reads the instance link and the discovery declaration', () => {
+    const fields = parseConfigSchema(kind.configSchema)
+    expect(fields.find((f) => f.key === 'link')).toMatchObject({
+      functionCap: 'broker',
+      instanceKind: 'mqtt',
+      noneLabel: 'None',
+    })
+    expect(fields.find((f) => f.key === 'device')?.discover).toEqual({
+      kind: 'x',
+      dependsOn: ['topic'],
+    })
+    expect(buildInitialConfig(kind)).toMatchObject({ device: '', link: '' })
+  })
+  it('asks the hub only once the fields it depends on are filled, with the scalar values', () => {
+    const device = parseConfigSchema(kind.configSchema).find((f) => f.key === 'device')
+    if (device === undefined) throw new Error('device')
+    expect(discoverReady(device, { topic: '  ' })).toBe(false)
+    expect(discoverReady(device, { topic: 'a' })).toBe(true)
+    expect(discoveryConfig({ topic: 'a', token: '', silent: false, n: 3, x: null })).toEqual({
+      topic: 'a',
+      silent: false,
+      n: 3,
+    })
+  })
+  it('turns candidates into options, dropping blank and repeated values', () => {
+    expect(
+      optionsFromCandidates(
+        [
+          { suggestedName: 'A', config: { device: 'a' } },
+          { suggestedName: 'A again', config: { device: 'a' } },
+          { suggestedName: 'blank', config: { device: '' } },
+          { suggestedName: 'no key', config: {} },
+          { suggestedName: 'B', config: { device: 'b' } },
+        ],
+        'device',
+      ),
+    ).toEqual([
+      { value: 'a', label: 'A' },
+      { value: 'b', label: 'B' },
+    ])
+  })
+  it('lists the usable instances of a cap, narrowed to a kind', () => {
+    const description = {
+      kinds: [
+        { id: 'mqtt-broker', functionCap: 'broker', brokerKind: 'mqtt' },
+        { id: 'other', functionCap: 'broker' },
+      ],
+    }
+    const rows = [
+      { id: '1', name: 'Home', kind: 'mqtt-broker' },
+      { id: '2', kind: 'mqtt-broker', enabled: false },
+      { id: '3', kind: 'mqtt-broker', status: { state: 'error' } },
+      { id: '4', kind: 'other' },
+      { id: '5', kind: 'unknown' },
+    ]
+    expect(instanceOptionsFrom(description, rows, 'broker', 'mqtt')).toEqual([
+      { id: '1', name: 'Home' },
+    ])
+    expect(instanceOptionsFrom(description, rows, 'broker', undefined).map((o) => o.id)).toEqual([
+      '1',
+      '4',
     ])
   })
   it('a malformed schema yields no fields', () => {

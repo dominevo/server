@@ -6,6 +6,13 @@
  */
 import { z } from 'zod'
 import {
+  areConditionsDirty,
+  conditionsFromRule,
+  EMPTY_CONDITIONS,
+  mergeConditions,
+  type ConditionsDraft,
+} from './nc-rule-conditions.js'
+import {
   areExtrasDirty,
   EMPTY_EXTRAS,
   extrasBlock,
@@ -67,9 +74,13 @@ export function sectionsFor(role: NcRole): readonly NcSection[] {
 // ── Rules ──────────────────────────────────────────────────────────────────
 
 /** A rule as `nc.listRules` serves it: the stored rule plus the server's `readOnly` verdict. */
-export const NcViewerRuleSchema = NcRuleSchema.extend({ readOnly: z.boolean() })
+export const NcViewerRuleSchema = NcRuleSchema.extend({
+  readOnly: z.boolean(),
+})
 export type NcViewerRule = z.infer<typeof NcViewerRuleSchema>
-export const NcRulesAnswerSchema = z.object({ rules: z.array(NcViewerRuleSchema) })
+export const NcRulesAnswerSchema = z.object({
+  rules: z.array(NcViewerRuleSchema),
+})
 export const NcRuleAnswerSchema = z.object({ rule: NcRuleSchema })
 /** A write whose answer the app does not read (the rule it changed is re-read). */
 export const NcAnySchema = z.unknown()
@@ -120,6 +131,8 @@ export interface RuleDraft {
   readonly classes: readonly string[]
   /** The person's own notifier ids the rule delivers to. */
   readonly targetIds: readonly string[]
+  /** The conditions beyond cameras and classes (`nc-rule-conditions`). */
+  readonly conditions: ConditionsDraft
   /** The notification and advanced sections (`nc-rule-extras`). */
   readonly extras: RuleExtras
 }
@@ -130,6 +143,7 @@ export const EMPTY_DRAFT: RuleDraft = {
   devices: [],
   classes: [],
   targetIds: [],
+  conditions: EMPTY_CONDITIONS,
   extras: EMPTY_EXTRAS,
 }
 
@@ -140,6 +154,7 @@ export function draftFromRule(rule: NcViewerRule, ownIds: readonly string[]): Ru
     devices: rule.conditions.devices ?? [],
     classes: rule.conditions.classes ?? [],
     targetIds: ownTargetsOf(rule, ownIds),
+    conditions: conditionsFromRule(rule.conditions),
     extras: extrasFromRule(rule),
   }
 }
@@ -155,6 +170,7 @@ export function isDraftDirty(draft: RuleDraft, saved: RuleDraft): boolean {
     !sameSet(draft.devices, saved.devices) ||
     !sameSet(draft.classes, saved.classes) ||
     !sameSet(draft.targetIds, saved.targetIds) ||
+    areConditionsDirty(draft.conditions, saved.conditions) ||
     areExtrasDirty(draft.extras, saved.extras)
   )
 }
@@ -176,7 +192,7 @@ function draftConditions(
   draft: RuleDraft,
   base: NcViewerRule['conditions'] | undefined,
 ): NcViewerRule['conditions'] {
-  const { devices: _d, classes: _c, ...rest } = base ?? {}
+  const { devices: _d, classes: _c, ...rest } = mergeConditions(base ?? {}, draft.conditions)
   return {
     ...rest,
     ...(draft.devices.length > 0 ? { devices: [...draft.devices] } : {}),
@@ -201,7 +217,7 @@ export function buildCreateInput(draft: RuleDraft): {
       delivery: 'immediate',
       conditions: draftConditions(draft, undefined),
       targets: draft.targetIds.map((targetId) => ({ targetId })),
-      ...extrasForCreate(draft.extras),
+      ...extrasForCreate(draft.extras, draft.targetIds),
     },
   }
 }
@@ -230,7 +246,7 @@ export function buildUpdateInput(
   const added = draft.targetIds
     .filter((id) => !rule.targets.some((t) => t.targetId === id))
     .map((targetId) => ({ targetId }))
-  const extras = extrasPatch(rule, draft.extras)
+  const extras = extrasPatch(rule, draft.extras, ownIds)
   return {
     ruleId: rule.id,
     patch: {
@@ -293,16 +309,20 @@ export function cameraOptions(devices: readonly NcCamera[]): readonly ChoiceOpti
 export type NcSnooze = z.infer<typeof NcSnoozeSchema>
 export type NcSnoozeInput = z.infer<typeof NcSnoozeInputSchema>
 export type NcSnoozeScope = NcSnoozeInput['scope']
-export const NcSnoozesAnswerSchema = z.object({ snoozes: z.array(NcSnoozeSchema) })
+export const NcSnoozesAnswerSchema = z.object({
+  snoozes: z.array(NcSnoozeSchema),
+})
 export const NcSnoozeAnswerSchema = z.object({ snooze: NcSnoozeSchema })
 
 /** The offered windows: the three the hub falls back to for a rule that names none. */
-export const SNOOZE_DURATIONS: readonly { readonly minutes: number; readonly labelKey: string }[] =
-  [
-    { minutes: 10, labelKey: 'app.snooze.m10' },
-    { minutes: 30, labelKey: 'app.snooze.m30' },
-    { minutes: 60, labelKey: 'app.snooze.h1' },
-  ]
+export const SNOOZE_DURATIONS: readonly {
+  readonly minutes: number
+  readonly labelKey: string
+}[] = [
+  { minutes: 10, labelKey: 'app.snooze.m10' },
+  { minutes: 30, labelKey: 'app.snooze.m30' },
+  { minutes: 60, labelKey: 'app.snooze.h1' },
+]
 
 export function isSnoozeActive(snooze: NcSnooze, nowMs: number): boolean {
   return nowMs >= snooze.startedAt && nowMs < snooze.expiresAt
@@ -370,7 +390,9 @@ export function isSnoozeComplete(draft: SnoozeDraft): boolean {
  * on this contract (no classes = all, no `global` = personal) — and the id of a scope the draft is not
  * in is dropped rather than carried.
  */
-export function buildSnoozeInput(draft: SnoozeDraft): { readonly snooze: NcSnoozeInput } {
+export function buildSnoozeInput(draft: SnoozeDraft): {
+  readonly snooze: NcSnoozeInput
+} {
   return {
     snooze: {
       scope: draft.scope,
@@ -420,7 +442,9 @@ export function errorText(err: unknown): string {
 
 export type NcHistoryEntry = z.infer<typeof NcHistoryEntrySchema>
 /** `nc.listHistory`: only deliveries addressed to a notifier the caller owns, newest first. */
-export const NcHistoryAnswerSchema = z.object({ entries: z.array(NcHistoryEntrySchema) })
+export const NcHistoryAnswerSchema = z.object({
+  entries: z.array(NcHistoryEntrySchema),
+})
 
 /** How many rows one page asks for. */
 export const HISTORY_PAGE_SIZE = 30

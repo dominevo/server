@@ -17,6 +17,8 @@ export type NcMediaImage = NonNullable<NcViewerRule['media']['image']>
 export type NcThrottleScope = NcViewerRule['throttle']['scope']
 export type NcScheduleValue = NonNullable<NcViewerRule['schedule']>
 export type NcScheduleWindow = NcScheduleValue['windows'][number]
+export type NcTargetOverrides = NonNullable<NcViewerRule['targetOverrides']>
+export type NcTargetOverride = NcTargetOverrides[string]
 export type NcRuleClearKey = 'template' | 'schedule' | 'snoozeOptions' | 'snoozeAllowGlobal'
 
 export const NC_PRIORITIES: readonly number[] = [1, 2, 3, 4, 5]
@@ -36,7 +38,25 @@ export const NEW_WINDOW: NcScheduleWindow = {
   endMinute: 1080,
 }
 
+/** What the editor authors of one target's override: its own priority, texts, and whether it gets buttons. */
+export interface TargetOverrideDraft {
+  readonly priority: number | undefined
+  readonly title: string
+  readonly body: string
+  /** `true` = no buttons for this target. */
+  readonly noActions: boolean
+}
+
+export const EMPTY_OVERRIDE: TargetOverrideDraft = {
+  priority: undefined,
+  title: '',
+  body: '',
+  noActions: false,
+}
+
 export interface RuleExtras {
+  /** Per-target settings of the person's own notifiers, by target id. */
+  readonly overrides: Readonly<Record<string, TargetOverrideDraft>>
   readonly priority: number
   readonly cooldownSec: number
   readonly scope: NcThrottleScope
@@ -54,6 +74,7 @@ export interface RuleExtras {
 }
 
 export const EMPTY_EXTRAS: RuleExtras = {
+  overrides: {},
   priority: DEFAULT_PRIORITY,
   cooldownSec: DEFAULT_COOLDOWN_SEC,
   scope: DEFAULT_SCOPE,
@@ -67,8 +88,22 @@ export const EMPTY_EXTRAS: RuleExtras = {
   schedule: undefined,
 }
 
-export function extrasFromRule(rule: NcViewerRule): RuleExtras {
+export function overrideFromStored(stored: NcTargetOverride | undefined): TargetOverrideDraft {
   return {
+    priority: stored?.priority,
+    title: stored?.template?.title ?? '',
+    body: stored?.template?.body ?? '',
+    noActions: stored?.actions === false,
+  }
+}
+
+export function extrasFromRule(rule: NcViewerRule): RuleExtras {
+  const overrides: Record<string, TargetOverrideDraft> = {}
+  for (const [id, stored] of Object.entries(rule.targetOverrides ?? {})) {
+    overrides[id] = overrideFromStored(stored)
+  }
+  return {
+    overrides,
     priority: rule.priority,
     cooldownSec: rule.throttle.cooldownSec,
     scope: rule.throttle.scope,
@@ -80,6 +115,88 @@ export function extrasFromRule(rule: NcViewerRule): RuleExtras {
     snoozeOptions: rule.snoozeOptions ?? NC_DEFAULT_SNOOZE_MINUTES,
     snoozeAllowGlobal: rule.snoozeAllowGlobal === true,
     schedule: rule.schedule,
+  }
+}
+
+export function isOverrideEmpty(o: TargetOverrideDraft): boolean {
+  return o.priority === undefined && o.title.trim() === '' && o.body.trim() === '' && !o.noActions
+}
+
+function sameOverride(a: TargetOverrideDraft, b: TargetOverrideDraft): boolean {
+  return (
+    a.priority === b.priority &&
+    a.title.trim() === b.title.trim() &&
+    a.body.trim() === b.body.trim() &&
+    a.noActions === b.noActions
+  )
+}
+
+function sameOverrides(
+  a: Readonly<Record<string, TargetOverrideDraft>>,
+  b: Readonly<Record<string, TargetOverrideDraft>>,
+): boolean {
+  const ids = new Set([...Object.keys(a), ...Object.keys(b)])
+  for (const id of ids) {
+    if (!sameOverride(a[id] ?? EMPTY_OVERRIDE, b[id] ?? EMPTY_OVERRIDE)) return false
+  }
+  return true
+}
+
+/** One target's stored override with the authored fields replaced; the fields the editor does not own stay. */
+function mergeOverride(
+  stored: NcTargetOverride | undefined,
+  draft: TargetOverrideDraft,
+): NcTargetOverride | undefined {
+  const title = draft.title.trim()
+  const body = draft.body.trim()
+  const merged: NcTargetOverride = {
+    ...(stored?.schedule !== undefined ? { schedule: stored.schedule } : {}),
+    ...(stored?.attachment !== undefined ? { attachment: stored.attachment } : {}),
+    ...(draft.priority !== undefined ? { priority: draft.priority } : {}),
+    ...(title !== '' || body !== ''
+      ? {
+          template: {
+            ...(title !== '' ? { title } : {}),
+            ...(body !== '' ? { body } : {}),
+          },
+        }
+      : {}),
+    ...(draft.noActions ? { actions: false } : {}),
+  }
+  return Object.keys(merged).length === 0 ? undefined : merged
+}
+
+/** The whole `targetOverrides` map: stored entries ride through, the own ones in `ownIds` take the draft. */
+export function mergeOverrides(
+  stored: NcTargetOverrides | undefined,
+  draft: Readonly<Record<string, TargetOverrideDraft>>,
+  ownIds: readonly string[],
+): NcTargetOverrides {
+  const out: Record<string, NcTargetOverride> = {}
+  for (const [id, value] of Object.entries(stored ?? {})) {
+    if (!ownIds.includes(id)) out[id] = value
+  }
+  for (const id of ownIds) {
+    const merged = mergeOverride(stored?.[id], draft[id] ?? EMPTY_OVERRIDE)
+    if (merged !== undefined) out[id] = merged
+  }
+  return out
+}
+
+export function setOverride(
+  extras: RuleExtras,
+  targetId: string,
+  patch: Partial<TargetOverrideDraft>,
+): RuleExtras {
+  return {
+    ...extras,
+    overrides: {
+      ...extras.overrides,
+      [targetId]: {
+        ...(extras.overrides[targetId] ?? EMPTY_OVERRIDE),
+        ...patch,
+      },
+    },
   }
 }
 
@@ -109,6 +226,7 @@ export function sameSchedule(
 
 export function areExtrasDirty(draft: RuleExtras, saved: RuleExtras): boolean {
   return (
+    !sameOverrides(draft.overrides, saved.overrides) ||
     draft.priority !== saved.priority ||
     draft.cooldownSec !== saved.cooldownSec ||
     draft.scope !== saved.scope ||
@@ -156,7 +274,10 @@ export function setWindow(
   window: NcScheduleWindow,
 ): NcScheduleValue {
   const windows = schedule?.windows ?? []
-  return { ...schedule, windows: windows.map((w, i) => (i === index ? window : w)) }
+  return {
+    ...schedule,
+    windows: windows.map((w, i) => (i === index ? window : w)),
+  }
 }
 
 export function addWindow(schedule: NcScheduleValue | undefined): NcScheduleValue {
@@ -191,6 +312,7 @@ export function extrasBlock(extras: RuleExtras): ExtrasBlock | null {
 /** What the extras add to `nc.createRule`'s rule: only what differs from what the hub would pick. */
 export function extrasForCreate(
   extras: RuleExtras,
+  ownIds: readonly string[] = [],
 ): Partial<
   Pick<
     NcViewerRule,
@@ -201,11 +323,14 @@ export function extrasForCreate(
     | 'snoozeOptions'
     | 'snoozeAllowGlobal'
     | 'schedule'
+    | 'targetOverrides'
   >
 > {
+  const overrides = mergeOverrides(undefined, extras.overrides, ownIds)
   const title = extras.title.trim()
   const body = extras.body.trim()
   return {
+    ...(Object.keys(overrides).length > 0 ? { targetOverrides: overrides } : {}),
     ...(extras.priority !== DEFAULT_PRIORITY ? { priority: extras.priority } : {}),
     ...(extras.cooldownSec !== DEFAULT_COOLDOWN_SEC || extras.scope !== DEFAULT_SCOPE
       ? { throttle: { cooldownSec: extras.cooldownSec, scope: extras.scope } }
@@ -220,7 +345,12 @@ export function extrasForCreate(
         }
       : {}),
     ...(title !== '' || body !== ''
-      ? { template: { ...(title !== '' ? { title } : {}), ...(body !== '' ? { body } : {}) } }
+      ? {
+          template: {
+            ...(title !== '' ? { title } : {}),
+            ...(body !== '' ? { body } : {}),
+          },
+        }
       : {}),
     ...(!sameList(extras.snoozeOptions, NC_DEFAULT_SNOOZE_MINUTES)
       ? { snoozeOptions: [...extras.snoozeOptions] }
@@ -241,6 +371,7 @@ export interface ExtrasPatch {
       | 'snoozeOptions'
       | 'snoozeAllowGlobal'
       | 'schedule'
+      | 'targetOverrides'
     >
   >
   readonly clear: readonly NcRuleClearKey[]
@@ -251,15 +382,26 @@ export interface ExtrasPatch {
  * named, so an untouched save sends nothing for it; `throttle` and `media` carry the stored value with the
  * authored fields replaced.
  */
-export function extrasPatch(rule: NcViewerRule, draft: RuleExtras): ExtrasPatch {
+export function extrasPatch(
+  rule: NcViewerRule,
+  draft: RuleExtras,
+  ownIds: readonly string[] = [],
+): ExtrasPatch {
   const saved = extrasFromRule(rule)
   const patch: {
     -readonly [K in keyof ExtrasPatch['patch']]: ExtrasPatch['patch'][K]
   } = {}
   const clear: NcRuleClearKey[] = []
+  if (!sameOverrides(draft.overrides, saved.overrides)) {
+    patch.targetOverrides = mergeOverrides(rule.targetOverrides, draft.overrides, ownIds)
+  }
   if (draft.priority !== saved.priority) patch.priority = draft.priority
   if (draft.cooldownSec !== saved.cooldownSec || draft.scope !== saved.scope) {
-    patch.throttle = { ...rule.throttle, cooldownSec: draft.cooldownSec, scope: draft.scope }
+    patch.throttle = {
+      ...rule.throttle,
+      cooldownSec: draft.cooldownSec,
+      scope: draft.scope,
+    }
   }
   if (
     draft.image !== saved.image ||
@@ -277,7 +419,11 @@ export function extrasPatch(rule: NcViewerRule, draft: RuleExtras): ExtrasPatch 
   const body = draft.body.trim()
   if (title !== saved.title.trim() || body !== saved.body.trim()) {
     if (title === '' && body === '') clear.push('template')
-    else patch.template = { ...(title !== '' ? { title } : {}), ...(body !== '' ? { body } : {}) }
+    else
+      patch.template = {
+        ...(title !== '' ? { title } : {}),
+        ...(body !== '' ? { body } : {}),
+      }
   }
   if (!sameList(draft.snoozeOptions, saved.snoozeOptions)) {
     patch.snoozeOptions = [...draft.snoozeOptions]

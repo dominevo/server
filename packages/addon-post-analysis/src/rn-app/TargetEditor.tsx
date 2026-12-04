@@ -21,6 +21,7 @@ import { errorText, type NcTargetInstance } from './nc-model.js'
 import type { NcTargetWrites } from './nc-target-writes.js'
 import { ActionButton, Block, CardRow, Muted } from './NcUi.js'
 import { RADIUS, SPACING, TYPOGRAPHY } from './nc-tokens.js'
+import { DiscoveredSelectField, InstanceSelectField } from './TargetLinkFields.js'
 import { SheetFrame } from './SheetFrame.js'
 import { useNcT } from './use-nc-t.js'
 
@@ -104,6 +105,28 @@ export function TargetEditor({
           value={raw === true}
           onValueChange={(v) => setValue(field.key, v)}
           last
+        />
+      )
+    }
+    if (field.type === 'instance-select') {
+      return (
+        <InstanceSelectField
+          key={field.key}
+          field={field}
+          value={typeof raw === 'string' ? raw : ''}
+          onChange={(v) => setValue(field.key, v)}
+        />
+      )
+    }
+    if (field.type === 'select' && field.discover !== undefined) {
+      return (
+        <DiscoveredSelectField
+          key={field.key}
+          field={field}
+          values={values}
+          value={typeof raw === 'string' ? raw : ''}
+          targetId={target?.id}
+          onChange={(v) => setValue(field.key, v)}
         />
       )
     }

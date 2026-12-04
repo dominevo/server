@@ -70,7 +70,11 @@ describe('rule extras: update payload', () => {
   it('a changed picture keeps the media fields the editor does not own', () => {
     const r = rule({ media: { image: 'crop', zoneCrop: true } })
     const out = buildUpdateInput(r, edited(r, { image: 'clean', gif: true }), OWN)
-    expect(out.patch.media).toMatchObject({ image: 'clean', gif: true, zoneCrop: true })
+    expect(out.patch.media).toMatchObject({
+      image: 'clean',
+      gif: true,
+      zoneCrop: true,
+    })
     expect(NcRuleUpdateInputSchema.safeParse(out).success).toBe(true)
   })
 
@@ -130,7 +134,9 @@ describe('rule extras: create payload', () => {
         cooldownSec: 0,
         image: 'crop',
         title: 'Hi {{deviceName}}',
-        schedule: { windows: [{ days: [1], startMinute: 480, endMinute: 1080 }] },
+        schedule: {
+          windows: [{ days: [1], startMinute: 480, endMinute: 1080 }],
+        },
       },
     })
     expect(rich.rule).toMatchObject({
@@ -161,5 +167,77 @@ describe('rule extras: helpers', () => {
     if (w === undefined) throw new Error('window')
     expect(setWindow(s, 0, toggleDay(w, 1)).windows[0]?.days).toEqual([2, 3, 4, 5])
     expect(removeWindow(s, 0)).toBeUndefined()
+  })
+})
+
+describe('rule extras: per-target overrides', () => {
+  const stored = {
+    t1: {
+      priority: 5,
+      schedule: { windows: [{ days: [1], startMinute: 0, endMinute: 60 }] },
+    },
+    'admin-t': { actions: false },
+  }
+
+  it('reads the stored override of an own target', () => {
+    const r = rule({ targetOverrides: stored })
+    expect(draftFromRule(r, OWN).extras.overrides['t1']?.priority).toBe(5)
+  })
+
+  it('an untouched draft names no overrides and is clean', () => {
+    const r = rule({ targetOverrides: stored })
+    const draft = draftFromRule(r, OWN)
+    expect(isDraftDirty(draft, draftFromRule(r, OWN))).toBe(false)
+    expect(buildUpdateInput(r, draft, OWN).patch).not.toHaveProperty('targetOverrides')
+  })
+
+  it('replaces the whole map: the own entry takes the edit, fields it does not own and foreign entries stay', () => {
+    const r = rule({ targetOverrides: stored })
+    const draft = edited(r, {
+      overrides: {
+        t1: { priority: 2, title: ' Hi ', body: '', noActions: true },
+      },
+    })
+    const input = buildUpdateInput(r, draft, OWN)
+    expect(input.patch.targetOverrides).toEqual({
+      t1: {
+        schedule: stored.t1.schedule,
+        priority: 2,
+        template: { title: 'Hi' },
+        actions: false,
+      },
+      'admin-t': { actions: false },
+    })
+    expect(NcRuleUpdateInputSchema.safeParse(input).success).toBe(true)
+  })
+
+  it('emptying the only own override sends the remaining map, and {} when nothing is left', () => {
+    const r = rule({ targetOverrides: { t1: { priority: 4 } } })
+    const draft = edited(r, {
+      overrides: {
+        t1: { priority: undefined, title: '', body: '', noActions: false },
+      },
+    })
+    const input = buildUpdateInput(r, draft, OWN)
+    expect(input.patch.targetOverrides).toEqual({})
+    expect(NcRuleUpdateInputSchema.safeParse(input).success).toBe(true)
+  })
+
+  it('a new rule carries the overrides of the chosen notifiers only', () => {
+    const draft = draftFromRule(rule(), OWN)
+    const withOverrides = {
+      ...draft,
+      targetIds: ['t1'],
+      extras: {
+        ...draft.extras,
+        overrides: {
+          t1: { priority: 1, title: '', body: '', noActions: false },
+          gone: { priority: 2, title: '', body: '', noActions: false },
+        },
+      },
+    }
+    const input = buildCreateInput(withOverrides)
+    expect(input.rule.targetOverrides).toEqual({ t1: { priority: 1 } })
+    expect(NcRuleInputSchema.safeParse(input.rule).success).toBe(true)
   })
 })

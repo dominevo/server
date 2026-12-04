@@ -84,7 +84,14 @@ declare module '@dominevo/viewer-kit' {
   export function useKitTheme(): KitTheme
 
   /** The routers this app reaches: the addon custom-action bridge, the session, the notifier instances. */
-  export type NcCapName = 'addons' | 'auth' | 'deviceManager' | 'integrationInstances'
+  export type NcCapName =
+    | 'addons'
+    | 'auth'
+    | 'deviceManager'
+    | 'integrationInstances'
+    | 'zones'
+    | 'faceGallery'
+    | 'notificationOutput'
   /** The cap client: answers are `unknown`, validated by the caller with the cap's own schemas. */
   export interface CapClient {
     readonly query: (

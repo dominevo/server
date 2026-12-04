@@ -23,14 +23,27 @@ import {
   type NcViewerRule,
   type RuleDraft,
 } from './nc-model.js'
-import { useNcAction, useNcSend } from './nc-api.js'
+import { useNcAction, useNcRuleAi, useNcSend } from './nc-api.js'
+import {
+  aiBlock,
+  aiFromStored,
+  aiSavePlan,
+  EMPTY_AI,
+  isAiDirty,
+  type AiDraft,
+} from './nc-rule-ai.js'
+import { NcSuccessSchema } from './nc-model.js'
+import { RuleAiSection } from './RuleAiSection.js'
 import { ActionButton, Block, CardRow, Chip, Muted } from './NcUi.js'
 import { RADIUS, SPACING, TYPOGRAPHY } from './nc-tokens.js'
 import { RuleExtrasSections } from './RuleExtrasSections.js'
+import { RuleConditionsSection } from './RuleConditionsSection.js'
+import { TargetOverridesSection } from './TargetOverridesSection.js'
 import { SheetFrame } from './SheetFrame.js'
 import { useNcT } from './use-nc-t.js'
 
 const NO_INPUT = {}
+const ignoreAi = (): void => undefined
 
 export function RuleEditor({
   rule,
@@ -57,9 +70,20 @@ export function RuleEditor({
   )
   const [draft, setDraft] = useState<RuleDraft>(saved)
   const [busy, setBusy] = useState(false)
-  const dirty = isDraftDirty(draft, saved)
+  const storedAi = useNcRuleAi(rule === null ? null : rule.id)
+  const aiSaved = useMemo(
+    () =>
+      storedAi.data === undefined || storedAi.data === null
+        ? EMPTY_AI
+        : aiFromStored(storedAi.data),
+    [storedAi.data],
+  )
+  const [aiEdit, setAiEdit] = useState<AiDraft | null>(null)
+  const aiNow = aiEdit ?? aiSaved
+  const aiDirty = isAiDirty(aiNow, aiSaved)
+  const dirty = isDraftDirty(draft, saved) || aiDirty
   const keepsForeign = rule !== null && rule.targets.some((x) => !ownIds.includes(x.targetId))
-  const block = draftBlock(draft, keepsForeign)
+  const block = draftBlock(draft, keepsForeign) ?? aiBlock(aiNow)
   const cameraChoices = cameraOptions(cameras)
   const classChoices = classOptions(catalog.data?.taxonomy)
 
@@ -70,7 +94,20 @@ export function RuleEditor({
         rule === null
           ? await send('nc.createRule', buildCreateInput(draft), NcRuleAnswerSchema)
           : await send('nc.updateRule', buildUpdateInput(rule, draft, ownIds), NcRuleAnswerSchema)
-      if (answer !== null) onSaved()
+      if (answer === null) return
+      const plan = aiSavePlan(storedAi.data ?? undefined, aiNow)
+      if (plan.kind !== 'none') {
+        const wrote = await send(
+          'nc.setRuleAi',
+          {
+            ruleId: answer.rule.id,
+            ai: plan.kind === 'clear' ? null : plan.ai,
+          },
+          NcSuccessSchema,
+        )
+        if (wrote === null) return
+      }
+      onSaved()
     } finally {
       setBusy(false)
     }
@@ -123,7 +160,12 @@ export function RuleEditor({
                 key={c.value}
                 label={c.label}
                 selected={draft.devices.includes(c.value)}
-                onPress={() => setDraft({ ...draft, devices: toggled(draft.devices, c.value) })}
+                onPress={() =>
+                  setDraft({
+                    ...draft,
+                    devices: toggled(draft.devices, c.value),
+                  })
+                }
               />
             ))}
           </View>
@@ -144,13 +186,25 @@ export function RuleEditor({
                   key={c.value}
                   label={c.label}
                   selected={draft.classes.includes(c.value)}
-                  onPress={() => setDraft({ ...draft, classes: toggled(draft.classes, c.value) })}
+                  onPress={() =>
+                    setDraft({
+                      ...draft,
+                      classes: toggled(draft.classes, c.value),
+                    })
+                  }
                 />
               ))}
             </View>
           </CardRow>
         </Block>
       ) : null}
+
+      <RuleConditionsSection
+        draft={draft.conditions}
+        devices={draft.devices}
+        classes={classChoices.map((c) => ({ id: c.value, name: c.label }))}
+        onChange={(conditions) => setDraft({ ...draft, conditions })}
+      />
 
       <Block title={t('app.rules.deliverTo')}>
         {notifiers.length === 0 ? (
@@ -162,22 +216,44 @@ export function RuleEditor({
             <CardRow
               key={n.id}
               first={index === 0}
-              onPress={() => setDraft({ ...draft, targetIds: toggled(draft.targetIds, n.id) })}
+              onPress={() =>
+                setDraft({
+                  ...draft,
+                  targetIds: toggled(draft.targetIds, n.id),
+                })
+              }
             >
               <Text style={[styles.rowText, { color: colors.foreground }]}>{n.name}</Text>
               <Chip
                 label={draft.targetIds.includes(n.id) ? t('app.on') : t('app.off')}
                 selected={draft.targetIds.includes(n.id)}
-                onPress={() => setDraft({ ...draft, targetIds: toggled(draft.targetIds, n.id) })}
+                onPress={() =>
+                  setDraft({
+                    ...draft,
+                    targetIds: toggled(draft.targetIds, n.id),
+                  })
+                }
               />
             </CardRow>
           ))
         )}
       </Block>
 
+      <TargetOverridesSection
+        extras={draft.extras}
+        targets={notifiers.filter((n) => draft.targetIds.includes(n.id))}
+        onChange={(extras) => setDraft({ ...draft, extras })}
+      />
+
       <RuleExtrasSections
         extras={draft.extras}
         onChange={(extras) => setDraft({ ...draft, extras })}
+      />
+
+      <RuleAiSection
+        ai={aiNow}
+        loading={rule !== null && storedAi.data === undefined}
+        onChange={rule !== null && storedAi.data === undefined ? ignoreAi : setAiEdit}
       />
 
       {block === null ? null : <Muted text={t(`app.rules.block.${block}`)} />}
@@ -186,7 +262,10 @@ export function RuleEditor({
         <ActionButton
           label={t('app.discard')}
           disabled={!dirty || busy}
-          onPress={() => setDraft(saved)}
+          onPress={() => {
+            setDraft(saved)
+            setAiEdit(null)
+          }}
         />
         <ActionButton
           label={t('app.save')}
@@ -212,5 +291,9 @@ const styles = StyleSheet.create({
   },
   chips: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md },
   rowText: { flex: 1, fontSize: TYPOGRAPHY.size.md },
-  actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: SPACING.md },
+  actions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: SPACING.md,
+  },
 })

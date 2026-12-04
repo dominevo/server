@@ -17,7 +17,21 @@ import {
   type NcMe,
   type NcTargetInstance,
 } from './nc-model.js'
-import { NcTargetKindsAnswerSchema, type NcTargetKind } from './nc-target-form.js'
+import { choicesFrom, mergeChoices, type NcChoice } from './nc-rule-conditions.js'
+import { NcRuleAiAnswerSchema, type NcRuleAiWire } from './nc-rule-ai.js'
+import {
+  NcDiscoveredAnswerSchema,
+  NcTargetKindsAnswerSchema,
+  type NcDiscoveredCandidate,
+  type NcTargetKind,
+} from './nc-target-form.js'
+import {
+  instanceOptionsFrom,
+  NcInstanceDescriptionSchema,
+  NcInstanceRowsSchema,
+  NcProviderRowsSchema,
+  type NcInstanceOption,
+} from './nc-instance-options.js'
 import { makeNcTargetWrites, type NcTargetWrites } from './nc-target-writes.js'
 import { runConfirmedWrite, type NcWriteRequest } from './nc-write.js'
 import { useNcT } from './use-nc-t.js'
@@ -45,7 +59,11 @@ export async function callAddonAction<S extends z.ZodType>(
   input: NcActionInput,
   schema: S,
 ): Promise<z.infer<S>> {
-  const raw = await client.mutate('addons', 'custom', { addonId, action, input })
+  const raw = await client.mutate('addons', 'custom', {
+    addonId,
+    action,
+    input,
+  })
   return schema.parse(raw)
 }
 
@@ -121,7 +139,10 @@ export function useNcCameras(): NcData<readonly NcCamera[]> {
   const client = useCapClient()
   return useNcRead('cameras', async () =>
     NcCameraListSchema.parse(
-      await client.query('deviceManager', 'listAll', { isCamera: true, projection: 'slim' }),
+      await client.query('deviceManager', 'listAll', {
+        isCamera: true,
+        projection: 'slim',
+      }),
     ),
   )
 }
@@ -212,5 +233,104 @@ export function useNcConfirmedWrite() {
           request,
         ),
     [client, confirm, notice, t],
+  )
+}
+
+/** The rule's AI section (`undefined` data until answered; `null` = none stored). A new rule has none to read. */
+export function useNcRuleAi(ruleId: string | null): NcData<NcRuleAiWire | null> {
+  const client = useCapClient()
+  return useNcRead(ruleId === null ? null : `rule-ai:${ruleId}`, async () => {
+    if (ruleId === null) return null
+    const answer = await callNcAction(client, 'nc.getRuleAi', { ruleId }, NcRuleAiAnswerSchema)
+    return answer.sections[0]?.ai ?? null
+  })
+}
+
+/**
+ * The instances an `instance-select` lists: every provider of `functionCap` that also holds
+ * `integration-instances`, then its instances whose kind serves the cap (the same read the admin picker makes).
+ */
+export function useNcInstanceOptions(
+  functionCap: string,
+  kind: string | undefined,
+): NcData<readonly NcInstanceOption[]> {
+  const client = useCapClient()
+  return useNcRead(
+    functionCap === '' ? null : `instances:${functionCap}:${kind ?? ''}`,
+    async () => {
+      const providers = NcProviderRowsSchema.parse(
+        await client.query('addons', 'listCapabilityProviders', { capName: functionCap }),
+      )
+      const holders = NcProviderRowsSchema.parse(
+        await client.query('addons', 'listCapabilityProviders', {
+          capName: 'integration-instances',
+        }),
+      )
+      const holding = new Set(holders.map((p) => p.addonId))
+      const out: NcInstanceOption[] = []
+      for (const { addonId } of providers) {
+        if (!holding.has(addonId)) continue
+        const [description, rows] = await Promise.all([
+          client.query('integrationInstances', 'describe', { addonId }),
+          client.query('integrationInstances', 'listInstances', { addonId }),
+        ])
+        out.push(
+          ...instanceOptionsFrom(
+            NcInstanceDescriptionSchema.parse(description),
+            NcInstanceRowsSchema.parse(rows),
+            functionCap,
+            kind,
+          ),
+        )
+      }
+      return out
+    },
+  )
+}
+
+/**
+ * The candidates `discoverTargets` answers for the form's values; `key` null = not asked yet. The hub
+ * refuses it to a non-admin: that shows as the error state and the field stays a free-text input.
+ */
+export function useNcDiscovered(
+  key: string | null,
+  request: {
+    readonly kind: string
+    readonly config: Readonly<Record<string, string | number | boolean>>
+    readonly targetId: string | undefined
+  },
+): NcData<readonly NcDiscoveredCandidate[]> {
+  const client = useCapClient()
+  return useNcRead(key === null ? null : `discover:${key}`, async () =>
+    NcDiscoveredAnswerSchema.parse(
+      await client.query('notificationOutput', 'discoverTargets', {
+        kind: request.kind,
+        config: request.config,
+        ...(request.targetId !== undefined ? { targetId: request.targetId } : {}),
+      }),
+    ),
+  )
+}
+
+/** The zones of the chosen cameras (`zones.listZones` per camera, merged); none until a camera is chosen. */
+export function useNcZones(deviceIds: readonly number[]): NcData<readonly NcChoice[]> {
+  const client = useCapClient()
+  const ids = [...deviceIds].sort((a, b) => a - b)
+  return useNcRead(ids.length === 0 ? null : `zones:${ids.join(',')}`, async () =>
+    mergeChoices(
+      await Promise.all(
+        ids.map(async (deviceId) =>
+          choicesFrom(await client.query('zones', 'listZones', { deviceId })),
+        ),
+      ),
+    ),
+  )
+}
+
+/** The people of the face gallery, for the identity condition. */
+export function useNcIdentities(): NcData<readonly NcChoice[]> {
+  const client = useCapClient()
+  return useNcRead('identities', async () =>
+    choicesFrom(await client.query('faceGallery', 'listIdentities', {})),
   )
 }

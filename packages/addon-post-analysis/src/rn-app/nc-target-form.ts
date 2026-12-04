@@ -8,8 +8,9 @@
  * field, and `serializeConfig` emits only declared schema fields so no stray key can ride along. Secrets
  * follow the redaction contract: blanked on read, sent again only when re-typed.
  *
- * Not offered here: a field that links another instance (`instance-select`) and a select filled by device
- * discovery are not rendered; the hub keeps its stored value for them untouched.
+ * Two fields read the hub: an `instance-select` links another instance of a function cap, and a `select`
+ * with `discoverOptions` is filled by device discovery once the fields it depends on are filled (until
+ * then, or when the hub refuses the discovery, it stays a free-text input).
  */
 import { z } from 'zod'
 import { TargetKindSchema } from '@dominevo/types/client'
@@ -20,7 +21,20 @@ export const NcTargetKindsAnswerSchema = z.object({ kinds: z.array(TargetKindSch
 /** What the form helpers read of a kind: its config schema tree. */
 export type NcSchemaSource = Pick<NcTargetKind, 'configSchema'>
 
-export type NcFormFieldType = 'text' | 'password' | 'textarea' | 'number' | 'boolean' | 'select'
+export type NcFormFieldType =
+  | 'text'
+  | 'password'
+  | 'textarea'
+  | 'number'
+  | 'boolean'
+  | 'select'
+  | 'instance-select'
+
+/** A select filled by `discoverTargets`: the kind asked about, and the fields that must be filled first. */
+export interface NcDiscoverOptions {
+  readonly kind: string
+  readonly dependsOn: readonly string[]
+}
 
 export interface NcSelectOption {
   readonly value: string
@@ -37,6 +51,14 @@ export interface NcFormField {
   readonly options: readonly NcSelectOption[]
   readonly default: unknown
   readonly placeholder?: string
+  /** `instance-select` only: the function cap whose instances are listed. */
+  readonly functionCap?: string
+  /** `instance-select` only: narrows the list to one kind of that cap. */
+  readonly instanceKind?: string
+  /** `instance-select` only: the words of the empty choice of an optional link. */
+  readonly noneLabel?: string
+  /** A discovered `select` only. */
+  readonly discover?: NcDiscoverOptions
 }
 
 export type NcConfigValues = Readonly<Record<string, unknown>>
@@ -57,6 +79,7 @@ function mapType(type: string | undefined): NcFormFieldType | null {
     case 'number':
     case 'boolean':
     case 'select':
+    case 'instance-select':
       return type
     case 'slider':
       return 'number'
@@ -78,15 +101,26 @@ function parseOptions(options: unknown): readonly NcSelectOption[] {
   return out
 }
 
+function parseDiscover(raw: unknown): NcDiscoverOptions | undefined {
+  if (!isRecord(raw)) return undefined
+  const kind = asString(raw.kind)
+  if (kind === undefined || kind === '' || !Array.isArray(raw.dependsOn)) return undefined
+  const dependsOn = raw.dependsOn.filter((key): key is string => typeof key === 'string')
+  return { kind, dependsOn }
+}
+
 function toField(raw: Record<string, unknown>): NcFormField | null {
   const key = asString(raw.key)
   if (key === undefined || key === '') return null
-  // A select filled by discovery cannot be rendered here: it is dropped, not shown empty.
-  if (isRecord(raw.discoverOptions)) return null
   const rawType = asString(raw.type)
   const type = mapType(rawType)
   if (type === null) return null
   const placeholder = asString(raw.placeholder)
+  const link = type === 'instance-select'
+  const functionCap = link ? asString(raw.functionCap) : undefined
+  const instanceKind = link ? asString(raw.kind) : undefined
+  const noneLabel = link ? asString(raw.noneLabel) : undefined
+  const discover = type === 'select' ? parseDiscover(raw.discoverOptions) : undefined
   return {
     key,
     label: asString(raw.label) ?? key,
@@ -96,6 +130,10 @@ function toField(raw: Record<string, unknown>): NcFormField | null {
     options: type === 'select' ? parseOptions(raw.options) : [],
     default: raw.default,
     ...(placeholder !== undefined ? { placeholder } : {}),
+    ...(functionCap !== undefined ? { functionCap } : {}),
+    ...(instanceKind !== undefined ? { instanceKind } : {}),
+    ...(noneLabel !== undefined ? { noneLabel } : {}),
+    ...(discover !== undefined ? { discover } : {}),
   }
 }
 
@@ -130,8 +168,13 @@ function initialValue(field: NcFormField): unknown {
   switch (field.type) {
     case 'boolean':
       return typeof field.default === 'boolean' ? field.default : false
+    case 'instance-select':
+      return ''
     case 'select':
-      return typeof field.default === 'string' ? field.default : (field.options[0]?.value ?? '')
+      if (typeof field.default === 'string') return field.default
+      // A discovered pick is never pre-selected.
+      if (field.discover !== undefined) return ''
+      return field.options[0]?.value ?? ''
     case 'number':
       return typeof field.default === 'number' ? String(field.default) : ''
     default:
@@ -205,6 +248,54 @@ export function serializeConfig(
     } else {
       out[field.key] = value
     }
+  }
+  return out
+}
+
+function hasValue(value: unknown): boolean {
+  return typeof value === 'string' ? value.trim() !== '' : !isEmpty(value)
+}
+
+/** True once every `dependsOn` field of a discovered select has a value: the only moment the hub is asked. */
+export function discoverReady(field: NcFormField, values: NcConfigValues): boolean {
+  return (
+    field.discover !== undefined && field.discover.dependsOn.every((key) => hasValue(values[key]))
+  )
+}
+
+/** The non-empty scalar form values: what `discoverTargets` is asked about. */
+export function discoveryConfig(
+  values: NcConfigValues,
+): Readonly<Record<string, string | number | boolean>> {
+  const config: Record<string, string | number | boolean> = {}
+  for (const [key, value] of Object.entries(values)) {
+    if (
+      (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') &&
+      hasValue(value)
+    ) {
+      config[key] = value
+    }
+  }
+  return config
+}
+
+export const NcDiscoveredAnswerSchema = z.array(
+  z.object({ suggestedName: z.string(), config: z.record(z.string(), z.unknown()) }),
+)
+export type NcDiscoveredCandidate = z.infer<typeof NcDiscoveredAnswerSchema>[number]
+
+/** A candidate becomes an option: value = `config[key]`, label = `suggestedName`; blank and repeated values dropped. */
+export function optionsFromCandidates(
+  candidates: readonly NcDiscoveredCandidate[],
+  key: string,
+): readonly NcSelectOption[] {
+  const seen = new Set<string>()
+  const out: NcSelectOption[] = []
+  for (const candidate of candidates) {
+    const raw = candidate.config[key]
+    if (typeof raw !== 'string' || raw === '' || seen.has(raw)) continue
+    seen.add(raw)
+    out.push({ value: raw, label: candidate.suggestedName })
   }
   return out
 }
