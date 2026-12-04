@@ -2,6 +2,7 @@ import { parseCsvText } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import {
   calendarFileKind,
+  discardCreatedCalendar,
   PREVIEW_ROW_COUNT,
   previewCalendarTable,
   sheetCellText,
@@ -40,6 +41,31 @@ describe('sheetTable', () => {
     const fromCsv = previewCalendarTable(parseCsvText('Data,Titolo\n2027-01-05,Carta\n'))
     expect(fromSheet.rows).toEqual(fromCsv.rows)
     expect(fromSheet.rows).toEqual([{ date: '2027-01-05', title: 'Carta' }])
+  })
+})
+
+describe('discardCreatedCalendar (create, import fails, dialog closed)', () => {
+  it('deletes the calendar that was created', async () => {
+    const deleted: string[] = []
+    const outcome = await discardCreatedCalendar('imp_1', async (id) => {
+      deleted.push(id)
+    })
+    expect(outcome).toBe('deleted')
+    expect(deleted).toEqual(['imp_1'])
+  })
+
+  it('does nothing when no calendar was created', async () => {
+    const outcome = await discardCreatedCalendar(null, async () => {
+      throw new Error('must not be called')
+    })
+    expect(outcome).toBe('none')
+  })
+
+  it('reports kept when the delete is refused', async () => {
+    const outcome = await discardCreatedCalendar('imp_1', async () => {
+      throw new Error('refused')
+    })
+    expect(outcome).toBe('kept')
   })
 })
 

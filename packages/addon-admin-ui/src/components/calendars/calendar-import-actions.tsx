@@ -27,7 +27,7 @@ function ImportFileButton(): ReactElement | null {
       </Button>
       {open && (
         <CalendarImportDialog
-          target={{ mode: 'create', addonId: option.addonId }}
+          target={{ mode: 'create', addonId: option.addonId, kind: option.kind }}
           onClose={() => setOpen(false)}
         />
       )}

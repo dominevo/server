@@ -14995,6 +14995,9 @@
     "import": "Import",
     "replace": "Replace events",
     "importFile": "Import file",
-    "reimportLabel": "Re-import {{name}} from a file"
+    "reimportLabel": "Re-import {{name}} from a file",
+    "descDatetime": "A cell holding both a date and a time imports as an all-day date: put the time in its own column.",
+    "keptTitle": "An empty calendar was created",
+    "keptMessage": "{{name}} exists without events because the import failed. Re-import it from the calendars list or delete it."
   }
 }

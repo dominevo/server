@@ -15017,6 +15017,9 @@
     "import": "Importa",
     "replace": "Sostituisci gli eventi",
     "importFile": "Importa file",
-    "reimportLabel": "Reimporta {{name}} da file"
+    "reimportLabel": "Reimporta {{name}} da file",
+    "descDatetime": "Una cella con data e ora viene importata come data intera: metti l'ora in una colonna separata.",
+    "keptTitle": "È stato creato un calendario vuoto",
+    "keptMessage": "{{name}} esiste senza eventi perché l'importazione non è riuscita. Reimportalo dall'elenco dei calendari oppure eliminalo."
   }
 }
