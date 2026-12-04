@@ -496,7 +496,7 @@ export const recordingArchiveCapability = {
         toMs: z.number(),
       }),
       z.array(RecordingAvailabilityForDeviceSchema).readonly(),
-      { role: 'viewer', kind: 'query', auth: 'protected' },
+      { role: 'baseline', kind: 'query', auth: 'protected' },
     ),
     /**
      * `recording.getDaysWithRecordings` for a SET of cameras, in one round
@@ -519,7 +519,7 @@ export const recordingArchiveCapability = {
         tzOffsetMinutes: z.number(),
       }),
       z.array(RecordingDaysForDeviceSchema).readonly(),
-      { role: 'viewer', kind: 'query', auth: 'protected' },
+      { role: 'baseline', kind: 'query', auth: 'protected' },
     ),
     /** How much storage the recordings archive uses. */
     getStorageUsage: method(z.object({}), RecordingStorageUsageSchema, {
@@ -543,7 +543,7 @@ export const recordingArchiveCapability = {
      * is the "two knobs over one decision" D62 forbids.
      */
     getDeviceConfig: method(z.object({ deviceId: z.number() }), RecordingConfigSchema, {
-      role: 'viewer',
+      role: 'baseline',
       kind: 'query',
       auth: 'protected',
     }),

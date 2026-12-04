@@ -120,36 +120,36 @@ export const jobsCapability = {
         limit: z.number().int().positive().max(500).optional(),
       }),
       z.array(JobSchema),
-      { auth: 'protected', caller: 'required', role: 'viewer' },
+      { auth: 'protected', caller: 'required', role: 'baseline' },
     ),
     get: method(z.object({ jobId: z.string() }), JobSchema.nullable(), {
       auth: 'protected',
       caller: 'required',
-      role: 'viewer',
+      role: 'baseline',
     }),
     getSummary: method(z.object({}), JobSummarySchema, {
       auth: 'protected',
       caller: 'required',
-      role: 'viewer',
+      role: 'baseline',
     }),
     /** Asks the producer to stop. The state changes only when the producer says so. */
     cancel: method(
       z.object({ jobId: z.string() }),
       z.object({ accepted: z.boolean(), reason: JobCancelReasonSchema.nullable() }),
-      { kind: 'mutation', auth: 'protected', caller: 'required', role: 'viewer' },
+      { kind: 'mutation', auth: 'protected', caller: 'required', role: 'baseline' },
     ),
     /** Hide a job from this user's list. Per user; never touches the job. */
     dismiss: method(z.object({ jobId: z.string() }), z.object({ dismissed: z.boolean() }), {
       kind: 'mutation',
       auth: 'protected',
       caller: 'required',
-      role: 'viewer',
+      role: 'baseline',
     }),
     /** Where the finished job's output is shown, resolved by the producer; `null` = none. */
     collect: method(z.object({ jobId: z.string() }), JobResultSchema.nullable(), {
       auth: 'protected',
       caller: 'required',
-      role: 'viewer',
+      role: 'baseline',
     }),
   },
   vocabulary: { notOperatorFacing: NOT_A_DEVICE.UI_PLUMBING },

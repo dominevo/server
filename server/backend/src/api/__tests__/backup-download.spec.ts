@@ -94,7 +94,7 @@ describe('GET /api/backup/download', () => {
       verifier: fakeVerifier({
         [ADMIN]: adminSession(),
         [MINTED_ADMIN]: mintedToken(['*']),
-        [VIEWER]: personSession([{ type: 'viewer', allow: '*', block: [], features: [] }]),
+        [VIEWER]: personSession([{ type: 'grants', items: [{ kind: 'all-devices' }] }]),
       }),
       capabilities: {
         getSingleton: <T>(name: string): T | null =>

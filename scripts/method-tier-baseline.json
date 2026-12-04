@@ -1426,7 +1426,7 @@
   "userManagement.resetPassword": "admin",
   "userManagement.revokeOauthSession": "admin",
   "userManagement.setupTotp": "admin",
-  "userManagement.setUserScopes": "admin",
+  "userManagement.setUserAccess": "admin",
   "userManagement.unlinkExternalIdentity": "admin",
   "userManagement.updateUser": "admin",
   "userManagement.validateCredentials": "protected",

@@ -29,7 +29,7 @@
 import { z } from 'zod'
 import { SHARE_VIEW_KINDS } from '../interfaces/addon-data-plane.js'
 import { MethodAccessSchema, type UserScope, TokenScopeSchema } from '../schemas/auth-records.js'
-import { ViewerTokenScopeSchema } from './viewer-access.js'
+import { GrantsScopeSchema } from './user-access.js'
 
 /** The admin scope: every permission. */
 export const ADMIN_SCOPE = '*'
@@ -71,8 +71,8 @@ export const CredentialScopeSchema = z.union([
   ShareViewScopeSchema,
   AddonRoutesScopeSchema,
   PreferencesSelfScopeSchema,
-  // A viewer's grant (D921): decided by its own rules, alone.
-  ViewerTokenScopeSchema,
+  // A person's grant items: decided by their own rules, alone (D1130).
+  GrantsScopeSchema,
   TokenScopeSchema,
 ])
 export type CredentialScope = z.infer<typeof CredentialScopeSchema>
@@ -101,7 +101,7 @@ export function shareViewGrantOf(scopes: readonly CredentialScope[]): ShareViewG
   return null
 }
 
-/** The grants the tRPC scope matcher reads: capability rows, or a viewer row (D921). */
+/** The grants the tRPC scope matcher reads: capability rows, or a grants row (D1130). */
 export function capabilityScopesOf(scopes: readonly CredentialScope[]): readonly UserScope[] {
   return scopes.filter(isUserScope)
 }

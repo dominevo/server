@@ -96,7 +96,7 @@ describe('GET /api/logs/export', () => {
       verifier: fakeVerifier({
         [ADMIN]: adminSession(),
         [MINTED_ADMIN]: mintedToken(['*']),
-        [VIEWER]: personSession([{ type: 'viewer', allow: '*', block: [], features: [] }]),
+        [VIEWER]: personSession([{ type: 'grants', items: [{ kind: 'all-devices' }] }]),
       }),
       registry: { getCollectionEntries: () => [['winston-logging', dest]] },
       tail: { query: () => [] },

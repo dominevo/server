@@ -21,7 +21,13 @@
  */
 import { METHOD_ACCESS_MAP } from '@dominevo/server/system'
 import type { CredentialScope, DeviceMetaLike, UserScope } from '@dominevo/types'
-import { capabilityScopesOf, resolveViewableDeviceIds, viewerScopeOf } from '@dominevo/types'
+import {
+  capabilityScopesOf,
+  resolveViewableDeviceIds,
+  grantItemsOf,
+  grantsAllDevices,
+  grantsHoldApp,
+} from '@dominevo/types'
 import { personSessionScopes } from '../../auth/person-session-scopes.js'
 import { checkScopeAccess, type DeviceScopeLookup } from '@dominevo/server/system'
 import { projectListAllForDeviceIds, type ShareFilterableEvent } from '@dominevo/server/system'
@@ -73,10 +79,10 @@ export function callerCanViewDevice(
  * security both point the same way here — broad grant, broad stream.
  */
 export function isBroadEventViewer(scopes: readonly UserScope[]): boolean {
-  // A viewer (D921) sees the firehose only with every device admitted; any
-  // other row it carries never counts.
-  const viewer = viewerScopeOf(scopes)
-  if (viewer !== null) return viewer.allow === '*' && viewer.block.length === 0
+  // A person (D1130) sees the firehose only with `all-devices`; any other row
+  // it carries never counts.
+  const items = grantItemsOf(scopes)
+  if (items !== null) return grantsAllDevices(items)
   return scopes.some((s) => s.type === 'category' && s.access.includes('view'))
 }
 
@@ -117,10 +123,10 @@ function eventDeviceId(evt: ShareFilterableEvent): number | null {
  */
 export function hasUnrestrictedDeviceView(isAdmin: boolean, scopes: readonly UserScope[]): boolean {
   if (isAdmin) return true
-  // A viewer (D921) is unrestricted only with every device allowed and none
-  // blocked; the rest of its set never counts.
-  const viewer = viewerScopeOf(scopes)
-  if (viewer !== null) return viewer.allow === '*' && viewer.block.length === 0
+  // A person (D1130) is unrestricted only with `all-devices`; the rest of its
+  // set never counts.
+  const items = grantItemsOf(scopes)
+  if (items !== null) return grantsAllDevices(items)
   return scopes.some(
     (s) =>
       (s.type === 'category' && s.target === 'device' && s.access.includes('view')) ||
@@ -193,4 +199,19 @@ export function scopedEventVisibility(
     if (id === null) return false
     return callerCanViewDevice(scopes, id, lookup)
   }
+}
+
+/**
+ * `addonPages.listPages` for a person (D1130): the page of an addon is part of
+ * its app, so a person lists exactly the pages of the addons whose
+ * `app:<addonId>` item it holds. A principal with no grants row (a token, an
+ * integration) is not a person and is answered unchanged.
+ */
+export function projectAddonPagesForPrincipal<T extends { readonly addonId: string }>(
+  pages: readonly T[],
+  scopes: readonly UserScope[],
+): readonly T[] {
+  const items = grantItemsOf(scopes)
+  if (items === null) return pages
+  return pages.filter((p) => grantsHoldApp(items, p.addonId))
 }

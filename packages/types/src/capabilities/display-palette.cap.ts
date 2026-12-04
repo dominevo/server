@@ -30,12 +30,12 @@ export const displayPaletteCapability = {
     /** The cluster's colour palette. */
     getPalette: method(z.void(), paletteResultSchema, {
       auth: 'protected',
-      role: 'viewer',
+      role: 'baseline',
     }),
     /** List the built-in palette presets. */
     listPresets: method(z.void(), z.array(presetSummarySchema).readonly(), {
       auth: 'protected',
-      role: 'viewer',
+      role: 'baseline',
     }),
     /** Save a colour palette; refused when it fails the contrast rules. */
     setPalette: method(setPaletteInputSchema, paletteReadySchema, {

@@ -259,7 +259,7 @@ export const mediaLibraryCapability = {
   scope: 'system',
   mode: 'singleton',
   // Every method not labelled otherwise is the 'media' feature (D921).
-  role: { feature: 'media' },
+  role: { app: 'media-library' },
   methods: {
     /** Series, sorted by title. */
     listSeries: method(PageInputSchema, MediaItemPageSchema, {

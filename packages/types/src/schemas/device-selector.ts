@@ -22,31 +22,32 @@ import type {
 } from './auth-records.js'
 import { UserScopeSchema } from './auth-records.js'
 import {
-  type ViewerFeatureId,
-  type ViewerTokenScope,
-  viewerAdmitsDevice,
-} from '../auth/viewer-access.js'
+  appsOfGrants,
+  type GrantItem,
+  grantsAllDevices,
+  grantsCoverDevice,
+} from '../auth/user-access.js'
 
 /**
- * The viewer grant that decides this principal, or `null`. A set holding one
- * is decided by it ALONE (D921): the first viewer row wins, the rest of the
- * set is ignored, so a leftover grant can never widen a viewer.
+ * The grant items that decide this principal, or `null`. A set holding a
+ * grants row is decided by it ALONE (D1130): the first row wins, the rest of
+ * the set is ignored, so a leftover grant can never widen a person.
  */
-export function viewerScopeOf(scopes: readonly UserScope[]): ViewerTokenScope | null {
-  for (const s of scopes) if (s.type === 'viewer') return s
+export function grantItemsOf(scopes: readonly UserScope[]): readonly GrantItem[] | null {
+  for (const s of scopes) if (s.type === 'grants') return s.items
   return null
 }
 
-/** The devices a viewer is admitted to, resolved against the whole fleet. */
-function viewerAdmittedIds(
-  viewer: ViewerTokenScope,
+/** The devices a person's items admit, resolved against the whole fleet. */
+function grantedDeviceIds(
+  items: readonly GrantItem[],
   fleet: readonly DeviceMetaLike[],
 ): Set<number> {
   const byId = new Map<number, DeviceMetaLike>()
   for (const d of fleet) byId.set(d.id, d)
   const out = new Set<number>()
   for (const d of fleet) {
-    if (viewerAdmitsDevice(viewer, d.id, (id) => (byId.has(id) ? ancestorsOf(id, byId) : null))) {
+    if (grantsCoverDevice(items, d.id, (id) => (byId.has(id) ? ancestorsOf(id, byId) : null))) {
       out.add(d.id)
     }
   }
@@ -135,20 +136,20 @@ export function resolveViewableDeviceIds(
   fleet: readonly DeviceMetaLike[],
   access: MethodAccess,
 ): Set<number> {
-  // A viewer reaches its admitted devices at every flavour; what it may DO
+  // A person reaches its admitted devices at every flavour; what it may DO
   // there is the method's role, decided by the matcher.
-  const viewer = viewerScopeOf(scopes)
-  if (viewer !== null) return viewerAdmittedIds(viewer, fleet)
+  const items = grantItemsOf(scopes)
+  if (items !== null) return grantedDeviceIds(items, fleet)
   return resolveGrantDeviceIds(grantRowsOf(scopes), fleet, access)
 }
 
 /**
- * The capability rows of a set — a viewer row (D921) dropped. For surfaces
- * that edit or display capability rows and have no meaning for a viewer row.
+ * The capability rows of a set — a grants row (D1130) dropped. For surfaces
+ * that edit or display capability rows and have no meaning for a grants row.
  */
 export function grantRowsOf(scopes: readonly UserScope[]): TokenScope[] {
   const out: TokenScope[] = []
-  for (const s of scopes) if (s.type !== 'viewer') out.push(s)
+  for (const s of scopes) if (s.type !== 'grants') out.push(s)
   return out
 }
 
@@ -202,8 +203,8 @@ export function normalizeTokenScopes(raw: unknown): UserScope[] {
   if (!Array.isArray(raw)) return []
   const out: UserScope[] = []
   for (const item of raw) {
-    // A viewer row (D921) survives this boundary too — dropping it would
-    // lock a viewer out of everything with no word why.
+    // A grants row (D1130) survives this boundary too — dropping it would
+    // lock a person out of everything with no word why.
     const parsed = UserScopeSchema.safeParse(item)
     if (parsed.success) out.push(parsed.data)
   }
@@ -233,12 +234,12 @@ export interface DeviceReachSummary {
 export interface EffectiveScope {
   readonly isAdmin: boolean
   /**
-   * `admin`, `viewer` (D921), or `scoped` — a legacy grant set decided by the
-   * pre-D921 matcher until the operator converts it.
+   * `admin`, `grants` (a person holding grant items, D1130), or `scoped` — a
+   * capability-row set (a token or an account link).
    */
-  readonly role: 'admin' | 'viewer' | 'scoped'
-  /** The features granted to a viewer; empty for every other role. */
-  readonly features: readonly ViewerFeatureId[]
+  readonly role: 'admin' | 'grants' | 'scoped'
+  /** The addons a person's `app` items open; empty for every other role. */
+  readonly apps: readonly string[]
   /** true iff every device is viewable (admin, `category:device[view]`, or a
    *  device grant with an `all` selector). */
   readonly allDevicesViewable: boolean
@@ -263,10 +264,10 @@ function deviceReach(
   isAdmin: boolean,
 ): DeviceReachSummary {
   if (isAdmin) return { all: true, deviceCount: fleet.length }
-  const viewer = viewerScopeOf(scopes)
-  if (viewer !== null) {
-    const admitted = viewerAdmittedIds(viewer, fleet)
-    return { all: admitted.size === fleet.length, deviceCount: admitted.size }
+  const items = grantItemsOf(scopes)
+  if (items !== null) {
+    const admitted = grantedDeviceIds(items, fleet)
+    return { all: grantsAllDevices(items), deviceCount: admitted.size }
   }
   const rows = grantRowsOf(scopes)
   const all =
@@ -308,11 +309,11 @@ export function summarizeEffectiveScope(
     : ALL_ACCESS.filter((a) =>
         scopes.some((s) => s.type === 'category' && s.target === 'system' && s.access.includes(a)),
       )
-  const viewer = isAdmin ? null : viewerScopeOf(scopes)
+  const items = isAdmin ? null : grantItemsOf(scopes)
   return {
     isAdmin,
-    role: isAdmin ? 'admin' : viewer !== null ? 'viewer' : 'scoped',
-    features: viewer?.features ?? [],
+    role: isAdmin ? 'admin' : items !== null ? 'grants' : 'scoped',
+    apps: items === null ? [] : appsOfGrants(items),
     allDevicesViewable: device.view.all,
     viewableDeviceCount: device.view.deviceCount,
     device,

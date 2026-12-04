@@ -165,6 +165,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The addon-pages aggregator serves a page's utilitiesCss with a content-hash URL
 - The Network address book carries the connection kinds addons declare: flag an address for one (setDeclaredAddressRole) and clients read it (getRoleEndpoints).
 - The media and action routes the viewer app uses are declared viewer, so non-admin viewer accounts keep live view, clips and notifications.
+- Existing viewer rows are converted once at boot to grant items (all devices, per-device items, one app item per addon); the ledger note lists every user before and after
 
 ### Removed
 

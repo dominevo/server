@@ -23,10 +23,16 @@ import {
 } from '../authorize.js'
 
 const VIEWER_SCOPE: CredentialScope = {
-  type: 'viewer',
-  allow: '*',
-  block: [],
-  features: [],
+  type: 'grants',
+  items: [{ kind: 'all-devices' }],
+}
+/** A person holding the `app:x` item and one device (7) — its child is 9. */
+const APP_X_SCOPE: CredentialScope = {
+  type: 'grants',
+  items: [
+    { kind: 'app', addonId: 'x' },
+    { kind: 'device', deviceId: 7 },
+  ],
 }
 const ADDON_X: TokenScope = { type: 'addon', target: 'x', access: ['view'] }
 const SHARE_5: CredentialScope = {
@@ -39,11 +45,16 @@ function principal(
   scopes: readonly CredentialScope[],
   interactive: boolean,
 ): AuthPrincipal {
-  return { subjectId, scopes, isAdmin: scopes.some((s) => s === '*'), interactive }
+  return {
+    subjectId,
+    scopes,
+    isAdmin: scopes.some((s) => s === '*'),
+    interactive,
+  }
 }
 
 const ADMIN = principal('admin', ['*'], true)
-/** A non-admin person's login session: decided by its viewer row. */
+/** A non-admin person's login session: decided by its grant items. */
 const VIEWER = principal('bob', [VIEWER_SCOPE], true)
 /** A minted token holding `addon:x [view]`. */
 const TOKEN = principal('token:nightly', [ADDON_X], false)
@@ -273,7 +284,104 @@ describe('authorize: the mesh (D857 stays in the transport)', () => {
 
 describe('upload-route', () => {
   it('an integration principal whose scopes carry * but isAdmin=false is refused', () => {
-    const integration: AuthPrincipal = { ...principal('oauth:u1', ['*'], false), isAdmin: false }
+    const integration: AuthPrincipal = {
+      ...principal('oauth:u1', ['*'], false),
+      isAdmin: false,
+    }
     expect(authorize(integration, { kind: 'upload-route' }).ok).toBe(false)
+  })
+})
+
+describe('authorize: grant items (D1130)', () => {
+  const APP_X = principal('carol', [APP_X_SCOPE], true)
+  const customAction = (addonId: string, level: 'protected' | 'admin'): AuthTarget => ({
+    kind: 'custom-action',
+    addonId,
+    level,
+  })
+
+  it('an app item reaches the addon user routes, never another addon or its admin tier', () => {
+    expect(outcome(APP_X, addonRoute())).toBe('ok')
+    expect(outcome(APP_X, addonRoute({ method: 'POST' }))).toBe('ok')
+    expect(outcome(APP_X, addonRoute({ addonId: 'y' }))).toBe(403)
+    expect(outcome(APP_X, ADDON_ADMIN)).toBe(403)
+  })
+
+  it('an app item reaches the protected custom actions of its addon, not admin ones or another addon', () => {
+    expect(outcome(APP_X, customAction('x', 'protected'))).toBe('ok')
+    expect(outcome(APP_X, customAction('y', 'protected'))).toBe(403)
+    expect(outcome(APP_X, customAction('x', 'admin'))).toBe(403)
+  })
+
+  it('an app item opens the app-role cap methods of its addon only', () => {
+    const analytics = principal(
+      'dan',
+      [
+        {
+          type: 'grants',
+          items: [{ kind: 'app', addonId: 'pipeline-analytics' }],
+        },
+      ],
+      true,
+    )
+    const call = (path: string): AuthTarget => ({
+      kind: 'procedure',
+      path,
+      input: undefined,
+    })
+    expect(outcome(analytics, call('faceGallery.auditIdentitySamples'))).toBe('ok')
+    expect(outcome(VIEWER, call('faceGallery.auditIdentitySamples'))).toBe(403)
+    expect(
+      outcome(analytics, {
+        kind: 'admin-tier',
+        path: 'faceGallery.auditIdentitySamples',
+      }),
+    ).toBe('ok')
+    expect(
+      outcome(analytics, {
+        kind: 'admin-tier',
+        path: 'userManagement.listUsers',
+      }),
+    ).toBe(403)
+  })
+
+  it('a device item covers the device and its child, not another device; unknown parentage fails closed', () => {
+    const parents = new Map<number, readonly number[]>([
+      [7, []],
+      [9, [7]],
+      [8, []],
+    ])
+    const lookup = {
+      getType: (id: number): string | null => (parents.has(id) ? 'camera' : null),
+      getLocation: (): string | null => null,
+      getAncestors: (id: number): readonly number[] => parents.get(id) ?? [],
+    }
+    const ask = (deviceId: number): Outcome =>
+      outcome(APP_X, {
+        kind: 'procedure',
+        path: 'snapshot.getSnapshot',
+        input: { deviceId },
+        lookup,
+      })
+    expect(ask(7)).toBe('ok')
+    expect(ask(9)).toBe('ok')
+    expect(ask(8)).toBe(403)
+    expect(ask(77)).toBe(403)
+  })
+
+  it('all-devices covers a device added later', () => {
+    const lookup = {
+      getType: (): string | null => null,
+      getLocation: (): string | null => null,
+      getAncestors: (): readonly number[] => [],
+    }
+    expect(
+      outcome(VIEWER, {
+        kind: 'procedure',
+        path: 'snapshot.getSnapshot',
+        input: { deviceId: 12 },
+        lookup,
+      }),
+    ).toBe('ok')
   })
 })

@@ -44,7 +44,7 @@ export const heroLayoutCapability = {
     /** `null` = the device is unknown to the registry (never an empty hero). */
     getHeroModel: method(heroInput, HeroModelSchema.nullable(), {
       auth: 'protected',
-      role: 'viewer',
+      role: 'baseline',
     }),
     /**
      * The list rows of many devices in ONE call, projected from the same model as
@@ -54,7 +54,7 @@ export const heroLayoutCapability = {
      */
     getRowModels: method(rowModelsInput, z.array(HeroRowModelSchema.nullable()), {
       auth: 'protected',
-      role: 'viewer',
+      role: 'baseline',
     }),
     /** The fixed rows of a kind: the type, refined by the role (D1033 — a heater is a switch). */
     getLayout: method(
@@ -65,7 +65,7 @@ export const heroLayoutCapability = {
       HeroLayoutRowsSchema,
       {
         auth: 'protected',
-        role: 'viewer',
+        role: 'baseline',
       },
     ),
   },

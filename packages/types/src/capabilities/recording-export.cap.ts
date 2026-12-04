@@ -566,7 +566,7 @@ export const recordingExportCapability = {
      * `subject.kind` is what tells a surface what `rendering` means.
      */
     createExport: method(CreateExportInputSchema, ExportRecordSchema, {
-      role: 'viewer',
+      role: 'baseline',
       kind: 'mutation',
       auth: 'protected',
     }),
@@ -574,29 +574,29 @@ export const recordingExportCapability = {
     listExports: method(
       z.object({ deviceId: z.number().optional() }),
       z.array(ExportRecordSchema),
-      { role: 'viewer', kind: 'query', auth: 'protected' },
+      { role: 'baseline', kind: 'query', auth: 'protected' },
     ),
     /** Fetch one footage export and its state. */
     getExport: method(z.object({ exportId: z.string() }), ExportRecordSchema, {
-      role: 'viewer',
+      role: 'baseline',
       kind: 'query',
       auth: 'protected',
     }),
     /** Abort a queued/rendering export; the partial file is removed. */
     cancelExport: method(z.object({ exportId: z.string() }), ExportRecordSchema, {
-      role: 'viewer',
+      role: 'baseline',
       kind: 'mutation',
       auth: 'protected',
     }),
     /** Remove the file but keep the history row (state → 'deleted'). */
     deleteExport: method(z.object({ exportId: z.string() }), ExportRecordSchema, {
-      role: 'viewer',
+      role: 'baseline',
       kind: 'mutation',
       auth: 'protected',
     }),
     /** A download link for a finished export. */
     getDownloadUrl: method(z.object({ exportId: z.string() }), ExportDownloadSchema, {
-      role: 'viewer',
+      role: 'baseline',
       kind: 'query',
       auth: 'protected',
     }),

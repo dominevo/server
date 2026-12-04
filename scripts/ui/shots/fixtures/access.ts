@@ -19,17 +19,21 @@ const CAMERAS = [101, 102, 103, 104, 105, 106, 107, 108]
 
 /**
  * One user per access shape the role modal renders: an admin, a viewer on
- * every device except one (`family`), no access at all (`ops-bot`) and a
+ * every device (`family`), no access at all (`ops-bot`) and a
  * viewer on an allow list with features (`guest`).
  */
 const SCOPES_BY_USER: Readonly<Record<string, readonly unknown[]>> = {
-  'u-family': [{ type: 'viewer', allow: '*', block: [104], features: [] }],
+  'u-family': [{ type: 'grants', items: [{ kind: 'all-devices' }] }],
   'u-guest': [
     {
-      type: 'viewer',
-      allow: [101, 102, 103, 108],
-      block: [201],
-      features: ['face-assignment', 'scenes'],
+      type: 'grants',
+      items: [
+        { kind: 'device', deviceId: 101 },
+        { kind: 'device', deviceId: 102 },
+        { kind: 'device', deviceId: 103 },
+        { kind: 'device', deviceId: 108 },
+        { kind: 'app', addonId: 'pipeline-analytics' },
+      ],
     },
   ],
 }

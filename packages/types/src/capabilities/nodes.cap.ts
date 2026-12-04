@@ -310,7 +310,7 @@ export const nodesCapability = {
      */
     listAddonEventKinds: method(z.void(), z.array(ListedAddonEventKindSchema).readonly(), {
       auth: 'protected',
-      role: 'viewer',
+      role: 'baseline',
     }),
     /** Change the log level of a process on a node. */
     setProcessLogLevel: method(z.object({ nodeId: z.string(), level: z.string() }), SuccessSchema, {

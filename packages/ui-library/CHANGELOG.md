@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- useUserManagementSetUserScopes is now useUserManagementSetUserAccess
+
 ## [0.1.27] - 2026-12-04
 
 ### Changed

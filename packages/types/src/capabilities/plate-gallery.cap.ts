@@ -122,7 +122,7 @@ const PlateClusterSchema = z.object({
 export const plateGalleryCapability = {
   name: 'plate-gallery',
   // Every method not labelled otherwise is the 'plate-assignment' feature (D921).
-  role: { feature: 'plate-assignment' },
+  role: { app: 'pipeline-analytics' },
   scope: 'system',
   mode: 'singleton',
   methods: {
@@ -159,7 +159,7 @@ export const plateGalleryCapability = {
     getPlateByTrack: method(
       z.object({ deviceId: z.number().int(), trackId: z.string() }),
       PlateInfoSchema.nullable(),
-      { role: 'viewer' },
+      { role: 'baseline' },
     ),
     /** The media files (crops, frames) stored for one plate. */
     getPlateMedia: method(

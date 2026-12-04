@@ -70,7 +70,7 @@ describe('core route tiers', () => {
   })
 
   it('refuses a viewer on a core route nobody pinned, serves a pinned authenticated one', () => {
-    const viewer = [{ type: 'viewer' as const, allow: '*' as const, block: [], features: [] }]
+    const viewer = [{ type: 'grants' as const, items: [{ kind: 'all-devices' as const }] }]
     const can = (path: string): boolean =>
       authorize(
         { subjectId: 'bob', scopes: viewer, isAdmin: false, interactive: true },

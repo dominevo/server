@@ -679,7 +679,7 @@ export const addonsCapability = {
     // snoozes ride this dispatcher; each action's own auth still applies.
     /** Run an addon's custom action with the given input. */
     custom: method(CustomActionInputSchema, z.unknown(), {
-      role: 'viewer',
+      role: 'baseline',
       kind: 'mutation',
     }),
 

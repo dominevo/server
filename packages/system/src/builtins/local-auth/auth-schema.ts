@@ -110,7 +110,7 @@ const USERS_COLUMNS = [
   { name: 'allowedDevices', type: 'JSON' as const },
   // Caps-only auth: each user carries an opaque list of TokenScope
   // grants. Admins ignore it (bypass); non-admins are locked out until
-  // an admin grants something via `setUserScopes`.
+  // an admin grants something via `setUserAccess`.
   { name: 'scopes', type: 'JSON' as const },
   { name: 'createdAt', type: 'INTEGER' as const, notNull: true },
   { name: 'updatedAt', type: 'INTEGER' as const, notNull: true },

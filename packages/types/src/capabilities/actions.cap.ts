@@ -75,7 +75,7 @@ export const actionsCapability = {
         deviceId: z.number().int().nonnegative().optional(),
       }),
       z.object({ action: ActionEntrySchema.nullable() }),
-      { role: 'viewer', auth: 'protected', kind: 'query', caller: 'required' },
+      { role: 'baseline', auth: 'protected', kind: 'query', caller: 'required' },
     ),
     /**
      * Start an action. `wait` holds the call until the run ended (an automation
@@ -94,7 +94,7 @@ export const actionsCapability = {
       }),
       ActionRunResultSchema,
       {
-        role: 'viewer',
+        role: 'baseline',
         auth: 'protected',
         kind: 'mutation',
         caller: 'required',
@@ -152,7 +152,7 @@ export const actionsCapability = {
     listForCamera: method(
       z.object({ deviceId: z.number().int().nonnegative() }),
       z.array(ActionEntrySchema),
-      { role: 'viewer', auth: 'protected', kind: 'query' },
+      { role: 'baseline', auth: 'protected', kind: 'query' },
     ),
     /** The actions a camera links. Admin (the picker). */
     getLinks: method(z.object({ deviceId: z.number().int().nonnegative() }), ActionLinksSchema, {

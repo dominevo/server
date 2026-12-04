@@ -5970,7 +5970,8 @@
       "modeOnly": "Solo questi dispositivi…",
       "pickAllowedDevice": "Scegli almeno un dispositivo consentito, oppure attiva Tutti i dispositivi.",
       "features": "Funzioni",
-      "saveAccess": "Salva accesso"
+      "saveAccess": "Salva accesso",
+      "modeAll": "Tutti i dispositivi"
     },
     "userSessionsModal": {
       "signOutThisSession": "Disconnetti questa sessione",
@@ -6049,6 +6050,16 @@
       "scenes": {
         "label": "Scene",
         "description": "Creare, verificare e reimpostare le scene monitorate."
+      }
+    },
+    "viewerApps": {
+      "pipeline-analytics": {
+        "label": "Analisi",
+        "description": "Volti, targhe, dati di addestramento e scene monitorate."
+      },
+      "media-library": {
+        "label": "Media",
+        "description": "Sfoglia la libreria multimediale e riproduci serie e film."
       }
     }
   },

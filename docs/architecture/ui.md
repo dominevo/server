@@ -267,7 +267,7 @@ width on desktop).
 Whether the card's controls are live is `auth.deviceAccess({ deviceId })`
 (`server/backend/src/api/trpc/device-access.ts`): the hub runs its own matcher
 (`authorize` → `scope-access.ts`) over the scopes it ENFORCES for the
-caller (`enforcedScopesOf`: a non-admin person by its viewer row alone, D921; a
+caller (`enforcedScopesOf`: a non-admin person by its grants row alone, D1130; a
 token by its rows) against a probe of that device — `switch.getStatus` for
 `view`, `switch.setState` for `command`. A caller that may not command gets the
 controls disabled with the reason. The enforcement itself is
@@ -1326,41 +1326,35 @@ still holds: every switch writes the authority that owns its function
 caller of the pair — it prints them as a census, so the set stays visible rather
 than remembered.
 
-## A person is an Admin or a Viewer ([D921](../decisions/adr-0921-a-person-is-an-admin-or-a-viewer-and-a-viewer-is-its-devices-and-its-features.md))
+## A person is an Admin or holds grant items ([D1130](../decisions/adr-1130-a-person-is-an-admin-or-a-list-of-grant-items-device-all-devices-and-app.md))
 
-`/system/identity?tab=users` → Access (`components/users/UserAccessModal.tsx`)
+`/system/identity?tab=users` -> Access (`components/users/UserAccessModal.tsx`)
 is the only place an operator sets a person's role. It asks one question,
-**Admin or Viewer**, and for a Viewer one device list in one mode plus the
-named features:
+**Admin or Viewer**, and for a Viewer the devices (all, or a picked list) plus
+the apps (an addon's user functions) it may open:
 
-| Piece                                                           | Lives in                                                                                    | Why there                                                             |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| what Save writes (`draftFromUser`, `withMode`, `saveRequestOf`) | `components/users/user-role-model.ts`                                                       | pure, so every write decision is pinned by `user-role-model.spec.ts`  |
-| the device list                                                 | the shared `DevicePicker` (`pages/system/DevicePicker.tsx`), parents only                   | the picker used everywhere else (D636); a camera's children follow it |
-| the mode                                                        | `SegmentedChoice`: "All devices except…" or "Only these devices…"                           | one list, never an allow list beside a block list                     |
-| the feature list                                                | `VIEWER_FEATURES` in `@dominevo/types`, labels translated under `users.viewerFeatures.<id>` | the catalogue grows one entry at a time with the methods it unlocks   |
-| the device count (`auth.previewScope`)                          | `server/backend/src/api/core/auth.router.ts`, shown by `components/users/RolePreview.tsx`   | see below                                                             |
+| Piece                                                           | Lives in                                                                                  | Why there                                                             |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| what Save writes (`draftFromUser`, `withMode`, `saveRequestOf`) | `components/users/user-role-model.ts`                                                     | pure, so every write decision is pinned by `user-role-model.spec.ts`  |
+| the device list                                                 | the shared `DevicePicker` (`pages/system/DevicePicker.tsx`), parents only                 | the picker used everywhere else (D636); a camera's children follow it |
+| the mode                                                        | `SegmentedChoice`: "All devices" or "Only these devices..."                               | `all-devices`, or one `device` item per picked id                     |
+| the app list                                                    | `GRANTABLE_APPS` in `user-role-model.ts`, labels under `users.viewerApps.<addonId>`       | one `app` item per ticked addon; the redesign of this list is separate |
+| the device count (`auth.previewScope`)                          | `server/backend/src/api/core/auth.router.ts`, shown by `components/users/RolePreview.tsx` | see below                                                             |
 
 Rules that each cost something to learn:
 
-- **Save writes the admin flag, then the scope set.** Admin is
-  `updateUser({ isAdmin: true })` + `setUserScopes([])`; Viewer is
-  `isAdmin: false` + `[viewerRow]` (`Users.tsx` → `handleRoleSave`).
-  `setUserScopes` refuses any other shape.
-- **"All devices except…" is `allow: '*'`, `block: <picked>`.** Nothing picked
-  is every device, including ones added later. "Only these devices…" is
-  `allow: <picked>`, `block: []`, and Save is refused until one device is
-  picked. Switching mode keeps the picked ids. A camera's children follow the
-  parent, so the picker lists parents.
-- **A stored allow-list plus a block has no mode.** It opens as "Only these
-  devices…" with `allow` minus `block`. Nothing else is said.
+- **Save writes the admin flag, then the access.** Admin is
+  `updateUser({ isAdmin: true })` + `setUserAccess({ access: { kind: 'admin' } })`; Viewer is
+  `isAdmin: false` + `{ kind: 'grants', items }` (`Users.tsx` -> `handleRoleSave`).
+- **"Only these devices" cannot be saved empty.** Switching mode keeps the picked
+  ids. A camera's children follow the parent, so the picker lists parents.
 - **The preview is the ENFORCEMENT, not a model of it.** `previewScope` is the
   same `summarizeEffectiveScope` over the same `ctx.deviceFleet()` that
   `auth.me` uses. Never recompute a reach count in the browser, and suppress
   the number while the draft is unsaveable rather than show a stale one.
-- **Zero access is stated, in words.** A non-admin with no viewer row opens as
-  "All devices except…" under a "No access yet" notice, and reads "No access"
-  in the table until a role is saved. A leftover grant set is not shown.
+- **Zero access is stated, in words.** A non-admin with no grants opens as
+  "All devices" under a "No access yet" notice, and reads "No access"
+  in the table until a role is saved.
 - **The operator cannot demote themself** from this modal.
 
 The raw scope editor (`ScopePicker`) remains for TOKENS

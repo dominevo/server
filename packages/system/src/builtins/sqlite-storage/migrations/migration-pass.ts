@@ -462,14 +462,19 @@ export function dryRunOf(
     db.transaction(() => {
       const before = tableCounts(db)
       const changesBefore = totalChanges(db)
-      executeBody(db, m, records, env)
+      const note = executeBody(db, m, records, env)
       const rowsChanged = totalChanges(db) - changesBefore
       const after = tableCounts(db)
       const tables = [...new Set([...before.keys(), ...after.keys()])]
         .sort()
         .map((table) => ({ table, before: before.get(table) ?? 0, after: after.get(table) ?? 0 }))
         .filter((t) => t.before !== t.after)
-      throw new DryRunRollback({ ...empty, rowsChanged, tables })
+      throw new DryRunRollback({
+        ...empty,
+        rowsChanged,
+        tables,
+        ...(note === undefined ? {} : { note }),
+      })
     })()
   } catch (err) {
     if (err instanceof DryRunRollback) return err.result

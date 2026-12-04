@@ -206,7 +206,7 @@ describe('owner-only categories never leave the hub (D224)', () => {
     const caller = createLiveEventsRouter(asService(eb), fakeRegistry()).createCaller(
       makeCtx('user', {
         interactive: true,
-        scopes: [{ type: 'viewer', allow: [5], block: [], features: [] }],
+        scopes: [{ type: 'grants', items: [{ kind: 'device', deviceId: 5 }] }],
         // The legacy grant would have admitted it; the viewer row decides now.
         permissions: { isAdmin: false, allowedProviders: '*', allowedDevices: { '*': ['*'] } },
       }),
@@ -221,7 +221,7 @@ describe('owner-only categories never leave the hub (D224)', () => {
       .createCaller(
         makeCtx('user', {
           interactive: true,
-          scopes: [{ type: 'viewer', allow: [7], block: [], features: [] }],
+          scopes: [{ type: 'grants', items: [{ kind: 'device', deviceId: 7 }] }],
         }),
       )
       .onDeviceEvent({ deviceId: 7 })

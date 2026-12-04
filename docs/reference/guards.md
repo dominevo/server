@@ -132,7 +132,7 @@ Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.ym
 | `scripts/check-manifest-text-keyed.ts` | An addon's name and description travel with a catalog key (D863, D1111). |
 | `scripts/check-mem-heartbeat-has-a-destination.ts` | A `[mem]` heartbeat that nobody can read is not telemetry. |
 | `scripts/check-method-access-map-coverage.ts` | Every tRPC cap path the routers expose must be IN `METHOD_ACCESS_MAP`. |
-| `scripts/check-method-roles.ts` | Method roles (D921): what each cap method is for a VIEWER. |
+| `scripts/check-method-roles.ts` | Method roles (D1130): what each cap method is for a PERSON. |
 | `scripts/check-method-tiers.ts` | GUARD: every cap method's AUTH TIER is pinned in an explicit baseline. |
 | `scripts/check-migration-api-append-only.ts` | GUARD: the migration API (`MigrationApiV1`) is append-only (planning#447). |
 | `scripts/check-migration-ports-surface.ts` | GUARD: a migration reaches the world only through `MigrationApiV1` (planning#447). |
@@ -274,7 +274,7 @@ Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.ym
 | `scripts/check-user-facing-decision-ids.ts` | User-facing decision-id guard — no `D550` / `ADR-0550` in text an operator reads. |
 | `scripts/check-videoclips-footage-owner.ts` | A clip source over RECORDED FOOTAGE is declared by the addon that owns the footage (D560). |
 | `scripts/check-viewer-build-carries-no-server.ts` | Viewer-build guard — the reduced product stays reduced, and owns its own name. |
-| `scripts/check-viewer-calls-allowed.ts` | The viewer app can do what a VIEWER may do (D921). |
+| `scripts/check-viewer-calls-allowed.ts` | The viewer app can do what a PERSON may do (D1130). |
 | `scripts/check-viewer-condition-mirror.ts` | Viewer condition-mirror guard — the app must be able to render every condition the hub serves. |
 | `scripts/check-viewer-link-builder-is-the-only-source.ts` | Viewer-link guard — **`buildViewerLink` (`@dominevo/types` `viewer-link-url.ts`) is the only place a link to a VIEWER page, or to the Dominevo app link domain, is assembled.** (D709) ## The failure this catches The address a notification… |
 | `scripts/check-viewer-pin-resolves.ts` | Viewer ship-chain guard — refuses a `viewer` submodule pointer that is not a viewer commit. |

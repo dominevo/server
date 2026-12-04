@@ -32,7 +32,7 @@ export interface TokenPayload {
   allowedDevices: Record<string, string[] | '*'>
   /**
    * Scope grants snapshot at sign-time. Ignored when `isAdmin` is
-   * true. Scope changes via `setUserScopes` only take effect on the
+   * true. Scope changes via `setUserAccess` only take effect on the
    * user's NEXT login — existing JWTs carry the snapshot from
    * issue-time. Re-issue on the client by logging out and back in.
    */

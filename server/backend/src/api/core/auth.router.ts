@@ -30,7 +30,6 @@ import {
   ServerNameInfoSchema,
   summarizeEffectiveScope,
   UserScopeSchema,
-  ViewerFeatureIdSchema,
   WidgetLoginMethodSchema,
 } from '@dominevo/types'
 import { TRPCError } from '@trpc/server'
@@ -338,10 +337,10 @@ const ScopeGrantSummarySchema = z.object({
  */
 const EffectiveScopeSchema = z.object({
   isAdmin: z.boolean(),
-  /** `admin`, `viewer` (D921), or `scoped` — a legacy grant set not yet converted. */
-  role: z.enum(['admin', 'viewer', 'scoped']),
-  /** The viewer features granted (D921); empty for every other role. */
-  features: z.array(ViewerFeatureIdSchema).readonly(),
+  /** `admin`, `grants` (D1130: a person's grant items), or `scoped` — a token's capability rows. */
+  role: z.enum(['admin', 'grants', 'scoped']),
+  /** The addons whose `app` item the person holds (D1130); empty for every other role. */
+  apps: z.array(z.string()).readonly(),
   allDevicesViewable: z.boolean(),
   viewableDeviceCount: z.number().int(),
   device: z.object({
@@ -1224,7 +1223,7 @@ export function createAuthRouter(
      * disagrees with enforcement is worse than none, because it is trusted.
      *
      * Admin-gated: only an admin edits another user's scopes
-     * (`user-management.setUserScopes` is `auth: 'admin'`), and the fleet
+     * (`user-management.setUserAccess` is `auth: 'admin'`), and the fleet
      * size / room labels this leaks are admin-visible already. It reads
      * nothing off the caller, so it is not a self-scope oracle.
      *

@@ -66,7 +66,7 @@ describe('auth.deviceAccess — per device, decided like the command itself', ()
   beforeEach(() => resetPersonWithoutViewerLog())
 
   it('a viewer whose devices include the plug may command it and not another device; the hub refuses the other', async () => {
-    const viewer = person([{ type: 'viewer', allow: [PLUG], block: [], features: [] }])
+    const viewer = person([{ type: 'grants', items: [{ kind: 'device', deviceId: PLUG }] }])
     expect(deviceAccessOf(viewer, PLUG, lookup)).toEqual({ view: true, command: true })
     expect(deviceAccessOf(viewer, OTHER, lookup)).toEqual({ view: false, command: false })
     await expect(commandOn(viewer, PLUG)).resolves.toEqual({ deviceId: PLUG })

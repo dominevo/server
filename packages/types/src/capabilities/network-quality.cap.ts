@@ -67,7 +67,7 @@ export const networkQualityCapability = {
         downlinkAgeMs: z.number().min(0).max(86_400_000).optional(),
       }),
       z.void(),
-      { role: 'viewer', kind: 'mutation' },
+      { role: 'baseline', kind: 'mutation' },
     ),
   },
   /** BIG PLAN 2: declarative mount hint — read by `@dominevo/server/system` `buildCapRouters`. */

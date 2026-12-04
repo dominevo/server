@@ -636,7 +636,7 @@ export const coreBlocksCapability = {
      * (D315).
      */
     getCapLinks: method(z.object({ deviceId: z.number().int() }), CapLinksReadSchema, {
-      role: 'viewer',
+      role: 'baseline',
       auth: 'protected',
       kind: 'query',
     }),

@@ -1,11 +1,11 @@
 ---
 id: D921
 title: A person is an admin or a viewer, and a viewer is its devices and its named features
-status: accepted
+status: superseded
 date: 2026-10-23
 supersedes:
 applies-to:
-  - packages/types/src/auth/viewer-access.ts
+  - packages/types/src/auth/user-access.ts
   - packages/types/src/schemas/device-selector.ts
   - packages/system/src/auth/scope-access.ts
   - packages/system/src/auth/authorize.ts

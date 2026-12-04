@@ -11,7 +11,7 @@
  */
 import { useMemo, useState } from 'react'
 import { Loader2 } from 'lucide-react'
-import { VIEWER_FEATURES, type SafeUser } from '@dominevo/types'
+import { scopesOfAccess, type SafeUser } from '@dominevo/types'
 import {
   Button,
   Checkbox,
@@ -34,9 +34,10 @@ import { DevicePicker } from '../../pages/system/DevicePicker'
 import { RolePreview } from './RolePreview'
 import {
   draftFromUser,
+  GRANTABLE_APPS,
   invalidReasonOf,
   saveRequestOf,
-  withFeature,
+  withApp,
   withMode,
   withPickedIds,
   withRole,
@@ -123,7 +124,7 @@ export function UserAccessModal({
   }
 
   const modeOptions: readonly { readonly value: ViewerDeviceMode; readonly label: string }[] = [
-    { value: 'except', label: t('users.userAccessModal.modeExcept') },
+    { value: 'all', label: t('users.userAccessModal.modeAll', 'All devices') },
     { value: 'only', label: t('users.userAccessModal.modeOnly') },
   ]
 
@@ -187,34 +188,37 @@ export function UserAccessModal({
                   fleet={fleet}
                   value={[...draft.pickedIds]}
                   onChange={(next) => setDraft(withPickedIds(draft, next))}
-                  emptyMeansAll={draft.mode === 'except'}
+                  emptyMeansAll={false}
                   noun="device"
                   testId="viewer-device-picker"
                 />
-                <RolePreview scopes={request?.scopes ?? []} invalidReason={reasonText} />
+                <RolePreview
+                  scopes={request === null ? [] : scopesOfAccess(request.access)}
+                  invalidReason={reasonText}
+                />
               </section>
 
               <section className="space-y-2">
                 <h3 className={SECTION_HEADING}>{t('users.userAccessModal.features')}</h3>
                 <div className="space-y-1">
-                  {VIEWER_FEATURES.map((feature) => (
+                  {GRANTABLE_APPS.map((feature) => (
                     <label
                       key={feature.id}
                       className="flex cursor-pointer items-start gap-2 rounded-md p-1.5 hover:bg-surface-hover"
                     >
                       <Checkbox
                         className="mt-0.5"
-                        checked={draft.viewer.features.includes(feature.id)}
+                        checked={draft.apps.includes(feature.id)}
                         onChange={(event) =>
-                          setDraft(withFeature(draft, feature.id, event.target.checked))
+                          setDraft(withApp(draft, feature.id, event.target.checked))
                         }
                       />
                       <span className="min-w-0">
                         <span className="block text-[12px] font-medium text-foreground">
-                          {t(`users.viewerFeatures.${feature.id}.label`, feature.label)}
+                          {t(`users.viewerApps.${feature.id}.label`, feature.label)}
                         </span>
                         <span className="block text-[10px] text-foreground-subtle">
-                          {t(`users.viewerFeatures.${feature.id}.description`, feature.description)}
+                          {t(`users.viewerApps.${feature.id}.description`, feature.description)}
                         </span>
                       </span>
                     </label>

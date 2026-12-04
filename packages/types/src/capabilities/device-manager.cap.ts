@@ -937,7 +937,7 @@ export const deviceManagerCapability = {
     getRoleDisplayDefaults: method(
       z.object({}),
       z.object({ defaults: z.record(z.string(), RoleDisplayDefaultSchema) }),
-      { role: 'viewer', kind: 'query' },
+      { role: 'baseline', kind: 'query' },
     ),
 
     /** Replace the per-role display defaults whole-record (full replace — the
@@ -1147,7 +1147,7 @@ export const deviceManagerCapability = {
     }),
 
     /** Every room record, sorted by `order` then name. A room with no device is listed. */
-    listRooms: method(z.void(), z.array(RoomSchema), { role: 'viewer' }),
+    listRooms: method(z.void(), z.array(RoomSchema), { role: 'baseline' }),
 
     /** ONE write to ONE record: rename, restyle, describe, move to a zone. A field
      *  left out is kept, `null` clears it. A rename onto the name another room
@@ -1239,7 +1239,7 @@ export const deviceManagerCapability = {
      *  casing: a case-only rename is a real edit here, and a map keyed on the
      *  displayed spelling would orphan its entry on exactly that edit. */
     listLocationIcons: method(z.void(), z.array(LocationIconAssignmentSchema), {
-      role: 'viewer',
+      role: 'baseline',
     }),
 
     /** Set (or clear) the icon of a location label. `icon: null` removes the
@@ -1302,7 +1302,7 @@ export const deviceManagerCapability = {
      *  location, never stored on the row. Grouping rooms must not rewrite the
      *  fleet. */
     listSiteZones: method(z.void(), z.array(SiteZoneSchema), {
-      role: 'viewer',
+      role: 'baseline',
     }),
 
     /** Create a zone, or set the icon of one that exists. `icon: null` clears
@@ -1401,7 +1401,7 @@ export const deviceManagerCapability = {
       }),
       z.array(DeviceInfoSchema),
       // Projected to the caller's devices (DEVICE_ENUMERATION_METHODS).
-      { role: 'viewer' },
+      { role: 'baseline' },
     ),
 
     /**
@@ -1413,7 +1413,7 @@ export const deviceManagerCapability = {
      * device-scoped token is refused rather than shown the whole fleet.
      */
     search: method(DeviceSearchInputSchema, DeviceSearchResultSchema, {
-      role: 'viewer',
+      role: 'baseline',
     }),
 
     /** Get a single device by numeric deviceId. */
@@ -1421,7 +1421,7 @@ export const deviceManagerCapability = {
 
     /** List children of a parent device (by parent numeric id). */
     getChildren: method(z.object({ parentDeviceId: z.number() }), z.array(DeviceInfoSchema), {
-      role: 'viewer',
+      role: 'baseline',
     }),
 
     /**
@@ -1481,7 +1481,7 @@ export const deviceManagerCapability = {
         mode: LinkedDevicesModeSchema,
         devices: z.array(LinkedDeviceSchema),
       }),
-      { role: 'viewer' },
+      { role: 'baseline' },
     ),
 
     /**
@@ -1503,7 +1503,7 @@ export const deviceManagerCapability = {
     getLinkedDevicesBatch: method(
       z.object({ deviceIds: z.array(z.number()) }),
       z.array(LinkedDevicesForDeviceSchema),
-      { role: 'viewer' },
+      { role: 'baseline' },
     ),
 
     // ── Runtime — live device operations ─────────────────────────────────────
@@ -1617,7 +1617,7 @@ export const deviceManagerCapability = {
      * addon id, so consumers can decide routing without re-running discovery.
      */
     getBindings: method(z.object({ deviceId: z.number() }), DeviceBindingsForDeviceSchema, {
-      role: 'viewer',
+      role: 'baseline',
     }),
 
     /**
@@ -1677,7 +1677,7 @@ export const deviceManagerCapability = {
     listDeviceIdsByCaps: method(
       z.object({ capNames: z.array(z.string().min(1)).min(1).max(16) }),
       z.array(z.number()),
-      { role: 'viewer' },
+      { role: 'baseline' },
     ),
 
     /**
@@ -1783,7 +1783,7 @@ export const deviceManagerCapability = {
     getDeviceLiveInfoAggregate: method(
       z.object({ deviceId: z.number() }),
       SettingsSchemaWithValuesSchema.nullable(),
-      { role: 'viewer' },
+      { role: 'baseline' },
     ),
     /**
      * Unified entry point — returns both settings + live in a single call
@@ -2233,7 +2233,7 @@ export const deviceManagerCapability = {
         caps: z.array(z.string()).readonly().optional(),
       }),
       z.record(z.string(), z.record(z.string(), z.unknown().nullable())),
-      { role: 'viewer' },
+      { role: 'baseline' },
     ),
   },
   vocabulary: {

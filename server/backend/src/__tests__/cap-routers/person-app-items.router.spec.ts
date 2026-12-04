@@ -1,13 +1,14 @@
 /**
- * A viewer's named features reach admin-TIER methods (D921), through the live
- * router: `protectedProcedure` checks the feature and the devices, and
- * `adminProcedure` lets the viewer pass only on a feature it holds.
+ * A person's `app:<addonId>` item reaches the admin-TIER methods labelled `app`
+ * for that addon (D1130), through the live router: `protectedProcedure` checks
+ * the item and the devices, and `adminProcedure` lets the person pass only on
+ * an app it holds.
  *
- * Matrix: feature on/off × device admitted/blocked × a method the feature
- * never unlocks (corpus export) × a legacy non-admin principal beside it,
- * which must still meet "Admin required".
+ * Matrix: app item on/off x device granted/not x a method the item never
+ * unlocks (corpus export) x a legacy non-admin principal beside it, which must
+ * still meet "Admin required".
  */
-import type { UserScope, ViewerTokenScope } from '@dominevo/types'
+import type { GrantItem, UserScope } from '@dominevo/types'
 import { buildRoleScopes } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import type { DeviceScopeLookup } from '@dominevo/server/system'
@@ -24,10 +25,10 @@ const lookup: DeviceScopeLookup = {
   getLocation: () => null,
 }
 
-function viewerCtx(over: Partial<ViewerTokenScope> = {}): TrpcContext {
-  const scopes: readonly UserScope[] = [
-    { type: 'viewer', allow: '*', block: [], features: [], ...over },
-  ]
+const ANALYTICS: GrantItem = { kind: 'app', addonId: 'pipeline-analytics' }
+
+function viewerCtx(items: readonly GrantItem[] = [{ kind: 'all-devices' }]): TrpcContext {
+  const scopes: readonly UserScope[] = [{ type: 'grants', items: [...items] }]
   return { ...makeCtx('user', { scopes: [...scopes] }), deviceScopeLookup: lookup }
 }
 
@@ -49,45 +50,35 @@ const analytics = buildMountedCapRouterForTest('pipeline-analytics', () => provi
 
 const ASSIGN = { faceId: 'f1', identityId: 'i1' }
 
-describe('viewer features through the admin tier', () => {
-  it('face-assignment: refused without the feature, reached with it', async () => {
+describe('app items through the admin tier', () => {
+  const ALL: GrantItem = { kind: 'all-devices' }
+
+  it('face methods: refused without the app item, reached with it', async () => {
     const without = await invokeProcedure(faces, 'assignFace', viewerCtx(), ASSIGN)
     expect(without.ok).toBe(false)
     if (!without.ok) {
       expect(without.code).toBe('FORBIDDEN')
-      expect(without.message).toContain("'face-assignment' feature")
+      expect(without.message).toContain("'pipeline-analytics' app")
     }
-    const granted = viewerCtx({ features: ['face-assignment'] })
-    expect(await invokeProcedure(faces, 'assignFace', granted, ASSIGN)).toEqual({
-      ok: true,
-      value: undefined,
-    })
+    expect(await invokeProcedure(faces, 'assignFace', viewerCtx([ALL, ANALYTICS]), ASSIGN)).toEqual(
+      {
+        ok: true,
+        value: undefined,
+      },
+    )
   })
 
-  it("a feature never reaches another feature's methods", async () => {
-    const r = await invokeProcedure(
-      plates,
-      'deletePlate',
-      viewerCtx({ features: ['face-assignment'] }),
-      { plateId: 'p1' },
-    )
-    expect(r.ok).toBe(false)
+  it("another addon's app item never reaches these methods", async () => {
+    const other = viewerCtx([ALL, { kind: 'app', addonId: 'media-library' }])
+    expect((await invokeProcedure(plates, 'deletePlate', other, { plateId: 'p1' })).ok).toBe(false)
     expect(
-      (
-        await invokeProcedure(
-          plates,
-          'deletePlate',
-          viewerCtx({ features: ['plate-assignment'] }),
-          {
-            plateId: 'p1',
-          },
-        )
-      ).ok,
+      (await invokeProcedure(plates, 'deletePlate', viewerCtx([ALL, ANALYTICS]), { plateId: 'p1' }))
+        .ok,
     ).toBe(true)
   })
 
-  it('scenes: the feature is still limited to the viewer devices', async () => {
-    const ctx = viewerCtx({ features: ['scenes'], block: [CAMERA] })
+  it('scenes: the app item is still limited to the granted devices', async () => {
+    const ctx = viewerCtx([{ kind: 'device', deviceId: OTHER_CAMERA }, ANALYTICS])
     expect(
       (await invokeProcedure(scenes, 'recheckNow', ctx, { deviceId: OTHER_CAMERA, monitorId: 'm' }))
         .ok,
@@ -101,7 +92,7 @@ describe('viewer features through the admin tier', () => {
   })
 
   it('retrain: staging is reached, the corpus export stays admin', async () => {
-    const ctx = viewerCtx({ features: ['retrain'] })
+    const ctx = viewerCtx([ALL, ANALYTICS])
     const staged = await invokeProcedure(analytics, 'deselectRetrainFrame', ctx, {
       deviceId: OTHER_CAMERA,
       frameId: 'x',

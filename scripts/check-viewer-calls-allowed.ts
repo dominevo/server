@@ -1,11 +1,10 @@
 #!/usr/bin/env tsx
 /**
- * The viewer app can do what a VIEWER may do (D921).
+ * The viewer app can do what a PERSON may do (D1130).
  *
  * Every cap call the viewer app (`viewer/src`) makes from a section a viewer
- * sees must be reachable by a viewer: labelled `viewer` (or `public`) in
- * `METHOD_ACCESS_MAP`, or `feature:<id>` when the call sits in that feature's
- * section. A call from an admin-only section is not checked.
+ * sees must be reachable by a viewer: labelled `device`, `baseline` (or `public`)
+ * in `METHOD_ACCESS_MAP`, or `app` of the addon whose section the call sits in. A call from an admin-only section is not checked.
  *
  * Which files belong to which section is {@link SECTION_RULES}, first match
  * wins; a file no rule names is BASELINE. When the viewer grows a manifest of
@@ -23,11 +22,7 @@
  */
 import * as fs from 'node:fs'
 import * as path from 'node:path'
-import {
-  featureOfRole,
-  METHOD_ACCESS_MAP,
-  type ViewerFeatureId,
-} from '../packages/types/src/index.js'
+import { METHOD_ACCESS_MAP } from '../packages/types/src/index.js'
 
 const ROOT = path.join(import.meta.dirname, '..')
 const VIEWER_ROOT = process.env['DOMINEVO_VIEWER_DIR'] || path.join(ROOT, 'viewer')
@@ -38,8 +33,8 @@ type Section =
   | { readonly kind: 'baseline' }
   | { readonly kind: 'admin' }
   | {
-      readonly kind: 'feature'
-      readonly feature: ViewerFeatureId
+      readonly kind: 'app'
+      readonly addonId: string
     }
 
 interface SectionRule {
@@ -48,28 +43,28 @@ interface SectionRule {
   readonly why: string
 }
 
-const feature = (f: ViewerFeatureId): Section => ({ kind: 'feature', feature: f })
+const app = (addonId: string): Section => ({ kind: 'app', addonId })
 
 /** File → section. Paths are relative to `viewer/src`. */
 export const SECTION_RULES: readonly SectionRule[] = [
   {
     match: /^(screens\/faces\/|components\/faces\/|data\/use-face-|data\/use-identity-audit\.ts$)/,
-    section: feature('face-assignment'),
+    section: app('pipeline-analytics'),
     why: 'Library → Review and the face card of an event',
   },
   {
     match: /^(screens\/plates\/|data\/use-plate-review\.ts$)/,
-    section: feature('plate-assignment'),
+    section: app('pipeline-analytics'),
     why: 'Library → Plates and the plate card of an event',
   },
   {
     match: /^(screens\/retrain\/|data\/use-retrain)/,
-    section: feature('retrain'),
+    section: app('pipeline-analytics'),
     why: 'Library → Retrain',
   },
   {
     match: /^(screens\/scenes\/|data\/scenes-library\.ts$)/,
-    section: feature('scenes'),
+    section: app('pipeline-analytics'),
     why: 'Library → Scenes',
   },
   {
@@ -103,13 +98,16 @@ export const ADMIN_CALLS_IN_BASELINE_FILES: Readonly<Record<string, string>> = {
  * viewer must apply; until the viewer gates on the feature (today it gates on
  * `useIsAdmin()`), a viewer without it never reaches the button.
  */
-export const FEATURE_CALLS_IN_BASELINE_FILES: Readonly<Record<string, ViewerFeatureId>> = {
+export const FEATURE_CALLS_IN_BASELINE_FILES: Readonly<Record<string, string>> = {
   'faceGallery.listRecentFaces@components/camera/theater/detail/use-face-info.ts':
-    'face-assignment',
-  'faceGallery.assignFace@components/camera/theater/detail/use-face-info.ts': 'face-assignment',
-  'faceGallery.unassignFace@components/camera/theater/detail/use-face-info.ts': 'face-assignment',
-  'faceGallery.unassignFaces@components/camera/theater/detail/use-face-info.ts': 'face-assignment',
-  'faceGallery.createIdentity@components/camera/theater/detail/use-face-info.ts': 'face-assignment',
+    'pipeline-analytics',
+  'faceGallery.assignFace@components/camera/theater/detail/use-face-info.ts': 'pipeline-analytics',
+  'faceGallery.unassignFace@components/camera/theater/detail/use-face-info.ts':
+    'pipeline-analytics',
+  'faceGallery.unassignFaces@components/camera/theater/detail/use-face-info.ts':
+    'pipeline-analytics',
+  'faceGallery.createIdentity@components/camera/theater/detail/use-face-info.ts':
+    'pipeline-analytics',
 }
 
 function sectionOf(rel: string): Section {
@@ -170,14 +168,15 @@ export function refusedCalls(calls: readonly ViewerCall[]): Refusal[] {
     const key = `${call.path}@${call.file}`
     if (key in ADMIN_CALLS_IN_BASELINE_FILES) continue
     const role = METHOD_ACCESS_MAP[call.path]?.role ?? 'admin'
-    if (role === 'viewer' || role === 'public') continue
+    if (role === 'device' || role === 'baseline' || role === 'public') continue
+    const appId = METHOD_ACCESS_MAP[call.path]?.appAddonId ?? null
     const gated = FEATURE_CALLS_IN_BASELINE_FILES[key]
-    if (gated !== undefined && featureOfRole(role) === gated) continue
-    if (section.kind === 'feature' && featureOfRole(role) === section.feature) continue
+    if (gated !== undefined && appId === gated) continue
+    if (section.kind === 'app' && appId === section.addonId) continue
     out.push({
       call,
       role,
-      section: section.kind === 'feature' ? `feature:${section.feature}` : 'baseline',
+      section: section.kind === 'app' ? `app:${section.addonId}` : 'baseline',
     })
   }
   return out
@@ -202,7 +201,7 @@ function main(): void {
       console.error(`  • ${r.call.path} (${r.role}) from ${r.call.file} [${r.section}]`)
     }
     console.error(
-      "\n  Label the method `role: 'viewer'` (or its feature) in its *.cap.ts and run codegen,\n  or add the file to SECTION_RULES if the section is feature- or admin-gated.",
+      "\n  Label the method `role: 'device'` / `'baseline'` (or `{ app }`) in its *.cap.ts and run codegen,\n  or add the file to SECTION_RULES if the section is feature- or admin-gated.",
     )
     process.exit(1)
   }

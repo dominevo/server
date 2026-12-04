@@ -217,7 +217,7 @@ const MediaFileLiteSchema = z.object({
 export const faceGalleryCapability = {
   name: 'face-gallery',
   // Every method not labelled otherwise is the 'face-assignment' feature (D921).
-  role: { feature: 'face-assignment' },
+  role: { app: 'pipeline-analytics' },
   scope: 'system',
   mode: 'singleton',
   methods: {
@@ -249,7 +249,7 @@ export const faceGalleryCapability = {
         })
         .optional(),
       z.array(IdentitySchema).readonly(),
-      { role: 'viewer' },
+      { role: 'baseline' },
     ),
     /** Create a named face identity. */
     createIdentity: method(z.object({ name: z.string().min(1) }), IdentitySchema, {
@@ -384,7 +384,7 @@ export const faceGalleryCapability = {
     getFaceByTrack: method(
       z.object({ deviceId: z.number().int(), trackId: z.string() }),
       FaceInfoSchema.nullable(),
-      { role: 'viewer' },
+      { role: 'baseline' },
     ),
     /** The media files (crops, frames) stored for one face. */
     getFaceMedia: method(z.object({ faceId: z.string() }), z.array(MediaFileLiteSchema).readonly()),
