@@ -3,14 +3,14 @@
  * The progress writer stamps the caller's clock on BOTH mutations, and the media data plane hands the
  * kit's failure report through so a failed elected origin falls back to the hub.
  */
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { createElement, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, renderHook, waitFor } from '@testing-library/react'
 import { stampedWrite } from '../media-progress.js'
 import { buildMediaUrls } from '../media-urls.js'
+import { MediaPlayerScreen } from '../MediaPlayerScreen.js'
+import { mountScreen } from './mount.js'
 import { MEDIA_KEY, useMediaProgressWriter, useMediaUrls } from '../use-media.js'
 import { fakeHost, resetFakeHost } from './host-stubs/fake-host.js'
 
@@ -82,10 +82,34 @@ describe('media origin failure', () => {
     expect(reportFailure).toHaveBeenCalledTimes(1)
   })
 
-  it('a playback error in the player reports the failed origin', () => {
-    const player = readFileSync(join(__dirname, '..', 'MediaPlayerScreen.tsx'), 'utf8')
-    expect(player).toMatch(
-      /onError=\{[\s\S]*urls\.reportOriginFailure\(\)[\s\S]*setPlayUrl\(null\)/,
+  it('a playback error in the mounted player reports the origin, and Retry plays from the fallback', async () => {
+    const hub = 'https://hub.example'
+    const reportFailure = vi.fn(() => {
+      fakeHost.mediaOrigin = { origin: hub, ready: true, reportFailure }
+    })
+    const view = mountScreen(
+      createElement(MediaPlayerScreen, { itemId: 'm1' }),
+      {
+        'mediaLibrary.getItem': {
+          id: 'm1',
+          kind: 'movie',
+          title: 'Heat',
+          addedAt: 1,
+          playable: true,
+          playPath: '/m/1.mp4',
+          progress: null,
+        },
+        'mediaLibrary.getProgress': null,
+      },
+      (host) => {
+        host.mediaOrigin = { origin: 'https://media.example', ready: true, reportFailure }
+      },
     )
+    await waitFor(() => expect(fakeHost.videoSources).toEqual(['https://media.example/m/1.mp4']))
+    act(() => fakeHost.video?.onError?.(new Error('network')))
+    expect(reportFailure).toHaveBeenCalledTimes(1)
+    view.again()
+    fireEvent.click(await view.findByText('Retry'))
+    await waitFor(() => expect(fakeHost.videoSources.at(-1)).toBe(`${hub}/m/1.mp4`))
   })
 })

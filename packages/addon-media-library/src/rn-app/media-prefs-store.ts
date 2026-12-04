@@ -8,8 +8,26 @@
  * is "the default", never a throw.
  */
 import { create } from 'zustand'
-import AsyncStorage from '@react-native-async-storage/async-storage'
 import { DEFAULT_STILL_WATCHING_AFTER, STILL_WATCHING_OPTIONS } from './media-next-episode.js'
+
+interface PrefsStorage {
+  readonly getItem: (key: string) => Promise<string | null>
+  readonly setItem: (key: string, value: string) => Promise<void>
+}
+
+let storageLoad: Promise<PrefsStorage | null> | null = null
+
+/**
+ * The host's async-storage, loaded on first use. A host without the native module degrades to the
+ * in-memory defaults instead of refusing the whole plugin at import time.
+ */
+function loadStorage(): Promise<PrefsStorage | null> {
+  storageLoad ??= import('@react-native-async-storage/async-storage').then(
+    (m): PrefsStorage | null => m.default,
+    (): null => null,
+  )
+  return storageLoad
+}
 
 export const MEDIA_PREFS_STORAGE_KEY = 'viewer-media-prefs-v1'
 
@@ -91,17 +109,17 @@ function persist(prefs: MediaPrefs): void {
     stillWatchingAfter,
     subtitleSize,
   } = prefs
-  void AsyncStorage.setItem(
-    MEDIA_PREFS_STORAGE_KEY,
-    JSON.stringify({
-      autoplayNext,
-      audioLanguage,
-      subtitleLanguage,
-      stillWatching,
-      stillWatchingAfter,
-      subtitleSize,
-    }),
-  ).catch(() => undefined)
+  const value = JSON.stringify({
+    autoplayNext,
+    audioLanguage,
+    subtitleLanguage,
+    stillWatching,
+    stillWatchingAfter,
+    subtitleSize,
+  })
+  void loadStorage()
+    .then((storage) => storage?.setItem(MEDIA_PREFS_STORAGE_KEY, value))
+    .catch(() => undefined)
 }
 
 export const useMediaPrefsStore = create<MediaPrefsState>((set, get) => ({
@@ -109,7 +127,9 @@ export const useMediaPrefsStore = create<MediaPrefsState>((set, get) => ({
   hydrated: false,
   hydrate: async () => {
     if (get().hydrated) return
-    const raw = await AsyncStorage.getItem(MEDIA_PREFS_STORAGE_KEY).catch(() => null)
+    const storage = await loadStorage()
+    const raw =
+      storage === null ? null : await storage.getItem(MEDIA_PREFS_STORAGE_KEY).catch(() => null)
     set({ ...parseMediaPrefs(raw), hydrated: true })
   },
   setAutoplayNext: (value) => {

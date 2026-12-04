@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { AppEntrySchema } from '@dominevo/types'
 import { afterEach, describe, expect, it } from 'vitest'
-import { buildApp, buildPluginApp } from '../app-source.js'
+import { buildApp } from '../app-source.js'
 import {
   PLUGIN_NATIVE_ASSET,
   PLUGIN_WEB_ASSET,
@@ -28,15 +28,26 @@ afterEach(() => {
 })
 
 describe('media plugin app', () => {
-  it('is an rn-plugin app offered to viewers, next to the unchanged native Media app', () => {
-    const app = buildPluginApp('1.2.3+abc')
+  it('the Media app is the rn-plugin entry (hostApi 2), offered to viewers, and no second media entry exists', () => {
+    const app = buildApp('1.2.3+abc')
     expect(AppEntrySchema.safeParse(app.entry).success).toBe(true)
-    expect(app.id).toBe('media-plugin')
+    expect(app.id).toBe('media')
     expect(app.adminOnly).toBe(false)
-    expect(app.entry).toMatchObject({ kind: 'rn-plugin', hostApi: 1, version: '1.2.3+abc' })
-    expect(buildApp()).toMatchObject({
+    expect(app.entry).toMatchObject({
+      kind: 'rn-plugin',
+      native: PLUGIN_NATIVE_ASSET,
+      web: PLUGIN_WEB_ASSET,
+      hostApi: 2,
+      version: '1.2.3+abc',
+    })
+    expect(
+      readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'app-source.ts'), 'utf8'),
+    ).not.toMatch(/media-plugin|buildPluginApp/)
+  })
+
+  it('an unbuilt checkout keeps the Media app on the native route', () => {
+    expect(buildApp(null)).toMatchObject({
       id: 'media',
-      adminOnly: false,
       entry: { kind: 'native', route: '/media' },
     })
   })

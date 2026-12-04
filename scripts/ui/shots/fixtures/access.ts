@@ -377,14 +377,8 @@ const PERMISSION_CATALOG = [
     'Correct detections and queue them for retraining.',
     ['admin'],
   ),
-  permission('app-root', 'app:media-plugin', 'media-plugin', 'Media library', null, [
-    'admin',
-    'viewer',
-  ]),
-  permission('feature', 'media.library', 'media-plugin', 'Browse the library', null, [
-    'admin',
-    'viewer',
-  ]),
+  permission('app-root', 'app:media', 'media', 'Media library', null, ['admin', 'viewer']),
+  permission('feature', 'media.library', 'media', 'Browse the library', null, ['admin', 'viewer']),
   permission(
     'app-root',
     'app:scraper',

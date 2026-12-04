@@ -16,7 +16,7 @@ import {
   type AddonInitResult,
 } from '@dominevo/types'
 import { buildAddressRoles } from './address-roles.js'
-import { buildApp, buildPluginApp } from './app-source.js'
+import { buildApp } from './app-source.js'
 import { readPluginVersion } from './rn-app/plugin-version.js'
 import { httpArrFetch } from './arr-client.js'
 import { settingsStoreDb } from './db-adapter.js'
@@ -258,8 +258,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     const apps: IAppSourceProvider = {
       listApps: async () => {
         // dist/media-library.addon.js → the package root is one level up.
-        const pluginVersion = readPluginVersion(join(__dirname, '..'))
-        return pluginVersion === null ? [buildApp()] : [buildApp(), buildPluginApp(pluginVersion)]
+        return [buildApp(readPluginVersion(join(__dirname, '..')))]
       },
     }
     const addressRoles: IAddressRoleSourceProvider = {
