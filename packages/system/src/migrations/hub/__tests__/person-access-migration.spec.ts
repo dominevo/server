@@ -40,6 +40,8 @@ const USERS: readonly Seeded[] = [
   },
   { id: 'C', isAdmin: false, scopes: [viewer([1, 7], [1], [])] },
   { id: 'ADMIN', isAdmin: true, scopes: [viewer('*', [], [])] },
+  { id: 'D', isAdmin: false, scopes: [viewer('*', [9], [])] },
+  { id: 'E', isAdmin: false, scopes: [viewer([7], [9], [])] },
   {
     id: 'NONE',
     isAdmin: false,
@@ -47,15 +49,44 @@ const USERS: readonly Seeded[] = [
   },
 ]
 
-function seed(db: Database.Database): void {
+const TOKEN_KIND = `INSERT INTO _record_kinds(kind_id, owner, kind, database, manifest_hash, declaration, state)
+     VALUES (2, 'local-auth', 'oauth-sessions', 'settings', 'h', '{"class":"ledger","writeTrigger":"spec","retention":{"none":"spec"}}', 'declared')`
+
+function seedWith(mirror: boolean): (db: Database.Database) => void {
+  return (db) => seed(db, mirror)
+}
+
+function seed(db: Database.Database, mirror = true): void {
   db.exec(RECORDS_SCHEMA_SQL)
   db.exec(
     `CREATE TABLE "device-manager:devices" (id TEXT PRIMARY KEY NOT NULL, deviceId INTEGER NOT NULL, parentDeviceId INTEGER)`,
   )
   const dev = db.prepare('INSERT INTO "device-manager:devices" VALUES (?, ?, ?)')
-  dev.run('d1', 1, null)
-  dev.run('d7', 7, null)
-  dev.run('d9', 9, 7)
+  if (mirror) {
+    dev.run('d1', 1, null)
+    dev.run('d7', 7, null)
+    dev.run('d9', 9, 7)
+    dev.run('d10', 10, 7)
+  }
+  db.exec(TOKEN_KIND)
+  const token = db.prepare(
+    `INSERT INTO records(kind_id, id, updated_at, data) VALUES (2, ?, 1, jsonb(?))`,
+  )
+  token.run('T1', JSON.stringify({ userId: 'D', scopes: [viewer('*', [9], ['media'])], tag: 't1' }))
+  db.prepare(
+    `INSERT INTO _record_kinds(kind_id, owner, kind, database, manifest_hash, declaration, state)
+     VALUES (3, 'core-auth', 'credential-tokens', 'settings', 'h', '{"class":"config","writeTrigger":"spec","retention":{"none":"spec"}}', 'declared')`,
+  ).run()
+  db.prepare(
+    `INSERT INTO records(kind_id, id, updated_at, data) VALUES (3, 'M1', 1, jsonb(?))`,
+  ).run(JSON.stringify({ subjectId: 'A', scopes: [viewer([7], [9], [])] }))
+  token.run(
+    'T2',
+    JSON.stringify({
+      userId: 'A',
+      scopes: [{ type: 'category', target: 'device', access: ['view'] }],
+    }),
+  )
   db.prepare(
     `INSERT INTO _record_kinds(kind_id, owner, kind, database, manifest_hash, declaration, state)
      VALUES (1, 'local-auth', 'users', 'settings', 'h', '{"class":"config","writeTrigger":"spec","retention":{"none":"spec"}}', 'declared')`,
@@ -86,10 +117,10 @@ const ALL = { kind: 'all-devices' }
 const dev = (deviceId: number) => ({ kind: 'device', deviceId })
 const app = (addonId: string) => ({ kind: 'app', addonId })
 
-async function migrated(): Promise<MigrationWorld> {
+async function migrated(mirror = true): Promise<MigrationWorld> {
   const world = await makeMigrationWorld({
     hubCatalogue: [PERSON_ACCESS_GRANTS_MIGRATION],
-    seedBefore: seed,
+    seedBefore: seedWith(mirror),
   })
   worlds.push(world)
   return world
@@ -116,6 +147,53 @@ describe('person access migration', () => {
     expect(userOf(w, 'ADMIN')['scopes']).toEqual([])
     expect(userOf(w, 'ADMIN')['isAdmin']).toBe(true)
     expect(userOf(w, 'NONE')['scopes']).toEqual(grants())
+  })
+
+  it('a blocked CHILD is never covered: its parent is not granted, its siblings are', async () => {
+    const w = await migrated()
+    // 9 is a child of root 7: 7 would cover 9, so 7 is replaced by its clean child 10.
+    expect(userOf(w, 'D')['scopes']).toEqual(grants(dev(1), dev(10)))
+  })
+
+  it('the same through an allow list: the allowed parent of a blocked child is itemised', async () => {
+    const w = await migrated()
+    expect(userOf(w, 'E')['scopes']).toEqual(grants(dev(10)))
+  })
+
+  it('the note names the device that lost direct coverage and says the block became a snapshot', async () => {
+    const w = await migrated()
+    const entry = (await w.engine.listLedger()).find(
+      (e) => e.id === PERSON_ACCESS_GRANTS_MIGRATION.meta.id,
+    )
+    const report = JSON.stringify(entry?.planSummary)
+    expect(report).toContain('no longer directly covered (ancestor of a blocked device): 7')
+    expect(report).toContain('block list is now a fixed snapshot')
+  })
+
+  it('fails loudly, and changes nothing, when a block or allow list needs a device mirror that is empty', async () => {
+    const w = await migrated(false)
+    const entry = (await w.engine.listLedger()).find(
+      (e) => e.id === PERSON_ACCESS_GRANTS_MIGRATION.meta.id,
+    )
+    expect(entry?.status).toBe('failed')
+    expect(JSON.stringify(userOf(w, 'B')['scopes'])).toContain('viewer')
+  })
+
+  it('a minted-token row holding a viewer row is converted with the same mapping', async () => {
+    const w = await migrated()
+    const read = (id: string): Record<string, unknown> => {
+      const row = w.db
+        .prepare(`SELECT json(data) AS data FROM records WHERE kind_id = 2 AND id = ?`)
+        .get(id)
+      return JSON.parse(String(Reflect.get(row ?? {}, 'data')))
+    }
+    expect(read('T1')['scopes']).toEqual(grants(dev(1), dev(10), app('media-library')))
+    expect(read('T1')['tag']).toBe('t1')
+    const minted = w.db
+      .prepare(`SELECT json(data) AS data FROM records WHERE kind_id = 3 AND id = 'M1'`)
+      .get()
+    expect(JSON.parse(String(Reflect.get(minted ?? {}, 'data')))['scopes']).toEqual(grants(dev(10)))
+    expect(read('T2')['scopes']).toEqual([{ type: 'category', target: 'device', access: ['view'] }])
   })
 
   it('a field the migration does not know about survives on every user', async () => {

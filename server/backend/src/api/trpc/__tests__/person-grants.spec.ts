@@ -13,6 +13,7 @@ import { checkScopeAccess, type DeviceScopeLookup } from '@dominevo/server/syste
 import {
   isBroadEventViewer,
   projectAddonPagesForPrincipal,
+  projectAddonPagesResponse,
   projectListAllForPrincipal,
 } from '../principal-visibility.js'
 import { intersectScopes, scopesWithin } from '../../../auth/scope-escalation.js'
@@ -193,6 +194,12 @@ describe('person: an addon page follows the app item', () => {
       'media-library',
     ])
     expect(ids(projectAddonPagesForPrincipal(pages, grants(ALL)))).toEqual([])
+  })
+
+  it('a response that does not parse as pages is an EMPTY list for a person (fail closed), never the raw answer', () => {
+    const malformed: unknown = [{ addonId: 'media-library' }, 'junk']
+    expect(projectAddonPagesResponse(malformed, grants(ALL, app('media-library')))).toEqual([])
+    expect(projectAddonPagesResponse({ not: 'a list' }, grants(ALL))).toEqual([])
   })
 
   it('a principal with no grants row (a token) is not cut here', () => {

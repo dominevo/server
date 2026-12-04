@@ -1,6 +1,5 @@
 import { getCatalogRegistry } from '@dominevo/server/system'
 import {
-  AddonPageInfoSchema,
   capabilityScopesOf,
   DEFAULT_CATALOG_LANG,
   localizeConfigTree,
@@ -10,16 +9,12 @@ import { authPrincipalOf } from './device-access.js'
 import { logPersonWithoutViewer } from './person-without-viewer.js'
 import { initTRPC, TRPCError } from '@trpc/server'
 import superjson from 'superjson'
-import { z } from 'zod'
 import { formatTrpcError } from './cap-route-error-formatter.js'
 import {
   ALL_PRINCIPALS_REDACTED_METHODS,
   NON_ADMIN_CONFIG_REDACTED_METHODS,
 } from './device-config-secret-redaction.js'
-import {
-  projectAddonPagesForPrincipal,
-  projectListAllForPrincipal,
-} from './principal-visibility.js'
+import { projectAddonPagesResponse, projectListAllForPrincipal } from './principal-visibility.js'
 import { LOCALIZED_SCHEMA_PATHS } from './localized-schema-paths.js'
 import {
   authorize,
@@ -227,10 +222,7 @@ export const protectedProcedure = localized.use(async ({ ctx, next, path, getRaw
   }
   // A person lists the pages of the addons whose app item it holds (D1130).
   if (path === ADDON_PAGES_LIST_PATH && verdict.projection === 'grants') {
-    const parsed = z.array(AddonPageInfoSchema).safeParse(out.data)
-    if (parsed.success) {
-      return { ...out, data: projectAddonPagesForPrincipal(parsed.data, verdict.scopes) }
-    }
+    return { ...out, data: projectAddonPagesResponse(out.data, verdict.scopes) }
   }
   // Batch device methods need no response projection: the matcher already
   // required EVERY device the request names to be covered.

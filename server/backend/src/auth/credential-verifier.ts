@@ -291,6 +291,23 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
 
   const usage = deps.usage ?? getCredentialUsageRecorder()
 
+  const warnedDroppedScopes = new Set<string>()
+  /** An account link's claim rows, cut to the rows this build knows; a dropped row (the retired viewer row) is said once per subject, never silently. */
+  const integrationScopes = (raw: unknown, userId: string): UserScope[] => {
+    const scopes = normalizeTokenScopes(raw)
+    const claimed = Array.isArray(raw) ? raw.length : 0
+    if (claimed > scopes.length && !warnedDroppedScopes.has(userId)) {
+      warnedDroppedScopes.add(userId)
+      deps.logger?.warn(
+        'auth: an account link carries a scope row this build dropped (a legacy viewer row)',
+        {
+          meta: { subjectId: userId, dropped: claimed - scopes.length },
+        },
+      )
+    }
+    return scopes
+  }
+
   /** One warn per distinct token saying why it authenticates nobody; the token itself is never logged. */
   const reportRefusal = (token: string, reason: BearerRefusalReason, facts: RequestFacts): void => {
     if (deps.logger === null || deps.logger === undefined) return
@@ -433,7 +450,7 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
       return {
         subjectId: userId,
         username,
-        scopes: normalizeTokenScopes(payload.scopes ?? []),
+        scopes: integrationScopes(payload.scopes ?? [], userId),
         isAdmin: false,
         credentialId: identity.sessionId ?? `oauth:${userId}`,
         auditTag: 'integration',

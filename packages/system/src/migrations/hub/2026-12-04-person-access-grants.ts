@@ -2,18 +2,27 @@
  * The D921 viewer row becomes grant items (planning#857 P2a, D1130), once, for every stored user.
  *
  *   - `{ allow: '*', block: [] }`  -> `all-devices`;
- *   - `{ allow: '*', block: B }`   -> a `device` item for every ROOT device that is not in B and
- *     not under a device in B (a child follows its parent);
- *   - `{ allow: L, block: B }`     -> a `device` item for every id of L that is not in B;
+ *   - `{ allow: '*', block: B }`   -> the grant model has NO deny and a `device` item covers its
+ *     children, so the block is itemised: every root, then (when a subtree holds a blocked
+ *     device) its clean child subtrees, never a node that covers a blocked descendant;
+ *   - `{ allow: L, block: B }`     -> the same itemisation for every id of L (a blocked id and
+ *     anything under one is dropped);
  *   - each feature                 -> the `app` item of the addon that owns it;
  *   - an admin                     -> no scope row (`isAdmin` stays);
  *   - a non-admin without a viewer row -> an empty grant list.
+ *
+ * A block list therefore becomes a FIXED snapshot: a device added later is not covered, and the
+ * note says so per user, with every device that lost direct coverage (an ancestor of a blocked
+ * device). A user that needs the device mirror (a block or an allow list) while it is unreadable
+ * or empty FAILS the migration: it throws, the engine records it failed, nothing is written and
+ * the next boot retries. The same mapping converts a minted token row (`credential-tokens`, an
+ * account link's `oauth-sessions`) that stores a viewer row.
  *
  * A user that already holds a grants row is left alone, so a second boot rewrites nothing. Every
  * other field of the user body survives (the body is read whole and written whole). The note names
  * each user before and after: the operator reads exactly what changed in the ledger and the log.
  */
-import type { MigrationMeta } from '@dominevo/types'
+import type { GrantItem, MigrationMeta } from '@dominevo/types'
 import type {
   HubSqlMigration,
   MigrationDatabase,
@@ -47,15 +56,32 @@ const FEATURE_ADDON: Readonly<Record<string, string>> = {
   media: 'media-library',
 }
 
-type Item =
-  | { readonly kind: 'all-devices' }
-  | { readonly kind: 'device'; readonly deviceId: number }
-  | { readonly kind: 'app'; readonly addonId: string }
+/** Where a minted token or an account link keeps scopes: the same viewer row is converted. */
+const TOKEN_KINDS: readonly { readonly owner: string; readonly kind: string }[] = [
+  { owner: 'core-auth', kind: 'credential-tokens' },
+  { owner: 'local-auth', kind: 'oauth-sessions' },
+]
 
+/** The retired D921 row, read only to be migrated; the live model is `GrantItem`. */
 interface ViewerRow {
   readonly allow: '*' | readonly number[]
   readonly block: readonly number[]
   readonly features: readonly string[]
+}
+
+interface Itemised {
+  readonly items: readonly GrantItem[]
+  /** Devices not granted directly because a blocked device lives under them. */
+  readonly lost: readonly number[]
+}
+
+interface Planned {
+  readonly rid: number
+  readonly label: string
+  readonly body: Record<string, unknown>
+  readonly scopes: readonly unknown[]
+  readonly viewerRow: ViewerRow | null
+  readonly admin: boolean
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -100,6 +126,18 @@ function parentsOf(db: MigrationDatabase): ReadonlyMap<number, number | null> {
   return out
 }
 
+function childrenOf(
+  parents: ReadonlyMap<number, number | null>,
+): ReadonlyMap<number, readonly number[]> {
+  const out = new Map<number, number[]>()
+  for (const [id, parent] of parents) {
+    if (parent === null) continue
+    out.set(parent, [...(out.get(parent) ?? []), id])
+  }
+  for (const list of out.values()) list.sort((a, b) => a - b)
+  return out
+}
+
 function underAny(
   id: number,
   blocked: ReadonlySet<number>,
@@ -113,34 +151,65 @@ function underAny(
   return false
 }
 
-function itemsOf(row: ViewerRow, parents: ReadonlyMap<number, number | null>): readonly Item[] {
-  const items: Item[] = []
-  const blocked = new Set(row.block)
-  if (row.allow === '*') {
-    if (row.block.length === 0) items.push({ kind: 'all-devices' })
-    else {
-      const roots = [...parents].filter(([, parent]) => parent === null).map(([id]) => id)
-      for (const id of roots.sort((a, b) => a - b)) {
-        if (!underAny(id, blocked, parents)) items.push({ kind: 'device', deviceId: id })
-      }
-    }
-  } else {
-    for (const id of [...new Set(row.allow)]) {
-      if (!blocked.has(id)) items.push({ kind: 'device', deviceId: id })
-    }
-  }
-  const apps = new Set<string>()
-  for (const feature of row.features) {
-    const addonId = FEATURE_ADDON[feature]
-    if (addonId !== undefined && !apps.has(addonId)) {
-      apps.add(addonId)
-      items.push({ kind: 'app', addonId })
-    }
-  }
-  return items
+/** Whether the row can only be itemised with the device mirror in hand. */
+function needsMirror(row: ViewerRow): boolean {
+  return row.block.length > 0 || (row.allow !== '*' && row.allow.length > 0)
 }
 
-function describeItems(items: readonly Item[]): string {
+/** Itemises the devices of `row` with no deny: a granted node never covers a blocked descendant. */
+function devicesOf(row: ViewerRow, parents: ReadonlyMap<number, number | null>): Itemised {
+  if (row.allow === '*' && row.block.length === 0) {
+    return { items: [{ kind: 'all-devices' }], lost: [] }
+  }
+  const blocked = new Set(row.block)
+  const children = childrenOf(parents)
+  const emitted = new Set<number>()
+  const lost = new Set<number>()
+  const holdsBlocked = (id: number, seen: Set<number>): boolean => {
+    if (blocked.has(id)) return true
+    if (seen.has(id)) return false
+    seen.add(id)
+    return (children.get(id) ?? []).some((c) => holdsBlocked(c, seen))
+  }
+  const cover = (id: number, seen: Set<number>): void => {
+    if (blocked.has(id) || seen.has(id)) return
+    seen.add(id)
+    if (!holdsBlocked(id, new Set())) {
+      emitted.add(id)
+      return
+    }
+    lost.add(id)
+    for (const child of children.get(id) ?? []) cover(child, seen)
+  }
+  const starts =
+    row.allow === '*'
+      ? [...parents].filter(([, parent]) => parent === null).map(([id]) => id)
+      : [...new Set(row.allow)].filter((id) => !underAny(id, blocked, parents))
+  const seen = new Set<number>()
+  for (const id of starts.sort((a, b) => a - b)) cover(id, seen)
+  return {
+    items: [...emitted]
+      .sort((a, b) => a - b)
+      .map((deviceId): GrantItem => ({ kind: 'device', deviceId })),
+    lost: [...lost].sort((a, b) => a - b),
+  }
+}
+
+function itemsOf(row: ViewerRow, parents: ReadonlyMap<number, number | null>): Itemised {
+  const devices = devicesOf(row, parents)
+  const apps: GrantItem[] = []
+  const seen = new Set<string>()
+  for (const feature of row.features) {
+    const addonId = FEATURE_ADDON[feature]
+    if (addonId !== undefined && !seen.has(addonId)) {
+      seen.add(addonId)
+      apps.push({ kind: 'app', addonId })
+    }
+  }
+  return { items: [...devices.items, ...apps], lost: devices.lost }
+}
+
+function describeItems(items: readonly GrantItem[]): string {
   if (items.length === 0) return 'no grants'
   return items
     .map((i) =>
@@ -160,6 +229,50 @@ function describeRow(row: ViewerRow | null): string {
   return `viewer allow ${allow} block ${block} features ${row.features.join(',') || 'none'}`
 }
 
+function describeLoss(row: ViewerRow, result: Itemised): string {
+  const parts: string[] = []
+  if (row.block.length > 0) {
+    parts.push('block list is now a fixed snapshot: devices added later are not covered')
+  }
+  if (result.lost.length > 0) {
+    parts.push(
+      `no longer directly covered (ancestor of a blocked device): ${result.lost.join(', ')}`,
+    )
+  }
+  return parts.length === 0 ? '' : ` [${parts.join('; ')}]`
+}
+
+function kindIdOf(db: MigrationDatabase, owner: string, kind: string): number | undefined {
+  const found = db
+    .prepare('SELECT kind_id FROM _record_kinds WHERE owner = ? AND kind = ?')
+    .get(owner, kind)
+  const kindId = isRecord(found) ? found['kind_id'] : undefined
+  return typeof kindId === 'number' ? kindId : undefined
+}
+
+function bodiesOf(db: MigrationDatabase, kindId: number): readonly Planned[] {
+  const out: Planned[] = []
+  for (const row of db
+    .prepare('SELECT rid, id, json(data) AS body FROM records WHERE kind_id = ?')
+    .all(kindId)) {
+    if (!isRecord(row) || typeof row['body'] !== 'string' || typeof row['rid'] !== 'number') {
+      continue
+    }
+    const body: unknown = JSON.parse(row['body'])
+    if (!isRecord(body)) continue
+    const scopes: readonly unknown[] = Array.isArray(body['scopes']) ? body['scopes'] : []
+    out.push({
+      rid: row['rid'],
+      label: String(row['id']),
+      body,
+      scopes,
+      viewerRow: viewerRowOf(scopes),
+      admin: body['isAdmin'] === true,
+    })
+  }
+  return out
+}
+
 export function migratePersonAccess(db: MigrationDatabase): MigrationNote | undefined {
   const hasTables =
     db
@@ -169,38 +282,58 @@ export function migratePersonAccess(db: MigrationDatabase): MigrationNote | unde
       .prepare('SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?')
       .get('table', '_record_kinds') !== undefined
   if (!hasTables) return undefined
-  const kind = db
-    .prepare('SELECT kind_id FROM _record_kinds WHERE owner = ? AND kind = ?')
-    .get('local-auth', 'users')
-  const kindId = isRecord(kind) ? kind['kind_id'] : undefined
-  if (typeof kindId !== 'number') return undefined
+  const usersKind = kindIdOf(db, 'local-auth', 'users')
+  if (usersKind === undefined) return undefined
+  const users = bodiesOf(db, usersKind).filter(
+    (u) => !(hasGrantsRow(u.scopes) || (u.admin && u.scopes.length === 0)),
+  )
+  const tokens = TOKEN_KINDS.flatMap(({ owner, kind }) => {
+    const kindId = kindIdOf(db, owner, kind)
+    return kindId === undefined
+      ? []
+      : bodiesOf(db, kindId)
+          .filter((t) => t.viewerRow !== null && !hasGrantsRow(t.scopes))
+          .map((t) => ({ ...t, label: `${kind}/${t.label}` }))
+  })
   const parents = parentsOf(db)
+  const blind = [...users.filter((u) => !u.admin), ...tokens]
+    .filter((p) => p.viewerRow !== null && needsMirror(p.viewerRow))
+    .map((p) => p.label)
+  if (blind.length > 0 && parents.size === 0) {
+    throw new Error(
+      `person access migration: the device mirror (${DEVICES_TABLE}) is unreadable or empty, so a block or allow list cannot be itemised for: ${blind.join(', ')}`,
+    )
+  }
   const write = db.prepare(
     'UPDATE records SET data = jsonb(?), rev = rev + 1, updated_at = ? WHERE rid = ?',
   )
-  const report: string[] = []
   const now = Date.now()
-  for (const row of db
-    .prepare('SELECT rid, id, json(data) AS body FROM records WHERE kind_id = ?')
-    .all(kindId)) {
-    if (!isRecord(row) || typeof row['body'] !== 'string' || typeof row['rid'] !== 'number')
-      continue
-    const body: unknown = JSON.parse(row['body'])
-    if (!isRecord(body)) continue
-    const scopes: readonly unknown[] = Array.isArray(body['scopes']) ? body['scopes'] : []
-    const admin = body['isAdmin'] === true
-    if (hasGrantsRow(scopes) || (admin && scopes.length === 0)) continue
-    const viewerRow = viewerRowOf(scopes)
-    const next: readonly unknown[] = admin
-      ? []
-      : [{ type: 'grants', items: viewerRow === null ? [] : itemsOf(viewerRow, parents) }]
-    write.run(JSON.stringify({ ...body, scopes: next }), now, row['rid'])
-    const after = admin
-      ? 'admin'
-      : describeItems(viewerRow === null ? [] : itemsOf(viewerRow, parents))
-    report.push(`${String(row['id'])}: ${describeRow(viewerRow)} -> ${after}`)
+  const report: string[] = []
+  for (const user of users) {
+    const viewerRow = user.admin ? null : user.viewerRow
+    const result: Itemised =
+      viewerRow === null ? { items: [], lost: [] } : itemsOf(viewerRow, parents)
+    const next: readonly unknown[] = user.admin ? [] : [{ type: 'grants', items: result.items }]
+    write.run(JSON.stringify({ ...user.body, scopes: next }), now, user.rid)
+    const after = user.admin ? 'admin' : describeItems(result.items)
+    const loss = viewerRow === null ? '' : describeLoss(viewerRow, result)
+    report.push(`${user.label}: ${describeRow(user.viewerRow)} -> ${after}${loss}`)
   }
-  return report.length === 0 ? undefined : { users: report }
+  const tokenReport: string[] = []
+  for (const token of tokens) {
+    if (token.viewerRow === null) continue
+    const result = itemsOf(token.viewerRow, parents)
+    const next = token.scopes.map((s) =>
+      isRecord(s) && s['type'] === 'viewer' ? { type: 'grants', items: result.items } : s,
+    )
+    write.run(JSON.stringify({ ...token.body, scopes: next }), now, token.rid)
+    const loss = describeLoss(token.viewerRow, result)
+    tokenReport.push(
+      `${token.label}: ${describeRow(token.viewerRow)} -> ${describeItems(result.items)}${loss}`,
+    )
+  }
+  if (report.length === 0 && tokenReport.length === 0) return undefined
+  return { users: report, tokens: tokenReport }
 }
 
 export const PERSON_ACCESS_GRANTS_MIGRATION: HubSqlMigration = {
