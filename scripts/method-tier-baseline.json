@@ -139,6 +139,7 @@
   "broker.unsubscribe": "admin",
   "button.press": "protected",
   "calendars.getPreferences": "admin",
+  "calendars.importCalendarEvents": "admin",
   "calendars.listCalendars": "admin",
   "calendars.listEvents": "admin",
   "calendars.setCalendarPreference": "admin",

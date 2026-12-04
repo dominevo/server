@@ -2034,6 +2034,15 @@ export function createCapRouter_calendars(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.listEvents(methodInput as any)
       }),
+    importCalendarEvents: adminProcedure
+      .input(calendarsCapability.methods.importCalendarEvents.input.loose())
+      .output(calendarsCapability.methods.importCalendarEvents.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('calendars', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.importCalendarEvents(methodInput as any)
+      }),
     getPreferences: adminProcedure
       .input(calendarsCapability.methods.getPreferences.input.loose())
       .output(calendarsCapability.methods.getPreferences.output)
