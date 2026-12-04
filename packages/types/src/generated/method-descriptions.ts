@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1611 of 1623 methods.
+ * Coverage: 1614 of 1626 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -907,6 +907,9 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "osdManager.setSlotBinding": "Persist a binding and render it immediately, returning the slot as it now stands. Throws when the binding names an unsupported condition, an unknown cap, or a value path that cap does not have.",
   "osdManager.setSlotCameraEnabled": "Toggle the camera firmware overlay on/off (osd.setOverlay enabled). Distinct from the binding's own enabled flag — this is what the operator sees on the live picture (e.g. Reolink camera name layer).",
   "osdManager.upsertTemplate": "Create or replace a named template by id. Returns the stored record after Zod normalisation.",
+  "permissions.getCatalog": "Every declared feature and app root of the installed addons.",
+  "permissions.getRoleOverrides": "The viewer role's stored overrides.",
+  "permissions.setRoleOverrides": "Replace the viewer role's overrides; a feature absent from the map is at its default.",
   "petFeeder.callPet": "Call the pet with the recorded prompt (D3).",
   "petFeeder.cancelFeed": "Cancel an in-progress manual feed.",
   "petFeeder.feed": "Dispense food now. Single-hopper feeders take grams; dual-hopper feeders (D4S/D4SH) accept hopper1/hopper2 to target one or both hoppers. All portions honour the 4–200 g hardware range. At least one of the three must be present — the provider rejects an empty request.",

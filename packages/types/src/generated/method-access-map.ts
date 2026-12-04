@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1623 method paths across 226 capabilities.
+ * Coverage: 1626 method paths across 227 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -936,6 +936,9 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'osdManager.setSlotBinding': { capName: "osd-manager", capScope: "system", addonId: null, access: "create", role: "admin", appAddonId: null, featureId: null } as const,
   'osdManager.setSlotCameraEnabled': { capName: "osd-manager", capScope: "system", addonId: null, access: "create", role: "admin", appAddonId: null, featureId: null } as const,
   'osdManager.upsertTemplate': { capName: "osd-manager", capScope: "system", addonId: null, access: "create", role: "admin", appAddonId: null, featureId: null } as const,
+  'permissions.getCatalog': { capName: "permissions", capScope: "system", addonId: null, access: "view", role: "admin", appAddonId: null, featureId: null } as const,
+  'permissions.getRoleOverrides': { capName: "permissions", capScope: "system", addonId: null, access: "view", role: "admin", appAddonId: null, featureId: null } as const,
+  'permissions.setRoleOverrides': { capName: "permissions", capScope: "system", addonId: null, access: "create", role: "admin", appAddonId: null, featureId: null } as const,
   'petFeeder.callPet': { capName: "pet-feeder", capScope: "device", addonId: null, access: "create", role: "device", appAddonId: null, featureId: null } as const,
   'petFeeder.cancelFeed': { capName: "pet-feeder", capScope: "device", addonId: null, access: "create", role: "device", appAddonId: null, featureId: null } as const,
   'petFeeder.feed': { capName: "pet-feeder", capScope: "device", addonId: null, access: "create", role: "device", appAddonId: null, featureId: null } as const,
@@ -1800,6 +1803,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "oauth-integration",
   "osd",
   "osd-manager",
+  "permissions",
   "pet-feeder",
   "pet-fountain",
   "pipeline-analytics",
@@ -2077,6 +2081,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "notification-rules",
   "oauth-integration",
   "osd-manager",
+  "permissions",
   "pipeline-executor",
   "pipeline-orchestrator",
   "pipeline-runner",

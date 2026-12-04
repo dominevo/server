@@ -57,7 +57,7 @@ this column exists to stop.
 | `import-alexa` | `@dominevo/addon-import-alexa` | providers | own runner | `any-node` | — | multiple | `addon-routes` `broker` `device-adoption` `device-provider` `integration-instances` `notification-output` |
 | `keychain` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `keychain` `keychain-admin` |
 | `liveness-monitor` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | — |
-| `local-auth` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `auth-provider` `device-credentials` `user-management` |
+| `local-auth` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `auth-provider` `device-credentials` `permissions` `user-management` |
 | `local-network` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `egress-routes` `local-network` |
 | `loki-logging` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `integration-instances` `log-destination` |
 | `matter-broker` | `@dominevo/addon-matter-broker` | providers | own runner | `hub-only` | — | multiple | `addon-pages-source` `broker` `device-adoption` `device-provider` `integration-instances` |

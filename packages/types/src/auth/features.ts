@@ -30,6 +30,8 @@ export function appRootId(appId: string): string {
 }
 
 export const FeatureCatalogEntrySchema = FeatureDeclarationSchema.extend({
+  /** A feature id, or an app root id (`app:<appId>`, which has no dot). */
+  id: z.string().min(1),
   kind: z.enum(['app-root', 'feature']),
   addonId: z.string(),
 })

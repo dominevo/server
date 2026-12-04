@@ -2779,6 +2779,14 @@ export {
   type IDisplayPaletteProvider,
 } from './display-palette.cap.js'
 export {
+  permissionsCapability,
+  PermissionsCatalogSchema,
+  PermissionsRoleOverridesSchema,
+  type IPermissionsProvider,
+  type PermissionsCatalog,
+  type PermissionsRoleOverrides,
+} from './permissions.cap.js'
+export {
   type DeviceStatus,
   DeviceStatusSchema,
   deviceStatusCapability,
@@ -4116,6 +4124,7 @@ import type { deviceExtensionCapability } from './device-extension.cap.js'
 import type { deviceManagerCapability } from './device-manager.cap.js'
 import type { deviceOpsCapability } from './device-ops.cap.js'
 import type { displayPaletteCapability } from './display-palette.cap.js'
+import type { permissionsCapability } from './permissions.cap.js'
 import type { deviceProviderCapability } from './device-provider.cap.js'
 import type { deviceStateCapability } from './device-state.cap.js'
 import type { deviceStatusCapability } from './device-status.cap.js'
@@ -4430,6 +4439,7 @@ type AnyCapability =
   | typeof recordingSignalCapability
   | typeof deviceOpsCapability
   | typeof displayPaletteCapability
+  | typeof permissionsCapability
   | typeof platformProbeCapability
   | typeof localNetworkCapability
   | typeof meshNetworkCapability

@@ -9,18 +9,17 @@
  *     declared twice across caps (planning#921);
  *   - a leftover `app` label: a method a person reaches is `baseline`,
  *     `device` or a declared feature, nothing else;
- *
- * Not checked: that a feature's `app` is a declared app id. App ids live in
- * addon sources as constants (and `adminOnly` decides the default), so no
- * static read of them is robust; the runtime catalog (`permissions`) drops a
- * feature whose app root does not exist.
- *
  *   - a credential / account / installation method a person could reach;
  *   - an actuation method (D403's list) a person could NOT reach;
  *   - a cap-level `role: 'baseline'` or `'device'` — it would hand a person
  *     every method of the cap at once; those are decided method by method;
  *   - any change against `scripts/method-role-baseline.json` that was not
  *     accepted with `--update` (the diff a reviewer reads, as for tiers).
+ *
+ * Not checked: that a feature's `app` is a declared app id. App ids live in
+ * addon sources as constants (and `adminOnly` decides the default), so no
+ * static read of them is robust; the runtime catalog (`permissions`) drops a
+ * feature whose app root does not exist.
  *
  *   npx tsx scripts/check-method-roles.ts            # check
  *   npx tsx scripts/check-method-roles.ts --update   # accept current roles

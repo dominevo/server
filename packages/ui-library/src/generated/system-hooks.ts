@@ -2447,6 +2447,15 @@ export const useOsdManagerUpsertTemplate: typeof trpc.osdManager.upsertTemplate.
 /** Generated alias around `trpc.osdManager.deleteTemplate.useMutation`. */
 export const useOsdManagerDeleteTemplate: typeof trpc.osdManager.deleteTemplate.useMutation = /*#__PURE__*/ alias(() => trpc.osdManager.deleteTemplate.useMutation)
 
+/** Generated alias around `trpc.permissions.getCatalog.useQuery`. */
+export const usePermissionsGetCatalog: typeof trpc.permissions.getCatalog.useQuery = /*#__PURE__*/ alias(() => trpc.permissions.getCatalog.useQuery)
+
+/** Generated alias around `trpc.permissions.getRoleOverrides.useQuery`. */
+export const usePermissionsGetRoleOverrides: typeof trpc.permissions.getRoleOverrides.useQuery = /*#__PURE__*/ alias(() => trpc.permissions.getRoleOverrides.useQuery)
+
+/** Generated alias around `trpc.permissions.setRoleOverrides.useMutation`. */
+export const usePermissionsSetRoleOverrides: typeof trpc.permissions.setRoleOverrides.useMutation = /*#__PURE__*/ alias(() => trpc.permissions.setRoleOverrides.useMutation)
+
 /** Generated alias around `trpc.petFeeder.feed.useMutation`. */
 export const usePetFeederFeed: typeof trpc.petFeeder.feed.useMutation = /*#__PURE__*/ alias(() => trpc.petFeeder.feed.useMutation)
 

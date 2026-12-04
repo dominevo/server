@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1217 shared schemas.**
+**1219 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -6008,6 +6008,14 @@ Enum: `"current" \| "orphaned" \| "unknown"`
 ### `PcmSampleFormatSchema`
 
 Enum: `"f32le" \| "s16le"`
+
+### `PermissionsCatalogSchema`
+
+- `entries`: `({ id: string; app: string; label: AppLabelSchema; description?: AppLabelSchema; defaultRoles: ("admin" \| "viewer")[]; kind: "app-root" \| "feature"; addonId: string })[]`
+
+### `PermissionsRoleOverridesSchema`
+
+- `viewer`: `Record<string, "grant" \| "revoke">`
 
 ### `PerScopeBreakdownSchema`
 

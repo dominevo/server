@@ -19,6 +19,7 @@ import * as fs from 'node:fs'
 import { X509Certificate } from 'node:crypto'
 import type {
   IDeviceCredentialsProvider,
+  IPermissionsProvider,
   ISsoBridgeProvider,
   IUserManagementProvider,
   ProviderRegistration,
@@ -28,7 +29,9 @@ import {
   BaseAddon,
   buildDeviceEnrollmentLink,
   deviceCredentialsCapability,
+  EventCategory,
   formatDeviceRevoker,
+  permissionsCapability,
   scopesOfAccess,
   userManagementCapability,
 } from '@dominevo/types'
@@ -59,6 +62,8 @@ import { createOauthGrants } from './oauth-grants.js'
 import { createUserLanguageAccess } from '../../auth/user-language-access.js'
 import { localAuthPreferencesRecordKinds } from './preferences-record-kinds.js'
 import { UserPreferencesStore } from './user-preferences-store.js'
+import { FeaturePolicy } from './feature-policy.js'
+import { clearFeaturePolicy, publishFeaturePolicy } from './feature-policy-slot.js'
 import { OauthSessionManager } from './oauth-session-manager.js'
 import { userError } from '@dominevo/types'
 
@@ -108,6 +113,8 @@ export class LocalAuthAddon extends BaseAddon {
   private deviceCredentials: DeviceCredentialManager | null = null
   private deviceCa: DeviceCaStore | null = null
   private preferences: UserPreferencesStore | null = null
+  private featurePolicy: FeaturePolicy | null = null
+  private featureUnsubscribe: (() => void) | null = null
 
   constructor() {
     super({})
@@ -520,7 +527,9 @@ export class LocalAuthAddon extends BaseAddon {
 
     this.ctx.logger.info('registered auth-provider + user-management capabilities')
     attachUserManagementInternal(userMgmt, this.buildInternal())
+    const permissions = this.buildPermissionsProvider()
     return [
+      { capability: permissionsCapability, provider: permissions },
       { capability: authProviderCapability, provider: authProvider },
       { capability: userManagementCapability, provider: userMgmt },
       {
@@ -528,6 +537,47 @@ export class LocalAuthAddon extends BaseAddon {
         provider: this.buildDeviceCredentialsProvider(),
       },
     ]
+  }
+
+  /**
+   * The `permissions` cap over the hub's FeaturePolicy. The policy is also
+   * published to the process slot (`getFeaturePolicy`) for the hub's
+   * authorization code. The catalog follows the apps that are installed: the
+   * boot read may find none yet, so it is redone on `SystemAddonsReady` and on
+   * every addon lifecycle event (no timer, D3). A failed read keeps the old
+   * state; the policy logs it.
+   */
+  private buildPermissionsProvider(): IPermissionsProvider {
+    const policy = new FeaturePolicy({
+      api: this.ctx.api,
+      settings: this.ctx.settings,
+      logger: this.ctx.logger,
+    })
+    this.featurePolicy = policy
+    publishFeaturePolicy(policy)
+    this.featureUnsubscribe = this.ctx.eventBus.subscribe(
+      {
+        category: [
+          EventCategory.SystemAddonsReady,
+          EventCategory.AddonStarted,
+          EventCategory.AddonRestarted,
+          EventCategory.AddonInstalled,
+          EventCategory.AddonUninstalled,
+          EventCategory.AddonUpdated,
+        ],
+      },
+      () => {
+        void policy.refresh()
+      },
+    )
+    void policy.refresh()
+    return {
+      getCatalog: async () => ({ entries: policy.catalog() }),
+      getRoleOverrides: async () => ({ viewer: policy.roleOverrides() }),
+      setRoleOverrides: async (input) => {
+        await policy.setRoleOverrides(input.viewer)
+      },
+    }
   }
 
   private async readDeviceCertificateSettings(): Promise<{
@@ -930,6 +980,10 @@ export class LocalAuthAddon extends BaseAddon {
       clearInterval(this.reapTimer)
       this.reapTimer = null
     }
+    this.featureUnsubscribe?.()
+    this.featureUnsubscribe = null
+    if (this.featurePolicy !== null) clearFeaturePolicy(this.featurePolicy)
+    this.featurePolicy = null
     this.authManager = null
     this.userManager = null
     this.oauthSessionManager = null

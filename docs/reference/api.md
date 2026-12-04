@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**226 capabilities · 1623 methods.**
+**227 capabilities · 1626 methods.**
 
 ## Method index
 
@@ -923,6 +923,9 @@
 | `osdManager.listTemplates` | query | admin | osd-manager |
 | `osdManager.upsertTemplate` | mutation | admin | osd-manager |
 | `osdManager.deleteTemplate` | mutation | admin | osd-manager |
+| `permissions.getCatalog` | query | admin | permissions |
+| `permissions.getRoleOverrides` | query | admin | permissions |
+| `permissions.setRoleOverrides` | mutation | admin | permissions |
 | `petFeeder.getStatus` | query | protected | pet-feeder (auto) |
 | `petFeeder.feed` | mutation | protected | pet-feeder |
 | `petFeeder.cancelFeed` | mutation | protected | pet-feeder |
@@ -4096,6 +4099,19 @@
 | listTemplates | `osdManager.listTemplates` | query | admin | `{}` | `{ templates: OsdNamedTemplateSchema[] }` |
 | upsertTemplate | `osdManager.upsertTemplate` | mutation | admin | `{ template: OsdNamedTemplateSchema }` | `{ template: OsdNamedTemplateSchema }` |
 | deleteTemplate | `osdManager.deleteTemplate` | mutation | admin | `{ templateId: string }` | `{ success: true }` |
+
+### `permissions` → `permissions.*`
+
+- **Source:** `packages/types/src/capabilities/permissions.cap.ts:23`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
+- **Archetypes:** —
+- **Provider interface:** `IPermissionsProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| getCatalog | `permissions.getCatalog` | query | admin | `void` | `PermissionsCatalogSchema` |
+| getRoleOverrides | `permissions.getRoleOverrides` | query | admin | `void` | `PermissionsRoleOverridesSchema` |
+| setRoleOverrides | `permissions.setRoleOverrides` | mutation | admin | `PermissionsRoleOverridesSchema` | `void` |
 
 ### `pet-feeder` → `petFeeder.*`
 

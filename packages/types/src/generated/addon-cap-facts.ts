@@ -170,6 +170,7 @@ export const CAP_NAMES: readonly string[] = Object.freeze([
   "oauth-integration",
   "osd",
   "osd-manager",
+  "permissions",
   "pet-feeder",
   "pet-fountain",
   "pipeline-analytics",
