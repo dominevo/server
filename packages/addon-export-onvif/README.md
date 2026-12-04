@@ -23,7 +23,7 @@ accepted) and how its cameras are addressed.
   the hub's address there. When the hub is on no macvlan network the target reports
   `hub-not-on-macvlan`, serves none of its cameras and creates no container. After a proxy starts the
   hub connects to its ports (5 s bound); only a successful probe reads as ok, otherwise
-  `proxy-unreachable` names the reason. Other statuses: `docker-socket-missing`,
+  `proxy-unreachable` names the reason. Other statuses: `docker-socket-missing`, `docker-error` (the Docker API refused or failed a call; the detail names it),
   `proxy-image-pull-failed`.
 
 Credentials are required: a target without a username and password refuses to start
