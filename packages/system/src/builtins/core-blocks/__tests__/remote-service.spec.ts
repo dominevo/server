@@ -90,6 +90,7 @@ function world(
     readonly deviceId: number
     readonly status: MediaPlayerStatus
   }[] = []
+  const log = recordingLogger()
   const deps: RemoteServiceDeps = {
     store: {
       read: async () => stored,
@@ -137,12 +138,13 @@ function world(
         published.push({ deviceId, status })
       },
     },
-    logger: recordingLogger().logger,
+    logger: log.logger,
     now: () => 5,
   }
   return {
     service: new RemoteService(deps),
     published,
+    log: log.lines,
     calls,
     sentAt,
     stored: () => stored,
@@ -1160,5 +1162,24 @@ describe('RemoteService.getLayout', () => {
     expect(await gone.service.getLayout({ deviceId: TV })).toBeNull()
     const bad = world(config({ layoutTemplateId: 'tpl' }), { payloads: { tpl: { columns: 0 } } })
     expect(await bad.service.getLayout({ deviceId: TV })).toBeNull()
+  })
+
+  it('warns once per device while the template stays unreadable, not on every poll', async () => {
+    const w = world(config({ layoutTemplateId: 'tpl' }))
+    for (let i = 0; i < 5; i += 1) await w.service.getLayout({ deviceId: TV })
+    const warns = w.log.filter((l) => l.level === 'warn')
+    expect(warns).toHaveLength(1)
+    expect(warns[0]?.extras).toMatchObject({ tags: { deviceId: TV } })
+  })
+
+  it('warns again after the template recovered and broke again', async () => {
+    const payloads: Record<string, unknown> = {}
+    const w = world(config({ layoutTemplateId: 'tpl' }), { payloads })
+    await w.service.getLayout({ deviceId: TV })
+    payloads['tpl'] = GRID
+    await w.service.getLayout({ deviceId: TV })
+    delete payloads['tpl']
+    await w.service.getLayout({ deviceId: TV })
+    expect(w.log.filter((l) => l.level === 'warn')).toHaveLength(2)
   })
 })

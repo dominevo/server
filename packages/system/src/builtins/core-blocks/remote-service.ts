@@ -182,6 +182,9 @@ export class RemoteService implements IRemoteProvider {
   /** The tail of each device's presses: a sequence is never interleaved with another press. */
   private readonly locks = new Map<number, Promise<void>>()
 
+  /** The template each device was last warned about: the viewer polls `getLayout`, a broken template is said once. */
+  private readonly warnedLayout = new Map<number, string>()
+
   constructor(private readonly deps: RemoteServiceDeps) {
     this.now = deps.now ?? Date.now
     this.sleep = deps.sleep ?? realSleep
@@ -234,11 +237,19 @@ export class RemoteService implements IRemoteProvider {
 
   readonly getLayout: IRemoteProvider['getLayout'] = async ({ deviceId }) => {
     const { layoutTemplateId } = await this.deps.store.read(deviceId)
-    if (layoutTemplateId === null) return null
+    if (layoutTemplateId === null) {
+      this.warnedLayout.delete(deviceId)
+      return null
+    }
     const parsed = RemoteLayoutPayloadSchema.safeParse(
       await this.deps.layoutPayloadOf(layoutTemplateId),
     )
-    if (parsed.success) return parsed.data
+    if (parsed.success) {
+      this.warnedLayout.delete(deviceId)
+      return parsed.data
+    }
+    if (this.warnedLayout.get(deviceId) === layoutTemplateId) return null
+    this.warnedLayout.set(deviceId, layoutTemplateId)
     this.deps.logger.warn('remote: the linked layout template is missing or unreadable', {
       tags: { deviceId },
       meta: { templateId: layoutTemplateId },
