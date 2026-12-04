@@ -122,7 +122,19 @@ const PlateClusterSchema = z.object({
 export const plateGalleryCapability = {
   name: 'plate-gallery',
   // Every method not labelled otherwise is the 'plate-assignment' feature (D921).
-  role: { app: 'pipeline-analytics' },
+  role: { feature: 'analytics.plates' },
+  features: [
+    {
+      id: 'analytics.plates',
+      app: 'viewer',
+      label: { key: 'feature.analytics.plates', fallback: 'Plates' },
+      description: {
+        key: 'feature.analytics.plates.description',
+        fallback: 'Review and correct recognised licence plates.',
+      },
+      defaultRoles: ['admin'],
+    },
+  ],
   scope: 'system',
   mode: 'singleton',
   methods: {

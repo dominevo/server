@@ -2031,6 +2031,8 @@ export {
 export type { DeviceProxy } from './generated/device-proxy.js'
 export { createDeviceProxy } from './generated/device-proxy.js'
 export { DEVICE_SCOPED_CAPS, isDeviceScopedCap } from './generated/device-scoped-caps.js'
+export { FEATURE_CATALOG } from './generated/feature-catalog.js'
+export type { FeatureCatalogDeclaration } from './generated/feature-catalog.js'
 export type { MethodAccessRecord } from './generated/method-access-map.js'
 // ── Generated method access map (codegen) ────────────────────────────
 export {

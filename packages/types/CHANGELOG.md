@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Capabilities can declare features, and cap methods name the feature a person needs; the viewer app's face, plate, scene, retrain and media-library methods now name features instead of an addon
+
 ## [0.1.41] - 2026-12-04
 
 ### Changed

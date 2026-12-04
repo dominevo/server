@@ -4,7 +4,7 @@
  *
  * Every cap call the viewer app (`viewer/src`) makes from a section a viewer
  * sees must be reachable by a viewer: labelled `device`, `baseline` (or `public`)
- * in `METHOD_ACCESS_MAP`, or `app` of the addon whose section the call sits in. A call from an admin-only section is not checked.
+ * in `METHOD_ACCESS_MAP`, or the feature the section the call sits in is. A call from an admin-only section is not checked.
  *
  * Which files belong to which section is {@link SECTION_RULES}, first match
  * wins; a file no rule names is BASELINE. When the viewer grows a manifest of
@@ -34,7 +34,8 @@ type Section =
   | { readonly kind: 'admin' }
   | {
       readonly kind: 'app'
-      readonly addonId: string
+      /** The feature this section is (planning#921). */
+      readonly featureId: string
     }
 
 interface SectionRule {
@@ -43,28 +44,28 @@ interface SectionRule {
   readonly why: string
 }
 
-const app = (addonId: string): Section => ({ kind: 'app', addonId })
+const app = (featureId: string): Section => ({ kind: 'app', featureId })
 
 /** File → section. Paths are relative to `viewer/src`. */
 export const SECTION_RULES: readonly SectionRule[] = [
   {
     match: /^(screens\/faces\/|components\/faces\/|data\/use-face-|data\/use-identity-audit\.ts$)/,
-    section: app('pipeline-analytics'),
+    section: app('analytics.faces'),
     why: 'Library → Review and the face card of an event',
   },
   {
     match: /^(screens\/plates\/|data\/use-plate-review\.ts$)/,
-    section: app('pipeline-analytics'),
+    section: app('analytics.plates'),
     why: 'Library → Plates and the plate card of an event',
   },
   {
     match: /^(screens\/retrain\/|data\/use-retrain)/,
-    section: app('pipeline-analytics'),
+    section: app('analytics.retrain'),
     why: 'Library → Retrain',
   },
   {
     match: /^(screens\/scenes\/|data\/scenes-library\.ts$)/,
-    section: app('pipeline-analytics'),
+    section: app('analytics.scenes'),
     why: 'Library → Scenes',
   },
   {
@@ -100,14 +101,11 @@ export const ADMIN_CALLS_IN_BASELINE_FILES: Readonly<Record<string, string>> = {
  */
 export const FEATURE_CALLS_IN_BASELINE_FILES: Readonly<Record<string, string>> = {
   'faceGallery.listRecentFaces@components/camera/theater/detail/use-face-info.ts':
-    'pipeline-analytics',
-  'faceGallery.assignFace@components/camera/theater/detail/use-face-info.ts': 'pipeline-analytics',
-  'faceGallery.unassignFace@components/camera/theater/detail/use-face-info.ts':
-    'pipeline-analytics',
-  'faceGallery.unassignFaces@components/camera/theater/detail/use-face-info.ts':
-    'pipeline-analytics',
-  'faceGallery.createIdentity@components/camera/theater/detail/use-face-info.ts':
-    'pipeline-analytics',
+    'analytics.faces',
+  'faceGallery.assignFace@components/camera/theater/detail/use-face-info.ts': 'analytics.faces',
+  'faceGallery.unassignFace@components/camera/theater/detail/use-face-info.ts': 'analytics.faces',
+  'faceGallery.unassignFaces@components/camera/theater/detail/use-face-info.ts': 'analytics.faces',
+  'faceGallery.createIdentity@components/camera/theater/detail/use-face-info.ts': 'analytics.faces',
 }
 
 function sectionOf(rel: string): Section {
@@ -169,14 +167,14 @@ export function refusedCalls(calls: readonly ViewerCall[]): Refusal[] {
     if (key in ADMIN_CALLS_IN_BASELINE_FILES) continue
     const role = METHOD_ACCESS_MAP[call.path]?.role ?? 'admin'
     if (role === 'device' || role === 'baseline' || role === 'public') continue
-    const appId = METHOD_ACCESS_MAP[call.path]?.appAddonId ?? null
+    const featureId = METHOD_ACCESS_MAP[call.path]?.featureId ?? null
     const gated = FEATURE_CALLS_IN_BASELINE_FILES[key]
-    if (gated !== undefined && appId === gated) continue
-    if (section.kind === 'app' && appId === section.addonId) continue
+    if (gated !== undefined && featureId === gated) continue
+    if (section.kind === 'app' && featureId === section.featureId) continue
     out.push({
       call,
       role,
-      section: section.kind === 'app' ? `app:${section.addonId}` : 'baseline',
+      section: section.kind === 'app' ? `feature:${section.featureId}` : 'baseline',
     })
   }
   return out
@@ -201,7 +199,7 @@ function main(): void {
       console.error(`  • ${r.call.path} (${r.role}) from ${r.call.file} [${r.section}]`)
     }
     console.error(
-      "\n  Label the method `role: 'device'` / `'baseline'` (or `{ app }`) in its *.cap.ts and run codegen,\n  or add the file to SECTION_RULES if the section is feature- or admin-gated.",
+      "\n  Label the method `role: 'device'` / `'baseline'` (or `{ feature }`) in its *.cap.ts and run codegen,\n  or add the file to SECTION_RULES if the section is feature- or admin-gated.",
     )
     process.exit(1)
   }

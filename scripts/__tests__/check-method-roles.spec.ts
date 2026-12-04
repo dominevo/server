@@ -3,12 +3,84 @@
  * app's calls are reachable by a person in the section that makes them.
  */
 import { describe, expect, it } from 'vitest'
-import { roleViolations } from '../check-method-roles.ts'
+import type { MethodAccessRecord } from '../../packages/types/src/generated/method-access-map.js'
+import type { FeatureCatalogDeclaration } from '../../packages/types/src/generated/feature-catalog.js'
+import { type RoleGuardInput, roleViolations } from '../check-method-roles.ts'
 import { extractCalls, refusedCalls } from '../check-viewer-calls-allowed.ts'
 
 describe('check-method-roles', () => {
   it('the current labels have no violation', () => {
     expect(roleViolations()).toEqual([])
+  })
+})
+
+describe('check-method-roles: features (planning#921)', () => {
+  const rec = (over: Partial<MethodAccessRecord>): MethodAccessRecord => ({
+    capName: 'face-gallery',
+    capScope: 'system',
+    addonId: null,
+    access: 'view',
+    role: 'feature',
+    appAddonId: null,
+    featureId: 'analytics.faces',
+    ...over,
+  })
+  const decl = (id: string, capName: string): FeatureCatalogDeclaration => ({
+    id,
+    app: 'viewer',
+    label: { key: id, fallback: id },
+    defaultRoles: ['admin'],
+    capName,
+  })
+  const input = (
+    map: Record<string, MethodAccessRecord>,
+    features: readonly FeatureCatalogDeclaration[],
+  ): RoleGuardInput => ({ map, features })
+
+  it('accepts a method naming a declared feature', () => {
+    const v = roleViolations(
+      input({ 'faceGallery.a': rec({}) }, [decl('analytics.faces', 'face-gallery')]),
+    )
+    expect(v).toEqual([])
+  })
+
+  it('refuses a method naming an undeclared feature, with path and id', () => {
+    const v = roleViolations(input({ 'faceGallery.a': rec({ featureId: 'nope.x' }) }, []))
+    expect(v).toHaveLength(1)
+    expect(v[0]?.path).toBe('faceGallery.a')
+    expect(v[0]?.reason).toContain('nope.x')
+  })
+
+  it('refuses one feature id declared by two caps', () => {
+    const v = roleViolations(
+      input({}, [
+        decl('analytics.faces', 'face-gallery'),
+        decl('analytics.faces', 'plate-gallery'),
+      ]),
+    )
+    expect(v).toHaveLength(1)
+    expect(v[0]?.reason).toContain('analytics.faces')
+  })
+
+  it("refuses a leftover 'app' label: a person-reachable system method needs a feature", () => {
+    const v = roleViolations(
+      input(
+        {
+          'faceGallery.a': rec({
+            role: 'app',
+            appAddonId: 'x',
+            featureId: null,
+          }),
+        },
+        [],
+      ),
+    )
+    expect(v.some((x) => x.path === 'faceGallery.a' && x.reason.includes('feature'))).toBe(true)
+  })
+
+  it("refuses a 'feature' role that carries no feature id", () => {
+    const v = roleViolations(input({ 'faceGallery.a': rec({ featureId: null }) }, []))
+    expect(v).toHaveLength(1)
   })
 })
 
@@ -46,11 +118,17 @@ describe('check-viewer-calls-allowed', () => {
 
   it("an app section may call its own addon's methods, not another's", () => {
     const refused = refusedCalls([
-      { path: 'faceGallery.listRecentFaces', file: 'screens/faces/FaceReviewScreen.tsx' },
-      { path: 'mediaLibrary.getItem', file: 'screens/faces/FaceReviewScreen.tsx' },
+      {
+        path: 'faceGallery.listRecentFaces',
+        file: 'screens/faces/FaceReviewScreen.tsx',
+      },
+      {
+        path: 'mediaLibrary.getItem',
+        file: 'screens/faces/FaceReviewScreen.tsx',
+      },
     ])
     expect(refused.map((r) => `${r.call.path} ${r.section}`)).toEqual([
-      'mediaLibrary.getItem app:pipeline-analytics',
+      'mediaLibrary.getItem feature:analytics.faces',
     ])
   })
 

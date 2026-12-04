@@ -259,7 +259,19 @@ export const mediaLibraryCapability = {
   scope: 'system',
   mode: 'singleton',
   // Every method not labelled otherwise is the 'media' feature (D921).
-  role: { app: 'media-library' },
+  role: { feature: 'media.library' },
+  features: [
+    {
+      id: 'media.library',
+      app: 'media',
+      label: { key: 'feature.media.library', fallback: 'Media library' },
+      description: {
+        key: 'feature.media.library.description',
+        fallback: 'Browse the media library.',
+      },
+      defaultRoles: ['admin', 'viewer'],
+    },
+  ],
   methods: {
     /** Series, sorted by title. */
     listSeries: method(PageInputSchema, MediaItemPageSchema, {

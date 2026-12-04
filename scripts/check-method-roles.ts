@@ -4,9 +4,17 @@
  *
  * `METHOD_ACCESS_MAP[path].role` is resolved from the cap definitions by
  * `resolveMethodRole` — the one source. This guard refuses:
- *   - a role outside `public | admin | device | baseline | app`;
- *   - an `app` role that names no addon, or an addon no package manifest
- *     declares, or one that does not provide the method's own capability;
+ *   - a role outside `public | admin | device | baseline | feature`;
+ *   - a `feature` role whose id no cap declares (`features:`), or a feature id
+ *     declared twice across caps (planning#921);
+ *   - a leftover `app` label: a method a person reaches is `baseline`,
+ *     `device` or a declared feature, nothing else;
+ *
+ * Not checked: that a feature's `app` is a declared app id. App ids live in
+ * addon sources as constants (and `adminOnly` decides the default), so no
+ * static read of them is robust; the runtime catalog (`permissions`) drops a
+ * feature whose app root does not exist.
+ *
  *   - a credential / account / installation method a person could reach;
  *   - an actuation method (D403's list) a person could NOT reach;
  *   - a cap-level `role: 'baseline'` or `'device'` — it would hand a person
@@ -21,7 +29,10 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import {
   ALL_CAPABILITY_DEFINITIONS,
+  FEATURE_CATALOG,
+  type FeatureCatalogDeclaration,
   METHOD_ACCESS_MAP,
+  type MethodAccessRecord,
   METHOD_ROLES,
 } from '../packages/types/src/index.js'
 import { ACTUATION_CAPS } from './lib/actuation-caps.ts'
@@ -47,53 +58,57 @@ export interface RoleViolation {
   readonly reason: string
 }
 
-/** addon id -> the capability names its manifest provides, over every package. */
-function addonProvides(): ReadonlyMap<string, ReadonlySet<string>> {
-  const out = new Map<string, Set<string>>()
-  for (const dir of fs.readdirSync(path.join(ROOT, 'packages'))) {
-    const file = path.join(ROOT, 'packages', dir, 'package.json')
-    if (!fs.existsSync(file)) continue
-    const raw: unknown = JSON.parse(fs.readFileSync(file, 'utf8'))
-    if (raw === null || typeof raw !== 'object') continue
-    const addons = Reflect.get(Reflect.get(raw, 'dominevo') ?? {}, 'addons')
-    if (!Array.isArray(addons)) continue
-    for (const addon of addons) {
-      const id: unknown = Reflect.get(addon, 'id')
-      const caps: unknown = Reflect.get(addon, 'capabilities')
-      if (typeof id !== 'string' || !Array.isArray(caps)) continue
-      const names = out.get(id) ?? new Set<string>()
-      for (const c of caps) {
-        const name: unknown = typeof c === 'string' ? c : Reflect.get(c, 'name')
-        if (typeof name === 'string') names.add(name)
-      }
-      out.set(id, names)
-    }
-  }
-  return out
+/** What the guard judges: the method table and the declared features. */
+export interface RoleGuardInput {
+  readonly map: Readonly<Record<string, MethodAccessRecord>>
+  readonly features: readonly FeatureCatalogDeclaration[]
 }
 
-export function roleViolations(): RoleViolation[] {
+function currentInput(): RoleGuardInput {
+  return { map: METHOD_ACCESS_MAP, features: FEATURE_CATALOG }
+}
+
+export function roleViolations(input: RoleGuardInput = currentInput()): RoleViolation[] {
   const out: RoleViolation[] = []
-  const provides = addonProvides()
   const roles: readonly string[] = METHOD_ROLES
-  for (const [p, rec] of Object.entries(METHOD_ACCESS_MAP)) {
+  const declared = new Map<string, string>()
+  for (const f of input.features) {
+    const first = declared.get(f.id)
+    if (first !== undefined) {
+      out.push({
+        path: f.capName,
+        reason: `feature '${f.id}' is declared twice (also by '${first}') — an id is declared once`,
+      })
+    } else {
+      declared.set(f.id, f.capName)
+    }
+  }
+  for (const [p, rec] of Object.entries(input.map)) {
     const role = rec.role
     if (!roles.includes(role)) out.push({ path: p, reason: `unknown role '${role}'` })
-    if (role === 'app') {
-      const addonId = rec.appAddonId
-      if (addonId === null) {
-        out.push({ path: p, reason: "role 'app' names no addon" })
-      } else if (!provides.get(addonId)?.has(rec.capName)) {
+    if (role === 'feature') {
+      if (rec.featureId === null) {
+        out.push({ path: p, reason: "role 'feature' names no feature id" })
+      } else if (!declared.has(rec.featureId)) {
         out.push({
           path: p,
-          reason: `role 'app' names '${addonId}', which no manifest declares as a provider of '${rec.capName}'`,
+          reason: `names feature '${rec.featureId}', which no capability declares`,
         })
       }
-    } else if (rec.appAddonId !== null) {
-      out.push({ path: p, reason: `role '${role}' carries an addon id` })
+    } else if (role === 'app') {
+      out.push({
+        path: p,
+        reason:
+          "leftover 'app' label — a person-reachable method is baseline, device or a declared feature",
+      })
+    } else if (rec.featureId !== null) {
+      out.push({ path: p, reason: `role '${role}' carries a feature id` })
     }
     if (role !== 'admin' && ADMIN_ONLY.some((re) => re.test(p))) {
-      out.push({ path: p, reason: `credential/administration method labelled '${role}'` })
+      out.push({
+        path: p,
+        reason: `credential/administration method labelled '${role}'`,
+      })
     }
     if (ACTUATION_CAPS.includes(rec.capName) && role !== 'device') {
       out.push({
@@ -117,7 +132,13 @@ function currentRoles(): Record<string, string> {
   const out: Record<string, string> = {}
   for (const p of Object.keys(METHOD_ACCESS_MAP).sort()) {
     const rec = METHOD_ACCESS_MAP[p]
-    if (rec !== undefined) out[p] = rec.appAddonId === null ? rec.role : `app:${rec.appAddonId}`
+    if (rec !== undefined)
+      out[p] =
+        rec.featureId !== null
+          ? `feature:${rec.featureId}`
+          : rec.appAddonId === null
+            ? rec.role
+            : `app:${rec.appAddonId}`
   }
   return out
 }

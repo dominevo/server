@@ -217,7 +217,19 @@ const MediaFileLiteSchema = z.object({
 export const faceGalleryCapability = {
   name: 'face-gallery',
   // Every method not labelled otherwise is the 'face-assignment' feature (D921).
-  role: { app: 'pipeline-analytics' },
+  role: { feature: 'analytics.faces' },
+  features: [
+    {
+      id: 'analytics.faces',
+      app: 'viewer',
+      label: { key: 'feature.analytics.faces', fallback: 'Faces' },
+      description: {
+        key: 'feature.analytics.faces.description',
+        fallback: 'Review, assign and curate recognised faces.',
+      },
+      defaultRoles: ['admin'],
+    },
+  ],
   scope: 'system',
   mode: 'singleton',
   methods: {
@@ -299,7 +311,10 @@ export const faceGalleryCapability = {
      * unknown person is refused.
      */
     moveIdentitySample: method(
-      z.object({ sampleId: z.string().min(1), toIdentityId: z.string().min(1) }),
+      z.object({
+        sampleId: z.string().min(1),
+        toIdentityId: z.string().min(1),
+      }),
       z.void(),
       { kind: 'mutation', auth: 'admin' },
     ),

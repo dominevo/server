@@ -17,6 +17,7 @@ import { type DeviceRole, DeviceType } from '../device/device-type.js'
 import type { CommandOriginRequestOptions } from '../cap-call-context.js'
 import type { ConfigUISchemaWithValues } from '../interfaces/config-ui.js'
 import type { ExtensionSlotDescriptor } from '../device-extension/slot-descriptor.js'
+import type { FeatureDeclaration } from '../auth/features.js'
 import type { MethodRoleDecl } from '../auth/user-access.js'
 import type { CapabilityCustomizeSpec } from './customize-spec.js'
 import type {
@@ -139,7 +140,7 @@ export interface CapabilityMethodSchema<
   readonly access?: CapabilityMethodAccess
   /**
    * What this method is for a PERSON (D1130): `device`, `baseline`, `admin` or
-   * `{ app: '<addonId>' }`. Unset → the cap's `role`, else derived
+   * `{ feature: '<featureId>' }`. Unset → the cap's `role`, else derived
    * from `auth` and the cap scope (`resolveMethodRole`).
    */
   readonly role?: MethodRoleDecl
@@ -1088,6 +1089,13 @@ export interface CapabilityDefinition<
    * `role` wins. Used when a whole cap is one named feature (`faceGallery`).
    */
   readonly role?: MethodRoleDecl
+  /**
+   * The features this cap DECLARES (planning#921): what an operator can grant
+   * a person. A `{ feature: '<id>' }` role, on this cap or on any other, names
+   * one declared id. An id is declared once, cluster-wide (guard
+   * `check-method-roles`); codegen collects them into `FEATURE_CATALOG`.
+   */
+  readonly features?: readonly FeatureDeclaration[]
 
   /**
    * Optional semantic role used by the admin UI's unified
