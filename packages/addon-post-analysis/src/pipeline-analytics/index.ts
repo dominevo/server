@@ -933,6 +933,7 @@ import {
   OVERSIZE_AREA_FRAC,
   trackIsStill,
 } from './pipeline/stationary/stationary-match.js'
+import { OccupancyHolds } from './pipeline/stationary/occupancy-hold.js'
 import { StationaryObjectRegistry } from './pipeline/stationary/stationary-registry.js'
 import {
   disposeStationaryTracks,
@@ -944,6 +945,7 @@ import {
 import type {
   StationaryEntry,
   StationaryMatchConfig,
+  StationaryObjectView,
 } from './pipeline/stationary/stationary-types.js'
 import { computeStationaryEntryZones } from './pipeline/stationary/stationary-zones.js'
 import { planeRunsStationary } from './pipeline/stationary-planes.js'
@@ -1504,6 +1506,13 @@ export default class PipelineAnalyticsAddon
    *  lightweight entry, suppresses its detections from re-spawning tracks, and
    *  wakes it when the object departs. Null until onInitialize. */
   private stationaryRegistry: StationaryObjectRegistry | null = null
+  /** Still subjects whose session closed, counted in zone occupancy until a
+   *  confirmed absence (planning#923). In memory by design. */
+  private occupancyHoldsInstance: OccupancyHolds | null = null
+  private get occupancyHolds(): OccupancyHolds {
+    this.occupancyHoldsInstance ??= new OccupancyHolds(this.ctx.logger)
+    return this.occupancyHoldsInstance
+  }
   /** Phantom-cell memory — the half of {@link noteShortMotionlessTrack} that
    *  SURVIVES the track. Repeated short-motionless closes in one cell raise the
    *  confirmation gate's bar there; one moving track clears it. Null until
@@ -2788,6 +2797,7 @@ export default class PipelineAnalyticsAddon
         // owns evaluation, throttling and the durable outbox.
         onTrackClosed: (track, ownedMedia, info) => {
           this.noteShortMotionlessTrack(track)
+          void this.openOccupancyHold(track.deviceId, track.trackId)
           return this.notificationCenter?.onTrackClosed(track, ownedMedia, info)
         },
         // #27-A part 3: both persisted variants derive from the ONE keyFrame
@@ -7165,14 +7175,28 @@ export default class PipelineAnalyticsAddon
     const occupancyTracked = result.tracked.filter(
       (t) => !this.frameState.suppressedBirths.isRejected(key, t.trackId),
     )
+    // A still subject whose session closed keeps counting until a confirmed
+    // absence (planning#923) — released here, BEFORE the count is assembled,
+    // so a handoff to an entry or a resumed track never counts twice.
+    const heldAsTracked = this.stepOccupancyHolds({
+      deviceId,
+      timestamp: result.timestamp,
+      plane: planeRunsStationary(source),
+      tracked: occupancyTracked,
+      stationaryViews,
+      frameWidth: result.frameWidth,
+      frameHeight: result.frameHeight,
+      zones: liveZones,
+      minOverlap: trk.zoneMembershipMinOverlap,
+    })
     void this.zoneAnalytics?.recordFrame({
       deviceId,
       timestamp: result.timestamp,
       frameWidth: result.frameWidth,
       frameHeight: result.frameHeight,
       tracked:
-        stationaryAsTracked.length > 0
-          ? [...occupancyTracked, ...stationaryAsTracked]
+        stationaryAsTracked.length > 0 || heldAsTracked.length > 0
+          ? [...occupancyTracked, ...stationaryAsTracked, ...heldAsTracked]
           : occupancyTracked,
       zones: liveZones,
       ...(stationaryViews.length > 0 ? { stationaryObjects: stationaryViews } : {}),
@@ -8671,6 +8695,76 @@ export default class PipelineAnalyticsAddon
       logger: this.ctx.logger,
       now: Date.now(),
     })
+  }
+
+  /** One frame of the occupancy holds: remember the sightings, release what is
+   *  due, return the holds that still count (planning#923). */
+  private stepOccupancyHolds(input: {
+    deviceId: number
+    timestamp: number
+    plane: boolean
+    tracked: readonly TrackedDetectionOut[]
+    stationaryViews: readonly StationaryObjectView[]
+    frameWidth: number
+    frameHeight: number
+    zones: readonly Zone[]
+    minOverlap: number
+  }): ReturnType<OccupancyHolds['asTracked']> {
+    const { deviceId, timestamp } = input
+    if (!input.plane || !this.stationaryRegistry) return []
+    const holds = this.occupancyHolds
+    holds.noteSightings(
+      deviceId,
+      input.tracked.filter(trackOffersEvidence).map((t) => ({
+        trackId: t.trackId,
+        className: t.className,
+        bbox: { ...t.bbox },
+        frameWidth: input.frameWidth,
+        frameHeight: input.frameHeight,
+        still: t.state === 'idle',
+        at: timestamp,
+      })),
+    )
+    holds.step({
+      deviceId,
+      timestamp,
+      entries: input.stationaryViews,
+      tracked: input.tracked,
+      read: this.stationaryRegistry.lastRead(deviceId),
+      associationIou: this.stationarySettingsFromCache(deviceId).wakeAssocIou,
+    })
+    return holds.asTracked(deviceId, input.zones, input.minOverlap)
+  }
+
+  /**
+   * A live track just closed. When it ended STILL, inside a zone, its subject
+   * keeps counting toward occupancy until a confirmed absence (planning#923).
+   * Never throws into the close path: a failed zone read opens no hold and says so.
+   */
+  private async openOccupancyHold(deviceId: number, trackId: string): Promise<void> {
+    if (!this.stationaryRegistry) return
+    try {
+      const zones = await this.deviceZones.resolve(deviceId)
+      const trk = await this.resolveDeviceTrackingSettings(deviceId)
+      const gate = this.stationarySettingsFromCache(deviceId)
+      const sighting = this.occupancyHolds.sightingOf(deviceId, trackId)
+      if (sighting === undefined) return
+      this.occupancyHolds.open({
+        deviceId,
+        trackId,
+        zones: computeStationaryEntryZones(sighting, zones, trk.zoneMembershipMinOverlap),
+        entries: this.stationaryRegistry.listViews(deviceId),
+        associationIou: gate.wakeAssocIou,
+        excludedClasses: new Set(
+          this.packageDropSettingsFromCache(deviceId).packageDropClassFilter,
+        ),
+      })
+    } catch (err) {
+      this.ctx.logger.warn('occupancy hold not opened — the zone read failed', {
+        tags: { deviceId },
+        meta: { deviceId, trackId, error: err instanceof Error ? err.message : String(err) },
+      })
+    }
   }
 
   private stationarySettingsFromCache(deviceId: number): StationarySettings {

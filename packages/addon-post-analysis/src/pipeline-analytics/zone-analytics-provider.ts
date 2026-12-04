@@ -363,6 +363,11 @@ export class ZoneAnalyticsProvider implements IZoneAnalyticsProvider {
           totalObjects: total,
           byClass: snapshot.frame.byClass,
           zones: snapshot.zones.length,
+          // WHAT is behind the number: the live tracks, the parked entries and
+          // the held candidates (a still subject whose session closed) —
+          // planning#923. A count that moved can now be traced to the id that
+          // caused it.
+          counted: countedIds(input.tracked),
           // The PER-ZONE counts, not just the frame total. A zone-scoped
           // occupancy rule is evaluated against exactly these numbers, and
           // without them the log answers "the camera saw 2 vehicles" while the
@@ -601,6 +606,24 @@ export class ZoneAnalyticsProvider implements IZoneAnalyticsProvider {
 }
 
 // ── Pure snapshot computation (exported for tests) ──────────────────
+
+/** The ids behind a count, by population — for the log line only (never a
+ *  decision: the prefixes are the producers' own, see `index.ts`). */
+function countedIds(tracked: readonly TrackedDetectionLike[]): {
+  readonly tracks: readonly string[]
+  readonly entries: readonly string[]
+  readonly held: readonly string[]
+} {
+  const tracks: string[] = []
+  const entries: string[] = []
+  const held: string[] = []
+  for (const t of tracked) {
+    if (t.trackId.startsWith('stationary:')) entries.push(t.trackId.slice('stationary:'.length))
+    else if (t.trackId.startsWith('held:')) held.push(t.trackId)
+    else tracks.push(t.trackId)
+  }
+  return { tracks, entries, held }
+}
 
 export function computeSnapshot(input: {
   deviceId: number

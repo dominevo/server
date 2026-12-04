@@ -62,6 +62,7 @@ import {
   type StationaryDetectionLike,
   type StationaryWake,
 } from './stationary-match.js'
+import { buildStationaryFrameRead, type StationaryFrameRead } from './stationary-frame-read.js'
 import {
   DEFAULT_DEPARTURE_CONFIG,
   DEFAULT_MATCH_CONFIG,
@@ -355,6 +356,8 @@ export class StationaryObjectRegistry {
    * An entry that was just hydrated has no record here and starts at zero.
    */
   private readonly unconfirmedWatched = new Map<string, { confirmedAt: number; ms: number }>()
+  /** The latest frame's detector read per device (planning#923). */
+  private readonly lastReadByDevice = new Map<number, StationaryFrameRead>()
   /**
    * Entries carrying ONE unconfirmed departure read, per device (D49, D174,
    * D279).
@@ -469,6 +472,12 @@ export class StationaryObjectRegistry {
     return out
   }
 
+  /** What the detector said on the latest frame the gate saw for this device
+   *  (absent before the first one). See {@link StationaryFrameRead}. */
+  lastRead(deviceId: number): StationaryFrameRead | undefined {
+    return this.lastReadByDevice.get(deviceId)
+  }
+
   listViews(deviceId: number): readonly StationaryObjectView[] {
     return this.list(deviceId).map(entryToView)
   }
@@ -546,6 +555,10 @@ export class StationaryObjectRegistry {
     // cannot be decided without it.
     this.noteClassesSeen(deviceId, input.detections, timestamp)
     const entries = this.list(deviceId)
+    this.lastReadByDevice.set(
+      deviceId,
+      buildStationaryFrameRead(timestamp, entries, input.detections),
+    )
     // ONE overlap scan per frame: it feeds the TTL proof AND the trace.
     const wakeAssocIou = (config ?? this.matchConfig).wakeAssocIou
     const overlaps = this.scanOverlaps(entries, input.detections)
