@@ -261,7 +261,9 @@ export async function startRtspFront(
           respond(
             '401 Unauthorized',
             cseq,
-            auth.challengeHeaders().map((value) => ['WWW-Authenticate', value] as const),
+            auth
+              .challengeHeaders(verdict === 'stale')
+              .map((value) => ['WWW-Authenticate', value] as const),
           ),
         )
         return

@@ -29,6 +29,7 @@ interface FakeDockerOptions {
   readonly drivers?: Record<string, string>
   readonly imagePresent?: boolean
   readonly pullStatus?: number
+  readonly pullBody?: unknown
   readonly orphans?: readonly { Id: string; Labels: Record<string, string> }[]
 }
 
@@ -58,7 +59,8 @@ function fakeDocker(calls: string[], options: FakeDockerOptions = {}): DockerTra
     if (method === 'GET' && path.startsWith('/images/')) {
       return { status: options.imagePresent === false ? 404 : 200, body: null }
     }
-    if (path.startsWith('/images/create')) return { status: options.pullStatus ?? 200, body: null }
+    if (path.startsWith('/images/create'))
+      return { status: options.pullStatus ?? 200, body: options.pullBody ?? null }
     if (path.startsWith('/containers/create')) return { status: 201, body: { Id: 'c1' } }
     if (method === 'GET' && path.startsWith('/containers/json'))
       return { status: 200, body: options.orphans ?? [] }
@@ -130,6 +132,21 @@ describe('macvlan', () => {
     const calls: string[] = []
     const outcome = await managerOf(
       fakeDocker(calls, { imagePresent: false, pullStatus: 500 }),
+    ).add(TARGET)
+    expect(outcome).toMatchObject({ ok: false, status: 'proxy-image-pull-failed' })
+    expect(calls.some((c) => c.startsWith('POST /containers/create'))).toBe(false)
+  })
+
+  it('a pull that answers 200 but streams an error line is a failed pull', async () => {
+    const calls: string[] = []
+    const outcome = await managerOf(
+      fakeDocker(calls, {
+        imagePresent: false,
+        pullBody: [
+          { status: 'Pulling from alpine/socat' },
+          { error: 'manifest unknown', errorDetail: { message: 'manifest unknown' } },
+        ],
+      }),
     ).add(TARGET)
     expect(outcome).toMatchObject({ ok: false, status: 'proxy-image-pull-failed' })
     expect(calls.some((c) => c.startsWith('POST /containers/create'))).toBe(false)

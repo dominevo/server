@@ -4,6 +4,40 @@ import { request } from 'node:http'
 
 export const DOCKER_SOCKET = '/var/run/docker.sock'
 const TIMEOUT_MS = 30_000
+/** A cold image pull streams for as long as the registry takes. */
+const PULL_TIMEOUT_MS = 600_000
+
+export function timeoutFor(path: string): number {
+  return path.startsWith('/images/create') ? PULL_TIMEOUT_MS : TIMEOUT_MS
+}
+
+/** One JSON document, or a stream of them (one per line, as a pull reports progress), or plain text. */
+export function parseDockerBody(text: string): unknown {
+  if (text.length === 0) return null
+  try {
+    return JSON.parse(text)
+  } catch {
+    const lines = text.split('\n').filter((line) => line.trim().length > 0)
+    try {
+      return lines.map((line): unknown => JSON.parse(line))
+    } catch {
+      return text
+    }
+  }
+}
+
+/** The failure a streamed pull reported (an `error` / `errorDetail` line), or null when it completed. */
+export function pullFailure(body: unknown): string | null {
+  if (!Array.isArray(body)) return null
+  for (const line of body) {
+    if (typeof line !== 'object' || line === null) continue
+    const error: unknown = 'error' in line ? line.error : undefined
+    const detail: unknown = 'errorDetail' in line ? line.errorDetail : undefined
+    if (typeof error === 'string') return error
+    if (detail !== undefined && detail !== null) return JSON.stringify(detail)
+  }
+  return null
+}
 
 export interface DockerReply {
   readonly status: number
@@ -46,17 +80,11 @@ export function createSocketTransport(socketPath: string = DOCKER_SOCKET): Docke
           res.on('data', (chunk: Buffer) => chunks.push(chunk))
           res.on('end', () => {
             const text = Buffer.concat(chunks).toString('utf8')
-            let parsed: unknown = text
-            try {
-              parsed = text.length > 0 ? JSON.parse(text) : null
-            } catch {
-              // a non-JSON reply (plain error text) is kept as text
-            }
-            resolve({ status: res.statusCode ?? 0, body: parsed })
+            resolve({ status: res.statusCode ?? 0, body: parseDockerBody(text) })
           })
         },
       )
-      req.setTimeout(TIMEOUT_MS, () => req.destroy(new Error('Docker API timeout')))
+      req.setTimeout(timeoutFor(path), () => req.destroy(new Error('Docker API timeout')))
       req.on('error', reject)
       if (payload !== null) req.write(payload)
       req.end()

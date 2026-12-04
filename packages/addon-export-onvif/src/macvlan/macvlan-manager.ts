@@ -11,7 +11,7 @@ import { connect } from 'node:net'
 import { hostname } from 'node:os'
 import type { IScopedLogger } from '@dominevo/types'
 import { z } from 'zod'
-import { DockerSocketMissingError, type DockerTransport } from './docker-client.js'
+import { DockerSocketMissingError, type DockerTransport, pullFailure } from './docker-client.js'
 
 /** Pinned: a moving tag would change what runs as a privileged-adjacent proxy without a deploy. */
 export const PROXY_IMAGE = 'alpine/socat'
@@ -336,6 +336,8 @@ export class MacvlanManager {
     )
     if (pulled.status >= 300)
       return { ok: false, detail: `pull of ${ref} refused (${pulled.status})` }
+    const streamed = pullFailure(pulled.body)
+    if (streamed !== null) return { ok: false, detail: `pull of ${ref} failed: ${streamed}` }
     this.imageReady = true
     return { ok: true }
   }

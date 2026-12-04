@@ -71,7 +71,10 @@ describe('authentication', () => {
     }
     const ask = (nc: string) => auth.verify({ method: 'POST', body: '', authorization: answer(nc) })
     expect(ask('00000001')).toBe('ok')
-    expect(ask('00000001')).toBe('denied')
+    // A replay is answered with a fresh, stale=true challenge so the client retries.
+    expect(ask('00000001')).toBe('stale')
+    expect(auth.challengeHeaders(true)[0]).toContain('stale=true')
+    expect(auth.challengeHeaders()[0]).not.toContain('stale')
     expect(ask('00000002')).toBe('ok')
   })
 })

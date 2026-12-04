@@ -6,7 +6,8 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { valueOf } from './soap.js'
 
-export type AuthVerdict = 'ok' | 'denied' | 'challenge'
+/** `stale`: a Digest answer on a spent nonce or a replayed counter — challenge again with `stale=true`. */
+export type AuthVerdict = 'ok' | 'denied' | 'challenge' | 'stale'
 
 export interface Credentials {
   readonly username: string
@@ -47,14 +48,17 @@ export class Authenticator {
   constructor(private readonly credentials: Credentials) {}
 
   /** The `WWW-Authenticate` header values of a 401. */
-  challengeHeaders(): string[] {
+  challengeHeaders(stale = false): string[] {
     const nonce = randomBytes(16).toString('hex')
     if (this.nonces.size >= MAX_NONCES) {
       const oldest = this.nonces.keys().next().value
       if (oldest !== undefined) this.nonces.delete(oldest)
     }
     this.nonces.set(nonce, { expiry: Date.now() + NONCE_TTL_MS, nc: 0 })
-    return [`Digest realm="${REALM}", qop="auth", nonce="${nonce}"`, `Basic realm="${REALM}"`]
+    return [
+      `Digest realm="${REALM}", qop="auth", nonce="${nonce}"${stale ? ', stale=true' : ''}`,
+      `Basic realm="${REALM}"`,
+    ]
   }
 
   verify(input: {
@@ -121,8 +125,7 @@ export class Authenticator {
     const { username, password } = this.credentials
     const nonce = p['nonce']
     const issued = nonce === undefined ? undefined : this.nonces.get(nonce)
-    if (nonce === undefined || issued === undefined || issued.expiry < Date.now())
-      return 'challenge'
+    if (nonce === undefined || issued === undefined || issued.expiry < Date.now()) return 'stale'
     if (!safeEqual(p['username'] ?? '', username)) return 'denied'
     const ha1 = md5(`${username}:${p['realm'] ?? REALM}:${password}`)
     const ha2 = md5(`${method}:${p['uri'] ?? '/'}`)
@@ -134,7 +137,7 @@ export class Authenticator {
     if (p['qop'] === 'auth') {
       // nc must rise: a replayed request reuses an old counter.
       const nc = Number.parseInt(p['nc'] ?? '', 16)
-      if (!Number.isInteger(nc) || nc <= issued.nc) return 'denied'
+      if (!Number.isInteger(nc) || nc <= issued.nc) return 'stale'
       issued.nc = nc
     } else {
       this.nonces.delete(nonce)

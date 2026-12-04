@@ -58,6 +58,9 @@ async function fakeUpstream(
 ): Promise<{ server: Server; port: number }> {
   const server = createServer((socket) => {
     const parser = new RtspParser()
+    // The front cutting a peer resets this socket; that is not a test failure.
+    socket.on('error', () => undefined)
+    // The front cutting a peer resets this socket; that is not a test failure.
     socket.on('data', (chunk: Buffer) => {
       for (const unit of parser.push(chunk)) {
         if (unit.kind !== 'message') continue

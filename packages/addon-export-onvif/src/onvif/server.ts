@@ -107,8 +107,10 @@ export async function startOnvifServer(
       body,
       authorization: req.headers.authorization,
     })
-    if (verdict === 'challenge') {
-      send(res, 401, notAuthorized(), { 'WWW-Authenticate': auth.challengeHeaders() })
+    if (verdict === 'challenge' || verdict === 'stale') {
+      send(res, 401, notAuthorized(), {
+        'WWW-Authenticate': auth.challengeHeaders(verdict === 'stale'),
+      })
       return
     }
     if (verdict === 'denied') {
@@ -140,7 +142,7 @@ export async function startOnvifServer(
             authorization: req.headers.authorization,
           })
           if (verdict !== 'ok') {
-            res.writeHead(401, { 'WWW-Authenticate': auth.challengeHeaders() })
+            res.writeHead(401, { 'WWW-Authenticate': auth.challengeHeaders(verdict === 'stale') })
             res.end()
             return
           }
