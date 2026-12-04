@@ -25,6 +25,12 @@ applies-to:
   - packages/addon-admin-ui/src/pages/SsoComplete.tsx
   - packages/system/src/auth/device-credential-manager.ts
   - server/backend/src/api/core/auth-device-cert.procedures.ts
+  - packages/types/src/auth/features.ts
+  - packages/system/src/auth/effective-features.ts
+  - packages/system/src/builtins/local-auth/feature-policy.ts
+  - packages/system/src/migrations/hub/2026-12-05-feature-grants.ts
+  - packages/addon-admin-ui/src/components/permissions/PermissionTree.tsx
+  - packages/addon-admin-ui/src/pages/system/Permissions.tsx
 ---
 
 # Authentication
@@ -354,6 +360,35 @@ item is `device` (the device and its children), `all-devices` (also devices adde
 Grant sets without a grants row are decided as before: the HA, Alexa and Google links, share
 links and tokens. `auth.me` reports `scope.role` (`admin | grants | scoped`) and `scope.apps`.
 The guards are `check-method-roles` and `check-method-tiers`.
+
+## Feature permissions (D1132)
+
+A feature is a named permission an addon declares and a method names. It is the unit an admin
+grants or revokes; the four fixed labels (`public`, `baseline`, `device`, `admin`) stay as they are.
+
+- **Declare:** a cap lists its features in `features:` on the `*.cap.ts` that owns the methods.
+  Each entry is `{ id, app, label, description, defaultRoles }`; `id` is a dotted id declared once
+  cluster-wide, `app` is the addon's app id, `defaultRoles` is `admin` and/or `viewer`. Codegen
+  (`npm run codegen`) writes every declaration into `FEATURE_CATALOG`.
+- **Opt in:** a method sets `role: { feature: '<id>' }`, or the cap sets it as the default `role`
+  for all its methods. A non-admin method with no feature is refused by `check-method-roles`. An
+  addon page, an `authenticated` route or a `protected` custom action names its feature the same way.
+- **Resolve:** `resolveEffectiveFeatures` (`packages/types/src/auth/features.ts`) decides per
+  feature, first match wins: the person's user override, then the role override, then the
+  feature's `defaultRoles`. Then every feature whose app root `app:<appId>` is not held is dropped.
+  An admin holds the whole catalog. An override naming an uninstalled feature is kept and inert.
+  `auth.me` sends the resolved list and the viewer gates by id; the hub checks it on every call,
+  and a refusal names the feature that was missing. A feature method with a `deviceId` is also
+  checked against the person's device grants.
+- **Edit:** the admin UI shows the same tree from the catalog in two places: Identity → Permissions
+  (role overrides, for every viewer) and the per-user access modal (user overrides, each row
+  `default`, `granted` or `revoked`).
+- **Migration:** `hub/2026-12-05-feature-grants` rewrote the D1130 `app` items once. `pipeline-analytics`
+  became four analytics features, `media-library` became `media.library` plus the `app:media` root,
+  and any other addon's item was dropped and named in the ledger note.
+- **Default-on device feature:** `device.remote` is held by admin and viewer by default. Its
+  `remote.getLayout({ deviceId })` gives the viewer the button layout; `remote.getConfig` and
+  `remote.setConfig` stay admin.
 
 ## Addon route and custom-action tiers (D1126)
 
