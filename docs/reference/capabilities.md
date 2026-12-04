@@ -177,11 +177,11 @@ Singleton or collection providers, addressed without a device.
 | `decoder` | 2 | — | — | — | — | `decoder-nodeav` |
 | `device-adoption` | 8 | ✓ | — | — | — | `import-alexa` `matter-broker` `bosch-shc` `bosch-home-connect` `bosch-homecom` `provider-dreame` `provider-dreo` `provider-ecowitt` `provider-enpal` `provider-esphome` `provider-homeassistant` `provider-homematic` `provider-kia` `provider-mqtt-ha` `provider-petkit` `provider-rademacher` `provider-reolink` `provider-tuya` `provider-unifi` `provider-unraid` `provider-velux` `provider-vesync` `provider-wyze` `provider-zigbee-z2m` |
 | `device-credentials` | 8 | — | — | — | — | `local-auth` |
-| `device-export` | 14 | ✓ | — | — | — | `export-alexa` `export-google` `export-hap` `homeassistant-export` |
+| `device-export` | 14 | ✓ | — | — | — | `export-alexa` `export-google` `export-hap` `export-onvif` `homeassistant-export` |
 | `device-history` | 14 | — | — | — | — | `device-history` |
 | `device-manager` | 118 | — | — | — | — | `device-manager` |
 | `device-provider` | 16 | — | — | — | — | `import-alexa` `matter-broker` `provider-amcrest` `bosch-shc` `bosch-home-connect` `bosch-homecom` `provider-dreame` `provider-dreo` `provider-ecowitt` `provider-enpal` `provider-esphome` `provider-gree` `provider-hikvision` `provider-homematic` `provider-kia` `provider-mqtt-ha` `provider-onvif` `provider-petkit` `provider-rademacher` `provider-reolink` `provider-rtsp` `provider-tuya` `provider-unifi` `provider-unraid` `provider-velux` `provider-vesync` `provider-wyze` `provider-zigbee-z2m` |
-| `device-removal-hook` | 2 | — | — | — | ✓ | `export-hap` `stream-broker` `recorder` `pipeline-analytics` `provider-reolink` `provider-zigbee-z2m` `device-history` `core-blocks` |
+| `device-removal-hook` | 2 | — | — | — | ✓ | `export-hap` `export-onvif` `stream-broker` `recorder` `pipeline-analytics` `provider-reolink` `provider-zigbee-z2m` `device-history` `core-blocks` |
 | `device-state` | 9 | — | — | — | — | `device-manager` |
 | `display-palette` | 3 | — | — | — | — | `pipeline-orchestrator` |
 | `egress-routes` | 11 | — | — | — | — | `local-network` |
@@ -191,7 +191,7 @@ Singleton or collection providers, addressed without a device.
 | `fan-presets` | 4 | — | — | — | — | `core-blocks` |
 | `filesystem-browse` | 3 | — | — | — | ✓ | `filesystem-storage` |
 | `hero-layout` | 3 | — | — | — | — | `core-blocks` |
-| `integration-instances` | 9 | — | — | — | — | `ai` `auth-oidc` `cloudflare-tunnel` `cloudflare-turn` `export-alexa` `export-google` `export-hap` `google-services` `import-alexa` `matter-broker` `mqtt-broker` `notifiers` `pipeline-analytics` `provider-amcrest` `bosch-shc` `bosch-home-connect` `bosch-homecom` `provider-dreame` `provider-dreo` `provider-ecowitt` `provider-enpal` `provider-esphome` `provider-gree` `provider-hikvision` `provider-homeassistant` `homeassistant-export` `provider-homematic` `provider-kia` `provider-mqtt-ha` `provider-onvif` `provider-petkit` `provider-rademacher` `provider-reolink` `provider-rtsp` `provider-tuya` `provider-unifi` `provider-unraid` `provider-velux` `provider-vesync` `provider-wyze` `provider-zigbee-z2m` `smtp-nodemailer` `static-turn` `tailscale-client` `terminal` `training-modal` `waste-collections` `loki-logging` `storage-orchestrator` `calendars` `core-notifier` `core-blocks` |
+| `integration-instances` | 9 | — | — | — | — | `ai` `auth-oidc` `cloudflare-tunnel` `cloudflare-turn` `export-alexa` `export-google` `export-hap` `export-onvif` `google-services` `import-alexa` `matter-broker` `mqtt-broker` `notifiers` `pipeline-analytics` `provider-amcrest` `bosch-shc` `bosch-home-connect` `bosch-homecom` `provider-dreame` `provider-dreo` `provider-ecowitt` `provider-enpal` `provider-esphome` `provider-gree` `provider-hikvision` `provider-homeassistant` `homeassistant-export` `provider-homematic` `provider-kia` `provider-mqtt-ha` `provider-onvif` `provider-petkit` `provider-rademacher` `provider-reolink` `provider-rtsp` `provider-tuya` `provider-unifi` `provider-unraid` `provider-velux` `provider-vesync` `provider-wyze` `provider-zigbee-z2m` `smtp-nodemailer` `static-turn` `tailscale-client` `terminal` `training-modal` `waste-collections` `loki-logging` `storage-orchestrator` `calendars` `core-notifier` `core-blocks` |
 | `integrations` | 8 | — | — | — | — | — |
 | `job-source` | 3 | — | — | — | ✓ | `device-manager` |
 | `jobs` | 8 | — | — | — | — | `alert-center` |

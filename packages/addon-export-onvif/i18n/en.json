@@ -1,0 +1,21 @@
+{
+  "manifest.export-onvif.name": "ONVIF Export",
+  "manifest.export-onvif.description": "Exposes Dominevo cameras to an NVR as ONVIF Profile S devices: snapshot, PTZ, events and talkback.",
+  "instanceForm.s_connection.title": "ONVIF target",
+  "instanceForm.s_connection.description": "Each exposed camera appears as its own ONVIF device. Add the address shown in the Export panel to the NVR, with the credentials below.",
+  "instanceForm.s_connection.name.label": "Name",
+  "instanceForm.s_connection.username.label": "Username",
+  "instanceForm.s_connection.password.label": "Password",
+  "instanceForm.s_connection.addressing.label": "Addressing",
+  "instanceForm.s_connection.addressing.description": "Port: every camera answers on this hub at its own port. Macvlan: every camera gets its own IP and MAC through a helper container (needs the Docker socket mounted).",
+  "instanceForm.s_connection.addressing.o_port.label": "One IP, one port per camera",
+  "instanceForm.s_connection.addressing.o_macvlan.label": "One IP and MAC per camera (macvlan)",
+  "instanceForm.s_connection.basePort.label": "First port",
+  "instanceForm.s_connection.basePort.description": "Cameras take the next free port from here (default 8100). Each camera also uses its port plus 1000 for RTSP.",
+  "instanceForm.s_macvlan.title": "Macvlan network",
+  "instanceForm.s_macvlan.description": "Used only when addressing is macvlan.",
+  "instanceForm.s_macvlan.macvlanParent.label": "Parent interface",
+  "instanceForm.s_macvlan.macvlanSubnet.label": "Subnet (CIDR)",
+  "instanceForm.s_macvlan.macvlanGateway.label": "Gateway",
+  "instanceForm.s_macvlan.macvlanIpRangeStart.label": "First camera IP"
+}

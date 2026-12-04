@@ -1,0 +1,21 @@
+{
+  "manifest.export-onvif.name": "Export ONVIF",
+  "manifest.export-onvif.description": "Espone le telecamere di Dominevo a un NVR come dispositivi ONVIF Profile S: snapshot, PTZ, eventi e audio bidirezionale.",
+  "instanceForm.s_connection.title": "Destinazione ONVIF",
+  "instanceForm.s_connection.description": "Ogni telecamera esposta appare come un dispositivo ONVIF a sé. Aggiungi all'NVR l'indirizzo mostrato nel pannello Export, con le credenziali qui sotto.",
+  "instanceForm.s_connection.name.label": "Nome",
+  "instanceForm.s_connection.username.label": "Nome utente",
+  "instanceForm.s_connection.password.label": "Password",
+  "instanceForm.s_connection.addressing.label": "Indirizzamento",
+  "instanceForm.s_connection.addressing.description": "Porta: ogni telecamera risponde su questo hub a una porta propria. Macvlan: ogni telecamera ha il proprio IP e MAC tramite un container di supporto (serve il socket Docker montato).",
+  "instanceForm.s_connection.addressing.o_port.label": "Un IP, una porta per telecamera",
+  "instanceForm.s_connection.addressing.o_macvlan.label": "Un IP e un MAC per telecamera (macvlan)",
+  "instanceForm.s_connection.basePort.label": "Prima porta",
+  "instanceForm.s_connection.basePort.description": "Le telecamere prendono la prima porta libera da qui (predefinita 8100). Ognuna usa anche la porta più 1000 per l'RTSP.",
+  "instanceForm.s_macvlan.title": "Rete macvlan",
+  "instanceForm.s_macvlan.description": "Usata solo con l'indirizzamento macvlan.",
+  "instanceForm.s_macvlan.macvlanParent.label": "Interfaccia padre",
+  "instanceForm.s_macvlan.macvlanSubnet.label": "Sottorete (CIDR)",
+  "instanceForm.s_macvlan.macvlanGateway.label": "Gateway",
+  "instanceForm.s_macvlan.macvlanIpRangeStart.label": "Primo IP delle telecamere"
+}

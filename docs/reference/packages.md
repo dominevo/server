@@ -4,7 +4,7 @@
 
 # Packages
 
-65 workspace packages. Roles are derived: `dominevo.system: true` →
+66 workspace packages. Roles are derived: `dominevo.system: true` →
 framework; a `dominevo.addons[]` entry → addon; `server/*` → the root app;
 everything else → tooling.
 
@@ -27,7 +27,7 @@ Host-provided: addons do NOT bundle these, they resolve them from the running cl
 | `@dominevo/types` | `packages/types` | 0.1.44 | `@dominevo/server` closure | Shared types, interfaces, and model catalogs for the Dominevo detection ecosystem |
 | `@dominevo/ui-library` | `packages/ui-library` | 0.1.31 | `@dominevo/server` closure | — |
 
-## Addons (54)
+## Addons (55)
 
 Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/addons/`. Updated with `dominevo deploy` (or the Addons page) — NOT by a root-package update. The ones marked _image-seeded_ are also dependencies of the root package: the image copies them into the addons dir on first boot, after which the addons-dir copy is what loads and the closure copy is inert.
 
@@ -43,6 +43,7 @@ Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/ad
 | `@dominevo/addon-export-alexa` | `packages/addon-export-alexa` | 0.1.7 | addons dir | Alexa Smart Home Skill export — hub-side OAuth provider + directive handler. The companion AWS Lambda forwards Alexa directives to this addon's /addon/export-alexa/directive endpoint. |
 | `@dominevo/addon-export-google` | `packages/addon-export-google` | 0.1.3 | addons dir | Google Home Export — hub-side smart-home fulfillment (SYNC / QUERY / EXECUTE / DISCONNECT) for the non-camera fleet, served over the hub's own OAuth account link. No Google credential is stored, sent or required. |
 | `@dominevo/addon-export-hap` | `packages/addon-export-hap` | 0.1.8 | addons dir | HomeKit (HAP) exporter for Dominevo devices. Publishes each exposed device as its own HomeKit accessory: cameras and doorbells with SRTP streaming, HomeKit Secure Video, motion, two-way audio, PTZ and battery; switches, lights, locks and sensors through a capability→service table. |
+| `@dominevo/addon-export-onvif` | `packages/addon-export-onvif` | 0.1.0 | addons dir | ExportOnvif — Dominevo addon. |
 | `@dominevo/addon-google-services` | `packages/addon-google-services` | 0.1.5 | addons dir | Google — Google brokers (OAuth2): Calendar as calendar-source, Gmail send as smtp-provider. |
 | `@dominevo/addon-import-alexa` | `packages/addon-import-alexa` | 0.1.4 | addons dir | Alexa device-import provider for Dominevo — imports the smart-home devices in a user's Alexa account via the unofficial alexa-remote2 cookie/token client (the inverse of the Alexa exporter) |
 | `@dominevo/addon-matter-broker` | `packages/addon-matter-broker` | 0.1.13 | addons dir | Matter broker addon for Dominevo — owns a Matter fabric (commissioning + the long-lived controller) via the matter.js controller and brokers commissioned Matter nodes into Dominevo |

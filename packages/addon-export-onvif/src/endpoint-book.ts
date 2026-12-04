@@ -1,0 +1,181 @@
+/**
+ * The identity book: every (instance, device) pair that was ever exposed keeps ONE endpoint — its
+ * port, MAC, uuid and serial — so an NVR that adopted the camera keeps recognising it across
+ * restarts, an unexpose and a later re-expose. The book is the only place a port is chosen.
+ *
+ * The port space is global to the addon: two instances never answer on the same port, and a
+ * camera's RTSP front sits `RTSP_PORT_OFFSET` above its ONVIF port, so both must be free.
+ */
+import { createHash } from 'node:crypto'
+import type { RecordKindHandle } from '@dominevo/types'
+import {
+  DEFAULT_BASE_PORT,
+  endpointKey,
+  type OnvifEndpointBody,
+  RTSP_PORT_OFFSET,
+} from './settings-schema.js'
+
+export interface AllocateInput {
+  readonly instanceId: string
+  readonly deviceId: number
+  readonly name: string
+  readonly basePort?: number
+  readonly ip?: string
+}
+
+const PAGE = 500
+
+function digest(seed: string): Buffer {
+  return createHash('sha1').update(seed).digest()
+}
+
+/** A stable, locally administered unicast MAC for one endpoint. */
+export function macOf(instanceId: string, deviceId: number): string {
+  const bytes = digest(`mac:${instanceId}:${deviceId}`).subarray(0, 6)
+  const first = ((bytes[0] ?? 0) & 0xfc) | 0x02
+  return [first, ...bytes.subarray(1)].map((b) => b.toString(16).padStart(2, '0')).join(':')
+}
+
+/** A stable RFC 4122 style uuid for one endpoint. */
+export function uuidOf(instanceId: string, deviceId: number): string {
+  const hex = digest(`uuid:${instanceId}:${deviceId}`).toString('hex').slice(0, 32)
+  return [
+    hex.slice(0, 8),
+    hex.slice(8, 12),
+    `5${hex.slice(13, 16)}`,
+    `a${hex.slice(17, 20)}`,
+    hex.slice(20, 32),
+  ].join('-')
+}
+
+export function serialOf(instanceId: string, deviceId: number): string {
+  return digest(`serial:${instanceId}:${deviceId}`).toString('hex').slice(0, 12).toUpperCase()
+}
+
+export class EndpointBook {
+  private readonly rows = new Map<string, OnvifEndpointBody>()
+  private writes: Promise<unknown> = Promise.resolve()
+
+  constructor(private readonly store: RecordKindHandle<OnvifEndpointBody>) {}
+
+  async load(): Promise<void> {
+    this.rows.clear()
+    let cursor: string | undefined
+    for (;;) {
+      const page = await this.store.query({ limit: PAGE, ...(cursor ? { cursor } : {}) })
+      for (const row of page.records) {
+        this.rows.set(endpointKey(row.data.instanceId, row.data.deviceId), row.data)
+      }
+      if (page.nextCursor === null) return
+      cursor = page.nextCursor
+    }
+  }
+
+  get(instanceId: string, deviceId: number): OnvifEndpointBody | undefined {
+    return this.rows.get(endpointKey(instanceId, deviceId))
+  }
+
+  list(instanceId: string): readonly OnvifEndpointBody[] {
+    return [...this.rows.values()]
+      .filter((row) => row.instanceId === instanceId)
+      .sort((a, b) => a.deviceId - b.deviceId)
+  }
+
+  listAll(): readonly OnvifEndpointBody[] {
+    return [...this.rows.values()]
+  }
+
+  /** The endpoint of the pair: the kept one, or a fresh one on the lowest free port. */
+  allocate(input: AllocateInput): Promise<OnvifEndpointBody> {
+    return this.serialized(async () => {
+      const existing = this.get(input.instanceId, input.deviceId)
+      if (existing !== undefined) {
+        if (existing.exposed && existing.name === input.name) return existing
+        return this.write({ ...existing, name: input.name, exposed: true })
+      }
+      const port = this.freePort(input.basePort ?? DEFAULT_BASE_PORT)
+      return this.write({
+        name: input.name,
+        instanceId: input.instanceId,
+        deviceId: input.deviceId,
+        port,
+        ...(input.ip !== undefined ? { ip: input.ip } : {}),
+        mac: macOf(input.instanceId, input.deviceId),
+        uuid: uuidOf(input.instanceId, input.deviceId),
+        serial: serialOf(input.instanceId, input.deviceId),
+        exposed: true,
+      })
+    })
+  }
+
+  /** Mark the pair unexposed; the port stays reserved. */
+  setExposed(instanceId: string, deviceId: number, exposed: boolean): Promise<void> {
+    return this.serialized(async () => {
+      const existing = this.get(instanceId, deviceId)
+      if (existing === undefined || existing.exposed === exposed) return
+      await this.write({ ...existing, exposed })
+    })
+  }
+
+  /** Give the pair up entirely: its port is free again. */
+  release(instanceId: string, deviceId: number): Promise<boolean> {
+    return this.serialized(async () => {
+      const key = endpointKey(instanceId, deviceId)
+      if (!this.rows.has(key)) return false
+      await this.store.delete(key)
+      this.rows.delete(key)
+      return true
+    })
+  }
+
+  /** Every endpoint of one device, across instances (the device was removed). */
+  forgetDevice(deviceId: number): Promise<number> {
+    return this.serialized(async () => {
+      const keys = [...this.rows.values()]
+        .filter((row) => row.deviceId === deviceId)
+        .map((row) => endpointKey(row.instanceId, row.deviceId))
+      for (const key of keys) {
+        await this.store.delete(key)
+        this.rows.delete(key)
+      }
+      return keys.length
+    })
+  }
+
+  /** Every endpoint of one instance (the instance was deleted). */
+  dropInstance(instanceId: string): Promise<number> {
+    return this.serialized(async () => {
+      const keys = this.list(instanceId).map((row) => endpointKey(row.instanceId, row.deviceId))
+      for (const key of keys) {
+        await this.store.delete(key)
+        this.rows.delete(key)
+      }
+      return keys.length
+    })
+  }
+
+  private freePort(from: number): number {
+    const taken = new Set<number>()
+    for (const row of this.rows.values()) {
+      taken.add(row.port)
+      taken.add(row.port + RTSP_PORT_OFFSET)
+    }
+    for (let port = from; port < 65535 - RTSP_PORT_OFFSET; port += 1) {
+      if (!taken.has(port) && !taken.has(port + RTSP_PORT_OFFSET)) return port
+    }
+    throw new Error(`export-onvif: no free port at or above ${from}`)
+  }
+
+  private async write(body: OnvifEndpointBody): Promise<OnvifEndpointBody> {
+    const key = endpointKey(body.instanceId, body.deviceId)
+    await this.store.put({ id: key, data: body })
+    this.rows.set(key, body)
+    return body
+  }
+
+  private serialized<T>(task: () => Promise<T>): Promise<T> {
+    const run = this.writes.then(task, task)
+    this.writes = run.catch(() => undefined)
+    return run
+  }
+}

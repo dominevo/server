@@ -1,0 +1,75 @@
+{
+  "name": "@dominevo/addon-export-onvif",
+  "version": "0.1.0",
+  "description": "ExportOnvif — Dominevo addon.",
+  "keywords": [
+    "dominevo",
+    "addon",
+    "dominevo-addon"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
+  "exports": {
+    ".": {
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "dominevo": {
+    "displayName": "ONVIF Export",
+    "addons": [
+      {
+        "id": "export-onvif",
+        "integrationRole": "services",
+        "instanceMode": "multiple",
+        "category": "exports",
+        "name": "ONVIF Export",
+        "description": "Exposes Dominevo cameras to an NVR as ONVIF Profile S devices: snapshot, PTZ, events and talkback.",
+        "icon": "assets/icon.svg",
+        "entry": "./dist/export-onvif.addon.js",
+        "execution": {
+          "placement": "hub-only"
+        },
+        "capabilities": [
+          {
+            "name": "device-export"
+          },
+          {
+            "name": "integration-instances"
+          },
+          {
+            "name": "device-removal-hook",
+            "optional": true
+          }
+        ]
+      }
+    ]
+  },
+  "files": [
+    "dist",
+    "i18n",
+    "assets",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.spec.json",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@dominevo/types": "*"
+  },
+  "dependencies": {
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@dominevo/types": "*",
+    "typescript": "~6.0.3",
+    "vite": "^8.0.11",
+    "vitest": "^3.0.0"
+  }
+}

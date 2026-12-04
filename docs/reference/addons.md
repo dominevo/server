@@ -4,7 +4,7 @@
 
 # Addons
 
-99 addon manifests across 54 packages.
+100 addon manifests across 55 packages.
 
 One addon = one `addon-runner` process by default. A shared `execution.group`
 collapses its members into ONE process so their cap calls resolve in-process
@@ -50,6 +50,7 @@ this column exists to stop.
 | `export-alexa` | `@dominevo/addon-export-alexa` | exports | own runner | `hub-only` | — | — | `addon-routes` `device-export` `integration-instances` `oauth-integration` |
 | `export-google` | `@dominevo/addon-export-google` | exports | own runner | `hub-only` | `integrations` | — | `addon-routes` `device-export` `integration-instances` `oauth-integration` |
 | `export-hap` | `@dominevo/addon-export-hap` | exports | own runner | `hub-only` | — | — | `device-export` `device-removal-hook` `integration-instances` `videoclips` |
+| `export-onvif` | `@dominevo/addon-export-onvif` | exports | own runner | `hub-only` | — | multiple | `device-export` `device-removal-hook` `integration-instances` |
 | `filesystem-storage` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `filesystem-browse` `storage-provider` |
 | `google-services` | `@dominevo/addon-google-services` | messaging | own runner | `hub-only` | — | — | `addon-routes` `broker` `calendar-source` `integration-instances` `smtp-provider` |
 | `homeassistant-export` | `@dominevo/addon-provider-homeassistant` | exports | own runner | `hub-only` | `integrations` | — | `addon-routes` `device-export` `integration-instances` `oauth-integration` |
@@ -121,7 +122,7 @@ this column exists to stop.
 ## Categories
 
 - `analytics` — 3
-- `exports` — 4
+- `exports` — 5
 - `messaging` — 6
 - `networking` — 5
 - `pipeline` — 8
