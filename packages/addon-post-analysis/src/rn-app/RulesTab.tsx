@@ -33,6 +33,12 @@ import {
   SearchField,
 } from './NcUi.js'
 import { RuleEditorScreen } from './editor/RuleEditorScreen.js'
+import { FamilyRulesTab } from './FamilyRulesTab.js'
+import {
+  NC_VIEWER_FAMILY_SECTIONS,
+  sectionLabelKey,
+  type NcViewerFamilySection,
+} from './form/rule-sections.js'
 import { SPACING, TYPOGRAPHY } from './nc-tokens.js'
 import { useNcT } from './use-nc-t.js'
 
@@ -42,7 +48,43 @@ const FILTERS: readonly NcRuleFilter[] = ['all', 'mine', 'shared']
 /** The rule being edited: a stored id, or `new` (the editor opens on its kind picker). */
 type Editing = { readonly ruleId: string } | null
 
+/** The strip: the event rules, or one of the two separate families. */
+type RuleKind = 'rules' | NcViewerFamilySection
+const RULE_KINDS: readonly RuleKind[] = ['rules', ...NC_VIEWER_FAMILY_SECTIONS]
+
 export function RulesTab({
+  notifiers,
+}: {
+  readonly notifiers: NcData<readonly NcTargetInstance[]>
+}): React.JSX.Element {
+  const t = useNcT()
+  const [kind, setKind] = useState<RuleKind>('rules')
+  const [familyEditing, setFamilyEditing] = useState<string | null>(null)
+  return (
+    <View style={styles.stack}>
+      <View style={styles.chips} accessibilityLabel={t('app.rules.sectionStrip')}>
+        {RULE_KINDS.map((id) => (
+          <Chip
+            key={id}
+            label={id === 'rules' ? t('app.rules.kindEvents') : t(sectionLabelKey(id))}
+            selected={kind === id}
+            onPress={() => {
+              setFamilyEditing(null)
+              setKind(id)
+            }}
+          />
+        ))}
+      </View>
+      {kind === 'rules' ? (
+        <EventRules notifiers={notifiers} />
+      ) : (
+        <FamilyRulesTab family={kind} editing={familyEditing} onEdit={setFamilyEditing} />
+      )}
+    </View>
+  )
+}
+
+function EventRules({
   notifiers,
 }: {
   readonly notifiers: NcData<readonly NcTargetInstance[]>

@@ -144,3 +144,11 @@ export function assertSummaryDeliveryLanded(sent: NcSummaryDeliveryView, saved: 
     throw new NcSummaryNotKeptError(saved)
   }
 }
+
+/** The text an editor shows for a failed request: an app error translated, a hub refusal verbatim. */
+export function ncErrorText(error: unknown, translate: (key: string) => string): string | null {
+  if (error === null || error === undefined) return null
+  const key = ncErrorKey(error)
+  if (key !== undefined) return translate(key)
+  return error instanceof Error ? error.message : String(error)
+}
