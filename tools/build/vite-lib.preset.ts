@@ -28,6 +28,7 @@
  *   - **UI externals** (react, react-dom, @tanstack/*): added when the
  *     package ships React components consumed by admin-ui.
  */
+import { ADDON_TREESHAKE } from './treeshake.ts'
 import type { LibraryFormats, UserConfig } from 'vite'
 import { bundledFrameworkCatalogs } from './framework-catalogs-plugin.js'
 
@@ -358,6 +359,7 @@ export function buildLibPreset(opts: ViteLibPresetOptions): UserConfig {
       },
       rollupOptions: {
         external: externals,
+        treeshake: ADDON_TREESHAKE,
         output: {
           preserveModules: false,
           // Disable shared-chunk splitting between entries. Each entry
