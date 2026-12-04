@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- Removed the addon's one-time data migrations; a fresh install builds the end state directly and old ledger rows stay inert
+
 ## [0.1.46] - 2026-12-04
 
 ### Changed
@@ -18,10 +22,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The web viewer ships 0.1.39.
-
-### Removed
-
-- Removed the addon's one-time data migrations; a fresh install builds the end state directly and old ledger rows stay inert
 
 ## [0.1.44] - 2026-12-04
 
