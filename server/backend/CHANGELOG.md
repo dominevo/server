@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Person grants can favourite tracks; track flags and relations are admin only.
+
 ## [0.1.74] - 2026-12-04
 
 ### Changed
