@@ -7,12 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Calendars: import a CSV or Excel table as a calendar that automations and notifications read like any other
+
 ## [0.1.75] - 2026-12-04
 
 ### Changed
 
 - Person grants can favourite tracks; track flags and relations are admin only.
-- Calendars: import a CSV or Excel table as a calendar that automations and notifications read like any other
 
 ## [0.1.74] - 2026-12-04
 
