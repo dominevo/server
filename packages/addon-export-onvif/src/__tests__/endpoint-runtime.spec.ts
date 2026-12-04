@@ -11,6 +11,7 @@ import { MacvlanManager } from '../macvlan/macvlan-manager.js'
 import type { DiscoveredDevice } from '../onvif/discovery.js'
 import { OnvifEndpointsKind } from '../settings-schema.js'
 import { idlePtz, RecordingLogger } from './fakes.js'
+import { freeBasePort } from './free-base-port.js'
 
 const PROFILE: BrokerProfile = {
   profile: 'high',
@@ -34,15 +35,6 @@ function gateway(profiles: readonly BrokerProfile[]): CameraGateway {
     hubHost: async () => '127.0.0.1',
     watchEvents: () => () => undefined,
   }
-}
-
-async function freePort(): Promise<number> {
-  const server = createServer()
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
-  const address = server.address()
-  const port = typeof address === 'object' && address !== null ? address.port : 0
-  await new Promise<void>((resolve) => server.close(() => resolve()))
-  return port
 }
 
 async function reachable(port: number): Promise<boolean> {
@@ -99,7 +91,7 @@ async function setup(
     macvlan,
   })
   const instance: OnvifInstanceRow = { id: 'onvif-a', body: instanceBody }
-  const port = await freePort()
+  const port = await freeBasePort()
   const endpoint = await book.allocate({
     instanceId: 'onvif-a',
     deviceId: 11,

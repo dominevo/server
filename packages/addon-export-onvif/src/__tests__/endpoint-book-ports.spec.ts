@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { makeInMemoryRecords } from '@dominevo/types'
 import { EndpointBook } from '../endpoint-book.js'
 import { OnvifEndpointsKind } from '../settings-schema.js'
+import { freeBasePort } from './free-base-port.js'
 
 const held: Server[] = []
 afterEach(async () => {
@@ -32,7 +33,7 @@ async function bookOf(): Promise<EndpointBook> {
 
 describe('endpoint ports', () => {
   it('skips a port the OS already holds', async () => {
-    const taken = await hold()
+    const taken = await hold(await freeBasePort())
     const book = await bookOf()
     const endpoint = await book.allocate({
       instanceId: 'a',
@@ -45,8 +46,7 @@ describe('endpoint ports', () => {
   })
 
   it('skips a port whose RTSP twin is held', async () => {
-    const free = await hold()
-    held.pop()?.close()
+    const free = await freeBasePort()
     const twin = await hold(free + 1000).catch(() => 0)
     if (twin === 0) return
     const book = await bookOf()
