@@ -56,7 +56,14 @@ export async function installPolicy(roleOverrides: RoleOverrides = {}): Promise<
               : [{ addonId: 'provider-addon', isActive: true }],
         },
       },
-      appSource: { listApps: { query: async ({ addonId }) => APPS[addonId] ?? [] } },
+      apps: {
+        listApps: {
+          query: async () =>
+            Object.entries(APPS).flatMap(([addonId, list]) =>
+              list.map((a) => ({ addonId, app: a })),
+            ),
+        },
+      },
     },
     settings: {
       readAddonStoreKeyResult: async () => ({ kind: 'present', value: roleOverrides }),

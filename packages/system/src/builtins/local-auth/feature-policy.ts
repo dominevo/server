@@ -47,12 +47,22 @@ export interface FeaturePolicyApi {
       }): Promise<readonly { readonly addonId: string; readonly isActive: boolean }[]>
     }
   }
-  readonly appSource: {
+  /** The `apps` aggregator: every `app-source` provider merged, filtered by the caller. */
+  readonly apps: {
     readonly listApps: {
-      query(input: { addonId: string }): Promise<readonly AppDeclaration[]>
+      query(input: { caller: AppsCatalogCaller }): Promise<readonly AppInfo[]>
     }
   }
 }
+
+/** The internal caller the catalog reads the aggregator as (no session, not a person). */
+export interface AppsCatalogCaller {
+  readonly userId: string
+  readonly isAdmin: boolean
+}
+
+/** Identity of the catalog's own reads of the aggregator. */
+const CATALOG_CALLER_ID = 'feature-policy-catalog'
 
 /** The settings reads and the write the policy uses. */
 export interface FeaturePolicySettings {
@@ -252,22 +262,21 @@ async function buildCatalog(
   staticFeatures: readonly FeatureCatalogDeclaration[],
   timeoutMs: number,
 ): Promise<FeatureCatalog> {
-  const sources = await bounded(
-    api.addons.listCapabilityProviders.query({ capName: 'app-source' }),
-    timeoutMs,
-    'feature-policy: app-source providers',
+  // The aggregator filters by caller: an admin misses a `roles: ['user']` app and a
+  // non-admin misses an `adminOnly` one, so the catalog asks as both and unions them.
+  const asks: readonly AppsCatalogCaller[] = [
+    { userId: CATALOG_CALLER_ID, isAdmin: true },
+    { userId: CATALOG_CALLER_ID, isAdmin: false },
+  ]
+  const answers = await Promise.all(
+    asks.map((caller) =>
+      bounded(api.apps.listApps.query({ caller }), timeoutMs, 'feature-policy: apps'),
+    ),
   )
   const roots = new Map<string, FeatureCatalogEntry>()
-  for (const source of sources) {
-    const apps = await bounded(
-      api.appSource.listApps.query({ addonId: source.addonId }),
-      timeoutMs,
-      `feature-policy: apps of ${source.addonId}`,
-    )
-    for (const app of apps) {
-      const id = appRootId(app.id)
-      if (!roots.has(id)) roots.set(id, toRootEntry(app, source.addonId))
-    }
+  for (const { addonId, app } of answers.flat()) {
+    const id = appRootId(app.id)
+    if (!roots.has(id)) roots.set(id, toRootEntry(app, addonId))
   }
   const appIds = new Set([...roots.values()].map((root) => root.app))
 

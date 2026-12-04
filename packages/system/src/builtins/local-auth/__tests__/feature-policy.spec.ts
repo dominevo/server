@@ -88,11 +88,20 @@ function build(w: World, extra: { queryTimeoutMs?: number } = {}) {
         },
       },
     },
-    appSource: {
+    // Models the aggregator: ONE call answers every provider's apps stamped with its
+    // addonId, filtered by the caller as `aggregateApps` does.
+    apps: {
       listApps: {
-        query: async ({ addonId }) => {
+        query: async ({ caller }) => {
           if (w.failApps) throw new Error('boom')
-          return w.apps[addonId] ?? []
+          return Object.entries(w.apps).flatMap(([addonId, list]) =>
+            list
+              .filter((a) => {
+                if (a.adminOnly && !caller.isAdmin) return false
+                return a.roles === undefined || a.roles.includes(caller.isAdmin ? 'admin' : 'user')
+              })
+              .map((a) => ({ addonId, app: a })),
+          )
         },
       },
     },
@@ -136,6 +145,20 @@ describe('FeaturePolicy catalog', () => {
         'feature:media.library:media-addon',
       ]),
     )
+  })
+
+  it('lists every source app, an adminOnly one and a user-only one included, once', async () => {
+    const w = world()
+    w.apps = {
+      'admin-ui': [app('admin', true)],
+      'viewer-addon': [app('viewer', false, ['user'])],
+      'media-addon': [app('media', false)],
+    }
+    const { policy } = build(w)
+    await policy.refresh()
+    const roots = policy.catalog().filter((e) => e.kind === 'app-root')
+    expect(roots.map((e) => e.id).sort()).toEqual(['app:admin', 'app:media', 'app:viewer'])
+    expect(policy.catalog().map((e) => e.id)).toContain('analytics.faces')
   })
 
   it('defaults an adminOnly app root to admin only', async () => {

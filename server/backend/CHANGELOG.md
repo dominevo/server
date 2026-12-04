@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The permissions catalog lists every app and its features, not only the admin app
+
 ## [0.1.73] - 2026-12-04
 
 ### Changed
