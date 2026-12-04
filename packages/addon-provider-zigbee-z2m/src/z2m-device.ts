@@ -58,6 +58,13 @@ import { type Z2mConnection } from './z2m-client.js'
 import { z2mHub } from './z2m-hub.js'
 import type { Z2mDevice, Z2mScalar, Z2mState } from './z2m-protocol.js'
 
+/**
+ * A Zigbee frame can be repeated by the radio, or z2m can publish one press as two `action` messages a few
+ * milliseconds apart. An identical action inside this window is the same press and fires once. A real second
+ * press of the same button is far slower than 150 ms, so it fires normally; so does a different action.
+ */
+const ACTION_REPEAT_WINDOW_MS = 150
+
 const METER_QUANTITY = {
   power: 'power',
   energy: 'energy',
@@ -144,6 +151,7 @@ export class ZigbeeDevice extends BaseDevice<typeof zigbeeDeviceSchema> {
   private available: boolean | null = null
   private readonly registered = new Set<Z2mCap>()
   private eventSeq = 0
+  private lastAction: { readonly action: string; readonly at: number } | null = null
   private eventCount = 0
 
   constructor(ctx: DeviceContext) {
@@ -163,6 +171,7 @@ export class ZigbeeDevice extends BaseDevice<typeof zigbeeDeviceSchema> {
     this.registerStateRefresh()
     this.markOnline(false)
     await this.backfillRole()
+    this.releaseSubscriptions() // a repeated activation must not stack a second listener (planning#929)
     const { integrationId, equipment } = this.persisted
     z2mHub.bindDevice(integrationId, equipment, this.id)
     this.ctx.registerNativeCap(networkLinkCapability, {
@@ -189,10 +198,14 @@ export class ZigbeeDevice extends BaseDevice<typeof zigbeeDeviceSchema> {
     this.unsubs = [unsubLink, unsubDevice, unsubMap]
   }
 
-  /** The device is removed or unregistered: drop its subscriptions, its binding and what it held. */
-  override async removeDevice(): Promise<void> {
+  private releaseSubscriptions(): void {
     for (const unsub of this.unsubs) unsub()
     this.unsubs = []
+  }
+
+  /** The device is removed or unregistered: drop its subscriptions, its binding and what it held. */
+  override async removeDevice(): Promise<void> {
+    this.releaseSubscriptions()
     z2mHub.unbindDevice(this.persisted.integrationId, this.persisted.equipment, this.id)
     this.lastState = {}
     this.entry = null
@@ -595,6 +608,16 @@ export class ZigbeeDevice extends BaseDevice<typeof zigbeeDeviceSchema> {
     if (property === null || this.plan === null) return
     const action = asString(delta[property])
     if (action === null || action === '') return
+    const now = Date.now()
+    const last = this.lastAction
+    if (last !== null && last.action === action && now - last.at < ACTION_REPEAT_WINDOW_MS) {
+      this.ctx.logger.debug('zigbee2mqtt: repeated action dropped', {
+        tags: { deviceId: this.id },
+        meta: { action, gapMs: now - last.at },
+      })
+      return
+    }
+    this.lastAction = { action, at: now }
     const fire: EventFire = {
       deviceId: this.id,
       eventType: action,

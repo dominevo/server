@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A Zigbee2MQTT button press now fires one event instead of two when the radio repeats the frame.
+
 ## [0.1.11] - 2026-12-03
 
 ### Changed
