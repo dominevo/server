@@ -51,8 +51,11 @@ import {
   type DepartureStrikeChange,
   findParkedOccupant,
   normaliseStationaryClass,
+  centroid,
+  centroidInside,
   iou,
   isOversizeBox,
+  isSceneSizedBox,
   oversizeDetectionKeptApart,
   partitionDetectionsAgainstRegistry,
   type StationaryConfirmation,
@@ -543,12 +546,12 @@ export class StationaryObjectRegistry {
     // cannot be decided without it.
     this.noteClassesSeen(deviceId, input.detections, timestamp)
     const entries = this.list(deviceId)
-    this.noteOverlapReads(
-      entries,
-      input.detections,
-      timestamp,
-      (config ?? this.matchConfig).wakeAssocIou,
-    )
+    // ONE overlap scan per frame: it feeds the TTL proof AND the trace.
+    const wakeAssocIou = (config ?? this.matchConfig).wakeAssocIou
+    const overlaps = this.scanOverlaps(entries, input.detections)
+    for (let i = 0; i < entries.length; i++) {
+      if (overlaps[i]!.bestIou >= wakeAssocIou) this.overlapSeenAt.set(entries[i]!.id, timestamp)
+    }
     if (entries.length === 0) {
       return {
         suppressedIndices: new Set(),
@@ -575,7 +578,7 @@ export class StationaryObjectRegistry {
       ...(strikes !== undefined ? { strikes } : {}),
     })
     this.applyStrikeChanges(deviceId, result.strikeChanges)
-    this.traceEntryReads(input, entries, result, warmUp, strikes)
+    this.traceEntryReads(input, entries, overlaps, result, warmUp, strikes, wakeAssocIou)
     if (result.warmUpDepartureReads > 0) {
       this.bumpStrikeCounters(deviceId, { warmUpIgnored: result.warmUpDepartureReads })
     }
@@ -1383,44 +1386,35 @@ export class StationaryObjectRegistry {
    * of observed time has passed — never one per frame. A frame that neither
    * confirmed nor struck an entry is the branch that decided nothing, and it
    * names its reason (D391): no same-class box, a box under the association
-   * floor, an oversize entry (a weak overlap is a miss by rule), or warm-up.
+   * floor, a scene-sized entry (a weak overlap is a miss), an oversize entry
+   * whose best read's centre is still inside it, or warm-up. Runs on every
+   * frame at 6-8 fps, so the outcome is found by scanning the (tiny) result
+   * arrays and nothing is allocated for an entry that is not due.
    */
   private traceEntryReads(
-    input: {
-      readonly deviceId: number
-      readonly detections: readonly StationaryDetectionLike[]
-      readonly timestamp: number
-    },
+    input: { readonly deviceId: number; readonly timestamp: number },
     entries: readonly StationaryEntry[],
+    overlaps: readonly EntryOverlap[],
     result: PartitionResultLike,
     warmUp: boolean,
     strikes: ReadonlyMap<string, DepartureStrike> | undefined,
+    wakeAssocIou: number,
   ): void {
     const { deviceId, timestamp } = input
-    const confirmedById = new Map(result.confirmed.map((c) => [c.entryId, c]))
-    const changeById = new Map(result.strikeChanges.map((c) => [c.entryId, c.reason]))
-    const wokenById = new Map(result.woken.map((w) => [w.entryId, w.cause]))
-    for (const e of entries) {
-      const cls = normaliseStationaryClass(e.className)
-      let bestIou = 0
-      let sameClass = 0
-      for (const d of input.detections) {
-        if (normaliseStationaryClass(d.className) !== cls) continue
-        sameClass += 1
-        bestIou = Math.max(bestIou, iou(e.bbox, d.bbox))
-      }
-      const confirmed = confirmedById.get(e.id)
-      const woke = wokenById.get(e.id)
-      const change = changeById.get(e.id)
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i]!
+      const woke = result.woken.find((w) => w.entryId === e.id)
+      const confirmed = result.confirmed.find((c) => c.entryId === e.id)
+      const change = result.strikeChanges.find((c) => c.entryId === e.id)
       const outcome =
         woke !== undefined
-          ? `woken:${woke}`
+          ? `woken:${woke.cause}`
           : confirmed !== undefined
             ? confirmed.strong
               ? 'confirmed-strong'
               : 'confirmed-weak'
             : change !== undefined
-              ? `struck:${change}`
+              ? `struck:${change.reason}`
               : 'neither'
       const last = this.entryTraceAt.get(e.id)
       if (
@@ -1431,6 +1425,7 @@ export class StationaryObjectRegistry {
         continue
       }
       this.entryTraceAt.set(e.id, { outcome, at: timestamp })
+      const overlap = overlaps[i]!
       const oversize = isOversizeBox(e.bbox, e.frameWidth, e.frameHeight)
       this.logger.debug('stationary entry read', {
         tags: { deviceId },
@@ -1439,46 +1434,43 @@ export class StationaryObjectRegistry {
           entryId: e.id,
           className: e.className,
           outcome,
-          sameClassDetections: sameClass,
-          bestIou: Math.round(bestIou * 1000) / 1000,
+          sameClassDetections: overlap.sameClass,
+          bestIou: Math.round(overlap.bestIou * 1000) / 1000,
           oversize,
           armed: strikes?.has(e.id) === true,
           absentReads: strikes?.get(e.id)?.absentReads ?? 0,
           warmUp,
           // Why nothing happened, when nothing did.
           ...(outcome === 'neither'
-            ? {
-                reason:
-                  sameClass === 0
-                    ? 'no-same-class-detection'
-                    : oversize
-                      ? 'oversize-weak-overlap-is-a-miss'
-                      : 'below-association-floor',
-              }
+            ? { reason: neitherReason(e, overlap, oversize, wakeAssocIou) }
             : {}),
         },
       })
     }
   }
 
-  /** Fold this frame's same-class overlaps into {@link overlapSeenAt}. */
-  private noteOverlapReads(
+  /** One pass per frame: per entry, its same-class detections, the best IoU and
+   *  whether that best box's centre is still inside the entry. */
+  private scanOverlaps(
     entries: readonly StationaryEntry[],
     detections: readonly StationaryDetectionLike[],
-    timestamp: number,
-    wakeAssocIou: number,
-  ): void {
-    if (detections.length === 0) return
-    for (const e of entries) {
+  ): readonly EntryOverlap[] {
+    return entries.map((e) => {
       const cls = normaliseStationaryClass(e.className)
+      let bestIou = 0
+      let sameClass = 0
+      let bestCentreInside = false
       for (const d of detections) {
         if (normaliseStationaryClass(d.className) !== cls) continue
-        if (iou(e.bbox, d.bbox) >= wakeAssocIou) {
-          this.overlapSeenAt.set(e.id, timestamp)
-          break
+        sameClass += 1
+        const o = iou(e.bbox, d.bbox)
+        if (o > bestIou) {
+          bestIou = o
+          bestCentreInside = centroidInside(e.bbox, centroid(d.bbox))
         }
       }
-    }
+      return { sameClass, bestIou, bestCentreInside }
+    })
   }
 
   /**
@@ -1514,6 +1506,27 @@ export class StationaryObjectRegistry {
 }
 
 const ENTRY_TRACE_EVERY_MS = 30_000
+
+interface EntryOverlap {
+  readonly sameClass: number
+  readonly bestIou: number
+  readonly bestCentreInside: boolean
+}
+
+/** Why a frame that neither confirmed nor struck an entry did nothing. */
+function neitherReason(
+  e: StationaryEntry,
+  overlap: EntryOverlap,
+  oversize: boolean,
+  wakeAssocIou: number,
+): string {
+  if (overlap.sameClass === 0) return 'no-same-class-detection'
+  if (overlap.bestIou < wakeAssocIou) return 'below-association-floor'
+  if (isSceneSizedBox(e.bbox, e.frameWidth, e.frameHeight))
+    return 'scene-sized-weak-overlap-is-a-miss'
+  if (oversize && overlap.bestCentreInside) return 'oversize-centre-inside-is-a-miss'
+  return 'kept-apart-or-held-elsewhere'
+}
 
 type PartitionResultLike = Pick<
   ReturnType<typeof partitionDetectionsAgainstRegistry>,

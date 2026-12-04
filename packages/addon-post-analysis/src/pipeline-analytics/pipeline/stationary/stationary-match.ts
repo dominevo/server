@@ -206,7 +206,7 @@ export interface PartitionResult {
 /** Is point `p` inside box `b`? Used to distinguish box JITTER (centre stays
  *  inside the parked box → suppress) from the object DEPARTING (centre slides
  *  out while the box still overlaps → wake). */
-function centroidInside(b: StationaryBbox, p: { x: number; y: number }): boolean {
+export function centroidInside(b: StationaryBbox, p: { x: number; y: number }): boolean {
   return p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h
 }
 
@@ -257,7 +257,11 @@ type ParkedMatchEntry = Pick<StationaryEntry, 'bbox' | 'className' | 'frameWidth
  */
 export const SCENE_SIZED_AREA_FRAC = 0.55
 
-function isSceneSizedBox(bbox: StationaryBbox, frameWidth: number, frameHeight: number): boolean {
+export function isSceneSizedBox(
+  bbox: StationaryBbox,
+  frameWidth: number,
+  frameHeight: number,
+): boolean {
   const frame = frameWidth * frameHeight
   return frame > 0 && (bbox.w * bbox.h) / frame >= SCENE_SIZED_AREA_FRAC
 }
