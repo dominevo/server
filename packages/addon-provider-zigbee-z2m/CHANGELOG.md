@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- A Zigbee2MQTT button press now fires one event instead of two when the radio repeats the frame.
+- A button press fires its automation once: a repeated identical button event within 150 ms is ignored, and the device no longer subscribes twice. Dimmer and rotary streams are unaffected.
 
 ## [0.1.11] - 2026-12-03
 
