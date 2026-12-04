@@ -1,0 +1,314 @@
+/**
+ * The RTSP endpoint an NVR is handed for one exposed camera. It is a thin relay in front of the
+ * broker's profile restreams: requests are forwarded with the URL mapped to the broker's, media
+ * flows through unchanged (interleaved TCP), and the front adds two things — authentication, and
+ * the ONVIF audio backchannel (a `sendonly` track whose RTP is handed to the camera's intercom).
+ */
+import { randomBytes } from 'node:crypto'
+import { connect, createServer, type Server, type Socket } from 'node:net'
+import type { IScopedLogger } from '@dominevo/types'
+import type { CameraGateway } from '../camera-bridge.js'
+import { Authenticator } from '../onvif/auth.js'
+import {
+  BACKCHANNEL_CONTROL,
+  requiresBackchannel,
+  TalkRelay,
+  withBackchannelTrack,
+} from './backchannel.js'
+import {
+  frame,
+  headerOf,
+  RtspParseError,
+  RtspParser,
+  type RtspMessage,
+  serialize,
+  withHeader,
+} from './parser.js'
+
+export interface RtspFrontProfile {
+  /** Path segment the NVR asks for: `profile_0`. */
+  readonly name: string
+  /** The broker restream it relays. */
+  readonly upstreamUrl: string
+}
+
+export interface RtspFrontConfig {
+  readonly deviceId: number
+  readonly port: number
+  readonly bindHost?: string
+  readonly username: string
+  readonly password: string
+  readonly profiles: readonly RtspFrontProfile[]
+  /** The camera has an `intercom` provider: the backchannel may be offered. */
+  readonly backchannel: boolean
+  readonly silenceMs?: number
+}
+
+export interface RtspFrontDeps {
+  readonly gateway: CameraGateway
+  readonly logger: IScopedLogger
+}
+
+export interface RtspFrontHandle {
+  readonly port: number
+  close(): Promise<void>
+}
+
+const PUBLIC_METHODS = 'OPTIONS, DESCRIBE, SETUP, PLAY, PAUSE, TEARDOWN, GET_PARAMETER'
+
+interface Target {
+  readonly profile: RtspFrontProfile
+  /** Upstream base without credentials. */
+  readonly upstreamBase: string
+  readonly clientBase: string
+  readonly rest: string
+}
+
+function respond(
+  status: string,
+  cseq: string | undefined,
+  extra: readonly (readonly [string, string])[] = [],
+  body = '',
+): Buffer {
+  const headers: (readonly [string, string])[] = [
+    ...(cseq === undefined ? [] : [['CSeq', cseq] as const]),
+    ...extra,
+  ]
+  return serialize({ startLine: `RTSP/1.0 ${status}`, headers, body: Buffer.from(body) })
+}
+
+function targetOf(uri: string, profiles: readonly RtspFrontProfile[]): Target | null {
+  let url: URL
+  try {
+    url = new URL(uri)
+  } catch {
+    return null
+  }
+  const path = url.pathname.replace(/^\//, '')
+  for (const profile of profiles) {
+    if (path !== profile.name && !path.startsWith(`${profile.name}/`)) continue
+    const upstream = new URL(profile.upstreamUrl)
+    const upstreamBase = `${upstream.protocol}//${upstream.host}${upstream.pathname.replace(/\/$/, '')}`
+    return {
+      profile,
+      upstreamBase,
+      clientBase: `rtsp://${url.host}/${profile.name}`,
+      rest: path.slice(profile.name.length) + url.search,
+    }
+  }
+  return null
+}
+
+export async function startRtspFront(
+  config: RtspFrontConfig,
+  deps: RtspFrontDeps,
+): Promise<RtspFrontHandle> {
+  const auth = new Authenticator({ username: config.username, password: config.password })
+  const sockets = new Set<Socket>()
+  const { logger, gateway } = deps
+  const tags = { deviceId: config.deviceId }
+
+  const handleClient = (client: Socket): void => {
+    sockets.add(client)
+    const parser = new RtspParser()
+    const upstreamParser = new RtspParser()
+    const relay = new TalkRelay({
+      deviceId: config.deviceId,
+      gateway,
+      logger,
+      silenceMs: config.silenceMs,
+    })
+    const pending: string[] = []
+    let upstream: Socket | null = null
+    let current: Target | null = null
+    let offerBackchannel = false
+    let backchannelChannel: number | null = null
+    let upstreamSession: string | null = null
+    let upstreamSetup = false
+    const localSession = randomBytes(6).toString('hex')
+
+    const close = (): void => {
+      void relay.end()
+      upstream?.destroy()
+      client.destroy()
+    }
+    client.on('close', () => {
+      sockets.delete(client)
+      void relay.end()
+      upstream?.destroy()
+    })
+    client.on('error', () => close())
+
+    const toClient = (data: Buffer): void => {
+      if (!client.destroyed) client.write(data)
+    }
+
+    const connectUpstream = (target: Target): Socket => {
+      if (upstream !== null) return upstream
+      const url = new URL(target.profile.upstreamUrl)
+      const socket = connect(Number(url.port || 554), url.hostname)
+      upstream = socket
+      socket.on('data', (chunk: Buffer) => {
+        try {
+          for (const unit of upstreamParser.push(chunk)) {
+            if (unit.kind === 'data') toClient(frame(unit.channel, unit.payload))
+            else onUpstreamResponse(unit)
+          }
+        } catch (err) {
+          logger.warn('RTSP upstream stream unreadable', {
+            tags,
+            meta: { error: err instanceof Error ? err.message : String(err) },
+          })
+          close()
+        }
+      })
+      socket.on('error', (err) => {
+        logger.warn('RTSP upstream connection failed', { tags, meta: { error: err.message } })
+        close()
+      })
+      socket.on('close', () => client.destroy())
+      return socket
+    }
+
+    const onUpstreamResponse = (response: RtspMessage): void => {
+      const method = pending.shift() ?? ''
+      const target = current
+      if (target === null) return
+      let headers = response.headers
+      let body = response.body
+      const swap = (text: string): string => text.split(target.upstreamBase).join(target.clientBase)
+      const base = headerOf(response, 'Content-Base')
+      if (base !== undefined) headers = withHeader(headers, 'Content-Base', swap(base))
+      if (method === 'DESCRIBE') {
+        const sdp = withBackchannelTrack(swap(body.toString('utf8')), offerBackchannel)
+        body = Buffer.from(sdp)
+      }
+      if (method === 'SETUP') {
+        const session = headerOf(response, 'Session')
+        if (session !== undefined) upstreamSession = session.split(';')[0]?.trim() ?? null
+        upstreamSetup = true
+      }
+      toClient(serialize({ startLine: response.startLine, headers, body }))
+    }
+
+    const onRequest = (request: RtspMessage): void => {
+      const [method = '', uri = ''] = request.startLine.split(' ')
+      const cseq = headerOf(request, 'CSeq')
+      if (method === 'OPTIONS') {
+        toClient(respond('200 OK', cseq, [['Public', PUBLIC_METHODS]]))
+        return
+      }
+      const verdict = auth.verify({
+        method,
+        body: '',
+        authorization: headerOf(request, 'Authorization'),
+      })
+      if (verdict !== 'ok') {
+        if (verdict === 'denied') logger.warn('RTSP request refused: bad credentials', { tags })
+        toClient(
+          respond(
+            '401 Unauthorized',
+            cseq,
+            auth.challengeHeaders().map((value) => ['WWW-Authenticate', value] as const),
+          ),
+        )
+        return
+      }
+      const target = targetOf(uri, config.profiles)
+      if (target === null) {
+        toClient(respond('404 Not Found', cseq))
+        return
+      }
+      if (current !== null && current.profile.name !== target.profile.name) {
+        toClient(respond('459 Aggregate Operation Not Allowed', cseq))
+        return
+      }
+      current = target
+      const wantsBackchannel = requiresBackchannel(headerOf(request, 'Require'))
+      if (wantsBackchannel && !config.backchannel) {
+        logger.debug('RTSP backchannel refused: the camera has no intercom provider', { tags })
+        toClient(
+          respond('551 Option not supported', cseq, [
+            ['Unsupported', 'www.onvif.org/ver20/backchannel'],
+          ]),
+        )
+        return
+      }
+      if (method === 'DESCRIBE') offerBackchannel = wantsBackchannel
+
+      if (method === 'SETUP' && target.rest.replace(/^\//, '') === BACKCHANNEL_CONTROL) {
+        const transport = headerOf(request, 'Transport') ?? ''
+        const channels = /interleaved=(\d+)-(\d+)/.exec(transport)
+        if (!/RTP\/AVP\/TCP/i.test(transport) || channels === null) {
+          toClient(respond('461 Unsupported Transport', cseq))
+          return
+        }
+        backchannelChannel = Number(channels[1])
+        toClient(
+          respond('200 OK', cseq, [
+            ['Transport', `RTP/AVP/TCP;unicast;interleaved=${channels[1]}-${channels[2]}`],
+            ['Session', upstreamSession ?? localSession],
+          ]),
+        )
+        return
+      }
+      if (!upstreamSetup && (method === 'PLAY' || method === 'TEARDOWN' || method === 'PAUSE')) {
+        if (method === 'TEARDOWN') void relay.end()
+        toClient(respond('200 OK', cseq, [['Session', localSession]]))
+        return
+      }
+      if (method === 'TEARDOWN') void relay.end()
+
+      let headers = withHeader(request.headers, 'Require', null)
+      headers = withHeader(headers, 'Session', upstreamSession)
+      headers = withHeader(headers, 'Authorization', null)
+      pending.push(method)
+      connectUpstream(target).write(
+        serialize({
+          startLine: `${method} ${target.upstreamBase}${target.rest} RTSP/1.0`,
+          headers,
+          body: request.body,
+        }),
+      )
+    }
+
+    client.on('data', (chunk: Buffer) => {
+      try {
+        for (const unit of parser.push(chunk)) {
+          if (unit.kind === 'message') {
+            onRequest(unit)
+          } else if (unit.channel === backchannelChannel) {
+            relay.onRtp(unit.payload)
+          } else if (backchannelChannel !== null && unit.channel === backchannelChannel + 1) {
+            // RTCP of the backchannel: nothing to relay.
+          } else {
+            upstream?.write(frame(unit.channel, unit.payload))
+          }
+        }
+      } catch (err) {
+        if (err instanceof RtspParseError)
+          logger.warn('RTSP client sent garbage', { tags, meta: { error: err.message } })
+        close()
+      }
+    })
+  }
+
+  const server: Server = createServer(handleClient)
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(config.port, config.bindHost, () => {
+      server.off('error', reject)
+      resolve()
+    })
+  })
+  const address = server.address()
+  const port = typeof address === 'object' && address !== null ? address.port : config.port
+  return {
+    port,
+    close: () =>
+      new Promise<void>((resolve) => {
+        for (const socket of sockets) socket.destroy()
+        server.close(() => resolve())
+      }),
+  }
+}
