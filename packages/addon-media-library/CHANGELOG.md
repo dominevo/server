@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.17] - 2026-12-04
+
 ### Changed
 
 - Media opens on phones again: the app bundle no longer contains code the phone runtime cannot load
