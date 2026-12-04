@@ -9,6 +9,10 @@
  * `retired-hub-migrations.ts` and are never reused.
  */
 import type { HubMigration } from '../../builtins/sqlite-storage/migrations/migration-types.js'
+import { FEATURE_GRANTS_MIGRATION } from './2026-12-05-feature-grants.js'
 import { PERSON_ACCESS_GRANTS_MIGRATION } from './2026-12-04-person-access-grants.js'
 
-export const HUB_MIGRATIONS: readonly HubMigration[] = [PERSON_ACCESS_GRANTS_MIGRATION]
+export const HUB_MIGRATIONS: readonly HubMigration[] = [
+  PERSON_ACCESS_GRANTS_MIGRATION,
+  FEATURE_GRANTS_MIGRATION,
+]
