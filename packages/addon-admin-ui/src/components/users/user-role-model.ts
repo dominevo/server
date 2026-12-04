@@ -53,10 +53,7 @@ export interface RoleSubject {
 
 /** Read a stored user back into a draft. */
 export function draftFromUser(user: RoleSubject): RoleDraft {
-  const access = accessOfUser({
-    isAdmin: user.isAdmin,
-    scopes: user.scopes ?? [],
-  })
+  const access = accessOfUser({ isAdmin: user.isAdmin, scopes: user.scopes ?? [] })
   const items: readonly GrantItem[] = access.kind === 'grants' ? access.items : []
   const pickedIds = uniqueIds(items.flatMap((i) => (i.kind === 'device' ? [i.deviceId] : [])))
   const featureItems = items.filter((i) => i.kind === 'feature')
@@ -113,10 +110,7 @@ export function saveRequestOf(draft: RoleDraft): RoleSaveRequest | null {
     draft.mode === 'all'
       ? [{ kind: 'all-devices' }]
       : draft.pickedIds.map((deviceId) => ({ kind: 'device', deviceId }))
-  return {
-    isAdmin: false,
-    access: { kind: 'grants', items: [...devices, ...draft.featureItems] },
-  }
+  return { isAdmin: false, access: { kind: 'grants', items: [...devices, ...draft.featureItems] } }
 }
 
 function uniqueIds(ids: readonly number[]): number[] {

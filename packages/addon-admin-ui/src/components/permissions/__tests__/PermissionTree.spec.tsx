@@ -78,6 +78,21 @@ describe('PermissionTree', () => {
     expect(onChange).toHaveBeenCalledWith('analytics.retrain', 'grant')
   })
 
+  it('greys the features when the role baseline revokes the root, with no override of its own', () => {
+    render(
+      <PermissionTree
+        catalog={CATALOG}
+        overrides={{}}
+        baseline={{ 'app:viewer': 'revoke' }}
+        onChange={() => undefined}
+      />,
+    )
+    expect(screen.getByTestId('permission-row-analytics.faces').getAttribute('data-muted')).toBe(
+      'true',
+    )
+    expect(screen.getByTestId('permission-row-app:viewer').getAttribute('data-muted')).toBeNull()
+  })
+
   it('shows the user-level default from the role baseline', () => {
     render(
       <PermissionTree

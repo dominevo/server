@@ -88,9 +88,13 @@ export function withChoice(
   return choice === 'default' ? rest : { ...rest, [id]: choice }
 }
 
-/** How many permissions differ from the default. */
-export function changedCount(overrides: PermissionOverrides): number {
-  return Object.keys(overrides).length
+/** How many of the permissions shown in the tree differ from the default; an id the catalog no longer lists is not counted. */
+export function shownChangedCount(
+  overrides: PermissionOverrides,
+  catalog: readonly FeatureCatalogEntry[],
+): number {
+  const shown = new Set(catalog.map((entry) => entry.id))
+  return Object.keys(overrides).filter((id) => shown.has(id)).length
 }
 
 /** The feature items among a person's grant items. */

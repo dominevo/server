@@ -1,13 +1,28 @@
 import { describe, expect, it } from 'vitest'
-import type { GrantItem } from '@dominevo/types'
+import type { FeatureCatalogEntry, GrantItem } from '@dominevo/types'
 import {
   featureItemsOf,
   overridesOfItems,
+  shownChangedCount,
   withChoice,
   withFeatureChoice,
 } from '../permission-tree-model'
 
 describe('permission-tree-model', () => {
+  it('counts only the overrides the tree shows', () => {
+    const catalog: FeatureCatalogEntry[] = [
+      {
+        kind: 'feature',
+        id: 'a.b',
+        app: 'x',
+        addonId: 'x',
+        label: { key: 'k', fallback: 'A' },
+        defaultRoles: ['admin'],
+      },
+    ]
+    expect(shownChangedCount({ 'a.b': 'grant', 'gone.addon': 'revoke' }, catalog)).toBe(1)
+  })
+
   it('Default removes the override, a pick sets it', () => {
     expect(withChoice({}, 'a.b', 'grant')).toEqual({ 'a.b': 'grant' })
     expect(withChoice({ 'a.b': 'grant', 'c.d': 'revoke' }, 'a.b', 'default')).toEqual({

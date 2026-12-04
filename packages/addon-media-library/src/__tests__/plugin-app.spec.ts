@@ -28,11 +28,11 @@ afterEach(() => {
 })
 
 describe('media plugin app', () => {
-  it('is an admin-only rn-plugin app next to the unchanged native Media app', () => {
+  it('is an rn-plugin app offered to viewers, next to the unchanged native Media app', () => {
     const app = buildPluginApp('1.2.3+abc')
     expect(AppEntrySchema.safeParse(app.entry).success).toBe(true)
     expect(app.id).toBe('media-plugin')
-    expect(app.adminOnly).toBe(true)
+    expect(app.adminOnly).toBe(false)
     expect(app.entry).toMatchObject({ kind: 'rn-plugin', hostApi: 1, version: '1.2.3+abc' })
     expect(buildApp()).toMatchObject({
       id: 'media',

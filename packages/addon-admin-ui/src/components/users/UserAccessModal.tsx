@@ -34,7 +34,7 @@ import { useTranslation } from 'react-i18next'
 
 import { PermissionTree } from '../permissions/PermissionTree'
 import {
-  changedCount,
+  shownChangedCount,
   overridesOfItems,
   type PermissionChoice,
 } from '../permissions/permission-tree-model'
@@ -137,10 +137,7 @@ export function UserAccessModal({
     setDraft(withRole(draft, role))
   }
 
-  const modeOptions: readonly {
-    readonly value: ViewerDeviceMode
-    readonly label: string
-  }[] = [
+  const modeOptions: readonly { readonly value: ViewerDeviceMode; readonly label: string }[] = [
     { value: 'all', label: t('users.userAccessModal.modeAll', 'All devices') },
     { value: 'only', label: t('users.userAccessModal.modeOnly') },
   ]
@@ -156,9 +153,7 @@ export function UserAccessModal({
             <ErrorBox
               variant="warning"
               title={t('users.userAccessModal.noAccessYet')}
-              message={t('users.userAccessModal.noAccessYetDetail', {
-                name: user.username,
-              })}
+              message={t('users.userAccessModal.noAccessYetDetail', { name: user.username })}
             />
           )}
 
@@ -221,7 +216,7 @@ export function UserAccessModal({
                   <h3 className={SECTION_HEADING}>{t('users.userAccessModal.permissions')}</h3>
                   <span className="text-[10px] text-foreground-subtle">
                     {t('permissions.summary', {
-                      count: changedCount(featureOverrides),
+                      count: shownChangedCount(featureOverrides, catalogQuery.data?.entries ?? []),
                     })}
                   </span>
                 </div>

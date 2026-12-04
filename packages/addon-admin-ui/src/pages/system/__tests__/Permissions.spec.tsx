@@ -39,7 +39,7 @@ vi.mock('@dominevo/ui-library', async () => {
       isError: false,
     }),
     usePermissionsGetRoleOverrides: () => ({
-      data: { viewer: { 'app:viewer': 'grant' } },
+      data: { viewer: { 'app:viewer': 'grant', 'gone.addon': 'revoke' } },
       isLoading: false,
       isError: false,
     }),
@@ -73,8 +73,13 @@ describe('PermissionsPage', () => {
     expect(h.mutate).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: /save/i }))
     expect(h.mutate).toHaveBeenCalledWith({
-      viewer: { 'app:viewer': 'grant', 'analytics.retrain': 'grant' },
+      viewer: { 'app:viewer': 'grant', 'gone.addon': 'revoke', 'analytics.retrain': 'grant' },
     })
+  })
+
+  it('counts only the changes the tree shows', () => {
+    mount()
+    expect(screen.getByText('1 permission changed from default')).toBeDefined()
   })
 
   it('Discard returns to the stored overrides', () => {
