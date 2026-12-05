@@ -13,9 +13,17 @@ const typesEntry = path.join(
   '../types/dist/index.mjs',
 )
 
+const headlessEntry = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../ui-library/src/headless/index.ts',
+)
+
 export default defineConfig({
   resolve: {
-    alias: [{ find: /^@dominevo\/types$/, replacement: typesEntry }],
+    alias: [
+      { find: /^@dominevo\/types$/, replacement: typesEntry },
+      { find: /^@dominevo\/ui-library\/headless$/, replacement: headlessEntry },
+    ],
   },
   test: {
     ...vitestWorkers(),
