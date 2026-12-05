@@ -310,8 +310,8 @@ export {
   readLanHttpState,
   registerLanHttpHandler,
 } from './http/lan-http-bind.js'
-export type { ReverseProxyOptions } from './http/reverse-proxy.js'
-export { proxyToUpstream } from './http/reverse-proxy.js'
+export type { ReverseProxyOptions, UpgradeProxyOptions } from './http/reverse-proxy.js'
+export { proxyToUpstream, proxyUpgradeToUpstream } from './http/reverse-proxy.js'
 export type {
   ChildFanoutDelta,
   ChildFanoutRegistry,

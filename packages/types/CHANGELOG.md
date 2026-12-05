@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A personal device (phone, tablet, e-reader, watch) is now a device type with battery and presence
 - A notification action can carry a direct unlock variant, and notifier kinds declare whether they can demand a phone unlock
 - A places capability: named places with a radius, plus the map source
+- A data-plane endpoint can declare websocket: true with an upgrade handler, and frameable: true for HTML the hub frames
 
 ## [0.1.48] - 2026-12-05
 
