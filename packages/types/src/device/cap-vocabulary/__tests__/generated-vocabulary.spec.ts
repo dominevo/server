@@ -126,6 +126,8 @@ const CAPS_ADDED_SINCE_FIXTURE: readonly string[] = [
   'egress-routes',
   // planning#921 (D1132): the feature catalog and the per-role feature overrides.
   'permissions',
+  // planning#946: the generic sharing of a resource with users.
+  'sharing',
 ]
 
 /**
