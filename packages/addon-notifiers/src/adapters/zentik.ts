@@ -104,6 +104,16 @@ function authModeFrom(config: TargetConfig): 'accessToken' | 'magicCode' {
   return readString(config, 'authMode') === 'magicCode' ? 'magicCode' : 'accessToken'
 }
 
+/**
+ * Whether this target's Zentik server and app understand an action's
+ * `authenticationRequired`. Off unless the operator says so: an older server
+ * drops the field and would turn a `confirm` button into a ONE-TAP background
+ * call, so the unlock form is opt-in per target.
+ */
+function unlockActionsFrom(config: TargetConfig): boolean {
+  return config['unlockActions'] === true
+}
+
 function baseUrlFrom(config: TargetConfig): string {
   const raw = readString(config, 'baseUrl') ?? DEFAULT_BASE_URL
   return raw.replace(/\/+$/, '')
@@ -252,7 +262,10 @@ interface ZentikAction {
  */
 const BACKGROUND_CALL_PREFIX = 'POST::'
 
-function actionsFor(prepared: PreparedNotification): readonly ZentikAction[] {
+function actionsFor(
+  prepared: PreparedNotification,
+  unlockActions: boolean,
+): readonly ZentikAction[] {
   const out: ZentikAction[] = []
   for (const action of prepared.actions.slice(0, MAX_ACTIONS)) {
     // `destructive` and `icon` are documented `NotificationActionDto` fields.
@@ -264,12 +277,16 @@ function actionsFor(prepared: PreparedNotification): readonly ZentikAction[] {
       ...(symbol !== undefined ? { icon: symbol } : {}),
     }
     if (action.url === undefined || action.url.length === 0) {
-      out.push({ type: 'OPEN_NOTIFICATION', title: action.label, ...decoration })
+      out.push({
+        type: 'OPEN_NOTIFICATION',
+        title: action.label,
+        ...decoration,
+      })
       continue
     }
     // A confirm button: the app asks the OS for an unlock and runs the direct
     // URL in the background — no confirm page to open.
-    if (action.unlock !== undefined) {
+    if (unlockActions && action.unlock !== undefined) {
       out.push({
         type: 'BACKGROUND_CALL',
         title: action.label,
@@ -288,7 +305,12 @@ function actionsFor(prepared: PreparedNotification): readonly ZentikAction[] {
       })
       continue
     }
-    out.push({ type: 'NAVIGATE', title: action.label, value: action.url, ...decoration })
+    out.push({
+      type: 'NAVIGATE',
+      title: action.label,
+      value: action.url,
+      ...decoration,
+    })
   }
   return out
 }
@@ -435,6 +457,18 @@ function zentikConfigSchema(): ConfigUISchema {
               },
             ],
           },
+          {
+            type: 'boolean',
+            key: 'unlockActions',
+            label:
+              'Ask for the phone unlock on confirm buttons (needs a Zentik app that supports it)',
+            labelKey: 'notifiers:zentikConfig.s_defaults.unlockActions.label',
+            description:
+              'A confirm button runs in the background after the phone asks for Face ID or the passcode. Leave off until your Zentik server and app support it: an older one would run the button with no unlock.',
+            descriptionKey: 'notifiers:zentikConfig.s_defaults.unlockActions.description',
+            default: false,
+            style: 'switch',
+          },
         ],
       },
     ],
@@ -474,7 +508,12 @@ const zentikDescriptor: TargetKind = {
         flags: { silent: true },
         description: 'Delivered without sound/vibration.',
       },
-      { id: 'NORMAL', label: 'Normal', ordinal: 3, description: 'Default push priority.' },
+      {
+        id: 'NORMAL',
+        label: 'Normal',
+        ordinal: 3,
+        description: 'Default push priority.',
+      },
       {
         id: 'CRITICAL',
         label: 'Critical',
@@ -561,7 +600,7 @@ export const zentikAdapter: HttpNotifierAdapter = {
     // TTL → ephemeral (fixed ~1h auto-cleanup).
     if (prepared.ttl !== null) body.ephemeral = true
 
-    const actions = actionsFor(prepared)
+    const actions = actionsFor(prepared, unlockActionsFrom(config))
     if (actions.length > 0) body.actions = actions
 
     return {

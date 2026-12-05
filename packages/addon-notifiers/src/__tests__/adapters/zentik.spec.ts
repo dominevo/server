@@ -14,8 +14,14 @@ import { zentikActionIcon, zentikAdapter } from '../../adapters/zentik.js'
 
 // ── Helpers ──────────────────────────────────────────────────────────
 
-const TOKEN_CONFIG: TargetConfig = { accessToken: 'tok_secret', bucketId: 'bucket-1' }
-const MAGIC_CONFIG: TargetConfig = { authMode: 'magicCode', magicCode: 'mc_secret' }
+const TOKEN_CONFIG: TargetConfig = {
+  accessToken: 'tok_secret',
+  bucketId: 'bucket-1',
+}
+const MAGIC_CONFIG: TargetConfig = {
+  authMode: 'magicCode',
+  magicCode: 'mc_secret',
+}
 
 function notification(overrides: Partial<Notification>): Notification {
   return {
@@ -48,16 +54,17 @@ describe('zentik confirm button', () => {
     mode: 'navigate' as const,
     unlock: { url: 'https://hub.test/direct-run' },
   }
+  const plain = {
+    id: 'p',
+    label: 'Plain',
+    url: 'https://hub.test/p',
+    mode: 'background' as const,
+  }
 
-  it('becomes an authenticated background call to the direct URL', () => {
+  it('with unlockActions ON becomes an authenticated background call to the direct URL', () => {
     const plan = planFor(
-      TOKEN_CONFIG,
-      notification({
-        actions: [
-          confirmButton,
-          { id: 'p', label: 'Plain', url: 'https://hub.test/p', mode: 'background' },
-        ],
-      }),
+      { ...TOKEN_CONFIG, unlockActions: true },
+      notification({ actions: [confirmButton, plain] }),
     )
     expect(jsonBody(plan).actions).toEqual([
       {
@@ -66,8 +73,28 @@ describe('zentik confirm button', () => {
         value: 'POST::https://hub.test/direct-run',
         authenticationRequired: true,
       },
-      { type: 'BACKGROUND_CALL', title: 'Plain', value: 'POST::https://hub.test/p' },
+      {
+        type: 'BACKGROUND_CALL',
+        title: 'Plain',
+        value: 'POST::https://hub.test/p',
+      },
     ])
+  })
+
+  it.each([
+    ['absent', TOKEN_CONFIG],
+    ['false', { ...TOKEN_CONFIG, unlockActions: false }],
+  ])('with unlockActions %s stays the confirm page: no background call, no flag', (_n, config) => {
+    const plan = planFor(config, notification({ actions: [confirmButton] }))
+    expect(jsonBody(plan).actions).toEqual([
+      {
+        type: 'NAVIGATE',
+        title: 'Unlock',
+        value: 'https://hub.test/confirm-page',
+      },
+    ])
+    expect(JSON.stringify(plan.body)).not.toContain('direct-run')
+    expect(JSON.stringify(plan.body)).not.toContain('authenticationRequired')
   })
 })
 
@@ -118,8 +145,14 @@ describe('zentik descriptor', () => {
     expect(byKey.get('magicCode')?.type).toBe('password')
     expect(byKey.get('bucketId')?.type).toBe('select')
     expect(byKey.get('userIds')?.type).toBe('text')
-    expect(showWhenOf('accessToken')).toEqual({ field: 'authMode', equals: 'accessToken' })
-    expect(showWhenOf('magicCode')).toEqual({ field: 'authMode', equals: 'magicCode' })
+    expect(showWhenOf('accessToken')).toEqual({
+      field: 'authMode',
+      equals: 'accessToken',
+    })
+    expect(showWhenOf('magicCode')).toEqual({
+      field: 'authMode',
+      equals: 'magicCode',
+    })
   })
 })
 
@@ -170,13 +203,21 @@ describe('zentik buildRequest — access-token auth', () => {
       TOKEN_CONFIG,
       notification({
         attachments: [
-          { mediaType: 'image', url: 'https://cdn.test/snap.jpg', name: 'snap.jpg' },
+          {
+            mediaType: 'image',
+            url: 'https://cdn.test/snap.jpg',
+            name: 'snap.jpg',
+          },
           { mediaType: 'video', url: 'https://cdn.test/clip.mp4' },
         ],
       }),
     )
     expect(jsonBody(plan).attachments).toEqual([
-      { mediaType: 'IMAGE', url: 'https://cdn.test/snap.jpg', name: 'snap.jpg' },
+      {
+        mediaType: 'IMAGE',
+        url: 'https://cdn.test/snap.jpg',
+        name: 'snap.jpg',
+      },
       { mediaType: 'VIDEO', url: 'https://cdn.test/clip.mp4' },
     ])
   })
@@ -199,13 +240,22 @@ describe('zentik buildRequest — access-token auth', () => {
       TOKEN_CONFIG,
       notification({
         actions: [
-          { id: 's', label: 'Silenzia 30 min', url: 'https://x.test/s', mode: 'background' },
+          {
+            id: 's',
+            label: 'Silenzia 30 min',
+            url: 'https://x.test/s',
+            mode: 'background',
+          },
           { id: 'n', label: 'Open', url: 'https://x.test/n' },
         ],
       }),
     )
     expect(jsonBody(plan).actions).toEqual([
-      { type: 'BACKGROUND_CALL', title: 'Silenzia 30 min', value: 'POST::https://x.test/s' },
+      {
+        type: 'BACKGROUND_CALL',
+        title: 'Silenzia 30 min',
+        value: 'POST::https://x.test/s',
+      },
       // CONTROL: an ordinary button is still a NAVIGATE.
       { type: 'NAVIGATE', title: 'Open', value: 'https://x.test/n' },
     ])
@@ -216,7 +266,13 @@ describe('zentik buildRequest — access-token auth', () => {
       TOKEN_CONFIG,
       notification({
         actions: [
-          { id: 'd', label: 'Disarma', url: 'https://x.test/d', destructive: true, icon: 'disarm' },
+          {
+            id: 'd',
+            label: 'Disarma',
+            url: 'https://x.test/d',
+            destructive: true,
+            icon: 'disarm',
+          },
         ],
       }),
     )
@@ -240,7 +296,9 @@ describe('zentik buildRequest — access-token auth', () => {
     for (const token of NotificationActionIconSchema.options) {
       const plan = planFor(
         TOKEN_CONFIG,
-        notification({ actions: [{ id: 'a', label: 'X', url: 'https://x.test/a', icon: token }] }),
+        notification({
+          actions: [{ id: 'a', label: 'X', url: 'https://x.test/a', icon: token }],
+        }),
       )
       const actions = jsonBody(plan).actions
       const [action] = actions as readonly { readonly icon?: string }[]
@@ -348,7 +406,12 @@ describe('zentik buildRequest — magic-code auth', () => {
 
   it('ignores accessToken/bucketId when authMode is magicCode', () => {
     const plan = planFor(
-      { authMode: 'magicCode', magicCode: 'mc_secret', accessToken: 'tok', bucketId: 'b' },
+      {
+        authMode: 'magicCode',
+        magicCode: 'mc_secret',
+        accessToken: 'tok',
+        bucketId: 'b',
+      },
       notification({}),
     )
     expect(plan.headers).toEqual({})

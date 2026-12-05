@@ -3587,6 +3587,30 @@ min), bound to the (rule, input) pair the row froze in `alarmSource` — see
 because that id is not a stored rule. A node with no panel produces none, and
 says so at INFO.
 
+### A confirm button asks for the phone unlock where the notifier can
+
+A rule button with `confirm: true` normally runs nothing on a tap. Its URL opens
+a confirm page, and only that page's POST claims the token. A notifier kind
+whose caps set `actionUnlock` (Zentik) also gets a second minted URL,
+`unlock.url`. The app sends it as a background POST after the OS asks for the
+phone's unlock. Two guards keep that direct URL from becoming a one-tap
+actuator anywhere else:
+
+- **The degrade engine strips `unlock`** for every kind without `actionUnlock`.
+  A webhook forwards `actions` verbatim and would otherwise leak the URL.
+- **The unlock grant is `backgroundOnly`.** A GET on it serves the confirm page
+  and claims nothing, so a link preview cannot spend it. Only a POST runs it.
+
+- **Zentik is opt-in per target** (`unlockActions`, off by default). An older
+  Zentik server drops `authenticationRequired` and would run the button in one
+  tap, so with the setting off the button stays the confirm-page link. The
+  minted unlock token is then simply never sent, which is harmless: it is
+  POST-only.
+
+Both tokens are one-shot and live the `run-action` window (15 min). A tap on
+each could run the action twice; that is accepted, because each one needs a
+human: an unlocked phone, or a submitted confirm page.
+
 ### "Was this right?" is a button too, and a link where there are no buttons
 
 A rule with **Ask me to confirm detections** (`askVerdict`, off by default,
