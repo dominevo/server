@@ -29,7 +29,9 @@ export function Z2mPluginApp(_props: PluginRootProps): React.JSX.Element {
   const selected = networks === undefined ? undefined : selectNetwork(networks, picked)
   // The network's name, channel and PAN: a name alone does not say what it is, so it rides on the
   // app's title as the toolbar's quieter line.
-  const subtitle = line ?? selected?.name ?? ''
+  // Until the snapshot is read it says so, rather than showing a name that looks complete.
+  const subtitle =
+    line ?? (selected === undefined ? '' : `${selected.name} · ${t('z2m.network.unread')}`)
 
   const page = (children: React.ReactNode): React.JSX.Element => (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
