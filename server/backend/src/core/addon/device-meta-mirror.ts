@@ -135,21 +135,57 @@ export interface LiveDeviceFallback {
   location(deviceId: number): string | null
 }
 
+/** How the mirror retries a failed read and re-asks for an unknown device. */
+export interface MirrorTimings {
+  /** Backoff before each retry of a FAILED refresh; the retries end with the list (bounded). */
+  readonly retryDelaysMs: readonly number[]
+  /** Run `fn` after `ms`. Defaults to an unref'd timer. */
+  readonly schedule: (fn: () => void, ms: number) => void
+  readonly now: () => number
+  /** An unknown device is asked for at most once per this window, "no such device" included. */
+  readonly probeIntervalMs: number
+}
+
+const DEFAULT_TIMINGS: MirrorTimings = {
+  retryDelaysMs: [1_000, 2_000, 5_000, 10_000, 30_000, 60_000],
+  schedule: (fn, ms) => {
+    setTimeout(fn, ms).unref()
+  },
+  now: () => Date.now(),
+  probeIntervalMs: 30_000,
+}
+
+/** The probe ledger never grows past this: ids are request-driven. */
+const MAX_PROBED = 4096
+
 /** Max ancestor hops — defence-in-depth against a corrupt parent cycle. */
 const MAX_ANCESTOR_HOPS = 8
+
+const RETRY_KEY_FLEET = 'fleet'
+
+function retryKey(scope: RefreshScope): string {
+  return scope === null ? RETRY_KEY_FLEET : [...scope].sort((a, b) => a - b).join(',')
+}
 
 export class DeviceMetaMirror {
   private readonly parents = new Map<number, number>()
   private readonly meta = new Map<number, MirroredMeta>()
   private readonly grantees = new Map<number, readonly string[]>()
   private readonly gate: SingleFlightRefresh
+  /** Unknown ids already asked for → when; keeps a burst (and a missing device) to one read per window. */
+  private readonly probed = new Map<number, number>()
+  /** Failed refreshes awaiting a retry → attempts made so far. */
+  private readonly retries = new Map<string, number>()
+  private readonly timings: MirrorTimings
 
   constructor(
     private readonly read: FleetSlimReader,
     private readonly live: LiveDeviceFallback,
     private readonly logger: IScopedLogger,
     private readonly readGrantees: GranteeReader = async () => [],
+    timings: Partial<MirrorTimings> = {},
   ) {
+    this.timings = { ...DEFAULT_TIMINGS, ...timings }
     this.gate = createSingleFlightRefresh((scope) => this.refresh(scope))
   }
 
@@ -192,7 +228,24 @@ export class DeviceMetaMirror {
    *  known unowned, `undefined` = not warmed yet — never read as unowned. */
   ownerOf(deviceId: number): string | null | undefined {
     const mirrored = this.meta.get(deviceId)
-    return mirrored === undefined ? undefined : mirrored.ownerUserId
+    if (mirrored !== undefined) return mirrored.ownerUserId
+    this.probeUnknown(deviceId)
+    return undefined
+  }
+
+  /**
+   * An unknown device is asked for with ONE scoped refresh, off the request path
+   * (the request that found it unknown is still refused; a later one sees the
+   * answer). The ledger holds the id for a window, so a burst of requests — and a
+   * device that is truly absent — cost one read per window, not one per request.
+   */
+  private probeUnknown(deviceId: number): void {
+    const now = this.timings.now()
+    const last = this.probed.get(deviceId)
+    if (last !== undefined && now - last < this.timings.probeIntervalMs) return
+    if (this.probed.size >= MAX_PROBED) this.probed.clear()
+    this.probed.set(deviceId, now)
+    void this.gate.request(new Set([deviceId]))
   }
 
   /** The users an owned device is shared with; empty for an unowned one. */
@@ -253,7 +306,7 @@ export class DeviceMetaMirror {
     try {
       const ids = scope === null ? null : [...scope]
       const rows: unknown = await this.read(ids)
-      if (!Array.isArray(rows)) return
+      if (!Array.isArray(rows)) throw new Error('the fleet read answered a non-list')
       const nextParents = new Map<number, number>()
       const nextMeta = new Map<number, MirroredMeta>()
       for (const row of rows) {
@@ -279,6 +332,7 @@ export class DeviceMetaMirror {
         for (const [k, v] of nextParents) this.parents.set(k, v)
         this.meta.clear()
         for (const [k, v] of nextMeta) this.meta.set(k, v)
+        this.retries.delete(RETRY_KEY_FLEET)
         return
       }
       // Scoped: apply exactly the ids that were ASKED for. An id the fleet did
@@ -300,10 +354,37 @@ export class DeviceMetaMirror {
         if (parent === undefined) this.parents.delete(id)
         else this.parents.set(id, parent)
       }
+      this.retries.delete(retryKey(scope))
     } catch (err) {
-      this.logger.debug('device-meta mirror refresh failed — keeping previous', {
-        meta: { error: errMsg(err), scope: scope === null ? 'fleet' : scope.size },
-      })
+      this.retryAfterFailure(scope, err)
     }
+  }
+
+  /**
+   * A failed refresh keeps the previous answer (D49) but is NOT forgotten: it is
+   * logged at warn each time and retried on a bounded backoff. Without it a boot
+   * warm that failed once would leave every device unknown — hidden from every
+   * non-admin — until a restart. The list ends: after the last delay the mirror
+   * gives up loudly and the next event or reconcile repairs it.
+   */
+  private retryAfterFailure(scope: RefreshScope, err: unknown): void {
+    const key = retryKey(scope)
+    const attempt = this.retries.get(key) ?? 0
+    const delay = this.timings.retryDelaysMs[attempt]
+    const where = scope === null ? 'fleet' : `${scope.size} device(s)`
+    if (delay === undefined) {
+      this.retries.delete(key)
+      this.logger.error('device-meta mirror refresh failed — retries exhausted, keeping previous', {
+        meta: { error: errMsg(err), scope: where, attempts: attempt },
+      })
+      return
+    }
+    this.retries.set(key, attempt + 1)
+    this.logger.warn('device-meta mirror refresh failed — keeping previous, retrying', {
+      meta: { error: errMsg(err), scope: where, attempt: attempt + 1, retryInMs: delay },
+    })
+    this.timings.schedule(() => {
+      void this.gate.request(scope)
+    }, delay)
   }
 }

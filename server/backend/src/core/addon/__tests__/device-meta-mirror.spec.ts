@@ -342,3 +342,87 @@ describe('classifyDeviceEvent', () => {
     expect(classifyDeviceEvent({ field: 'name' })).toEqual({ kind: 'none' })
   })
 })
+
+describe('DeviceMetaMirror — unknown ownership recovers (planning#946)', () => {
+  const ROW = { id: 7, type: 'camera', location: null, parentDeviceId: null, ownerUserId: 'owner' }
+  const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 20))
+
+  function recovering(read: (ids: readonly number[] | null) => Promise<unknown>) {
+    const scheduled: Array<() => void> = []
+    const logger = makeLogger()
+    let clock = 0
+    const mirror = new DeviceMetaMirror(read, NO_LIVE_DEVICES, logger, async () => [], {
+      retryDelaysMs: [10, 20],
+      schedule: (fn) => scheduled.push(fn),
+      now: () => clock,
+      probeIntervalMs: 1_000,
+    })
+    return {
+      mirror,
+      scheduled,
+      logger,
+      tick: (ms: number) => {
+        clock += ms
+      },
+    }
+  }
+
+  it('a failed warm is warned and retried until it succeeds: the device becomes known again', async () => {
+    let healthy = false
+    const read = vi.fn(async () => {
+      if (!healthy) throw new Error('listAll unreachable')
+      return [ROW]
+    })
+    const h = recovering(read)
+    await h.mirror.refreshAll()
+    expect(h.mirror.ownerOf(7)).toBeUndefined()
+    expect(h.logger.warn).toHaveBeenCalledTimes(1)
+    expect(h.scheduled.length).toBe(1)
+    healthy = true
+    h.scheduled.shift()?.()
+    await vi.waitFor(() => expect(h.mirror.ownerOf(7)).toBe('owner'))
+  })
+
+  it('the retries are bounded: after the last delay it gives up loudly', async () => {
+    const read = vi.fn(async () => {
+      throw new Error('down')
+    })
+    const h = recovering(read)
+    await h.mirror.refreshAll()
+    for (let i = 0; i < 2; i++) {
+      h.scheduled.shift()?.()
+      await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(i + 2))
+    }
+    await vi.waitFor(() => expect(h.logger.error).toHaveBeenCalledTimes(1))
+    expect(h.scheduled.length).toBe(0)
+  })
+
+  it('an unknown id on a request asks for that one device once, then it is visible', async () => {
+    const read = vi.fn(async (ids: readonly number[] | null) =>
+      ids !== null && ids.includes(7) ? [ROW] : [],
+    )
+    const h = recovering(read)
+    expect(h.mirror.ownerOf(7)).toBeUndefined()
+    expect(h.mirror.ownerOf(7)).toBeUndefined()
+    expect(h.mirror.ownerOf(7)).toBeUndefined()
+    await vi.waitFor(() => expect(h.mirror.ownerOf(7)).toBe('owner'))
+    expect(read).toHaveBeenCalledTimes(1)
+    expect(read).toHaveBeenCalledWith([7])
+  })
+
+  it('a device that does not exist is asked for once per window, not once per request', async () => {
+    const read = vi.fn(async () => [])
+    const h = recovering(read)
+    for (let i = 0; i < 5; i++) h.mirror.ownerOf(404)
+    await settle()
+    expect(read).toHaveBeenCalledTimes(1)
+    h.tick(500)
+    h.mirror.ownerOf(404)
+    await settle()
+    expect(read).toHaveBeenCalledTimes(1)
+    h.tick(1_000)
+    h.mirror.ownerOf(404)
+    await settle()
+    expect(read).toHaveBeenCalledTimes(2)
+  })
+})
