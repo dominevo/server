@@ -275,6 +275,57 @@ describe('GeoPointPicker', () => {
     expect(fake.state.tile?.options.attribution).toBe(tile.attribution)
   })
 
+  it('does not redraw the layers on a re-render with the same props', () => {
+    const value = { latitude: 45, longitude: 9, radiusM: 200 }
+    const { rerender } = render(<GeoPointPicker {...tile} value={value} />)
+    const before = fake.state.group?.layers.slice()
+    expect(before?.length).toBeGreaterThan(0)
+    rerender(<GeoPointPicker {...tile} value={value} />)
+    expect(fake.state.group?.layers).toEqual(before)
+    expect(fake.state.group?.layers.every((l, i) => l === before?.[i])).toBe(true)
+  })
+
+  it('frames the value again after the map is rebuilt for a new tile URL', () => {
+    const value = { latitude: 45, longitude: 9, radiusM: 200 }
+    const { rerender } = render(<GeoPointPicker {...tile} value={value} />)
+    rerender(
+      <GeoPointPicker {...tile} tileUrl="https://other.test/{z}/{x}/{y}.png" value={value} />,
+    )
+    expect(fake.state.map?.view?.center).toEqual([45, 9])
+  })
+
+  it('says the search failed on a non-ok response', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('no', { status: 500 })),
+    )
+    render(<GeoPointPicker {...tile} value={null} geocoderUrl="https://geo.test/search" />)
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'x' } })
+    fireEvent.submit(screen.getByRole('search'))
+    expect(await screen.findByText('Search failed')).toBeDefined()
+  })
+
+  it('says the search failed on a malformed geocoder URL, without an unhandled rejection', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    render(<GeoPointPicker {...tile} value={null} geocoderUrl="not a url" />)
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'x' } })
+    fireEvent.submit(screen.getByRole('search'))
+    expect(await screen.findByText('Search failed')).toBeDefined()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('says there are no results for an empty answer', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json([])),
+    )
+    render(<GeoPointPicker {...tile} value={null} geocoderUrl="https://geo.test/search" />)
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'x' } })
+    fireEvent.submit(screen.getByRole('search'))
+    expect(await screen.findByText('No results')).toBeDefined()
+  })
+
   it('removes the map on unmount', () => {
     const { unmount } = render(<GeoPointPicker {...tile} value={null} />)
     const map = fake.state.map

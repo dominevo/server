@@ -51,6 +51,9 @@ const GeocoderHits = z.array(
 )
 type GeocoderHit = z.infer<typeof GeocoderHits>[number]
 
+// One stable empty list: a fresh `[]` per render would redraw the layers and kill a handle drag.
+const NO_MARKERS: readonly GeoMarker[] = Object.freeze([])
+
 const FALLBACK_VIEW: L.LatLngTuple = [20, 0]
 const POINT_ZOOM = 16
 
@@ -85,10 +88,10 @@ function GeocoderSearch(props: {
   const [failed, setFailed] = useState(false)
 
   const search = async (): Promise<void> => {
-    const target = new URL(url)
-    target.searchParams.set('q', query.trim())
-    target.searchParams.set('format', 'json')
     try {
+      const target = new URL(url)
+      target.searchParams.set('q', query.trim())
+      target.searchParams.set('format', 'json')
       const res = await fetch(target.toString())
       if (!res.ok) throw new Error(`geocoder ${res.status}`)
       setHits(GeocoderHits.parse(await res.json()))
@@ -148,7 +151,7 @@ function GeocoderSearch(props: {
 }
 
 export function GeoPointPicker(props: GeoPointPickerProps): ReactElement {
-  const { value, readOnly = false, markers = [], tileUrl, attribution, geocoderUrl } = props
+  const { value, readOnly = false, markers = NO_MARKERS, tileUrl, attribution, geocoderUrl } = props
   const labels: GeoPointPickerLabels = { ...DEFAULT_LABELS, ...props.labels }
   const hostRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
@@ -157,6 +160,7 @@ export function GeoPointPicker(props: GeoPointPickerProps): ReactElement {
   const latest = useRef(props)
   latest.current = props
   const themeTick = useThemeTick()
+  const framed = useRef(false)
 
   useEffect(() => {
     const host = hostRef.current
@@ -177,6 +181,7 @@ export function GeoPointPicker(props: GeoPointPickerProps): ReactElement {
     })
     mapRef.current = map
     overlayRef.current = overlay
+    framed.current = false
     return () => {
       map.off()
       map.remove()
@@ -260,7 +265,6 @@ export function GeoPointPicker(props: GeoPointPickerProps): ReactElement {
   }, [value, markers, readOnly, themeTick, tileUrl, attribution])
 
   // Frame the data once, when the map first has something to show.
-  const framed = useRef(false)
   useEffect(() => {
     const map = mapRef.current
     if (map === null || framed.current) return
@@ -274,7 +278,7 @@ export function GeoPointPicker(props: GeoPointPickerProps): ReactElement {
       })
       framed.current = true
     }
-  }, [value, markers])
+  }, [value, markers, tileUrl, attribution])
 
   const pick = (hit: GeocoderHit): void => {
     mapRef.current?.setView([hit.lat, hit.lon], POINT_ZOOM)
