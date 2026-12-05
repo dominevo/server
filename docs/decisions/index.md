@@ -4,7 +4,7 @@
 
 # Decisions
 
-1098 architecture decision records. One file per decision, never
+1100 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1112,6 +1112,8 @@ that rots.
 | D1130 | [A person is an admin or a list of grant items — device, all-devices and app](adr-1130-a-person-is-an-admin-or-a-list-of-grant-items-device-all-devices-and-app.md) | ✅ accepted (supersedes D921) | 2026-12-04 |
 | D1131 | [An oversize parked car can depart, and a TTL retirement needs proof at its spot](adr-1131-an-oversize-parked-car-can-depart-and-a-ttl-retirement-needs-proof-at-its-spot.md) | ✅ accepted | 2026-12-04 |
 | D1132 | [A feature is declared next to the methods it covers, and each method names one feature](adr-1132-a-feature-is-declared-by-its-cap-and-named-by-each-method.md) | ✅ accepted | 2026-12-04 |
+| D1133 | [An addon data plane carries WebSocket upgrades, hub-local only, under the same authentication as its HTTP](adr-1133-an-addon-data-plane-carries-websocket-upgrades-hub-local-only.md) | 💭 proposed | 2026-12-05 |
+| D1134 | [The ESPHome device builder runs inside the ESPHome addon on the hub, and offloads compiles to nodes paired as build servers](adr-1134-the-esphome-builder-runs-inside-the-esphome-addon-on-the-hub-and-compiles-on-a-paired-node.md) | 💭 proposed | 2026-12-05 |
 | DNNN | [A rule groups system events that arrive within a few seconds into one summary](adr-DNNN-a-rule-groups-system-events-arriving-together.md) | 💭 proposed | 2026-11-12 |
 
 Conventions, and why the numbering looks the way it does:
