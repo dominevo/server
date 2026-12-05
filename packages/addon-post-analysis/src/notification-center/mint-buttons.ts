@@ -19,7 +19,7 @@ import { buildDeviceFaultButtons, deviceFaultButtonRefusal } from './device-faul
 import { addonUpdateButtonRefusal, buildAddonUpdateButtons } from './addon-update-buttons.js'
 import { intrusionDeviceOf } from './alarm/alarm-push-policy.js'
 import type { NcMintButtonsInput, NcOutboxSystemEvent } from './dispatcher.js'
-import { NcRuleActionRunner, type NcActionCatalog } from './rule-actions.js'
+import type { NcActionCatalog } from './rule-actions.js'
 import { NcRuleStore } from './rule-store.js'
 import { buildServerUpdateButtons, serverUpdateButtonRefusal } from './server-update-buttons.js'
 import { NcTextCatalog } from './text-catalog.js'
@@ -131,7 +131,7 @@ export interface NcSnoozeSubject {
  * payload-filtered window stores — the buttons then silence the whole rule, as before.
  */
 export function addonSnoozeSubject(
-  kinds: NcAddonEventKinds,
+  kinds: Pick<NcAddonEventKinds, 'get'>,
   systemEvent: NcOutboxSystemEvent | undefined,
 ): NcSnoozeSubject | undefined {
   if (systemEvent === undefined || systemEvent.kind !== 'addon-event') return undefined
@@ -147,19 +147,30 @@ export function addonSnoozeSubject(
   return { key, value }
 }
 
+/**
+ * What a mint reads off the center, each member narrowed to the methods the
+ * mint calls — so the center's own class satisfies it and a spec can supply
+ * exactly those members as a typed value.
+ */
 export interface MintButtonsHost {
-  readonly actionRunner: NcRuleActionRunner | null
-  readonly actionTokens: NcActionTokenRegistry
+  /** Only its presence is read: no actuator wired, no Action button. */
+  readonly actionRunner: object | null
+  readonly actionTokens: Pick<NcActionTokenRegistry, 'put'>
   readonly alarmPanel: NcAlarmPanelPort | null
-  readonly deps: NotificationCenterDeps
+  readonly deps: Pick<
+    NotificationCenterDeps,
+    'mintActionUrl' | 'invokeAddonAction' | 'acknowledgeDeviceFault' | 'acknowledgeableFaultCodes'
+  > & {
+    readonly dispatcher: Pick<NotificationCenterDeps['dispatcher'], 'publicUrlBase'>
+  }
   readonly logger: IScopedLogger
   readonly now: () => number
-  readonly rules: NcRuleStore
+  readonly rules: Pick<NcRuleStore, 'get'>
   readonly actionStepsOf: ActionStepsOf
-  readonly actionCatalog: NcActionCatalog
-  readonly addonEventKinds: NcAddonEventKinds
+  readonly actionCatalog: Pick<NcActionCatalog, 'knownIds'>
+  readonly addonEventKinds: Pick<NcAddonEventKinds, 'get'>
   snoozeButtonLabel(minutes: number, subject?: string): string
-  readonly texts: NcTextCatalog
+  readonly texts: Pick<NcTextCatalog, 'text'>
 }
 
 /**

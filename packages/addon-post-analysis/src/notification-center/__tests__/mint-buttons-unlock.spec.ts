@@ -4,13 +4,21 @@
  * URL lands on its own button, and the unlock grant is background-only.
  */
 
+import { NcRuleSchema } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
 import type { NcActionGrant } from '../action-token.js'
 import { mintButtons, type MintButtonsHost } from '../mint-buttons.js'
 
-const rule = {
+const rule = NcRuleSchema.parse({
   id: 'r1',
+  name: 'Gate',
+  delivery: 'system-event',
+  conditions: { systemEvent: { kinds: ['addon-event'] } },
+  targets: [{ targetId: 't1' }],
+  createdBy: 'admin',
+  createdAt: 1,
+  updatedAt: 1,
   actions: {
     buttons: [
       { id: 'first', label: 'First', actionId: 'act' },
@@ -18,29 +26,28 @@ const rule = {
       { id: 'last', label: 'Last', actionId: 'act' },
     ],
   },
-}
+})
 
 describe('mintButtons with a confirm button between two plain ones', () => {
   it('keeps every URL on its own button and mints a background-only unlock grant', async () => {
     const puts: NcActionGrant[] = []
-    const host = {
+    const host: MintButtonsHost = {
       rules: { get: () => rule },
       actionRunner: {},
       actionCatalog: { knownIds: () => new Set(['act']) },
       actionTokens: { put: (g: NcActionGrant) => puts.push(g) },
       deps: {
-        mintActionUrl: ({ id }: { id: string }) => Promise.resolve(`url://${id}`),
+        dispatcher: {},
+        mintActionUrl: ({ id }) => Promise.resolve(`url://${id}`),
       },
       logger: makeSilentLogger(),
       now: () => 1_000,
       alarmPanel: null,
-      addonEventKinds: { has: () => false },
+      addonEventKinds: { get: () => undefined },
       actionStepsOf: () => undefined,
       texts: { text: () => 'x' },
       snoozeButtonLabel: () => 'x',
-      // The host is a wide port; only what this path reads is faked. Documented
-      // type boundary, the same one the sibling action-plane specs take.
-    } as unknown as MintButtonsHost
+    }
     const out = await mintButtons(host, {
       ruleId: 'r1',
       ruleName: 'Gate',
