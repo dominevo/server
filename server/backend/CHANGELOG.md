@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- An addon's data plane can now carry WebSocket upgrades through the hub under the same sign-in rules as its HTTP, and serve pages the hub frames
+
 ## [0.1.87] - 2026-12-05
 
 ### Changed
@@ -18,7 +22,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The places capability is served by the hub: named places and the map source
-- An addon's data plane can now carry WebSocket upgrades through the hub under the same sign-in rules as its HTTP, and serve pages the hub frames
 
 ## [0.1.85] - 2026-12-05
 
