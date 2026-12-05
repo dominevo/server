@@ -93,6 +93,18 @@ export async function startOnvifServer(
   ): Promise<void> => {
     const op = operationOf(body)
     if (op === null) {
+      // A client that negotiates Digest sends an empty POST first: it is owed the challenge, not a 400.
+      const first = auth.verify({
+        method: req.method ?? 'POST',
+        body,
+        authorization: req.headers.authorization,
+      })
+      if (first === 'challenge' || first === 'stale') {
+        send(res, 401, notAuthorized(), {
+          'WWW-Authenticate': auth.challengeHeaders(first === 'stale'),
+        })
+        return
+      }
       send(res, 400, actionNotSupported())
       return
     }

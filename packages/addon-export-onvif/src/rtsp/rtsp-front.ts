@@ -9,6 +9,7 @@ import { connect, createServer, type Server, type Socket } from 'node:net'
 import type { IScopedLogger } from '@dominevo/types'
 import type { CameraGateway } from '../camera-bridge.js'
 import { Authenticator } from '../onvif/auth.js'
+import { rewriteUrls } from './rewrite.js'
 import {
   BACKCHANNEL_CONTROL,
   requiresBackchannel,
@@ -221,11 +222,13 @@ export async function startRtspFront(
       const method = pending.shift() ?? ''
       const target = current
       if (target === null) return
-      let headers = response.headers
+      // Nothing the source says about itself reaches the client: every absolute URL is the front's.
+      const swap = (text: string): string =>
+        rewriteUrls(text, target.upstreamBase, target.clientBase)
+      let headers: readonly (readonly [string, string])[] = response.headers.map(
+        ([key, value]) => [key, swap(value)] as const,
+      )
       let body = response.body
-      const swap = (text: string): string => text.split(target.upstreamBase).join(target.clientBase)
-      const base = headerOf(response, 'Content-Base')
-      if (base !== undefined) headers = withHeader(headers, 'Content-Base', swap(base))
       if (method === 'DESCRIBE') {
         const sdp = withBackchannelTrack(swap(body.toString('utf8')), offerBackchannel)
         body = Buffer.from(sdp)

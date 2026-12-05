@@ -146,6 +146,17 @@ describe('onvif server', () => {
     expect(ok.text).toContain('profile_0')
   })
 
+  it('an empty POST is answered with the Digest challenge, not a 400', async () => {
+    const handle = await boot()
+    const res = await fetch(`http://127.0.0.1:${handle.port}/onvif/device_service`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/soap+xml' },
+      body: '',
+    })
+    expect(res.status).toBe(401)
+    expect(res.headers.get('www-authenticate')).toContain('Digest')
+  })
+
   it('PTZ and backchannel configuration follow the camera capabilities', async () => {
     const bare = await boot({ ...CAPS, hasPtz: false, hasBackchannel: false })
     const profiles = (await call(bare, 'media_service', 'GetProfiles', '', wsse(PASS))).text

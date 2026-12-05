@@ -55,19 +55,19 @@ async function settle(): Promise<void> {
 async function fakeUpstream(
   seen: string[],
   flood = false,
+  source: { readonly sdp: string; readonly contentBase?: string } = { sdp: UPSTREAM_SDP },
 ): Promise<{ server: Server; port: number }> {
   const server = createServer((socket) => {
     const parser = new RtspParser()
     // The front cutting a peer resets this socket; that is not a test failure.
     socket.on('error', () => undefined)
-    // The front cutting a peer resets this socket; that is not a test failure.
     socket.on('data', (chunk: Buffer) => {
       for (const unit of parser.push(chunk)) {
         if (unit.kind !== 'message') continue
         seen.push(unit.startLine)
         const cseq = headerOf(unit, 'CSeq') ?? '0'
         const describe = unit.startLine.startsWith('DESCRIBE')
-        const body = describe ? Buffer.from(UPSTREAM_SDP) : Buffer.alloc(0)
+        const body = describe ? Buffer.from(source.sdp) : Buffer.alloc(0)
         const setup = unit.startLine.startsWith('SETUP')
         socket.write(
           serialize({
@@ -75,6 +75,9 @@ async function fakeUpstream(
             headers: [
               ['CSeq', cseq],
               ...(describe ? [['Content-Type', 'application/sdp'] as const] : []),
+              ...(describe && source.contentBase !== undefined
+                ? [['Content-Base', source.contentBase] as const]
+                : []),
               ...(setup ? [['Session', 'up123;timeout=60'] as const] : []),
             ],
             body,
@@ -136,7 +139,11 @@ describe('rtsp front', () => {
   async function setup(
     backchannel: boolean,
     calls: TalkCall[],
-    extra: Partial<RtspFrontConfig> & { flood?: boolean; upstreamUrl?: string } = {},
+    extra: Partial<RtspFrontConfig> & {
+      flood?: boolean
+      upstreamUrl?: string
+      source?: { readonly sdp: string; readonly contentBase?: string }
+    } = {},
   ): Promise<{
     front: RtspFrontHandle
     seen: string[]
@@ -145,7 +152,7 @@ describe('rtsp front', () => {
   }> {
     const seen: string[] = []
     const logger = new RecordingLogger()
-    const upstream = await fakeUpstream(seen, extra.flood === true)
+    const upstream = await fakeUpstream(seen, extra.flood === true, extra.source)
     closers.push(() => new Promise<void>((resolve) => upstream.server.close(() => resolve())))
     const front = await startRtspFront(
       {
@@ -185,6 +192,48 @@ describe('rtsp front', () => {
       [['CSeq', '1']],
     )
     expect(response.startLine).toContain('401')
+  })
+
+  it('never sends the source host or its credentials to the client, and maps SETUP back', async () => {
+    const leaky =
+      'v=0\r\na=control:rtsp://cam-user:cam-pass@192.0.2.77:554/Streaming/Channels/101\r\n' +
+      'm=video 0 RTP/AVP 96\r\na=control:rtsp://cam-user:cam-pass@192.0.2.77:554/Streaming/Channels/101/trackID=1?transportmode=unicast\r\n' +
+      'm=audio 0 RTP/AVP 0\r\na=control:trackID=2\r\n'
+    const { front, seen, logger } = await setup(false, [], {
+      source: {
+        sdp: leaky,
+        contentBase: 'rtsp://cam-user:cam-pass@192.0.2.77:554/Streaming/Channels/101/',
+      },
+    })
+    const client = await Client.open(front.port)
+    closers.push(() => {
+      client.socket.destroy()
+    })
+    const base = `rtsp://127.0.0.1:${front.port}/profile_0`
+    const described = await client.request(`DESCRIBE ${base} RTSP/1.0`, describeHeaders())
+    const sent = serialize({
+      startLine: described.startLine,
+      headers: described.headers,
+      body: described.body,
+    }).toString()
+    expect(sent).not.toContain('192.0.2.77')
+    expect(sent).not.toContain('cam-user')
+    expect(sent).not.toContain('cam-pass')
+    expect(headerOf(described, 'Content-Base')).toMatch(new RegExp(`^${base}`))
+    expect(described.body.toString()).toContain(`a=control:${base}/trackID=1`)
+    expect(described.body.toString()).toContain('a=control:trackID=2')
+
+    const setupResponse = await client.request(`SETUP ${base}/trackID=1 RTSP/1.0`, [
+      ['CSeq', '2'],
+      ['Authorization', AUTH],
+      ['Transport', 'RTP/AVP/TCP;unicast;interleaved=0-1'],
+    ])
+    expect(setupResponse.startLine).toContain('200')
+    expect(
+      seen.some((line) => line.startsWith('SETUP') && line.includes('/11/high/trackID=1')),
+    ).toBe(true)
+    const logged = JSON.stringify(logger.lines)
+    expect(logged).not.toContain('cam-pass')
   })
 
   it('adds the backchannel track only when the client requires it and the camera has an intercom', async () => {
