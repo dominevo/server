@@ -35,6 +35,25 @@ export interface HubAddonApiOptions {
   readonly commandSink?: CommandObserver
 }
 
+/** The registry reads the hub's in-process resolver needs. */
+export interface HubProviderRegistry {
+  getSingleton(capName: string): unknown
+  getAllProviders(capName: string): readonly unknown[]
+  getProviderByAddonId(capName: string, addonId: string): unknown
+}
+
+/**
+ * The local-first resolver of every hub-process `ctx.api`. `getByAddonId` honours the
+ * `{ addonId }` pin of a collection cap: without it a pinned call was answered by the
+ * first provider for EVERY addon (`device-removal-hook.listDeviceData`, planning#939).
+ */
+export function hubProviderResolver(reg: HubProviderRegistry): LocalProviderResolver {
+  return {
+    getByName: (capName) => reg.getSingleton(capName) ?? reg.getAllProviders(capName)[0] ?? null,
+    getByAddonId: (capName, addonId) => reg.getProviderByAddonId(capName, addonId) ?? null,
+  }
+}
+
 export function createHubAddonApi(options: HubAddonApiOptions): AddonApi {
   // The observer options carry the stamp only. Cap usage stays recorded on the
   // callee side (`LocalChildRegistry`), so in-process calls are not counted

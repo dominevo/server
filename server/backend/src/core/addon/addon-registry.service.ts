@@ -98,7 +98,7 @@ import {
   SHARE_VIEW_KINDS,
 } from '@dominevo/types'
 import { createTRPCClient } from '@trpc/client'
-import { createHubAddonApi } from './hub-addon-api.js'
+import { createHubAddonApi, hubProviderResolver } from './hub-addon-api.js'
 import { CapabilityService } from '../capability/capability.service'
 import { ConfigService } from '../config/config.service'
 import { EventBusService } from '../events/event-bus.service'
@@ -607,10 +607,7 @@ export class AddonRegistryService {
 
   private buildBrokerApi(callerAddonId: string | undefined): import('@dominevo/types').AddonApi {
     const reg = this.capabilityRegistry
-    const resolver = {
-      getByName: (capName: string): unknown | null =>
-        reg.getSingleton(capName) ?? (reg.getAllProviders(capName)[0] as unknown) ?? null,
-    }
+    const resolver = hubProviderResolver(reg)
     // Device-scoped caps go through the hub's CapRouteResolver, which is
     // the only authority that can route `(cap, deviceId)` into a FORKED
     // child — and forked children are broker-less, so the Moleculer
