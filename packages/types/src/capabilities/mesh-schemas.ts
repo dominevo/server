@@ -327,6 +327,15 @@ export const MeshRemoveNodeResultSchema = z.object({
 })
 export type MeshRemoveNodeResult = z.infer<typeof MeshRemoveNodeResultSchema>
 
+/** The answer of a rename; `renamed: false` carries the reason. */
+export const MeshRenameNodeResultSchema = z.object({
+  renamed: z.boolean(),
+  /** The name the network now holds, when it renamed. */
+  name: z.string().optional(),
+  error: z.string().optional(),
+})
+export type MeshRenameNodeResult = z.infer<typeof MeshRenameNodeResultSchema>
+
 /** What this provider can do, so a UI offers only that. Honest per provider. */
 export const MeshFeaturesSchema = z.object({
   supportsJoin: z.boolean(),
@@ -337,5 +346,12 @@ export const MeshFeaturesSchema = z.object({
   supportsBlock: z.boolean(),
   /** Longest join window the provider accepts; `null` when it has no join. */
   maxJoinDurationS: z.number().int().positive().nullable(),
+  /** The network can rename a node (`meshRenameNode`). Absent = it cannot. */
+  supportsRename: z.boolean().optional(),
+  /**
+   * The network mirrors a rename to an external system (Zigbee2MQTT to Home Assistant) and can do it
+   * in the same call; `label` names that system for the toggle. Absent = there is no mirror.
+   */
+  externalRename: z.object({ label: z.string().min(1) }).optional(),
 })
 export type MeshFeatures = z.infer<typeof MeshFeaturesSchema>

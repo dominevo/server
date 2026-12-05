@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - New generic sharing capability: a resource's owner or an admin can share a device or notification target with other users.
 
+### Changed
+
+- A network page can rename a node (meshRenameNode), optionally in the external system it is mirrored to.
+
 ## [0.1.46] - 2026-12-05
 
 ### Changed

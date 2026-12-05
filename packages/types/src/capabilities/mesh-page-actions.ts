@@ -7,6 +7,7 @@ import type {
   MeshNodeDiagnostics,
   MeshRefreshResult,
   MeshRemoveNodeResult,
+  MeshRenameNodeResult,
   MeshTopology,
 } from './mesh-schemas.js'
 import {
@@ -16,6 +17,7 @@ import {
   MeshNodeDiagnosticsSchema,
   MeshRefreshResultSchema,
   MeshRemoveNodeResultSchema,
+  MeshRenameNodeResultSchema,
   MeshTopologySchema,
 } from './mesh-schemas.js'
 import { errMsg } from '../utils/err-msg.js'
@@ -94,6 +96,14 @@ export const MeshPageRemoveNodeInputSchema = MeshPageNodeInputSchema.extend({
   block: z.boolean().optional(),
 })
 
+export const MeshPageRenameNodeInputSchema = MeshPageNodeInputSchema.extend({
+  /** The node's new name on the network. */
+  name: z.string().trim().min(1),
+  /** Also rename it in the external system the network mirrors to (only when `features.externalRename`). */
+  alsoExternal: z.boolean().optional(),
+})
+export type MeshPageRenameNodeInput = z.infer<typeof MeshPageRenameNodeInputSchema>
+
 export const meshPageActions = defineCustomActions({
   /** The networks this addon owns (one per integration / fabric). */
   meshNetworks: customAction(z.object({}), z.object({ networks: z.array(MeshPageNetworkSchema) }), {
@@ -124,6 +134,11 @@ export const meshPageActions = defineCustomActions({
     kind: 'mutation',
     auth: 'admin',
   }),
+  /** Rename a node on the network; `renamed: false` carries the reason. Refused where the network cannot rename. */
+  meshRenameNode: customAction(MeshPageRenameNodeInputSchema, MeshRenameNodeResultSchema, {
+    kind: 'mutation',
+    auth: 'admin',
+  }),
 })
 export type MeshPageActions = typeof meshPageActions
 
@@ -133,6 +148,15 @@ export class MeshNetworkNotFoundError extends Error {
   constructor(readonly networkId: string) {
     super(`${networkId} is not a network of this addon`)
     this.name = 'MeshNetworkNotFoundError'
+  }
+}
+
+/** The network cannot rename a node: a typed refusal, not a generic failure. */
+export class MeshRenameUnsupportedError extends Error {
+  readonly code = 'rename-unsupported'
+  constructor(reason: string) {
+    super(reason)
+    this.name = 'MeshRenameUnsupportedError'
   }
 }
 
@@ -221,6 +245,8 @@ export interface MeshPageNetworkSource {
   scan(): Promise<MeshRefreshResult>
   openJoin(request: MeshPageJoinRequest): Promise<MeshJoinState>
   remove(nodeKey: string, force: boolean, block: boolean): Promise<MeshRemoveNodeResult>
+  /** Rename a node; present only on a network whose `features().supportsRename` is true. */
+  rename?(nodeKey: string, name: string, alsoExternal: boolean): Promise<MeshRenameNodeResult>
 }
 
 export interface MeshPageSource {
@@ -273,5 +299,15 @@ export function buildMeshPageHandlers(
     },
     meshRemoveNode: async ({ networkId, nodeKey, force, block }) =>
       (await need(networkId)).remove(nodeKey, force === true, block === true),
+    meshRenameNode: async ({ networkId, nodeKey, name, alsoExternal }) => {
+      const network = await need(networkId)
+      if (network.features().supportsRename !== true || network.rename === undefined) {
+        throw new MeshRenameUnsupportedError('this network cannot rename a node')
+      }
+      // The mirror is offered only where the network says it has one: a flag for a mirror that
+      // does not exist is dropped here, never forwarded.
+      const mirror = network.features().externalRename !== undefined && alsoExternal === true
+      return network.rename(nodeKey, name, mirror)
+    },
   }
 }

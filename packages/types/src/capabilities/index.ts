@@ -3558,6 +3558,8 @@ export {
   type MeshReadNowResult,
   type MeshRefreshResult,
   type MeshRemoveNodeResult,
+  type MeshRenameNodeResult,
+  MeshRenameNodeResultSchema,
   type MeshRole,
   type MeshTechnology,
   MeshTechnologySchema,
