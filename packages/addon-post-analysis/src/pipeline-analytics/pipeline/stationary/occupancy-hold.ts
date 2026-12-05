@@ -67,7 +67,19 @@ const SIGHTING_MAX_AGE_MS = 60 * 60_000
 /** A blind-read line per hold at most this often (observed time). */
 const BLIND_LOG_EVERY_MS = 30_000
 
-export type HoldReleaseReason = 'entry-handoff' | 'track-resumed' | 'confirmed-absence' | 'ttl'
+export type HoldReleaseReason =
+  | 'entry-handoff'
+  | 'track-resumed'
+  | 'confirmed-absence'
+  | 'ttl'
+  | 'bridge-ttl'
+
+/**
+ * Backstop for a hold opened at tracklet expiry whose TrackStore close never
+ * arrives: the close follows within about 30 s, so this is that window plus a
+ * generous margin. Observed (watched) time, like the registry TTL.
+ */
+export const BRIDGE_TTL_MS = 90_000
 
 /** Why a closed track opened no hold (`opened` is the only success). */
 export type HoldOpenOutcome =
@@ -115,6 +127,8 @@ export interface OccupancyHoldRow {
 
 interface HoldState extends HeldCandidate {
   watchedMs: number
+  /** Opened at tracklet expiry; absence reads do not count until the close. */
+  awaitingClose: boolean
   absentReads: number
   firstAbsentAt: number
   lastBlindLogAt: number
@@ -220,6 +234,26 @@ export class OccupancyHolds {
    * stands over it. Every refusal is logged with its reason.
    */
   closeTrack(deviceId: number, trackId: string, entries: readonly HoldBox[]): HoldOpenOutcome {
+    const bridged = this.holds.get(deviceId)?.get(`held:${trackId}`)
+    if (bridged?.awaitingClose === true) {
+      // The close of a hold opened at expiry: from here the #923 rules apply,
+      // with the absence counter starting at zero.
+      bridged.awaitingClose = false
+      bridged.absentReads = 0
+      bridged.firstAbsentAt = 0
+      this.logger.info('occupancy hold bridged to close', {
+        tags: { deviceId },
+        meta: {
+          deviceId,
+          heldId: bridged.id,
+          trackId,
+          from: 'tracklet-expired',
+          to: 'bridged-to-close',
+          watchedMs: bridged.watchedMs,
+        },
+      })
+      return 'duplicate'
+    }
     return this.openLogged(deviceId, trackId, entries, 'track-closed')
   }
 
@@ -319,6 +353,7 @@ export class OccupancyHolds {
       frameWidth: sighting.frameWidth,
       frameHeight: sighting.frameHeight,
       watchedMs: 0,
+      awaitingClose: trigger === 'tracklet-expired',
       absentReads: 0,
       firstAbsentAt: 0,
       lastBlindLogAt: 0,
@@ -360,6 +395,9 @@ export class OccupancyHolds {
         reason = 'track-resumed'
       } else if (h.watchedMs >= ttl) {
         reason = 'ttl'
+      } else if (h.awaitingClose) {
+        // Bridging expiry to close: absence reads are not counted (planning#931).
+        if (h.watchedMs >= BRIDGE_TTL_MS) reason = 'bridge-ttl'
       } else if (read !== undefined && this.absenceConfirmed(deviceId, h, read, input)) {
         reason = 'confirmed-absence'
       }
