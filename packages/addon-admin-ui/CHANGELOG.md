@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Labels for the personal device type and its roles (en, it)
+- The API explorer lists the places methods under System
 
 ## [0.1.66] - 2026-12-05
 
