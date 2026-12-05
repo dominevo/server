@@ -253,7 +253,7 @@ Singleton or collection providers, addressed without a device.
 | `training` | 13 | — | — | — | — | `training` |
 | `training-provider` | 13 | — | — | — | ✓ | `training-modal` |
 | `turn-provider` | 1 | — | — | — | — | `cloudflare-turn` `static-turn` |
-| `user-management` | 23 | — | — | — | — | `local-auth` |
+| `user-management` | 25 | — | — | — | — | `local-auth` |
 | `user-passkeys` | 11 | — | — | — | ✓ | `auth-webauthn` |
 | `vector-store` | 9 | — | — | — | ✓ | `sqlite-settings` |
 | `viewer-ui` | 2 | — | — | — | ✓ | `pipeline-orchestrator` |

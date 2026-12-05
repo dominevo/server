@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1630 method paths across 227 capabilities.
+ * Coverage: 1632 method paths across 227 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1570,6 +1570,8 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'userManagement.revokeOauthSession': { capName: "user-management", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null } as const,
   'userManagement.setupTotp': { capName: "user-management", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'userManagement.setUserAccess': { capName: "user-management", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'userManagement.setUserDisabled': { capName: "user-management", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'userManagement.setUserProfile': { capName: "user-management", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'userManagement.unlinkExternalIdentity': { capName: "user-management", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null } as const,
   'userManagement.updateUser': { capName: "user-management", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'userManagement.validateCredentials': { capName: "user-management", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,

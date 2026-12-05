@@ -118,6 +118,7 @@ export type LoginSessionRevocation =
   | 'password-changed'
   | 'password-reset'
   | 'user-deleted'
+  | 'user-disabled'
   | 'refresh-reuse'
   | 'revoked-by-user'
   | 'revoked-by-admin'

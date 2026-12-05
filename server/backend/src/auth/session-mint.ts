@@ -25,6 +25,7 @@
  */
 import type { LoginSessionMethod } from '@dominevo/server/system'
 import type { TokenPayload, UserScope } from '@dominevo/types'
+import { userError } from '@dominevo/types'
 
 /** The user-record fields a session is minted from (`user-management` `UserSummary`). */
 export interface SessionUserRecord {
@@ -34,6 +35,8 @@ export interface SessionUserRecord {
   readonly allowedProviders?: TokenPayload['allowedProviders']
   readonly allowedDevices?: TokenPayload['allowedDevices']
   readonly scopes?: readonly UserScope[]
+  /** A disabled person is never given a session (their sessions end when they are disabled). */
+  readonly disabled?: boolean
 }
 
 /** How a login was made — recorded on its session. */
@@ -56,7 +59,11 @@ export interface SessionIssue {
 /** What every successful login returns: the session and who it is for. */
 export interface MintedSession {
   readonly token: string
-  readonly user: { readonly id: string; readonly username: string; readonly isAdmin: boolean }
+  readonly user: {
+    readonly id: string
+    readonly username: string
+    readonly isAdmin: boolean
+  }
   readonly requiresTotp: false
   /** When the ACCESS token expires (epoch ms). */
   readonly expiresAt?: number
@@ -90,8 +97,15 @@ export interface OpenedSession {
 }
 
 export type RotatedSession =
-  | { readonly ok: true; readonly session: OpenedSession; readonly refreshToken: string }
-  | { readonly ok: false; readonly reason: 'unknown' | 'expired' | 'revoked' | 'reused' }
+  | {
+      readonly ok: true
+      readonly session: OpenedSession
+      readonly refreshToken: string
+    }
+  | {
+      readonly ok: false
+      readonly reason: 'unknown' | 'expired' | 'revoked' | 'reused'
+    }
 
 /** The login-session table, as the mint drives it (`hub-sessions.ts`). */
 export interface SessionBacking {
@@ -102,7 +116,10 @@ export interface SessionBacking {
     readonly client?: string
     readonly ip?: string
     readonly credentialId?: string
-  }): Promise<{ readonly session: OpenedSession; readonly refreshToken: string | null }>
+  }): Promise<{
+    readonly session: OpenedSession
+    readonly refreshToken: string | null
+  }>
   /** The session a refresh token belongs to, without rotating it; `null` when none. */
   peek(refreshToken: string): OpenedSession | null
   /** End a session (a refresh refused on its credential leaves no live session behind). */
@@ -237,6 +254,13 @@ export function createSessionMinter(deps: {
     record: SessionUserRecord,
     issue: SessionIssue,
   ): Promise<MintedSession> => {
+    if (record.disabled === true) {
+      throw userError(
+        'system.user-disabled',
+        { username: record.username },
+        `User "${record.username}" is disabled`,
+      )
+    }
     const live = backing()
     if (live === null) {
       return {

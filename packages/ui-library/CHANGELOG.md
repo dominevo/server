@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Media library capability gains searchElsewhere (titles outside the library with the subscribed streaming services)
+- User management hooks for disabling a user and editing their email and display name.
 
 ## [0.1.31] - 2026-12-04
 

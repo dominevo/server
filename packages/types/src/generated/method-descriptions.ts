@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1618 of 1630 methods.
+ * Coverage: 1620 of 1632 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1543,6 +1543,8 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "userManagement.revokeOauthSession": "Revoke one OAuth session so its tokens stop working.",
   "userManagement.setupTotp": "Start two-factor setup for a user and return the secret and QR data to enrol.",
   "userManagement.setUserAccess": "Replace what a person may do: admin, or a list of grant items (a device, an app, \"all devices\"). An admin keeps no grants; a person with an empty list reaches nothing but the baseline.",
+  "userManagement.setUserDisabled": "Disable or re-enable a user. Disabling ends every session of the user and the verifier refuses the user from the next request. Refused for yourself and for the last break-glass admin.",
+  "userManagement.setUserProfile": "Set the display-only email and name of a user (null clears one).",
   "userManagement.unlinkExternalIdentity": "Remove one link of userId. success: false when it was not linked to that user.",
   "userManagement.updateUser": "Update a user's admin flag, allowed providers and devices, or scopes.",
   "userManagement.validateCredentials": "Check a username and password; returns the user when valid, otherwise null.",

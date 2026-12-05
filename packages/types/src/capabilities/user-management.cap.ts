@@ -26,13 +26,24 @@ const UserSummarySchema = z.object({
    * row. Self-service enrollment lives on the user's profile page.
    */
   totpEnabled: z.boolean().default(false),
+  /** False for a person who signs in only through an identity provider (no password stored). */
+  hasPassword: z.boolean().default(true),
+  email: z.string().nullable().default(null),
+  displayName: z.string().nullable().default(null),
+  disabled: z.boolean().default(false),
+  breakGlass: z.boolean().default(false),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
 
 const CreateUserInputSchema = z.object({
   username: z.string(),
-  password: z.string().min(6),
+  /** Absent only together with `forIdpLinking`: the record exists for an identity provider to link. */
+  password: z.string().min(6).optional(),
+  /** Marks a passwordless record as meant for IdP linking; never an admin. */
+  forIdpLinking: z.boolean().optional(),
+  email: z.string().nullable().optional(),
+  displayName: z.string().nullable().optional(),
   isAdmin: z.boolean().default(false),
   allowedProviders: z.union([z.array(z.string()), z.literal('*')]).optional(),
   allowedDevices: z.record(z.string(), z.union([z.array(z.string()), z.literal('*')])).optional(),
@@ -145,6 +156,25 @@ export const userManagementCapability = {
       auth: 'admin',
       access: 'create',
     }),
+    /**
+     * Disable or re-enable a user. Disabling ends every session of the user and the verifier
+     * refuses the user from the next request. Refused for yourself and for the last break-glass admin.
+     */
+    setUserDisabled: method(
+      z.object({ id: z.string(), disabled: z.boolean() }),
+      z.object({ success: z.literal(true) }),
+      { kind: 'mutation', auth: 'admin', access: 'create', caller: 'required' },
+    ),
+    /** Set the display-only email and name of a user (`null` clears one). */
+    setUserProfile: method(
+      z.object({
+        id: z.string(),
+        email: z.string().nullable().optional(),
+        displayName: z.string().nullable().optional(),
+      }),
+      z.object({ success: z.literal(true) }),
+      { kind: 'mutation', auth: 'admin', access: 'create' },
+    ),
     /** Delete a user account. */
     deleteUser: method(z.object({ id: z.string() }), z.object({ success: z.literal(true) }), {
       kind: 'mutation',

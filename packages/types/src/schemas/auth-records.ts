@@ -187,7 +187,18 @@ export type DeviceTokenScope = z.infer<typeof DeviceTokenScopeSchema>
 export const UserRecordSchema = z.object({
   id: z.string(),
   username: z.string(),
-  passwordHash: z.string(),
+  /** `null` = a person who signs in only through an identity provider: password login refuses them. */
+  passwordHash: z.string().nullable(),
+  /** Display only; never an identity (the identity is `iss` + `sub`). */
+  email: z.string().nullable().default(null),
+  displayName: z.string().nullable().default(null),
+  /** Refused by the one verifier; its sessions end when it is set. */
+  disabled: z.boolean().default(false),
+  /**
+   * The local admin that can always sign in with a password and a second factor, whatever the
+   * login policy says. Only an admin holds it, and the last one cannot be disabled or deleted.
+   */
+  breakGlass: z.boolean().default(false),
   /**
    * Admin bypass. When true, the middleware skips the scope-access
    * check entirely. There is no other axis of privilege; the legacy

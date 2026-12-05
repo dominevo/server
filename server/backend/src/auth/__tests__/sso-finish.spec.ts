@@ -244,6 +244,13 @@ describe('SSO finish — an OIDC login (explicit linking, D782)', () => {
     expect(await finish(oidcBridge(auth))).toMatchObject({ kind: 'error', status: 401 })
   })
 
+  it('a link to a DISABLED user signs nobody in (planning#857 P3)', async () => {
+    const { auth, finish } = setup([{ ...ALICE, disabled: true }], {
+      links: [[OIDC_PROVIDER, 'sub-1', ALICE.id]],
+    })
+    expect(await finish(oidcBridge(auth))).toMatchObject({ kind: 'error' })
+  })
+
   it('the linked user’s TOTP still applies', async () => {
     const { auth, finish } = setup([ALICE], {
       links: [[OIDC_PROVIDER, 'sub-1', ALICE.id]],

@@ -11,6 +11,7 @@ import type {
 import { GrantItemSchema, UserRecordSchema } from '@dominevo/types'
 import type { AuthManager } from './auth-manager.js'
 import { parseRecord } from './parse-record.js'
+import { bumpUserDirectoryEpoch } from './user-directory-epoch.js'
 import { readAllRows } from '../records/read-all-rows.js'
 import type { UserBody } from '../builtins/local-auth/record-kinds.js'
 import { localAuthRecordKinds } from '../builtins/local-auth/record-kinds.js'
@@ -19,7 +20,13 @@ export type { UserRecord }
 
 interface CreateUserInput {
   username: string
-  password: string
+  /** Absent only with `forIdpLinking`: the record has no password and password login refuses it. */
+  password?: string
+  forIdpLinking?: boolean
+  email?: string | null
+  displayName?: string | null
+  /** Set by the first-boot seed only; no cap method sets it. */
+  breakGlass?: boolean
   isAdmin?: boolean
   allowedProviders?: string[] | '*'
   allowedDevices?: Record<string, string[] | '*'>
@@ -144,12 +151,16 @@ export class UserManager {
         `User with username "${input.username}" already exists`,
       )
 
-    const passwordHash = await this.auth.hashPassword(input.password)
+    const passwordHash = await this.passwordHashFor(input)
     const now = Date.now()
     const record: UserRecord = {
       id: crypto.randomUUID(),
       username: input.username,
       passwordHash,
+      email: input.email ?? null,
+      displayName: input.displayName ?? null,
+      disabled: false,
+      breakGlass: input.breakGlass ?? false,
       isAdmin: input.isAdmin ?? false,
       allowedProviders: input.allowedProviders ?? '*',
       allowedDevices: input.allowedDevices ?? {},
@@ -164,6 +175,7 @@ export class UserManager {
       const parsed = localAuthRecordKinds.users.schema.safeParse(body)
       if (!parsed.success) throw new Error(parsed.error.message)
       await kind.put({ id: record.id, data: parsed.data })
+      bumpUserDirectoryEpoch()
       return record
     }
 
@@ -171,7 +183,28 @@ export class UserManager {
       collection: USERS_COLLECTION,
       record: { id: record.id, data: { ...record } },
     })
+    bumpUserDirectoryEpoch()
     return record
+  }
+
+  /** A record without a password exists only to be linked to an identity provider, and is never an admin. */
+  private async passwordHashFor(input: CreateUserInput): Promise<string | null> {
+    if (input.password !== undefined) return this.auth.hashPassword(input.password)
+    if (input.forIdpLinking !== true) {
+      throw userError(
+        'system.user-password-required',
+        undefined,
+        'A password is required unless the account is created for identity-provider linking',
+      )
+    }
+    if (input.isAdmin === true) {
+      throw userError(
+        'system.user-passwordless-admin',
+        undefined,
+        'An account without a password cannot be an administrator',
+      )
+    }
+    return null
   }
 
   async findByUsername(username: string): Promise<UserRecord | null> {
@@ -207,46 +240,129 @@ export class UserManager {
   async validateCredentials(username: string, password: string): Promise<UserRecord | null> {
     const user = await this.findByUsername(username)
     if (!user) return null
+    if (user.passwordHash === null) {
+      throw userError(
+        'system.user-no-password',
+        { username: String(username) },
+        `User "${username}" has no password: sign in through the identity provider`,
+      )
+    }
     const valid = await this.auth.comparePassword(password, user.passwordHash)
-    return valid ? user : null
+    if (!valid) return null
+    if (user.disabled) {
+      throw userError(
+        'system.user-disabled',
+        { username: String(username) },
+        `User "${username}" is disabled`,
+      )
+    }
+    return user
   }
 
-  async listAll(): Promise<Omit<UserRecord, 'passwordHash'>[]> {
+  async listAll(): Promise<(Omit<UserRecord, 'passwordHash'> & { hasPassword: boolean })[]> {
     const kind = this.usersKind
     if (kind !== null) {
       const rows = await readAllRows(kind)
       return rows.map((row) => {
         const parsed = rowToUser(row.id, row.data, this.log)
-        const { passwordHash: _ph, ...rest } = parsed
-        return rest
+        const { passwordHash, ...rest } = parsed
+        return { ...rest, hasPassword: passwordHash !== null }
       })
     }
-    const results = await this.store.query.query({ collection: USERS_COLLECTION })
+    const results = await this.store.query.query({
+      collection: USERS_COLLECTION,
+    })
     return results.map((r) => {
       const parsed = parseUser(r.data, this.log)
-      const { passwordHash: _ph, ...rest } = parsed
-      return rest
+      const { passwordHash, ...rest } = parsed
+      return { ...rest, hasPassword: passwordHash !== null }
     })
   }
 
   async update(id: string, data: UpdatableUserFields): Promise<void> {
+    const existing = await this.requireUser(id)
+    const next: UserRecord = { ...existing, ...data, updatedAt: Date.now() }
+    if (next.breakGlass && !next.isAdmin) {
+      throw userError(
+        'system.user-break-glass-not-admin',
+        { username: existing.username },
+        `User "${existing.username}" holds the break-glass role and must stay an administrator`,
+      )
+    }
+    await this.persist(next)
+  }
+
+  /**
+   * Disables or re-enables a user. Refused for the acting admin themselves and for the last
+   * enabled break-glass admin. The caller ends the user's sessions (the manager does not own them).
+   */
+  async setDisabled(id: string, disabled: boolean, actorId: string | null): Promise<void> {
+    const existing = await this.requireUser(id)
+    if (disabled) {
+      if (actorId !== null && actorId === id) {
+        throw userError(
+          'system.user-disable-self',
+          undefined,
+          'You cannot disable your own account',
+        )
+      }
+      await this.assertNotLastBreakGlass(existing, 'disable')
+    }
+    await this.persist({ ...existing, disabled, updatedAt: Date.now() })
+  }
+
+  /** Sets the display-only email and name; a field left out is kept, `null` clears it. */
+  async setProfile(
+    id: string,
+    profile: {
+      readonly email?: string | null
+      readonly displayName?: string | null
+    },
+  ): Promise<void> {
+    const existing = await this.requireUser(id)
+    await this.persist({
+      ...existing,
+      ...(profile.email !== undefined ? { email: profile.email } : {}),
+      ...(profile.displayName !== undefined ? { displayName: profile.displayName } : {}),
+      updatedAt: Date.now(),
+    })
+  }
+
+  private async requireUser(id: string): Promise<UserRecord> {
     const existing = await this.findById(id)
     if (!existing)
       throw userError('system.user-not-found', { id: String(id) }, `User with id "${id}" not found`)
-    const next: UserRecord = { ...existing, ...data, updatedAt: Date.now() }
+    return existing
+  }
+
+  /** Whether `user` is the only enabled break-glass admin: removing it would leave none. */
+  private async assertNotLastBreakGlass(user: UserRecord, action: 'disable' | 'delete') {
+    if (!user.breakGlass) return
+    const others = (await this.listAll()).filter(
+      (u) => u.id !== user.id && u.breakGlass && u.isAdmin && !u.disabled,
+    )
+    if (others.length > 0) return
+    throw userError(
+      'system.user-last-break-glass',
+      { username: user.username, action },
+      `Cannot ${action} "${user.username}": it is the last break-glass administrator`,
+    )
+  }
+
+  private async persist(next: UserRecord): Promise<void> {
     const kind = this.usersKind
     if (kind !== null) {
-      const body = userToBody(next)
-      const parsed = localAuthRecordKinds.users.schema.safeParse(body)
+      const parsed = localAuthRecordKinds.users.schema.safeParse(userToBody(next))
       if (!parsed.success) throw new Error(parsed.error.message)
-      await kind.put({ id, data: parsed.data })
-      return
+      await kind.put({ id: next.id, data: parsed.data })
+    } else {
+      await this.store.update.mutate({
+        collection: USERS_COLLECTION,
+        id: next.id,
+        data: { ...next },
+      })
     }
-    await this.store.update.mutate({
-      collection: USERS_COLLECTION,
-      id,
-      data: { ...next },
-    })
+    bumpUserDirectoryEpoch()
   }
 
   /** Sets the profile language, or clears it (`null` = not chosen). */
@@ -267,37 +383,29 @@ export class UserManager {
       await kind.put({ id, data: parsed.data })
       return
     }
-    await this.store.update.mutate({ collection: USERS_COLLECTION, id, data: { ...next } })
-  }
-
-  async delete(id: string): Promise<void> {
-    const kind = this.usersKind
-    if (kind !== null) {
-      await kind.delete(id)
-      return
-    }
-    await this.store.delete.mutate({ collection: USERS_COLLECTION, key: id })
-  }
-
-  async resetPassword(id: string, newPassword: string): Promise<void> {
-    const existing = await this.findById(id)
-    if (!existing)
-      throw userError('system.user-not-found', { id: String(id) }, `User with id "${id}" not found`)
-    const passwordHash = await this.auth.hashPassword(newPassword)
-    const next: UserRecord = { ...existing, passwordHash, updatedAt: Date.now() }
-    const kind = this.usersKind
-    if (kind !== null) {
-      const body = userToBody(next)
-      const parsed = localAuthRecordKinds.users.schema.safeParse(body)
-      if (!parsed.success) throw new Error(parsed.error.message)
-      await kind.put({ id, data: parsed.data })
-      return
-    }
     await this.store.update.mutate({
       collection: USERS_COLLECTION,
       id,
       data: { ...next },
     })
+  }
+
+  async delete(id: string): Promise<void> {
+    const existing = await this.findById(id)
+    if (existing !== null) await this.assertNotLastBreakGlass(existing, 'delete')
+    const kind = this.usersKind
+    if (kind !== null) {
+      await kind.delete(id)
+    } else {
+      await this.store.delete.mutate({ collection: USERS_COLLECTION, key: id })
+    }
+    bumpUserDirectoryEpoch()
+  }
+
+  async resetPassword(id: string, newPassword: string): Promise<void> {
+    const existing = await this.requireUser(id)
+    const passwordHash = await this.auth.hashPassword(newPassword)
+    await this.persist({ ...existing, passwordHash, updatedAt: Date.now() })
   }
 
   /**
@@ -322,6 +430,7 @@ export class UserManager {
       username,
       password: FIRST_BOOT_ADMIN_PASSWORD,
       isAdmin: true,
+      breakGlass: true,
       allowedProviders: '*',
       allowedDevices: {},
     })
@@ -333,10 +442,16 @@ export class UserManager {
    * Judged from the stored hashes; the answer is one boolean, so neither the
    * password nor a hash can leave through it.
    */
-  async adminBootstrapStatus(): Promise<{ readonly defaultPasswordInUse: boolean }> {
+  async adminBootstrapStatus(): Promise<{
+    readonly defaultPasswordInUse: boolean
+  }> {
     const admins = (await this.listWithHashes()).filter((u) => u.isAdmin)
     const matches = await Promise.all(
-      admins.map((u) => this.auth.comparePassword(FIRST_BOOT_ADMIN_PASSWORD, u.passwordHash)),
+      admins.map((u) =>
+        u.passwordHash === null
+          ? false
+          : this.auth.comparePassword(FIRST_BOOT_ADMIN_PASSWORD, u.passwordHash),
+      ),
     )
     return { defaultPasswordInUse: matches.some((m) => m) }
   }
@@ -347,13 +462,15 @@ export class UserManager {
       const rows = await readAllRows(kind)
       return rows.map((row) => rowToUser(row.id, row.data, this.log))
     }
-    const results = await this.store.query.query({ collection: USERS_COLLECTION })
+    const results = await this.store.query.query({
+      collection: USERS_COLLECTION,
+    })
     return results.map((r) => parseUser(r.data, this.log))
   }
 
   async hasPassword(username: string, password: string): Promise<boolean> {
     const user = await this.findByUsername(username)
-    if (!user) return false
+    if (!user || user.passwordHash === null) return false
     return this.auth.comparePassword(password, user.passwordHash)
   }
 }

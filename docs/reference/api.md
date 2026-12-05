@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**227 capabilities · 1630 methods.**
+**227 capabilities · 1632 methods.**
 
 ## Method index
 
@@ -1544,6 +1544,8 @@
 | `userManagement.getAdminBootstrapStatus` | query | admin | user-management |
 | `userManagement.createUser` | mutation | admin | user-management |
 | `userManagement.updateUser` | mutation | admin | user-management |
+| `userManagement.setUserDisabled` | mutation | admin | user-management |
+| `userManagement.setUserProfile` | mutation | admin | user-management |
 | `userManagement.deleteUser` | mutation | admin | user-management |
 | `userManagement.resetPassword` | mutation | admin | user-management |
 | `userManagement.setUserAccess` | mutation | admin | user-management |
@@ -5380,7 +5382,7 @@
 
 ### `user-management` → `userManagement.*`
 
-- **Source:** `packages/types/src/capabilities/user-management.cap.ts:121`
+- **Source:** `packages/types/src/capabilities/user-management.cap.ts:132`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IUserManagementProvider`
@@ -5391,10 +5393,12 @@
 | getAdminBootstrapStatus | `userManagement.getAdminBootstrapStatus` | query | admin | `void` | `{ defaultPasswordInUse: boolean }` |
 | createUser | `userManagement.createUser` | mutation | admin | `CreateUserInputSchema` | `UserSummarySchema` |
 | updateUser | `userManagement.updateUser` | mutation | admin | `UpdateUserInputSchema` | `{ success: true }` |
+| setUserDisabled | `userManagement.setUserDisabled` | mutation | admin | `{ id: string; disabled: boolean }` | `{ success: true }` |
+| setUserProfile | `userManagement.setUserProfile` | mutation | admin | `{ id: string; email?: string \| null; displayName?: string \| null }` | `{ success: true }` |
 | deleteUser | `userManagement.deleteUser` | mutation | admin | `{ id: string }` | `{ success: true }` |
 | resetPassword | `userManagement.resetPassword` | mutation | admin | `{ id: string; newPassword: string }` | `{ success: true }` |
 | setUserAccess | `userManagement.setUserAccess` | mutation | admin | `{ userId: string; access: { kind: "admin" } \| { kind: "grants"; items: ({ kind: "all-devices" } \| { kind: "device"; deviceId: number } \| { kind: "feature"; featureId: string; effect: "grant" \| "revoke" })[] } }` | `{ success: true }` |
-| validateCredentials | `userManagement.validateCredentials` | mutation | protected | `{ username: string; password: string }` | `{ id: string; username: string; isAdmin?: boolean = false; allowedProviders: string[] \| "*"; allowedDevices: Record<string, string[] \| "*">; scopes?: ({ type: "grants"; items: ({ kind: "all-devices" } \| { kind: "device"; deviceId: number } \| { kind: "feature"; featureId: string; effect: "grant" \| "revoke" })[] } \| pipe)[] = []; totpEnabled?: boolean = false; createdAt: number; updatedAt: number; passwordHash: string } \| null` |
+| validateCredentials | `userManagement.validateCredentials` | mutation | protected | `{ username: string; password: string }` | `{ id: string; username: string; isAdmin?: boolean = false; allowedProviders: string[] \| "*"; allowedDevices: Record<string, string[] \| "*">; scopes?: ({ type: "grants"; items: ({ kind: "all-devices" } \| { kind: "device"; deviceId: number } \| { kind: "feature"; featureId: string; effect: "grant" \| "revoke" })[] } \| pipe)[] = []; totpEnabled?: boolean = false; hasPassword?: boolean = true; email?: string \| null = null; displayName?: string \| null = null; disabled?: boolean = false; breakGlass?: boolean = false; createdAt: number; updatedAt: number; passwordHash: string } \| null` |
 | setupTotp | `userManagement.setupTotp` | mutation | admin | `{ userId: string }` | `{ secret: string; otpauthUrl: string }` |
 | confirmTotp | `userManagement.confirmTotp` | mutation | admin | `{ userId: string; code: string }` | `{ success: true }` |
 | disableTotp | `userManagement.disableTotp` | mutation | admin | `{ userId: string }` | `{ success: true }` |

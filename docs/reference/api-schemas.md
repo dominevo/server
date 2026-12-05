@@ -1639,7 +1639,10 @@ Enum: `"open" \| "opening" \| "closing" \| "closed" \| "stopped"`
 ### `CreateUserInputSchema`
 
 - `username`: `string`
-- `password`: `string`
+- `password?`: `string`
+- `forIdpLinking?`: `boolean`
+- `email?`: `string \| null`
+- `displayName?`: `string \| null`
 - `isAdmin?`: `boolean = false`
 - `allowedProviders?`: `string[] \| "*"`
 - `allowedDevices?`: `Record<string, string[] \| "*">`
@@ -8722,6 +8725,11 @@ Enum: `"uninstalled" \| "not-installed" \| "refused" \| "failed" \| "pending-rec
 - `allowedDevices`: `Record<string, string[] \| "*">`
 - `scopes?`: `({ type: "grants"; items: ({ kind: "all-devices" } \| { kind: "device"; deviceId: number } \| { kind: "feature"; featureId: string; effect: "grant" \| "revoke" })[] } \| pipe)[] = []`
 - `totpEnabled?`: `boolean = false`
+- `hasPassword?`: `boolean = true`
+- `email?`: `string \| null = null`
+- `displayName?`: `string \| null = null`
+- `disabled?`: `boolean = false`
+- `breakGlass?`: `boolean = false`
 - `createdAt`: `number`
 - `updatedAt`: `number`
 

@@ -509,7 +509,14 @@
   "app.script.approveDone": "Approvato. Puoi tornare all'altro schermo.",
   "app.script.approveDenied": "Rifiutato. L'altro schermo è stato avvisato.",
   "app.script.approveWrongCode": "Il codice non corrisponde: la richiesta è stata rifiutata.",
-  "app.script.approveWrongUser":"Questa passkey appartiene a un altro account: la richiesta è stata rifiutata.",
+  "app.script.approveWrongUser": "Questa passkey appartiene a un altro account: la richiesta è stata rifiutata.",
   "auth.signin-approval-unavailable": "Approvare da un altro dispositivo richiede che l'hub abbia un indirizzo pubblico",
-  "server.signin-approvals-busy": "Troppe approvazioni di accesso in attesa, riprova tra un minuto"
+  "server.signin-approvals-busy": "Troppe approvazioni di accesso in attesa, riprova tra un minuto",
+  "system.user-password-required": "Serve una password, salvo che l'account sia creato per il collegamento a un provider di identità",
+  "system.user-passwordless-admin": "Un account senza password non può essere amministratore",
+  "system.user-no-password": "L'utente \"{username}\" non ha una password: accedi tramite il provider di identità",
+  "system.user-disabled": "L'utente \"{username}\" è disabilitato",
+  "system.user-disable-self": "Non puoi disabilitare il tuo stesso account",
+  "system.user-break-glass-not-admin": "L'utente \"{username}\" ha il ruolo di emergenza e deve restare amministratore",
+  "system.user-last-break-glass": "Impossibile eseguire l'azione ({action}) su \"{username}\": è l'ultimo amministratore di emergenza"
 }

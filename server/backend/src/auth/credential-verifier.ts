@@ -39,6 +39,7 @@ import {
   scopeSetSubject,
   type DeviceScopeLookup,
   type UserManagementInternal,
+  userDirectoryEpoch,
 } from '@dominevo/server/system'
 import { readCredentialIdentity } from '../api/trpc/trpc-error-principal.js'
 import { personSessionScopes } from './person-session-scopes.js'
@@ -128,7 +129,15 @@ function refusalReasonOf(error: unknown): BearerRefusalReason {
 
 /** The user-management surface the verifier reads: who exists, who is admin, live scopes. */
 export interface VerifierUserDirectory {
-  listUsers?(): Promise<readonly { id: string; isAdmin: boolean; scopes?: readonly UserScope[] }[]>
+  listUsers?(): Promise<
+    readonly {
+      id: string
+      isAdmin: boolean
+      /** A disabled user is refused by every door of the verifier. */
+      disabled?: boolean
+      scopes?: readonly UserScope[]
+    }[]
+  >
 }
 
 /** A live unified-token row, as the verifier needs it. */
@@ -207,6 +216,8 @@ const SCOPE_MEMO_MAX = 512
 
 export interface ScopeMemoEntry {
   readonly at: number
+  /** The user-directory epoch this entry was read at: a write since then drops it. */
+  readonly epoch: number
   readonly scopes: readonly UserScope[] | null
 }
 
@@ -221,11 +232,18 @@ export type ScopeMemo = Map<string, ScopeMemoEntry>
  */
 const USERS_MEMO_TTL_MS = 5_000
 
-type DirectoryUser = { id: string; isAdmin: boolean; scopes?: readonly UserScope[] }
+type DirectoryUser = {
+  id: string
+  isAdmin: boolean
+  disabled?: boolean
+  scopes?: readonly UserScope[]
+}
 
 export interface UsersMemo {
   entry: {
     readonly at: number
+    /** The user-directory epoch the list was read at: a write since then drops it. */
+    readonly epoch: number
     /** The directory the list came from: another directory never reuses it. */
     readonly source: VerifierUserDirectory
     readonly users: readonly DirectoryUser[]
@@ -236,6 +254,8 @@ export interface UsersMemo {
 interface SubjectFacts {
   readonly exists: boolean
   readonly isAdmin: boolean
+  /** Present and disabled: refused like an absent subject. */
+  readonly disabled: boolean
 }
 
 export function createCredentialVerifier(deps: CredentialVerifierDeps): CredentialVerifier {
@@ -245,15 +265,21 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
 
   const listUsersOnce = async (): Promise<readonly DirectoryUser[] | null> => {
     const at = now()
+    const epoch = userDirectoryEpoch()
     const users = deps.users()
     if (users === null || typeof users.listUsers !== 'function') return null
     const cached = usersMemo.entry
-    if (cached !== null && cached.source === users && at - cached.at < USERS_MEMO_TTL_MS) {
+    if (
+      cached !== null &&
+      cached.source === users &&
+      cached.epoch === epoch &&
+      at - cached.at < USERS_MEMO_TTL_MS
+    ) {
       return cached.users
     }
     try {
       const fresh = await users.listUsers()
-      usersMemo.entry = { at, source: users, users: fresh }
+      usersMemo.entry = { at, epoch, source: users, users: fresh }
       return fresh
     } catch {
       return null
@@ -262,16 +288,18 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
 
   const liveScopes = async (userId: string): Promise<readonly UserScope[] | null> => {
     const at = now()
+    const epoch = userDirectoryEpoch()
     const cached = scopeMemo.get(userId)
     if (
       cached !== undefined &&
+      cached.epoch === epoch &&
       at - cached.at < (cached.scopes === null ? SCOPE_REFRESH_MISS_TTL_MS : SCOPE_REFRESH_TTL_MS)
     ) {
       return cached.scopes
     }
     const fresh = (await listUsersOnce())?.find((u) => u.id === userId)
     const scopes = fresh === undefined ? null : readableScopes(fresh.scopes ?? [], userId)
-    scopeMemo.set(userId, { at, scopes })
+    scopeMemo.set(userId, { at, epoch, scopes })
     if (scopeMemo.size > SCOPE_MEMO_MAX) {
       for (const [key, entry] of scopeMemo) {
         if (at - entry.at > SCOPE_REFRESH_TTL_MS * 4) scopeMemo.delete(key)
@@ -285,8 +313,12 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
     if (all === null) return null
     const user = all.find((u) => u.id === userId)
     return user === undefined
-      ? { exists: false, isAdmin: false }
-      : { exists: true, isAdmin: user.isAdmin }
+      ? { exists: false, isAdmin: false, disabled: false }
+      : {
+          exists: true,
+          isAdmin: user.isAdmin,
+          disabled: user.disabled === true,
+        }
   }
 
   const usage = deps.usage ?? getCredentialUsageRecorder()
@@ -364,7 +396,7 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
     if (row === null || row.subjectId !== claims.sub) return null
     // The subject must still exist; an admin token dies with its subject's admin bit.
     const subject = await subjectFacts(row.subjectId)
-    if (subject === null || !subject.exists) return null
+    if (subject === null || !subject.exists || subject.disabled) return null
     if (holdsAdmin(row.scopes) && !subject.isAdmin) return null
     // The ROW's scopes, never the claim's: the row is what the operator listed.
     // A non-admin's token never outgrows its subject: an admin who narrows the
@@ -431,7 +463,10 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
     const classified = classifyBearerPrincipal(payload)
     if (classified.kind === 'not-a-credential') {
       deps.logger?.warn('auth: refused a bearer that is not an API credential', {
-        meta: { reason: classified.reason, userId: stringClaim(payload.userId) ?? 'unknown' },
+        meta: {
+          reason: classified.reason,
+          userId: stringClaim(payload.userId) ?? 'unknown',
+        },
       })
       return null
     }
@@ -443,7 +478,7 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
       // subject must still be a user: a link minted for nobody (an empty
       // `userId`) or for a deleted account authenticates nobody.
       const subject = userId === 'unknown' || userId === '' ? null : await subjectFacts(userId)
-      if (subject === null || !subject.exists) return null
+      if (subject === null || !subject.exists || subject.disabled) return null
       const identity = readCredentialIdentity(payload)
       if (identity.sessionId !== undefined)
         noteUse('oauth-session', identity.sessionId, userId, facts)
@@ -483,9 +518,17 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
     // Only an UNREADABLE directory (null) keeps the claim, on purpose: the JWT is
     // signed, unexpired and its login session is live, and failing closed would
     // lock every admin out of the UI needed to repair the directory.
-    const stillAdmin = payload.isAdmin ? (await subjectFacts(userId))?.isAdmin !== false : false
+    // A disabled person is refused whatever the JWT claims: the directory is read per request
+    // (memoized only until the next directory write), the JWT is a snapshot from login.
+    const subject = await subjectFacts(userId)
+    if (subject !== null && subject.exists && subject.disabled) return null
+    const stillAdmin = payload.isAdmin ? subject?.isAdmin !== false : false
     if (stillAdmin) {
-      return { ...base, scopes: [ADMIN_SCOPE, PREFERENCES_SELF_SCOPE], isAdmin: true }
+      return {
+        ...base,
+        scopes: [ADMIN_SCOPE, PREFERENCES_SELF_SCOPE],
+        isAdmin: true,
+      }
     }
     const fresh = await liveScopes(userId)
     const capability = fresh ?? readableScopes(payload.scopes ?? [], userId)

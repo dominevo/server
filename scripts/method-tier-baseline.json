@@ -1434,6 +1434,8 @@
   "userManagement.revokeOauthSession": "admin",
   "userManagement.setupTotp": "admin",
   "userManagement.setUserAccess": "admin",
+  "userManagement.setUserDisabled": "admin",
+  "userManagement.setUserProfile": "admin",
   "userManagement.unlinkExternalIdentity": "admin",
   "userManagement.updateUser": "admin",
   "userManagement.validateCredentials": "protected",

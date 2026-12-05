@@ -371,8 +371,30 @@ export class LocalAuthAddon extends BaseAddon {
         if (!this.userManager) throw new Error('User management not available')
         assertPersonScopes(input.scopes ?? [])
         const record = await this.userManager.create(input)
-        const { passwordHash: _, ...summary } = record
-        return { ...summary, totpEnabled: false }
+        const { passwordHash, ...summary } = record
+        return {
+          ...summary,
+          hasPassword: passwordHash !== null,
+          totpEnabled: false,
+        }
+      },
+      setUserDisabled: async (input) => {
+        if (!this.userManager) throw new Error('User management not available')
+        await this.userManager.setDisabled(input.id, input.disabled, input.caller.userId)
+        // A disabled user holds no session: every one ends now, so the next request is refused
+        // by the verifier and the next refresh finds no live session.
+        if (input.disabled) {
+          await this.loginSessions?.revokeAllForUser(input.id, {
+            reason: 'user-disabled',
+          })
+        }
+        return { success: true as const }
+      },
+      setUserProfile: async (input) => {
+        if (!this.userManager) throw new Error('User management not available')
+        const { id, ...profile } = input
+        await this.userManager.setProfile(id, profile)
+        return { success: true as const }
       },
       updateUser: async (input) => {
         if (!this.userManager) throw new Error('User management not available')
@@ -422,14 +444,20 @@ export class LocalAuthAddon extends BaseAddon {
       validateCredentials: async (input) => {
         if (!this.userManager) return null
         const user = await this.userManager.validateCredentials(input.username, input.password)
-        if (!user) return null
+        // `validateCredentials` throws for a null hash, so a valid user always has one.
+        if (!user || user.passwordHash === null) return null
         // `UserSummary` now includes `totpEnabled` — populate from the
         // TOTP manager so the login flow can branch on 2FA without an
         // extra round-trip.
         const totpEnabled = this.totpManager
           ? (await this.totpManager.getStatus(user.id).catch(() => ({ enabled: false }))).enabled
           : false
-        return { ...user, totpEnabled }
+        return {
+          ...user,
+          passwordHash: user.passwordHash,
+          hasPassword: true,
+          totpEnabled,
+        }
       },
 
       // ── OAuth account-linking grant ───────────────────────────────

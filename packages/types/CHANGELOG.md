@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The slim client entry exports the notification rule, snooze, taxonomy, target-kind and tag schemas and constants a client bundle needs, plus the locale list.
 - Media library capability gains searchElsewhere (titles outside the library with the subscribed streaming services)
+- A user record can now have no password, an email, a display name and a disabled flag; one admin is marked break-glass and cannot be disabled or deleted while it is the last.
 
 ## [0.1.44] - 2026-12-04
 
