@@ -11,10 +11,12 @@ import {
   defaultJoinSeconds,
   isRoutingRole,
   joinChoices,
+  joinedCards,
   joinSecondsLeft,
   joinStageKey,
 } from './mesh-model.js'
 import { errorText } from './use-mesh.js'
+import { JoinedCards } from './JoinedCards.js'
 import { ActionButton, NodeStateDot } from './Z2mUi.js'
 import { RADIUS, SPACING, TYPOGRAPHY } from './z2m-tokens.js'
 import { useZ2mT } from './use-z2m-t.js'
@@ -100,85 +102,95 @@ export function JoinSection({
   }
 
   const events = join.events ?? []
+  const cards = useMemo(() => joinedCards(join.events, nodes), [join.events, nodes])
   return (
-    <Section title={t('z2m.join.title')}>
-      {join.open ? (
-        <View style={styles.body}>
-          <View style={styles.status}>
-            <NodeStateDot state="online" />
-            <Text style={[styles.line, { color: colors.foreground }]}>
-              {left === null ? t('z2m.join.open') : t('z2m.join.countdown', { seconds: left })}
-            </Text>
-          </View>
-          <ActionButton label={t('z2m.join.close')} disabled={busy} onPress={() => send(0)} />
-        </View>
-      ) : (
-        <>
-          <SelectRow
-            label={t('z2m.join.duration')}
-            options={durationOptions}
-            value={seconds}
-            onChange={setSeconds}
-            last={!features.supportsRouterJoin && !takesInstallCode}
-          />
-          {features.supportsRouterJoin && routerOptions.length > 1 ? (
-            <SelectRow
-              label={t('z2m.join.via')}
-              options={routerOptions}
-              value={via}
-              onChange={setVia}
-              last={!takesInstallCode}
-            />
-          ) : null}
-          {takesInstallCode ? (
-            <TextInput
-              value={installCode}
-              onChangeText={setInstallCode}
-              editable={!busy}
-              secureTextEntry
-              autoCapitalize="none"
-              autoCorrect={false}
-              placeholder={t('z2m.join.installCode')}
-              placeholderTextColor={colors.foregroundSubtle}
-              accessibilityLabel={t('z2m.join.installCode')}
-              style={[
-                styles.input,
-                {
-                  color: colors.foreground,
-                  borderColor: colors.border,
-                  backgroundColor: colors.background,
-                },
-              ]}
-            />
-          ) : null}
+    <>
+      <Section title={t('z2m.join.title')}>
+        {join.open ? (
           <View style={styles.body}>
-            <ActionButton
-              label={t('z2m.join.openAction')}
-              icon="plus"
-              tone="primary"
-              disabled={busy}
-              onPress={() => send(seconds)}
-            />
+            <View style={styles.status}>
+              <NodeStateDot state="online" />
+              <Text style={[styles.line, { color: colors.foreground }]}>
+                {left === null ? t('z2m.join.open') : t('z2m.join.countdown', { seconds: left })}
+              </Text>
+            </View>
+            <ActionButton label={t('z2m.join.close')} disabled={busy} onPress={() => send(0)} />
           </View>
-        </>
-      )}
-      {events.length > 0 ? (
-        <View style={styles.events}>
-          {events.map((event) => (
-            <Text
-              key={`${event.nodeKey}:${event.stage}:${event.at}`}
-              style={[styles.hint, { color: colors.foregroundMuted }]}
-            >
-              {t('z2m.join.event', { node: event.label, stage: t(joinStageKey(event.stage)) })}
-              {event.error === undefined ? '' : ` (${event.error})`}
-            </Text>
-          ))}
-        </View>
-      ) : null}
-      {error !== null ? (
-        <Text style={[styles.hint, styles.error, { color: colors.danger }]}>{error}</Text>
-      ) : null}
-    </Section>
+        ) : (
+          <>
+            <SelectRow
+              label={t('z2m.join.duration')}
+              options={durationOptions}
+              value={seconds}
+              onChange={setSeconds}
+              last={!features.supportsRouterJoin && !takesInstallCode}
+            />
+            {features.supportsRouterJoin && routerOptions.length > 1 ? (
+              <SelectRow
+                label={t('z2m.join.via')}
+                options={routerOptions}
+                value={via}
+                onChange={setVia}
+                last={!takesInstallCode}
+              />
+            ) : null}
+            {takesInstallCode ? (
+              <TextInput
+                value={installCode}
+                onChangeText={setInstallCode}
+                editable={!busy}
+                secureTextEntry
+                autoCapitalize="none"
+                autoCorrect={false}
+                placeholder={t('z2m.join.installCode')}
+                placeholderTextColor={colors.foregroundSubtle}
+                accessibilityLabel={t('z2m.join.installCode')}
+                style={[
+                  styles.input,
+                  {
+                    color: colors.foreground,
+                    borderColor: colors.border,
+                    backgroundColor: colors.background,
+                  },
+                ]}
+              />
+            ) : null}
+            <View style={styles.body}>
+              <ActionButton
+                label={t('z2m.join.openAction')}
+                icon="plus"
+                tone="primary"
+                disabled={busy}
+                onPress={() => send(seconds)}
+              />
+            </View>
+          </>
+        )}
+        {events.length > 0 ? (
+          <View style={styles.events}>
+            {events.map((event) => (
+              <Text
+                key={`${event.nodeKey}:${event.stage}:${event.at}`}
+                style={[styles.hint, { color: colors.foregroundMuted }]}
+              >
+                {t('z2m.join.event', { node: event.label, stage: t(joinStageKey(event.stage)) })}
+                {event.error === undefined ? '' : ` (${event.error})`}
+              </Text>
+            ))}
+          </View>
+        ) : null}
+        {error !== null ? (
+          <Text style={[styles.hint, styles.error, { color: colors.danger }]}>{error}</Text>
+        ) : null}
+      </Section>
+      <JoinedCards
+        api={api}
+        networkId={networkId}
+        features={features}
+        cards={cards}
+        onChanged={onChanged}
+      />
+    </>
   )
 }
 

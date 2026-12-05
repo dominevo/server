@@ -6,6 +6,7 @@
  */
 import type {
   MeshFeatures,
+  MeshJoinEvent,
   MeshJoinStage,
   MeshLink,
   MeshNode,
@@ -174,4 +175,53 @@ export function productText(
   ]
   const text = parts.filter((p): p is string => typeof p === 'string' && p !== '').join(' ')
   return text === '' ? null : text
+}
+
+/** One node that joined in the current window, as a card the person can name. */
+export interface JoinedCard {
+  readonly nodeKey: string
+  readonly label: string
+  /** The latest step the radio reported for it. */
+  readonly stage: MeshJoinStage
+  /** The node as the topology lists it; `null` while the snapshot has not caught up (nothing to rename yet). */
+  readonly node: MeshNode | null
+}
+
+/**
+ * The cards of the pairing panel: every node the radio announced in this join window, newest first,
+ * once per node (its latest step), minus the ones that left again. A node the topology does not list
+ * yet keeps its card with `node: null`.
+ */
+export function joinedCards(
+  events: readonly MeshJoinEvent[] | undefined,
+  nodes: readonly MeshNode[],
+): readonly JoinedCard[] {
+  const latest = new Map<string, MeshJoinEvent>()
+  for (const event of events ?? []) {
+    const seen = latest.get(event.nodeKey)
+    if (seen === undefined || event.at >= seen.at) latest.set(event.nodeKey, event)
+  }
+  return [...latest.values()]
+    .filter((event) => event.stage !== 'left')
+    .sort((a, b) => b.at - a.at)
+    .map((event) => ({
+      nodeKey: event.nodeKey,
+      label: event.label,
+      stage: event.stage,
+      node: nodes.find((n) => n.nodeKey === event.nodeKey) ?? null,
+    }))
+}
+
+/** The name field may be saved: something typed that differs from the current name. */
+export function renameReady(draft: string, current: string): boolean {
+  const next = draft.trim()
+  return next !== '' && next !== current
+}
+
+/** The status tone of a join step on a card: a ready node is success, a failure danger, the rest in progress. */
+export function stageTone(stage: MeshJoinStage): 'success' | 'danger' | 'info' | 'neutral' {
+  if (stage === 'ready') return 'success'
+  if (stage === 'failed') return 'danger'
+  if (stage === 'interviewing') return 'info'
+  return 'neutral'
 }

@@ -16,6 +16,7 @@ import {
   requestPermitJoin,
   requestReason,
   requestRemove,
+  sendRename,
   Z2M_PERMIT_JOIN_DEFAULT_S,
   Z2M_PERMIT_JOIN_MAX_S,
 } from './z2m-join.js'
@@ -81,10 +82,15 @@ export const zigbeeZ2mActions = defineCustomActions({
     { kind: 'mutation', auth: 'admin' },
   ),
   /** `rename` is `current name -> new name`: one prompt on the button carries both. */
-  renameDevice: customAction(Target.extend({ rename: z.string() }), Done, {
-    kind: 'mutation',
-    auth: 'admin',
-  }),
+  renameDevice: customAction(
+    Target.extend({
+      rename: z.string(),
+      /** Also rename the Home Assistant entities (default: no). */
+      alsoHomeAssistant: z.boolean().optional(),
+    }),
+    Done,
+    { kind: 'mutation', auth: 'admin' },
+  ),
   /** `device` is a friendly name or an IEEE address; `force` removes it although it does not answer. */
   removeDevice: customAction(
     Target.extend({
@@ -210,12 +216,14 @@ export class Z2mManagement {
     }
   }
 
-  async renameDevice(input: z.input<typeof Target> & { rename: string }) {
+  async renameDevice(
+    input: z.input<typeof Target> & { rename: string; alsoHomeAssistant?: boolean },
+  ) {
     const { from, to } = parseRename(input.rename)
-    await this.sessionOf(input).request('bridge/request/device/rename', {
+    await sendRename(this.sessionOf(input), {
       from,
       to,
-      homeassistant_rename: false,
+      alsoHomeAssistant: input.alsoHomeAssistant === true,
     })
     return { message: `Renamed ${from} to ${to}.` }
   }

@@ -16,6 +16,7 @@ import type {
   MeshOpenJoinInput,
   MeshRefreshResult,
   MeshRemoveNodeResult,
+  MeshRenameNodeResult,
   MeshRole,
   MeshTopology,
 } from '@dominevo/types'
@@ -27,6 +28,7 @@ import {
   joinStateOf,
   requestPermitJoin,
   requestRemove,
+  requestRename,
   Z2M_CREDENTIAL_KINDS,
   Z2M_PERMIT_JOIN_MAX_S,
 } from './z2m-join.js'
@@ -273,6 +275,12 @@ export interface MeshSource {
   joinState(): MeshJoinState
   /** Remove the node `ieee` (an address); `null` = this network does not list it. */
   remove(ieee: string, force: boolean, block: boolean): Promise<MeshRemoveNodeResult | null>
+  /** Rename the node `ieee`; `null` = this network does not list it. */
+  rename(
+    ieee: string,
+    name: string,
+    alsoHomeAssistant: boolean,
+  ): Promise<MeshRenameNodeResult | null>
 }
 
 /** What Zigbee2MQTT supports; every flag is a thing the provider really does. */
@@ -284,6 +292,8 @@ export const Z2M_MESH_FEATURES: MeshFeatures = {
   supportsForceRemove: true,
   supportsBlock: true,
   maxJoinDurationS: Z2M_PERMIT_JOIN_MAX_S,
+  supportsRename: true,
+  externalRename: { label: 'Home Assistant' },
 }
 
 /** Never two scans at once for one integration: a second caller joins the one in flight. */
@@ -330,6 +340,13 @@ export function meshSourceFor(
       if (session === null) return { removed: false, error: 'the Zigbee2MQTT session is not open' }
       if (session.deviceOf(ieee) === null) return null
       return requestRemove(session, { id: ieee, force, block })
+    },
+    rename: async (ieee, name, alsoHomeAssistant) => {
+      const session = hub.session(integrationId)
+      if (session === null) return { renamed: false, error: 'the Zigbee2MQTT session is not open' }
+      const entry = session.deviceOf(ieee)
+      if (entry === null) return null
+      return requestRename(session, { from: entry.friendly_name, to: name, alsoHomeAssistant })
     },
     scan: () => {
       const running = inFlight.get(integrationId)

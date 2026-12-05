@@ -132,3 +132,37 @@ export async function requestRemove(
     return { removed: false, error: requestReason(err) }
   }
 }
+
+export interface RenameRequest {
+  /** The device's current friendly name (or its IEEE address). */
+  readonly from: string
+  readonly to: string
+  /** Also rename the Home Assistant entities (`homeassistant_rename`); false leaves them alone. */
+  readonly alsoHomeAssistant: boolean
+}
+
+/** `bridge/request/device/rename`; the Home Assistant flag is exactly what the caller asked for. */
+export async function sendRename(session: Z2mSession, input: RenameRequest): Promise<void> {
+  await session.request('bridge/request/device/rename', {
+    from: input.from,
+    to: input.to,
+    homeassistant_rename: input.alsoHomeAssistant,
+  })
+}
+
+export type RenameOutcome =
+  | { readonly renamed: true; readonly name: string }
+  | { readonly renamed: false; readonly error: string }
+
+/** The same request as an outcome: a refusal is the result, not a throw. */
+export async function requestRename(
+  session: Z2mSession,
+  input: RenameRequest,
+): Promise<RenameOutcome> {
+  try {
+    await sendRename(session, input)
+    return { renamed: true, name: input.to }
+  } catch (err: unknown) {
+    return { renamed: false, error: requestReason(err) }
+  }
+}

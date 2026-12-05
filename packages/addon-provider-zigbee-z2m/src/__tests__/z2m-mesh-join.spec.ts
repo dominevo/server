@@ -65,6 +65,8 @@ describe('the Zigbee2MQTT network features', () => {
       supportsForceRemove: true,
       supportsBlock: true,
       maxJoinDurationS: 254,
+      supportsRename: true,
+      externalRename: { label: 'Home Assistant' },
     })
   })
 })

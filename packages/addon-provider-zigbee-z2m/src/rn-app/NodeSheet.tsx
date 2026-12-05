@@ -25,6 +25,8 @@ import {
   whenText,
 } from './mesh-model.js'
 import { errorText } from './use-mesh.js'
+import { DeviceDetail } from './DeviceDetail.js'
+import { RenameForm } from './RenameForm.js'
 import { ActionButton, Fact, NodeStateDot } from './Z2mUi.js'
 import { RADIUS, SPACING, TYPOGRAPHY } from './z2m-tokens.js'
 import { useZ2mT } from './use-z2m-t.js'
@@ -146,6 +148,23 @@ export function NodeSheet({
             </Text>
           </Pressable>
         ) : null}
+        {features.supportsRename === true ? (
+          <View style={styles.rename}>
+            <Text style={[styles.heading, { color: colors.foregroundMuted }]}>
+              {t('z2m.rename.title')}
+            </Text>
+            <RenameForm
+              key={node.label}
+              api={api}
+              networkId={networkId}
+              nodeKey={node.nodeKey}
+              currentName={node.label}
+              features={features}
+              onRenamed={onChanged}
+            />
+          </View>
+        ) : null}
+        {node.deviceId === null ? null : <DeviceDetail deviceId={node.deviceId} />}
         <Fact label={t('z2m.node.product')} value={text(productText(report, node))} />
         <Fact label={t('z2m.node.parent')} value={text(parentLabelOf(topology, node))} />
         <Fact label={t('z2m.node.lqi')} value={text(report?.lqi ?? node.lqi)} />
@@ -222,6 +241,7 @@ const styles = StyleSheet.create({
     paddingTop: SPACING.xl,
   },
   hint: { fontSize: TYPOGRAPHY.size.sm },
+  rename: { gap: SPACING.md, paddingBottom: SPACING.xl },
   remove: {
     marginTop: SPACING.xl,
     paddingTop: SPACING.xl,

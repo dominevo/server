@@ -149,6 +149,57 @@ describe('Zigbee2MQTT mesh page actions', () => {
     expect(h.sent('device/remove')).toHaveLength(0)
   })
 
+  it('meshRenameNode renames in Home Assistant too only when asked, and says what the server answered', async () => {
+    const h = harness()
+    const mirrored = h.handlers.meshRenameNode({
+      networkId: 'z2m-1',
+      nodeKey: DOOR,
+      name: 'front door',
+      alsoExternal: true,
+    })
+    await vi.waitFor(() => expect(h.sent('device/rename')).toHaveLength(1))
+    expect(h.sent('device/rename')[0]?.payload).toMatchObject({
+      from: 'door_front',
+      to: 'front door',
+      homeassistant_rename: true,
+    })
+    h.answer('device/rename', 'ok')
+    expect(await mirrored).toEqual({ renamed: true, name: 'front door' })
+
+    const plain = h.handlers.meshRenameNode({
+      networkId: 'z2m-1',
+      nodeKey: DOOR,
+      name: 'hall door',
+    })
+    await vi.waitFor(() => expect(h.sent('device/rename')).toHaveLength(2))
+    expect(h.sent('device/rename')[1]?.payload).toMatchObject({
+      to: 'hall door',
+      homeassistant_rename: false,
+    })
+    h.answer('device/rename', 'error', {}, 'name in use')
+    expect(await plain).toEqual({ renamed: false, error: 'name in use' })
+  })
+
+  it('meshRenameNode refuses a node outside the network without asking the server', async () => {
+    const h = harness()
+    const result = await h.handlers.meshRenameNode({
+      networkId: 'z2m-1',
+      nodeKey: '0xdeadbeef',
+      name: 'x',
+    })
+    expect(result.renamed).toBe(false)
+    expect(h.sent('device/rename')).toHaveLength(0)
+  })
+
+  it('the snapshot says the network can rename and mirrors to Home Assistant', async () => {
+    const h = harness()
+    const snapshot = await h.handlers.meshSnapshot({ networkId: 'z2m-1' })
+    expect(snapshot.features).toMatchObject({
+      supportsRename: true,
+      externalRename: { label: 'Home Assistant' },
+    })
+  })
+
   it('meshOpenJoin carries the router and the install code to the server, in that order', async () => {
     const h = harness()
     const opened = h.handlers.meshOpenJoin({

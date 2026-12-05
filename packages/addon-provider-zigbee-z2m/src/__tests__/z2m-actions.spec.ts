@@ -78,6 +78,19 @@ describe('Zigbee2MQTT management actions', () => {
     expect(() => parseRename(' -> x')).toThrow()
   })
 
+  it('the rename action renames the Home Assistant entities only when asked', async () => {
+    const h = harness()
+    const done = h.management.renameDevice({
+      rename: 'door_front -> front door',
+      alsoHomeAssistant: true,
+    })
+    expect(h.sentOn('z2m-1', 'device/rename')[0]?.payload).toMatchObject({
+      homeassistant_rename: true,
+    })
+    h.answer('z2m-1', 'device/rename', 'ok')
+    await done
+  })
+
   it('remove carries the force flag only when asked, and a refusal reaches the caller with the reason', async () => {
     const h = harness()
     const plain = h.management.removeDevice({ device: 'door_front' })

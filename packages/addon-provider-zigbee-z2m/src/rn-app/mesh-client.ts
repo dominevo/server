@@ -11,6 +11,7 @@ import type {
   MeshPageNetwork,
   MeshPageSnapshot,
   MeshRemoveNodeResult,
+  MeshRenameNodeResult,
   MeshScanState,
 } from '@dominevo/types'
 
@@ -34,6 +35,12 @@ export interface MeshApi {
     nodeKey: string,
     options: { readonly force: boolean; readonly block: boolean },
   ) => Promise<MeshRemoveNodeResult>
+  readonly renameNode: (
+    networkId: string,
+    nodeKey: string,
+    name: string,
+    alsoExternal: boolean,
+  ) => Promise<MeshRenameNodeResult>
 }
 
 function isRecord(v: unknown): v is Readonly<Record<string, unknown>> {
@@ -94,6 +101,12 @@ export function toRemoveResult(raw: unknown): MeshRemoveNodeResult {
   return record as MeshRemoveNodeResult // documented type boundary, checked above
 }
 
+export function toRenameResult(raw: unknown): MeshRenameNodeResult {
+  const record = expectRecord(raw, 'rename')
+  if (typeof record.renamed !== 'boolean') throw new Error('rename: "renamed" is missing')
+  return record as MeshRenameNodeResult // documented type boundary, checked above
+}
+
 export function meshApi(call: CustomActionCall): MeshApi {
   const run = (action: string, input: Readonly<Record<string, unknown>>): Promise<unknown> =>
     call({ addonId: Z2M_ADDON_ID, action, input })
@@ -107,5 +120,7 @@ export function meshApi(call: CustomActionCall): MeshApi {
       toJoin(await run('meshOpenJoin', { networkId, ...request })),
     removeNode: async (networkId, nodeKey, options) =>
       toRemoveResult(await run('meshRemoveNode', { networkId, nodeKey, ...options })),
+    renameNode: async (networkId, nodeKey, name, alsoExternal) =>
+      toRenameResult(await run('meshRenameNode', { networkId, nodeKey, name, alsoExternal })),
   }
 }

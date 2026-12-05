@@ -257,6 +257,19 @@ declare module '@dominevo/viewer-kit' {
   }
   export function DataListRow(props: DataListRowProps): ReactElement
 
+  export interface DeviceControlsProps {
+    readonly deviceId: number
+  }
+  /** Added to host API 2 without a bump (planning#949): an older app build lacks it, so the plugin guards `typeof DeviceControls`. */
+  export function DeviceControls(props: DeviceControlsProps): ReactElement
+  export interface DeviceEventsProps {
+    readonly deviceId: number
+    /** Defaults to 20, at most 100. */
+    readonly limit?: number
+  }
+  /** As `DeviceControls`: guarded by the plugin. */
+  export function DeviceEvents(props: DeviceEventsProps): ReactElement
+
   export interface SectionProps {
     readonly title?: string
     readonly children: ReactNode

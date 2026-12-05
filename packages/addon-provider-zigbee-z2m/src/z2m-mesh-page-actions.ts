@@ -53,6 +53,11 @@ export function z2mNetworkSource(
         now,
       )
     },
+    rename: async (nodeKey, name, alsoExternal) =>
+      (await source.rename(nodeKey, name, alsoExternal)) ?? {
+        renamed: false,
+        error: `${nodeKey} is not a node of this Zigbee2MQTT network`,
+      },
     remove: async (nodeKey, force, block) =>
       (await source.remove(nodeKey, force, block)) ?? {
         removed: false,

@@ -28,6 +28,19 @@ describe('meshApi', () => {
     expect(r.sent).toEqual([{ addonId: Z2M_ADDON_ID, action: 'meshNetworks', input: {} }])
   })
 
+  it('renames through meshRenameNode and carries the external flag exactly', async () => {
+    const r = recorder({ renamed: true, name: 'Front door' })
+    const result = await meshApi(r.call).renameNode('n1', '0xa', 'Front door', false)
+    expect(result).toEqual({ renamed: true, name: 'Front door' })
+    expect(r.sent).toEqual([
+      {
+        addonId: Z2M_ADDON_ID,
+        action: 'meshRenameNode',
+        input: { networkId: 'n1', nodeKey: '0xa', name: 'Front door', alsoExternal: false },
+      },
+    ])
+  })
+
   it('opens and closes the join window through meshOpenJoin with the request fields', async () => {
     const r = recorder({ open: true, closesAt: 5, via: 3, supportsRouterJoin: true })
     await meshApi(r.call).openJoin('n1', { durationS: 120, viaDeviceId: 3 })
