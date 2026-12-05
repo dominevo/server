@@ -56,6 +56,7 @@ export const accessoriesCapability = {
     DeviceType.AlarmPanel,
     DeviceType.Generic,
     DeviceType.Vehicle,
+    DeviceType.PersonalDevice,
   ],
   methods: {
     /**

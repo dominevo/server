@@ -403,7 +403,10 @@ describe('HA actuator caps — Phase C3', () => {
   describe('presence cap', () => {
     it('registers as singleton device-scoped push cap on Presence', () => {
       expect(presenceCapability.name).toBe('presence')
-      expect(presenceCapability.deviceTypes).toEqual([DeviceType.Presence])
+      expect(presenceCapability.deviceTypes).toEqual([
+        DeviceType.Presence,
+        DeviceType.PersonalDevice,
+      ])
       expect(presenceCapability.status.kind).toBe('push')
     })
 
@@ -558,7 +561,7 @@ describe('HA actuator caps — Phase C3', () => {
   })
 
   describe('cross-cap invariants', () => {
-    it('all 7 Phase C3 caps target distinct DeviceTypes', () => {
+    it('all 7 Phase C3 caps target distinct DeviceTypes (presence also takes the personal device)', () => {
       const types = new Set<string>([
         ...controlCapability.deviceTypes,
         ...notifierCapability.deviceTypes,
@@ -568,7 +571,7 @@ describe('HA actuator caps — Phase C3', () => {
         ...scriptRunnerCapability.deviceTypes,
         ...automationControlCapability.deviceTypes,
       ])
-      expect(types.size).toBe(7)
+      expect(types.size).toBe(8)
     })
 
     it('cap names are unique', () => {

@@ -19,6 +19,7 @@ import {
   Bell,
   Blinds,
   Bone,
+  BookOpen,
   Bot,
   Box,
   Camera,
@@ -76,7 +77,9 @@ import {
   Thermometer,
   ToggleLeft,
   Tractor,
+  Tablet,
   Tv,
+  Watch,
   Type,
   Vibrate,
   Volume2,
@@ -165,6 +168,9 @@ export const FAST_ICON_GLYPHS: Readonly<
   crosshair: Crosshair,
   'eye-off': EyeOff,
   smartphone: Smartphone,
+  'book-open': BookOpen,
+  tablet: Tablet,
+  watch: Watch,
   power: Power,
   battery: Battery,
   lightbulb: Lightbulb,
@@ -258,6 +264,10 @@ const DEVICE_TYPE_LABELS: Record<DeviceType, DeviceMetaLabel> = {
   [DeviceType.Vehicle]: {
     labelKey: 'uiLibrary.deviceMeta.type.vehicle',
     labelFallback: 'Vehicle',
+  },
+  [DeviceType.PersonalDevice]: {
+    labelKey: 'uiLibrary.deviceMeta.type.personalDevice',
+    labelFallback: 'Personal device',
   },
   [DeviceType.EnergySystem]: {
     labelKey: 'uiLibrary.deviceMeta.type.energySystem',
@@ -694,6 +704,26 @@ const DEVICE_ROLE_LABELS: Record<DeviceRole, DeviceMetaLabel> = {
   [DeviceRole.Ups]: {
     labelKey: 'uiLibrary.deviceMeta.role.ups',
     labelFallback: 'UPS',
+  },
+  [DeviceRole.PersonalPhone]: {
+    labelKey: 'uiLibrary.deviceMeta.role.personalPhone',
+    labelFallback: 'Phone',
+  },
+  [DeviceRole.PersonalTablet]: {
+    labelKey: 'uiLibrary.deviceMeta.role.personalTablet',
+    labelFallback: 'Tablet',
+  },
+  [DeviceRole.PersonalEReader]: {
+    labelKey: 'uiLibrary.deviceMeta.role.personalEReader',
+    labelFallback: 'E-reader',
+  },
+  [DeviceRole.PersonalWatch]: {
+    labelKey: 'uiLibrary.deviceMeta.role.personalWatch',
+    labelFallback: 'Watch',
+  },
+  [DeviceRole.PersonalOther]: {
+    labelKey: 'uiLibrary.deviceMeta.role.personalOther',
+    labelFallback: 'Other device',
   },
 }
 

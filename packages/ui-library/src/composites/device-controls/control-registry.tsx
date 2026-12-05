@@ -350,6 +350,7 @@ export const CONTROL_FILLS: Record<DeviceType, boolean> = {
   // Energy system inline = solar kW · storage % readout (natural width).
   [DeviceType.EnergySystem]: false,
   [DeviceType.Vehicle]: false,
+  [DeviceType.PersonalDevice]: false,
   // Workload inline = its state chip (natural width).
   [DeviceType.Workload]: false,
   [DeviceType.Sensor]: false,

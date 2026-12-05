@@ -48,7 +48,7 @@ export const presenceCapability = {
   scope: 'device',
   deviceNative: true,
   mode: 'singleton',
-  deviceTypes: [DeviceType.Presence],
+  deviceTypes: [DeviceType.Presence, DeviceType.PersonalDevice],
   methods: {},
   status: {
     schema: PresenceStatusSchema,

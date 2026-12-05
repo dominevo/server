@@ -97,6 +97,7 @@ export const HERO_SCENE_BY_TYPE = {
   [DeviceType.HeatPump]: 'heat-pump',
   [DeviceType.EnergySystem]: 'generic',
   [DeviceType.Vehicle]: 'generic',
+  [DeviceType.PersonalDevice]: 'generic',
   [DeviceType.Workload]: 'generic',
   [DeviceType.Fan]: 'fan',
   [DeviceType.MediaPlayer]: 'tv',
@@ -197,6 +198,11 @@ export const HERO_SCENE_BY_ROLE = {
   [DeviceRole.App]: 'inherit',
   [DeviceRole.Host]: 'inherit',
   [DeviceRole.Ups]: 'inherit',
+  [DeviceRole.PersonalPhone]: 'inherit',
+  [DeviceRole.PersonalTablet]: 'inherit',
+  [DeviceRole.PersonalEReader]: 'inherit',
+  [DeviceRole.PersonalWatch]: 'inherit',
+  [DeviceRole.PersonalOther]: 'inherit',
 } as const satisfies Record<DeviceRole, HeroSceneId | 'inherit'>
 
 function isDeviceType(type: string): type is DeviceType {

@@ -436,7 +436,8 @@ export const HERO_MODE_LOOK: Readonly<Record<HeroSceneMode, StateLook | null>> =
 
 const MODE_LOOK_TYPES: readonly string[] = [DeviceType.Climate]
 
-export const HERO_LOOK_BY_TYPE = {
+/** Annotated, not `as const`: the literal type of every look at once exceeds what the compiler can print (TS7056). */
+export const HERO_LOOK_BY_TYPE: Readonly<Record<DeviceType, HeroLook>> = {
   [DeviceType.Camera]: CAMERA_LOOK,
   [DeviceType.Light]: LIGHT_LOOK,
   [DeviceType.Siren]: HERO_LOOK_DEFAULT,
@@ -458,6 +459,7 @@ export const HERO_LOOK_BY_TYPE = {
   [DeviceType.HeatPump]: HEAT_PUMP_LOOK,
   [DeviceType.EnergySystem]: HERO_LOOK_DEFAULT,
   [DeviceType.Vehicle]: HERO_LOOK_DEFAULT,
+  [DeviceType.PersonalDevice]: HERO_LOOK_DEFAULT,
   [DeviceType.Workload]: HERO_LOOK_DEFAULT,
   [DeviceType.Fan]: FAN_LOOK,
   [DeviceType.MediaPlayer]: MEDIA_PLAYER_LOOK,
@@ -476,7 +478,7 @@ export const HERO_LOOK_BY_TYPE = {
   [DeviceType.Washer]: WASHER_LOOK,
   [DeviceType.Dryer]: DRYER_LOOK,
   [DeviceType.Gateway]: HERO_LOOK_DEFAULT,
-} as const satisfies Record<DeviceType, HeroLook>
+}
 
 /** `inherit` = take the type's look. A role only REFINES a type; it never replaces the type system. */
 export const HERO_LOOK_BY_ROLE = {
@@ -560,6 +562,11 @@ export const HERO_LOOK_BY_ROLE = {
   [DeviceRole.App]: 'inherit',
   [DeviceRole.Host]: 'inherit',
   [DeviceRole.Ups]: 'inherit',
+  [DeviceRole.PersonalPhone]: 'inherit',
+  [DeviceRole.PersonalTablet]: 'inherit',
+  [DeviceRole.PersonalEReader]: 'inherit',
+  [DeviceRole.PersonalWatch]: 'inherit',
+  [DeviceRole.PersonalOther]: 'inherit',
 } as const satisfies Record<DeviceRole, HeroLook | 'inherit'>
 
 function isDeviceType(type: string): type is DeviceType {
