@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Notifications name a personal device by its type label.
+- A parked car that drives away is now retired within seconds of leaving when its departure was witnessed on camera, instead of waiting for the 5-minute timeout.
 
 ## [0.1.23] - 2026-12-05
 
