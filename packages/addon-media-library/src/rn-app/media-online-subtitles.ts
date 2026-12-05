@@ -138,10 +138,14 @@ const CODES: readonly Exclude<SubtitleErrorCode, 'unknown'>[] = [
   'save-failed',
 ]
 
-/** The hub refuses with a code-prefixed message; the transport may wrap it, so the code is searched for. */
+/** The hub refuses with a code-prefixed message; the transport may wrap it, so the
+ *  EARLIEST `<code>:` in the message is the one the hub wrote. */
 export function subtitleErrorCode(error: unknown): SubtitleErrorCode {
   const message = error instanceof Error ? error.message : String(error)
-  return CODES.find((code) => message.includes(`${code}:`)) ?? 'unknown'
+  const found = CODES.map((code) => ({ code, at: message.indexOf(`${code}:`) }))
+    .filter((hit) => hit.at >= 0)
+    .sort((a, b) => a.at - b.at)
+  return found[0]?.code ?? 'unknown'
 }
 
 /** What the person can do about it: `settings` opens the Media settings (administrators), `retry` asks again. */

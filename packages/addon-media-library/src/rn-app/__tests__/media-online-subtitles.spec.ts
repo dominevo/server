@@ -215,6 +215,9 @@ describe('the typed refusals', () => {
     expect(subtitleErrorCode(new Error('tRPC: rejected: login refused (HTTP 401)'))).toBe(
       'rejected',
     )
+    expect(subtitleErrorCode(new Error('not-found: no file; upstream said rate-limited: x'))).toBe(
+      'not-found',
+    )
     expect(subtitleErrorCode(new Error('boom'))).toBe('unknown')
   })
 
