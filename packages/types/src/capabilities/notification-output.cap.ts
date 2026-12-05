@@ -157,6 +157,15 @@ export const NotificationActionSchema = z.object({
    * a requirement.
    */
   mode: z.enum(['navigate', 'background']).optional(),
+  /**
+   * The variant for a notifier that can demand an OS unlock (Face ID / passcode)
+   * before a background call runs: a confirm button keeps `url` (the confirm
+   * page, `mode: 'navigate'`) for every other kind and carries here a DIRECT
+   * run URL, minted without the confirm page. The degrade engine keeps it only
+   * for a kind with `caps.actionUnlock`; elsewhere it is dropped, so the button
+   * stays the confirm-page link. The URL's authority is still its token (D47).
+   */
+  unlock: z.object({ url: z.string() }).optional(),
 })
 export type NotificationAction = z.infer<typeof NotificationActionSchema>
 
@@ -296,6 +305,13 @@ export const TargetKindCapsSchema = z.object({
    * assumed and dropped costs the operator's trust in the field.
    */
   actionIcons: z.boolean().optional(),
+  /**
+   * Whether this kind can make the phone demand an unlock before a background
+   * action runs (Zentik `authenticationRequired`). `.optional()` for the same
+   * reason as `actionIcons`; absent reads as false and the confirm button
+   * stays a link to the confirm page.
+   */
+  actionUnlock: z.boolean().optional(),
   levels: z.array(TargetKindLevelSchema),
   format: z.array(NotificationFormatSchema),
   clickUrl: z.boolean(),

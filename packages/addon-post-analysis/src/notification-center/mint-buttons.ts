@@ -216,6 +216,9 @@ export async function mintButtons(
   // draft carries its own TTL: a disarm link must not live as long as a
   // snooze one just because they arrived on the same notification.
   const drafts: NcButtonDraft[] = []
+  // The direct run URLs of confirm buttons (`unlock`), resolved beside the
+  // button that carries them; kept apart so `drafts` stays one per button.
+  const unlockDrafts = new Map<string, NcButtonDraft>()
 
   // 00. The alert's own `invoke`. First, so that on a channel that keeps only
   //     its first few buttons the one thing the alert asks of the operator is
@@ -408,9 +411,9 @@ export async function mintButtons(
           knownActionIds: host.actionCatalog.knownIds(),
           // Synchronous by contract, so the pure builder stays pure: the id
           // is minted here and the URL is filled in below.
-          mintUrl: ({ runActionId, actionId, confirm }) => {
+          mintUrl: ({ runActionId, actionId, confirm, unlock }) => {
             const id = randomUUID()
-            drafts.push({
+            const draft: NcButtonDraft = {
               id,
               ttlMs: actionTtlMs({ kind: 'run-action' }),
               grant: (expiresAt) => ({
@@ -419,13 +422,17 @@ export async function mintButtons(
                 ruleId: input.ruleId,
                 ruleName: input.ruleName,
                 runActionId,
+                // A direct (`unlock`) grant carries no `confirm`: a background
+                // POST claims it, which a confirm grant refuses.
                 ...(confirm !== undefined ? { confirm: true as const, label: confirm.label } : {}),
                 deviceId: input.deviceId,
                 actionId,
                 targetId: input.targetId,
                 expiresAt,
               }),
-            })
+            }
+            if (unlock === true) unlockDrafts.set(id, draft)
+            else drafts.push(draft)
             return id
           },
         })
@@ -705,7 +712,20 @@ export async function mintButtons(
       return openActions
     }
     host.actionTokens.put(slot.grant(expMs))
-    resolved.push({ ...action, url })
+    const unlockSlot = action.unlock === undefined ? undefined : unlockDrafts.get(action.unlock.url)
+    if (action.unlock === undefined || unlockSlot === undefined) {
+      const { unlock: _unlock, ...plain } = action
+      resolved.push({ ...plain, url })
+      continue
+    }
+    const unlockUrl = await mint({ id: unlockSlot.id, expMs: now + unlockSlot.ttlMs })
+    if (unlockUrl === null) {
+      const { unlock: _unlock, ...plain } = action
+      resolved.push({ ...plain, url })
+      continue
+    }
+    host.actionTokens.put(unlockSlot.grant(now + unlockSlot.ttlMs))
+    resolved.push({ ...action, url, unlock: { url: unlockUrl } })
   }
   return [...openActions, ...resolved]
 }

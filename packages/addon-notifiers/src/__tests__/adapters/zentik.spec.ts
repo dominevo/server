@@ -40,6 +40,37 @@ function jsonBody(plan: HttpRequestPlan): Record<string, unknown> {
   return value as Record<string, unknown>
 }
 
+describe('zentik confirm button', () => {
+  const confirmButton = {
+    id: 'open',
+    label: 'Unlock',
+    url: 'https://hub.test/confirm-page',
+    mode: 'navigate' as const,
+    unlock: { url: 'https://hub.test/direct-run' },
+  }
+
+  it('becomes an authenticated background call to the direct URL', () => {
+    const plan = planFor(
+      TOKEN_CONFIG,
+      notification({
+        actions: [
+          confirmButton,
+          { id: 'p', label: 'Plain', url: 'https://hub.test/p', mode: 'background' },
+        ],
+      }),
+    )
+    expect(jsonBody(plan).actions).toEqual([
+      {
+        type: 'BACKGROUND_CALL',
+        title: 'Unlock',
+        value: 'POST::https://hub.test/direct-run',
+        authenticationRequired: true,
+      },
+      { type: 'BACKGROUND_CALL', title: 'Plain', value: 'POST::https://hub.test/p' },
+    ])
+  })
+})
+
 // ── Descriptor ───────────────────────────────────────────────────────
 
 describe('zentik descriptor', () => {

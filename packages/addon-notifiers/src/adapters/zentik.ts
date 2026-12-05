@@ -238,6 +238,8 @@ interface ZentikAction {
   readonly value?: string
   readonly destructive?: boolean
   readonly icon?: string
+  /** The phone demands an unlock (Face ID / passcode) before the action runs. */
+  readonly authenticationRequired?: boolean
 }
 
 /**
@@ -263,6 +265,18 @@ function actionsFor(prepared: PreparedNotification): readonly ZentikAction[] {
     }
     if (action.url === undefined || action.url.length === 0) {
       out.push({ type: 'OPEN_NOTIFICATION', title: action.label, ...decoration })
+      continue
+    }
+    // A confirm button: the app asks the OS for an unlock and runs the direct
+    // URL in the background — no confirm page to open.
+    if (action.unlock !== undefined) {
+      out.push({
+        type: 'BACKGROUND_CALL',
+        title: action.label,
+        value: `${BACKGROUND_CALL_PREFIX}${action.unlock.url}`,
+        authenticationRequired: true,
+        ...decoration,
+      })
       continue
     }
     if (action.mode === 'background') {
@@ -490,6 +504,8 @@ const zentikDescriptor: TargetKind = {
      * honest; keep it exhaustive or this reverts to a pass-through that lies.
      */
     actionIcons: true,
+    // `authenticationRequired` on an action: the OS asks for Face ID / passcode.
+    actionUnlock: true,
     sound: true,
     // `ephemeral` is Zentik's only TTL lever: a fixed ~1h auto-cleanup, not a
     // configurable duration. We flip it on whenever a canonical `ttl` is set.

@@ -5726,6 +5726,7 @@ Enum: `"acknowledge" \| "dismiss" \| "silence" \| "snooze" \| "view" \| "play" \
 - `icon?`: `NotificationActionIconSchema`
 - `destructive?`: `boolean`
 - `mode?`: `"navigate" \| "background"`
+- `unlock?`: `{ url: string }`
 
 ### `NotificationFormatSchema`
 
@@ -8128,6 +8129,7 @@ Enum: `"jwt-signing-key"`
 - `attachments`: `TargetKindAttachmentsCapsSchema`
 - `actions`: `number`
 - `actionIcons?`: `boolean`
+- `actionUnlock?`: `boolean`
 - `levels`: `TargetKindLevelSchema[]`
 - `format`: `NotificationFormatSchema[]`
 - `clickUrl`: `boolean`

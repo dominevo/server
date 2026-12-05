@@ -193,9 +193,13 @@ export function prepareNotification(caps: TargetKindCaps, n: Notification): Prep
   const iconsSupported = caps.actionIcons === true
   const droppedAnIcon = !iconsSupported && kept.some((a) => a.icon !== undefined)
   if (droppedAnIcon) dropped.push('actionIcons')
-  const actions: readonly PreparedAction[] = iconsSupported
+  const withIcons: readonly PreparedAction[] = iconsSupported
     ? kept
     : kept.map(({ icon: _icon, ...rest }) => rest)
+  // The OS-unlock variant of a confirm button exists only for a kind that can
+  // demand the unlock; everywhere else the button stays the confirm-page link.
+  const actions: readonly PreparedAction[] =
+    caps.actionUnlock === true ? withIcons : withIcons.map(({ unlock: _unlock, ...rest }) => rest)
 
   // ── Scalar feature gating ───────────────────────────────────────
   let clickUrl: string | null = null

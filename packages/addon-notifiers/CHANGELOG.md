@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Zentik confirm buttons now ask for the phone unlock (Face ID / passcode) and run in the background instead of opening a confirm page
+
 ## [0.1.6] - 2026-12-05
 
 ### Changed

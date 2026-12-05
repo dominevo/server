@@ -53,6 +53,32 @@ describe('buildActionButtons', () => {
     expect(asked).toEqual(['Unlock', undefined])
   })
 
+  it('a confirm button also carries a direct unlock variant; a plain button does not', () => {
+    const asked: string[] = []
+    const out = buildActionButtons({
+      actions: actions({
+        buttons: [
+          { id: 'open', label: 'Unlock', actionId: 'open-gate-id', confirm: true },
+          { id: 'plain', label: 'Plain', actionId: 'open-gate-id' },
+        ],
+      }),
+      knownActionIds: known,
+      mintUrl: (i) => {
+        const tag = `${i.actionId}:${i.confirm !== undefined ? 'confirm' : i.unlock === true ? 'unlock' : 'plain'}`
+        asked.push(tag)
+        return `url://${tag}`
+      },
+    })
+    expect(out[0]).toMatchObject({
+      url: 'url://open:confirm',
+      mode: 'navigate',
+      unlock: { url: 'url://open:unlock' },
+    })
+    expect(out[1]?.unlock).toBeUndefined()
+    expect(out[1]?.url).toBe('url://plain:plain')
+    expect(asked).toEqual(['open:confirm', 'open:unlock', 'plain:plain'])
+  })
+
   it('drops a button whose actionId is unknown', () => {
     const out = buildActionButtons({
       actions: actions({ buttons: [{ id: 'x', label: 'X', actionId: 'typo' }] }),

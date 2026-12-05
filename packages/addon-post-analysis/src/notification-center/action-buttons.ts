@@ -29,6 +29,12 @@ export type NcActionUrlMinter = (input: {
   readonly actionId: string
   /** Set for a button that asks for confirmation on a page before it runs. */
   readonly confirm?: { readonly label: string }
+  /**
+   * Set when the URL is the DIRECT run URL of a confirm button: minted without
+   * the confirm page, for a notifier that makes the phone demand an unlock
+   * first. Authority is still the token alone (D47).
+   */
+  readonly unlock?: true
 }) => string
 
 export interface BuildActionButtonsInput {
@@ -72,6 +78,19 @@ export function buildActionButtons(input: BuildActionButtonsInput): readonly Not
       // Zentik supports BACKGROUND_CALL and every other NC button already uses it.
       // A confirm button is the exception: the tap must OPEN the confirm page.
       mode: button.confirm === true ? 'navigate' : 'background',
+      // The same button for a notifier that can demand an OS unlock: a direct
+      // run URL, no confirm page. The degrade engine keeps it only for those.
+      ...(button.confirm === true
+        ? {
+            unlock: {
+              url: input.mintUrl({
+                runActionId: button.actionId,
+                actionId: button.id,
+                unlock: true,
+              }),
+            },
+          }
+        : {}),
       ...(button.icon !== undefined ? { icon: button.icon } : {}),
       ...(button.destructive !== undefined ? { destructive: button.destructive } : {}),
     })

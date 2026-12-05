@@ -150,6 +150,26 @@ describe('ntfy buildRequest — JSON POST to root', () => {
     expect(JSON.stringify(action)).not.toContain('snooze')
   })
 
+  it('keeps a confirm button on the confirm page: the unlock variant never reaches the wire', () => {
+    const plan = planFor(
+      BASE_CONFIG,
+      notification({
+        actions: [
+          {
+            id: 'open',
+            label: 'Unlock',
+            url: 'https://hub.test/confirm-page',
+            mode: 'navigate',
+            unlock: { url: 'https://hub.test/direct-run' },
+          },
+        ],
+      }),
+    )
+    const wire = JSON.stringify(jsonBody(plan).actions)
+    expect(wire).toContain('https://hub.test/confirm-page')
+    expect(wire).not.toContain('direct-run')
+  })
+
   it('passes clickUrl through as `click`', () => {
     const plan = planFor(BASE_CONFIG, notification({ clickUrl: 'https://app.test/event/1' }))
     expect(jsonBody(plan).click).toBe('https://app.test/event/1')
