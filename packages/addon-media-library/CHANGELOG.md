@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The Media app sits second in the viewer's apps drawer, after Viewer and before Admin.
+
 ## [0.1.19] - 2026-12-05
 
 ### Changed

@@ -45,6 +45,13 @@ describe('media plugin app', () => {
     ).not.toMatch(/media-plugin|buildPluginApp/)
   })
 
+  it('sits between Viewer (order 10) and Admin (order 20) in the drawer, built or not', () => {
+    for (const app of [buildApp('1.2.3+abc'), buildApp(null)]) {
+      expect(app.order).toBeGreaterThan(10)
+      expect(app.order).toBeLessThan(20)
+    }
+  })
+
   it('an unbuilt checkout keeps the Media app on the native route', () => {
     expect(buildApp(null)).toMatchObject({
       id: 'media',

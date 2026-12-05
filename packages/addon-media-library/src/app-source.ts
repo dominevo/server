@@ -20,6 +20,8 @@ export function buildApp(version: string | null): AppDeclaration {
     id: APP_ID,
     label: { key: 'media-library:apps.media', fallback: 'Media' },
     icon: { kind: 'image', asset: 'assets/app-icon.svg' },
+    /** Drawer order: Viewer (10), Media, Admin (20), then the rest. */
+    order: 15,
     entry:
       version === null
         ? { kind: 'native', route: '/media' }
