@@ -3,6 +3,7 @@
  * folders give the rest, ONE ffmpeg report per changed file gives the streams, and each user's
  * place in every item is kept here. Bytes leave through two data-plane routes served by item id.
  */
+import { readFileSync } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
@@ -23,6 +24,8 @@ import { settingsStoreDb } from './db-adapter.js'
 import { resolveServable } from './servable.js'
 import { createFilePlaneHandler } from './file-plane.js'
 import { createSubtitlePlaneHandler } from './subtitle-plane.js'
+import { createSubtitleService, OnlineSubtitleStore } from './online-subtitles.js'
+import { createOpenSubtitlesClient, packageVersionOf } from './opensubtitles.js'
 import { createTrickplayPlaneHandler } from './trickplay-plane.js'
 import { createFfmpegTrickplayGenerator, TrickplayService } from './trickplay.js'
 import { walkFolder } from './folder-walker.js'
@@ -57,11 +60,13 @@ import {
   SETTINGS_CAP,
   resolvePlex,
   resolveSources,
+  resolveOpenSubtitles,
   resolveStreaming,
 } from './settings.js'
 
 const IMG_CACHE_DIR = 'img-cache'
 const TRICKPLAY_CACHE_DIR = 'trickplay'
+const ONLINE_SUBTITLES_DIR = 'online-subtitles'
 
 export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
   private scans: ScanController | null = null
@@ -198,6 +203,22 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       now: () => Date.now(),
     })
 
+    const subtitleStore = new OnlineSubtitleStore(join(ctx.dataDir, ONLINE_SUBTITLES_DIR))
+    store.attachOnlineSubtitles(subtitleStore)
+    const subtitles = createSubtitleService({
+      lookup: (itemId) => store.subtitleLookup(itemId),
+      client: createOpenSubtitlesClient({
+        fetch: httpRemoteFetch,
+        credentials: async () => resolveOpenSubtitles(await this.readSettings()),
+        version: packageVersionOf(readFileSync(join(__dirname, '..', 'package.json'), 'utf8')),
+        logger,
+        now: () => Date.now(),
+      }),
+      store: subtitleStore,
+      configured: async () => resolveOpenSubtitles(await this.readSettings()) !== null,
+      logger,
+    })
+
     const plexImports = new PlexImportController(logger, () => Date.now())
     const startPlex = async (
       mode: 'preview' | 'run',
@@ -242,7 +263,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       access: 'viewer',
       handler: createSubtitlePlaneHandler({
         sidecars: (itemId) => store.subtitleSidecars(itemId),
-        roots,
+        roots: async () => [...(await roots()), subtitleStore.dir],
         logger,
       }),
     })
@@ -296,7 +317,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       providers: [
         {
           capability: mediaLibraryCapability,
-          provider: createMediaLibraryProvider(store, scans, streaming),
+          provider: createMediaLibraryProvider(store, scans, streaming, subtitles),
         },
         { capability: appSourceCapability, provider: apps },
         { capability: addressRoleSourceCapability, provider: addressRoles },

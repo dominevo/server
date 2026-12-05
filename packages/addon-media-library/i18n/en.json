@@ -56,5 +56,14 @@
   "mediaLibraryAddon.clusterSettings.s_streaming.streamingRegion.label": "Region",
   "mediaLibraryAddon.clusterSettings.s_streaming.streamingRegion.description": "Two-letter country code, for example DE. Empty uses the region of the server language. Needs the TMDB token.",
   "mediaLibraryAddon.clusterSettings.s_streaming.streamingServices.label": "Streaming services",
-  "mediaLibraryAddon.clusterSettings.s_streaming.streamingServices.description": "Search shows titles missing from the library. Netflix, Amazon Prime Video and Disney Plus get an \"Open in\" button that opens their own search; any other service shares one \"Where to watch\" button. Another service: type its TMDB watch-provider id. Empty turns it off."
+  "mediaLibraryAddon.clusterSettings.s_streaming.streamingServices.description": "Search shows titles missing from the library. Netflix, Amazon Prime Video and Disney Plus get an \"Open in\" button that opens their own search; any other service shares one \"Where to watch\" button. Another service: type its TMDB watch-provider id. Empty turns it off.",
+  "mediaLibraryAddon.clusterSettings.s_subtitles.title": "Online subtitles",
+  "mediaLibraryAddon.clusterSettings.s_subtitles.opensubtitlesApiKey.label": "OpenSubtitles API key",
+  "mediaLibraryAddon.clusterSettings.s_subtitles.opensubtitlesApiKey.description": "From opensubtitles.com, Consumers: create an API consumer and copy its key. Stored in the keychain. A free account allows about 20 downloads a day.",
+  "mediaLibraryAddon.clusterSettings.s_subtitles.opensubtitlesUsername.label": "OpenSubtitles username",
+  "mediaLibraryAddon.clusterSettings.s_subtitles.opensubtitlesUsername.description": "The account whose daily downloads are used. Stored in the keychain.",
+  "mediaLibraryAddon.clusterSettings.s_subtitles.opensubtitlesPassword.label": "OpenSubtitles password",
+  "mediaLibraryAddon.clusterSettings.s_subtitles.opensubtitlesPassword.description": "Stored in the keychain.",
+  "mediaLibraryAddon.clusterSettings.s_subtitles.subtitleLanguages.label": "Preferred subtitle languages",
+  "mediaLibraryAddon.clusterSettings.s_subtitles.subtitleLanguages.description": "Two-letter codes separated by commas, for example en,it. Offered first when searching online. Optional."
 }

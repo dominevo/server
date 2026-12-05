@@ -8644,6 +8644,33 @@ export function createCapRouter_mediaLibrary(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.listContinue(methodInput as any)
       }),
+    searchSubtitles: protectedProcedure
+      .input(mediaLibraryCapability.methods.searchSubtitles.input.loose())
+      .output(mediaLibraryCapability.methods.searchSubtitles.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.searchSubtitles(methodInput as any)
+      }),
+    fetchSubtitle: protectedProcedure
+      .input(mediaLibraryCapability.methods.fetchSubtitle.input.loose())
+      .output(mediaLibraryCapability.methods.fetchSubtitle.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.fetchSubtitle(methodInput as any)
+      }),
+    subtitleQuota: protectedProcedure
+      .input(mediaLibraryCapability.methods.subtitleQuota.input.loose())
+      .output(mediaLibraryCapability.methods.subtitleQuota.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.subtitleQuota(methodInput as any)
+      }),
     rescan: adminProcedure
       .input(mediaLibraryCapability.methods.rescan.input.loose())
       .output(mediaLibraryCapability.methods.rescan.output)

@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**229 capabilities · 1644 methods.**
+**229 capabilities · 1647 methods.**
 
 ## Method index
 
@@ -751,6 +751,9 @@
 | `mediaLibrary.setProgress` | mutation | protected | media-library |
 | `mediaLibrary.markWatched` | mutation | protected | media-library |
 | `mediaLibrary.listContinue` | query | protected | media-library |
+| `mediaLibrary.searchSubtitles` | query | protected | media-library |
+| `mediaLibrary.fetchSubtitle` | mutation | protected | media-library |
+| `mediaLibrary.subtitleQuota` | query | protected | media-library |
 | `mediaLibrary.rescan` | mutation | admin | media-library |
 | `mediaLibrary.getScanStatus` | query | admin | media-library |
 | `mediaPlayer.getStatus` | query | protected | media-player (auto) |
@@ -3635,7 +3638,7 @@
 
 ### `media-library` → `mediaLibrary.*`
 
-- **Source:** `packages/types/src/capabilities/media-library.cap.ts:285`
+- **Source:** `packages/types/src/capabilities/media-library.cap.ts:311`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IMediaLibraryProvider`
@@ -3657,6 +3660,9 @@
 | setProgress | `mediaLibrary.setProgress` | mutation | protected | `{ itemId: string; positionMs: number; durationMs: number; updatedAt: number }` | `MediaProgressSchema` |
 | markWatched | `mediaLibrary.markWatched` | mutation | protected | `{ itemId: string; watched?: boolean; updatedAt: number }` | `MediaProgressSchema` |
 | listContinue | `mediaLibrary.listContinue` | query | protected | `{ limit?: number; language?: string }` | `MediaContinueEntrySchema[]` |
+| searchSubtitles | `mediaLibrary.searchSubtitles` | query | protected | `{ itemId: string; language: string }` | `({ id: string; fileId: number; language: string; release: string; hearingImpaired: boolean; downloadCount: number; hashMatch: boolean })[]` |
+| fetchSubtitle | `mediaLibrary.fetchSubtitle` | mutation | protected | `{ itemId: string; fileId: number; language?: string }` | `ExternalSubtitleSchema` |
+| subtitleQuota | `mediaLibrary.subtitleQuota` | query | protected | `{}` | `{ configured: boolean; remaining: number \| null; resetAt: number \| null }` |
 | rescan | `mediaLibrary.rescan` | mutation | admin | `{}` | `{ started: boolean }` |
 | getScanStatus | `mediaLibrary.getScanStatus` | query | admin | `{}` | `MediaScanStatusSchema` |
 

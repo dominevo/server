@@ -104,10 +104,27 @@ export class WatchlistKindError extends Error {
   }
 }
 
+/** Subtitles kept outside the media folder, listed as the same sidecars the folder's own files are. */
+export interface OnlineSubtitleSource {
+  list(itemId: string): Promise<readonly SubtitleSidecar[]>
+}
+
+/** The facts of an item an online subtitle search is built from. */
+export interface SubtitleLookup {
+  readonly kind: 'movie' | 'episode'
+  readonly tmdbId: number | null
+  readonly imdbId: string | null
+  readonly seasonNumber: number | null
+  readonly episodeNumber: number | null
+  readonly filePath: string | null
+}
+
 const idList = (rows: readonly { readonly id: string }[]): DbScalar[] => rows.map((row) => row.id)
 
 export class LibraryStore {
   private readonly locks = new Map<string, Promise<unknown>>()
+
+  private online: OnlineSubtitleSource | null = null
 
   constructor(
     readonly db: LibraryDb,
@@ -120,6 +137,11 @@ export class LibraryStore {
     /** The scrub-thumbnail cache; `null` where there is none (the answer is then `disabled`). */
     private readonly trickplay: Pick<TrickplayService, 'request'> | null = null,
   ) {}
+
+  /** Where subtitles fetched online are kept; the one lister reads them beside the ones next to the video. */
+  attachOnlineSubtitles(source: OnlineSubtitleSource): void {
+    this.online = source
+  }
 
   async init(): Promise<void> {
     for (const declaration of COLLECTIONS) await this.db.declare(declaration)
@@ -423,7 +445,28 @@ export class LibraryStore {
   async subtitleSidecars(itemId: string): Promise<readonly SubtitleSidecar[]> {
     const catalogued = await this.playableFile(itemId)
     if (catalogued === null) return []
-    return discoverSubtitles(catalogued.path, await this.listDir(dirname(catalogued.path)))
+    const beside = discoverSubtitles(catalogued.path, await this.listDir(dirname(catalogued.path)))
+    const online = this.online === null ? [] : await this.online.list(itemId)
+    return [...beside, ...online]
+  }
+
+  /** What an online subtitle search needs about `itemId`; an episode asks by its series' ids. `null` when the item is unknown. */
+  async subtitleLookup(itemId: string): Promise<SubtitleLookup | null> {
+    const [item] = await this.queryItems({ where: { id: itemId }, limit: 1 })
+    if (item === undefined) return null
+    const parent =
+      item.kind === 'episode' && item.parentId !== null
+        ? (await this.queryItems({ where: { id: item.parentId }, limit: 1 }))[0]
+        : undefined
+    const ids = parent ?? item
+    return {
+      kind: item.kind === 'episode' ? 'episode' : 'movie',
+      tmdbId: ids.tmdbId,
+      imdbId: ids.imdbId,
+      seasonNumber: item.seasonNumber,
+      episodeNumber: item.episodeNumber,
+      filePath: item.filePath,
+    }
   }
 
   /** The file a client may stream for `itemId`, or `null`: the path comes from here, never from the client. */

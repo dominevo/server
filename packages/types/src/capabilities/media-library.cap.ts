@@ -132,6 +132,32 @@ export const ExternalSubtitleSchema = z.object({
 })
 export type ExternalSubtitle = z.infer<typeof ExternalSubtitleSchema>
 
+/** One subtitle an online provider offers for an item. `fileId` is what `fetchSubtitle` asks for. */
+export const SubtitleSearchResultSchema = z.object({
+  id: z.string(),
+  fileId: z.number().int(),
+  language: z.string(),
+  release: z.string(),
+  hearingImpaired: z.boolean(),
+  downloadCount: z.number().int().nonnegative(),
+  /** The file's content hash matched the provider's: the subtitle was cut for this exact release. */
+  hashMatch: z.boolean(),
+})
+export type SubtitleSearchResult = z.infer<typeof SubtitleSearchResultSchema>
+
+/**
+ * The online subtitle allowance as the last download answered it. Both fields are `null` while it is
+ * unknown (nothing downloaded since the server started): unknown is never zero.
+ */
+export const SubtitleQuotaSchema = z.object({
+  /** Whether the API key, username and password are all set. */
+  configured: z.boolean(),
+  remaining: z.number().int().nonnegative().nullable(),
+  /** Epoch ms of the next reset (UTC midnight), when the answer named one. */
+  resetAt: z.number().int().nonnegative().nullable(),
+})
+export type SubtitleQuota = z.infer<typeof SubtitleQuotaSchema>
+
 export const MEDIA_TRICKPLAY_STATUSES = [
   'ready',
   'pending',
@@ -418,6 +444,31 @@ export const mediaLibraryCapability = {
       z.array(MediaContinueEntrySchema).readonly(),
       { caller: 'required' },
     ),
+    /**
+     * Subtitles an online provider offers for the item, in the language asked (an ISO 639-1 code).
+     * Refused with a code-prefixed message: `not-configured`, `rate-limited`, `not-found`, `rejected`, `upstream`.
+     */
+    searchSubtitles: method(
+      z.object({ itemId: z.string().min(1), language: z.string().min(2).max(12) }),
+      z.array(SubtitleSearchResultSchema).readonly(),
+      { caller: 'required' },
+    ),
+    /**
+     * Download one search result and keep it as a sidecar of the item: the answer is the new track,
+     * served like any other (`externalSubtitles`). Spends one of the day's downloads; also refused with
+     * `quota-exhausted`. `language` names the track when the file does not.
+     */
+    fetchSubtitle: method(
+      z.object({
+        itemId: z.string().min(1),
+        fileId: z.number().int().positive(),
+        language: z.string().min(2).max(12).optional(),
+      }),
+      ExternalSubtitleSchema,
+      { kind: 'mutation', caller: 'required' },
+    ),
+    /** The online subtitle allowance left, from the last download answer; unknown fields are `null`. */
+    subtitleQuota: method(z.object({}), SubtitleQuotaSchema, { caller: 'required' }),
     /** Start a scan of every source now; answers at once, the scan runs in the background. */
     rescan: method(z.object({}), z.object({ started: z.boolean() }), {
       kind: 'mutation',

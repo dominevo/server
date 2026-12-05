@@ -10,7 +10,7 @@ set of globs — is the only hand-written input, in `docs/subsystems.yaml`.
 Everything else on this page is a join over the workspace and over document
 frontmatter, so it cannot disagree with the repository.
 
-**31 subsystems · 9850 source files · 1555 file(s) in no subsystem.**
+**31 subsystems · 9852 source files · 1557 file(s) in no subsystem.**
 
 Status: ✅ its own owner page claims it · ⚠️ described only by other documents
 (often decision records, which are normative and never re-verified) · ❌ no
@@ -341,4 +341,4 @@ Everything that measures or builds Dominevo rather than running it — the bench
 The taxonomy has a hole here. This list is the `--max-orphans` ratchet in
 `.github/workflows/ci.yml`; it only ever goes down.
 
-`packages/addon-waste-collections/python/vendor/waste_collection_schedule/source` (978), `packages/addon-media-library/src/rn-app` (55), `packages/addon-post-analysis/src/rn-app/form` (51), `packages/addon-media-library/src` (50), `packages/addon-post-analysis/src/rn-app/editor` (32), `packages/addon-waste-collections/python/vendor/waste_collection_schedule/service` (30), +81 more directories
+`packages/addon-waste-collections/python/vendor/waste_collection_schedule/source` (978), `packages/addon-media-library/src/rn-app` (55), `packages/addon-media-library/src` (52), `packages/addon-post-analysis/src/rn-app/form` (51), `packages/addon-post-analysis/src/rn-app/editor` (32), `packages/addon-waste-collections/python/vendor/waste_collection_schedule/service` (30), +81 more directories

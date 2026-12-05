@@ -56,5 +56,14 @@
   "mediaLibraryAddon.clusterSettings.s_streaming.streamingRegion.label": "Regione",
   "mediaLibraryAddon.clusterSettings.s_streaming.streamingRegion.description": "Codice paese di due lettere, per esempio DE. Se vuoto usa la regione della lingua del server. Richiede il token TMDB.",
   "mediaLibraryAddon.clusterSettings.s_streaming.streamingServices.label": "Servizi di streaming",
-  "mediaLibraryAddon.clusterSettings.s_streaming.streamingServices.description": "La ricerca mostra i titoli assenti dalla libreria. Netflix, Amazon Prime Video e Disney Plus hanno un pulsante \"Apri in\" che apre la loro ricerca; ogni altro servizio condivide un solo pulsante \"Dove guardare\". Un altro servizio: scrivi il suo id TMDB watch-provider. Se vuoto è disattivato."
+  "mediaLibraryAddon.clusterSettings.s_streaming.streamingServices.description": "La ricerca mostra i titoli assenti dalla libreria. Netflix, Amazon Prime Video e Disney Plus hanno un pulsante \"Apri in\" che apre la loro ricerca; ogni altro servizio condivide un solo pulsante \"Dove guardare\". Un altro servizio: scrivi il suo id TMDB watch-provider. Se vuoto è disattivato.",
+  "mediaLibraryAddon.clusterSettings.s_subtitles.title": "Sottotitoli online",
+  "mediaLibraryAddon.clusterSettings.s_subtitles.opensubtitlesApiKey.label": "Chiave API OpenSubtitles",
+  "mediaLibraryAddon.clusterSettings.s_subtitles.opensubtitlesApiKey.description": "Da opensubtitles.com, Consumers: crea un consumer API e copia la chiave. Salvata nel portachiavi. Un account gratuito permette circa 20 download al giorno.",
+  "mediaLibraryAddon.clusterSettings.s_subtitles.opensubtitlesUsername.label": "Nome utente OpenSubtitles",
+  "mediaLibraryAddon.clusterSettings.s_subtitles.opensubtitlesUsername.description": "L'account di cui si usano i download giornalieri. Salvato nel portachiavi.",
+  "mediaLibraryAddon.clusterSettings.s_subtitles.opensubtitlesPassword.label": "Password OpenSubtitles",
+  "mediaLibraryAddon.clusterSettings.s_subtitles.opensubtitlesPassword.description": "Salvata nel portachiavi.",
+  "mediaLibraryAddon.clusterSettings.s_subtitles.subtitleLanguages.label": "Lingue preferite per i sottotitoli",
+  "mediaLibraryAddon.clusterSettings.s_subtitles.subtitleLanguages.description": "Codici di due lettere separati da virgole, per esempio en,it. Proposte per prime nella ricerca online. Facoltativo."
 }

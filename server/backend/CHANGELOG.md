@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - An addon's data plane can now carry WebSocket upgrades through the hub under the same sign-in rules as its HTTP, and serve pages the hub frames
+- The media library answers searchSubtitles, fetchSubtitle and subtitleQuota (online subtitles).
 
 ## [0.1.87] - 2026-12-05
 

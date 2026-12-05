@@ -2,12 +2,14 @@ import type { IMediaLibraryProvider } from '@dominevo/types'
 import type { LibraryStore } from './library-store.js'
 import type { StreamingSearch } from './streaming.js'
 import type { ScanController } from './scan-controller.js'
+import type { SubtitleService } from './online-subtitles.js'
 
 /** The `media-library` capability over the store. A caller reads and writes only their own progress. */
 export function createMediaLibraryProvider(
   store: LibraryStore,
   scans: ScanController,
   streaming: StreamingSearch,
+  subtitles: SubtitleService,
 ): IMediaLibraryProvider {
   return {
     listSeries: ({ limit, offset, language, caller }) =>
@@ -32,6 +34,9 @@ export function createMediaLibraryProvider(
     markWatched: ({ caller, ...input }) => store.markWatched(caller.userId, input),
     listContinue: ({ limit, language, caller }) =>
       store.listContinue(caller.userId, limit, language),
+    searchSubtitles: ({ itemId, language }) => subtitles.search(itemId, language),
+    fetchSubtitle: ({ itemId, fileId, language }) => subtitles.fetch(itemId, fileId, language),
+    subtitleQuota: () => subtitles.quota(),
     rescan: async () => ({ started: scans.start('manual') }),
     getScanStatus: async () => scans.status(),
   }

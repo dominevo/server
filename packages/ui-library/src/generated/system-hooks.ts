@@ -2006,6 +2006,15 @@ export const useMediaLibraryMarkWatched: typeof trpc.mediaLibrary.markWatched.us
 /** Generated alias around `trpc.mediaLibrary.listContinue.useQuery`. */
 export const useMediaLibraryListContinue: typeof trpc.mediaLibrary.listContinue.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.listContinue.useQuery)
 
+/** Generated alias around `trpc.mediaLibrary.searchSubtitles.useQuery`. */
+export const useMediaLibrarySearchSubtitles: typeof trpc.mediaLibrary.searchSubtitles.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.searchSubtitles.useQuery)
+
+/** Generated alias around `trpc.mediaLibrary.fetchSubtitle.useMutation`. */
+export const useMediaLibraryFetchSubtitle: typeof trpc.mediaLibrary.fetchSubtitle.useMutation = /*#__PURE__*/ alias(() => trpc.mediaLibrary.fetchSubtitle.useMutation)
+
+/** Generated alias around `trpc.mediaLibrary.subtitleQuota.useQuery`. */
+export const useMediaLibrarySubtitleQuota: typeof trpc.mediaLibrary.subtitleQuota.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.subtitleQuota.useQuery)
+
 /** Generated alias around `trpc.mediaLibrary.rescan.useMutation`. */
 export const useMediaLibraryRescan: typeof trpc.mediaLibrary.rescan.useMutation = /*#__PURE__*/ alias(() => trpc.mediaLibrary.rescan.useMutation)
 
