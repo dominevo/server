@@ -178,7 +178,7 @@ export function DeviceItem(props: DeviceItemProps): ReactNode {
               }
             : {})}
           className={cn(
-            'flex flex-nowrap items-center gap-x-2 cursor-pointer hover:border-foreground-subtle/30 w-full px-2.5 py-1.5',
+            'flex max-sm:flex-nowrap sm:flex-wrap items-center gap-x-2 sm:gap-y-1 cursor-pointer hover:border-foreground-subtle/30 w-full px-2.5 py-1.5',
             // Batch-mode selected highlight — mirrors the table row's token so
             // the selected state reads identically across views.
             selection?.selected && 'bg-primary/10',

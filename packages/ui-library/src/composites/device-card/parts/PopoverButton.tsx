@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from 'react'
 import { Popover, PopoverContent, PopoverTrigger } from '../../../primitives/popover'
 import type { CardGlyph } from '../icons'
+import { useCardGating } from '../shell/gating'
 import { cardButtonClass, type CardButtonTone } from './CardButton'
 import { CardIcon } from './CardIcon'
 
@@ -23,8 +24,8 @@ export interface PopoverButtonProps {
  * axis' sweep). The panel is the library's `Popover`: a fixed portal that stays
  * inside the viewport (above the trigger when there is no room below) and is
  * never clipped by the card or its dialog, and a bottom sheet on a phone. One
- * outside press or Escape closes it. The trigger only READS, so the shell's
- * gating leaves it alone (`cardButtonClass(tone, false)`).
+ * outside press or Escape closes it. The trigger obeys the shell's gating like
+ * any card button: a blocked card cannot open a panel whose content actuates.
  */
 export function PopoverButton({
   glyph,
@@ -37,20 +38,28 @@ export function PopoverButton({
   buttonClassName,
   children,
 }: PopoverButtonProps): ReactElement {
+  const gating = useCardGating()
   return (
     <Popover className="block">
       <PopoverTrigger
         aria-label={ariaLabel}
-        disabled={disabled}
+        disabled={disabled === true || gating.blocked}
+        title={gating.blocked ? (gating.reason ?? undefined) : undefined}
         data-testid={testId}
-        className={cardButtonClass(tone, false, buttonClassName)}
+        className={cardButtonClass(tone, gating.blocked, buttonClassName)}
       >
         {glyph === undefined ? null : <CardIcon glyph={glyph} />}
         {label}
         <CardIcon glyph="menu" className="h-3 w-3" />
       </PopoverTrigger>
-      <PopoverContent align={align} className="min-w-44 max-w-[calc(100vw-1rem)]">
+      <PopoverContent
+        align={align}
+        aria-label={ariaLabel}
+        className="min-w-44 max-w-[calc(100vw-1rem)]"
+      >
         <div
+          role="group"
+          aria-label={ariaLabel}
           data-testid={testId === undefined ? undefined : `${testId}-pop`}
           className="flex flex-col gap-2 text-sm text-foreground"
         >

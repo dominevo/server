@@ -185,7 +185,9 @@ function DeviceQuickDetailModal({
               {/* Kept mounted so an edit on one tab survives a switch to another. */}
               {/* Never a stream: a camera has no card here. */}
               <div className={tab === 'info' ? 'flex flex-col gap-3' : 'hidden'}>
-                <div className={drawn === true ? 'h-[26rem] min-h-0' : 'hidden'}>
+                <div
+                  className={drawn === true ? 'min-h-[26rem] sm:h-[26rem] sm:min-h-0' : 'hidden'}
+                >
                   <DetailCard deviceId={deviceId} device={device} name={name} onDrawn={setDrawn} />
                 </div>
                 {device != null ? (
