@@ -52,6 +52,7 @@ const NTFY: TargetKind = {
 let seq = 0
 let tested: string[] = []
 let audit: Array<{ message: string; meta: unknown }> = []
+let warns: Array<{ message: string; meta: unknown }> = []
 
 function recordingLogger(): IScopedLogger {
   const logger: IScopedLogger = {
@@ -59,7 +60,9 @@ function recordingLogger(): IScopedLogger {
     info: (message, extras) => {
       audit.push({ message, meta: extras?.meta })
     },
-    warn: () => undefined,
+    warn: (message, extras) => {
+      warns.push({ message, meta: extras?.meta })
+    },
     error: () => undefined,
     child: () => logger,
     withTags: () => logger,
@@ -67,7 +70,9 @@ function recordingLogger(): IScopedLogger {
   return logger
 }
 
-async function world(): Promise<IIntegrationInstancesProvider> {
+async function world(
+  breakGlassAdmin?: () => Promise<string | null>,
+): Promise<IIntegrationInstancesProvider> {
   const memory = makeInMemoryRecords(OWNER)
   const kinds = notificationTargetKinds([NTFY])
   await memory.records.declare(kinds)
@@ -84,6 +89,7 @@ async function world(): Promise<IIntegrationInstancesProvider> {
       },
     },
     recordingLogger(),
+    breakGlassAdmin === undefined ? undefined : { breakGlassAdmin },
   )
 }
 
@@ -93,6 +99,7 @@ describe('notification target owner', () => {
     seq = 0
     tested = []
     audit = []
+    warns = []
     door = await world()
   })
 
@@ -158,6 +165,44 @@ describe('notification target owner', () => {
       caller: U1,
     })
     expect(await ownerOfRow(created.id)).toBe('u1')
+  })
+
+  it('a sessionless create (an in-process caller) stamps the break-glass admin', async () => {
+    door = await world(async () => 'root')
+    const created = await door.createInstance({
+      name: 'Seed',
+      kind: 'ntfy',
+      values: { topic: 's' },
+    })
+    expect(await ownerOfRow(created.id)).toBe('root')
+    // A client-named owner (the viewer app's own write) is kept, never overridden.
+    const named = await door.createInstance({
+      name: 'Named',
+      kind: 'ntfy',
+      values: { topic: 'n', ownerUserId: 'u2' },
+    })
+    expect(await ownerOfRow(named.id)).toBe('u2')
+  })
+
+  it('a sessionless create with no break-glass admin is ownerless and warns with the target id', async () => {
+    for (const resolver of [
+      async (): Promise<string | null> => null,
+      async (): Promise<string | null> => {
+        throw new Error('users unreadable')
+      },
+      undefined,
+    ]) {
+      warns = []
+      door = await world(resolver)
+      const created = await door.createInstance({
+        name: 'Seed',
+        kind: 'ntfy',
+        values: { topic: 's' },
+      })
+      expect(await ownerOfRow(created.id)).toBeUndefined()
+      expect(warns).toHaveLength(1)
+      expect(warns[0]?.meta).toMatchObject({ targetId: created.id })
+    }
   })
 
   it('targetOwnerOf reads the stored owner, null for an ownerless row', () => {

@@ -243,6 +243,14 @@ export class MigrationEngine {
           meta: Object.fromEntries(left.map((key) => [key, outcome.note?.[key]])),
         })
       }
+      // A step that could not do its work at all and was applied anyway: its `errors` are named.
+      const errors = outcome.note?.['errors']
+      if (Array.isArray(errors) && errors.length > 0) {
+        log.error('migration applied but could not do its work (it will not rerun)', {
+          tags,
+          meta: { errors },
+        })
+      }
     } else if (outcome.outcome === 'failed') {
       log.error('migration failed', { tags, meta: { error: outcome.error } })
     } else {

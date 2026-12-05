@@ -463,6 +463,15 @@ function namedOwner(values: Readonly<Record<string, unknown>> | undefined): stri
   return typeof owner === 'string' && owner.length > 0 ? owner : undefined
 }
 
+/** What the instance door needs beyond the caller to keep every target owned. */
+export interface TargetOwnerOptions {
+  /**
+   * The id of the break-glass admin, or `null` when none can be resolved. A create with no session
+   * (an in-process caller that names no owner) is owned by it, so it never stays ownerless.
+   */
+  readonly breakGlassAdmin?: () => Promise<string | null>
+}
+
 /**
  * The authorisation of a target as the instance door sees it. An admin (and an in-process caller
  * that holds no session) keeps the admin door: every target, any change. A user sees and changes
@@ -473,6 +482,7 @@ function namedOwner(values: Readonly<Record<string, unknown>> | undefined): stri
 export function scopeInstancesToCaller(
   inner: IIntegrationInstancesProvider,
   logger: IScopedLogger,
+  options?: TargetOwnerOptions,
 ): IIntegrationInstancesProvider {
   const ownerOf = (instance: IntegrationInstance): string | null => targetOwnerOf(instance)
   const owned = (
@@ -494,6 +504,36 @@ export function scopeInstancesToCaller(
 
   const test = inner.testInstance?.bind(inner)
 
+  /**
+   * A create with no session: the owner it names (a write that already carries one) is kept; else
+   * the break-glass admin. With none resolvable the target is created ownerless and says so: it is
+   * not shareable and no user rule reaches it until someone hands it over.
+   */
+  const createSessionless = async (
+    input: Parameters<IIntegrationInstancesProvider['createInstance']>[0],
+  ): Promise<{ id: string }> => {
+    const named = namedOwner(input.values)
+    if (named !== undefined) return inner.createInstance(input)
+    let admin: string | null = null
+    let reason = 'no break-glass admin'
+    try {
+      admin = (await options?.breakGlassAdmin?.()) ?? null
+    } catch (error: unknown) {
+      reason = error instanceof Error ? error.message : String(error)
+    }
+    if (admin !== null) {
+      return inner.createInstance({
+        ...input,
+        values: { ...input.values, [TARGET_OWNER_KEY]: admin },
+      })
+    }
+    const created = await inner.createInstance(input)
+    logger.warn('notification target created without an owner', {
+      meta: { targetId: created.id, reason },
+    })
+    return created
+  }
+
   return {
     ...inner,
     describe: async () => ({ ...(await inner.describe()), userScoped: true }),
@@ -511,9 +551,8 @@ export function scopeInstancesToCaller(
     createInstance: async (input) => {
       const user = userOnly(input.caller)
       if (user === undefined) {
-        // An admin's target is owned too: the creator unless the admin named another user. A caller
-        // with no session (an in-process seed) is left as it is; the owner migration covers it.
-        if (input.caller === undefined) return inner.createInstance(input)
+        // An admin's target is owned too: the creator unless the admin named another user.
+        if (input.caller === undefined) return createSessionless(input)
         return inner.createInstance({
           ...input,
           values: {
@@ -618,8 +657,9 @@ export function buildUserScopedNotificationTargetInstances(
   records: Pick<RecordsAccess, 'kind' | 'owner'>,
   spec: NotificationTargetInstancesSpec,
   logger: IScopedLogger,
+  options?: TargetOwnerOptions,
 ): IIntegrationInstancesProvider {
-  return scopeInstancesToCaller(buildNotificationTargetInstances(records, spec), logger)
+  return scopeInstancesToCaller(buildNotificationTargetInstances(records, spec), logger, options)
 }
 
 // ── The D987 procedure: the old `config` blob becomes the flat body ──────────────────────────────

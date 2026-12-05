@@ -145,6 +145,14 @@ export class NotifiersAddon extends BaseAddon<NotifiersConfig> {
         iconMediaTypeFor,
       }),
       this.ctx.logger,
+      {
+        // A create with no session is owned by the break-glass admin (planning#946).
+        breakGlassAdmin: async () => {
+          if (api === undefined) return null
+          const users = await api.userManagement.listUsers.query()
+          return users.find((user) => user.breakGlass && !user.disabled)?.id ?? null
+        },
+      },
     )
 
     // The viewer's add form reads the kind catalogue through `nc.listTargetKinds`.

@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A device can have an owner (deviceManager.setOwner); an owned device is visible only to its owner, admins and the users it is shared with
 - Every notification target has an owner: the creator, stamped by the server (an admin may name another user, a user never sets it)
+- A notification target created without a session is owned by the break-glass admin (the instance door takes a breakGlassAdmin resolver)
 
 ## [0.1.47] - 2026-12-05
 

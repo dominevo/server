@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A notification target created with no session is owned by the break-glass admin, so it can be shared and reached by user rules
+
 ## [0.1.5] - 2026-12-04
 
 ### Removed

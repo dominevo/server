@@ -96,6 +96,8 @@ export function pickUserTargets(input: PickUserTargetsInput): readonly NcRuleTar
  * The enabled targets a user's rule reaches: the ones they own AND the ones shared with them
  * (planning#946). A shared id counts only when it is an enabled owned target of someone (the
  * owned catalogue lists every enabled owned target), so a deleted or disabled one drops out.
+ * That catalogue is the host's 60 s cache, so a target disabled or deleted just now is still
+ * reached for up to 60 s, like an OWNED one; a revoked SHARE has no such lag (read per fire).
  */
 function targetIdsOf(input: PickUserTargetsInput, userId: string): readonly string[] {
   const own = input.ownedTargets.get(userId) ?? []

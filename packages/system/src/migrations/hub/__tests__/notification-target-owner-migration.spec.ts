@@ -11,6 +11,10 @@ import {
 } from '../../../builtins/sqlite-storage/__tests__/support/migration-world.js'
 import { RECORDS_SCHEMA_SQL } from '../../../builtins/sqlite-storage/records/records-sql.js'
 import {
+  BREAK_GLASS_ADMIN_MIGRATION,
+  BREAK_GLASS_ADMIN_MIGRATION_ID,
+} from '../2026-12-05-break-glass-admin.js'
+import {
   migrateNotificationTargetOwner,
   NOTIFICATION_TARGET_OWNER_MIGRATION,
 } from '../2026-12-05-notification-target-owner.js'
@@ -89,7 +93,7 @@ async function migrated(
   ],
 ): Promise<MigrationWorld> {
   const world = await makeMigrationWorld({
-    hubCatalogue: [NOTIFICATION_TARGET_OWNER_MIGRATION],
+    hubCatalogue: [BREAK_GLASS_ADMIN_MIGRATION, NOTIFICATION_TARGET_OWNER_MIGRATION],
     seedBefore: seed(users),
   })
   worlds.push(world)
@@ -140,12 +144,32 @@ describe('notification target owner migration', () => {
     expect(snapshot()).toBe(before)
   })
 
-  it('with no break-glass admin writes nothing and says so', async () => {
+  it('with no break-glass admin writes nothing and logs it at ERROR, naming each target', async () => {
     const w = await migrated([{ id: 'ROOT', breakGlass: false }])
     expect(targetOf(w, 'legacy-ntfy')['ownerUserId']).toBeUndefined()
     const entry = (await w.engine.listLedger()).find(
       (e) => e.id === NOTIFICATION_TARGET_OWNER_MIGRATION.meta.id,
     )
     expect(JSON.stringify(entry?.planSummary)).toContain('no break-glass admin')
+    const errors = w.lines.filter((l) => l.level === 'error')
+    expect(JSON.stringify(errors)).toContain('notifiers/notify-ntfy/legacy-ntfy')
+    expect(JSON.stringify(errors)).toContain('core-notifier/notify-group/legacy-group')
+  })
+
+  it('does NOT rerun: an admin that appears later does not get the targets', async () => {
+    const w = await migrated([{ id: 'ROOT', breakGlass: false }])
+    w.db
+      .prepare(
+        `UPDATE records SET data = jsonb_set(data, '$.breakGlass', json('true')) WHERE kind_id = 1`,
+      )
+      .run()
+    await w.rerunHubCatalogue()
+    expect(targetOf(w, 'legacy-ntfy')['ownerUserId']).toBeUndefined()
+  })
+
+  it('runs after the break-glass migration, by declaration', () => {
+    expect(NOTIFICATION_TARGET_OWNER_MIGRATION.meta.dependsOn).toContain(
+      BREAK_GLASS_ADMIN_MIGRATION_ID,
+    )
   })
 })

@@ -10,11 +10,15 @@
  *
  *   - a row that already has a non-empty owner is not written, so a second run rewrites nothing and
  *     an owner an operator chose is never overridden;
- *   - the break-glass admin is the user marked `breakGlass` (the previous migration marks one); with
- *     none, nothing is written and the note says so, and the targets stay ownerless until a later boot;
+ *   - the break-glass admin is the user marked `breakGlass` (the migration it depends on marks one);
+ *     with none, nothing is written, every ownerless target is named in the note's `errors` (the
+ *     engine logs them at ERROR) and the migration is still applied: the engine NEVER reruns an
+ *     applied migration. A target created later without an owner is not this migration's work:
+ *     the instance door of the notifiers owns it to the break-glass admin at create time;
  *   - one `targets` line per row assigned, naming the record kind and id.
  */
 import type { MigrationMeta } from '@dominevo/types'
+import { BREAK_GLASS_ADMIN_MIGRATION_ID } from './2026-12-05-break-glass-admin.js'
 import type {
   HubSqlMigration,
   MigrationDatabase,
@@ -28,7 +32,7 @@ const META: MigrationMeta = {
   owner: 'hub',
   level: 'hub-store',
   seq: 15,
-  dependsOn: [],
+  dependsOn: [BREAK_GLASS_ADMIN_MIGRATION_ID],
   store: 'settings',
   scope: 'cluster',
   onFailure: 'tolerate',
@@ -102,6 +106,7 @@ export function migrateNotificationTargetOwner(db: MigrationDatabase): Migration
   if (admin === undefined) {
     return {
       targets: [],
+      errors: ownerless.map((target) => `${target.label}: no break-glass admin, left ownerless`),
       warning: [`no break-glass admin: ${ownerless.length} notification target(s) stay ownerless`],
     }
   }
