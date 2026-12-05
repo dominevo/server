@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The device quick dialog no longer clips its device card on a phone: the card keeps a minimum height and grows with its content.
 - The API explorer lists the new sharing methods under System.
+- The network page's node dialog can rename a node, in Italian too.
 
 ## [0.1.64] - 2026-12-05
 

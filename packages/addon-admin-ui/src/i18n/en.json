@@ -12063,7 +12063,11 @@
       "joinStageInterviewing": "Interviewing",
       "joinStageReady": "Joined",
       "joinStageFailed": "Failed",
-      "joinStageLeft": "Left"
+      "joinStageLeft": "Left",
+      "renameField": "Name",
+      "renameSave": "Save name",
+      "renameRefused": "The network refused the name.",
+      "renameAlsoExternal": "Rename in {{label}} too"
     },
     "angleArc": {
       "from": "From",

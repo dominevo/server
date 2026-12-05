@@ -12085,7 +12085,11 @@
       "joinStageInterviewing": "Interrogazione in corso",
       "joinStageReady": "Aggiunto",
       "joinStageFailed": "Fallito",
-      "joinStageLeft": "Uscito"
+      "joinStageLeft": "Uscito",
+      "renameField": "Nome",
+      "renameSave": "Salva nome",
+      "renameRefused": "La rete ha rifiutato il nome.",
+      "renameAlsoExternal": "Rinomina anche in {{label}}"
     },
     "angleArc": {
       "from": "Da",
