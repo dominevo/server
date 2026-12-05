@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1228 shared schemas.**
+**1232 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -6124,6 +6124,36 @@ Enum: `"f32le" \| "s16le"`
 - `issues`: `PipelineValidationIssueSchema[]`
 - `substitutions`: `ModelSubstitutionSchema[]`
 - `format`: `string`
+
+### `PlaceInputSchema`
+
+- `name`: `string`
+- `latitude`: `number`
+- `longitude`: `number`
+- `radiusM?`: `number = 150`
+- `icon?`: `string`
+- `id?`: `string`
+
+### `PlaceMembershipSchema`
+
+- `placeIds`: `string[]`
+- `lastFixAt`: `number \| null`
+- `presence`: `string \| null`
+
+### `PlaceSchema`
+
+- `name`: `string`
+- `latitude`: `number`
+- `longitude`: `number`
+- `radiusM?`: `number = 150`
+- `icon?`: `string`
+- `id`: `string`
+
+### `PlacesMapSettingsSchema`
+
+- `tileUrl`: `string`
+- `attribution`: `string`
+- `geocoderUrl`: `string \| null`
 
 ### `PolygonPointSchema`
 

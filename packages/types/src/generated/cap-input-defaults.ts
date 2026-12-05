@@ -11,7 +11,7 @@
  * Plain data, zero Zod: a forked runner must not import the schema barrel
  * (~144MB RSS per runner — D28).
  *
- * Coverage: 37 caps, 92 methods with defaults.
+ * Coverage: 38 caps, 93 methods with defaults.
  */
 export const CAP_INPUT_DEFAULTS: Readonly<
   Record<string, Readonly<Record<string, Readonly<Record<string, unknown>>>>>
@@ -122,6 +122,9 @@ export const CAP_INPUT_DEFAULTS: Readonly<
     "attachCamera": {"detectionMode":"on-motion","audioMode":"always-on","motionCooldownMs":30000,"motionFps":4,"detectionFps":10,"motionSources":["analyzer"],"detectionSources":["pipeline"],"pipelineEnabled":true,"zones":[],"onboardMotionDrivesAnalyzer":true,"preRollInferenceEnabled":true,"preRollInferenceFrames":12,"occupancyRecheckEnabled":true,"occupancyRecheckSec":300,"occupancyRecheckFrames":4,"frameSource":{"kind":"local-broker"}},
     "reportMotion": {"source":"analyzer"},
     "startNodeBench": {"decodeProfiles":[{"width":3840,"height":2160,"fps":15,"codec":"h265"},{"width":1920,"height":1080,"fps":15,"codec":"h264"}],"steps":[],"settleSec":5,"measureSec":20,"keepDownloadedModels":false},
+  },
+  "places": {
+    "upsert": {"radiusM":150},
   },
   "recording-archive": {
     "renderClip": {"preRollSec":3,"postRollSec":7,"maxWidth":640},

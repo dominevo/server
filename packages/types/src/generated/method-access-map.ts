@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1639 method paths across 228 capabilities.
+ * Coverage: 1644 method paths across 229 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1164,6 +1164,11 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'pipelineRunner.runDetailSubtree': { capName: "pipeline-runner", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'pipelineRunner.runStatelessStep': { capName: "pipeline-runner", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'pipelineRunner.startNodeBench': { capName: "pipeline-runner", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'places.getMapSettings': { capName: "places", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
+  'places.getMembership': { capName: "places", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
+  'places.list': { capName: "places", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
+  'places.remove': { capName: "places", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null } as const,
+  'places.upsert': { capName: "places", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'plateGallery.assignPlate': { capName: "plate-gallery", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "analytics.plates" } as const,
   'plateGallery.assignPlates': { capName: "plate-gallery", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "analytics.plates" } as const,
   'plateGallery.correctPlateText': { capName: "plate-gallery", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "analytics.plates" } as const,
@@ -1821,6 +1826,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "pipeline-executor",
   "pipeline-orchestrator",
   "pipeline-runner",
+  "places",
   "plate-gallery",
   "platform-probe",
   "power-meter",
@@ -2097,6 +2103,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "pipeline-executor",
   "pipeline-orchestrator",
   "pipeline-runner",
+  "places",
   "plate-gallery",
   "platform-probe",
   "record-entries",

@@ -69,6 +69,9 @@
             "name": "display-palette"
           },
           {
+            "name": "places"
+          },
+          {
             "name": "node-removal-hook"
           }
         ],

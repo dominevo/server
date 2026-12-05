@@ -126,6 +126,7 @@ import {
   nodePin,
   pinUnderBenchmark,
   displayPaletteCapability,
+  placesCapability,
   pipelineOrchestratorCapability,
   resolveEffectiveShares,
   SHARE_SOURCE_SETTING_KEY,
@@ -242,6 +243,7 @@ import {
   deriveRuntimeSettings,
 } from './settings-ui-schemas.js'
 import { createDisplayPaletteProvider } from './display-palette-provider.js'
+import { PlaceStore } from './places/place-store.js'
 import { createViewerUiProvider } from './viewer-ui-provider.js'
 import { createViewerAppSourceProvider } from './viewer-app-source.js'
 import { pipelineOrchestratorWidgets } from './widget-catalog.js'
@@ -853,6 +855,14 @@ export default class PipelineOrchestratorAddon
         {
           capability: displayPaletteCapability,
           provider: createDisplayPaletteProvider(this.ctx.settings, this.ctx.logger),
+        },
+        // The operator's named places + the map source (planning#946).
+        {
+          capability: placesCapability,
+          provider: new PlaceStore({
+            records,
+            readMapSettings: () => this.clusterStore().get(),
+          }),
         },
       ],
       customActions: pipelineOrchestratorActions,

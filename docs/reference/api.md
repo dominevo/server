@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**228 capabilities · 1639 methods.**
+**229 capabilities · 1644 methods.**
 
 ## Method index
 
@@ -1153,6 +1153,11 @@
 | `pipelineRunner.startNodeBench` | mutation | admin | pipeline-runner |
 | `pipelineRunner.getNodeBenchStatus` | query | admin | pipeline-runner |
 | `pipelineRunner.abortNodeBench` | mutation | admin | pipeline-runner |
+| `places.list` | query | protected | places |
+| `places.upsert` | mutation | admin | places |
+| `places.remove` | mutation | admin | places |
+| `places.getMembership` | query | protected | places |
+| `places.getMapSettings` | query | protected | places |
 | `plateGallery.listPlates` | query | protected | plate-gallery |
 | `plateGallery.getPlateByTrack` | query | protected | plate-gallery |
 | `plateGallery.getPlateMedia` | query | protected | plate-gallery |
@@ -4415,6 +4420,21 @@
 | startNodeBench | `pipelineRunner.startNodeBench` | mutation | admin | `{ runId: string; devices: ({ deviceKey: string; modelIds: string[] })[]; phases: ("device" \| "pipeline" \| "decode")[]; decodeProfiles?: ({ width: number; height: number; fps: number; codec: "h264" \| "h265" })[] = [{"width":3840,"height":2160,"fps":15,"codec":"h265"},{"width":1920,"height":1080,"fps":15,"codec":"h264"}]; steps?: string[] = []; fpsPerStream: number; deadlineAtMs: number; settleSec?: number = 5; measureSec?: number = 20; keepDownloadedModels?: boolean = false }` | `{ accepted: true; runId: string }` |
 | getNodeBenchStatus | `pipelineRunner.getNodeBenchStatus` | query | admin | `{ runId: string }` | `{ runId: string; nodeId: string; state: "running" \| "done" \| "failed" \| "aborted"; progress: { phase: "preparing" \| "device" \| "pipeline" \| "decode" \| "cleanup"; deviceKey: string \| null; modelId: string \| null; load: number \| null; cellsDone: number; cellsTotal: number; message: string } \| null; cells: ({ phase: "device"; deviceKey: string; modelId: string; p50Ms: number; p95Ms: number; p99Ms: number; fps: number; kMax: number; limitedBy: "p95" \| "fps" \| "drops" \| "errors" \| "stall" \| "cpu" \| "ram" \| "none"; warmupMs: number; ramp: ({ load: number; pass: boolean; p95Ms: number; dropRatio: number; fps: number; cpuPct: number \| null; ramFreePct: number \| null; failReasons: string[] })[] } \| { phase: "pipeline"; deviceKey: string; modelId: string; steps: string[]; maxSessions: number; limitedBy: "p95" \| "fps" \| "drops" \| "errors" \| "stall" \| "cpu" \| "ram" \| "none"; stepsFired: string[]; warmupMs: number; ramp: ({ load: number; pass: boolean; p95Ms: number; dropRatio: number; fps: number; cpuPct: number \| null; ramFreePct: number \| null; failReasons: string[] })[] } \| { phase: "decode"; profile: { width: number; height: number; fps: number; codec: "h264" \| "h265" }; maxStreams: number; limitedBy: "p95" \| "fps" \| "drops" \| "errors" \| "stall" \| "cpu" \| "ram" \| "none"; hardware: boolean; decoder: string; motion: boolean; warmupMs: number; ramp: ({ load: number; pass: boolean; minFps: number \| null; ageP95Ms: number \| null; cpuPct: number \| null; ramFreePct: number \| null; failReasons: string[] })[] })[]; fingerprint: { pipelineVersion: string \| null; cpuModel: string \| null; ramGb: number \| null; os: string \| null; pools?: Record<string, { runtime: string; numWorkers: number; concurrency: number; batchMode: string }> = {} } \| null; clip: { id: string; revision: string \| null; frames: number; width: number; height: number } \| null; activeCameraIds: number[]; deletedModels: string[]; skipped?: string[] = []; error: string \| null; startedAtMs: number; finishedAtMs: number \| null } \| null` |
 | abortNodeBench | `pipelineRunner.abortNodeBench` | mutation | admin | `{ runId: string }` | `{ aborted: boolean }` |
+
+### `places` → `places.*`
+
+- **Source:** `packages/types/src/capabilities/places.cap.ts:51`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
+- **Archetypes:** —
+- **Provider interface:** `IPlacesProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| list | `places.list` | query | protected | `{}` | `PlaceSchema[]` |
+| upsert | `places.upsert` | mutation | admin | `PlaceInputSchema` | `PlaceSchema` |
+| remove | `places.remove` | mutation | admin | `{ id: string }` | `{ removed: boolean }` |
+| getMembership | `places.getMembership` | query | protected | `{ deviceId: string }` | `PlaceMembershipSchema` |
+| getMapSettings | `places.getMapSettings` | query | protected | `{}` | `PlacesMapSettingsSchema` |
 
 ### `plate-gallery` → `plateGallery.*`
 
