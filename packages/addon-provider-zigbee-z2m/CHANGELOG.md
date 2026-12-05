@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.15] - 2026-12-05
+
 ### Changed
 
 - The Zigbee app lists devices with search, filters (type, state, vendor) and sorting by name, link quality or last read, with device pictures
