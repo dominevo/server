@@ -97,12 +97,12 @@ declare module '@dominevo/viewer-kit' {
     readonly query: (
       cap: NcCapName,
       method: string,
-      input: Readonly<Record<string, unknown>>,
+      input?: Readonly<Record<string, unknown>>,
     ) => Promise<unknown>
     readonly mutate: (
       cap: NcCapName,
       method: string,
-      input: Readonly<Record<string, unknown>>,
+      input?: Readonly<Record<string, unknown>>,
     ) => Promise<unknown>
   }
   export function useCapClient(): CapClient

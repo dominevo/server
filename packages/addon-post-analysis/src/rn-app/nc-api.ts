@@ -119,7 +119,7 @@ export function useNcRead<T>(key: string | null, load: () => Promise<T>): NcData
 /** The signed-in person; the role comes from the hub's own answer, never from a local flag. */
 export function useNcMe(): NcData<NcMe> {
   const client = useCapClient()
-  return useNcRead('me', async () => NcMeSchema.parse(await client.query('auth', 'me', {})))
+  return useNcRead('me', async () => NcMeSchema.parse(await client.query('auth', 'me')))
 }
 
 /** An `nc.*` read as state. */

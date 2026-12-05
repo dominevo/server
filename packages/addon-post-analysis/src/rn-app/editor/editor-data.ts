@@ -226,7 +226,7 @@ const InstalledPackagesSchema = z.array(z.object({ name: z.string(), version: z.
 export function useAddonPackages(enabled: boolean): QueryLike<readonly NcInstalledPackageLike[]> {
   const client = useCapClient()
   const read = useNcRead(enabled ? 'editor:packages' : null, async () =>
-    InstalledPackagesSchema.parse(await client.query('addons', 'listPackages', {})).map(
+    InstalledPackagesSchema.parse(await client.query('addons', 'listPackages')).map(
       (pkg): NcInstalledPackageLike => ({ name: pkg.name, version: pkg.version }),
     ),
   )
