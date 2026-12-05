@@ -90,6 +90,8 @@ export interface MediaSubtitleSheetProps {
   readonly onExternal: (id: string) => void
   readonly onDelay: (ms: number) => void
   readonly onSize: (size: SubtitleSize) => void
+  /** Open the online search (its own sheet). */
+  readonly onSearchOnline: () => void
   readonly onClose: () => void
 }
 
@@ -106,6 +108,7 @@ export function MediaSubtitleSheet({
   onExternal,
   onDelay,
   onSize,
+  onSearchOnline,
   onClose,
 }: MediaSubtitleSheetProps): React.JSX.Element {
   const t = useMediaT()
@@ -168,6 +171,17 @@ export function MediaSubtitleSheet({
             ))}
           </View>
         ) : null}
+        <View>
+          {textTracks.length + externalSubtitles.length === 0
+            ? heading(t('media.player.subtitles'))
+            : null}
+          <MenuRow
+            testID="media-subtitle-search-online"
+            label={t('media.player.onlineSearch')}
+            leading={<Icon name="search" size={18} color={colors.foregroundMuted} />}
+            onPress={onSearchOnline}
+          />
+        </View>
         {externalSubtitles.length > 0 ? (
           <View>
             {heading(t('media.player.subtitleDelay'))}

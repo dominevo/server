@@ -39,6 +39,14 @@ import { seasonsWatchActions, type WatchAction } from './media-watched.js'
 import { buildMediaUrls, type MediaUrls } from './media-urls.js'
 import { withMediaLanguage } from './media-language.js'
 import {
+  parseFetchedSubtitle,
+  parseOnlineQuota,
+  parseOnlineResults,
+  type OnlineQuota,
+  type OnlineSubtitle,
+} from './media-online-subtitles.js'
+import type { ExternalSubtitle } from './media-subtitles.js'
+import {
   liveWatchlisted,
   toggleWatchlistOptimistically,
   type WatchlistOutcome,
@@ -67,6 +75,9 @@ export const MEDIA_METHODS = [
   'listWatchlist',
   'setWatchlisted',
   'getItemDetails',
+  'searchSubtitles',
+  'fetchSubtitle',
+  'subtitleQuota',
 ] as const
 /** The plugin's own cache namespace: the host's QueryClient is shared with the viewer's own screens. */
 export const MEDIA_KEY = ['plugin', 'media'] as const
@@ -513,5 +524,58 @@ export function useToggleWatchlisted(): (
     (itemId, fallbackOn) =>
       set(itemId, !(liveWatchlisted(queryClient, MEDIA_KEY, itemId) ?? fallbackOn)),
     [set, queryClient],
+  )
+}
+
+/**
+ * The subtitles the provider offers for an item in one language. A refusal (`not-configured`, a limit)
+ * is the query's error, never an empty list, so the sheet can name it; it is not retried on its own,
+ * every ask costs the provider a request.
+ */
+export function useOnlineSubtitles(
+  itemId: string,
+  language: string,
+): UseQueryResult<readonly OnlineSubtitle[]> {
+  const { client, connected } = useClientRef()
+  return useQuery({
+    queryKey: [...MEDIA_KEY, 'subtitle-search', itemId, language],
+    enabled: connected,
+    retry: false,
+    staleTime: 5 * 60_000,
+    queryFn: async () =>
+      parseOnlineResults(await read(client(), 'searchSubtitles', { itemId, language })),
+  })
+}
+
+/** The online allowance left today; refreshed by every download. */
+export function useOnlineQuota(): UseQueryResult<OnlineQuota> {
+  const { client, connected } = useClientRef()
+  return useQuery({
+    queryKey: [...MEDIA_KEY, 'subtitle-quota'],
+    enabled: connected,
+    retry: false,
+    queryFn: async () => parseOnlineQuota(await read(client(), 'subtitleQuota', {})),
+  })
+}
+
+/**
+ * Download one result as a sidecar of the item. The item is read again before this resolves, so the
+ * track the answer names is already in the item's list when the caller selects it.
+ */
+export function useFetchOnlineSubtitle(
+  itemId: string,
+): (fileId: number, language: string) => Promise<ExternalSubtitle> {
+  const { client } = useClientRef()
+  const queryClient = useQueryClient()
+  return useCallback(
+    async (fileId, language) => {
+      const subtitle = parseFetchedSubtitle(
+        await client().mutate(MEDIA_CAP, 'fetchSubtitle', { itemId, fileId, language }),
+      )
+      await queryClient.refetchQueries({ queryKey: [...MEDIA_KEY, 'item', itemId] })
+      await queryClient.invalidateQueries({ queryKey: [...MEDIA_KEY, 'subtitle-quota'] })
+      return subtitle
+    },
+    [client, queryClient, itemId],
   )
 }

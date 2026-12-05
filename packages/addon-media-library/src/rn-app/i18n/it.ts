@@ -109,6 +109,29 @@ export const IT: MediaCatalog = {
     'media.player.subtitleDelayReset': 'Azzera',
     'media.player.subtitleDelayExternalOnly':
       'Il ritardo vale solo per i file di sottotitoli esterni. I sottotitoli incorporati nel video non si possono spostare.',
+    'media.player.onlineSearch': 'Cerca online',
+    'media.player.onlineTitle': 'Sottotitoli online',
+    'media.player.onlineQuota': '{{remaining}} download rimasti oggi',
+    'media.player.onlineQuotaUnknown': 'Download rimasti oggi: visibili dopo il primo download',
+    'media.player.onlineQuotaNone': 'Nessun download rimasto oggi',
+    'media.player.onlineQuotaNoneUntil': 'Nessun download rimasto oggi. Tornano alle {{time}}.',
+    'media.player.onlineEmpty': 'Nessun sottotitolo in {{language}} trovato per questo titolo',
+    'media.player.onlineHearingImpaired': 'NU',
+    'media.player.onlineDownloading': 'Download...',
+    'media.player.onlineOpenSettings': 'Apri impostazioni',
+    'media.player.onlineErr.notConfigured':
+      "I sottotitoli online non sono configurati. Un amministratore aggiunge l'account OpenSubtitles in Media > Impostazioni.",
+    'media.player.onlineErr.rejected':
+      "L'account dei sottotitoli online è stato rifiutato. Un amministratore può controllarlo in Media > Impostazioni.",
+    'media.player.onlineErr.quotaExhausted':
+      'Il limite giornaliero di download è esaurito. Riprova dopo il ripristino.',
+    'media.player.onlineErr.rateLimited':
+      'Il servizio sottotitoli è occupato. Attendi un momento e riprova.',
+    'media.player.onlineErr.notFound':
+      'Questo sottotitolo non è più disponibile. Torna indietro e scegline un altro.',
+    'media.player.onlineErr.saveFailed':
+      "Il sottotitolo è stato scaricato ma non è stato possibile salvarlo sull'hub. Un download è stato consumato. Riprova.",
+    'media.player.onlineErr.upstream': 'Il servizio sottotitoli non ha risposto. Riprova.',
     'media.player.playNextNow': 'Riproduci subito il prossimo episodio',
     'media.player.dismissNext': 'Chiudi',
     'media.player.stillWatching': 'Stai ancora guardando?',

@@ -55,6 +55,8 @@ import { PlayerSeekBar, PlayerTopBar } from './MediaPlayerBars.js'
 import { MediaNextCard } from './MediaNextCard.js'
 import { PlayerActions, SeekHint, UnlockLayer, VolumeHint } from './MediaPlayerControls.js'
 import { MediaChaptersSheet, MediaSpeedSheet, MediaSubtitleSheet } from './MediaPlayerSheets.js'
+import { MediaOnlineSubtitleSheet } from './MediaOnlineSubtitleSheet.js'
+import { searchLanguage } from './media-online-subtitles.js'
 import { chapterIndexAt } from './media-chapters.js'
 import {
   externalSelection,
@@ -74,10 +76,11 @@ import {
 } from './media-next-episode.js'
 import { usePlayerGestures } from './use-player-gestures.js'
 import { episodeThumbPath } from './media-watched.js'
-import { playPath } from './media-routes.js'
+import { MEDIA_SETTINGS, playPath } from './media-routes.js'
 import { authedSource, pageOrigin, videoPlaybackSupported } from './media-urls.js'
 import {
   useItem,
+  useMediaLanguage,
   useMediaProgressWriter,
   useMediaUrls,
   useNextEpisode,
@@ -111,6 +114,7 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
   const t = useMediaT()
   const { colors } = useKitTheme()
   const nav = useMediaNav()
+  const language = useMediaLanguage()
   const insets = useSafeAreaInsets()
   // The picture owns the window: no shell bars, its own controls.
   useMediaImmersive(true)
@@ -147,6 +151,7 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
   const [sheetOpen, setSheetOpen] = useState(false)
   const [speedOpen, setSpeedOpen] = useState(false)
   const [subtitleOpen, setSubtitleOpen] = useState(false)
+  const [onlineOpen, setOnlineOpen] = useState(false)
   const [chaptersOpen, setChaptersOpen] = useState(false)
   // The external subtitle file shown (instead of an embedded track) and its delay, for this playback.
   const [externalId, setExternalId] = useState<string | null>(null)
@@ -610,11 +615,7 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
                 setControls(false)
                 setLocked(true)
               }}
-              onSubtitleStyle={
-                subtitleStyleAvailable(Platform.OS) || externalSubtitles.length > 0
-                  ? () => setSubtitleOpen(true)
-                  : undefined
-              }
+              onSubtitleStyle={() => setSubtitleOpen(true)}
               onChapters={chapters.length > 0 ? () => setChaptersOpen(true) : undefined}
               onNext={nextEpisode === null ? undefined : () => goNext(false)}
             />
@@ -671,7 +672,26 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
           onExternal={pickExternal}
           onDelay={changeDelay}
           onSize={setSubtitleSize}
+          onSearchOnline={() => {
+            setSubtitleOpen(false)
+            setOnlineOpen(true)
+          }}
           onClose={() => setSubtitleOpen(false)}
+        />
+      ) : null}
+      {onlineOpen ? (
+        <MediaOnlineSubtitleSheet
+          itemId={itemId}
+          language={searchLanguage(preferredSubtitle, language)}
+          onPicked={(sub) => {
+            pickExternal(sub.id)
+            setOnlineOpen(false)
+          }}
+          onOpenSettings={() => {
+            setOnlineOpen(false)
+            nav.open(MEDIA_SETTINGS)
+          }}
+          onClose={() => setOnlineOpen(false)}
         />
       ) : null}
       {chaptersOpen ? (

@@ -109,6 +109,29 @@ export const EN: MediaCatalog = {
     'media.player.subtitleDelayReset': 'Reset',
     'media.player.subtitleDelayExternalOnly':
       'The delay applies to external subtitle files only. Subtitles embedded in the video cannot be shifted.',
+    'media.player.onlineSearch': 'Search online',
+    'media.player.onlineTitle': 'Online subtitles',
+    'media.player.onlineQuota': '{{remaining}} downloads left today',
+    'media.player.onlineQuotaUnknown': 'Downloads left today: shown after your first download',
+    'media.player.onlineQuotaNone': 'No downloads left today',
+    'media.player.onlineQuotaNoneUntil': 'No downloads left today. They come back at {{time}}.',
+    'media.player.onlineEmpty': 'No {{language}} subtitles found for this title',
+    'media.player.onlineHearingImpaired': 'HI',
+    'media.player.onlineDownloading': 'Downloading...',
+    'media.player.onlineOpenSettings': 'Open settings',
+    'media.player.onlineErr.notConfigured':
+      'Online subtitles are not set up. An administrator adds the OpenSubtitles account in Media > Settings.',
+    'media.player.onlineErr.rejected':
+      'The online subtitle account was refused. An administrator can check it in Media > Settings.',
+    'media.player.onlineErr.quotaExhausted':
+      'The daily download limit is used up. Try again after it resets.',
+    'media.player.onlineErr.rateLimited':
+      'The subtitle service is busy. Wait a moment and try again.',
+    'media.player.onlineErr.notFound':
+      'That subtitle is no longer available. Go back and pick another.',
+    'media.player.onlineErr.saveFailed':
+      'The subtitle was downloaded but could not be saved on the hub. One download was used. Try again.',
+    'media.player.onlineErr.upstream': 'The subtitle service did not answer. Try again.',
     'media.player.playNextNow': 'Play the next episode now',
     'media.player.dismissNext': 'Close',
     'media.player.stillWatching': 'Still watching?',

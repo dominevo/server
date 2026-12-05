@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Online subtitles: search OpenSubtitles from the player and keep a chosen one as a track, with the daily download quota (settings: API key, username, password).
+- The player's subtitle sheet has a Search online row: pick a result by language, release and downloads, see the day's remaining downloads, and get a clear message with an action for every refusal
 
 ## [0.1.21] - 2026-12-05
 
