@@ -193,4 +193,40 @@ describe('AddonMeshPage', () => {
       credential: { kind: 'install-code', value: 'ABC-123' },
     })
   })
+
+  it('renames a node through meshRenameNode and mirrors it only when the box stays checked', async () => {
+    const base = snapshot()
+    const { trpc, calls } = fakeTrpc({
+      snapshot: () => ({
+        ...base,
+        features: {
+          ...base.features,
+          supportsRename: true,
+          externalRename: { label: 'Home Assistant' },
+        },
+      }),
+      other: ({ action }) =>
+        action === 'meshRenameNode' ? { renamed: true, name: 'Front door' } : undefined,
+    })
+    // jsdom has no modal <dialog>: the stubs let the node dialog open
+    HTMLDialogElement.prototype.showModal = function showModal() {
+      this.setAttribute('open', '')
+    }
+    HTMLDialogElement.prototype.close = function close() {
+      this.removeAttribute('open')
+    }
+    mount(trpc)
+    await screen.findByText('Door sensor')
+    fireEvent.click(screen.getByRole('row', { name: /Door sensor/ }))
+    fireEvent.change(await screen.findByLabelText('Name'), { target: { value: ' Front door ' } })
+    fireEvent.click(screen.getByLabelText('Rename in Home Assistant too'))
+    fireEvent.click(screen.getByRole('button', { name: /Save name/ }))
+    await waitFor(() => expect(calls.some((c) => c.action === 'meshRenameNode')).toBe(true))
+    expect(calls.find((c) => c.action === 'meshRenameNode')?.input).toEqual({
+      networkId: 'z2m-1',
+      nodeKey: expect.any(String),
+      name: 'Front door',
+      alsoExternal: false,
+    })
+  })
 })

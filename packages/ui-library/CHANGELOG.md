@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - New @dominevo/ui-library/headless entry: platform-neutral table definition, pure search/filter/sort/page functions and a useDataTable hook (no DOM, usable from React Native plugins).
 - Phone device lists keep one line per device with only the essential control (fan: on/off, mower: Mow); the fan axis popover on a phone is a bottom sheet instead of being clipped, and the fan mode select no longer overlaps its chevron.
+- The addon network page renames a node, with the external-system rename as an option.
 
 ## [0.1.32] - 2026-12-05
 

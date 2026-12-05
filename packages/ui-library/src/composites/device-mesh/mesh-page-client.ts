@@ -11,6 +11,7 @@ import {
   MeshPageNetworkSchema,
   MeshPageSnapshotSchema,
   MeshPageRemoveNodeResultSchema,
+  MeshRenameNodeResultSchema,
   MeshScanStateSchema,
   type MeshJoinState,
   type MeshNodeDiagnostics,
@@ -18,6 +19,7 @@ import {
   type MeshPageNetwork,
   type MeshPageSnapshot,
   type MeshRemoveNodeResult,
+  type MeshRenameNodeResult,
   type MeshScanState,
 } from '@dominevo/types'
 
@@ -58,6 +60,12 @@ export interface MeshPageApi {
     nodeKey: string,
     options: { readonly force: boolean; readonly block: boolean },
   ) => Promise<MeshRemoveNodeResult>
+  readonly renameNode: (
+    networkId: string,
+    nodeKey: string,
+    name: string,
+    alsoExternal: boolean,
+  ) => Promise<MeshRenameNodeResult>
 }
 
 export function meshPageApi(trpc: MeshPageTrpc, addonId: string): MeshPageApi {
@@ -74,6 +82,12 @@ export function meshPageApi(trpc: MeshPageTrpc, addonId: string): MeshPageApi {
       call('meshOpenJoin', { networkId, ...request }, MeshJoinStateSchema),
     removeNode: (networkId, nodeKey, options) =>
       call('meshRemoveNode', { networkId, nodeKey, ...options }, MeshPageRemoveNodeResultSchema),
+    renameNode: (networkId, nodeKey, name, alsoExternal) =>
+      call(
+        'meshRenameNode',
+        { networkId, nodeKey, name, alsoExternal },
+        MeshRenameNodeResultSchema,
+      ),
   }
 }
 

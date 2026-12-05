@@ -5,10 +5,11 @@
  */
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import type { MeshFeatures, MeshNode, MeshNodeDiagnostics, MeshTopology } from '@dominevo/types'
-import { Trash2 } from 'lucide-react'
+import { Check, Trash2 } from 'lucide-react'
 import { useUiText } from '../../contexts/ui-text'
 import { Button } from '../../primitives/button'
 import { Checkbox } from '../../primitives/checkbox'
+import { Input } from '../../primitives/input'
 import { Skeleton } from '../../primitives/skeleton'
 import { useConfirm } from '../confirm-dialog'
 import {
@@ -57,6 +58,10 @@ export function MeshPageNodeDialog({
   const [nonce, setNonce] = useState(0)
   const [force, setForce] = useState(false)
   const [block, setBlock] = useState(false)
+  const [draftName, setDraftName] = useState(node.label)
+  const [alsoExternal, setAlsoExternal] = useState(true)
+  const [renameError, setRenameError] = useState<string | null>(null)
+  const [renaming, setRenaming] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -78,6 +83,33 @@ export function MeshPageNodeDialog({
   const retry = useCallback(() => setNonce((n) => n + 1), [])
   const parent = parentRouterOf(topology, node.nodeKey)
   const online = report?.online !== undefined ? report.online : node.online
+
+  const nextName = draftName.trim()
+  const mirror = features.externalRename
+  // save-discard: a one-shot Save button on a live network, not a settings draft
+  const rename = async (): Promise<void> => {
+    setRenaming(true)
+    setRenameError(null)
+    try {
+      const result = await api.renameNode(
+        networkId,
+        node.nodeKey,
+        nextName,
+        mirror !== undefined && alsoExternal,
+      )
+      if (!result.renamed) {
+        setRenameError(
+          result.error ?? t('uiLibrary.deviceMesh.renameRefused', 'The network refused the name.'),
+        )
+        return
+      }
+      onChanged()
+    } catch (err) {
+      setRenameError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setRenaming(false)
+    }
+  }
 
   const remove = async (): Promise<void> => {
     await confirm({
@@ -165,6 +197,40 @@ export function MeshPageNodeDialog({
                 }
               />
             </dl>
+            {features.supportsRename === true && (
+              <div className="flex flex-col gap-2 border-t border-border pt-3">
+                <label className="flex flex-col gap-1 text-xs text-foreground-muted">
+                  {t('uiLibrary.deviceMesh.renameField', 'Name')}
+                  <Input
+                    value={draftName}
+                    disabled={renaming}
+                    onChange={(e) => setDraftName(e.target.value)}
+                  />
+                </label>
+                {mirror !== undefined && (
+                  <label className="flex items-center gap-2 text-xs text-foreground-muted">
+                    <Checkbox
+                      checked={alsoExternal}
+                      onChange={(e) => setAlsoExternal(e.target.checked)}
+                    />
+                    {t('uiLibrary.deviceMesh.renameAlsoExternal', 'Rename in {{label}} too', {
+                      label: mirror.label,
+                    })}
+                  </label>
+                )}
+                {renameError !== null && <ErrorBox message={renameError} />}
+                <div>
+                  <Button
+                    size="sm"
+                    disabled={renaming || nextName === '' || nextName === node.label}
+                    onClick={() => void rename()}
+                  >
+                    <Check className="h-3.5 w-3.5" aria-hidden />
+                    {t('uiLibrary.deviceMesh.renameSave', 'Save name')}
+                  </Button>
+                </div>
+              </div>
+            )}
             {features.supportsRemove && (
               <div className="flex flex-col gap-2 border-t border-border pt-3">
                 {features.supportsForceRemove && (
