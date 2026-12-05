@@ -6,7 +6,7 @@
 import { createElement } from 'react'
 import { cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { Linking } from 'react-native'
+import { Linking } from './host-stubs/react-native.js'
 import { MediaSearchScreen } from '../MediaSearchScreen.js'
 import { isWebLink, parseStreamingList } from '../media-model.js'
 import { mountScreen } from './mount.js'

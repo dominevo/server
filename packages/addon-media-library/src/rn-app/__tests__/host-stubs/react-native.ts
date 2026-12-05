@@ -117,8 +117,13 @@ export const PanResponder = {
 }
 
 /** Records what a spec asked the platform to open. */
-export const Linking = {
-  opened: [] as string[],
+export interface LinkingStub {
+  readonly opened: string[]
+  readonly openURL: (url: string) => Promise<void>
+}
+
+export const Linking: LinkingStub = {
+  opened: [],
   openURL: async (url: string): Promise<void> => {
     Linking.opened.push(url)
   },
