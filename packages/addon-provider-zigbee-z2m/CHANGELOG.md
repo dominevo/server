@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.14] - 2026-12-05
+
 ### Changed
 
 - The Zigbee network app has a fixed place in the viewer's apps drawer, after the other device apps.
