@@ -21,7 +21,7 @@ import {
   evaluateFix,
   presenceOf,
 } from './crossing.js'
-import type { MembershipStore } from './membership-store.js'
+import type { MembershipBody, MembershipStore } from './membership-store.js'
 
 export type PlaceEventKind = 'place-entered' | 'place-left'
 
@@ -38,7 +38,8 @@ export interface PlacesEngineDeps {
   readonly emit: (kind: PlaceEventKind, payload: PlaceEventPayload) => void
   /** Write the presence verdict of a personal device. */
   readonly writePresence: (deviceId: number, state: string) => Promise<void>
-  readonly isPersonalDevice: (deviceId: number) => Promise<boolean>
+  /** Null = the lookup could not tell (device unknown): asked again next time. */
+  readonly isPersonalDevice: (deviceId: number) => Promise<boolean | null>
   readonly logger: IScopedLogger
 }
 
@@ -69,8 +70,6 @@ export function locationUpdateOf(
 const EMPTY_STATE: MembershipState = { placeIds: [], lastFixAt: null }
 
 export class PlacesEngine {
-  /** Devices whose membership was re-derived since this process started. */
-  private readonly seeded = new Set<number>()
   private readonly personal = new Map<number, boolean>()
   /** Every place name ever seen, so a deleted place is still named in its `left`. */
   private readonly names = new Map<string, string>()
@@ -113,7 +112,7 @@ export class PlacesEngine {
           const prev: MembershipState = { placeIds: stored.placeIds, lastFixAt: stored.lastFixAt }
           const crossing = dropVanishedPlaces(prev, places)
           if (crossing.next === prev) return
-          await this.commit(deviceId, crossing, places, prev.lastFixAt ?? Date.now(), true)
+          await this.commit(deviceId, stored, crossing, places, prev.lastFixAt ?? Date.now(), true)
         }),
       ),
     )
@@ -145,11 +144,13 @@ export class PlacesEngine {
       )
       return
     }
-    const seeding = !this.seeded.has(deviceId)
-    this.seeded.add(deviceId)
-    await this.commit(deviceId, crossing, places, status.fixAt ?? Date.now(), !seeding)
-    if (seeding) {
-      this.deps.logger.info('place membership re-derived from the first fix, no events', {
+    // Silence is for the very first fix ever (nothing stored); a stored row is
+    // diffed even on the first fix after a restart, so a crossing made while the
+    // hub was down is still reported.
+    const firstEver = stored === null
+    await this.commit(deviceId, stored, crossing, places, status.fixAt ?? Date.now(), !firstEver)
+    if (firstEver) {
+      this.deps.logger.info('place membership recorded from the first fix, no events', {
         tags: { deviceId },
         meta: { placeIds: crossing.next.placeIds },
       })
@@ -158,47 +159,66 @@ export class PlacesEngine {
 
   private async commit(
     deviceId: number,
+    stored: MembershipBody | null,
     crossing: Crossing,
     places: readonly Place[],
     fixAt: number,
     emit: boolean,
   ): Promise<void> {
-    const stored = await this.deps.store.get(deviceId)
-    const presence = presenceOf(crossing.next, places)
+    const verdict = presenceOf(crossing.next, places)
+    // The stored presence is what was last WRITTEN to the device, so a failed
+    // write leaves it behind and the next decisive fix retries.
+    let presence = stored?.presence ?? null
+    if (verdict === null || verdict === presence) {
+      presence = verdict ?? presence
+    } else {
+      const personal = await this.isPersonal(deviceId)
+      if (personal === false) {
+        presence = verdict
+      } else if (personal === true) {
+        try {
+          await this.deps.writePresence(deviceId, verdict)
+          presence = verdict
+        } catch (error: unknown) {
+          this.deps.logger.warn('presence verdict write failed — retried on the next fix', {
+            tags: { deviceId },
+            meta: { error: error instanceof Error ? error.message : String(error) },
+          })
+        }
+      }
+    }
     await this.deps.store.put(deviceId, {
       placeIds: [...crossing.next.placeIds],
       lastFixAt: crossing.next.lastFixAt,
       presence,
     })
-    if (emit) {
-      for (const [kind, ids] of [
-        ['place-entered', crossing.entered],
-        ['place-left', crossing.left],
-      ] as const) {
-        for (const placeId of ids) {
-          const placeName = this.names.get(placeId) ?? placeId
-          this.deps.emit(kind, { deviceId, placeId, placeName, fixAt })
-          this.deps.logger.info(kind, { tags: { deviceId }, meta: { placeId, placeName } })
-        }
-      }
-    }
-    if (presence !== null && presence !== stored?.presence && (await this.isPersonal(deviceId))) {
-      try {
-        await this.deps.writePresence(deviceId, presence)
-      } catch (error: unknown) {
-        this.deps.logger.warn('presence verdict write failed', {
-          tags: { deviceId },
-          meta: { error: error instanceof Error ? error.message : String(error) },
-        })
+    if (!emit) return
+    for (const [kind, ids] of [
+      ['place-entered', crossing.entered],
+      ['place-left', crossing.left],
+    ] as const) {
+      for (const placeId of ids) {
+        const placeName = this.names.get(placeId) ?? placeId
+        this.deps.emit(kind, { deviceId, placeId, placeName, fixAt })
+        this.deps.logger.info(kind, { tags: { deviceId }, meta: { placeId, placeName } })
       }
     }
   }
 
-  private async isPersonal(deviceId: number): Promise<boolean> {
+  /** Null = unknown right now (lookup failed or the device is not known): never cached. */
+  private async isPersonal(deviceId: number): Promise<boolean | null> {
     const cached = this.personal.get(deviceId)
     if (cached !== undefined) return cached
-    const answer = await this.deps.isPersonalDevice(deviceId)
-    this.personal.set(deviceId, answer)
-    return answer
+    try {
+      const answer = await this.deps.isPersonalDevice(deviceId)
+      if (answer !== null) this.personal.set(deviceId, answer)
+      return answer
+    } catch (error: unknown) {
+      this.deps.logger.warn('device type lookup failed — presence not written this time', {
+        tags: { deviceId },
+        meta: { error: error instanceof Error ? error.message : String(error) },
+      })
+      return null
+    }
   }
 }

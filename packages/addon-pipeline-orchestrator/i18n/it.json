@@ -113,5 +113,9 @@
   "globalSettingsSections.s_places-map.geocoderUrl.label": "URL della ricerca indirizzi",
   "globalSettingsSections.s_places-map.geocoderUrl.description": "Endpoint per cercare un indirizzo sulla mappa. Lascia vuoto per disattivare la ricerca. Il servizio di ricerca vede ciò che viene digitato.",
   "manifest.pipeline-orchestrator.name": "Orchestratore pipeline",
-  "manifest.pipeline-orchestrator.description": "Bilanciatore sull'hub che assegna le telecamere agli agenti, con affinità manuale (L1), capacità (L2) e invio in base all'hardware (L3)"
+  "manifest.pipeline-orchestrator.description": "Bilanciatore sull'hub che assegna le telecamere agli agenti, con affinità manuale (L1), capacità (L2) e invio in base all'hardware (L3)",
+  "events.place-entered": "Entrato in un luogo",
+  "events.place-left": "Uscito da un luogo",
+  "events.place-entered-description": "Un dispositivo localizzato è entrato in uno dei luoghi.",
+  "events.place-left-description": "Un dispositivo localizzato è uscito da uno dei luoghi, oppure il luogo è stato eliminato mentre era dentro."
 }

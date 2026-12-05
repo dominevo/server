@@ -47,48 +47,75 @@ interface Emitted {
   readonly payload: PlaceEventPayload
 }
 
-async function makeWorld(opts: { places?: Place[]; personal?: boolean } = {}) {
+interface WorldOptions {
+  readonly places?: Place[]
+  readonly personal?: boolean
+  /** Overrides the personal-device lookup. */
+  readonly lookup?: () => Promise<boolean | null>
+  /** The presence write throws this many times, then works. */
+  readonly presenceFailures?: number
+}
+
+async function makeWorld(opts: WorldOptions = {}) {
   const fake = makeFakeRecords()
   await fake.records.declare(orchestratorRecordKinds)
   const places: Place[] = opts.places ?? [HOME]
   const emitted: Emitted[] = []
   const presence: { deviceId: number; state: string }[] = []
   const lines: LogLine[] = []
+  const attempts: string[] = []
+  let failuresLeft = opts.presenceFailures ?? 0
   const build = () =>
     new PlacesEngine({
       listPlaces: async () => [...places],
       store: new MembershipStore(fake.records),
       emit: (kind, payload) => emitted.push({ kind, payload }),
       writePresence: async (deviceId, state) => {
+        attempts.push(state)
+        if (failuresLeft > 0) {
+          failuresLeft -= 1
+          throw new Error('presence write refused')
+        }
         presence.push({ deviceId, state })
       },
-      isPersonalDevice: async () => opts.personal ?? true,
+      isPersonalDevice: opts.lookup ?? (async () => opts.personal ?? true),
       logger: capturingLogger(lines),
     })
-  return { fake, places, emitted, presence, lines, build }
+  return { fake, places, emitted, presence, attempts, lines, build }
 }
 
 describe('PlacesEngine', () => {
   it('boot re-derivation emits nothing', async () => {
     const w = await makeWorld()
     const first = w.build()
-    // A fresh engine, nothing known: the first fix inside only SEEDS.
+    // The very first fix ever for a device only records where it is.
     await first.onLocation(7, status(10, 1000))
     expect(w.emitted).toEqual([])
     expect((await first.getMembership(7)).placeIds).toEqual(['home'])
 
-    // The hub restarts: the persisted membership says inside, the first fix says inside.
+    // The hub restarts: the stored membership says inside, the first fix agrees.
     const restarted = w.build()
     await restarted.onLocation(7, status(20, 2000))
     expect(w.emitted).toEqual([])
     expect((await restarted.getMembership(7)).placeIds).toEqual(['home'])
+  })
 
-    // ... and a persisted `inside` against a first fix far away re-derives silently too.
-    const again = w.build()
-    await again.onLocation(7, status(5000, 3000))
+  it('a device that moved while the hub was down is reported on its first fix after boot', async () => {
+    const w = await makeWorld()
+    await w.build().onLocation(7, status(10, 1000))
     expect(w.emitted).toEqual([])
-    expect((await again.getMembership(7)).placeIds).toEqual([])
-    expect((await again.getMembership(7)).presence).toBe('not_home')
+
+    const restarted = w.build()
+    await restarted.onLocation(7, status(5000, 3000))
+    expect(w.emitted).toEqual([
+      {
+        kind: 'place-left',
+        payload: { deviceId: 7, placeId: 'home', placeName: 'Home', fixAt: 3000 },
+      },
+    ])
+    await restarted.onLocation(7, status(5001, 4000))
+    expect(w.emitted.length).toBe(1)
+    expect((await restarted.getMembership(7)).presence).toBe('not_home')
   })
 
   it('emits entered and left on real crossings after the seed', async () => {
@@ -152,6 +179,46 @@ describe('PlacesEngine', () => {
     await engine.onLocation(9, status(10, 2000))
     expect(w.presence).toEqual([])
     expect(w.emitted.map((e) => e.kind)).toEqual(['place-entered'])
+  })
+
+  it('a failed presence write is retried by the next fix with the same verdict', async () => {
+    const w = await makeWorld({ presenceFailures: 1 })
+    const engine = w.build()
+    await engine.onLocation(7, status(5000, 1000))
+    expect(w.attempts).toEqual(['not_home'])
+    expect(w.presence).toEqual([])
+    expect((await engine.getMembership(7)).presence).toBeNull()
+
+    await engine.onLocation(7, status(5001, 2000))
+    expect(w.attempts).toEqual(['not_home', 'not_home'])
+    expect(w.presence.map((p) => p.state)).toEqual(['not_home'])
+    expect((await engine.getMembership(7)).presence).toBe('not_home')
+  })
+
+  it('a device lookup that throws or answers null is not cached and never aborts the commit', async () => {
+    const answers: (boolean | null | Error)[] = [new Error('hub unreachable'), null, true]
+    let asked = 0
+    const w = await makeWorld({
+      lookup: async () => {
+        const next = answers[Math.min(asked, answers.length - 1)]
+        asked += 1
+        if (next instanceof Error) throw next
+        return next ?? null
+      },
+    })
+    const engine = w.build()
+    await engine.onLocation(7, status(5000, 1000))
+    // The membership is stored and events still flow although the lookup threw.
+    expect((await engine.getMembership(7)).lastFixAt).toBe(1000)
+    await engine.onLocation(7, status(10, 2000))
+    expect(w.emitted.map((e) => e.kind)).toEqual(['place-entered'])
+    expect(w.presence).toEqual([])
+    await engine.onLocation(7, status(5000, 3000))
+    expect(asked).toBe(3)
+    expect(w.presence.map((p) => p.state)).toEqual(['not_home'])
+    // Answered: now cached.
+    await engine.onLocation(7, status(10, 4000))
+    expect(asked).toBe(3)
   })
 
   it('an unknown device has no membership', async () => {

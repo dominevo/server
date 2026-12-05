@@ -841,9 +841,10 @@ export default class PipelineOrchestratorAddon
       logger: this.ctx.logger.child('places'),
       eventBus: this.ctx.eventBus,
       readMapSettings: () => this.clusterStore().get(),
-      isPersonalDevice: async (deviceId) =>
-        (await this.ctx.api.deviceManager.getDevice.query({ deviceId }))?.type ===
-        DeviceType.PersonalDevice,
+      isPersonalDevice: async (deviceId) => {
+        const info = await this.ctx.api.deviceManager.getDevice.query({ deviceId })
+        return info === null ? null : info.type === DeviceType.PersonalDevice
+      },
       writePresenceSlice: (deviceId, slice) =>
         this.ctx.api.deviceState.setCapSlice.mutate({ deviceId, capName: 'presence', slice }),
     })

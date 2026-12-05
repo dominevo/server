@@ -113,5 +113,9 @@
   "globalSettingsSections.s_places-map.geocoderUrl.label": "Address search URL",
   "globalSettingsSections.s_places-map.geocoderUrl.description": "Search endpoint for finding an address on the map. Leave empty to turn address search off. The search service sees what is typed.",
   "manifest.pipeline-orchestrator.name": "Pipeline Orchestrator",
-  "manifest.pipeline-orchestrator.description": "Hub-side camera-to-agent load balancer with L1 manual affinity, L2 capacity, and L3 hardware-aware dispatch"
+  "manifest.pipeline-orchestrator.description": "Hub-side camera-to-agent load balancer with L1 manual affinity, L2 capacity, and L3 hardware-aware dispatch",
+  "events.place-entered": "Entered a place",
+  "events.place-left": "Left a place",
+  "events.place-entered-description": "A located device came inside one of the places.",
+  "events.place-left-description": "A located device went out of one of the places, or the place was deleted while it was inside."
 }

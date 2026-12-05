@@ -19,7 +19,7 @@ export interface PlacesWiringDeps {
   readonly logger: IScopedLogger
   readonly eventBus: IEventBus
   readonly readMapSettings: () => Promise<MapSettingsValues>
-  readonly isPersonalDevice: (deviceId: number) => Promise<boolean>
+  readonly isPersonalDevice: (deviceId: number) => Promise<boolean | null>
   /** Write the `presence` slice of a device. */
   readonly writePresenceSlice: (
     deviceId: number,
@@ -57,6 +57,10 @@ export function startPlaces(deps: PlacesWiringDeps): PlacesWiring {
     listPlaces: () => store.list(),
     store: new MembershipStore(deps.records),
     emit: (kind, payload) => emitAddonEvent(deps.eventBus, placeEvents[kind], payload),
+    // The orchestrator is the presence OWNER for a PersonalDevice: the phone's
+    // provider reports the fix, never a verdict. `location` and `gps` stay null
+    // on purpose — the fix lives in the `location` cap, and a presence gps would
+    // need an accuracy this verdict does not have (null, never 0).
     writePresence: (deviceId, state) =>
       deps.writePresenceSlice(deviceId, {
         state,
