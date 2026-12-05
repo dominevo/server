@@ -2,9 +2,10 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { LibraryStore } from '../library-store.js'
 import {
   StreamingSearch,
+  WATCH_PROVIDERS_CACHE_MAX,
   WATCH_PROVIDERS_TTL_MS,
+  serviceSearchUrl,
   type StreamingConfig,
-  type StreamingSearchDeps,
 } from '../streaming.js'
 import { resolveStreaming, MediaLibrarySettingsSchema } from '../settings.js'
 import { scanLibrary } from '../scanner.js'
@@ -92,18 +93,20 @@ interface Rig {
   readonly state: RigState
 }
 
+function stubClient(call: TmdbClient['call']): TmdbClient {
+  const client: TmdbClient = { language: 'en-US', call, withLanguage: () => client }
+  return client
+}
+
 function fakeClient(calls: string[]): TmdbClient {
-  return {
-    language: 'en-US',
-    call: async (path) => {
-      calls.push(path)
-      if (path === '/search/tv') return SEARCH_TV
-      if (path === '/search/movie') return SEARCH_MOVIE
-      const offers = /^\/(tv|movie)\/(\d+)\/watch\/providers$/.exec(path)
-      if (offers !== null) return OFFERS[`${offers[1]}/${offers[2]}`] ?? { results: {} }
-      throw new Error(`unexpected ${path}`)
-    },
-  }
+  return stubClient(async (path) => {
+    calls.push(path)
+    if (path === '/search/tv') return SEARCH_TV
+    if (path === '/search/movie') return SEARCH_MOVIE
+    const offers = /^\/(tv|movie)\/(\d+)\/watch\/providers$/.exec(path)
+    if (offers !== null) return OFFERS[`${offers[1]}/${offers[2]}`] ?? { results: {} }
+    throw new Error(`unexpected ${path}`)
+  })
 }
 
 function rig(config: StreamingConfig): Rig {
@@ -144,6 +147,7 @@ describe('where to watch: titles outside the library', () => {
         id: NETFLIX,
         name: 'Netflix',
         logoUrl: 'https://image.tmdb.org/t/p/w92/n.jpg',
+        searchUrl: 'https://www.netflix.com/search?q=Dark%20Matter',
       },
     ])
     expect(show?.watchLink).toBe('https://www.themoviedb.org/tv/100/watch?locale=DE')
@@ -162,7 +166,7 @@ describe('where to watch: titles outside the library', () => {
       services: [NETFLIX, DISNEY],
     }
     const show = (await r.search.search('dark')).find((title) => title.tmdbId === 100)
-    expect(show?.providers.map((provider) => provider.id)).toEqual([DISNEY])
+    expect(show?.providers?.map((provider) => provider.id)).toEqual([DISNEY])
     expect(show?.watchLink).toContain('locale=US')
   })
 
@@ -213,7 +217,7 @@ describe('where to watch: titles outside the library', () => {
     const before = watchCalls(r).length
     r.state.config = { token: 'tok', region: 'DE', services: [HULU] }
     const show = (await r.search.search('dark')).find((title) => title.tmdbId === 100)
-    expect(show?.providers.map((provider) => provider.id)).toEqual([HULU])
+    expect(show?.providers?.map((provider) => provider.id)).toEqual([HULU])
     expect(watchCalls(r)).toHaveLength(before)
   })
 
@@ -223,32 +227,97 @@ describe('where to watch: titles outside the library', () => {
     const show = (await r.search.search('dark', undefined, 'de')).find(
       (title) => title.tmdbId === 100,
     )
-    expect(show?.providers.map((provider) => provider.id)).toEqual([NETFLIX])
+    expect(show?.providers?.map((provider) => provider.id)).toEqual([NETFLIX])
   })
 
-  it('does not cache a failed watch-provider read', async () => {
+  it('reports a failed watch-provider read as unknown, never as "none", and does not cache it', async () => {
     let fail = true
-    const deps: StreamingSearchDeps = {
+    const search = new StreamingSearch({
       config: async () => ({ token: 'tok', region: 'DE', services: [NETFLIX] }),
-      client: () => ({
-        language: 'en-US',
-        call: async (path) => {
+      client: () =>
+        stubClient(async (path) => {
           if (path.endsWith('/watch/providers')) {
             if (fail) throw new Error('boom')
             return OFFERS['tv/100']
           }
           return path === '/search/tv' ? SEARCH_TV : { results: [] }
-        },
-      }),
+        }),
       library: async () => ({ series: new Set(), movie: new Set() }),
       defaultLanguage: () => 'en',
       logger: recordingLogger(),
       now: () => 1,
-    }
-    const search = new StreamingSearch(deps)
-    expect((await search.search('dark'))[0]?.providers).toEqual([])
+    })
+    expect((await search.search('dark'))[0]?.providers).toBeNull()
     fail = false
     expect((await search.search('dark'))[0]?.providers).toHaveLength(1)
+  })
+
+  it('logs and answers empty when the TMDB search itself fails, without the token', async () => {
+    const logger = recordingLogger()
+    const search = new StreamingSearch({
+      config: async () => ({ token: 'secret-tok', region: 'DE', services: [NETFLIX] }),
+      client: () =>
+        stubClient(async () => {
+          throw new Error('HTTP 429')
+        }),
+      library: async () => ({ series: new Set(), movie: new Set() }),
+      defaultLanguage: () => 'en',
+      logger,
+      now: () => 1,
+    })
+    expect(await search.search('dark')).toEqual([])
+    const lines = logger.lines.filter((line) => line.level === 'warn')
+    expect(lines).toHaveLength(1)
+    expect(JSON.stringify(lines)).not.toContain('secret-tok')
+  })
+
+  it('opens each known service on its own search page, built from the title', async () => {
+    r.state.config = { token: 'tok', region: 'DE', services: [NETFLIX, DISNEY, PRIME, HULU] }
+    expect(serviceSearchUrl(NETFLIX, 'A & B')).toBe('https://www.netflix.com/search?q=A%20%26%20B')
+    expect(serviceSearchUrl(PRIME, 'x')).toBe('https://www.primevideo.com/search?phrase=x')
+    expect(serviceSearchUrl(119, 'x')).toBe('https://www.primevideo.com/search?phrase=x')
+    expect(serviceSearchUrl(DISNEY, 'x')).toBe('https://www.disneyplus.com/search?q=x')
+    expect(serviceSearchUrl(HULU, 'x')).toBeNull()
+    const show = (await r.search.search('dark')).find((title) => title.tmdbId === 100)
+    const byId = Object.fromEntries((show?.providers ?? []).map((p) => [p.id, p.searchUrl]))
+    expect(byId[NETFLIX]).toBe('https://www.netflix.com/search?q=Dark%20Matter')
+    expect(byId[HULU]).toBeNull()
+  })
+
+  it('shares one search between identical requests running together', async () => {
+    const [a, b] = await Promise.all([r.search.search('dark'), r.search.search('dark')])
+    expect(b).toBe(a)
+    expect(r.state.calls.filter((path) => path === '/search/tv')).toHaveLength(1)
+    await r.search.search('dark')
+    expect(r.state.calls.filter((path) => path === '/search/tv')).toHaveLength(2)
+  })
+
+  it('keeps at most WATCH_PROVIDERS_CACHE_MAX answers, the least recently used going first', async () => {
+    const asked: string[] = []
+    const many = Array.from({ length: WATCH_PROVIDERS_CACHE_MAX + 5 }, (_, i) => ({
+      id: 1000 + i,
+      name: `T${i}`,
+    }))
+    const search = new StreamingSearch({
+      config: async () => ({ token: 'tok', region: 'DE', services: [NETFLIX] }),
+      client: () =>
+        stubClient(async (path) => {
+          if (path === '/search/tv') return { results: many }
+          if (path === '/search/movie') return { results: [] }
+          asked.push(path)
+          return { results: {} }
+        }),
+      library: async () => ({ series: new Set(), movie: new Set() }),
+      defaultLanguage: () => 'en',
+      logger: recordingLogger(),
+      now: () => 1,
+    })
+    await search.search('t', WATCH_PROVIDERS_CACHE_MAX + 5)
+    expect(asked).toHaveLength(WATCH_PROVIDERS_CACHE_MAX + 5)
+    asked.length = 0
+    await search.search('t', WATCH_PROVIDERS_CACHE_MAX + 5)
+    // the five oldest were evicted and are asked again; the rest are still cached
+    expect(asked).toHaveLength(5)
   })
 })
 

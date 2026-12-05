@@ -56,5 +56,5 @@
   "mediaLibraryAddon.clusterSettings.s_streaming.streamingRegion.label": "Regione",
   "mediaLibraryAddon.clusterSettings.s_streaming.streamingRegion.description": "Codice paese di due lettere, per esempio DE. Se vuoto usa la regione della lingua del server. Richiede il token TMDB.",
   "mediaLibraryAddon.clusterSettings.s_streaming.streamingServices.label": "Servizi di streaming",
-  "mediaLibraryAddon.clusterSettings.s_streaming.streamingServices.description": "La ricerca mostra i titoli assenti dalla libreria con un link \"Apri in\" per i servizi scelti. Un altro servizio: scrivi il suo id TMDB watch-provider. Se vuoto è disattivato."
+  "mediaLibraryAddon.clusterSettings.s_streaming.streamingServices.description": "La ricerca mostra i titoli assenti dalla libreria. Netflix, Amazon Prime Video e Disney Plus hanno un pulsante \"Apri in\" che apre la loro ricerca; ogni altro servizio condivide un solo pulsante \"Dove guardare\". Un altro servizio: scrivi il suo id TMDB watch-provider. Se vuoto è disattivato."
 }

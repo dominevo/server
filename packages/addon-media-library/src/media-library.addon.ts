@@ -131,6 +131,15 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       trickplay,
     )
     await store.init()
+    // One TMDB caller per token, shared by the metadata scan and the streaming search: one pacing.
+    const tmdbClients = new Map<string, TmdbClient>()
+    const tmdbFor = (token: string): TmdbClient => {
+      const known = tmdbClients.get(token)
+      if (known !== undefined) return known
+      const made = createTmdbClient({ fetch: httpRemoteFetch, token })
+      tmdbClients.set(token, made)
+      return made
+    }
     const scans = new ScanController(
       {
         db,
@@ -154,6 +163,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         createTmdb: (token, language) =>
           createTmdbProvider({
             fetch: httpRemoteFetch,
+            client: tmdbFor(token),
             token,
             language: tmdbLanguageOf(language),
           }),
@@ -173,8 +183,6 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     )
     this.scans = scans
 
-    // One TMDB caller per token and language, so the request pacing is shared across searches.
-    const tmdbClients = new Map<string, TmdbClient>()
     const streaming = new StreamingSearch({
       config: async () => {
         const settings = await this.readSettings()
@@ -183,18 +191,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
           ...resolveStreaming(settings),
         }
       },
-      client: (token, language) => {
-        const key = `${language}\n${token}`
-        const known = tmdbClients.get(key)
-        if (known !== undefined) return known
-        const made = createTmdbClient({
-          fetch: httpRemoteFetch,
-          token,
-          language,
-        })
-        tmdbClients.set(key, made)
-        return made
-      },
+      client: (token, language) => tmdbFor(token).withLanguage(language),
       library: () => store.tmdbIds(),
       defaultLanguage: () => serverLanguage.current(),
       logger,

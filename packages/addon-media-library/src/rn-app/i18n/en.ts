@@ -19,6 +19,7 @@ export const EN: MediaCatalog = {
     'media.search.elsewhere.title': 'Not in your library',
     'media.search.elsewhere.open': 'Open in {{service}}',
     'media.search.elsewhere.none': 'Not on your streaming services',
+    'media.search.elsewhere.where': 'Where to watch',
     'media.settings.title': 'Media settings',
     'media.settings.playback': 'Playback',
     'media.settings.autoplayNext': 'Play the next episode automatically',

@@ -69,19 +69,11 @@ export function parseProgress(raw: unknown): MediaProgress | null {
   const updatedAt = int(raw.updatedAt)
   if (itemId === null || positionMs === null || durationMs === null || updatedAt === null)
     return null
-  return {
-    itemId,
-    positionMs,
-    durationMs,
-    updatedAt,
-    watched: raw.watched === true,
-  }
+  return { itemId, positionMs, durationMs, updatedAt, watched: raw.watched === true }
 }
 
 /** A list row that may carry the episode's overview once the hub's list returns it. */
-export type MediaSummaryRow = MediaItemSummary & {
-  readonly overview?: string | null
-}
+export type MediaSummaryRow = MediaItemSummary & { readonly overview?: string | null }
 
 export function parseSummary(raw: unknown): MediaSummaryRow | null {
   if (!isWire(raw)) return null
@@ -134,11 +126,7 @@ export function parseSeasons(raw: unknown): readonly MediaSeason[] {
     const seasonNumber = int(row.seasonNumber)
     const episodeCount = int(row.episodeCount)
     if (seasonNumber === null || episodeCount === null) continue
-    out.push({
-      seasonNumber,
-      episodeCount,
-      watchedCount: int(row.watchedCount) ?? 0,
-    })
+    out.push({ seasonNumber, episodeCount, watchedCount: int(row.watchedCount) ?? 0 })
   }
   return out
 }
@@ -195,14 +183,7 @@ function parseExternalSubtitles(raw: unknown): MediaItemDetail['externalSubtitle
     const label = str(e.label)
     if (id === null || path === null || label === null || !isSubtitleFormat(e.format)) return []
     return [
-      {
-        id,
-        language: str(e.language),
-        forced: e.forced === true,
-        format: e.format,
-        label,
-        path,
-      },
+      { id, language: str(e.language), forced: e.forced === true, format: e.format, label, path },
     ]
   })
 }
@@ -281,11 +262,7 @@ function parseCast(raw: unknown): readonly MediaCastMember[] {
   for (const r of raw) {
     const person = parsePerson(r)
     if (person === null || !isWire(r)) continue
-    out.push({
-      ...person,
-      character: str(r.character),
-      order: int(r.order) ?? 0,
-    })
+    out.push({ ...person, character: str(r.character), order: int(r.order) ?? 0 })
   }
   return out.sort((a, b) => a.order - b.order)
 }
@@ -315,7 +292,7 @@ function parseStreamingProvider(raw: unknown): StreamingProvider | null {
   const id = int(raw.id)
   const name = str(raw.name)
   if (id === null || name === null || name === '') return null
-  return { id, name, logoUrl: str(raw.logoUrl) }
+  return { id, name, logoUrl: str(raw.logoUrl), searchUrl: str(raw.searchUrl) }
 }
 
 function parseStreamingTitle(raw: unknown): StreamingTitle | null {
@@ -324,8 +301,10 @@ function parseStreamingTitle(raw: unknown): StreamingTitle | null {
   const title = str(raw.title)
   const kind = raw.kind
   if (tmdbId === null || title === null || (kind !== 'series' && kind !== 'movie')) return null
-  const providers: StreamingProvider[] = []
+  // `null` is "could not be read", which is not the same as an empty list: it stays null.
+  let providers: StreamingProvider[] | null = null
   if (Array.isArray(raw.providers)) {
+    providers = []
     for (const entry of raw.providers) {
       const provider = parseStreamingProvider(entry)
       if (provider !== null) providers.push(provider)

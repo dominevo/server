@@ -9,6 +9,25 @@ import { tmdbImage, tmdbLanguageOf, tmdbRegionOf, tmdbYearOf, type TmdbClient } 
 
 /** How long a title's watch-provider answer is trusted: offers change slowly, TMDB asks for caching. */
 export const WATCH_PROVIDERS_TTL_MS = 12 * 60 * 60 * 1000
+/** The most watch-provider answers kept; the least recently used one goes first. */
+export const WATCH_PROVIDERS_CACHE_MAX = 2000
+
+/**
+ * The search page of the services whose address is known, by TMDB provider id. An https address of
+ * these services opens the installed app on a phone. A service not listed gets no button of its own.
+ */
+const SEARCH_URLS: Readonly<Record<number, string>> = {
+  8: 'https://www.netflix.com/search?q=',
+  9: 'https://www.primevideo.com/search?phrase=',
+  119: 'https://www.primevideo.com/search?phrase=',
+  337: 'https://www.disneyplus.com/search?q=',
+}
+
+/** The service's own search page for a title, `null` when the service is not known. */
+export function serviceSearchUrl(providerId: number, title: string): string | null {
+  const base = SEARCH_URLS[providerId]
+  return base === undefined ? null : `${base}${encodeURIComponent(title)}`
+}
 const DEFAULT_LIMIT = 10
 
 /** What the operator configured, read per call so a settings change applies at once. */
@@ -95,26 +114,58 @@ export class StreamingSearch {
     string,
     { readonly at: number; readonly offers: RegionOffers | null }
   >()
+  private readonly inFlight = new Map<string, Promise<StreamingTitle[]>>()
   private warnedUnconfigured = false
 
   constructor(private readonly deps: StreamingSearchDeps) {}
 
+  /** Identical searches asked while one is running share its answer. */
   async search(query: string, limit?: number, language?: string): Promise<StreamingTitle[]> {
     const config = await this.deps.config()
     if (config.token.trim() === '' || config.services.length === 0) {
       this.warnUnconfigured(config)
       return []
     }
-    const tmdbLanguage = tmdbLanguageOf(language ?? this.deps.defaultLanguage())
-    const region =
-      regionCode(config.region) ?? tmdbRegionOf(language ?? this.deps.defaultLanguage())
-    const client = this.deps.client(config.token, tmdbLanguage)
-    const [found, inLibrary] = await Promise.all([this.find(client, query), this.deps.library()])
-    const candidates = interleave(found.series, found.movie)
-      .filter(
-        ({ kind, hit }) => !(kind === 'movie' ? inLibrary.movie : inLibrary.series).has(hit.id),
-      )
-      .slice(0, limit ?? DEFAULT_LIMIT)
+    const key = JSON.stringify([
+      query,
+      limit ?? null,
+      language ?? null,
+      config.region,
+      config.services,
+    ])
+    const running = this.inFlight.get(key)
+    if (running !== undefined) return running
+    const started = this.run(query, config, limit, language).finally(() => {
+      this.inFlight.delete(key)
+    })
+    this.inFlight.set(key, started)
+    return started
+  }
+
+  private async run(
+    query: string,
+    config: StreamingConfig,
+    limit: number | undefined,
+    language: string | undefined,
+  ): Promise<StreamingTitle[]> {
+    const shown = language ?? this.deps.defaultLanguage()
+    const region = regionCode(config.region) ?? tmdbRegionOf(shown)
+    const client = this.deps.client(config.token, tmdbLanguageOf(shown))
+    let candidates: Hit[]
+    try {
+      const [found, inLibrary] = await Promise.all([this.find(client, query), this.deps.library()])
+      candidates = interleave(found.series, found.movie)
+        .filter(
+          ({ kind, hit }) => !(kind === 'movie' ? inLibrary.movie : inLibrary.series).has(hit.id),
+        )
+        .slice(0, limit ?? DEFAULT_LIMIT)
+    } catch (error) {
+      // A failed search is a trace in the log and an empty answer: never an error toast, never silence.
+      this.deps.logger.warn('streaming search failed', {
+        meta: { error: error instanceof Error ? error.message : String(error) },
+      })
+      return []
+    }
     return Promise.all(
       candidates.map((candidate) => this.titleOf(client, candidate, region, config)),
     )
@@ -151,51 +202,63 @@ export class StreamingSearch {
     config: StreamingConfig,
   ): Promise<StreamingTitle> {
     const offers = await this.offersOf(client, kind, hit.id, region)
-    const subscribed = (offers?.flatrate ?? []).filter((offer) =>
-      config.services.includes(offer.provider_id),
-    )
+    const title = hit.title ?? hit.name ?? ''
+    const subscribed =
+      offers === undefined
+        ? null
+        : (offers?.flatrate ?? [])
+            .filter((offer) => config.services.includes(offer.provider_id))
+            .map((offer) => ({
+              id: offer.provider_id,
+              name: offer.provider_name,
+              logoUrl: tmdbImage('w92', offer.logo_path),
+              searchUrl: serviceSearchUrl(offer.provider_id, title),
+            }))
     return {
       kind,
       tmdbId: hit.id,
-      title: hit.title ?? hit.name ?? '',
+      title,
       year: tmdbYearOf(hit.release_date ?? hit.first_air_date),
       posterUrl: tmdbImage('w185', hit.poster_path),
-      providers: subscribed.map((offer) => ({
-        id: offer.provider_id,
-        name: offer.provider_name,
-        logoUrl: tmdbImage('w92', offer.logo_path),
-      })),
+      providers: subscribed,
       watchLink: offers?.link ?? null,
     }
   }
 
-  /** The region's offers for a title, cached; a failed read answers "unknown" and is not cached. */
+  /**
+   * The region's offers for a title, cached: `null` when TMDB lists none for the region, `undefined`
+   * when the read failed (unknown, and not cached).
+   */
   private async offersOf(
     client: TmdbClient,
     kind: StreamingKind,
     id: number,
     region: string,
-  ): Promise<RegionOffers | null> {
+  ): Promise<RegionOffers | null | undefined> {
     const key = `${kind}:${id}:${region}`
     const cached = this.cache.get(key)
-    if (cached !== undefined && this.deps.now() - cached.at < WATCH_PROVIDERS_TTL_MS)
+    if (cached !== undefined && this.deps.now() - cached.at < WATCH_PROVIDERS_TTL_MS) {
+      // Most recently used goes last, so the first key is the one to evict.
+      this.cache.delete(key)
+      this.cache.set(key, cached)
       return cached.offers
+    }
     try {
       const answer = WatchProvidersAnswerSchema.parse(
         await client.call(`/${segmentOf(kind)}/${id}/watch/providers`),
       )
       const offers = answer.results[region] ?? null
+      this.cache.delete(key)
       this.cache.set(key, { at: this.deps.now(), offers })
+      const oldest = this.cache.keys().next()
+      if (this.cache.size > WATCH_PROVIDERS_CACHE_MAX && oldest.done !== true)
+        this.cache.delete(oldest.value)
       return offers
     } catch (error) {
       this.deps.logger.warn('watch providers unreadable', {
-        meta: {
-          kind,
-          tmdbId: id,
-          error: error instanceof Error ? error.message : String(error),
-        },
+        meta: { kind, tmdbId: id, error: error instanceof Error ? error.message : String(error) },
       })
-      return null
+      return undefined
     }
   }
 }

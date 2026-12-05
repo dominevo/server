@@ -7,6 +7,7 @@ import {
   createTmdbProvider,
   TMDB_MAX_RETRY_WAIT_MS,
   TMDB_MIN_INTERVAL_MS,
+  createTmdbClient,
   TMDB_REJECTED,
   tmdbRegionOf,
 } from '../tmdb.js'
@@ -517,6 +518,20 @@ describe('tmdb provider', () => {
 
   describe('pacing and 429', () => {
     const answer = Buffer.from(JSON.stringify({ ...MOVIE }))
+
+    it('paces the calls of every language view of one client as one stream', async () => {
+      const sleeps: number[] = []
+      const client = createTmdbClient({
+        fetch: async () => answer,
+        token: TOKEN,
+        now: () => 0,
+        sleep: async (ms) => void sleeps.push(ms),
+      })
+      await client.withLanguage('it').call('/search/tv', {})
+      await client.withLanguage('de').call('/search/tv', {})
+      await client.call('/search/tv', {})
+      expect(sleeps).toEqual([TMDB_MIN_INTERVAL_MS, 2 * TMDB_MIN_INTERVAL_MS])
+    })
 
     it('waits the Retry-After once and asks again', async () => {
       let asked = 0

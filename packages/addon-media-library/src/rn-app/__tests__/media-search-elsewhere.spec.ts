@@ -25,7 +25,14 @@ const ELSEWHERE_HIT = {
   title: 'Dark Matter',
   year: 2024,
   posterUrl: 'https://image.tmdb.org/t/p/w185/dm.jpg',
-  providers: [{ id: 8, name: 'Netflix', logoUrl: 'https://image.tmdb.org/t/p/w92/n.jpg' }],
+  providers: [
+    {
+      id: 8,
+      name: 'Netflix',
+      logoUrl: 'https://image.tmdb.org/t/p/w92/n.jpg',
+      searchUrl: 'https://www.netflix.com/search?q=Dark%20Matter',
+    },
+  ],
   watchLink: 'https://www.themoviedb.org/tv/100/watch?locale=DE',
 }
 
@@ -41,7 +48,7 @@ describe('search: not in your library', () => {
   })
   afterEach(cleanup)
 
-  it('lists the library hits first, then the titles elsewhere, and opens the watch link', async () => {
+  it('lists the library hits first, then the titles elsewhere, and opens the service search', async () => {
     const view = mountScreen(createElement(MediaSearchScreen), {
       'mediaLibrary.search': [LIBRARY_HIT],
       'mediaLibrary.searchElsewhere': [ELSEWHERE_HIT],
@@ -51,7 +58,36 @@ describe('search: not in your library', () => {
     await view.findByText('Not in your library')
     await view.findByText('Dark Matter')
     fireEvent.click(view.getByLabelText('Open in Netflix'))
+    expect(Linking.opened).toEqual(['https://www.netflix.com/search?q=Dark%20Matter'])
+    expect(view.queryByLabelText('Where to watch')).toBeNull()
+  })
+
+  it('opens the region listing for a service with no search page of its own', async () => {
+    const view = mountScreen(createElement(MediaSearchScreen), {
+      'mediaLibrary.search': [],
+      'mediaLibrary.searchElsewhere': [
+        {
+          ...ELSEWHERE_HIT,
+          providers: [{ id: 15, name: 'Hulu', logoUrl: null, searchUrl: null }],
+        },
+      ],
+    })
+    search(view, 'dark')
+    await view.findByText('Dark Matter')
+    expect(view.queryByLabelText('Open in Hulu')).toBeNull()
+    fireEvent.click(view.getByLabelText('Where to watch'))
     expect(Linking.opened).toEqual(['https://www.themoviedb.org/tv/100/watch?locale=DE'])
+  })
+
+  it('says nothing about availability when the provider read failed', async () => {
+    const view = mountScreen(createElement(MediaSearchScreen), {
+      'mediaLibrary.search': [],
+      'mediaLibrary.searchElsewhere': [{ ...ELSEWHERE_HIT, providers: null }],
+    })
+    search(view, 'dark')
+    await view.findByText('Dark Matter')
+    expect(view.queryByText('Not on your streaming services')).toBeNull()
+    expect(view.queryByLabelText('Where to watch')).toBeNull()
   })
 
   it('keeps the library hits when the online search fails, and says nothing about it', async () => {

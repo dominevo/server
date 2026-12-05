@@ -484,7 +484,7 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
           labelKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_streaming.streamingServices.label',
           description:
-            'Search shows titles missing from the library with an "Open in" link for the services you pick. Another service: type its TMDB watch-provider id. Empty turns it off.',
+            'Search shows titles missing from the library. Netflix, Amazon Prime Video and Disney Plus get an "Open in" button that opens their own search; any other service shares one "Where to watch" button. Another service: type its TMDB watch-provider id. Empty turns it off.',
           descriptionKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_streaming.streamingServices.description',
           options: STREAMING_SERVICE_OPTIONS,

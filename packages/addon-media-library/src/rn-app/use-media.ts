@@ -91,9 +91,7 @@ async function read(
   method: string,
   input: Readonly<Record<string, unknown>>,
 ): Promise<unknown> {
-  const raw = await client.query(MEDIA_CAP, method, input, {
-    deadlineMs: BULK_QUERY_DEADLINE_MS,
-  })
+  const raw = await client.query(MEDIA_CAP, method, input, { deadlineMs: BULK_QUERY_DEADLINE_MS })
   // A hub with no such capability answers null: the library is absent, never "empty".
   if (raw === null || raw === undefined) throw new Error('media library not available')
   return raw
@@ -354,10 +352,7 @@ export function useNextUp(entries: readonly MediaContinueEntry[] | undefined): {
   })
   const items: MediaItemSummary[] = []
   for (const r of results) if (r.data !== undefined && r.data !== null) items.push(r.data)
-  return {
-    items,
-    pending: entries === undefined || results.some((r) => r.isPending),
-  }
+  return { items, pending: entries === undefined || results.some((r) => r.isPending) }
 }
 
 export interface ProgressWrite {
@@ -383,9 +378,7 @@ export function useMediaProgressWriter(): MediaProgressWriter {
   const setProgress = useMutation({
     mutationFn: async (input: ProgressWrite): Promise<MediaProgress | null> => {
       return parseProgress(
-        await client().mutate(MEDIA_CAP, 'setProgress', {
-          ...stampedWrite(input, Date.now()),
-        }),
+        await client().mutate(MEDIA_CAP, 'setProgress', { ...stampedWrite(input, Date.now()) }),
       )
     },
   })
@@ -395,9 +388,7 @@ export function useMediaProgressWriter(): MediaProgressWriter {
       watched: boolean
     }): Promise<MediaProgress | null> => {
       return parseProgress(
-        await client().mutate(MEDIA_CAP, 'markWatched', {
-          ...stampedWrite(input, Date.now()),
-        }),
+        await client().mutate(MEDIA_CAP, 'markWatched', { ...stampedWrite(input, Date.now()) }),
       )
     },
     onSuccess: () => {
@@ -498,10 +489,7 @@ export function useSetWatchlisted(): (itemId: string, on: boolean) => Promise<Wa
         itemId,
         on,
         async () => {
-          const raw = await client().mutate(MEDIA_CAP, 'setWatchlisted', {
-            itemId,
-            on,
-          })
+          const raw = await client().mutate(MEDIA_CAP, 'setWatchlisted', { itemId, on })
           if (!isWatchlistAnswer(raw, on)) throw new Error('watchlist write refused')
           return on
         },

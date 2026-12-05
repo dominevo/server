@@ -241,17 +241,14 @@ export const MediaScanStatusSchema = z.object({
 })
 export type MediaScanStatus = z.infer<typeof MediaScanStatusSchema>
 
-/**
- * The language the caller wants item text in (`title`, `overview`): a locale tag such as `it`; a
- * regional form (`it-IT`) reads as its language. Absent means the server's default language. A language
- * the item has no text in falls back to the server default, then to the text stored with the item.
- */
 /** One streaming service a title is offered on, in the operator's region. */
 export const StreamingProviderSchema = z.object({
   /** The TMDB watch-provider id. */
   id: z.number().int(),
   name: z.string(),
   logoUrl: z.string().nullable(),
+  /** The service's own search page for this title (opens the installed app); `null` when the service is not known. */
+  searchUrl: z.string().nullable(),
 })
 export type StreamingProvider = z.infer<typeof StreamingProviderSchema>
 
@@ -262,13 +259,21 @@ export const StreamingTitleSchema = z.object({
   title: z.string(),
   year: z.number().int().nullable(),
   posterUrl: z.string().nullable(),
-  /** Subscribed services that stream it (flatrate, in the configured region); empty when none does. */
-  providers: z.array(StreamingProviderSchema).readonly(),
+  /**
+   * Subscribed services that stream it (flatrate, in the configured region); empty when none does,
+   * `null` when the offers could not be read (unknown, never "none").
+   */
+  providers: z.array(StreamingProviderSchema).readonly().nullable(),
   /** The region's page listing every offer for the title; `null` when TMDB gave none. */
   watchLink: z.string().nullable(),
 })
 export type StreamingTitle = z.infer<typeof StreamingTitleSchema>
 
+/**
+ * The language the caller wants item text in (`title`, `overview`): a locale tag such as `it`; a
+ * regional form (`it-IT`) reads as its language. Absent means the server's default language. A language
+ * the item has no text in falls back to the server default, then to the text stored with the item.
+ */
 const LanguageInputSchema = z.string().min(2).max(35).optional()
 
 const PageInputSchema = z.object({

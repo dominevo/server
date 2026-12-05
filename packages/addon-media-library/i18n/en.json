@@ -56,5 +56,5 @@
   "mediaLibraryAddon.clusterSettings.s_streaming.streamingRegion.label": "Region",
   "mediaLibraryAddon.clusterSettings.s_streaming.streamingRegion.description": "Two-letter country code, for example DE. Empty uses the region of the server language. Needs the TMDB token.",
   "mediaLibraryAddon.clusterSettings.s_streaming.streamingServices.label": "Streaming services",
-  "mediaLibraryAddon.clusterSettings.s_streaming.streamingServices.description": "Search shows titles missing from the library with an \"Open in\" link for the services you pick. Another service: type its TMDB watch-provider id. Empty turns it off."
+  "mediaLibraryAddon.clusterSettings.s_streaming.streamingServices.description": "Search shows titles missing from the library. Netflix, Amazon Prime Video and Disney Plus get an \"Open in\" button that opens their own search; any other service shares one \"Where to watch\" button. Another service: type its TMDB watch-provider id. Empty turns it off."
 }

@@ -148,6 +148,8 @@ export interface TmdbDeps {
    * this language: a season answer is not translated per episode.
    */
   readonly language?: string
+  /** A caller shared with other users of the same token (one pacing); built from `fetch` and `token` when absent. */
+  readonly client?: TmdbClient
   /** Waits; a spec swaps it. */
   readonly sleep?: (ms: number) => Promise<void>
   /** The clock of the request pacing; a spec swaps it. */
@@ -306,16 +308,17 @@ const nameOf = (entry: SearchResult): string => entry.title ?? entry.name ?? ''
 const yearIn = (entry: SearchResult): number | null =>
   yearOf(entry.release_date ?? entry.first_air_date)
 
-/** The paced, authenticated TMDB caller: one per token and language, so the request spacing is shared. */
+/** The paced, authenticated TMDB caller: one per token, so the request spacing is shared by every user of it. */
 export interface TmdbClient {
   /** The TMDB language tag every call asks in. */
   readonly language: string
   call(path: string, query?: Readonly<Record<string, string>>): Promise<unknown>
+  /** The same caller (same token, same pacing) asking in another language. */
+  withLanguage(language: string): TmdbClient
 }
 
 /** The TMDB caller: 20 requests a second at most, one bounded wait on a 429, a 401 named once. */
 export function createTmdbClient(deps: TmdbDeps): TmdbClient {
-  const language = deps.language ?? DEFAULT_LANGUAGE
   const headers = {
     Authorization: `Bearer ${deps.token}`,
     Accept: 'application/json',
@@ -347,28 +350,31 @@ export function createTmdbClient(deps: TmdbDeps): TmdbClient {
     }
   }
 
-  const call = async (
-    path: string,
-    query: Readonly<Record<string, string>> = {},
-  ): Promise<unknown> => {
-    const params = new URLSearchParams({ ...query, language })
-    try {
-      const bytes = await get(`${API}${path}?${params.toString()}`)
-      return JSON.parse(bytes.toString('utf8'))
-    } catch (error) {
-      if (error instanceof Error && /\b401\b/.test(error.message)) {
-        throw new ProviderAuthError(TMDB_REJECTED)
+  const view = (language: string): TmdbClient => ({
+    language,
+    withLanguage: view,
+    call: async (path, query = {}) => {
+      const params = new URLSearchParams({ ...query, language })
+      try {
+        const bytes = await get(`${API}${path}?${params.toString()}`)
+        return JSON.parse(bytes.toString('utf8'))
+      } catch (error) {
+        if (error instanceof Error && /\b401\b/.test(error.message)) {
+          throw new ProviderAuthError(TMDB_REJECTED)
+        }
+        throw error
       }
-      throw error
-    }
-  }
+    },
+  })
 
-  return { language, call }
+  return view(deps.language ?? DEFAULT_LANGUAGE)
 }
 
 /** TMDB: movies and series, with the installation's own read token. All calls go through the shared remote fetch. */
 export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
-  const { language, call } = createTmdbClient(deps)
+  const { language, call } = (deps.client ?? createTmdbClient(deps)).withLanguage(
+    deps.language ?? DEFAULT_LANGUAGE,
+  )
   const region = tmdbRegionOf(language)
   const segment = (kind: IdentifyKind): 'movie' | 'tv' => (kind === 'movie' ? 'movie' : 'tv')
 

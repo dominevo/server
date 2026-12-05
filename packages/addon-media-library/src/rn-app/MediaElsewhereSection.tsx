@@ -40,9 +40,7 @@ export function MediaElsewhereSection({
 }
 
 function ElsewhereRow({ title }: { readonly title: StreamingTitle }): React.JSX.Element {
-  const t = useMediaT()
   const { colors } = useKitTheme()
-  const link = title.watchLink
   return (
     <View style={styles.row}>
       <View style={[styles.poster, { backgroundColor: colors.surface, borderRadius: RADIUS.md }]}>
@@ -60,38 +58,77 @@ function ElsewhereRow({ title }: { readonly title: StreamingTitle }): React.JSX.
         {title.year === null ? null : (
           <Text style={[styles.sub, { color: colors.foregroundMuted }]}>{title.year}</Text>
         )}
-        {title.providers.length === 0 || !isWebLink(link) ? (
-          <Text style={[styles.sub, { color: colors.foregroundSubtle }]}>
-            {t('media.search.elsewhere.none')}
-          </Text>
-        ) : (
-          title.providers.map((provider) => (
-            <Pressable
-              key={provider.id}
-              accessibilityRole="button"
-              accessibilityLabel={t('media.search.elsewhere.open', {
-                service: provider.name,
-              })}
-              style={[
-                styles.action,
-                { backgroundColor: colors.surface, borderColor: colors.border },
-              ]}
-              onPress={() => {
-                haptics.tap()
-                void Linking.openURL(link)
-              }}
-            >
-              {provider.logoUrl === null ? null : (
-                <Image source={{ uri: provider.logoUrl }} style={styles.logo} />
-              )}
-              <Text style={[styles.actionText, { color: colors.foreground }]} numberOfLines={1}>
-                {t('media.search.elsewhere.open', { service: provider.name })}
-              </Text>
-            </Pressable>
-          ))
-        )}
+        <Availability title={title} />
       </View>
     </View>
+  )
+}
+
+/**
+ * What the title's availability says: nothing when it is unknown (the read failed), a muted line when
+ * no subscribed service streams it, else one "Open in" button per service that has its own address and
+ * one "Where to watch" button (the region's listing) when some service has none.
+ */
+function Availability({ title }: { readonly title: StreamingTitle }): React.JSX.Element | null {
+  const t = useMediaT()
+  const { colors } = useKitTheme()
+  const providers = title.providers
+  if (providers === null) return null
+  if (providers.length === 0)
+    return (
+      <Text style={[styles.sub, { color: colors.foregroundSubtle }]}>
+        {t('media.search.elsewhere.none')}
+      </Text>
+    )
+  const own = providers.filter((provider) => isWebLink(provider.searchUrl))
+  const listing =
+    isWebLink(title.watchLink) && own.length < providers.length ? title.watchLink : null
+  return (
+    <>
+      {own.map((provider) => {
+        const label = t('media.search.elsewhere.open', { service: provider.name })
+        return (
+          <LinkButton
+            key={provider.id}
+            label={label}
+            url={provider.searchUrl}
+            logo={provider.logoUrl}
+          />
+        )
+      })}
+      {listing === null ? null : (
+        <LinkButton label={t('media.search.elsewhere.where')} url={listing} logo={null} />
+      )}
+    </>
+  )
+}
+
+function LinkButton({
+  label,
+  url,
+  logo,
+}: {
+  readonly label: string
+  readonly url: string | null
+  readonly logo: string | null
+}): React.JSX.Element {
+  const { colors } = useKitTheme()
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={[styles.action, { backgroundColor: colors.surface, borderColor: colors.border }]}
+      onPress={() => {
+        if (!isWebLink(url)) return
+        haptics.tap()
+        void Linking.openURL(url)
+      }}
+    >
+      {logo === null ? null : <Image source={{ uri: logo }} style={styles.logo} />}
+      <Text style={[styles.actionText, { color: colors.foreground }]} numberOfLines={1}>
+        {label}
+      </Text>
+    </Pressable>
   )
 }
 
