@@ -7,8 +7,7 @@
  * Disarm check (spec "a missing or invalid session"): remove the
  * `authorizeAddonBearer` call in `addon-ws-upgrade.ts` → the 401 rows go red.
  */
-import { createServer, type IncomingHttpHeaders, type Server } from 'node:http'
-import type { AddressInfo } from 'node:net'
+import { createServer, request, type IncomingHttpHeaders, type Server } from 'node:http'
 import { createAddonDataPlaneFacility, DataPlaneRegistry } from '@dominevo/server/system'
 import type { AddonDataPlaneEndpoint, IScopedLogger } from '@dominevo/types'
 import WebSocket, { WebSocketServer } from 'ws'
@@ -59,13 +58,54 @@ afterEach(async () => {
 interface Rig {
   readonly port: number
   readonly seen: IncomingHttpHeaders[]
+  readonly urls: string[]
+  /** Resolves when the addon side of an upgraded socket closes. */
+  readonly upstreamClosed: Promise<void>
+  /** Closes the addon side from the server. */
+  closeFromAddon(): void
+  /** Stops the addon listener, leaving its endpoint registered. */
+  stopAddon(): Promise<void>
   readonly trpcUpgrades: string[]
+}
+
+function portOf(s: Server): number {
+  const addr = s.address()
+  if (addr === null || typeof addr === 'string') throw new Error('not listening')
+  return addr.port
+}
+
+/** A raw upgrade request: the path reaches the hub exactly as written. */
+function rawUpgrade(port: number, path: string, cookie: string): Promise<number> {
+  return new Promise((resolve) => {
+    const req = request({
+      host: '127.0.0.1',
+      port,
+      path,
+      headers: { connection: 'Upgrade', upgrade: 'websocket', cookie },
+    })
+    req.on('response', (res) => {
+      res.resume()
+      resolve(res.statusCode ?? 0)
+    })
+    req.on('error', () => resolve(0))
+    req.end()
+  })
 }
 
 async function rig(options: { websocket: boolean; deny?: boolean }): Promise<Rig> {
   const seen: IncomingHttpHeaders[] = []
+  const urls: string[] = []
+  const addonSockets = new Set<WebSocket>()
+  let markClosed: () => void = () => {}
+  const upstreamClosed = new Promise<void>((r) => {
+    markClosed = r
+  })
   const wss = new WebSocketServer({ noServer: true })
-  wss.on('connection', (ws) => ws.on('message', (data) => ws.send(`echo:${String(data)}`)))
+  wss.on('connection', (ws) => {
+    addonSockets.add(ws)
+    ws.on('close', markClosed)
+    ws.on('message', (data) => ws.send(`echo:${String(data)}`))
+  })
   const endpoints: AddonDataPlaneEndpoint[] = []
   const facility = createAddonDataPlaneFacility({
     addonId: 'dash',
@@ -87,6 +127,7 @@ async function rig(options: { websocket: boolean; deny?: boolean }): Promise<Rig
           websocket: true,
           upgrade: (req, socket, head) => {
             seen.push(req.headers)
+            urls.push(req.url ?? '')
             wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req))
           },
         }
@@ -109,8 +150,15 @@ async function rig(options: { websocket: boolean; deny?: boolean }): Promise<Rig
   })
   await new Promise<void>((r) => hub.listen(0, '127.0.0.1', () => r()))
   servers.push(hub)
-  const addr = hub.address() as AddressInfo
-  return { port: addr.port, seen, trpcUpgrades }
+  return {
+    port: portOf(hub),
+    seen,
+    urls,
+    upstreamClosed,
+    closeFromAddon: () => addonSockets.forEach((w) => w.close()),
+    stopAddon: () => facility.dispose().then(() => undefined),
+    trpcUpgrades,
+  }
 }
 
 function connect(
@@ -129,6 +177,11 @@ function connect(
   })
 }
 
+function opened(ws: WebSocket | null): WebSocket {
+  if (ws === null) throw new Error('expected an open socket')
+  return ws
+}
+
 const echo = (ws: WebSocket): Promise<string> =>
   new Promise((resolve) => {
     ws.once('message', (d) => resolve(String(d)))
@@ -142,7 +195,7 @@ describe('addon websocket upgrade (D1133)', () => {
       cookie: 'dominevo_session=good',
     })
     expect(status).toBe(101)
-    expect(await echo(ws as WebSocket)).toBe('echo:hi')
+    expect(await echo(opened(ws))).toBe('echo:hi')
     ws?.close()
     expect(r.seen).toHaveLength(1)
   })
@@ -183,11 +236,14 @@ describe('addon websocket upgrade (D1133)', () => {
       'x-dominevo-user': 'forged',
       'x-dominevo-share-kind': 'grid-view',
       'x-dominevo-dataplane-secret': 'guess',
+      'x-dominevo-foo': 'client-only',
     })
     ws?.close()
     expect(r.seen[0]?.['x-dominevo-user']).toBe(encodeURIComponent('ro ot'))
     expect(r.seen[0]?.['x-dominevo-share-kind']).toBeUndefined()
-    // the facility only admits the REAL secret: reaching the handler proves it was injected
+    // A header only the client names is not the hub's to overwrite: it must be dropped.
+    expect(r.seen[0]?.['x-dominevo-foo']).toBeUndefined()
+    // The facility only admits the REAL secret: reaching the handler proves it was injected.
     expect(r.seen).toHaveLength(1)
   })
 
@@ -209,5 +265,55 @@ describe('addon websocket upgrade (D1133)', () => {
       cookie: 'dominevo_session=good',
     })
     expect(status).toBe(404)
+  })
+  it('an encoded dot-segment is refused with 400 before anything is matched', async () => {
+    const r = await rig({ websocket: true })
+    expect(await rawUpgrade(r.port, '/addon/dash/ui/%2e%2e/secret', 'dominevo_session=good')).toBe(
+      400,
+    )
+    expect(r.seen).toHaveLength(0)
+  })
+
+  it('a prefix collision (uiX vs ui) is not routed', async () => {
+    const r = await rig({ websocket: true })
+    expect(await rawUpgrade(r.port, '/addon/dash/uiX/socket', 'dominevo_session=good')).toBe(404)
+    expect(r.seen).toHaveLength(0)
+  })
+
+  it('the query string reaches the upstream', async () => {
+    const r = await rig({ websocket: true })
+    const { ws } = await connect(r.port, '/addon/dash/ui/socket?a=1&b=two', {
+      cookie: 'dominevo_session=good',
+    })
+    ws?.close()
+    expect(r.urls).toEqual(['/socket?a=1&b=two'])
+  })
+
+  it('an upstream that is down answers 502', async () => {
+    const r = await rig({ websocket: true })
+    await r.stopAddon()
+    expect(await rawUpgrade(r.port, '/addon/dash/ui/socket', 'dominevo_session=good')).toBe(502)
+  })
+
+  it('closing the client closes the upstream socket', async () => {
+    const r = await rig({ websocket: true })
+    const { ws } = await connect(r.port, '/addon/dash/ui/socket', {
+      cookie: 'dominevo_session=good',
+    })
+    await echo(opened(ws))
+    ws?.terminate()
+    await r.upstreamClosed
+  })
+
+  it('closing the upstream closes the client socket', async () => {
+    const r = await rig({ websocket: true })
+    const { ws } = await connect(r.port, '/addon/dash/ui/socket', {
+      cookie: 'dominevo_session=good',
+    })
+    const client = opened(ws)
+    await echo(client)
+    const closed = new Promise<void>((resolve) => client.once('close', () => resolve()))
+    r.closeFromAddon()
+    await closed
   })
 })

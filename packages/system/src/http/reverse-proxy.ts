@@ -174,6 +174,8 @@ export interface UpgradeProxyOptions {
   readonly addonId: string
 }
 
+const RELAY_DROPPED_HEADERS = new Set(['transfer-encoding', 'connection', 'content-length'])
+
 function rawHead(statusLine: string, rawHeaders: readonly string[]): string {
   let out = `${statusLine}\r\n`
   for (let i = 0; i + 1 < rawHeaders.length; i += 2)
@@ -250,14 +252,19 @@ export function proxyUpgradeToUpstream(opts: UpgradeProxyOptions): void {
       meta: { status: upRes.statusCode },
     })
     if (socket.writable) {
+      // The body arrives decoded, so the upstream's framing headers no longer
+      // describe it: the reply is close-delimited instead.
+      const kept: string[] = []
+      for (let i = 0; i + 1 < upRes.rawHeaders.length; i += 2) {
+        const name = upRes.rawHeaders[i] ?? ''
+        if (RELAY_DROPPED_HEADERS.has(name.toLowerCase())) continue
+        kept.push(name, upRes.rawHeaders[i + 1] ?? '')
+      }
+      kept.push('Connection', 'close')
       socket.write(
-        rawHead(
-          `HTTP/1.1 ${upRes.statusCode ?? 502} ${upRes.statusMessage ?? ''}`.trimEnd(),
-          upRes.rawHeaders,
-        ),
+        rawHead(`HTTP/1.1 ${upRes.statusCode ?? 502} ${upRes.statusMessage ?? ''}`.trimEnd(), kept),
       )
       upRes.pipe(socket)
-      upRes.on('end', () => socket.destroy())
       upRes.on('error', () => socket.destroy())
     } else {
       upRes.resume()
