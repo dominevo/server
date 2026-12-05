@@ -1,6 +1,5 @@
 /** D1133: an upstream that refuses the upgrade is relayed as a well-formed HTTP reply. */
 import { createServer, request, type Server } from 'node:http'
-import type { AddressInfo } from 'node:net'
 import type { IScopedLogger } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { proxyUpgradeToUpstream } from '../reverse-proxy.js'
