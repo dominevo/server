@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A notification target created without a session is owned by the break-glass admin (the instance door takes a breakGlassAdmin resolver)
 - One notification-target builder: every notify-* provider's targets are caller-scoped and owner-stamped (buildNotificationTargetInstances / notificationTargetParts now take an ownership argument; buildUserScopedNotificationTargetInstances is removed).
 - buildNotificationTargetInstances takes an optional userScoped flag (default true); a provider whose targets only an admin manages passes false and its targets are still owner-stamped.
+- A bare create (or an owner hand-over) of a notification target no longer runs the kind's save rule: the owner stamp is not a form save.
 
 ## [0.1.47] - 2026-12-05
 

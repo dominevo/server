@@ -478,7 +478,12 @@ function unscopedTargetParts(
       initialBody: (name): InstanceBody => ({ name }),
       mintId: () => spec.mintId(),
       configured: () => true,
-      validateWrite: ({ body }) => spec.validate?.({ kind: descriptor.kind, config: body }),
+      // The owner stamp is bookkeeping, not a form save: a bare create or a hand-over that sets
+      // only the owner must not trip a kind's save rule (a target whose fields follow later).
+      validateWrite: ({ body, changed }) =>
+        changed.every((key) => key === TARGET_OWNER_KEY)
+          ? undefined
+          : spec.validate?.({ kind: descriptor.kind, config: body }),
       test: async ({ id, values }) => {
         if (spec.probe === undefined || !canTest) {
           return {

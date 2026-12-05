@@ -37,7 +37,10 @@ interface Door {
   readonly sent: DraftTestInput[]
 }
 
-async function door(sentResult: SendResult = { success: true }): Promise<Door> {
+async function door(
+  sentResult: SendResult = { success: true },
+  breakGlass: string | null = null,
+): Promise<Door> {
   const world = makeFakeNotifiersRecords()
   const descriptors = notifierDescriptors()
   const kinds = notificationTargetKinds(descriptors)
@@ -63,7 +66,7 @@ async function door(sentResult: SendResult = { success: true }): Promise<Door> {
       iconUrlFor,
       iconMediaTypeFor,
     }),
-    { logger: silentLogger, breakGlassAdmin: async () => null },
+    { logger: silentLogger, breakGlassAdmin: async () => breakGlass },
   )
   return { door: provider, probed, sent }
 }
@@ -84,6 +87,29 @@ describe('notifier instances: the email save rule', () => {
       to: 'ops@example.com',
       sendWith: 'acct-1',
     })
+  })
+})
+
+describe('notifier instances: the owner stamp is not a form save', () => {
+  const ownerOf = async (d: IIntegrationInstancesProvider, id: string): Promise<unknown> =>
+    (await d.getInstance({ id, caller: ADMIN }))?.formValues['ownerUserId']
+
+  it('a bare admin create and a sessionless create of an email target succeed, owned', async () => {
+    const { door: d } = await door({ success: true }, 'root')
+    const byAdmin = await d.createInstance({ name: 'Ops', kind: 'email', caller: ADMIN })
+    const sessionless = await d.createInstance({ name: 'Seed', kind: 'email' })
+    expect(await ownerOf(d, byAdmin.id)).toBe('root')
+    expect(await ownerOf(d, sessionless.id)).toBe('root')
+  })
+
+  it('a hand-over that sends only the owner passes the save rule; real fields still validate', async () => {
+    const { door: d } = await door()
+    const created = await d.createInstance({ name: 'Ops', kind: 'email', caller: ADMIN })
+    await d.updateInstance({ id: created.id, values: { ownerUserId: 'u2' }, caller: ADMIN })
+    expect(await ownerOf(d, created.id)).toBe('u2')
+    await expect(
+      d.updateInstance({ id: created.id, values: { to: 'x@example.com' }, caller: ADMIN }),
+    ).rejects.toThrow(/Send with/)
   })
 })
 

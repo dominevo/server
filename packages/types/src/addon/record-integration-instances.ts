@@ -125,6 +125,8 @@ export interface RecordIntegrationInstancesHooks<TBody extends InstanceBody> {
   validateWrite?(input: {
     readonly kind: string | undefined
     readonly body: Readonly<Record<string, unknown>>
+    /** The keys this write sets (the patch), so a rule can tell a form save from a bookkeeping write. */
+    readonly changed: readonly string[]
   }):
     | Readonly<Record<string, unknown>>
     | undefined
@@ -383,7 +385,11 @@ export class RecordIntegrationInstances<TBody extends InstanceBody> {
     if (Object.keys(patch).length > 0) {
       Object.assign(
         patch,
-        await this.hooks.validateWrite?.({ kind, body: { ...initial, ...patch } }),
+        await this.hooks.validateWrite?.({
+          kind,
+          body: { ...initial, ...patch },
+          changed: Object.keys(patch),
+        }),
       )
     }
     await this.handle.put({ id: minted, data: initial }, { ifRev: 0 })
@@ -409,7 +415,11 @@ export class RecordIntegrationInstances<TBody extends InstanceBody> {
       if (stored !== null) {
         Object.assign(
           patch,
-          await this.hooks.validateWrite({ kind: undefined, body: { ...stored.data, ...patch } }),
+          await this.hooks.validateWrite({
+            kind: undefined,
+            body: { ...stored.data, ...patch },
+            changed: Object.keys(patch),
+          }),
         )
       }
     }
