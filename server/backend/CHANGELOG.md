@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.84] - 2026-12-05
+
 ### Added
 
 - New sharing capability routes (owner or admin grant and revoke).

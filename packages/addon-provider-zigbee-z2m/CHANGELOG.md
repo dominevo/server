@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.16] - 2026-12-05
+
 ### Changed
 
 - Rename a device from the app or the web page, with the Home Assistant rename as an option; the app lists the devices that just joined as cards you can name, and shows state, controls and events in a device sheet.

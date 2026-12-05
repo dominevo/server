@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.65] - 2026-12-05
+
 ### Changed
 
 - The device quick dialog no longer clips its device card on a phone: the card keeps a minimum height and grows with its content.

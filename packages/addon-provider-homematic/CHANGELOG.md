@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.11] - 2026-12-05
+
 ### Changed
 
 - In the app, a device you just paired is a card you can name (the channels follow), and a device sheet shows its state, controls and events.

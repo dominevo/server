@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.47] - 2026-12-05
+
 ### Added
 
 - New generic sharing capability: a resource's owner or an admin can share a device or notification target with other users.
