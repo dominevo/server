@@ -274,6 +274,7 @@ const ROUTERS_BY_GROUP: Readonly<Record<MappedGroupId, readonly string[]>> = {
     'resync',
     'serverManagement',
     'settingsStore',
+    'sharing',
     'ssoBridge',
     'system',
     'systemEvents',
