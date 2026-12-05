@@ -48,7 +48,6 @@ import {
   clusterNodeTombstoneRecordKind,
   integrationRegistryRecordKinds,
   type ISettingsStore,
-  localProviderLink,
   partitionIsolatedBuiltinIds,
   runHubAddonBoot,
   scopeKey,
@@ -97,8 +96,7 @@ import {
   resolveRunnerId,
   SHARE_VIEW_KINDS,
 } from '@dominevo/types'
-import { createTRPCClient } from '@trpc/client'
-import { createHubAddonApi, hubProviderResolver } from './hub-addon-api.js'
+import { createHubApi } from './hub-addon-api.js'
 import { CapabilityService } from '../capability/capability.service'
 import { ConfigService } from '../config/config.service'
 import { EventBusService } from '../events/event-bus.service'
@@ -606,8 +604,6 @@ export class AddonRegistryService {
   private readonly addonApis = new Map<string, import('@dominevo/types').AddonApi>()
 
   private buildBrokerApi(callerAddonId: string | undefined): import('@dominevo/types').AddonApi {
-    const reg = this.capabilityRegistry
-    const resolver = hubProviderResolver(reg)
     // Device-scoped caps go through the hub's CapRouteResolver, which is
     // the only authority that can route `(cap, deviceId)` into a FORKED
     // child — and forked children are broker-less, so the Moleculer
@@ -624,11 +620,7 @@ export class AddonRegistryService {
       ),
       brokerTransportLink(this.moleculer.broker),
     ]
-    if (callerAddonId !== undefined) {
-      return createHubAddonApi({ resolver, callerAddonId, links })
-    }
-    const client: unknown = createTRPCClient({ links: [localProviderLink(resolver), ...links] })
-    return client as import('@dominevo/types').AddonApi
+    return createHubApi({ registry: this.capabilityRegistry, callerAddonId, links })
   }
 
   // Common settings resolver (3-level: defaults → global → per-device).

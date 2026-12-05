@@ -54,6 +54,29 @@ export function hubProviderResolver(reg: HubProviderRegistry): LocalProviderReso
   }
 }
 
+/**
+ * The hub's `ctx.api` over its capability registry: ONE construction for the per-addon
+ * client and the anonymous one, so both resolve through {@link hubProviderResolver}.
+ */
+export function createHubApi(options: {
+  readonly registry: HubProviderRegistry
+  readonly callerAddonId: string | undefined
+  readonly links: ReadonlyArray<TRPCLink<AnyRouter>>
+}): AddonApi {
+  const resolver = hubProviderResolver(options.registry)
+  if (options.callerAddonId !== undefined) {
+    return createHubAddonApi({
+      resolver,
+      callerAddonId: options.callerAddonId,
+      links: options.links,
+    })
+  }
+  const client: unknown = createTRPCClient({
+    links: [localProviderLink(resolver), ...options.links],
+  })
+  return client as AddonApi
+}
+
 export function createHubAddonApi(options: HubAddonApiOptions): AddonApi {
   // The observer options carry the stamp only. Cap usage stays recorded on the
   // callee side (`LocalChildRegistry`), so in-process calls are not counted
