@@ -63,11 +63,13 @@ export interface DeviceScopeLookup {
   getType: (deviceId: number) => string | null
   getLocation: (deviceId: number) => string | null
   /**
-   * The owning user of a device, or `null` when it is unowned (planning#946).
-   * Absent on a lookup that has no ownership mirror: every device then reads as
-   * unowned and today's rules apply unchanged.
+   * The owning user of a device (planning#946), tri-state: a user id = owned,
+   * `null` = known unowned, `undefined` = NOT KNOWN YET (a mirror not warmed).
+   * Unknown must not look like unowned (D315): a non-admin is refused until it
+   * is known. Absent on a lookup that has no ownership mirror: every device then
+   * reads as unowned and today's rules apply unchanged.
    */
-  getOwner?: (deviceId: number) => string | null
+  getOwner?: (deviceId: number) => string | null | undefined
   /** The users an OWNED device is shared with (the `sharing` grants). */
   getGrantees?: (deviceId: number) => readonly string[]
 }
@@ -91,6 +93,8 @@ export function isOwnedDeviceVisible(
   if (lookup === undefined || getOwner === undefined) return null
   for (const id of [deviceId, ...lookup.getAncestors(deviceId)]) {
     const owner = getOwner(id)
+    // Unknown ownership fails CLOSED for a non-admin until the mirror knows it.
+    if (owner === undefined) return isAdmin
     if (owner === null) continue
     if (isAdmin || owner === userId) return true
     return (lookup.getGrantees?.(id) ?? []).includes(userId)

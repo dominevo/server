@@ -188,9 +188,11 @@ export class DeviceMetaMirror {
     return this.live.location(deviceId)
   }
 
-  /** The owning user of a device, or null when unowned / unknown (planning#946). */
-  ownerOf(deviceId: number): string | null {
-    return this.meta.get(deviceId)?.ownerUserId ?? null
+  /** The owning user of a device (planning#946): a user id = owned, `null` =
+   *  known unowned, `undefined` = not warmed yet — never read as unowned. */
+  ownerOf(deviceId: number): string | null | undefined {
+    const mirrored = this.meta.get(deviceId)
+    return mirrored === undefined ? undefined : mirrored.ownerUserId
   }
 
   /** The users an owned device is shared with; empty for an unowned one. */

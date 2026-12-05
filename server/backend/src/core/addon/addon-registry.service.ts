@@ -1784,8 +1784,9 @@ export class AddonRegistryService {
    *  first (covers forked devices), then the live hub registry. */
   getPersistedType = (deviceId: number): string | null => this.deviceMirror.typeOf(deviceId)
 
-  /** The owning user of a device (planning#946), or null when unowned. */
-  getPersistedOwner = (deviceId: number): string | null => this.deviceMirror.ownerOf(deviceId)
+  /** The owning user of a device (planning#946): `null` unowned, `undefined` unknown. */
+  getPersistedOwner = (deviceId: number): string | null | undefined =>
+    this.deviceMirror.ownerOf(deviceId)
 
   /** The users an owned device is shared with (planning#946). */
   getPersistedGrantees = (deviceId: number): readonly string[] =>

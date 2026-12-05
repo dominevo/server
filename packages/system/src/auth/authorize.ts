@@ -254,6 +254,10 @@ function authorizeProcedure(
 ): AuthVerdict {
   const { scopes } = subject
   const grant = shareViewGrantOf(scopes)
+  // A share link is an EXPLICIT grant of exactly the devices it names: it is
+  // decided by its own allowlist and returns BEFORE the ownership gate below, so
+  // an owner who mints a link on an owned device shares it with whoever holds
+  // the link (planning#946).
   if (grant !== null) {
     const result = checkShareViewAccess(grant, path, rawInput)
     return result.ok

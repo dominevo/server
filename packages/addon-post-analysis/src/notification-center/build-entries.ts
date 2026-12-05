@@ -402,6 +402,30 @@ export function buildEntries(
     }
   })
 }
+/** What `resolveUserTargets` reads of the host — a spec supplies exactly this. */
+export interface UserTargetsHost
+  extends Pick<
+    BuildEntriesHost,
+    | 'deviceRouteCache'
+    | 'logger'
+    | 'now'
+    | 'ownedTargetsAt'
+    | 'ownedTargetsCache'
+    | 'userFanoutUnavailableLogged'
+    | 'userGrantsAt'
+    | 'userGrantsCache'
+  > {
+  readonly deps: Pick<
+    NotificationCenterDeps,
+    'listUsers' | 'getDeviceRoute' | 'getDeviceAccess'
+  > & {
+    readonly dispatcher: Pick<
+      NotificationCenterDeps['dispatcher'],
+      'listTargets' | 'unreadableTargetHolders'
+    >
+  }
+}
+
 /**
  * The personal targets a rule's `targetUsers` resolve to for THIS device:
  * each addressed user contributes the enabled targets they own — but only
@@ -410,7 +434,7 @@ export function buildEntries(
  * open.
  */
 export async function resolveUserTargets(
-  host: BuildEntriesHost,
+  host: UserTargetsHost,
   rule: NcRule,
   deviceId: number,
 ): Promise<readonly NcRuleTarget[]> {

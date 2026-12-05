@@ -110,6 +110,17 @@ describe('DeviceMetaMirror — ownership (planning#946)', () => {
     expect(h.read.mock.calls.map(([id]) => id)).toEqual([7])
   })
 
+  it('a device the mirror has not warmed is UNKNOWN (undefined), never unowned', async () => {
+    const h = ownedMirror(
+      [{ id: 9, type: 'camera', location: null, parentDeviceId: null }],
+      new Map(),
+    )
+    expect(h.mirror.ownerOf(9)).toBeUndefined()
+    await h.mirror.refreshAll()
+    expect(h.mirror.ownerOf(9)).toBeNull()
+    expect(h.mirror.ownerOf(404)).toBeUndefined()
+  })
+
   it('a share event re-reads the grantees at once: a revoked grantee is gone', async () => {
     const grantees = new Map<number, string[]>([[7, ['grantee']]])
     const h = ownedMirror(

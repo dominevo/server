@@ -82,4 +82,22 @@ describe('owned device access', () => {
     expect(isOwnedDeviceVisible('stranger', false, 9, lookup)).toBeNull()
     expect(isOwnedDeviceVisible('stranger', false, 7, lookup)).toBe(false)
   })
+
+  it('an ownership not known yet fails closed for a non-admin, open for an admin', () => {
+    const unwarmed: DeviceScopeLookup = { ...lookup, getOwner: () => undefined }
+    expect(viewOf(person('stranger'), 9, unwarmed)).toBe(false)
+    expect(viewOf(person('root', [ADMIN]), 9, unwarmed)).toBe(true)
+    expect(isOwnedDeviceVisible('stranger', false, 9, unwarmed)).toBe(false)
+    expect(isOwnedDeviceVisible('root', true, 9, unwarmed)).toBe(true)
+  })
+
+  it('a share-view link is an explicit grant: it reaches an owned device it names', () => {
+    const link: AuthPrincipal = {
+      subjectId: 'share',
+      scopes: [{ type: 'share-view', grant: { kind: 'grid-view', deviceIds: [7] } }],
+      isAdmin: false,
+      interactive: false,
+    }
+    expect(viewOf(link, 7, lookup)).toBe(true)
+  })
 })

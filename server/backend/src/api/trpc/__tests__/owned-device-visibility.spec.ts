@@ -43,6 +43,21 @@ describe('owned device enumeration', () => {
   })
 })
 
+describe('a device whose ownership is not known yet', () => {
+  const unwarmed: DeviceScopeLookup = { ...lookup, getOwner: () => undefined }
+  const asUser = (userId: string, isAdmin: boolean) =>
+    projectListAllForPrincipal(rows, isAdmin, ALL_DEVICES, fleet, { userId, lookup: unwarmed })
+  it('is hidden from a scoped user and kept for an admin', () => {
+    expect(asUser('stranger', false)).toEqual([])
+    expect(asUser('root', true)).toEqual(rows)
+    const keep = scopedEventVisibility(
+      { id: 'stranger', isAdmin: false, interactive: true, scopes: ALL_DEVICES },
+      unwarmed,
+    )
+    expect(keep?.({ source: { id: 9 }, data: {} })).toBe(false)
+  })
+})
+
 describe('owned device events', () => {
   const event = (deviceId: number) => ({ source: { id: deviceId }, data: {} })
   const user = (id: string) => ({
