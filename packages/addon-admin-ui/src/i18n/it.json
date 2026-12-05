@@ -11,7 +11,7 @@
     "nodes": "Nodi",
     "pipeline": "Pipeline",
     "addonPages": "Pagine degli addon",
-    "build": "Costruisci",
+    "build": "Automazioni",
     "devices": "Dispositivi",
     "locations": "Posizioni",
     "recordings": "Registrazioni",
@@ -33,7 +33,7 @@
     "models": "Modelli",
     "integrations": "Connettività",
     "serverManagement": "Server",
-    "systemNav": "Sistema",
+    "systemNav": "Impostazioni",
     "secrets": "Segreti",
     "reconnectOverlay": {
       "frameworkUpdated": "Framework aggiornato",
@@ -1762,7 +1762,8 @@
     "automatic": "Automatico (sistema)",
     "label": "Aspetto",
     "title": "Aspetto",
-    "description": "L'aspetto di questa interfaccia, solo su questo browser. Automatico segue il sistema."
+    "description": "L'aspetto di questa interfaccia, solo su questo browser. Automatico segue il sistema.",
+    "shortLabel": "Tema"
   },
   "language": {
     "select": "Lingua",
@@ -6516,7 +6517,7 @@
       "searching": "Ricerca in corso…",
       "settings": "Impostazioni"
     },
-    "placeholder": "Cerca dispositivi, pagine, automazioni, script…",
+    "placeholder": "Cerca",
     "truncatedResults": "Mostrati i primi {{shown}} di {{total}} — affina la ricerca.",
     "settingsPage": {
       "system": "Impostazioni di sistema",
@@ -6529,7 +6530,8 @@
       "nodes": "Nodi",
       "addons": "Impostazioni degli addon"
     },
-    "settingsPartial": "Alcune impostazioni non sono state cercate ({{count}} fonti non hanno risposto)."
+    "settingsPartial": "Alcune impostazioni non sono state cercate ({{count}} fonti non hanno risposto).",
+    "label": "Cerca dispositivi, pagine, automazioni, script"
   },
   "settings": {
     "nodeAddonsSettingsPanel": {
@@ -6726,7 +6728,8 @@
       "user": "Utente",
       "adminUiV": "admin-ui v{{__APP_VERSION__}}",
       "openMenu": "Apri il menu",
-      "dominevo": "Dominevo"
+      "dominevo": "Dominevo",
+      "signOut": "Esci"
     }
   },
   "build": {

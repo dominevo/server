@@ -1,5 +1,5 @@
 /**
- * Build-your-self header — SectionedPage tabs switch `?tab=` and clear the
+ * Automations header — SectionedPage tabs switch `?tab=` and clear the
  * per-tab editor params (`block`, `create`) via `ownedParams`, so a
  * middle-click / pasteable link cannot reopen a stale editor on the wrong
  * section.
@@ -67,7 +67,7 @@ describe('BuildPage section tabs', () => {
   it('renders a tablist and switching to Scripts sets tab=scripts, clearing block, create and new', () => {
     renderBuild('/build?tab=automations&block=blk-1&create=1&new=1&keep=yes')
 
-    expect(screen.getByRole('tablist', { name: 'Build-your-self sections' })).toBeTruthy()
+    expect(screen.getByRole('tablist', { name: 'Automations sections' })).toBeTruthy()
 
     const automations = screen.getByTestId('section-automations')
     expect(automations.getAttribute('aria-selected')).toBe('true')

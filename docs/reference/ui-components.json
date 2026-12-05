@@ -20,6 +20,12 @@
       "light": "#ffffff"
     },
     {
+      "name": "primary-text",
+      "viewerKey": "primaryText",
+      "dark": "#f59e42",
+      "light": "#c2410c"
+    },
+    {
       "name": "background",
       "viewerKey": "background",
       "dark": "#0c0a09",
@@ -46,14 +52,20 @@
     {
       "name": "border",
       "viewerKey": "border",
-      "dark": "#292524",
-      "light": "#d6d3d1"
+      "dark": "#3a3532",
+      "light": "#c4c0bc"
     },
     {
       "name": "border-subtle",
       "viewerKey": "borderSubtle",
-      "dark": "#1c1917",
+      "dark": "#292524",
       "light": "#e7e5e4"
+    },
+    {
+      "name": "border-strong",
+      "viewerKey": "borderStrong",
+      "dark": "#6b6560",
+      "light": "#8f8983"
     },
     {
       "name": "foreground",
@@ -64,44 +76,44 @@
     {
       "name": "foreground-muted",
       "viewerKey": "foregroundMuted",
-      "dark": "#a8a29e",
-      "light": "#57534e"
+      "dark": "#c7c2be",
+      "light": "#44403c"
     },
     {
       "name": "foreground-subtle",
       "viewerKey": "foregroundSubtle",
-      "dark": "#78716c",
-      "light": "#78716c"
+      "dark": "#a39d98",
+      "light": "#5f5954"
     },
     {
       "name": "foreground-disabled",
       "viewerKey": "foregroundDisabled",
-      "dark": "#57534e",
-      "light": "#a8a29e"
+      "dark": "#6f6a65",
+      "light": "#8f8983"
     },
     {
       "name": "success",
       "viewerKey": "success",
       "dark": "#4ade80",
-      "light": "#16a34a"
+      "light": "#15803d"
     },
     {
       "name": "warning",
       "viewerKey": "warning",
       "dark": "#fbbf24",
-      "light": "#d97706"
+      "light": "#b45309"
     },
     {
       "name": "danger",
       "viewerKey": "danger",
       "dark": "#f87171",
-      "light": "#dc2626"
+      "light": "#b91c1c"
     },
     {
       "name": "info",
       "viewerKey": "info",
       "dark": "#60a5fa",
-      "light": "#2563eb"
+      "light": "#1d4ed8"
     },
     {
       "name": "success-fill",

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Generated hooks for the media library's online subtitle methods
+- Text is easier to read: brighter secondary text, 13px small text, stronger input and switch borders, AA-contrast status colours in the light theme, and a new primary-text colour for active tabs.
 
 ## [0.1.35] - 2026-12-05
 

@@ -350,7 +350,7 @@ export function AlertBell({ variant = 'icon', compact = false }: AlertBellProps 
           ref={buttonRef}
           type="button"
           onClick={() => setOpen(!open)}
-          className={`flex w-full items-center gap-2.5 rounded-md ${compact ? 'justify-center px-0 py-2' : 'px-2.5 py-1.5'} text-[12px] text-foreground-subtle hover:bg-surface-hover hover:text-foreground transition-colors`}
+          className={`flex w-full items-center gap-2.5 rounded-md ${compact ? 'justify-center px-0 py-2' : 'px-2.5 py-1.5'} text-[13px] text-foreground-muted hover:bg-surface-hover hover:text-foreground transition-colors`}
           title={
             compact
               ? unreadCount > 0
@@ -360,7 +360,7 @@ export function AlertBell({ variant = 'icon', compact = false }: AlertBellProps 
           }
         >
           <span className="relative inline-flex shrink-0">
-            <ScrollText className="h-3.5 w-3.5" />
+            <ScrollText className="h-4 w-4" />
             {compact && unreadCount > 0 && (
               <span className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-primary" />
             )}

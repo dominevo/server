@@ -56,7 +56,9 @@ same palette: the CSS name `foreground-muted` is the viewer key
 | `background`, `background-elevated` | `background`, `backgroundElevated` | the page; a raised layer |
 | `surface`, `surface-hover` | `surface`, `surfaceHover` | cards, rows; their hover |
 | `border`, `border-subtle` | `border`, `borderSubtle` | dividers and outlines |
-| `foreground`, `foreground-muted`, `foreground-subtle`, `foreground-disabled` | `foreground`, `foregroundMuted`, `foregroundSubtle`, `foregroundDisabled` | text, from primary to inert |
+| `border-strong` | — (web only until the viewer adopts it) | the edge of a form control (input, select, checkbox, off switch); >= 3:1 on background and surface |
+| `primary-text` | — (web only until the viewer adopts it) | accent-coloured TEXT (active tab, segment, link); >= 4.5:1, darker than `primary` in the light theme |
+| `foreground`, `foreground-muted`, `foreground-subtle`, `foreground-disabled` | `foreground`, `foregroundMuted`, `foregroundSubtle`, `foregroundDisabled` | text, from primary to inert; `foreground`, `-muted`, `-subtle` are >= 4.5:1 on background, surface and surface-hover (pinned by `theme-contrast.spec.ts`) |
 | `success`, `warning`, `danger`, `info` | `success`, `warning`, `danger`, `info` | status — never a palette hue |
 | `<s>-fill` + `<s>-on` for `s` in `success`, `warning`, `danger`, `info`, `primary`, `neutral` | `<s>Fill` + `<s>On` | a FILLED status chip: opaque background and the text put on it (>= 4.5:1 in both themes; the light fills are darker than the status text colour). `Badge style="fill"`; the retrain-review verdicts are `RetrainReviewBadge` |
 | `provider-onvif`, `provider-hikvision`, `provider-reolink`, `provider-ha`, `provider-rtsp` | — | web only: provider identity colours |

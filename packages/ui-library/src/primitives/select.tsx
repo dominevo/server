@@ -313,7 +313,7 @@ export const Select: ForwardRefExoticComponent<SelectProps & RefAttributes<HTMLB
                 ? 'cursor-not-allowed text-foreground-disabled'
                 : 'cursor-pointer text-foreground',
               !entry.disabled && index === highlight && 'bg-surface-hover',
-              isSelected && 'font-medium text-primary',
+              isSelected && 'font-medium text-primary-text',
             )}
             onMouseEnter={() => !entry.disabled && setHighlight(index)}
             onClick={() => choose(index)}
@@ -349,7 +349,7 @@ export const Select: ForwardRefExoticComponent<SelectProps & RefAttributes<HTMLB
               'flex items-center text-left text-xs focus:outline-none',
               bare
                 ? 'w-full gap-1'
-                : 'h-7 w-full px-2.5 border border-border rounded-md pr-7 focus-visible:ring-1 focus-visible:ring-primary',
+                : 'h-7 w-full px-2.5 border border-border-strong rounded-md pr-7 focus-visible:ring-1 focus-visible:ring-primary',
               'disabled:opacity-50 disabled:cursor-not-allowed',
               className,
               // Last, so twMerge keeps them: a caller-supplied bg-* must never leave it transparent.

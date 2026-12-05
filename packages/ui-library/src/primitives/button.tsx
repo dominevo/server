@@ -12,10 +12,10 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary: 'bg-primary text-primary-foreground hover:bg-primary/90',
+        primary: 'bg-primary-fill text-primary-on hover:bg-primary-fill/90',
         secondary: 'bg-surface text-foreground hover:bg-surface-hover',
         ghost: 'hover:bg-surface-hover text-foreground-muted',
-        danger: 'bg-danger text-white hover:bg-danger/90',
+        danger: 'bg-danger-fill text-danger-on hover:bg-danger-fill/90',
         // `text-foreground` is NOT optional: without it the variant inherits
         // whatever an ancestor happens to define, which on a light surface is
         // the UA default (white) — the label lays out and is invisible.

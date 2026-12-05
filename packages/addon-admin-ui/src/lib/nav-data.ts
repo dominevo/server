@@ -62,8 +62,8 @@ export const NAV_SECTION_SPECS: readonly NavSectionSpec[] = [
       },
       {
         labelKey: 'nav.build',
-        fallback: 'Build-your-self',
-        icon: 'hammer',
+        fallback: 'Automations',
+        icon: 'workflow',
         path: '/build',
         adminOnly: true,
       },
@@ -152,7 +152,7 @@ export const NAV_SECTION_SPECS: readonly NavSectionSpec[] = [
       {
         labelKey: 'system.addonSettings.title',
         fallback: 'Addon settings',
-        icon: 'settings',
+        icon: 'sliders-horizontal',
         path: '/system/addon-settings',
         adminOnly: true,
         keywords: ['addon', 'cluster', 'configuration', 'token'],
@@ -196,7 +196,7 @@ export const NAV_SECTION_SPECS: readonly NavSectionSpec[] = [
       {
         labelKey: 'system.integrations',
         fallback: 'Connectivity',
-        icon: 'plug',
+        icon: 'cable',
         path: '/system/integrations',
         adminOnly: true,
       },
@@ -225,7 +225,7 @@ export const NAV_SECTION_SPECS: readonly NavSectionSpec[] = [
         // System hosts Settings, Secrets and Capabilities as tabs
         // (`lib/system-page-url.ts`); they are not sidebar entries of their own.
         labelKey: 'system.systemNav',
-        fallback: 'System',
+        fallback: 'Settings',
         icon: 'settings',
         path: SYSTEM_PAGE_PATH,
         adminOnly: true,

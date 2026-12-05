@@ -11,7 +11,7 @@
     "nodes": "Nodes",
     "pipeline": "Pipeline",
     "addonPages": "Addon Pages",
-    "build": "Build-your-self",
+    "build": "Automations",
     "devices": "Devices",
     "locations": "Locations",
     "recordings": "Recordings",
@@ -33,7 +33,7 @@
     "models": "Models",
     "integrations": "Connectivity",
     "serverManagement": "Server",
-    "systemNav": "System",
+    "systemNav": "Settings",
     "secrets": "Secrets",
     "reconnectOverlay": {
       "frameworkUpdated": "Framework updated",
@@ -1762,7 +1762,8 @@
     "automatic": "Automatic (system)",
     "label": "Appearance",
     "title": "Appearance",
-    "description": "The look of this interface on this browser only. Automatic follows your system."
+    "description": "The look of this interface on this browser only. Automatic follows your system.",
+    "shortLabel": "Theme"
   },
   "language": {
     "select": "Language",
@@ -6441,7 +6442,7 @@
       "searching": "Searching…",
       "settings": "Settings"
     },
-    "placeholder": "Search devices, pages, automations, scripts…",
+    "placeholder": "Search",
     "truncatedResults": "Showing first {{shown}} of {{total}} — refine your search.",
     "settingsPage": {
       "system": "System settings",
@@ -6454,7 +6455,8 @@
       "nodes": "Nodes",
       "addons": "Addon settings"
     },
-    "settingsPartial": "Some settings could not be searched ({{count}} sources did not answer)."
+    "settingsPartial": "Some settings could not be searched ({{count}} sources did not answer).",
+    "label": "Search devices, pages, automations, scripts"
   },
   "settings": {
     "nodeAddonsSettingsPanel": {
@@ -6651,7 +6653,8 @@
       "user": "User",
       "adminUiV": "admin-ui v{{__APP_VERSION__}}",
       "openMenu": "Open menu",
-      "dominevo": "Dominevo"
+      "dominevo": "Dominevo",
+      "signOut": "Sign out"
     }
   },
   "build": {

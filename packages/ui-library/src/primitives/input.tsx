@@ -22,7 +22,7 @@ const inputVariants = cva(
   {
     variants: {
       state: {
-        default: 'border-border',
+        default: 'border-border-strong',
         error: 'border-danger',
       },
     },

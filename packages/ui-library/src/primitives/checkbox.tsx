@@ -14,7 +14,10 @@ export const Checkbox: ForwardRefExoticComponent<CheckboxProps & RefAttributes<H
       <input
         ref={ref}
         type="checkbox"
-        className={cn('w-3.5 h-3.5 rounded-sm border border-border accent-primary', className)}
+        className={cn(
+          'w-3.5 h-3.5 rounded-sm border border-border-strong accent-primary',
+          className,
+        )}
         {...props}
       />
     )

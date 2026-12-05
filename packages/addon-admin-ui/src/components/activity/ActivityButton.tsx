@@ -154,12 +154,12 @@ export function ActivityButton({
     <Popover open={open} onOpenChange={setOpen} className="block">
       {variant === 'sidebar' ? (
         <PopoverTrigger
-          className={`flex w-full items-center gap-2.5 rounded-md ${compact ? 'justify-center px-0 py-2' : 'px-2.5 py-1.5'} text-[12px] text-foreground-subtle transition-colors hover:bg-surface-hover hover:text-foreground`}
+          className={`flex w-full items-center gap-2.5 rounded-md ${compact ? 'justify-center px-0 py-2' : 'px-2.5 py-1.5'} text-[13px] text-foreground-muted transition-colors hover:bg-surface-hover hover:text-foreground`}
           title={compact ? label : undefined}
           aria-label={label}
         >
           <span className="relative inline-flex shrink-0">
-            <Activity className="h-3.5 w-3.5" />
+            <Activity className="h-4 w-4" />
             {compact && count > 0 && (
               <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-primary" />
             )}

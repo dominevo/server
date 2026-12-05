@@ -17,9 +17,11 @@ import { useThemeOptions } from './ThemeSelect'
 
 export interface ThemeMenuProps {
   readonly triggerClassName: string
+  /** Write the label beside the icon (the expanded sidebar footer). */
+  readonly showLabel?: boolean
 }
 
-export function ThemeMenu({ triggerClassName }: ThemeMenuProps): ReactElement {
+export function ThemeMenu({ triggerClassName, showLabel = false }: ThemeMenuProps): ReactElement {
   const { t } = useTranslation()
   const theme = useThemeMode()
   const options = useThemeOptions()
@@ -29,7 +31,10 @@ export function ThemeMenu({ triggerClassName }: ThemeMenuProps): ReactElement {
   return (
     <Dropdown>
       <DropdownTrigger className={triggerClassName} title={label} aria-label={label}>
-        <TriggerIcon className="h-3.5 w-3.5 shrink-0" />
+        <TriggerIcon className="h-4 w-4 shrink-0" />
+        {showLabel && (
+          <span className="flex-1 truncate text-left">{t('theme.shortLabel', 'Theme')}</span>
+        )}
       </DropdownTrigger>
       <DropdownContent align="start" side="top" className="min-w-[160px]">
         {options.map(({ value, label: optionLabel, icon: Icon }) => (

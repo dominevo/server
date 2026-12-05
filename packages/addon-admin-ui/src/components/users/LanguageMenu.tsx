@@ -12,9 +12,14 @@ import { choiceOfLocale, localeOfChoice, useLanguageOptions } from './LanguageSe
 
 export interface LanguageMenuProps {
   readonly triggerClassName: string
+  /** Write the label beside the icon (the expanded sidebar footer). */
+  readonly showLabel?: boolean
 }
 
-export function LanguageMenu({ triggerClassName }: LanguageMenuProps): ReactElement {
+export function LanguageMenu({
+  triggerClassName,
+  showLabel = false,
+}: LanguageMenuProps): ReactElement {
   const { t } = useTranslation()
   const own = useOwnLanguage()
   const options = useLanguageOptions()
@@ -28,7 +33,8 @@ export function LanguageMenu({ triggerClassName }: LanguageMenuProps): ReactElem
         aria-label={label}
         disabled={own.language === undefined}
       >
-        <Languages className="h-3.5 w-3.5 shrink-0" />
+        <Languages className="h-4 w-4 shrink-0" />
+        {showLabel && <span className="flex-1 truncate text-left">{label}</span>}
       </DropdownTrigger>
       <DropdownContent align="start" side="top" className="min-w-[160px]">
         {options.map((option) => (

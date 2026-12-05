@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Dominevo Admin</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <link rel="manifest" href="manifest.webmanifest" />
@@ -153,22 +153,6 @@
   </head>
   <body>
     <div id="root"></div>
-    <!-- Lock the app shell at 1x zoom. iOS Safari ignores `user-scalable=no`
-         in the viewport meta, so block the pinch/double-tap zoom gestures
-         directly. App-internal zoomable surfaces (maps, canvases) handle
-         their own gestures and aren't affected. -->
-    <script>
-      (function () {
-        document.addEventListener('gesturestart', function (e) { e.preventDefault() }, { passive: false })
-        document.addEventListener('gesturechange', function (e) { e.preventDefault() }, { passive: false })
-        var lastTouchEnd = 0
-        document.addEventListener('touchend', function (e) {
-          var now = Date.now()
-          if (now - lastTouchEnd <= 300) e.preventDefault()
-          lastTouchEnd = now
-        }, { passive: false })
-      })()
-    </script>
     <script type="module" src="./src/main.tsx"></script>
   </body>
 </html>

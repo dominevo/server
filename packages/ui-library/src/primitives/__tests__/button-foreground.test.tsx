@@ -18,7 +18,8 @@ import { Button, type ButtonProps } from '../button'
 const VARIANTS = ['primary', 'secondary', 'ghost', 'danger', 'outline'] as const
 
 /** A class that resolves to a theme-aware (or explicit) text colour. */
-const TEXT_COLOUR = /(^|\s)text-(foreground|primary-foreground|foreground-muted|white)(\s|$)/
+const TEXT_COLOUR =
+  /(^|\s)text-(foreground|primary-foreground|primary-on|danger-on|foreground-muted|white)(\s|$)/
 
 describe('Button — every variant declares a text colour', () => {
   for (const variant of VARIANTS) {

@@ -28,7 +28,9 @@ export const Switch: ForwardRefExoticComponent<SwitchProps & RefAttributes<HTMLB
           <span
             className={cn(
               'w-8 h-4 rounded-full transition-colors',
-              checked ? 'bg-primary' : 'bg-surface-hover',
+              checked
+                ? 'border border-transparent bg-primary'
+                : 'border border-border-strong bg-surface-hover',
             )}
           >
             <span

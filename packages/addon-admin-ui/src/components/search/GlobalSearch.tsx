@@ -276,7 +276,8 @@ export function GlobalSearch({
   }, [panelVisible])
 
   const activeKey = flatResults[activeIndex]?.key ?? null
-  const placeholder = t('search.placeholder', 'Search devices, pages, automations, scripts…')
+  const placeholder = t('search.placeholder', 'Search')
+  const searchLabel = t('search.label', 'Search devices, pages, automations, scripts')
 
   const inputBlock = (
     <div className="relative">
@@ -286,7 +287,7 @@ export function GlobalSearch({
         type="text"
         value={query}
         placeholder={placeholder}
-        aria-label={placeholder}
+        aria-label={searchLabel}
         role="combobox"
         aria-expanded={panelOpen && query.trim().length > 0}
         aria-controls="global-search-results"
@@ -314,7 +315,7 @@ export function GlobalSearch({
             inputRef.current?.blur()
           }
         }}
-        className="w-full rounded-md border border-border bg-surface py-1.5 pl-7 pr-6 text-[12px] text-foreground placeholder:text-foreground-subtle/70 focus:outline-none focus:ring-1 focus:ring-primary/50"
+        className="w-full rounded-md border border-border bg-surface py-1.5 pl-7 pr-6 text-[13px] text-foreground placeholder:text-foreground-muted focus:outline-none focus:ring-1 focus:ring-primary/50"
       />
       {query.length > 0 && (
         <Button
@@ -436,8 +437,8 @@ export function GlobalSearch({
           variant="unstyled"
           type="button"
           onClick={() => setPanelOpen(true)}
-          aria-label={placeholder}
-          title={placeholder}
+          aria-label={searchLabel}
+          title={searchLabel}
           className="flex w-full items-center justify-center rounded-md px-0 py-2 text-foreground-subtle hover:bg-surface-hover hover:text-foreground transition-colors"
         >
           <Search className="h-3.5 w-3.5 shrink-0" />

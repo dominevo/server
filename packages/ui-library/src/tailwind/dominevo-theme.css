@@ -1,19 +1,25 @@
 @theme {
+  /* Small body text: 13px (Tailwind's default is 12px, too small to read comfortably). */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.25rem;
+
   /* Register all color tokens so Tailwind v4 generates utility classes
      (bg-background, text-foreground, border-border, etc.)
      Default values are dark theme — overridden by .dark/.light classes below */
   --color-primary: #f59e42;
   --color-primary-foreground: #0c0a09;
+  --color-primary-text: #f59e42;
   --color-background: #0c0a09;
   --color-background-elevated: #1c1917;
   --color-surface: #1c1917;
   --color-surface-hover: #292524;
-  --color-border: #292524;
-  --color-border-subtle: #1c1917;
+  --color-border: #3a3532;
+  --color-border-subtle: #292524;
+  --color-border-strong: #6b6560;
   --color-foreground: #fafaf9;
-  --color-foreground-muted: #a8a29e;
-  --color-foreground-subtle: #78716c;
-  --color-foreground-disabled: #57534e;
+  --color-foreground-muted: #c7c2be;
+  --color-foreground-subtle: #a39d98;
+  --color-foreground-disabled: #6f6a65;
   --color-success: #4ade80;
   --color-warning: #fbbf24;
   --color-danger: #f87171;
@@ -117,21 +123,35 @@ option:checked {
   color: var(--color-primary-foreground);
 }
 
+/* Focus ring for keyboard accessibility */
+/* In the base layer so a component's own `outline-none` utility wins over it
+   (an unlayered rule beats every layered utility and drew a ring inside the
+   climate Preset select's bordered wrapper). */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+}
+
 /* Dark theme (default) */
 .dark {
   color-scheme: dark;
   --color-primary: #f59e42;
   --color-primary-foreground: #0c0a09;
+  --color-primary-text: #f59e42;
   --color-background: #0c0a09;
   --color-background-elevated: #1c1917;
   --color-surface: #1c1917;
   --color-surface-hover: #292524;
-  --color-border: #292524;
-  --color-border-subtle: #1c1917;
+  --color-border: #3a3532;
+  --color-border-subtle: #292524;
+  --color-border-strong: #6b6560;
   --color-foreground: #fafaf9;
-  --color-foreground-muted: #a8a29e;
-  --color-foreground-subtle: #78716c;
-  --color-foreground-disabled: #57534e;
+  --color-foreground-muted: #c7c2be;
+  --color-foreground-subtle: #a39d98;
+  --color-foreground-disabled: #6f6a65;
   --color-success: #4ade80;
   --color-warning: #fbbf24;
   --color-danger: #f87171;
@@ -179,20 +199,22 @@ option:checked {
   color-scheme: light;
   --color-primary: #e67e22;
   --color-primary-foreground: #ffffff;
+  --color-primary-text: #c2410c;
   --color-background: #fafaf9;
   --color-background-elevated: #ffffff;
   --color-surface: #f5f5f4;
   --color-surface-hover: #e7e5e4;
-  --color-border: #d6d3d1;
+  --color-border: #c4c0bc;
   --color-border-subtle: #e7e5e4;
+  --color-border-strong: #8f8983;
   --color-foreground: #1c1917;
-  --color-foreground-muted: #57534e;
-  --color-foreground-subtle: #78716c;
-  --color-foreground-disabled: #a8a29e;
-  --color-success: #16a34a;
-  --color-warning: #d97706;
-  --color-danger: #dc2626;
-  --color-info: #2563eb;
+  --color-foreground-muted: #44403c;
+  --color-foreground-subtle: #5f5954;
+  --color-foreground-disabled: #8f8983;
+  --color-success: #15803d;
+  --color-warning: #b45309;
+  --color-danger: #b91c1c;
+  --color-info: #1d4ed8;
   --color-success-fill: #15803d;
   --color-success-on: #ffffff;
   --color-warning-fill: #b45309;
@@ -236,20 +258,22 @@ option:checked {
     color-scheme: light;
     --color-primary: #e67e22;
     --color-primary-foreground: #ffffff;
+  --color-primary-text: #c2410c;
     --color-background: #fafaf9;
     --color-background-elevated: #ffffff;
     --color-surface: #f5f5f4;
     --color-surface-hover: #e7e5e4;
-    --color-border: #d6d3d1;
+    --color-border: #c4c0bc;
     --color-border-subtle: #e7e5e4;
+  --color-border-strong: #8f8983;
     --color-foreground: #1c1917;
-    --color-foreground-muted: #57534e;
-    --color-foreground-subtle: #78716c;
-    --color-foreground-disabled: #a8a29e;
-    --color-success: #16a34a;
-    --color-warning: #d97706;
-    --color-danger: #dc2626;
-    --color-info: #2563eb;
+    --color-foreground-muted: #44403c;
+    --color-foreground-subtle: #5f5954;
+    --color-foreground-disabled: #8f8983;
+    --color-success: #15803d;
+    --color-warning: #b45309;
+    --color-danger: #b91c1c;
+    --color-info: #1d4ed8;
     --color-success-fill: #15803d;
     --color-success-on: #ffffff;
     --color-warning-fill: #b45309;

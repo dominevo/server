@@ -270,13 +270,13 @@ export function AppLayout() {
     accent: SidebarAccent = 'devices',
   ): string => {
     const padding = compact ? 'justify-center px-0 py-2' : 'px-2.5 py-1.5'
-    const text = 'text-[12px]'
+    const text = 'text-[13px]'
     // Active: neutral fill, a thin left bar in the section accent (the icon carries the tint).
     const activeCls = active
       ? `relative bg-surface-hover text-foreground before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-0.5 before:rounded-full ${SIDEBAR_ACCENT_CLASSES[accent].bar}`
       : unavailable
         ? 'text-foreground-disabled hover:bg-surface-hover'
-        : 'text-foreground-subtle hover:bg-surface-hover hover:text-foreground'
+        : 'text-foreground-muted hover:bg-surface-hover hover:text-foreground'
     // i18n-ignore: CSS class list
     return `flex w-full items-center gap-2.5 rounded-md ${padding} ${text} transition-all ${activeCls}`
   }
@@ -331,9 +331,7 @@ export function AppLayout() {
         className={navButtonCls(active, false, accent)}
         title={compact ? page.label : undefined}
       >
-        <Icon
-          className={`h-3.5 w-3.5 shrink-0 ${active ? SIDEBAR_ACCENT_CLASSES[accent].icon : ''}`}
-        />
+        <Icon className={`h-4 w-4 shrink-0 ${active ? SIDEBAR_ACCENT_CLASSES[accent].icon : ''}`} />
         {!compact && page.label}
       </Button>
     )
@@ -376,9 +374,7 @@ export function AppLayout() {
               : undefined
         }
       >
-        <Icon
-          className={`h-3.5 w-3.5 shrink-0 ${active ? SIDEBAR_ACCENT_CLASSES[accent].icon : ''}`}
-        />
+        <Icon className={`h-4 w-4 shrink-0 ${active ? SIDEBAR_ACCENT_CLASSES[accent].icon : ''}`} />
         {!compact && (
           <>
             <span className="flex-1 text-left">{item.label}</span>
@@ -395,6 +391,22 @@ export function AppLayout() {
       </Button>
     )
   }
+
+  /** The two-column footer grid is narrow: tighter padding keeps the labels whole. */
+  const tight = (cls: string): string => cls.replace('px-2.5', 'px-2').replace('gap-2.5', 'gap-2')
+
+  const signOutButton = (
+    <Button
+      variant="unstyled"
+      onClick={handleLogout}
+      className={navButtonCls(false).replace('hover:text-foreground', 'hover:text-danger')}
+      title={compact ? t('layouts.appLayout.signOut', 'Sign out') : (user?.username ?? undefined)}
+      aria-label={t('layouts.appLayout.signOut', 'Sign out')}
+    >
+      <LogOut className="h-4 w-4 shrink-0" />
+      {!compact && <span className="truncate">{t('layouts.appLayout.signOut', 'Sign out')}</span>}
+    </Button>
+  )
 
   const sidebarContent = (
     <>
@@ -570,37 +582,25 @@ export function AppLayout() {
                 </Button>
               </>
             ) : (
-              <div className="flex items-center justify-between px-1">
-                <ThemeMenu triggerClassName={iconButtonClass('ghost', 'sm')} />
-                <ActivityButton variant="icon" panelAlign="start" />
-                <AlertBell variant="icon" />
-                <LanguageMenu triggerClassName={iconButtonClass('ghost', 'sm')} />
-                <IconButton
-                  variant="ghost"
-                  icon={ShieldCheck}
+              <div className="grid grid-cols-2 gap-0.5">
+                <ThemeMenu triggerClassName={tight(navButtonCls(false))} showLabel />
+                <ActivityButton variant="sidebar" />
+                <AlertBell variant="sidebar" />
+                <LanguageMenu triggerClassName={tight(navButtonCls(false))} showLabel />
+                <Button
+                  variant="unstyled"
+                  type="button"
                   onClick={() => navigate('/system/my-access')}
-                  title={myAccessLabel}
-                  aria-label={myAccessLabel}
-                  className={isActive('/system/my-access') ? 'text-primary' : undefined}
-                />
+                  className={tight(navButtonCls(isActive('/system/my-access')))}
+                >
+                  <ShieldCheck className="h-4 w-4 shrink-0" />
+                  <span className="truncate">{myAccessLabel}</span>
+                </Button>
+                {signOutButton}
               </div>
             )}
 
-            <Button
-              variant="unstyled"
-              onClick={handleLogout}
-              className={navButtonCls(false).replace('hover:text-foreground', 'hover:text-danger')}
-              title={
-                compact ? (user?.username ?? t('layouts.appLayout.logout', 'Logout')) : undefined
-              }
-            >
-              <LogOut className="h-3.5 w-3.5 shrink-0" />
-              {!compact && (
-                <span className="truncate">
-                  {user?.username ?? t('layouts.appLayout.user', 'User')}
-                </span>
-              )}
-            </Button>
+            {compact && signOutButton}
 
             <ReleaseIdentityFooter placement="sidebar" compact={compact} />
           </div>

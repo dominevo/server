@@ -41,7 +41,7 @@ export function SegmentedChoice<T extends string>({
           className={cn(
             'h-9 rounded-md border px-2.5 text-[11px] font-medium transition-colors md:h-7',
             value === option.value
-              ? 'border-primary/50 bg-primary/15 text-primary'
+              ? 'border-primary/50 bg-primary/15 text-primary-text'
               : 'border-border text-foreground-subtle hover:bg-surface-hover hover:text-foreground',
             option.disabled === true &&
               'cursor-not-allowed opacity-50 hover:bg-transparent hover:text-foreground-subtle',

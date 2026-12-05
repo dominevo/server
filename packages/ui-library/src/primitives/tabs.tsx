@@ -137,7 +137,7 @@ export const TabsTrigger: ForwardRefExoticComponent<
         'inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap text-xs px-3 transition-colors',
         appearance === 'pills'
           ? isActive
-            ? 'rounded-md bg-primary/10 font-medium text-primary'
+            ? 'rounded-md bg-primary/10 font-medium text-primary-text'
             : 'rounded-md text-foreground-muted hover:bg-surface-hover hover:text-foreground'
           : isActive
             ? 'border-b-2 border-primary text-foreground font-medium'

@@ -102,22 +102,10 @@ body {
   background-color: var(--color-foreground-subtle);
 }
 
-/* Focus ring for keyboard accessibility */
-/* In the base layer so a component's own `outline-none` utility wins over it
-   (an unlayered rule beats every layered utility and drew a ring inside the
-   climate Preset select's bordered wrapper). */
-@layer base {
-  :focus-visible {
-    outline: 2px solid var(--color-primary);
-    outline-offset: 2px;
-    border-radius: 4px;
-  }
-}
-
 /* Input placeholder color */
 input::placeholder,
 textarea::placeholder {
-  color: var(--color-foreground-disabled);
+  color: var(--color-foreground-subtle);
 }
 
 /* PWA standalone: prevent pull-to-refresh */
