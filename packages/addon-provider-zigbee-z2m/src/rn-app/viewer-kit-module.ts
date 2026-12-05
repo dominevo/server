@@ -174,17 +174,19 @@ declare module '@dominevo/viewer-kit' {
     readonly onPress: () => void
     readonly badge?: boolean
   }
-  export interface KitHeaderSpec {
+  export interface KitToolbarProps {
     readonly title?: string
+    /** A quieter line under the title. */
     readonly subtitle?: string
+    /** Back within the app; absent = no Back (a section root). */
+    readonly onBack?: () => void
     readonly actions?: readonly KitHeaderAction[]
-    /** A transparent bar floating over the content (hero pages). */
-    readonly overlay?: boolean
-    /** `root` = avatar + title + actions (section roots); `inner` (the default) = ‹ + title + actions. */
-    readonly form?: 'root' | 'inner'
   }
-  /** Declares the shell's top bar for the screen that calls it; `null` releases it. */
-  export function useKitShellHeader(spec: KitHeaderSpec | null): void
+  /**
+   * The section toolbar at the top of the plugin's content: Back, the section's title (and a
+   * quieter line), the section's actions. The shell bar above it is constant and names the app.
+   */
+  export function ScreenToolbar(props: KitToolbarProps): ReactElement
   /** The viewer's language setting; re-renders on change. */
   export function useKitLanguage(): { readonly preference: string; readonly resolved: string }
 

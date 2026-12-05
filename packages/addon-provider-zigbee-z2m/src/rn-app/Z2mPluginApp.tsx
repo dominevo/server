@@ -9,7 +9,7 @@ import {
   EmptyState,
   SelectRow,
   SkeletonBox,
-  useKitShellHeader,
+  ScreenToolbar,
   useKitTheme,
 } from '@dominevo/viewer-kit'
 import type { PluginRootProps } from '@dominevo/viewer-kit'
@@ -25,14 +25,21 @@ export function Z2mPluginApp(_props: PluginRootProps): React.JSX.Element {
   const api = useMeshApi()
   const { networks, error, reload } = useMeshNetworks(api)
   const [picked, setPicked] = useState<string | null>(null)
-  useKitShellHeader({
-    form: 'root',
-    title: t('z2m.title'),
-    actions: [{ id: 'refresh', icon: 'refresh', label: t('z2m.refresh'), onPress: reload }],
-  })
+  const [line, setLine] = useState<string | null>(null)
+  const selected = networks === undefined ? undefined : selectNetwork(networks, picked)
+  // The network's name, channel and PAN: a name alone does not say what it is, so it rides on the
+  // app's title as the toolbar's quieter line.
+  const subtitle = line ?? selected?.name ?? ''
 
   const page = (children: React.ReactNode): React.JSX.Element => (
-    <View style={[styles.page, { backgroundColor: colors.background }]}>{children}</View>
+    <View style={[styles.page, { backgroundColor: colors.background }]}>
+      <ScreenToolbar
+        title={t('z2m.title')}
+        subtitle={subtitle === '' ? undefined : subtitle}
+        actions={[{ id: 'refresh', icon: 'refresh', label: t('z2m.refresh'), onPress: reload }]}
+      />
+      {children}
+    </View>
   )
   if (error !== null && networks === undefined) {
     return page(
@@ -47,7 +54,6 @@ export function Z2mPluginApp(_props: PluginRootProps): React.JSX.Element {
   if (networks === undefined) {
     return page(<SkeletonBox style={styles.skeleton} />)
   }
-  const selected = selectNetwork(networks, picked)
   if (selected === undefined) {
     return page(
       <EmptyState title={t('z2m.network.none')} body={t('z2m.network.noneHint')} icon="network" />,
@@ -59,6 +65,7 @@ export function Z2mPluginApp(_props: PluginRootProps): React.JSX.Element {
       api={api}
       networkId={selected.id}
       networkName={selected.name}
+      onSummary={setLine}
       header={
         networks.length > 1 ? (
           <SelectRow

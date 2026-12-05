@@ -13,7 +13,6 @@ export const IT: Z2mCatalog = {
     'z2m.network.retry': 'Riprova',
     'z2m.network.none': 'Nessuna rete',
     'z2m.network.noneHint': "Aggiungi un'integrazione Zigbee2MQTT e la sua rete compare qui.",
-    'z2m.network.unread': 'Dettagli della rete non ancora letti',
     'z2m.network.channel': 'Canale {{n}}',
     'z2m.network.panId': 'PAN ID {{panId}}',
     'z2m.scan.title': 'Scansione della rete',

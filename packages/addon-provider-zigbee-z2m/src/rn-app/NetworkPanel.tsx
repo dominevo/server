@@ -2,9 +2,9 @@
  * NetworkPanel — one Zigbee network: its facts, the scan, permit join, the KPI row and the node list,
  * with a node's own sheet on top. The snapshot is polled; nothing here waits on a scan.
  */
-import React, { useState } from 'react'
-import { ScrollView, StyleSheet, Text, View } from 'react-native'
-import { EmptyState, SkeletonBox, useKitTheme } from '@dominevo/viewer-kit'
+import React, { useEffect, useState } from 'react'
+import { ScrollView, StyleSheet, View } from 'react-native'
+import { EmptyState, SkeletonBox } from '@dominevo/viewer-kit'
 import type { MeshApi } from './mesh-client.js'
 import { meshStats } from './mesh-model.js'
 import { JoinSection } from './JoinSection.js'
@@ -15,7 +15,7 @@ import { NodeSheet } from './NodeSheet.js'
 import { ScanSection } from './ScanSection.js'
 import { ActionButton } from './Z2mUi.js'
 import { errorText, useMeshSnapshot } from './use-mesh.js'
-import { SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './z2m-tokens.js'
+import { SCREEN_GUTTER, SPACING } from './z2m-tokens.js'
 import { useZ2mT } from './use-z2m-t.js'
 
 export interface NetworkPanelProps {
@@ -24,6 +24,11 @@ export interface NetworkPanelProps {
   readonly networkName: string
   /** The picker of several networks, drawn above the panel by the root. */
   readonly header: React.ReactNode
+  /**
+   * The network's one-line summary (name, channel, PAN), for the root's toolbar subtitle;
+   * `null` while the network is unread.
+   */
+  readonly onSummary?: (line: string | null) => void
 }
 
 export function NetworkPanel({
@@ -31,13 +36,24 @@ export function NetworkPanel({
   networkId,
   networkName,
   header,
+  onSummary,
 }: NetworkPanelProps): React.JSX.Element {
   const t = useZ2mT()
-  const { colors } = useKitTheme()
   const { snapshot, error, clockOffsetMs, reload } = useMeshSnapshot(api, networkId)
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [view, setView] = useState<'devices' | 'network'>('devices')
+
+  const readInfo = snapshot?.topology.network
+  const facts = [
+    readInfo?.name != null && readInfo.name !== '' ? readInfo.name : networkName,
+    readInfo?.channel != null ? t('z2m.network.channel', { n: readInfo.channel }) : null,
+    readInfo?.panId != null ? t('z2m.network.panId', { panId: readInfo.panId }) : null,
+  ].filter((x): x is string => x !== null)
+  const summaryLine = snapshot === undefined ? null : facts.join(' · ')
+  useEffect(() => {
+    onSummary?.(summaryLine)
+  }, [onSummary, summaryLine])
 
   if (error !== null && snapshot === undefined) {
     return (
@@ -62,12 +78,7 @@ export function NetworkPanel({
   }
 
   const { topology, features, join } = snapshot
-  const info = topology.network
   const selectedNode = topology.nodes.find((n) => n.nodeKey === selectedKey) ?? null
-  const facts = [
-    info?.channel != null ? t('z2m.network.channel', { n: info.channel }) : null,
-    info?.panId != null ? t('z2m.network.panId', { panId: info.panId }) : null,
-  ].filter((x): x is string => x !== null)
 
   const startScan = (): void => {
     setActionError(null)
@@ -76,14 +87,6 @@ export function NetworkPanel({
 
   const summary = (
     <>
-      <View style={styles.titleBlock}>
-        <Text style={[styles.title, { color: colors.foreground }]} numberOfLines={1}>
-          {info?.name != null && info.name !== '' ? info.name : networkName}
-        </Text>
-        <Text style={[styles.facts, { color: colors.foregroundMuted }]}>
-          {facts.length > 0 ? facts.join(' · ') : t('z2m.network.unread')}
-        </Text>
-      </View>
       <KpiRow stats={meshStats(topology)} />
       <ScanSection snapshot={snapshot} actionError={actionError} onStart={startScan} />
       {features.supportsJoin ? (
@@ -157,7 +160,4 @@ const styles = StyleSheet.create({
   skeleton: { height: 128 },
   switchBar: { paddingHorizontal: SCREEN_GUTTER, paddingTop: SCREEN_GUTTER, gap: SPACING.md },
   switchRow: { flexDirection: 'row', gap: SPACING.md },
-  titleBlock: { gap: SPACING.xs },
-  title: { fontSize: TYPOGRAPHY.size.lg, fontWeight: TYPOGRAPHY.weight.bold },
-  facts: { fontSize: TYPOGRAPHY.size.sm },
 })

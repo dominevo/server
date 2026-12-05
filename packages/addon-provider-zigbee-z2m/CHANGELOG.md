@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The Zigbee app's section title, network name, channel and PAN now sit in a toolbar at the top of the page, under the shell bar that names the app.
+
 ## [0.1.17] - 2026-12-06
 
 ### Changed
