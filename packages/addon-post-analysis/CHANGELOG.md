@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A disabled hub user no longer receives notification-rule messages.
+- The Notifications app has its own icon in the viewer's apps drawer: the drop mark with a bell, matching the Media app.
 
 ## [0.1.21] - 2026-12-05
 
