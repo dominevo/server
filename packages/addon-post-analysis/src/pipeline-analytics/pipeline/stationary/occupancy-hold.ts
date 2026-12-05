@@ -81,6 +81,9 @@ export type HoldOpenOutcome =
   | 'duplicate'
   | 'cap'
 
+/** What opened a hold: the TrackStore close, or the tracklet going silent. */
+export type HoldOpenTrigger = 'track-closed' | 'tracklet-expired'
+
 /** The last frame a live track was seen on. */
 export interface TrackSighting {
   readonly trackId: string
@@ -161,6 +164,8 @@ export class OccupancyHolds {
   private readonly sightings = new Map<number, Map<string, TrackSighting>>()
   private readonly holds = new Map<number, Map<string, HoldState>>()
   private readonly lastFrameAt = new Map<number, number>()
+  /** The track ids the previous frame's tracker output carried, per camera. */
+  private readonly lastTrackedIds = new Map<number, ReadonlySet<string>>()
   private readonly contexts = new Map<number, DeviceContext>()
 
   constructor(private readonly logger: IScopedLogger) {}
@@ -170,6 +175,7 @@ export class OccupancyHolds {
     this.sightings.delete(deviceId)
     this.holds.delete(deviceId)
     this.lastFrameAt.delete(deviceId)
+    this.lastTrackedIds.delete(deviceId)
     this.contexts.delete(deviceId)
   }
 
@@ -198,6 +204,7 @@ export class OccupancyHolds {
           at: input.timestamp,
         })),
     )
+    this.openForExpired(input)
     this.step(input)
     return this.list(deviceId).map((h) => ({
       trackId: h.id,
@@ -213,15 +220,46 @@ export class OccupancyHolds {
    * stands over it. Every refusal is logged with its reason.
    */
   closeTrack(deviceId: number, trackId: string, entries: readonly HoldBox[]): HoldOpenOutcome {
-    const outcome = this.tryOpen(deviceId, trackId, entries)
+    return this.openLogged(deviceId, trackId, entries, 'track-closed')
+  }
+
+  private openLogged(
+    deviceId: number,
+    trackId: string,
+    entries: readonly HoldBox[],
+    trigger: HoldOpenTrigger,
+  ): HoldOpenOutcome {
+    const outcome = this.tryOpen(deviceId, trackId, entries, trigger)
     if (outcome !== 'opened') {
       const level = outcome === 'cap' ? 'warn' : 'debug'
       this.logger[level]('occupancy hold not opened', {
         tags: { deviceId },
-        meta: { deviceId, trackId, reason: outcome },
+        meta: { deviceId, trackId, reason: outcome, trigger },
       })
     }
     return outcome
+  }
+
+  /**
+   * A tracklet that dropped out of the tracker's output since the previous
+   * frame went silent past its coast budget; the TrackStore closes the track
+   * only ~30 s later, and a zone count of 0 that long is a false "free" edge
+   * (planning#931). Its last REAL sighting (a coasting box is none) decides
+   * the hold, by the same rule as a close. Identity is untouched: the hold is
+   * a count, never a track.
+   */
+  private openForExpired(input: HoldFrameInput): void {
+    const { deviceId } = input
+    const now = new Set(input.tracked.map((t) => t.trackId))
+    const previous = this.lastTrackedIds.get(deviceId)
+    this.lastTrackedIds.set(deviceId, now)
+    if (previous === undefined) return
+    const byTrack = this.sightings.get(deviceId)
+    if (byTrack === undefined) return
+    for (const id of previous) {
+      if (now.has(id) || !byTrack.has(id)) continue
+      this.openLogged(deviceId, id, input.entries, 'tracklet-expired')
+    }
   }
 
   /** The holds counting for this camera right now. */
@@ -246,9 +284,15 @@ export class OccupancyHolds {
     }
   }
 
-  private tryOpen(deviceId: number, trackId: string, entries: readonly HoldBox[]): HoldOpenOutcome {
+  private tryOpen(
+    deviceId: number,
+    trackId: string,
+    entries: readonly HoldBox[],
+    trigger: HoldOpenTrigger,
+  ): HoldOpenOutcome {
     const byTrack = this.sightings.get(deviceId)
     const sighting = byTrack?.get(trackId)
+    if (this.holds.get(deviceId)?.has(`held:${trackId}`) === true) return 'duplicate'
     if (sighting === undefined) return 'no-sighting'
     byTrack?.delete(trackId)
     const ctx = this.contexts.get(deviceId)
@@ -285,6 +329,7 @@ export class OccupancyHolds {
         deviceId,
         heldId: id,
         trackId,
+        trigger,
         className: sighting.className,
         zones,
         bbox: sighting.bbox,

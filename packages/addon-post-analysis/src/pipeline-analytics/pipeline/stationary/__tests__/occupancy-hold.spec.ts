@@ -52,7 +52,12 @@ function recordingLogger(lines: LogLine[]): IScopedLogger {
   const write =
     (level: string) =>
     (message: string, extras?: { meta?: Record<string, unknown>; tags?: LogTags }): void => {
-      lines.push({ level, message, meta: extras?.meta ?? {}, tags: extras?.tags })
+      lines.push({
+        level,
+        message,
+        meta: extras?.meta ?? {},
+        tags: extras?.tags,
+      })
     }
   const logger: IScopedLogger = {
     debug: write('debug'),
@@ -112,7 +117,10 @@ function scene(): {
   const holds = new OccupancyHolds(recordingLogger(lines))
   const counts: number[] = []
   const frame = ({ at, entries = [], detections = [], tracked = [] }: FrameArgs): void => {
-    const views = entries.map((e) => ({ className: e.className, bbox: e.bbox }))
+    const views = entries.map((e) => ({
+      className: e.className,
+      bbox: e.bbox,
+    }))
     const heldRows = holds.frame({
       deviceId: DEV,
       timestamp: at,
@@ -267,7 +275,11 @@ describe('occupancy hold — planning#923', () => {
     const s = scene()
     s.live(T0)
     s.close()
-    s.frame({ at: T0 + 5_000, entries: KNOWN, tracked: [{ className: 'vehicle', bbox: CAR }] })
+    s.frame({
+      at: T0 + 5_000,
+      entries: KNOWN,
+      tracked: [{ className: 'vehicle', bbox: CAR }],
+    })
     expect(s.counts.at(-1)).toBe(1)
     expect(s.holds.list(DEV)).toEqual([])
     expect(s.lines.find((l) => l.message === 'occupancy hold released')?.meta['reason']).toBe(
@@ -279,7 +291,11 @@ describe('occupancy hold — planning#923', () => {
     const s = scene()
     s.live(T0, { still: false })
     expect(s.close()).toBe('not-still')
-    s.frame({ at: T0 + 10_000, entries: KNOWN, detections: [OTHER_A, OTHER_B] })
+    s.frame({
+      at: T0 + 10_000,
+      entries: KNOWN,
+      detections: [OTHER_A, OTHER_B],
+    })
     expect(s.counts.at(-1)).toBe(0)
     expect(s.lines.some((l) => l.message.startsWith('occupancy hold born'))).toBe(false)
   })
@@ -353,7 +369,11 @@ describe('occupancy hold — planning#923', () => {
     const s = scene()
     s.live(T0, { className: 'person' })
     expect(s.close()).toBe('class-not-held')
-    s.frame({ at: T0 + 10_000, entries: KNOWN, detections: [OTHER_A, OTHER_B] })
+    s.frame({
+      at: T0 + 10_000,
+      entries: KNOWN,
+      detections: [OTHER_A, OTHER_B],
+    })
     expect(s.counts.at(-1)).toBe(0)
     expect(s.holds.list(DEV)).toEqual([])
   })
@@ -377,5 +397,79 @@ describe('occupancy hold — planning#923', () => {
     s.holds.forgetDevice(DEV)
     expect(s.holds.list(DEV)).toEqual([])
     expect(s.close()).toBe('no-sighting')
+  })
+
+  describe('tracklet expiry opens the hold before the store close (planning#931)', () => {
+    const COASTING = [{ trackId: TRACK_ID, className: 'vehicle', bbox: CAR, sighted: false }]
+    const others = { entries: KNOWN, detections: [OTHER_A, OTHER_B] }
+
+    it('an attached session, the car goes unseen, other boxes still seen, no registry entry: no free edge inside the hold window', () => {
+      const s = scene()
+      s.live(T0)
+      s.live(T0 + 1_000)
+      // The tracklet coasts on the last box (not a sighting), then expires.
+      s.frame({ at: T0 + 2_000, tracked: COASTING, ...others })
+      s.frame({ at: T0 + 4_000, tracked: COASTING, ...others })
+      // Expired: the tracklet is gone from the tracker output; the TrackStore
+      // has NOT closed the track yet (no close() call here, ~30 s later).
+      s.frame({ at: T0 + 6_000, ...others })
+      expect(s.holds.list(DEV)).toHaveLength(1)
+      // One non-blind empty read of the spot, then the model loses the scene:
+      // the 29 s sustain window passes with the count held.
+      for (let t = 8_000; t <= 40_000; t += 2_000) {
+        s.frame({
+          at: T0 + t,
+          entries: KNOWN,
+          ...(t === 8_000 ? { detections: [OTHER_A, OTHER_B] } : {}),
+        })
+      }
+      expect(Math.min(...s.counts)).toBe(1)
+      expect(s.edges()).toEqual({ occupied: 0, free: 0 })
+      const born = s.lines.find((l) => l.message.startsWith('occupancy hold born'))
+      expect(born?.meta['trigger']).toBe('tracklet-expired')
+      expect(born?.tags).toEqual({ deviceId: DEV })
+      // The later store close finds the hold standing and opens nothing twice.
+      expect(s.close(KNOWN)).toBe('duplicate')
+      expect(s.holds.list(DEV)).toHaveLength(1)
+    })
+
+    it('a coasting box alone is no sighting: a tracklet never seen for real opens no hold on expiry', () => {
+      const s = scene()
+      s.frame({ at: T0, tracked: COASTING, ...others })
+      s.frame({ at: T0 + 2_000, ...others })
+      expect(s.holds.list(DEV)).toEqual([])
+    })
+
+    it('a car that really leaves still produces the free edge: moving at expiry opens nothing', () => {
+      const s = scene()
+      s.live(T0, { still: false })
+      s.frame({ at: T0 + 2_000, ...others })
+      s.frame({ at: T0 + 10_000, ...others })
+      expect(s.holds.list(DEV)).toEqual([])
+      expect(s.counts.at(-1)).toBe(0)
+      expect(s.edges()).toEqual({ occupied: 0, free: 1 })
+      const refused = s.lines.find((l) => l.message === 'occupancy hold not opened')
+      expect(refused?.meta['reason']).toBe('not-still')
+      expect(refused?.meta['trigger']).toBe('tracklet-expired')
+      expect(refused?.tags).toEqual({ deviceId: DEV })
+    })
+
+    it('a still car that leaves: confirmed absence still lets the hold go after expiry', () => {
+      const s = scene()
+      s.live(T0)
+      s.frame({ at: T0 + 2_000, ...others })
+      s.frame({ at: T0 + 4_000, ...others })
+      expect(s.counts.at(-1)).toBe(1)
+      s.frame({ at: T0 + 4_000 + ABSENCE_MIN_GAP_MS, ...others })
+      expect(s.counts.at(-1)).toBe(0)
+      expect(s.edges()).toEqual({ occupied: 0, free: 1 })
+    })
+
+    it('a track still in the tracker output (coasting within its budget) opens no hold', () => {
+      const s = scene()
+      s.live(T0)
+      s.frame({ at: T0 + 2_000, tracked: COASTING, ...others })
+      expect(s.holds.list(DEV)).toEqual([])
+    })
   })
 })
