@@ -121,6 +121,33 @@ describe('PlaceStore', () => {
     })
   })
 
+  it('membership is the engine answer, and a place change is announced', async () => {
+    const fake = makeFakeRecords()
+    await fake.records.declare(orchestratorRecordKinds)
+    let changes = 0
+    const store = new PlaceStore({
+      records: fake.records,
+      logger: capturingLogger([]),
+      readMapSettings: async () => ({}),
+      readMembership: async (deviceId) => ({
+        placeIds: [`p${deviceId}`],
+        lastFixAt: 5,
+        presence: 'Home',
+      }),
+      onPlacesChanged: () => {
+        changes += 1
+      },
+    })
+    expect(await store.getMembership({ deviceId: '42' })).toEqual({
+      placeIds: ['p42'],
+      lastFixAt: 5,
+      presence: 'Home',
+    })
+    const place = await store.upsert({ name: 'Home', latitude: 45, longitude: 9 })
+    await store.remove({ id: place.id })
+    expect(changes).toBe(2)
+  })
+
   it('getMapSettings defaults, empty geocoder = search off', async () => {
     const store = await makeStore()
     expect(await store.getMapSettings()).toEqual({

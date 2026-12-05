@@ -104,6 +104,7 @@ import type {
   ScopedSettingsScope,
 } from '@dominevo/types'
 import {
+  DeviceType,
   assignNodeColorId,
   addonWidgetsSourceCapability,
   nodeRemovalHookCapability,
@@ -243,7 +244,8 @@ import {
   deriveRuntimeSettings,
 } from './settings-ui-schemas.js'
 import { createDisplayPaletteProvider } from './display-palette-provider.js'
-import { PlaceStore } from './places/place-store.js'
+import { placeEvents } from './places/place-events.js'
+import { startPlaces, type PlacesWiring } from './places/places-wiring.js'
 import { createViewerUiProvider } from './viewer-ui-provider.js'
 import { createViewerAppSourceProvider } from './viewer-app-source.js'
 import { pipelineOrchestratorWidgets } from './widget-catalog.js'
@@ -462,6 +464,10 @@ export default class PipelineOrchestratorAddon
   /** The debounced "placement can be rebalanced" evaluation; see `rebalance-suggestion.ts`. */
   private rebalanceSuggestion: RebalanceSuggestion | null = null
   private unsubSuggestionEvents: Unsubscribe[] = []
+  /** The places cap, the crossing engine and its location subscription (planning#946). */
+  private places: PlacesWiring | null = null
+  /** `place-entered` / `place-left`, emitted by the crossing engine. */
+  protected override readonly eventKinds = placeEvents
   /** EventBus unsubscribes for agent online/offline events. */
   private unsubAgentOnline: Unsubscribe | null = null
   private unsubAgentOffline: Unsubscribe | null = null
@@ -830,6 +836,19 @@ export default class PipelineOrchestratorAddon
     // which model the operator chose (D651).
     this.clusterModelChoiceReady = true
 
+    const places = startPlaces({
+      records,
+      logger: this.ctx.logger.child('places'),
+      eventBus: this.ctx.eventBus,
+      readMapSettings: () => this.clusterStore().get(),
+      isPersonalDevice: async (deviceId) =>
+        (await this.ctx.api.deviceManager.getDevice.query({ deviceId }))?.type ===
+        DeviceType.PersonalDevice,
+      writePresenceSlice: (deviceId, slice) =>
+        this.ctx.api.deviceState.setCapSlice.mutate({ deviceId, capName: 'presence', slice }),
+    })
+    this.places = places
+
     return {
       providers: [
         { capability: pipelineOrchestratorCapability, provider: this },
@@ -857,14 +876,7 @@ export default class PipelineOrchestratorAddon
           provider: createDisplayPaletteProvider(this.ctx.settings, this.ctx.logger),
         },
         // The operator's named places + the map source (planning#946).
-        {
-          capability: placesCapability,
-          provider: new PlaceStore({
-            records,
-            logger: this.ctx.logger.child('places'),
-            readMapSettings: () => this.clusterStore().get(),
-          }),
-        },
+        { capability: placesCapability, provider: places.provider },
       ],
       customActions: pipelineOrchestratorActions,
       actionHandlers: {
@@ -908,6 +920,8 @@ export default class PipelineOrchestratorAddon
   }
 
   protected async onShutdown(): Promise<void> {
+    this.places?.stop()
+    this.places = null
     // First: a shutting-down owner stops answering the model choice (D651).
     this.clusterModelChoiceReady = false
     // Mark audio shutdown BEFORE tearing down handles / clearing the maps

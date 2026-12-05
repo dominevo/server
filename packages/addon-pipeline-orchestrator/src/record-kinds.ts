@@ -25,6 +25,16 @@ export const NODE_BENCHMARK_RUNS_COLLECTION = 'pipeline-orchestrator:node-benchm
 /** Legacy collection name — kept for adoption mapper and docs. */
 export const NODE_BENCHMARK_RESULTS_COLLECTION = 'pipeline-orchestrator:node-benchmarks'
 
+/** Body of one device's place membership. The record id is the device id. */
+export const PlaceMembershipBodySchema = z.object({
+  /** Places the device is inside, in entry order (last = entered most recently). */
+  placeIds: z.array(z.string()),
+  /** `fixAt` of the last fix that decided anything; null = none yet. */
+  lastFixAt: z.number().nullable(),
+  /** The presence verdict last derived; null = none yet. */
+  presence: z.string().nullable(),
+})
+
 /** Body of one APPLIED failover move. The record id is `${deviceId}:${at}`. */
 export const NodeStressMoveBodySchema = z.object({
   deviceId: z.number(),
@@ -47,6 +57,20 @@ export const orchestratorRecordKinds = defineRecordKinds({
     device: 'none',
     at: 'none',
     retention: { none: 'operator-owned configuration; rows live until the operator deletes them' },
+  },
+
+  /**
+   * Which places a device is inside, and the presence verdict derived from it.
+   * One row per device (id = the device id), rewritten on every crossing.
+   */
+  'place-membership': {
+    schema: PlaceMembershipBodySchema,
+    class: 'mirror',
+    writeTrigger: 'a location fix moves a device across a place boundary, or a place is deleted',
+    device: 'required',
+    at: 'none',
+    deviceRemoval: 'delete',
+    retention: { none: 'one row per located device; deleted with the device' },
   },
 
   /**

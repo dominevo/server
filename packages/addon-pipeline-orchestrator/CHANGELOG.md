@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Places: devices with a location are tracked against your places, with place-entered and place-left events and a presence verdict for personal devices.
+
 ## [0.1.60] - 2026-12-05
 
 ### Changed

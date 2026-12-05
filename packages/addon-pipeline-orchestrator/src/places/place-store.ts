@@ -39,6 +39,10 @@ export interface PlaceStoreDeps {
   readonly records: RecordsAccess
   readonly logger: IScopedLogger
   readonly readMapSettings: () => Promise<MapSettingsValues>
+  /** The presence engine's answer for a device; absent = nowhere known. */
+  readonly readMembership?: (deviceId: number) => Promise<PlaceMembership>
+  /** Called after a place was added, edited or deleted. */
+  readonly onPlacesChanged?: () => void
 }
 
 function textOr(value: unknown, fallback: string): string {
@@ -49,11 +53,15 @@ export class PlaceStore implements IPlacesProvider {
   private readonly kind: ReturnType<RecordsAccess['kind']>
   private readonly readMapSettings: () => Promise<MapSettingsValues>
   private readonly logger: IScopedLogger
+  private readonly readMembership: PlaceStoreDeps['readMembership']
+  private readonly onPlacesChanged: PlaceStoreDeps['onPlacesChanged']
 
   constructor(deps: PlaceStoreDeps) {
     this.logger = deps.logger
     this.kind = deps.records.kind(orchestratorRecordKinds['places'])
     this.readMapSettings = deps.readMapSettings
+    this.readMembership = deps.readMembership
+    this.onPlacesChanged = deps.onPlacesChanged
   }
 
   async list(_input?: object): Promise<Place[]> {
@@ -96,18 +104,24 @@ export class PlaceStore implements IPlacesProvider {
     }
     const place: Place = { ...wanted, id }
     await this.kind.put({ id, data: place })
+    this.onPlacesChanged?.()
     return place
   }
 
   async remove({ id }: { readonly id: string }): Promise<{ removed: boolean }> {
     if ((await this.kind.get(id)) === null) return { removed: false }
     await this.kind.delete(id)
+    this.onPlacesChanged?.()
     return { removed: true }
   }
 
-  async getMembership(_input: { readonly deviceId: string }): Promise<PlaceMembership> {
-    // The presence engine fills this in; a device nobody has a fix for is nowhere known.
-    return { placeIds: [], lastFixAt: null, presence: null }
+  async getMembership(input: { readonly deviceId: string }): Promise<PlaceMembership> {
+    const deviceId = Number(input.deviceId)
+    // A device nobody has a fix for is nowhere known.
+    if (this.readMembership === undefined || !Number.isInteger(deviceId)) {
+      return { placeIds: [], lastFixAt: null, presence: null }
+    }
+    return this.readMembership(deviceId)
   }
 
   async getMapSettings(_input?: object): Promise<PlacesMapSettings> {

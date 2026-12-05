@@ -1,0 +1,204 @@
+/**
+ * The places engine: turns `location` status changes into `place-entered` /
+ * `place-left` events and a presence verdict.
+ *
+ * Events are telemetry (D8): the membership is persisted, and the FIRST fix a
+ * device reports after the process starts only re-derives it, silently — a
+ * dropped or slept-through crossing never leaves presence wrong, and a restart
+ * never repeats `place-entered`.
+ */
+import {
+  type IScopedLogger,
+  type LocationStatus,
+  LocationStatusSchema,
+  type Place,
+  type PlaceMembership,
+} from '@dominevo/types'
+import {
+  type Crossing,
+  type MembershipState,
+  dropVanishedPlaces,
+  evaluateFix,
+  presenceOf,
+} from './crossing.js'
+import type { MembershipStore } from './membership-store.js'
+
+export type PlaceEventKind = 'place-entered' | 'place-left'
+
+export interface PlaceEventPayload {
+  readonly deviceId: number
+  readonly placeId: string
+  readonly placeName: string
+  readonly fixAt: number
+}
+
+export interface PlacesEngineDeps {
+  readonly listPlaces: () => Promise<readonly Place[]>
+  readonly store: MembershipStore
+  readonly emit: (kind: PlaceEventKind, payload: PlaceEventPayload) => void
+  /** Write the presence verdict of a personal device. */
+  readonly writePresence: (deviceId: number, state: string) => Promise<void>
+  readonly isPersonalDevice: (deviceId: number) => Promise<boolean>
+  readonly logger: IScopedLogger
+}
+
+export interface LocationUpdate {
+  readonly deviceId: number
+  readonly status: LocationStatus
+}
+
+/** The location update a `DeviceStateChanged` event carries, or null (other cap, or unreadable). */
+export function locationUpdateOf(
+  data: Readonly<Record<string, unknown>>,
+  logger: IScopedLogger,
+): LocationUpdate | null {
+  if (data['capName'] !== 'location') return null
+  const deviceId = data['deviceId']
+  if (typeof deviceId !== 'number') return null
+  const parsed = LocationStatusSchema.safeParse(data['slice'])
+  if (!parsed.success) {
+    logger.warn('location slice does not parse — ignored', {
+      tags: { deviceId },
+      meta: { issues: parsed.error.issues.map((i) => i.message) },
+    })
+    return null
+  }
+  return { deviceId, status: parsed.data }
+}
+
+const EMPTY_STATE: MembershipState = { placeIds: [], lastFixAt: null }
+
+export class PlacesEngine {
+  /** Devices whose membership was re-derived since this process started. */
+  private readonly seeded = new Set<number>()
+  private readonly personal = new Map<number, boolean>()
+  /** Every place name ever seen, so a deleted place is still named in its `left`. */
+  private readonly names = new Map<string, string>()
+  private readonly chains = new Map<number, Promise<void>>()
+
+  constructor(private readonly deps: PlacesEngineDeps) {}
+
+  /** Learn the current place names. */
+  async start(): Promise<void> {
+    await this.places()
+  }
+
+  private async places(): Promise<readonly Place[]> {
+    const places = await this.deps.listPlaces()
+    for (const place of places) this.names.set(place.id, place.name)
+    return places
+  }
+
+  /** Serialise the work of one device. */
+  private serial(deviceId: number, work: () => Promise<void>): Promise<void> {
+    const run = (this.chains.get(deviceId) ?? Promise.resolve()).then(work)
+    const settled = run.catch(() => undefined)
+    this.chains.set(deviceId, settled)
+    return run
+  }
+
+  onLocation(deviceId: number, status: LocationStatus): Promise<void> {
+    return this.serial(deviceId, () => this.applyFix(deviceId, status))
+  }
+
+  /** A place was added, edited or deleted: a device inside a vanished place has left it. */
+  async onPlacesChanged(): Promise<void> {
+    const places = await this.places()
+    const known = await this.deps.store.all()
+    await Promise.all(
+      [...known.keys()].map((deviceId) =>
+        this.serial(deviceId, async () => {
+          const stored = await this.deps.store.get(deviceId)
+          if (stored === null) return
+          const prev: MembershipState = { placeIds: stored.placeIds, lastFixAt: stored.lastFixAt }
+          const crossing = dropVanishedPlaces(prev, places)
+          if (crossing.next === prev) return
+          await this.commit(deviceId, crossing, places, prev.lastFixAt ?? Date.now(), true)
+        }),
+      ),
+    )
+  }
+
+  async getMembership(deviceId: number): Promise<PlaceMembership> {
+    const stored = await this.deps.store.get(deviceId)
+    if (stored === null) return { placeIds: [], lastFixAt: null, presence: null }
+    return {
+      placeIds: [...stored.placeIds],
+      lastFixAt: stored.lastFixAt,
+      presence: stored.presence,
+    }
+  }
+
+  private async applyFix(deviceId: number, status: LocationStatus): Promise<void> {
+    const places = await this.places()
+    const stored = await this.deps.store.get(deviceId)
+    const prev: MembershipState =
+      stored === null ? EMPTY_STATE : { placeIds: stored.placeIds, lastFixAt: stored.lastFixAt }
+    const crossing = evaluateFix(prev, status, places)
+    if (crossing.next === prev) {
+      this.deps.logger.debug(
+        'location fix ignored: it decides nothing (stale, no coordinates, or too coarse)',
+        {
+          tags: { deviceId },
+          meta: { fixAt: status.fixAt, accuracy: status.accuracy },
+        },
+      )
+      return
+    }
+    const seeding = !this.seeded.has(deviceId)
+    this.seeded.add(deviceId)
+    await this.commit(deviceId, crossing, places, status.fixAt ?? Date.now(), !seeding)
+    if (seeding) {
+      this.deps.logger.info('place membership re-derived from the first fix, no events', {
+        tags: { deviceId },
+        meta: { placeIds: crossing.next.placeIds },
+      })
+    }
+  }
+
+  private async commit(
+    deviceId: number,
+    crossing: Crossing,
+    places: readonly Place[],
+    fixAt: number,
+    emit: boolean,
+  ): Promise<void> {
+    const stored = await this.deps.store.get(deviceId)
+    const presence = presenceOf(crossing.next, places)
+    await this.deps.store.put(deviceId, {
+      placeIds: [...crossing.next.placeIds],
+      lastFixAt: crossing.next.lastFixAt,
+      presence,
+    })
+    if (emit) {
+      for (const [kind, ids] of [
+        ['place-entered', crossing.entered],
+        ['place-left', crossing.left],
+      ] as const) {
+        for (const placeId of ids) {
+          const placeName = this.names.get(placeId) ?? placeId
+          this.deps.emit(kind, { deviceId, placeId, placeName, fixAt })
+          this.deps.logger.info(kind, { tags: { deviceId }, meta: { placeId, placeName } })
+        }
+      }
+    }
+    if (presence !== null && presence !== stored?.presence && (await this.isPersonal(deviceId))) {
+      try {
+        await this.deps.writePresence(deviceId, presence)
+      } catch (error: unknown) {
+        this.deps.logger.warn('presence verdict write failed', {
+          tags: { deviceId },
+          meta: { error: error instanceof Error ? error.message : String(error) },
+        })
+      }
+    }
+  }
+
+  private async isPersonal(deviceId: number): Promise<boolean> {
+    const cached = this.personal.get(deviceId)
+    if (cached !== undefined) return cached
+    const answer = await this.deps.isPersonalDevice(deviceId)
+    this.personal.set(deviceId, answer)
+    return answer
+  }
+}
