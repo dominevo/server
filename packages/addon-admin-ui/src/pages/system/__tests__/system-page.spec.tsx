@@ -47,7 +47,7 @@ describe('SystemPage', () => {
   it('opens on Settings by default', () => {
     renderAt('/system/settings')
     expect(screen.getByText('settings-content')).toBeTruthy()
-    expect(screen.getByRole('tablist', { name: 'System sections' })).toBeTruthy()
+    expect(screen.getByRole('tablist', { name: 'Settings sections' })).toBeTruthy()
     for (const label of ['Settings', 'Capabilities', 'API explorer']) {
       expect(screen.getByRole('tab', { name: label })).toBeTruthy()
     }
