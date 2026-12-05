@@ -120,6 +120,11 @@ function makeUser(scopes: readonly UserScope[], isAdmin = false): SafeUser {
     allowedDevices: {},
     scopes: [...scopes],
     totpEnabled: false,
+    hasPassword: true,
+    email: null,
+    displayName: null,
+    disabled: false,
+    breakGlass: false,
     createdAt: 0,
     updatedAt: 0,
   }

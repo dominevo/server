@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- SafeUser carries hasPassword, email, displayName, disabled and breakGlass
+
 ## [0.1.45] - 2026-12-05
 
 ### Changed

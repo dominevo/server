@@ -1,5 +1,6 @@
 import type { SafeUser } from '@dominevo/types'
 import {
+  Badge,
   Button,
   Checkbox,
   type DataColumn,
@@ -11,6 +12,7 @@ import {
   Input,
   ItemFormDialog,
   PasswordInput,
+  Switch,
   TABLE_SCROLL_MAX_H,
   useConfirm,
   useItemFormUrl,
@@ -20,6 +22,8 @@ import {
   useUserManagementListUsers,
   useUserManagementResetPassword,
   useUserManagementSetUserAccess,
+  useUserManagementSetUserDisabled,
+  useUserManagementSetUserProfile,
   useUserManagementUpdateUser,
 } from '@dominevo/ui-library'
 import { useQueryClient } from '@tanstack/react-query'
@@ -43,25 +47,52 @@ import { TotpModal } from '../../components/users/TotpModal'
 import { UserAccessModal } from '../../components/users/UserAccessModal'
 import { UserSessionsModal } from '../../components/users/UserSessionsModal'
 import { draftFromUser, type RoleSaveRequest } from '../../components/users/user-role-model'
+import {
+  createDraftReady,
+  createInput,
+  disableSwitchLock,
+  MIN_PASSWORD_LENGTH,
+  profilePatch,
+  userLabel,
+} from '../../components/users/user-row-model'
 import { useAuth } from '../../contexts/auth-context'
 import i18n from '../../i18n/index'
-
-/** Shortest password the hub accepts on create / reset. */
-const MIN_PASSWORD_LENGTH = 8
 
 interface UserDraft {
   readonly id?: string
   readonly username: string
   readonly password: string
   readonly isAdmin: boolean
+  readonly email: string
+  readonly displayName: string
+  readonly forIdpLinking: boolean
+  /** Edit only: a passwordless account cannot be promoted to administrator. */
+  readonly hasPassword: boolean
 }
 
 function emptyDraft(): UserDraft {
-  return { username: '', password: '', isAdmin: false }
+  return {
+    username: '',
+    password: '',
+    isAdmin: false,
+    email: '',
+    displayName: '',
+    forIdpLinking: false,
+    hasPassword: true,
+  }
 }
 
 function fromUser(user: SafeUser): UserDraft {
-  return { id: user.id, username: user.username, password: '', isAdmin: user.isAdmin }
+  return {
+    id: user.id,
+    username: user.username,
+    password: '',
+    isAdmin: user.isAdmin,
+    email: user.email ?? '',
+    displayName: user.displayName ?? '',
+    forIdpLinking: false,
+    hasPassword: user.hasPassword,
+  }
 }
 
 function errorMessage(error: unknown): string {
@@ -90,6 +121,9 @@ export function UsersPage() {
   const updateMutation = useUserManagementUpdateUser({ onSuccess: invalidateUsers })
   const resetPasswordMutation = useUserManagementResetPassword({ onSuccess: invalidateUsers })
   const setScopesMutation = useUserManagementSetUserAccess()
+  const setDisabledMutation = useUserManagementSetUserDisabled({ onSuccess: invalidateUsers })
+  const setProfileMutation = useUserManagementSetUserProfile()
+  const [rowError, setRowError] = useState<string | null>(null)
 
   // Active role modal (one user at a time). `null` = closed.
   const [scopesEditor, setScopesEditor] = useState<SafeUser | null>(null)
@@ -221,15 +255,16 @@ export function UsersPage() {
     setFormError(null)
     try {
       if (draft.id === undefined) {
-        const username = draft.username.trim()
-        if (username === '' || draft.password.length < MIN_PASSWORD_LENGTH) return
-        await createMutation.mutateAsync({
-          username,
-          password: draft.password,
-          isAdmin: draft.isAdmin,
-        })
+        if (!createDraftReady(draft)) return
+        await createMutation.mutateAsync(createInput(draft))
       } else {
-        await updateMutation.mutateAsync({ id: draft.id, isAdmin: draft.isAdmin })
+        const original = editingUser
+        if (original !== null && draft.isAdmin !== original.isAdmin) {
+          await updateMutation.mutateAsync({ id: draft.id, isAdmin: draft.isAdmin })
+        }
+        const patch =
+          original === null ? null : profilePatch(original, draft.email, draft.displayName)
+        if (patch !== null) await setProfileMutation.mutateAsync(patch)
       }
       invalidateUsers()
       closeEditor()
@@ -244,30 +279,76 @@ export function UsersPage() {
     return formatLocaleDate(d, { day: '2-digit', month: 'short', year: 'numeric' })
   }
 
-  const saving = createMutation.isPending || updateMutation.isPending
-  const createReady =
+  const saving =
+    createMutation.isPending || updateMutation.isPending || setProfileMutation.isPending
+  const createReady = draft !== null && draft.id === undefined && createDraftReady(draft)
+  const adminLocked =
     draft !== null &&
-    draft.id === undefined &&
-    draft.username.trim() !== '' &&
-    draft.password.length >= MIN_PASSWORD_LENGTH
+    (draft.id === undefined ? draft.forIdpLinking : !draft.hasPassword && !draft.isAdmin)
   const editReady = draft !== null && draft.id !== undefined
   const saveDisabled = saving || (draft?.id === undefined ? !createReady : !editReady)
 
   const isRowBusy = (user: SafeUser): boolean =>
     (deleteMutation.isPending && deleteMutation.variables?.id === user.id) ||
     (updateMutation.isPending && updateMutation.variables?.id === user.id) ||
+    (setDisabledMutation.isPending && setDisabledMutation.variables?.id === user.id) ||
     (resetPasswordMutation.isPending && resetPasswordMutation.variables?.id === user.id)
+
+  // save-discard: instant account switch, one-shot server action that also revokes sessions
+  async function handleSetDisabled(user: SafeUser, disabled: boolean): Promise<void> {
+    setRowError(null)
+    try {
+      await setDisabledMutation.mutateAsync({ id: user.id, disabled })
+    } catch (err: unknown) {
+      setRowError(errorMessage(err))
+    }
+  }
 
   const columns: DataColumn<SafeUser>[] = [
     {
       mobile: 'primary',
       key: 'username',
       header: t('admin.system.users.username', 'Username'),
-      sortValue: (u) => u.username,
+      sortValue: (u) => userLabel(u).toLowerCase(),
       render: (u) => (
-        <span className="font-medium text-foreground" data-testid={`user-open-${u.id}`}>
-          {u.username}
-        </span>
+        <div className="min-w-0" data-testid={`user-open-${u.id}`}>
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="font-medium text-foreground">{userLabel(u)}</span>
+            {u.disabled && (
+              <Badge variant="neutral" data-testid={`user-badge-disabled-${u.id}`}>
+                {t('admin.system.users.badgeDisabled', 'Disabled')}
+              </Badge>
+            )}
+            {!u.hasPassword && (
+              <Badge
+                variant="info"
+                title={t(
+                  'admin.system.users.badgeNoPasswordHint',
+                  'No password stored: signs in through an identity provider',
+                )}
+                data-testid={`user-badge-nopassword-${u.id}`}
+              >
+                {t('admin.system.users.badgeNoPassword', 'No password')}
+              </Badge>
+            )}
+            {u.breakGlass && (
+              <Badge
+                variant="warning"
+                title={t(
+                  'admin.system.users.badgeBreakGlassHint',
+                  'Emergency administrator that can always sign in with a password',
+                )}
+                data-testid={`user-badge-breakglass-${u.id}`}
+              >
+                {t('admin.system.users.badgeBreakGlass', 'Break-glass admin')}
+              </Badge>
+            )}
+          </div>
+          <div className="hidden truncate text-[11px] text-foreground-subtle sm:block">
+            {u.displayName?.trim() ? `${u.username} · ` : ''}
+            {u.email ?? ''}
+          </div>
+        </div>
       ),
     },
     {
@@ -310,6 +391,16 @@ export function UsersPage() {
       notSortableReason: 'Row actions',
       render: (u) => {
         const busy = isRowBusy(u)
+        const lock = disableSwitchLock(u, userList, currentUser?.id)
+        const hint =
+          lock === 'self'
+            ? t('admin.system.users.switchSelfHint', 'You cannot disable your own account')
+            : lock === 'last-break-glass'
+              ? t(
+                  'admin.system.users.switchLastBreakGlassHint',
+                  'The last break-glass administrator cannot be disabled',
+                )
+              : undefined
         // Hide 2FA controls for the operator's OWN row — they manage
         // their own enrollment from their profile page (/system/my-access),
         // NOT from the Users table. Operators acting on OTHER users
@@ -319,6 +410,23 @@ export function UsersPage() {
         const showTotp = u.id !== currentUser?.id && u.totpEnabled
         return (
           <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+            <span title={hint} onClick={(e) => e.stopPropagation()}>
+              <Switch
+                checked={!u.disabled}
+                disabled={lock !== null || isRowBusy(u)}
+                aria-label={
+                  u.disabled
+                    ? t('admin.system.users.enableAccount', 'Enable account "{{username}}"', {
+                        username: u.username,
+                      })
+                    : t('admin.system.users.disableAccount', 'Disable account "{{username}}"', {
+                        username: u.username,
+                      })
+                }
+                onCheckedChange={(on) => void handleSetDisabled(u, !on)}
+                data-testid={`user-enabled-${u.id}`}
+              />
+            </span>
             <Button
               size="sm"
               variant="ghost"
@@ -434,6 +542,13 @@ export function UsersPage() {
         />
       )}
 
+      {rowError !== null && (
+        <ErrorBox
+          title={t('admin.system.users.couldNotUpdateUser', 'Could not update the user')}
+          message={rowError}
+        />
+      )}
+
       {isLoading && (
         <div className="flex items-center gap-2 text-xs text-foreground-subtle">
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -504,7 +619,52 @@ export function UsersPage() {
                 data-testid="user-form-username"
               />
             </FormField>
+            <FormField label={t('admin.system.users.displayName', 'Display name')}>
+              <Input
+                value={draft.displayName}
+                onChange={(e) => setDraft({ ...draft, displayName: e.target.value })}
+                data-testid="user-form-display-name"
+              />
+            </FormField>
+            <FormField label={t('admin.system.users.email', 'Email')}>
+              <Input
+                type="email"
+                value={draft.email}
+                onChange={(e) => setDraft({ ...draft, email: e.target.value })}
+                placeholder={t('admin.system.users.emailPlaceholder', 'name@example.com')}
+                data-testid="user-form-email"
+              />
+            </FormField>
             {draft.id === undefined && (
+              <FormField
+                label={t(
+                  'admin.system.users.forIdpLinking',
+                  'Account for identity-provider sign-in (no password)',
+                )}
+                description={t(
+                  'admin.system.users.forIdpLinkingHint',
+                  'No password is stored. Link the identity provider afterwards from Sign-in links.',
+                )}
+              >
+                <Switch
+                  checked={draft.forIdpLinking}
+                  onCheckedChange={(on) =>
+                    setDraft({
+                      ...draft,
+                      forIdpLinking: on,
+                      password: on ? '' : draft.password,
+                      isAdmin: on ? false : draft.isAdmin,
+                    })
+                  }
+                  label={t(
+                    'admin.system.users.forIdpLinking',
+                    'Account for identity-provider sign-in (no password)',
+                  )}
+                  data-testid="user-form-idp"
+                />
+              </FormField>
+            )}
+            {draft.id === undefined && !draft.forIdpLinking && (
               <FormField
                 label={t('admin.system.users.password', 'Password')}
                 required
@@ -526,14 +686,22 @@ export function UsersPage() {
             )}
             <FormField
               label={t('admin.system.users.admin', 'Admin')}
-              description={t(
-                'admin.system.users.unrestrictedAccessToEveryCapability',
-                'Unrestricted access to every capability and device.',
-              )}
+              description={
+                adminLocked
+                  ? t(
+                      'admin.system.users.adminNeedsPassword',
+                      'An account without a password cannot be an administrator.',
+                    )
+                  : t(
+                      'admin.system.users.unrestrictedAccessToEveryCapability',
+                      'Unrestricted access to every capability and device.',
+                    )
+              }
             >
               <label className="inline-flex items-center gap-2 text-xs text-foreground cursor-pointer">
                 <Checkbox
                   checked={draft.isAdmin}
+                  disabled={adminLocked}
                   onChange={(e) => setDraft({ ...draft, isAdmin: e.target.checked })}
                   className="rounded border-border focus:ring-primary"
                   data-testid="user-form-admin"

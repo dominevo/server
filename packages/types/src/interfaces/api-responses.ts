@@ -63,6 +63,14 @@ export interface SafeUser {
    * conditionally. Mirrors `UserSummarySchema.totpEnabled`.
    */
   readonly totpEnabled: boolean
+  /** False for a person who signs in only through an identity provider. */
+  readonly hasPassword: boolean
+  readonly email: string | null
+  readonly displayName: string | null
+  /** A disabled account cannot sign in; its login sessions are revoked. */
+  readonly disabled: boolean
+  /** Holds the emergency-administrator role. */
+  readonly breakGlass: boolean
   readonly createdAt: number
   readonly updatedAt: number
 }

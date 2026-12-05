@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Users: disable or re-enable an account, create accounts without a password for identity-provider sign-in, edit email and display name
+
 ## [0.1.63] - 2026-12-05
 
 ### Changed
