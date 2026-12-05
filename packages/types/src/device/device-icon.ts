@@ -26,6 +26,7 @@ export const DEVICE_TYPE_ICON = {
   [DeviceType.Climate]: 'thermometer',
   [DeviceType.HeatPump]: 'flame',
   [DeviceType.Vehicle]: 'car',
+  [DeviceType.PersonalDevice]: 'smartphone',
   [DeviceType.EnergySystem]: 'solar-panel',
   [DeviceType.Workload]: 'server',
   [DeviceType.Button]: 'circle-dot',
@@ -139,6 +140,11 @@ export const DEVICE_ROLE_ICON = {
   [DeviceRole.App]: 'app-window',
   [DeviceRole.Host]: 'server',
   [DeviceRole.Ups]: 'battery-charging',
+  [DeviceRole.PersonalPhone]: 'smartphone',
+  [DeviceRole.PersonalTablet]: 'tablet',
+  [DeviceRole.PersonalEReader]: 'book-open',
+  [DeviceRole.PersonalWatch]: 'watch',
+  [DeviceRole.PersonalOther]: 'smartphone',
 } as const satisfies Record<DeviceRole, IconKey>
 
 /** Every icon a device can be drawn with — a subset of the catalog the glyph tables must cover. */

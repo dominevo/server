@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A personal device (phone, tablet, e-reader, watch) is now a device type with battery and presence
+
 ## [0.1.48] - 2026-12-05
 
 ### Changed

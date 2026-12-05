@@ -158,6 +158,7 @@ const BATTERY_DEVICE_TYPES = [
   DeviceType.PetFeeder,
   DeviceType.Container,
   DeviceType.Climate,
+  DeviceType.PersonalDevice,
   // A battery remote / wireless button imported as an event emitter.
   DeviceType.EventEmitter,
 ] as const

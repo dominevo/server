@@ -10363,7 +10363,8 @@
         "energySystem": "Energy system",
         "weatherStation": "Weather station",
         "workload": "Workload",
-        "vehicle": "Vehicle"
+        "vehicle": "Vehicle",
+        "personalDevice": "Personal device"
       },
       "role": {
         "siren": "Siren",
@@ -10443,7 +10444,12 @@
         "climateVehicle": "Car climate",
         "lockVehicle": "Car lock",
         "mediaPlayerTv": "Television",
-        "ambientMonitor": "Ambient monitor"
+        "ambientMonitor": "Ambient monitor",
+        "personalPhone": "Phone",
+        "personalTablet": "Tablet",
+        "personalEReader": "E-reader",
+        "personalWatch": "Watch",
+        "personalOther": "Other device"
       }
     },
     "clipThumbnail": {

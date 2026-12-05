@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Labels for the personal device type and its roles (en, it)
+
 ## [0.1.66] - 2026-12-05
 
 ### Changed

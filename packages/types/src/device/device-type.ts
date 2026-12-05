@@ -122,6 +122,9 @@ export enum DeviceType {
    *  is in `location`; fuel, fluids and service in `consumables`. Its lock and its cabin
    *  climate are accessory children (`lock-vehicle`, `climate-vehicle`). */
   Vehicle = 'vehicle',
+  /** A device a person carries (phone, tablet, e-reader, watch). The kind is the ROLE
+   *  (`phone`, `tablet`, `e-reader`, `watch`, `other`); it carries battery and presence. */
+  PersonalDevice = 'personal-device',
   /** A home energy installation (any vendor): solar, grid, house, a metered heat pump
    *  and the storage as branches of one bus. One read-only `energy-system` cap carries
    *  every value; the storage is a field of it, never the `battery` cap (#513, #522). */
@@ -533,4 +536,11 @@ export enum DeviceRole {
   /** An uninterruptible power supply: battery charge, mains status and load. A
    *  `DeviceType.Sensor` device. */
   Ups = 'ups',
+
+  // ── Personal-device sub-roles (the KIND of a `personal-device`) ─
+  PersonalPhone = 'phone',
+  PersonalTablet = 'tablet',
+  PersonalEReader = 'e-reader',
+  PersonalWatch = 'watch',
+  PersonalOther = 'other',
 }
