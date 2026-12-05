@@ -25,6 +25,7 @@ export const DEVICE_TYPE_CARD_EXEMPTIONS: Readonly<Partial<Record<DeviceType, st
   generic: 'HeroBody: the model-driven hero card (no cap names this type)',
   presence: 'HeroBody: the model-driven hero card (no cap names this type)',
   vehicle: 'HeroBody: the model-driven hero card (no cap names this type)',
+  'personal-device': 'HeroBody: the model-driven hero card (no cap names this type)',
 }
 
 /** Every cap name the resolver compares against by type (`ir-transmitter` is left out: it resolves ANY type, so it would hide the gaps); a type resolving to nothing with all of them has no card. */
