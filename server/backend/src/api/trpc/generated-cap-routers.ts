@@ -14730,6 +14730,24 @@ export function createCapRouter_sharing(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.revoke(methodInput as any)
       }),
+    grantsForResource: adminProcedure
+      .input(sharingCapability.methods.grantsForResource.input.loose())
+      .output(sharingCapability.methods.grantsForResource.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('sharing', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.grantsForResource(methodInput as any)
+      }),
+    resourcesSharedWith: adminProcedure
+      .input(sharingCapability.methods.resourcesSharedWith.input.loose())
+      .output(sharingCapability.methods.resourcesSharedWith.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('sharing', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.resourcesSharedWith(methodInput as any)
+      }),
     listSharedWithMe: protectedProcedure
       .input(sharingCapability.methods.listSharedWithMe.input.loose())
       .output(sharingCapability.methods.listSharedWithMe.output)

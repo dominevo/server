@@ -62,6 +62,22 @@ export const sharingCapability = {
       access: 'delete',
       caller: 'required',
     }),
+    /** Every grant of one resource. For enforcement points in other processes; admin or in-process callers only. */
+    grantsForResource: method(
+      z.object({ resource: ShareResourceSchema }),
+      z.array(ShareGrantSchema),
+      {
+        role: 'admin',
+        auth: 'admin',
+        kind: 'query',
+      },
+    ),
+    /** The ids of the resources of one kind that were shared with a user. For enforcement points in other processes; admin or in-process callers only. */
+    resourcesSharedWith: method(
+      z.object({ userId: z.string().min(1), kind: ShareResourceKindSchema }),
+      z.array(z.string()),
+      { role: 'admin', auth: 'admin', kind: 'query' },
+    ),
     /** What other people shared with the caller. */
     listSharedWithMe: method(z.object({}), z.array(ShareGrantSchema), {
       role: 'baseline',

@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1636 method paths across 228 capabilities.
+ * Coverage: 1638 method paths across 228 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1354,8 +1354,10 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'settingsStore.upsert': { capName: "settings-store", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'settingsStore.upsertMany': { capName: "settings-store", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'sharing.grant': { capName: "sharing", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
+  'sharing.grantsForResource': { capName: "sharing", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'sharing.listGrants': { capName: "sharing", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'sharing.listSharedWithMe': { capName: "sharing", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
+  'sharing.resourcesSharedWith': { capName: "sharing", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'sharing.revoke': { capName: "sharing", capScope: "system", addonId: null, access: "delete", role: "baseline", featureId: null } as const,
   'siren.getOptions': { capName: "siren", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'siren.getPlayChoices': { capName: "siren", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,

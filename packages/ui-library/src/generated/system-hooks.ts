@@ -3659,6 +3659,12 @@ export const useSharingGrant: typeof trpc.sharing.grant.useMutation = /*#__PURE_
 /** Generated alias around `trpc.sharing.revoke.useMutation`. */
 export const useSharingRevoke: typeof trpc.sharing.revoke.useMutation = /*#__PURE__*/ alias(() => trpc.sharing.revoke.useMutation)
 
+/** Generated alias around `trpc.sharing.grantsForResource.useQuery`. */
+export const useSharingGrantsForResource: typeof trpc.sharing.grantsForResource.useQuery = /*#__PURE__*/ alias(() => trpc.sharing.grantsForResource.useQuery)
+
+/** Generated alias around `trpc.sharing.resourcesSharedWith.useQuery`. */
+export const useSharingResourcesSharedWith: typeof trpc.sharing.resourcesSharedWith.useQuery = /*#__PURE__*/ alias(() => trpc.sharing.resourcesSharedWith.useQuery)
+
 /** Generated alias around `trpc.sharing.listSharedWithMe.useQuery`. */
 export const useSharingListSharedWithMe: typeof trpc.sharing.listSharedWithMe.useQuery = /*#__PURE__*/ alias(() => trpc.sharing.listSharedWithMe.useQuery)
 

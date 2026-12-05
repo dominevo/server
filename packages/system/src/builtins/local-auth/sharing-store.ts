@@ -1,10 +1,11 @@
 /**
  * Generic resource sharing (planning#946): `(resource, userId)` grants.
  *
- * Ownership is not stored here. Each kind has an `ownerOf` resolver registered
- * by whoever owns that kind (the device owner, the notification-target owner);
- * a kind with no resolver, or a resource it reports as ownerless, is managed by
- * admins only. The owner-or-admin rule is enforced in ONE place,
+ * Ownership is not stored here. The owning addon (`local-auth`) builds one
+ * `ownerOf` resolver per kind in its own init, each reading the owner through
+ * `ctx.api`, and hands the map to the constructor. A kind with no resolver, a
+ * resource its resolver reports as ownerless, or a resolver that throws is
+ * managed by admins only. The owner-or-admin rule is enforced in ONE place,
  * {@link SharingStore.assertMayManage}.
  */
 import {
@@ -21,8 +22,21 @@ import { type SharingGrantBody, sharingGrantRecordId } from './sharing-record-ki
 /** The owning user of a resource, or `null` when it has none (or does not exist). */
 export type ShareOwnerResolver = (resourceId: string) => Promise<string | null>
 
+/** Resolvers by kind; a kind absent from the map has no owner. */
+export type ShareOwnerResolvers = Readonly<Partial<Record<ShareResourceKind, ShareOwnerResolver>>>
+
+/** The one log method the store uses, so a spec can observe it. */
+export interface SharingLogger {
+  warn(
+    message: string,
+    context?: { readonly tags?: Readonly<Record<string, string | number>> },
+  ): void
+}
+
 export interface SharingStoreOptions {
   readonly now?: () => number
+  readonly owners?: ShareOwnerResolvers
+  readonly logger?: SharingLogger
 }
 
 /** The caller facts the rules need. */
@@ -41,7 +55,8 @@ function toGrant(body: SharingGrantBody): ShareGrant {
 
 export class SharingStore {
   private readonly now: () => number
-  private readonly owners = new Map<ShareResourceKind, ShareOwnerResolver>()
+  private readonly owners: ShareOwnerResolvers
+  private readonly logger: SharingLogger | null
   private userExists: ((userId: string) => Promise<boolean>) | null = null
 
   constructor(
@@ -49,11 +64,8 @@ export class SharingStore {
     options: SharingStoreOptions = {},
   ) {
     this.now = options.now ?? Date.now
-  }
-
-  /** The registration point for a kind's owner authority (device, notification-target). */
-  setOwnerResolver(kind: ShareResourceKind, resolver: ShareOwnerResolver): void {
-    this.owners.set(kind, resolver)
+    this.owners = options.owners ?? {}
+    this.logger = options.logger ?? null
   }
 
   /** When set, a grant to a user the directory does not know is refused. */
@@ -62,8 +74,20 @@ export class SharingStore {
   }
 
   async ownerOf(resource: ShareResource): Promise<string | null> {
-    const resolver = this.owners.get(resource.kind)
-    return resolver === undefined ? null : resolver(resource.id)
+    const resolver = this.owners[resource.kind]
+    if (resolver === undefined) return null
+    try {
+      return await resolver(resource.id)
+    } catch (error: unknown) {
+      // A resolver that cannot answer must not make anybody an owner: the
+      // resource is administered by admins until it can.
+      this.logger?.warn(
+        `sharing: owner of ${resource.kind} ${resource.id} could not be resolved: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      )
+      return null
+    }
   }
 
   // ── internal reads for the enforcement points ─────────────────────

@@ -68,8 +68,7 @@ import { clearFeaturePolicy, publishFeaturePolicy } from './feature-policy-slot.
 import { OauthSessionManager } from './oauth-session-manager.js'
 import { type ISharingProvider, sharingCapability, userError } from '@dominevo/types'
 import { sharingRecordKinds } from './sharing-record-kinds.js'
-import { SharingStore } from './sharing-store.js'
-import { clearSharingStore, publishSharingStore } from './sharing-store-slot.js'
+import { SharingStore, type ShareOwnerResolvers } from './sharing-store.js'
 
 /** How often the auth tables are swept for dead rows. */
 const AUTH_REAP_INTERVAL_MS = 24 * 3600_000
@@ -163,8 +162,10 @@ export class LocalAuthAddon extends BaseAddon {
         records.kind(localAuthPreferencesRecordKinds['user-preferences']),
       )
       await records.declare(sharingRecordKinds)
-      this.sharing = new SharingStore(records.kind(sharingRecordKinds['sharing-grants']))
-      publishSharingStore(this.sharing)
+      this.sharing = new SharingStore(records.kind(sharingRecordKinds['sharing-grants']), {
+        owners: this.shareOwnerResolvers(),
+        logger: this.ctx.logger,
+      })
       await declareAuthSchema(store, {
         skipCollections: LOCAL_AUTH_RECORDS_LEGACY_COLLECTIONS,
       })
@@ -566,7 +567,12 @@ export class LocalAuthAddon extends BaseAddon {
 
     const sharingStore = this.sharing
     if (sharingStore === null) throw new Error('local-auth: sharing store not initialized')
-    sharingStore.setUserExists(async (id) => (await this.userManager?.findById(id)) != null)
+    sharingStore.setUserExists(async (id) => {
+      if (this.userManager === null) {
+        throw new Error('local-auth: user manager not initialized — cannot check a share target')
+      }
+      return (await this.userManager.findById(id)) !== null
+    })
     const sharing: ISharingProvider = {
       listGrants: async (input) => [
         ...(await sharingStore.listGrants(input.caller, input.resource)),
@@ -574,6 +580,12 @@ export class LocalAuthAddon extends BaseAddon {
       grant: (input) => sharingStore.grant(input.caller, input),
       revoke: (input) => sharingStore.revoke(input.caller, input),
       listSharedWithMe: async (input) => [...(await sharingStore.listSharedWithMe(input.caller))],
+      grantsForResource: async (input) => [
+        ...(await sharingStore.grantsFor(input.resource.kind, input.resource.id)),
+      ],
+      resourcesSharedWith: async (input) => [
+        ...(await sharingStore.resourcesSharedWith(input.userId, input.kind)),
+      ],
     }
 
     this.ctx.logger.info('registered auth-provider + user-management capabilities')
@@ -1016,6 +1028,21 @@ export class LocalAuthAddon extends BaseAddon {
     ]
   }
 
+  /**
+   * Who owns a resource of each shareable kind, read through `ctx.api` (the
+   * cross-addon layer — the owning records live in other processes). Both
+   * answer `null` (admin-only) until the owner fields exist: `device` is
+   * filled by the device-owner task (the device record's `ownerUserId`),
+   * `notification-target` by the notification-target owner task
+   * (`config.ownerUserId`).
+   */
+  private shareOwnerResolvers(): ShareOwnerResolvers {
+    return {
+      device: async () => null,
+      'notification-target': async () => null,
+    }
+  }
+
   protected async onShutdown(): Promise<void> {
     // The last stamps of the minute reach their rows before the stores go.
     await getCredentialUsageRecorder().flush()
@@ -1032,7 +1059,6 @@ export class LocalAuthAddon extends BaseAddon {
     this.featureUnsubscribe?.()
     this.featureUnsubscribe = null
     if (this.featurePolicy !== null) clearFeaturePolicy(this.featurePolicy)
-    if (this.sharing !== null) clearSharingStore(this.sharing)
     this.featurePolicy = null
     this.authManager = null
     this.userManager = null

@@ -149,7 +149,7 @@ export interface SystemProxy {
   readonly schedulers: Pick<InferProvider<typeof schedulersCapability>, 'list' | 'get' | 'create' | 'update' | 'delete' | 'setEnabled' | 'preview' | 'conflicts' | 'getStatus' | 'getTraces'>
   readonly serverManagement: Pick<InferProvider<typeof serverManagementCapability>, 'getServerPackageStatus' | 'checkServerUpdate' | 'applyServerUpdate' | 'installDesktopUpdate' | 'rollbackServerUpdate' | 'restartServer' | 'getLaunchOverrides' | 'setLaunchOverrides'>
   readonly settingsStore: Pick<InferProvider<typeof settingsStoreCapability>, 'get' | 'set' | 'query' | 'upsert' | 'upsertMany' | 'insert' | 'insertMany' | 'transact' | 'update' | 'delete' | 'deleteWhere' | 'updateWhere' | 'count' | 'aggregate' | 'histogram' | 'isEmpty' | 'declareCollection'>
-  readonly sharing: Pick<InferProvider<typeof sharingCapability>, 'listGrants' | 'grant' | 'revoke' | 'listSharedWithMe'>
+  readonly sharing: Pick<InferProvider<typeof sharingCapability>, 'listGrants' | 'grant' | 'revoke' | 'grantsForResource' | 'resourcesSharedWith' | 'listSharedWithMe'>
   readonly storage: Pick<InferProvider<typeof storageCapability>, 'resolve' | 'write' | 'read' | 'exists' | 'list' | 'delete' | 'getAvailableSpace' | 'beginUpload' | 'writeChunk' | 'finalizeUpload' | 'abortUpload' | 'beginDownload' | 'readChunk' | 'endDownload' | 'listLocations' | 'listLocationDeclarations' | 'listDrainProgress'>
   readonly storageMigration: Pick<InferProvider<typeof storageMigrationCapability>, 'plan' | 'start' | 'status' | 'cancel' | 'movers' | 'moverClearance' | 'residue' | 'drain' | 'cleanupStart' | 'cleanupStatus' | 'cleanupCancel' | 'history'>
   readonly streamBroker: Pick<InferProvider<typeof streamBrokerCapability>, 'fetchEventMedia' | 'listAllCameraStreams' | 'listAllProfileSlots' | 'getBrokerStats' | 'probeStream' | 'listClients' | 'getLiveViewerCounts' | 'killClient' | 'getStreamUrl' | 'getStreamWithCodec' | 'releaseStreamWithCodec' | 'acquireEgressTranscode' | 'releaseEgressTranscode' | 'subscribeAudioChunks' | 'pullAudioChunks' | 'unsubscribeAudioChunks' | 'setPreBufferDuration' | 'getPreBufferInfo' | 'getRtspPort' | 'getAllRtspEntries' | 'getRtspEntry' | 'regenerateRtspToken' | 'setRtspEnabled' | 'isRtspEnabled'>
@@ -1046,6 +1046,8 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     listGrants: (input?: unknown) => dispatch('sharing', 'listGrants', 'query', input),
     grant: (input?: unknown) => dispatch('sharing', 'grant', 'mutation', input),
     revoke: (input?: unknown) => dispatch('sharing', 'revoke', 'mutation', input),
+    grantsForResource: (input?: unknown) => dispatch('sharing', 'grantsForResource', 'query', input),
+    resourcesSharedWith: (input?: unknown) => dispatch('sharing', 'resourcesSharedWith', 'query', input),
     listSharedWithMe: (input?: unknown) => dispatch('sharing', 'listSharedWithMe', 'query', input),
   }
 

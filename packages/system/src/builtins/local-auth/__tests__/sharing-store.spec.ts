@@ -8,17 +8,20 @@
  *   - return every row from `listSharedWithMe` → the caller-only case fails.
  */
 import { createRecordsAccess, readErrorI18n } from '@dominevo/types'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { makeRecordsWorld } from '../../sqlite-storage/__tests__/support/records-world.js'
 import { sharingRecordKinds } from '../sharing-record-kinds.js'
-import { SharingStore } from '../sharing-store.js'
+import { type ShareOwnerResolvers, SharingStore } from '../sharing-store.js'
 
 const ADMIN = { userId: 'root', isAdmin: true } as const
 const ALICE = { userId: 'alice', isAdmin: false } as const
 const BOB = { userId: 'bob', isAdmin: false } as const
 const DEVICE = { kind: 'device', id: '7' } as const
 
-async function world(owners: Readonly<Record<string, string>> = { '7': 'alice' }) {
+async function world(
+  owners: Readonly<Record<string, string>> = { '7': 'alice' },
+  extra: { readonly resolvers?: ShareOwnerResolvers; readonly warn?: (m: string) => void } = {},
+) {
   const w = makeRecordsWorld()
   await w.provider.init()
   const records = createRecordsAccess({
@@ -30,8 +33,9 @@ async function world(owners: Readonly<Record<string, string>> = { '7': 'alice' }
   let clock = 1_000
   const store = new SharingStore(records.kind(sharingRecordKinds['sharing-grants']), {
     now: () => ++clock,
+    owners: extra.resolvers ?? { device: async (id) => owners[id] ?? null },
+    ...(extra.warn !== undefined ? { logger: { warn: extra.warn } } : {}),
   })
-  store.setOwnerResolver('device', async (id) => owners[id] ?? null)
   return store
 }
 
@@ -85,6 +89,10 @@ describe('SharingStore', () => {
     )
     // an admin granting to the owner is the same nonsense
     expect(await codeOf(store.grant(ADMIN, { resource: DEVICE, userId: 'alice' }))).toBe(
+      'system.sharing-self',
+    )
+    // and an admin sharing with themselves
+    expect(await codeOf(store.grant(ADMIN, { resource: DEVICE, userId: 'root' }))).toBe(
       'system.sharing-self',
     )
   })
@@ -146,5 +154,64 @@ describe('SharingStore', () => {
       'system.user-not-found',
     )
     await store.grant(ALICE, { resource: DEVICE, userId: 'bob' })
+  })
+
+  it('wipeUser removes only the incoming grants of that user', async () => {
+    const store = await world({ '7': 'alice', '8': 'alice' })
+    await store.grant(ALICE, { resource: DEVICE, userId: 'bob' })
+    await store.grant(ALICE, { resource: { kind: 'device', id: '8' }, userId: 'bob' })
+    await store.grant(ALICE, { resource: DEVICE, userId: 'carol' })
+    expect(await store.wipeUser('bob')).toBe(2)
+    expect(await store.resourcesSharedWith('bob', 'device')).toEqual([])
+    expect((await store.grantsFor('device', '7')).map((g) => g.userId)).toEqual(['carol'])
+    expect(await store.wipeUser('bob')).toBe(0)
+  })
+
+  it('the owner comes from the resolver of the kind, per kind', async () => {
+    const seen: string[] = []
+    const store = await world(
+      {},
+      {
+        resolvers: {
+          'notification-target': async (id) => {
+            seen.push(id)
+            return id === 'n1' ? 'alice' : null
+          },
+        },
+      },
+    )
+    const mine = { kind: 'notification-target', id: 'n1' } as const
+    const other = { kind: 'notification-target', id: 'n2' } as const
+    await store.grant(ALICE, { resource: mine, userId: 'bob' })
+    expect(await codeOf(store.grant(ALICE, { resource: other, userId: 'bob' }))).toBe(
+      'system.sharing-not-owner',
+    )
+    // a kind the map does not name has no owner
+    expect(await codeOf(store.grant(ALICE, { resource: DEVICE, userId: 'bob' }))).toBe(
+      'system.sharing-not-owner',
+    )
+    expect(seen).toEqual(['n1', 'n2'])
+  })
+
+  it('a resolver that throws makes nobody an owner and is logged', async () => {
+    const warn = vi.fn()
+    const store = await world(
+      {},
+      {
+        warn,
+        resolvers: {
+          device: async () => {
+            throw new Error('device-manager down')
+          },
+        },
+      },
+    )
+    expect(await codeOf(store.grant(ALICE, { resource: DEVICE, userId: 'bob' }))).toBe(
+      'system.sharing-not-owner',
+    )
+    expect(warn).toHaveBeenCalledOnce()
+    expect(String(warn.mock.calls[0]?.[0])).toContain('device-manager down')
+    // an admin still administers it
+    await store.grant(ADMIN, { resource: DEVICE, userId: 'bob' })
   })
 })

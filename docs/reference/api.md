@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**228 capabilities · 1636 methods.**
+**228 capabilities · 1638 methods.**
 
 ## Method index
 
@@ -1345,6 +1345,8 @@
 | `sharing.listGrants` | query | protected | sharing |
 | `sharing.grant` | mutation | protected | sharing |
 | `sharing.revoke` | mutation | protected | sharing |
+| `sharing.grantsForResource` | query | admin | sharing |
+| `sharing.resourcesSharedWith` | query | admin | sharing |
 | `sharing.listSharedWithMe` | query | protected | sharing |
 | `siren.getStatus` | query | protected | siren (auto) |
 | `siren.getOptions` | query | protected | siren |
@@ -4908,6 +4910,8 @@
 | listGrants | `sharing.listGrants` | query | protected | `{ resource: ShareResourceSchema }` | `ShareGrantSchema[]` |
 | grant | `sharing.grant` | mutation | protected | `{ resource: ShareResourceSchema; userId: string }` | `ShareGrantSchema` |
 | revoke | `sharing.revoke` | mutation | protected | `{ resource: ShareResourceSchema; userId: string }` | `{ removed: boolean }` |
+| grantsForResource | `sharing.grantsForResource` | query | admin | `{ resource: ShareResourceSchema }` | `ShareGrantSchema[]` |
+| resourcesSharedWith | `sharing.resourcesSharedWith` | query | admin | `{ userId: string; kind: ShareResourceKindSchema }` | `string[]` |
 | listSharedWithMe | `sharing.listSharedWithMe` | query | protected | `{}` | `ShareGrantSchema[]` |
 
 ### `siren` → `siren.*`

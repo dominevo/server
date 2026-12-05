@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1624 of 1636 methods.
+ * Coverage: 1626 of 1638 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1327,8 +1327,10 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "settingsStore.upsert": "Make a SLOT hold this row — insert it, or update whatever already occupies the slot — and answer with the id the row HAS.",
   "settingsStore.upsertMany": "{@link upsert} for a BATCH, in ONE transaction on ONE prepared statement.",
   "sharing.grant": "Share a resource with a user. Owner or admin only; granting twice keeps one grant.",
+  "sharing.grantsForResource": "Every grant of one resource. For enforcement points in other processes; admin or in-process callers only.",
   "sharing.listGrants": "Who a resource is shared with. Owner or admin only.",
   "sharing.listSharedWithMe": "What other people shared with the caller.",
+  "sharing.resourcesSharedWith": "The ids of the resources of one kind that were shared with a user. For enforcement points in other processes; admin or in-process callers only.",
   "sharing.revoke": "Stop sharing a resource with a user. Owner or admin only; removed is false when there was none.",
   "siren.getOptions": "The durations the camera allows, read from the camera.",
   "siren.getPlayChoices": "The play counts a rule may pick: what getOptions declares as a list, or its range spelled out. Empty for a siren that counts seconds.",
