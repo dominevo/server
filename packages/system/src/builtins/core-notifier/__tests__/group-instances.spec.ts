@@ -2,11 +2,29 @@ import {
   buildNotificationTargetInstances,
   listNotificationTargets,
   NotificationTargetStore,
+  type IScopedLogger,
+  type TargetOwnership,
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { makeRecordsAccessForOwner } from '../../sqlite-storage/__tests__/support/records-world.js'
 import { groupRecordKinds, groupTargetKind } from '../group-descriptor.js'
 import { groupInstancesSpec, refuseNestedGroups, validateGroupMembers } from '../group-instances.js'
+
+/** No break-glass admin and a quiet log: the world these specs read targets in. */
+const NO_ADMIN: TargetOwnership = {
+  logger: (() => {
+    const quiet: IScopedLogger = {
+      debug: () => undefined,
+      info: () => undefined,
+      warn: () => undefined,
+      error: () => undefined,
+      child: () => quiet,
+      withTags: () => quiet,
+    }
+    return quiet
+  })(),
+  breakGlassAdmin: async () => null,
+}
 
 describe('validateGroupMembers', () => {
   it('refuses a nested group, a duplicate and an unreadable row', () => {
@@ -50,6 +68,7 @@ describe('a group is a notification-output instance', () => {
     const provider = buildNotificationTargetInstances(
       records,
       groupInstancesSpec({ mintId: () => 'g-1' }),
+      NO_ADMIN,
     )
     const created = await provider.createInstance({
       name: 'Night crew',
@@ -87,6 +106,7 @@ describe('a group cannot be saved with another group as a member', () => {
       buildNotificationTargetInstances(
         records,
         groupInstancesSpec({ mintId: () => `g-${++next}` }),
+        NO_ADMIN,
       ),
       async () => new Set((await store.list()).map((target) => target.id)),
     )

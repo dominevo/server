@@ -4,7 +4,7 @@
  * notification with the form's values), and each kind carries its brand icon.
  */
 import {
-  buildUserScopedNotificationTargetInstances,
+  buildNotificationTargetInstances,
   type CapCaller,
   type IIntegrationInstancesProvider,
   type IScopedLogger,
@@ -45,7 +45,7 @@ async function door(sentResult: SendResult = { success: true }): Promise<Door> {
   const probed: DraftTestInput[] = []
   const sent: DraftTestInput[] = []
   let seq = 0
-  const provider = buildUserScopedNotificationTargetInstances(
+  const provider = buildNotificationTargetInstances(
     world.records,
     notifierInstancesSpec({
       adapters: NOTIFIER_ADAPTERS,

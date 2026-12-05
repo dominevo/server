@@ -6,7 +6,7 @@
  */
 import { buildCapRouters, CapabilityRegistry } from '@dominevo/server/system'
 import {
-  buildUserScopedNotificationTargetInstances,
+  buildNotificationTargetInstances,
   integrationInstancesCapability,
   type IScopedLogger,
   kebabToCamel,
@@ -66,7 +66,7 @@ async function buildRouter(): Promise<CreateCallerCapableRouter> {
   const kinds = notificationTargetKinds([NTFY])
   await memory.records.declare(kinds)
   let seq = 0
-  const notifiers = buildUserScopedNotificationTargetInstances(
+  const notifiers = buildNotificationTargetInstances(
     memory.records,
     {
       descriptors: [NTFY],
@@ -75,7 +75,7 @@ async function buildRouter(): Promise<CreateCallerCapableRouter> {
       canProbe: () => false,
       probe: async () => ({ ok: true, resolvedUrl: 'x' }),
     },
-    logger,
+    { logger, breakGlassAdmin: async () => null },
   )
   // Rows that exist before any user acts: one global, one per user.
   await notifiers.createInstance({ id: 'global', name: 'House', kind: 'ntfy', values: {} })

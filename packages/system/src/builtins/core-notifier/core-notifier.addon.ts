@@ -12,6 +12,7 @@ import {
   AlarmPanelStatusSchema,
   BaseAddon,
   errMsg,
+  breakGlassAdminFrom,
   buildNotificationTargetInstances,
   integrationInstancesCapability,
   listNotificationTargets,
@@ -80,7 +81,14 @@ export class CoreNotifierAddon extends BaseAddon {
       logger,
     })
     const instances = refuseNestedGroups(
-      buildNotificationTargetInstances(records, groupInstancesSpec({ mintId: () => randomUUID() })),
+      buildNotificationTargetInstances(
+        records,
+        groupInstancesSpec({ mintId: () => randomUUID() }),
+        {
+          logger,
+          breakGlassAdmin: breakGlassAdminFrom(api),
+        },
+      ),
       async () => new Set((await store.list()).map((target) => target.id)),
     )
     this.ctx.logger.info('CoreNotifier initialized')

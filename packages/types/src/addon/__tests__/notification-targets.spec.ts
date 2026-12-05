@@ -20,7 +20,24 @@ import {
   probeToTestResult,
   secretKeysOf,
   targetRowPortsOver,
+  type TargetOwnership,
 } from '../notification-targets.js'
+
+/** No break-glass admin and a quiet log: the world these specs read targets in. */
+const NO_ADMIN: TargetOwnership = {
+  logger: (() => {
+    const quiet: IScopedLogger = {
+      debug: () => undefined,
+      info: () => undefined,
+      warn: () => undefined,
+      error: () => undefined,
+      child: () => quiet,
+      withTags: () => quiet,
+    }
+    return quiet
+  })(),
+  breakGlassAdmin: async () => null,
+}
 
 const OWNER = 'notifiers'
 const CAPS: TargetKind['caps'] = {
@@ -318,13 +335,17 @@ describe('notification targets over per-kind records', () => {
 
   it('serves the targets as instances of notification-output, one kind each, secrets as views', async () => {
     await moveTargetRows(w.ports, w.secretKeys)
-    const provider = buildNotificationTargetInstances(w.memory.records, {
-      descriptors: DESCRIPTORS,
-      kinds: w.kinds,
-      mintId: () => 'minted',
-      canProbe: (kind) => kind === 'telegram',
-      probe: async () => ({ ok: true, resolvedUrl: 'x' }),
-    })
+    const provider = buildNotificationTargetInstances(
+      w.memory.records,
+      {
+        descriptors: DESCRIPTORS,
+        kinds: w.kinds,
+        mintId: () => 'minted',
+        canProbe: (kind) => kind === 'telegram',
+        probe: async () => ({ ok: true, resolvedUrl: 'x' }),
+      },
+      NO_ADMIN,
+    )
     const description = await provider.describe()
     expect(description.kinds?.map((k) => [k.id, k.functionCap])).toEqual([
       ['telegram', 'notification-output'],
@@ -347,15 +368,23 @@ describe('notification targets over per-kind records', () => {
   })
 
   it('a kind carries the icon its descriptor declares, and none when it declares none', async () => {
-    const provider = buildNotificationTargetInstances(w.memory.records, {
-      descriptors: [
-        { ...TELEGRAM, iconUrl: '/addon/notifiers/icons/telegram', iconMediaType: 'image/svg+xml' },
-        WEBHOOK,
-      ],
-      kinds: w.kinds,
-      mintId: () => 'minted',
-      canProbe: () => false,
-    })
+    const provider = buildNotificationTargetInstances(
+      w.memory.records,
+      {
+        descriptors: [
+          {
+            ...TELEGRAM,
+            iconUrl: '/addon/notifiers/icons/telegram',
+            iconMediaType: 'image/svg+xml',
+          },
+          WEBHOOK,
+        ],
+        kinds: w.kinds,
+        mintId: () => 'minted',
+        canProbe: () => false,
+      },
+      NO_ADMIN,
+    )
     const description = await provider.describe()
     expect(description.kinds?.map((k) => [k.id, k.iconUrl, k.iconMediaType])).toEqual([
       ['telegram', '/addon/notifiers/icons/telegram', 'image/svg+xml'],

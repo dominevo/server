@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Owned devices are cut out of device lists and live events for users they are not shared with
 - Existing ownerless notification targets are assigned once to the break-glass admin; the owner of a target is its sharing owner
 - A migration that cannot assign targets for lack of a break-glass admin now logs each target at error level
+- Notifier group targets are owned like every notification target: a group created with no session belongs to the break-glass admin.
 
 ## [0.1.84] - 2026-12-05
 

@@ -15,7 +15,7 @@ import type {
   TargetKind,
 } from '@dominevo/types'
 import {
-  buildUserScopedNotificationTargetInstances,
+  buildNotificationTargetInstances,
   integrationInstancesCapability,
   makeInMemoryRecords,
   notificationTargetKinds,
@@ -249,7 +249,7 @@ async function seedDoor(): Promise<{ door: IIntegrationInstancesProvider; seen: 
   let seq = 0
   const seen: SeenCall[] = []
   const door = watching(
-    buildUserScopedNotificationTargetInstances(
+    buildNotificationTargetInstances(
       memory.records,
       {
         descriptors: [NTFY],
@@ -258,7 +258,7 @@ async function seedDoor(): Promise<{ door: IIntegrationInstancesProvider; seen: 
         canProbe: () => false,
         probe: async () => ({ ok: true, resolvedUrl: 'x' }),
       },
-      logger(),
+      { logger: logger(), breakGlassAdmin: async () => null },
     ),
     seen,
   )

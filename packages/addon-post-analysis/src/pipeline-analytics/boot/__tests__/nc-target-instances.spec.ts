@@ -13,6 +13,7 @@ import {
   NotificationTargetStore,
   notificationTargetKinds,
   type TargetKind,
+  type TargetOwnership,
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { NcDispatcher } from '../../../notification-center/dispatcher.js'
@@ -65,12 +66,16 @@ async function api(alexaDown = false) {
     enabled: false,
     config: { botToken: 'tok', chatId: '42', ownerUserId: 'u-7' },
   })
-  const provider = buildNotificationTargetInstances(memory.records, {
-    descriptors: [TELEGRAM],
-    kinds,
-    mintId: () => 'minted',
-    canProbe: () => false,
-  })
+  const provider = buildNotificationTargetInstances(
+    memory.records,
+    {
+      descriptors: [TELEGRAM],
+      kinds,
+      mintId: () => 'minted',
+      canProbe: () => false,
+    },
+    NO_ADMIN,
+  )
   const holders = alexaDown ? ['notifiers', 'import-alexa'] : ['notifiers']
   const fake: InstanceApi = {
     capabilities: {
@@ -124,6 +129,8 @@ function entry(targetId: string): NcOutboxEntry {
     },
   }
 }
+
+const NO_ADMIN: TargetOwnership = { logger: makeSilentLogger(), breakGlassAdmin: async () => null }
 
 describe('readNcTargets', () => {
   it('resolves a switched-off Telegram target by its id, with the budgets and fields of its kind and its owner', async () => {

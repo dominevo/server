@@ -9,7 +9,7 @@ import type { IScopedLogger } from '../../interfaces/logging.js'
 import type { TargetKind } from '../../capabilities/notification-output.cap.js'
 import { makeInMemoryRecords } from '../../records/in-memory-records.js'
 import {
-  buildUserScopedNotificationTargetInstances,
+  buildNotificationTargetInstances,
   notificationTargetKinds,
   targetOwnerOf,
 } from '../notification-targets.js'
@@ -76,7 +76,7 @@ async function world(
   const memory = makeInMemoryRecords(OWNER)
   const kinds = notificationTargetKinds([NTFY])
   await memory.records.declare(kinds)
-  return buildUserScopedNotificationTargetInstances(
+  return buildNotificationTargetInstances(
     memory.records,
     {
       descriptors: [NTFY],
@@ -88,8 +88,7 @@ async function world(
         return { ok: true, resolvedUrl: 'x' }
       },
     },
-    recordingLogger(),
-    breakGlassAdmin === undefined ? undefined : { breakGlassAdmin },
+    { logger: recordingLogger(), breakGlassAdmin: breakGlassAdmin ?? (async () => null) },
   )
 }
 

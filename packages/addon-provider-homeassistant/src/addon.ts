@@ -10,6 +10,7 @@ import {
   brokerCapability,
   type ConfigUISchema,
   composeInstanceKinds,
+  breakGlassAdminFrom,
   notificationTargetParts,
   type IIntegrationInstancesProvider,
   integrationInstancesCapability,
@@ -597,12 +598,19 @@ export class HaProviderAddon extends BaseDeviceProvider<HaProviderConfig> {
           },
           provider: calendars.toProvider(),
         },
-        ...notificationTargetParts(records, {
-          descriptors: [homeassistantTargetKind(this.ctx.id)],
-          kinds: haNotifyRecordKinds,
-          mintId: () => randomUUID(),
-          canProbe: () => false,
-        }),
+        ...notificationTargetParts(
+          records,
+          {
+            descriptors: [homeassistantTargetKind(this.ctx.id)],
+            kinds: haNotifyRecordKinds,
+            mintId: () => randomUUID(),
+            canProbe: () => false,
+          },
+          {
+            logger: this.ctx.logger,
+            breakGlassAdmin: breakGlassAdminFrom(this.ctx.api),
+          },
+        ),
       ],
       {
         role: 'devices',

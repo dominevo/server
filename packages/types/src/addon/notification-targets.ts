@@ -384,8 +384,63 @@ function formOf(descriptor: TargetKind): ConfigUISchema {
   return descriptor.configSchema
 }
 
-/** The instance kinds of a notification provider, one per target kind: a part a composition can take. */
+/**
+ * What keeps every stored target owned (planning#946): where the log line goes and who the
+ * break-glass admin is. Required by every builder below, so no `notify-*` provider can store a
+ * target the door does not stamp.
+ */
+export interface TargetOwnership {
+  readonly logger: IScopedLogger
+  readonly breakGlassAdmin: () => Promise<string | null>
+}
+
+/** One user as the break-glass lookup reads it. */
+interface DirectoryUser {
+  readonly id: string
+  readonly breakGlass?: boolean
+  readonly disabled?: boolean
+}
+
+/** The slice of `ctx.api` the break-glass lookup needs (structural, so any addon's api fits). */
+export interface UserDirectoryApi {
+  readonly userManagement: {
+    readonly listUsers: { readonly query: () => Promise<readonly DirectoryUser[]> }
+  }
+}
+
+/**
+ * The break-glass resolver of a provider, over its own `ctx.api`: the first enabled break-glass
+ * user, or `null` when none is readable (the create then says so and stays ownerless).
+ */
+export function breakGlassAdminFrom(
+  api: UserDirectoryApi | undefined,
+): () => Promise<string | null> {
+  return async () => {
+    if (api === undefined) return null
+    const users = await api.userManagement.listUsers.query()
+    return users.find((user) => user.breakGlass === true && user.disabled !== true)?.id ?? null
+  }
+}
+
+/**
+ * The instance kinds of a notification provider, one per target kind: a part a composition can
+ * take. Each part is scoped to its caller and owner-stamped, so a composition (an account kind
+ * beside its targets) cannot leave a target ownerless.
+ */
 export function notificationTargetParts(
+  records: Pick<RecordsAccess, 'kind' | 'owner'>,
+  spec: NotificationTargetInstancesSpec,
+  ownership: TargetOwnership,
+): readonly InstanceKindPart[] {
+  return unscopedTargetParts(records, spec).map((part) => ({
+    ...part,
+    provider: scopeInstancesToCaller(part.provider, ownership.logger, {
+      breakGlassAdmin: ownership.breakGlassAdmin,
+    }),
+  }))
+}
+
+function unscopedTargetParts(
   records: Pick<RecordsAccess, 'kind' | 'owner'>,
   spec: NotificationTargetInstancesSpec,
 ): readonly InstanceKindPart[] {
@@ -634,32 +689,28 @@ export function scopeInstancesToCaller(
   }
 }
 
-/** The `integration-instances` provider of a notification provider: one kind per target kind. */
+/**
+ * The `integration-instances` provider of a notification provider, one kind per target kind, and
+ * the only builder: `describe().userScoped`, every row filtered on the caller, every create owned
+ * (the creator, a named owner an admin picked, or the break-glass admin).
+ */
 export function buildNotificationTargetInstances(
   records: Pick<RecordsAccess, 'kind' | 'owner'>,
   spec: NotificationTargetInstancesSpec,
+  ownership: TargetOwnership,
 ): IIntegrationInstancesProvider {
-  const parts = notificationTargetParts(records, spec)
-  return composeInstanceKinds(parts, {
-    role: 'services',
-    instanceMode: 'multiple',
-    kind: 'target',
-    canTest: parts.some((part) => part.kind.canTest === true),
-    mintsId: true,
-  })
-}
-
-/**
- * The same provider, for a notification provider whose targets belong to users (the notifiers
- * addon): `describe().userScoped`, and every row filtered on the caller.
- */
-export function buildUserScopedNotificationTargetInstances(
-  records: Pick<RecordsAccess, 'kind' | 'owner'>,
-  spec: NotificationTargetInstancesSpec,
-  logger: IScopedLogger,
-  options?: TargetOwnerOptions,
-): IIntegrationInstancesProvider {
-  return scopeInstancesToCaller(buildNotificationTargetInstances(records, spec), logger, options)
+  const parts = unscopedTargetParts(records, spec)
+  return scopeInstancesToCaller(
+    composeInstanceKinds(parts, {
+      role: 'services',
+      instanceMode: 'multiple',
+      kind: 'target',
+      canTest: parts.some((part) => part.kind.canTest === true),
+      mintsId: true,
+    }),
+    ownership.logger,
+    { breakGlassAdmin: ownership.breakGlassAdmin },
+  )
 }
 
 // ── The D987 procedure: the old `config` blob becomes the flat body ──────────────────────────────

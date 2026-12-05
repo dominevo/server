@@ -2,36 +2,52 @@
  * The Echo instance can be TESTED: the old probe (the Amazon account of the target is signed in on its
  * broker) answers the tri-state of `testInstance` instead of `unsupported`.
  */
-import { makeInMemoryRecords, notificationTargetParts } from '@dominevo/types'
+import { makeInMemoryRecords, notificationTargetParts, type TargetOwnership } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { alexaNotifyRecordKinds, echoTargetProbe } from '../speak/echo-store.js'
 import { alexaTargetKind } from '../speak/provider.js'
 
+const NO_ADMIN: TargetOwnership = {
+  logger: {
+    debug: () => undefined,
+    info: () => undefined,
+    warn: () => undefined,
+    error: () => undefined,
+    child: () => NO_ADMIN.logger,
+    withTags: () => NO_ADMIN.logger,
+  },
+  breakGlassAdmin: async () => null,
+}
+
 async function echoInstances(ready: boolean | null) {
   const memory = makeInMemoryRecords('import-alexa')
   await memory.records.declare(alexaNotifyRecordKinds)
-  const [part] = notificationTargetParts(memory.records, {
-    descriptors: [alexaTargetKind()],
-    kinds: alexaNotifyRecordKinds,
-    mintId: () => 'minted',
-    probe: echoTargetProbe(() =>
-      ready === null
-        ? null
-        : {
-            provider: {
-              probeTargetConfig: async () =>
-                ready
-                  ? { ok: true, resolvedUrl: 'alexa://session' }
-                  : {
-                      ok: false,
-                      resolvedUrl: 'alexa://session',
-                      error: 'the Amazon account is not signed in on its broker',
-                    },
+  const [part] = notificationTargetParts(
+    memory.records,
+    {
+      descriptors: [alexaTargetKind()],
+      kinds: alexaNotifyRecordKinds,
+      mintId: () => 'minted',
+      probe: echoTargetProbe(() =>
+        ready === null
+          ? null
+          : {
+              provider: {
+                probeTargetConfig: async () =>
+                  ready
+                    ? { ok: true, resolvedUrl: 'alexa://session' }
+                    : {
+                        ok: false,
+                        resolvedUrl: 'alexa://session',
+                        error: 'the Amazon account is not signed in on its broker',
+                      },
+              },
             },
-          },
-    ),
-    canProbe: () => true,
-  })
+      ),
+      canProbe: () => true,
+    },
+    NO_ADMIN,
+  )
   if (part === undefined) throw new Error('no Echo instance kind')
   return part
 }

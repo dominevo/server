@@ -15,7 +15,8 @@ import {
   addonRoutesCapability,
   BaseAddon,
   buildAddonRouteProvider,
-  buildUserScopedNotificationTargetInstances,
+  breakGlassAdminFrom,
+  buildNotificationTargetInstances,
   instanceSourceOverApi,
   instancesOfCap,
   integrationInstancesCapability,
@@ -127,7 +128,7 @@ export class NotifiersAddon extends BaseAddon<NotifiersConfig> {
       meta: { adapterCount: adapters.length },
     })
 
-    const instances = buildUserScopedNotificationTargetInstances(
+    const instances = buildNotificationTargetInstances(
       records,
       notifierInstancesSpec({
         adapters,
@@ -144,15 +145,8 @@ export class NotifiersAddon extends BaseAddon<NotifiersConfig> {
         iconUrlFor,
         iconMediaTypeFor,
       }),
-      this.ctx.logger,
-      {
-        // A create with no session is owned by the break-glass admin (planning#946).
-        breakGlassAdmin: async () => {
-          if (api === undefined) return null
-          const users = await api.userManagement.listUsers.query()
-          return users.find((user) => user.breakGlass && !user.disabled)?.id ?? null
-        },
-      },
+      // A create with no session is owned by the break-glass admin (planning#946).
+      { logger: this.ctx.logger, breakGlassAdmin: breakGlassAdminFrom(api) },
     )
 
     // The viewer's add form reads the kind catalogue through `nc.listTargetKinds`.

@@ -13,7 +13,6 @@ import { FORBIDDEN_MESSAGE_PREFIX } from '../../i18n/dominevo-error.js'
 import { makeInMemoryRecords } from '../../records/in-memory-records.js'
 import {
   buildNotificationTargetInstances,
-  buildUserScopedNotificationTargetInstances,
   notificationTargetKinds,
 } from '../notification-targets.js'
 
@@ -75,7 +74,7 @@ async function world(): Promise<IIntegrationInstancesProvider> {
   const memory = makeInMemoryRecords(OWNER)
   const kinds = notificationTargetKinds([NTFY])
   await memory.records.declare(kinds)
-  return buildUserScopedNotificationTargetInstances(
+  return buildNotificationTargetInstances(
     memory.records,
     {
       descriptors: [NTFY],
@@ -87,7 +86,7 @@ async function world(): Promise<IIntegrationInstancesProvider> {
         return { ok: true, resolvedUrl: 'x' }
       },
     },
-    recordingLogger(),
+    { logger: recordingLogger(), breakGlassAdmin: async () => null },
   )
 }
 
@@ -119,18 +118,8 @@ describe('notification targets at the instance door', () => {
     })
   })
 
-  it('declares itself user-scoped, and a plain provider does not', async () => {
+  it('declares itself user-scoped', async () => {
     expect((await door.describe()).userScoped).toBe(true)
-    const memory = makeInMemoryRecords(OWNER)
-    const kinds = notificationTargetKinds([NTFY])
-    await memory.records.declare(kinds)
-    const plain = buildNotificationTargetInstances(memory.records, {
-      descriptors: [NTFY],
-      kinds,
-      mintId: () => 'x',
-      canProbe: () => false,
-    })
-    expect((await plain.describe()).userScoped).toBeUndefined()
   })
 
   it('lists: a user sees only their own, an admin and a session-less caller see all', async () => {

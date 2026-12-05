@@ -14,6 +14,7 @@ import {
   guardInstanceDelete,
   type InstanceUserFinder,
   composeInstanceKinds,
+  breakGlassAdminFrom,
   notificationTargetParts,
   type IIntegrationInstancesProvider,
   integrationInstancesCapability,
@@ -298,14 +299,21 @@ export class AlexaImportAddon extends BaseDeviceProvider<AlexaAddonConfig> {
           },
           provider: this.requireInstances().toProvider(),
         },
-        ...notificationTargetParts(records, {
-          descriptors: [alexaTargetKind()],
-          kinds: alexaNotifyRecordKinds,
-          mintId: () => randomUUID(),
-          probe: echoTargetProbe(() => this.speak),
-          validate: echoTargetValidator(() => this.speak?.brokerViews() ?? null),
-          canProbe: () => true,
-        }),
+        ...notificationTargetParts(
+          records,
+          {
+            descriptors: [alexaTargetKind()],
+            kinds: alexaNotifyRecordKinds,
+            mintId: () => randomUUID(),
+            probe: echoTargetProbe(() => this.speak),
+            validate: echoTargetValidator(() => this.speak?.brokerViews() ?? null),
+            canProbe: () => true,
+          },
+          {
+            logger: this.ctx.logger,
+            breakGlassAdmin: breakGlassAdminFrom(this.ctx.api),
+          },
+        ),
       ],
       {
         role: 'devices',
