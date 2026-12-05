@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.81] - 2026-12-05
+
 ### Fixed
 
 - Clean data of deleted devices now asks each addon about its own data, so the dry run names the right addon and the confirm clears the right ones.
