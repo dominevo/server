@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Notifications name a personal device by its type label.
+
 ## [0.1.23] - 2026-12-05
 
 ### Changed
