@@ -1,7 +1,7 @@
 {
   "addon-post-analysis:pipeline-analytics": {
-    "maxGrowthMb": 70,
-    "reason": "Measured +62.9 MB over the bare runner on 2026-11-21 after the types package became tree-shakable (D1074; it was +89.6 MB). What remains is this addon's own code and the types schemas its notification center, rules and zone analytics really reach, plus the shared clip-model-registry chunk. The 70 MB line is the measured value plus a margin; the types-tree-shaking guards (canary, reachability) are what catch the types growth that earlier entries here recorded.",
+    "maxGrowthMb": 82,
+    "reason": "Measured +75.6 MB over the bare runner on 2026-12-05 (it was +62.9 MB on 2026-11-21). The growth is this addon's own code: non-test source grew from 9.1 to 10.4 MB (notification center, analytics stores); types stay tree-shaken (1177 KB, 9 KB unreachable), no barrel import. 82 MB is the measured value plus a margin, a stopgap while planning#958 moves the notification center out of this runner or lazy-loads it to come back under 70.",
     "expires": "2027-02-21"
   }
 }
