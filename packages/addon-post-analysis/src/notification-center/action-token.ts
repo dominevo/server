@@ -58,6 +58,12 @@ export interface NcRunActionGrant extends NcActionGrantBase {
   readonly label?: string
   /** The tap opens a confirm page; only a POST with `confirm=1` claims the token. */
   readonly confirm?: true
+  /**
+   * The DIRECT run URL of a confirm button, for a notifier that makes the phone
+   * demand an unlock first. Claimed ONLY by a POST: a GET (a link preview, an
+   * in-app browser) is served the confirm page and spends nothing.
+   */
+  readonly backgroundOnly?: true
 }
 
 /**

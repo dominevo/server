@@ -34,7 +34,7 @@ export type NcActionUrlMinter = (input: {
    * the confirm page, for a notifier that makes the phone demand an unlock
    * first. Authority is still the token alone (D47).
    */
-  readonly unlock?: true
+  readonly unlock?: { readonly label: string }
 }) => string
 
 export interface BuildActionButtonsInput {
@@ -86,7 +86,7 @@ export function buildActionButtons(input: BuildActionButtonsInput): readonly Not
               url: input.mintUrl({
                 runActionId: button.actionId,
                 actionId: button.id,
-                unlock: true,
+                unlock: { label: button.label },
               }),
             },
           }

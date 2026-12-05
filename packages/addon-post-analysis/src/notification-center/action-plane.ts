@@ -249,7 +249,13 @@ export class NcActionPlane {
         return
       }
       // A confirm button: the tap only SHOWS the question, naming the button.
-      if (peeked.ok && peeked.grant.kind === 'run-action' && peeked.grant.confirm === true) {
+      // A background-only grant (the direct unlock URL) is shown the same page
+      // on a GET: it never runs on one.
+      if (
+        peeked.ok &&
+        peeked.grant.kind === 'run-action' &&
+        (peeked.grant.confirm === true || peeked.grant.backgroundOnly === true)
+      ) {
         const label = escapeHtml(peeked.grant.label ?? peeked.grant.actionId)
         const name = this.deps.deviceName?.(peeked.grant.deviceId)
         const device = escapeHtml(name ?? `device ${peeked.grant.deviceId}`)

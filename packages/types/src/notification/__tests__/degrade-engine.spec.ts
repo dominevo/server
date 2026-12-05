@@ -16,7 +16,11 @@ function note(overrides: Partial<Notification> = {}): Notification {
 /** Minimal caps builder — every field defaulted "permissive". */
 function caps(overrides: Partial<TargetKindCaps> = {}): TargetKindCaps {
   return {
-    attachments: { mediaTypes: ['image', 'video', 'gif', 'audio', 'icon'], mode: 'both', max: 99 },
+    attachments: {
+      mediaTypes: ['image', 'video', 'gif', 'audio', 'icon'],
+      mode: 'both',
+      max: 99,
+    },
     actions: 99,
     levels: [
       { id: 'p1', label: '1', ordinal: 1 },
@@ -119,7 +123,14 @@ describe('attachment filter / cap / needsFetch / maxBytes', () => {
 
   it('sets needsFetch when mode:bytes and only a url is present', () => {
     const p = prepareNotification(
-      caps({ attachments: { mediaTypes: ['image'], mode: 'bytes', max: 1, maxBytes: 5_000_000 } }),
+      caps({
+        attachments: {
+          mediaTypes: ['image'],
+          mode: 'bytes',
+          max: 1,
+          maxBytes: 5_000_000,
+        },
+      }),
       note({ attachments: [{ mediaType: 'image', url: 'https://x/a.jpg' }] }),
     )
     expect(p.attachments[0]!.needsFetch).toBe(true)
@@ -128,15 +139,26 @@ describe('attachment filter / cap / needsFetch / maxBytes', () => {
   it('does not set needsFetch when bytes are already present', () => {
     const p = prepareNotification(
       caps({ attachments: { mediaTypes: ['image'], mode: 'bytes', max: 1 } }),
-      note({ attachments: [{ mediaType: 'image', bytes: new Uint8Array([1, 2, 3]) }] }),
+      note({
+        attachments: [{ mediaType: 'image', bytes: new Uint8Array([1, 2, 3]) }],
+      }),
     )
     expect(p.attachments[0]!.needsFetch).toBe(false)
   })
 
   it('drops an inline attachment exceeding maxBytes', () => {
     const p = prepareNotification(
-      caps({ attachments: { mediaTypes: ['image'], mode: 'bytes', max: 1, maxBytes: 2 } }),
-      note({ attachments: [{ mediaType: 'image', bytes: new Uint8Array([1, 2, 3, 4]) }] }),
+      caps({
+        attachments: {
+          mediaTypes: ['image'],
+          mode: 'bytes',
+          max: 1,
+          maxBytes: 2,
+        },
+      }),
+      note({
+        attachments: [{ mediaType: 'image', bytes: new Uint8Array([1, 2, 3, 4]) }],
+      }),
     )
     expect(p.attachments).toHaveLength(0)
     expect(p.renderedAs.dropped).toContain('attachment:maxBytes')
@@ -149,7 +171,9 @@ describe('attachment filter / cap / needsFetch / maxBytes', () => {
   ])('mode:%s keeps a bytes-only attachment = %s', (mode, kept) => {
     const p = prepareNotification(
       caps({ attachments: { mediaTypes: ['image'], mode, max: 5 } }),
-      note({ attachments: [{ mediaType: 'image', bytes: new Uint8Array([1, 2, 3]) }] }),
+      note({
+        attachments: [{ mediaType: 'image', bytes: new Uint8Array([1, 2, 3]) }],
+      }),
     )
     expect(p.attachments).toHaveLength(kept ? 1 : 0)
     expect(p.renderedAs.attachmentsSent).toBe(kept ? 1 : 0)
@@ -195,6 +219,25 @@ describe('action slice', () => {
     expect(p.renderedAs.dropped).toContain('actionIcons')
   })
 
+  it('drops the unlock variant for a kind without actionUnlock, keeps it for one with', () => {
+    const action = {
+      id: 'a',
+      label: 'A',
+      url: 'https://x.test/confirm',
+      unlock: { url: 'https://x.test/direct' },
+    }
+    const without = prepareNotification(caps({ actions: 2 }), note({ actions: [action] }))
+    expect(without.actions[0]?.unlock).toBeUndefined()
+    expect(without.actions[0]?.url).toBe('https://x.test/confirm')
+    const withCap = prepareNotification(
+      caps({ actions: 2, actionUnlock: true }),
+      note({ actions: [action] }),
+    )
+    expect(withCap.actions[0]?.unlock).toEqual({
+      url: 'https://x.test/direct',
+    })
+  })
+
   it('keeps the icon for a kind that declares support', () => {
     const p = prepareNotification(
       caps({ actions: 2, actionIcons: true }),
@@ -227,7 +270,9 @@ describe('action slice', () => {
   it('preserves `destructive` — it is a rendering hint, never a gate', () => {
     const p = prepareNotification(
       caps({ actions: 2, actionIcons: false }),
-      note({ actions: [{ id: 'a', label: 'A', destructive: true, icon: 'unlock' }] }),
+      note({
+        actions: [{ id: 'a', label: 'A', destructive: true, icon: 'unlock' }],
+      }),
     )
     expect(p.actions[0]?.destructive).toBe(true)
   })
@@ -307,7 +352,12 @@ describe('level resolution', () => {
     const c = caps({
       levels: [
         { id: 'normal', label: 'Normal', ordinal: null },
-        { id: 'silent', label: 'Silent', ordinal: null, flags: { silent: true } },
+        {
+          id: 'silent',
+          label: 'Silent',
+          ordinal: null,
+          flags: { silent: true },
+        },
       ],
     })
     const p = prepareNotification(c, note({ priority: 5 }))
@@ -318,7 +368,12 @@ describe('level resolution', () => {
     const c = caps({
       levels: [
         { id: 'normal', label: 'Normal', ordinal: null },
-        { id: 'silent', label: 'Silent', ordinal: null, flags: { silent: true } },
+        {
+          id: 'silent',
+          label: 'Silent',
+          ordinal: null,
+          flags: { silent: true },
+        },
       ],
     })
     expect(prepareNotification(c, note({ level: 'silent', priority: 3 })).level?.id).toBe('silent')
@@ -378,7 +433,12 @@ describe('composite — 8 real kinds', () => {
       bodyMaxLen: 4096,
     }),
     pushover: caps({
-      attachments: { mediaTypes: ['image'], mode: 'bytes', max: 1, maxBytes: 5_242_880 },
+      attachments: {
+        mediaTypes: ['image'],
+        mode: 'bytes',
+        max: 1,
+        maxBytes: 5_242_880,
+      },
       actions: 0,
       levels: [
         { id: 'lowest', label: 'lowest', ordinal: 1 },
@@ -419,7 +479,12 @@ describe('composite — 8 real kinds', () => {
       actions: 3,
       levels: [
         { id: 'normal', label: 'Normal', ordinal: 3 },
-        { id: 'silent', label: 'Silent', ordinal: null, flags: { silent: true } },
+        {
+          id: 'silent',
+          label: 'Silent',
+          ordinal: null,
+          flags: { silent: true },
+        },
       ],
       format: ['markdown', 'html'],
       clickUrl: true,
@@ -432,7 +497,12 @@ describe('composite — 8 real kinds', () => {
       actions: 0,
       levels: [
         { id: 'normal', label: 'Normal', ordinal: 3 },
-        { id: 'silent', label: 'Silent', ordinal: null, flags: { silent: true } },
+        {
+          id: 'silent',
+          label: 'Silent',
+          ordinal: null,
+          flags: { silent: true },
+        },
       ],
       format: ['markdown'],
       clickUrl: true,
@@ -441,12 +511,21 @@ describe('composite — 8 real kinds', () => {
       bodyMaxLen: 2000,
     }),
     homeassistant: caps({
-      attachments: { mediaTypes: ['image', 'video', 'audio', 'icon'], mode: 'url', max: 1 },
+      attachments: {
+        mediaTypes: ['image', 'video', 'audio', 'icon'],
+        mode: 'url',
+        max: 1,
+      },
       actions: 3,
       levels: [
         { id: 'default', label: 'Default', ordinal: 3 },
         { id: 'high', label: 'High', ordinal: 4 },
-        { id: 'critical', label: 'Critical', ordinal: 5, flags: { critical: true } },
+        {
+          id: 'critical',
+          label: 'Critical',
+          ordinal: 5,
+          flags: { critical: true },
+        },
       ],
       format: ['text'],
       clickUrl: true,
@@ -455,13 +534,32 @@ describe('composite — 8 real kinds', () => {
       bodyMaxLen: 4096,
     }),
     zentik: caps({
-      attachments: { mediaTypes: ['image', 'video', 'gif', 'audio', 'icon'], mode: 'url', max: 5 },
+      attachments: {
+        mediaTypes: ['image', 'video', 'gif', 'audio', 'icon'],
+        mode: 'url',
+        max: 5,
+      },
       actions: 5,
       levels: [
-        { id: 'SILENT', label: 'Silent', ordinal: null, flags: { silent: true } },
+        {
+          id: 'SILENT',
+          label: 'Silent',
+          ordinal: null,
+          flags: { silent: true },
+        },
         { id: 'NORMAL', label: 'Normal', ordinal: 3 },
-        { id: 'CRITICAL', label: 'Critical', ordinal: 5, flags: { critical: true } },
-        { id: 'NO_PUSH', label: 'No push', ordinal: null, flags: { noPush: true } },
+        {
+          id: 'CRITICAL',
+          label: 'Critical',
+          ordinal: 5,
+          flags: { critical: true },
+        },
+        {
+          id: 'NO_PUSH',
+          label: 'No push',
+          ordinal: null,
+          flags: { noPush: true },
+        },
       ],
       format: ['text'],
       clickUrl: true,
@@ -573,7 +671,10 @@ describe('prepareNotification — a notification that skipped schema defaults', 
   })
 
   it('keeps the body when the caps themselves lost bodyMaxLen on the wire', () => {
-    const capsNoLen = { ...caps, bodyMaxLen: undefined } as unknown as TargetKindCaps
+    const capsNoLen = {
+      ...caps,
+      bodyMaxLen: undefined,
+    } as unknown as TargetKindCaps
     const raw = { body: 'hello', format: 'text' } as unknown as Parameters<
       typeof prepareNotification
     >[1]

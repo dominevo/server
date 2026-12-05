@@ -45,7 +45,7 @@ describe('buildActionButtons', () => {
       }),
       knownActionIds: known,
       mintUrl: (i) => {
-        asked.push(i.confirm?.label)
+        if (i.unlock === undefined) asked.push(i.confirm?.label)
         return `url://${i.actionId}`
       },
     })
@@ -64,7 +64,7 @@ describe('buildActionButtons', () => {
       }),
       knownActionIds: known,
       mintUrl: (i) => {
-        const tag = `${i.actionId}:${i.confirm !== undefined ? 'confirm' : i.unlock === true ? 'unlock' : 'plain'}`
+        const tag = `${i.actionId}:${i.confirm !== undefined ? 'confirm' : i.unlock !== undefined ? 'unlock' : 'plain'}`
         asked.push(tag)
         return `url://${tag}`
       },

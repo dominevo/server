@@ -4,7 +4,7 @@
  * `buildRequest` is PURE: every case asserts the exact url / method / headers /
  * JSON body it emits from a canonical `PreparedNotification`. No network.
  */
-import type { PreparedNotification } from '@dominevo/types'
+import { prepareNotification, type PreparedNotification } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import type { TargetConfig } from '../../adapters/adapter.js'
 import { webhookAdapter } from '../../adapters/webhook.js'
@@ -82,7 +82,13 @@ const cases: readonly Case[] = [
       sound: 'chime',
       ttl: 3600,
       tag: 'door-1',
-      actions: [{ id: 'ack', label: 'Acknowledge', url: 'https://cam.example.test/ack' }],
+      actions: [
+        {
+          id: 'ack',
+          label: 'Acknowledge',
+          url: 'https://cam.example.test/ack',
+        },
+      ],
     }),
     assert: (plan) => {
       expect(plan.url).toBe(URL)
@@ -98,7 +104,13 @@ const cases: readonly Case[] = [
           level: 'p5',
           attachments: [],
           clickUrl: 'https://cam.example.test/live',
-          actions: [{ id: 'ack', label: 'Acknowledge', url: 'https://cam.example.test/ack' }],
+          actions: [
+            {
+              id: 'ack',
+              label: 'Acknowledge',
+              url: 'https://cam.example.test/ack',
+            },
+          ],
           sound: 'chime',
           ttl: 3600,
           tag: 'door-1',
@@ -146,7 +158,11 @@ const cases: readonly Case[] = [
           name: 'snap.jpg',
           needsFetch: false,
         },
-        { mediaType: 'video', url: 'https://cam.example.test/clip.mp4', needsFetch: false },
+        {
+          mediaType: 'video',
+          url: 'https://cam.example.test/clip.mp4',
+          needsFetch: false,
+        },
       ],
     }),
     assert: (plan) => {
@@ -171,10 +187,18 @@ const cases: readonly Case[] = [
     config: { url: URL },
     prepared: basePrepared({
       attachments: [
-        { mediaType: 'image', url: 'https://cam.example.test/snap.jpg', needsFetch: false },
+        {
+          mediaType: 'image',
+          url: 'https://cam.example.test/snap.jpg',
+          needsFetch: false,
+        },
         // Byte-only: no `url`. The engine kept + counted it (url-mode never
         // drops bytes), but the webhook has nowhere to upload it → dropped.
-        { mediaType: 'image', bytes: new Uint8Array([1, 2, 3]), needsFetch: false },
+        {
+          mediaType: 'image',
+          bytes: new Uint8Array([1, 2, 3]),
+          needsFetch: false,
+        },
       ],
       renderedAs: {
         level: 'p4',
@@ -202,6 +226,28 @@ describe('webhook buildRequest', () => {
       c.assert(webhookAdapter.buildRequest(c.config, c.prepared))
     })
   }
+
+  it('a confirm button carries no unlock variant and never the direct URL', () => {
+    const prepared = prepareNotification(webhookAdapter.descriptor.caps, {
+      body: 'x',
+      format: 'text',
+      priority: 3,
+      actions: [
+        {
+          id: 'open',
+          label: 'Unlock',
+          url: 'https://hub.test/confirm-page',
+          mode: 'navigate',
+          unlock: { url: 'https://hub.test/direct-run' },
+        },
+      ],
+    })
+    const plan = webhookAdapter.buildRequest({ url: URL }, prepared)
+    const wire = JSON.stringify(plan.body)
+    expect(wire).toContain('confirm-page')
+    expect(wire).not.toContain('direct-run')
+    expect(wire).not.toContain('unlock')
+  })
 
   it('throws when the target has no url (provider catches → SendResult.error)', () => {
     expect(() => webhookAdapter.buildRequest({}, basePrepared())).toThrow(/url/)

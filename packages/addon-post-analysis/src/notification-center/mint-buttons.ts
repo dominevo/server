@@ -422,16 +422,21 @@ export async function mintButtons(
                 ruleId: input.ruleId,
                 ruleName: input.ruleName,
                 runActionId,
-                // A direct (`unlock`) grant carries no `confirm`: a background
-                // POST claims it, which a confirm grant refuses.
+                // The strip (the degrade engine drops `unlock` for a kind without
+                // `actionUnlock`) and this POST-only grant are the two guards of
+                // the direct URL: no `confirm`, so a background POST claims it,
+                // and `backgroundOnly`, so a GET never does.
                 ...(confirm !== undefined ? { confirm: true as const, label: confirm.label } : {}),
+                ...(unlock !== undefined
+                  ? { backgroundOnly: true as const, label: unlock.label }
+                  : {}),
                 deviceId: input.deviceId,
                 actionId,
                 targetId: input.targetId,
                 expiresAt,
               }),
             }
-            if (unlock === true) unlockDrafts.set(id, draft)
+            if (unlock !== undefined) unlockDrafts.set(id, draft)
             else drafts.push(draft)
             return id
           },

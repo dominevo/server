@@ -159,3 +159,26 @@ describe('a confirm button asks on a page before it runs', () => {
     expect(run).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('a direct unlock URL is background-only', () => {
+  const unlockGrant = grant({ backgroundOnly: true, label: 'Unlock door' })
+
+  it('a GET (link preview, in-app browser) does not run it: the confirm page is served, token kept', async () => {
+    const run = vi.fn(() => Promise.resolve())
+    const { plane, registry } = setup(unlockGrant, run)
+    const { res, captured } = fakeRes()
+    await plane.handler(requestOf(baseUrl(), 'GET'), res)
+    expect(run).not.toHaveBeenCalled()
+    expect(captured.status).toBe(200)
+    expect(captured.body).toContain('method="post"')
+    expect(registry.peek('tok1').ok).toBe(true)
+  })
+
+  it('a background POST runs it once', async () => {
+    const run = vi.fn(() => Promise.resolve())
+    const { plane } = setup(unlockGrant, run)
+    const { res } = fakeRes()
+    await plane.handler(requestOf(baseUrl(), 'POST'), res)
+    expect(run).toHaveBeenCalledTimes(1)
+  })
+})
