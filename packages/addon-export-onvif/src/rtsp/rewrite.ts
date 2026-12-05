@@ -28,6 +28,9 @@ function withTrailingSlash(url: string): string {
   return url.endsWith('/') ? url : `${url}/`
 }
 
+/** A source that advertises more distinct controls than this is not mapped back past the cap. */
+export const MAX_MAPPED_URLS = 256
+
 export class UrlMap {
   /** The front's URL (no query) to the source's original URL (no userinfo, query kept). */
   private readonly originals = new Map<string, string>()
@@ -36,6 +39,7 @@ export class UrlMap {
   constructor(
     private readonly upstreamBase: string,
     private readonly clientBase: string,
+    private readonly onFull: () => void = () => undefined,
   ) {}
 
   /** One absolute source URL as the client must see it. */
@@ -53,7 +57,13 @@ export class UrlMap {
       if (known === undefined || locationOf(known) === locationOf(bare)) break
       front = `${stem}~${n}`
     }
-    this.originals.set(front, bare)
+    if (!this.originals.has(front)) {
+      if (this.originals.size >= MAX_MAPPED_URLS) {
+        this.onFull()
+        return stem
+      }
+      this.originals.set(front, bare)
+    }
     return front
   }
 

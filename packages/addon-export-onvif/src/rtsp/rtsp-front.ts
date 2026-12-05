@@ -9,7 +9,7 @@ import { connect, createServer, type Server, type Socket } from 'node:net'
 import type { IScopedLogger } from '@dominevo/types'
 import type { CameraGateway } from '../camera-bridge.js'
 import { Authenticator } from '../onvif/auth.js'
-import { UrlMap } from './rewrite.js'
+import { MAX_MAPPED_URLS, UrlMap } from './rewrite.js'
 import {
   BACKCHANNEL_CONTROL,
   requiresBackchannel,
@@ -172,11 +172,13 @@ export async function startRtspFront(
         logger.warn('RTSP peer did not drain, cut', { tags, meta: { drainMs } })
         close('peer did not drain')
       }, drainMs)
+      const onClose = (): void => clearTimeout(timer)
       target.once('drain', () => {
         clearTimeout(timer)
+        target.off('close', onClose)
         if (!source.destroyed) source.resume()
       })
-      target.once('close', () => clearTimeout(timer))
+      target.once('close', onClose)
     }
 
     const toClient = (data: Buffer): void => write(client, upstream, data)
@@ -218,11 +220,22 @@ export async function startRtspFront(
       return socket
     }
 
+    let overflowLogged = false
     let urlMap: { readonly key: string; readonly map: UrlMap } | null = null
     const urlsOf = (target: Target): UrlMap => {
       const key = `${target.clientBase} ${target.upstreamBase}`
       if (urlMap === null || urlMap.key !== key) {
-        urlMap = { key, map: new UrlMap(target.upstreamBase, target.clientBase) }
+        urlMap = {
+          key,
+          map: new UrlMap(target.upstreamBase, target.clientBase, () => {
+            if (overflowLogged) return
+            overflowLogged = true
+            logger.warn('RTSP front URL table is full, new controls are not mapped back', {
+              tags,
+              meta: { limit: MAX_MAPPED_URLS },
+            })
+          }),
+        }
       }
       return urlMap.map
     }

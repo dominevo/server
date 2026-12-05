@@ -1,6 +1,6 @@
 /** A source's absolute URLs, and the credentials inside them, never reach a client. */
 import { describe, expect, it } from 'vitest'
-import { UrlMap, withoutUserinfo } from '../rewrite.js'
+import { MAX_MAPPED_URLS, UrlMap, withoutUserinfo } from '../rewrite.js'
 
 const UP = 'rtsp://10.0.0.5:8554/11/high'
 const CLIENT = 'rtsp://hub.example:29100/profile_0'
@@ -79,6 +79,22 @@ describe('rtsp rewrite', () => {
     expect(out).toContain('o=- 1796 1796 IN IP4 hub.example')
     expect(out).toContain('c=IN IP4 hub.example')
     expect(out).toContain('c=IN IP4 0.0.0.0')
+  })
+
+  it('stops recording past the cap, answers with the last segment, and tells its owner each time', () => {
+    let full = 0
+    const map = new UrlMap(UP, CLIENT, () => {
+      full += 1
+    })
+    for (let i = 0; i < MAX_MAPPED_URLS; i += 1) map.clientUrl(`rtsp://192.0.2.9/a/track${i}`)
+    expect(full).toBe(0)
+    const over = map.clientUrl('rtsp://192.0.2.9/a/extra')
+    expect(over).toBe(`${CLIENT}/extra`)
+    expect(map.upstreamTarget('/extra')).toBe(`${UP}/extra`)
+    map.clientUrl('rtsp://192.0.2.9/a/extra2')
+    expect(full).toBe(2)
+    // what was recorded before the cap still maps back
+    expect(map.upstreamTarget('/track0')).toBe('rtsp://192.0.2.9/a/track0')
   })
 
   it('strips userinfo from anything it is asked to make loggable', () => {

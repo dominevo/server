@@ -429,6 +429,63 @@ describe('rtsp front', () => {
     expect(logger.taggedWith(11).some((l) => /drain/i.test(l.message))).toBe(true)
   })
 
+  it('keeps its close listeners bounded across many backpressure episodes', async () => {
+    const warnings: string[] = []
+    const onWarning = (w: Error): void => {
+      warnings.push(w.name)
+    }
+    process.on('warning', onWarning)
+    closers.push(() => {
+      process.off('warning', onWarning)
+    })
+    const { front, logger } = await setup(true, [], { flood: true, drainMs: 10_000 })
+    const client = await Client.open(front.port)
+    closers.push(() => {
+      client.socket.destroy()
+    })
+    const base = `rtsp://127.0.0.1:${front.port}/profile_0`
+    client.socket.pause()
+    client.socket.write(
+      serialize({
+        startLine: `SETUP ${base}/track1 RTSP/1.0`,
+        headers: [
+          ['CSeq', '1'],
+          ['Authorization', AUTH],
+          ['Transport', 'RTP/AVP/TCP;unicast;interleaved=0-1'],
+        ],
+        body: Buffer.alloc(0),
+      }),
+    )
+    for (let cycle = 0; cycle < 25; cycle += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 40))
+      client.socket.resume()
+      await new Promise((resolve) => setTimeout(resolve, 40))
+      client.socket.pause()
+    }
+    expect(warnings).not.toContain('MaxListenersExceededWarning')
+    expect(logger.taggedWith(11).some((l) => /drain/i.test(l.message))).toBe(false)
+  })
+
+  it('warns once, tagged, when a source advertises more controls than the table holds', async () => {
+    const controls = Array.from(
+      { length: 300 },
+      (_, i) => `m=video 0 RTP/AVP 96\r\na=control:rtsp://u:p@192.0.2.77:554/s/track${i}\r\n`,
+    ).join('')
+    const { front, logger } = await setup(false, [], { source: { sdp: `v=0\r\n${controls}` } })
+    const client = await Client.open(front.port)
+    closers.push(() => {
+      client.socket.destroy()
+    })
+    const described = await client.request(
+      `DESCRIBE rtsp://127.0.0.1:${front.port}/profile_0 RTSP/1.0`,
+      describeHeaders(),
+    )
+    expect(described.startLine).toContain('200')
+    expect(described.body.toString()).not.toContain('192.0.2.77')
+    const full = logger.taggedWith(11).filter((l) => /table is full/.test(l.message))
+    expect(full).toHaveLength(1)
+  })
+
   it('does not wait forever for an upstream that never answers the connect', async () => {
     const { front, logger } = await setup(true, [], {
       connectMs: 100,
