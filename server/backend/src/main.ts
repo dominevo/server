@@ -81,6 +81,7 @@ import { clusterBaseUrlResolver, resolveHubBaseUrl } from './api/hub-cluster-url
 import { buildModelDistributorProvider } from './api/model-distributor.js'
 import { dataPlaneReplayBody } from './api/data-plane/form-body.js'
 import { canonicalPathOf, registerAddonPathGuard } from './api/data-plane/addon-path-guard.js'
+import { createAddonWsUpgradeHandler } from './api/data-plane/addon-ws-upgrade.js'
 import { registerOauth2Routes } from './api/oauth2/oauth2-routes.js'
 import { registerEmbedAuthRoute } from './auth/embed-auth-route.js'
 import { liveUserCheck } from './auth/live-user.js'
@@ -1466,6 +1467,7 @@ async function bootstrap() {
           clientReq: request.raw,
           clientRes: reply.raw,
           ...(replayBody !== undefined ? { replayBody } : {}),
+          ...(dpMatch.endpoint.frameable === true ? { frameable: true } : {}),
         })
         return
       }
@@ -1731,6 +1733,14 @@ async function bootstrap() {
     // Manually handle HTTP upgrade for /trpc path.
     // Must use 'upgrade' on the raw Node HTTP server BEFORE Fastify processes it.
     const httpServer = fastify.server
+    // `/addon/<id>/<prefix>/...` upgrades for a data-plane endpoint that declared
+    // `websocket: true` (D1133). Same gate as the HTTP data plane.
+    const addonWsUpgrade = createAddonWsUpgradeHandler({
+      registry: dataPlaneRegistry,
+      verifier: addonVerifier,
+      corsPolicy,
+      logger: addonGateLogger,
+    })
     // Remove any existing upgrade listeners that might conflict
     const existingUpgradeListeners = httpServer.listeners('upgrade')
     httpServer.removeAllListeners('upgrade')
@@ -1743,6 +1753,8 @@ async function bootstrap() {
         wss.handleUpgrade(request, socket, head, (ws) => {
           wss.emit('connection', ws, request)
         })
+      } else if (addonWsUpgrade(request, socket, head)) {
+        // Taken over by the addon data-plane branch (D1133).
       } else {
         // Re-emit for other upgrade handlers (agent WS, etc.)
         // `EventEmitter.listeners()` returns `Function[]` with no call

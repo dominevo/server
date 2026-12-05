@@ -16,7 +16,8 @@ import {
   type ServerResponse,
   type OutgoingHttpHeaders,
 } from 'node:http'
-import { DATAPLANE_SECRET_HEADER } from '@dominevo/types'
+import type { Duplex } from 'node:stream'
+import { DATAPLANE_SECRET_HEADER, type IScopedLogger } from '@dominevo/types'
 
 export interface ReverseProxyOptions {
   /** Addon listener base, e.g. `http://127.0.0.1:54123`. */
@@ -32,6 +33,34 @@ export interface ReverseProxyOptions {
    * explicitly instead of piping the now-ended raw request stream.
    */
   readonly replayBody?: Buffer
+  /**
+   * The endpoint serves HTML the hub's own pages frame (D1133). A data-plane
+   * reply bypasses the D425 frame policy, so the upstream's `X-Frame-Options`
+   * and CSP `frame-ancestors` are dropped and `frame-ancestors 'self'` set.
+   */
+  readonly frameable?: boolean
+}
+
+const FRAME_ANCESTORS_SELF = "frame-ancestors 'self'"
+
+/** Rewrite the framing policy of one reply: drop the upstream's, state the hub's. */
+export function frameableResponseHeaders(headers: OutgoingHttpHeaders): OutgoingHttpHeaders {
+  const out: OutgoingHttpHeaders = {}
+  let csp: string | undefined
+  for (const [name, value] of Object.entries(headers)) {
+    if (name === 'x-frame-options') continue
+    if (name === 'content-security-policy') {
+      csp = Array.isArray(value) ? value.join('; ') : String(value ?? '')
+      continue
+    }
+    out[name] = value
+  }
+  const kept = (csp ?? '')
+    .split(';')
+    .map((d) => d.trim())
+    .filter((d) => d.length > 0 && !/^frame-ancestors(\s|$)/i.test(d))
+  out['content-security-policy'] = [...kept, FRAME_ANCESTORS_SELF].join('; ')
+  return out
 }
 
 /**
@@ -96,7 +125,11 @@ export function proxyToUpstream(opts: ReverseProxyOptions): void {
       headers,
     },
     (upRes) => {
-      clientRes.writeHead(upRes.statusCode ?? 502, edgeOwnedResponseHeaders(upRes, clientRes))
+      const upHeaders = edgeOwnedResponseHeaders(upRes, clientRes)
+      clientRes.writeHead(
+        upRes.statusCode ?? 502,
+        opts.frameable === true ? frameableResponseHeaders(upHeaders) : upHeaders,
+      )
       upRes.pipe(clientRes)
     },
   )
@@ -123,4 +156,122 @@ export function proxyToUpstream(opts: ReverseProxyOptions): void {
     // GET/HEAD, and custom content types).
     clientReq.pipe(upstream)
   }
+}
+
+export interface UpgradeProxyOptions {
+  /** Addon listener base, e.g. `http://127.0.0.1:54123`. */
+  readonly baseUrl: string
+  readonly secret: string
+  /** Upstream path INCLUDING any query string, leading-slashed. */
+  readonly upstreamPath: string
+  readonly clientReq: IncomingMessage
+  readonly socket: Duplex
+  readonly head: Buffer
+  /** The principal headers the HUB wrote from the verified credential (`x-dominevo-*`). */
+  readonly principalHeaders: Readonly<Record<string, string>>
+  readonly logger: IScopedLogger
+  /** The addon the upgrade is for, tagged on every log line. */
+  readonly addonId: string
+}
+
+function rawHead(statusLine: string, rawHeaders: readonly string[]): string {
+  let out = `${statusLine}\r\n`
+  for (let i = 0; i + 1 < rawHeaders.length; i += 2)
+    out += `${rawHeaders[i]}: ${rawHeaders[i + 1]}\r\n`
+  return `${out}\r\n`
+}
+
+function refuseSocket(socket: Duplex, status: string): void {
+  if (socket.writable) {
+    socket.write(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`)
+  }
+  socket.destroy()
+}
+
+/**
+ * Carry one WebSocket upgrade to an addon's loopback data-plane listener
+ * (D1133). The hub has already authenticated. Every client `x-dominevo-*`
+ * header is dropped (the hub's own words are the only ones the addon may
+ * trust), then the listener secret and the principal headers are written.
+ * On `101` the raw sockets are piped both ways, each side's error or close
+ * tearing down the other; any other answer is relayed as HTTP and closed.
+ */
+export function proxyUpgradeToUpstream(opts: UpgradeProxyOptions): void {
+  const { baseUrl, secret, upstreamPath, clientReq, socket, head, principalHeaders } = opts
+  const base = new URL(baseUrl)
+  const headers: OutgoingHttpHeaders = {}
+  for (const [name, value] of Object.entries(clientReq.headers)) {
+    const lower = name.toLowerCase()
+    if (lower.startsWith('x-dominevo-') || lower === 'host') continue
+    headers[lower] = value
+  }
+  Object.assign(headers, principalHeaders)
+  headers[DATAPLANE_SECRET_HEADER] = secret
+
+  const tags = { addonId: opts.addonId }
+  const upstream = httpRequest({
+    protocol: base.protocol,
+    hostname: base.hostname,
+    port: base.port,
+    method: clientReq.method ?? 'GET',
+    path: upstreamPath,
+    headers,
+  })
+
+  const teardown = (): void => {
+    if (!upstream.destroyed) upstream.destroy()
+    if (!socket.destroyed) socket.destroy()
+  }
+  socket.on('error', teardown)
+  socket.on('close', teardown)
+
+  upstream.on('upgrade', (upRes, upSocket, upHead) => {
+    const close = (): void => {
+      if (!upSocket.destroyed) upSocket.destroy()
+      if (!socket.destroyed) socket.destroy()
+    }
+    upSocket.on('error', close)
+    upSocket.on('close', close)
+    socket.write(
+      rawHead(
+        `HTTP/1.1 ${upRes.statusCode ?? 101} ${upRes.statusMessage ?? ''}`.trimEnd(),
+        upRes.rawHeaders,
+      ),
+    )
+    if (upHead.length > 0) socket.write(upHead)
+    if (head.length > 0) upSocket.write(head)
+    upSocket.pipe(socket)
+    socket.pipe(upSocket)
+  })
+
+  upstream.on('response', (upRes) => {
+    opts.logger.warn('data-plane upgrade: upstream did not switch protocols', {
+      tags,
+      meta: { status: upRes.statusCode },
+    })
+    if (socket.writable) {
+      socket.write(
+        rawHead(
+          `HTTP/1.1 ${upRes.statusCode ?? 502} ${upRes.statusMessage ?? ''}`.trimEnd(),
+          upRes.rawHeaders,
+        ),
+      )
+      upRes.pipe(socket)
+      upRes.on('end', () => socket.destroy())
+      upRes.on('error', () => socket.destroy())
+    } else {
+      upRes.resume()
+      socket.destroy()
+    }
+  })
+
+  upstream.on('error', (err) => {
+    opts.logger.warn('data-plane upgrade: upstream unreachable', {
+      tags,
+      meta: { error: err.message },
+    })
+    refuseSocket(socket, '502 Bad Gateway')
+  })
+
+  upstream.end()
 }

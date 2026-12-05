@@ -667,6 +667,30 @@ encoded or not, an encoded `/` or `\`, a backslash, a NUL) with 400 before it
 judges `access`, and forwards the canonical path
 (`server/backend/src/api/data-plane/canonical-path.ts`).
 
+## WebSocket upgrades on a served data plane
+
+A `ctx.dataPlane.serve` endpoint may declare `websocket: true` together with an
+`upgrade(req, socket, head)` handler (D1133). The hub's single `upgrade` listener
+(`server/backend/src/main.ts`) hands `/addon/<id>/<prefix>/...` to
+`api/data-plane/addon-ws-upgrade.ts` after the `/trpc` branch and before the
+re-emit fallthrough. The branch applies the same rules as the HTTP path: the
+foreign-Origin refusal (D707), the canonical sub-path, `DataPlaneRegistry.match`,
+and `authorizeAddonBearer` on the session cookie or `Authorization` header with
+the endpoint's `access`. It strips client `x-dominevo-*` headers, injects the
+listener secret and the principal headers, and
+`proxyUpgradeToUpstream` (`packages/system/src/http/reverse-proxy.ts`) opens
+the upstream upgrade: on `101` the raw sockets are piped both ways and either
+side's error or close tears down the other; any other answer is relayed as HTTP
+and closed. A refusal (401, 403, 404, 400) is a minimal HTTP reply on the raw
+socket, always logged with its reason. An endpoint without `websocket: true`
+gets 404. Only a hub-local data plane is served: an agent-hosted addon gets no
+upgrade path, and `ctx.dataPlane.proxy` keeps stripping `upgrade`.
+
+An endpoint that serves HTML for the hub's own pages to frame sets
+`frameable: true`: a data-plane reply bypasses the D425 frame policy, so the
+proxy drops the upstream `X-Frame-Options` and CSP `frame-ancestors` and sets
+`frame-ancestors 'self'`.
+
 ## Addon → addon bytes: `ctx.peerBytes`
 
 Three planes carry media, and until 2026-09-23 only two of them existed for an

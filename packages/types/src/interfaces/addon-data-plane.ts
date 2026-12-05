@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { Duplex } from 'node:stream'
 import type { RouteAccess } from './addon-routes.js'
 
 /**
@@ -94,7 +95,33 @@ export type DataPlaneHandler = (req: IncomingMessage, res: ServerResponse) => vo
 export const SHARE_VIEW_KINDS = ['grid-view', 'events-view'] as const
 export type ShareViewKind = (typeof SHARE_VIEW_KINDS)[number]
 
-export interface AddonDataPlaneServeOptions {
+/**
+ * A data-plane WebSocket upgrade handler (D1133) — the REAL Node `upgrade`
+ * triple. The facility has already verified the listener secret and rewritten
+ * `req.url` relative to the prefix. The handler owns the socket: typically it
+ * hands the triple to a `ws` server's `handleUpgrade` or to a child process's
+ * own upgrade listener.
+ */
+export type DataPlaneUpgradeHandler = (
+  req: IncomingMessage,
+  socket: Duplex,
+  head: Buffer,
+) => void | Promise<void>
+
+/** The WebSocket half of a serve call: declared together or not at all. */
+export type AddonDataPlaneWebSocketOptions =
+  | {
+      readonly websocket?: undefined
+      readonly upgrade?: undefined
+    }
+  | {
+      /** Carry WebSocket upgrades for this prefix (hub-local addons only, D1133). */
+      readonly websocket: true
+      /** Receives every upgrade the hub admitted under the same access rules as the HTTP. */
+      readonly upgrade: DataPlaneUpgradeHandler
+    }
+
+export interface AddonDataPlaneServeBase {
   /** URL namespace under `/addon/<addonId>/`, e.g. `'playback'`. A request's
    *  remaining path after the prefix reaches the handler verbatim (the handler
    *  sees `req.url` = `/<rest>`). */
@@ -119,7 +146,16 @@ export interface AddonDataPlaneServeOptions {
    * Absent: only an admin passes it.
    */
   readonly feature?: string
+  /**
+   * The endpoint serves HTML meant to be framed by the hub's own pages. A data
+   * plane reply bypasses the D425 frame policy, so the hub drops the upstream
+   * `X-Frame-Options` and CSP `frame-ancestors` and sets `frame-ancestors
+   * 'self'` itself (D1133).
+   */
+  readonly frameable?: boolean
 }
+
+export type AddonDataPlaneServeOptions = AddonDataPlaneServeBase & AddonDataPlaneWebSocketOptions
 
 export interface AddonDataPlaneHandle {
   /** Internal localhost base URL the hub proxies to (diagnostics/logging). */
@@ -148,4 +184,8 @@ export interface AddonDataPlaneEndpoint {
   readonly share?: readonly ShareViewKind[]
   /** See {@link AddonDataPlaneServeOptions.feature}. */
   readonly feature?: string
+  /** The endpoint carries WebSocket upgrades (D1133). */
+  readonly websocket?: boolean
+  /** See {@link AddonDataPlaneServeOptions.frameable}. */
+  readonly frameable?: boolean
 }

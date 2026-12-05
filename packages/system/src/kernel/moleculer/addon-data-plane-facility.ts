@@ -13,6 +13,7 @@
  * streams to `res`. The hub authenticates and reverse-proxies in front.
  */
 import { createServer, type Server, type IncomingMessage, type ServerResponse } from 'node:http'
+import type { Duplex } from 'node:stream'
 import { randomBytes } from 'node:crypto'
 import { createUpstreamProxyHandler } from '../../http/upstream-proxy.js'
 import { DATAPLANE_SECRET_HEADER } from '@dominevo/types/addon'
@@ -21,6 +22,7 @@ import type {
   AddonDataPlaneHandle,
   AddonDataPlaneEndpoint,
   DataPlaneHandler,
+  DataPlaneUpgradeHandler,
   RouteAccess,
   IScopedLogger,
   ShareViewKind,
@@ -43,6 +45,8 @@ interface ServedPrefix {
   readonly handler: DataPlaneHandler
   readonly share?: readonly ShareViewKind[]
   readonly feature?: string
+  readonly upgrade?: DataPlaneUpgradeHandler
+  readonly frameable?: boolean
 }
 
 function trimSlashes(s: string): string {
@@ -63,11 +67,9 @@ export function createAddonDataPlaneFacility(args: {
   let server: Server | null = null
   let baseUrl = ''
 
-  const route = (req: IncomingMessage, res: ServerResponse): void => {
-    if (req.headers[DATAPLANE_SECRET_HEADER] !== secret) {
-      res.writeHead(403).end()
-      return
-    }
+  const matchPrefix = (
+    req: IncomingMessage,
+  ): { prefix: string; entry: ServedPrefix; rest: string } | null => {
     const urlPath = (req.url ?? '/').split('?')[0] ?? '/'
     const normalized = `/${trimSlashes(urlPath)}`
     let best: { prefix: string; entry: ServedPrefix; rest: string } | null = null
@@ -79,17 +81,60 @@ export function createAddonDataPlaneFacility(args: {
         }
       }
     }
-    if (best === null) {
-      res.writeHead(404).end()
-      return
-    }
+    if (best === null) return null
     // Hand the addon a `req.url` relative to its prefix (`/<rest>?<query>`).
     const original = req.url ?? ''
     const qIdx = original.indexOf('?')
     req.url = best.rest + (qIdx >= 0 ? original.slice(qIdx) : '')
+    return best
+  }
+
+  const refuseUpgrade = (socket: Duplex, status: string, reason: string): void => {
+    args.logger.warn('data-plane upgrade refused', { meta: { reason } })
+    if (socket.writable) {
+      socket.write(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`)
+    }
+    socket.destroy()
+  }
+
+  const routeUpgrade = (req: IncomingMessage, socket: Duplex, head: Buffer): void => {
+    if (req.headers[DATAPLANE_SECRET_HEADER] !== secret) {
+      refuseUpgrade(socket, '403 Forbidden', 'missing or wrong listener secret')
+      return
+    }
+    const best = matchPrefix(req)
+    const upgrade = best?.entry.upgrade
+    if (best === null || upgrade === undefined) {
+      refuseUpgrade(socket, '404 Not Found', 'no websocket endpoint for this path')
+      return
+    }
+    Promise.resolve(upgrade(req, socket, head)).catch((err: unknown) => {
+      args.logger.warn('data-plane upgrade handler threw', {
+        meta: {
+          prefix: best.prefix,
+          error: err instanceof Error ? err.message : String(err),
+        },
+      })
+      socket.destroy()
+    })
+  }
+
+  const route = (req: IncomingMessage, res: ServerResponse): void => {
+    if (req.headers[DATAPLANE_SECRET_HEADER] !== secret) {
+      res.writeHead(403).end()
+      return
+    }
+    const best = matchPrefix(req)
+    if (best === null) {
+      res.writeHead(404).end()
+      return
+    }
     Promise.resolve(best.entry.handler(req, res)).catch((err: unknown) => {
       args.logger.warn('data-plane handler threw', {
-        meta: { prefix: best.prefix, error: err instanceof Error ? err.message : String(err) },
+        meta: {
+          prefix: best.prefix,
+          error: err instanceof Error ? err.message : String(err),
+        },
       })
       if (!res.headersSent) res.writeHead(500).end()
       else res.end()
@@ -99,6 +144,7 @@ export function createAddonDataPlaneFacility(args: {
   const ensureServer = async (): Promise<void> => {
     if (server) return
     const s = createServer((req, res) => route(req, res))
+    s.on('upgrade', routeUpgrade)
     await new Promise<void>((resolve, reject) => {
       s.once('error', reject)
       s.listen(0, bindHost, () => resolve())
@@ -117,6 +163,8 @@ export function createAddonDataPlaneFacility(args: {
       secret,
       ...(entry.share !== undefined ? { share: entry.share } : {}),
       ...(entry.feature !== undefined ? { feature: entry.feature } : {}),
+      ...(entry.upgrade !== undefined ? { websocket: true } : {}),
+      ...(entry.frameable === true ? { frameable: true } : {}),
     }))
     args.sink?.set(args.addonId, endpoints)
   }
@@ -138,12 +186,17 @@ export function createAddonDataPlaneFacility(args: {
     serve: async (options) => {
       const prefix = trimSlashes(options.prefix)
       if (prefix.length === 0) throw new Error('dataPlane.serve: a non-empty prefix is required')
+      if (options.websocket === true && options.upgrade === undefined) {
+        throw new Error('dataPlane.serve: websocket: true requires an upgrade handler')
+      }
       await ensureServer()
       served.set(prefix, {
         access: options.access,
         handler: options.handler,
         ...(options.share !== undefined ? { share: options.share } : {}),
         ...(options.feature !== undefined ? { feature: options.feature } : {}),
+        ...(options.websocket === true ? { upgrade: options.upgrade } : {}),
+        ...(options.frameable === true ? { frameable: true } : {}),
       })
       publish()
       args.logger.info('data-plane endpoint served', {
