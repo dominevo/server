@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1223 shared schemas.**
+**1225 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -7922,6 +7922,23 @@ Enum: `"h264" \| "h265" \| "hevc" \| "av1" \| "mjpeg" \| "vp8" \| "vp9"`
 ### `StreamFormatSchema`
 
 Enum: `"webrtc" \| "hls" \| "mjpeg" \| "rtsp"`
+
+### `StreamingProviderSchema`
+
+- `id`: `number`
+- `name`: `string`
+- `logoUrl`: `string \| null`
+- `searchUrl`: `string \| null`
+
+### `StreamingTitleSchema`
+
+- `kind`: `"series" \| "movie"`
+- `tmdbId`: `number`
+- `title`: `string`
+- `year`: `number \| null`
+- `posterUrl`: `string \| null`
+- `providers`: `StreamingProviderSchema[] \| null`
+- `watchLink`: `string \| null`
 
 ### `StreamNetworkStatsSchema`
 
