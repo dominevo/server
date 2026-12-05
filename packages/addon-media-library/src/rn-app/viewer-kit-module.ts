@@ -328,6 +328,19 @@ declare module '@dominevo/viewer-kit' {
   }
   export function SelectRow<T extends string | number>(props: SelectRowProps<T>): ReactElement
 
+  /** True only when the hub's session role (`auth.me`) says the user is an administrator. Fail-closed. */
+  export function useKitIsAdmin(): boolean
+
+  export interface SettingsSchemaFormProps {
+    readonly addonId: string
+    readonly cap: string
+    readonly scope?: 'cluster' | 'device-defaults' | 'node'
+    readonly nodeId?: string
+    readonly sectionIds?: readonly string[]
+  }
+  /** Renders an addon's own settings schema with one Save / Discard bar; secrets are write-only. */
+  export function SettingsSchemaForm(props: SettingsSchemaFormProps): ReactElement
+
   export function useT(): (key: string, fallback: string) => string
 
   export type KitLogFn = (scope: string, message: string, data?: unknown) => void

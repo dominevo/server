@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Media app: administrators get the library settings (Plex, TMDB, folders) in the app's settings, rendered from the addon's own settings schema
+
 ## [0.1.20] - 2026-12-05
 
 ### Changed

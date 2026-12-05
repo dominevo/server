@@ -18,6 +18,7 @@ import {
   useKitTheme,
   type SelectOption,
 } from '@dominevo/viewer-kit'
+import { MediaAdminSection } from './MediaAdminSection.js'
 import { useMediaHeader } from './use-media-nav.js'
 import { useMediaT } from './use-media-t.js'
 
@@ -97,6 +98,7 @@ export function MediaSettingsScreen(): React.JSX.Element {
             last
           />
         </Section>
+        <MediaAdminSection />
       </ScrollView>
     </View>
   )

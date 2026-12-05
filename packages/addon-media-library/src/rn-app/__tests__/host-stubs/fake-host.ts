@@ -38,6 +38,8 @@ export interface FakeHost {
   notices: { title: string; dismissLabel: string | null }[]
   mediaOrigin: { origin: string | null; ready: boolean; reportFailure: () => void }
   focused: boolean
+  /** What the hub says about the signed-in user (`auth.me`); the kit's `useKitIsAdmin` reads it. */
+  isAdmin: boolean
   /** The props of the last `<Video>` the player rendered, and every source uri it was given. */
   video: { onError?: (e: unknown) => void } | null
   videoSources: string[]
@@ -56,6 +58,7 @@ export function freshHost(): FakeHost {
     notices: [],
     mediaOrigin: { origin: 'https://hub.example', ready: true, reportFailure: () => undefined },
     focused: true,
+    isAdmin: false,
     video: null,
     videoSources: [],
   }

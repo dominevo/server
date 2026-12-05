@@ -22,6 +22,7 @@ export const IT: MediaCatalog = {
     'media.search.elsewhere.where': 'Dove guardare',
     'media.settings.title': 'Impostazioni Media',
     'media.settings.playback': 'Riproduzione',
+    'media.settings.administration': 'Amministrazione',
     'media.settings.autoplayNext': 'Riproduci il prossimo episodio in automatico',
     'media.settings.autoplayNextHint':
       'Quando un episodio finisce, il successivo parte dopo un breve conto alla rovescia.',

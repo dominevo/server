@@ -22,6 +22,7 @@ export const EN: MediaCatalog = {
     'media.search.elsewhere.where': 'Where to watch',
     'media.settings.title': 'Media settings',
     'media.settings.playback': 'Playback',
+    'media.settings.administration': 'Administration',
     'media.settings.autoplayNext': 'Play the next episode automatically',
     'media.settings.autoplayNextHint':
       'When an episode ends, the next one starts after a short countdown.',

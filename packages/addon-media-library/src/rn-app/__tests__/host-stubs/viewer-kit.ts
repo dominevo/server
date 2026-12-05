@@ -199,3 +199,19 @@ export const SelectRow = (p: {
   readonly onPress?: () => void
 }): ReturnType<typeof createElement> =>
   createElement('button', { type: 'button', onClick: p.onPress }, p.label)
+
+/** The hub's verdict on the signed-in user (`auth.me`), driven by a spec through `fakeHost.isAdmin`. */
+export const useKitIsAdmin = (): boolean => fakeHost.isAdmin
+
+/** Stand-in for the kit's schema form: it records the target it was asked to render. */
+export const SettingsSchemaForm = (p: {
+  readonly addonId: string
+  readonly cap: string
+  readonly scope?: string
+}): ReturnType<typeof createElement> =>
+  createElement('div', {
+    'data-testid': 'settings-schema-form',
+    'data-addon': p.addonId,
+    'data-cap': p.cap,
+    'data-scope': p.scope ?? 'cluster',
+  })
