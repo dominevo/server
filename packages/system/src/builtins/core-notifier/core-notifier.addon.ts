@@ -87,6 +87,8 @@ export class CoreNotifierAddon extends BaseAddon {
         {
           logger,
           breakGlassAdmin: breakGlassAdminFrom(api),
+          // Groups stay admin-only: a member is not checked against who owns it.
+          userScoped: false,
         },
       ),
       async () => new Set((await store.list()).map((target) => target.id)),

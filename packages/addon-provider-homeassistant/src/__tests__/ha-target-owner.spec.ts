@@ -5,6 +5,7 @@
  */
 import {
   type CapCaller,
+  composeInstanceKinds,
   type IScopedLogger,
   makeInMemoryRecords,
   notificationTargetParts,
@@ -62,5 +63,26 @@ describe('a Home Assistant target is owned', () => {
     }
     expect(await owner(sessionless.id)).toBe('root')
     expect(await owner(byUser.id)).toBe('u1')
+  })
+
+  it('a user on the composed door sees and creates only their own (the caller reaches the part)', async () => {
+    const part = await haPart('root')
+    const composed = composeInstanceKinds([part], {
+      role: 'devices',
+      instanceMode: 'multiple',
+      kind: 'account',
+    })
+    const kind = part.kind.id
+    const mine = await composed.createInstance({ name: 'Mine', kind, values: {}, caller: USER })
+    const theirs = await composed.createInstance({
+      name: 'Theirs',
+      kind,
+      values: {},
+      caller: { userId: 'u2', isAdmin: false },
+    })
+    expect((await composed.listInstances({ caller: USER })).map((row) => row.id)).toEqual([mine.id])
+    expect((await composed.listInstances({})).map((row) => row.id).sort()).toEqual(
+      [mine.id, theirs.id].sort(),
+    )
   })
 })

@@ -91,6 +91,20 @@ async function buildRouter(): Promise<CreateCallerCapableRouter> {
     kind: 'ntfy',
     values: { ownerUserId: 'u2' },
   })
+  // Targets that are stamped with an owner but that only an admin manages (the notifier groups).
+  const groupMemory = makeInMemoryRecords('group-door')
+  await groupMemory.records.declare(kinds)
+  const groupDoor = buildNotificationTargetInstances(
+    groupMemory.records,
+    {
+      descriptors: [NTFY],
+      kinds,
+      mintId: () => 'g-1',
+      canProbe: () => false,
+      probe: async () => ({ ok: true, resolvedUrl: 'x' }),
+    },
+    { logger, breakGlassAdmin: async () => 'root', userScoped: false },
+  )
   // A second integration-instances provider whose rows do NOT belong to users: admin only.
   const adminOnly = {
     describe: async () => ({ role: 'services', instanceMode: 'multiple', kind: 'x' }),
@@ -100,6 +114,7 @@ async function buildRouter(): Promise<CreateCallerCapableRouter> {
   registry.declareCapability(integrationInstancesCapability)
   registry.registerProvider('integration-instances', ADDON, notifiers)
   registry.registerProvider('integration-instances', 'plain', adminOnly)
+  registry.registerProvider('integration-instances', 'group-door', groupDoor)
   const moleculer: CapProxyProvider = { createCapabilityProxy: () => null }
   const services = createCapRouterServices({
     capabilityRegistry: registry,
@@ -186,5 +201,20 @@ describe('integration-instances: the user-scoped door through the real router', 
     expect(unpinned).toMatchObject({ ok: false, code: 'FORBIDDEN' })
     const plain = await invokeProcedure(router, 'listInstances', alice(), { addonId: 'plain' })
     expect(plain).toMatchObject({ ok: false, code: 'FORBIDDEN' })
+  })
+
+  it('a door built with userScoped:false refuses a user (the notifier groups stay admin-only)', async () => {
+    const router = await buildRouter()
+    const listed = await invokeProcedure(router, 'listInstances', alice(), {
+      addonId: 'group-door',
+    })
+    expect(listed).toMatchObject({ ok: false, code: 'FORBIDDEN' })
+    const created = await invokeProcedure(router, 'createInstance', alice(), {
+      addonId: 'group-door',
+      name: 'G',
+      kind: 'ntfy',
+      values: {},
+    })
+    expect(created).toMatchObject({ ok: false, code: 'FORBIDDEN' })
   })
 })

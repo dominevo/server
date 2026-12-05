@@ -392,6 +392,8 @@ function formOf(descriptor: TargetKind): ConfigUISchema {
 export interface TargetOwnership {
   readonly logger: IScopedLogger
   readonly breakGlassAdmin: () => Promise<string | null>
+  /** `false` keeps the door admin-only (still owner-stamped); absent means a user may use it. */
+  readonly userScoped?: boolean
 }
 
 /** One user as the break-glass lookup reads it. */
@@ -436,6 +438,7 @@ export function notificationTargetParts(
     ...part,
     provider: scopeInstancesToCaller(part.provider, ownership.logger, {
       breakGlassAdmin: ownership.breakGlassAdmin,
+      userScoped: ownership.userScoped,
     }),
   }))
 }
@@ -525,6 +528,12 @@ export interface TargetOwnerOptions {
    * (an in-process caller that names no owner) is owned by it, so it never stays ownerless.
    */
   readonly breakGlassAdmin?: () => Promise<string | null>
+  /**
+   * Whether the door declares itself `userScoped`, which is what admits a non-admin session to
+   * it. Default `true`; a provider whose targets only an admin may manage passes `false` (the
+   * rows are still owner-stamped).
+   */
+  readonly userScoped?: boolean
 }
 
 /**
@@ -591,7 +600,10 @@ export function scopeInstancesToCaller(
 
   return {
     ...inner,
-    describe: async () => ({ ...(await inner.describe()), userScoped: true }),
+    describe: async () => ({
+      ...(await inner.describe()),
+      userScoped: options?.userScoped ?? true,
+    }),
     listInstances: async (input) => {
       const all = await inner.listInstances(input)
       // An admin sees every row; one that asks for `mine` (a "my targets" screen) gets its own.
@@ -709,7 +721,7 @@ export function buildNotificationTargetInstances(
       mintsId: true,
     }),
     ownership.logger,
-    { breakGlassAdmin: ownership.breakGlassAdmin },
+    { breakGlassAdmin: ownership.breakGlassAdmin, userScoped: ownership.userScoped },
   )
 }
 

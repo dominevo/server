@@ -9,6 +9,7 @@ import type { IScopedLogger } from '../../interfaces/logging.js'
 import type { TargetKind } from '../../capabilities/notification-output.cap.js'
 import { makeInMemoryRecords } from '../../records/in-memory-records.js'
 import {
+  breakGlassAdminFrom,
   buildNotificationTargetInstances,
   notificationTargetKinds,
   targetOwnerOf,
@@ -208,5 +209,34 @@ describe('notification target owner', () => {
     expect(targetOwnerOf({ formValues: { ownerUserId: 'u1' } })).toBe('u1')
     expect(targetOwnerOf({ formValues: {} })).toBeNull()
     expect(targetOwnerOf({ formValues: { ownerUserId: '' } })).toBeNull()
+  })
+})
+
+describe('breakGlassAdminFrom', () => {
+  const api = (
+    users: ReadonlyArray<{ id: string; breakGlass?: boolean; disabled?: boolean }>,
+  ): Parameters<typeof breakGlassAdminFrom>[0] => ({
+    userManagement: { listUsers: { query: async () => users } },
+  })
+
+  it('names the first enabled break-glass user, skipping a disabled one and a plain admin', async () => {
+    const resolve = breakGlassAdminFrom(
+      api([
+        { id: 'plain' },
+        { id: 'off', breakGlass: true, disabled: true },
+        { id: 'root', breakGlass: true },
+        { id: 'second', breakGlass: true },
+      ]),
+    )
+    expect(await resolve()).toBe('root')
+  })
+
+  it('answers null when there is none, and when there is no api', async () => {
+    expect(
+      await breakGlassAdminFrom(
+        api([{ id: 'a' }, { id: 'b', breakGlass: true, disabled: true }]),
+      )(),
+    ).toBeNull()
+    expect(await breakGlassAdminFrom(undefined)()).toBeNull()
   })
 })
