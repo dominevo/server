@@ -3137,6 +3137,21 @@ export const usePipelineRunnerGetNodeBenchStatus: typeof trpc.pipelineRunner.get
 /** Generated alias around `trpc.pipelineRunner.abortNodeBench.useMutation`. */
 export const usePipelineRunnerAbortNodeBench: typeof trpc.pipelineRunner.abortNodeBench.useMutation = /*#__PURE__*/ alias(() => trpc.pipelineRunner.abortNodeBench.useMutation)
 
+/** Generated alias around `trpc.places.list.useQuery`. */
+export const usePlacesList: typeof trpc.places.list.useQuery = /*#__PURE__*/ alias(() => trpc.places.list.useQuery)
+
+/** Generated alias around `trpc.places.upsert.useMutation`. */
+export const usePlacesUpsert: typeof trpc.places.upsert.useMutation = /*#__PURE__*/ alias(() => trpc.places.upsert.useMutation)
+
+/** Generated alias around `trpc.places.remove.useMutation`. */
+export const usePlacesRemove: typeof trpc.places.remove.useMutation = /*#__PURE__*/ alias(() => trpc.places.remove.useMutation)
+
+/** Generated alias around `trpc.places.getMembership.useQuery`. */
+export const usePlacesGetMembership: typeof trpc.places.getMembership.useQuery = /*#__PURE__*/ alias(() => trpc.places.getMembership.useQuery)
+
+/** Generated alias around `trpc.places.getMapSettings.useQuery`. */
+export const usePlacesGetMapSettings: typeof trpc.places.getMapSettings.useQuery = /*#__PURE__*/ alias(() => trpc.places.getMapSettings.useQuery)
+
 /** Generated alias around `trpc.plateGallery.listPlates.useQuery`. */
 export const usePlateGalleryListPlates: typeof trpc.plateGallery.listPlates.useQuery = /*#__PURE__*/ alias(() => trpc.plateGallery.listPlates.useQuery)
 

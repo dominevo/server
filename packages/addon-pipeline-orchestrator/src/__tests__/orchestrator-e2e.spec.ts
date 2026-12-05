@@ -813,6 +813,7 @@ describe('PipelineOrchestratorAddon — E2E', () => {
       // D866: the cadence of the automatic whole-archive face rescore.
       'face-rescore',
       'native-lease',
+      'places-map',
       'failover',
     ])
     expect(sectionIds).not.toContain('decoder')

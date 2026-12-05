@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1627 of 1639 methods.
+ * Coverage: 1632 of 1644 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1137,6 +1137,11 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "pipelineRunner.runDetailSubtree": "Two-plane design: run the DETAIL subtree (crop children — embedding, classifier, refiner steps whose inputClasses ≠ null) for a single tracked detection. The per-frame plane (runPipeline with plane: 'frame') skips crop children entirely; a track-level caller invokes this per-track, on its own cadence, instead of on every frame. steps narrows which configured children to run (default: all configured children for parent.className).",
   "pipelineRunner.runStatelessStep": "Run ONE enrichment step against caller-supplied pixels, with NO camera session — no attach, no frame handle, no device affinity.",
   "pipelineRunner.startNodeBench": "Start measuring THIS node for the orchestrator's node benchmark: the bench clip decoded once into RAM, each device × candidate detector on an open-loop ramp (device), then the chosen pipeline with the requested detail steps (pipeline). Everything runs in-process with the executor — no frame crosses a node (D9) — and writes nothing: no track, event, media or notification. Reached by nodePin(nodeId). Answers at once; one run per node; the run stops itself at deadlineAtMs.",
+  "places.getMapSettings": "The map tile source, attribution and optional address search of the cluster.",
+  "places.getMembership": "Which places a device is in, from its latest fix.",
+  "places.list": "Every place, in name order.",
+  "places.remove": "Delete a place; removed is false when there was none.",
+  "places.upsert": "Create a place, or edit one by id. Names are unique, ignoring case.",
   "plateGallery.assignPlate": "Assign a recognised plate to a vehicle.",
   "plateGallery.assignPlates": "Assign several plates to a vehicle; reports how many succeeded and which failed.",
   "plateGallery.correctPlateText": "Manually correct a read's OCR text (marks it corrected).",

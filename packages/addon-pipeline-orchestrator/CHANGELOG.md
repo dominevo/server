@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Named places and a configurable map tile source and address search (Settings, Places map)
+
 ## [0.1.59] - 2026-12-05
 
 ### Changed

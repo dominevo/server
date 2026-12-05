@@ -56,6 +56,7 @@ import type { permissionsCapability } from '../capabilities/permissions.cap.js'
 import type { pipelineExecutorCapability } from '../capabilities/pipeline-executor.cap.js'
 import type { pipelineOrchestratorCapability } from '../capabilities/pipeline-orchestrator.cap.js'
 import type { pipelineRunnerCapability } from '../capabilities/pipeline-runner.cap.js'
+import type { placesCapability } from '../capabilities/places.cap.js'
 import type { plateGalleryCapability } from '../capabilities/plate-gallery.cap.js'
 import type { platformProbeCapability } from '../capabilities/platform-probe.cap.js'
 import type { recordEntriesCapability } from '../capabilities/record-entries.cap.js'
@@ -139,6 +140,7 @@ export interface SystemProxy {
   readonly pipelineExecutor: Pick<InferProvider<typeof pipelineExecutorCapability>, 'getAvailableEngines' | 'getSelectedEngine' | 'getEngineProvisioning' | 'getVideoPipelineSteps' | 'setVideoPipelineSteps' | 'getInferenceDeviceHealth' | 'rearmInferenceDevice' | 'getSchema' | 'getOrchestratorConfigSchema' | 'validatePipeline' | 'getCapabilities' | 'getAddonModels' | 'downloadModel' | 'deleteModel' | 'cacheFrameInPool' | 'inferCached' | 'uncacheFrame' | 'getEffectiveTuning' | 'listLoadedEngines' | 'spinEngine' | 'killEngine' | 'listReferenceImages' | 'getReferenceImage' | 'getReferenceAudioFiles' | 'getReferenceAudio' | 'getAudioCapabilities' | 'runAudioTest' | 'getDetectionConfigSchema'>
   readonly pipelineOrchestrator: Pick<InferProvider<typeof pipelineOrchestratorCapability>, 'requestOccupancyLook' | 'pauseForStorageMigration' | 'resumeForStorageMigration' | 'rebalance' | 'getPipelineAssignments' | 'getAgentLoad' | 'getClusterModelChoice' | 'getGlobalMetrics' | 'getCapabilityBindings' | 'setCapabilityBinding' | 'getIngestOwner' | 'getAudioNodeLoad' | 'getAudioAssignments' | 'getAgentSettings' | 'listAgentSettings' | 'removeAgentSettings' | 'setAgentMaxCameras' | 'setAgentCapabilities' | 'setAgentDecodeLimits' | 'setAgentReachableHost' | 'setAgentInferenceDevices' | 'setNodeStepSettings' | 'setClusterStepMode' | 'setNodeStepEnabled' | 'setDeviceStepEnabled' | 'getStepSwitches' | 'getNodeInferenceDevices' | 'forgetInferenceDevice' | 'resetNodePipelineDefaults' | 'planAutoTune' | 'applyAutoTune' | 'setLoadBalancingShares' | 'getPlacementStats' | 'getHealthDigest' | 'suggestShares' | 'getEffectiveShares' | 'setShareSource' | 'getNodeBenchmarkPreflight' | 'startNodeBenchmark' | 'getNodeBenchmarkStatus' | 'abortNodeBenchmark' | 'getNodeBenchmarkCandidates' | 'listNodeBenchmarkResults' | 'getNodeCapacityVerdict' | 'planDetectionDefaults' | 'applyDetectionDefaults' | 'setClusterDetectionDefaults' | 'deleteNodeBenchmarkResult' | 'getCameraStatuses' | 'setCameraSensors' | 'reconcileFromDisk' | 'getReconcileFromDiskStatus'>
   readonly pipelineRunner: Pick<InferProvider<typeof pipelineRunnerCapability>, 'attachCamera' | 'reportMotion' | 'getLocalLoad' | 'getLocalMetrics' | 'getAllCameraMetrics' | 'getLocalCameras' | 'getNativeCrop' | 'runStatelessStep' | 'startNodeBench' | 'getNodeBenchStatus' | 'abortNodeBench'>
+  readonly places: Pick<InferProvider<typeof placesCapability>, 'list' | 'upsert' | 'remove' | 'getMembership' | 'getMapSettings'>
   readonly plateGallery: Pick<InferProvider<typeof plateGalleryCapability>, 'getPlateMedia' | 'searchPlates' | 'suggestPlateClusters' | 'correctPlateText' | 'deletePlate' | 'listVehicles' | 'createVehicle' | 'renameVehicle' | 'deleteVehicle' | 'listVehicleSamples' | 'removeVehicleSample' | 'moveVehicleSample' | 'assignPlate' | 'unassignPlate' | 'assignPlates' | 'unassignPlates'>
   readonly platformProbe: Pick<InferProvider<typeof platformProbeCapability>, 'getCapabilities' | 'getHardware' | 'resolveInferenceConfig' | 'resolveHwAccel' | 'rescanAccelerators'>
   readonly recordEntries: Pick<InferProvider<typeof recordEntriesCapability>, 'listEntryKinds' | 'listEntries' | 'putEntry' | 'deleteEntry'>
@@ -919,6 +921,14 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     abortNodeBench: (input?: unknown) => dispatch('pipelineRunner', 'abortNodeBench', 'mutation', input),
   }
 
+  const placesInterface = {
+    list: (input?: unknown) => dispatch('places', 'list', 'query', input),
+    upsert: (input?: unknown) => dispatch('places', 'upsert', 'mutation', input),
+    remove: (input?: unknown) => dispatch('places', 'remove', 'mutation', input),
+    getMembership: (input?: unknown) => dispatch('places', 'getMembership', 'query', input),
+    getMapSettings: (input?: unknown) => dispatch('places', 'getMapSettings', 'query', input),
+  }
+
   const plateGalleryInterface = {
     getPlateMedia: (input?: unknown) => dispatch('plateGallery', 'getPlateMedia', 'query', input),
     searchPlates: (input?: unknown) => dispatch('plateGallery', 'searchPlates', 'query', input),
@@ -1266,6 +1276,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     pipelineExecutor: pipelineExecutorInterface,
     pipelineOrchestrator: pipelineOrchestratorInterface,
     pipelineRunner: pipelineRunnerInterface,
+    places: placesInterface,
     plateGallery: plateGalleryInterface,
     platformProbe: platformProbeInterface,
     recordEntries: recordEntriesInterface,

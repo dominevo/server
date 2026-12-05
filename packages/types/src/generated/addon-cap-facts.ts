@@ -177,6 +177,7 @@ export const CAP_NAMES: readonly string[] = Object.freeze([
   "pipeline-executor",
   "pipeline-orchestrator",
   "pipeline-runner",
+  "places",
   "plate-gallery",
   "platform-probe",
   "power-meter",

@@ -3917,6 +3917,20 @@ export {
   ShareResourceSchema,
   sharingCapability,
 } from './sharing.cap.js'
+export {
+  PLACE_DEFAULT_RADIUS_M,
+  PLACE_MIN_RADIUS_M,
+  type IPlacesProvider,
+  type Place,
+  type PlaceInput,
+  PlaceInputSchema,
+  type PlaceMembership,
+  PlaceMembershipSchema,
+  PlaceSchema,
+  placesCapability,
+  type PlacesMapSettings,
+  PlacesMapSettingsSchema,
+} from './places.cap.js'
 // ── User Management ─────────────────────────────────────────────────
 export {
   CreateUserInputSchema,
@@ -4280,6 +4294,7 @@ import type { terminalSessionCapability } from './terminal-session.cap.js'
 import type { toastCapability } from './toast.cap.js'
 import type { turnProviderCapability } from './turn-provider.cap.js'
 import type { updateCapability } from './update.cap.js'
+import type { placesCapability } from './places.cap.js'
 import type { sharingCapability } from './sharing.cap.js'
 import type { userManagementCapability } from './user-management.cap.js'
 import type { userPasskeysCapability } from './user-passkeys.cap.js'
@@ -4479,6 +4494,7 @@ type AnyCapability =
   | typeof platformProbeCapability
   | typeof localNetworkCapability
   | typeof meshNetworkCapability
+  | typeof placesCapability
   | typeof sharingCapability
   | typeof userManagementCapability
   | typeof systemCapability

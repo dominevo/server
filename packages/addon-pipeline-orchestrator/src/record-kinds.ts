@@ -13,6 +13,7 @@ import {
   NodeBenchmarkManifestSchema,
   NodeBenchmarkResultSchema,
   NodeBenchmarkRunSchema,
+  PlaceSchema,
 } from '@dominevo/types'
 
 /** Legacy collection name — kept for adoption mapper and docs. */
@@ -35,6 +36,19 @@ export const NodeStressMoveBodySchema = z.object({
 export type NodeStressMoveBody = z.infer<typeof NodeStressMoveBodySchema>
 
 export const orchestratorRecordKinds = defineRecordKinds({
+  /**
+   * The operator's named places (the `places` cap). One row per place, id is
+   * the place id; a handful at most.
+   */
+  places: {
+    schema: PlaceSchema,
+    class: 'config',
+    writeTrigger: 'operator creates, edits or deletes a place (write-through)',
+    device: 'none',
+    at: 'none',
+    retention: { none: 'operator-owned configuration; rows live until the operator deletes them' },
+  },
+
   /**
    * One row per APPLIED failover move. The id is `${deviceId}:${at}`.
    * Write-behind: the mirror advances first; a failed persist is logged but
