@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.19] - 2026-12-05
+
 ### Changed
 
 - Search shows titles missing from the library, with Open in buttons for the streaming services you subscribe to (Netflix, Amazon Prime Video and Disney Plus open their own search, others share a Where to watch button); new Where to watch settings: region and services, needs the TMDB token
