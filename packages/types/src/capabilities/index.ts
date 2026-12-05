@@ -3903,6 +3903,18 @@ export {
   UpdateStatusSchema,
   updateCapability,
 } from './update.cap.js'
+// ── Sharing ─────────────────────────────────────────────────────────
+export {
+  type ISharingProvider,
+  SHARE_RESOURCE_KINDS,
+  type ShareGrant,
+  ShareGrantSchema,
+  type ShareResource,
+  type ShareResourceKind,
+  ShareResourceKindSchema,
+  ShareResourceSchema,
+  sharingCapability,
+} from './sharing.cap.js'
 // ── User Management ─────────────────────────────────────────────────
 export {
   CreateUserInputSchema,
@@ -4266,6 +4278,7 @@ import type { terminalSessionCapability } from './terminal-session.cap.js'
 import type { toastCapability } from './toast.cap.js'
 import type { turnProviderCapability } from './turn-provider.cap.js'
 import type { updateCapability } from './update.cap.js'
+import type { sharingCapability } from './sharing.cap.js'
 import type { userManagementCapability } from './user-management.cap.js'
 import type { userPasskeysCapability } from './user-passkeys.cap.js'
 import type { vacuumControlCapability } from './vacuum-control.cap.js'
@@ -4464,6 +4477,7 @@ type AnyCapability =
   | typeof platformProbeCapability
   | typeof localNetworkCapability
   | typeof meshNetworkCapability
+  | typeof sharingCapability
   | typeof userManagementCapability
   | typeof systemCapability
   | typeof networkQualityCapability

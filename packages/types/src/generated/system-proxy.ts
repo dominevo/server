@@ -66,6 +66,7 @@ import type { remoteLayoutComponentsCapability } from '../capabilities/remote-la
 import type { schedulersCapability } from '../capabilities/schedulers.cap.js'
 import type { serverManagementCapability } from '../capabilities/server-management.cap.js'
 import type { settingsStoreCapability } from '../capabilities/settings-store.cap.js'
+import type { sharingCapability } from '../capabilities/sharing.cap.js'
 import type { storageCapability } from '../capabilities/storage.cap.js'
 import type { storageMigrationCapability } from '../capabilities/storage-migration.cap.js'
 import type { streamBrokerCapability } from '../capabilities/stream-broker.cap.js'
@@ -148,6 +149,7 @@ export interface SystemProxy {
   readonly schedulers: Pick<InferProvider<typeof schedulersCapability>, 'list' | 'get' | 'create' | 'update' | 'delete' | 'setEnabled' | 'preview' | 'conflicts' | 'getStatus' | 'getTraces'>
   readonly serverManagement: Pick<InferProvider<typeof serverManagementCapability>, 'getServerPackageStatus' | 'checkServerUpdate' | 'applyServerUpdate' | 'installDesktopUpdate' | 'rollbackServerUpdate' | 'restartServer' | 'getLaunchOverrides' | 'setLaunchOverrides'>
   readonly settingsStore: Pick<InferProvider<typeof settingsStoreCapability>, 'get' | 'set' | 'query' | 'upsert' | 'upsertMany' | 'insert' | 'insertMany' | 'transact' | 'update' | 'delete' | 'deleteWhere' | 'updateWhere' | 'count' | 'aggregate' | 'histogram' | 'isEmpty' | 'declareCollection'>
+  readonly sharing: Pick<InferProvider<typeof sharingCapability>, 'listGrants' | 'grant' | 'revoke' | 'listSharedWithMe'>
   readonly storage: Pick<InferProvider<typeof storageCapability>, 'resolve' | 'write' | 'read' | 'exists' | 'list' | 'delete' | 'getAvailableSpace' | 'beginUpload' | 'writeChunk' | 'finalizeUpload' | 'abortUpload' | 'beginDownload' | 'readChunk' | 'endDownload' | 'listLocations' | 'listLocationDeclarations' | 'listDrainProgress'>
   readonly storageMigration: Pick<InferProvider<typeof storageMigrationCapability>, 'plan' | 'start' | 'status' | 'cancel' | 'movers' | 'moverClearance' | 'residue' | 'drain' | 'cleanupStart' | 'cleanupStatus' | 'cleanupCancel' | 'history'>
   readonly streamBroker: Pick<InferProvider<typeof streamBrokerCapability>, 'fetchEventMedia' | 'listAllCameraStreams' | 'listAllProfileSlots' | 'getBrokerStats' | 'probeStream' | 'listClients' | 'getLiveViewerCounts' | 'killClient' | 'getStreamUrl' | 'getStreamWithCodec' | 'releaseStreamWithCodec' | 'acquireEgressTranscode' | 'releaseEgressTranscode' | 'subscribeAudioChunks' | 'pullAudioChunks' | 'unsubscribeAudioChunks' | 'setPreBufferDuration' | 'getPreBufferInfo' | 'getRtspPort' | 'getAllRtspEntries' | 'getRtspEntry' | 'regenerateRtspToken' | 'setRtspEnabled' | 'isRtspEnabled'>
@@ -1040,6 +1042,13 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     declareCollection: (input?: unknown) => dispatch('settingsStore', 'declareCollection', 'mutation', input),
   }
 
+  const sharingInterface = {
+    listGrants: (input?: unknown) => dispatch('sharing', 'listGrants', 'query', input),
+    grant: (input?: unknown) => dispatch('sharing', 'grant', 'mutation', input),
+    revoke: (input?: unknown) => dispatch('sharing', 'revoke', 'mutation', input),
+    listSharedWithMe: (input?: unknown) => dispatch('sharing', 'listSharedWithMe', 'query', input),
+  }
+
   const storageInterface = {
     resolve: (input?: unknown) => dispatch('storage', 'resolve', 'query', input),
     write: (input?: unknown) => dispatch('storage', 'write', 'mutation', input),
@@ -1265,6 +1274,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     schedulers: schedulersInterface,
     serverManagement: serverManagementInterface,
     settingsStore: settingsStoreInterface,
+    sharing: sharingInterface,
     storage: storageInterface,
     storageMigration: storageMigrationInterface,
     streamBroker: streamBrokerInterface,

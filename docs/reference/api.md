@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**227 capabilities · 1632 methods.**
+**228 capabilities · 1636 methods.**
 
 ## Method index
 
@@ -1342,6 +1342,10 @@
 | `settingsStore.histogram` | query | admin | settings-store |
 | `settingsStore.isEmpty` | query | admin | settings-store |
 | `settingsStore.declareCollection` | mutation | admin | settings-store |
+| `sharing.listGrants` | query | protected | sharing |
+| `sharing.grant` | mutation | protected | sharing |
+| `sharing.revoke` | mutation | protected | sharing |
+| `sharing.listSharedWithMe` | query | protected | sharing |
 | `siren.getStatus` | query | protected | siren (auto) |
 | `siren.getOptions` | query | protected | siren |
 | `siren.getPlayChoices` | query | protected | siren |
@@ -4891,6 +4895,20 @@
 | histogram | `settingsStore.histogram` | query | admin | `{ namespace?: string; collection: string; field: string; bucketSize: number; origin: number; filter?: QueryFilterSchema }` | `({ bucket: number; count: number })[]` |
 | isEmpty | `settingsStore.isEmpty` | query | admin | `{ namespace?: string; collection: string }` | `boolean` |
 | declareCollection | `settingsStore.declareCollection` | mutation | admin | `DeclareCollectionInputSchema` | `void` |
+
+### `sharing` → `sharing.*`
+
+- **Source:** `packages/types/src/capabilities/sharing.cap.ts:37`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
+- **Archetypes:** —
+- **Provider interface:** `ISharingProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| listGrants | `sharing.listGrants` | query | protected | `{ resource: ShareResourceSchema }` | `ShareGrantSchema[]` |
+| grant | `sharing.grant` | mutation | protected | `{ resource: ShareResourceSchema; userId: string }` | `ShareGrantSchema` |
+| revoke | `sharing.revoke` | mutation | protected | `{ resource: ShareResourceSchema; userId: string }` | `{ removed: boolean }` |
+| listSharedWithMe | `sharing.listSharedWithMe` | query | protected | `{}` | `ShareGrantSchema[]` |
 
 ### `siren` → `siren.*`
 

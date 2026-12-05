@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Generated system hooks include the new sharing capability.
+
 ### Changed
 
 - New @dominevo/ui-library/headless entry: platform-neutral table definition, pure search/filter/sort/page functions and a useDataTable hook (no DOM, usable from React Native plugins).

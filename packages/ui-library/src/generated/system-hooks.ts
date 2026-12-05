@@ -3650,6 +3650,18 @@ export const useSettingsStoreIsEmpty: typeof trpc.settingsStore.isEmpty.useQuery
 /** Generated alias around `trpc.settingsStore.declareCollection.useMutation`. */
 export const useSettingsStoreDeclareCollection: typeof trpc.settingsStore.declareCollection.useMutation = /*#__PURE__*/ alias(() => trpc.settingsStore.declareCollection.useMutation)
 
+/** Generated alias around `trpc.sharing.listGrants.useQuery`. */
+export const useSharingListGrants: typeof trpc.sharing.listGrants.useQuery = /*#__PURE__*/ alias(() => trpc.sharing.listGrants.useQuery)
+
+/** Generated alias around `trpc.sharing.grant.useMutation`. */
+export const useSharingGrant: typeof trpc.sharing.grant.useMutation = /*#__PURE__*/ alias(() => trpc.sharing.grant.useMutation)
+
+/** Generated alias around `trpc.sharing.revoke.useMutation`. */
+export const useSharingRevoke: typeof trpc.sharing.revoke.useMutation = /*#__PURE__*/ alias(() => trpc.sharing.revoke.useMutation)
+
+/** Generated alias around `trpc.sharing.listSharedWithMe.useQuery`. */
+export const useSharingListSharedWithMe: typeof trpc.sharing.listSharedWithMe.useQuery = /*#__PURE__*/ alias(() => trpc.sharing.listSharedWithMe.useQuery)
+
 /** Generated alias around `trpc.siren.getOptions.useQuery`. */
 export const useSirenGetOptions: typeof trpc.siren.getOptions.useQuery = /*#__PURE__*/ alias(() => trpc.siren.getOptions.useQuery)
 

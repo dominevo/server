@@ -96,6 +96,11 @@ export const USER_TOTP_COLLECTION = 'user_totp'
  *     was renamed or removed stays, inert, until someone unlinks it."
  */
 export const USER_EXTERNAL_IDENTITIES_COLLECTION = 'user_external_identities'
+/**
+ * The generic `sharing` grants kind (planning#946): one row per
+ * `(resource kind, resource id, user)`; a records kind, never a legacy table.
+ */
+export const SHARING_GRANTS_COLLECTION = 'sharing-grants'
 
 const USERS_COLUMNS = [
   { name: 'id', type: 'TEXT' as const, primaryKey: true, notNull: true },

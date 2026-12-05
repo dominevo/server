@@ -66,7 +66,10 @@ import type { AppSourceEntry } from '../apps-aggregator/aggregate-apps.js'
 import { FeaturePolicy, permissionsProviderOf } from './feature-policy.js'
 import { clearFeaturePolicy, publishFeaturePolicy } from './feature-policy-slot.js'
 import { OauthSessionManager } from './oauth-session-manager.js'
-import { userError } from '@dominevo/types'
+import { type ISharingProvider, sharingCapability, userError } from '@dominevo/types'
+import { sharingRecordKinds } from './sharing-record-kinds.js'
+import { SharingStore } from './sharing-store.js'
+import { clearSharingStore, publishSharingStore } from './sharing-store-slot.js'
 
 /** How often the auth tables are swept for dead rows. */
 const AUTH_REAP_INTERVAL_MS = 24 * 3600_000
@@ -114,6 +117,7 @@ export class LocalAuthAddon extends BaseAddon {
   private deviceCredentials: DeviceCredentialManager | null = null
   private deviceCa: DeviceCaStore | null = null
   private preferences: UserPreferencesStore | null = null
+  private sharing: SharingStore | null = null
   private featurePolicy: FeaturePolicy | null = null
   private featureUnsubscribe: (() => void) | null = null
 
@@ -158,6 +162,9 @@ export class LocalAuthAddon extends BaseAddon {
       this.preferences = new UserPreferencesStore(
         records.kind(localAuthPreferencesRecordKinds['user-preferences']),
       )
+      await records.declare(sharingRecordKinds)
+      this.sharing = new SharingStore(records.kind(sharingRecordKinds['sharing-grants']))
+      publishSharingStore(this.sharing)
       await declareAuthSchema(store, {
         skipCollections: LOCAL_AUTH_RECORDS_LEGACY_COLLECTIONS,
       })
@@ -557,6 +564,18 @@ export class LocalAuthAddon extends BaseAddon {
       },
     }
 
+    const sharingStore = this.sharing
+    if (sharingStore === null) throw new Error('local-auth: sharing store not initialized')
+    sharingStore.setUserExists(async (id) => (await this.userManager?.findById(id)) != null)
+    const sharing: ISharingProvider = {
+      listGrants: async (input) => [
+        ...(await sharingStore.listGrants(input.caller, input.resource)),
+      ],
+      grant: (input) => sharingStore.grant(input.caller, input),
+      revoke: (input) => sharingStore.revoke(input.caller, input),
+      listSharedWithMe: async (input) => [...(await sharingStore.listSharedWithMe(input.caller))],
+    }
+
     this.ctx.logger.info('registered auth-provider + user-management capabilities')
     attachUserManagementInternal(userMgmt, this.buildInternal())
     const permissions = this.buildPermissionsProvider()
@@ -564,6 +583,7 @@ export class LocalAuthAddon extends BaseAddon {
       { capability: permissionsCapability, provider: permissions },
       { capability: authProviderCapability, provider: authProvider },
       { capability: userManagementCapability, provider: userMgmt },
+      { capability: sharingCapability, provider: sharing },
       {
         capability: deviceCredentialsCapability,
         provider: this.buildDeviceCredentialsProvider(),
@@ -909,6 +929,8 @@ export class LocalAuthAddon extends BaseAddon {
       ['sign-in links', async () => this.externalIdentities?.removeAllForUser(userId)],
       // D894: a deleted user's account preferences are private to them and go too.
       ['account preferences', async () => this.preferences?.wipeUser(userId)],
+      // A deleted user's incoming shares go; what they own is the owner kind's to clean.
+      ['shares', async () => this.sharing?.wipeUser(userId)],
     ]
     for (const [what, step] of steps) {
       try {
@@ -1010,6 +1032,7 @@ export class LocalAuthAddon extends BaseAddon {
     this.featureUnsubscribe?.()
     this.featureUnsubscribe = null
     if (this.featurePolicy !== null) clearFeaturePolicy(this.featurePolicy)
+    if (this.sharing !== null) clearSharingStore(this.sharing)
     this.featurePolicy = null
     this.authManager = null
     this.userManager = null

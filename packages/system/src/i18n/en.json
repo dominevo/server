@@ -519,5 +519,7 @@
   "system.user-disable-self": "You cannot disable your own account",
   "system.user-break-glass-not-admin": "User \"{username}\" holds the break-glass role and must stay an administrator",
   "system.user-last-break-glass": "Cannot {action} \"{username}\": it is the last break-glass administrator",
-  "system.user-last-admin": "Cannot {action} \"{username}\": it is the last administrator that can sign in with a password"
+  "system.user-last-admin": "Cannot {action} \"{username}\": it is the last administrator that can sign in with a password",
+  "system.sharing-not-owner": "Only the owner of a resource or an administrator can change who it is shared with",
+  "system.sharing-self": "A resource cannot be shared with its owner or with yourself"
 }
