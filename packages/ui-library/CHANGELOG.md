@@ -10,7 +10,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - New @dominevo/ui-library/headless entry: platform-neutral table definition, pure search/filter/sort/page functions and a useDataTable hook (no DOM, usable from React Native plugins).
-- A headless table entry (@dominevo/ui-library/headless) lets React Native plugin apps share the admin table's search, filter and sort logic
 
 ## [0.1.32] - 2026-12-05
 

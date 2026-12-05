@@ -26,4 +26,4 @@ Follow the skill; do not reconstruct the procedure (any agent can open the file)
 
 ## Device type pictures
 
-`src/ccu/ccu-images.ts` fetches each device TYPE picture once from the CCU WebUI (`/config/img/devices/...`), caches it under `<dataDir>/device-images` and serves it on the data plane (`ccu-images`); a row carries `imageRef` only once it is on disk, else the app draws a glyph. Never bundle vendor artwork into the package.
+`src/ccu/ccu-images.ts` fetches each device TYPE picture once from the CCU WebUI (`/config/img/devices/...`), caches it under `<dataDir>/device-images` and serves it on the data plane (`ccu-images`); a row carries `imageRef` only once it is on disk, else the app draws a glyph. Never bundle vendor artwork into the package. With `tls` on, the fetch uses the platform's certificate checks, like every other HTTPS call this addon makes (the connection test included): a CCU with a self-signed certificate gets glyphs and one warn per type, retried every 6 h.

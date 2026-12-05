@@ -293,7 +293,6 @@ export class HomematicProviderAddon extends BaseDeviceProvider {
     return { ids, names }
   }
 
-  /** What the CCU management actions reach: connected sessions only, never a half-started facade. */
   /** The CCU's WebUI origin (where its device pictures are), or null while its connection is unknown. */
   private ccuBaseUrl(integrationId: string): string | null {
     const connection = this.clients?.getConnection(integrationId) ?? null
@@ -314,6 +313,7 @@ export class HomematicProviderAddon extends BaseDeviceProvider {
     }
   }
 
+  /** What the CCU management actions reach: connected sessions only, never a half-started facade. */
   private ccuActionDeps(): CcuActionDeps {
     return {
       facade: (integrationId) => this.connectedFacade(integrationId),

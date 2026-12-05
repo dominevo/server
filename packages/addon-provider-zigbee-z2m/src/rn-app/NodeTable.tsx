@@ -5,10 +5,13 @@
  * An app build without `DataList` keeps the plain `NodeList` (see `HAS_DATA_LIST`).
  */
 import React, { useMemo } from 'react'
+import { StyleSheet, Text } from 'react-native'
 import { DataList, DataListRow, type DataListStatusTone } from '@dominevo/viewer-kit'
 import { useDataTable } from '@dominevo/ui-library/headless'
 import type { MeshNode, MeshTopology } from '@dominevo/types'
-import { nodeState, parentLabelOf, roleKey, type NodeState } from './mesh-model.js'
+import { lqiTone, nodeState, parentLabelOf, roleKey, type NodeState } from './mesh-model.js'
+import { useLqiColor } from './KpiRow.js'
+import { TYPOGRAPHY } from './z2m-tokens.js'
 import {
   buildNodeTable,
   NODE_FILTER_ROLE,
@@ -35,6 +38,7 @@ export interface NodeTableProps {
 export function NodeTable({ topology, onSelect }: NodeTableProps): React.JSX.Element {
   const t = useZ2mT()
   const thumbnailFor = useThumbnail()
+  const lqiColor = useLqiColor()
   const labels = useMemo<NodeTableLabels>(
     () => ({
       name: t('z2m.table.name'),
@@ -85,9 +89,11 @@ export function NodeTable({ topology, onSelect }: NodeTableProps): React.JSX.Ele
             title={node.label}
             subtitle={subtitle}
             thumbnail={thumbnailFor(node.imageRef, 'radio')}
-            values={[
-              node.lqi === null ? t('z2m.unknown') : t('z2m.table.lqiValue', { lqi: node.lqi }),
-            ]}
+            trailing={
+              <Text style={[styles.lqi, { color: lqiColor(lqiTone(node.lqi)) }]}>
+                {node.lqi === null ? t('z2m.unknown') : t('z2m.table.lqiValue', { lqi: node.lqi })}
+              </Text>
+            }
             status={STATE_TONE[state]}
             statusLabel={t(`z2m.state.${state}`)}
             onPress={() => onSelect(node.nodeKey)}
@@ -97,3 +103,7 @@ export function NodeTable({ topology, onSelect }: NodeTableProps): React.JSX.Ele
     />
   )
 }
+
+const styles = StyleSheet.create({
+  lqi: { fontSize: TYPOGRAPHY.size.md, fontWeight: TYPOGRAPHY.weight.bold },
+})
