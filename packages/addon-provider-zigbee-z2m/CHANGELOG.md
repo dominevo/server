@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The Zigbee app lists devices with search, filters (type, state, vendor) and sorting by name, link quality or last read, with device pictures
+- The Zigbee network app and the addon use the official Zigbee2MQTT logo.
 
 ## [0.1.14] - 2026-12-05
 

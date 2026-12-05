@@ -21,7 +21,7 @@ export function buildApp(version: string | null): readonly AppDeclaration[] {
     {
       id: APP_ID,
       label: { key: 'provider-zigbee-z2m:apps.zigbeeNetwork', fallback: 'Zigbee network' },
-      icon: { kind: 'glyph', name: 'network' },
+      icon: { kind: 'image', asset: 'assets/icon.svg' },
       order: 33,
       entry: {
         kind: 'rn-plugin',
