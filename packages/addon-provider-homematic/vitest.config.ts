@@ -1,6 +1,14 @@
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { vitestWorkers } from '../../vitest.workers'
+
+/** The headless table entry, from this checkout's source: a build of ui-library is not needed to run a spec. */
+const headlessEntry = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../ui-library/src/headless/index.ts',
+)
 
 /**
  * Vitest config for `@dominevo/addon-provider-homematic`.
@@ -14,6 +22,9 @@ import { vitestWorkers } from '../../vitest.workers'
  */
 export default defineConfig({
   plugins: [react()],
+  resolve: {
+    alias: [{ find: /^@dominevo\/ui-library\/headless$/, replacement: headlessEntry }],
+  },
   test: {
     ...vitestWorkers(),
     globals: true,

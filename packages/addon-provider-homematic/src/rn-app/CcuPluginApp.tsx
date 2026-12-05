@@ -16,6 +16,7 @@ import { useCcuTrpc } from './ccu-api.js'
 import { CCU_TABS, selectCcu, showsCcuPicker, type CcuTabId } from './ccu-model.js'
 import { BlockSkeleton, Muted, Primary, ReadWarning, TabBar } from './CcuUi.js'
 import { DevicesTab } from './DevicesTab.js'
+import { HAS_DATA_LIST } from './DeviceTable.js'
 import { HeatingTab } from './HeatingTab.js'
 import { LinksTab } from './LinksTab.js'
 import { OverviewTab } from './OverviewTab.js'
@@ -115,8 +116,8 @@ export function CcuPluginApp(): React.JSX.Element {
     body = <PairingTab trpc={trpc} integrationId={integrationId} />
   }
 
-  return (
-    <ScrollView contentContainerStyle={styles.content}>
+  const chrome = (
+    <>
       {ccus.data !== undefined && showsCcuPicker(ccus.data) ? (
         <SelectRow
           label={t('page.ccuPicker')}
@@ -134,12 +135,30 @@ export function CcuPluginApp(): React.JSX.Element {
         active={tab}
         onChange={setTab}
       />
+    </>
+  )
+
+  // The devices list is the viewer's DataList, which scrolls by itself: the tab bar stays above it
+  // instead of inside a page scroll. Every other tab, and a build without DataList, scrolls as one page.
+  if (HAS_DATA_LIST && tab === 'devices' && integrationId !== null) {
+    return (
+      <View style={styles.page}>
+        <View style={styles.chrome}>{chrome}</View>
+        {body}
+      </View>
+    )
+  }
+  return (
+    <ScrollView contentContainerStyle={styles.content}>
+      {chrome}
       {body}
     </ScrollView>
   )
 }
 
 const styles = StyleSheet.create({
+  page: { flex: 1 },
+  chrome: { paddingHorizontal: SCREEN_GUTTER, paddingTop: SCREEN_GUTTER, gap: SPACING['2xl'] },
   content: { padding: SCREEN_GUTTER, gap: SPACING['2xl'] },
   stack: { gap: SPACING.md },
 })

@@ -81,6 +81,11 @@ export interface CcuActionDeps {
    * write that changes a fault source awaits this before it answers.
    */
   readonly refreshGateway?: (integrationId: string) => Promise<void>
+  /**
+   * The hub-relative picture URL of a device type of this integration's CCU, or null when it is not on
+   * disk yet (a download from the CCU is then started). Absent = the addon serves no pictures.
+   */
+  readonly deviceImageRef?: (integrationId: string, deviceType: string) => string | null
   /** The faults the gateway device last published for this integration (its box and radio). */
   readonly gatewayFaults?: (integrationId: string) => readonly CcuFault[] | null
 }

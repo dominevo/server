@@ -23,3 +23,7 @@ Follow the skill; do not reconstruct the procedure (any agent can open the file)
 
 - A new or changed addon or manifest entry; `dominevo deploy` → `dominevo-addon` (`.claude/skills/dominevo-addon/SKILL.md`)
 <!-- dominevo-skills-pointer:end -->
+
+## Device type pictures
+
+`src/ccu/ccu-images.ts` fetches each device TYPE picture once from the CCU WebUI (`/config/img/devices/...`), caches it under `<dataDir>/device-images` and serves it on the data plane (`ccu-images`); a row carries `imageRef` only once it is on disk, else the app draws a glyph. Never bundle vendor artwork into the package.

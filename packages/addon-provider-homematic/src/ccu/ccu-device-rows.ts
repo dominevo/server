@@ -58,6 +58,7 @@ export function toCcuDeviceRow(device: HmDevice): CcuDeviceRow {
     configPending: asBool(readParam(maintenance, ['CONFIG_PENDING'])),
     sabotage: asBool(readParam(maintenance, ['SABOTAGE', 'ERROR_SABOTAGE'])),
     deviceId: null,
+    imageRef: null,
     keyChannels: [],
     channels: device.channels
       .filter((channel) => channel.index !== 0)

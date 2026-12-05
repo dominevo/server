@@ -125,4 +125,29 @@ describe('listCcuDevices', () => {
     expect(out.devices.find((row) => row.address === 'ABC')?.deviceId).toBe(42)
     expect(out.devices.find((row) => row.address === 'OTHER')?.deviceId).toBeNull()
   })
+
+  it('gives each row the picture of its device TYPE, and null where the cache has none yet', async () => {
+    const { deps } = fakeDeps({
+      devices: () => [
+        device({ name: 'Lamp' }, {}),
+        device({ address: 'OTHER', name: 'Other' }, {}),
+      ],
+    })
+    const asked: string[] = []
+    const handlers = buildCcuDevicesHandlers({
+      ...deps,
+      deviceImageRef: (integrationId, type) => {
+        asked.push(`${integrationId}:${type}`)
+        return type === 'HmIP-eTRV-2' ? '/addon/hm/ccu-images/HmIP-eTRV-2.png' : null
+      },
+    })
+    const out = await handlers.listCcuDevices({ integrationId: 'hm_1' })
+    expect(out.devices.map((row) => row.imageRef)).toEqual([
+      '/addon/hm/ccu-images/HmIP-eTRV-2.png',
+      '/addon/hm/ccu-images/HmIP-eTRV-2.png',
+    ])
+    expect(asked.every((a) => a.startsWith('hm_1:'))).toBe(true)
+    const without = await buildCcuDevicesHandlers(deps).listCcuDevices({ integrationId: 'hm_1' })
+    expect(without.devices.every((row) => row.imageRef === null)).toBe(true)
+  })
 })

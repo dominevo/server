@@ -34,6 +34,7 @@ import { buildButtonEventHandlers } from './ccu/ccu-button-events.js'
 import { buildCcuConfigHandlers } from './ccu/ccu-config-actions.js'
 import { buildCcuDeviceStateHandlers } from './ccu/ccu-device-state-actions.js'
 import { buildCcuDevicesHandlers } from './ccu/ccu-devices-actions.js'
+import { ccuImages } from './ccu/ccu-images.js'
 import { buildCcuFaultHandlers } from './ccu/ccu-faults-actions.js'
 import type { CcuActionDeps } from './ccu/ccu-facade.js'
 import { buildCcuHeatingHandlers } from './ccu/ccu-heating-actions.js'
@@ -119,6 +120,7 @@ export class HomematicProviderAddon extends BaseDeviceProvider {
 
   protected override async onInitialize(): Promise<AddonInitResult<typeof homematicActions>> {
     this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
+    await this.serveDeviceImages()
     const regs = this.providerRegistrationsFromSuper(await super.onInitialize())
 
     const records = this.ctx.records
@@ -292,6 +294,26 @@ export class HomematicProviderAddon extends BaseDeviceProvider {
   }
 
   /** What the CCU management actions reach: connected sessions only, never a half-started facade. */
+  /** The CCU's WebUI origin (where its device pictures are), or null while its connection is unknown. */
+  private ccuBaseUrl(integrationId: string): string | null {
+    const connection = this.clients?.getConnection(integrationId) ?? null
+    if (connection === null) return null
+    return `${connection.tls ? 'https' : 'http'}://${connection.host}`
+  }
+
+  /** Device type pictures: cached under the data dir, served to the viewer on this addon's data plane. */
+  private async serveDeviceImages(): Promise<void> {
+    try {
+      ccuImages.configure({ dir: join(this.ctx.dataDir, 'device-images'), logger: this.ctx.logger })
+      const plane = this.ctx.dataPlane
+      if (plane !== undefined) await ccuImages.serve(plane)
+    } catch (err) {
+      this.ctx.logger.warn('Homematic: device pictures are not available', {
+        meta: { error: errMsg(err) },
+      })
+    }
+  }
+
   private ccuActionDeps(): CcuActionDeps {
     return {
       facade: (integrationId) => this.connectedFacade(integrationId),
@@ -315,6 +337,8 @@ export class HomematicProviderAddon extends BaseDeviceProvider {
       adoptedNames: (integrationId) => this.adoptedCcuNames(integrationId),
       ccuChanged: (integrationId) => homematicFacades.emitSnapshot(integrationId),
       gatewayDeviceId: (integrationId) => this.gatewayDeviceId(integrationId),
+      deviceImageRef: (integrationId, deviceType) =>
+        ccuImages.refFor(this.addonId, deviceType, this.ccuBaseUrl(integrationId)),
       refreshGateway: (integrationId) => homematicFacades.refreshGateway(integrationId),
       gatewayFaults: (integrationId) => homematicFacades.gatewayFaults(integrationId),
     }

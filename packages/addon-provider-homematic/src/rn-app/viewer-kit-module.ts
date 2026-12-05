@@ -188,6 +188,75 @@ declare module '@dominevo/viewer-kit' {
   /** The viewer's language setting; re-renders on change. */
   export function useKitLanguage(): { readonly preference: string; readonly resolved: string }
 
+  /** `(path) => absolute URL` on the connected hub; an absolute URL passes through. */
+  export function useHubUrl(): (path: string) => string
+  /** `(url) => headers` for an image source: the hub credential the platform needs for that URL, else `undefined`. */
+  export function useAuthHeaders(): (url: string) => Record<string, string> | undefined
+
+  export interface KitTableSort {
+    readonly columnKey: string
+    readonly dir: 'asc' | 'desc'
+  }
+  export interface KitTableFilterOption {
+    readonly value: string
+    readonly count: number
+    readonly selected: boolean
+  }
+  export interface KitTableFilter {
+    readonly id: string
+    readonly label: string
+    readonly options: readonly KitTableFilterOption[]
+  }
+  export interface KitTableSortColumn {
+    readonly id: string
+    readonly label: string
+  }
+  /** What `useDataTable(definition, rows)` returns, as far as `DataList` reads it. */
+  export interface KitTableController<Row> {
+    readonly rows: readonly Row[]
+    readonly totalCount: number
+    readonly filteredCount: number
+    readonly filters: readonly KitTableFilter[]
+    readonly filtersActive: boolean
+    readonly search: string
+    readonly sort: KitTableSort | null
+    readonly setSearch: (text: string) => void
+    readonly toggleFilter: (filterId: string, value: string) => void
+    readonly clearFilters: () => void
+    readonly setSort: (sort: KitTableSort | null) => void
+  }
+  export interface DataListProps<Row> {
+    readonly table: KitTableController<Row>
+    readonly sortColumns: readonly KitTableSortColumn[]
+    readonly renderRow: (row: Row) => ReactElement
+    readonly keyExtractor: (row: Row) => string
+    readonly searchPlaceholder?: string
+    readonly optionLabel?: (filterId: string, value: string) => string | undefined
+    readonly emptyText?: string
+    readonly testID?: string
+  }
+  /** Added to host API 2 without a bump: an older app build lacks it, so the plugin guards `typeof DataList`. */
+  export function DataList<Row>(props: DataListProps<Row>): ReactElement
+  export type DataListStatusTone = 'success' | 'warning' | 'danger' | 'info' | 'neutral'
+  export interface DataListThumbnail {
+    readonly uri?: string
+    readonly headers?: Record<string, string>
+    readonly glyph?: string
+  }
+  export interface DataListRowProps {
+    readonly title: string
+    readonly subtitle?: string
+    readonly thumbnail?: DataListThumbnail
+    readonly values?: readonly string[]
+    readonly trailing?: ReactNode
+    readonly status?: DataListStatusTone
+    readonly statusGlyph?: string
+    readonly statusLabel?: string
+    readonly onPress?: () => void
+    readonly testID?: string
+  }
+  export function DataListRow(props: DataListRowProps): ReactElement
+
   export interface SectionProps {
     readonly title?: string
     readonly children: ReactNode

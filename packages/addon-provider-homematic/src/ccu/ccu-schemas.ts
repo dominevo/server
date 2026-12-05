@@ -189,6 +189,11 @@ export const CcuDeviceRowSchema = z.object({
   keyChannels: z.array(KeyChannelLinkSchema).default([]),
   /** Every channel but the maintenance channel (index 0), for renaming. */
   channels: z.array(CcuChannelRowSchema).default([]),
+  /**
+   * Hub-relative URL of the device TYPE's picture, served by this addon from its own cache of the CCU's
+   * WebUI images (never an outside site, never bundled). `null` = no picture (yet): the app draws a glyph.
+   */
+  imageRef: z.string().nullable().default(null),
 })
 export type CcuDeviceRow = z.infer<typeof CcuDeviceRowSchema>
 

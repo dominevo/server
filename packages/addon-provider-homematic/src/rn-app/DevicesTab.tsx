@@ -24,6 +24,7 @@ import {
   type Tone,
 } from './CcuUi.js'
 import { DeviceSheet, type ProgramsRead } from './DeviceSheet.js'
+import { CcuDeviceTable, HAS_DATA_LIST, ISSUE_LABEL } from './DeviceTable.js'
 import { SPACING } from './ccu-tokens.js'
 import { useCcuT } from './use-ccu-t.js'
 
@@ -40,14 +41,6 @@ export interface DevicesTabProps {
   readonly openAddress: string | null
   readonly onOpen: (address: string | null) => void
 }
-
-const ISSUE_LABEL = {
-  unreach: 'devices.unreach',
-  sabotage: 'devices.sabotage',
-  lowBattery: 'devices.lowBattery',
-  configPending: 'devices.configPending',
-  ok: 'devices.ok',
-} as const
 
 const ISSUE_TONE: Readonly<Record<keyof typeof ISSUE_LABEL, Tone>> = {
   unreach: 'danger',
@@ -76,6 +69,17 @@ export function DevicesTab({
   const counts = useMemo(() => (rows === undefined ? null : issueCounts(rows)), [rows])
   const open = rows?.find((row) => row.address === openAddress)
 
+  const sheet =
+    open === undefined ? null : (
+      <DeviceSheet
+        trpc={trpc}
+        integrationId={integrationId}
+        device={open}
+        programs={programs}
+        onClose={() => onOpen(null)}
+        onChanged={devices.reload}
+      />
+    )
   if (devices.error !== null) {
     return (
       <ReadWarning
@@ -86,6 +90,15 @@ export function DevicesTab({
     )
   }
   if (rows === undefined) return <BlockSkeleton />
+  // The viewer's DataList scrolls on its own and owns search, filters and sort; the root gives it the page.
+  if (HAS_DATA_LIST) {
+    return (
+      <View style={styles.list}>
+        <CcuDeviceTable rows={rows} onOpen={onOpen} />
+        {sheet}
+      </View>
+    )
+  }
   return (
     <View style={styles.stack}>
       <SearchField
@@ -127,21 +140,13 @@ export function DevicesTab({
           })
         )}
       </Block>
-      {open === undefined ? null : (
-        <DeviceSheet
-          trpc={trpc}
-          integrationId={integrationId}
-          device={open}
-          programs={programs}
-          onClose={() => onOpen(null)}
-          onChanged={devices.reload}
-        />
-      )}
+      {sheet}
     </View>
   )
 }
 
 const styles = StyleSheet.create({
   stack: { gap: SPACING['2xl'] },
+  list: { flex: 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md },
 })

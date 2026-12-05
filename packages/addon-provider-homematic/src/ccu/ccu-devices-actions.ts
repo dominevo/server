@@ -20,6 +20,7 @@ export function buildCcuDevicesHandlers(deps: CcuActionDeps) {
           return {
             ...withKeyChannels(toCcuDeviceRow(device), links),
             deviceId: adopted.get(device.address) ?? null,
+            imageRef: deps.deviceImageRef?.(input.integrationId, device.type) ?? null,
           }
         }),
       )

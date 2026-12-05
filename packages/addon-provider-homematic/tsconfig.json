@@ -16,6 +16,9 @@
       ],
       "@dominevo/ui-library": [
         "../ui-library/src/index.ts"
+      ],
+      "@dominevo/ui-library/headless": [
+        "../ui-library/src/headless/index.ts"
       ]
     },
     "ignoreDeprecations": "6.0",
