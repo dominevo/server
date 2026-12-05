@@ -1058,7 +1058,7 @@
   "pipelineRunner.runStatelessStep": "protected",
   "pipelineRunner.startNodeBench": "admin",
   "places.getMapSettings": "protected",
-  "places.getMembership": "protected",
+  "places.getMembership": "admin",
   "places.list": "protected",
   "places.remove": "admin",
   "places.upsert": "admin",

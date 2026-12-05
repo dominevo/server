@@ -861,6 +861,7 @@ export default class PipelineOrchestratorAddon
           capability: placesCapability,
           provider: new PlaceStore({
             records,
+            logger: this.ctx.logger.child('places'),
             readMapSettings: () => this.clusterStore().get(),
           }),
         },

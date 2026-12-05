@@ -1138,7 +1138,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "pipelineRunner.runStatelessStep": "Run ONE enrichment step against caller-supplied pixels, with NO camera session — no attach, no frame handle, no device affinity.",
   "pipelineRunner.startNodeBench": "Start measuring THIS node for the orchestrator's node benchmark: the bench clip decoded once into RAM, each device × candidate detector on an open-loop ramp (device), then the chosen pipeline with the requested detail steps (pipeline). Everything runs in-process with the executor — no frame crosses a node (D9) — and writes nothing: no track, event, media or notification. Reached by nodePin(nodeId). Answers at once; one run per node; the run stops itself at deadlineAtMs.",
   "places.getMapSettings": "The map tile source, attribution and optional address search of the cluster.",
-  "places.getMembership": "Which places a device is in, from its latest fix.",
+  "places.getMembership": "Which places a device is in, from its latest fix. Per-device presence is personal data: admin only here; viewers get the presence verdict through the presence cap under device access.",
   "places.list": "Every place, in name order.",
   "places.remove": "Delete a place; removed is false when there was none.",
   "places.upsert": "Create a place, or edit one by id. Names are unique, ignoring case.",

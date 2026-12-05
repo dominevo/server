@@ -521,5 +521,7 @@
   "system.user-last-break-glass": "Impossibile eseguire l'azione ({action}) su \"{username}\": è l'ultimo amministratore di emergenza",
   "system.user-last-admin": "Impossibile eseguire l'azione ({action}) su \"{username}\": è l'ultimo amministratore che può accedere con una password",
   "system.sharing-not-owner": "Solo il proprietario di una risorsa o un amministratore può cambiare con chi è condivisa",
-  "system.sharing-self": "Una risorsa non può essere condivisa con il suo proprietario o con te stesso"
+  "system.sharing-self": "Una risorsa non può essere condivisa con il suo proprietario o con te stesso",
+  "system.places-duplicate-name": "Esiste già un luogo chiamato \"{name}\"",
+  "system.places-invalid": "Il luogo non è valido: {reason}"
 }

@@ -12702,7 +12702,7 @@ export function createCapRouter_places(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.remove(methodInput as any)
       }),
-    getMembership: protectedProcedure
+    getMembership: adminProcedure
       .input(placesCapability.methods.getMembership.input.loose())
       .output(placesCapability.methods.getMembership.output)
       .query(async ({ input, ctx }) => {

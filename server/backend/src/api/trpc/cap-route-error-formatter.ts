@@ -18,6 +18,8 @@ import {
   DEFAULT_CATALOG_LANG,
   FORBIDDEN_MESSAGE_PREFIX,
   interpolate,
+  PLACE_DUPLICATE_NAME_CODE,
+  PLACE_INVALID_CODE,
   readErrorI18n,
   type CatalogLang,
   type ErrorI18nPayload,
@@ -159,7 +161,10 @@ export interface FormatTrpcErrorOpts {
  * Returns the shape unchanged for all other errors.
  */
 export function formatTrpcError(opts: FormatTrpcErrorOpts): AugmentedErrorShape {
-  return withErrorI18n(opts, withProviderRefusal(opts, withCapRouteData(opts)))
+  return withErrorI18n(
+    opts,
+    withRefusedInput(opts, withProviderRefusal(opts, withCapRouteData(opts))),
+  )
 }
 
 /** JSON-RPC code tRPC uses for FORBIDDEN. */
@@ -180,6 +185,45 @@ function withProviderRefusal(
     ...shape,
     code: FORBIDDEN_RPC_CODE,
     data: { ...shape.data, code: 'FORBIDDEN', httpStatus: 403 },
+  }
+}
+
+/** What a coded refusal of the caller's input is answered with instead of a 500. */
+interface RefusedInputClass {
+  readonly rpcCode: -32009 | -32600
+  readonly name: 'CONFLICT' | 'BAD_REQUEST'
+  readonly httpStatus: number
+}
+
+const CONFLICT_CLASS: RefusedInputClass = { rpcCode: -32009, name: 'CONFLICT', httpStatus: 409 }
+const BAD_REQUEST_CLASS: RefusedInputClass = {
+  rpcCode: -32600,
+  name: 'BAD_REQUEST',
+  httpStatus: 400,
+}
+
+/** Coded errors a provider throws for something the caller got wrong. Add a code here, not a cast. */
+const REFUSED_INPUT_CODES: ReadonlyMap<string, RefusedInputClass> = new Map([
+  [PLACE_DUPLICATE_NAME_CODE, CONFLICT_CLASS],
+  [PLACE_INVALID_CODE, BAD_REQUEST_CLASS],
+])
+
+/**
+ * A provider that refuses the caller's INPUT with a stable code (`userError`) is a 409 / 400
+ * carrying the code in `data.i18n`, not a 500 that reads as a server fault.
+ */
+function withRefusedInput(
+  opts: FormatTrpcErrorOpts,
+  shape: AugmentedErrorShape,
+): AugmentedErrorShape {
+  if (opts.error.code !== 'INTERNAL_SERVER_ERROR') return shape
+  const coded = readErrorI18n(opts.error)
+  const refused = coded === null ? undefined : REFUSED_INPUT_CODES.get(coded.code)
+  if (refused === undefined) return shape
+  return {
+    ...shape,
+    code: refused.rpcCode,
+    data: { ...shape.data, code: refused.name, httpStatus: refused.httpStatus },
   }
 }
 

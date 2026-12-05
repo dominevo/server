@@ -1,3 +1,9 @@
+import {
+  type IScopedLogger,
+  PLACE_DUPLICATE_NAME_CODE,
+  PLACE_INVALID_CODE,
+  readErrorI18n,
+} from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { makeFakeRecords } from '../../__tests__/fake-records.js'
 import { orchestratorRecordKinds } from '../../record-kinds.js'
@@ -6,14 +12,53 @@ import {
   DEFAULT_MAP_ATTRIBUTION,
   DEFAULT_MAP_TILE_URL,
   PlaceStore,
-  PlacesError,
   type MapSettingsValues,
 } from '../place-store.js'
 
-async function makeStore(values: MapSettingsValues = {}): Promise<PlaceStore> {
+interface LogLine {
+  readonly message: string
+  readonly meta: Record<string, unknown>
+}
+
+function capturingLogger(lines: LogLine[]): IScopedLogger {
+  const warn = (message: string, opts?: { meta?: Record<string, unknown> }): void => {
+    lines.push({ message, meta: opts?.meta ?? {} })
+  }
+  const noop = (): void => {}
+  const logger: IScopedLogger = {
+    info: noop,
+    warn,
+    error: noop,
+    debug: noop,
+    child: () => logger,
+    withTags: () => logger,
+  }
+  return logger
+}
+
+async function codeOf(p: Promise<unknown>): Promise<string | null> {
+  try {
+    await p
+    return null
+  } catch (error: unknown) {
+    return readErrorI18n(error)?.code ?? 'untyped'
+  }
+}
+
+async function makeWorld(values: MapSettingsValues = {}) {
   const fake = makeFakeRecords()
   await fake.records.declare(orchestratorRecordKinds)
-  return new PlaceStore({ records: fake.records, readMapSettings: async () => values })
+  const lines: LogLine[] = []
+  const store = new PlaceStore({
+    records: fake.records,
+    logger: capturingLogger(lines),
+    readMapSettings: async () => values,
+  })
+  return { fake, lines, store }
+}
+
+async function makeStore(values: MapSettingsValues = {}): Promise<PlaceStore> {
+  return (await makeWorld(values)).store
 }
 
 const office = { name: 'Office', latitude: 45.1, longitude: 9.2 }
@@ -28,14 +73,16 @@ describe('PlaceStore', () => {
 
   it('radius below 50 refused', async () => {
     const store = await makeStore()
-    await expect(store.upsert({ ...office, radiusM: 49 })).rejects.toThrow(PlacesError)
+    expect(await codeOf(store.upsert({ ...office, radiusM: 49 }))).toBe(PLACE_INVALID_CODE)
     expect(await store.list()).toEqual([])
   })
 
   it('duplicate name refused (case-insensitive)', async () => {
     const store = await makeStore()
     await store.upsert(office)
-    await expect(store.upsert({ ...office, name: ' OFFICE ' })).rejects.toThrow(/already exists/)
+    expect(await codeOf(store.upsert({ ...office, name: ' OFFICE ' }))).toBe(
+      PLACE_DUPLICATE_NAME_CODE,
+    )
     expect(await store.list()).toHaveLength(1)
   })
 
@@ -54,6 +101,15 @@ describe('PlaceStore', () => {
     const a = await store.upsert(office)
     expect(await store.remove({ id: a.id })).toEqual({ removed: true })
     expect(await store.list()).toEqual([])
+  })
+
+  it('list logs every record it skips, with its id', async () => {
+    const { fake, lines, store } = await makeWorld()
+    await store.upsert(office)
+    fake.seed('places', { id: 'broken-1', data: { name: '', latitude: 1000 } })
+    expect(await store.list()).toHaveLength(1)
+    const skipped = lines.filter((l) => l.meta['recordId'] === 'broken-1')
+    expect(skipped).toHaveLength(1)
   })
 
   it('membership of an unknown device is empty and null', async () => {
