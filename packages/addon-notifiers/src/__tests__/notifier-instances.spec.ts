@@ -63,7 +63,7 @@ async function door(sentResult: SendResult = { success: true }): Promise<Door> {
       iconUrlFor,
       iconMediaTypeFor,
     }),
-    silentLogger,
+    { logger: silentLogger, breakGlassAdmin: async () => null },
   )
   return { door: provider, probed, sent }
 }

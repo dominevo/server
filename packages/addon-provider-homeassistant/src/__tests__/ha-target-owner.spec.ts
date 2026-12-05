@@ -71,6 +71,7 @@ describe('a Home Assistant target is owned', () => {
       role: 'devices',
       instanceMode: 'multiple',
       kind: 'account',
+      canTest: false,
     })
     const kind = part.kind.id
     const mine = await composed.createInstance({ name: 'Mine', kind, values: {}, caller: USER })
