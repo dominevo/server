@@ -16,17 +16,9 @@ import {
 import type { CcuTrpc } from '../ui/ccu-client.js'
 import { useCcuData } from '../ui/use-ccu-data.js'
 import { useCcuWrite } from './ccu-api.js'
-import { PAIRING_DEFAULT_SECONDS, parsePairingSeconds } from './ccu-model.js'
-import {
-  ActionButton,
-  Block,
-  BlockSkeleton,
-  CardRow,
-  Muted,
-  Pill,
-  Primary,
-  ReadWarning,
-} from './CcuUi.js'
+import { PAIRING_DEFAULT_SECONDS, justAdded, parsePairingSeconds } from './ccu-model.js'
+import { FoundDeviceCard } from './FoundDeviceCard.js'
+import { ActionButton, Block, BlockSkeleton, CardRow, Muted, Pill, ReadWarning } from './CcuUi.js'
 import { RADIUS, SPACING, TYPOGRAPHY } from './ccu-tokens.js'
 import { useCcuT } from './use-ccu-t.js'
 
@@ -134,10 +126,7 @@ export function PairingTab({
   }, [baseline, devices.data])
 
   const found = useMemo<readonly CcuDeviceRow[]>(
-    () =>
-      baseline === null
-        ? []
-        : (devices.data?.devices ?? []).filter((device) => !baseline.has(device.address)),
+    () => justAdded(baseline, devices.data?.devices ?? []),
     [baseline, devices.data],
   )
 
@@ -219,9 +208,13 @@ export function PairingTab({
           </CardRow>
         ) : (
           found.map((device, index) => (
-            <CardRow key={device.address} first={index === 0}>
-              <Primary text={device.name ?? device.address} />
-              <Muted text={`${device.address} · ${device.type}`} />
+            <CardRow key={`${device.address}:${device.name ?? ''}`} first={index === 0}>
+              <FoundDeviceCard
+                trpc={trpc}
+                integrationId={integrationId}
+                device={device}
+                onRenamed={devices.reload}
+              />
             </CardRow>
           ))
         )}

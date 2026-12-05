@@ -43,6 +43,7 @@ import {
   ReadWarning,
   type Tone,
 } from './CcuUi.js'
+import { CcuDeviceDetail } from './CcuDeviceDetail.js'
 import { ConfigSheet } from './ConfigSheet.js'
 import { DeleteSheet } from './DeleteSheet.js'
 import { SetValueSheet } from './SetValueSheet.js'
@@ -281,6 +282,8 @@ export function DeviceSheet(props: DeviceSheetProps): React.JSX.Element {
           />
         </CardRow>
       </Block>
+
+      {device.deviceId === null ? null : <CcuDeviceDetail deviceId={device.deviceId} />}
 
       <Block title={t('detail.stateTitle')}>
         <CardRow first>

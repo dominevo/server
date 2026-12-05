@@ -103,6 +103,38 @@ export function issueCounts(
   })).filter((entry) => entry.count > 0)
 }
 
+/**
+ * The devices that appeared on the CCU since the pairing tab took its baseline: nothing before the
+ * baseline is known (so nothing is "new"), then every address the baseline did not hold.
+ */
+export function justAdded(
+  baseline: ReadonlySet<string> | null,
+  devices: readonly CcuDeviceRow[],
+): readonly CcuDeviceRow[] {
+  if (baseline === null) return []
+  return devices.filter((device) => !baseline.has(device.address))
+}
+
+/** The `renameCcuDevice` input of a just-paired device: the channels follow as `<name>:<index>`. */
+export function pairingRenameInput(
+  integrationId: string,
+  address: string,
+  name: string,
+): {
+  readonly integrationId: string
+  readonly address: string
+  readonly name: string
+  readonly renameChannels: true
+} {
+  return { integrationId, address, name: name.trim(), renameChannels: true }
+}
+
+/** The name field may be saved: something typed that differs from the current name. */
+export function renameReady(draft: string, current: string): boolean {
+  const next = draft.trim()
+  return next !== '' && next !== current
+}
+
 export const PAIRING_DEFAULT_SECONDS = 60
 const PAIRING_MAX_SECONDS = 3600
 
