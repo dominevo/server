@@ -67,7 +67,11 @@ export type HaPlatform =
 export interface HaComponent {
   readonly platform: HaPlatform
   readonly unique_id: string
-  readonly name: string
+  /**
+   * `null` marks the device's PRIMARY entity: Home Assistant then names it after
+   * the device. The integration treats a non-string as no name.
+   */
+  readonly name: string | null
   readonly state_topic?: string
   readonly command_topic?: string
   readonly device_class?: string

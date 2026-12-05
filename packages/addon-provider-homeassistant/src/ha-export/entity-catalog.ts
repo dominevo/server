@@ -3056,7 +3056,23 @@ export function buildDerivedPlan(
     )
   }
   const assembled = assemble(device, specs)
-  return { ...assembled, cmps: { ...assembled.cmps, ...native } }
+  return { ...assembled, cmps: { ...assembled.cmps, ...primaryUnnamed(native) } }
+}
+
+/**
+ * The device's primary entity is the ONE native platform component it has: it
+ * is announced with `name: null` so Home Assistant names it after the device
+ * (`cover.tapparella`, not `cover.tapparella_cover`). Two native components
+ * are of equal standing, so neither is primary and both keep their labels.
+ * `unique_id` is untouched.
+ */
+function primaryUnnamed(
+  native: Readonly<Record<string, HaComponent>>,
+): Readonly<Record<string, HaComponent>> {
+  const entries = Object.entries(native)
+  const only = entries.length === 1 ? entries[0] : undefined
+  if (only === undefined) return native
+  return { [only[0]]: { ...only[1], name: null } }
 }
 
 /** Camera or base kind — the only place that decision is made. */
