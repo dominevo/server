@@ -297,6 +297,17 @@ describe('download and quota', () => {
       now: () => 0,
     })
     await client.download(1).catch(() => undefined)
+    await client
+      .search({
+        kind: 'movie',
+        tmdbId: 1,
+        imdbId: null,
+        seasonNumber: null,
+        episodeNumber: null,
+        language: 'en',
+        moviehash: null,
+      })
+      .catch(() => undefined)
     const all = lines.join('\n')
     expect(lines.length).toBeGreaterThan(0)
     for (const secret of ['KEY-abc-123', 'hunter2-pass', 'ann-os', 'JWT-SECRET-TOKEN'])

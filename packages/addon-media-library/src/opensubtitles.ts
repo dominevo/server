@@ -13,6 +13,7 @@ export type OpenSubtitlesErrorCode =
   | 'not-found'
   | 'rejected'
   | 'upstream'
+  | 'save-failed'
 
 /** A refusal the caller can name. The message never carries a credential, a token or a URL with a query. */
 export class OpenSubtitlesError extends Error {
@@ -32,7 +33,11 @@ export interface OpenSubtitlesCredentials {
   readonly password: string
 }
 
-/** What the last download answer said about the day's allowance; `resetAt` is epoch ms, `null` when the answer named none. */
+/**
+ * What the last download answer said about the day's allowance; `resetAt` is epoch ms, `null` when the answer named none.
+ * `remaining: 0` after a 406 means the provider said "exhausted"; it is distinct from no quota object at all
+ * (`quota()` returns `null`: unknown, nothing downloaded yet).
+ */
 export interface OpenSubtitlesQuota {
   readonly remaining: number
   readonly resetAt: number | null

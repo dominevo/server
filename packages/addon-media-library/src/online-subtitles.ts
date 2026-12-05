@@ -166,8 +166,14 @@ export function createSubtitleService(deps: SubtitleServiceDeps): SubtitleServic
             tags: { itemId },
             meta: { reason: error.code, fileId },
           })
+          throw error
         }
-        throw error
+        // Past the download a unit of the day's quota is spent: the failure is named, never rethrown bare.
+        deps.logger.error('subtitle fetch failed after the download', {
+          tags: { itemId },
+          meta: { reason: 'save-failed', fileId },
+        })
+        throw new OpenSubtitlesError('save-failed', 'the downloaded subtitle could not be kept')
       }
     },
 
