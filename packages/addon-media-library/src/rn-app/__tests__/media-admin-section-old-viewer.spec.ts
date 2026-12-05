@@ -1,0 +1,28 @@
+// @vitest-environment jsdom
+import { createElement } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup } from '@testing-library/react'
+import { mountScreen } from './mount.js'
+
+afterEach(() => {
+  cleanup()
+  vi.doUnmock('@dominevo/viewer-kit')
+  vi.resetModules()
+})
+
+describe('MediaAdminSection on a viewer without the settings-form kit exports', () => {
+  it('renders nothing, even for an admin, and does not throw', async () => {
+    vi.resetModules()
+    vi.doMock('@dominevo/viewer-kit', async (importOriginal) => ({
+      ...(await importOriginal<Record<string, unknown>>()),
+      SettingsSchemaForm: undefined,
+      useKitIsAdmin: undefined,
+    }))
+    const { MediaAdminSection, HAS_ADMIN_KIT } = await import('../MediaAdminSection.js')
+    expect(HAS_ADMIN_KIT).toBe(false)
+    const view = mountScreen(createElement(MediaAdminSection), {}, (h) => {
+      h.isAdmin = true
+    })
+    expect(view.container.textContent).toBe('')
+  })
+})
