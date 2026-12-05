@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The device-type and role tables know the personal device
+- New GeoPointPicker map component: pick a position and radius on a map, or show device fixes with their accuracy
 
 ## [0.1.34] - 2026-12-05
 

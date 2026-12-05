@@ -70,7 +70,7 @@ export {
 export { useDeviceAdminLink } from './composites/device-item/use-device-admin-link'
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Canvas composites — konva-dependent, exported LAZILY so they do NOT appear
+// Canvas composites — konva- (and leaflet-) dependent, exported LAZILY so they do NOT appear
 // in the synchronous import graph.  Consumers that render these components
 // must wrap them in <Suspense> (the WidgetSlot already does this for
 // host-widget paths; ZoneOverlay in the orchestrator widget wraps with its
@@ -84,6 +84,22 @@ import { lazy, type ComponentType, type LazyExoticComponent } from 'react'
 import type { CapSettingsComponentProps } from './composites/cap-settings/index.js'
 import type { MaskShapeCanvasProps } from './composites/cap-settings/MaskShapeCanvas.js'
 import type { SceneMonitorEditorProps } from './composites/cap-settings/SceneMonitorEditor.js'
+import type { GeoPointPickerProps } from './composites/geo-point-picker/GeoPointPicker.js'
+
+export type {
+  GeoMarker,
+  GeoPointPickerLabels,
+  GeoPointPickerProps,
+  GeoPointValue,
+} from './composites/geo-point-picker/GeoPointPicker.js'
+
+/** Lazy-wrapped `GeoPointPicker` — leaflet stays off the first-paint chunk.
+ *  Render inside `<Suspense>` at all call sites. */
+export const GeoPointPicker: LazyExoticComponent<ComponentType<GeoPointPickerProps>> = lazy(() =>
+  import('./composites/geo-point-picker/GeoPointPicker.js').then((m) => ({
+    default: m.GeoPointPicker,
+  })),
+)
 
 /** Lazy-wrapped `MaskShapeCanvas` — code-split off the main bundle.
  *  Render inside `<Suspense>` at all call sites. */

@@ -1,0 +1,284 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { GeoPointPicker } from '../GeoPointPicker'
+import { distanceM } from '../geo'
+
+// A recording stand-in for Leaflet: jsdom has no layout, so the behaviours under test are the
+// calls the component makes and the handlers it registers, not tiles on a canvas.
+const fake = vi.hoisted(() => {
+  type Handler = (event: Record<string, unknown>) => void
+  class Evented {
+    handlers: Record<string, Handler> = {}
+    on(name: string, handler: Handler): this {
+      this.handlers[name] = handler
+      return this
+    }
+    off(name: string): this {
+      delete this.handlers[name]
+      return this
+    }
+    fire(name: string, event: Record<string, unknown> = {}): void {
+      this.handlers[name]?.(event)
+    }
+  }
+  class Layer extends Evented {
+    kind = ''
+    latlng: [number, number] = [0, 0]
+    options: Record<string, unknown> = {}
+    radius = 0
+    tooltip: string | null = null
+    setRadius(r: number): this {
+      this.radius = r
+      return this
+    }
+    setLatLng(l: { lat: number; lng: number }): this {
+      this.latlng = [l.lat, l.lng]
+      return this
+    }
+    getLatLng(): { lat: number; lng: number } {
+      return { lat: this.latlng[0], lng: this.latlng[1] }
+    }
+    bindTooltip(text: string): this {
+      this.tooltip = text
+      return this
+    }
+    addTo(group: Group): this {
+      group.layers.push(this)
+      return this
+    }
+  }
+  class Group {
+    layers: Layer[] = []
+    addTo(): this {
+      return this
+    }
+    clearLayers(): this {
+      this.layers = []
+      return this
+    }
+  }
+  class MapStub extends Evented {
+    removed = false
+    view: { center: [number, number]; zoom: number } | null = null
+    setView(center: [number, number], zoom: number): this {
+      this.view = { center, zoom }
+      return this
+    }
+    fitBounds(): this {
+      return this
+    }
+    panTo(): this {
+      return this
+    }
+    getBounds(): { contains: () => boolean } {
+      return { contains: () => true }
+    }
+    invalidateSize(): this {
+      return this
+    }
+    remove(): this {
+      this.removed = true
+      return this
+    }
+  }
+  const state = {
+    map: null as MapStub | null,
+    group: null as Group | null,
+    tile: null as { url: string; options: Record<string, unknown> } | null,
+  }
+  const made = (
+    kind: string,
+    latlng: [number, number],
+    options: Record<string, unknown>,
+  ): Layer => {
+    const layer = new Layer()
+    layer.kind = kind
+    layer.latlng = latlng
+    layer.options = options
+    if (typeof options.radius === 'number') layer.radius = options.radius
+    return layer
+  }
+  const module = {
+    map: () => {
+      state.map = new MapStub()
+      return state.map
+    },
+    tileLayer: (url: string, options: Record<string, unknown>) => {
+      state.tile = { url, options }
+      return { addTo: () => undefined }
+    },
+    layerGroup: () => {
+      state.group = new Group()
+      return state.group
+    },
+    circle: (l: [number, number], options: Record<string, unknown>) => made('circle', l, options),
+    circleMarker: (l: [number, number], options: Record<string, unknown>) =>
+      made('circleMarker', l, options),
+    marker: (l: [number, number], options: Record<string, unknown>) => made('marker', l, options),
+    divIcon: (options: Record<string, unknown>) => options,
+    latLng: (lat: number, lng: number) => ({ lat, lng }),
+    latLngBounds: (points: [number, number][]) => ({ points }),
+  }
+  return { state, module }
+})
+
+vi.mock('leaflet', () => fake.module)
+
+const tile = { tileUrl: 'https://tiles.test/{z}/{x}/{y}.png', attribution: 'Tiles by test' }
+const kinds = (kind: string) => fake.state.group?.layers.filter((l) => l.kind === kind) ?? []
+
+beforeEach(() => {
+  fake.state.map = null
+  fake.state.group = null
+  fake.state.tile = null
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+describe('GeoPointPicker', () => {
+  it('sets the point on a click with the 150 m default radius', () => {
+    const onChange = vi.fn()
+    render(<GeoPointPicker {...tile} value={null} onChange={onChange} />)
+    fake.state.map?.fire('click', { latlng: { lat: 45.1, lng: 9.2 } })
+    expect(onChange).toHaveBeenCalledWith({ latitude: 45.1, longitude: 9.2, radiusM: 150 })
+  })
+
+  it('keeps the current radius when the point moves', () => {
+    const onChange = vi.fn()
+    render(
+      <GeoPointPicker
+        {...tile}
+        value={{ latitude: 45, longitude: 9, radiusM: 300 }}
+        onChange={onChange}
+      />,
+    )
+    fake.state.map?.fire('click', { latlng: { lat: 45.2, lng: 9.3 } })
+    expect(onChange).toHaveBeenCalledWith({ latitude: 45.2, longitude: 9.3, radiusM: 300 })
+  })
+
+  it('ignores clicks in read-only mode', () => {
+    const onChange = vi.fn()
+    render(<GeoPointPicker {...tile} value={null} readOnly onChange={onChange} />)
+    fake.state.map?.fire('click', { latlng: { lat: 45.1, lng: 9.2 } })
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it('never lets the radius ring go below 50 m', () => {
+    const onChange = vi.fn()
+    render(
+      <GeoPointPicker
+        {...tile}
+        value={{ latitude: 45, longitude: 9, radiusM: 200 }}
+        onChange={onChange}
+      />,
+    )
+    const handle = kinds('marker')[0]
+    expect(handle).toBeDefined()
+    // about 10 m east of the centre: far below the floor.
+    handle?.setLatLng({ lat: 45, lng: 9.00013 })
+    handle?.fire('drag')
+    expect(kinds('circle')[0]?.radius).toBe(50)
+    handle?.fire('dragend')
+    expect(onChange).toHaveBeenLastCalledWith({ latitude: 45, longitude: 9, radiusM: 50 })
+  })
+
+  it('commits a dragged radius above the floor, rounded to the metre', () => {
+    const onChange = vi.fn()
+    render(
+      <GeoPointPicker
+        {...tile}
+        value={{ latitude: 45, longitude: 9, radiusM: 200 }}
+        onChange={onChange}
+      />,
+    )
+    const handle = kinds('marker')[0]
+    handle?.setLatLng({ lat: 45, lng: 9.005 })
+    handle?.fire('dragend')
+    const expected = Math.round(
+      distanceM({ latitude: 45, longitude: 9 }, { latitude: 45, longitude: 9.005 }),
+    )
+    expect(expected).toBeGreaterThan(300)
+    expect(onChange).toHaveBeenLastCalledWith({ latitude: 45, longitude: 9, radiusM: expected })
+  })
+
+  it('offers no ring handle in read-only mode', () => {
+    render(
+      <GeoPointPicker {...tile} readOnly value={{ latitude: 45, longitude: 9, radiusM: 200 }} />,
+    )
+    expect(kinds('marker')).toHaveLength(0)
+    expect(kinds('circle')).toHaveLength(1)
+  })
+
+  it('shows no address search without a geocoder URL', () => {
+    render(<GeoPointPicker {...tile} value={null} geocoderUrl={null} />)
+    expect(screen.queryByRole('search')).toBeNull()
+  })
+
+  it('searches the geocoder with q and format=json and sets the picked place', async () => {
+    const fetchMock = vi.fn(async (_url: string) =>
+      Response.json([{ display_name: 'Via Roma 1', lat: '45.5', lon: '9.5' }]),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const onChange = vi.fn()
+    render(
+      <GeoPointPicker
+        {...tile}
+        value={null}
+        onChange={onChange}
+        geocoderUrl="https://geo.test/search"
+      />,
+    )
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'via roma' } })
+    fireEvent.submit(screen.getByRole('search'))
+    const hit = await screen.findByText('Via Roma 1')
+    const url = new URL(String(fetchMock.mock.calls[0]?.[0]))
+    expect(url.origin + url.pathname).toBe('https://geo.test/search')
+    expect(url.searchParams.get('q')).toBe('via roma')
+    expect(url.searchParams.get('format')).toBe('json')
+    fireEvent.click(hit)
+    await waitFor(() =>
+      expect(onChange).toHaveBeenCalledWith({ latitude: 45.5, longitude: 9.5, radiusM: 150 }),
+    )
+    expect(fake.state.map?.view?.center).toEqual([45.5, 9.5])
+  })
+
+  it('draws no accuracy circle for a marker with unknown accuracy', () => {
+    render(
+      <GeoPointPicker
+        {...tile}
+        value={null}
+        readOnly
+        markers={[
+          { id: 'a', latitude: 45, longitude: 9, accuracyM: null, label: 'Phone' },
+          { id: 'b', latitude: 45.1, longitude: 9.1, accuracyM: 25, label: 'Car' },
+        ]}
+      />,
+    )
+    expect(kinds('circleMarker')).toHaveLength(2)
+    const circles = kinds('circle')
+    expect(circles).toHaveLength(1)
+    expect(circles[0]?.radius).toBe(25)
+  })
+
+  it('draws no marker at all for a null value (never 0,0)', () => {
+    render(<GeoPointPicker {...tile} value={null} />)
+    expect(kinds('circleMarker')).toHaveLength(0)
+    expect(kinds('circle')).toHaveLength(0)
+    expect(kinds('marker')).toHaveLength(0)
+  })
+
+  it('wires the tile URL and keeps the attribution visible', () => {
+    render(<GeoPointPicker {...tile} value={null} />)
+    expect(fake.state.tile?.url).toBe(tile.tileUrl)
+    expect(fake.state.tile?.options.attribution).toBe(tile.attribution)
+  })
+
+  it('removes the map on unmount', () => {
+    const { unmount } = render(<GeoPointPicker {...tile} value={null} />)
+    const map = fake.state.map
+    unmount()
+    expect(map?.removed).toBe(true)
+  })
+})

@@ -10423,6 +10423,13 @@
       "summary": "The facts a gateway writes into its device metadata (`firmware`, `ip`, `model`)."
     },
     {
+      "name": "GeoPointPicker",
+      "kind": "component",
+      "area": "root",
+      "file": "packages/ui-library/src/index.ts",
+      "summary": "Lazy-wrapped `GeoPointPicker` — leaflet stays off the first-paint chunk. Render inside `<Suspense>` at all call sites."
+    },
+    {
       "name": "getClassColor",
       "kind": "function",
       "area": "composites",
