@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A device can have an owner (deviceManager.setOwner); an owned device is visible only to its owner, admins and the users it is shared with
+
 ## [0.1.47] - 2026-12-05
 
 ### Added

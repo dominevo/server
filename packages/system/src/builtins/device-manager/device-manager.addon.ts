@@ -1159,6 +1159,7 @@ export class DeviceManagerAddon extends BaseAddon {
       setType: (input) => metaActions.setType(pctx, input),
       setIntegrationId: (input) => metaActions.setIntegrationId(pctx, input),
       setLinkDeviceId: (input) => metaActions.setLinkDeviceId(pctx, input),
+      setOwner: (input) => metaActions.setOwner(pctx, input),
       setPrimaryChildEntityId: (input) => metaActions.setPrimaryChildEntityId(pctx, input),
       setChildLayout: (input) => metaActions.setChildLayout(pctx, input),
       setPrimaryChildPreference: (input) => metaActions.setPrimaryChildPreference(pctx, input),

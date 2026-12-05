@@ -167,6 +167,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The media and action routes the viewer app uses are declared viewer, so non-admin viewer accounts keep live view, clips and notifications.
 - Existing viewer rows are converted once at boot to grant items (all devices, per-device items, one app item per addon); the ledger note lists every user before and after
 - The device remote can be used by any person who can reach the device, unless the device.remote feature is revoked; remote.getLayout serves the layout without the template list.
+- Owned devices: the hub hides a device from everyone but its owner, admins and the users it is shared with, in access checks, device lists and live events
 
 ### Removed
 

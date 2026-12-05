@@ -48,6 +48,7 @@ import { resolveMediaOwnerId } from '../track-alias-resolution.js'
 import type { AnalyticsApi, AnalyticsStores } from './boot-types.js'
 import { isCapCall, isCapNode } from './boot-types.js'
 
+import { readDeviceAccess } from '../../notification-center/device-access.js'
 import { userGrantsOf } from '../../notification-center/user-grants.js'
 import { BuildNotificationCenterBase } from './build-notification-center-deps.js'
 
@@ -115,6 +116,20 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
         const users = await api.userManagement.listUsers.query()
         return userGrantsOf(users)
       },
+      // Who owns the device and who it is shared with, fresh per fire (planning#946).
+      getDeviceAccess: (deviceId: number) =>
+        readDeviceAccess(
+          {
+            getDevice: (id) => api.deviceManager.getDevice.query({ deviceId: id }),
+            granteesOf: async (id) =>
+              (
+                await api.sharing.grantsForResource.query({
+                  resource: { kind: 'device', id: String(id) },
+                })
+              ).map((grant) => grant.userId),
+          },
+          deviceId,
+        ),
       getDeviceRoute: async (deviceId: number) => {
         const device = await api.deviceManager.getDevice.query({ deviceId })
         return device === null ? null : { stableId: device.stableId, addonId: device.addonId }

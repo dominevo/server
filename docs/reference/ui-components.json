@@ -24491,6 +24491,132 @@
       ]
     },
     {
+      "name": "DataList",
+      "kind": "component",
+      "area": "viewer",
+      "file": "viewer/src/components/ui/DataList.tsx",
+      "summary": "DataList — the viewer's compact list for a headless table model (\"compact rows + chips\", operator 2026-12). Presentational: a plugin runs `useDataTable` from `@dominevo/ui-library/headless` and hands the controller ov…",
+      "props": [
+        {
+          "name": "table",
+          "type": "KitTableController<Row>",
+          "optional": false,
+          "doc": "What `useDataTable(definition, rows)` returned."
+        },
+        {
+          "name": "sortColumns",
+          "type": "readonly KitTableSortColumn[]",
+          "optional": false,
+          "doc": "The sortable columns of the definition, in the order the sort sheet lists them."
+        },
+        {
+          "name": "renderRow",
+          "type": "(row: Row) => React.ReactElement",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "keyExtractor",
+          "type": "(row: Row) => string",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "searchPlaceholder",
+          "type": "string",
+          "optional": true,
+          "doc": "Defaults to \"Search\"."
+        },
+        {
+          "name": "optionLabel",
+          "type": "(filterId: string, value: string) => string | undefined",
+          "optional": true,
+          "doc": "Text of an enum option (`optionLabel('room', 'kitchen')`); absent = the raw value."
+        },
+        {
+          "name": "emptyText",
+          "type": "string",
+          "optional": true,
+          "doc": "Shown above the rows' empty state when the plugin has no rows at all (not a filtered-out list)."
+        },
+        {
+          "name": "testID",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        }
+      ]
+    },
+    {
+      "name": "DataListRow",
+      "kind": "component",
+      "area": "viewer",
+      "file": "viewer/src/components/ui/DataListRow.tsx",
+      "summary": "DataListRow — one compact row of a {@link DataList}: a fixed-size thumbnail (image or glyph, with a placeholder when there is none or it fails), a title and subtitle, trailing values and a status dot or glyph. Present…",
+      "props": [
+        {
+          "name": "title",
+          "type": "string",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "subtitle",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "thumbnail",
+          "type": "DataListThumbnail",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "values",
+          "type": "readonly string[]",
+          "optional": true,
+          "doc": "Trailing values, stacked: the first reads strongest."
+        },
+        {
+          "name": "trailing",
+          "type": "React.ReactNode",
+          "optional": true,
+          "doc": "Anything else after the values (a chip, a chevron)."
+        },
+        {
+          "name": "status",
+          "type": "DataListStatusTone",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "statusGlyph",
+          "type": "string",
+          "optional": true,
+          "doc": "An icon-catalog key drawn in the status colour instead of a dot."
+        },
+        {
+          "name": "statusLabel",
+          "type": "string",
+          "optional": true,
+          "doc": "Spoken for the status, which has no text of its own."
+        },
+        {
+          "name": "onPress",
+          "type": "() => void",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "testID",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        }
+      ]
+    },
+    {
       "name": "DisplayMenu",
       "kind": "component",
       "area": "viewer",

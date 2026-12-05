@@ -113,7 +113,16 @@ export function classifyDeviceEvent(data: unknown): MirrorRefreshScope {
 interface MirroredMeta {
   readonly type: string
   readonly location: string | null
+  /** The owning user (planning#946); `null` = unowned. */
+  readonly ownerUserId: string | null
 }
+
+/**
+ * The users an owned device is shared with, read from the `sharing` cap. Only
+ * ever asked for an OWNED device; a read that throws changes nothing (D49) —
+ * the previous grantees stay until the next successful read.
+ */
+export type GranteeReader = (deviceId: number) => Promise<readonly string[]>
 
 /** Slim `deviceManager.listAll` reader. `deviceIds === null` is the whole fleet. */
 export type FleetSlimReader = (deviceIds: readonly number[] | null) => Promise<unknown>
@@ -132,12 +141,14 @@ const MAX_ANCESTOR_HOPS = 8
 export class DeviceMetaMirror {
   private readonly parents = new Map<number, number>()
   private readonly meta = new Map<number, MirroredMeta>()
+  private readonly grantees = new Map<number, readonly string[]>()
   private readonly gate: SingleFlightRefresh
 
   constructor(
     private readonly read: FleetSlimReader,
     private readonly live: LiveDeviceFallback,
     private readonly logger: IScopedLogger,
+    private readonly readGrantees: GranteeReader = async () => [],
   ) {
     this.gate = createSingleFlightRefresh((scope) => this.refresh(scope))
   }
@@ -177,6 +188,16 @@ export class DeviceMetaMirror {
     return this.live.location(deviceId)
   }
 
+  /** The owning user of a device, or null when unowned / unknown (planning#946). */
+  ownerOf(deviceId: number): string | null {
+    return this.meta.get(deviceId)?.ownerUserId ?? null
+  }
+
+  /** The users an owned device is shared with; empty for an unowned one. */
+  granteesOf(deviceId: number): readonly string[] {
+    return this.grantees.get(deviceId) ?? []
+  }
+
   /** The whole mirrored fleet — fuels fleet-wide selector expansion. */
   list(): readonly DeviceMetaLike[] {
     const out: DeviceMetaLike[] = []
@@ -205,6 +226,27 @@ export class DeviceMetaMirror {
     return out
   }
 
+  /** The grantees of every OWNED device in `metas`; a failed read leaves that device's previous answer. */
+  private async readOwnedGrantees(
+    metas: ReadonlyMap<number, MirroredMeta>,
+  ): Promise<Map<number, readonly string[]>> {
+    const out = new Map<number, readonly string[]>()
+    for (const [id, m] of metas) {
+      if (m.ownerUserId === null) continue
+      try {
+        out.set(id, await this.readGrantees(id))
+      } catch (err) {
+        const previous = this.grantees.get(id)
+        if (previous !== undefined) out.set(id, previous)
+        this.logger.warn('device grantees could not be read — keeping the previous answer', {
+          tags: { deviceId: id },
+          meta: { error: errMsg(err) },
+        })
+      }
+    }
+    return out
+  }
+
   private async refresh(scope: RefreshScope): Promise<void> {
     try {
       const ids = scope === null ? null : [...scope]
@@ -220,12 +262,17 @@ export class DeviceMetaMirror {
         if (typeof parent === 'number') nextParents.set(id, parent)
         const type: unknown = Reflect.get(row, 'type')
         const location: unknown = Reflect.get(row, 'location')
+        const owner: unknown = Reflect.get(row, 'ownerUserId')
         nextMeta.set(id, {
           type: typeof type === 'string' ? type : '',
           location: typeof location === 'string' ? location : null,
+          ownerUserId: typeof owner === 'string' ? owner : null,
         })
       }
+      const nextGrantees = await this.readOwnedGrantees(nextMeta)
       if (ids === null) {
+        this.grantees.clear()
+        for (const [k, v] of nextGrantees) this.grantees.set(k, v)
         this.parents.clear()
         for (const [k, v] of nextParents) this.parents.set(k, v)
         this.meta.clear()
@@ -240,9 +287,13 @@ export class DeviceMetaMirror {
         if (m === undefined) {
           this.parents.delete(id)
           this.meta.delete(id)
+          this.grantees.delete(id)
           continue
         }
         this.meta.set(id, m)
+        const shared = nextGrantees.get(id)
+        if (shared !== undefined) this.grantees.set(id, shared)
+        else if (m.ownerUserId === null) this.grantees.delete(id)
         const parent = nextParents.get(id)
         if (parent === undefined) this.parents.delete(id)
         else this.parents.set(id, parent)

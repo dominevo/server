@@ -329,6 +329,7 @@ export async function listAll(
       ...(m.alias !== undefined ? { alias: m.alias } : {}),
       ...(m.integrationId !== undefined ? { integrationId: m.integrationId } : {}),
       ...(m.linkDeviceId !== undefined ? { linkDeviceId: m.linkDeviceId } : {}),
+      ...(m.ownerUserId !== undefined ? { ownerUserId: m.ownerUserId } : {}),
       ...(m.primaryChildEntityId !== undefined
         ? { primaryChildEntityId: m.primaryChildEntityId }
         : {}),
@@ -419,6 +420,7 @@ export async function getDevice(
     ...(m.alias !== undefined ? { alias: m.alias } : {}),
     ...(m.integrationId !== undefined ? { integrationId: m.integrationId } : {}),
     ...(m.linkDeviceId !== undefined ? { linkDeviceId: m.linkDeviceId } : {}),
+    ...(m.ownerUserId !== undefined ? { ownerUserId: m.ownerUserId } : {}),
     ...(m.primaryChildEntityId !== undefined
       ? { primaryChildEntityId: m.primaryChildEntityId }
       : {}),
@@ -543,6 +545,7 @@ function projectChildren(
       ...(m.alias !== undefined ? { alias: m.alias } : {}),
       ...(m.integrationId !== undefined ? { integrationId: m.integrationId } : {}),
       ...(m.linkDeviceId !== undefined ? { linkDeviceId: m.linkDeviceId } : {}),
+      ...(m.ownerUserId !== undefined ? { ownerUserId: m.ownerUserId } : {}),
       ...(m.primaryChildEntityId !== undefined
         ? { primaryChildEntityId: m.primaryChildEntityId }
         : {}),

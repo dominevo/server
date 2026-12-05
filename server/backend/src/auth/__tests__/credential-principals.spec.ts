@@ -130,6 +130,8 @@ const registry = {
   getPersistedAncestors: () => [],
   getPersistedType: () => 'camera',
   getPersistedLocation: () => null,
+  getPersistedOwner: () => null,
+  getPersistedGrantees: () => [],
   getPersistedDeviceList: () => [],
   getCapabilityRegistry: () => ({
     getSingleton: (name: string) => (name === 'user-management' ? userManagement : undefined),

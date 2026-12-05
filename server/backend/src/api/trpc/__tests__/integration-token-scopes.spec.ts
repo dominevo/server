@@ -62,6 +62,8 @@ function fakeRegistry(users: readonly { id: string; isAdmin: boolean; scopes?: u
     getPersistedAncestors: () => [],
     getPersistedType: () => null,
     getPersistedLocation: () => null,
+    getPersistedOwner: () => null,
+    getPersistedGrantees: () => [],
     getPersistedDeviceList: () => [],
     getCapabilityRegistry: () => ({
       getSingleton: (name: string) =>

@@ -8,6 +8,7 @@ import type {
   RetrainVerdictSubject,
 } from '@dominevo/types'
 import type { NcAddonUpdateOutcome } from './addon-update-apply.js'
+import type { NcDeviceAccess } from './device-access.js'
 import type { NcExclusionReading } from './alarm/alarm-exclusions.js'
 import type { NcAlarmInputBypassRecord } from './alarm/alarm-input-bypasses.js'
 import type { NcAlarmOpening } from './alarm/alarm-openings.js'
@@ -128,6 +129,12 @@ export interface NotificationCenterDeps {
    * logged once.
    */
   readonly listUsers?: () => Promise<readonly NcUserGrant[]>
+  /**
+   * Who owns the device (or one of its ancestors) and who it is shared with
+   * (planning#946). Read fresh per fire. Absent on an older wiring: every
+   * device then reads as unowned and the `allowedDevices` rule applies.
+   */
+  readonly getDeviceAccess?: (deviceId: number) => Promise<NcDeviceAccess | null>
   /** Routing identity of a device for the allowedDevices check. */
   readonly getDeviceRoute?: (
     deviceId: number,

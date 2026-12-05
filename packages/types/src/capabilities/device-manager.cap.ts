@@ -195,6 +195,8 @@ export const DeviceInfoSchema = z.object({
    *  when the device was created through an integration (e.g. HA). */
   integrationId: z.string().optional(),
   linkDeviceId: z.number().nullable().optional(),
+  /** The user who owns the device (planning#946). Absent = unowned. */
+  ownerUserId: z.string().optional(),
   /** Durable primary-child override for a CONTAINER device, keyed on the
    *  chosen child's re-sync/rename-stable `entityId`. Survives a re-sync
    *  that reallocates the child's numeric id. `null` clears the override. */
@@ -419,6 +421,8 @@ export const DeviceMetaSchema = z.object({
    *  when the device was created through an integration (e.g. HA). */
   integrationId: z.string().optional(),
   linkDeviceId: z.number().nullable().optional(),
+  /** The user who owns the device (planning#946). Absent = unowned. */
+  ownerUserId: z.string().optional(),
   /** Durable primary-child override for a CONTAINER device, keyed on the
    *  chosen child's re-sync/rename-stable `entityId`. See `DeviceMeta`. */
   primaryChildEntityId: z.string().nullable().optional(),
@@ -876,6 +880,13 @@ export const deviceManagerCapability = {
       z.void(),
       { kind: 'mutation', auth: 'admin' },
     ),
+
+    /** Set (or clear, `userId: null`) the owner of a device (planning#946). An
+     *  owned device is visible only to its owner, admins and `sharing` grantees. */
+    setOwner: method(z.object({ deviceId: z.number(), userId: z.string().nullable() }), z.void(), {
+      kind: 'mutation',
+      auth: 'admin',
+    }),
 
     /** Set (or clear) the durable primary-child override on a CONTAINER
      *  device's meta row, keyed on the chosen child's re-sync/rename-stable

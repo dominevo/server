@@ -16,7 +16,7 @@
  * The server's login flow iterates the `auth-provider` collection.
  */
 import * as fs from 'node:fs'
-import { X509Certificate } from 'node:crypto'
+import { randomUUID, X509Certificate } from 'node:crypto'
 import type {
   IDeviceCredentialsProvider,
   IPermissionsProvider,
@@ -66,7 +66,12 @@ import type { AppSourceEntry } from '../apps-aggregator/aggregate-apps.js'
 import { FeaturePolicy, permissionsProviderOf } from './feature-policy.js'
 import { clearFeaturePolicy, publishFeaturePolicy } from './feature-policy-slot.js'
 import { OauthSessionManager } from './oauth-session-manager.js'
-import { type ISharingProvider, sharingCapability, userError } from '@dominevo/types'
+import {
+  type ISharingProvider,
+  type ShareResource,
+  sharingCapability,
+  userError,
+} from '@dominevo/types'
 import { sharingRecordKinds } from './sharing-record-kinds.js'
 import { SharingStore, type ShareOwnerResolvers } from './sharing-store.js'
 
@@ -577,8 +582,16 @@ export class LocalAuthAddon extends BaseAddon {
       listGrants: async (input) => [
         ...(await sharingStore.listGrants(input.caller, input.resource)),
       ],
-      grant: (input) => sharingStore.grant(input.caller, input),
-      revoke: (input) => sharingStore.revoke(input.caller, input),
+      grant: async (input) => {
+        const grant = await sharingStore.grant(input.caller, input)
+        this.announceDeviceShareChange(input.resource)
+        return grant
+      },
+      revoke: async (input) => {
+        const result = await sharingStore.revoke(input.caller, input)
+        if (result.removed) this.announceDeviceShareChange(input.resource)
+        return result
+      },
       listSharedWithMe: async (input) => [...(await sharingStore.listSharedWithMe(input.caller))],
       grantsForResource: async (input) => [
         ...(await sharingStore.grantsFor(input.resource.kind, input.resource.id)),
@@ -1029,16 +1042,42 @@ export class LocalAuthAddon extends BaseAddon {
   }
 
   /**
+   * A device's grantees changed: tell the hub's device mirror to re-read that
+   * one device, so a revoked grantee loses access at once (planning#946).
+   */
+  private announceDeviceShareChange(resource: ShareResource): void {
+    if (resource.kind !== 'device') return
+    const deviceId = Number(resource.id)
+    if (!Number.isInteger(deviceId)) return
+    this.ctx.eventBus.emit({
+      id: randomUUID(),
+      timestamp: new Date(),
+      source: { type: 'device', id: deviceId },
+      category: EventCategory.DeviceMetaChanged,
+      data: { deviceId, field: 'sharing' },
+    })
+  }
+
+  /**
    * Who owns a resource of each shareable kind, read through `ctx.api` (the
-   * cross-addon layer — the owning records live in other processes). Both
-   * answer `null` (admin-only) until the owner fields exist: `device` is
-   * filled by the device-owner task (the device record's `ownerUserId`),
-   * `notification-target` by the notification-target owner task
+   * cross-addon layer — the owning records live in other processes). `device`
+   * reads the device record's `ownerUserId`; `notification-target` answers
+   * `null` (admin-only) until the notification-target owner task fills it
    * (`config.ownerUserId`).
    */
   private shareOwnerResolvers(): ShareOwnerResolvers {
     return {
-      device: async () => null,
+      device: async (id) => {
+        const deviceId = Number(id)
+        if (!Number.isInteger(deviceId)) return null
+        const api = this.ctx.api
+        if (api === undefined) throw new Error('ctx.api is not available')
+        const rows = await api.deviceManager.listAll.query({
+          projection: 'slim',
+          deviceIds: [deviceId],
+        })
+        return rows.find((row) => row.id === deviceId)?.ownerUserId ?? null
+      },
       'notification-target': async () => null,
     }
   }

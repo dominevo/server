@@ -4173,6 +4173,16 @@ export function createCapRouter_deviceManager(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.setLinkDeviceId(methodInput as any)
       }),
+    setOwner: adminProcedure
+      .input(deviceManagerCapability.methods.setOwner.input.loose())
+      .output(deviceManagerCapability.methods.setOwner.output)
+      .mutation(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-manager', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.setOwner(methodInput as any)
+      }),
     setPrimaryChildEntityId: adminProcedure
       .input(deviceManagerCapability.methods.setPrimaryChildEntityId.input.loose())
       .output(deviceManagerCapability.methods.setPrimaryChildEntityId.output)

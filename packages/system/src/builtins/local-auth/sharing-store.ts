@@ -85,6 +85,10 @@ export class SharingStore {
         `sharing: owner of ${resource.kind} ${resource.id} could not be resolved: ${
           error instanceof Error ? error.message : String(error)
         }`,
+        // A device line carries its numeric id as a tag (the grouping key per camera).
+        resource.kind === 'device' && Number.isInteger(Number(resource.id))
+          ? { tags: { deviceId: Number(resource.id) } }
+          : undefined,
       )
       return null
     }

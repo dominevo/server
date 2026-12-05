@@ -166,6 +166,9 @@ export interface PersistedDeviceMeta {
    *  only present when the device is linked to another device (e.g. HA entity
    *  linked to a parent camera). `null` explicitly clears a previous link. */
   linkDeviceId?: number | null
+  /** The user who owns the device (planning#946), set only through `setOwner`.
+   *  Absent = unowned: today's scope rules apply unchanged. */
+  ownerUserId?: string
   /** Durable primary-child override for a CONTAINER device, set via
    *  `setPrimaryChildEntityId`. Keyed on the chosen child's
    *  re-sync/rename-stable `entityId` (its `sourceInfo.id`, falling back to

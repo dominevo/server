@@ -685,6 +685,12 @@ export class AddonRegistryService {
         location: (deviceId) => this.deviceRegistry.getById(deviceId)?.location ?? null,
       },
       this.logger,
+      async (deviceId) => {
+        const grants = await this.getBrokerApi().sharing.grantsForResource.query({
+          resource: { kind: 'device', id: String(deviceId) },
+        })
+        return grants.map((g) => g.userId)
+      },
     )
 
     // Kernel-level addon health monitor — drives the 5-min boot grace
@@ -1777,6 +1783,13 @@ export class AddonRegistryService {
   /** Persisted `DeviceType` string of a device, or null when unknown. Mirror
    *  first (covers forked devices), then the live hub registry. */
   getPersistedType = (deviceId: number): string | null => this.deviceMirror.typeOf(deviceId)
+
+  /** The owning user of a device (planning#946), or null when unowned. */
+  getPersistedOwner = (deviceId: number): string | null => this.deviceMirror.ownerOf(deviceId)
+
+  /** The users an owned device is shared with (planning#946). */
+  getPersistedGrantees = (deviceId: number): readonly string[] =>
+    this.deviceMirror.granteesOf(deviceId)
 
   /** Persisted operator `location` label of a device, or null when unset/unknown. */
   getPersistedLocation = (deviceId: number): string | null => this.deviceMirror.locationOf(deviceId)

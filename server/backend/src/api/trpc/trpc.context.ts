@@ -278,7 +278,12 @@ async function resolveUser(
 /** The part of the addon registry the HTTP context reads (narrowed so a spec can supply it typed). */
 export type ContextAddonRegistry = Pick<
   AddonRegistryService,
-  'getPersistedAncestors' | 'getPersistedType' | 'getPersistedLocation' | 'getPersistedDeviceList'
+  | 'getPersistedAncestors'
+  | 'getPersistedType'
+  | 'getPersistedLocation'
+  | 'getPersistedDeviceList'
+  | 'getPersistedOwner'
+  | 'getPersistedGrantees'
 > &
   HubCredentialVerifierDeps['addonRegistry']
 
@@ -298,6 +303,8 @@ function makeDeviceScopeLookup(addonRegistry: ContextAddonRegistry): DeviceScope
     getAncestors: (deviceId: number) => addonRegistry.getPersistedAncestors(deviceId),
     getType: (deviceId: number) => addonRegistry.getPersistedType(deviceId),
     getLocation: (deviceId: number) => addonRegistry.getPersistedLocation(deviceId),
+    getOwner: (deviceId: number) => addonRegistry.getPersistedOwner(deviceId),
+    getGrantees: (deviceId: number) => addonRegistry.getPersistedGrantees(deviceId),
   }
 }
 

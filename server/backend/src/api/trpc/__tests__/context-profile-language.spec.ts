@@ -29,6 +29,8 @@ function setup() {
     getPersistedAncestors: () => [],
     getPersistedType: () => null,
     getPersistedLocation: () => null,
+    getPersistedOwner: () => null,
+    getPersistedGrantees: () => [],
     getPersistedDeviceList: () => [],
     getCapabilityRegistry: () => h.registry,
   }

@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1638 method paths across 228 capabilities.
+ * Coverage: 1639 method paths across 228 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -439,6 +439,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'deviceManager.setLocationZone': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.setMetadata': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.setName': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'deviceManager.setOwner': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.setPrimaryChildEntityId': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.setPrimaryChildPreference': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.setRole': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,

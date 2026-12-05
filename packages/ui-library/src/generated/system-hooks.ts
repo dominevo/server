@@ -902,6 +902,9 @@ export const useDeviceManagerSetIntegrationId: typeof trpc.deviceManager.setInte
 /** Generated alias around `trpc.deviceManager.setLinkDeviceId.useMutation`. */
 export const useDeviceManagerSetLinkDeviceId: typeof trpc.deviceManager.setLinkDeviceId.useMutation = /*#__PURE__*/ alias(() => trpc.deviceManager.setLinkDeviceId.useMutation)
 
+/** Generated alias around `trpc.deviceManager.setOwner.useMutation`. */
+export const useDeviceManagerSetOwner: typeof trpc.deviceManager.setOwner.useMutation = /*#__PURE__*/ alias(() => trpc.deviceManager.setOwner.useMutation)
+
 /** Generated alias around `trpc.deviceManager.setPrimaryChildEntityId.useMutation`. */
 export const useDeviceManagerSetPrimaryChildEntityId: typeof trpc.deviceManager.setPrimaryChildEntityId.useMutation = /*#__PURE__*/ alias(() => trpc.deviceManager.setPrimaryChildEntityId.useMutation)
 

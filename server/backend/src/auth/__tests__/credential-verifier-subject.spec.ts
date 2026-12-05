@@ -80,6 +80,8 @@ async function setup(users: DirectoryUser[], unreadable = false, logger: SpyLogg
     getPersistedAncestors: () => [],
     getPersistedType: () => null,
     getPersistedLocation: () => null,
+    getPersistedOwner: () => null,
+    getPersistedGrantees: () => [],
     getPersistedDeviceList: () => [],
     getCapabilityRegistry: () => ({
       getSingleton: (name: string) => (name === 'user-management' ? userManagement : undefined),

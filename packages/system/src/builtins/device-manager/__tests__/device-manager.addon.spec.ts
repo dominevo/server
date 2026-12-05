@@ -1978,6 +1978,43 @@ describe('DeviceManagerAddon', () => {
     })
   })
 
+  // ── setOwner ────────────────────────────────────────────────────────────────
+
+  describe('setOwner', () => {
+    it('ownerUserId survives a re-register round-trip and clears with null', async () => {
+      const { provider } = await setup(null)
+      const { id } = await provider.allocateDeviceId({ addonId: 'rtsp', stableId: 'cam-own' })
+      const register = () =>
+        provider.registerDevice({
+          addonId: 'rtsp',
+          stableId: 'cam-own',
+          id,
+          type: 'camera',
+          name: 'Owned',
+          parentDeviceId: null,
+          config: {},
+        })
+      await register()
+      expect((await provider.getDevice({ deviceId: id }))?.ownerUserId).toBeUndefined()
+
+      await provider.setOwner({ deviceId: id, userId: 'user-7' })
+      await register()
+      expect((await provider.getDevice({ deviceId: id }))?.ownerUserId).toBe('user-7')
+      const slim = await provider.listAll({ projection: 'slim', deviceIds: [id] })
+      expect(slim.find((d) => d.id === id)?.ownerUserId).toBe('user-7')
+
+      await provider.setOwner({ deviceId: id, userId: null })
+      expect((await provider.getDevice({ deviceId: id }))?.ownerUserId).toBeUndefined()
+    })
+
+    it('refuses an unknown device', async () => {
+      const { provider } = await setup(null)
+      await expect(provider.setOwner({ deviceId: 99999, userId: 'u' })).rejects.toThrow(
+        /setOwner: unknown device id=99999/,
+      )
+    })
+  })
+
   // ── setPrimaryChildPreference ───────────────────────────────────────────────
 
   describe('setPrimaryChildPreference', () => {

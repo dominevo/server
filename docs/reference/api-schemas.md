@@ -1973,6 +1973,7 @@ Enum: `"raw" \| "5m" \| "1h" \| "1d"`
 - `sourceInfo?`: `{ id: string; system: string; uniqueId?: string; quantity?: "temperature" \| "pressure" \| "speed" \| "precipitation" \| "precipitation-rate" \| "length" \| "area" \| "illuminance" \| "irradiance" \| "power" \| "energy" \| "voltage" \| "current" \| "apparent-power" \| "humidity" \| "percentage" \| "concentration-volume" \| "concentration-mass" \| "concentration-ppb" \| "volume" \| "price-per-volume" \| "duration" \| "duration-ms" \| "information" \| "sound-level" \| "signal-level" \| "signal-ratio" \| "frequency" \| "colour-temperature" \| "angle" \| "bitrate" \| "rate" \| "mass" \| "index" \| "ratio" \| "count" \| "none" \| "device"; dateTimeShape?: "date" \| "time" \| "datetime"; raw?: Record<string, unknown> }`
 - `integrationId?`: `string`
 - `linkDeviceId?`: `number \| null`
+- `ownerUserId?`: `string`
 - `primaryChildEntityId?`: `string \| null`
 - `childLayout?`: `({ childKey: string; section: string; order?: number; collapsed?: boolean })[]`
 - `primaryChildPreference?`: `string[]`

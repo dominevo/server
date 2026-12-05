@@ -147,6 +147,8 @@ export const DEVICE_ROWS_COLUMNS: readonly CollectionColumn[] = [
   { name: 'exportFingerprint', type: 'TEXT' },
   { name: 'integrationId', type: 'TEXT' },
   { name: 'linkDeviceId', type: 'INTEGER' },
+  // The owning user (planning#946): nullable TEXT, additive ALTER. Absent = unowned.
+  { name: 'ownerUserId', type: 'TEXT' },
   { name: 'primaryChildEntityId', type: 'TEXT' },
   { name: 'childLayout', type: 'JSON' },
   { name: 'primaryChildPreference', type: 'JSON' },
@@ -290,6 +292,7 @@ export interface DeviceRowPatch {
   readonly exportFingerprint?: string
   readonly integrationId?: string | null
   readonly linkDeviceId?: number | null
+  readonly ownerUserId?: string | null
   readonly primaryChildEntityId?: string | null
   readonly childLayout?: ChildLayout | null
   readonly primaryChildPreference?: readonly string[] | null
@@ -311,7 +314,7 @@ export interface DeviceRowPatch {
  * intercept the primary-key conflict. Every `NOT NULL` column is therefore
  * required here, and the type is what keeps it that way.
  *
- * Columns NOT listed — `integrationId`, `linkDeviceId`, `primaryChildEntityId`,
+ * Columns NOT listed — `integrationId`, `linkDeviceId`, `ownerUserId`, `primaryChildEntityId`,
  * `childLayout`, `primaryChildPreference`, `role`, `display`, `identifiers`, `attachedIdentifiers`, `metadata` — are not in the statement at
  * all, so re-registering preserves them. The blob shape had to re-state each
  * one to avoid clobbering it, and every field added since has been one more
@@ -453,6 +456,7 @@ export function decodeDeviceRow(
   const exportFingerprint = readString(data['exportFingerprint'])
   const integrationId = readString(data['integrationId'])
   const linkDeviceId = readNumber(data['linkDeviceId'])
+  const ownerUserId = readString(data['ownerUserId'])
   const primaryChildEntityId = readString(data['primaryChildEntityId'])
   const role = readString(data['role'])
   const alias = readString(data['alias'])
@@ -489,6 +493,7 @@ export function decodeDeviceRow(
     ...(exportFingerprint !== undefined ? { exportFingerprint } : {}),
     ...(integrationId !== undefined ? { integrationId } : {}),
     ...(linkDeviceId !== undefined ? { linkDeviceId } : {}),
+    ...(ownerUserId !== undefined ? { ownerUserId } : {}),
     ...(primaryChildEntityId !== undefined ? { primaryChildEntityId } : {}),
     ...(isChildLayout(rawChildLayout) ? { childLayout: rawChildLayout } : {}),
     ...(primaryChildPreference !== undefined ? { primaryChildPreference } : {}),
@@ -550,6 +555,7 @@ export function encodeDeviceRow(
     exportFingerprint: meta.exportFingerprint ?? null,
     integrationId: meta.integrationId ?? null,
     linkDeviceId: meta.linkDeviceId ?? null,
+    ownerUserId: meta.ownerUserId ?? null,
     primaryChildEntityId: meta.primaryChildEntityId ?? null,
     childLayout: meta.childLayout ?? null,
     primaryChildPreference:

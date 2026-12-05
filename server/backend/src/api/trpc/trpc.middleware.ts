@@ -214,6 +214,7 @@ export const protectedProcedure = localized.use(async ({ ctx, next, path, getRaw
       false,
       verdict.scopes,
       ctx.deviceFleet?.() ?? [],
+      { userId: user.id, lookup: ctx.deviceScopeLookup },
     )
     return {
       ...out,

@@ -8,6 +8,7 @@ import { frozenSensorState } from './sensor-state-label.js'
 import { alarmIncidentGroup } from './alarm/alarm-incident-group.js'
 import { ruleCropZoneIds } from './close-grouped-pass.js'
 import { frozenConfirmPolicy } from './confirm-policy.js'
+import { type NcDeviceAccess, pickUserTargets } from './device-access.js'
 import { NcDeviceMuteStore } from './device-mute-store.js'
 import type { NcBuildEntriesExtras } from './evaluate-and-enqueue.js'
 import type { NcEventOrigin, NcRuleOutcome } from './event-intake.js'
@@ -460,22 +461,31 @@ export async function resolveUserTargets(
   }
   const route = host.deviceRouteCache.get(deviceId) ?? null
 
-  const out: NcRuleTarget[] = []
-  for (const userId of users) {
-    const user = host.userGrantsCache.find((u) => u.id === userId)
-    if (user === undefined) continue
-    if (!user.isAdmin) {
-      // No resolvable route ⟹ the grant cannot be verified ⟹ do NOT send.
-      if (route === null) continue
-      const grant = user.allowedDevices[route.addonId]
-      const allowed = grant === '*' || (Array.isArray(grant) && grant.includes(route.stableId))
-      if (!allowed) continue
-    }
-    for (const targetId of host.ownedTargetsCache.get(userId) ?? []) {
-      out.push({ targetId })
+  // Ownership is read FRESH for every fire: a revoked share must stop the
+  // notification at once, so nothing here is cached (planning#946).
+  let access: NcDeviceAccess | null = null
+  let accessUnreadable = false
+  if (host.deps.getDeviceAccess !== undefined) {
+    try {
+      access = await host.deps.getDeviceAccess(deviceId)
+    } catch (error: unknown) {
+      accessUnreadable = true
+      host.logger.warn('device ownership could not be read — non-admin users are not notified', {
+        tags: { deviceId },
+        meta: { error: error instanceof Error ? error.message : String(error) },
+      })
     }
   }
-  return out
+  return pickUserTargets({
+    deviceId,
+    users,
+    grants: host.userGrantsCache,
+    ownedTargets: host.ownedTargetsCache,
+    route,
+    access,
+    accessUnreadable,
+    logger: host.logger,
+  })
 }
 /**
  * One INFO line when a MUTED camera's event is dropped, bounded to one per

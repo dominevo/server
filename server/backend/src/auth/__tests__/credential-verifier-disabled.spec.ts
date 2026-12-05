@@ -56,6 +56,8 @@ async function setup() {
     getPersistedAncestors: () => [],
     getPersistedType: () => null,
     getPersistedLocation: () => null,
+    getPersistedOwner: () => null,
+    getPersistedGrantees: () => [],
     getPersistedDeviceList: () => [],
     getCapabilityRegistry: () => ({
       getSingleton: (name: string) => (name === 'user-management' ? provider : undefined),

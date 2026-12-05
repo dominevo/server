@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1626 of 1638 methods.
+ * Coverage: 1627 of 1639 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -421,6 +421,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceManager.setLocationZone": "Put a location in a zone, or take it out with zone: null.",
   "deviceManager.setMetadata": "Patch the device's hardware-identity metadata blob. Merges patch over the current blob (shallow). Value null for a given key removes that key. Drivers populate factual fields on first probe (model / firmware / mac / sn / uid); operators can override or augment via the Device Info tab.",
   "deviceManager.setName": "Update the operator-edited display name. Persists to the meta row + emits EventCategory.DeviceMetaChanged.",
+  "deviceManager.setOwner": "Set (or clear, userId: null) the owner of a device (planning#946). An owned device is visible only to its owner, admins and sharing grantees.",
   "deviceManager.setPrimaryChildEntityId": "Set (or clear) the durable primary-child override on a CONTAINER device's meta row, keyed on the chosen child's re-sync/rename-stable entityId. Unlike setLinkDeviceId (numeric child id, goes stale on re-sync), this survives a re-sync that reallocates the child's numeric id. null clears the override → priority default. Idempotent.",
   "deviceManager.setPrimaryChildPreference": "Set (or replace) a container's provider-declared primary-child preference: accessory childKeys, most preferred first. Mirrors setChildLayout; the operator's primaryChildEntityId still wins. Persisted, projected, and preserved across re-register/restore. Idempotent.",
   "deviceManager.setRole": "Stamp (or update) the semantic role on the device's meta row. Called by the kernel's create() / spawnAccessoryChild pre-seed path when initialMeta.role is set (analogous to setIntegrationId). Idempotent. null explicitly clears a previous role.",

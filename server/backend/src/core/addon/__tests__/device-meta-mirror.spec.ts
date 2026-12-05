@@ -85,6 +85,64 @@ function makeMirror(rows: FleetRow[]): {
   }
 }
 
+describe('DeviceMetaMirror — ownership (planning#946)', () => {
+  function ownedMirror(rows: readonly Record<string, unknown>[], grantees: Map<number, string[]>) {
+    const read = vi.fn<(id: number) => Promise<readonly string[]>>(async (id) => [
+      ...(grantees.get(id) ?? []),
+    ])
+    const mirror = new DeviceMetaMirror(async () => rows, NO_LIVE_DEVICES, makeLogger(), read)
+    return { mirror, read }
+  }
+
+  it('mirrors the owner and the grantees of an owned device, and only reads those', async () => {
+    const h = ownedMirror(
+      [
+        { id: 7, type: 'camera', location: null, parentDeviceId: null, ownerUserId: 'owner' },
+        { id: 9, type: 'camera', location: null, parentDeviceId: null },
+      ],
+      new Map([[7, ['grantee']]]),
+    )
+    await h.mirror.refreshAll()
+    expect(h.mirror.ownerOf(7)).toBe('owner')
+    expect(h.mirror.granteesOf(7)).toEqual(['grantee'])
+    expect(h.mirror.ownerOf(9)).toBeNull()
+    expect(h.mirror.granteesOf(9)).toEqual([])
+    expect(h.read.mock.calls.map(([id]) => id)).toEqual([7])
+  })
+
+  it('a share event re-reads the grantees at once: a revoked grantee is gone', async () => {
+    const grantees = new Map<number, string[]>([[7, ['grantee']]])
+    const h = ownedMirror(
+      [{ id: 7, type: 'camera', location: null, parentDeviceId: null, ownerUserId: 'owner' }],
+      grantees,
+    )
+    await h.mirror.refreshAll()
+    expect(h.mirror.granteesOf(7)).toEqual(['grantee'])
+    grantees.set(7, [])
+    h.mirror.onDeviceEvent({ deviceId: 7, field: 'sharing' })
+    await vi.waitFor(() => expect(h.mirror.granteesOf(7)).toEqual([]))
+  })
+
+  it('a failed grantee read keeps the previous answer (D49)', async () => {
+    let fail = false
+    const mirror = new DeviceMetaMirror(
+      async () => [
+        { id: 7, type: 'camera', location: null, parentDeviceId: null, ownerUserId: 'o' },
+      ],
+      NO_LIVE_DEVICES,
+      makeLogger(),
+      async () => {
+        if (fail) throw new Error('boom')
+        return ['grantee']
+      },
+    )
+    await mirror.refreshAll()
+    fail = true
+    await mirror.refreshAll()
+    expect(mirror.granteesOf(7)).toEqual(['grantee'])
+  })
+})
+
 describe('DeviceMetaMirror — the read is as narrow as the event', () => {
   it('one device event asks for ONE device, not the fleet', async () => {
     const h = makeMirror(fleetOf(1017))

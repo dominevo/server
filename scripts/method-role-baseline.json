@@ -414,6 +414,7 @@
   "deviceManager.setLocationZone": "admin",
   "deviceManager.setMetadata": "admin",
   "deviceManager.setName": "admin",
+  "deviceManager.setOwner": "admin",
   "deviceManager.setPrimaryChildEntityId": "admin",
   "deviceManager.setPrimaryChildPreference": "admin",
   "deviceManager.setRole": "admin",

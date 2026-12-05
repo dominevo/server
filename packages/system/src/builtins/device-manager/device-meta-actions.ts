@@ -1530,6 +1530,29 @@ export async function setLinkDeviceId(
 }
 
 /**
+ * Set (or clear) the owner of a device (planning#946). Admin-only at the cap;
+ * the event names the field so the hub's device mirror re-reads the one row.
+ */
+export async function setOwner(
+  pctx: ProviderContext,
+  input: Parameters<IDeviceManagerProvider['setOwner']>[0],
+): ReturnType<IDeviceManagerProvider['setOwner']> {
+  const { deviceId, userId } = input
+  await pctx.metaStore.withMetaWriteLock(async () => {
+    const persisted = await pctx.metaStore.resolvePersistedById(deviceId)
+    if (!persisted) throw new Error(`[device-manager] setOwner: unknown device id=${deviceId}`)
+    await pctx.metaStore.rows.patch(deviceId, { ownerUserId: userId })
+  })
+  pctx.host.ctx.eventBus.emit({
+    id: randomUUID(),
+    timestamp: new Date(),
+    source: { type: 'device', id: deviceId },
+    category: EventCategory.DeviceMetaChanged,
+    data: { deviceId, field: 'ownerUserId', value: userId },
+  })
+}
+
+/**
  * Set (or clear) the durable primary-child override on a CONTAINER
  * device's meta row, keyed on the chosen child's re-sync/rename-stable
  * `entityId`. Mirrors `setLinkDeviceId` but persists a string entityId

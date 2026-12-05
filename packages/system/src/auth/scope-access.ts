@@ -62,6 +62,40 @@ export interface DeviceScopeLookup {
   getAncestors: DeviceAncestorLookup
   getType: (deviceId: number) => string | null
   getLocation: (deviceId: number) => string | null
+  /**
+   * The owning user of a device, or `null` when it is unowned (planning#946).
+   * Absent on a lookup that has no ownership mirror: every device then reads as
+   * unowned and today's rules apply unchanged.
+   */
+  getOwner?: (deviceId: number) => string | null
+  /** The users an OWNED device is shared with (the `sharing` grants). */
+  getGrantees?: (deviceId: number) => readonly string[]
+}
+
+/**
+ * The ownership gate (planning#946): an owned device is visible only to its
+ * owner, admins and `sharing` grantees, WHATEVER the caller's scopes say — an
+ * all-devices viewer included. A device is owned when it or one of its
+ * ancestors is (an accessory follows its camera).
+ *
+ * `null` = nothing in the chain is owned: fall through to today's rules,
+ * exactly as before. A boolean is the final answer of the ownership gate.
+ */
+export function isOwnedDeviceVisible(
+  userId: string,
+  isAdmin: boolean,
+  deviceId: number,
+  lookup: DeviceScopeLookup | undefined,
+): boolean | null {
+  const getOwner = lookup?.getOwner
+  if (lookup === undefined || getOwner === undefined) return null
+  for (const id of [deviceId, ...lookup.getAncestors(deviceId)]) {
+    const owner = getOwner(id)
+    if (owner === null) continue
+    if (isAdmin || owner === userId) return true
+    return (lookup.getGrantees?.(id) ?? []).includes(userId)
+  }
+  return null
 }
 
 /**

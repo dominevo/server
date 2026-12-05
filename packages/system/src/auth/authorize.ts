@@ -40,7 +40,12 @@ import {
 } from '@dominevo/types'
 import { CORE_ROUTE_TIERS } from './core-route-tiers.js'
 import { effectiveFeaturesOfItems } from './effective-features.js'
-import { checkScopeAccess, type DeviceScopeLookup } from './scope-access.js'
+import {
+  checkScopeAccess,
+  type DeviceScopeLookup,
+  isOwnedDeviceVisible,
+  referencedDeviceIds,
+} from './scope-access.js'
 import { SHARE_DEVICES_HEADER, SHARE_KIND_HEADER } from './share-gate-headers.js'
 import { checkShareViewAccess } from './share-view-access.js'
 
@@ -174,7 +179,7 @@ export function authorize(subject: AuthSubject, target: AuthTarget): AuthVerdict
   }
   switch (target.kind) {
     case 'procedure':
-      return authorizeProcedure(subject.scopes, target.path, target.input, target.lookup)
+      return authorizeProcedure(subject, target.path, target.input, target.lookup)
     case 'admin-tier':
       return authorizeAdminTier(subject.scopes, target.path)
     case 'hub-route':
@@ -242,11 +247,12 @@ function authorizeMeshAction(node: NodePrincipal, host: MeshHost, action: string
  * allowlist is enumerated.
  */
 function authorizeProcedure(
-  scopes: readonly CredentialScope[],
+  subject: AuthPrincipal,
   path: string,
   rawInput: unknown,
   lookup: DeviceScopeLookup | undefined,
 ): AuthVerdict {
+  const { scopes } = subject
   const grant = shareViewGrantOf(scopes)
   if (grant !== null) {
     const result = checkShareViewAccess(grant, path, rawInput)
@@ -255,6 +261,13 @@ function authorizeProcedure(
       : refuse(result.reason)
   }
   if (holdsAdminScope(scopes)) return ALLOW_ALL
+  // An owned device is the owner's, admins' and grantees' alone — decided
+  // before any scope can widen it (planning#946).
+  for (const deviceId of referencedDeviceIds(path, rawInput)) {
+    if (isOwnedDeviceVisible(subject.subjectId, false, deviceId, lookup) === false) {
+      return refuse(`Device ${deviceId} is not shared with this user`)
+    }
+  }
   const capability = capabilityScopesOf(scopes)
   if (path in METHOD_ACCESS_MAP) {
     const result = checkScopeAccess(capability, path, rawInput, lookup)

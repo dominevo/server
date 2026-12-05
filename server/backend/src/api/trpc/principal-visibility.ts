@@ -33,6 +33,7 @@ import { personSessionScopes } from '../../auth/person-session-scopes.js'
 import {
   checkScopeAccess,
   effectiveFeaturesOfItems,
+  isOwnedDeviceVisible,
   type DeviceScopeLookup,
 } from '@dominevo/server/system'
 import { projectListAllForDeviceIds, type ShareFilterableEvent } from '@dominevo/server/system'
@@ -159,14 +160,38 @@ export function projectListAllForPrincipal(
   isAdmin: boolean,
   scopes: readonly UserScope[],
   fleet: readonly DeviceMetaLike[],
+  ownership?: OwnershipView,
 ): unknown {
-  if (hasUnrestrictedDeviceView(isAdmin, scopes)) return data
+  const visible = isAdmin || ownership === undefined ? data : dropHiddenOwnedRows(data, ownership)
+  if (hasUnrestrictedDeviceView(isAdmin, scopes)) return visible
   const viewable = resolveViewableDeviceIds(scopes, fleet, 'view')
-  return projectListAllForDeviceIds(data, viewable)
+  return projectListAllForDeviceIds(visible, viewable)
+}
+
+/** Who is asking and what the hub knows about device ownership (planning#946). */
+export interface OwnershipView {
+  readonly userId: string
+  readonly lookup: DeviceScopeLookup | undefined
+}
+
+/**
+ * An owned device is INVISIBLE in an enumeration to anyone but its owner,
+ * admins and grantees — an all-devices viewer included — so the rows go before
+ * any scope projection runs. A payload that is not a row list is returned as is.
+ */
+function dropHiddenOwnedRows(data: unknown, ownership: OwnershipView): unknown {
+  if (!Array.isArray(data)) return data
+  return data.filter((row: unknown) => {
+    const id: unknown = row !== null && typeof row === 'object' ? Reflect.get(row, 'id') : undefined
+    if (typeof id !== 'number') return true
+    return isOwnedDeviceVisible(ownership.userId, false, id, ownership.lookup) !== false
+  })
 }
 
 /** The minimal principal shape the event filter needs. */
 export interface EventPrincipal {
+  /** The user id the ownership gate compares to the owner and the grantees. */
+  readonly id?: string
   readonly isAdmin: boolean
   /** A signed-in person. Their firehose follows the viewer row alone. */
   readonly interactive?: boolean
@@ -198,10 +223,22 @@ export function scopedEventVisibility(
 ): ((evt: ShareFilterableEvent) => boolean) | null {
   if (user.isAdmin) return null
   const scopes = decisionScopes(user)
-  if (isBroadEventViewer(scopes)) return null
+  // An owned device's events reach only its owner, admins and grantees, even a
+  // broad viewer (planning#946); an event with no device identity is not ownable.
+  const ownedHidden = (id: number): boolean =>
+    lookup?.getOwner !== undefined &&
+    isOwnedDeviceVisible(user.id ?? '', false, id, lookup) === false
+  if (isBroadEventViewer(scopes)) {
+    if (lookup?.getOwner === undefined) return null
+    return (evt) => {
+      const id = eventDeviceId(evt)
+      return id === null || !ownedHidden(id)
+    }
+  }
   return (evt) => {
     const id = eventDeviceId(evt)
     if (id === null) return false
+    if (ownedHidden(id)) return false
     return callerCanViewDevice(scopes, id, lookup)
   }
 }

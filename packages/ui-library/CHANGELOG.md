@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Generated hooks cover deviceManager.setOwner
+
 ## [0.1.33] - 2026-12-05
 
 ### Added
