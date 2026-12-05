@@ -153,6 +153,7 @@ export type SessionRefreshRefusal =
   | 'revoked'
   | 'reused'
   | 'user-gone'
+  | 'user-disabled'
   | 'credential-revoked'
   | 'credential-expired'
   | 'credential-unknown'
@@ -250,10 +251,8 @@ export function createSessionMinter(deps: {
       expiresAt: Date.now() + expiresInSec * 1000,
     }
   }
-  const mintForRecord = async (
-    record: SessionUserRecord,
-    issue: SessionIssue,
-  ): Promise<MintedSession> => {
+  /** A disabled person is given no session, and an existing one is neither continued nor refreshed. */
+  const assertEnabled = (record: SessionUserRecord): void => {
     if (record.disabled === true) {
       throw userError(
         'system.user-disabled',
@@ -261,6 +260,12 @@ export function createSessionMinter(deps: {
         `User "${record.username}" is disabled`,
       )
     }
+  }
+  const mintForRecord = async (
+    record: SessionUserRecord,
+    issue: SessionIssue,
+  ): Promise<MintedSession> => {
+    assertEnabled(record)
     const live = backing()
     if (live === null) {
       return {
@@ -297,6 +302,7 @@ export function createSessionMinter(deps: {
     continueSession: async (userId, sessionId) => {
       const live = backing()
       const record = await findUser(userId)
+      assertEnabled(record)
       if (live === null) return mintForRecord(record, { method: 'handoff' })
       const session = await live.extend(sessionId)
       if (session === null || session.userId !== userId) {
@@ -333,10 +339,17 @@ export function createSessionMinter(deps: {
           throw new SessionRefreshRefusedError(`credential-${state}`)
         }
       }
+      // A disabled user's refresh token is refused BEFORE it is spent: enabling the user again
+      // must leave the session as it was.
+      if (peeked !== null) {
+        const owner = await findUserOrNull(peeked.userId)
+        if (owner?.disabled === true) throw new SessionRefreshRefusedError('user-disabled')
+      }
       const rotated = await live.rotate(refreshToken)
       if (!rotated.ok) throw new SessionRefreshRefusedError(rotated.reason)
       const record = await findUserOrNull(rotated.session.userId)
       if (record === null) throw new SessionRefreshRefusedError('user-gone')
+      if (record.disabled === true) throw new SessionRefreshRefusedError('user-disabled')
       const access = signFor(record, rotated.session, true, live)
       return {
         token: access.token,

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A disabled hub user no longer receives notification-rule messages.
+
 ## [0.1.21] - 2026-12-05
 
 ### Fixed

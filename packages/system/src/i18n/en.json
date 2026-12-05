@@ -518,5 +518,6 @@
   "system.user-disabled": "User \"{username}\" is disabled",
   "system.user-disable-self": "You cannot disable your own account",
   "system.user-break-glass-not-admin": "User \"{username}\" holds the break-glass role and must stay an administrator",
-  "system.user-last-break-glass": "Cannot {action} \"{username}\": it is the last break-glass administrator"
+  "system.user-last-break-glass": "Cannot {action} \"{username}\": it is the last break-glass administrator",
+  "system.user-last-admin": "Cannot {action} \"{username}\": it is the last administrator that can sign in with a password"
 }

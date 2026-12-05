@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Disabling a user signs them out and refuses them on the very next request; a user without a password cannot sign in with one, and the oldest admin is marked as the break-glass admin.
+- The last administrator that can sign in with a password can no longer be disabled, deleted or demoted; a disabled user cannot refresh or continue a session or link an app.
 
 ## [0.1.81] - 2026-12-05
 

@@ -282,6 +282,16 @@ export class UserManager {
   async update(id: string, data: UpdatableUserFields): Promise<void> {
     const existing = await this.requireUser(id)
     const next: UserRecord = { ...existing, ...data, updatedAt: Date.now() }
+    if (data.isAdmin === true && next.passwordHash === null) {
+      throw userError(
+        'system.user-passwordless-admin',
+        undefined,
+        'An account without a password cannot be an administrator',
+      )
+    }
+    if (existing.isAdmin && !next.isAdmin) {
+      await this.assertNotLastPasswordAdmin(existing, 'demote')
+    }
     if (next.breakGlass && !next.isAdmin) {
       throw userError(
         'system.user-break-glass-not-admin',
@@ -307,6 +317,7 @@ export class UserManager {
         )
       }
       await this.assertNotLastBreakGlass(existing, 'disable')
+      await this.assertNotLastPasswordAdmin(existing, 'disable')
     }
     await this.persist({ ...existing, disabled, updatedAt: Date.now() })
   }
@@ -347,6 +358,43 @@ export class UserManager {
       { username: user.username, action },
       `Cannot ${action} "${user.username}": it is the last break-glass administrator`,
     )
+  }
+
+  /**
+   * Whether `user` is the only enabled admin that can sign in with a password: removing, disabling
+   * or demoting it would lock the hub out, whatever its break-glass flag says (a hub whose
+   * migration marked nobody is protected the same way).
+   */
+  private async assertNotLastPasswordAdmin(
+    user: UserRecord,
+    action: 'disable' | 'delete' | 'demote',
+  ): Promise<void> {
+    if (!user.isAdmin || user.disabled || user.passwordHash === null) return
+    const others = (await this.listWithHashes()).filter(
+      (u) => u.id !== user.id && u.isAdmin && !u.disabled && u.passwordHash !== null,
+    )
+    if (others.length > 0) return
+    throw userError(
+      'system.user-last-admin',
+      { username: user.username, action },
+      `Cannot ${action} "${user.username}": it is the last administrator that can sign in with a password`,
+    )
+  }
+
+  /**
+   * The invariant "an enabled break-glass admin exists whenever an enabled password admin does":
+   * when none is flagged, the oldest enabled admin with a password is promoted. Runs at boot.
+   */
+  async repairBreakGlass(): Promise<string | null> {
+    const users = await this.listWithHashes()
+    const eligible = (u: UserRecord) => u.isAdmin && !u.disabled && u.passwordHash !== null
+    if (users.some((u) => u.breakGlass && eligible(u))) return null
+    const oldest = users
+      .filter(eligible)
+      .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))[0]
+    if (oldest === undefined) return null
+    await this.persist({ ...oldest, breakGlass: true, updatedAt: Date.now() })
+    return oldest.id
   }
 
   private async persist(next: UserRecord): Promise<void> {
@@ -392,7 +440,10 @@ export class UserManager {
 
   async delete(id: string): Promise<void> {
     const existing = await this.findById(id)
-    if (existing !== null) await this.assertNotLastBreakGlass(existing, 'delete')
+    if (existing !== null) {
+      await this.assertNotLastBreakGlass(existing, 'delete')
+      await this.assertNotLastPasswordAdmin(existing, 'delete')
+    }
     const kind = this.usersKind
     if (kind !== null) {
       await kind.delete(id)
@@ -413,6 +464,12 @@ export class UserManager {
    * — on FIRST boot only, i.e. when no admin account exists.
    */
   async ensureAdminExists(options: EnsureAdminOptions = {}): Promise<AdminSeedOutcome> {
+    const outcome = await this.seedAdmin(options)
+    await this.repairBreakGlass()
+    return outcome
+  }
+
+  private async seedAdmin(options: EnsureAdminOptions): Promise<AdminSeedOutcome> {
     const username = FIRST_BOOT_ADMIN_USERNAME
     const existing = await this.findByUsername(username)
     if (existing) {

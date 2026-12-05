@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A disabled hub user no longer links or acts through Alexa.
+
 ## [0.1.7] - 2026-12-01
 
 ### Changed

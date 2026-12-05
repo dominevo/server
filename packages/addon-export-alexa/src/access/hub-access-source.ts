@@ -11,7 +11,10 @@ export function createHubAccessGate(ctx: AddonContext): AlexaAccessGate {
     logger: ctx.logger,
     listUserGrants: async () => {
       const users = await ctx.api.userManagement.listUsers.query()
-      return users.map((u) => ({ userId: u.id, isAdmin: u.isAdmin, scopes: u.scopes }))
+      // A disabled user derives no access: it is left out, so the gate sees nobody.
+      return users
+        .filter((u) => !u.disabled)
+        .map((u) => ({ userId: u.id, isAdmin: u.isAdmin, scopes: u.scopes }))
     },
     getDeviceMeta: async (deviceId) => {
       const device = await ctx.api.deviceManager.getDevice.query({ deviceId })

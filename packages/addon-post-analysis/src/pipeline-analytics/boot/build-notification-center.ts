@@ -48,6 +48,7 @@ import { resolveMediaOwnerId } from '../track-alias-resolution.js'
 import type { AnalyticsApi, AnalyticsStores } from './boot-types.js'
 import { isCapCall, isCapNode } from './boot-types.js'
 
+import { userGrantsOf } from '../../notification-center/user-grants.js'
 import { BuildNotificationCenterBase } from './build-notification-center-deps.js'
 
 export class BuildNotificationCenter extends BuildNotificationCenterBase {
@@ -112,11 +113,7 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
       // for the allowedDevices check.
       listUsers: async () => {
         const users = await api.userManagement.listUsers.query()
-        return users.map((u) => ({
-          id: u.id,
-          isAdmin: u.isAdmin,
-          allowedDevices: u.allowedDevices,
-        }))
+        return userGrantsOf(users)
       },
       getDeviceRoute: async (deviceId: number) => {
         const device = await api.deviceManager.getDevice.query({ deviceId })

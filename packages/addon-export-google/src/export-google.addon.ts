@@ -89,6 +89,7 @@ import { traitsForCaps } from './google-home/trait-catalog.js'
 import { buildRoutes, type FulfillmentLookup } from './http-server.js'
 import { ADDON_MIGRATIONS } from './migrations/index.js'
 import { buildGoogleOauthIntegration } from './oauth-integration.js'
+import { isEnabledAdmin } from './admin-users.js'
 import { buildConsoleSetupFromRole } from './public-endpoint.js'
 import { DEFAULT_SETTINGS, type ExportSetup, type GoogleExportSettings } from './types.js'
 
@@ -160,7 +161,7 @@ export class ExportGoogleAddon extends BaseAddon<GoogleExportSettings> {
             logger: this.ctx.logger,
             isAdminUser: async (userId) => {
               const users = await this.ctx.api.userManagement.listUsers.query()
-              return users.some((u) => u.id === userId && u.isAdmin)
+              return isEnabledAdmin(users, userId)
             },
             persist,
           },

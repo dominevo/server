@@ -518,5 +518,6 @@
   "system.user-disabled": "L'utente \"{username}\" è disabilitato",
   "system.user-disable-self": "Non puoi disabilitare il tuo stesso account",
   "system.user-break-glass-not-admin": "L'utente \"{username}\" ha il ruolo di emergenza e deve restare amministratore",
-  "system.user-last-break-glass": "Impossibile eseguire l'azione ({action}) su \"{username}\": è l'ultimo amministratore di emergenza"
+  "system.user-last-break-glass": "Impossibile eseguire l'azione ({action}) su \"{username}\": è l'ultimo amministratore di emergenza",
+  "system.user-last-admin": "Impossibile eseguire l'azione ({action}) su \"{username}\": è l'ultimo amministratore che può accedere con una password"
 }

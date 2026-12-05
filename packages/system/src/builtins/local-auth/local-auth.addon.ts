@@ -381,8 +381,10 @@ export class LocalAuthAddon extends BaseAddon {
       setUserDisabled: async (input) => {
         if (!this.userManager) throw new Error('User management not available')
         await this.userManager.setDisabled(input.id, input.disabled, input.caller.userId)
-        // A disabled user holds no session: every one ends now, so the next request is refused
-        // by the verifier and the next refresh finds no live session.
+        // Disabling is reversible, so only the LOGIN sessions end here. Minted tokens, device
+        // credentials and OAuth links stay in place and are refused while the user is disabled
+        // (the credential verifier and the session mint check the flag); enabling the user again
+        // brings them back.
         if (input.disabled) {
           await this.loginSessions?.revokeAllForUser(input.id, {
             reason: 'user-disabled',

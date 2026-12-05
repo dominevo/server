@@ -18,7 +18,7 @@ export function liveUserCheck(registry: LiveUserRegistry): (userId: string) => P
     const users = registry.getSingleton<IUserManagementProvider>('user-management')
     if (users === null || users === undefined) return false
     try {
-      return (await users.listUsers()).some((user) => user.id === userId)
+      return (await users.listUsers()).some((user) => user.id === userId && user.disabled !== true)
     } catch {
       return false
     }
