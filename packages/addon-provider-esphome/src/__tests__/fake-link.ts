@@ -19,6 +19,8 @@ export const BOARD_INFO: EspBoardInfo = {
   esphomeVersion: '2024.4.2',
   macAddress: 'AA:BB:CC:00:00:01',
   encrypted: true,
+  host: '192.0.2.10',
+  webserverPort: 80,
 }
 
 export function entity(partial: Partial<EspEntity> & Pick<EspEntity, 'id' | 'type'>): EspEntity {
@@ -50,6 +52,7 @@ export class FakeLink implements EspLink {
   }[] = []
   services: readonly EspServiceInfo[] = []
   closed = false
+  boardInfo: EspBoardInfo = BOARD_INFO
   private states: EspState[]
   private readonly stateHandlers = new Set<(state: EspState) => void>()
   private readonly closeHandlers = new Set<(cause: EspLinkError | null) => void>()
@@ -68,7 +71,7 @@ export class FakeLink implements EspLink {
     return this.states
   }
   info(): EspBoardInfo {
-    return BOARD_INFO
+    return this.boardInfo
   }
   onState(handler: (state: EspState) => void): () => void {
     this.stateHandlers.add(handler)

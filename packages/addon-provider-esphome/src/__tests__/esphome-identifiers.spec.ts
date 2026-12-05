@@ -49,6 +49,8 @@ const BOARD: EspBoardInfo = {
   esphomeVersion: '2026.10.0',
   macAddress: '24:0A:C4:00:00:01',
   encrypted: true,
+  host: '192.0.2.10',
+  webserverPort: 0,
 }
 
 describe('espBoardIdentifiers', () => {

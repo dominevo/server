@@ -1,6 +1,9 @@
 import { z } from 'zod'
 import {
   BaseDevice,
+  buildDeviceAdminUrl,
+  deviceAdminLinkCapability,
+  type InferNativeProvider,
   DeviceFeature,
   DeviceRole,
   DeviceType,
@@ -63,10 +66,64 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
       resyncCapability,
       resyncThroughAdoption(this.ctx.api.deviceManager, this.id),
     )
+    this.ctx.registerNativeCap(deviceAdminLinkCapability, this.adminLinkProvider())
     this.brokerId = cfg.brokerId
     this.integrationId = cfg.integrationId
     this.online = espLinkHub.link(this.brokerId) !== null
     void this.updateSourceInfo({ id: this.brokerId, system: 'esphome' })
+  }
+
+  /**
+   * The board's own web page. The host is the one the native-API session was
+   * opened against, but the port is NOT the API port (6053): it is the
+   * `web_server` port the board reports in its DeviceInfo, and 0 means the
+   * board runs no web server. The URL carries no credentials (`noisePsk` and
+   * the web_server login stay out of it; see `buildDeviceAdminUrl`).
+   */
+  private adminLinkProvider(): InferNativeProvider<typeof deviceAdminLinkCapability> {
+    return {
+      getAdminLink: async ({ deviceId }) => {
+        if (deviceId !== this.id) {
+          throw new Error(
+            `EspContainerDevice: deviceId mismatch, expected ${this.id}, got ${deviceId}`,
+          )
+        }
+        const info = espLinkHub.link(this.brokerId)?.info() ?? null
+        if (info === null) {
+          this.ctx.logger.debug('esphome admin link unavailable', {
+            tags: { deviceId: this.id },
+            meta: { reason: 'board-not-connected' },
+          })
+          return null
+        }
+        if (info.webserverPort <= 0) {
+          this.ctx.logger.debug('esphome admin link unavailable', {
+            tags: { deviceId: this.id },
+            meta: { reason: 'board-has-no-web-server' },
+          })
+          return null
+        }
+        const built = buildDeviceAdminUrl({
+          host: info.host,
+          port: info.webserverPort === 80 ? null : info.webserverPort,
+          scheme: 'http',
+          path: '/',
+        })
+        if (!built.ok) {
+          this.ctx.logger.debug('esphome admin link unavailable', {
+            tags: { deviceId: this.id },
+            meta: { reason: built.reason },
+          })
+          return null
+        }
+        return {
+          url: built.url,
+          label: 'Web UI',
+          target: 'device' as const,
+          host: info.host,
+        }
+      },
+    }
   }
 
   /**
@@ -163,7 +220,10 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
       if (seen.has(spec.stableIdSuffix)) {
         this.ctx.logger.warn('esphome: board entity repeated; the second child is not registered', {
           tags: { deviceId: this.id },
-          meta: { brokerId: this.brokerId, stableIdSuffix: spec.stableIdSuffix },
+          meta: {
+            brokerId: this.brokerId,
+            stableIdSuffix: spec.stableIdSuffix,
+          },
         })
         continue
       }

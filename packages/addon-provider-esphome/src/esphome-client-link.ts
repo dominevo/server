@@ -287,7 +287,7 @@ class ClientLink implements EspLink {
   private closed = false
   private closedByUs = false
 
-  constructor(client: EspHomeClient, encrypted: boolean) {
+  constructor(client: EspHomeClient, encrypted: boolean, host: string) {
     this.client = client
     this.boardEntities = client
       .entitiesByDevice(undefined)
@@ -302,6 +302,8 @@ class ClientLink implements EspLink {
       esphomeVersion: info?.esphomeVersion ?? '',
       macAddress: info?.macAddress ?? '',
       encrypted,
+      host,
+      webserverPort: info?.webserverPort ?? 0,
     }
     this.disposers.push(
       client.on('telemetry', (event) => {
@@ -451,7 +453,7 @@ export const clientLinkFactory: EspLinkFactory = {
         connectTimeoutMs: CONNECT_TIMEOUT_MS,
         signal,
       })
-      return new ClientLink(client, psk !== null)
+      return new ClientLink(client, psk !== null, connection.host)
     } catch (err: unknown) {
       throw classifyFailure(err)
     }

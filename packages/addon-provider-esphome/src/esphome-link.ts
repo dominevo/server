@@ -130,6 +130,10 @@ export interface EspBoardInfo {
   readonly esphomeVersion: string
   readonly macAddress: string
   readonly encrypted: boolean
+  /** The address the session was opened against: the board's own web page lives here too. */
+  readonly host: string
+  /** Port of the board's `web_server`; 0 when the board reports none (or does not run one). */
+  readonly webserverPort: number
 }
 
 /** Why a session failed or ended. Drives the broker status, never a retry loop of its own. */
