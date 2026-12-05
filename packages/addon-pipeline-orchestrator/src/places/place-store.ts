@@ -7,13 +7,17 @@
 import { randomUUID } from 'node:crypto'
 import {
   type IPlacesProvider,
+  type IScopedLogger,
   type Place,
   type PlaceInput,
   PlaceInputSchema,
   type PlaceMembership,
   PlaceSchema,
   type PlacesMapSettings,
+  PLACE_DUPLICATE_NAME_CODE,
+  PLACE_INVALID_CODE,
   type RecordsAccess,
+  userError,
 } from '@dominevo/types'
 import { orchestratorRecordKinds } from '../record-kinds.js'
 
@@ -31,19 +35,9 @@ export interface MapSettingsValues {
   readonly geocoderUrl?: unknown
 }
 
-/** A refused places write; `code` names the reason. */
-export class PlacesError extends Error {
-  constructor(
-    readonly code: 'invalid-place' | 'duplicate-name',
-    message: string,
-  ) {
-    super(message)
-    this.name = 'PlacesError'
-  }
-}
-
 export interface PlaceStoreDeps {
   readonly records: RecordsAccess
+  readonly logger: IScopedLogger
   readonly readMapSettings: () => Promise<MapSettingsValues>
 }
 
@@ -54,8 +48,10 @@ function textOr(value: unknown, fallback: string): string {
 export class PlaceStore implements IPlacesProvider {
   private readonly kind: ReturnType<RecordsAccess['kind']>
   private readonly readMapSettings: () => Promise<MapSettingsValues>
+  private readonly logger: IScopedLogger
 
   constructor(deps: PlaceStoreDeps) {
+    this.logger = deps.logger
     this.kind = deps.records.kind(orchestratorRecordKinds['places'])
     this.readMapSettings = deps.readMapSettings
   }
@@ -65,7 +61,18 @@ export class PlaceStore implements IPlacesProvider {
     const places: Place[] = []
     for (const record of page.records) {
       const parsed = PlaceSchema.safeParse(record.data)
-      if (parsed.success) places.push(parsed.data)
+      if (parsed.success) {
+        places.push(parsed.data)
+      } else {
+        this.logger.warn('place record skipped: it does not match the place schema', {
+          meta: { recordId: record.id, issues: parsed.error.issues.map((i) => i.message) },
+        })
+      }
+    }
+    if (page.nextCursor !== null) {
+      this.logger.warn('place list truncated: more places exist than the load limit', {
+        meta: { limit: LOAD_LIMIT },
+      })
     }
     return places.toSorted((a, b) => a.name.localeCompare(b.name))
   }
@@ -73,14 +80,19 @@ export class PlaceStore implements IPlacesProvider {
   async upsert(input: PlaceInput): Promise<Place> {
     const parsed = PlaceInputSchema.safeParse(input)
     if (!parsed.success) {
-      throw new PlacesError('invalid-place', parsed.error.issues.map((i) => i.message).join('; '))
+      const reason = parsed.error.issues.map((i) => i.message).join('; ')
+      throw userError(PLACE_INVALID_CODE, { reason }, `invalid place: ${reason}`)
     }
     const wanted = parsed.data
     const id = wanted.id ?? randomUUID()
     const key = wanted.name.toLowerCase()
     const clash = (await this.list()).find((p) => p.id !== id && p.name.toLowerCase() === key)
     if (clash !== undefined) {
-      throw new PlacesError('duplicate-name', `a place named "${clash.name}" already exists`)
+      throw userError(
+        PLACE_DUPLICATE_NAME_CODE,
+        { name: clash.name },
+        `a place named "${clash.name}" already exists`,
+      )
     }
     const place: Place = { ...wanted, id }
     await this.kind.put({ id, data: place })

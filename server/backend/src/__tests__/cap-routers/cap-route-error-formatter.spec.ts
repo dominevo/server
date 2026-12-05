@@ -8,6 +8,7 @@
 import { describe, it, expect } from 'vitest'
 import { TRPCError } from '@trpc/server'
 import { CapRouteError } from '@dominevo/server/system'
+import { PLACE_DUPLICATE_NAME_CODE, PLACE_INVALID_CODE, userError } from '@dominevo/types'
 import { formatTrpcError } from '../../api/trpc/cap-route-error-formatter.js'
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -133,6 +134,33 @@ describe('formatTrpcError', () => {
     expect(result.data.code).toBe('FORBIDDEN')
     expect(result.data.httpStatus).toBe(403)
     expect(result.code).toBe(-32003)
+  })
+
+  it('answers a duplicate place name as CONFLICT carrying its code, an invalid place as BAD_REQUEST', () => {
+    const duplicate = new TRPCError({
+      code: 'INTERNAL_SERVER_ERROR',
+      message: 'a place named "Office" already exists',
+      cause: userError(
+        PLACE_DUPLICATE_NAME_CODE,
+        { name: 'Office' },
+        'a place named "Office" already exists',
+      ),
+    })
+    const result = formatTrpcError({
+      error: duplicate,
+      shape: makeShape({ message: duplicate.message }),
+    })
+    expect(result.data.code).toBe('CONFLICT')
+    expect(result.data.httpStatus).toBe(409)
+    expect(result.data.i18n?.code).toBe(PLACE_DUPLICATE_NAME_CODE)
+    const invalid = new TRPCError({
+      code: 'INTERNAL_SERVER_ERROR',
+      message: 'invalid place',
+      cause: userError(PLACE_INVALID_CODE, { reason: 'x' }, 'invalid place'),
+    })
+    const bad = formatTrpcError({ error: invalid, shape: makeShape({ message: invalid.message }) })
+    expect(bad.data.code).toBe('BAD_REQUEST')
+    expect(bad.data.httpStatus).toBe(400)
   })
 
   it('leaves an ordinary internal error a 500', () => {

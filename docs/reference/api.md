@@ -1156,7 +1156,7 @@
 | `places.list` | query | protected | places |
 | `places.upsert` | mutation | admin | places |
 | `places.remove` | mutation | admin | places |
-| `places.getMembership` | query | protected | places |
+| `places.getMembership` | query | admin | places |
 | `places.getMapSettings` | query | protected | places |
 | `plateGallery.listPlates` | query | protected | plate-gallery |
 | `plateGallery.getPlateByTrack` | query | protected | plate-gallery |
@@ -4423,7 +4423,7 @@
 
 ### `places` → `places.*`
 
-- **Source:** `packages/types/src/capabilities/places.cap.ts:51`
+- **Source:** `packages/types/src/capabilities/places.cap.ts:55`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IPlacesProvider`
@@ -4433,7 +4433,7 @@
 | list | `places.list` | query | protected | `{}` | `PlaceSchema[]` |
 | upsert | `places.upsert` | mutation | admin | `PlaceInputSchema` | `PlaceSchema` |
 | remove | `places.remove` | mutation | admin | `{ id: string }` | `{ removed: boolean }` |
-| getMembership | `places.getMembership` | query | protected | `{ deviceId: string }` | `PlaceMembershipSchema` |
+| getMembership | `places.getMembership` | query | admin | `{ deviceId: string }` | `PlaceMembershipSchema` |
 | getMapSettings | `places.getMapSettings` | query | protected | `{}` | `PlacesMapSettingsSchema` |
 
 ### `plate-gallery` → `plateGallery.*`

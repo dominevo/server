@@ -28,6 +28,8 @@ describe('places cap', () => {
     expect(placesCapability.mode).toBe('singleton')
     expect(placesCapability.methods.upsert.auth).toBe('admin')
     expect(placesCapability.methods.remove.auth).toBe('admin')
+    // Per-device presence is personal data: viewers get it through the presence cap.
+    expect(placesCapability.methods.getMembership.auth).toBe('admin')
     const out = placesCapability.methods.getMembership.output.parse({
       placeIds: [],
       lastFixAt: null,

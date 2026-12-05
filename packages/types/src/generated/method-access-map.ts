@@ -1165,7 +1165,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'pipelineRunner.runStatelessStep': { capName: "pipeline-runner", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'pipelineRunner.startNodeBench': { capName: "pipeline-runner", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'places.getMapSettings': { capName: "places", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
-  'places.getMembership': { capName: "places", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
+  'places.getMembership': { capName: "places", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'places.list': { capName: "places", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'places.remove': { capName: "places", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null } as const,
   'places.upsert': { capName: "places", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,

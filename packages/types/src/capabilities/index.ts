@@ -3919,6 +3919,8 @@ export {
 } from './sharing.cap.js'
 export {
   PLACE_DEFAULT_RADIUS_M,
+  PLACE_DUPLICATE_NAME_CODE,
+  PLACE_INVALID_CODE,
   PLACE_MIN_RADIUS_M,
   type IPlacesProvider,
   type Place,

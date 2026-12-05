@@ -1140,7 +1140,7 @@
   "pipelineRunner.runStatelessStep": "admin",
   "pipelineRunner.startNodeBench": "admin",
   "places.getMapSettings": "baseline",
-  "places.getMembership": "baseline",
+  "places.getMembership": "admin",
   "places.list": "baseline",
   "places.remove": "admin",
   "places.upsert": "admin",

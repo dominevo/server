@@ -14,6 +14,10 @@ export const PLACE_MIN_RADIUS_M = 50
 /** Radius a new place gets when none is given, in metres. */
 export const PLACE_DEFAULT_RADIUS_M = 150
 
+/** Stable error codes of a refused places write (their text is in the `server` catalog). */
+export const PLACE_DUPLICATE_NAME_CODE = 'system.places-duplicate-name'
+export const PLACE_INVALID_CODE = 'system.places-invalid'
+
 const PlaceFieldsSchema = z.object({
   name: z.string().trim().min(1).max(64),
   latitude: z.number().min(-90).max(90),
@@ -73,10 +77,13 @@ export const placesCapability = {
       kind: 'mutation',
       access: 'delete',
     }),
-    /** Which places a device is in, from its latest fix. */
+    /**
+     * Which places a device is in, from its latest fix. Per-device presence is personal data:
+     * admin only here; viewers get the presence verdict through the `presence` cap under device access.
+     */
     getMembership: method(z.object({ deviceId: z.string().min(1) }), PlaceMembershipSchema, {
-      role: 'baseline',
-      auth: 'protected',
+      role: 'admin',
+      auth: 'admin',
       kind: 'query',
     }),
     /** The map tile source, attribution and optional address search of the cluster. */

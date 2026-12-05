@@ -521,5 +521,7 @@
   "system.user-last-break-glass": "Cannot {action} \"{username}\": it is the last break-glass administrator",
   "system.user-last-admin": "Cannot {action} \"{username}\": it is the last administrator that can sign in with a password",
   "system.sharing-not-owner": "Only the owner of a resource or an administrator can change who it is shared with",
-  "system.sharing-self": "A resource cannot be shared with its owner or with yourself"
+  "system.sharing-self": "A resource cannot be shared with its owner or with yourself",
+  "system.places-duplicate-name": "A place named \"{name}\" already exists",
+  "system.places-invalid": "The place is not valid: {reason}"
 }
