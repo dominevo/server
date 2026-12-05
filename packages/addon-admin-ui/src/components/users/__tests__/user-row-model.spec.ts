@@ -39,19 +39,32 @@ describe('disableSwitchLock', () => {
     expect(disableSwitchLock(admin, [admin, other], 'b')).toBe('last-break-glass')
   })
 
-  it('frees a break-glass admin when another enabled one exists', () => {
-    const second = user({ id: 'c', breakGlass: true })
+  it('frees a break-glass admin when another enabled break-glass admin exists', () => {
+    const second = user({ id: 'c', breakGlass: true, isAdmin: true })
     expect(disableSwitchLock(admin, [admin, second], 'b')).toBeNull()
   })
 
-  it('does not count a disabled break-glass account as a spare', () => {
-    const off = user({ id: 'c', breakGlass: true, disabled: true })
-    expect(disableSwitchLock(admin, [admin, off], 'b')).toBe('last-break-glass')
+  it('does not count a disabled or non-admin break-glass account as a spare', () => {
+    const off = user({ id: 'c', breakGlass: true, isAdmin: true, disabled: true })
+    const notAdmin = user({ id: 'd', breakGlass: true, isAdmin: false })
+    expect(disableSwitchLock(admin, [admin, off, notAdmin], 'b')).toBe('last-break-glass')
   })
 
   it('never locks re-enabling a disabled account', () => {
-    const off = user({ id: 'c', breakGlass: true, disabled: true })
+    const off = user({ id: 'c', breakGlass: true, isAdmin: true, disabled: true })
     expect(disableSwitchLock(off, [off], 'b')).toBeNull()
+  })
+
+  it('locks the last enabled password admin even without the break-glass flag', () => {
+    const only = user({ id: 'a', isAdmin: true })
+    const idpAdmin = user({ id: 'c', isAdmin: true, hasPassword: false })
+    expect(disableSwitchLock(only, [only, other, idpAdmin], 'b')).toBe('last-admin')
+  })
+
+  it('frees a password admin when another enabled password admin exists', () => {
+    const only = user({ id: 'a', isAdmin: true })
+    const second = user({ id: 'c', isAdmin: true })
+    expect(disableSwitchLock(only, [only, second], 'b')).toBeNull()
   })
 
   it('leaves an ordinary row free', () => {

@@ -12,6 +12,8 @@ const st = vi.hoisted(() => ({
   formState: { mode: 'closed' } as { mode: string; id?: string },
   setDisabled: vi.fn(),
   create: vi.fn(),
+  update: vi.fn(),
+  setProfile: vi.fn(),
 }))
 
 vi.mock('@dominevo/ui-library', async (importOriginal) => ({
@@ -31,10 +33,17 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
     reset: vi.fn(),
   }),
   useUserManagementDeleteUser: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useUserManagementUpdateUser: () => ({ mutateAsync: vi.fn(), isPending: false, reset: vi.fn() }),
+  useUserManagementUpdateUser: () => ({
+    mutateAsync: st.update,
+    isPending: false,
+    reset: vi.fn(),
+  }),
   useUserManagementResetPassword: () => ({ mutate: vi.fn(), isPending: false }),
   useUserManagementSetUserAccess: () => ({ mutateAsync: vi.fn() }),
-  useUserManagementSetUserProfile: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useUserManagementSetUserProfile: () => ({
+    mutateAsync: st.setProfile,
+    isPending: false,
+  }),
   useUserManagementSetUserDisabled: () => ({
     mutateAsync: st.setDisabled,
     isPending: false,
@@ -87,6 +96,8 @@ function mount() {
 beforeEach(() => {
   st.setDisabled.mockReset()
   st.create.mockReset()
+  st.update.mockReset()
+  st.setProfile.mockReset()
   st.formState = { mode: 'closed' }
   st.users = [
     row('u-me', { isAdmin: true, breakGlass: true }),
@@ -154,5 +165,54 @@ describe('Create user dialog', () => {
         isAdmin: false,
       }),
     )
+  })
+})
+
+describe('Edit user dialog', () => {
+  beforeEach(() => {
+    st.formState = { mode: 'edit', id: 'u-ann' }
+    st.update.mockResolvedValue(undefined)
+    st.setProfile.mockResolvedValue(undefined)
+  })
+
+  it('saves email and display name through setUserProfile only', async () => {
+    mount()
+    fireEvent.change(screen.getByTestId('user-form-email'), {
+      target: { value: 'ann.new@example.com' },
+    })
+    fireEvent.change(screen.getByTestId('user-form-display-name'), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: /^save$/i }))
+    await waitFor(() =>
+      expect(st.setProfile).toHaveBeenCalledWith({
+        id: 'u-ann',
+        email: 'ann.new@example.com',
+        displayName: null,
+      }),
+    )
+    expect(st.update).not.toHaveBeenCalled()
+  })
+
+  it('saves only the admin flag through updateUser when the profile is untouched', async () => {
+    mount()
+    fireEvent.click(screen.getByTestId('user-form-admin'))
+    fireEvent.click(screen.getByRole('button', { name: /^save$/i }))
+    await waitFor(() => expect(st.update).toHaveBeenCalledWith({ id: 'u-ann', isAdmin: true }))
+    expect(st.setProfile).not.toHaveBeenCalled()
+  })
+
+  it('says the admin change was saved when the profile write then fails', async () => {
+    st.setProfile.mockRejectedValue(new Error('email already used'))
+    mount()
+    fireEvent.click(screen.getByTestId('user-form-admin'))
+    fireEvent.change(screen.getByTestId('user-form-email'), { target: { value: 'x@example.com' } })
+    fireEvent.click(screen.getByRole('button', { name: /^save$/i }))
+    expect(await screen.findByText(/admin change was saved.*email already used/i)).toBeTruthy()
+    expect(st.update).toHaveBeenCalled()
+  })
+
+  it('locks Admin for a passwordless non-admin account', () => {
+    st.formState = { mode: 'edit', id: 'u-idp' }
+    mount()
+    expect((screen.getByTestId('user-form-admin') as HTMLInputElement).disabled).toBe(true)
   })
 })

@@ -7814,13 +7814,11 @@
         "displayName": "Nome visualizzato",
         "email": "Email",
         "emailPlaceholder": "nome@example.com",
-        "status": "Stato",
         "badgeDisabled": "Disabilitato",
         "badgeNoPassword": "Senza password",
         "badgeNoPasswordHint": "Nessuna password: accede tramite un provider di identità",
         "badgeBreakGlass": "Amministratore di emergenza",
         "badgeBreakGlassHint": "Amministratore di emergenza che può sempre accedere con una password",
-        "enabled": "Attivo",
         "enableAccount": "Attiva l'account \"{{username}}\"",
         "disableAccount": "Disabilita l'account \"{{username}}\"",
         "switchSelfHint": "Non puoi disabilitare il tuo account",
@@ -7828,7 +7826,9 @@
         "forIdpLinking": "Account per l'accesso tramite provider di identità (senza password)",
         "forIdpLinkingHint": "Nessuna password viene salvata. Collega il provider di identità dopo, da Collegamenti di accesso.",
         "adminNeedsPassword": "Un account senza password non può essere amministratore.",
-        "couldNotUpdateUser": "Impossibile aggiornare l'utente"
+        "couldNotUpdateUser": "Impossibile aggiornare l'utente",
+        "switchLastAdminHint": "L'ultimo amministratore che può accedere con una password non può essere disabilitato",
+        "profileNotSaved": "La modifica dell'amministratore è stata salvata, ma email e nome visualizzato no: {{message}}"
       },
       "addons": {
         "sort": "Ordina:",

@@ -259,13 +259,32 @@ export function UsersPage() {
         await createMutation.mutateAsync(createInput(draft))
       } else {
         const original = editingUser
+        let adminSaved = false
         if (original !== null && draft.isAdmin !== original.isAdmin) {
           await updateMutation.mutateAsync({ id: draft.id, isAdmin: draft.isAdmin })
+          adminSaved = true
         }
         const patch =
           original === null ? null : profilePatch(original, draft.email, draft.displayName)
-        if (patch !== null) await setProfileMutation.mutateAsync(patch)
+        if (patch !== null) {
+          try {
+            await setProfileMutation.mutateAsync(patch)
+          } catch (err: unknown) {
+            if (!adminSaved) throw err
+            // The admin change is already on the server: say so, and keep the dialog open.
+            void invalidateUsers()
+            setFormError(
+              t(
+                'admin.system.users.profileNotSaved',
+                'The admin change was saved, but email and display name were not: {{message}}',
+                { message: errorMessage(err) },
+              ),
+            )
+            return
+          }
+        }
       }
+      setRowError(null)
       invalidateUsers()
       closeEditor()
     } catch (err: unknown) {
@@ -344,7 +363,7 @@ export function UsersPage() {
               </Badge>
             )}
           </div>
-          <div className="hidden truncate text-[11px] text-foreground-subtle sm:block">
+          <div className="hidden truncate text-xs text-foreground-subtle sm:block">
             {u.displayName?.trim() ? `${u.username} · ` : ''}
             {u.email ?? ''}
           </div>
@@ -400,7 +419,12 @@ export function UsersPage() {
                   'admin.system.users.switchLastBreakGlassHint',
                   'The last break-glass administrator cannot be disabled',
                 )
-              : undefined
+              : lock === 'last-admin'
+                ? t(
+                    'admin.system.users.switchLastAdminHint',
+                    'The last administrator that can sign in with a password cannot be disabled',
+                  )
+                : undefined
         // Hide 2FA controls for the operator's OWN row — they manage
         // their own enrollment from their profile page (/system/my-access),
         // NOT from the Users table. Operators acting on OTHER users
@@ -710,7 +734,7 @@ export function UsersPage() {
               </label>
             </FormField>
             {draft.id !== undefined && (
-              <p className="text-[11px] text-foreground-subtle">
+              <p className="text-xs text-foreground-subtle">
                 {t(
                   'admin.system.users.toChangeThePasswordUse',
                   "To change the password, use Reset password on the user's row. Access scopes are configured from the Access column.",

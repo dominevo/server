@@ -4,11 +4,13 @@ import type { SafeUser } from '@dominevo/types'
 export const MIN_PASSWORD_LENGTH = 8
 
 /** Why a row's enable switch cannot be used; `null` means it can. */
-export type DisableSwitchLock = 'self' | 'last-break-glass' | null
+export type DisableSwitchLock = 'self' | 'last-break-glass' | 'last-admin' | null
 
 /**
- * The server refuses both cases anyway; the row says so up front. The last break-glass admin is
- * the only enabled account holding the role, so disabling it would leave nobody to recover with.
+ * The server refuses all three cases anyway (the self rule, `assertNotLastBreakGlass`,
+ * `assertNotLastPasswordAdmin`); the row says so up front. Break-glass counts only among enabled
+ * admins, and the last enabled admin that can sign in with a password is protected whatever its
+ * break-glass flag says.
  */
 export function disableSwitchLock(
   user: SafeUser,
@@ -16,9 +18,13 @@ export function disableSwitchLock(
   currentUserId: string | undefined,
 ): DisableSwitchLock {
   if (user.id === currentUserId) return 'self'
-  if (!user.breakGlass || user.disabled) return null
-  const enabledBreakGlass = users.filter((u) => u.breakGlass && !u.disabled)
-  return enabledBreakGlass.length <= 1 ? 'last-break-glass' : null
+  if (user.disabled) return null
+  const others = users.filter((u) => u.id !== user.id && !u.disabled)
+  if (user.breakGlass && !others.some((u) => u.breakGlass && u.isAdmin)) return 'last-break-glass'
+  if (user.isAdmin && user.hasPassword && !others.some((u) => u.isAdmin && u.hasPassword)) {
+    return 'last-admin'
+  }
+  return null
 }
 
 /** What the person is called in the table: the display name, else the username. */
