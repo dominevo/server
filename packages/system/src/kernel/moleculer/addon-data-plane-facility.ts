@@ -90,7 +90,10 @@ export function createAddonDataPlaneFacility(args: {
   }
 
   const refuseUpgrade = (socket: Duplex, status: string, reason: string): void => {
-    args.logger.warn('data-plane upgrade refused', { meta: { reason } })
+    args.logger.warn('data-plane upgrade refused', {
+      tags: { addonId: args.addonId },
+      meta: { reason },
+    })
     if (socket.writable) {
       socket.write(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`)
     }
@@ -110,6 +113,7 @@ export function createAddonDataPlaneFacility(args: {
     }
     Promise.resolve(upgrade(req, socket, head)).catch((err: unknown) => {
       args.logger.warn('data-plane upgrade handler threw', {
+        tags: { addonId: args.addonId },
         meta: {
           prefix: best.prefix,
           error: err instanceof Error ? err.message : String(err),

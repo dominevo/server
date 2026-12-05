@@ -670,7 +670,8 @@ judges `access`, and forwards the canonical path
 ## WebSocket upgrades on a served data plane
 
 A `ctx.dataPlane.serve` endpoint may declare `websocket: true` together with an
-`upgrade(req, socket, head)` handler (D1133). The hub's single `upgrade` listener
+`upgrade(req, socket, head)` handler
+([D1133](../decisions/adr-1133-an-addon-data-plane-carries-websocket-upgrades-hub-local-only.md)). The hub's single `upgrade` listener
 (`server/backend/src/main.ts`) hands `/addon/<id>/<prefix>/...` to
 `api/data-plane/addon-ws-upgrade.ts` after the `/trpc` branch and before the
 re-emit fallthrough. The branch applies the same rules as the HTTP path: the
