@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.68] - 2026-12-05
+
 ### Changed
 
 - The sidebar is easier to read (13px entries, 16px icons, labelled footer with Sign out), Build-your-self is now Automations and System is now Settings, and pinch-zoom works again.

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.50] - 2026-12-05
+
 ### Changed
 
 - A data-plane endpoint can declare websocket: true with an upgrade handler, and frameable: true for HTML the hub frames

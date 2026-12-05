@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.88] - 2026-12-05
+
 ### Changed
 
 - An addon's data plane can now carry WebSocket upgrades through the hub under the same sign-in rules as its HTTP, and serve pages the hub frames

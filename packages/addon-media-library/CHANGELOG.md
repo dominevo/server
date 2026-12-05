@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.22] - 2026-12-05
+
 ### Changed
 
 - Online subtitles: search OpenSubtitles from the player and keep a chosen one as a track, with the daily download quota (settings: API key, username, password).
