@@ -299,6 +299,8 @@ declare module '@dominevo/viewer-kit' {
 
   export interface SectionProps {
     readonly title?: string
+    /** No card: the children sit as they are. Older hosts ignore it. */
+    readonly bare?: boolean
     readonly children: ReactNode
     readonly testID?: string
   }

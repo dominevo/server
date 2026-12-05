@@ -20,7 +20,7 @@ function AdminGate(): React.JSX.Element | null {
   const isAdmin = useKitIsAdmin()
   if (!isAdmin) return null
   return (
-    <Section title={t('media.settings.administration')}>
+    <Section bare title={t('media.settings.administration')}>
       <SettingsSchemaForm
         addonId={MEDIA_SETTINGS_ADDON_ID}
         cap={MEDIA_SETTINGS_CAP}
