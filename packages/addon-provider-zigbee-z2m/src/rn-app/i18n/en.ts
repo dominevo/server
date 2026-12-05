@@ -91,7 +91,6 @@ export const EN: Z2mCatalog = {
     'z2m.rename.field': 'Device name',
     'z2m.rename.alsoExternal': 'Rename in {{label}} too',
     'z2m.rename.save': 'Save name',
-    'z2m.rename.saved': 'Saved',
     'z2m.rename.refused': 'The network refused the name.',
     'z2m.rename.failedTitle': 'The name was not saved',
     'z2m.joined.title': 'Just added',
