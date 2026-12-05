@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.45] - 2026-12-05
+
 ### Changed
 
 - The slim client entry exports the notification rule, snooze, taxonomy, target-kind and tag schemas and constants a client bundle needs, plus the locale list.
