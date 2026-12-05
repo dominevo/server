@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Notification rules addressed to users no longer notify people about a device owned by someone else unless it was shared with them
+- A user's notification rules also reach the targets shared with them; revoking a share stops it at once
 
 ## [0.1.22] - 2026-12-05
 

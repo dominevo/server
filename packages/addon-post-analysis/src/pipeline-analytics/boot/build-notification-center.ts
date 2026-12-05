@@ -130,6 +130,9 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
           },
           deviceId,
         ),
+      // Targets other users shared with a user: fresh per fire (planning#946).
+      getSharedTargetIds: (userId: string) =>
+        api.sharing.resourcesSharedWith.query({ userId, kind: 'notification-target' }),
       getDeviceRoute: async (deviceId: number) => {
         const device = await api.deviceManager.getDevice.query({ deviceId })
         return device === null ? null : { stableId: device.stableId, addonId: device.addonId }

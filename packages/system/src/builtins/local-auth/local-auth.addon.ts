@@ -73,6 +73,7 @@ import {
   userError,
 } from '@dominevo/types'
 import { sharingRecordKinds } from './sharing-record-kinds.js'
+import { notificationTargetOwner } from './share-owners.js'
 import { SharingStore, type ShareOwnerResolvers } from './sharing-store.js'
 
 /** How often the auth tables are swept for dead rows. */
@@ -1061,9 +1062,8 @@ export class LocalAuthAddon extends BaseAddon {
   /**
    * Who owns a resource of each shareable kind, read through `ctx.api` (the
    * cross-addon layer — the owning records live in other processes). `device`
-   * reads the device record's `ownerUserId`; `notification-target` answers
-   * `null` (admin-only) until the notification-target owner task fills it
-   * (`config.ownerUserId`).
+   * reads the device record's `ownerUserId`; `notification-target` reads the
+   * target's `config.ownerUserId` from the instances of `notification-output`.
    */
   private shareOwnerResolvers(): ShareOwnerResolvers {
     return {
@@ -1078,7 +1078,11 @@ export class LocalAuthAddon extends BaseAddon {
         })
         return rows.find((row) => row.id === deviceId)?.ownerUserId ?? null
       },
-      'notification-target': async () => null,
+      'notification-target': async (id) => {
+        const api = this.ctx.api
+        if (api === undefined) throw new Error('ctx.api is not available')
+        return notificationTargetOwner(api, id)
+      },
     }
   }
 

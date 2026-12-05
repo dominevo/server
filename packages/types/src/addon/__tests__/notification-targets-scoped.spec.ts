@@ -150,7 +150,8 @@ describe('notification targets at the instance door', () => {
       caller: ADMIN,
     })
     const mine = await door.listInstances({ mine: true, caller: ADMIN })
-    expect(mine.map((i) => i.name)).toEqual([])
+    // The admin's own target is owned by the admin (planning#946); the global and foreign rows are not.
+    expect(mine.map((i) => i.name)).toEqual(['Root phone'])
     const stamped = await door.listInstances({ mine: true, caller: U1 })
     expect(stamped.map((i) => i.id)).toEqual(['a1'])
   })

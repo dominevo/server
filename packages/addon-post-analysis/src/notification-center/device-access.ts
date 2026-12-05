@@ -64,6 +64,8 @@ export interface PickUserTargetsInput {
   readonly grants: readonly NcUserGrant[]
   /** User id → the ids of the enabled targets that user owns. */
   readonly ownedTargets: ReadonlyMap<string, readonly string[]>
+  /** User id -> the ids of the targets shared with that user (any owner, read fresh per fire). */
+  readonly sharedTargets?: ReadonlyMap<string, readonly string[]>
   /** The device's routing identity for the `allowedDevices` rule; `null` = unresolvable. */
   readonly route: { readonly stableId: string; readonly addonId: string } | null
   /** `null` = nothing in the device's chain is owned. */
@@ -85,9 +87,22 @@ export function pickUserTargets(input: PickUserTargetsInput): readonly NcRuleTar
     const user = input.grants.find((u) => u.id === userId)
     if (user === undefined) continue
     if (!userMayBeToldAbout(input, user)) continue
-    for (const targetId of input.ownedTargets.get(userId) ?? []) out.push({ targetId })
+    for (const targetId of targetIdsOf(input, userId)) out.push({ targetId })
   }
   return out
+}
+
+/**
+ * The enabled targets a user's rule reaches: the ones they own AND the ones shared with them
+ * (planning#946). A shared id counts only when it is an enabled owned target of someone (the
+ * owned catalogue lists every enabled owned target), so a deleted or disabled one drops out.
+ */
+function targetIdsOf(input: PickUserTargetsInput, userId: string): readonly string[] {
+  const own = input.ownedTargets.get(userId) ?? []
+  const live = new Set<string>()
+  for (const ids of input.ownedTargets.values()) for (const id of ids) live.add(id)
+  const shared = (input.sharedTargets?.get(userId) ?? []).filter((id) => live.has(id))
+  return [...new Set([...own, ...shared])]
 }
 
 function userMayBeToldAbout(input: PickUserTargetsInput, user: NcUserGrant): boolean {

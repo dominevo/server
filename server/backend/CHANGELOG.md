@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Owned devices are cut out of device lists and live events for users they are not shared with
+- Existing ownerless notification targets are assigned once to the break-glass admin; the owner of a target is its sharing owner
 
 ## [0.1.84] - 2026-12-05
 

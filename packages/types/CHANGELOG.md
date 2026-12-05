@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A device can have an owner (deviceManager.setOwner); an owned device is visible only to its owner, admins and the users it is shared with
+- Every notification target has an owner: the creator, stamped by the server (an admin may name another user, a user never sets it)
 
 ## [0.1.47] - 2026-12-05
 

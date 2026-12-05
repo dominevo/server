@@ -446,6 +446,24 @@ export function notificationTargetParts(
 export const TARGET_OWNER_KEY = 'ownerUserId'
 
 /**
+ * The user that owns a target, or `null` for a legacy ownerless one (assigned to the break-glass
+ * admin by the owner migration; a row that still reads `null` is a read-time gap, never a shared
+ * "global" target). The one reader of {@link TARGET_OWNER_KEY}.
+ */
+export function targetOwnerOf(instance: {
+  readonly formValues: Readonly<Record<string, unknown>>
+}): string | null {
+  const owner = instance.formValues[TARGET_OWNER_KEY]
+  return typeof owner === 'string' && owner.length > 0 ? owner : null
+}
+
+/** A usable owner id out of a client-sent value (an admin may name another user); anything else is absent. */
+function namedOwner(values: Readonly<Record<string, unknown>> | undefined): string | undefined {
+  const owner = values?.[TARGET_OWNER_KEY]
+  return typeof owner === 'string' && owner.length > 0 ? owner : undefined
+}
+
+/**
  * The authorisation of a target as the instance door sees it. An admin (and an in-process caller
  * that holds no session) keeps the admin door: every target, any change. A user sees and changes
  * only the targets whose `ownerUserId` is theirs, and a target with no owner (a global target the
@@ -456,7 +474,7 @@ export function scopeInstancesToCaller(
   inner: IIntegrationInstancesProvider,
   logger: IScopedLogger,
 ): IIntegrationInstancesProvider {
-  const ownerOf = (instance: IntegrationInstance): unknown => instance.formValues[TARGET_OWNER_KEY]
+  const ownerOf = (instance: IntegrationInstance): string | null => targetOwnerOf(instance)
   const owned = (
     instance: IntegrationInstance | null,
     userId: string,
@@ -492,7 +510,18 @@ export function scopeInstancesToCaller(
     },
     createInstance: async (input) => {
       const user = userOnly(input.caller)
-      if (user === undefined) return inner.createInstance(input)
+      if (user === undefined) {
+        // An admin's target is owned too: the creator unless the admin named another user. A caller
+        // with no session (an in-process seed) is left as it is; the owner migration covers it.
+        if (input.caller === undefined) return inner.createInstance(input)
+        return inner.createInstance({
+          ...input,
+          values: {
+            ...input.values,
+            [TARGET_OWNER_KEY]: namedOwner(input.values) ?? input.caller.userId,
+          },
+        })
+      }
       // A user never names the id (it could collide with, or adopt, somebody else's row).
       const { id: _id, seed: _seed, ...rest } = input
       const created = await inner.createInstance({
@@ -506,7 +535,15 @@ export function scopeInstancesToCaller(
     },
     updateInstance: async (input) => {
       const user = userOnly(input.caller)
-      if (user === undefined) return inner.updateInstance(input)
+      if (user === undefined) {
+        // An admin may hand a target over; an empty or non-string owner is dropped, never cleared.
+        const { [TARGET_OWNER_KEY]: _sent, ...rest } = input.values
+        const next = namedOwner(input.values)
+        return inner.updateInstance({
+          ...input,
+          values: next === undefined ? rest : { ...rest, [TARGET_OWNER_KEY]: next },
+        })
+      }
       await requireOwned(input.id, user.userId)
       const updated = await inner.updateInstance({
         ...input,
@@ -811,14 +848,14 @@ export async function listNotificationTargets(api: InstanceApi): Promise<Notific
     NOTIFICATION_OUTPUT_CAP,
   )
   const targets = instances.map(({ addonId, kind, instance }): NotificationTargetRef => {
-    const owner = instance.formValues['ownerUserId']
+    const owner = targetOwnerOf(instance)
     return {
       id: instance.id,
       name: instance.name,
       kind: kind.id,
       addonId,
       enabled: instance.enabled !== false,
-      ...(typeof owner === 'string' && owner.length > 0 ? { ownerUserId: owner } : {}),
+      ...(owner !== null ? { ownerUserId: owner } : {}),
     }
   })
   return { targets, unreadable }

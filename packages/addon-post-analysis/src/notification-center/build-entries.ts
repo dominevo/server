@@ -417,7 +417,7 @@ export interface UserTargetsHost
   > {
   readonly deps: Pick<
     NotificationCenterDeps,
-    'listUsers' | 'getDeviceRoute' | 'getDeviceAccess'
+    'listUsers' | 'getDeviceRoute' | 'getDeviceAccess' | 'getSharedTargetIds'
   > & {
     readonly dispatcher: Pick<
       NotificationCenterDeps['dispatcher'],
@@ -500,11 +500,27 @@ export async function resolveUserTargets(
       })
     }
   }
+  // Shares are read FRESH for every fire, like the ownership: a revoked share stops it at once.
+  const sharedTargets = new Map<string, readonly string[]>()
+  const readShared = host.deps.getSharedTargetIds
+  if (readShared !== undefined) {
+    for (const userId of users) {
+      try {
+        sharedTargets.set(userId, await readShared(userId))
+      } catch (error: unknown) {
+        host.logger.warn('targets shared with a user could not be read: only their own are used', {
+          tags: { deviceId },
+          meta: { userId, error: error instanceof Error ? error.message : String(error) },
+        })
+      }
+    }
+  }
   return pickUserTargets({
     deviceId,
     users,
     grants: host.userGrantsCache,
     ownedTargets: host.ownedTargetsCache,
+    sharedTargets,
     route,
     access,
     accessUnreadable,
