@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A parked car the model briefly stops seeing no longer flips its zone to free before the track closes.
+
 ## [0.1.20] - 2026-12-05
 
 ### Changed
@@ -16,10 +20,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notifications app: the rule editor now has conditions (zones, people, plates, leave-outs, quality bars), per-notifier overrides and the AI sentence; the notifier editor offers linked instances and device discovery
 - The Notifications app's rule editor now has the full set of rule kinds, conditions, media, grouping, schedule and per-notifier overrides of the viewer
 - The Notifications app can now create, edit, enable and delete timelapse and summary (digest) rules, with the same fields as the viewer; rule test, dry-run and last-run come with the admin sections.
-
-### Fixed
-
-- A parked car the model briefly stops seeing no longer flips its zone to free before the track closes.
 
 ## [0.1.19] - 2026-12-04
 
