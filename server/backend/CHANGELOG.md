@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.82] - 2026-12-05
+
 ### Changed
 
 - Disabling a user signs them out and refuses them on the very next request; a user without a password cannot sign in with one, and the oldest admin is marked as the break-glass admin.

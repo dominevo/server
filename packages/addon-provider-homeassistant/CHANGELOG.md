@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-05
+
 ### Changed
 
 - Home Assistant: a device's main entity takes the device's name (no '<Platform>' suffix on new entity ids)
