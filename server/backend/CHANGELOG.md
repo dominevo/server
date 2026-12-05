@@ -7,15 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Owned devices are cut out of device lists and live events for users they are not shared with
+
 ## [0.1.84] - 2026-12-05
 
 ### Added
 
 - New sharing capability routes (owner or admin grant and revoke).
-
-### Changed
-
-- Owned devices are cut out of device lists and live events for users they are not shared with
 
 ## [0.1.83] - 2026-12-05
 
