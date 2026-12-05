@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-05
+
 ### Changed
 
 - Alexa Echo targets are owned like every notification target: a create with no session belongs to the break-glass admin, so a target can be shared and a user rule reaches it.

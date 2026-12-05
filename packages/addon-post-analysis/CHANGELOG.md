@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.23] - 2026-12-05
+
 ### Changed
 
 - Notification rules addressed to users no longer notify people about a device owned by someone else unless it was shared with them
