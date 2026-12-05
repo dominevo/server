@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Notifications name a personal device by its type label.
 - A rule button with confirm also mints a direct run URL, so a notifier that can demand an unlock skips the confirm page
+- A parked car that drives away is now retired within seconds of leaving when its departure was witnessed on camera, instead of waiting for the 5-minute timeout.
 
 ## [0.1.23] - 2026-12-05
 

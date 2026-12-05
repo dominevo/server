@@ -50,6 +50,7 @@ import {
 import { resolveDetectionLabelCandidate } from './label-utils.js'
 import { pairRiders, riderSubjectBox } from './rider-pairing.js'
 import type { StationaryConfirmation, StationaryWake } from './stationary/stationary-match.js'
+import { movingDetectionIndices } from './stationary/witnessed-movement.js'
 import {
   LOW_SCORE_CONTINUATION_FLOOR_DEFAULT,
   selectLowScoreContinuations,
@@ -189,6 +190,12 @@ export interface StationaryGateInput {
    * 8 fps. The same array is what `observeFrame` reads.
    */
   readonly detectionIds?: readonly (string | undefined)[]
+  /**
+   * Indices of `detections` that continue a track the tracker has watched
+   * MOVE (planning#923): positive evidence a parked car's departure strike may
+   * be armed from. Absent when nothing moved.
+   */
+  readonly movingIndices?: ReadonlySet<number>
 }
 
 /** The gate's answer for one frame. */
@@ -1439,6 +1446,10 @@ export class FrameProcessor {
           frameHeight,
           timestamp,
           detectionIds: gateDetectionIds,
+          movingIndices: movingDetectionIndices(
+            filteredDetections,
+            this.tracker.movementWitnesses(),
+          ),
         })
       : {
           suppressedIndices: new Set<number>(),

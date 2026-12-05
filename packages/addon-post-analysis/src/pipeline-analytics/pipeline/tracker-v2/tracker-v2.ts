@@ -15,6 +15,7 @@ import { CLOCK_STEP_CONFIRM_FRAMES, LINK_MAX_GAP_MS } from './constants.js'
 import { DeferredLinker, type LinkPiece } from './linker.js'
 import { type TrackletEmission, TrackletTracker } from './tracklet-tracker.js'
 import type { Tracklet } from './tracklet.js'
+import type { MovementWitness } from '../stationary/witnessed-movement.js'
 import type {
   FrameOrder,
   Lineage,
@@ -179,6 +180,14 @@ export class TrackerV2 {
     this.lastT = resumeAt
     this.observers.clockStep?.({ t: frameT, lastFrameT, behindMs, ended })
     return resumeAt
+  }
+
+  /** The live tracklets' birth and last boxes: what the stationary gate needs to
+   *  tell a subject that MOVED from a detection that merely jitters. */
+  movementWitnesses(): readonly MovementWitness[] {
+    return this.l1
+      .liveTracklets()
+      .map((tr) => ({ klass: tr.klass, firstBox: tr.firstBox, lastBox: tr.lastBox }))
   }
 
   /** The latest frame time taken, in the caller's clock (rebased by a clock step). */

@@ -543,6 +543,8 @@ export class StationaryObjectRegistry {
       readonly frameHeight: number
       /** Observed-frame time. Drives strike separation, decay and warm-up. */
       readonly timestamp: number
+      /** Detections that continue a track the tracker has watched move. */
+      readonly movingIndices?: ReadonlySet<number>
     },
     config?: StationaryMatchConfig,
   ): StationaryFrameFilterResult {
@@ -589,6 +591,7 @@ export class StationaryObjectRegistry {
       departure: this.departureConfig,
       warmUp,
       ...(strikes !== undefined ? { strikes } : {}),
+      ...(input.movingIndices !== undefined ? { movingIndices: input.movingIndices } : {}),
     })
     this.applyStrikeChanges(deviceId, result.strikeChanges)
     this.traceEntryReads(input, entries, overlaps, result, warmUp, strikes, wakeAssocIou)
@@ -1220,7 +1223,7 @@ export class StationaryObjectRegistry {
         this.departureStrikes.set(deviceId, pending)
       }
       pending.set(change.entryId, change.strike)
-      if (change.reason === 'armed') {
+      if (change.reason === 'armed' || change.reason === 'armed-witnessed-movement') {
         this.bumpStrikeCounters(deviceId, { armed: 1 })
         this.logger.debug('stationary departure strike armed', {
           tags: { deviceId },
@@ -1228,6 +1231,10 @@ export class StationaryObjectRegistry {
             deviceId,
             entryId: change.entryId,
             confirmMinGapMs: this.departureConfig.confirmMinGapMs,
+            armedBy:
+              change.reason === 'armed-witnessed-movement'
+                ? 'witnessed-movement'
+                : 'departing-read',
           },
         })
         // ASK FOR A LOOK, because in a moment there will be nobody looking.

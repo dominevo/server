@@ -150,6 +150,9 @@ export interface StationaryWake {
  *  log line can say which of them the camera is producing. */
 export type DepartureStrikeReason =
   | 'armed'
+  /** Armed by a same-class box of a MOVING track overlapping an oversize
+   *  entry with its centre still inside (planning#923) — also in warm-up. */
+  | 'armed-witnessed-movement'
   | 'absent'
   | 'held'
   | 'cancelled-strong'
@@ -576,6 +579,9 @@ export function partitionDetectionsAgainstRegistry(input: {
   readonly departure?: StationaryDepartureConfig
   /** True on the frames just after an observation session opened. */
   readonly warmUp?: boolean
+  /** Indices into `detections` that continue a track the tracker has watched
+   *  MOVE. Positive evidence only; absent means no movement was witnessed. */
+  readonly movingIndices?: ReadonlySet<number>
 }): PartitionResult {
   const { entries, detections, config, now } = input
   const strikes = input.strikes ?? EMPTY_STRIKES
@@ -669,7 +675,19 @@ export function partitionDetectionsAgainstRegistry(input: {
       (!oversize ||
         (!isSceneSizedBox(entry.bbox, entry.frameWidth, entry.frameHeight) &&
           !centroidInside(entry.bbox, centroid(detections[bestIdx]!.bbox))))
-    if (!departingRead) {
+    // An OVERSIZE entry's partial, centre-inside box is a plain miss — unless
+    // it belongs to a track that is visibly MOVING (planning#923): then it is
+    // the car driving off, and that witnessed movement may arm the strike even
+    // in warm-up (warm-up exists to stop a cold detector's MISSES counting; a
+    // moving, detected box is not a miss).
+    const witnessed =
+      !departingRead &&
+      bestIdx >= 0 &&
+      bestIou >= config.wakeAssocIou &&
+      oversize &&
+      !isSceneSizedBox(entry.bbox, entry.frameWidth, entry.frameHeight) &&
+      input.movingIndices?.has(bestIdx) === true
+    if (!departingRead && !witnessed) {
       if (strike === undefined) continue
       const absentReads = strike.absentReads + 1
       if (strikeAgeMs >= departure.confirmMinGapMs && absentReads >= departure.absenceMinReads) {
@@ -690,7 +708,7 @@ export function partitionDetectionsAgainstRegistry(input: {
     }
 
     // A DEPARTING read: the box still overlaps but its centre has slid off.
-    if (warmUp) {
+    if (warmUp && !witnessed) {
       // The least trustworthy pixels a session produces. Refuse the decision,
       // count the refusal, and keep the detection suppressed — a box we do not
       // believe may not spawn a track either.
@@ -705,7 +723,7 @@ export function partitionDetectionsAgainstRegistry(input: {
       strikeChanges.push({
         entryId: entry.id,
         strike: { armedAt: now, absentReads: 0 },
-        reason: 'armed',
+        reason: witnessed ? 'armed-witnessed-movement' : 'armed',
       })
       suppressed.add(bestIdx)
       continuable.add(bestIdx)

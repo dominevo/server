@@ -10941,6 +10941,9 @@ export default class PipelineAnalyticsAddon
                 frameWidth: input.frameWidth,
                 frameHeight: input.frameHeight,
                 timestamp: input.timestamp,
+                ...(input.movingIndices !== undefined
+                  ? { movingIndices: input.movingIndices }
+                  : {}),
               },
               matchConfig,
             )
