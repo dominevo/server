@@ -9,7 +9,7 @@ import { connect, createServer, type Server, type Socket } from 'node:net'
 import type { IScopedLogger } from '@dominevo/types'
 import type { CameraGateway } from '../camera-bridge.js'
 import { Authenticator } from '../onvif/auth.js'
-import { rewriteUrls } from './rewrite.js'
+import { UrlMap } from './rewrite.js'
 import {
   BACKCHANNEL_CONTROL,
   requiresBackchannel,
@@ -218,19 +218,31 @@ export async function startRtspFront(
       return socket
     }
 
+    let urlMap: { readonly key: string; readonly map: UrlMap } | null = null
+    const urlsOf = (target: Target): UrlMap => {
+      const key = `${target.clientBase} ${target.upstreamBase}`
+      if (urlMap === null || urlMap.key !== key) {
+        urlMap = { key, map: new UrlMap(target.upstreamBase, target.clientBase) }
+      }
+      return urlMap.map
+    }
+
     const onUpstreamResponse = (response: RtspMessage): void => {
       const method = pending.shift() ?? ''
       const target = current
       if (target === null) return
       // Nothing the source says about itself reaches the client: every absolute URL is the front's.
-      const swap = (text: string): string =>
-        rewriteUrls(text, target.upstreamBase, target.clientBase)
+      const urls = urlsOf(target)
       let headers: readonly (readonly [string, string])[] = response.headers.map(
-        ([key, value]) => [key, swap(value)] as const,
+        ([key, value]) =>
+          [
+            key,
+            key.toLowerCase() === 'content-base' ? urls.base(value) : urls.rewrite(value),
+          ] as const,
       )
       let body = response.body
       if (method === 'DESCRIBE') {
-        const sdp = withBackchannelTrack(swap(body.toString('utf8')), offerBackchannel)
+        const sdp = withBackchannelTrack(urls.rewriteSdp(body.toString('utf8')), offerBackchannel)
         body = Buffer.from(sdp)
       }
       if (method === 'SETUP') {
@@ -324,7 +336,7 @@ export async function startRtspFront(
         connectUpstream(target),
         client,
         serialize({
-          startLine: `${method} ${target.upstreamBase}${target.rest} RTSP/1.0`,
+          startLine: `${method} ${urlsOf(target).upstreamTarget(target.rest)} RTSP/1.0`,
           headers,
           body: request.body,
         }),

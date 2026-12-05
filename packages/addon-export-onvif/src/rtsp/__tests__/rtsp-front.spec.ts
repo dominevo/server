@@ -10,6 +10,13 @@ import { startRtspFront, type RtspFrontConfig, type RtspFrontHandle } from '../r
 const AUTH = `Basic ${Buffer.from('nvr:secret').toString('base64')}`
 const UPSTREAM_SDP = 'v=0\r\nm=video 0 RTP/AVP 96\r\na=control:track1\r\n'
 
+/** What the fake source says about itself: its SDP, base and extra headers on every answer. */
+interface SourceAnswer {
+  readonly sdp: string
+  readonly contentBase?: string
+  readonly headers?: readonly (readonly [string, string])[]
+}
+
 interface TalkCall {
   readonly kind: 'start' | 'push' | 'end'
   readonly seq?: number
@@ -55,7 +62,7 @@ async function settle(): Promise<void> {
 async function fakeUpstream(
   seen: string[],
   flood = false,
-  source: { readonly sdp: string; readonly contentBase?: string } = { sdp: UPSTREAM_SDP },
+  source: SourceAnswer = { sdp: UPSTREAM_SDP },
 ): Promise<{ server: Server; port: number }> {
   const server = createServer((socket) => {
     const parser = new RtspParser()
@@ -79,6 +86,7 @@ async function fakeUpstream(
                 ? [['Content-Base', source.contentBase] as const]
                 : []),
               ...(setup ? [['Session', 'up123;timeout=60'] as const] : []),
+              ...(source.headers ?? []),
             ],
             body,
           }),
@@ -142,7 +150,7 @@ describe('rtsp front', () => {
     extra: Partial<RtspFrontConfig> & {
       flood?: boolean
       upstreamUrl?: string
-      source?: { readonly sdp: string; readonly contentBase?: string }
+      source?: SourceAnswer
     } = {},
   ): Promise<{
     front: RtspFrontHandle
@@ -194,15 +202,23 @@ describe('rtsp front', () => {
     expect(response.startLine).toContain('401')
   })
 
-  it('never sends the source host or its credentials to the client, and maps SETUP back', async () => {
+  it('never sends the source host or its credentials to the client, and every front URL reaches its original', async () => {
     const leaky =
-      'v=0\r\na=control:rtsp://cam-user:cam-pass@192.0.2.77:554/Streaming/Channels/101\r\n' +
+      'v=0\r\no=- 1796 1796 IN IP4 192.0.2.77\r\nc=IN IP4 192.0.2.77\r\n' +
+      'a=control:rtsp://cam-user:cam-pass@192.0.2.77:554/Streaming/Channels/101\r\n' +
       'm=video 0 RTP/AVP 96\r\na=control:rtsp://cam-user:cam-pass@192.0.2.77:554/Streaming/Channels/101/trackID=1?transportmode=unicast\r\n' +
       'm=audio 0 RTP/AVP 0\r\na=control:trackID=2\r\n'
     const { front, seen, logger } = await setup(false, [], {
       source: {
         sdp: leaky,
         contentBase: 'rtsp://cam-user:cam-pass@192.0.2.77:554/Streaming/Channels/101/',
+        headers: [
+          ['Location', 'rtsp://cam-user:pa,ss@192.0.2.77:554/Streaming/Channels/101'],
+          [
+            'RTP-Info',
+            'url=rtsp://cam-user:cam-pass@192.0.2.77:554/Streaming/Channels/101/trackID=1?transportmode=unicast;seq=7',
+          ],
+        ],
       },
     })
     const client = await Client.open(front.port)
@@ -210,30 +226,55 @@ describe('rtsp front', () => {
       client.socket.destroy()
     })
     const base = `rtsp://127.0.0.1:${front.port}/profile_0`
+    const bytesOf = (m: RtspMessage): string =>
+      serialize({ startLine: m.startLine, headers: m.headers, body: m.body }).toString()
     const described = await client.request(`DESCRIBE ${base} RTSP/1.0`, describeHeaders())
-    const sent = serialize({
-      startLine: described.startLine,
-      headers: described.headers,
-      body: described.body,
-    }).toString()
-    expect(sent).not.toContain('192.0.2.77')
-    expect(sent).not.toContain('cam-user')
-    expect(sent).not.toContain('cam-pass')
-    expect(headerOf(described, 'Content-Base')).toMatch(new RegExp(`^${base}`))
-    expect(described.body.toString()).toContain(`a=control:${base}/trackID=1`)
+    const sent = bytesOf(described)
+    for (const secret of ['192.0.2.77', 'cam-user', 'cam-pass', 'pa,ss']) {
+      expect(sent).not.toContain(secret)
+    }
+    expect(headerOf(described, 'Content-Base')).toBe(`${base}/`)
+    expect(described.body.toString()).toContain('o=- 1796 1796 IN IP4 127.0.0.1')
+    expect(described.body.toString()).toContain('c=IN IP4 127.0.0.1')
     expect(described.body.toString()).toContain('a=control:trackID=2')
+    const controlOf = (n: number): string => {
+      const found = described.body.toString().match(/a=control:(\S+)/g)?.[n] ?? ''
+      return found.slice('a=control:'.length)
+    }
 
-    const setupResponse = await client.request(`SETUP ${base}/trackID=1 RTSP/1.0`, [
+    const first = await client.request(`SETUP ${controlOf(1)} RTSP/1.0`, [
       ['CSeq', '2'],
       ['Authorization', AUTH],
       ['Transport', 'RTP/AVP/TCP;unicast;interleaved=0-1'],
     ])
-    expect(setupResponse.startLine).toContain('200')
-    expect(
-      seen.some((line) => line.startsWith('SETUP') && line.includes('/11/high/trackID=1')),
-    ).toBe(true)
-    const logged = JSON.stringify(logger.lines)
-    expect(logged).not.toContain('cam-pass')
+    expect(first.startLine).toContain('200')
+    for (const secret of ['192.0.2.77', 'cam-pass', 'pa,ss']) {
+      expect(bytesOf(first)).not.toContain(secret)
+    }
+    const relative = await client.request(`SETUP ${base}/trackID=2 RTSP/1.0`, [
+      ['CSeq', '3'],
+      ['Authorization', AUTH],
+      ['Transport', 'RTP/AVP/TCP;unicast;interleaved=2-3'],
+    ])
+    expect(relative.startLine).toContain('200')
+    const played = await client.request(`PLAY ${controlOf(0)} RTSP/1.0`, [
+      ['CSeq', '4'],
+      ['Authorization', AUTH],
+    ])
+    expect(played.startLine).toContain('200')
+    const playedBytes = bytesOf(played)
+    for (const secret of ['192.0.2.77', 'cam-user', 'cam-pass', 'pa,ss']) {
+      expect(playedBytes).not.toContain(secret)
+    }
+    expect(headerOf(played, 'Location')).toBe(`${base}/101`)
+    expect(headerOf(played, 'RTP-Info')).toMatch(new RegExp(`^url=${base}/trackID=1;seq=7$`))
+
+    expect(seen).toContain(
+      'SETUP rtsp://192.0.2.77:554/Streaming/Channels/101/trackID=1?transportmode=unicast RTSP/1.0',
+    )
+    expect(seen).toContain('SETUP rtsp://192.0.2.77:554/Streaming/Channels/101/trackID=2 RTSP/1.0')
+    expect(seen).toContain('PLAY rtsp://192.0.2.77:554/Streaming/Channels/101 RTSP/1.0')
+    expect(JSON.stringify(logger.lines)).not.toContain('cam-pass')
   })
 
   it('adds the backchannel track only when the client requires it and the camera has an intercom', async () => {
