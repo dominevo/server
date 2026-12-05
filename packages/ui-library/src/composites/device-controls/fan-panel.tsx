@@ -78,7 +78,7 @@ export function FanPanel({ trpc, deviceId, features, layout }: ControlPanelProps
                 runCommand(() => cap?.setPreset({ preset }))
               }
             }}
-            className="bg-surface border border-border rounded px-1 py-0.5"
+            className="bg-surface border border-border rounded px-1 pr-7 py-0.5"
           >
             <option value="" disabled>
               —

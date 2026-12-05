@@ -153,7 +153,7 @@ export function FanHeroCard({ trpc, deviceId, features }: DeviceControlProps): R
                 handlePreset(e.target.value)
               }}
               className={cn(
-                'bg-surface border border-border rounded px-1 py-0.5',
+                'bg-surface border border-border rounded px-1 pr-7 py-0.5',
                 fanBusy && 'opacity-40 cursor-not-allowed',
               )}
             >

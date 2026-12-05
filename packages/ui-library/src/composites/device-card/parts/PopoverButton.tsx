@@ -1,8 +1,7 @@
 import type { ReactElement, ReactNode } from 'react'
-import { cn } from '../../../lib/cn'
+import { Popover, PopoverContent, PopoverTrigger } from '../../../primitives/popover'
 import type { CardGlyph } from '../icons'
-import { usePopover } from '../shell/use-popover'
-import { CardButton, type CardButtonTone } from './CardButton'
+import { cardButtonClass, type CardButtonTone } from './CardButton'
 import { CardIcon } from './CardIcon'
 
 export interface PopoverButtonProps {
@@ -20,9 +19,12 @@ export interface PopoverButtonProps {
 }
 
 /**
- * A card button that opens a small panel anchored under it (a colour palette,
- * an axis' sweep). One outside press or Escape closes it. The trigger obeys the
- * shell's gating like any card button.
+ * A card button that opens a small panel anchored to it (a colour palette, an
+ * axis' sweep). The panel is the library's `Popover`: a fixed portal that stays
+ * inside the viewport (above the trigger when there is no room below) and is
+ * never clipped by the card or its dialog, and a bottom sheet on a phone. One
+ * outside press or Escape closes it. The trigger only READS, so the shell's
+ * gating leaves it alone (`cardButtonClass(tone, false)`).
  */
 export function PopoverButton({
   glyph,
@@ -35,36 +37,26 @@ export function PopoverButton({
   buttonClassName,
   children,
 }: PopoverButtonProps): ReactElement {
-  const pop = usePopover()
   return (
-    <div ref={pop.rootRef} className="relative">
-      <CardButton
-        glyph={glyph}
-        tone={tone}
+    <Popover className="block">
+      <PopoverTrigger
         aria-label={ariaLabel}
-        aria-haspopup="true"
-        aria-expanded={pop.open}
         disabled={disabled}
         data-testid={testId}
-        className={buttonClassName}
-        onClick={pop.toggle}
+        className={cardButtonClass(tone, false, buttonClassName)}
       >
+        {glyph === undefined ? null : <CardIcon glyph={glyph} />}
         {label}
         <CardIcon glyph="menu" className="h-3 w-3" />
-      </CardButton>
-      {pop.open ? (
+      </PopoverTrigger>
+      <PopoverContent align={align} className="min-w-44 max-w-[calc(100vw-1rem)]">
         <div
-          role="dialog" // ui-check-ok: an anchored in-card popover (card anatomy), not a modal
-          aria-label={ariaLabel}
           data-testid={testId === undefined ? undefined : `${testId}-pop`}
-          className={cn(
-            'absolute top-full z-20 mt-1 flex min-w-44 flex-col gap-2 rounded-xl border border-border bg-surface p-3 text-sm text-foreground shadow-lg',
-            align === 'end' ? 'right-0' : 'left-0',
-          )}
+          className="flex flex-col gap-2 text-sm text-foreground"
         >
           {children}
         </div>
-      ) : null}
-    </div>
+      </PopoverContent>
+    </Popover>
   )
 }

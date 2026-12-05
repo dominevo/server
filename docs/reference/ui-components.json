@@ -15810,7 +15810,7 @@
       "kind": "component",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-card/parts/PopoverButton.tsx",
-      "summary": "A card button that opens a small panel anchored under it (a colour palette, an axis' sweep). One outside press or Escape closes it. The trigger obeys the shell's gating like any card button.",
+      "summary": "A card button that opens a small panel anchored to it (a colour palette, an axis' sweep). The panel is the library's `Popover`: a fixed portal that stays inside the viewport (above the trigger when there is no room be…",
       "props": [
         {
           "name": "glyph",

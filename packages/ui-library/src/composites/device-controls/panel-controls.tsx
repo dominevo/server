@@ -146,7 +146,11 @@ export function FanInlineControl({ trpc, deviceId, features }: DeviceControlProp
   return (
     <div className="inline-flex items-center gap-2">
       <SwitchPanel trpc={trpc} deviceId={deviceId} features={features} layout="compact" />
-      <FanPanel trpc={trpc} deviceId={deviceId} features={features} layout="compact" />
+      {/* A list row is one line with the minimum essential control: below `sm` the
+          on/off switch only; speed and mode live on the device page and quick dialog. */}
+      <span className="hidden sm:inline-flex">
+        <FanPanel trpc={trpc} deviceId={deviceId} features={features} layout="compact" />
+      </span>
     </div>
   )
 }
