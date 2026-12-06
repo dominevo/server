@@ -1,5 +1,14 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readlinkSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readlinkSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -14,7 +23,11 @@ let base = ''
 let main = ''
 
 function git(cwd: string, ...args: string[]): string {
-  return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+  return execFileSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim()
 }
 
 function setup(cwd: string, ...args: string[]): { code: number | null; out: string } {
@@ -50,6 +63,25 @@ describe('worktree-setup', () => {
     expect(git(wt, 'config', 'user.email')).toBe('dev@example.com')
     expect(lstatSync(join(wt, 'node_modules')).isSymbolicLink()).toBe(true)
     expect(readlinkSync(join(wt, 'node_modules'))).toBe(join(main, 'node_modules'))
+  })
+
+  it('links every workspace node_modules of the main clone, not only the root one', () => {
+    mkdirSync(join(main, 'packages/system/node_modules/nunjucks'), { recursive: true })
+    writeFileSync(join(main, 'packages/system/package.json'), '{}')
+    mkdirSync(join(main, 'server/backend/node_modules'), { recursive: true })
+    writeFileSync(join(main, 'server/backend/package.json'), '{}')
+    git(main, 'add', 'packages/system/package.json', 'server/backend/package.json')
+    git(main, 'commit', '--quiet', '-m', 'workspaces')
+    git(main, 'push', '--quiet', 'origin', 'main')
+    expect(setup(main, 'ws', 'ws').code).toBe(0)
+    const wt = join(main, '.claude/worktrees/ws')
+    expect(readlinkSync(join(wt, 'packages/system/node_modules'))).toBe(
+      join(main, 'packages/system/node_modules'),
+    )
+    expect(readlinkSync(join(wt, 'server/backend/node_modules'))).toBe(
+      join(main, 'server/backend/node_modules'),
+    )
+    expect(existsSync(join(wt, 'packages/system/node_modules/nunjucks'))).toBe(true)
   })
 
   it('refuses an existing branch and an npm install', () => {

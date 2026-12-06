@@ -91,9 +91,23 @@ create() {
 
   ln -s "$MAIN/node_modules" "$dest/node_modules"
 
+  # npm workspaces also install per-package node_modules (a dependency whose
+  # version differs from the root's, e.g. nunjucks under packages/system). The
+  # root link alone leaves those unresolved and the build fails, so every
+  # workspace node_modules of the main clone is linked at the same path.
+  local nm rel linked=0
+  for nm in "$MAIN"/packages/*/node_modules "$MAIN"/server/*/node_modules; do
+    [[ -d "$nm" ]] || continue
+    rel="${nm#"$MAIN"/}"
+    [[ -d "$dest/$(dirname "$rel")" ]] || continue
+    [[ -e "$dest/$rel" || -L "$dest/$rel" ]] && continue
+    ln -s "$nm" "$dest/$rel"
+    linked=$((linked + 1))
+  done
+
   echo "worktree-setup: $dest on $branch (from origin/main)"
   echo "  author:       ${username:-<unset>} <${email:-unset}>"
-  echo "  node_modules: -> $MAIN/node_modules (never npm install here)"
+  echo "  node_modules: -> $MAIN/node_modules + $linked workspace node_modules (never npm install here)"
   echo "  tests:        npm run test:related -- <files>   typecheck: npm run typecheck:pkg -- <dir>"
 }
 
