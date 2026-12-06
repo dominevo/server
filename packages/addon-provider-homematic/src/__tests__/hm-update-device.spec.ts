@@ -452,6 +452,29 @@ describe('HmUpdateDevice triggered installs (per CCU)', () => {
     expect(installs).toEqual([ADDRESS, OTHER_ADDRESS])
   })
 
+  it('frees the CCU when the installing device descriptor vanishes (seed path)', async () => {
+    const b = build(settledPair(), quiet, { address: OTHER_ADDRESS })
+    const a = build(settledPair(), quiet)
+    await a.installUpdate()
+    a.setDevices([])
+    a.fireFacadeEvent('connection')
+    await b.installUpdate()
+    expect(installs).toEqual([ADDRESS, OTHER_ADDRESS])
+  })
+
+  it('frees the CCU when the installing device descriptor vanishes (poll refresh path)', async () => {
+    vi.useFakeTimers()
+    const b = build(settledPair(), quiet, { address: OTHER_ADDRESS })
+    const a = build(settledPair(), quiet)
+    await a.installUpdate()
+    a.emitUpdated(ADDRESS, fwDevice({ availableFirmware: '1.9.0', state: 'PERFORMING_UPDATE' }))
+    expect(vi.getTimerCount()).toBe(1)
+    a.setDevices([])
+    await vi.advanceTimersByTimeAsync(15_000)
+    await b.installUpdate()
+    expect(installs).toEqual([ADDRESS, OTHER_ADDRESS])
+  })
+
   it('frees the CCU when the first device is disposed', async () => {
     const a = build(settledPair(), quiet)
     const b = build(settledPair(), quiet, { address: OTHER_ADDRESS })

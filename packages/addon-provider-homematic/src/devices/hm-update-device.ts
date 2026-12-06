@@ -110,6 +110,7 @@ export class HmUpdateDevice extends HmChildDevice<typeof hmUpdateSchema> {
         this.runtimeState.setCapState('update', COLD_UPDATE)
       }
       this.stopFirmwarePoll('device-gone')
+      clearFirmwareInstallTriggered(this.integrationId, this.address)
       return
     }
     this.applyDescriptor(device)
@@ -133,6 +134,7 @@ export class HmUpdateDevice extends HmChildDevice<typeof hmUpdateSchema> {
         meta: { address: this.address },
       })
       this.stopFirmwarePoll('device-gone')
+      clearFirmwareInstallTriggered(this.integrationId, this.address)
       return
     }
     this.applyDescriptor(device)

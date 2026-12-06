@@ -82,8 +82,9 @@ export function updateStatusOf(block: unknown): UpdateStatus {
     currentVersion,
     availableVersion,
     updateAvailable: hasFirmwareUpdate({ currentVersion, availableVersion }),
-    updatable:
-      u.state === 'available' || (installed !== null && latest !== null && latest > installed),
+    // A device that exposes an update block supports firmware updates; whether one is
+    // pending is `updateAvailable`.
+    updatable: true,
     state: u.state,
     inProgress: u.state === 'updating' || u.state === 'scheduled',
   }
