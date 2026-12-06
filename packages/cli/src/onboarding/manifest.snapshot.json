@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 7,
-  "contentHash": "9d6cd24ce0bbc078",
+  "revision": 8,
+  "contentHash": "ab4754bbd1fa082c",
   "docsBaseUrl": "https://dominevo.app",
   "steps": [
     {
@@ -460,7 +460,7 @@
             "ui": {
               "route": "/addon/benchmark",
               "nav": [
-                "Detection",
+                "Cameras",
                 "Benchmark"
               ]
             },
@@ -479,7 +479,7 @@
             "ui": {
               "route": "/addon/benchmark",
               "nav": [
-                "Detection",
+                "Cameras",
                 "Benchmark"
               ]
             },
@@ -562,7 +562,7 @@
             "ui": {
               "route": "/system/network",
               "nav": [
-                "Administration",
+                "System",
                 "Network"
               ]
             },
@@ -581,7 +581,7 @@
             "ui": {
               "route": "/system/network",
               "nav": [
-                "Administration",
+                "System",
                 "Network"
               ]
             },
@@ -750,12 +750,12 @@
             "tool": "ops_update_check"
           },
           "manual": {
-            "text": "Open System: it shows the installed version and whether an update is waiting.",
+            "text": "Open Nodes: each node shows its installed version and whether an update is waiting.",
             "ui": {
-              "route": "/system",
+              "route": "/system/nodes",
               "nav": [
-                "Administration",
-                "System"
+                "System",
+                "Nodes"
               ]
             },
             "page": "/docs/installation/updating"

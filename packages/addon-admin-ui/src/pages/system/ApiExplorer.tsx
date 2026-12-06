@@ -4,7 +4,7 @@
  *
  * The method list is `apiCatalog.list` — read off the live router, capability
  * and core routes alike. `?method=<router.method>` selects one and scrolls to
- * it (the address `/system/api-explorer?method=…` redirects here, to its Diagnostics tab).
+ * it; it is the API explorer tab of Diagnostics (`/system/diagnostics?tab=api-explorer`).
  */
 import { EmptyState, ErrorBox, SectionCard, Skeleton, trpc } from '@dominevo/ui-library'
 import { Braces, MousePointerClick } from 'lucide-react'
