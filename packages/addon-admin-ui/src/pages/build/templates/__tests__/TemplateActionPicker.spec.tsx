@@ -11,7 +11,12 @@ import { TemplateActionPicker } from '../TemplateActionPicker'
 
 vi.mock('@dominevo/ui-library', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@dominevo/ui-library')>()
-  return { ...actual, useDeviceManagerListAreas: () => ({ data: [] }) }
+  return {
+    ...actual,
+    useDeviceManagerListAreas: () => ({
+      data: [{ id: 'kitchen', name: 'Kitchen', parentId: null }],
+    }),
+  }
 })
 
 vi.mock('../../../../components/device-do-action/use-device-bound-caps', () => ({
@@ -45,7 +50,7 @@ describe('TemplateActionPicker', () => {
     expect(screen.getByTestId('dap-entry').textContent).toContain('Toggle · Lamp')
   })
 
-  it('names a domain target "<action> · all <type> in <room>"', () => {
+  it('a legacy room target is named by its room and offers no action (it selects nothing)', () => {
     render(
       <DeviceFleetProvider devices={FLEET}>
         <TemplateActionPicker
@@ -61,6 +66,8 @@ describe('TemplateActionPicker', () => {
         />
       </DeviceFleetProvider>,
     )
-    expect(screen.getByTestId('dap-entry').textContent).toMatch(/Toggle · all .+ in Kitchen/)
+    expect(screen.getByTestId('dap-entry').textContent).toMatch(
+      /switch\.toggle · all .+ in Kitchen/,
+    )
   })
 })

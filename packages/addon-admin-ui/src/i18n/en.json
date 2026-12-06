@@ -2461,139 +2461,6 @@
     "stillLive": "The replaced camera could not be reached, so these functions are STILL RUNNING on the old hardware. Nothing here failed to migrate — but until you unplug it or reach it physically, it can still produce data.",
     "neverOffered": "The replaced camera never offered these, so there was nothing to switch off. They are not running."
   },
-  "locations": {
-    "filter": {
-      "searchPlaceholder": "Search by name…",
-      "typesLabel": "Filter by type",
-      "clear": "Clear filters",
-      "noMatch": "No device matches this filter."
-    },
-    "unassigned": {
-      "searchLabel": "Search devices not in a room"
-    },
-    "room": {
-      "searchLabel": "Search devices in {{room}}",
-      "add": "Add",
-      "addTo": "Add devices to {{room}}",
-      "addDialogTitle": "Add devices to {{room}}",
-      "alreadyHere": "Already in this room",
-      "suggestedUnassigned": "Not in a room yet"
-    },
-    "roomPicker": {
-      "label": "Room",
-      "placeholder": "Choose a room",
-      "unassigned": "Unassigned"
-    },
-    "addDialog": {
-      "cancel": "Cancel",
-      "confirm": "Add {{count}}",
-      "nonePicked": "Nothing picked yet"
-    },
-    "links": {
-      "noRoom": "No rooms yet. Add one on the Locations tab.",
-      "noCameras": "No camera is assigned to “{{room}}”.",
-      "loading": "Reading linked devices…",
-      "unreadable": "Linked devices could not be read: {{reason}}",
-      "unsupported": "This camera does not keep a linked-devices list.",
-      "none": "No linked devices.",
-      "implied": "automatic",
-      "edit": "Edit links",
-      "addNamed": "Link devices to {{camera}}",
-      "pickTitle": "Link devices to {{camera}}",
-      "alreadyLinked": "Already linked",
-      "suggested": "Suggested · {{room}}"
-    },
-    "columns": {
-      "device": "Device",
-      "type": "Type",
-      "status": "Status",
-      "noSort": "Accessories follow their parent — this list keeps its order."
-    },
-    "rebuildLinkedDevices": "Rebuild linked devices",
-    "noCameraIsAssignedTo": "No camera is assigned to “{{room}}”.",
-    "replaceTheLinkedDeviceList": "Replace the linked-device list of every camera in “{{room}}” with what the room contains? {{lines}} Anything linked by hand that is not in this room is lost.",
-    "rebuild": "Rebuild",
-    "notRebuilt": "Not rebuilt: {{value1}}",
-    "deleteLocation": "Delete location",
-    "deleteTheLocation": "Delete the location “{{name}}”?{{extra}}",
-    "deleteZone": "Delete zone",
-    "deleteTheZoneTheRooms": "Delete the zone “{{name}}”? The rooms in it are kept.",
-    "loadingLocationsAndDevices": "Loading locations and devices…",
-    "everyTopLevelDeviceHas": "Every top-level device has a room.",
-    "noLocationsYetAddFrontDoor": "No locations yet. Add Front door, Hall, Kitchen…",
-    "locations": "Locations",
-    "roomsAndAreasOfThe": "Rooms and areas of the site. Assign any device here — storage disks are under Data → Storage.",
-    "cameraLinks": "Camera links",
-    "zones": "Zones",
-    "locationCard": {
-      "rename": "Rename",
-      "rebuildLinkedDevices": "Rebuild linked devices",
-      "rename2": "Rename {{name}}",
-      "cancelRename": "Cancel rename",
-      "actionsFor": "Actions for {{name}}",
-      "nothingHereYetAssignA": "Nothing here yet — assign a device from the table below.",
-      "expandAccessories": "Expand {{count}} companion device(s) of {{name}}",
-      "collapseAccessories": "Collapse {{count}} companion device(s) of {{name}}"
-    },
-    "locationDescriptionField": {
-      "whatIsThere": "What is there",
-      "surfacesBoundariesWhatIsNormally": "Surfaces, boundaries, what is normally parked or stored here.",
-      "givenToTheAiWith": "Given to the AI with the pictures, so it knows what it is looking at. Describe the PLACE, not what happens in it — events change, the ground does not."
-    },
-    "locationZoneField": {
-      "none": "— none —",
-      "zone": "Zone"
-    },
-    "newLocationButton": {
-      "newLocation": "New location",
-      "frontDoorHallKitchen": "Front door, Hall, Kitchen…",
-      "newLocationName": "New location name",
-      "cancelNewLocation": "Cancel new location"
-    },
-    "newZoneButton": {
-      "newZone": "New zone",
-      "zonaGiornoZonaNotte": "Zona giorno, Night zone…",
-      "newZoneName": "New zone name",
-      "cancelNewZone": "Cancel new zone"
-    },
-    "siteZonesPanel": {
-      "icon": "Icon",
-      "zone": "Zone",
-      "rename": "Rename {{label}}",
-      "renameTheZone": "Rename the zone",
-      "rooms": "Rooms",
-      "actions": "Actions",
-      "delete": "Delete {{label}}",
-      "deleteTheZoneTheRooms": "Delete the zone — the rooms in it are kept",
-      "noZonesYetAZone": "No zones yet. A zone groups rooms — “Night zone” for the bedrooms — and shows up before them in the app’s camera filter."
-    },
-    "unassignedTable": {
-      "clearSelection": "Clear selection",
-      "selectAllUnassignedDevices": "Select all unassigned devices",
-      "select": "Select {{name}}",
-      "device": "Device",
-      "type": "Type",
-      "status": "Status",
-      "accessoriesInTow": "Accessories in tow",
-      "assignTo": "Assign to",
-      "locationFor": "Location for {{name}}",
-      "notInARoom": "Not in a room",
-      "topLevelDevicesOnlyAccessories": "Top-level devices only — accessories move with their parent.",
-      "bulkAssignment": "Bulk assignment",
-      "assignSelectedDevicesTo": "Assign selected devices to",
-      "assignTo2": "Assign to…",
-      "assign": "Assign",
-      "clear": "Clear",
-      "unknownRoom": "unknown room “{{room}}”",
-      "selected": "{{count}} selected",
-      "accessoriesInTowCount": "{{count}} accessories in tow"
-    },
-    "deviceGlyphs": {
-      "aria": "{{name}}: {{state}}"
-    },
-    "rebuildEntry_one": "• {{name}}: {{count}} device",
-    "rebuildEntry_other": "• {{name}}: {{count}} devices"
-  },
   "deviceDisplay": {
     "title": "Display",
     "icon": "Icon",
@@ -15306,6 +15173,10 @@
       "select": "Select {{name}}",
       "everyDeviceHasArea": "Every top-level device has an area.",
       "none": "No device is assigned to this area."
+    },
+    "addDialog": {
+      "alreadyHere": "Already in this area",
+      "suggested": "Not in an area yet"
     }
   }
 }

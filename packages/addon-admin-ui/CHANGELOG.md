@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The Areas page replaces Locations: one tree of areas to any depth, with devices assigned per area and an Unassigned list; a device's room field is now its area.
+- The Areas page replaces Locations: one tree of areas to any depth, with devices assigned per area and an Unassigned list; a device's room field is now its area. The Locations camera-links tab, rebuild-from-room and the site-zones tab are gone on purpose: camera links stay on the camera's Customize page and zones are now top-level areas.
 
 ## [0.1.75] - 2026-12-06
 

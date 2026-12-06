@@ -47,12 +47,14 @@ const NONE = ''
  * areas included, through `areaIncludes`), each optional. An unread area list is
  * `null`; an area id that is no area covers nothing.
  */
-function domainDeviceIds(
+export function domainDeviceIds(
   devices: readonly AutomationDevice[],
   areas: readonly Area[] | undefined,
   target: Extract<ActionTarget, { kind: 'domain' }>,
 ): readonly number[] | null {
   if (areas === undefined) return null
+  // A legacy room label selects nothing (the server does the same), never every device of the type.
+  if (target.roomId !== undefined && target.areaId === undefined) return []
   const inArea = target.areaId === undefined ? null : areaIncludes(areas, target.areaId)
   return devices
     .filter(

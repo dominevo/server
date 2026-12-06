@@ -31,7 +31,10 @@ const INDENT = ['ps-0', 'ps-4', 'ps-8', 'ps-12', 'ps-16', 'ps-20', 'ps-24'] as c
 
 export interface AreaTreeProps {
   readonly areas: readonly Area[]
+  /** Top-level devices: the Devices column counts what the panel lists. */
   readonly devices: readonly DeviceAreaRef[]
+  /** Every device, accessories included: a delete moves them with their parent. */
+  readonly allDevices: readonly DeviceAreaRef[]
   readonly selectedId: string | null
   readonly collapsed: ReadonlySet<string>
   readonly onToggleCollapsed: (id: string) => void
@@ -44,6 +47,7 @@ export interface AreaTreeProps {
 export function AreaTree({
   areas,
   devices,
+  allDevices,
   selectedId,
   collapsed,
   onToggleCollapsed,
@@ -149,7 +153,7 @@ export function AreaTree({
                   message: areaDeleteMessage(
                     t,
                     row.area.name,
-                    areaDeleteImpact(areas, devices, row.area.id),
+                    areaDeleteImpact(areas, allDevices, row.area.id),
                   ),
                   confirmLabel: t('common.delete', 'Delete'),
                   run: () => onDelete(row.area),

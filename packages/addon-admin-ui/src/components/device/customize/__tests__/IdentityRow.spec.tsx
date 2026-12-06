@@ -14,6 +14,9 @@ const setRole = vi.fn(async () => undefined)
 const setDisplay = vi.fn(async () => undefined)
 const setName = vi.fn(async () => undefined)
 const setLocation = vi.fn(async () => undefined)
+const areas = vi.hoisted(() => ({
+  result: { data: [] as { id: string; name: string; parentId: null }[] | undefined },
+}))
 
 vi.mock('@dominevo/ui-library', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@dominevo/ui-library')>()
@@ -28,7 +31,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     }),
     useDeviceManagerSetName: () => ({ mutateAsync: setName, isPending: false }),
     useDeviceManagerSetTags: () => ({ mutateAsync: vi.fn(), isPending: false }),
-    useDeviceManagerListAreas: () => ({ data: [] }),
+    useDeviceManagerListAreas: () => areas.result,
     useDeviceManagerSetDeviceArea: () => ({ mutateAsync: vi.fn(), isPending: false }),
     useDeviceManagerEnsureArea: () => ({ mutateAsync: vi.fn(), isPending: false }),
     useDeviceManagerSetLocation: () => ({ mutateAsync: setLocation, isPending: false }),
@@ -78,6 +81,26 @@ function wrap(node: ReactNode, device: DeviceInfo = DEVICE): ReactNode {
 }
 
 describe('IdentityRow (spec U9)', () => {
+  it('an area list that has not answered reads Loading, never Unset or Unassigned (D315)', () => {
+    areas.result = { data: undefined }
+    try {
+      const placed = { ...DEVICE, areaId: 'kitchen' }
+      const { unmount } = render(wrap(<IdentityRow device={placed} />, placed))
+      const select = screen.getByRole('combobox', { name: 'Area' })
+      expect(
+        select.hasAttribute('disabled') || select.getAttribute('aria-disabled') === 'true',
+      ).toBe(true)
+      expect(select.textContent).toContain('Loading')
+      expect(screen.queryByText('Unassigned')).toBeNull()
+      unmount()
+      render(wrap(<IdentityRow device={placed} readOnly />, placed))
+      expect(screen.getByText('Loading…')).toBeTruthy()
+      expect(screen.queryByText('Unset')).toBeNull()
+    } finally {
+      areas.result = { data: [] }
+    }
+  })
+
   it('name, room, type, hidden and role — no per-field save, no explanation', () => {
     render(wrap(<IdentityRow device={DEVICE} />))
     for (const label of ['Name', 'Area', 'Type', 'Hidden', 'Role'])

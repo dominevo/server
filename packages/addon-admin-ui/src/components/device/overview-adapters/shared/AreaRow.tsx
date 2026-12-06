@@ -25,12 +25,18 @@ export function AreaRow({
 }) {
   const { t } = useTranslation()
   const { data } = useDeviceManagerListAreas()
+  // An unanswered list is not an empty one: the current value stays selectable
+  // (as Loading) and the control is disabled until `listAreas` answers.
+  const pending = data === undefined
   const options = useMemo(
-    () => [
-      { value: '', label: t('shared.areaRow.unassigned', 'Unassigned') },
-      ...parentChoices(data ?? [], null),
-    ],
-    [data, t],
+    () =>
+      pending
+        ? [{ value: bound.value, label: t('common.loading', 'Loading…') }]
+        : [
+            { value: '', label: t('shared.areaRow.unassigned', 'Unassigned') },
+            ...parentChoices(data, null),
+          ],
+    [data, pending, bound.value, t],
   )
 
   return (
@@ -41,6 +47,7 @@ export function AreaRow({
         <Select
           aria-label={label}
           value={bound.value}
+          disabled={pending}
           options={options}
           onChange={(e) => bound.onChange(e.target.value)}
         />

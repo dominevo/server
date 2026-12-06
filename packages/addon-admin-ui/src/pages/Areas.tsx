@@ -177,6 +177,7 @@ export function AreasPage() {
           <AreaTree
             areas={areas}
             devices={topLevel}
+            allDevices={fleet}
             selectedId={selected?.id ?? null}
             collapsed={collapsed}
             onToggleCollapsed={toggleCollapsed}
@@ -226,9 +227,9 @@ export function AreasPage() {
         items={addItems}
         listState={devicesLoading ? 'pending' : 'answered'}
         lockedIds={topLevel.filter((d) => d.areaId === selected?.id).map((d) => d.id)}
-        lockedNote={t('locations.room.alreadyHere')}
+        lockedNote={t('areas.addDialog.alreadyHere')}
         suggestions={{
-          heading: t('locations.room.suggestedUnassigned'),
+          heading: t('areas.addDialog.suggested'),
           ids: topLevel.filter((d) => d.areaId === null).map((d) => d.id),
         }}
         busy={setDeviceArea.isPending}

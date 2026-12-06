@@ -49,6 +49,8 @@ export function IdentityRow({
   const name = draft?.name ?? device.name
   const areaId = draft?.areaId ?? device.areaId ?? ''
   const { data: areaList } = useDeviceManagerListAreas()
+  // An unanswered list is not "no area": a set area reads Loading until it answers.
+  const areaPending = areaId !== '' && areaList === undefined
   const areaLabel = areaPath(areaList ?? [], areaId)
     .map((a) => a.name)
     .join(' / ')
@@ -90,7 +92,13 @@ export function IdentityRow({
           <InfoRow
             label={t('customize.identity.room')}
             layout="stacked"
-            value={areaLabel === '' ? t('common.unset') : areaLabel}
+            value={
+              areaPending
+                ? t('common.loading', 'Loading…')
+                : areaLabel === ''
+                  ? t('common.unset')
+                  : areaLabel
+            }
           />
         )}
         {basic ? null : (

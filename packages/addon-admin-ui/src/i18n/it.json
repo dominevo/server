@@ -2536,139 +2536,6 @@
     "stillLive": "La telecamera sostituita non è stata raggiunta, quindi queste funzioni sono ANCORA ATTIVE sul vecchio hardware. Nulla qui ha impedito la migrazione, ma finché non la scolleghi o non la raggiungi fisicamente può continuare a produrre dati.",
     "neverOffered": "La telecamera sostituita non ha mai offerto queste funzioni, quindi non c'era nulla da spegnere. Non sono attive."
   },
-  "locations": {
-    "filter": {
-      "searchPlaceholder": "Cerca per nome…",
-      "typesLabel": "Filtra per tipo",
-      "clear": "Azzera filtri",
-      "noMatch": "Nessun dispositivo corrisponde a questo filtro."
-    },
-    "unassigned": {
-      "searchLabel": "Cerca tra i dispositivi senza stanza"
-    },
-    "room": {
-      "searchLabel": "Cerca tra i dispositivi in {{room}}",
-      "add": "Aggiungi",
-      "addTo": "Aggiungi dispositivi a {{room}}",
-      "addDialogTitle": "Aggiungi dispositivi a {{room}}",
-      "alreadyHere": "Già in questa stanza",
-      "suggestedUnassigned": "Ancora senza stanza"
-    },
-    "roomPicker": {
-      "label": "Stanza",
-      "placeholder": "Scegli una stanza",
-      "unassigned": "Senza stanza"
-    },
-    "addDialog": {
-      "cancel": "Annulla",
-      "confirm": "Aggiungi {{count}}",
-      "nonePicked": "Nessun dispositivo scelto"
-    },
-    "links": {
-      "noRoom": "Nessuna stanza. Aggiungine una nella scheda Locations.",
-      "noCameras": "Nessuna telecamera assegnata a “{{room}}”.",
-      "loading": "Lettura dei dispositivi collegati…",
-      "unreadable": "Impossibile leggere i dispositivi collegati: {{reason}}",
-      "unsupported": "Questa telecamera non ha una lista di dispositivi collegati.",
-      "none": "Nessun dispositivo collegato.",
-      "implied": "automatico",
-      "edit": "Modifica collegamenti",
-      "addNamed": "Collega dispositivi a {{camera}}",
-      "pickTitle": "Collega dispositivi a {{camera}}",
-      "alreadyLinked": "Già collegato",
-      "suggested": "Suggeriti · {{room}}"
-    },
-    "columns": {
-      "device": "Dispositivo",
-      "type": "Tipo",
-      "status": "Stato",
-      "noSort": "Gli accessori seguono il loro dispositivo: questa lista mantiene l'ordine."
-    },
-    "rebuildLinkedDevices": "Ricostruisci i dispositivi collegati",
-    "noCameraIsAssignedTo": "Nessuna telecamera è assegnata a “{{room}}”.",
-    "replaceTheLinkedDeviceList": "Sostituire l'elenco dei dispositivi collegati di ogni telecamera in “{{room}}” con quello che contiene la stanza? {{lines}} Tutto ciò che è stato collegato a mano e non è in questa stanza andrà perso.",
-    "rebuild": "Ricostruisci",
-    "notRebuilt": "Non ricostruite: {{value1}}",
-    "deleteLocation": "Elimina posizione",
-    "deleteTheLocation": "Eliminare la posizione “{{name}}”?{{extra}}",
-    "deleteZone": "Elimina zona",
-    "deleteTheZoneTheRooms": "Eliminare la zona “{{name}}”? Le stanze al suo interno restano.",
-    "loadingLocationsAndDevices": "Caricamento di posizioni e dispositivi…",
-    "everyTopLevelDeviceHas": "Ogni dispositivo di primo livello ha una stanza.",
-    "noLocationsYetAddFrontDoor": "Ancora nessuna posizione. Aggiungi Front door, Hall, Kitchen…",
-    "locations": "Posizioni",
-    "roomsAndAreasOfThe": "Stanze e aree del sito. Assegna qui qualsiasi dispositivo: i dischi di archiviazione sono in Dati → Archiviazione.",
-    "cameraLinks": "Collegamenti telecamere",
-    "zones": "Zone",
-    "locationCard": {
-      "rename": "Rinomina",
-      "rebuildLinkedDevices": "Ricostruisci i dispositivi collegati",
-      "rename2": "Rinomina {{name}}",
-      "cancelRename": "Annulla la rinomina",
-      "actionsFor": "Azioni per {{name}}",
-      "nothingHereYetAssignA": "Ancora nulla qui: assegna un dispositivo dalla tabella qui sotto.",
-      "expandAccessories": "Espandi {{count}} dispositivo/i collegato/i di {{name}}",
-      "collapseAccessories": "Comprimi {{count}} dispositivo/i collegato/i di {{name}}"
-    },
-    "locationDescriptionField": {
-      "whatIsThere": "Cosa c'è",
-      "surfacesBoundariesWhatIsNormally": "Superfici, confini, cosa viene normalmente parcheggiato o riposto qui.",
-      "givenToTheAiWith": "Viene dato all'IA insieme alle immagini, così sa cosa sta guardando. Descrivi il LUOGO, non ciò che vi accade: gli eventi cambiano, il terreno no."
-    },
-    "locationZoneField": {
-      "none": "— nessuna —",
-      "zone": "Zona"
-    },
-    "newLocationButton": {
-      "newLocation": "Nuova posizione",
-      "frontDoorHallKitchen": "Front door, Hall, Kitchen…",
-      "newLocationName": "Nome della nuova posizione",
-      "cancelNewLocation": "Annulla la nuova posizione"
-    },
-    "newZoneButton": {
-      "newZone": "Nuova zona",
-      "zonaGiornoZonaNotte": "Zona giorno, Zona notte…",
-      "newZoneName": "Nome della nuova zona",
-      "cancelNewZone": "Annulla la nuova zona"
-    },
-    "siteZonesPanel": {
-      "icon": "Icona",
-      "zone": "Zona",
-      "rename": "Rinomina {{label}}",
-      "renameTheZone": "Rinomina la zona",
-      "rooms": "Stanze",
-      "actions": "Azioni",
-      "delete": "Elimina {{label}}",
-      "deleteTheZoneTheRooms": "Elimina la zona: le stanze al suo interno restano",
-      "noZonesYetAZone": "Ancora nessuna zona. Una zona raggruppa stanze (“Zona notte” per le camere da letto) e compare prima di esse nel filtro telecamere dell'app."
-    },
-    "unassignedTable": {
-      "clearSelection": "Cancella la selezione",
-      "selectAllUnassignedDevices": "Seleziona tutti i dispositivi non assegnati",
-      "select": "Seleziona {{name}}",
-      "device": "Dispositivo",
-      "type": "Tipo",
-      "status": "Stato",
-      "accessoriesInTow": "Accessori al seguito",
-      "assignTo": "Assegna a",
-      "locationFor": "Posizione per {{name}}",
-      "notInARoom": "Non in una stanza",
-      "topLevelDevicesOnlyAccessories": "Solo dispositivi di primo livello: gli accessori seguono il dispositivo principale.",
-      "bulkAssignment": "Assegnazione multipla",
-      "assignSelectedDevicesTo": "Assegna i dispositivi selezionati a",
-      "assignTo2": "Assegna a…",
-      "assign": "Assegna",
-      "clear": "Cancella",
-      "unknownRoom": "stanza sconosciuta “{{room}}”",
-      "selected": "{{count}} selezionati",
-      "accessoriesInTowCount": "{{count}} accessori al seguito"
-    },
-    "deviceGlyphs": {
-      "aria": "{{name}}: {{state}}"
-    },
-    "rebuildEntry_one": "• {{name}}: {{count}} dispositivo",
-    "rebuildEntry_other": "• {{name}}: {{count}} dispositivi"
-  },
   "deviceDisplay": {
     "title": "Aspetto",
     "icon": "Icona",
@@ -15328,6 +15195,10 @@
       "select": "Seleziona {{name}}",
       "everyDeviceHasArea": "Ogni dispositivo di primo livello ha un ambiente.",
       "none": "Nessun dispositivo assegnato a questo ambiente."
+    },
+    "addDialog": {
+      "alreadyHere": "Già in questo ambiente",
+      "suggested": "Ancora senza ambiente"
     }
   }
 }
