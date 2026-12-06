@@ -54,7 +54,8 @@
     <script>
       (function () {
         try {
-          var scale = { compact: 0.9375, large: 1.125 }[localStorage.getItem('dominevo-interface-size')]
+          var stored = localStorage.getItem('dominevo-interface-size')
+          var scale = stored === 'compact' ? 0.9375 : stored === 'large' ? 1.125 : 0
           if (scale) document.documentElement.style.setProperty('--interface-scale', String(scale))
         } catch (e) {}
       })()

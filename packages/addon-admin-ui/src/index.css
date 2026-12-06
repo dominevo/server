@@ -54,7 +54,7 @@ html {
      also bounded by the viewport HEIGHT (1.15vh): the sidebar needs about 85rem
      to show every entry, so a wide but short screen (2560x1440) must not grow
      the root past what keeps the last entry on screen. Below 1390 px tall the
-     floor (100%) wins, exactly as before. The user's "Interface size"
+     floor (100%) wins whatever the width: growth is capped by height. The user's "Interface size"
      multiplies the result (`--interface-scale`, set by InterfaceSizeFromServer;
      1 until set). */
   font-size: calc(

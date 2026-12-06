@@ -16,7 +16,7 @@ describe('index.html interface-size boot script', () => {
   })
 
   it('mirrors the compact and large multipliers', () => {
-    expect(indexHtml).toContain(`compact: ${INTERFACE_SCALE.compact}`)
-    expect(indexHtml).toContain(`large: ${INTERFACE_SCALE.large}`)
+    expect(indexHtml).toContain(`stored === 'compact' ? ${INTERFACE_SCALE.compact}`)
+    expect(indexHtml).toContain(`stored === 'large' ? ${INTERFACE_SCALE.large}`)
   })
 })
