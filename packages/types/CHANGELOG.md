@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Input helper spec (toggle, number, select, text, date/time) with named write refusals
 
+### Changed
+
+
 ## [0.1.55] - 2026-12-06
 
 ### Changed
