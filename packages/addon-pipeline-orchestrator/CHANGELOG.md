@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The rebalance suggestion opens the Detection page at /detection
+- The web viewer ships 0.1.51.
 
 ## [0.1.61] - 2026-12-05
 
