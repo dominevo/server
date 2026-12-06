@@ -55,7 +55,7 @@ function snooze(over: Partial<NcSnooze> & { id: string }): NcSnooze {
 
 describe('sections by role', () => {
   it('shows a user the user sections and keeps the order', () => {
-    expect(sectionsFor('user').map((s) => s.id)).toEqual(['rules', 'history', 'snooze', 'targets'])
+    expect(sectionsFor('user').map((s) => s.id)).toEqual(['history', 'rules', 'targets', 'snooze'])
   })
   it('lets an admin see at least what a user sees', () => {
     const admin = sectionsFor('admin').map((s) => s.id)

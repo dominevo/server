@@ -27,6 +27,7 @@ import {
   Pill,
   Primary,
   ReadWarning,
+  SectionRoot,
 } from './NcUi.js'
 import { SPACING, TYPOGRAPHY } from './nc-tokens.js'
 import { useNcT } from './use-nc-t.js'
@@ -68,53 +69,64 @@ export function HistoryTab(): React.JSX.Element {
     void load(undefined)
   }, [load])
 
+  const title = t('app.sections.history')
   if (error !== null && entries === undefined) {
     return (
-      <ReadWarning
-        title={t('app.history.loadFailed')}
-        message={error}
-        onRetry={() => void load(undefined)}
-      />
+      <SectionRoot title={title}>
+        <ReadWarning
+          title={t('app.history.loadFailed')}
+          message={error}
+          onRetry={() => void load(undefined)}
+        />
+      </SectionRoot>
     )
   }
-  if (entries === undefined) return <BlockSkeleton />
+  if (entries === undefined) {
+    return (
+      <SectionRoot title={title}>
+        <BlockSkeleton />
+      </SectionRoot>
+    )
+  }
 
   return (
-    <View style={styles.stack}>
-      <Block title={t('app.history.title')}>
-        {entries.length === 0 ? (
-          <CardRow first>
-            <Muted text={t('app.history.none')} />
-          </CardRow>
-        ) : (
-          entries.map((e, i) => (
-            <CardRow key={e.id} first={i === 0}>
-              <View style={styles.grow}>
-                <Primary text={e.title ?? e.ruleName} />
-                {e.body !== undefined ? (
-                  <Text style={[styles.meta, { color: colors.foregroundSubtle }]}>{e.body}</Text>
-                ) : null}
-                <Text style={[styles.meta, { color: colors.foregroundSubtle }]}>
-                  {e.ruleName} · {new Date(e.createdAt).toLocaleString()}
-                </Text>
-                {e.error !== undefined ? (
-                  <Text style={[styles.meta, { color: colors.dangerFill }]}>{e.error}</Text>
-                ) : null}
-              </View>
-              <Pill label={t(`app.history.status.${e.status}`)} tone={historyTone(e.status)} />
+    <SectionRoot title={title}>
+      <View style={styles.stack}>
+        <Block title={t('app.history.title')}>
+          {entries.length === 0 ? (
+            <CardRow first>
+              <Muted text={t('app.history.none')} />
             </CardRow>
-          ))
-        )}
-      </Block>
-      {error !== null ? <Muted text={error} /> : null}
-      {more ? (
-        <ActionButton
-          label={t('app.history.more')}
-          disabled={busy}
-          onPress={() => void load(nextHistoryCursor(entries))}
-        />
-      ) : null}
-    </View>
+          ) : (
+            entries.map((e, i) => (
+              <CardRow key={e.id} first={i === 0}>
+                <View style={styles.grow}>
+                  <Primary text={e.title ?? e.ruleName} />
+                  {e.body !== undefined ? (
+                    <Text style={[styles.meta, { color: colors.foregroundSubtle }]}>{e.body}</Text>
+                  ) : null}
+                  <Text style={[styles.meta, { color: colors.foregroundSubtle }]}>
+                    {e.ruleName} · {new Date(e.createdAt).toLocaleString()}
+                  </Text>
+                  {e.error !== undefined ? (
+                    <Text style={[styles.meta, { color: colors.dangerFill }]}>{e.error}</Text>
+                  ) : null}
+                </View>
+                <Pill label={t(`app.history.status.${e.status}`)} tone={historyTone(e.status)} />
+              </CardRow>
+            ))
+          )}
+        </Block>
+        {error !== null ? <Muted text={error} /> : null}
+        {more ? (
+          <ActionButton
+            label={t('app.history.more')}
+            disabled={busy}
+            onPress={() => void load(nextHistoryCursor(entries))}
+          />
+        ) : null}
+      </View>
+    </SectionRoot>
   )
 }
 

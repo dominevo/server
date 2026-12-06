@@ -37,15 +37,37 @@ export interface NcSection {
   readonly id: NcSectionId
   /** i18n key of the tab label. */
   readonly labelKey: string
+  /** Glyph of the viewer's icon catalog the section bar draws. */
+  readonly icon: string
   /** The lowest role that sees it; an admin section is a row here with `minRole: 'admin'`. */
   readonly minRole: NcRole
 }
 
 export const NC_SECTIONS: readonly NcSection[] = [
-  { id: 'rules', labelKey: 'app.sections.rules', minRole: 'user' },
-  { id: 'history', labelKey: 'app.sections.history', minRole: 'user' },
-  { id: 'snooze', labelKey: 'app.sections.snooze', minRole: 'user' },
-  { id: 'targets', labelKey: 'app.sections.targets', minRole: 'user' },
+  {
+    id: 'history',
+    labelKey: 'app.sections.history',
+    icon: 'scroll-text',
+    minRole: 'user',
+  },
+  {
+    id: 'rules',
+    labelKey: 'app.sections.rules',
+    icon: 'bell',
+    minRole: 'user',
+  },
+  {
+    id: 'targets',
+    labelKey: 'app.sections.targets',
+    icon: 'monitor',
+    minRole: 'user',
+  },
+  {
+    id: 'snooze',
+    labelKey: 'app.sections.snooze',
+    icon: 'calendar',
+    minRole: 'user',
+  },
 ]
 
 /** The sections a role sees, in order. The server gates every action regardless; this only hides. */
@@ -63,6 +85,7 @@ export type NcViewerRule = z.infer<typeof NcViewerRuleSchema>
 export const NcRulesAnswerSchema = z.object({
   rules: z.array(NcViewerRuleSchema),
 })
+export type NcRulesAnswer = z.infer<typeof NcRulesAnswerSchema>
 export const NcRuleAnswerSchema = z.object({ rule: NcRuleSchema })
 /** A write whose answer the app does not read (the rule it changed is re-read). */
 export const NcAnySchema = z.unknown()

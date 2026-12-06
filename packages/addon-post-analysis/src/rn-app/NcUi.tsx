@@ -3,9 +3,15 @@
  * field, "label, value" fact, a titled block and the warning line a failed read shows. Drawn from the
  * kit's theme tokens, like the viewer's own rows.
  */
-import React from 'react'
+import React, { createContext, useContext } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
-import { Icon, SkeletonBox, useKitTheme } from '@dominevo/viewer-kit'
+import {
+  Icon,
+  ScreenToolbar,
+  SkeletonBox,
+  useKitTheme,
+  type KitHeaderAction,
+} from '@dominevo/viewer-kit'
 import { RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './nc-tokens.js'
 import { useNcT } from './use-nc-t.js'
 
@@ -391,4 +397,50 @@ const styles = StyleSheet.create({
   warningTitle: { fontSize: TYPOGRAPHY.size.md, fontWeight: TYPOGRAPHY.weight.medium },
   warningText: { fontSize: TYPOGRAPHY.size.sm },
   skeleton: { height: 64 },
+})
+
+/** The app-level reload, set by the root: every section toolbar offers it behind `⋯`. */
+export const NcRefreshContext = createContext<(() => void) | null>(null)
+
+export interface SectionRootProps {
+  readonly title: string
+  readonly subtitle?: string
+  /** The section's own actions (a create `+`); the refresh action is added here. */
+  readonly actions?: readonly KitHeaderAction[]
+  readonly children: React.ReactNode
+}
+
+/** A section root: the kit toolbar pinned above the scrolling content (the root is no longer one page scroll). */
+export function SectionRoot({
+  title,
+  subtitle,
+  actions = [],
+  children,
+}: SectionRootProps): React.JSX.Element {
+  const t = useNcT()
+  const refresh = useContext(NcRefreshContext)
+  const all: readonly KitHeaderAction[] =
+    refresh === null
+      ? actions
+      : [
+          {
+            id: 'refresh',
+            icon: 'refresh',
+            label: t('app.refresh'),
+            onPress: refresh,
+            overflow: true,
+          },
+          ...actions,
+        ]
+  return (
+    <View style={sectionStyles.root}>
+      <ScreenToolbar title={title} subtitle={subtitle} actions={all} />
+      <ScrollView contentContainerStyle={sectionStyles.content}>{children}</ScrollView>
+    </View>
+  )
+}
+
+const sectionStyles = StyleSheet.create({
+  root: { flex: 1 },
+  content: { padding: SCREEN_GUTTER, gap: SPACING.xl },
 })

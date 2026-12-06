@@ -1,5 +1,5 @@
 /**
- * `@dominevo/viewer-kit` v2 (host API 2), resolved at runtime from the viewer shell's module registry.
+ * `@dominevo/viewer-kit` v4 (host API 4), resolved at runtime from the viewer shell's module registry.
  * Types only; nothing of it is bundled into the plugin. The slice the Notifications app uses.
  *
  * Source of truth: the viewer's `docs/plugin-host-api.md` and `src/plugins/viewer-kit.ts` (another
@@ -187,18 +187,46 @@ declare module '@dominevo/viewer-kit' {
     readonly label: string
     readonly onPress: () => void
     readonly badge?: boolean
+    /** API 4: with any `overflow` action the toolbar draws at most two actions (`plus` last), the rest behind `⋯`. */
+    readonly overflow?: boolean
   }
-  export interface KitHeaderSpec {
+  export interface ScreenToolbarProps {
     readonly title?: string
     readonly subtitle?: string
+    readonly onBack?: () => void
     readonly actions?: readonly KitHeaderAction[]
-    /** A transparent bar floating over the content (hero pages). */
-    readonly overlay?: boolean
-    /** `root` = avatar + title + actions (section roots); `inner` (the default) = ‹ + title + actions. */
-    readonly form?: 'root' | 'inner'
   }
-  /** Declares the shell's top bar for the screen that calls it; `null` releases it. */
-  export function useKitShellHeader(spec: KitHeaderSpec | null): void
+  /** The section toolbar at the top of the plugin's content (API 3). */
+  export function ScreenToolbar(props: ScreenToolbarProps): ReactElement
+
+  export interface KitAppSection {
+    readonly id: string
+    /** Already translated. */
+    readonly label: string
+    /** A glyph name of the viewer's icon catalog; required. */
+    readonly icon: KitIconName
+    readonly badge?: boolean | number
+    readonly render: () => ReactElement
+  }
+  export interface KitAppSettings {
+    readonly schema?: {
+      readonly addonId: string
+      readonly cap: string
+      readonly sectionIds?: readonly string[]
+    }
+    readonly render?: () => ReactElement
+  }
+  export interface AppSectionsProps {
+    /** 1..4, order = bar order. */
+    readonly sections: readonly KitAppSection[]
+    readonly initial?: string
+    readonly settings?: KitAppSettings
+    readonly onChange?: (id: string) => void
+    /** Where the active section is kept between mounts; default `app`. */
+    readonly stateKey?: string
+  }
+  /** The section selector of an addon app (API 4): bottom bar under 720 px, side list above. */
+  export function AppSections(props: AppSectionsProps): ReactElement
   /** The viewer's language setting; re-renders on change. */
   export function useKitLanguage(): { readonly preference: string; readonly resolved: string }
 

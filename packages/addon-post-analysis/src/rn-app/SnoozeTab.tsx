@@ -38,6 +38,7 @@ import {
   Muted,
   Primary,
   ReadWarning,
+  SectionRoot,
 } from './NcUi.js'
 import { SPACING, TYPOGRAPHY } from './nc-tokens.js'
 import { useNcT } from './use-nc-t.js'
@@ -64,16 +65,25 @@ export function SnoozeTab({
   const [deviceId, setDeviceId] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
 
+  const title = t('app.sections.snooze')
   if (snoozes.error !== null) {
     return (
-      <ReadWarning
-        title={t('app.snooze.loadFailed')}
-        message={snoozes.error}
-        onRetry={snoozes.reload}
-      />
+      <SectionRoot title={title}>
+        <ReadWarning
+          title={t('app.snooze.loadFailed')}
+          message={snoozes.error}
+          onRetry={snoozes.reload}
+        />
+      </SectionRoot>
     )
   }
-  if (snoozes.data === undefined) return <BlockSkeleton />
+  if (snoozes.data === undefined) {
+    return (
+      <SectionRoot title={title}>
+        <BlockSkeleton />
+      </SectionRoot>
+    )
+  }
 
   const now = Date.now()
   const sorted = sortSnoozes(snoozes.data.snoozes, now)
@@ -140,90 +150,92 @@ export function SnoozeTab({
   }
 
   return (
-    <View style={styles.stack}>
-      <Block title={t('app.snooze.active')}>
-        {live.length === 0 ? (
-          <CardRow first>
-            <Muted text={t('app.snooze.activeNone')} />
-          </CardRow>
-        ) : (
-          live.map((s, i) => row(s, i === 0, true))
+    <SectionRoot title={title} subtitle={t('app.snooze.subtitle', { count: live.length })}>
+      <View style={styles.stack}>
+        <Block title={t('app.snooze.active')}>
+          {live.length === 0 ? (
+            <CardRow first>
+              <Muted text={t('app.snooze.activeNone')} />
+            </CardRow>
+          ) : (
+            live.map((s, i) => row(s, i === 0, true))
+          )}
+        </Block>
+        {recent.length === 0 ? null : (
+          <Block title={t('app.snooze.past')}>{recent.map((s, i) => row(s, i === 0, false))}</Block>
         )}
-      </Block>
-      {recent.length === 0 ? null : (
-        <Block title={t('app.snooze.past')}>{recent.map((s, i) => row(s, i === 0, false))}</Block>
-      )}
-      <Block title={t('app.snooze.openTitle')}>
-        <SelectRow<NcSnoozeScope>
-          label={t('app.snooze.scopeLabel')}
-          value={scope}
-          onChange={setScope}
-          options={[
-            { value: 'all', label: t('app.snooze.scope.all') },
-            { value: 'rule', label: t('app.snooze.scope.rule') },
-            { value: 'device', label: t('app.snooze.scope.device') },
-          ]}
-          last={scope === 'all'}
-        />
-        {scope === 'rule' && ruleChoices.length > 0 ? (
-          <SelectRow<string>
-            label={t('app.snooze.chooseRule')}
-            value={draftRuleId ?? ''}
-            onChange={setRuleId}
-            options={ruleChoices}
-            last
+        <Block title={t('app.snooze.openTitle')}>
+          <SelectRow<NcSnoozeScope>
+            label={t('app.snooze.scopeLabel')}
+            value={scope}
+            onChange={setScope}
+            options={[
+              { value: 'all', label: t('app.snooze.scope.all') },
+              { value: 'rule', label: t('app.snooze.scope.rule') },
+              { value: 'device', label: t('app.snooze.scope.device') },
+            ]}
+            last={scope === 'all'}
           />
-        ) : null}
-        {scope === 'device' && cameraChoices.length > 0 ? (
-          <SelectRow<number>
-            label={t('app.snooze.chooseCamera')}
-            value={draftDeviceId ?? 0}
-            onChange={setDeviceId}
-            options={cameraChoices}
-            last
-          />
-        ) : null}
-      </Block>
-      {offerGlobal ? (
-        <Block title={t('app.snooze.globalTitle')}>
-          <View style={styles.durations}>
-            <Chip
-              label={t('app.snooze.global')}
-              selected={global}
-              // save-discard: a composer choice for one explicit snooze tap, not a stored setting (planning#675)
-              onPress={() => setGlobal(!global)}
+          {scope === 'rule' && ruleChoices.length > 0 ? (
+            <SelectRow<string>
+              label={t('app.snooze.chooseRule')}
+              value={draftRuleId ?? ''}
+              onChange={setRuleId}
+              options={ruleChoices}
+              last
             />
-          </View>
+          ) : null}
+          {scope === 'device' && cameraChoices.length > 0 ? (
+            <SelectRow<number>
+              label={t('app.snooze.chooseCamera')}
+              value={draftDeviceId ?? 0}
+              onChange={setDeviceId}
+              options={cameraChoices}
+              last
+            />
+          ) : null}
         </Block>
-      ) : null}
-      {classChoices.length > 0 ? (
-        <Block title={t('app.snooze.classesTitle')}>
-          <View style={styles.durations}>
-            {classChoices.map((c) => (
+        {offerGlobal ? (
+          <Block title={t('app.snooze.globalTitle')}>
+            <View style={styles.durations}>
               <Chip
-                key={c.value}
-                label={c.label}
-                selected={classes.includes(c.value)}
+                label={t('app.snooze.global')}
+                selected={global}
                 // save-discard: a composer choice for one explicit snooze tap, not a stored setting (planning#675)
-                onPress={() => setClasses(toggleClass(classes, c.value))}
+                onPress={() => setGlobal(!global)}
               />
-            ))}
-          </View>
-          <Muted text={t('app.snooze.classesHint')} />
-        </Block>
-      ) : null}
-      <View style={styles.durations}>
-        {SNOOZE_DURATIONS.map((d) => (
-          <ActionButton
-            key={d.minutes}
-            label={t(d.labelKey)}
-            tone="primary"
-            disabled={!canOpen}
-            onPress={() => void open(d.minutes)}
-          />
-        ))}
+            </View>
+          </Block>
+        ) : null}
+        {classChoices.length > 0 ? (
+          <Block title={t('app.snooze.classesTitle')}>
+            <View style={styles.durations}>
+              {classChoices.map((c) => (
+                <Chip
+                  key={c.value}
+                  label={c.label}
+                  selected={classes.includes(c.value)}
+                  // save-discard: a composer choice for one explicit snooze tap, not a stored setting (planning#675)
+                  onPress={() => setClasses(toggleClass(classes, c.value))}
+                />
+              ))}
+            </View>
+            <Muted text={t('app.snooze.classesHint')} />
+          </Block>
+        ) : null}
+        <View style={styles.durations}>
+          {SNOOZE_DURATIONS.map((d) => (
+            <ActionButton
+              key={d.minutes}
+              label={t(d.labelKey)}
+              tone="primary"
+              disabled={!canOpen}
+              onPress={() => void open(d.minutes)}
+            />
+          ))}
+        </View>
       </View>
-    </View>
+    </SectionRoot>
   )
 }
 

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Notifications app: History, Rules, Targets and Snooze are now sections of the app's bottom bar, each with its own toolbar (needs viewer 0.1.51 or newer)
+
 ## [0.1.26] - 2026-12-06
 
 ### Changed

@@ -19,6 +19,7 @@ import {
   Pill,
   Primary,
   ReadWarning,
+  SectionRoot,
 } from './NcUi.js'
 import { SPACING, TYPOGRAPHY } from './nc-tokens.js'
 import { TargetEditor } from './TargetEditor.js'
@@ -43,16 +44,25 @@ export function TargetsTab({
   const [outcome, setOutcome] = useState<{ id: string; result: NcTestOutcome } | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
 
+  const title = t('app.sections.targets')
   if (notifiers.error !== null) {
     return (
-      <ReadWarning
-        title={t('app.targets.loadFailed')}
-        message={notifiers.error}
-        onRetry={notifiers.reload}
-      />
+      <SectionRoot title={title}>
+        <ReadWarning
+          title={t('app.targets.loadFailed')}
+          message={notifiers.error}
+          onRetry={notifiers.reload}
+        />
+      </SectionRoot>
     )
   }
-  if (notifiers.data === undefined) return <BlockSkeleton />
+  if (notifiers.data === undefined) {
+    return (
+      <SectionRoot title={title}>
+        <BlockSkeleton />
+      </SectionRoot>
+    )
+  }
 
   const guarded = async (id: string, run: () => Promise<void>): Promise<void> => {
     setBusyId(id)
@@ -95,72 +105,86 @@ export function TargetsTab({
         ? t('app.targets.testUnavailable')
         : (result.error ?? t('app.targets.testFail'))
 
+  const canCreate = kinds.data !== undefined && kinds.data.length > 0
   return (
-    <View style={styles.stack}>
-      <Block title={t('app.targets.title')}>
-        {notifiers.data.length === 0 ? (
-          <CardRow first>
-            <Muted text={t('app.targets.none')} />
-          </CardRow>
-        ) : (
-          notifiers.data.map((n, i) => (
-            <CardRow key={n.id} first={i === 0}>
-              <View style={styles.grow}>
-                <Primary text={n.name} />
-                <Text style={[styles.meta, { color: colors.foregroundSubtle }]}>{n.kind}</Text>
-                {outcome?.id === n.id ? <Muted text={outcomeText(outcome.result)} /> : null}
-                <View style={styles.actions}>
-                  <ActionButton
-                    label={n.enabled === false ? t('app.targets.turnOn') : t('app.targets.turnOff')}
-                    disabled={busyId === n.id}
-                    onPress={() => void toggle(n)}
-                  />
-                  <ActionButton
-                    label={t('app.targets.test')}
-                    disabled={busyId === n.id}
-                    onPress={() => void test(n)}
-                  />
-                  <ActionButton
-                    label={t('app.edit')}
-                    disabled={kinds.data === undefined || busyId === n.id}
-                    onPress={() => setEditing({ target: n })}
-                  />
-                  <ActionButton
-                    label={t('app.rules.delete')}
-                    tone="danger"
-                    disabled={busyId === n.id}
-                    onPress={() => void remove(n)}
-                  />
-                </View>
-              </View>
-              <Pill
-                label={n.enabled === false ? t('app.off') : t('app.on')}
-                tone={n.enabled === false ? 'neutral' : 'success'}
-              />
+    <SectionRoot
+      title={title}
+      subtitle={t('app.targets.subtitle', { count: notifiers.data.length })}
+      actions={
+        canCreate
+          ? [
+              {
+                id: 'new',
+                icon: 'plus',
+                label: t('app.targets.new'),
+                onPress: () => setEditing({ target: null }),
+              },
+            ]
+          : []
+      }
+    >
+      <View style={styles.stack}>
+        <Block title={t('app.targets.title')}>
+          {notifiers.data.length === 0 ? (
+            <CardRow first>
+              <Muted text={t('app.targets.none')} />
             </CardRow>
-          ))
-        )}
-      </Block>
-      {kinds.error !== null ? <Muted text={kinds.error} /> : null}
-      <ActionButton
-        label={t('app.targets.new')}
-        tone="primary"
-        disabled={kinds.data === undefined || kinds.data.length === 0}
-        onPress={() => setEditing({ target: null })}
-      />
-      {editing !== null && kinds.data !== undefined ? (
-        <TargetEditor
-          kinds={kinds.data}
-          target={editing.target}
-          writes={writes}
-          onClose={() => setEditing(null)}
-          onSaved={() => {
-            setEditing(null)
-            notifiers.reload()
-          }}
-        />
-      ) : null}
-    </View>
+          ) : (
+            notifiers.data.map((n, i) => (
+              <CardRow key={n.id} first={i === 0}>
+                <View style={styles.grow}>
+                  <Primary text={n.name} />
+                  <Text style={[styles.meta, { color: colors.foregroundSubtle }]}>{n.kind}</Text>
+                  {outcome?.id === n.id ? <Muted text={outcomeText(outcome.result)} /> : null}
+                  <View style={styles.actions}>
+                    <ActionButton
+                      label={
+                        n.enabled === false ? t('app.targets.turnOn') : t('app.targets.turnOff')
+                      }
+                      disabled={busyId === n.id}
+                      onPress={() => void toggle(n)}
+                    />
+                    <ActionButton
+                      label={t('app.targets.test')}
+                      disabled={busyId === n.id}
+                      onPress={() => void test(n)}
+                    />
+                    <ActionButton
+                      label={t('app.edit')}
+                      disabled={kinds.data === undefined || busyId === n.id}
+                      onPress={() => setEditing({ target: n })}
+                    />
+                    <ActionButton
+                      label={t('app.rules.delete')}
+                      tone="danger"
+                      disabled={busyId === n.id}
+                      onPress={() => void remove(n)}
+                    />
+                  </View>
+                </View>
+                <Pill
+                  label={n.enabled === false ? t('app.off') : t('app.on')}
+                  tone={n.enabled === false ? 'neutral' : 'success'}
+                />
+              </CardRow>
+            ))
+          )}
+        </Block>
+        {kinds.error !== null ? <Muted text={kinds.error} /> : null}
+        {editing !== null && kinds.data !== undefined ? (
+          <TargetEditor
+            kinds={kinds.data}
+            target={editing.target}
+            writes={writes}
+            onClose={() => setEditing(null)}
+            onSaved={() => {
+              setEditing(null)
+              notifiers.reload()
+            }}
+          />
+        ) : null}
+      </View>
+    </SectionRoot>
   )
 }
 

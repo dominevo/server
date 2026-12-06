@@ -1,14 +1,15 @@
 /**
  * NcPluginApp — the root of the Notifications app. It asks the hub who is signed in, derives the role,
- * and offers the sections that role sees (`sectionsFor`): rules, snooze, notifiers. The admin part of
+ * and offers the sections that role sees (`sectionsFor`) through the kit's `AppSections`: History, Rules,
+ * Targets, Snooze. Each section draws its own `ScreenToolbar` (`SectionRoot`). The admin part of
  * planning#927 slots in as further `NC_SECTIONS` rows with `minRole: 'admin'`.
  */
-import React, { useState } from 'react'
+import React, { useMemo } from 'react'
 import { ScrollView, StyleSheet } from 'react-native'
-import { useKitShellHeader } from '@dominevo/viewer-kit'
+import { AppSections, type KitAppSection } from '@dominevo/viewer-kit'
 import { ownTargets, roleOf, sectionsFor, type NcSectionId } from './nc-model.js'
 import { useNcCameras, useNcMe, useNcNotifiers } from './nc-api.js'
-import { BlockSkeleton, ReadWarning, TabBar } from './NcUi.js'
+import { BlockSkeleton, NcRefreshContext, ReadWarning } from './NcUi.js'
 import { HistoryTab } from './HistoryTab.js'
 import { RulesTab } from './RulesTab.js'
 import { SnoozeTab } from './SnoozeTab.js'
@@ -21,24 +22,18 @@ export function NcPluginApp(): React.JSX.Element {
   const me = useNcMe()
   const cameras = useNcCameras()
   const rows = useNcNotifiers()
-  const [tab, setTab] = useState<NcSectionId>('rules')
 
-  useKitShellHeader({
-    form: 'root',
-    title: t('app.title'),
-    actions: [
-      {
-        id: 'refresh',
-        icon: 'refresh',
-        label: t('app.refresh'),
-        onPress: () => {
-          me.reload()
-          cameras.reload()
-          rows.reload()
-        },
-      },
-    ],
-  })
+  const reloadMe = me.reload
+  const reloadCameras = cameras.reload
+  const reloadRows = rows.reload
+  const refresh = useMemo(
+    () => (): void => {
+      reloadMe()
+      reloadCameras()
+      reloadRows()
+    },
+    [reloadMe, reloadCameras, reloadRows],
+  )
 
   if (me.error !== null) {
     return (
@@ -54,26 +49,35 @@ export function NcPluginApp(): React.JSX.Element {
       </ScrollView>
     )
   }
-  const sections = sectionsFor(roleOf(me.data))
-  const active = sections.some((s) => s.id === tab) ? tab : 'rules'
+  const meData = me.data
   // The rows are re-checked against the person's id: a row counts as theirs only when it names them.
   const notifiers = {
     ...rows,
-    data: rows.data === undefined ? undefined : ownTargets(rows.data, me.data.id),
+    data: rows.data === undefined ? undefined : ownTargets(rows.data, meData.id),
   }
+  const render = (id: NcSectionId): React.ReactElement => {
+    switch (id) {
+      case 'history':
+        return <HistoryTab />
+      case 'rules':
+        return <RulesTab notifiers={notifiers} />
+      case 'targets':
+        return <TargetsTab notifiers={notifiers} userId={meData.id} />
+      case 'snooze':
+        return <SnoozeTab cameras={cameras} me={meData} />
+    }
+  }
+  const sections: readonly KitAppSection[] = sectionsFor(roleOf(meData)).map((s) => ({
+    id: s.id,
+    label: t(s.labelKey),
+    icon: s.icon,
+    render: () => render(s.id),
+  }))
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <TabBar
-        tabs={sections.map((s) => ({ id: s.id, label: t(s.labelKey) }))}
-        active={active}
-        onChange={setTab}
-      />
-      {active === 'rules' ? <RulesTab notifiers={notifiers} /> : null}
-      {active === 'history' ? <HistoryTab /> : null}
-      {active === 'snooze' ? <SnoozeTab cameras={cameras} me={me.data} /> : null}
-      {active === 'targets' ? <TargetsTab notifiers={notifiers} userId={me.data.id} /> : null}
-    </ScrollView>
+    <NcRefreshContext.Provider value={refresh}>
+      <AppSections sections={sections} initial="history" stateKey="notifications" />
+    </NcRefreshContext.Provider>
   )
 }
 

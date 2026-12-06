@@ -11,6 +11,7 @@ import {
   filterRules,
   isOptedOut,
   NcRulesAnswerSchema,
+  type NcRulesAnswer,
   NcAnySchema,
   NcSuccessSchema,
   ownTargetsOf,
@@ -31,6 +32,7 @@ import {
   Primary,
   ReadWarning,
   SearchField,
+  SectionRoot,
 } from './NcUi.js'
 import { RuleEditorScreen } from './editor/RuleEditorScreen.js'
 import { FamilyRulesTab } from './FamilyRulesTab.js'
@@ -60,42 +62,74 @@ export function RulesTab({
   const t = useNcT()
   const [kind, setKind] = useState<RuleKind>('rules')
   const [familyEditing, setFamilyEditing] = useState<string | null>(null)
+  const rules = useNcAction('nc.listRules', NO_INPUT, NcRulesAnswerSchema)
+  const [editing, setEditing] = useState<Editing>(null)
+  const list = rules.data?.rules
+  const eventsKind = kind === 'rules'
   return (
-    <View style={styles.stack}>
-      <View style={styles.chips} accessibilityLabel={t('app.rules.sectionStrip')}>
-        {RULE_KINDS.map((id) => (
-          <Chip
-            key={id}
-            label={id === 'rules' ? t('app.rules.kindEvents') : t(sectionLabelKey(id))}
-            selected={kind === id}
-            onPress={() => {
-              setFamilyEditing(null)
-              setKind(id)
-            }}
-          />
-        ))}
+    <SectionRoot
+      title={t('app.sections.rules')}
+      subtitle={
+        eventsKind && list !== undefined
+          ? t('app.rules.subtitle', {
+              count: list.length,
+              off: list.filter((r) => !r.enabled).length,
+            })
+          : undefined
+      }
+      actions={
+        eventsKind && list !== undefined
+          ? [
+              {
+                id: 'new',
+                icon: 'plus',
+                label: t('app.rules.new'),
+                onPress: () => setEditing({ ruleId: 'new' }),
+              },
+            ]
+          : []
+      }
+    >
+      <View style={styles.stack}>
+        <View style={styles.chips} accessibilityLabel={t('app.rules.sectionStrip')}>
+          {RULE_KINDS.map((id) => (
+            <Chip
+              key={id}
+              label={id === 'rules' ? t('app.rules.kindEvents') : t(sectionLabelKey(id))}
+              selected={kind === id}
+              onPress={() => {
+                setFamilyEditing(null)
+                setKind(id)
+              }}
+            />
+          ))}
+        </View>
+        {kind === 'rules' ? (
+          <EventRules notifiers={notifiers} rules={rules} editing={editing} onEdit={setEditing} />
+        ) : (
+          <FamilyRulesTab family={kind} editing={familyEditing} onEdit={setFamilyEditing} />
+        )}
       </View>
-      {kind === 'rules' ? (
-        <EventRules notifiers={notifiers} />
-      ) : (
-        <FamilyRulesTab family={kind} editing={familyEditing} onEdit={setFamilyEditing} />
-      )}
-    </View>
+    </SectionRoot>
   )
 }
 
 function EventRules({
   notifiers,
+  rules,
+  editing,
+  onEdit: setEditing,
 }: {
   readonly notifiers: NcData<readonly NcTargetInstance[]>
+  readonly rules: NcData<NcRulesAnswer>
+  readonly editing: Editing
+  readonly onEdit: (editing: Editing) => void
 }): React.JSX.Element {
   const t = useNcT()
-  const rules = useNcAction('nc.listRules', NO_INPUT, NcRulesAnswerSchema)
   const send = useNcSend()
   const write = useNcConfirmedWrite()
   const [filter, setFilter] = useState<NcRuleFilter>('all')
   const [query, setQuery] = useState('')
-  const [editing, setEditing] = useState<Editing>(null)
 
   const ownIds = useMemo(() => (notifiers.data ?? []).map((n) => n.id), [notifiers.data])
   const shown = useMemo(
@@ -150,12 +184,6 @@ function EventRules({
           />
         ))}
       </View>
-      <ActionButton
-        label={t('app.rules.new')}
-        icon="plus"
-        tone="primary"
-        onPress={() => setEditing({ ruleId: 'new' })}
-      />
 
       {shown.length === 0 ? (
         <Muted text={t(rules.data.rules.length === 0 ? 'app.rules.none' : 'app.rules.noMatch')} />
