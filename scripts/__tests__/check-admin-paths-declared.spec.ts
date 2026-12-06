@@ -5,6 +5,7 @@ import {
   collectPathConstants,
   extractRouteTable,
   findUndeclaredAdminPaths,
+  isAdminCallerFile,
   isDeclared,
 } from '../check-admin-paths-declared'
 
@@ -101,6 +102,7 @@ describe('check-admin-paths-declared', () => {
   it('flags a retired top-level address', () => {
     expect(scan("link('/archive')")).toEqual(['/archive'])
     expect(scan("link('/locations')")).toEqual(['/locations'])
+    expect(scan("link('/retrain')")).toEqual(['/retrain'])
   })
 
   it('accepts declared addresses, with queries and dynamic segments', () => {
@@ -117,5 +119,15 @@ describe('check-admin-paths-declared', () => {
 
   it('honours the marker on the line', () => {
     expect(scan("'/system/logs' // admin-path-ok: a vendor path")).toEqual([])
+  })
+
+  it('judges the admin UI as a caller, except its route tables and specs', () => {
+    const lib = 'packages/addon-admin-ui/src/lib/settings-surface.ts'
+    expect(isAdminCallerFile(lib)).toBe(true)
+    expect(isAdminCallerFile('packages/addon-admin-ui/src/App.tsx')).toBe(false)
+    expect(isAdminCallerFile('packages/addon-admin-ui/src/pages/home-routes.tsx')).toBe(false)
+    expect(isAdminCallerFile('packages/addon-admin-ui/src/lib/__tests__/x.spec.ts')).toBe(false)
+    // The address a dead settings link used: flagged once the file is judged.
+    expect(scan("{ path: '/system/authentication' }")).toEqual(['/system/authentication'])
   })
 })

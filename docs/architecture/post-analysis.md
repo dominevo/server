@@ -2542,7 +2542,7 @@ unlike the viewer-level mark itself. Code: `pipeline-analytics/training-export/`
 The retrain page's frame COPIES (copy-on-select, D86) are the fourth tenant of
 the `artifacts` class
 ([D781](../decisions/adr-0781-the-retrain-dataset-is-the-fourth-tenant-of-the-artifacts-class.md)),
-never footage media: `<artifactsRoot>/retrain/<deviceId>/<trackId>/<hash>.jpg`,
+never footage media: `<artifactsRoot>/retrain/<deviceId>/<trackId>/<hash>.jpg`, <!-- admin-path-ok: a storage subdirectory -->
 rows stamped with the permanent ref `retrainMedia`, which the media-storage
 wiring maps to the artifacts root (as `galleryMedia` maps to its `gallery/`
 subtree). The tenant has no retention, is counted by the artifacts occupancy,

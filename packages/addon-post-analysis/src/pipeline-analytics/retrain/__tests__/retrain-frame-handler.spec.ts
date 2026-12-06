@@ -45,6 +45,7 @@ afterEach(async () => {
 describe('parseRetrainFrameRequest', () => {
   it('reads an encoded frame id and defaults to the full size', () => {
     expect(parseRetrainFrameRequest('/retrain%3At%3Aabc')).toEqual({
+      // admin-path-ok: a retrain frame handle, not an admin page
       frameId: 'retrain:t:abc',
       size: 'full',
     })

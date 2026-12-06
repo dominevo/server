@@ -13,6 +13,7 @@
  * Pure data and string building, no React.
  */
 import type { SettingsIndexEntry } from '@dominevo/types'
+import { integrationHubHref } from './integration-hub-url'
 import { SIGN_IN_POLICY_SECTION_ID } from './sign-in-policy-section'
 
 /** The page a setting is drawn on; names the `search.settingsPage.*` label. */
@@ -55,7 +56,7 @@ export function addonSettingsPath(addonId: string): string {
 export function resolveSettingsSurface(entry: SettingsIndexEntry): SettingsSurface {
   if (entry.cap === BOOTSTRAP_CAP) {
     return entry.sectionId === SIGN_IN_POLICY_SECTION_ID
-      ? { page: 'authentication', path: '/system/authentication', fallback: false }
+      ? { page: 'authentication', path: integrationHubHref('authentication'), fallback: false }
       : { page: 'system', path: '/system/settings', fallback: false }
   }
   if (entry.addonId === LOCAL_NETWORK_ADDON && entry.cap === LOCAL_NETWORK_ADDON) {

@@ -115,7 +115,7 @@ describe('resolveSettingsSurface', () => {
   it('sends the sign-in policy to Authentication and other bootstrap sections to Settings', () => {
     const base = { addonId: 'system-config', cap: 'bootstrap', scope: 'bootstrap' }
     expect(resolveSettingsSurface(entry({ ...base, sectionId: 'system-config-auth' })).path).toBe(
-      '/system/authentication',
+      '/system/access?tab=authentication',
     )
     expect(resolveSettingsSurface(entry({ ...base, sectionId: 'server' })).path).toBe(
       '/system/settings',

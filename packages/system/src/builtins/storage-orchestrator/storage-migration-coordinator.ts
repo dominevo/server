@@ -986,7 +986,7 @@ export class StorageMigrationCoordinator {
   }
 
   /**
-   * Nail every unstamped `eventMedia`/retrain row to the location its bytes are
+   * Nail every unstamped `eventMedia`/retrain row to the location its bytes are (admin-path-ok: a media class)
    * ALREADY on, before anything repoints. Runs with every writer up — it moves
    * no bytes at all.
    *

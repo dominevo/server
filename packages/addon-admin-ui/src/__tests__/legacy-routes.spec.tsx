@@ -10,8 +10,25 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import { NotFoundPage } from '../pages/NotFound'
+import {
+  collectPathConstants,
+  extractRouteTable,
+  isDeclared,
+} from '../../../../scripts/check-admin-paths-declared'
 
 const APP_SOURCE = readFileSync(join(__dirname, '..', 'App.tsx'), 'utf8')
+const HOME_SOURCE = readFileSync(join(__dirname, '..', 'pages', 'home-routes.tsx'), 'utf8')
+// Mounting the real <App/> needs the tRPC, auth and capability providers; the
+// route table is instead read with the guard's own extractor (the same table the
+// guard judges) and each dead address is checked against it, then rendered through
+// the catch-all the table ends in.
+const ROUTES = extractRouteTable(
+  [
+    { rel: 'App.tsx', content: APP_SOURCE },
+    { rel: 'home-routes.tsx', content: HOME_SOURCE },
+  ],
+  collectPathConstants([{ rel: 'App.tsx', content: APP_SOURCE }]),
+)
 
 function renderAt(path: string) {
   render(
@@ -34,12 +51,25 @@ describe('the admin router after the regroup', () => {
     expect(APP_SOURCE).toMatch(/<Route path="\*" element=\{<NotFoundPage \/>\} \/>/)
   })
 
+  it('reads a real route table', () => {
+    expect(ROUTES.size).toBeGreaterThan(10)
+    expect(isDeclared('/home', ROUTES)).toBe(true)
+    expect(isDeclared('/system/access', ROUTES)).toBe(true)
+  })
+
   it.each([
     '/system/logs',
+    '/system',
+    '/system/authentication',
+    '/admin/system/settings',
+    '/admin',
+    '/dashboard',
+    '/cameras',
     '/archive',
     '/locations',
+    '/retrain',
   ])('%s is not declared, so it renders not-found with a link to Home', (path) => {
-    expect(APP_SOURCE).not.toContain(`path="${path}"`)
+    expect(isDeclared(path, ROUTES)).toBe(false)
     renderAt(path)
     expect(screen.getByText('Page not found')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Go to Home' }).getAttribute('href')).toBe('/home')

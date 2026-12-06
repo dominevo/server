@@ -440,7 +440,7 @@ export type StorageMigrationJob = z.infer<typeof StorageMigrationJobSchema>
  *    one (or has no `basePath`), so its realpath cannot be taken here and the
  *    same-device question was not answered at all. Stated rather than assumed
  *    clear: a check that silently never fires is worse than no check.
- *  - `unstampedEventMediaRows` — how many `eventMedia`/retrain rows still carry
+ *  - `unstampedEventMediaRows` — how many `eventMedia`/retrain rows still carry (admin-path-ok: a media class)
  *    no `locationId`. Non-zero refuses a `nonBlocking` cutover.
  *  - `blockingOnly` — this class is `cardinality: 'single'`, so it can never
  *    span two locations and can only ever be moved stop-the-world.

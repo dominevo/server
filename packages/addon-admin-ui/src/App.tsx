@@ -416,7 +416,6 @@ export function App() {
                                     </PageRequiresCapability>
                                   }
                                 />
-                                {/* Pre-`/system` bookmarks and mistyped paths. */}
                                 {/* The hub-served viewer, framed same-origin. `/live`, not
                           `/viewer`: that path is the hub's own redirect into the
                           viewer app and is excluded from the SPA fallback. */}

@@ -14,13 +14,17 @@
  * are collected; a `:param` segment matches any segment, query strings and
  * fragments are ignored, and `*` (the not-found route) declares nothing.
  *
- * Scanned: `packages/*​/src` outside admin-ui (specs included), `docs/**`
+ * Scanned: `packages/*​/src` (the admin UI too, minus its route-table files and its
+ * specs: it spells its own addresses, which the router tests cover), specs included elsewhere, `docs/**`
  * except `docs/decisions/**`, `docs/design/**` and `docs/benchmarks/**` (dated history) and
  * `docs/reference/**` (generated),
  * and `.claude/skills/**`. The viewer submodule is not scanned.
  *
- * A path is a literal that starts with a first segment the route table owns
- * (`/system/…`, `/devices…`, `/integrations…`). A dynamic segment (`${id}`,
+ * A path is a literal that starts with one of a fixed set of first segments: the
+ * namespaces that are unambiguous in prose (`/system/…`, `/devices…`,
+ * `/integrations…`) and the segments the regroup retired (`/archive`, `/retrain`,
+ * …). Judging every first segment the route table declares was tried and drowned
+ * in the hub's own HTTP paths (`/addon/<id>/…`), regexes and disk paths. A dynamic segment (`${id}`,
  * `<id>`, `{id}`, `[id]`, `:id`) matches any one segment. A deliberate
  * exception carries `admin-path-ok: <reason>` on its line.
  *
@@ -33,6 +37,14 @@ import { fileURLToPath } from 'node:url'
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const ADMIN_SRC = 'packages/addon-admin-ui/src'
 const ROUTE_FILES = [`${ADMIN_SRC}/App.tsx`, `${ADMIN_SRC}/pages/home-routes.tsx`]
+
+/** Admin-UI files that DECLARE routes or retire them, so they are not judged as callers. */
+const ADMIN_SPEC = /(?:\/__tests__\/|\.(?:spec|test)\.tsx?$)/
+
+/** Is this admin-UI source file judged as a caller (not a route table, not a spec)? */
+export function isAdminCallerFile(rel: string): boolean {
+  return !ROUTE_FILES.includes(rel) && !ADMIN_SPEC.test(rel)
+}
 
 const SKIP_DIRS = new Set(['dist', 'node_modules', '.git', 'coverage', 'generated', 'worktrees'])
 const SCANNED_EXT = /\.(?:ts|tsx|mts|md|mdx|json)$/
@@ -130,6 +142,7 @@ const RETIRED_SEGMENTS: ReadonlySet<string> = new Set([
   'dashboard',
   'cameras',
   'automation',
+  'retrain',
 ])
 
 /** The first segments judged: the unambiguous ones the table owns, and the retired ones. */
@@ -216,8 +229,11 @@ function listFiles(rel: string): string[] {
 function scannedFiles(): SourceFile[] {
   const rels: string[] = []
   for (const pkg of readdirSync(path.join(ROOT, 'packages'))) {
-    if (pkg === 'addon-admin-ui') continue
-    rels.push(...listFiles(`packages/${pkg}/src`))
+    rels.push(
+      ...listFiles(`packages/${pkg}/src`).filter(
+        (r) => pkg !== 'addon-admin-ui' || isAdminCallerFile(r),
+      ),
+    )
   }
   rels.push(
     ...listFiles('docs').filter(
