@@ -64,6 +64,7 @@ describe('D637 — the field authors ONE family', () => {
       'recording',
       'device-attention',
       'device-command',
+      'climate-window',
     ])
   })
 
