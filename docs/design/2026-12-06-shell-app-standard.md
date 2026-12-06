@@ -317,7 +317,7 @@ clients and one `TableDefinition` can drive both.
 // @dominevo/ui-library/headless — TableColumn gains the admin's phone role
 interface TableColumn<Row> {
   …existing: id, label, labelKey, value, sortable, compare
-  readonly mobile: 'primary' | 'keep' | 'detail' | 'hidden'   // same vocabulary as DataColumn
+  readonly mobile: 'primary' | 'keep' | 'detail' | 'sheet' | 'hidden'   // same vocabulary as DataColumn
   /** `detail`: the text this row contributes to the second line; absent = String(value(row)). */
   readonly text?: (row: Row) => string | null
 }
