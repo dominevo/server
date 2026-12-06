@@ -13,6 +13,8 @@ import { NOW } from './_time'
 const ADDON = 'provider-homeassistant'
 const WITH_LOCATION = 975
 const WITHOUT_LOCATION = 976
+/** Has a location binding but no hero model: the host's fallback card is drawn. */
+const FALLBACK_WITH_LOCATION = 977
 
 function vehicle(id: number, name: string) {
   return {
@@ -35,7 +37,11 @@ function vehicle(id: number, name: string) {
   }
 }
 
-const DEVICES = [vehicle(WITH_LOCATION, 'Family car'), vehicle(WITHOUT_LOCATION, 'Spare car')]
+const DEVICES = [
+  vehicle(WITH_LOCATION, 'Family car'),
+  vehicle(WITHOUT_LOCATION, 'Spare car'),
+  vehicle(FALLBACK_WITH_LOCATION, 'Fallback car'),
+]
 const deviceOf = (id: number | undefined) => DEVICES.find((d) => d.id === id)
 
 const SLICES: Readonly<Record<string, unknown>> = {
@@ -43,7 +49,9 @@ const SLICES: Readonly<Record<string, unknown>> = {
   battery: { level: 82, charging: 'none', sleeping: false, lastUpdated: NOW },
 }
 const capsOf = (id: number | undefined): readonly string[] =>
-  id === WITH_LOCATION ? [...Object.keys(SLICES), 'location'] : Object.keys(SLICES)
+  id === WITH_LOCATION || id === FALLBACK_WITH_LOCATION
+    ? [...Object.keys(SLICES), 'location']
+    : Object.keys(SLICES)
 
 const base = (path: string): ((i: unknown) => unknown) => {
   const h = helpersArea.handlers[path]
@@ -77,7 +85,7 @@ export default defineFixtures({
           },
     'heroLayout.getHeroModel': (i: { deviceId?: number; canActuate?: boolean }) => {
       const device = deviceOf(i.deviceId)
-      if (device === undefined) return null
+      if (device === undefined || device.id === FALLBACK_WITH_LOCATION) return null
       return wireHeroModel({
         device: {
           id: device.id,
