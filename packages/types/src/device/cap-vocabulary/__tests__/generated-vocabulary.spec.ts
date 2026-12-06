@@ -170,6 +170,8 @@ function excusesOf(entry: unknown): JsonRecord {
 const ADDED_STATE_FIELDS: Readonly<Record<string, readonly string[]>> = {
   // The cell's charge state, beside the existing charging source (2026-11-20).
   battery: ['chargeState'],
+  // `updateAvailable`, the predicate's answer, beside the device-capability flag `updatable` (planning#252).
+  update: ['updateAvailable'],
 }
 
 function stateOf(entry: unknown): readonly JsonRecord[] {

@@ -198,6 +198,7 @@ describe('an update', () => {
       currentVersion: '1.0',
       availableVersion: '1.1',
       updatable: true,
+      updateAvailable: true,
       state: null,
       inProgress: false,
     }
@@ -211,6 +212,7 @@ describe('an update', () => {
       currentVersion: '1.0',
       availableVersion: '1.1',
       updatable: true,
+      updateAvailable: true,
       state: null,
       inProgress: false,
     }

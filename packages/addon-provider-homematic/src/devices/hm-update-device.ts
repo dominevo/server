@@ -1,4 +1,5 @@
 import {
+  hasFirmwareUpdate,
   updateCapability,
   type DeviceContext,
   type InferNativeProvider,
@@ -8,6 +9,7 @@ import type { HmDevice } from 'nodehomematic'
 import { HmChildDevice, hmChildSchema } from './hm-child-device.js'
 import {
   assertFirmwareInstallAllowed,
+  clearFirmwareInstallTriggered,
   FIRMWARE_POLL_INTERVAL_MS,
   FIRMWARE_POLL_MAX_MS,
   firmwarePhase,
@@ -24,6 +26,7 @@ const COLD_UPDATE: UpdateStatus = {
   currentVersion: null,
   availableVersion: null,
   updatable: false,
+  updateAvailable: false,
   state: null,
   inProgress: false,
 }
@@ -32,10 +35,13 @@ const COLD_UPDATE: UpdateStatus = {
  *  `state` stays provider-verbatim; `0.0.0` (no firmware file) is unknown. */
 function readUpdateStatus(device: HmDevice | null): UpdateStatus {
   if (!device) return COLD_UPDATE
+  const currentVersion = firmwareVersionOrNull(device.firmware)
+  const availableVersion = firmwareVersionOrNull(device.availableFirmware)
   return {
-    currentVersion: firmwareVersionOrNull(device.firmware),
-    availableVersion: firmwareVersionOrNull(device.availableFirmware),
+    currentVersion,
+    availableVersion,
     updatable: device.updatable ?? false,
+    updateAvailable: hasFirmwareUpdate({ currentVersion, availableVersion }),
     state: device.firmwareUpdateState ?? null,
     inProgress: firmwarePhase(device.firmwareUpdateState).inProgress,
   }
@@ -57,6 +63,8 @@ export class HmUpdateDevice extends HmChildDevice<typeof hmUpdateSchema> {
   private firmwarePollTimer: ReturnType<typeof setInterval> | null = null
   private firmwarePollStartedAt = 0
   private disposed = false
+  /** Whether the descriptor showed this device moving since the install this addon triggered. */
+  private sawMovingSinceInstall = false
 
   constructor(ctx: DeviceContext) {
     super(ctx, hmUpdateSchema)
@@ -78,7 +86,10 @@ export class HmUpdateDevice extends HmChildDevice<typeof hmUpdateSchema> {
           now: Date.now(),
         })
         await facade.installFirmware(this.address)
-        noteFirmwareInstallTriggered(this.integrationId, this.address, Date.now())
+        if (this.integrationId !== undefined) {
+          noteFirmwareInstallTriggered(this.integrationId, this.address, Date.now())
+        }
+        this.sawMovingSinceInstall = false
         this.refreshFirmwareSlice()
       },
     }
@@ -91,7 +102,17 @@ export class HmUpdateDevice extends HmChildDevice<typeof hmUpdateSchema> {
 
   /** Write the live firmware descriptor into the `update` runtime-state slice. */
   private seedFirmwareSlice(): void {
-    this.applyDescriptor(this.resolveHmDevice())
+    const device = this.resolveHmDevice()
+    if (device === null) {
+      // No descriptor to read (CCU away): keep the last known state, write the
+      // cold one only when there is none (D49), and stop following a ghost.
+      if (this.runtimeState.getCapState<UpdateStatus>('update') === undefined) {
+        this.runtimeState.setCapState('update', COLD_UPDATE)
+      }
+      this.stopFirmwarePoll('device-gone')
+      return
+    }
+    this.applyDescriptor(device)
   }
 
   /** Write a descriptor into the slice and start or stop the poll to match its state. */
@@ -111,6 +132,7 @@ export class HmUpdateDevice extends HmChildDevice<typeof hmUpdateSchema> {
         tags: { deviceId: this.id },
         meta: { address: this.address },
       })
+      this.stopFirmwarePoll('device-gone')
       return
     }
     this.applyDescriptor(device)
@@ -124,9 +146,14 @@ export class HmUpdateDevice extends HmChildDevice<typeof hmUpdateSchema> {
   private syncFirmwarePoll(device: HmDevice | null): void {
     if (device === null) return
     if (!isFirmwareMoving(device.firmwareUpdateState)) {
+      if (this.sawMovingSinceInstall || device.firmwareUpdateState === 'UP_TO_DATE') {
+        clearFirmwareInstallTriggered(this.integrationId, this.address)
+        this.sawMovingSinceInstall = false
+      }
       this.stopFirmwarePoll('settled')
       return
     }
+    this.sawMovingSinceInstall = true
     if (this.firmwarePollTimer !== null || this.disposed) return
     this.firmwarePollStartedAt = Date.now()
     this.ctx.logger.info('homematic firmware update moving, polling its state', {
@@ -176,6 +203,7 @@ export class HmUpdateDevice extends HmChildDevice<typeof hmUpdateSchema> {
   override async removeDevice(): Promise<void> {
     this.disposed = true
     this.stopFirmwarePoll('disposed')
+    clearFirmwareInstallTriggered(this.integrationId, this.address)
     for (const unsub of this.firmwareTriggerUnsubs) {
       try {
         unsub()

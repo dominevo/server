@@ -6,6 +6,7 @@ function status(current: string | null, available: string | null): UpdateStatus 
     currentVersion: current,
     availableVersion: available,
     updatable: true,
+    updateAvailable: false,
     state: null,
     inProgress: false,
   }

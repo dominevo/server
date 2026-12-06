@@ -50,7 +50,7 @@ export function isFirmwareMoving(state: string | null | undefined): boolean {
   return phase.transferring || phase.inProgress
 }
 
-export type FirmwareRefusalReason = 'install-in-progress' | 'duty-cycle-high'
+export type FirmwareRefusalReason = 'install-in-progress' | 'duty-cycle-high' | 'no-integration'
 
 /** An install the addon refuses before it reaches the CCU; `reason` names why. */
 export class FirmwareInstallRefusedError extends Error {
@@ -66,19 +66,31 @@ export class FirmwareInstallRefusedError extends Error {
 export type FirmwareGuardFacade = Pick<Homematic, 'devices' | 'listInterfaces'>
 
 /**
- * Installs this addon triggered per CCU that the descriptor may not show yet
- * (the CCU answers `installFirmware` before the state moves). Cleared when the
- * window the poll follows an install for has passed.
+ * Installs this addon triggered per CCU (`integrationId`) that the descriptor may
+ * not show yet (the CCU answers `installFirmware` before the state moves). An
+ * entry is dropped when the device settles or is disposed; the expiry after
+ * FIRMWARE_POLL_MAX_MS is only the backstop for an install that never moved.
  */
 const triggeredInstalls: Map<string, { address: string; at: number }> = new Map()
 
 /** Remember that an install was just triggered on this CCU. */
 export function noteFirmwareInstallTriggered(
-  integrationId: string | undefined,
+  integrationId: string,
   address: string,
   now: number,
 ): void {
-  triggeredInstalls.set(integrationId ?? '', { address, at: now })
+  triggeredInstalls.set(integrationId, { address, at: now })
+}
+
+/** Drop this device's triggered install: it settled, or the device is gone. Another device's entry stays. */
+export function clearFirmwareInstallTriggered(
+  integrationId: string | undefined,
+  address: string,
+): void {
+  if (integrationId === undefined) return
+  if (triggeredInstalls.get(integrationId)?.address === address) {
+    triggeredInstalls.delete(integrationId)
+  }
 }
 
 /** Forget every triggered install (tests, shutdown). */
@@ -87,14 +99,14 @@ export function clearTriggeredFirmwareInstalls(): void {
 }
 
 function otherInstallAddress(
-  integrationId: string | undefined,
+  integrationId: string,
   address: string,
   devices: readonly HmDevice[],
   now: number,
 ): string | null {
-  const triggered = triggeredInstalls.get(integrationId ?? '')
+  const triggered = triggeredInstalls.get(integrationId)
   if (triggered !== undefined && now - triggered.at >= FIRMWARE_POLL_MAX_MS) {
-    triggeredInstalls.delete(integrationId ?? '')
+    triggeredInstalls.delete(integrationId)
   } else if (triggered !== undefined && triggered.address !== address) {
     return triggered.address
   }
@@ -135,6 +147,16 @@ export interface FirmwareGuardInput {
  */
 export async function assertFirmwareInstallAllowed(input: FirmwareGuardInput): Promise<void> {
   const { facade, integrationId, address, deviceId, logger, now } = input
+  if (integrationId === undefined) {
+    logger.warn('homematic firmware install refused: the device has no integration', {
+      tags: { deviceId },
+      meta: { address },
+    })
+    throw new FirmwareInstallRefusedError(
+      'no-integration',
+      'This device is not attached to a CCU connection; remove and re-adopt it',
+    )
+  }
   const other = otherInstallAddress(integrationId, address, facade.devices(), now)
   if (other !== null) {
     logger.warn('homematic firmware install refused: another install is in progress on this CCU', {
@@ -152,7 +174,10 @@ export async function assertFirmwareInstallAllowed(input: FirmwareGuardInput): P
   } catch (err) {
     logger.warn('homematic firmware install: duty cycle unreadable, install allowed', {
       tags: { deviceId },
-      meta: { address, error: err instanceof Error ? err.message : String(err) },
+      meta: {
+        address,
+        error: err instanceof Error ? err.message : String(err),
+      },
     })
     return
   }
@@ -166,7 +191,11 @@ export async function assertFirmwareInstallAllowed(input: FirmwareGuardInput): P
   if (dutyCycle >= FIRMWARE_INSTALL_MAX_DUTY_CYCLE_PERCENT) {
     logger.warn('homematic firmware install refused: CCU duty cycle too high', {
       tags: { deviceId },
-      meta: { address, dutyCycle, limit: FIRMWARE_INSTALL_MAX_DUTY_CYCLE_PERCENT },
+      meta: {
+        address,
+        dutyCycle,
+        limit: FIRMWARE_INSTALL_MAX_DUTY_CYCLE_PERCENT,
+      },
     })
     throw new FirmwareInstallRefusedError(
       'duty-cycle-high',

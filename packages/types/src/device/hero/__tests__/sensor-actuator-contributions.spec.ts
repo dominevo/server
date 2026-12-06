@@ -317,6 +317,7 @@ describe('update and button', () => {
       currentVersion: '1.0',
       availableVersion: '1.1',
       updatable: true,
+      updateAvailable: true,
       state: null,
       inProgress: false,
       ...extra,

@@ -1,4 +1,5 @@
 import {
+  hasFirmwareUpdate,
   updateCapability,
   type DeviceContext,
   type InferNativeProvider,
@@ -15,6 +16,7 @@ const COLD_START: UpdateStatus = {
   // A real HA update entity is updatable by definition; `false` is not a valid
   // runtime state and would flash "doesn't support updates" before the first push.
   updatable: true,
+  updateAvailable: false,
   state: null,
   inProgress: false,
 }
@@ -33,9 +35,9 @@ const COLD_START: UpdateStatus = {
  *     (0–100, null when idle) → inProgress. See `readInProgress` for why this is
  *     gated on an update actually being available.
  *
- * `updatable` is set to `true` (the entity supports updates). The UI decides
- * "update available" from `availableVersion !== currentVersion`, so the
- * version attributes are always populated regardless of `updatable`.
+ * `updatable` is set to `true` (the entity supports updates). `updateAvailable`
+ * is `hasFirmwareUpdate` over the two version attributes, which are always
+ * populated regardless of `updatable`.
  */
 export class HaUpdateDevice extends HaBaseChildDevice {
   constructor(ctx: DeviceContext) {
@@ -53,6 +55,7 @@ export class HaUpdateDevice extends HaBaseChildDevice {
       currentVersion,
       availableVersion,
       updatable: true,
+      updateAvailable: hasFirmwareUpdate({ currentVersion, availableVersion }),
       state: state.state,
       inProgress,
     })

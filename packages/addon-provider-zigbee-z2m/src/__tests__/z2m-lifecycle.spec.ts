@@ -142,6 +142,20 @@ describe('Update device', () => {
     expect(b.slice('update')).toMatchObject({ inProgress: true, state: 'updating' })
   })
 
+  it('updateAvailable is the predicate: false for equal versions and unknown ones, true for different ones', async () => {
+    const net = openServer()
+    const { b } = await update(() => net)
+    expect(b.slice('update')).toMatchObject({ updateAvailable: false })
+    net.last.push('door_front', {
+      update: { state: 'idle', installed_version: 1, latest_version: 2 },
+    })
+    expect(b.slice('update')).toMatchObject({ updateAvailable: true })
+    net.last.push('door_front', {
+      update: { state: 'available', installed_version: 2, latest_version: 2 },
+    })
+    expect(b.slice('update')).toMatchObject({ updateAvailable: false })
+  })
+
   it('installUpdate asks the server to update that device, and a refusal reaches the caller', async () => {
     const net = openServer()
     const { b } = await update(() => net)

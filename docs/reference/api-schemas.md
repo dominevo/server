@@ -8792,6 +8792,7 @@ Enum: `"uninstalled" \| "not-installed" \| "refused" \| "failed" \| "pending-rec
 - `currentVersion`: `string \| null`
 - `availableVersion`: `string \| null`
 - `updatable`: `boolean`
+- `updateAvailable?`: `boolean = false`
 - `state`: `string \| null`
 - `inProgress`: `boolean`
 

@@ -290,6 +290,7 @@ describe('the wave E rows draw the projected model, the same one the card reads'
         currentVersion: '1.0',
         availableVersion: '1.1',
         updatable: true,
+        updateAvailable: true,
         state: null,
         inProgress: false,
       }),

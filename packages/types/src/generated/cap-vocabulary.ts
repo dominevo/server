@@ -4521,6 +4521,20 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
     state: [
       {
         kind: 'boolean',
+        field: 'updateAvailable',
+        label: { key: 'caps:update.state.updateAvailable.label', en: 'Update available' },
+        whenTrue: {
+          key: 'caps:update.state.updateAvailable.whenTrue',
+          en: 'When an update is available for {device}',
+        },
+        whenFalse: {
+          key: 'caps:update.state.updateAvailable.whenFalse',
+          en: 'When {device} is up to date',
+        },
+        icon: 'download',
+      },
+      {
+        kind: 'boolean',
         field: 'updatable',
         label: { key: 'caps:update.state.updatable.label', en: 'Supports firmware updates' },
         whenTrue: {

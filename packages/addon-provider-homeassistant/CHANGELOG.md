@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The update device reports updateAvailable through the shared version predicate (a 0.0.0 or equal version is no update)
+
 ## [0.1.6] - 2026-12-05
 
 ### Changed

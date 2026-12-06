@@ -15,11 +15,17 @@ export const UpdateStatusSchema = z.object({
   availableVersion: z.string().nullable(),
   /**
    * DEVICE-CAPABILITY flag: the entity supports firmware updates at all — NOT
-   * a per-state "an update is available right now" flag. The one "update
-   * available" signal is `hasFirmwareUpdate(status)`: both versions known,
-   * the available one not `0.0.0` (no firmware file), and the two differ.
+   * a per-state "an update is available right now" flag; that is `updateAvailable`.
    */
   updatable: z.boolean(),
+  /**
+   * An update is available right now: `hasFirmwareUpdate(status)` — both
+   * versions known, neither `0.0.0` (no firmware file), and the two differ.
+   * Every provider sets it through that predicate. The UI surfaces adopt it in
+   * planning#252 Task 3; until then some still compare versions themselves.
+   * Defaults to `false` so a provider not yet redeployed (no field) reads as "no update", never as a parse failure.
+   */
+  updateAvailable: z.boolean().default(false),
   state: z.string().nullable(), // e.g. 'UP_TO_DATE' / 'DELIVER_FIRMWARE_IMAGE' (provider-verbatim)
   inProgress: z.boolean(),
 })
@@ -30,10 +36,12 @@ const NO_FIRMWARE_VERSION = '0.0.0'
 
 /**
  * The ONE answer to "is an update available": both versions are known, neither
- * is the `0.0.0` placeholder, and the two differ. Every surface uses it; none
- * compares versions itself.
+ * is the `0.0.0` placeholder, and the two differ. Providers set
+ * `UpdateStatus.updateAvailable` through it, so no consumer compares versions.
  */
-export function hasFirmwareUpdate(status: UpdateStatus): boolean {
+export function hasFirmwareUpdate(
+  status: Pick<UpdateStatus, 'currentVersion' | 'availableVersion'>,
+): boolean {
   const { currentVersion, availableVersion } = status
   if (currentVersion === null || availableVersion === null) return false
   if (currentVersion === NO_FIRMWARE_VERSION || availableVersion === NO_FIRMWARE_VERSION) {
@@ -81,6 +89,14 @@ export const updateCapability = {
     noun: 'Firmware update',
     order: 2170,
     state: [
+      {
+        kind: 'boolean',
+        field: 'updateAvailable',
+        label: 'Update available',
+        whenTrue: 'When an update is available for {device}',
+        whenFalse: 'When {device} is up to date',
+        icon: 'download',
+      },
       {
         kind: 'boolean',
         field: 'updatable',

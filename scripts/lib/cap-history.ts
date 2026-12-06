@@ -72,6 +72,7 @@ export const HISTORY_EXEMPT: Readonly<Record<string, string>> = {
   'recording-onboard.recordingToNowhere': 'diagnostic flag derived from configuration',
   'recording-signal.active': 'the recordings ledger',
   'siren.active': 'switch / alarm events',
+  'update.updateAvailable': 'firmware update lifecycle, kept by update events',
   'update.updatable': 'firmware update lifecycle, kept by update events',
   'update.inProgress': 'firmware update lifecycle, kept by update events',
   'cover.state': 'derived from the recorded position (opening / closing follow it)',

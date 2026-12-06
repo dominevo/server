@@ -4,7 +4,7 @@
  * answers once the server has accepted it; a refusal that arrives inside the window is thrown.
  */
 import type { IScopedLogger, UpdateStatus } from '@dominevo/types'
-import { errMsg } from '@dominevo/types'
+import { errMsg, hasFirmwareUpdate } from '@dominevo/types'
 import type { Z2mHub } from './z2m-hub.js'
 import { type Z2mUpdateState, Z2mUpdateStateSchema } from './z2m-protocol.js'
 import type { Z2mSession } from './z2m-session.js'
@@ -64,6 +64,7 @@ export const COLD_UPDATE_STATUS: UpdateStatus = {
   currentVersion: null,
   availableVersion: null,
   updatable: false,
+  updateAvailable: false,
   state: null,
   inProgress: false,
 }
@@ -75,9 +76,12 @@ export function updateStatusOf(block: unknown): UpdateStatus {
   const u: Z2mUpdateState = parsed.data
   const installed = u.installed_version ?? null
   const latest = u.latest_version ?? null
+  const currentVersion = installed === null ? null : String(installed)
+  const availableVersion = latest === null ? null : String(latest)
   return {
-    currentVersion: installed === null ? null : String(installed),
-    availableVersion: latest === null ? null : String(latest),
+    currentVersion,
+    availableVersion,
+    updateAvailable: hasFirmwareUpdate({ currentVersion, availableVersion }),
     updatable:
       u.state === 'available' || (installed !== null && latest !== null && latest > installed),
     state: u.state,

@@ -279,3 +279,25 @@ describe('HaUpdateDevice', () => {
     )
   })
 })
+
+describe('HaUpdateDevice — updateAvailable is the predicate', () => {
+  function pushed(attrs: Record<string, unknown>): Record<string, unknown> | undefined {
+    const { ctx, setCapStateCalls } = buildUpdateCtx('update.router_firmware')
+    pushTo(new HaUpdateDevice(ctx), makeState('on', attrs))
+    return setCapStateCalls[setCapStateCalls.length - 1]
+  }
+
+  it('is true for two known, different versions', () => {
+    expect(pushed({ installed_version: '1.0', latest_version: '1.1' })?.['updateAvailable']).toBe(
+      true,
+    )
+  })
+  it('is false for 0.0.0 and for equal versions, whatever the state says', () => {
+    expect(pushed({ installed_version: '1.0', latest_version: '0.0.0' })?.['updateAvailable']).toBe(
+      false,
+    )
+    expect(pushed({ installed_version: '1.0', latest_version: '1.0' })?.['updateAvailable']).toBe(
+      false,
+    )
+  })
+})
