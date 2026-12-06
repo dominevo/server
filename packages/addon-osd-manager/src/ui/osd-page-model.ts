@@ -11,6 +11,7 @@ import {
   type OsdSlotBinding,
   type OsdSlotView,
   type OsdSource,
+  type OsdVirtualLayer,
 } from '@dominevo/types'
 
 export interface CameraOption {
@@ -242,4 +243,23 @@ export function withoutCondition(
   if (conditions === undefined) return undefined
   const { [key]: _removed, ...rest } = conditions
   return Object.keys(rest).length === 0 ? undefined : rest
+}
+
+/** What a virtual-layer Save must write: layers added or changed, and ids dropped. */
+export interface VirtualLayerChanges {
+  readonly upserts: readonly OsdVirtualLayer[]
+  readonly removedIds: readonly string[]
+}
+
+/** Only layers the operator changed (draft ≠ baseline) are written; a dropped layer is removed. */
+export function dirtyVirtualLayers(
+  drafts: readonly OsdVirtualLayer[],
+  baseline: readonly OsdVirtualLayer[],
+): VirtualLayerChanges {
+  const base = new Map(baseline.map((layer) => [layer.id, JSON.stringify(layer)]))
+  const kept = new Set(drafts.map((layer) => layer.id))
+  return {
+    upserts: drafts.filter((layer) => base.get(layer.id) !== JSON.stringify(layer)),
+    removedIds: baseline.filter((layer) => !kept.has(layer.id)).map((layer) => layer.id),
+  }
 }

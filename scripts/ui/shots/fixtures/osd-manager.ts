@@ -118,7 +118,32 @@ export default defineFixtures({
     'osdManager.getDeviceOsd': (input: { deviceId: number }) => ({
       supported: true,
       slots: input.deviceId === 102 ? valueSlots() : slots('tpl-temperature'),
+      virtualLayers:
+        input.deviceId === 101
+          ? [
+              {
+                id: 'vl-temp',
+                enabled: true,
+                source: { kind: 'template', templateId: 'tpl-temperature' },
+                position: 'top-right',
+              },
+              {
+                id: 'vl-note',
+                enabled: true,
+                source: {
+                  kind: 'static',
+                  text: 'Driveway, long text well past the firmware limit',
+                },
+                position: 'bottom-left',
+              },
+            ]
+          : [],
     }),
+    'mut:osdManager.setVirtualLayer': (input: { layer: unknown }) => ({
+      layer: input.layer,
+      line: null,
+    }),
+    'mut:osdManager.removeVirtualLayer': { success: true },
     'osdManager.listTemplates': { templates: TEMPLATES },
     'mut:osdManager.previewTemplate': {
       ok: true,

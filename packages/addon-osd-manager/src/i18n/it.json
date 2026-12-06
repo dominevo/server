@@ -170,5 +170,30 @@
       "line2": "| unit('°C') stampa l’unità. {{ now | time('HH:mm') }} è l’orologio. {{ camera.lastPerson }} e {{ camera.lastPlate }} sono l’ultimo riconoscimento.",
       "docsLink": "Sintassi dei modelli"
     }
+  },
+  "virtual": {
+    "title": "Livelli virtuali",
+    "hint": "Testo che l'hub disegna sull'immagine live nei viewer. Non viene scritto sulla telecamera, quindi non ha limite di lunghezza.",
+    "loading": "Caricamento dei livelli virtuali...",
+    "empty": "Nessun livello virtuale su questa telecamera.",
+    "add": "Aggiungi livello",
+    "remove": "Rimuovi livello",
+    "removeConfirm": "Rimuovi",
+    "removeTitle": "Rimuovere questo livello virtuale?",
+    "removeBody": "La riga sparisce dai viewer al salvataggio.",
+    "layerTitle": "Livello {{n}}",
+    "enabled": "Mostra questo livello",
+    "position": "Posizione",
+    "anchor": {
+      "top-left": "In alto a sinistra",
+      "top-center": "In alto al centro",
+      "top-right": "In alto a destra",
+      "middle-left": "Al centro a sinistra",
+      "middle-center": "Al centro",
+      "middle-right": "Al centro a destra",
+      "bottom-left": "In basso a sinistra",
+      "bottom-center": "In basso al centro",
+      "bottom-right": "In basso a destra"
+    }
   }
 }

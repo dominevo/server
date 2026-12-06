@@ -170,5 +170,30 @@
       "line2": "| unit('°C') prints the unit. {{ now | time('HH:mm') }} is the clock. {{ camera.lastPerson }} and {{ camera.lastPlate }} are the last recognition.",
       "docsLink": "Template syntax"
     }
+  },
+  "virtual": {
+    "title": "Virtual layers",
+    "hint": "Text the hub draws over the live picture in the viewers. It is never written to the camera, so it has no length limit.",
+    "loading": "Loading virtual layers...",
+    "empty": "No virtual layers on this camera.",
+    "add": "Add layer",
+    "remove": "Remove layer",
+    "removeConfirm": "Remove",
+    "removeTitle": "Remove this virtual layer?",
+    "removeBody": "The line disappears from the viewers when you save.",
+    "layerTitle": "Layer {{n}}",
+    "enabled": "Show this layer",
+    "position": "Position",
+    "anchor": {
+      "top-left": "Top left",
+      "top-center": "Top center",
+      "top-right": "Top right",
+      "middle-left": "Middle left",
+      "middle-center": "Middle center",
+      "middle-right": "Middle right",
+      "bottom-left": "Bottom left",
+      "bottom-center": "Bottom center",
+      "bottom-right": "Bottom right"
+    }
   }
 }

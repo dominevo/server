@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Cameras can carry virtual overlay layers: text rendered on the hub with no character limit, never written to the camera.
+- The OSD manager page has a Virtual layers section per camera: add, edit and remove text lines placed at any of nine positions on the live picture, with no length limit.
 
 ## [0.1.6] - 2026-12-06
 

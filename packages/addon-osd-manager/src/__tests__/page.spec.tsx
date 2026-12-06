@@ -23,6 +23,18 @@ const mockSetSlotBinding = vi.fn().mockResolvedValue({
   },
   render: { slotId: 'text-1', outcome: 'written', text: 'hello' },
 })
+const mockSetVirtualLayer = vi.fn().mockResolvedValue({ layer: {}, line: null })
+const mockRemoveVirtualLayer = vi.fn().mockResolvedValue({ success: true })
+const VIRTUAL_LAYERS_BY_DEVICE: Record<number, unknown[]> = {
+  1: [
+    {
+      id: 'vl-1',
+      enabled: true,
+      source: { kind: 'static', text: 'VIRTUAL-TEXT' },
+      position: 'top-left',
+    },
+  ],
+}
 const mockClearSlotBinding = vi.fn().mockResolvedValue({ success: true })
 const mockPreviewSlot = vi.fn().mockResolvedValue({
   slotId: 'text-1',
@@ -161,7 +173,11 @@ vi.mock('@dominevo/ui-library', async () => {
         }
       }
       return {
-        data: { supported: true, slots: SLOTS_BY_DEVICE[input.deviceId] ?? [] },
+        data: {
+          supported: true,
+          slots: SLOTS_BY_DEVICE[input.deviceId] ?? [],
+          virtualLayers: VIRTUAL_LAYERS_BY_DEVICE[input.deviceId] ?? [],
+        },
         isLoading: false,
         error: null,
         refetch: refetchFor(input.deviceId),
@@ -169,6 +185,16 @@ vi.mock('@dominevo/ui-library', async () => {
     },
     useOsdManagerSetSlotBinding: () => ({
       mutateAsync: mockSetSlotBinding,
+      isPending: false,
+      error: null,
+    }),
+    useOsdManagerSetVirtualLayer: () => ({
+      mutateAsync: mockSetVirtualLayer,
+      isPending: false,
+      error: null,
+    }),
+    useOsdManagerRemoveVirtualLayer: () => ({
+      mutateAsync: mockRemoveVirtualLayer,
       isPending: false,
       error: null,
     }),
@@ -250,6 +276,8 @@ beforeEach(() => {
   }
   mockSetSlotBinding.mockClear()
   mockClearSlotBinding.mockClear()
+  mockSetVirtualLayer.mockClear()
+  mockRemoveVirtualLayer.mockClear()
   mockPreviewSlot.mockClear()
   mockRenderDevice.mockClear()
   mockPreviewTemplate.mockClear()
@@ -541,5 +569,60 @@ describe('OsdManagerPage — template editor', () => {
     expect(sent.template.text).toContain('{{ camera.lastPerson }}')
     expect(sent.template).not.toHaveProperty('bindings')
     expect(sent.template).not.toHaveProperty('parser')
+  })
+})
+
+describe('OsdManagerPage — virtual layers', () => {
+  it('lists the layers of the camera and shows no character counter', async () => {
+    render(<OsdManagerPage {...pageProps} />)
+    await openCameraEditor('Front Door')
+    const section = await waitFor(() => screen.getByTestId('osd-virtual-layers'))
+    expect(within(section).getByTestId('osd-virtual-layer-vl-1')).toBeTruthy()
+    expect(
+      (within(section).getByTestId('osd-virtual-value-vl-1-input') as HTMLTextAreaElement).value,
+    ).toBe('VIRTUAL-TEXT')
+    expect(within(section).queryByText(/characters/i)).toBeNull()
+  })
+
+  it('saving calls setVirtualLayer with the chosen anchor, and not setSlotBinding', async () => {
+    render(<OsdManagerPage {...pageProps} />)
+    await openCameraEditor('Front Door')
+    const layer = within(await waitFor(() => screen.getByTestId('osd-virtual-layer-vl-1')))
+    fireEvent.click(layer.getByRole('radio', { name: 'Bottom right' }))
+    fireEvent.click(screen.getByTestId('osd-camera-save'))
+
+    await waitFor(() => expect(mockSetVirtualLayer).toHaveBeenCalledTimes(1))
+    const call = mockSetVirtualLayer.mock.calls[0]?.[0]
+    expect(call.deviceId).toBe(1)
+    expect(call.layer).toMatchObject({
+      id: 'vl-1',
+      position: 'bottom-right',
+      source: { kind: 'static', text: 'VIRTUAL-TEXT' },
+    })
+    expect(mockSetSlotBinding).not.toHaveBeenCalled()
+  })
+
+  it('adds a new layer, saves it, and removes one through removeVirtualLayer', async () => {
+    render(<OsdManagerPage {...pageProps} />)
+    await openCameraEditor('Front Door')
+    await waitFor(() => screen.getByTestId('osd-virtual-layers'))
+    fireEvent.click(screen.getByTestId('osd-virtual-add'))
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId('osd-virtual-layers')).getAllByRole('radiogroup'),
+      ).toHaveLength(2),
+    )
+    fireEvent.click(
+      within(screen.getByTestId('osd-virtual-layer-vl-1')).getByRole('button', {
+        name: 'Remove layer',
+      }),
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(screen.queryByTestId('osd-virtual-layer-vl-1')).toBeNull())
+    fireEvent.click(screen.getByTestId('osd-camera-save'))
+
+    await waitFor(() =>
+      expect(mockRemoveVirtualLayer).toHaveBeenCalledWith({ deviceId: 1, id: 'vl-1' }),
+    )
   })
 })

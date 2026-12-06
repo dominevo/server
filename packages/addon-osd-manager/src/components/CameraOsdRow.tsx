@@ -9,19 +9,23 @@ import {
   TabsList,
   TabsTrigger,
   useOsdManagerGetDeviceOsd,
+  useOsdManagerRemoveVirtualLayer,
   useOsdManagerRenderDevice,
   useOsdManagerSetSlotBinding,
+  useOsdManagerSetVirtualLayer,
 } from '@dominevo/ui-library'
 import { Loader2, Monitor } from 'lucide-react'
-import type { OsdNamedTemplate, OsdSlotBinding } from '@dominevo/types'
+import type { OsdNamedTemplate, OsdSlotBinding, OsdVirtualLayer } from '@dominevo/types'
 import { useT } from '../i18n/index.js'
 import { OsdCameraSection } from './OsdCameraSection.js'
+import { VirtualLayersSection } from './VirtualLayersSection.js'
 import {
   activeSourceChips,
   cameraOsdStatus,
   cameraStatusLabel,
   cameraStatusTone,
   dirtySlotBindings,
+  dirtyVirtualLayers,
   draftForSlot,
   type OsdCameraRow,
   sourceSummary,
@@ -142,19 +146,40 @@ export function CameraOsdDetail({
   onClose,
 }: CameraOsdDetailProps) {
   const { t } = useT()
-  const osdQuery = useOsdManagerGetDeviceOsd(
-    { deviceId: camera.id },
-    { enabled: camera.supportsOsd },
-  )
+  // Virtual layers need no firmware slot: the query runs for every camera.
+  const osdQuery = useOsdManagerGetDeviceOsd({ deviceId: camera.id }, { enabled: true })
   const slots = osdQuery.data?.slots ?? []
 
   const [drafts, setDrafts] = useState<Readonly<Record<string, OsdSlotBinding>>>({})
   const [baselines, setBaselines] = useState<Readonly<Record<string, OsdSlotBinding>>>({})
   const [saveError, setSaveError] = useState<string | null>(null)
   const [activeSlot, setActiveSlot] = useState<string | null>(null)
+  const [virtualDrafts, setVirtualDrafts] = useState<readonly OsdVirtualLayer[] | undefined>(
+    undefined,
+  )
+  const [virtualBaseline, setVirtualBaseline] = useState<readonly OsdVirtualLayer[]>([])
+  const virtualSeedKey =
+    osdQuery.data === undefined
+      ? null
+      : `${camera.id}:${JSON.stringify(osdQuery.data.virtualLayers)}`
+  const serverVirtualRef = useRef(osdQuery.data?.virtualLayers)
+  serverVirtualRef.current = osdQuery.data?.virtualLayers
+
+  useEffect(() => {
+    const server = serverVirtualRef.current
+    if (virtualSeedKey === null || server === undefined) {
+      setVirtualDrafts(undefined)
+      return
+    }
+    setVirtualDrafts(server)
+    setVirtualBaseline(server)
+  }, [virtualSeedKey])
+
+  const setVirtualLayer = useOsdManagerSetVirtualLayer()
+  const removeVirtualLayer = useOsdManagerRemoveVirtualLayer()
 
   const setBinding = useOsdManagerSetSlotBinding()
-  const saving = setBinding.isPending
+  const saving = setBinding.isPending || setVirtualLayer.isPending || removeVirtualLayer.isPending
 
   const bindingSeed = useMemo(() => {
     if (osdQuery.data === undefined) return null
@@ -199,6 +224,12 @@ export function CameraOsdDetail({
     [baselines, drafts, writableIds],
   )
 
+  const virtualChanges = useMemo(
+    () => dirtyVirtualLayers(virtualDrafts ?? virtualBaseline, virtualBaseline),
+    [virtualBaseline, virtualDrafts],
+  )
+  const virtualDirty = virtualChanges.upserts.length + virtualChanges.removedIds.length > 0
+
   const save = useCallback(async (): Promise<void> => {
     setSaveError(null)
     try {
@@ -209,22 +240,38 @@ export function CameraOsdDetail({
           binding,
         })
       }
+      for (const layer of virtualChanges.upserts) {
+        await setVirtualLayer.mutateAsync({ deviceId: camera.id, layer })
+      }
+      for (const id of virtualChanges.removedIds) {
+        await removeVirtualLayer.mutateAsync({ deviceId: camera.id, id })
+      }
       setBaselines(drafts)
       void osdQuery.refetch()
       onClose()
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : String(err))
     }
-  }, [camera.id, drafts, onClose, osdQuery, pendingWrites, setBinding])
+  }, [
+    camera.id,
+    drafts,
+    onClose,
+    osdQuery,
+    pendingWrites,
+    removeVirtualLayer,
+    setBinding,
+    setVirtualLayer,
+    virtualChanges,
+  ])
 
-  const canSave = !saving && pendingWrites.length > 0
+  const canSave = !saving && (pendingWrites.length > 0 || virtualDirty)
   const loadError = osdQuery.error
   const templateNameById = useMemo(
     () => new Map(templates.map((tpl) => [tpl.id, tpl.name])),
     [templates],
   )
 
-  const body = ((): ReactNode => {
+  const slotsBody = ((): ReactNode => {
     if (!camera.supportsOsd) {
       return <p className="text-xs text-foreground-subtle">{t('row.noSlotsSupport')}</p>
     }
@@ -317,8 +364,26 @@ export function CameraOsdDetail({
     )
   })()
 
+  const body = (
+    <div className="space-y-4">
+      {slotsBody}
+      {loadError === null ? (
+        <VirtualLayersSection
+          deviceId={camera.id}
+          layers={virtualDrafts}
+          templates={templates}
+          onChange={setVirtualDrafts}
+        />
+      ) : null}
+    </div>
+  )
+
   const showSave =
-    camera.supportsOsd && !osdQuery.isLoading && loadError === null && writableIds.length > 0
+    !osdQuery.isLoading &&
+    loadError === null &&
+    ((camera.supportsOsd && writableIds.length > 0) ||
+      virtualDirty ||
+      (virtualDrafts?.length ?? 0) > 0)
 
   return (
     <ItemFormDialog
