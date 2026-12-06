@@ -16,7 +16,15 @@ const rows: readonly Row[] = [
 ]
 
 const definition: TableDefinition<Row> = {
-  columns: [{ id: 'id', label: 'Id', value: (r) => r.id, sortable: true }],
+  columns: [
+    {
+      id: 'id',
+      label: 'Id',
+      mobile: 'primary',
+      value: (r) => r.id,
+      sortable: true,
+    },
+  ],
   searchFields: [{ id: 'id', text: (r) => r.id }],
   filters: [{ kind: 'enum', id: 'kind', label: 'Kind', values: (r) => [r.kind] }],
 }

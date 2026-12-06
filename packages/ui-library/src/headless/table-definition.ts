@@ -7,7 +7,14 @@
  */
 import type { TableSortState, TableSortValue } from '../composites/table-sort'
 
-export type { TableSortDirection, TableSortState, TableSortValue } from '../composites/table-sort'
+export type {
+  TableSortDirection,
+  TableSortState,
+  TableSortValue,
+} from '../composites/table-sort'
+
+/** What a column becomes on a phone — the vocabulary of the admin `DataColumn`. */
+export type TableMobileRole = 'primary' | 'keep' | 'detail' | 'sheet' | 'hidden'
 
 export interface TableColumn<Row> {
   /** Stable id; the key of {@link TableSortState.columnKey}. */
@@ -18,6 +25,17 @@ export interface TableColumn<Row> {
   readonly label: string
   /** The value this row contributes to the column, for sort. `null` sorts last. */
   readonly value: (row: Row) => TableSortValue
+  /**
+   * The phone role. Required: a column that says nothing is a column nobody
+   * thought about on a phone. Exactly one `primary` names the row (it is also the
+   * name the sort tie-break uses).
+   */
+  readonly mobile: TableMobileRole
+  /**
+   * Plain text this row contributes to the column (phone second line, tie-break
+   * name). Absent = `String(value(row))`, or empty for a `null` value.
+   */
+  readonly text?: (row: Row) => string | null
   /** Absent or false: the column cannot be sorted. */
   readonly sortable?: boolean
   /** Ascending comparison of two rows; overrides `value` ordering. */
@@ -57,6 +75,11 @@ export interface TableDefinition<Row> {
   readonly searchFields?: readonly TableSearchField<Row>[]
   readonly filters?: readonly TableFilter<Row>[]
   readonly defaultSort?: TableSortState
+  /**
+   * A stable unique key per row. A sort breaks ties by the `primary` column's text,
+   * then by this key, so rows never swap places when only a field they tie on changes.
+   */
+  readonly rowKey?: (row: Row) => string
 }
 
 /** Selected values per filter id. Absent or empty = the filter does not apply. */

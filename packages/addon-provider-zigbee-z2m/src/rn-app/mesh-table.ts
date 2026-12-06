@@ -36,7 +36,10 @@ export function vendorOf(node: MeshNode): string | null {
   return vendor === null || vendor.trim() === '' ? null : vendor.trim()
 }
 
-export const NODE_DEFAULT_SORT: TableSortState = { columnKey: 'status', dir: 'asc' }
+export const NODE_DEFAULT_SORT: TableSortState = {
+  columnKey: 'status',
+  dir: 'asc',
+}
 
 export function buildNodeTable(labels: NodeTableLabels): TableDefinition<MeshNode> {
   return {
@@ -44,6 +47,7 @@ export function buildNodeTable(labels: NodeTableLabels): TableDefinition<MeshNod
       {
         id: 'status',
         label: labels.status,
+        mobile: 'keep',
         sortable: true,
         value: (n) => attentionRank(n),
         compare: (a, b) => attentionRank(a) - attentionRank(b) || a.label.localeCompare(b.label),
@@ -51,20 +55,46 @@ export function buildNodeTable(labels: NodeTableLabels): TableDefinition<MeshNod
       {
         id: 'name',
         label: labels.name,
+        mobile: 'primary',
         sortable: true,
+        text: (n) => n.label,
         value: (n) => n.label.toLowerCase(),
       },
-      { id: 'lqi', label: labels.lqi, sortable: true, value: (n) => n.lqi },
-      { id: 'lastRead', label: labels.lastRead, sortable: true, value: (n) => n.lastReadAt },
+      {
+        id: 'lqi',
+        label: labels.lqi,
+        mobile: 'keep',
+        sortable: true,
+        value: (n) => n.lqi,
+      },
+      {
+        id: 'lastRead',
+        label: labels.lastRead,
+        mobile: 'detail',
+        sortable: true,
+        value: (n) => n.lastReadAt,
+      },
     ],
+    rowKey: (n) => n.nodeKey,
     searchFields: [
       { id: 'name', text: (n) => n.label },
-      { id: 'model', text: (n) => [n.model ?? '', n.modelId ?? '', n.description ?? ''].join(' ') },
-      { id: 'vendor', text: (n) => [n.vendor ?? '', n.manufacturer ?? ''].join(' ') },
+      {
+        id: 'model',
+        text: (n) => [n.model ?? '', n.modelId ?? '', n.description ?? ''].join(' '),
+      },
+      {
+        id: 'vendor',
+        text: (n) => [n.vendor ?? '', n.manufacturer ?? ''].join(' '),
+      },
       { id: 'ieee', text: (n) => n.nodeKey },
     ],
     filters: [
-      { kind: 'enum', id: NODE_FILTER_ROLE, label: labels.role, values: (n) => [n.role] },
+      {
+        kind: 'enum',
+        id: NODE_FILTER_ROLE,
+        label: labels.role,
+        values: (n) => [n.role],
+      },
       {
         kind: 'enum',
         id: NODE_FILTER_STATE,

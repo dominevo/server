@@ -78,6 +78,24 @@ function sortColumn<Row>(
   return column !== undefined && column.sortable === true ? column : null
 }
 
+/** The text a column contributes to one row. */
+export function tableColumnText<Row>(column: TableColumn<Row>, row: Row): string {
+  if (column.text !== undefined) return column.text(row) ?? ''
+  const value = column.value(row)
+  return value === null ? '' : String(value)
+}
+
+/** Tie-break of two rows the sort column ranks equal: primary text, then the row key. */
+function tieBreak<Row>(definition: TableDefinition<Row>, a: Row, b: Row): number {
+  const primary = definition.columns.find((c) => c.mobile === 'primary')
+  if (primary !== undefined) {
+    const byName = tableColumnText(primary, a).localeCompare(tableColumnText(primary, b))
+    if (byName !== 0) return byName
+  }
+  const key = definition.rowKey
+  return key === undefined ? 0 : key(a).localeCompare(key(b))
+}
+
 /** A new array ordered by `sort`; an unknown or unsortable column keeps incoming order. */
 export function sortTableRows<Row>(
   definition: TableDefinition<Row>,
@@ -87,9 +105,13 @@ export function sortTableRows<Row>(
   const column = sortColumn(definition, sort)
   if (sort === null || column === null) return [...rows]
   const compare = column.compare
-  if (compare === undefined) return sortRowsByColumn(rows, sort, column.value)
+  const primary = (a: Row, b: Row): number => tieBreak(definition, a, b)
+  if (compare === undefined) {
+    // `sortRowsByColumn` is stable: sort by the tie-break first, then by the column.
+    return sortRowsByColumn(rows.toSorted(primary), sort, column.value)
+  }
   const factor = sort.dir === 'asc' ? 1 : -1
-  return rows.toSorted((a, b) => factor * compare(a, b))
+  return rows.toSorted((a, b) => factor * compare(a, b) || primary(a, b))
 }
 
 /** The header-click toggle (none → asc → desc → none), only for sortable columns. */

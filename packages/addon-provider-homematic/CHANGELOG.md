@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Device table columns declare their phone role and sort ties by name then address
+
 ## [0.1.12] - 2026-12-06
 
 ### Changed

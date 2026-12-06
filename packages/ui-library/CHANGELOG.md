@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Headless table columns now declare a phone role (mobile) and optional text; sorts break ties by name then key so rows keep their place
+
 ## [0.1.37] - 2026-12-06
 
 ### Changed

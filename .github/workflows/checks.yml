@@ -377,6 +377,7 @@ jobs:
             scripts/check-device-type-declared.ts \
             scripts/check-no-native-form-controls.ts \
             scripts/check-table-mobile-roles.ts \
+            scripts/check-table-column-mobile-role.ts \
             scripts/check-no-private-lan-scan.ts \
             scripts/check-addon-calls-super.ts \
             scripts/check-event-emitter-vocabulary.ts \

@@ -78,7 +78,13 @@ const NODES: readonly MeshNode[] = [
     vendor: 'Aqara',
     model: 'WSDCGQ11LM',
   }),
-  node({ nodeKey: '0x00124b0005', label: 'Attic lamp', online: false, lqi: 90, vendor: 'Philips' }),
+  node({
+    nodeKey: '0x00124b0005',
+    label: 'Attic lamp',
+    online: false,
+    lqi: 90,
+    vendor: 'Philips',
+  }),
 ]
 
 const definition = buildNodeTable(LABELS)
@@ -172,8 +178,9 @@ describe('the node table definition', () => {
       'Kitchen plug',
       'Hall thermostat',
       'Bedroom blind',
-      'Garage door sensor',
+      // the two never-read nodes tie: they fall back to name order, not arrival order
       'Attic lamp',
+      'Garage door sensor',
     ])
   })
 

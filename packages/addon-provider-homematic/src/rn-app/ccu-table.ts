@@ -45,7 +45,10 @@ function healthRank(row: CcuDeviceRow): number {
   return ISSUE_ORDER.indexOf(deviceIssue(row))
 }
 
-export const DEVICE_DEFAULT_SORT: TableSortState = { columnKey: 'name', dir: 'asc' }
+export const DEVICE_DEFAULT_SORT: TableSortState = {
+  columnKey: 'name',
+  dir: 'asc',
+}
 
 /** The glyph (an icon-catalog key) a device type draws until its picture is on disk. */
 export function glyphOf(type: string): string {
@@ -67,12 +70,15 @@ export function buildDeviceTable(labels: DeviceTableLabels): TableDefinition<Ccu
       {
         id: 'name',
         label: labels.name,
+        mobile: 'primary',
         sortable: true,
+        text: (row) => displayName(row),
         value: (row) => displayName(row).toLowerCase(),
       },
       {
         id: 'health',
         label: labels.health,
+        mobile: 'keep',
         sortable: true,
         value: (row) => healthRank(row),
         compare: (a, b) =>
@@ -81,13 +87,27 @@ export function buildDeviceTable(labels: DeviceTableLabels): TableDefinition<Ccu
       {
         id: 'room',
         label: labels.room,
+        mobile: 'detail',
         sortable: true,
         value: (row) => (row.rooms[0] === undefined ? null : row.rooms[0].toLowerCase()),
       },
-      { id: 'type', label: labels.type, sortable: true, value: (row) => row.type.toLowerCase() },
+      {
+        id: 'type',
+        label: labels.type,
+        mobile: 'detail',
+        sortable: true,
+        value: (row) => row.type.toLowerCase(),
+      },
       // dBm is negative: the stronger signal is the HIGHER number, so ascending = weakest first.
-      { id: 'signal', label: labels.signal, sortable: true, value: (row) => row.rssi },
+      {
+        id: 'signal',
+        label: labels.signal,
+        mobile: 'keep',
+        sortable: true,
+        value: (row) => row.rssi,
+      },
     ],
+    rowKey: (row) => row.address,
     searchFields: [
       { id: 'name', text: (row) => row.name ?? '' },
       { id: 'address', text: (row) => row.address },
@@ -103,8 +123,18 @@ export function buildDeviceTable(labels: DeviceTableLabels): TableDefinition<Ccu
         // options derived from the rows: a health state nobody is in draws no chip, as before
         values: (row) => [deviceIssue(row)],
       },
-      { kind: 'enum', id: DEVICE_FILTER_ROOM, label: labels.room, values: (row) => row.rooms },
-      { kind: 'enum', id: DEVICE_FILTER_TYPE, label: labels.type, values: (row) => [row.type] },
+      {
+        kind: 'enum',
+        id: DEVICE_FILTER_ROOM,
+        label: labels.room,
+        values: (row) => row.rooms,
+      },
+      {
+        kind: 'enum',
+        id: DEVICE_FILTER_TYPE,
+        label: labels.type,
+        values: (row) => [row.type],
+      },
       {
         kind: 'enum',
         id: DEVICE_FILTER_RADIO,

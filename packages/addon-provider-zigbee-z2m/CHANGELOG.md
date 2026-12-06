@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Node table columns declare their phone role and sort ties by name then node key
+
 ## [0.1.18] - 2026-12-06
 
 ### Changed
