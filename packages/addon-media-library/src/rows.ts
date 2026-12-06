@@ -11,6 +11,7 @@ export const FILES = 'media-library:files'
 export const PROGRESS = 'media-library:progress'
 export const PINS = 'media-library:pins'
 export const WATCHLIST = 'media-library:watchlist'
+export const BLOCKS = 'media-library:blocks'
 
 /** Item row: one series, movie or episode of the catalogue. */
 export const ItemRowSchema = z.object({
@@ -44,6 +45,14 @@ export const ItemRowSchema = z.object({
   seenAt: z.number().int(),
 })
 export type ItemRow = z.infer<typeof ItemRowSchema>
+
+/** An admin hid one series or movie from one user: the item and everything under it disappears for them. */
+export const BlockRowSchema = z.object({
+  userId: z.string(),
+  itemId: z.string(),
+  blockedAt: z.number().int(),
+})
+export type BlockRow = z.infer<typeof BlockRowSchema>
 
 /** One probed (or not yet probed) file, keyed by path. */
 export const FileRowSchema = z.object({
@@ -207,6 +216,16 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
     indexes: [
       // The watchlist: userId = ? ORDER BY addedAt DESC.
       { name: 'idx_media_watchlist_user', columns: ['userId', 'addedAt'] },
+    ],
+  },
+  {
+    collection: BLOCKS,
+    primaryKey: ['userId', 'itemId'],
+    withoutRowid: true,
+    columns: [text('userId', true), text('itemId', true), int('blockedAt', true)],
+    indexes: [
+      // The admin view and a replace: itemId = ?.
+      { name: 'idx_media_blocks_item', columns: ['itemId'] },
     ],
   },
 ]

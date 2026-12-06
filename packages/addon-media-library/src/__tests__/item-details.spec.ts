@@ -105,7 +105,7 @@ describe('item details: fetched with the match, stored with the item, served as 
 
   it('answers empty arrays and nulls for an item no source described', async () => {
     await scanLibrary(scanRig(real.db, logger).deps, ARR_SOURCES)
-    expect(await store.getItemDetails(MOVIE)).toEqual({
+    expect(await store.getItemDetails('ann', MOVIE)).toEqual({
       itemId: MOVIE,
       genres: [],
       runtimeMinutes: null,
@@ -116,13 +116,13 @@ describe('item details: fetched with the match, stored with the item, served as 
       cast: [],
       guestStars: [],
     })
-    expect(await store.getItemDetails('arr-movies:m:404')).toBeNull()
+    expect(await store.getItemDetails('ann', 'arr-movies:m:404')).toBeNull()
   })
 
   it('stores genres, runtime, rating, crew and cast of a movie from ONE request, photos as img-plane handles', async () => {
     await scan()
     expect(calls.filter((path) => path === '/3/movie/77')).toHaveLength(1)
-    const details = await store.getItemDetails(MOVIE, 'it')
+    const details = await store.getItemDetails('ann', MOVIE, 'it')
     expect(details).toMatchObject({
       genres: ['Azione'],
       runtimeMinutes: 101,
@@ -146,8 +146,8 @@ describe('item details: fetched with the match, stored with the item, served as 
 
   it('gives a series its rating and an episode its guest stars from the season answer already fetched', async () => {
     await scan()
-    expect((await store.getItemDetails(SERIES))?.certification).toBe('14')
-    const episode = await store.getItemDetails(EPISODE)
+    expect((await store.getItemDetails('ann', SERIES))?.certification).toBe('14')
+    const episode = await store.getItemDetails('ann', EPISODE)
     expect(episode?.runtimeMinutes).toBe(47)
     expect(episode?.guestStars).toEqual([
       {
@@ -173,7 +173,7 @@ describe('item details: fetched with the match, stored with the item, served as 
 
   it('keeps the stored details when a later fetch fails, and says so in the log', async () => {
     await scan()
-    const before = await store.getItemDetails(MOVIE)
+    const before = await store.getItemDetails('ann', MOVIE)
     expect(before?.cast).toHaveLength(1)
     // The answers cached by the first scan are forgotten, so the provider is really asked again.
     const keys = (await queryAll(real.db, MATCHES, 'key')).map((row) => String(row['key']))
@@ -182,8 +182,8 @@ describe('item details: fetched with the match, stored with the item, served as 
     calls = []
     await scan()
     expect(calls.length).toBeGreaterThan(0)
-    expect(await store.getItemDetails(MOVIE)).toEqual(before)
-    expect(await store.getItemDetails(EPISODE)).toMatchObject({ runtimeMinutes: 47 })
+    expect(await store.getItemDetails('ann', MOVIE)).toEqual(before)
+    expect(await store.getItemDetails('ann', EPISODE)).toMatchObject({ runtimeMinutes: 47 })
     const stored = await store.queryItems({ where: { id: MOVIE } })
     expect(stored[0]?.details).not.toBeNull()
     expect(logger.lines.some((line) => line.message.includes('metadata provider failed'))).toBe(
@@ -193,10 +193,10 @@ describe('item details: fetched with the match, stored with the item, served as 
 
   it('picks the genre language like item text: asked, then the server’s, then what the source held', async () => {
     await scan('it')
-    expect((await store.getItemDetails(MOVIE, 'it-IT'))?.genres).toEqual(['Azione'])
-    expect((await store.getItemDetails(MOVIE, 'en'))?.genres).toEqual(['Azione'])
+    expect((await store.getItemDetails('ann', MOVIE, 'it-IT'))?.genres).toEqual(['Azione'])
+    expect((await store.getItemDetails('ann', MOVIE, 'en'))?.genres).toEqual(['Azione'])
     const english = new LibraryStore(real.db, logger, () => 'en')
-    expect((await english.getItemDetails(MOVIE, 'fr'))?.genres).toEqual(['Azione'])
+    expect((await english.getItemDetails('ann', MOVIE, 'fr'))?.genres).toEqual(['Azione'])
     expect(await real.db.count(ITEMS)).toBeGreaterThan(0)
   })
 
@@ -259,7 +259,7 @@ describe('item details: fetched with the match, stored with the item, served as 
     }))
     await real.db.upsertMany(ITEMS, ['id'], [{ ...row, details: { ...details, cast } }])
     expect(await store.imageSource(MOVIE, 'person-6384')).toEqual([])
-    expect((await store.getItemDetails(MOVIE))?.cast[0]?.photoPath).toBeNull()
+    expect((await store.getItemDetails('ann', MOVIE))?.cast[0]?.photoPath).toBeNull()
     expect(isPersonPhotoUrl('https://image.tmdb.org/t/p/w185/k.jpg')).toBe(true)
     expect(isPersonPhotoUrl('http://image.tmdb.org/t/p/w185/k.jpg')).toBe(false)
     expect(isPersonPhotoUrl('https://image.tmdb.org.evil.test/k.jpg')).toBe(false)

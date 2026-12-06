@@ -341,4 +341,4 @@ Everything that measures or builds Dominevo rather than running it — the bench
 The taxonomy has a hole here. This list is the `--max-orphans` ratchet in
 `.github/workflows/ci.yml`; it only ever goes down.
 
-`packages/addon-waste-collections/python/vendor/waste_collection_schedule/source` (978), `packages/addon-media-library/src/rn-app` (57), `packages/addon-media-library/src` (52), `packages/addon-post-analysis/src/rn-app/form` (51), `packages/addon-post-analysis/src/rn-app/editor` (32), `packages/addon-waste-collections/python/vendor/waste_collection_schedule/service` (30), +81 more directories
+`packages/addon-waste-collections/python/vendor/waste_collection_schedule/source` (978), `packages/addon-media-library/src/rn-app` (57), `packages/addon-media-library/src` (53), `packages/addon-post-analysis/src/rn-app/form` (51), `packages/addon-post-analysis/src/rn-app/editor` (32), `packages/addon-waste-collections/python/vendor/waste_collection_schedule/service` (30), +81 more directories

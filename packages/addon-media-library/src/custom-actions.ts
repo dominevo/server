@@ -1,4 +1,4 @@
-import { customAction, defineCustomActions } from '@dominevo/types'
+import { customAction, defineCustomActions, MediaItemKindSchema } from '@dominevo/types'
 import { z } from 'zod'
 import { PlexImportReportSchema } from './plex-import.js'
 
@@ -11,6 +11,14 @@ const Started = z.object({ started: z.boolean(), message: z.string() })
  * Both start the work in the background (a library of thousands of items outlives a request) and
  * `plexImportStatus` answers where it is and, when done, the report.
  */
+const BlockUser = z.object({ id: z.string(), username: z.string() })
+const ItemBlock = z.object({
+  itemId: z.string(),
+  title: z.string(),
+  kind: MediaItemKindSchema,
+  users: z.array(BlockUser),
+})
+
 export const mediaLibraryActions = defineCustomActions({
   plexImportPreview: customAction(NoInput, Started, {
     kind: 'mutation',
@@ -30,5 +38,13 @@ export const mediaLibraryActions = defineCustomActions({
       report: PlexImportReportSchema.nullable(),
     }),
     { kind: 'query', auth: 'admin' },
+  ),
+  // Item blocks: an admin hides one series or movie from chosen users (nothing else hides anything).
+  listItemBlocks: customAction(NoInput, z.array(ItemBlock), { kind: 'query', auth: 'admin' }),
+  listBlockableUsers: customAction(NoInput, z.array(BlockUser), { kind: 'query', auth: 'admin' }),
+  setItemBlocks: customAction(
+    z.object({ itemId: z.string().min(1), userIds: z.array(z.string()) }),
+    z.object({ itemId: z.string(), userIds: z.array(z.string()) }),
+    { kind: 'mutation', auth: 'admin' },
   ),
 })

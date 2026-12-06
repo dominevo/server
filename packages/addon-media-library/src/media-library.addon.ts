@@ -30,6 +30,7 @@ import { createTrickplayPlaneHandler } from './trickplay-plane.js'
 import { createFfmpegTrickplayGenerator, TrickplayService } from './trickplay.js'
 import { walkFolder } from './folder-walker.js'
 import { mediaLibraryActions } from './custom-actions.js'
+import { createItemBlockHandlers } from './item-blocks.js'
 import { PlexClient } from './plex-client.js'
 import { PlexImportController, type PlexImportDeps } from './plex-import.js'
 import { createAnilistProvider } from './anilist.js'
@@ -96,7 +97,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     this.scans?.start('settings')
   }
 
-  protected async onInitialize(): Promise<AddonInitResult> {
+  protected async onInitialize(): Promise<AddonInitResult<typeof mediaLibraryActions>> {
     const { ctx } = this
     const logger = ctx.logger
     const db = settingsStoreDb(ctx.api.settingsStore)
@@ -303,6 +304,12 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     scans.schedule(settings.rescanMinutes)
     scans.start('boot')
 
+    const itemBlocks = createItemBlockHandlers(
+      store,
+      async () => ctx.api.userManagement.listUsers.query(),
+      () => serverLanguage.current(),
+    )
+
     const apps: IAppSourceProvider = {
       listApps: async () => {
         // dist/media-library.addon.js → the package root is one level up.
@@ -324,6 +331,9 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       ],
       customActions: mediaLibraryActions,
       actionHandlers: {
+        listItemBlocks: async () => itemBlocks.listItemBlocks(),
+        listBlockableUsers: async () => itemBlocks.listBlockableUsers(),
+        setItemBlocks: async (input) => itemBlocks.setItemBlocks(input),
         plexImportPreview: async () => startPlex('preview'),
         plexImportRun: async () => startPlex('run'),
         plexImportStatus: async () => plexImports.status(),

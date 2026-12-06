@@ -22,6 +22,9 @@ import {
   queryAll,
 } from './db.js'
 import {
+  BLOCKS,
+  BlockRowSchema,
+  type BlockRow,
   COLLECTIONS,
   FILES,
   FileRowSchema,
@@ -188,6 +191,75 @@ export class LibraryStore {
     )
   }
 
+  // ── blocks ────────────────────────────────────────────────────────────
+
+  /** The ids of the top-level items an admin hid from `userId`; an item under one of them is hidden too. */
+  async blockedItemIds(userId: string): Promise<ReadonlySet<string>> {
+    const rows = parseRows(
+      BlockRowSchema,
+      await queryAll(this.db, BLOCKS, 'itemId', { where: { userId } }),
+      this.invalid(BLOCKS),
+    )
+    return new Set(rows.map((row) => row.itemId))
+  }
+
+  /** Whether `row` is hidden by `blocked`: its own id or its series' id is in the set. */
+  private static isHidden(row: ItemRow, blocked: ReadonlySet<string>): boolean {
+    return blocked.has(row.id) || (row.parentId !== null && blocked.has(row.parentId))
+  }
+
+  /** `rows` without what the caller may not see. */
+  private async visible(userId: string, rows: readonly ItemRow[]): Promise<ItemRow[]> {
+    const blocked = await this.blockedItemIds(userId)
+    return blocked.size === 0
+      ? [...rows]
+      : rows.filter((row) => !LibraryStore.isHidden(row, blocked))
+  }
+
+  /** The item of `itemId` as the caller may see it: `undefined` when unknown or blocked for them. */
+  private async visibleItem(userId: string, itemId: string): Promise<ItemRow | undefined> {
+    const [row] = await this.queryItems({ where: { id: itemId }, limit: 1 })
+    if (row === undefined) return undefined
+    return (await this.visible(userId, [row]))[0]
+  }
+
+  /** Every block row, grouped by the admin views. */
+  async listBlocks(): Promise<BlockRow[]> {
+    return parseRows(
+      BlockRowSchema,
+      await queryAll(this.db, BLOCKS, 'itemId', {}),
+      this.invalid(BLOCKS),
+    )
+  }
+
+  /** The top-level item of `itemId`, or a refusal: only a series or a movie can be blocked. */
+  async requireBlockable(itemId: string): Promise<ItemRow> {
+    const [item] = await this.queryItems({ where: { id: itemId }, limit: 1 })
+    if (item === undefined) throw new Error(`unknown item ${itemId}`)
+    if (!item.topLevel) throw new Error(`${itemId} is not a series or a movie: block its series`)
+    return item
+  }
+
+  /** Replace who may NOT see `itemId`: exactly `userIds` are blocked afterwards; empty unblocks it for everyone. */
+  async setItemBlocks(itemId: string, userIds: readonly string[]): Promise<readonly string[]> {
+    await this.requireBlockable(itemId)
+    const wanted = [...new Set(userIds)]
+    await this.db.deleteWhere(BLOCKS, { where: { itemId } })
+    if (wanted.length > 0) {
+      const blockedAt = this.now()
+      await this.db.upsertMany(
+        BLOCKS,
+        ['userId', 'itemId'],
+        wanted.map((userId) => ({ userId, itemId, blockedAt })),
+      )
+    }
+    this.logger.info('item blocks replaced', {
+      tags: { itemId },
+      meta: { userIds: wanted },
+    })
+    return wanted
+  }
+
   // ── summaries ─────────────────────────────────────────────────────────
 
   /** Build the wire summaries of `rows` for one caller: file facts and the caller's progress, two reads. */
@@ -245,7 +317,10 @@ export class LibraryStore {
     // The order is the SHOWN title's, which SQL cannot see (translations are a JSON column): the
     // whole kind is read (past the default row cap), sorted after text resolution, and only then
     // cut to the page. One read of the kind, sorted in memory, per page request.
-    const all = await this.queryAllItems({ where: { kind, topLevel: true } })
+    const all = await this.visible(
+      userId,
+      await this.queryAllItems({ where: { kind, topLevel: true } }),
+    )
     const start = offset ?? 0
     const page = sortByShownTitle(all, language, this.serverLanguage()).slice(
       start,
@@ -280,12 +355,16 @@ export class LibraryStore {
     limit?: number,
     language?: string,
   ): Promise<MediaItemSummary[]> {
+    const wanted = limit ?? RECENT_DEFAULT_LIMIT
+    const blocked = await this.blockedItemIds(userId)
+    // At most `blocked.size` of the newest rows are hidden, so that many more are read: the row is never short.
     const rows = await this.queryItems({
       where: { topLevel: true },
       orderBy: { field: 'addedAt', direction: 'desc' },
-      limit: limit ?? RECENT_DEFAULT_LIMIT,
+      limit: wanted + blocked.size,
     })
-    return this.summaries(rows, userId, language)
+    const shown = rows.filter((row) => !LibraryStore.isHidden(row, blocked)).slice(0, wanted)
+    return this.summaries(shown, userId, language)
   }
 
   /** The TMDB ids the library holds, per kind: what "not in your library" is measured against. */
@@ -312,7 +391,7 @@ export class LibraryStore {
   ): Promise<MediaItemSummary[]> {
     const needle = foldTitle(query)
     if (needle === '') return []
-    const rows = await this.queryAllItems({ where: { topLevel: true } })
+    const rows = await this.visible(userId, await this.queryAllItems({ where: { topLevel: true } }))
     const fallback = this.serverLanguage()
     // The title the reader sees is searched too, so a translated title is found by its own words.
     const hits = sortByShownTitle(
@@ -335,7 +414,7 @@ export class LibraryStore {
   }
 
   async listSeasons(userId: string, seriesId: string): Promise<MediaSeason[]> {
-    const episodes = await this.episodesOf(seriesId)
+    const episodes = await this.visible(userId, await this.episodesOf(seriesId))
     if (episodes.length === 0) return []
     const watched = new Set(
       (
@@ -368,10 +447,13 @@ export class LibraryStore {
     seasonNumber: number,
     language?: string,
   ): Promise<MediaEpisodeSummary[]> {
-    const rows = await this.queryItems({
-      where: { parentId: seriesId, seasonNumber },
-      orderBy: { field: 'episodeNumber', direction: 'asc' },
-    })
+    const rows = await this.visible(
+      userId,
+      await this.queryItems({
+        where: { parentId: seriesId, seasonNumber },
+        orderBy: { field: 'episodeNumber', direction: 'asc' },
+      }),
+    )
     const summaries = await this.summaries(rows, userId, language)
     const fallback = this.serverLanguage()
     return summaries.map((summary, index) => {
@@ -388,7 +470,7 @@ export class LibraryStore {
     itemId: string,
     language?: string,
   ): Promise<MediaItemDetail | null> {
-    const [row] = await this.queryItems({ where: { id: itemId }, limit: 1 })
+    const row = await this.visibleItem(userId, itemId)
     if (row === undefined) return null
     const [summary] = await this.summaries([row], userId, language)
     if (summary === undefined) return null
@@ -549,10 +631,11 @@ export class LibraryStore {
       const ids = held.slice(at, at + WATCHLIST_RESOLVE_CHUNK).map((entry) => entry.itemId)
       for (const row of await this.queryItems({ whereIn: { id: ids } })) rows.set(row.id, row)
     }
-    const resolved = held.flatMap((entry) => {
+    const found = held.flatMap((entry) => {
       const row = rows.get(entry.itemId)
       return row === undefined ? [] : [row]
     })
+    const resolved = await this.visible(userId, found)
     const start = offset ?? 0
     const ordered = resolved.slice(start, start + (limit ?? DEFAULT_PAGE_SIZE))
     const total = resolved.length
@@ -562,7 +645,7 @@ export class LibraryStore {
   /** Put a series or a movie on the caller's watchlist, or take it off. Idempotent; an episode is refused. */
   setWatchlisted(userId: string, itemId: string, on: boolean): Promise<{ readonly on: boolean }> {
     return this.locked(`watchlist\u0000${userId}\u0000${itemId}`, async () => {
-      const item = await this.requirePlayable(itemId)
+      const item = await this.requirePlayable(userId, itemId)
       if (item.kind === 'episode') throw new WatchlistKindError(itemId)
       if (!on) {
         await this.db.deleteWhere(WATCHLIST, { where: { userId, itemId } })
@@ -586,8 +669,12 @@ export class LibraryStore {
   // ── details ───────────────────────────────────────────────────────────
 
   /** Genres, runtime, rating, crew and cast of one item, in the reader's language; empty when nothing was fetched. */
-  async getItemDetails(itemId: string, language?: string): Promise<MediaItemDetails | null> {
-    const [row] = await this.queryItems({ where: { id: itemId }, limit: 1 })
+  async getItemDetails(
+    userId: string,
+    itemId: string,
+    language?: string,
+  ): Promise<MediaItemDetails | null> {
+    const row = await this.visibleItem(userId, itemId)
     if (row === undefined) return null
     const details = row.details ?? EMPTY_DETAILS
     const person = (entry: StoredPerson): MediaPerson => ({
@@ -631,6 +718,7 @@ export class LibraryStore {
   }
 
   async getProgress(userId: string, itemId: string): Promise<MediaProgress | null> {
+    if ((await this.visibleItem(userId, itemId)) === undefined) return null
     const [row] = await this.queryProgress({
       where: { userId, itemId },
       limit: 1,
@@ -689,8 +777,8 @@ export class LibraryStore {
     return stored === undefined || stored.updatedAt < next.updatedAt
   }
 
-  private async requirePlayable(itemId: string): Promise<ItemRow> {
-    const [item] = await this.queryItems({ where: { id: itemId }, limit: 1 })
+  private async requirePlayable(userId: string, itemId: string): Promise<ItemRow> {
+    const item = await this.visibleItem(userId, itemId)
     if (item === undefined) throw new Error(`unknown item ${itemId}`)
     return item
   }
@@ -704,7 +792,7 @@ export class LibraryStore {
       updatedAt: number
     },
   ): Promise<MediaProgress> {
-    const item = await this.requirePlayable(input.itemId)
+    const item = await this.requirePlayable(userId, input.itemId)
     if (item.kind === 'series') throw new Error('progress belongs to a movie or an episode')
     return this.writeIfNewer(userId, {
       userId,
@@ -720,9 +808,10 @@ export class LibraryStore {
     userId: string,
     input: { itemId: string; watched?: boolean; updatedAt: number },
   ): Promise<MediaProgress> {
-    const item = await this.requirePlayable(input.itemId)
+    const item = await this.requirePlayable(userId, input.itemId)
     const watched = input.watched ?? true
-    const targets = item.kind === 'series' ? await this.episodesOf(item.id) : [item]
+    const targets =
+      item.kind === 'series' ? await this.visible(userId, await this.episodesOf(item.id)) : [item]
     let last: MediaProgress | null = null
     for (const target of targets) {
       const stored = await this.getProgress(userId, target.id)
@@ -760,25 +849,32 @@ export class LibraryStore {
     language?: string,
   ): Promise<MediaContinueEntry[]> {
     const wanted = limit ?? CONTINUE_DEFAULT_LIMIT
-    const rows = (
-      await this.queryProgress({
+    const window = wanted * CONTINUE_OVERFETCH
+    const entries: MediaContinueEntry[] = []
+    // A window of rows may hold only rewound or blocked ones: read the next until `wanted` are found or none is left.
+    for (let offset = 0; entries.length < wanted; offset += window) {
+      const page = await this.queryProgress({
         where: { userId, watched: false },
         orderBy: { field: 'updatedAt', direction: 'desc' },
-        limit: wanted * CONTINUE_OVERFETCH,
+        limit: window,
+        offset,
       })
-    ).filter((row) => row.positionMs > 0)
-    if (rows.length === 0) return []
-    const items = await this.queryItems({
-      whereIn: { id: rows.map((row) => row.itemId) },
-    })
-    const summaries = new Map(
-      (await this.summaries(items, userId, language)).map((summary) => [summary.id, summary]),
-    )
-    const entries: MediaContinueEntry[] = []
-    for (const row of rows) {
-      const item = summaries.get(row.itemId)
-      if (item !== undefined) entries.push({ item, progress: toProgress(row) })
-      if (entries.length === wanted) break
+      const rows = page.filter((row) => row.positionMs > 0)
+      if (rows.length > 0) {
+        const items = await this.visible(
+          userId,
+          await this.queryItems({ whereIn: { id: rows.map((row) => row.itemId) } }),
+        )
+        const summaries = new Map(
+          (await this.summaries(items, userId, language)).map((summary) => [summary.id, summary]),
+        )
+        for (const row of rows) {
+          const item = summaries.get(row.itemId)
+          if (item !== undefined) entries.push({ item, progress: toProgress(row) })
+          if (entries.length === wanted) break
+        }
+      }
+      if (page.length < window) break
     }
     return entries
   }
