@@ -4,7 +4,7 @@
 
 # Decisions
 
-1101 architecture decision records. One file per decision, never
+1102 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1115,6 +1115,7 @@ that rots.
 | D1133 | [An addon data plane carries WebSocket upgrades, hub-local only, under the same authentication as its HTTP](adr-1133-an-addon-data-plane-carries-websocket-upgrades-hub-local-only.md) | 💭 proposed | 2026-12-05 |
 | D1134 | [The ESPHome device builder runs inside the ESPHome addon on the hub, and offloads compiles to nodes paired as build servers](adr-1134-the-esphome-builder-runs-inside-the-esphome-addon-on-the-hub-and-compiles-on-a-paired-node.md) | 💭 proposed | 2026-12-05 |
 | D1135 | [The admin sidebar is grouped by what the operator manages, an address names what the page is, and an old address is not kept](adr-1135-the-admin-sidebar-is-grouped-by-what-the-operator-manages-and-an-old-address-is-not-kept.md) | ✅ accepted | 2026-12-06 |
+| D1136 | [Shell apps follow one base standard, and the admin UI and the Shell build their common pages from the same primitives, not from one shared page](adr-1136-shell-app-standard.md) | ✅ accepted | 2026-12-06 |
 | DNNN | [A rule groups system events that arrive within a few seconds into one summary](adr-DNNN-a-rule-groups-system-events-arriving-together.md) | 💭 proposed | 2026-11-12 |
 
 Conventions, and why the numbering looks the way it does:
