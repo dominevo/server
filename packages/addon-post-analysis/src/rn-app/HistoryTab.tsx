@@ -2,9 +2,10 @@
  * HistoryTab — the deliveries that reached the person's own devices as ONE table: the kit's `DataList` over a
  * headless definition (`history-table.ts`) with search and Kind / Rule / Device / Camera / Status / When
  * filters, header sort, newest first (a shared millisecond is broken by the id, as the hub orders it). The hub
- * pages the history with a cursor: "Older" loads the next page. The filter chips are request parameters: a
- * change reloads the first page with them, so a filter reaches the whole history, not the pages held; the
- * search stays local over the held rows. The filter options are what the app knows, not the loaded rows. A row
+ * pages the history with a cursor: "Older" loads the next page. The filter chips are request parameters,
+ * every selected value of each: a change reloads the first page with them, so a filter reaches the whole
+ * history, not the pages held; the search stays local over the held rows. A page the hub cut (its scan
+ * bound) says so and offers "Continue searching" from the point the hub names; it never reads as "nothing". The filter options are what the app knows, not the loaded rows. A row
  * opens its detail (the text sent, the rule, the device, the failure). `nc.listHistory` serves only rows
  * addressed to a notifier the caller owns; nothing here filters for ownership, the hub does.
  */
@@ -63,6 +64,11 @@ export function HistoryTab({
   const now = useNow(TICK_MS)
   const [entries, setEntries] = useState<readonly NcHistoryEntry[] | undefined>(undefined)
   const [more, setMore] = useState(false)
+  const [cut, setCut] = useState(false)
+  const [resumeUntil, setResumeUntil] = useState<number | undefined>(undefined)
+  // The `now` the age window is measured from: pinned when page 1 of a selection is asked, so the pages
+  // behind it share one window instead of sliding with the clock.
+  const pinnedNow = useRef(Date.now())
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [opened, setOpened] = useState<HistoryRow | null>(null)
@@ -73,14 +79,16 @@ export function HistoryTab({
     async (
       held: readonly NcHistoryEntry[] | undefined,
       selection: TableFilterSelection,
+      resume?: number,
     ): Promise<void> => {
       const ticket = ++asked.current
+      if (held === undefined) pinnedNow.current = Date.now()
       setBusy(true)
       try {
         const answer = await callNcAction(
           client,
           'nc.listHistory',
-          historyRequest(held, selection, Date.now()),
+          historyRequest(held, selection, pinnedNow.current, resume),
           NcHistoryAnswerSchema,
         )
         // An answer to a question the person has since changed is not shown.
@@ -88,6 +96,8 @@ export function HistoryTab({
         const page = applyHistoryPage(held, answer)
         setEntries(page.entries)
         setMore(page.more)
+        setCut(page.cut)
+        setResumeUntil(page.resumeUntil)
         setError(null)
       } catch (err) {
         if (asked.current !== ticket) return
@@ -196,7 +206,7 @@ export function HistoryTab({
             message: `${t('app.history.loadFailed')}\n${error ?? ''}`,
             onRetry: reload,
           }}
-          empty={{ icon: 'bell', title: t('app.history.none') }}
+          empty={{ icon: 'bell', title: cut ? t('app.history.cutEmpty') : t('app.history.none') }}
           onRowPress={setOpened}
           renderRow={(row: HistoryRow, fold) => (
             <DataListRow
@@ -217,12 +227,13 @@ export function HistoryTab({
           )}
         />
         {error !== null && entries !== undefined ? <Muted text={error} /> : null}
+        {cut && entries !== undefined ? <Muted text={t('app.history.cut')} /> : null}
         {more && entries !== undefined ? (
           <View style={styles.more}>
             <ActionButton
-              label={t('app.history.more')}
+              label={cut ? t('app.history.cutContinue') : t('app.history.more')}
               disabled={busy}
-              onPress={() => void load(entries, selection)}
+              onPress={() => void load(entries, selection, resumeUntil)}
             />
           </View>
         ) : null}

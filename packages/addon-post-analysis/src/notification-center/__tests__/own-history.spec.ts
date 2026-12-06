@@ -174,9 +174,9 @@ function filteringOutbox(rows: readonly NcHistoryEntry[]): {
         return rows
           .filter(
             (r) =>
-              (q.ruleId === undefined || r.ruleId === q.ruleId) &&
-              (q.deviceId === undefined || r.deviceId === q.deviceId) &&
-              (q.status === undefined || r.status === q.status) &&
+              (q.ruleIds === undefined || q.ruleIds.includes(r.ruleId)) &&
+              (q.deviceIds === undefined || q.deviceIds.includes(r.deviceId)) &&
+              (q.statuses === undefined || q.statuses.includes(r.status)) &&
               (q.since === undefined || r.createdAt >= q.since) &&
               (q.until === undefined || r.createdAt <= q.until),
           )
@@ -239,18 +239,18 @@ describe('listOwnHistory filters', () => {
     await listOwnHistory(
       { ...deps, ownTargetIds: own },
       {
-        ruleId: 'r1',
-        deviceId: 2,
-        status: 'sent',
+        ruleIds: ['r1'],
+        deviceIds: [2],
+        statuses: ['sent'],
         since: 5,
         until: 9_999_999,
         limit: 10,
       },
     )
     expect(asked[0]).toMatchObject({
-      ruleId: 'r1',
-      deviceId: 2,
-      status: 'sent',
+      ruleIds: ['r1'],
+      deviceIds: [2],
+      statuses: ['sent'],
       since: 5,
       until: 9_999_999,
     })
@@ -260,11 +260,11 @@ describe('listOwnHistory filters', () => {
     const { deps } = filteringOutbox(rows)
     const run = async (q: Partial<Parameters<typeof listOwnHistory>[1]>): Promise<string[]> =>
       ids((await listOwnHistory({ ...deps, ownTargetIds: own }, { limit: 50, ...q })).entries)
-    expect(await run({ ruleId: 'r2' })).toEqual(['h2', 'h5'])
-    expect(await run({ deviceId: 2 })).toEqual(['h2', 'h3'])
-    expect(await run({ status: 'sent' })).toEqual(['h1', 'h3', 'h5'])
-    expect(await run({ kind: 'track-end' })).toEqual(['h2', 'h3'])
-    expect(await run({ targetId: 'mine2' })).toEqual(['h5'])
+    expect(await run({ ruleIds: ['r2'] })).toEqual(['h2', 'h5'])
+    expect(await run({ deviceIds: [2] })).toEqual(['h2', 'h3'])
+    expect(await run({ statuses: ['sent'] })).toEqual(['h1', 'h3', 'h5'])
+    expect(await run({ kinds: ['track-end'] })).toEqual(['h2', 'h3'])
+    expect(await run({ targetIds: ['mine2'] })).toEqual(['h5'])
     // the window: fire times are 1_000_000 - id, so since keeps the newer (lower id)
     expect(await run({ since: 1_000_000 - 3 })).toEqual(['h1', 'h2', 'h3'])
     expect(await run({ until: 1_000_000 - 4 })).toEqual(['h4', 'h5'])
@@ -274,7 +274,7 @@ describe('listOwnHistory filters', () => {
     const { deps } = filteringOutbox(rows)
     const out = await listOwnHistory(
       { ...deps, ownTargetIds: own },
-      { ruleId: 'r1', kind: 'object-event', status: 'sent', limit: 50 },
+      { ruleIds: ['r1'], kinds: ['object-event'], statuses: ['sent'], limit: 50 },
     )
     expect(ids(out.entries)).toEqual(['h1'])
   })
@@ -286,7 +286,7 @@ describe('listOwnHistory filters', () => {
       }),
     )
     const { deps } = filteringOutbox(many)
-    const filter = { kind: 'track-end' as const }
+    const filter = { kinds: ['track-end' as const] }
     const first = await listOwnHistory({ ...deps, ownTargetIds: own }, { ...filter, limit: 8 })
     const last = first.entries[first.entries.length - 1]
     if (last === undefined) throw new Error('empty page')
@@ -303,7 +303,7 @@ describe('listOwnHistory filters', () => {
     const { deps } = filteringOutbox(rows)
     const out = await listOwnHistory(
       { ...deps, ownTargetIds: own },
-      { targetId: 'theirs', limit: 50 },
+      { targetIds: ['theirs'], limit: 50 },
     )
     expect(out.entries).toEqual([])
   })
@@ -317,10 +317,53 @@ describe('listOwnHistory filters', () => {
     const { deps } = filteringOutbox(wall)
     const out = await listOwnHistory(
       { ...deps, ownTargetIds: own },
-      { kind: 'track-end', limit: 10 },
+      { kinds: ['track-end'], limit: 10 },
     )
     expect(out.entries).toEqual([])
     expect(out.truncated).toBe(true)
+  })
+
+  it('accepts several values per filter, as a set', async () => {
+    const { deps } = filteringOutbox(rows)
+    const run = async (q: Partial<Parameters<typeof listOwnHistory>[1]>): Promise<string[]> =>
+      ids((await listOwnHistory({ ...deps, ownTargetIds: own }, { limit: 50, ...q })).entries)
+    expect(await run({ ruleIds: ['r1', 'r2'] })).toEqual(['h1', 'h2', 'h3', 'h4', 'h5'])
+    expect(await run({ statuses: ['dead', 'pending'] })).toEqual(['h2', 'h4'])
+    expect(await run({ kinds: ['track-end', 'system-event'] })).toEqual(['h2', 'h3', 'h5'])
+    expect(await run({ deviceIds: [1, 2], targetIds: ['mine2', 'theirs'] })).toEqual(['h5'])
+  })
+
+  it('a truncated, empty filtered page still advances: it names where to resume', async () => {
+    const wall = Array.from({ length: OWN_HISTORY_MAX_BATCHES * 500 + 700 }, (_v, i) => ({
+      ...entry(0, 'mine'),
+      id: `x${String(i).padStart(6, '0')}`,
+      createdAt: 5_000_000 - i,
+      // the only matches lie beyond the scan bound
+      recordKind:
+        i >= OWN_HISTORY_MAX_BATCHES * 500 + 100
+          ? ('track-end' as const)
+          : ('object-event' as const),
+    }))
+    const { deps } = filteringOutbox(wall)
+    const query = { kinds: ['track-end' as const], limit: 10 }
+    const first = await listOwnHistory({ ...deps, ownTargetIds: own }, query)
+    expect(first.entries).toEqual([])
+    expect(first.truncated).toBe(true)
+    if (first.resumeUntil === undefined)
+      throw new Error('a truncated page must say where to resume')
+    expect(first.resumeUntil).toBeLessThan(5_000_000 - OWN_HISTORY_MAX_BATCHES * 400)
+    const second = await listOwnHistory(
+      { ...deps, ownTargetIds: own },
+      { ...query, until: first.resumeUntil },
+    )
+    expect(second.entries.length).toBeGreaterThan(0)
+    expect(second.entries.every((e) => e.recordKind === 'track-end')).toBe(true)
+  })
+
+  it('says nothing to resume from when the page is complete', async () => {
+    const { deps } = filteringOutbox(rows)
+    const out = await listOwnHistory({ ...deps, ownTargetIds: own }, { limit: 50 })
+    expect(out.resumeUntil).toBeUndefined()
   })
 })
 
@@ -385,6 +428,20 @@ describe('nc.listHistory action', () => {
       { userId: 'u1', isAdmin: false },
     )
     expect(own.entries).toHaveLength(2)
+  })
+
+  it('takes one value or a list for a filter, and a list can still only narrow', async () => {
+    const h = await handlers()
+    const one = await h['nc.listHistory'](
+      { limit: 100, targetId: 'u1-target' },
+      { userId: 'u1', isAdmin: false },
+    )
+    const many = await h['nc.listHistory'](
+      { limit: 100, targetId: ['u1-target', 'u2-target'] },
+      { userId: 'u1', isAdmin: false },
+    )
+    expect(one.entries).toHaveLength(2)
+    expect(many.entries.map((e) => e.targetId)).toEqual(['u1-target', 'u1-target'])
   })
 
   it('refuses a missing caller', async () => {

@@ -67,19 +67,33 @@ describe('history paging', () => {
 })
 
 describe('history filters as request parameters', () => {
-  it('turns each single chip into the matching parameter', () => {
+  it('sends every value of each chip', () => {
     expect(
       historyFiltersOf(
-        { kind: ['track-end'], rule: ['r1'], target: ['t1'], camera: ['7'], status: ['dead'] },
+        {
+          kind: ['track-end', 'system-event'],
+          rule: ['r1'],
+          target: ['t1', 't2'],
+          camera: ['7', '9'],
+          status: ['dead'],
+        },
         NOW,
       ),
-    ).toEqual({ kind: 'track-end', ruleId: 'r1', targetId: 't1', deviceId: 7, status: 'dead' })
+    ).toEqual({
+      kind: ['track-end', 'system-event'],
+      ruleId: ['r1'],
+      targetId: ['t1', 't2'],
+      deviceId: [7, 9],
+      status: ['dead'],
+    })
   })
 
-  it('sends no parameter for an empty, unknown or multi-valued chip (the local filter narrows it)', () => {
+  it('sends nothing for an empty chip and drops a value the hub would refuse', () => {
     expect(historyFiltersOf({}, NOW)).toEqual({})
-    expect(historyFiltersOf({ kind: ['nope'], status: ['x'], camera: ['abc'] }, NOW)).toEqual({})
-    expect(historyFiltersOf({ rule: ['r1', 'r2'], camera: [] }, NOW)).toEqual({})
+    expect(historyFiltersOf({ kind: ['nope'], status: ['x'], camera: ['abc', ''] }, NOW)).toEqual(
+      {},
+    )
+    expect(historyFiltersOf({ rule: [], camera: [] }, NOW)).toEqual({})
   })
 
   it('maps the age chips to a fire-time window as of now', () => {
@@ -95,18 +109,41 @@ describe('history filters as request parameters', () => {
   it('puts the filters on the first page', () => {
     expect(historyRequest(undefined, { camera: ['7'], when: ['day'] }, NOW)).toEqual({
       limit: HISTORY_PAGE_SIZE,
-      deviceId: 7,
+      deviceId: [7],
       since: NOW - DAY,
     })
   })
 
-  it('Older repeats the same filters and the cursor wins over the window upper bound', () => {
+  it('Older repeats the same filters, keeps the pinned now, and the cursor wins over the window bound', () => {
     const held = [entry('a', 500), entry('b', 400)]
-    expect(historyRequest(held, { rule: ['r1'], when: ['older'] }, NOW)).toEqual({
+    const selection = { rule: ['r1'], when: ['older'] }
+    expect(historyRequest(held, selection, NOW)).toEqual({
       limit: HISTORY_PAGE_SIZE,
-      ruleId: 'r1',
+      ruleId: ['r1'],
       until: 400,
       untilId: 'b',
+    })
+    // the window of page 2 is the one of page 1: the same `now` gives the same `since`
+    const recent = { when: ['hour'] }
+    expect(historyRequest(held, recent, NOW)).toMatchObject({ since: NOW - HOUR })
+    expect(historyRequest(held, recent, NOW + 5 * 60_000)).toMatchObject({
+      since: NOW + 5 * 60_000 - HOUR,
+    })
+  })
+
+  it('a cut page resumes where the hub says, even with nothing held', () => {
+    expect(historyRequest([], { kind: ['track-end'] }, NOW, 123)).toEqual({
+      limit: HISTORY_PAGE_SIZE,
+      kind: ['track-end'],
+      until: 123,
+    })
+    // a cut answer carries the resume point and says the page is not the end
+    const cut = applyHistoryPage(undefined, { entries: [], truncated: true, resumeUntil: 123 })
+    expect(cut).toMatchObject({ entries: [], more: true, cut: true, resumeUntil: 123 })
+    // a complete answer does not
+    expect(applyHistoryPage(undefined, { entries: page(0, 2) })).toMatchObject({
+      cut: false,
+      resumeUntil: undefined,
     })
   })
 

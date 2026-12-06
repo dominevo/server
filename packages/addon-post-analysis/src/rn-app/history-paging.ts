@@ -25,11 +25,12 @@ import {
 
 /** The filter parameters of `nc.listHistory`; every one is optional and they combine as AND. */
 export interface HistoryFilters {
-  readonly kind?: NcHistoryEntry['recordKind']
-  readonly ruleId?: string
-  readonly targetId?: string
-  readonly deviceId?: number
-  readonly status?: NcHistoryEntry['status']
+  /** Each chip sends EVERY value it holds (any of them matches). */
+  readonly kind?: readonly NcHistoryEntry['recordKind'][]
+  readonly ruleId?: readonly string[]
+  readonly targetId?: readonly string[]
+  readonly deviceId?: readonly number[]
+  readonly status?: readonly NcHistoryEntry['status'][]
   readonly since?: number
   readonly until?: number
 }
@@ -43,10 +44,9 @@ const FILTER_IDS: readonly string[] = [
   HISTORY_FILTER_WHEN,
 ]
 
-/** The one value a chip holds; a chip with none or several is not a request parameter. */
-function single(selection: TableFilterSelection, id: string): string | undefined {
-  const values = selection[id]
-  return values !== undefined && values.length === 1 ? values[0] : undefined
+/** The values a chip holds; none = the chip does not apply. */
+function values(selection: TableFilterSelection, id: string): readonly string[] {
+  return selection[id] ?? []
 }
 
 function isKind(value: string): value is NcHistoryEntry['recordKind'] {
@@ -76,23 +76,22 @@ function windowOf(
   return spans.length === 0 ? {} : { since: now - Math.max(...spans) }
 }
 
-/**
- * The chips as `nc.listHistory` parameters. A chip with exactly one value is pushed to the hub; one with
- * several is not (the hub takes one value per field), and the table narrows the held rows for it.
- */
+/** The chips as `nc.listHistory` parameters: every selected value of a chip, the hub takes lists. */
 export function historyFiltersOf(selection: TableFilterSelection, now: number): HistoryFilters {
-  const kind = single(selection, HISTORY_FILTER_KIND)
-  const rule = single(selection, HISTORY_FILTER_RULE)
-  const target = single(selection, HISTORY_FILTER_TARGET)
-  const camera = single(selection, HISTORY_FILTER_CAMERA)
-  const status = single(selection, HISTORY_FILTER_STATUS)
-  const deviceId = camera === undefined || camera === '' ? Number.NaN : Number(camera)
+  const kind = values(selection, HISTORY_FILTER_KIND).filter(isKind)
+  const rule = values(selection, HISTORY_FILTER_RULE)
+  const target = values(selection, HISTORY_FILTER_TARGET)
+  const camera = values(selection, HISTORY_FILTER_CAMERA)
+    .filter((c) => c !== '')
+    .map(Number)
+    .filter(Number.isFinite)
+  const status = values(selection, HISTORY_FILTER_STATUS).filter(isStatus)
   return {
-    ...(kind !== undefined && isKind(kind) ? { kind } : {}),
-    ...(rule !== undefined ? { ruleId: rule } : {}),
-    ...(target !== undefined ? { targetId: target } : {}),
-    ...(Number.isFinite(deviceId) ? { deviceId } : {}),
-    ...(status !== undefined && isStatus(status) ? { status } : {}),
+    ...(kind.length > 0 ? { kind } : {}),
+    ...(rule.length > 0 ? { ruleId: rule } : {}),
+    ...(target.length > 0 ? { targetId: target } : {}),
+    ...(camera.length > 0 ? { deviceId: camera } : {}),
+    ...(status.length > 0 ? { status } : {}),
     ...windowOf(selection[HISTORY_FILTER_WHEN], now),
   }
 }
@@ -113,15 +112,24 @@ export function historySelectionKey(selection: TableFilterSelection): string {
 }
 
 /**
- * The `nc.listHistory` input: the first page with the filters, or the page behind the oldest row of `held`
- * with the SAME filters. The cursor replaces the window's upper bound (it is always inside it).
+ * The `nc.listHistory` input: the first page with the filters, or the page behind `held` with the SAME
+ * filters and the SAME `now` (the caller pins it per selection, so the window does not slide between pages).
+ * The page behind is where the hub says to resume when its last answer was cut (`resumeUntil`: rows it
+ * scanned that matched nothing), else the oldest row held. The cursor replaces the window's upper bound (it
+ * is always inside it).
  */
 export function historyRequest(
   held: readonly NcHistoryEntry[] | undefined,
   selection: TableFilterSelection,
   now: number,
+  resumeUntil?: number,
 ): Readonly<Record<string, unknown>> {
-  const cursor = held === undefined ? undefined : nextHistoryCursor(held)
+  const cursor =
+    held === undefined
+      ? undefined
+      : resumeUntil !== undefined
+        ? { until: resumeUntil }
+        : nextHistoryCursor(held)
   return {
     limit: HISTORY_PAGE_SIZE,
     ...historyFiltersOf(selection, now),
@@ -132,6 +140,10 @@ export function historyRequest(
 export interface HistoryPageState {
   readonly entries: readonly NcHistoryEntry[]
   readonly more: boolean
+  /** The hub's scan was cut: the page says "searched the latest only", never "nothing". */
+  readonly cut: boolean
+  /** Where the next page resumes when the scan was cut. */
+  readonly resumeUntil: number | undefined
 }
 
 /** What is held after an answer: `held` is `undefined` for the first page (a refresh), else the pages so far. */
@@ -140,10 +152,20 @@ export function applyHistoryPage(
   answer: {
     readonly entries: readonly NcHistoryEntry[]
     readonly truncated?: boolean | undefined
+    readonly resumeUntil?: number | undefined
   },
 ): HistoryPageState {
   return {
     entries: held === undefined ? answer.entries : appendHistory(held, answer.entries),
-    more: historyHasMore(answer.entries, answer.truncated === true),
+    // A cut scan with nothing to resume from and nothing held has nowhere to continue.
+    more:
+      historyHasMore(answer.entries, answer.truncated === true) &&
+      !(
+        answer.truncated === true &&
+        answer.resumeUntil === undefined &&
+        answer.entries.length === 0
+      ),
+    cut: answer.truncated === true,
+    resumeUntil: answer.truncated === true ? answer.resumeUntil : undefined,
   }
 }

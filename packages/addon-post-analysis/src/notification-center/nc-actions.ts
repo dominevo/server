@@ -83,6 +83,7 @@ import {
   TimelapseRuleSchema,
   servedTemplateVars,
 } from '@dominevo/types'
+import { HISTORY_QUERY_MAX_COMBINATIONS } from './outbox.js'
 import type { OwnHistoryPage, OwnHistoryQuery } from './own-history.js'
 import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
@@ -252,6 +253,20 @@ export type NcAlarmBypassInputResult = z.infer<typeof NcAlarmBypassInputResultSc
  * caller identity is declared `caller: 'required'` so the dispatcher forwards
  * the server-derived `{ userId, isAdmin }` as the handler's second argument.
  */
+/** A filter that takes one value or a list of them (any of them matches). */
+const HISTORY_FILTER_MAX = 50
+function oneOrMany<T extends z.ZodType>(item: T) {
+  return z.union([item, z.array(item).min(1).max(HISTORY_FILTER_MAX)]).optional()
+}
+
+/** One value or a list, as a list. */
+function listOf<T extends string | number>(
+  value: T | readonly T[] | undefined,
+): readonly T[] | undefined {
+  if (value === undefined) return undefined
+  return typeof value === 'object' ? value : [value]
+}
+
 export const ncActions = defineCustomActions({
   'nc.listRules': customAction(
     // `scope: 'manage'` is the Rules table: a non-admin receives their own rules plus the global rules that deliver to one of THEIR notifiers (read-only), never any other global row.
@@ -501,24 +516,31 @@ export const ncActions = defineCustomActions({
    * `truncated` says the scan hit its bound before the page filled: older rows may exist.
    *
    * Filters run on the hub over the WHOLE history, before the limit, and only ever NARROW what the caller
-   * may read: `ruleId`, `deviceId` (camera), `status` and the fire-time window `since`..`until` are pushed
-   * to the indexed store query; `kind` (the record kind) and `targetId` (the notifier, which must be one
-   * the caller owns) are applied to the rows of the bounded scan, since the store has no index for them.
-   * `until` is both the window's upper bound and, with `untilId`, the paging cursor.
+   * may read. Each of `ruleId`, `deviceId` (camera), `status`, `kind` (the record kind) and `targetId` (the
+   * notifier) takes one value or a list (any of them). Rule, camera, status and the fire-time window
+   * `since`..`until` are pushed to the indexed store query (an equality, or an IN); kind and targetId are set
+   * membership on the rows of the bounded scan, the store having no index for them, and a targetId is still
+   * intersected with the targets the caller owns. `until` is both the window's upper bound and, with
+   * `untilId`, the paging cursor. A `truncated` page carries `resumeUntil`: the `until` to page on, since the
+   * rows between its last entry and there were read and matched nothing (an empty page still advances).
    */
   'nc.listHistory': customAction(
     z.object({
-      ruleId: z.string().optional(),
-      deviceId: z.number().optional(),
-      status: NcHistoryStatusSchema.optional(),
-      kind: NcHistoryRecordKindSchema.optional(),
-      targetId: z.string().optional(),
+      ruleId: oneOrMany(z.string()),
+      deviceId: oneOrMany(z.number()),
+      status: oneOrMany(NcHistoryStatusSchema),
+      kind: oneOrMany(NcHistoryRecordKindSchema),
+      targetId: oneOrMany(z.string()),
       since: z.number().optional(),
       until: z.number().optional(),
       untilId: z.string().optional(),
       limit: z.number().int().min(1).max(NC_HISTORY_LIMIT_MAX).default(NC_HISTORY_LIMIT_DEFAULT),
     }),
-    z.object({ entries: z.array(NcHistoryEntrySchema), truncated: z.boolean().optional() }),
+    z.object({
+      entries: z.array(NcHistoryEntrySchema),
+      truncated: z.boolean().optional(),
+      resumeUntil: z.number().optional(),
+    }),
     { auth: 'viewer', caller: 'required' },
   ),
   'nc.cancelSnooze': customAction(
@@ -1501,7 +1523,29 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
     'nc.listHistory': async (input, caller) => {
       const c = requireCaller(caller)
       if (deps.listOwnHistory === undefined) return { entries: [] }
-      const page = await deps.listOwnHistory(() => deps.listCallerTargetIds(c.userId), input)
+      const ruleIds = listOf(input.ruleId)
+      const deviceIds = listOf(input.deviceId)
+      const statuses = listOf(input.status)
+      const kinds = listOf(input.kind)
+      const targetIds = listOf(input.targetId)
+      const combinations =
+        (ruleIds?.length ?? 1) * (deviceIds?.length ?? 1) * (statuses?.length ?? 1)
+      if (combinations > HISTORY_QUERY_MAX_COMBINATIONS) {
+        throw new Error(
+          `nc.listHistory: too many filter values (${combinations} combinations, at most ${HISTORY_QUERY_MAX_COMBINATIONS} of rule x camera x status)`,
+        )
+      }
+      const page = await deps.listOwnHistory(() => deps.listCallerTargetIds(c.userId), {
+        ...(ruleIds !== undefined ? { ruleIds } : {}),
+        ...(deviceIds !== undefined ? { deviceIds } : {}),
+        ...(statuses !== undefined ? { statuses } : {}),
+        ...(kinds !== undefined ? { kinds } : {}),
+        ...(targetIds !== undefined ? { targetIds } : {}),
+        ...(input.since !== undefined ? { since: input.since } : {}),
+        ...(input.until !== undefined ? { until: input.until } : {}),
+        ...(input.untilId !== undefined ? { untilId: input.untilId } : {}),
+        limit: input.limit,
+      })
       if (page.truncated) {
         deps.logger.warn(
           'nc.listHistory: the own-history scan hit its bound before the page filled',
@@ -1510,7 +1554,11 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
           },
         )
       }
-      return { entries: [...page.entries], ...(page.truncated ? { truncated: true } : {}) }
+      return {
+        entries: [...page.entries],
+        ...(page.truncated ? { truncated: true } : {}),
+        ...(page.resumeUntil !== undefined ? { resumeUntil: page.resumeUntil } : {}),
+      }
     },
     'nc.listRules': async (input, caller) => {
       const c = requireCaller(caller)

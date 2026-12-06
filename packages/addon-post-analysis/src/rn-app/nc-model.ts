@@ -286,6 +286,8 @@ export const NcHistoryAnswerSchema = z.object({
   entries: z.array(NcHistoryEntrySchema),
   /** The hub's scan hit its bound before the page filled: older rows may exist. */
   truncated: z.boolean().optional(),
+  /** With `truncated`: the `until` to page on, since the rows scanned past the last entry matched nothing. */
+  resumeUntil: z.number().optional(),
 })
 
 /** How many rows one page asks for. */

@@ -10,6 +10,7 @@ import type { InMemoryRecords } from '@dominevo/types'
 import { makeNcRecords } from './support/nc-test-deps.js'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
+import { toStoreQuery } from '../own-history.js'
 import { type NcDeliverResult, NcOutbox, type NcOutboxEnqueueInput } from '../outbox.js'
 
 function makeInput(overrides: Partial<NcOutboxEnqueueInput> = {}): NcOutboxEnqueueInput {
@@ -178,6 +179,20 @@ describe('NcOutbox.queryHistory (delivery history view)', () => {
       limit: 100,
     })
     expect(rows.map((r) => r.trackId)).toEqual(['hit'])
+  })
+
+  it('an own-history batch reaches the store with its window and every filter value', async () => {
+    h.setNow(100_000)
+    await h.outbox.enqueue([makeInput({ ruleId: 'r-a', trackId: 'old' })])
+    h.setNow(200_000)
+    await h.outbox.enqueue([makeInput({ ruleId: 'r-a', trackId: 'a-new' })])
+    await h.outbox.enqueue([makeInput({ ruleId: 'r-b', trackId: 'b-new' })])
+    await h.outbox.enqueue([makeInput({ ruleId: 'r-c', trackId: 'c-new' })])
+    const rows = await h.outbox.queryHistory(
+      toStoreQuery({ ruleIds: ['r-a', 'r-b'], since: 150_000, limit: 100 }),
+    )
+    expect(rows.map((r) => r.trackId).sort()).toEqual(['a-new', 'b-new'])
+    expect(toStoreQuery({ since: 7, until: 9, limit: 3 })).toEqual({ since: 7, until: 9, limit: 3 })
   })
 
   it('bounds the page to the limit (newest kept)', async () => {

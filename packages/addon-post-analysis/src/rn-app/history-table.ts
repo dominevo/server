@@ -4,7 +4,7 @@
  * (the record kind, the rule, the notifier, the camera, the delivery status); only the age buckets are
  * fixed, because a time range is not a property of one row. The filter OPTIONS are what the app knows (kinds,
  * statuses, the rules, notifiers and cameras it listed), not only what the loaded rows carry; choosing one
- * is a request parameter (`history-paging.ts`), the table narrows the held rows the same way meanwhile.
+ * is a request parameter (`history-paging.ts`, every selected value is sent); the table narrows the held rows the same way meanwhile.
  */
 import type { TableDefinition, TableSortState } from '@dominevo/ui-library/headless'
 import type { NcHistoryEntry } from './nc-model.js'

@@ -8,19 +8,21 @@
  * make the hub page the whole outbox.
  */
 import type { NcHistoryEntry } from '@dominevo/types'
+import type { NcHistoryQuery } from './outbox.js'
 
 /** The most batches one call reads; at {@link SCAN_BATCH} rows each, ~10k newest rows. */
 export const OWN_HISTORY_MAX_BATCHES = 20
 const SCAN_BATCH = 500
 
 export interface OwnHistoryQuery {
-  readonly ruleId?: string
-  readonly deviceId?: number
-  readonly status?: NcHistoryEntry['status']
-  /** The record kind; not indexed in the store, so it narrows the rows of the scan. */
-  readonly kind?: NcHistoryEntry['recordKind']
-  /** One notifier; it can only narrow the caller's own set, never add a target to it. */
-  readonly targetId?: string
+  /** Each filter is a SET: a row matches when it carries any of the values; absent = no narrowing. */
+  readonly ruleIds?: readonly string[]
+  readonly deviceIds?: readonly number[]
+  readonly statuses?: readonly NcHistoryEntry['status'][]
+  /** The record kinds; not indexed in the store, so they narrow the rows of the scan. */
+  readonly kinds?: readonly NcHistoryEntry['recordKind'][]
+  /** Notifiers; they can only narrow the caller's own set, never add a target to it. */
+  readonly targetIds?: readonly string[]
   /** Inclusive lower bound of the fire time (epoch ms), pushed to the store. */
   readonly since?: number
   /**
@@ -33,12 +35,34 @@ export interface OwnHistoryQuery {
   readonly limit: number
 }
 
+/** The batch a scan asks for. */
+export interface OwnHistoryBatch {
+  readonly ruleIds?: readonly string[]
+  readonly deviceIds?: readonly number[]
+  readonly statuses?: readonly NcHistoryEntry['status'][]
+  readonly since?: number
+  readonly until?: number
+  readonly limit: number
+}
+
+/** The outbox query of one batch: every indexed filter and the window go to the store, before the limit. */
+export function toStoreQuery(batch: OwnHistoryBatch): NcHistoryQuery {
+  return {
+    ...(batch.ruleIds !== undefined ? { ruleId: batch.ruleIds } : {}),
+    ...(batch.deviceIds !== undefined ? { deviceId: batch.deviceIds } : {}),
+    ...(batch.statuses !== undefined ? { status: batch.statuses } : {}),
+    ...(batch.since !== undefined ? { since: batch.since } : {}),
+    ...(batch.until !== undefined ? { until: batch.until } : {}),
+    limit: batch.limit,
+  }
+}
+
 export interface OwnHistoryDeps {
   /** One newest-first batch of the history VIEW (already mapped), bounded (inclusively) by `until`. */
   readonly readBatch: (query: {
-    readonly ruleId?: string
-    readonly deviceId?: number
-    readonly status?: NcHistoryEntry['status']
+    readonly ruleIds?: readonly string[]
+    readonly deviceIds?: readonly number[]
+    readonly statuses?: readonly NcHistoryEntry['status'][]
     readonly since?: number
     readonly until?: number
     readonly limit: number
@@ -55,6 +79,12 @@ export interface OwnHistoryPage {
    * caller must say the page is incomplete.
    */
   readonly truncated: boolean
+  /**
+   * Set with a scan that stopped at its bound: the fire time (inclusive) the NEXT call must resume from, as
+   * its `until`. The rows between the oldest one returned and here were read and matched nothing, so a
+   * caller pages on this, not on its oldest held row: an empty truncated page still advances.
+   */
+  readonly resumeUntil?: number
 }
 
 /** The total order of the history: newest first, a shared millisecond broken by id, descending. */
@@ -87,9 +117,9 @@ export async function listOwnHistory(
   let lossy = false
   for (let batch = 0; batch < OWN_HISTORY_MAX_BATCHES && out.length < query.limit; batch++) {
     const read = await deps.readBatch({
-      ...(query.ruleId !== undefined ? { ruleId: query.ruleId } : {}),
-      ...(query.deviceId !== undefined ? { deviceId: query.deviceId } : {}),
-      ...(query.status !== undefined ? { status: query.status } : {}),
+      ...(query.ruleIds !== undefined ? { ruleIds: query.ruleIds } : {}),
+      ...(query.deviceIds !== undefined ? { deviceIds: query.deviceIds } : {}),
+      ...(query.statuses !== undefined ? { statuses: query.statuses } : {}),
       ...(query.since !== undefined ? { since: query.since } : {}),
       ...(until !== undefined ? { until } : {}),
       limit: SCAN_BATCH,
@@ -107,8 +137,8 @@ export async function listOwnHistory(
       if (seen.has(row.id)) continue
       seen.add(row.id)
       if (!pastCursor(row, query.until, query.untilId)) continue
-      if (query.kind !== undefined && row.recordKind !== query.kind) continue
-      if (query.targetId !== undefined && row.targetId !== query.targetId) continue
+      if (query.kinds !== undefined && !query.kinds.includes(row.recordKind)) continue
+      if (query.targetIds !== undefined && !query.targetIds.includes(row.targetId)) continue
       if (own.has(row.targetId) && out.length < query.limit) out.push(row)
     }
     if (!full || edge === undefined) {
@@ -118,5 +148,10 @@ export async function listOwnHistory(
     if (wholeMs) lossy = true
     until = wholeMs ? edge - 1 : edge
   }
-  return { entries: out, truncated: lossy || (!exhausted && out.length < query.limit) }
+  const cut = !exhausted && out.length < query.limit
+  return {
+    entries: out,
+    truncated: lossy || cut,
+    ...(cut && until !== undefined ? { resumeUntil: until } : {}),
+  }
 }

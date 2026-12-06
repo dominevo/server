@@ -255,7 +255,12 @@ import {
 } from './granted-actions.js'
 import type { GrantedActionsHost } from './granted-actions.js'
 import { buildProvider as runBuildProvider, outboxEntryToHistory } from './rules-provider.js'
-import { listOwnHistory, type OwnHistoryPage, type OwnHistoryQuery } from './own-history.js'
+import {
+  listOwnHistory,
+  type OwnHistoryPage,
+  type OwnHistoryQuery,
+  toStoreQuery,
+} from './own-history.js'
 import type { RulesProviderHost, NcSnoozeCaller } from './rules-provider.js'
 import {
   buildEntries as runBuildEntries,
@@ -2068,14 +2073,7 @@ export class NotificationCenter implements NcEventConsumer {
       {
         ownTargetIds,
         readBatch: async (batch) => {
-          const rows = await this.outbox.queryHistory({
-            ...(batch.ruleId !== undefined ? { ruleId: batch.ruleId } : {}),
-            ...(batch.deviceId !== undefined ? { deviceId: batch.deviceId } : {}),
-            ...(batch.status !== undefined ? { status: batch.status } : {}),
-            ...(batch.since !== undefined ? { since: batch.since } : {}),
-            ...(batch.until !== undefined ? { until: batch.until } : {}),
-            limit: batch.limit,
-          })
+          const rows = await this.outbox.queryHistory(toStoreQuery(batch))
           const mapped: NcHistoryEntry[] = []
           for (const row of rows) {
             try {

@@ -738,11 +738,44 @@ export interface NcCooldownStamp {
   readonly at: number
 }
 
+/** The values a filter names, as a list; absent = no narrowing. */
+function valuesOf<T extends string | number>(
+  value: T | readonly T[] | undefined,
+): readonly T[] | undefined {
+  if (value === undefined) return undefined
+  return typeof value === 'object' ? value : [value]
+}
+
+/** The most single-valued store queries one history call expands into (`ruleId` x `deviceId` x `status`). */
+export const HISTORY_QUERY_MAX_COMBINATIONS = 100
+
+/**
+ * The equality sets of a history query: the cartesian product of its multi-valued indexed filters. The
+ * store pages a `where` in index order, so a set cannot be one IN: it is asked once per combination and the
+ * answers are merged.
+ */
+export function historyCombinations(
+  query: NcHistoryQuery,
+): readonly Record<string, string | number>[] {
+  const axes: readonly (readonly [string, readonly (string | number)[] | undefined])[] = [
+    ['ruleId', valuesOf(query.ruleId)],
+    ['deviceId', valuesOf(query.deviceId)],
+    ['status', valuesOf(query.status)],
+  ]
+  let combos: Record<string, string | number>[] = [{}]
+  for (const [field, values] of axes) {
+    if (values === undefined) continue
+    combos = combos.flatMap((c) => values.map((v) => ({ ...c, [field]: v })))
+  }
+  return combos
+}
+
 /** Filter for {@link NcOutbox.queryHistory} (already validated by the cap). */
 export interface NcHistoryQuery {
-  readonly ruleId?: string
-  readonly deviceId?: number
-  readonly status?: NcOutboxStatus
+  /** One value, or several (any of them): each is pushed to the store as an equality or an IN. */
+  readonly ruleId?: string | readonly string[]
+  readonly deviceId?: number | readonly number[]
+  readonly status?: NcOutboxStatus | readonly NcOutboxStatus[]
   /** Inclusive lower bound on the fire time (`createdAt`, epoch ms). */
   readonly since?: number
   /** Inclusive upper bound on the fire time (`createdAt`, epoch ms). */
@@ -1121,30 +1154,49 @@ export class NcOutbox {
   async queryHistory(query: NcHistoryQuery): Promise<readonly NcOutboxEntry[]> {
     // Every combination of the three filters has its own index ending in
     // `createdAt` (`nc-durable-record-kinds.ts`), so the fire time is always
-    // the range AND the order: the page is newest-first by construction.
+    // the range AND the order: each answer is newest-first by construction. A
+    // filter that names several values is asked once per combination (the store
+    // cannot page an IN in index order) and the answers are merged newest-first.
     try {
-      const { rows } = await collectRecordPages(
-        this.rows,
-        {
-          where: {
-            ...(query.ruleId !== undefined ? { ruleId: query.ruleId } : {}),
-            ...(query.deviceId !== undefined ? { deviceId: query.deviceId } : {}),
-            ...(query.status !== undefined ? { status: query.status } : {}),
-            createdAt: {
-              gte: query.since ?? RANGE_FLOOR,
-              ...(query.until !== undefined ? { lte: query.until } : {}),
-            },
-          },
-          desc: true,
-        },
-        query.limit,
-      )
-      const out: NcOutboxEntry[] = []
-      for (const row of rows) {
-        const entry = rowToEntry(row.id, row.data)
-        if (entry !== null) out.push(entry)
+      const combos = historyCombinations(query)
+      if (combos.length > HISTORY_QUERY_MAX_COMBINATIONS) {
+        this.logger.warn('outbox history query refused: too many filter combinations', {
+          meta: { combinations: combos.length },
+        })
+        return []
       }
-      return out
+      const merged: NcOutboxEntry[] = []
+      for (const combo of combos) {
+        const { rows } = await collectRecordPages(
+          this.rows,
+          {
+            where: {
+              ...combo,
+              createdAt: {
+                gte: query.since ?? RANGE_FLOOR,
+                ...(query.until !== undefined ? { lte: query.until } : {}),
+              },
+            },
+            desc: true,
+          },
+          query.limit,
+        )
+        for (const row of rows) {
+          const entry = rowToEntry(row.id, row.data)
+          if (entry !== null) merged.push(entry)
+        }
+      }
+      if (combos.length === 1) return merged
+      merged.sort((a, b) =>
+        a.createdAt !== b.createdAt
+          ? b.createdAt - a.createdAt
+          : a.id < b.id
+            ? 1
+            : a.id > b.id
+              ? -1
+              : 0,
+      )
+      return merged.slice(0, query.limit)
     } catch (err) {
       this.logger.debug('outbox history query failed', { meta: { error: String(err) } })
       return []
