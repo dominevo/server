@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/server",
-  "version": "0.1.93",
+  "version": "0.1.94",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -68,8 +68,9 @@
     ],
     "requires": {
       "addons": {
-        "@dominevo/addon-admin-ui": ">=0.1.73",
-        "@dominevo/addon-media-library": ">=0.1.26"
+        "@dominevo/addon-admin-ui": ">=0.1.74",
+        "@dominevo/addon-post-analysis": ">=0.1.28",
+        "@dominevo/addon-provider-zigbee-z2m": ">=0.1.20"
       },
       "wrapper": {
         "desktop": ">=0.1.0",

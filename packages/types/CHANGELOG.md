@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.55] - 2026-12-06
+
 ### Changed
 
 - A climate left running with a linked window open is a device-events notification kind (climate-window-open) a rule can pick

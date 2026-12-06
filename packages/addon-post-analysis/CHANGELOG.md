@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.28] - 2026-12-06
+
 ### Changed
 
 - The alarm's {{locations}} names a device by its area path (House / Floor 1 / Lounge) when it sits in an area.
