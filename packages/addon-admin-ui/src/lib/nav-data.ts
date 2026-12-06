@@ -48,6 +48,13 @@ export const NAV_SECTION_SPECS: readonly NavSectionSpec[] = [
     labelKey: null,
     fallback: '',
     items: [
+      {
+        labelKey: 'nav.home',
+        fallback: 'Home',
+        icon: 'house',
+        path: '/home',
+        keywords: ['health', 'status', 'overview', 'dashboard'],
+      },
       { labelKey: 'nav.devices', fallback: 'Devices', icon: 'camera', path: '/devices' },
       {
         labelKey: 'nav.build',

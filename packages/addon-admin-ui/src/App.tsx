@@ -15,9 +15,9 @@ import {
   ToastContainer,
 } from '@dominevo/ui-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import type { ReactElement, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { InstancePicker } from './components/instances/InstancePicker'
 import { DeviceQuickDetailHost } from './components/device/DeviceQuickDetail'
 import { ModelSelector } from './components/form-builder/ModelSelector'
@@ -37,7 +37,7 @@ import { onSessionRotated, reconnectWithFreshSession, recoverSession } from './l
 import { getSystem, resetSystem } from './lib/backend'
 import { COMPOSITION_EDITOR_ROUTE, NEW_COMPOSITION_PATH } from './lib/customization-routes'
 import { integrationHubHref } from './lib/integration-hub-url'
-import { readLastLocation } from './lib/last-location'
+import { HOME_ROUTES } from './pages/home-routes'
 import { stripLegacyAdminPrefix } from './lib/legacy-admin-path'
 import { watchThemeColor } from './lib/theme-color'
 import { routerBasename } from './lib/mount'
@@ -55,14 +55,6 @@ import { useTranslation } from 'react-i18next'
 function LegacyAdminRedirect() {
   const { pathname, search, hash } = useLocation()
   return <Navigate to={`${stripLegacyAdminPrefix(pathname)}${search}${hash}`} replace />
-}
-
-/**
- * Index-route element: reopen the app on the last page the operator
- * visited (persisted by AppLayout) instead of always the devices page.
- */
-function RestoreLastLocation() {
-  return <Navigate to={readLastLocation() ?? '/devices'} replace />
 }
 
 // Route-level pages — code-split so they are only loaded when visited
@@ -414,7 +406,7 @@ export function App() {
                                   </ProtectedRoute>
                                 }
                               >
-                                <Route index element={<RestoreLastLocation />} />
+                                {HOME_ROUTES}
                                 {/* Mounted inside AppLayout so the sidebar stays
                           visible — operators landing here from a denied
                           deep-link can still reach pages they DO have

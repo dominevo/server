@@ -26,6 +26,7 @@ import {
   GraduationCap,
   Cable,
   Hammer,
+  House,
   SlidersHorizontal,
   Workflow,
   Library,
@@ -85,6 +86,7 @@ export { PAGE_REQUIRED_CAPABILITY }
 /** Lucide name (the manifest's vocabulary, `nav-data.ts`) to the component. */
 const NAV_ICONS: Readonly<Record<string, LucideIcon>> = {
   camera: Camera,
+  house: House,
   plug: Plug,
   hammer: Hammer,
   workflow: Workflow,

@@ -22,7 +22,8 @@
     "jobs": "Jobs",
     "camerasSection": "Cameras",
     "connectionsSection": "Connections",
-    "systemSection": "System"
+    "systemSection": "System",
+    "home": "Home"
   },
   "system": {
     "title": "Administration",
@@ -15040,5 +15041,54 @@
     "descDatetime": "A cell holding both a date and a time imports as an all-day date: put the time in its own column.",
     "keptTitle": "An empty calendar was created",
     "keptMessage": "{{name}} exists without events because the import failed. Re-import it from the calendars list or delete it."
+  },
+  "home": {
+    "title": "Home",
+    "subtitle": "The state of the system at a glance",
+    "unavailable": "Unavailable",
+    "onlineOfTotal": "{{online}} of {{total}} online",
+    "section": {
+      "nodes": "Nodes",
+      "cameras": "Cameras",
+      "integrations": "Brokers & integrations",
+      "alerts": "Alerts",
+      "updates": "Updates",
+      "storage": "Storage",
+      "jobs": "Running jobs"
+    },
+    "link": {
+      "nodes": "View nodes",
+      "cameras": "View cameras",
+      "integrations": "View integrations",
+      "updates": "View addons",
+      "storage": "View storage",
+      "jobs": "View jobs"
+    },
+    "nodes": {
+      "versionDiffers": "Version differs from the hub ({{version}})",
+      "offline": "Offline"
+    },
+    "cameras": {
+      "off": "{{n}} switched off",
+      "none": "No cameras yet"
+    },
+    "integrations": {
+      "none": "No integrations installed"
+    },
+    "alerts": {
+      "none": "No open alerts"
+    },
+    "updates": {
+      "available": "{{n}} available",
+      "upToDate": "Up to date"
+    },
+    "storage": {
+      "used": "{{percent}}%",
+      "unknown": "Unknown",
+      "none": "No storage locations"
+    },
+    "jobs": {
+      "count": "{{n}} running"
+    }
   }
 }

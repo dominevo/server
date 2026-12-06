@@ -22,7 +22,8 @@
     "jobs": "Attività",
     "camerasSection": "Telecamere",
     "connectionsSection": "Connessioni",
-    "systemSection": "Sistema"
+    "systemSection": "Sistema",
+    "home": "Home"
   },
   "system": {
     "title": "Amministrazione",
@@ -15062,5 +15063,54 @@
     "descDatetime": "Una cella con data e ora viene importata come data intera: metti l'ora in una colonna separata.",
     "keptTitle": "È stato creato un calendario vuoto",
     "keptMessage": "{{name}} esiste senza eventi perché l'importazione non è riuscita. Reimportalo dall'elenco dei calendari oppure eliminalo."
+  },
+  "home": {
+    "title": "Home",
+    "subtitle": "Lo stato del sistema a colpo d'occhio",
+    "unavailable": "Non disponibile",
+    "onlineOfTotal": "{{online}} di {{total}} online",
+    "section": {
+      "nodes": "Nodi",
+      "cameras": "Telecamere",
+      "integrations": "Broker e integrazioni",
+      "alerts": "Avvisi",
+      "updates": "Aggiornamenti",
+      "storage": "Archiviazione",
+      "jobs": "Attività in corso"
+    },
+    "link": {
+      "nodes": "Vedi i nodi",
+      "cameras": "Vedi le telecamere",
+      "integrations": "Vedi le integrazioni",
+      "updates": "Vedi gli addon",
+      "storage": "Vedi l'archiviazione",
+      "jobs": "Vedi le attività"
+    },
+    "nodes": {
+      "versionDiffers": "Versione diversa dall'hub ({{version}})",
+      "offline": "Offline"
+    },
+    "cameras": {
+      "off": "{{n}} spente",
+      "none": "Ancora nessuna telecamera"
+    },
+    "integrations": {
+      "none": "Nessuna integrazione installata"
+    },
+    "alerts": {
+      "none": "Nessun avviso aperto"
+    },
+    "updates": {
+      "available": "{{n}} disponibili",
+      "upToDate": "Aggiornato"
+    },
+    "storage": {
+      "used": "{{percent}}%",
+      "unknown": "Sconosciuto",
+      "none": "Nessuna posizione di archiviazione"
+    },
+    "jobs": {
+      "count": "{{n}} in corso"
+    }
   }
 }

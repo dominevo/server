@@ -1,7 +1,6 @@
 /**
  * Last-visited-location persistence — restores the operator's page after
- * login (and on app reopen at `/`) instead of always landing on the
- * dashboard.
+ * login. App reopen no longer restores it: `/` is Home.
  *
  * Stored per browser in localStorage. Only in-app paths are accepted;
  * auth/utility pages are excluded so a restore can never bounce back

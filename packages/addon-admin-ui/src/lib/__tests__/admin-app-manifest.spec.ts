@@ -48,7 +48,7 @@ describe('Admin manifest sections (planning#959)', () => {
       {
         id: 'top',
         label: null,
-        paths: ['/devices', '/automations', '/history'],
+        paths: ['/home', '/devices', '/automations', '/history'],
       },
       { id: 'cameras', label: 'Cameras', paths: ['/library', '/recordings', '/detection'] },
       {
