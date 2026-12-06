@@ -515,7 +515,7 @@ export class OsdManager implements IOsdManagerProvider {
       this.deps.readOsdStatus(deviceId),
       this.readVirtualLayers(deviceId),
     ])
-    const virtualLayers = [...layers]
+    const virtualLayers = [...(layers ?? EMPTY_VIRTUAL_LAYERS)]
     if (status === null) {
       this.logger.debug('osd-manager: camera publishes no osd cap', {
         tags: { deviceId },
@@ -571,7 +571,7 @@ export class OsdManager implements IOsdManagerProvider {
     this.announceVirtualChange(deviceId, before)
     const remaining = await this.readBindings(deviceId)
     const layers = await this.readVirtualLayers(deviceId)
-    if (Object.keys(remaining).length === 0 && layers.length === 0) {
+    if (Object.keys(remaining).length === 0 && layers !== null && layers.length === 0) {
       this.boundDevices.delete(deviceId)
       this.virtualLines.delete(deviceId)
     }
@@ -593,6 +593,7 @@ export class OsdManager implements IOsdManagerProvider {
     const layers = await this.readVirtualLayers(deviceId)
     const rendered = this.virtualLines.get(deviceId)
     const lines: OsdVirtualLine[] = []
+    if (layers === null) return { lines: [...(rendered?.values() ?? [])] }
     for (const layer of layers) {
       const line = rendered?.get(layer.id)
       if (line !== undefined) lines.push(line)
@@ -661,7 +662,7 @@ export class OsdManager implements IOsdManagerProvider {
     const remaining = await this.readBindings(deviceId)
     if (
       Object.keys(remaining).length === 0 &&
-      (await this.readVirtualLayers(deviceId)).length === 0
+      (await this.readVirtualLayers(deviceId))?.length === 0
     ) {
       this.boundDevices.delete(deviceId)
     }
@@ -709,6 +710,9 @@ export class OsdManager implements IOsdManagerProvider {
     ])
     // Virtual layers need no firmware overlay, so a camera that has only those
     // is copied even when it exposes no slots.
+    if (sourceLayers === null) {
+      throw new Error(`osd-manager: source device ${sourceDeviceId} layers could not be read`)
+    }
     const hasLayers = sourceLayers.length > 0
     if (sourceStatus === null && !hasLayers) {
       throw new Error(`osd-manager: source device ${sourceDeviceId} exposes no overlay slots`)
@@ -754,12 +758,19 @@ export class OsdManager implements IOsdManagerProvider {
       const { devices: _cameraScope, ...rest } = layer.conditions
       return { ...layer, conditions: Object.keys(rest).length === 0 ? undefined : rest }
     })
-    await this.deps.bindings(targetDeviceId).set(copiedBindings)
-    await this.deps.virtualLayers(targetDeviceId).set(copiedLayers)
+    // A target with no slots keeps what it has; a source with no layers leaves the
+    // target's own layers alone.
+    if (targetStatus !== null) await this.deps.bindings(targetDeviceId).set(copiedBindings)
+    if (hasLayers) await this.deps.virtualLayers(targetDeviceId).set(copiedLayers)
+    const targetLayers = hasLayers ? copiedLayers : await this.readVirtualLayers(targetDeviceId)
     for (const key of [...this.lastWritten.keys()]) {
       if (key.startsWith(`${targetDeviceId}:`)) this.lastWritten.delete(key)
     }
-    if (Object.keys(copiedBindings).length > 0 || copiedLayers.length > 0) {
+    if (
+      Object.keys(copiedBindings).length > 0 ||
+      targetLayers === null ||
+      targetLayers.length > 0
+    ) {
       this.boundDevices.add(targetDeviceId)
     } else {
       this.boundDevices.delete(targetDeviceId)
@@ -911,16 +922,27 @@ export class OsdManager implements IOsdManagerProvider {
     onlySlots: readonly string[] | null,
   ): Promise<readonly OsdRenderResult[]> {
     const firmwareBindings = await this.readBindings(deviceId)
-    const layers = await this.readVirtualLayers(deviceId)
+    const storedLayers = await this.readVirtualLayers(deviceId)
+    // A failed layer read changes nothing: the virtual part of the pass is skipped.
+    const virtualReadable = storedLayers !== null
+    const layers = storedLayers ?? EMPTY_VIRTUAL_LAYERS
     // A virtual layer is a binding under a prefixed id, so it shares the watch map,
     // the template batch and the gate with the firmware slots.
     const bindings: OsdDeviceBindings = { ...firmwareBindings }
     for (const layer of layers) bindings[virtualSlotId(layer.id)] = bindingOfVirtualLayer(layer)
-    this.pruneSlots(deviceId, bindings)
-    const slotIds = onlySlots ?? Object.keys(bindings)
+    this.pruneSlots(deviceId, bindings, virtualReadable)
+    const slotIds = (onlySlots ?? Object.keys(bindings)).filter(
+      (slotId) => virtualReadable || !isVirtualSlotId(slotId),
+    )
     const virtualBefore = virtualSignature(this.virtualLines.get(deviceId))
-    if (onlySlots === null) this.virtualLines.delete(deviceId)
+    // A full pass builds its lines aside and swaps them in at the end, so a read
+    // mid-pass sees the previous lines and a pass that throws leaves them intact.
+    const fullPass = onlySlots === null && virtualReadable
+    const nextLines = fullPass
+      ? new Map<string, OsdVirtualLine>()
+      : (this.virtualLines.get(deviceId) ?? new Map<string, OsdVirtualLine>())
     if (slotIds.length === 0) {
+      this.swapVirtualLines(deviceId, nextLines, fullPass)
       this.announceVirtualChange(deviceId, virtualBefore)
       return []
     }
@@ -942,7 +964,7 @@ export class OsdManager implements IOsdManagerProvider {
 
     for (const slotId of slotIds) {
       if (isVirtualSlotId(slotId)) {
-        this.renderVirtual(deviceId, slotId, layers, facts)
+        this.renderVirtual(deviceId, slotId, layers, facts, nextLines)
         continue
       }
       const binding = bindings[slotId] ?? null
@@ -997,8 +1019,19 @@ export class OsdManager implements IOsdManagerProvider {
         })
       }
     }
+    this.swapVirtualLines(deviceId, nextLines, fullPass)
     this.announceVirtualChange(deviceId, virtualBefore)
     return results
+  }
+
+  private swapVirtualLines(
+    deviceId: number,
+    lines: Map<string, OsdVirtualLine>,
+    fullPass: boolean,
+  ): void {
+    if (!fullPass && this.virtualLines.get(deviceId) === lines) return
+    if (lines.size === 0) this.virtualLines.delete(deviceId)
+    else this.virtualLines.set(deviceId, lines)
   }
 
   /**
@@ -1011,11 +1044,10 @@ export class OsdManager implements IOsdManagerProvider {
     slotId: string,
     layers: readonly OsdVirtualLayer[],
     facts: OsdFacts,
+    lines: Map<string, OsdVirtualLine>,
   ): void {
     const layerId = layerIdOfSlot(slotId)
     const layer = layers.find((l) => l.id === layerId)
-    const lines = this.virtualLines.get(deviceId) ?? new Map<string, OsdVirtualLine>()
-    this.virtualLines.set(deviceId, lines)
     if (layer === undefined) {
       lines.delete(layerId)
       return
@@ -1284,9 +1316,15 @@ export class OsdManager implements IOsdManagerProvider {
   }
 
   /** Slots of a camera that its bindings no longer hold (a copy, a reconcile, a rewrite). */
-  private pruneSlots(deviceId: number, bindings: OsdDeviceBindings): void {
+  private pruneSlots(
+    deviceId: number,
+    bindings: OsdDeviceBindings,
+    virtualReadable: boolean,
+  ): void {
     for (const key of this.keysOfCamera(deviceId)) {
       const slotId = key.slice(key.indexOf(':') + 1)
+      // Layers we could not read are not layers we know are gone.
+      if (!virtualReadable && isVirtualSlotId(slotId)) continue
       if (!(slotId in bindings)) this.forgetSlot(key)
     }
   }
@@ -1425,15 +1463,16 @@ export class OsdManager implements IOsdManagerProvider {
     }
   }
 
-  private async readVirtualLayers(deviceId: number): Promise<readonly OsdVirtualLayer[]> {
+  /** The stored layers, or `null` when the read FAILED — a failed read changes nothing (D49). */
+  private async readVirtualLayers(deviceId: number): Promise<readonly OsdVirtualLayer[] | null> {
     try {
       return await this.deps.virtualLayers(deviceId).get()
     } catch (err) {
-      this.logger.warn('osd-manager: virtual layer read failed — treating camera as having none', {
+      this.logger.warn('osd-manager: virtual layer read failed — keeping the rendered lines', {
         tags: { deviceId },
         meta: { error: String(err) },
       })
-      return EMPTY_VIRTUAL_LAYERS
+      return null
     }
   }
 
