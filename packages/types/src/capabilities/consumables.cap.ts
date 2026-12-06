@@ -361,6 +361,7 @@ export const consumablesCapability = {
         'remaining.value': {
           kind: 'gauge',
           deadband: 1,
+          rollup: 'none',
           displayName: 'Remaining',
         },
       },

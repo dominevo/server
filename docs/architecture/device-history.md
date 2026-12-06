@@ -149,7 +149,9 @@ A `history` field may carry two optional knobs, on the FIELD (a series is one fi
   `auto` included, answers from raw (`resolution: 'raw'`; past `maxPoints` the
   newest are kept and `truncated` is set, as for any raw read). For a value whose
   mean is meaningless: `location` latitude and longitude declare `rollup: 'none'`
-  and `rawRetentionDays: 365`.
+  and `rawRetentionDays: 365`. Also `rollup: 'none'` with the default raw window:
+  weather-station `windBearing` and `windBearingAvg` (a mean of angles wraps at 360),
+  dishwasher `remaining` and consumables `remaining.value` (a countdown, not a level).
 
 Both are stored on the metric row (`metrics.raw_retention_days`, `metrics.rollup`,
 nullable columns added in place by the engine's additive migration) and refreshed

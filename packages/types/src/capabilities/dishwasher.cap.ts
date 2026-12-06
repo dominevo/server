@@ -485,7 +485,7 @@ export const dishwasherCapability = {
       state: { kind: 'enum' },
       operationState: { kind: 'enum' },
       // Counts down every poll; one point a minute draws a cycle exactly enough.
-      remaining: { kind: 'gauge', unit: 's', minIntervalMs: 60_000 },
+      remaining: { kind: 'gauge', unit: 's', minIntervalMs: 60_000, rollup: 'none' },
       doorOpen: { kind: 'boolean' },
       powerOn: { kind: 'boolean' },
     },

@@ -2,7 +2,7 @@
  * Per-series history knobs (`rawRetentionDays`, `rollup: 'none'`): a position
  * is kept raw for a long window and is never averaged into a rollup row.
  */
-import { DeviceType } from '@dominevo/types'
+import { DeviceType, HISTORY_CATALOG, HISTORY_ITEM_CATALOG } from '@dominevo/types'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { HistoryCatalog } from '../capture/capture-engine.js'
 import { DEFAULT_RETENTION } from '../retention/retention.js'
@@ -93,5 +93,17 @@ describe("rollup 'none'", () => {
     })
     expect(out.resolution).toBe('raw')
     expect(out.series[0]?.points.map((p) => p.last)).toEqual([45.1, 45.2])
+  })
+})
+
+describe('the catalog marks series whose mean is meaningless', () => {
+  it("declares rollup 'none' on bearings and countdowns, not on levels or speeds", () => {
+    const items = HISTORY_ITEM_CATALOG['consumables']?.fields
+    expect(HISTORY_CATALOG['weather-station']?.['windBearing']?.rollup).toBe('none')
+    expect(HISTORY_CATALOG['weather-station']?.['windBearingAvg']?.rollup).toBe('none')
+    expect(HISTORY_CATALOG['dishwasher']?.['remaining']?.rollup).toBe('none')
+    expect(items?.['remaining.value']?.rollup).toBe('none')
+    expect(items?.['level']?.rollup).toBeUndefined()
+    expect(HISTORY_CATALOG['location']?.['speed']?.rollup).toBeUndefined()
   })
 })
