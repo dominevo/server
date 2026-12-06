@@ -96,7 +96,7 @@ export function historyPageHref(
 }
 
 /** The cross-device History page's route. */
-export const HISTORY_PAGE_PATH = '/system/history'
+export const HISTORY_PAGE_PATH = '/history'
 
 // ── Saved panels (account preferences) ─────────────────────────────────
 

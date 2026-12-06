@@ -20,7 +20,7 @@ export function clusterTabHref(tab: string, section?: string): string {
     [CLUSTER_TAB_PARAM]: tab,
   })
   if (section !== undefined) params.set(CLUSTER_SECTION_PARAM, section)
-  return `/system/pipeline?${params.toString()}`
+  return `/detection?${params.toString()}`
 }
 
 // Functions, not constants: `pages/Pipeline` imports this module's consumers,
@@ -55,5 +55,5 @@ export function nodeStepModelHref(nodeId: string, stepId: string, acceleratorId:
     [STEP_PARAM]: stepId,
     [ACCELERATOR_PARAM]: acceleratorId,
   })
-  return `/system/pipeline?${params.toString()}`
+  return `/detection?${params.toString()}`
 }

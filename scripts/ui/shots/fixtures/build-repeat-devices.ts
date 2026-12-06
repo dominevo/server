@@ -1,7 +1,7 @@
 /**
  * Build → Automations editor of an automation that runs a command once for
  * each device of a list, aimed at the device of the round (#500).
- * Open with `--route "/build?tab=automations&block=blk-repeat-devices"`.
+ * Open with `--route "/automations?tab=automations&block=blk-repeat-devices"`.
  */
 import { generateAutomationBlock } from '../../../../packages/types/src/automation/codegen.ts'
 import { defineFixtures } from './_define'

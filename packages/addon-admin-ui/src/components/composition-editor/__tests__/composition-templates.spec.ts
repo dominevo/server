@@ -125,7 +125,7 @@ describe('postCreateDestination', () => {
   it('stays on the editor when no device id is known', () => {
     expect(postCreateDestination('blk a', null)).toEqual({
       kind: 'editor',
-      path: '/build/compositions/blk%20a',
+      path: '/automations/compositions/blk%20a',
     })
   })
 })

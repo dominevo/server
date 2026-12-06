@@ -27,12 +27,12 @@ function Where() {
 
 function renderGate() {
   return render(
-    <MemoryRouter initialEntries={['/system/pipeline']}>
+    <MemoryRouter initialEntries={['/detection']}>
       <Routes>
         <Route
-          path="/system/pipeline"
+          path="/detection"
           element={
-            <PageRequiresCapability path="/system/pipeline">
+            <PageRequiresCapability path="/detection">
               <div data-testid="page">the page</div>
             </PageRequiresCapability>
           }
@@ -104,7 +104,7 @@ describe('the nav declares the providing capability', () => {
       t: (_k: string, d?: string) => d ?? _k,
       isAdmin: true,
     }).flatMap((s) => s.items)
-    expect(items.find((i) => i.path === '/system/pipeline')?.requiresCapability).toBe(
+    expect(items.find((i) => i.path === '/detection')?.requiresCapability).toBe(
       'pipeline-orchestrator',
     )
     expect(items.find((i) => i.path === '/devices')?.requiresCapability).toBeUndefined()

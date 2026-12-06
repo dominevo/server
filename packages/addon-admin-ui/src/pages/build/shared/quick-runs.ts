@@ -77,5 +77,5 @@ export function runEditorPath(
   runId: string,
 ): string {
   const params = new URLSearchParams({ tab, [itemKey]: itemId, run: runId })
-  return `/build?${params.toString()}`
+  return `/automations?${params.toString()}`
 }

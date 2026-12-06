@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The developer CLI no longer has the migration tool from the previous product.
+- MCP tools point to the renamed admin pages (/system/access, /notifications)
 
 ## [0.1.12] - 2026-12-02
 

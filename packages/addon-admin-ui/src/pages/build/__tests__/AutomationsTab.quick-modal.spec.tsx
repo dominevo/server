@@ -50,7 +50,7 @@ import { AutomationsTab } from '../AutomationsTab'
 function renderTab(): void {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter initialEntries={['/build?tab=automations']}>
+      <MemoryRouter initialEntries={['/automations?tab=automations']}>
         <ConfirmDialogProvider>
           <AutomationsTab onOpenScripts={vi.fn()} />
         </ConfirmDialogProvider>

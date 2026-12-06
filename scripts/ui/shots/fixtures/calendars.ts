@@ -1,5 +1,5 @@
 /**
- * System → Calendars (`/system/calendars`): one calendar with the three event
+ * System → Calendars (`/calendars`): one calendar with the three event
  * shapes the all-day contract has to keep apart — a single all-day event, a
  * three-day all-day run, and a timed event that crosses midnight. All-day
  * events are UTC dates with an exclusive end, exactly as the providers emit.

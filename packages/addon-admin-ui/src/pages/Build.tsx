@@ -185,7 +185,7 @@ export function BuildPage() {
             ? t('build.newTemplate', 'New template')
             : t('build.newScript', 'New script')
 
-  const chrome = navChromeForPath('/build', { t, isAdmin: true }) ?? {
+  const chrome = navChromeForPath('/automations', { t, isAdmin: true }) ?? {
     icon: Hammer,
     title: t('nav.build', 'Build-your-self'),
   }

@@ -65,7 +65,7 @@ function renderBuild(initialEntry: string): void {
 
 describe('BuildPage section tabs', () => {
   it('renders a tablist and switching to Scripts sets tab=scripts, clearing block, create and new', () => {
-    renderBuild('/build?tab=automations&block=blk-1&create=1&new=1&keep=yes')
+    renderBuild('/automations?tab=automations&block=blk-1&create=1&new=1&keep=yes')
 
     expect(screen.getByRole('tablist', { name: 'Automations sections' })).toBeTruthy()
 
@@ -85,7 +85,7 @@ describe('BuildPage section tabs', () => {
   })
 
   it('keeps block when re-clicking the current tab; clears it when leaving the tab', () => {
-    renderBuild('/build?tab=scripts&block=xyz')
+    renderBuild('/automations?tab=scripts&block=xyz')
 
     const scripts = screen.getByTestId('section-scripts')
     expect(scripts.getAttribute('aria-selected')).toBe('true')
@@ -101,7 +101,7 @@ describe('BuildPage section tabs', () => {
   })
 
   it('has an Actions tab that clears the action editor param when leaving it', () => {
-    renderBuild('/build?tab=actions&action=internal:abc')
+    renderBuild('/automations?tab=actions&action=internal:abc')
 
     expect(screen.getByTestId('section-actions').getAttribute('aria-selected')).toBe('true')
     expect(screen.getByTestId('actions-body')).toBeTruthy()

@@ -3,7 +3,7 @@
  * built heater of `customize-heater` with linked triggers: a wall button on any
  * event, one automation holding two events of the SAME remote (one row, two
  * events), a motion sensor holding it on for five minutes, and a camera holding it
- * on at night on a person or a vehicle. `/build?tab=custom-device` shows the trigger count on its row. Load alone
+ * on at night on a person or a vehicle. `/automations?tab=custom-device` shows the trigger count on its row. Load alone
  * (`--fixtures customize-triggers`).
  */
 import heaterArea from './customize-heater'

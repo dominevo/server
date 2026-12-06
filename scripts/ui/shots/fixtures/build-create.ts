@@ -1,5 +1,5 @@
 /**
- * Build page, creation dialog (`/build?tab=custom-device&new=helper`, and
+ * Build page, creation dialog (`/automations?tab=custom-device&new=helper`, and
  * `new=blank` for the Device form): the Build fixtures plus the queries the
  * dialog and the page frame ask that they leave unanswered. A smart plug and a
  * media player are in the fleet so the heater and media-player source pickers

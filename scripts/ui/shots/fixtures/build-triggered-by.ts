@@ -2,7 +2,7 @@
  * Build → Automations editor of an automation with two trigger rows and one
  * step per trigger: each step's condition is a `triggered-by` row naming the
  * trigger that must have started the run (#499).
- * Open with `--route "/build?tab=automations&block=blk-trig"`.
+ * Open with `--route "/automations?tab=automations&block=blk-trig"`.
  */
 import { generateAutomationBlock } from '../../../../packages/types/src/automation/codegen.ts'
 import { defineFixtures } from './_define'

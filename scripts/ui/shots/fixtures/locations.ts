@@ -1,5 +1,5 @@
 /**
- * The Locations page (`/locations`): the room tabs, the room header with its
+ * The Locations page (`/system/areas`): the room tabs, the room header with its
  * icon picker, and the zones. Two invented rooms, one with an icon chosen and
  * one without, so both states of the picker trigger are on screen.
  */

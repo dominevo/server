@@ -69,7 +69,7 @@ vi.mock('@dominevo/ui-library', async () => {
 import { NotificationHistoryPage } from '../NotificationHistory'
 
 /** Where the tab opened — the rules table links here with `?ruleId=`. */
-function renderPage(url = '/system/notifications?tab=history') {
+function renderPage(url = '/notifications?tab=history') {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
@@ -163,7 +163,7 @@ describe('NotificationHistory page', () => {
   })
 
   it('opens filtered on the rule the URL names, over everything the outbox keeps', async () => {
-    renderPage('/system/notifications?tab=history&ruleId=r1')
+    renderPage('/notifications?tab=history&ruleId=r1')
     await waitFor(() => expect(mockGetHistory).toHaveBeenCalled())
     const first = mockGetHistory.mock.calls[0]
     expect(first?.[0].filter['ruleId']).toBe('r1')
@@ -180,7 +180,7 @@ describe('NotificationHistory page', () => {
   })
 
   it('the rule filter still works after a URL seed', async () => {
-    renderPage('/system/notifications?tab=history&ruleId=r1')
+    renderPage('/notifications?tab=history&ruleId=r1')
     const select = screen.getByTestId('history-rule-filter')
     await waitForSelectRows(select, (rows) => rows.some((r) => r.label === 'Garage'))
     selectOption(select, 'r2')

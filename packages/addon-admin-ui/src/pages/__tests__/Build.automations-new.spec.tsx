@@ -84,11 +84,11 @@ async function settle(): Promise<void> {
 
 describe('Build → Automations → New automation', () => {
   beforeEach(() => {
-    window.history.replaceState(null, '', '/build?tab=automations')
+    window.history.replaceState(null, '', '/automations?tab=automations')
   })
 
   it('the header button opens the editor and it stays open', async () => {
-    renderBuild('/build?tab=automations')
+    renderBuild('/automations?tab=automations')
     fireEvent.click(await screen.findByTestId('build-new'))
     await settle()
     expect(screen.getByTestId('automation-editor-panel')).toBeTruthy()
@@ -97,7 +97,7 @@ describe('Build → Automations → New automation', () => {
   })
 
   it('the empty-state button opens the editor and it stays open', async () => {
-    renderBuild('/build?tab=automations')
+    renderBuild('/automations?tab=automations')
     fireEvent.click(await screen.findByTestId('automation-empty-new'))
     await settle()
     expect(screen.getByTestId('automation-editor-panel')).toBeTruthy()
@@ -105,7 +105,7 @@ describe('Build → Automations → New automation', () => {
   })
 
   it('Close returns to the list', async () => {
-    renderBuild('/build?tab=automations&new=1')
+    renderBuild('/automations?tab=automations&new=1')
     fireEvent.click(await screen.findByTestId('stub-close'))
     await waitFor(() => expect(screen.queryByTestId('automation-editor-panel')).toBeNull())
     expect(window.location.search).not.toContain('new=')
@@ -115,7 +115,7 @@ describe('Build → Automations → New automation', () => {
     const toasts: LocalToast[] = []
     const stop = subscribeToasts((toast) => toasts.push(toast))
     created.mockResolvedValueOnce({ block: { id: 'blk-1', name: 'Feed' } })
-    renderBuild('/build?tab=automations&new=1')
+    renderBuild('/automations?tab=automations&new=1')
     fireEvent.click(await screen.findByTestId('stub-save'))
     await waitFor(() => expect(screen.queryByTestId('automation-editor-panel')).toBeNull())
     stop()
@@ -128,7 +128,7 @@ describe('Build → Automations → New automation', () => {
     const toasts: LocalToast[] = []
     const stop = subscribeToasts((toast) => toasts.push(toast))
     created.mockRejectedValueOnce(new Error('name already used'))
-    renderBuild('/build?tab=automations&new=1')
+    renderBuild('/automations?tab=automations&new=1')
     fireEvent.click(await screen.findByTestId('stub-save'))
     expect((await screen.findByTestId('stub-error')).textContent).toBe('name already used')
     stop()

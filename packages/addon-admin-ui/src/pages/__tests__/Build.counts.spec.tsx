@@ -70,7 +70,7 @@ describe('Build counts', () => {
   })
 
   it('Code counts and lists plain scripts only, not automations', async () => {
-    renderBuild('/build?tab=scripts')
+    renderBuild('/automations?tab=scripts')
     await waitFor(() => expect(screen.getAllByText(/^Code \(1\)$/).length).toBeGreaterThan(0))
     expect(await screen.findByText('Plain')).toBeTruthy()
     expect(screen.queryByText('Auto')).toBeNull()
@@ -78,13 +78,13 @@ describe('Build counts', () => {
 
   it('Templates shows the count of the list', async () => {
     templates = { data: [{ id: 't1' }, { id: 't2' }, { id: 't3' }], status: 'success' }
-    renderBuild('/build')
+    renderBuild('/automations')
     await waitFor(() => expect(screen.getAllByText(/^Templates \(3\)$/).length).toBeGreaterThan(0))
   })
 
   it('Templates shows no number while unanswered or failed', async () => {
     templates = { data: undefined, status: 'error' }
-    renderBuild('/build')
+    renderBuild('/automations')
     await waitFor(() => expect(screen.getAllByText(/^Code \(1\)$/).length).toBeGreaterThan(0))
     expect(screen.queryByText(/^Templates \(/)).toBeNull()
     expect(screen.getAllByText('Templates').length).toBeGreaterThan(0)

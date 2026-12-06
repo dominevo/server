@@ -276,7 +276,7 @@ describe('TerminalPage', () => {
     const link = screen.getByRole('link', { name: /add a camera/i })
     expect(link).toHaveAttribute(
       'href',
-      '/build?tab=custom-device&new=helper&template=terminal&terminalId=i-2',
+      '/automations?tab=custom-device&new=helper&template=terminal&terminalId=i-2',
     )
   })
 

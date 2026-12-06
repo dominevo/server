@@ -20,7 +20,7 @@ import { NotificationsPage } from '../Notifications'
 describe('Notifications — Settings tab', () => {
   it('exposes Settings and deep-links ?tab=settings', () => {
     render(
-      <MemoryRouter initialEntries={['/system/notifications?tab=settings']}>
+      <MemoryRouter initialEntries={['/notifications?tab=settings']}>
         <NotificationsPage />
       </MemoryRouter>,
     )

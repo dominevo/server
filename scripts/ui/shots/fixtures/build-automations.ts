@@ -1,5 +1,5 @@
 /**
- * Build → Automations tab (`/build?tab=automations`): a list of several
+ * Build → Automations tab (`/automations?tab=automations`): a list of several
  * automations (enabled, disabled, one that never ran), the editor of the
  * `build` area's automation with run traces that carry values (trigger vars,
  * observed vs expected, an unknown reading, a failed step), and a feeder with a

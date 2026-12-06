@@ -253,9 +253,9 @@ sticky headers / save bars stay pinned.
 ```bash
 npx playwright install chromium        # once per machine
 # BEFORE your first edit (or in a clean worktree of origin/main):
-npm run ui:shots -- --route "/system/identity?tab=access" --fixtures access --label before
+npm run ui:shots -- --route "/system/access?tab=access" --fixtures access --label before
 # … your change …
-npm run ui:shots -- --route "/system/identity?tab=access" --fixtures access --label after \
+npm run ui:shots -- --route "/system/access?tab=access" --fixtures access --label after \
   --compare scratchpad/ui-shots/before
 ```
 

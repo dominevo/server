@@ -8,7 +8,7 @@
 import type { AppNavSection } from '@dominevo/types'
 import { SYSTEM_PAGE_PATH } from './system-page-url'
 
-export type NavSectionKey = 'top' | 'detection' | 'cluster' | 'administration'
+export type NavSectionKey = 'top' | 'cameras' | 'connections' | 'system'
 
 export interface NavItemSpec {
   readonly labelKey: string
@@ -37,8 +37,8 @@ export interface NavSectionSpec {
  * registry query. A page absent from the map has no addon dependency.
  */
 export const PAGE_REQUIRED_CAPABILITY: Readonly<Record<string, string>> = {
-  '/system/pipeline': 'pipeline-orchestrator',
-  '/system/history': 'device-history',
+  '/detection': 'pipeline-orchestrator',
+  '/history': 'device-history',
   '/system/ai': 'llm',
 }
 
@@ -48,31 +48,22 @@ export const NAV_SECTION_SPECS: readonly NavSectionSpec[] = [
     labelKey: null,
     fallback: '',
     items: [
-      {
-        labelKey: 'nav.devices',
-        fallback: 'Devices',
-        icon: 'camera',
-        path: '/devices',
-      },
-      {
-        labelKey: 'nav.integrations',
-        fallback: 'Integrations',
-        icon: 'plug',
-        path: '/integrations',
-      },
+      { labelKey: 'nav.devices', fallback: 'Devices', icon: 'camera', path: '/devices' },
       {
         labelKey: 'nav.build',
         fallback: 'Automations',
         icon: 'workflow',
-        path: '/build',
+        path: '/automations',
         adminOnly: true,
       },
       {
-        labelKey: 'nav.locations',
-        fallback: 'Locations',
-        icon: 'map-pin',
-        path: '/locations',
+        // Device, node and storage series side by side (D899).
+        labelKey: 'nav.history',
+        fallback: 'History',
+        icon: 'line-chart',
+        path: '/history',
         adminOnly: true,
+        keywords: ['charts', 'graphs', 'energy', 'temperature', 'metrics', 'trends'],
       },
       {
         labelKey: 'nav.viewer',
@@ -84,9 +75,9 @@ export const NAV_SECTION_SPECS: readonly NavSectionSpec[] = [
     ],
   },
   {
-    key: 'detection',
-    labelKey: 'nav.detectionSection',
-    fallback: 'Detection',
+    key: 'cameras',
+    labelKey: 'nav.camerasSection',
+    fallback: 'Cameras',
     items: [
       {
         labelKey: 'nav.library',
@@ -108,17 +99,52 @@ export const NAV_SECTION_SPECS: readonly NavSectionSpec[] = [
       },
       {
         labelKey: 'nav.archive',
-        fallback: 'Archive',
+        fallback: 'Recordings',
         icon: 'archive',
-        path: '/archive',
+        path: '/recordings',
+        adminOnly: true,
+        keywords: ['Archive', 'Archivio'],
+      },
+      {
+        labelKey: 'nav.pipeline',
+        fallback: 'Detection',
+        icon: 'git-branch',
+        path: '/detection',
+        keywords: ['Pipeline'],
+      },
+    ],
+  },
+  {
+    key: 'connections',
+    labelKey: 'nav.connectionsSection',
+    fallback: 'Connections',
+    items: [
+      {
+        labelKey: 'nav.integrations',
+        fallback: 'Integrations',
+        icon: 'plug',
+        path: '/integrations',
+      },
+      {
+        labelKey: 'system.notifications',
+        fallback: 'Notifications',
+        icon: 'bell',
+        path: '/notifications',
+        adminOnly: true,
+      },
+      {
+        labelKey: 'system.calendars',
+        fallback: 'Calendars',
+        icon: 'calendar',
+        path: '/calendars',
         adminOnly: true,
       },
     ],
   },
   {
-    key: 'cluster',
-    labelKey: 'nav.clusterSection',
-    fallback: 'Cluster',
+    key: 'system',
+    labelKey: 'nav.systemSection',
+    fallback: 'System',
     items: [
       {
         labelKey: 'nav.nodes',
@@ -128,19 +154,12 @@ export const NAV_SECTION_SPECS: readonly NavSectionSpec[] = [
         adminOnly: true,
       },
       {
-        // Device, node and storage series side by side (D899).
-        labelKey: 'nav.history',
-        fallback: 'History',
-        icon: 'line-chart',
-        path: '/system/history',
+        labelKey: 'nav.locations',
+        fallback: 'Areas',
+        icon: 'map-pin',
+        path: '/system/areas',
+        keywords: ['Locations', 'Posizioni'],
         adminOnly: true,
-        keywords: ['charts', 'graphs', 'energy', 'temperature', 'metrics', 'trends'],
-      },
-      {
-        labelKey: 'nav.pipeline',
-        fallback: 'Pipeline',
-        icon: 'git-branch',
-        path: '/system/pipeline',
       },
       {
         labelKey: 'system.addons',
@@ -165,28 +184,6 @@ export const NAV_SECTION_SPECS: readonly NavSectionSpec[] = [
         adminOnly: true,
       },
       {
-        labelKey: 'nav.jobs',
-        fallback: 'Jobs',
-        icon: 'activity',
-        path: '/system/jobs',
-        adminOnly: true,
-        keywords: ['activity', 'tasks', 'progress', 'adoption'],
-      },
-    ],
-  },
-  {
-    key: 'administration',
-    labelKey: 'system.title',
-    fallback: 'Administration',
-    items: [
-      {
-        labelKey: 'system.identity',
-        fallback: 'Identity & Access',
-        icon: 'lock',
-        path: '/system/identity',
-        adminOnly: true,
-      },
-      {
         labelKey: 'system.network',
         fallback: 'Network',
         icon: 'globe',
@@ -194,31 +191,26 @@ export const NAV_SECTION_SPECS: readonly NavSectionSpec[] = [
         adminOnly: true,
       },
       {
+        labelKey: 'system.identity',
+        fallback: 'Users & access',
+        icon: 'lock',
+        path: '/system/access',
+        adminOnly: true,
+        keywords: ['Identity & Access', 'Identità e accesso', 'Identity'],
+      },
+      {
+        labelKey: 'system.data',
+        fallback: 'Storage & backup',
+        icon: 'database',
+        path: '/system/storage',
+        adminOnly: true,
+        keywords: ['Data', 'Dati'],
+      },
+      {
         labelKey: 'system.integrations',
         fallback: 'Connectivity',
         icon: 'cable',
         path: '/system/integrations',
-        adminOnly: true,
-      },
-      {
-        labelKey: 'system.data',
-        fallback: 'Data',
-        icon: 'database',
-        path: '/system/data',
-        adminOnly: true,
-      },
-      {
-        labelKey: 'system.notifications',
-        fallback: 'Notifications',
-        icon: 'bell',
-        path: '/system/notifications',
-        adminOnly: true,
-      },
-      {
-        labelKey: 'system.calendars',
-        fallback: 'Calendars',
-        icon: 'calendar',
-        path: '/system/calendars',
         adminOnly: true,
       },
       {
@@ -238,16 +230,22 @@ export const NAV_SECTION_SPECS: readonly NavSectionSpec[] = [
         adminOnly: true,
       },
       {
+        labelKey: 'nav.jobs',
+        fallback: 'Jobs',
+        icon: 'activity',
+        path: '/system/jobs',
+        adminOnly: true,
+        keywords: ['activity', 'tasks', 'progress', 'adoption'],
+      },
+      {
         labelKey: 'system.terminal',
         fallback: 'Terminal',
         icon: 'terminal',
         path: '/system/terminal',
         adminOnly: true,
       },
-      // "My access" deliberately NOT listed here — it lives in the bottom
-      // profile section of the sidebar (theme → alerts → my-access →
-      // sign out), rendered directly by AppLayout rather than looped from
-      // this table, so it stays out of the "page" search domain too.
+      // "My access" is deliberately NOT listed here: it lives in the sidebar
+      // footer's user menu, so it stays out of the "page" search domain too.
     ],
   },
 ]

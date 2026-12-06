@@ -1,5 +1,5 @@
 /**
- * System → Data → Backup (`/system/data?tab=backup`): two destinations, the
+ * System → Data → Backup (`/system/storage?tab=backup`): two destinations, the
  * nightly schedule (settings, no `databases` = legacy), the seeded weekly
  * (events + history), archives of both kinds, and a hub whose history database
  * does not exist yet.

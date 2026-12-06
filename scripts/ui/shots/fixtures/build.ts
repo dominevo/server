@@ -1,6 +1,6 @@
 /**
- * Build page: the Actions tab (`/build?tab=actions`), the automation editor
- * (`/build?tab=automations&block=blk-feed-dog`) and the camera Linked actions
+ * Build page: the Actions tab (`/automations?tab=actions`), the automation editor
+ * (`/automations?tab=automations&block=blk-feed-dog`) and the camera Linked actions
  * card. Two cameras, a pet feeder, one automation (a detection trigger, an
  * interval trigger, an `action` step, a cooldown), three actions (two internal,
  * one declared by an addon) and a few run traces.

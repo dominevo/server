@@ -27,7 +27,7 @@ describe('useUrlQueryParam', () => {
   })
 
   it('keeps a second mount in sync when another instance writes the same key', () => {
-    window.history.replaceState(null, '', '/system/notifications?tab=rules')
+    window.history.replaceState(null, '', '/notifications?tab=rules')
     const writer = renderHook(() => useUrlQueryParam('section'))
     const reader = renderHook(() => useUrlQueryParam('section'))
     expect(reader.result.current[0]).toBeNull()
@@ -43,12 +43,12 @@ describe('useUrlQueryParam', () => {
 
   it('re-reads when an external replaceState changes the query', () => {
     act(() => {
-      window.history.replaceState(null, '', '/system/notifications?tab=rules&section=sensor')
+      window.history.replaceState(null, '', '/notifications?tab=rules&section=sensor')
     })
     const { result } = renderHook(() => useUrlQueryParam('section'))
     expect(result.current[0]).toBe('sensor')
     act(() => {
-      window.history.replaceState(null, '', '/system/notifications?tab=rules')
+      window.history.replaceState(null, '', '/notifications?tab=rules')
     })
     expect(result.current[0]).toBeNull()
   })

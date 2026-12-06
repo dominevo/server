@@ -2,7 +2,7 @@
  * Build → Automations editor of an automation gated by a `time-is` window
  * (a button press, only between sunset and 06:00 on weekdays), so the window
  * row's from / to / days fields are on screen (#499).
- * Open with `--route "/build?tab=automations&block=blk-time"`.
+ * Open with `--route "/automations?tab=automations&block=blk-time"`.
  */
 import { generateAutomationBlock } from '../../../../packages/types/src/automation/codegen.ts'
 import { defineFixtures } from './_define'

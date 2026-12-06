@@ -1,5 +1,5 @@
 /**
- * Draft templates for /build/compositions/new (design Q3): Room, Converted
+ * Draft templates for /automations/compositions/new (design Q3): Room, Converted
  * sensor, Derived binary. They fill an EditorDraft; the operator still picks
  * real sources before save.
  */
@@ -145,5 +145,5 @@ export function postCreateDestination(
   if (typeof deviceId === 'number' && Number.isFinite(deviceId) && deviceId > 0) {
     return { kind: 'device', path: devicePath(deviceId) }
   }
-  return { kind: 'editor', path: `/build/compositions/${encodeURIComponent(blockId)}` }
+  return { kind: 'editor', path: `/automations/compositions/${encodeURIComponent(blockId)}` }
 }

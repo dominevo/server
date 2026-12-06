@@ -1,5 +1,5 @@
 /**
- * System → Data → Secrets (`/system/data?tab=secrets`, formerly
+ * System → Data → Secrets (`/system/storage?tab=secrets`, formerly
  * `/system/settings?tab=secrets`): a ready keychain with stored values in the
  * three usage states, a pending reset re-entry notice and an audit trail.
  */

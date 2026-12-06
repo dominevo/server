@@ -109,7 +109,7 @@ export function QuickStartedByName({
   }
   return (
     <Link
-      to={`/build?tab=automations&block=${encodeURIComponent(startedBy.blockId)}`}
+      to={`/automations?tab=automations&block=${encodeURIComponent(startedBy.blockId)}`}
       className="hover:underline"
       data-testid="quick-started-by-name"
     >

@@ -93,7 +93,7 @@ async function readKinds(client: HubClient): Promise<Read<readonly KindForm[]>> 
 
 async function notificationsPage(client: HubClient): Promise<string | null> {
   const link = await resolveLinkBase(client)
-  return link.base === null ? null : `${link.base}/system/notifications`
+  return link.base === null ? null : `${link.base}/notifications`
 }
 
 // ---------------------------------------------------------------------------

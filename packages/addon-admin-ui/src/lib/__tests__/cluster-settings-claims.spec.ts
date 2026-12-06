@@ -142,7 +142,9 @@ describe('cluster settings claims — the addon dialog', () => {
   it('every feature surface has a route to link to', () => {
     for (const c of CLUSTER_SETTINGS_CLAIMS) {
       if (c.surface === 'addon-card' || c.surface === 'provider-page') continue
-      expect(CLUSTER_SETTINGS_SURFACE_ROUTES[c.surface], c.surface).toMatch(/^\/system\//)
+      expect(CLUSTER_SETTINGS_SURFACE_ROUTES[c.surface], c.surface).toMatch(
+        /^\/(system\/|detection|history|notifications)/,
+      )
     }
   })
 })

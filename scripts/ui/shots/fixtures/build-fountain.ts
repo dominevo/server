@@ -1,5 +1,5 @@
 /**
- * Build → Custom device with a built pet fountain. `/build?tab=custom-device`
+ * Build → Custom device with a built pet fountain. `/automations?tab=custom-device`
  * lists one composed device; `&block=blk-fountain` opens its card editor (the
  * Commands card: five method commands and the filter reset); `&new=1` is the
  * template picker and `&new=1&preset=pet-fountain` the fountain wizard. A

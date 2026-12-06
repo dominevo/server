@@ -39,7 +39,7 @@ import { NotificationsPage } from '../Notifications'
 describe('Notifications — header create follows Rules area', () => {
   it('retargets New rule → New detection rule → New summary when section changes', async () => {
     render(
-      <MemoryRouter initialEntries={['/system/notifications?tab=rules']}>
+      <MemoryRouter initialEntries={['/notifications?tab=rules']}>
         <NotificationsPage />
       </MemoryRouter>,
     )
@@ -61,7 +61,7 @@ describe('Notifications — header create follows Rules area', () => {
 
   it('has no header create on the Targets tab: the table owns its Add button', () => {
     render(
-      <MemoryRouter initialEntries={['/system/notifications?tab=targets']}>
+      <MemoryRouter initialEntries={['/notifications?tab=targets']}>
         <NotificationsPage />
       </MemoryRouter>,
     )

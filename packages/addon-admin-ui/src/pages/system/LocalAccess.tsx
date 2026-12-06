@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next'
 import { useInvalidateAddonSettings } from '../../hooks/useInvalidateAddonSettings'
 import { AdminPage } from '../../components/AdminPage'
 
-export const HTTPS_CERTIFICATE_HREF = '/system/identity?tab=certificates'
+export const HTTPS_CERTIFICATE_HREF = '/system/access?tab=certificates'
 
 export function LocalAccessPage() {
   const { t } = useTranslation()

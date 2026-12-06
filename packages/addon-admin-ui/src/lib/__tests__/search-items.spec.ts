@@ -67,22 +67,39 @@ const navSectionsParams: BuildNavSectionsParams = {
   t: navT,
 }
 
-describe('buildNavSections — cluster group routes', () => {
-  it('labels the cluster section and orders Nodes before Pipeline', () => {
+describe('buildNavSections — grouped by what the operator manages', () => {
+  it('has the four sections, and Detection sits under Cameras', () => {
     const sections = buildNavSections(navSectionsParams)
-    expect(sections.find((s) => s.key === 'cluster')?.label).toMatch(/Cluster/)
-    expect(sections.find((s) => s.key === 'cluster')?.items.map((i) => i.path)).toEqual([
-      '/system/nodes',
-      '/system/history',
-      '/system/pipeline',
-      '/system/addons',
-      '/system/addon-settings',
-      '/system/ai',
-      '/system/jobs',
+    expect(sections.map((s) => s.key)).toEqual(['top', 'cameras', 'connections', 'system'])
+    expect(sections.find((s) => s.key === 'cameras')?.label).toBe('Cameras')
+    expect(sections.find((s) => s.key === 'cameras')?.items.map((i) => i.path)).toEqual([
+      '/library',
+      '/recordings',
+      '/detection',
     ])
-    expect(sections.find((s) => s.key === 'detection')?.items.map((i) => i.path)).not.toContain(
-      '/system/pipeline',
+    expect(sections.find((s) => s.key === 'system')?.items.map((i) => i.path)).not.toContain(
+      '/detection',
     )
+  })
+})
+
+describe('buildPageSearchItems — renamed pages stay findable by their old names', () => {
+  const items = buildPageSearchItems(buildNavSections(navSectionsParams), [], LABELS)
+  const hits = (query: string): readonly string[] =>
+    flattenSearchResults(filterSearchItems(items, query).groups).map((i) => i.label)
+
+  it('"Archive" finds Recordings', () => {
+    expect(hits('Archive')).toContain('Recordings')
+  })
+
+  it('"Identity" finds Users & access', () => {
+    expect(hits('Identity')).toContain('Users & access')
+  })
+
+  it('"Locations", "Pipeline" and "Data" find their renamed pages', () => {
+    expect(hits('Locations')).toContain('Areas')
+    expect(hits('Pipeline')).toContain('Detection')
+    expect(hits('Data')).toContain('Storage & backup')
   })
 })
 
@@ -229,7 +246,7 @@ describe('buildPageSearchItems', () => {
         items: [{ label: 'Devices', icon: Camera, path: '/devices' }],
       },
       {
-        key: 'detection',
+        key: 'cameras',
         label: 'Detection',
         items: [{ label: 'Pipeline', icon: GitBranch, path: '/pipeline' }],
       },

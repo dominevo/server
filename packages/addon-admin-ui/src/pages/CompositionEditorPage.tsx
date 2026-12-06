@@ -1,6 +1,6 @@
 /**
- * /build/compositions/:blockId (D676, D941).
- * `/build/compositions/new` redirects to the Build chooser — one create entry.
+ * /automations/compositions/:blockId (D676, D941).
+ * `/automations/compositions/new` redirects to the Build chooser — one create entry.
  */
 import { Boxes } from 'lucide-react'
 import type { ReactNode } from 'react'

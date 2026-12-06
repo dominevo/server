@@ -1,7 +1,7 @@
 /**
  * Build → Automations editor of an automation that waits for a condition
  * under a timeout (#500).
- * Open with `--route "/build?tab=automations&block=blk-wait-until"`.
+ * Open with `--route "/automations?tab=automations&block=blk-wait-until"`.
  */
 import { generateAutomationBlock } from '../../../../packages/types/src/automation/codegen.ts'
 import { defineFixtures } from './_define'

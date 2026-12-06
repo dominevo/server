@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 /**
- * npm run ui:shots -- --route "/system/identity?tab=access" [--fixtures access]
+ * npm run ui:shots -- --route "/system/access?tab=access" [--fixtures access]
  *                     [--label before|after] [--out <dir>] [--compare <before-dir>]
  *
  * Renders admin-ui routes from workspace source against fixture data (no hub),

@@ -17,15 +17,13 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactElement, ReactNode } from 'react'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { archiveRedirectFor } from './components/archive/archive-redirects'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { InstancePicker } from './components/instances/InstancePicker'
 import { DeviceQuickDetailHost } from './components/device/DeviceQuickDetail'
 import { ModelSelector } from './components/form-builder/ModelSelector'
-import { RedirectKeepingQuery } from './components/RedirectKeepingQuery'
 import { KeychainRevealHost } from './components/system/KeychainRevealHost'
 import { ReconnectOverlay } from './components/system/ReconnectOverlay'
-import { SecretsTabRedirect, SystemTabRedirect } from './components/system/SystemTabRedirect'
+import { SystemTabRedirect } from './components/system/SystemTabRedirect'
 import { AddonIconsProvider } from './contexts/addon-icons-context'
 import { AuthProvider, useAuth } from './contexts/auth-context'
 import { AdminUiTextProvider } from './i18n/AdminUiTextProvider'
@@ -44,13 +42,12 @@ import { readLastLocation } from './lib/last-location'
 import { stripLegacyAdminPrefix } from './lib/legacy-admin-path'
 import { watchThemeColor } from './lib/theme-color'
 import { routerBasename } from './lib/mount'
-import { SECRETS_LEGACY_PATH, SYSTEM_LEGACY_ROUTES, SYSTEM_PAGE_PATH } from './lib/system-page-url'
+import { SYSTEM_LEGACY_ROUTES, SYSTEM_PAGE_PATH } from './lib/system-page-url'
 import { AccessDeniedPage } from './pages/AccessDenied'
 import { ApprovePage } from './pages/Approve'
 import { ChangePasswordPage } from './pages/ChangePassword'
 // Critical first-paint pages — kept eager so they render without a Suspense flash
 import { LoginPage } from './pages/Login'
-import { TemplatesRedirect } from './components/TemplatesRedirect'
 import { trpc } from './trpc'
 import type { ConfigModelSelectorField } from './types/config-ui'
 import { useTranslation } from 'react-i18next'
@@ -61,22 +58,10 @@ function LegacyAdminRedirect() {
   return <Navigate to={`${stripLegacyAdminPrefix(pathname)}${search}${hash}`} replace />
 }
 
-/** `/recordings`, the old Library → Events tab and `/archive/:deviceId` now lead into the Archive. */
-function ArchiveRedirect(): ReactElement {
-  const { pathname, search } = useLocation()
-  return <Navigate to={archiveRedirectFor(pathname, search) ?? '/archive'} replace />
-}
-
 /** The old full-page server shell (`/system/terminal/:nodeId[/:sessionId]`) is the Node shells tab. */
 function NodeShellRedirect(): ReactElement {
   const { nodeId = '' } = useParams()
   return <Navigate to={`/system/terminal?tab=shells&node=${encodeURIComponent(nodeId)}`} replace />
-}
-
-function LibraryRoute(): ReactElement {
-  const { pathname, search } = useLocation()
-  const target = archiveRedirectFor(pathname, search)
-  return target === null ? <LibraryPage /> : <Navigate to={target} replace />
 }
 
 /**
@@ -469,18 +454,14 @@ export function App() {
                                   element={<IntegrationDetailPage />}
                                 />
                                 <Route
-                                  path="/system/pipeline"
+                                  path="/detection"
                                   element={
-                                    <PageRequiresCapability path="/system/pipeline">
+                                    <PageRequiresCapability path="/detection">
                                       <PipelinePage />
                                     </PageRequiresCapability>
                                   }
                                 />
                                 {/* Pre-`/system` bookmarks and mistyped paths. */}
-                                <Route
-                                  path="/pipeline"
-                                  element={<Navigate to="/system/pipeline" replace />}
-                                />
                                 {/* The hub-served viewer, framed same-origin. `/live`, not
                           `/viewer`: that path is the hub's own redirect into the
                           viewer app and is excluded from the SPA fallback. */}
@@ -535,7 +516,7 @@ export function App() {
                                   }
                                 />
                                 <Route
-                                  path="/system/notifications"
+                                  path="/notifications"
                                   element={
                                     <ProtectedRoute requireAdmin>
                                       <NotificationsPage />
@@ -543,7 +524,7 @@ export function App() {
                                   }
                                 />
                                 <Route
-                                  path="/system/history"
+                                  path="/history"
                                   element={
                                     <ProtectedRoute requireAdmin>
                                       <HistoryPage />
@@ -559,17 +540,16 @@ export function App() {
                                   }
                                 />
                                 <Route
-                                  path="/system/calendars"
+                                  path="/calendars"
                                   element={
                                     <ProtectedRoute requireAdmin>
                                       <CalendarsPage />
                                     </ProtectedRoute>
                                   }
                                 />
-                                <Route path="/system/templates" element={<TemplatesRedirect />} />
                                 {/* Combined pages */}
                                 <Route
-                                  path="/system/identity"
+                                  path="/system/access"
                                   element={
                                     <ProtectedRoute requireAdmin>
                                       <IdentityPage />
@@ -605,7 +585,7 @@ export function App() {
                                   }
                                 />
                                 <Route
-                                  path="/system/data"
+                                  path="/system/storage"
                                   element={
                                     <ProtectedRoute requireAdmin>
                                       <DataPage />
@@ -630,10 +610,6 @@ export function App() {
                                     </ProtectedRoute>
                                   }
                                 />
-                                <Route
-                                  path={SECRETS_LEGACY_PATH}
-                                  element={<SecretsTabRedirect />}
-                                />
                                 {SYSTEM_LEGACY_ROUTES.map((r) => (
                                   <Route
                                     key={r.path}
@@ -645,23 +621,9 @@ export function App() {
                           matching tab pre-selected. Operators with bookmarks land on the
                           right tab. */}
                                 <Route
-                                  path="/system/users"
-                                  element={<Navigate to="/system/identity?tab=users" replace />}
-                                />
-                                <Route
-                                  path="/system/api-keys"
-                                  element={<Navigate to="/system/identity?tab=api-keys" replace />}
-                                />
-                                <Route
                                   path="/system/authentication"
                                   element={
                                     <Navigate to={integrationHubHref('authentication')} replace />
-                                  }
-                                />
-                                <Route
-                                  path="/system/linked-sessions"
-                                  element={
-                                    <Navigate to="/system/identity?tab=linked-sessions" replace />
                                   }
                                 />
                                 <Route
@@ -675,18 +637,10 @@ export function App() {
                                   element={<Navigate to={integrationHubHref('turn')} replace />}
                                 />
                                 <Route
-                                  path="/system/storage"
-                                  element={<Navigate to="/system/data?tab=storage" replace />}
-                                />
-                                <Route
-                                  path="/system/backup"
-                                  element={<Navigate to="/system/data?tab=backup" replace />}
-                                />
-                                <Route
                                   path="/library"
                                   element={
                                     <ProtectedRoute requireAdmin>
-                                      <LibraryRoute />
+                                      <LibraryPage />
                                     </ProtectedRoute>
                                   }
                                 />
@@ -696,17 +650,15 @@ export function App() {
                                   element={<Navigate to="/addon/training" replace />} // hub-path-ok: react-router redirect, not a URL
                                 />
                                 <Route
-                                  path="/archive"
+                                  path="/recordings"
                                   element={
                                     <ProtectedRoute requireAdmin>
                                       <ArchivePage />
                                     </ProtectedRoute>
                                   }
                                 />
-                                <Route path="/archive/:deviceId" element={<ArchiveRedirect />} />
-                                <Route path="/recordings" element={<ArchiveRedirect />} />
                                 <Route
-                                  path="/build"
+                                  path="/automations"
                                   element={
                                     <ProtectedRoute requireAdmin>
                                       <BuildPage />
@@ -730,20 +682,16 @@ export function App() {
                                   }
                                 />
                                 <Route
-                                  path="/locations"
+                                  path="/system/areas"
                                   element={
                                     <ProtectedRoute requireAdmin>
                                       <LocationsPage />
                                     </ProtectedRoute>
                                   }
                                 />
-                                {/* `/automation` became Build-your-self at `/build`. The
+                                {/* `/automation` became Build-your-self at `/automations`. The
                           tab ids did NOT change, so the query string is carried
                           across rather than dropped. */}
-                                <Route
-                                  path="/automation"
-                                  element={<RedirectKeepingQuery to="/build" />}
-                                />
                                 <Route
                                   path="/addon/:pagePath" // hub-path-ok: router pattern, not a URL
                                   element={

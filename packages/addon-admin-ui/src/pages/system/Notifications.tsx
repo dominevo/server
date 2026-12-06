@@ -139,7 +139,7 @@ export function NotificationsPage() {
     setSearchParams(withHistoryTabForRule(searchParams, rule.id), { replace: true })
   }
 
-  const chrome = navChromeForPath('/system/notifications', { t, isAdmin: true }) ?? {
+  const chrome = navChromeForPath('/notifications', { t, isAdmin: true }) ?? {
     icon: Bell,
     title: t('system.notifications', 'Notifications'),
   }

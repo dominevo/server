@@ -69,11 +69,11 @@ async function settle(): Promise<void> {
 
 describe('Build → Code → New script', () => {
   beforeEach(() => {
-    window.history.replaceState(null, '', '/build?tab=scripts')
+    window.history.replaceState(null, '', '/automations?tab=scripts')
   })
 
   it('the header button opens the editor and it stays open', async () => {
-    renderBuild('/build?tab=scripts')
+    renderBuild('/automations?tab=scripts')
     fireEvent.click(await screen.findByTestId('build-new'))
     await settle()
     expect(screen.getByTestId('block-editor-stub')).toBeTruthy()

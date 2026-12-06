@@ -146,7 +146,7 @@ describe('configure_notification_target_upsert', () => {
     expect(dryRunOf(out).token).toBeUndefined()
     const shown = JSON.stringify(out)
     expect(shown).toContain('secret-required')
-    expect(shown).toContain('https://hub.example.test/system/notifications')
+    expect(shown).toContain('https://hub.example.test/notifications')
     expect(shown).not.toContain('hunter2-topic')
     expect(writes(hub.calls)).toHaveLength(0)
   })

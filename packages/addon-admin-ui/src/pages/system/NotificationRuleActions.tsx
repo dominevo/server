@@ -27,10 +27,10 @@ import {
 } from './notification-rule-actions'
 
 /** Where an Action is made: the Actions section of Build, create dialog open. */
-export const CREATE_ACTION_PATH = '/build?tab=actions&create=1'
+export const CREATE_ACTION_PATH = '/automations?tab=actions&create=1'
 
 /** The same door, prefilled with one `alarm-panel.trigger` step. */
-export const TRIGGER_ALARM_ACTION_PATH = `/build?tab=actions&create=1&preset=${TRIGGER_ALARM_PRESET}`
+export const TRIGGER_ALARM_ACTION_PATH = `/automations?tab=actions&create=1&preset=${TRIGGER_ALARM_PRESET}`
 
 export interface NotificationRuleActionsProps {
   readonly value: NcRuleActionsFormState

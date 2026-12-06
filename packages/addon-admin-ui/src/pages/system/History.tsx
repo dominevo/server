@@ -1,5 +1,5 @@
 /**
- * System → History (`/system/history`, D899): any recorded series of any
+ * System → History (`/history`, D899): any recorded series of any
  * device, node or storage location, overlaid on one window.
  *
  * Left: the series picker (search + room / source / unit chips). Right: one

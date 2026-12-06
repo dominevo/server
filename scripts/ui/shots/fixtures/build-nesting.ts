@@ -2,7 +2,7 @@
  * Build → Automations editor of an automation whose block steps nest two
  * levels: a choose inside a repeat over devices, and a run that shows the
  * nested rows (#500).
- * Open with `--route "/build?tab=automations&block=blk-nesting"`.
+ * Open with `--route "/automations?tab=automations&block=blk-nesting"`.
  */
 import { generateAutomationBlock } from '../../../../packages/types/src/automation/codegen.ts'
 import { defineFixtures } from './_define'

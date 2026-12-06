@@ -735,6 +735,17 @@ worth having — that is what `target` on the payload is for. And the anchor
 carries `rel="noopener"`, or the opened page keeps a live `window.opener` handle
 back into the admin UI.
 
+## The sidebar is data (planning#959)
+
+`lib/nav-data.ts` holds `NAV_SECTION_SPECS`: the sections `top | cameras | connections | system`, each
+with its items, labels, keywords and address. `AppLayout` iterates that table (no section is
+hard-coded), the global search and the `app-source` manifest are built from it, and a section none of
+whose items the user may see renders no header. The look of a section (header icon, one shared
+accent) is `SECTION_LOOK` in `lib/nav-accent.ts`. The expanded footer holds the Alerts and Activity
+rows and one user menu (`components/users/UserMenu.tsx`: My access, Language, Theme, Sign out);
+the folded rail and framed mode keep their own footers. A renamed item keeps its old labels in
+`keywords`, so the search still finds it.
+
 ## The sidebar search finds settings, and a link scrolls to one (planning#810)
 
 Settings are schema-driven and fetched per page, so the search cannot read them from a cache.
@@ -813,13 +824,13 @@ separate card. Formula and convert unit open a dialog; there is no step wizard
 and no free text input. Removing the last card entry deletes the block
 (after confirm). A free composition (`addonId === 'composer'`, no `helper`)
 uses that same card editor here. A helper opens as its template instead.
-`/build/compositions/new` starts with a choice: a blank composition (type,
+`/automations/compositions/new` starts with a choice: a blank composition (type,
 role, name, room) or a **helper**. A helper is a template, not an expression:
 Readings or Binary sensors, one line of what exclusion does, then the reducer
 (mean / median / min / max / sum, or any / all), name and room, then members
 from the common `SourceSelector` in multi-select, limited to that template's
 device type and catalog field. After create the operator lands on the device
-page. `/build/compositions/<id>` opens a stored helper as that same template
+page. `/automations/compositions/<id>` opens a stored helper as that same template
 (`composition.helper`); a free expression (no `helper` key) stays on the card
 editor. The helper's device page shows the output reading and "N of M members
 reporting" from `group-status`, and names the members left out. A save the
@@ -1328,7 +1339,7 @@ than remembered.
 
 ## A person is an Admin or holds grant items ([D1130](../decisions/adr-1130-a-person-is-an-admin-or-a-list-of-grant-items-device-all-devices-and-app.md))
 
-`/system/identity?tab=users` -> Access (`components/users/UserAccessModal.tsx`)
+`/system/access?tab=users` -> Access (`components/users/UserAccessModal.tsx`)
 is the only place an operator sets a person's role. It asks one question,
 **Admin or Viewer**, and for a Viewer the devices (all, or a picked list) plus
 the apps (an addon's user functions) it may open:
@@ -1598,7 +1609,7 @@ and "CoreML".
 
 ## Cluster → Palette ([D939](../decisions/adr-0939-the-display-palette-is-one-hub-capability.md), [D940](../decisions/adr-0940-the-display-palette-is-provided-by-the-pipeline-orchestrator.md))
 
-`/system/pipeline?ctab=palette` (`ClusterPaletteTab`) edits the hub
+`/detection?ctab=palette` (`ClusterPaletteTab`) edits the hub
 `display-palette` singleton. The pipeline orchestrator provides it (D940)
 and stores the document under `displayPalette` in its own addon settings.
 The tab edits a preset, or a custom table that starts from one.
@@ -1753,7 +1764,7 @@ did not work.
 
 ## Pipeline page (`Pipeline.tsx`)
 
-The route is `/system/pipeline` (there is no `/system/server`). The top bar
+The route is `/detection` (there is no `/system/server`). The top bar
 switches **Nodes** (`?view=nodes`, default) vs **Cameras** (`?view=cameras`).
 Nodes mode is master-detail: `?node=` selects the synthetic Cluster entry
 (`__cluster__`, default) or a cluster node id for `ClusterDetail` /
@@ -1792,15 +1803,13 @@ Rules that hold when you touch it:
 
 The renderers (admin and viewer) are not built yet; nothing draws this model today.
 
-## Archive (`/archive?section=overview|cameras`)
+## Recordings (`/recordings?section=overview|cameras`)
 
-The Archive replaced the Recordings page and took over Library → Events. `/recordings`,
-`/library?tab=events` and the old `/archive/:deviceId` redirect through `archiveRedirectFor`
-(`components/archive/archive-redirects.ts`); the recordings exports tab leads to Library → Exports,
-which owns the exports list (the Archive only creates exports). An old camera URL keeps its
-`?section=`: `settings` → view `settings`, `space` / `health` → `health`, `events` / `review` →
-`review`, `exports` → `/library?tab=exports&camera=<id>`. Library → Exports honours `?camera=` with a
-camera picker (`recordings/export-camera-filter.ts`).
+The Recordings page (it was the Archive, planning#959; ADR D1135 removed the old address without a
+redirect) replaced the first Recordings page and took over Library → Events. The recordings exports
+tab leads to Library → Exports, which owns the exports list (the page only creates exports).
+Library → Exports honours `?camera=` with a camera picker (`recordings/export-camera-filter.ts`).
+The address helpers are in `components/archive/archive-redirects.ts`.
 
 - **Overview** (`components/archive/ArchiveOverview.tsx`, section `overview`): key numbers, one card
   per storage location, ONE camera table (a row opens the Cameras section on that camera), activity

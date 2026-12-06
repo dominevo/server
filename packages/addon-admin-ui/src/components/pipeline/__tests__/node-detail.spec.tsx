@@ -49,29 +49,29 @@ function mount(url: string): HTMLElement {
 
 describe('NodeDetail', () => {
   it('renders the per-node population only', () => {
-    mount('/system/pipeline?node=hub')
+    mount('/detection?node=hub')
     expect(captured.fieldScope).toBe('perNode')
   })
 
   it('shows the decoder on the engine tab, and an old ?ntab=decoder lands there', () => {
-    mount('/system/pipeline?node=hub&ntab=decoder')
+    mount('/detection?node=hub&ntab=decoder')
     expect(captured.tabAliases).toEqual({ decoder: 'engine' })
     expect(captured.tabLabelOverrides?.engine).toBe('Engine & decoder')
     expect(captured.activeTab).toBe('engine')
   })
 
   it('does not mount a parallel decode-limits card (schema owns Engine tab)', () => {
-    mount('/system/pipeline?node=hub')
+    mount('/detection?node=hub')
     expect(captured.schemaTabExtras).toBeUndefined()
   })
 
   it('keeps the requested tab otherwise', () => {
-    mount('/system/pipeline?node=hub&ntab=scheduler')
+    mount('/detection?node=hub&ntab=scheduler')
     expect(captured.activeTab).toBe('scheduler')
   })
 
   it('pads less on a phone', () => {
-    const container = mount('/system/pipeline?node=hub')
+    const container = mount('/detection?node=hub')
     const scroller = container.querySelector('.overflow-y-auto')
     expect(scroller?.className).toMatch(/\bp-4\b/)
     expect(scroller?.className).toMatch(/\bsm:p-6\b/)

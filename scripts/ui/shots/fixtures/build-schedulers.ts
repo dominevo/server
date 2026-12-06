@@ -1,6 +1,6 @@
 /**
- * Build page, Schedulers tab: the list (`/build?tab=schedulers`) and the editor
- * (`/build?tab=schedulers&scheduler=sch-garden`). One scheduler with two
+ * Build page, Schedulers tab: the list (`/automations?tab=schedulers`) and the editor
+ * (`/automations?tab=schedulers&scheduler=sch-garden`). One scheduler with two
  * profiles (weekdays, weekend) holding garden lights from sunset to 23:00, one
  * paused by its own condition, plus a few ledger traces. Site in Rome.
  */

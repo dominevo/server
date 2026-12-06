@@ -1,5 +1,5 @@
 /**
- * System → Data → Storage (`/system/data?tab=storage`): the storage locations as instances of the
+ * System → Data → Storage (`/system/storage?tab=storage`): the storage locations as instances of the
  * function cap `storage` (D1013), one kind per declaration, with the capacity and state columns.
  * Invented data.
  */

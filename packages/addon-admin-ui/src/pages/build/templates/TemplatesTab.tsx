@@ -301,7 +301,7 @@ export function TemplatesTab({
                       icon: Workflow,
                       onClick: () =>
                         void navigate(
-                          `/build?tab=automations&${FROM_TEMPLATE_PARAM}=${encodeURIComponent(r.id)}`,
+                          `/automations?tab=automations&${FROM_TEMPLATE_PARAM}=${encodeURIComponent(r.id)}`,
                         ),
                     },
                   ]

@@ -1,6 +1,6 @@
 /**
  * Build page, Actions tab with no actions at all: the answered-empty state
- * (`/build?tab=actions`). Same shell as `build`, `actions.list` answers [].
+ * (`/automations?tab=actions`). Same shell as `build`, `actions.list` answers [].
  */
 import { defineFixtures } from './_define'
 import build from './build'

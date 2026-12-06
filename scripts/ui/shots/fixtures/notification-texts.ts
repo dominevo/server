@@ -1,5 +1,5 @@
 /**
- * System → Notifications → Texts (`/system/notifications?tab=texts`): the shipped-sentence
+ * System → Notifications → Texts (`/notifications?tab=texts`): the shipped-sentence
  * catalog with one customised key, so the text box and its variable chips render.
  */
 import { defineFixtures } from './_define'

@@ -39,7 +39,7 @@ function renderAt(node: React.ReactNode, path = '/') {
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
-          <Route path="/system/identity" element={<div data-testid="identity-page" />} />
+          <Route path="/system/access" element={<div data-testid="identity-page" />} />
           <Route path="*" element={node} />
         </Routes>
       </MemoryRouter>
@@ -85,7 +85,7 @@ describe('HTTPS certificate placement', () => {
     expect(screen.queryByText('Download CA')).toBeNull()
     expect(screen.queryByText('Regenerate')).toBeNull()
     const link = screen.getByRole('link', { name: 'Identity → Certificates' })
-    expect(link.getAttribute('href')).toBe('/system/identity?tab=certificates')
+    expect(link.getAttribute('href')).toBe('/system/access?tab=certificates')
   })
 
   it('the retired Network certificate tab redirects to Identity → Certificates', () => {

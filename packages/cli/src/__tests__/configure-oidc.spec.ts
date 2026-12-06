@@ -90,7 +90,7 @@ describe('configure_oidc', () => {
     const text = JSON.stringify(out.describe)
     expect(text).toContain(issuer)
     expect(text).toContain('secretStep')
-    expect(text).toContain('/system/identity?tab=authentication')
+    expect(text).toContain('/system/access?tab=authentication')
     expect(writes(calls)).toHaveLength(0)
   })
 

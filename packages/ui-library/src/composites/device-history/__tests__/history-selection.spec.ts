@@ -69,7 +69,7 @@ describe('selection in the URL', () => {
   })
 
   it('builds the History page link', () => {
-    expect(historyPageHref([ref], '30d')).toMatch(/^\/system\/history\?s=d%2C42%2C.*&window=30d$/)
+    expect(historyPageHref([ref], '30d')).toMatch(/^\/history\?s=d%2C42%2C.*&window=30d$/)
   })
 })
 

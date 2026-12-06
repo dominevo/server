@@ -72,6 +72,21 @@ export function partitionAddonPages(pages: readonly AddonPageInfo[]): Partitione
   }
 }
 
+/**
+ * The built-in sidebar sections an addon page's legacy well-known `section` id
+ * docks into. A bridge until pages declare the new section ids.
+ */
+const LEGACY_DOCK: Readonly<Record<string, readonly WellKnownPageSection[]>> = {
+  cameras: ['detection'],
+  system: ['cluster', 'administration'],
+}
+
+/** The addon pages that dock into the built-in section `key`. */
+export function dockedPages(parts: PartitionedAddonPages, key: string): readonly AddonPageInfo[] {
+  const ids = LEGACY_DOCK[key] ?? []
+  return ids.flatMap((id) => parts.known.get(id) ?? [])
+}
+
 /** The id of the nav section a custom addon section becomes. */
 const CUSTOM_SECTION_PREFIX = 'addon-section:'
 /** The id of the nav section the legacy "no section" pages become. */
@@ -102,7 +117,7 @@ export function appendAddonPageNav(
 ): AppNavSection[] {
   const parts = partitionAddonPages(pages)
   const docked = base.map((section) => {
-    const extra = isWellKnown(section.id) ? (parts.known.get(section.id) ?? []) : []
+    const extra = dockedPages(parts, section.id)
     return extra.length === 0
       ? section
       : { ...section, items: [...section.items, ...extra.map(pageNavItem)] }

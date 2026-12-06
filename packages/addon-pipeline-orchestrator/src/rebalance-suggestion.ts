@@ -169,7 +169,7 @@ export class RebalanceSuggestion {
         message: `Node ${await this.label(nodeId)} is online but detection is not enabled on it, so no camera will be placed there.`,
         action: {
           label: 'Open node',
-          href: `/system/pipeline?view=nodes&node=${encodeURIComponent(nodeId)}`,
+          href: `/detection?view=nodes&node=${encodeURIComponent(nodeId)}`,
           navigation: 'app',
         },
         status: 'active',

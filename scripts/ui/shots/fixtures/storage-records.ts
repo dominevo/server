@@ -1,5 +1,5 @@
 /**
- * System → Data → Records (`/system/data?tab=records`); the unified Records section also lists entry kinds.
+ * System → Data → Records (`/system/storage?tab=records`); the unified Records section also lists entry kinds.
  */
 import { REDACTED_SECRET } from '@dominevo/types'
 import { defineFixtures } from './_define'

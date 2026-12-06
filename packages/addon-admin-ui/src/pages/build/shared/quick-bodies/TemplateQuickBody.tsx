@@ -92,7 +92,7 @@ export function TemplateQuickBody({ row }: TemplateQuickBodyProps): ReactNode {
               {instances.blocks.map((block) => (
                 <li key={block.id}>
                   <Link
-                    to={`/build?tab=automations&block=${encodeURIComponent(block.id)}`}
+                    to={`/automations?tab=automations&block=${encodeURIComponent(block.id)}`}
                     className="hover:underline"
                   >
                     {block.name}

@@ -59,7 +59,7 @@ export function IdentityPage() {
     return <Navigate to={integrationHubHref('access', { integration: retired })} replace />
   }
 
-  const chrome = navChromeForPath('/system/identity', { t, isAdmin: true }) ?? {
+  const chrome = navChromeForPath('/system/access', { t, isAdmin: true }) ?? {
     icon: Lock,
     title: t('system.identity', 'Identity & Access'),
   }

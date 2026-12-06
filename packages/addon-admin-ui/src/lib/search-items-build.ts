@@ -34,9 +34,9 @@ export interface BuildSearchSources {
   readonly compositions?: readonly CompositionView[]
 }
 
-/** `/build` with one tab selected and the editor of one record open. */
+/** `/automations` with one tab selected and the editor of one record open. */
 export function buildEditorPath(tab: string, param: string, id: string): string {
-  return `/build?tab=${tab}&${param}=${encodeURIComponent(id)}` // hub-path-ok: react-router path
+  return `/automations?tab=${tab}&${param}=${encodeURIComponent(id)}` // hub-path-ok: react-router path
 }
 
 function tagged(tags: readonly string[] | undefined): readonly string[] {

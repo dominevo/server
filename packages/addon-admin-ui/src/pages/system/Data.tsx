@@ -22,7 +22,7 @@ const LEGACY_TABS: Readonly<Record<string, string | null>> = {
 
 export function DataPage() {
   const { t } = useTranslation()
-  const chrome = navChromeForPath('/system/data', { t, isAdmin: true }) ?? {
+  const chrome = navChromeForPath('/system/storage', { t, isAdmin: true }) ?? {
     icon: Database,
     title: t('system.data', 'Data'),
   }

@@ -2,7 +2,6 @@ import type { HealthFinding, OpsLogEntry } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { filterActivity, findingItem, opsLogItem } from '../activity-feed'
 import { daysUntilFull, growthPerDay, oldestFootage } from '../archive-numbers'
-import { archiveRedirectFor } from '../archive-redirects'
 import { buildCameraHealth, type HealthStatusFacts } from '../camera-health'
 import { mergeCameraRows, summarizeCameraRows, type RowStatusFacts } from '../camera-rows'
 import { clusterEvents } from '../event-clusters'
@@ -32,51 +31,6 @@ function status(deviceId: number, patch: Partial<RowStatusFacts> = {}): RowStatu
     ...patch,
   }
 }
-
-describe('archiveRedirectFor', () => {
-  it('sends every old recordings tab to its Archive place', () => {
-    expect(archiveRedirectFor('/recordings', '')).toBe('/archive')
-    expect(archiveRedirectFor('/recordings', '?tab=storage')).toBe('/archive')
-    expect(archiveRedirectFor('/recordings', '?tab=exports')).toBe('/library?tab=exports')
-    expect(archiveRedirectFor('/recordings', '?tab=activity')).toBe('/archive#activity')
-    expect(archiveRedirectFor('/recordings', '?tab=management')).toBe('/archive#tools')
-    expect(archiveRedirectFor('/recordings', '?tab=unknown')).toBe('/archive')
-  })
-  it('redirects only the Library events tab', () => {
-    expect(archiveRedirectFor('/library', '?tab=events')).toBe('/archive')
-    expect(archiveRedirectFor('/library', '?tab=events&section=debug')).toBe('/archive')
-    expect(archiveRedirectFor('/library', '?tab=events&section=retrain')).toBe('/addon/training')
-    expect(archiveRedirectFor('/library', '?tab=people')).toBeNull()
-    expect(archiveRedirectFor('/library', '')).toBeNull()
-    expect(archiveRedirectFor('/live', '')).toBeNull()
-  })
-  it('sends a retired camera page to the Cameras section on that camera', () => {
-    expect(archiveRedirectFor('/archive/101', '')).toBe('/archive?section=cameras&camera=101')
-    expect(archiveRedirectFor('/archive/101/', '?section=space')).toBe(
-      '/archive?section=cameras&camera=101&view=health',
-    )
-    expect(archiveRedirectFor('/archive/101', '?section=health')).toBe(
-      '/archive?section=cameras&camera=101&view=health',
-    )
-    expect(archiveRedirectFor('/archive/101', '?section=settings')).toBe(
-      '/archive?section=cameras&camera=101&view=settings',
-    )
-    expect(archiveRedirectFor('/archive/101', '?section=events')).toBe(
-      '/archive?section=cameras&camera=101&view=review',
-    )
-    expect(archiveRedirectFor('/archive/101', '?section=review')).toBe(
-      '/archive?section=cameras&camera=101&view=review',
-    )
-    expect(archiveRedirectFor('/archive/101', '?section=exports')).toBe(
-      '/library?tab=exports&camera=101',
-    )
-    expect(archiveRedirectFor('/archive/101', '?section=unknown')).toBe(
-      '/archive?section=cameras&camera=101',
-    )
-    expect(archiveRedirectFor('/archive', '?section=cameras')).toBeNull()
-    expect(archiveRedirectFor('/archive/abc', '')).toBeNull()
-  })
-})
 
 describe('mergeCameraRows', () => {
   const cameras = [

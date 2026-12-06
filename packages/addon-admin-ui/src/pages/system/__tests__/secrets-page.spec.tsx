@@ -104,7 +104,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
 import { SECRET_REVEAL_MS } from '@dominevo/ui-library'
 import { SecretsPage } from '../Secrets'
 
-function renderPage(path = '/system/data?tab=secrets') {
+function renderPage(path = '/system/storage?tab=secrets') {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <SecretsPage />
@@ -177,7 +177,7 @@ describe('SecretsPage — notices', () => {
       recoveryKeyDownloadedAt: 5,
     }
     report = { reset: null, pendingReentry: [] }
-    renderPage('/system/data?tab=secrets')
+    renderPage('/system/storage?tab=secrets')
     // Orphans still exist in the fixture → one info notice, nothing else.
     const region = screen.getByRole('region', { name: /keychain notices/i })
     expect(within(region).getAllByRole('listitem')).toHaveLength(1)
@@ -270,7 +270,7 @@ describe('SecretsPage — orphans', () => {
 
 describe('SecretsPage — audit', () => {
   it('is its own view, deep-linkable and paginated', () => {
-    renderPage('/system/data?tab=secrets&secretsView=audit')
+    renderPage('/system/storage?tab=secrets&secretsView=audit')
     const table = screen.getByRole('table')
     expect(within(table).getAllByRole('row')).toHaveLength(1 + 25)
     expect(table.textContent).toContain('field-0')

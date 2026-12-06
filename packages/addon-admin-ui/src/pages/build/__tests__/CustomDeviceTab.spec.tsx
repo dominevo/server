@@ -1,5 +1,5 @@
 /**
- * `/build` → Custom Device, as a surface.
+ * `/automations` → Custom Device, as a surface.
  *
  * The rules (`composition-rows.spec.ts`) say what a row means; this says the
  * page does not throw them away: an answered list reaches the screen split into

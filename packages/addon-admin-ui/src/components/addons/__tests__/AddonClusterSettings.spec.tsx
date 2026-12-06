@@ -35,13 +35,9 @@ describe('AddonClusterSettings', () => {
     expect(panel.dataset['omitKeys']).toBe('postProcessingNodeId')
     expect(panel.dataset['scope']).toBe('cluster')
     fireEvent.click(screen.getByRole('button', { name: 'Pipeline → Roles & nodes' }))
-    expect(onOpen).toHaveBeenCalledWith(
-      '/system/pipeline?view=nodes&node=__cluster__&ctab=roles-nodes',
-    )
+    expect(onOpen).toHaveBeenCalledWith('/detection?view=nodes&node=__cluster__&ctab=roles-nodes')
     fireEvent.click(screen.getByRole('button', { name: 'Pipeline → Settings' }))
-    expect(onOpen).toHaveBeenLastCalledWith(
-      '/system/pipeline?view=nodes&node=__cluster__&ctab=settings',
-    )
+    expect(onOpen).toHaveBeenLastCalledWith('/detection?view=nodes&node=__cluster__&ctab=settings')
     expect(panel.textContent).toContain('on the page linked above')
   })
 

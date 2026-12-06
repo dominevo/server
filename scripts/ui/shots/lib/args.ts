@@ -59,7 +59,7 @@ const VALUE_FLAGS = new Set([
 ])
 
 export const USAGE =
-  'usage: npm run ui:shots -- --route "/system/identity?tab=access" [--fixtures access] [--label before|after] [--out <dir>] [--compare <before-dir>] [--theme light|dark] [--viewport 1440x900]  |  viewer web build: see lib/viewer-args.ts (--viewer <dir> --hub <url>)'
+  'usage: npm run ui:shots -- --route "/system/access?tab=access" [--fixtures access] [--label before|after] [--out <dir>] [--compare <before-dir>] [--theme light|dark] [--viewport 1440x900]  |  viewer web build: see lib/viewer-args.ts (--viewer <dir> --hub <url>)'
 
 /** `--flag value` / `--flag=value` pairs, in order. */
 function pairs(argv: readonly string[]): { flag: string; value: string }[] | string {

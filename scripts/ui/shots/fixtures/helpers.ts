@@ -1,5 +1,5 @@
 /**
- * Group helpers (D944 phase 1a). `/build/compositions/new` is the template
+ * Group helpers (D944 phase 1a). `/automations/compositions/new` is the template
  * picker, with the Actuators and Math sections. `/devices/910` is a
  * temperature group: one member reporting, Garden left out. `/devices/930`
  * is a lock group of two doors: Lock all, Unlock all (which asks first), and

@@ -40,7 +40,15 @@ vi.mock('../../components/users/LanguageMenu', () => ({ LanguageMenu: () => null
 vi.mock('../../components/users/ThemeMenu', () => ({
   ThemeMenu: () => <button type="button" aria-label="Appearance" />,
 }))
-vi.mock('../../hooks/useOwnLanguage', () => ({ useApplyUiLanguage: () => undefined }))
+vi.mock('../../hooks/useOwnLanguage', () => ({
+  useApplyUiLanguage: () => undefined,
+  useOwnLanguage: () => ({
+    language: 'en',
+    saving: false,
+    error: null,
+    setLanguage: () => Promise.resolve(),
+  }),
+}))
 vi.mock('../../components/ui/AlertBell', () => ({ AlertBell: () => null }))
 vi.mock('../../components/activity/ActivityButton', () => ({ ActivityButton: () => null }))
 vi.mock('../../components/ui/CriticalAlertsOnLoadPanel', () => ({
@@ -76,9 +84,11 @@ function mount(path: string) {
   )
 }
 
-/** Section headers in sidebar order: detection, cluster, administration. */
+/** Section headers in sidebar order: cameras, connections, system. */
 function headers(container: HTMLElement): HTMLButtonElement[] {
-  return Array.from(container.querySelectorAll<HTMLButtonElement>('button[aria-expanded]'))
+  return Array.from(
+    container.querySelectorAll<HTMLButtonElement>('button[aria-expanded]:not([aria-haspopup])'),
+  )
 }
 
 function expanded(container: HTMLElement): (string | null)[] {
@@ -90,11 +100,6 @@ beforeEach(() => {
 })
 
 describe('AppLayout sidebar sections', () => {
-  it('the footer offers the appearance menu', () => {
-    mount('/')
-    expect(screen.getByLabelText('Appearance')).toBeTruthy()
-  })
-
   it('every section is open by default', () => {
     const { container } = mount('/devices')
     expect(expanded(container)).toEqual(['true', 'true', 'true'])
@@ -102,11 +107,11 @@ describe('AppLayout sidebar sections', () => {
 
   it('a header click folds the section and the choice survives a remount', () => {
     const first = mount('/devices')
-    const cluster = headers(first.container)[1]
-    if (cluster === undefined) throw new Error('no cluster header')
-    fireEvent.click(cluster)
+    const connections = headers(first.container)[1]
+    if (connections === undefined) throw new Error('no connections header')
+    fireEvent.click(connections)
     expect(expanded(first.container)).toEqual(['true', 'false', 'true'])
-    expect(JSON.parse(window.localStorage.getItem(KEY) ?? '[]')).toEqual(['cluster'])
+    expect(JSON.parse(window.localStorage.getItem(KEY) ?? '[]')).toEqual(['connections'])
     first.unmount()
 
     const second = mount('/devices')
@@ -114,12 +119,12 @@ describe('AppLayout sidebar sections', () => {
   })
 
   it('the section holding the current route stays open even when stored folded', () => {
-    window.localStorage.setItem(KEY, JSON.stringify(['detection', 'cluster']))
+    window.localStorage.setItem(KEY, JSON.stringify(['cameras', 'connections']))
     const { container } = mount('/library')
     expect(expanded(container)).toEqual(['true', 'false', 'true'])
-    const detection = headers(container)[0]
-    if (detection === undefined) throw new Error('no detection header')
-    fireEvent.click(detection)
+    const cameras = headers(container)[0]
+    if (cameras === undefined) throw new Error('no cameras header')
+    fireEvent.click(cameras)
     expect(expanded(container)).toEqual(['true', 'false', 'true'])
   })
 

@@ -1,5 +1,5 @@
 /**
- * System → Notifications → Rules (`/system/notifications?tab=rules`): a zone
+ * System → Notifications → Rules (`/notifications?tab=rules`): a zone
  * detection rule and a doorbell (sensor) rule, so the rule editor's media
  * section (`&rule=<id>&editTab=notification`) renders for both kinds — the
  * picture selector, the trigger-zone flag, GIF / clip, and a sensor's linked

@@ -1,5 +1,5 @@
 /**
- * Archive (`/archive`, `/archive/:deviceId`): eight cameras with footage and event storage, three
+ * Archive (`/recordings`, `/recordings/:deviceId`): eight cameras with footage and event storage, three
  * storage locations (one draining), a health digest with two findings, a short activity log, and
  * one export. Invented data.
  */

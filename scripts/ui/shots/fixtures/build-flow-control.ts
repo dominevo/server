@@ -2,7 +2,7 @@
  * Build → Automations editor of an automation that uses the flow-control
  * steps: set variables, a conditional stop, a step allowed to fail, and a
  * long wait (#500).
- * Open with `--route "/build?tab=automations&block=blk-flow"`.
+ * Open with `--route "/automations?tab=automations&block=blk-flow"`.
  */
 import { generateAutomationBlock } from '../../../../packages/types/src/automation/codegen.ts'
 import { defineFixtures } from './_define'

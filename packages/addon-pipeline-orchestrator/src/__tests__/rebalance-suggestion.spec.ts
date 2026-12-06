@@ -178,7 +178,7 @@ describe('RebalanceSuggestion', () => {
 
     const alert = h.emitted.find((a) => a.id === `${NODE_NOT_USED_ALERT_PREFIX}agent-b`)
     expect(alert?.severity).toBe('info')
-    expect(alert?.action?.href).toContain('node=agent-b')
+    expect(alert?.action?.href).toBe('/detection?view=nodes&node=agent-b')
     expect(h.emitted.find((a) => a.id === `${NODE_NOT_USED_ALERT_PREFIX}agent-a`)).toBeUndefined()
 
     h.enabled = ['hub', 'agent-a', 'agent-b']

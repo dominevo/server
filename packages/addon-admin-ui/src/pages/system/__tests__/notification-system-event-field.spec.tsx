@@ -205,9 +205,7 @@ describe('SystemEventField — one family', () => {
     renderField('alarm', { kinds: ['alarm-armed'] })
     expect(screen.queryByTestId('system-event-device-scope')).toBeNull()
     const settings = screen.getByTestId('system-event-alarm-settings')
-    expect(within(settings).getByRole('link').getAttribute('href')).toBe(
-      '/system/notifications?tab=alarm',
-    )
+    expect(within(settings).getByRole('link').getAttribute('href')).toBe('/notifications?tab=alarm')
     expect(settings.textContent).not.toMatch(/pictures/)
   })
 

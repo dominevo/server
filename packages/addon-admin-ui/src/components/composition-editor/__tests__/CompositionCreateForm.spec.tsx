@@ -69,7 +69,7 @@ const { CompositionCreateForm, awaitDeviceIdForBlock } = await import('../Compos
 describe('CompositionCreateForm', () => {
   it('a Terminal camera link starts on the parameters with that terminal picked', () => {
     render(
-      <MemoryRouter initialEntries={['/build?new=helper&template=terminal&terminalId=i-2']}>
+      <MemoryRouter initialEntries={['/automations?new=helper&template=terminal&terminalId=i-2']}>
         <CompositionCreateForm mode="helper" onTitle={() => undefined} />
       </MemoryRouter>,
     )

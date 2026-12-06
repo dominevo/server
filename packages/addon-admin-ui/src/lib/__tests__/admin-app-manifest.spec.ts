@@ -37,6 +37,75 @@ describe('Admin app declaration', () => {
   })
 })
 
+describe('Admin manifest sections (planning#959)', () => {
+  it('groups the sidebar by what the operator manages, in tree order', () => {
+    const sections = buildAdminNavManifest().map((section) => ({
+      id: section.id,
+      label: section.label === null ? null : section.label.fallback,
+      paths: section.items.map((item) => item.path),
+    }))
+    expect(sections).toEqual([
+      {
+        id: 'top',
+        label: null,
+        paths: ['/devices', '/automations', '/history'],
+      },
+      { id: 'cameras', label: 'Cameras', paths: ['/library', '/recordings', '/detection'] },
+      {
+        id: 'connections',
+        label: 'Connections',
+        paths: ['/integrations', '/notifications', '/calendars'],
+      },
+      {
+        id: 'system',
+        label: 'System',
+        paths: [
+          '/system/nodes',
+          '/system/areas',
+          '/system/addons',
+          '/system/addon-settings',
+          '/system/ai',
+          '/system/network',
+          '/system/access',
+          '/system/storage',
+          '/system/integrations',
+          '/system/settings',
+          '/system/logs',
+          '/system/jobs',
+          '/system/terminal',
+        ],
+      },
+    ])
+  })
+
+  it('labels the renamed pages and keeps their old labels as keywords', () => {
+    const items = buildNavSections({ t, isAdmin: true }).flatMap((s) => s.items)
+    const byPath = (path: string) => items.find((item) => item.path === path)
+    expect(byPath('/system/areas')?.label).toBe('Areas')
+    expect(byPath('/system/areas')?.keywords).toContain('Locations')
+    expect(byPath('/recordings')?.label).toBe('Recordings')
+    expect(byPath('/recordings')?.keywords).toContain('Archive')
+    expect(byPath('/detection')?.label).toBe('Detection')
+    expect(byPath('/detection')?.keywords).toContain('Pipeline')
+    expect(byPath('/system/access')?.label).toBe('Users & access')
+    expect(byPath('/system/access')?.keywords).toContain('Identity')
+    expect(byPath('/system/storage')?.label).toBe('Storage & backup')
+    expect(byPath('/system/storage')?.keywords).toContain('Data')
+  })
+
+  it('asks for the capability behind the pages at their new addresses', () => {
+    const required = buildAdminNavManifest()
+      .flatMap((s) => s.items)
+      .filter((item) => item.requiresCapability !== undefined)
+      .map((item) => [item.path, item.requiresCapability])
+    expect(required).toEqual([
+      ['/history', 'device-history'],
+      ['/detection', 'pipeline-orchestrator'],
+      ['/system/ai', 'llm'],
+    ])
+  })
+})
+
 describe('Admin manifest parity with buildNavSections', () => {
   it('equals the sidebar an embedded admin sees (every section, item, label, icon, path, flag)', () => {
     const sidebar = buildNavSections({ t, isAdmin: true, embeddedByViewer: true })

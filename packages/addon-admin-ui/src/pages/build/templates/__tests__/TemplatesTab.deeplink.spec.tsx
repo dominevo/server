@@ -62,13 +62,13 @@ function renderAt(url: string): void {
 
 describe('Templates ?edit= deep link', () => {
   it('opens the editor on that template and clears the param', async () => {
-    renderAt('/build?tab=templates&edit=tpl-b')
+    renderAt('/automations?tab=templates&edit=tpl-b')
     await waitFor(() => expect(screen.getByTestId('editor-open').textContent).toBe('Bravo'))
     await waitFor(() => expect(screen.getByTestId('search').textContent).toBe('?tab=templates'))
   })
 
   it('opens nothing for an unknown id, and still clears the param', async () => {
-    renderAt('/build?tab=templates&edit=gone')
+    renderAt('/automations?tab=templates&edit=gone')
     await waitFor(() => expect(screen.getByTestId('search').textContent).toBe('?tab=templates'))
     expect(screen.queryByTestId('editor-open')).toBeNull()
   })
@@ -76,7 +76,7 @@ describe('Templates ?edit= deep link', () => {
 
 describe('Templates row click', () => {
   it('opens the quick modal, not the editor; Open goes to the editor', async () => {
-    renderAt('/build?tab=templates')
+    renderAt('/automations?tab=templates')
     fireEvent.click(screen.getByText('Alpha'))
     expect(screen.getByTestId('build-quick-modal')).toBeTruthy()
     expect(screen.queryByTestId('editor-open')).toBeNull()

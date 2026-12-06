@@ -34,7 +34,7 @@ import {
 
 expect.extend(jestDomMatchers)
 
-async function mount(url = '/system/pipeline?node=hub', seed?: (s: FakeHubState) => void) {
+async function mount(url = '/detection?node=hub', seed?: (s: FakeHubState) => void) {
   const state = freshState()
   seed?.(state)
   const hub = makeFakeHub(state)
@@ -97,7 +97,7 @@ describe('NodeStepInspector', () => {
   })
 
   it('a step header opens the STEP on the node: no accelerator, models read-only', async () => {
-    await mount('/system/pipeline?node=hub&acc=hub%2Fopenvino%3Anpu')
+    await mount('/detection?node=hub&acc=hub%2Fopenvino%3Anpu')
     fireEvent.click(cell('plate-detection', ''))
     const region = await screen.findByRole('region', { name: 'Plate Detection · hub' })
     // A stale `acc` does not survive the step view.
@@ -180,7 +180,7 @@ describe('NodeStepInspector', () => {
   })
 
   it('the step view sets no floor — it says floors are per accelerator', async () => {
-    await mount('/system/pipeline?node=hub&step=object-detection')
+    await mount('/detection?node=hub&step=object-detection')
     expect(document.querySelector(`[data-field-key="${PERSON}"]`)).toBeNull()
     expect(screen.getByTestId('accelerator-settings-hint')).toBeInTheDocument()
   })
@@ -203,7 +203,7 @@ describe('NodeStepInspector', () => {
   })
 
   it('opens the step and accelerator the URL names', async () => {
-    await mount('/system/pipeline?node=hub&step=plate-detection&acc=hub%2Fopenvino%3Anpu')
+    await mount('/detection?node=hub&step=plate-detection&acc=hub%2Fopenvino%3Anpu')
     expect(
       screen.getByRole('region', { name: 'Plate Detection · hub · Intel NPU' }),
     ).toBeInTheDocument()
@@ -268,7 +268,7 @@ const SWITCHES: StepSwitchMatrix = {
 
 describe('NodeStepInspector — step switches in the tree', () => {
   it('a switchable step carries its node switch in the row; a child of an off step reads off with it', async () => {
-    const { hub } = await mount('/system/pipeline?node=hub', (s) => {
+    const { hub } = await mount('/detection?node=hub', (s) => {
       s.switches = SWITCHES
     })
     const face = await screen.findByRole('switch', { name: 'Run Face Detection on this node' })
@@ -298,7 +298,7 @@ describe('NodeStepInspector — step switches in the tree', () => {
   })
 
   it('the clicked accelerator cell carries that accelerator switch in its panel', async () => {
-    const { hub } = await mount('/system/pipeline?node=hub', (s) => {
+    const { hub } = await mount('/detection?node=hub', (s) => {
       s.switches = SWITCHES
     })
     fireEvent.click(cell('object-detection', 'hub::openvino:npu'))
@@ -321,7 +321,7 @@ describe('NodeStepInspector — step switches in the tree', () => {
   })
 
   it('a step switched off, and the child it feeds, draw their accelerator cells muted as off', async () => {
-    await mount('/system/pipeline?node=hub', (s) => {
+    await mount('/detection?node=hub', (s) => {
       s.switches = SWITCHES
     })
     await screen.findByRole('switch', { name: 'Run Face Detection on this node' })

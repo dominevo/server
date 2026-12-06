@@ -1,7 +1,7 @@
 /**
  * Build → Automations editor of an automation that repeats steps while a
  * condition holds (#500).
- * Open with `--route "/build?tab=automations&block=blk-repeat"`.
+ * Open with `--route "/automations?tab=automations&block=blk-repeat"`.
  */
 import { generateAutomationBlock } from '../../../../packages/types/src/automation/codegen.ts'
 import { defineFixtures } from './_define'

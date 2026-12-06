@@ -8,7 +8,7 @@
  * already own `?tab=` (Network, Identity, Data, Logs) stay their own sidebar
  * entries — nesting them would make two strips fight over one parameter.
  *
- * Secrets moved to Data (`/system/data?tab=secrets`). Data's Records tab owns
+ * Secrets moved to Data (`/system/storage?tab=secrets`). Data's Records tab owns
  * `?view=`, so the Secrets sub-view is `?secretsView=`; the former System
  * addresses (`/system/secrets`, `/system/settings?tab=secrets`) redirect there.
  */
@@ -33,13 +33,10 @@ export function systemTabHref(tab: SystemTab, search = ''): string {
   return `${SYSTEM_PAGE_PATH}?${params.toString()}`
 }
 
-export const DATA_PAGE_PATH = '/system/data'
-
-/** Former standalone Secrets route, now a tab of Data. */
-export const SECRETS_LEGACY_PATH = '/system/secrets'
+export const DATA_PAGE_PATH = '/system/storage'
 
 /**
- * `/system/data?tab=secrets[&secretsView=audit]` from a query written for the
+ * `/system/storage?tab=secrets[&secretsView=audit]` from a query written for the
  * old Secrets tab (`?view=audit`). Every other parameter is carried; the old
  * `view` is renamed because Data's Records tab owns that name.
  */

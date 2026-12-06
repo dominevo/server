@@ -46,7 +46,7 @@ vi.mock('../tabs/ClusterOrchestratorLogsTab', () => ({ ClusterOrchestratorLogsTa
 import { ClusterDetail } from '../ClusterDetail'
 
 /** ClusterDetail keeps its tab in `?ctab=` — it needs a router. */
-function renderAt(ui: ReactElement, url = '/system/pipeline'): void {
+function renderAt(ui: ReactElement, url = '/detection'): void {
   render(<MemoryRouter initialEntries={[url]}>{ui}</MemoryRouter>)
 }
 
@@ -99,7 +99,7 @@ describe('ClusterDetail — Assignments / Load balancing / Roles (D748)', () => 
   })
 
   it('falls back to Assignments for a stale ?ctab=templates link', () => {
-    renderAt(<ClusterDetail refreshToken={7} />, '/system/pipeline?ctab=templates')
+    renderAt(<ClusterDetail refreshToken={7} />, '/detection?ctab=templates')
     expect(screen.getByTestId('tab-assignments')).toBeInTheDocument()
   })
 
@@ -110,7 +110,7 @@ describe('ClusterDetail — Assignments / Load balancing / Roles (D748)', () => 
   })
 
   it('opens the Palette tab (?ctab=palette)', () => {
-    renderAt(<ClusterDetail refreshToken={7} />, '/system/pipeline?ctab=palette')
+    renderAt(<ClusterDetail refreshToken={7} />, '/detection?ctab=palette')
     expect(screen.getByTestId('tab-palette')).toBeInTheDocument()
   })
 })

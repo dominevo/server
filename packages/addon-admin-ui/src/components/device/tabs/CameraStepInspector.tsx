@@ -51,7 +51,7 @@ import { DetectionSourceControl } from './DetectionSourceControl'
 /** package-detection runs where the camera has package zones — a badge, not a gate. */
 const ZONE_DRIVEN_ADDON_IDS: ReadonlySet<string> = new Set(['package-detection'])
 
-const NODES_PIPELINE_HREF = '/system/pipeline?view=nodes'
+const NODES_PIPELINE_HREF = '/detection?view=nodes'
 
 interface CameraStepInspectorProps {
   readonly deviceId: number

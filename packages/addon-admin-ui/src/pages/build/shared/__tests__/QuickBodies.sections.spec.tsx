@@ -185,7 +185,7 @@ describe('TemplateQuickBody', () => {
     render(wrap(<TemplateQuickBody row={TEMPLATE} />))
     expect(screen.getByText('Camera name')).toBeTruthy()
     const link = screen.getByText('Feeder north')
-    expect(link.getAttribute('href')).toBe('/build?tab=automations&block=a1')
+    expect(link.getAttribute('href')).toBe('/automations?tab=automations&block=a1')
     expect(screen.queryByText('Other')).toBeNull()
     expect(screen.queryByText('Plain script')).toBeNull()
   })

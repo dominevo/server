@@ -19,7 +19,7 @@
  * what the CALLER possesses. Admins pass `null` to allow everything.
  *
  * This is the RAW editor, for TOKENS. People are not edited here: a person
- * is an Admin or a Viewer (D921), set from `/system/identity?tab=users`.
+ * is an Admin or a Viewer (D921), set from `/system/access?tab=users`.
  */
 import { Checkbox } from '../primitives/checkbox'
 import { Select } from '../primitives/select'

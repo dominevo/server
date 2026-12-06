@@ -5,5 +5,5 @@
 export const TEMPLATE_EDIT_PARAM = 'edit'
 
 export function templateEditPath(templateId: string): string {
-  return `/build?tab=templates&${TEMPLATE_EDIT_PARAM}=${encodeURIComponent(templateId)}`
+  return `/automations?tab=templates&${TEMPLATE_EDIT_PARAM}=${encodeURIComponent(templateId)}`
 }

@@ -115,10 +115,10 @@ export const CLUSTER_SETTINGS_CLAIMS: readonly ClusterSettingsClaim[] = [
 export const CLUSTER_SETTINGS_SURFACE_ROUTES: Readonly<
   Partial<Record<ClusterSettingsSurface, string>>
 > = {
-  pipeline: '/system/pipeline?view=nodes&node=__cluster__&ctab=settings',
-  'pipeline-roles': '/system/pipeline?view=nodes&node=__cluster__&ctab=roles-nodes',
-  history: '/system/history',
-  notifications: '/system/notifications?tab=settings',
+  pipeline: '/detection?view=nodes&node=__cluster__&ctab=settings',
+  'pipeline-roles': '/detection?view=nodes&node=__cluster__&ctab=roles-nodes',
+  history: '/history',
+  notifications: '/notifications?tab=settings',
   nodes: '/system/nodes',
 }
 

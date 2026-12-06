@@ -1,5 +1,5 @@
 /**
- * Pure helpers for the notification SIMULATOR (`/system/notifications?tab=simulate`).
+ * Pure helpers for the notification SIMULATOR (`/notifications?tab=simulate`).
  *
  * The simulator injects a synthetic event through the same intake seam the
  * tracker and the sensor ingest use, and reports what every rule did with it.

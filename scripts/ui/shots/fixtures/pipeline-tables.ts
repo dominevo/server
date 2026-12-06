@@ -1,5 +1,5 @@
 /**
- * The Pipeline page's tables on a phone (`/system/pipeline`):
+ * The Pipeline page's tables on a phone (`/detection`):
  *  - Load balancing → the "Live load" per-agent table, fed by `pipeline.camera-metrics-snapshot`
  *    events (replayed by the harness);
  *  - a node's Engines tab (`?view=nodes&node=hub&ntab=engines`);

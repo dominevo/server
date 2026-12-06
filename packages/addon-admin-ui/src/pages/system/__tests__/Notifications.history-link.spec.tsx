@@ -43,7 +43,7 @@ import { NotificationsPage } from '../Notifications'
 describe('Notifications — a rule row opens its own History', () => {
   it('switches to the History tab with that rule in the URL', () => {
     render(
-      <MemoryRouter initialEntries={['/system/notifications?tab=rules']}>
+      <MemoryRouter initialEntries={['/notifications?tab=rules']}>
         <NotificationsPage />
       </MemoryRouter>,
     )
@@ -53,7 +53,7 @@ describe('Notifications — a rule row opens its own History', () => {
 
   it('leaving the History tab drops the rule, so the tab itself opens on every rule', () => {
     render(
-      <MemoryRouter initialEntries={['/system/notifications?tab=rules']}>
+      <MemoryRouter initialEntries={['/notifications?tab=rules']}>
         <NotificationsPage />
       </MemoryRouter>,
     )

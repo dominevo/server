@@ -39,6 +39,7 @@ import { ServerNamePrompt } from '../components/system/ServerNamePrompt'
 import { AlertBell } from '../components/ui/AlertBell'
 import { LanguageMenu } from '../components/users/LanguageMenu'
 import { ThemeMenu } from '../components/users/ThemeMenu'
+import { UserMenu } from '../components/users/UserMenu'
 import { useApplyUiLanguage } from '../hooks/useOwnLanguage'
 import { ActivityButton } from '../components/activity/ActivityButton'
 import { CriticalAlertsOnLoadPanel } from '../components/ui/CriticalAlertsOnLoadPanel'
@@ -52,7 +53,8 @@ import { ReleaseIdentityFooter } from '../components/release-identity-footer'
 import { hubPath } from '../lib/mount'
 import { useAppShell } from '../hooks/useAppShell'
 import { isEmbeddedByViewer } from '../lib/viewer-embed'
-import { ADDON_SECTION_LOOK, SECTION_LOOK, type SectionLook } from '../lib/nav-accent'
+import { ADDON_SECTION_LOOK, sectionLook, type SectionLook } from '../lib/nav-accent'
+import { dockedPages } from '../lib/addon-page-sections'
 import { buildNavSections, type NavItem, resolveAddonPageIcon } from '../lib/nav-items'
 import type { AddonPageInfo } from './AddonPageLoader'
 import { flattenPages } from './AddonPageLoader'
@@ -186,9 +188,6 @@ export function AppLayout() {
   // Sidebar docking: split addon pages into built-in-section /
   // custom-section / legacy-group buckets (pure, memoised).
   const pageSections = useMemo(() => partitionAddonPages(addonPages), [addonPages])
-  const detectionPages = pageSections.known.get('detection') ?? []
-  const clusterPages = pageSections.known.get('cluster') ?? []
-  const adminPages = pageSections.known.get('administration') ?? []
 
   // Auto-refresh addon pages when a new addon-pages-source provider
   // registers. tRPC keys queries as `[[<router>, <proc>], {input, type}]`
@@ -220,15 +219,15 @@ export function AppLayout() {
   // /devices was on this list when the device table owned the entire viewport.
   // After the orphan-section split (Devices.tsx renders main list +
   // orphan list stacked) the page exceeds viewport on installs with
-  // many devices and needs the outer <main> to scroll. /system/pipeline owns
+  // many devices and needs the outer <main> to scroll. /detection owns
   // scroll internally.
   // Managed-list section pages (`SectionedPage` + `DataTable fill`) own the
   // vertical scroll inside the table — `<main>` must not also scroll.
   const FULL_HEIGHT_ROUTES: readonly string[] = [
-    '/system/pipeline',
+    '/detection',
     '/live',
     '/addon/osd-manager', // hub-path-ok: router pathname compare, not a URL
-    '/build',
+    '/automations',
   ]
   const ownsScroll = FULL_HEIGHT_ROUTES.some(
     (p) => location.pathname === p || location.pathname.startsWith(p + '/'),
@@ -252,10 +251,6 @@ export function AppLayout() {
     () => buildNavSections({ t, isAdmin, embeddedByViewer }),
     [t, isAdmin, embeddedByViewer],
   )
-  const TOP_ITEMS = navSections[0]?.items ?? []
-  const DETECTION_ITEMS = navSections[1]?.items ?? []
-  const CLUSTER_ITEMS = navSections[2]?.items ?? []
-  const ADMIN_ITEMS = navSections[3]?.items ?? []
 
   const myAccessLabel = t('system.myAccess', 'My access')
 
@@ -392,9 +387,6 @@ export function AppLayout() {
     )
   }
 
-  /** The two-column footer grid is narrow: tighter padding keeps the labels whole. */
-  const tight = (cls: string): string => cls.replace('px-2.5', 'px-2').replace('gap-2.5', 'gap-2')
-
   const signOutButton = (
     <Button
       variant="unstyled"
@@ -494,44 +486,26 @@ export function AppLayout() {
 
       {/* Navigation */}
       <nav className={`flex-1 overflow-y-auto py-3 ${compact ? 'px-1.5' : 'px-2'} space-y-0.5`}>
-        {/* Top entries — no section label for everyday entry points. */}
-        {TOP_ITEMS.map((item) => renderNavItem(item, SECTION_LOOK.top.accent))}
-
-        {/* Detection — pipeline + intelligence + docked addon pages. */}
-        {renderSection(
-          'detection',
-          t('nav.detectionSection', 'Detection'),
-          SECTION_LOOK.detection,
-          [...DETECTION_ITEMS.map((i) => i.path), ...detectionPages.map((p) => p.path)],
-          <>
-            {DETECTION_ITEMS.map((item) => renderNavItem(item, SECTION_LOOK.detection.accent))}
-            {detectionPages.map((page) => renderAddonPage(page, SECTION_LOOK.detection.accent))}
-          </>,
-        )}
-
-        {/* Cluster — nodes, pipeline, addons, AI + docked addon pages. */}
-        {renderSection(
-          'cluster',
-          t('nav.clusterSection', 'Cluster'),
-          SECTION_LOOK.cluster,
-          [...CLUSTER_ITEMS.map((i) => i.path), ...clusterPages.map((p) => p.path)],
-          <>
-            {CLUSTER_ITEMS.map((item) => renderNavItem(item, SECTION_LOOK.cluster.accent))}
-            {clusterPages.map((page) => renderAddonPage(page, SECTION_LOOK.cluster.accent))}
-          </>,
-        )}
-
-        {/* Administration — identity, network, data + flat configuration. */}
-        {renderSection(
-          'administration',
-          t('system.title', 'Administration'),
-          SECTION_LOOK.administration,
-          [...ADMIN_ITEMS.map((i) => i.path), ...adminPages.map((p) => p.path)],
-          <>
-            {ADMIN_ITEMS.map((item) => renderNavItem(item, SECTION_LOOK.administration.accent))}
-            {adminPages.map((page) => renderAddonPage(page, SECTION_LOOK.administration.accent))}
-          </>,
-        )}
+        {/* The built-in sections are data (`NAV_SECTION_SPECS`): a section with no
+            label (`top`) renders its entries bare, the others as foldable groups
+            with the addon pages docked into them. */}
+        {navSections.map((section) => {
+          const look = sectionLook(section.key)
+          if (section.label === null) {
+            return section.items.map((item) => renderNavItem(item, look.accent))
+          }
+          const docked = dockedPages(pageSections, section.key)
+          return renderSection(
+            section.key,
+            section.label,
+            look,
+            [...section.items.map((i) => i.path), ...docked.map((p) => p.path)],
+            <>
+              {section.items.map((item) => renderNavItem(item, look.accent))}
+              {docked.map((page) => renderAddonPage(page, look.accent))}
+            </>,
+          )
+        })}
 
         {/* Addon-created custom sections. */}
         {pageSections.custom.map((section) =>
@@ -582,21 +556,15 @@ export function AppLayout() {
                 </Button>
               </>
             ) : (
-              <div className="grid grid-cols-2 gap-0.5">
-                <ThemeMenu triggerClassName={tight(navButtonCls(false))} showLabel />
-                <ActivityButton variant="sidebar" />
+              <div className="grid gap-0.5">
                 <AlertBell variant="sidebar" />
-                <LanguageMenu triggerClassName={tight(navButtonCls(false))} showLabel />
-                <Button
-                  variant="unstyled"
-                  type="button"
-                  onClick={() => navigate('/system/my-access')}
-                  className={tight(navButtonCls(isActive('/system/my-access')))}
-                >
-                  <ShieldCheck className="h-4 w-4 shrink-0" />
-                  <span className="truncate">{myAccessLabel}</span>
-                </Button>
-                {signOutButton}
+                <ActivityButton variant="sidebar" />
+                <UserMenu
+                  username={user?.username ?? ''}
+                  triggerClassName={navButtonCls(false)}
+                  onOpenMyAccess={() => navigate('/system/my-access')}
+                  onSignOut={handleLogout}
+                />
               </div>
             )}
 

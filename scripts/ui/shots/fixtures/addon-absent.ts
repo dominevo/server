@@ -1,5 +1,5 @@
 /**
- * A page whose providing addon is NOT installed (`/system/pipeline`): the
+ * A page whose providing addon is NOT installed (`/detection`): the
  * registry answers for every capability, and for the ones the sidebar gates on
  * the answer is "no such capability" — the page and its nav entry must read as
  * disabled, never as a spinner.

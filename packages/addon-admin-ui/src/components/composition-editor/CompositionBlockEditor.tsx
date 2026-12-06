@@ -1,5 +1,5 @@
 /**
- * Shared card editor for a stored composition block (/build/compositions/:id).
+ * Shared card editor for a stored composition block (/automations/compositions/:id).
  */
 import { coreBlockComposition, DeviceType, isEngineHostedHelper } from '@dominevo/types'
 import {

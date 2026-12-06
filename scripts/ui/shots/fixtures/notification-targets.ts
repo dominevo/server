@@ -1,5 +1,5 @@
 /**
- * System → Notifications → Targets (`/system/notifications?tab=targets`) with an
+ * System → Notifications → Targets (`/notifications?tab=targets`) with an
  * Alexa kind: the "Add target" form with the Echo picker built from the
  * account's devices, and "Find devices" proposing the Echoes that have no
  * target yet. The kind descriptor comes from the addon's own builder, so the

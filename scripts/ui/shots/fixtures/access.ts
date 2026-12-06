@@ -1,5 +1,5 @@
 /**
- * Identity → Tokens & sessions (`/system/identity?tab=access`) and My access:
+ * Identity → Tokens & sessions (`/system/access?tab=access`) and My access:
  * three users, sessions on several clients, one list of tokens (D892/D895:
  * all-permissions scripts, scoped tokens and 41 view links — some expired,
  * some never used), linked apps, an audit trail.

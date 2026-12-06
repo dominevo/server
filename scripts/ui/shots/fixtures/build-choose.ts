@@ -1,7 +1,7 @@
 /**
  * Build → Automations editor of an automation with a `choose` step: two
  * branches and an "otherwise" list (#500).
- * Open with `--route "/build?tab=automations&block=blk-choose"`.
+ * Open with `--route "/automations?tab=automations&block=blk-choose"`.
  */
 import { generateAutomationBlock } from '../../../../packages/types/src/automation/codegen.ts'
 import { defineFixtures } from './_define'

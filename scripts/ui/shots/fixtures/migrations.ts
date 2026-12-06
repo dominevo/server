@@ -1,5 +1,5 @@
 /**
- * System → Data → Migrations (`/system/data?tab=migrations`): the migration
+ * System → Data → Migrations (`/system/storage?tab=migrations`): the migration
  * ledger joined with its catalogue — an applied hub SQL migration, an applied
  * addon procedure, one pending, one failed with its error, and one blocked by
  * the failure.

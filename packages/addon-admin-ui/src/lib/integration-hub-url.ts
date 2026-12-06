@@ -57,9 +57,9 @@ export const INTEGRATION_HUB_PAGES = {
   remoteAccess: { path: '/system/network', tab: 'remote-access' },
   mesh: { path: '/system/network', tab: 'mesh' },
   turn: { path: '/system/network', tab: 'turn' },
-  authentication: { path: '/system/identity', tab: 'authentication' },
+  authentication: { path: '/system/access', tab: 'authentication' },
   /** Identity → Tokens & sessions: one pill per credential kind (D819). */
-  access: { path: '/system/identity', tab: 'access' },
+  access: { path: '/system/access', tab: 'access' },
   logging: { path: '/system/logs', tab: 'destinations' },
 } as const satisfies Record<string, { readonly path: string; readonly tab: string | null }>
 

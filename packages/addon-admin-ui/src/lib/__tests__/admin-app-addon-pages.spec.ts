@@ -32,8 +32,8 @@ describe('Admin app declaration with addon pages', () => {
       entry('loose'),
     ])
     expect(AppDeclarationSchema.safeParse(app).success).toBe(true)
-    const detection = app.nav.find((s) => s.id === 'detection')
-    expect(detection?.items.at(-1)).toMatchObject({
+    const cameras = app.nav.find((s) => s.id === 'cameras')
+    expect(cameras?.items.at(-1)).toMatchObject({
       path: '/addon/benchmark',
       icon: 'puzzle',
       label: { fallback: 'Page benchmark' },

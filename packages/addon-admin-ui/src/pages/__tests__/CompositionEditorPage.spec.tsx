@@ -49,9 +49,9 @@ const { CompositionEditorPage } = await import('../CompositionEditorPage')
 describe('CompositionEditorPage', () => {
   it('a customization is edited on its device page, where its presets live', () => {
     render(
-      <MemoryRouter initialEntries={['/build/compositions/blk-feeder']}>
+      <MemoryRouter initialEntries={['/automations/compositions/blk-feeder']}>
         <Routes>
-          <Route path="/build/compositions/:blockId" element={<CompositionEditorPage />} />
+          <Route path="/automations/compositions/:blockId" element={<CompositionEditorPage />} />
         </Routes>
       </MemoryRouter>,
     )

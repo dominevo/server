@@ -63,11 +63,11 @@ function renderLibrary(initialEntry: string): void {
   )
 }
 
-describe('Detection nav — Library hard cut', () => {
-  it('exposes one Library path under Detection, plus Archive', () => {
-    const detection = buildNavSections(navParams).find((s) => s.key === 'detection')
-    expect(detection?.items.map((i) => i.path)).toEqual(['/library', '/archive'])
-    expect(detection?.items.map((i) => i.label)).toEqual(['Library', 'Archive'])
+describe('Cameras nav — Library hard cut', () => {
+  it('exposes one Library path under Cameras, plus Recordings and Detection', () => {
+    const cameras = buildNavSections(navParams).find((s) => s.key === 'cameras')
+    expect(cameras?.items.map((i) => i.path)).toEqual(['/library', '/recordings', '/detection'])
+    expect(cameras?.items.map((i) => i.label)).toEqual(['Library', 'Recordings', 'Detection'])
   })
 })
 

@@ -1,7 +1,7 @@
 /**
  * Build → Automations editor of an automation whose steps carry an "Only if…"
  * (#472): a guarded wait step with an Otherwise list, next to a plain step.
- * Open with `--route "/build?tab=automations&block=blk-guarded"`.
+ * Open with `--route "/automations?tab=automations&block=blk-guarded"`.
  */
 import { generateAutomationBlock } from '../../../../packages/types/src/automation/codegen.ts'
 import { defineFixtures } from './_define'

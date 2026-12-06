@@ -1,5 +1,5 @@
 /**
- * How a stored composition becomes a row on `/build` → Custom Device.
+ * How a stored composition becomes a row on `/automations` → Custom Device.
  *
  * Two lists, split by what the composition TARGETS (D659, D663):
  *   - **Composed devices** — `target.kind === 'new'`: the block declares a device

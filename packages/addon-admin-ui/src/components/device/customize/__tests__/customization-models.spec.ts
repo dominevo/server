@@ -58,7 +58,7 @@ function view(composition: Composition, updatedAt = 1_790_000_000_000): Composit
 describe('routes (D676)', () => {
   it('are the one spelling of every href of the slice', () => {
     expect(customizePath(4127)).toBe('/devices/4127?tab=customize')
-    expect(compositionEditorPath('a b')).toBe('/build/compositions/a%20b')
+    expect(compositionEditorPath('a b')).toBe('/automations/compositions/a%20b')
   })
 })
 

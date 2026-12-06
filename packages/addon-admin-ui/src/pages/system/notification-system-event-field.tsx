@@ -71,7 +71,7 @@ import { useFaultTypeOptions } from './useFaultTypeOptions'
  *  link. The CONSUMABLE threshold is this rule's own field (D642). */
 const DEVICE_ALERT_SETTINGS_HREF = '/system/settings'
 /** The notification page's Alarm tab (`AdminTabs` reads `?tab=`). */
-const ALARM_SETTINGS_HREF = '/system/notifications?tab=alarm'
+const ALARM_SETTINGS_HREF = '/notifications?tab=alarm'
 const LINK_CLASS = 'text-primary underline-offset-2 hover:underline'
 
 export interface SystemEventFieldProps {

@@ -1,6 +1,6 @@
 /**
  * Device history (D850, D896): the device page's History tab, the camera's
- * Live Stats tab and the cross-device History page (`/system/history`).
+ * Live Stats tab and the cross-device History page (`/history`).
  *
  * Two invented non-camera devices join the cameras of `camera.ts`:
  * 201 "Living room thermostat" (climate: temperature, target, humidity,

@@ -89,7 +89,7 @@ function renderAt(path: string): void {
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route
-            path="/archive"
+            path="/recordings"
             element={
               <>
                 <ArchivePage />
@@ -106,14 +106,14 @@ function renderAt(path: string): void {
 
 describe('ArchivePage', () => {
   it('opens on the overview, with an Overview and a Cameras section', () => {
-    renderAt('/archive')
+    renderAt('/recordings')
     expect(screen.getByTestId('section-overview')).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByTestId('section-cameras')).toBeInTheDocument()
     expect(screen.queryByTestId('archive-camera-section')).not.toBeInTheDocument()
   })
 
   it('a camera row opens the Cameras section on that camera', async () => {
-    renderAt('/archive')
+    renderAt('/recordings')
     // The name opens the archive too, as it always did: it is not a device link here.
     fireEvent.click(screen.getByText('Garden'))
     expect(screen.getByTestId('search')).toHaveTextContent('section=cameras&camera=102')
@@ -123,14 +123,14 @@ describe('ArchivePage', () => {
   })
 
   it('the Cameras section has no camera list, and Review is its default view', () => {
-    renderAt('/archive?section=cameras&camera=101')
+    renderAt('/recordings?section=cameras&camera=101')
     expect(screen.queryByText('Garden', { selector: 'td *, td' })).not.toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Review' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByTestId('review-section')).toHaveTextContent('101')
   })
 
   it('Health & space carries health, activity and space; Settings the settings', () => {
-    renderAt('/archive?section=cameras&camera=101&view=health')
+    renderAt('/recordings?section=cameras&camera=101&view=health')
     expect(screen.getByTestId('health-section')).toBeInTheDocument()
     expect(screen.getByTestId('space-section')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('tab', { name: 'Settings' }))
@@ -139,7 +139,7 @@ describe('ArchivePage', () => {
   })
 
   it('the header picker names the camera, offers cameras only, and picking one replaces the camera', async () => {
-    renderAt('/archive?section=cameras&camera=101')
+    renderAt('/recordings?section=cameras&camera=101')
     const picker = screen.getByTestId('archive-camera')
     await waitFor(() => expect(picker).toHaveTextContent('Front door'))
 

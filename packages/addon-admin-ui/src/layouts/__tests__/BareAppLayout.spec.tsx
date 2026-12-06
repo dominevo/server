@@ -95,7 +95,15 @@ vi.mock('../AddonPageFrame', () => ({
   ShellContentBoundary: ({ children }: { children: ReactNode }) => <>{children}</>,
 }))
 vi.mock('../KeepAliveOutlet', () => ({ KeepAliveOutlet: () => <Outlet /> }))
-vi.mock('../../hooks/useOwnLanguage', () => ({ useApplyUiLanguage: () => undefined }))
+vi.mock('../../hooks/useOwnLanguage', () => ({
+  useApplyUiLanguage: () => undefined,
+  useOwnLanguage: () => ({
+    language: 'en',
+    saving: false,
+    error: null,
+    setLanguage: () => Promise.resolve(),
+  }),
+}))
 
 const READY = { dominevo: 'app-bridge', v: 1, type: 'ready', path: '/app/homematic' }
 

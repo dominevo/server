@@ -1,7 +1,7 @@
 /**
  * Build → Actions editor of an action that uses the full step vocabulary: an
  * http request, a notify, a wait entered in milliseconds, a choose and a
- * repeat (#640). Open with `--route "/build?tab=actions&action=internal:garden-watering"`.
+ * repeat (#640). Open with `--route "/automations?tab=actions&action=internal:garden-watering"`.
  */
 import { defineFixtures } from './_define'
 import { NOW } from './_time'

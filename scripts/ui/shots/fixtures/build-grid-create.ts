@@ -1,5 +1,5 @@
 /**
- * Build page, creating a Camera grid (`/build/compositions/new`): the camera
+ * Build page, creating a Camera grid (`/automations/compositions/new`): the camera
  * blocks fixtures plus the create answer and the device the block makes, so the
  * wizard reaches its cells step on the engine's own layout editor.
  */

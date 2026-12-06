@@ -1,5 +1,5 @@
 /**
- * Build → Templates tab (`/build?tab=templates`) and the automations made from
+ * Build → Templates tab (`/automations?tab=templates`) and the automations made from
  * a template: one remote template, one user automation template, the shipped
  * built-ins, and the automations list with an instance and a flagged instance.
  * Reuses the `build` area's devices and the `remote` area's remote template.

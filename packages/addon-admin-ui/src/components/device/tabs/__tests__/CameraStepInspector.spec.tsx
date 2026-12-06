@@ -78,7 +78,7 @@ describe('CameraStepInspector', () => {
       /confidence thresholds/i,
     )
     const link = screen.getByRole('link', { name: /pipeline › nodes/i })
-    expect(link.getAttribute('href')).toBe('/system/pipeline?view=nodes')
+    expect(link.getAttribute('href')).toBe('/detection?view=nodes')
     expect(screen.getByText(/chosen by the accelerators that run this camera/i)).toBeTruthy()
   })
 

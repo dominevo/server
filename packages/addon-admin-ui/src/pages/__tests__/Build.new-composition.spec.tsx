@@ -186,11 +186,11 @@ describe('Build New composition', () => {
   beforeEach(() => {
     views = []
     editorView = null
-    window.history.replaceState(null, '', '/build?tab=custom-device')
+    window.history.replaceState(null, '', '/automations?tab=custom-device')
   })
 
   it('one New composed device button opens the picker with Group, Calculation and Advanced', async () => {
-    renderAt('/build?tab=custom-device', <BuildPage />)
+    renderAt('/automations?tab=custom-device', <BuildPage />)
     expect(screen.getByTestId('build-new-composed').textContent).toContain('New composed device')
     expect(screen.queryByTestId('build-new-helper')).toBeNull()
     expect(screen.queryByTestId('build-new-composition')).toBeNull()
@@ -219,7 +219,7 @@ describe('Build New composition', () => {
   })
 
   it('the Device tile opens the device form', async () => {
-    renderAt('/build?tab=custom-device', <BuildPage />)
+    renderAt('/automations?tab=custom-device', <BuildPage />)
     fireEvent.click(screen.getByTestId('build-new-composed'))
     fireEvent.click(await screen.findByTestId('helper-template-device'))
     expect(await screen.findByTestId('device-create-form')).toBeTruthy()
@@ -227,19 +227,19 @@ describe('Build New composition', () => {
   })
 
   it('the legacy new=blank link still opens the device form', async () => {
-    renderAt('/build?tab=custom-device&new=blank', <BuildPage />)
+    renderAt('/automations?tab=custom-device&new=blank', <BuildPage />)
     expect(await screen.findByTestId('device-create-form')).toBeTruthy()
   })
 
   it('lists a group, a calculation and a free composition with their type badge', async () => {
     views = [helperView(), plainView()]
-    renderAt('/build?tab=custom-device', <BuildPage />)
+    renderAt('/automations?tab=custom-device', <BuildPage />)
     const badges = await screen.findAllByTestId('composed-origin-badge')
     expect(badges.map((b) => b.textContent).sort()).toEqual(['Advanced', 'Group: Temperature'])
   })
 
   it('names the dialog after the chosen helper type', async () => {
-    renderAt('/build?tab=custom-device', <BuildPage />)
+    renderAt('/automations?tab=custom-device', <BuildPage />)
     fireEvent.click(screen.getByTestId('build-new-composed'))
     fireEvent.click(await screen.findByTestId('helper-template-temperature'))
     expect(await screen.findByRole('heading', { name: 'New temperature sensor' })).toBeTruthy()
@@ -248,17 +248,17 @@ describe('Build New composition', () => {
     expect(screen.queryByTestId('helper-template-light')).toBeNull()
   })
 
-  it('opens the helper type tiles from /build/compositions/new', async () => {
+  it('opens the helper type tiles from /automations/compositions/new', async () => {
     renderAt(
-      '/build/compositions/new',
+      '/automations/compositions/new',
       <Routes>
-        <Route path="/build/compositions/new" element={<CompositionEditorPage />} />
-        <Route path="/build/compositions/:blockId" element={<CompositionEditorPage />} />
-        <Route path="/build" element={<BuildPage />} />
+        <Route path="/automations/compositions/new" element={<CompositionEditorPage />} />
+        <Route path="/automations/compositions/:blockId" element={<CompositionEditorPage />} />
+        <Route path="/automations" element={<BuildPage />} />
       </Routes>,
     )
     expect(await screen.findByTestId('helper-template-picker')).toBeTruthy()
-    expect(window.location.pathname).toBe('/build')
+    expect(window.location.pathname).toBe('/automations')
     expect(window.location.search).toContain('tab=custom-device')
     expect(window.location.search).toContain('new=helper')
   })
@@ -267,7 +267,7 @@ describe('Build New composition', () => {
     const view = helperView()
     views = [view]
     editorView = view
-    renderAt('/build?tab=custom-device', <BuildPage />)
+    renderAt('/automations?tab=custom-device', <BuildPage />)
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
     expect(await screen.findByTestId('helper-wizard')).toBeTruthy()
     expect(screen.getByTestId('composed-device-editor')).toBeTruthy()
@@ -277,7 +277,7 @@ describe('Build New composition', () => {
     const view = plainView()
     views = [view]
     editorView = view
-    renderAt('/build?tab=custom-device', <BuildPage />)
+    renderAt('/automations?tab=custom-device', <BuildPage />)
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
     const change = await screen.findByRole('button', { name: 'Change' })
     // The editor is in-page now; only the field editor is a dialog.

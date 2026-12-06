@@ -2,7 +2,7 @@
  * Build → Custom device: a built device whose media-player commands are served
  * by its own remote. The Commands card shows "Served by this device's remote"
  * with a link to the device page (no "Edit remote" button). Open with
- * `--route "/build/compositions/blk-fountain"`. Reuses the `build-fountain`
+ * `--route "/automations/compositions/blk-fountain"`. Reuses the `build-fountain`
  * fleet and adds a media-player feature to its composition.
  */
 import { mediaPlayerExtensionCommands } from '../../../../packages/types/src/composition/validate-forward.ts'

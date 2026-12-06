@@ -55,7 +55,7 @@ describe('OauthLandingPage', () => {
     act(() => {
       vi.advanceTimersByTime(OAUTH_RETURN_DELAY_MS)
     })
-    expect(onContinue).toHaveBeenCalledWith('/system/identity?tab=access')
+    expect(onContinue).toHaveBeenCalledWith('/system/access?tab=access')
   })
 
   it('a failure names the reason in words and does NOT return on its own', () => {

@@ -3,7 +3,7 @@
  * (ALL with two sibling ANY blocks, one holding a nested ALL, and a NOT), so
  * the block headers, their group rails, reorder and collapse controls are on
  * screen (#482).
- * Open with `--route "/build?tab=automations&block=blk-blocks"`.
+ * Open with `--route "/automations?tab=automations&block=blk-blocks"`.
  */
 import { generateAutomationBlock } from '../../../../packages/types/src/automation/codegen.ts'
 import { defineFixtures } from './_define'

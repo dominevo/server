@@ -803,7 +803,7 @@ and `SYSTEM_LEGACY_ROUTES`, which App.tsx maps to `SystemTabRedirect` so
 redirects to the page.
 
 Secrets is not a System tab: it is the fourth tab of Data
-(`/system/data?tab=secrets`). Its sub-view is `?secretsView=audit` (default
+(`/system/storage?tab=secrets`). Its sub-view is `?secretsView=audit` (default
 values), because Data's Records tab owns `?view=`. `secretsTabHref` maps the
 old addresses — `/system/secrets` and `/system/settings?tab=secrets`, with
 their `?view=audit` — onto it.

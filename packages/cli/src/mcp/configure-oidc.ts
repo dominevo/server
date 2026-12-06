@@ -36,7 +36,7 @@ import { readQuery, reasonOf, withHub } from './ops-hub.js'
 export const OIDC_TOOL = 'configure_oidc'
 const OIDC_ADDON_ID = 'auth-oidc'
 const OIDC_INSTANCE_KIND = 'oidc-provider'
-export const OIDC_ADMIN_ROUTE = '/system/identity?tab=authentication'
+export const OIDC_ADMIN_ROUTE = '/system/access?tab=authentication'
 const DISCOVERY_TIMEOUT_MS = 5000
 
 export const ClientTypeSchema = z.enum(['public', 'confidential'])

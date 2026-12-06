@@ -1,5 +1,5 @@
 /**
- * Identity -> Authentication (`/system/identity?tab=authentication`): the OIDC identity providers
+ * Identity -> Authentication (`/system/access?tab=authentication`): the OIDC identity providers
  * of `auth-oidc`. Answers the removed `oidc-connections` list (the "before" shot) and the
  * `integration-instances` records that replace it, so one fixture shoots both sides. The client
  * secret is a keychain view, never a value. Invented data only.

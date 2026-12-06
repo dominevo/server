@@ -6,7 +6,6 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
-  SECRETS_LEGACY_PATH,
   SYSTEM_LEGACY_ROUTES,
   SYSTEM_PAGE_PATH,
   SYSTEM_TABS,
@@ -49,18 +48,17 @@ describe('SYSTEM_LEGACY_ROUTES', () => {
 
 describe('secretsTabHref', () => {
   it('lands on the Secrets tab of Data', () => {
-    expect(secretsTabHref()).toBe('/system/data?tab=secrets')
-    expect(SECRETS_LEGACY_PATH).toBe('/system/secrets')
+    expect(secretsTabHref()).toBe('/system/storage?tab=secrets')
   })
 
   it('renames the old ?view=audit so it no longer collides with Records', () => {
     expect(secretsTabHref('?view=audit&tab=secrets')).toBe(
-      '/system/data?tab=secrets&secretsView=audit',
+      '/system/storage?tab=secrets&secretsView=audit',
     )
   })
 
   it('drops the default view and any other Records-owned value', () => {
-    expect(secretsTabHref('?view=values')).toBe('/system/data?tab=secrets')
-    expect(secretsTabHref('?view=deleted-devices')).toBe('/system/data?tab=secrets')
+    expect(secretsTabHref('?view=values')).toBe('/system/storage?tab=secrets')
+    expect(secretsTabHref('?view=deleted-devices')).toBe('/system/storage?tab=secrets')
   })
 })

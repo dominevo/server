@@ -1,5 +1,5 @@
 /**
- * Identity → Certificates (`/system/identity?tab=certificates`) and the
+ * Identity → Certificates (`/system/access?tab=certificates`) and the
  * "My devices" card on My access: paired phones in every status, the device CA,
  * the HTTPS certificate of three nodes (one uploaded on the hub, one agent
  * without a leaf, one offline) and the cluster certificates with a node that

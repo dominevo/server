@@ -32,7 +32,7 @@ afterEach(cleanup)
 describe('DataRecordsSection', () => {
   it('shows the unified hub by default and the deleted-devices view on toggle', () => {
     render(
-      <MemoryRouter initialEntries={['/system/data?tab=records']}>
+      <MemoryRouter initialEntries={['/system/storage?tab=records']}>
         <DataRecordsSection />
         <Where />
       </MemoryRouter>,
@@ -51,7 +51,7 @@ describe('DataPage legacy tabs', () => {
     ['deleted-devices', 'tab=records', 'view=deleted-devices'],
   ])('?tab=%s lands in Records', (legacy, tab, view) => {
     render(
-      <MemoryRouter initialEntries={[`/system/data?tab=${legacy}`]}>
+      <MemoryRouter initialEntries={[`/system/storage?tab=${legacy}`]}>
         <DataPage />
         <Where />
       </MemoryRouter>,
@@ -66,7 +66,7 @@ describe('DataPage legacy tabs', () => {
 describe('DataPage Secrets tab', () => {
   it('is a tab and deep-links by ?tab=secrets', () => {
     render(
-      <MemoryRouter initialEntries={['/system/data?tab=secrets&secretsView=audit']}>
+      <MemoryRouter initialEntries={['/system/storage?tab=secrets&secretsView=audit']}>
         <DataPage />
       </MemoryRouter>,
     )
@@ -78,7 +78,7 @@ describe('DataPage Secrets tab', () => {
   it("switching away clears secretsView but leaves Records' own view alone", () => {
     render(
       <MemoryRouter
-        initialEntries={['/system/data?tab=secrets&secretsView=audit&view=deleted-devices']}
+        initialEntries={['/system/storage?tab=secrets&secretsView=audit&view=deleted-devices']}
       >
         <DataPage />
         <Where />

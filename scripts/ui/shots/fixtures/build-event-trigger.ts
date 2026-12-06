@@ -1,7 +1,7 @@
 /**
  * Build → Automations editor with two device-event triggers: a doorbell (its
  * caps declare events) and a lamp (declares none, so the picker says so).
- * Open with `--route "/build?tab=automations&block=blk-event-trigger"`.
+ * Open with `--route "/automations?tab=automations&block=blk-event-trigger"`.
  */
 import { generateAutomationBlock } from '../../../../packages/types/src/automation/codegen.ts'
 import { defineFixtures } from './_define'

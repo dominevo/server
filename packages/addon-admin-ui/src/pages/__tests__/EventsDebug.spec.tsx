@@ -169,7 +169,7 @@ beforeEach(() => {
 
 describe('Events → Debug on one camera (Archive camera page)', () => {
   it('lists only that camera and offers no camera picker', async () => {
-    renderAt('/archive/102?section=events', { deviceId: 102 })
+    renderAt('/recordings/102?section=events', { deviceId: 102 })
     await waitFor(() => {
       expect(custom).toHaveBeenCalled()
     })

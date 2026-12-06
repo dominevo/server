@@ -50,12 +50,12 @@ function firstPath(query: string, domain: string): string | undefined {
 
 describe('Build elements in global search', () => {
   const cases = [
-    ['automation', 'Porch lights', 'evening', '/build?tab=automations&block=blk-auto'],
-    ['script', 'Garage helper', 'garage-tag', '/build?tab=scripts&block=blk-script'],
-    ['scheduler', 'Night heating', 'winter', '/build?tab=schedulers&scheduler=sch-1'],
-    ['action', 'Close shutters', 'shade', '/build?tab=actions&action=act-1'],
-    ['template', 'Motion light', 'reusable', '/build?tab=templates&edit=tpl-1'],
-    ['customDevice', 'Pool controller', 'outdoor', '/build/compositions/cmp-1'],
+    ['automation', 'Porch lights', 'evening', '/automations?tab=automations&block=blk-auto'],
+    ['script', 'Garage helper', 'garage-tag', '/automations?tab=scripts&block=blk-script'],
+    ['scheduler', 'Night heating', 'winter', '/automations?tab=schedulers&scheduler=sch-1'],
+    ['action', 'Close shutters', 'shade', '/automations?tab=actions&action=act-1'],
+    ['template', 'Motion light', 'reusable', '/automations?tab=templates&edit=tpl-1'],
+    ['customDevice', 'Pool controller', 'outdoor', '/automations/compositions/cmp-1'],
   ] as const
 
   it.each(cases)('%s is found by name and redirects to its editor', (domain, name, _tag, path) => {
@@ -78,7 +78,9 @@ describe('Build elements in global search', () => {
   })
 
   it('encodes the id in an editor path', () => {
-    expect(buildEditorPath('actions', 'action', 'a b')).toBe('/build?tab=actions&action=a%20b')
+    expect(buildEditorPath('actions', 'action', 'a b')).toBe(
+      '/automations?tab=actions&action=a%20b',
+    )
   })
 })
 

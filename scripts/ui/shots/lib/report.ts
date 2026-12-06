@@ -37,7 +37,7 @@ export function shotKey(s: Pick<ShotRecord, 'route' | 'theme' | 'viewport'>): st
   return `${s.route} · ${s.viewport.name} · ${s.theme}`
 }
 
-/** A file-name-safe slug for a route: `/system/identity?tab=access` → `system-identity-tab-access`. */
+/** A file-name-safe slug for a route: `/system/access?tab=access` → `system-identity-tab-access`. */
 export function routeSlug(route: string): string {
   const slug = route
     .replace(/^\/+/, '')

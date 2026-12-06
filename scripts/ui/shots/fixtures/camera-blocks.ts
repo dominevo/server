@@ -1,9 +1,9 @@
 /**
- * Camera blocks in Build-your-self (planning#580). `/build/compositions/blk-grid`
+ * Camera blocks in Build-your-self (planning#580). `/automations/compositions/blk-grid`
  * is a camera grid: its block lays out two cameras on the grid camera 4600.
- * `/build/compositions/blk-terminal-cam` is a Terminal camera showing BTM Hub;
+ * `/automations/compositions/blk-terminal-cam` is a Terminal camera showing BTM Hub;
  * Top garage-nuc is shown by another block, so the picker names that block.
- * `/build/compositions/blk-crop` is a crop camera of Driveway. Invented data.
+ * `/automations/compositions/blk-crop` is a crop camera of Driveway. Invented data.
  */
 import { defineFixtures } from './_define'
 import { NOW } from './_time'
@@ -195,7 +195,7 @@ export default defineFixtures({
             terminal(T_OFFICE, 'BTM office'),
           ]
         : [],
-    // The create picker (`/build/compositions/new`) reads these before it draws its tiles.
+    // The create picker (`/automations/compositions/new`) reads these before it draws its tiles.
     'schedulers.list': [],
     'template.list': [],
     'actions.list': [],

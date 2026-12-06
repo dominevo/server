@@ -1,5 +1,5 @@
 /**
- * Build → automation editor with quantity numbers (`/build?tab=automations&block=blk-quantity`):
+ * Build → automation editor with quantity numbers (`/automations?tab=automations&block=blk-quantity`):
  * one condition on a bowl mass (stored in kg, picked in g) and a `feed` step
  * whose portion is stored in grams and was picked in ounces. Reuses the
  * `build` area's devices and adds the quantity field to the feeder.

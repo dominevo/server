@@ -70,7 +70,7 @@ describe('shouldKeepAlivePath', () => {
     expect(shouldKeepAlivePath('/addon/osd-manager')).toBe(true)
     expect(shouldKeepAlivePath('/addon')).toBe(true)
     expect(shouldKeepAlivePath('/devices')).toBe(false)
-    expect(shouldKeepAlivePath('/system/pipeline')).toBe(false)
+    expect(shouldKeepAlivePath('/detection')).toBe(false)
   })
 })
 

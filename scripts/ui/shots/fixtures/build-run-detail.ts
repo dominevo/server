@@ -7,7 +7,7 @@
  *    below 90), one it could not read, and a guarded step,
  *  - a hold episode: the "hold pending" row and the run it became (ONE row).
  *
- * Open with `--route "/build?tab=automations&block=blk-feed-dog"` and the step
+ * Open with `--route "/automations?tab=automations&block=blk-feed-dog"` and the step
  * `--step "click:[data-testid=runs-panel] li:first-child button"`.
  */
 import { defineFixtures } from './_define'

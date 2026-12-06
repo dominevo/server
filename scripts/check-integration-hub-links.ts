@@ -42,7 +42,7 @@ const APP = path.join(ADMIN_SRC, 'App.tsx')
 /** The hosting page file for each `/system/*` path that carries an AdminTabs strip. */
 const HOST_FILES: Readonly<Record<string, string>> = {
   '/system/network': 'pages/system/Network.tsx',
-  '/system/identity': 'pages/system/Identity.tsx',
+  '/system/access': 'pages/system/Identity.tsx',
   '/system/logs': 'pages/system/Logs.tsx',
 }
 

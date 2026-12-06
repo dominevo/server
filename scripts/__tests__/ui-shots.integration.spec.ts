@@ -30,7 +30,7 @@ describe.skipIf(!hasChromium)('ui:shots against the harness', () => {
     const args = parseShotsArgs(
       [
         '--route',
-        '/system/identity?tab=access',
+        '/system/access?tab=access',
         '--fixtures',
         'access',
         '--label',
@@ -56,7 +56,7 @@ describe.skipIf(!hasChromium)('ui:shots against the harness', () => {
     const json = JSON.parse(fs.readFileSync(path.join(out, 'report.json'), 'utf8')) as ShotsReport
     expect(json.shots).toHaveLength(1)
     expect(fs.readFileSync(path.join(out, 'report.md'), 'utf8')).toContain(
-      '| /system/identity?tab=access | 390x844 390×844 | dark |',
+      '| /system/access?tab=access | 390x844 390×844 | dark |',
     )
   }, 300_000)
 })

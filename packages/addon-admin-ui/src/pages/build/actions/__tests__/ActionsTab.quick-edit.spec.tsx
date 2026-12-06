@@ -65,7 +65,7 @@ describe('ActionsTab Quick edit', () => {
   })
 
   it('opens right after a new action is saved', () => {
-    renderTab('/build?tab=actions', true)
+    renderTab('/automations?tab=actions', true)
     expect(screen.queryByTestId('quick-edit-dialog')).toBeNull()
     fireEvent.click(screen.getByText('fake-save-new'))
     expect(screen.getByTestId('quick-edit-dialog')).toBeTruthy()
@@ -73,7 +73,7 @@ describe('ActionsTab Quick edit', () => {
   })
 
   it('the row has no Quick edit button; a row click opens the quick modal, not the editor', () => {
-    renderTab('/build?tab=actions')
+    renderTab('/automations?tab=actions')
     expect(screen.queryByTestId('action-quick-edit-internal:abc')).toBeNull()
     expect(screen.queryByTestId('build-quick-modal')).toBeNull()
     fireEvent.click(screen.getByText('Feed the dog'))
@@ -82,7 +82,7 @@ describe('ActionsTab Quick edit', () => {
   })
 
   it('renaming in the modal saves name and tags and carries the steps untouched', () => {
-    renderTab('/build?tab=actions')
+    renderTab('/automations?tab=actions')
     fireEvent.click(screen.getByText('Feed the dog'))
     const name = screen.getByTestId('quick-modal-name')
     fireEvent.change(name, { target: { value: 'Feed the cat' } })
@@ -96,7 +96,7 @@ describe('ActionsTab Quick edit', () => {
   })
 
   it('the Open button closes the modal and opens the editor', () => {
-    renderTab('/build?tab=actions')
+    renderTab('/automations?tab=actions')
     fireEvent.click(screen.getByText('Feed the dog'))
     fireEvent.click(screen.getByTestId('quick-modal-open'))
     expect(screen.queryByTestId('build-quick-modal')).toBeNull()

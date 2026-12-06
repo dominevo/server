@@ -110,7 +110,7 @@ function mount(cameras: readonly SiteDevice[] = [CAMERA, FLEET[1] as SiteDevice]
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <SystemProvider system={SYSTEM}>
-        <MemoryRouter initialEntries={['/locations']}>
+        <MemoryRouter initialEntries={['/system/areas']}>
           <Routes>
             <Route
               path="*"

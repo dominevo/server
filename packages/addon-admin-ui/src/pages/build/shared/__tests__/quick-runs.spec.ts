@@ -50,7 +50,7 @@ describe('runDurationParts', () => {
 describe('runEditorPath', () => {
   it('opens the item on its run', () => {
     expect(runEditorPath('automations', 'block', 'a b', 'r1')).toBe(
-      '/build?tab=automations&block=a+b&run=r1',
+      '/automations?tab=automations&block=a+b&run=r1',
     )
   })
 })

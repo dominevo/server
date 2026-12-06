@@ -1,5 +1,5 @@
 /**
- * Notification SIMULATOR — `/system/notifications?tab=simulate`.
+ * Notification SIMULATOR — `/notifications?tab=simulate`.
  *
  * Injects a synthetic event through the same intake seam the tracker and the
  * sensor ingest use (`nc.injectTestEvent` on `pipeline-analytics`) and reports

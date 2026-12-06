@@ -1,6 +1,6 @@
 /**
  * Build → automation editor with the device-fault rows
- * (`/build?tab=automations&block=blk-fault`): the codes are picked from the
+ * (`/automations?tab=automations&block=blk-fault`): the codes are picked from the
  * device's fault catalog, and a saved code outside it stays as a chip. Reuses the event-trigger area's devices; the
  * doorbell stands in for a gateway that carries the `error` cap.
  */

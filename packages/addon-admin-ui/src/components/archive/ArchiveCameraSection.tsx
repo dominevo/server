@@ -1,5 +1,5 @@
 /**
- * Archive → Cameras (`/archive?section=cameras&camera=<id>&view=…`): one
+ * Archive → Cameras (`/recordings?section=cameras&camera=<id>&view=…`): one
  * camera's workspace. The camera is picked in the section header — there is
  * no camera list here, the overview's table is the list — and the workspace
  * has three views on a secondary pill row: Review (default), Health & space,

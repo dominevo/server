@@ -13,13 +13,9 @@ vi.mock('../Secrets', () => ({ SecretsPage: () => <p>secrets-content</p> }))
 vi.mock('../Capabilities', () => ({ CapabilitiesPage: () => <p>capabilities-content</p> }))
 vi.mock('../ApiExplorer', () => ({ ApiExplorerPage: () => <p>api-explorer-content</p> }))
 
-import { SecretsTabRedirect, SystemTabRedirect } from '../../../components/system/SystemTabRedirect'
+import { SystemTabRedirect } from '../../../components/system/SystemTabRedirect'
 import { buildNavSections } from '../../../lib/nav-items'
-import {
-  SECRETS_LEGACY_PATH,
-  SYSTEM_LEGACY_ROUTES,
-  SYSTEM_PAGE_PATH,
-} from '../../../lib/system-page-url'
+import { SYSTEM_LEGACY_ROUTES, SYSTEM_PAGE_PATH } from '../../../lib/system-page-url'
 import { SystemPage } from '../System'
 
 function Where() {
@@ -32,8 +28,7 @@ function renderAt(path: string) {
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path={SYSTEM_PAGE_PATH} element={<SystemPage />} />
-        <Route path="/system/data" element={<div>data-page</div>} />
-        <Route path={SECRETS_LEGACY_PATH} element={<SecretsTabRedirect />} />
+        <Route path="/system/storage" element={<div>data-page</div>} />
         {SYSTEM_LEGACY_ROUTES.map((r) => (
           <Route key={r.path} path={r.path} element={<SystemTabRedirect tab={r.tab} />} />
         ))}
@@ -76,22 +71,10 @@ describe('legacy standalone routes', () => {
     expect(screen.getByText(content)).toBeTruthy()
   })
 
-  it('/system/secrets lands on the Data Secrets tab', () => {
-    renderAt('/system/secrets')
-    expect(screen.getByTestId('where').textContent).toBe('/system/data?tab=secrets')
-  })
-
-  it('maps the old ?view=audit to secretsView, which Records does not own', () => {
-    renderAt('/system/secrets?view=audit')
-    expect(screen.getByTestId('where').textContent).toBe(
-      '/system/data?tab=secrets&secretsView=audit',
-    )
-  })
-
   it('the old /system/settings?tab=secrets deep link follows to Data', () => {
     renderAt('/system/settings?view=audit&tab=secrets')
     expect(screen.getByTestId('where').textContent).toBe(
-      '/system/data?tab=secrets&secretsView=audit',
+      '/system/storage?tab=secrets&secretsView=audit',
     )
   })
 })

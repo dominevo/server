@@ -52,10 +52,21 @@ vi.mock('../../components/system/ServerNamePrompt', () => ({ ServerNamePrompt: (
 vi.mock('../../components/users/LanguageMenu', () => ({
   LanguageMenu: () => <div data-testid="language-menu" />,
 }))
+vi.mock('../../components/users/UserMenu', () => ({
+  UserMenu: () => <div data-testid="user-menu" />,
+}))
 vi.mock('../../components/users/ThemeMenu', () => ({
   ThemeMenu: () => <div data-testid="theme-menu" />,
 }))
-vi.mock('../../hooks/useOwnLanguage', () => ({ useApplyUiLanguage: () => undefined }))
+vi.mock('../../hooks/useOwnLanguage', () => ({
+  useApplyUiLanguage: () => undefined,
+  useOwnLanguage: () => ({
+    language: 'en',
+    saving: false,
+    error: null,
+    setLanguage: () => Promise.resolve(),
+  }),
+}))
 vi.mock('../../components/ui/AlertBell', () => ({
   AlertBell: () => <div data-testid="alert-bell" />,
 }))
@@ -119,14 +130,12 @@ afterEach(() => {
 describe('AppLayout chrome in the viewer shell', () => {
   it('desktop: the sidebar footer and server name go on hello, the sidebar stays', () => {
     const { container } = mount()
-    expect(screen.getByTestId('theme-menu')).not.toBeNull()
-    expect(screen.getByTestId('language-menu')).not.toBeNull()
+    expect(screen.getByTestId('user-menu')).not.toBeNull()
     expect(screen.getByTestId('sidebar-server-name')).not.toBeNull()
     sayHello(window.parent)
     expect(container.querySelector('aside')).not.toBeNull()
     expect(screen.getByTestId('nav-devices')).not.toBeNull()
-    expect(screen.queryByTestId('theme-menu')).toBeNull()
-    expect(screen.queryByTestId('language-menu')).toBeNull()
+    expect(screen.queryByTestId('user-menu')).toBeNull()
     expect(screen.queryByTestId('sidebar-server-name')).toBeNull()
   })
 
@@ -157,12 +166,12 @@ describe('AppLayout chrome in the viewer shell', () => {
     viewport.mobile = true
     const { container } = mount()
     fireEvent.click(screen.getByLabelText('Open menu'))
-    expect(screen.getByTestId('theme-menu')).not.toBeNull()
+    expect(screen.getByTestId('user-menu')).not.toBeNull()
     expect(screen.getByTestId('sidebar-server-name')).not.toBeNull()
     sayHello(window.parent)
     expect(container.querySelector('header[data-debug-header]')).not.toBeNull()
     expect(screen.getByTestId('nav-devices')).not.toBeNull()
-    expect(screen.queryByTestId('theme-menu')).toBeNull()
+    expect(screen.queryByTestId('user-menu')).toBeNull()
     expect(screen.queryByTestId('sidebar-server-name')).toBeNull()
   })
 
@@ -174,7 +183,7 @@ describe('AppLayout chrome in the viewer shell', () => {
       window.dispatchEvent(event)
     })
     expect(container.querySelector('aside')).not.toBeNull()
-    expect(screen.getByTestId('theme-menu')).not.toBeNull()
+    expect(screen.getByTestId('user-menu')).not.toBeNull()
   })
 
   it('framed: the shell search reaches the floating search box; standalone has none', () => {

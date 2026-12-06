@@ -78,7 +78,7 @@ export function AuthenticationPolicyCard(): React.ReactElement {
               access: (
                 <Link to="/system/my-access?tab=sign-in" className="underline text-primary" />
               ),
-              users: <Link to="/system/identity?tab=users" className="underline text-primary" />,
+              users: <Link to="/system/access?tab=users" className="underline text-primary" />,
             }}
           />
         </p>
