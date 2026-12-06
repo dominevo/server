@@ -16,6 +16,7 @@ const ROW: TargetRow = {
   name: 'Phone',
   kind: 'push',
   kindLabel: 'Push',
+  switchable: true,
   enabled: true,
 }
 const INSTANCE: NcTargetInstance = { id: 't1', name: 'Phone', kind: 'push', formValues: {} }

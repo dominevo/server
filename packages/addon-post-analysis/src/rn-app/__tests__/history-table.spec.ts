@@ -150,11 +150,28 @@ describe('the History table', () => {
     expect(pick(HISTORY_FILTER_TARGET, 't2')).toEqual(['b'])
     expect(pick(HISTORY_FILTER_CAMERA, '9')).toEqual(['b'])
     expect(pick(HISTORY_FILTER_STATUS, 'pending')).toEqual(['c'])
-    const model = deriveTableModel(definition, rows, base)
-    const kinds = model.filters
-      .find((f) => f.id === HISTORY_FILTER_KIND)
-      ?.options.map((o) => o.value)
-    expect(kinds?.sort()).toEqual(['device-event', 'object-event'])
+  })
+
+  it('offers every kind and status, and the known rules, notifiers and cameras, not only the loaded rows', () => {
+    const known = buildHistoryTable(labels, {
+      rules: ['r1', 'r2', 'r-unseen'],
+      targets: ['t1', 't-unseen'],
+      cameras: ['7', '99'],
+    })
+    const model = deriveTableModel(known, rows, initialTableState(known))
+    const offered = (id: string): readonly string[] | undefined =>
+      model.filters.find((f) => f.id === id)?.options.map((o) => o.value)
+    expect(offered(HISTORY_FILTER_KIND)).toEqual([
+      'object-event',
+      'track-end',
+      'device-event',
+      'package-event',
+      'system-event',
+    ])
+    expect(offered(HISTORY_FILTER_STATUS)).toEqual(['pending', 'sent', 'dead'])
+    expect(offered(HISTORY_FILTER_RULE)).toEqual(['r1', 'r2', 'r-unseen'])
+    expect(offered(HISTORY_FILTER_TARGET)).toEqual(['t1', 't-unseen'])
+    expect(offered(HISTORY_FILTER_CAMERA)).toEqual(['7', '99'])
   })
 
   it('offers the time ranges as fixed, newest first', () => {

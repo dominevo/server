@@ -1,7 +1,8 @@
 /**
  * targets-table — the Targets section as a headless table: the person's own notifiers. Pure: no React, no
- * host module. A target carries its on/off state in `enabled`; absent means on (the hub's default), which is
- * how the old screen read it too, so every target is switchable.
+ * host module. A target carries its on/off state in `enabled`. A target WITHOUT that flag has no switch (there
+ * is nothing to turn off: a switch there would read as on and promise a control it does not have); for the
+ * State filter it counts as always on.
  */
 import type { TableDefinition, TableSortState } from '@dominevo/ui-library/headless'
 import type { NcTargetInstance } from './nc-model.js'
@@ -15,6 +16,9 @@ export interface TargetRow {
   readonly kind: string
   /** The kind's own label, or the id while the kinds are not known. */
   readonly kindLabel: string
+  /** Whether the target has an on/off state at all; only then the row shows a switch. */
+  readonly switchable: boolean
+  /** The state shown: the flag, or on for a target without one. */
   readonly enabled: boolean
 }
 
@@ -34,6 +38,7 @@ export function buildTargetRows(
     name: n.name,
     kind: n.kind,
     kindLabel: labels.get(n.kind) ?? n.kind,
+    switchable: n.enabled !== undefined,
     enabled: n.enabled !== false,
   }))
 }

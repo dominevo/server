@@ -50,6 +50,28 @@ describe('target rows', () => {
   })
 })
 
+describe('target switch', () => {
+  it('offers a switch only to a target that has an enabled flag', () => {
+    expect(rows.find((r) => r.id === 'a')?.switchable).toBe(true)
+    expect(rows.find((r) => r.id === 'b')?.switchable).toBe(true)
+    expect(rows.find((r) => r.id === 'c')?.switchable).toBe(false)
+  })
+
+  it('counts a target without the flag as always on in the State filter', () => {
+    const base = initialTableState(definition)
+    const on = deriveTableModel(definition, rows, {
+      ...base,
+      filters: { [TARGET_FILTER_STATE]: ['true'] },
+    })
+    const off = deriveTableModel(definition, rows, {
+      ...base,
+      filters: { [TARGET_FILTER_STATE]: ['false'] },
+    })
+    expect(idsOf(on)).toContain('c')
+    expect(idsOf(off)).not.toContain('c')
+  })
+})
+
 describe('target table', () => {
   it('sorts by name and breaks a name tie by id, so two rows with one name keep a fixed order', () => {
     const model = deriveTableModel(definition, rows, initialTableState(definition))

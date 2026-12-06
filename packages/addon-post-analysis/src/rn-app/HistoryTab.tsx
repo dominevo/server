@@ -2,25 +2,33 @@
  * HistoryTab — the deliveries that reached the person's own devices as ONE table: the kit's `DataList` over a
  * headless definition (`history-table.ts`) with search and Kind / Rule / Device / Camera / Status / When
  * filters, header sort, newest first (a shared millisecond is broken by the id, as the hub orders it). The hub
- * pages the history with a cursor: "Older" loads the next page, and the filters narrow the pages held. A row
+ * pages the history with a cursor: "Older" loads the next page. The filter chips are request parameters: a
+ * change reloads the first page with them, so a filter reaches the whole history, not the pages held; the
+ * search stays local over the held rows. The filter options are what the app knows, not the loaded rows. A row
  * opens its detail (the text sent, the rule, the device, the failure). `nc.listHistory` serves only rows
  * addressed to a notifier the caller owns; nothing here filters for ownership, the hub does.
  */
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { DataList, DataListRow, useCapClient, useKitLanguage } from '@dominevo/viewer-kit'
-import { useDataTable } from '@dominevo/ui-library/headless'
+import { useDataTable, type TableFilterSelection } from '@dominevo/ui-library/headless'
 import {
   errorText,
   historyTone,
   NcHistoryAnswerSchema,
+  NcRulesAnswerSchema,
   type NcCamera,
   type NcHistoryEntry,
   type NcTargetInstance,
 } from './nc-model.js'
-import { callNcAction, type NcData } from './nc-api.js'
+import { callNcAction, useNcAction, type NcData } from './nc-api.js'
 import { ActionButton, CardRow, Muted, Primary, SectionRoot } from './NcUi.js'
-import { applyHistoryPage, historyRequest } from './history-paging.js'
+import {
+  applyHistoryPage,
+  historyRequest,
+  historySelectionKey,
+  selectionOfFilters,
+} from './history-paging.js'
 import { SheetFrame } from './SheetFrame.js'
 import {
   buildHistoryRows,
@@ -40,6 +48,7 @@ import { useNcT } from './use-nc-t.js'
 import { useNow } from './use-now.js'
 
 const TICK_MS = 60_000
+const NO_INPUT = {}
 
 export function HistoryTab({
   notifiers,
@@ -58,32 +67,37 @@ export function HistoryTab({
   const [busy, setBusy] = useState(false)
   const [opened, setOpened] = useState<HistoryRow | null>(null)
 
+  const asked = useRef(0)
+  /** One page: the first (`held` undefined, the filters replace what is held) or the one behind `held`. */
   const load = useCallback(
-    async (held: readonly NcHistoryEntry[] | undefined): Promise<void> => {
+    async (
+      held: readonly NcHistoryEntry[] | undefined,
+      selection: TableFilterSelection,
+    ): Promise<void> => {
+      const ticket = ++asked.current
       setBusy(true)
       try {
         const answer = await callNcAction(
           client,
           'nc.listHistory',
-          historyRequest(held),
+          historyRequest(held, selection, Date.now()),
           NcHistoryAnswerSchema,
         )
+        // An answer to a question the person has since changed is not shown.
+        if (asked.current !== ticket) return
         const page = applyHistoryPage(held, answer)
         setEntries(page.entries)
         setMore(page.more)
         setError(null)
       } catch (err) {
+        if (asked.current !== ticket) return
         setError(errorText(err))
       } finally {
-        setBusy(false)
+        if (asked.current === ticket) setBusy(false)
       }
     },
     [client],
   )
-
-  useEffect(() => {
-    void load(undefined)
-  }, [load])
 
   const rows = useMemo(() => buildHistoryRows(entries ?? [], now), [entries, now])
   const timeText = useCallback(
@@ -107,8 +121,28 @@ export function HistoryTab({
     }),
     [t, timeText],
   )
-  const definition = useMemo(() => buildHistoryTable(labels), [labels])
+  const rules = useNcAction('nc.listRules', NO_INPUT, NcRulesAnswerSchema)
+  const filterOptions = useMemo(
+    () => ({
+      ...(rules.data !== undefined ? { rules: rules.data.rules.map((r) => r.id) } : {}),
+      ...(notifiers.data !== undefined ? { targets: notifiers.data.map((n) => n.id) } : {}),
+      ...(cameras.data !== undefined ? { cameras: cameras.data.map((c) => String(c.id)) } : {}),
+    }),
+    [rules.data, notifiers.data, cameras.data],
+  )
+  const definition = useMemo(
+    () => buildHistoryTable(labels, filterOptions),
+    [labels, filterOptions],
+  )
   const table = useDataTable(definition, rows)
+  // The chips are request parameters: a change reloads the first page with them, over the whole history.
+  const selection = selectionOfFilters(table.filters)
+  const selectionRef = useRef(selection)
+  selectionRef.current = selection
+  const selectionKey = historySelectionKey(selection)
+  useEffect(() => {
+    void load(undefined, selectionRef.current)
+  }, [load, selectionKey])
   const sortColumns = useMemo(
     () =>
       definition.columns
@@ -126,7 +160,10 @@ export function HistoryTab({
       case HISTORY_FILTER_KIND:
         return t(`app.history.recordKind.${value}`)
       case HISTORY_FILTER_RULE:
-        return rows.find((r) => r.ruleId === value)?.ruleName
+        return (
+          rules.data?.rules.find((r) => r.id === value)?.name ??
+          rows.find((r) => r.ruleId === value)?.ruleName
+        )
       case HISTORY_FILTER_TARGET:
         return targetName(value)
       case HISTORY_FILTER_CAMERA:
@@ -141,7 +178,7 @@ export function HistoryTab({
   }
 
   const loading = entries === undefined && error === null
-  const reload = (): void => void load(undefined)
+  const reload = (): void => void load(undefined, selection)
 
   return (
     <SectionRoot title={t('app.sections.history')} scroll={false}>
@@ -185,7 +222,7 @@ export function HistoryTab({
             <ActionButton
               label={t('app.history.more')}
               disabled={busy}
-              onPress={() => void load(entries)}
+              onPress={() => void load(entries, selection)}
             />
           </View>
         ) : null}

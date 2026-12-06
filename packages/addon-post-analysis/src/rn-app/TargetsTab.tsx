@@ -154,14 +154,17 @@ export function TargetsTab({
       mobile: 'keep',
       width: 72,
       headerIcon: 'power',
-      cell: (row) => (
-        <Switch
-          value={row.enabled}
-          accessibilityLabel={t('app.rules.enabled')}
-          onValueChange={(next) => setEnabled(row, next)}
-          trackColor={{ true: colors.primary, false: colors.border }}
-        />
-      ),
+      cell: (row) =>
+        row.switchable ? (
+          <Switch
+            value={row.enabled}
+            accessibilityLabel={t('app.rules.enabled')}
+            onValueChange={(next) => setEnabled(row, next)}
+            trackColor={{ true: colors.primary, false: colors.border }}
+          />
+        ) : (
+          <View />
+        ),
     },
     { id: 'kind', label: labels.kind, mobile: 'detail', width: 180 },
     {
@@ -228,12 +231,16 @@ export function TargetsTab({
               subtitle={fold.detail}
               thumbnail={{ glyph: 'bell' }}
               dimmed={!row.enabled}
-              control={{
-                kind: 'switch',
-                value: row.enabled,
-                label: t('app.rules.enabled'),
-                onChange: (next: boolean) => setEnabled(row, next),
-              }}
+              {...(row.switchable
+                ? {
+                    control: {
+                      kind: 'switch' as const,
+                      value: row.enabled,
+                      label: t('app.rules.enabled'),
+                      onChange: (next: boolean) => setEnabled(row, next),
+                    },
+                  }
+                : {})}
               menu={menuOf(row)}
             />
           )}

@@ -2,8 +2,9 @@
  * history-table — the History section as a headless table: the deliveries the hub served for the person's
  * own notifiers, newest first. Pure: no React, no host module. Every filter value is read from the rows
  * (the record kind, the rule, the notifier, the camera, the delivery status); only the age buckets are
- * fixed, because a time range is not a property of one row. The rows are the pages loaded so far, so a
- * filter narrows what is held and "Older" fetches more.
+ * fixed, because a time range is not a property of one row. The filter OPTIONS are what the app knows (kinds,
+ * statuses, the rules, notifiers and cameras it listed), not only what the loaded rows carry; choosing one
+ * is a request parameter (`history-paging.ts`), the table narrows the held rows the same way meanwhile.
  */
 import type { TableDefinition, TableSortState } from '@dominevo/ui-library/headless'
 import type { NcHistoryEntry } from './nc-model.js'
@@ -15,6 +16,35 @@ export const HISTORY_AGES: readonly HistoryAge[] = ['hour', 'day', 'week', 'olde
 
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
+
+/** How far back each recent range reaches. */
+export const HISTORY_AGE_SPAN_MS: Readonly<Record<Exclude<HistoryAge, 'older'>, number>> = {
+  hour: HOUR,
+  day: DAY,
+  week: 7 * DAY,
+}
+
+/** The record kinds a delivery descends from, as the hub names them. */
+export const HISTORY_KINDS: readonly NcHistoryEntry['recordKind'][] = [
+  'object-event',
+  'track-end',
+  'device-event',
+  'package-event',
+  'system-event',
+]
+
+/** The delivery states a row can be in. */
+export const HISTORY_STATUSES: readonly NcHistoryEntry['status'][] = ['pending', 'sent', 'dead']
+
+/**
+ * What the app already knows, offered as the filter options so that a filter can be chosen before (or
+ * without) any row of it being loaded. An absent list falls back to the values of the loaded rows.
+ */
+export interface HistoryFilterOptions {
+  readonly rules?: readonly string[]
+  readonly targets?: readonly string[]
+  readonly cameras?: readonly string[]
+}
 
 /** The narrowest range a delivery fired at `createdAt` falls in, as of `now`. */
 export function historyAge(createdAt: number, now: number): HistoryAge {
@@ -102,7 +132,10 @@ function byFireTime(a: HistoryRow, b: HistoryRow): number {
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
 }
 
-export function buildHistoryTable(labels: HistoryTableLabels): TableDefinition<HistoryRow> {
+export function buildHistoryTable(
+  labels: HistoryTableLabels,
+  options: HistoryFilterOptions = {},
+): TableDefinition<HistoryRow> {
   return {
     rowKey: (row) => row.key,
     defaultSort: HISTORY_DEFAULT_SORT,
@@ -152,30 +185,35 @@ export function buildHistoryTable(labels: HistoryTableLabels): TableDefinition<H
         kind: 'enum',
         label: labels.filterKind,
         values: (row) => [row.recordKind],
+        options: HISTORY_KINDS,
       },
       {
         id: HISTORY_FILTER_RULE,
         kind: 'enum',
         label: labels.filterRule,
         values: (row) => [row.ruleId],
+        ...(options.rules !== undefined ? { options: options.rules } : {}),
       },
       {
         id: HISTORY_FILTER_TARGET,
         kind: 'enum',
         label: labels.filterTarget,
         values: (row) => [row.targetId],
+        ...(options.targets !== undefined ? { options: options.targets } : {}),
       },
       {
         id: HISTORY_FILTER_CAMERA,
         kind: 'enum',
         label: labels.filterCamera,
         values: (row) => [String(row.deviceId)],
+        ...(options.cameras !== undefined ? { options: options.cameras } : {}),
       },
       {
         id: HISTORY_FILTER_STATUS,
         kind: 'enum',
         label: labels.filterStatus,
         values: (row) => [row.status],
+        options: HISTORY_STATUSES,
       },
       {
         id: HISTORY_FILTER_WHEN,
