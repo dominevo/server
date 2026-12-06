@@ -6,7 +6,7 @@
  * got every exposed camera, its PTZ, its siren and the alarm panel. These specs
  * pin the gate that intersects the link with the linking user's LIVE grants.
  */
-import type { DeviceMetaLike, IScopedLogger, TokenScope } from '@dominevo/types'
+import type { Area, DeviceMetaLike, IScopedLogger, TokenScope } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import {
   AlexaAccessGate,
@@ -25,16 +25,23 @@ const logger: IScopedLogger = {
   child: () => logger,
 }
 
+/** Garden sits under Outdoors, so the grant on Outdoors must reach it (descendants). */
+const AREAS: readonly Area[] = [
+  { id: 'outdoors', name: 'Outdoors', parentId: null },
+  { id: 'garden', name: 'Garden', parentId: 'outdoors' },
+  { id: 'bedroom', name: 'Bedroom', parentId: null },
+]
+
 const FLEET: Readonly<Record<number, DeviceMetaLike>> = {
-  10: { id: 10, type: 'camera', location: 'Garden', parentDeviceId: null },
-  11: { id: 11, type: 'switch', location: 'Garden', parentDeviceId: 10 },
-  20: { id: 20, type: 'camera', location: 'Bedroom', parentDeviceId: null },
+  10: { id: 10, type: 'camera', location: 'Garden', areaId: 'garden', parentDeviceId: null },
+  11: { id: 11, type: 'switch', location: 'Garden', areaId: 'garden', parentDeviceId: 10 },
+  20: { id: 20, type: 'camera', location: 'Bedroom', areaId: 'bedroom', parentDeviceId: null },
   30: { id: 30, type: 'alarm-panel', location: null, parentDeviceId: null },
 }
 
 const viewGarden: TokenScope = {
   type: 'device',
-  selector: { kind: 'locations', locations: ['Garden'] },
+  selector: { kind: 'areas', areas: ['outdoors'] },
   access: ['view'],
 }
 const controlCam10: TokenScope = {
@@ -49,7 +56,13 @@ function makeGate(
 ) {
   const listUserGrants = typeof grants === 'function' ? vi.fn(grants) : vi.fn(async () => grants)
   const getDeviceMeta = vi.fn(async (id: number) => FLEET[id] ?? null)
-  const gate = new AlexaAccessGate({ listUserGrants, getDeviceMeta, logger, now })
+  const gate = new AlexaAccessGate({
+    listUserGrants,
+    getDeviceMeta,
+    getAreas: async () => AREAS,
+    logger,
+    now,
+  })
   return { gate, listUserGrants, getDeviceMeta }
 }
 
@@ -60,9 +73,11 @@ describe('principalAllowsDevice', () => {
 
   it('a scoped user is allowed only what its selector covers', () => {
     const p = { kind: 'scoped', userId: 'u', scopes: [viewGarden] } as const
-    expect(principalAllowsDevice(p, [FLEET[10]!], 'view')).toBe(true)
-    expect(principalAllowsDevice(p, [FLEET[20]!], 'view')).toBe(false)
-    expect(principalAllowsDevice(p, [FLEET[10]!], 'create')).toBe(false)
+    expect(principalAllowsDevice(p, [FLEET[10]!], 'view', AREAS)).toBe(true)
+    expect(principalAllowsDevice(p, [FLEET[20]!], 'view', AREAS)).toBe(false)
+    expect(principalAllowsDevice(p, [FLEET[10]!], 'create', AREAS)).toBe(false)
+    // no area tree: an area grant admits nothing (fail closed)
+    expect(principalAllowsDevice(p, [FLEET[10]!], 'view')).toBe(false)
   })
 
   it('a view grant on the parent covers the child accessory, a create grant does not', () => {

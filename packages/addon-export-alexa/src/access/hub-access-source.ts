@@ -16,6 +16,7 @@ export function createHubAccessGate(ctx: AddonContext): AlexaAccessGate {
         .filter((u) => !u.disabled)
         .map((u) => ({ userId: u.id, isAdmin: u.isAdmin, scopes: u.scopes }))
     },
+    getAreas: async () => ctx.api.deviceManager.listAreas.query(),
     getDeviceMeta: async (deviceId) => {
       const device = await ctx.api.deviceManager.getDevice.query({ deviceId })
       if (device === null) return null
@@ -23,6 +24,7 @@ export function createHubAccessGate(ctx: AddonContext): AlexaAccessGate {
         id: device.id,
         type: String(device.type),
         location: device.location,
+        areaId: device.areaId ?? null,
         parentDeviceId: device.parentDeviceId,
       }
     },

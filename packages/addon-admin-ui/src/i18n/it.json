@@ -9006,7 +9006,9 @@
       "deviceCount_one": "{{count}} dispositivo",
       "deviceCount_other": "{{count}} dispositivi",
       "noType": "Nessun tipo scelto",
-      "noRoom": "Nessuna stanza scelta"
+      "noRoom": "Nessuna stanza scelta",
+      "tabAreas": "Per area",
+      "areasFootnote": "Una regola per area copre anche le sotto-aree. Viene mostrata come salvata; le aree si scelgono altrove."
     },
     "mediaPlayerPanel": {
       "repeatOff": "No",
@@ -10173,7 +10175,8 @@
       "pickAccess": "Ambito {{type}}:{{target}}: scegli almeno un accesso",
       "pickDevice": "Ambito dispositivo: scegli almeno un dispositivo",
       "pickDeviceType": "Ambito dispositivo: scegli almeno un tipo di dispositivo",
-      "pickRoom": "Ambito dispositivo: scegli almeno una stanza"
+      "pickRoom": "Ambito dispositivo: scegli almeno una stanza",
+      "pickArea": "Ambito dispositivo: scegli almeno un'area"
     },
     "stateValuesStream": {
       "state": "Stato",

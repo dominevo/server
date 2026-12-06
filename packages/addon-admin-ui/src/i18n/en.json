@@ -8984,7 +8984,9 @@
       "deviceCount_one": "{{count}} device",
       "deviceCount_other": "{{count}} devices",
       "noType": "No type chosen",
-      "noRoom": "No room chosen"
+      "noRoom": "No room chosen",
+      "tabAreas": "By area",
+      "areasFootnote": "An area rule covers its sub-areas too. It is shown as saved; areas are picked elsewhere."
     },
     "mediaPlayerPanel": {
       "repeatOff": "Off",
@@ -10151,7 +10153,8 @@
       "pickAccess": "Scope {{type}}:{{target}}: pick at least one access",
       "pickDevice": "Scope device: pick at least one device",
       "pickDeviceType": "Scope device: pick at least one device type",
-      "pickRoom": "Scope device: pick at least one room"
+      "pickRoom": "Scope device: pick at least one room",
+      "pickArea": "Scope device: pick at least one area"
     },
     "stateValuesStream": {
       "state": "State",

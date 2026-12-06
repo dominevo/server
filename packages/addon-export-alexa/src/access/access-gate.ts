@@ -27,7 +27,7 @@
  * D49); a gate that has never read successfully answers `unavailable`, and
  * every caller treats that as a refusal.
  */
-import type { DeviceMetaLike, IScopedLogger, MethodAccess, UserScope } from '@dominevo/types'
+import type { Area, DeviceMetaLike, IScopedLogger, MethodAccess, UserScope } from '@dominevo/types'
 import { errMsg, resolveViewableDeviceIds } from '@dominevo/types'
 import type { ParsedEndpointId } from '../handlers/endpoint-id.js'
 
@@ -81,11 +81,12 @@ export function principalAllowsDevice(
   principal: AlexaPrincipal,
   chain: readonly DeviceMetaLike[],
   access: MethodAccess,
+  areas: readonly Area[] = [],
 ): boolean {
   if (principal.kind === 'admin') return true
   const target = chain[0]
   if (target === undefined) return false
-  return resolveViewableDeviceIds(principal.scopes, chain, access).has(target.id)
+  return resolveViewableDeviceIds(principal.scopes, chain, access, areas).has(target.id)
 }
 
 /** What an endpoint id addresses, for the access check. */
@@ -146,6 +147,11 @@ export interface AlexaAccessGateDeps {
   readonly listUserGrants: () => Promise<readonly AlexaUserGrant[]>
   /** One device's selector metadata, `null` when the registry does not know it. */
   readonly getDeviceMeta: (deviceId: number) => Promise<DeviceMetaLike | null>
+  /**
+   * The area tree an `areas` grant is resolved against (planning#961). Absent
+   * or failing with nothing cached, an area grant admits nothing (fail closed).
+   */
+  readonly getAreas?: () => Promise<readonly Area[]>
   readonly logger: IScopedLogger
   readonly now?: () => number
 }
@@ -153,6 +159,11 @@ export interface AlexaAccessGateDeps {
 interface GrantsSnapshot {
   readonly at: number
   readonly byUserId: ReadonlyMap<string, AlexaUserGrant>
+}
+
+interface AreasEntry {
+  readonly at: number
+  readonly areas: readonly Area[]
 }
 
 interface MetaEntry {
@@ -164,6 +175,7 @@ export class AlexaAccessGate {
   private grants: GrantsSnapshot | null = null
   private grantsFlight: Promise<GrantsSnapshot> | null = null
   private readonly meta = new Map<number, MetaEntry>()
+  private areas: AreasEntry | null = null
   private warnedStale = false
 
   constructor(private readonly deps: AlexaAccessGateDeps) {}
@@ -192,7 +204,8 @@ export class AlexaAccessGate {
     if (principal.kind === 'admin') return 'allowed'
     const chain = await this.chainOf(deviceId)
     if (chain === null) return 'unknown'
-    return principalAllowsDevice(principal, chain, access) ? 'allowed' : 'denied'
+    const areas = await this.areasOf()
+    return principalAllowsDevice(principal, chain, access, areas) ? 'allowed' : 'denied'
   }
 
   /** The device's parent per the registry; `undefined` when unknown. */
@@ -205,6 +218,7 @@ export class AlexaAccessGate {
   invalidate(): void {
     this.grants = null
     this.meta.clear()
+    this.areas = null
   }
 
   private async readGrants(): Promise<GrantsSnapshot | null> {
@@ -243,6 +257,24 @@ export class AlexaAccessGate {
         { meta: { error: errMsg(err) } },
       )
       return null
+    }
+  }
+
+  /** The area tree, cached; a failed read keeps the last good one (D49). */
+  private async areasOf(): Promise<readonly Area[]> {
+    const read = this.deps.getAreas
+    if (read === undefined) return []
+    const cached = this.areas
+    if (cached !== null && this.now() - cached.at < DEVICE_META_TTL_MS) return cached.areas
+    try {
+      const areas = await read()
+      this.areas = { at: this.now(), areas }
+      return areas
+    } catch (err) {
+      this.deps.logger.warn('alexa access: the area tree could not be read', {
+        meta: { error: errMsg(err) },
+      })
+      return cached?.areas ?? []
     }
   }
 

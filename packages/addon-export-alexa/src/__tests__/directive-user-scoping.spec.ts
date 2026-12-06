@@ -5,7 +5,7 @@
  * handler runs. Discovery returns only what that user may see, shaped to what
  * that user may drive.
  */
-import type { AddonContext, DeviceMetaLike, IScopedLogger, TokenScope } from '@dominevo/types'
+import type { Area, AddonContext, DeviceMetaLike, IScopedLogger, TokenScope } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import { AlexaAccessGate, type AlexaUserGrant } from '../access/access-gate.js'
 import {
@@ -25,17 +25,24 @@ const logger: IScopedLogger = {
   child: () => logger,
 }
 
+/** Garden sits under Outdoors, so the grant on Outdoors must reach it (descendants). */
+const AREAS: readonly Area[] = [
+  { id: 'outdoors', name: 'Outdoors', parentId: null },
+  { id: 'garden', name: 'Garden', parentId: 'outdoors' },
+  { id: 'bedroom', name: 'Bedroom', parentId: null },
+]
+
 const FLEET: Readonly<Record<number, DeviceMetaLike>> = {
-  10: { id: 10, type: 'camera', location: 'Garden', parentDeviceId: null },
-  11: { id: 11, type: 'switch', location: 'Garden', parentDeviceId: 10 },
-  20: { id: 20, type: 'camera', location: 'Bedroom', parentDeviceId: null },
-  21: { id: 21, type: 'switch', location: 'Bedroom', parentDeviceId: 20 },
+  10: { id: 10, type: 'camera', location: 'Garden', areaId: 'garden', parentDeviceId: null },
+  11: { id: 11, type: 'switch', location: 'Garden', areaId: 'garden', parentDeviceId: 10 },
+  20: { id: 20, type: 'camera', location: 'Bedroom', areaId: 'bedroom', parentDeviceId: null },
+  21: { id: 21, type: 'switch', location: 'Bedroom', areaId: 'bedroom', parentDeviceId: 20 },
   99: { id: 99, type: 'switch', location: null, parentDeviceId: null },
 }
 
 const viewGarden: TokenScope = {
   type: 'device',
-  selector: { kind: 'locations', locations: ['Garden'] },
+  selector: { kind: 'areas', areas: ['outdoors'] },
   access: ['view'],
 }
 
@@ -131,6 +138,7 @@ function makeDeps(
   const gate = new AlexaAccessGate({
     listUserGrants: opts.users ?? (async () => USERS),
     getDeviceMeta: async (id) => FLEET[id] ?? null,
+    getAreas: async () => AREAS,
     logger,
   })
   const endpointsByDevice: Record<number, AlexaEndpoint[]> = {

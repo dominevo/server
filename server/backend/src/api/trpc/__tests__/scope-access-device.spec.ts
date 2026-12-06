@@ -32,7 +32,7 @@
  *   - device 20 (standalone Light in "Garden", NOT granted)
  */
 
-import type { DeviceSelector, MethodAccess, TokenScope } from '@dominevo/types'
+import type { Area, DeviceSelector, MethodAccess, TokenScope } from '@dominevo/types'
 import { DeviceType } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { checkScopeAccess, type DeviceScopeLookup } from '@dominevo/server/system'
@@ -44,7 +44,15 @@ interface DeviceNode {
   readonly parentDeviceId: number | null
   readonly type: DeviceType
   readonly location: string | null
+  readonly areaId?: string
 }
+
+/** Garden sits under Outdoors: a grant on Outdoors reaches it (descendants included). */
+const AREAS: readonly Area[] = [
+  { id: 'outdoors', name: 'Outdoors', parentId: null },
+  { id: 'garden', name: 'Garden', parentId: 'outdoors' },
+  { id: 'entrance', name: 'Entrance', parentId: null },
+]
 
 const TREE: readonly DeviceNode[] = [
   {
@@ -52,14 +60,15 @@ const TREE: readonly DeviceNode[] = [
     parentDeviceId: null,
     type: DeviceType.Camera,
     location: 'Front door',
+    areaId: 'entrance',
   },
   { id: 51, parentDeviceId: 5, type: DeviceType.Siren, location: null },
   { id: 52, parentDeviceId: 5, type: DeviceType.Light, location: null },
   { id: 53, parentDeviceId: 5, type: DeviceType.Sensor, location: null },
-  { id: 7, parentDeviceId: null, type: DeviceType.Camera, location: 'Garden' },
+  { id: 7, parentDeviceId: null, type: DeviceType.Camera, location: 'Garden', areaId: 'garden' },
   { id: 71, parentDeviceId: 7, type: DeviceType.Siren, location: null },
   { id: 9, parentDeviceId: null, type: DeviceType.Camera, location: null },
-  { id: 20, parentDeviceId: null, type: DeviceType.Light, location: 'Garden' },
+  { id: 20, parentDeviceId: null, type: DeviceType.Light, location: 'Garden', areaId: 'garden' },
 ]
 
 /** Lookup mirroring `AddonRegistryService`'s persisted mirror (F0.6). */
@@ -75,6 +84,8 @@ const lookup: DeviceScopeLookup = {
   },
   getType: (deviceId) => TREE.find((d) => d.id === deviceId)?.type ?? null,
   getLocation: (deviceId) => TREE.find((d) => d.id === deviceId)?.location ?? null,
+  getAreaId: (deviceId) => TREE.find((d) => d.id === deviceId)?.areaId ?? null,
+  getAreas: () => AREAS,
 }
 
 function deviceScope(
@@ -152,15 +163,24 @@ describe('checkScopeAccess — device scope, v3 selectors', () => {
     ).toBe(true)
   })
 
-  it('locations:[Garden] covers devices in that location', () => {
+  it('a legacy locations selector selects nothing (grants are by area id)', () => {
     const scopes = [deviceScope({ kind: 'locations', locations: ['Garden'] }, ['view'], false)]
+    for (const id of [5, 7, 20]) {
+      expect(
+        checkScopeAccess(scopes, 'cameraStreams.getCameraStreams', { deviceId: id }, lookup).ok,
+      ).toBe(false)
+    }
+  })
+
+  it('areas:[outdoors] covers devices in that area AND its descendants', () => {
+    const scopes = [deviceScope({ kind: 'areas', areas: ['outdoors'] }, ['view'], false)]
     expect(
       checkScopeAccess(scopes, 'cameraStreams.getCameraStreams', { deviceId: 7 }, lookup).ok,
     ).toBe(true)
     expect(
       checkScopeAccess(scopes, 'cameraStreams.getCameraStreams', { deviceId: 20 }, lookup).ok,
     ).toBe(true)
-    // Front-door camera 5 is a different location → denied.
+    // Front-door camera 5 is in a different area → denied.
     expect(
       checkScopeAccess(scopes, 'cameraStreams.getCameraStreams', { deviceId: 5 }, lookup).ok,
     ).toBe(false)
