@@ -523,5 +523,8 @@
   "system.sharing-not-owner": "Only the owner of a resource or an administrator can change who it is shared with",
   "system.sharing-self": "A resource cannot be shared with its owner or with yourself",
   "system.places-duplicate-name": "A place named \"{name}\" already exists",
-  "system.places-invalid": "The place is not valid: {reason}"
+  "system.places-invalid": "The place is not valid: {reason}",
+  "system.area-not-found": "Area not found",
+  "system.area-name-taken": "An area with this name already exists",
+  "system.area-cycle": "An area cannot be moved under itself or one of its own areas"
 }

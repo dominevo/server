@@ -134,6 +134,9 @@ export const DEVICE_ROWS_COLUMNS: readonly CollectionColumn[] = [
   { name: 'location', type: 'TEXT' },
   // The room (D1089): the id of a `rooms` record. Nullable TEXT: an additive ALTER.
   { name: 'locationId', type: 'TEXT' },
+  // The area (planning#961): the id of an `areas` record. Nullable TEXT, an additive ALTER: a
+  // fresh install creates it with the table, an existing one gains it on declare.
+  { name: 'areaId', type: 'TEXT' },
   // Operator tags (D1054): a JSON array of names, absent = none. After D1089 these
   // are the KEPT names the tag migration leaves beside `tagIds`; nobody writes them.
   { name: 'tags', type: 'JSON' },
@@ -283,6 +286,8 @@ export interface DeviceRowPatch {
   readonly userNamed?: boolean
   /** The room (D1089). There is no `location` patch: the name is derived. */
   readonly locationId?: string | null
+  /** The area (planning#961). */
+  readonly areaId?: string | null
   /** The tag ids (D1089). */
   readonly tagIds?: readonly string[] | null
   readonly disabled?: boolean
@@ -368,6 +373,17 @@ function inheritedRoomPatch(
   return { locationId: newParentRoom ?? null }
 }
 
+/** The same inheritance rule for the area (planning#961). */
+function inheritedAreaPatch(
+  child: DeviceRow,
+  oldParentArea: string | null | undefined,
+  newParentArea: string | null | undefined,
+): Pick<DeviceRowPatch, 'areaId'> {
+  if ((child.meta.areaId ?? null) !== (oldParentArea ?? null)) return {}
+  if ((oldParentArea ?? null) === (newParentArea ?? null)) return {}
+  return { areaId: newParentArea ?? null }
+}
+
 /** Resolves the derived name fields (D1089). An unknown id answers `null`. */
 export interface DerivedNames {
   readonly room: (id: string | null | undefined) => string | null
@@ -438,6 +454,7 @@ export function decodeDeviceRow(
   }
 
   const locationId = readString(data['locationId'])
+  const areaId = readString(data['areaId'])
   const keptTags = readStringArray(data['tags'])
   const tagIds = readStringArray(data['tagIds'])
   // D1089: the room name and the tag names are DERIVED, never stored beside the id.
@@ -483,6 +500,7 @@ export function decodeDeviceRow(
     name,
     location: names.room(locationId ?? null),
     locationId: locationId ?? null,
+    areaId: areaId ?? null,
     ...(tags !== undefined && tags.length > 0 ? { tags: [...tags] } : {}),
     ...(tagIds === undefined ? {} : { tagIds: [...tagIds] }),
     disabled: readBoolean(data['disabled']) ?? false,
@@ -546,6 +564,7 @@ export function encodeDeviceRow(
     alias: meta.alias ?? null,
     userNamed: meta.userNamed ?? null,
     locationId: meta.locationId,
+    areaId: meta.areaId ?? null,
     // `[]` is a decision (this device has no tags); only an unset field is `null` (not migrated).
     tagIds: meta.tagIds === undefined ? null : [...meta.tagIds],
     disabled: meta.disabled,
@@ -1160,9 +1179,23 @@ export class DeviceRowStore {
     // the row follows the hardware. `moveRow` carries `meta.location` with the
     // row, so each landing row is rewritten with the room its number had.
     await this.moveRow(rowA, tempId)
-    await this.moveRow({ ...rowB, meta: { ...rowB.meta, locationId: rowA.meta.locationId } }, a)
     await this.moveRow(
-      { ...rowA, meta: { ...rowA.meta, id: tempId, locationId: rowB.meta.locationId } },
+      {
+        ...rowB,
+        meta: { ...rowB.meta, locationId: rowA.meta.locationId, areaId: rowA.meta.areaId },
+      },
+      a,
+    )
+    await this.moveRow(
+      {
+        ...rowA,
+        meta: {
+          ...rowA.meta,
+          id: tempId,
+          locationId: rowB.meta.locationId,
+          areaId: rowB.meta.areaId,
+        },
+      },
       b,
     )
 
@@ -1173,12 +1206,14 @@ export class DeviceRowStore {
       await this.patch(child.meta.id, {
         parentDeviceId: b,
         ...inheritedRoomPatch(child, rowA.meta.locationId, rowB.meta.locationId),
+        ...inheritedAreaPatch(child, rowA.meta.areaId, rowB.meta.areaId),
       })
     }
     for (const child of childrenOfB) {
       await this.patch(child.meta.id, {
         parentDeviceId: a,
         ...inheritedRoomPatch(child, rowB.meta.locationId, rowA.meta.locationId),
+        ...inheritedAreaPatch(child, rowB.meta.areaId, rowA.meta.areaId),
       })
     }
 

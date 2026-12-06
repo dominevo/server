@@ -122,6 +122,8 @@ export interface PersistedDeviceMeta {
   location: string | null
   /** The room (D1089): the id of a `rooms` record. `location` above is its current name, DERIVED at read. */
   locationId?: string | null
+  /** The area (planning#961): the id of an `areas` record. Absent or `null` = unassigned. */
+  areaId?: string | null
   /** Operator tags, DERIVED at read from `tagIds` (D1089). Never written. Absent = no tags. */
   tags?: string[]
   /** The tag ids (D1089). Absent = no tags. */

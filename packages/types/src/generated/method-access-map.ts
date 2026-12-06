@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1647 method paths across 229 capabilities.
+ * Coverage: 1652 method paths across 229 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -357,6 +357,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'deviceManager.cleanupDeletedDevicesData': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.confirmIdentityLink': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.createDevice': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'deviceManager.deleteArea': { capName: "device-manager", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null } as const,
   'deviceManager.deleteRoom': { capName: "device-manager", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null } as const,
   'deviceManager.disable': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.discoverAllProviders': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
@@ -366,6 +367,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'deviceManager.dismissDiscoveryProposal': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.dismissIdentityLink': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.enable': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'deviceManager.ensureArea': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.ensureRoom': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.getAllBindings': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceManager.getBindings': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
@@ -389,6 +391,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'deviceManager.getWireableFields': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceManager.getWrapperActivation': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceManager.listAll': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
+  'deviceManager.listAreas': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'deviceManager.listBindableCapsForDeviceType': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceManager.listDeletedSince': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceManager.listDeviceIdsByCaps': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
@@ -428,6 +431,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'deviceManager.setAlias': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.setAttachedIdentifiers': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.setChildLayout': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'deviceManager.setDeviceArea': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.setDisabled': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.setDisplay': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.setIdentifiers': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
@@ -452,6 +456,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'deviceManager.testCreationField': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.testField': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.unlinkIdentity': { capName: "device-manager", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null } as const,
+  'deviceManager.updateArea': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.updateConfig': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.updateDeviceField': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.updateDeviceFieldsBatch': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,

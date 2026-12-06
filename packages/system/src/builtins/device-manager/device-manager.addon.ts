@@ -99,6 +99,8 @@ import { createDeviceManagerExtensionProvider } from './device-extension-linked-
 import { getLinkedDevices, getLinkedDevicesBatch } from './device-linked-devices.js'
 import * as metaActions from './device-meta-actions.js'
 import * as roomActions from './room-actions.js'
+import * as areaActions from './area-actions.js'
+import { AreaStore } from './area-store.js'
 import { RoomStore } from './room-store.js'
 import { TagNames } from './tag-names.js'
 import { setAttachedIdentifiers, setIdentifiers } from './device-identifiers-action.js'
@@ -829,6 +831,8 @@ export class DeviceManagerAddon extends BaseAddon {
     await records.declare(deviceManagerRecordKinds)
     const rooms = RoomStore.of(records)
     await rooms.load()
+    const areas = AreaStore.of(records)
+    await areas.load()
     const tagApi = this.ctx.api?.tags
     const tagNames = new TagNames(
       tagApi === undefined
@@ -1030,6 +1034,7 @@ export class DeviceManagerAddon extends BaseAddon {
     const pctx: ProviderContext = {
       host: this.providerHost,
       rooms,
+      areas,
       freshTagNames: () => tagNames.fresh(),
       tagNameOf: (id) => tagNames.nameOf(id),
       ensureTagIds: (names) => tagNames.ensureIds(names),
@@ -1179,6 +1184,11 @@ export class DeviceManagerAddon extends BaseAddon {
       setMetadata: (input) => metaActions.setMetadata(pctx, input),
       setDisabled: (input) => metaActions.setDisabled(pctx, input),
       loadRuntimeState: (input) => metaActions.loadRuntimeState(pctx, input),
+      listAreas: () => areaActions.listAreas(pctx),
+      ensureArea: (input) => areaActions.ensureArea(pctx, input),
+      updateArea: (input) => areaActions.updateArea(pctx, input),
+      deleteArea: (input) => areaActions.deleteArea(pctx, input),
+      setDeviceArea: (input) => areaActions.setDeviceArea(pctx, input),
       ensureRoom: (input) => roomActions.ensureRoom(pctx, input),
       listRooms: () => roomActions.listRooms(pctx),
       updateRoom: (input) => roomActions.updateRoom(pctx, input),

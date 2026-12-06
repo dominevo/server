@@ -1956,6 +1956,7 @@ Enum: `"raw" \| "5m" \| "1h" \| "1d"`
 - `alias?`: `string`
 - `location`: `string \| null`
 - `locationId?`: `string \| null`
+- `areaId?`: `string \| null`
 - `tags?`: `string[]`
 - `tagIds?`: `string[]`
 - `disabled`: `boolean`

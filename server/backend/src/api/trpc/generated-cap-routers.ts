@@ -4401,6 +4401,53 @@ export function createCapRouter_deviceManager(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.deleteRoom(methodInput as any)
       }),
+    listAreas: protectedProcedure
+      .input(z.object({ nodeId: z.string().optional() }).optional())
+      .output(deviceManagerCapability.methods.listAreas.output)
+      .query(async ({ input, ctx }) => {
+        const p = resolveProvider('device-manager', input?.nodeId, () => getProvider(ctx), createRemoteProxy)
+        return p.listAreas()
+      }),
+    ensureArea: adminProcedure
+      .input(deviceManagerCapability.methods.ensureArea.input.loose())
+      .output(deviceManagerCapability.methods.ensureArea.output)
+      .mutation(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-manager', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.ensureArea(methodInput as any)
+      }),
+    updateArea: adminProcedure
+      .input(deviceManagerCapability.methods.updateArea.input.loose())
+      .output(deviceManagerCapability.methods.updateArea.output)
+      .mutation(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-manager', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.updateArea(methodInput as any)
+      }),
+    deleteArea: adminProcedure
+      .input(deviceManagerCapability.methods.deleteArea.input.loose())
+      .output(deviceManagerCapability.methods.deleteArea.output)
+      .mutation(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-manager', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.deleteArea(methodInput as any)
+      }),
+    setDeviceArea: adminProcedure
+      .input(deviceManagerCapability.methods.setDeviceArea.input.loose())
+      .output(deviceManagerCapability.methods.setDeviceArea.output)
+      .mutation(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-manager', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.setDeviceArea(methodInput as any)
+      }),
     listLocations: protectedProcedure
       .input(z.object({ nodeId: z.string().optional() }).optional())
       .output(deviceManagerCapability.methods.listLocations.output)

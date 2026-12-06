@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1635 of 1647 methods.
+ * Coverage: 1640 of 1652 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -339,6 +339,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceManager.cleanupDeletedDevicesData": "Admin-triggered clean-up of data that belongs to devices deleted BEFORE tombstones existed (D865). Asks every device-removal-hook implementer which device ids it holds data for, keeps those absent from the device list — confirmed by TWO reads of the list, skipped if either fails — and with confirm: false only reports the counts per store. confirm: true deletes. Never runs on its own.",
   "deviceManager.confirmIdentityLink": "Confirm a proposed link: it becomes linked by the operator and its default contributions are added. Refused by name when the link is unknown or not proposed.",
   "deviceManager.createDevice": "Create a new device via the device-provider capability.",
+  "deviceManager.deleteArea": "Delete an area. Its child areas and its devices move to its parent (a root: the children become roots, the devices unassigned). Idempotent; nothing is lost.",
   "deviceManager.deleteRoom": "Delete a room and clear every reference to it in one server operation: its devices read as having no room. Idempotent.",
   "deviceManager.disable": "Disable a device (writes enabled=false to device config).",
   "deviceManager.discoverAllProviders": "Scan EVERY discovery-capable provider; returns candidates grouped by addon.",
@@ -348,6 +349,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceManager.dismissDiscoveryProposal": "Hide a proposal for good; seeing the device again does not bring it back.",
   "deviceManager.dismissIdentityLink": "Dismiss a proposed link: sticky, never proposed again.",
   "deviceManager.enable": "Enable a device (writes enabled=true to device config).",
+  "deviceManager.ensureArea": "Create the area named name under parentId (null = a root), or return the one that already has that name under that parent (trimmed, case-insensitive). A name is unique across ALL areas: the name used under another parent is refused (area-name-taken); an unknown parentId is refused (area-not-found).",
   "deviceManager.ensureRoom": "Create the room named name, or return the one that has it (trimmed, case-insensitive): the \"type a new name in the picker\" flow is one call (D1089). A new room gets a random id.",
   "deviceManager.getAllBindings": "Return the binding map for every device known to the hub. Used by SystemManager warm-boot: a single round-trip resolves the routing for the entire fleet so subsequent sm.getDeviceById(id) calls are sync. Bindings change rarely (only on wrapper toggle or device add/remove) — clients invalidate via the capability.binding-changed event.",
   "deviceManager.getBindings": "Return the per-capability binding map for a device. Each entry lists the currently-active provider (native or wrapper) + the underlying native addon id, so consumers can decide routing without re-running discovery.",
@@ -371,6 +373,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceManager.getWireableFields": "The per-cap catalog of readable status-schema fields for one device. This is the SOURCE PICKER — it outlived the Wiring tab that first needed it (deleted 2026-08-08) and becomes the picker of a composition recipe: every field the old tab could target, a composed device can read. Caps without a status schema are omitted. Item-array caps (status.itemArray, e.g. consumables) also emit their per-item fields tagged item: true plus the cap-level itemArray descriptor. includeSynthesizable: true unions in unbound device-scoped caps that declare status.empty and match the device's type.",
   "deviceManager.getWrapperActivation": "The STORED wrapper activation for one (device, capName) pair, three-way (value / missing / failed, see {@link WrapperActivationReadSchema}).",
   "deviceManager.listAll": "List all devices (live registry), optionally filtered by addonId.",
+  "deviceManager.listAreas": "Every area, sorted by order then name. An area with no device is listed.",
   "deviceManager.listBindableCapsForDeviceType": "Return every device-scoped capability name that applies to a deviceType (scope:'device' + deviceTypes includes the given type), paired with the wrappers that can provide it. Backs the device bindings UI so it can show rows for bindable caps even when no native is registered yet — the user can still activate a wrapper to light the cap up (e.g. snapshot via ffmpeg fallback for a camera without snapshotUrl).",
   "deviceManager.listDeletedSince": "The tombstones of devices deleted at or after sinceMs (D865). The reconcile feed of every device-removal-hook implementer: an addon that was down when a device was deleted asks here at start and periodically. A tombstone exists only for a DELETE — never for a device that is merely unregistered, offline or whose provider is restarting. Tombstones older than DEVICE_TOMBSTONE_RETENTION_MS are gone.",
   "deviceManager.listDeviceIdsByCaps": "The ids of every device bound to AT LEAST ONE of capNames — ids only, ascending (D636).",
@@ -410,6 +413,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceManager.setAlias": "Set the device's template alias (D1021). The refusal is a typed reason in the answer, never a thrown string: empty | too-long | grammar | reserved | taken (takenBy names the device that owns it). Idempotent for the device's own current alias.",
   "deviceManager.setAttachedIdentifiers": "Declare the identity of the device at the FAR END of this device's physical link (D1063 amending D1059) — a PoE port's wired client: its MAC, its IP. Same owner check, normalisation and merge as setIdentifiers (unread keeps the stored value), its own column. It never makes the two devices the same device: it feeds directional identity links only.",
   "deviceManager.setChildLayout": "Set (or replace) the container-level childLayout on a device's meta row — assigns specific child/accessory devices to named accordion sections (with optional intra-section order). Mirrors setPrimaryChildEntityId; the layout is parent-only. Persisted, projected, and preserved across re-register/restore. Idempotent.",
+  "deviceManager.setDeviceArea": "Assign a device to an area (null unassigns). Cascades to every descendant device, as setLocation does. An unknown area is refused (area-not-found).",
   "deviceManager.setDisabled": "Soft-disable / re-enable the device. Drivers consult BaseDevice.disabled to gate lifecycle hooks.",
   "deviceManager.setDisplay": "Set (or clear) the per-device display override on the meta row. Mirrors setChildLayout persistence; null clears the override entirely. The override unit(s) are normalized (normalizeUnit) at write so the render path's UNIT_TABLE lookups always hit canonical spellings. Persisted, projected, and preserved across re-register/restore. Idempotent.",
   "deviceManager.setIdentifiers": "Declare the device's identifiers (D1059) — the typed, normalised keys (mac, serial, machine-uuid, vendor-uid, hostname, ip) a later step matches across integrations. Each kind is REPLACED by what this call says (absent = read and found absent, removed) EXCEPT the kinds listed in unread — the reads that FAILED this time — which keep their stored value. An unchanged value keeps its first readAt; a call that changes nothing writes and emits nothing. null clears every read kind. Accepted only from the provider that OWNS the device: the caller stamp the transport sets (callerAddonId) must equal the row's addonId, so an operator session — which carries no stamp — is refused. Build the value with normaliseIdentifiers (@dominevo/types); a device calls it through BaseDevice.declareIdentifiers.",
@@ -434,6 +438,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceManager.testCreationField": "Test a single form field value during device creation (no device exists yet). formValues carries the live snapshot of every field in the form so probes that depend on multiple fields (e.g. Reolink autodetect needs host + credentials + UID together) can run without a separate round-trip per field. Optional for backwards compatibility.",
   "deviceManager.testField": "Test a field value on an existing device (e.g. probe an RTSP URL). Routes through the device-provider for the owning addon.",
   "deviceManager.unlinkIdentity": "Unlink a linked link: it becomes dismissed (sticky) and its stamped contributions are removed.",
+  "deviceManager.updateArea": "ONE write to ONE record: rename, restyle, describe, move under another parent. A field left out is kept, null clears an optional one. Refused by name: area-not-found, area-name-taken (the folded name is used by any other area), area-cycle (the new parent is the area itself or one of its descendants).",
   "deviceManager.updateConfig": "Update device config values (partial merge).",
   "deviceManager.updateDeviceField": "Write one device field through the capability that owns it.",
   "deviceManager.updateDeviceFieldsBatch": "Batched counterpart of updateDeviceField — the admin UI groups per-provider changes so a single round-trip triggers at most one applyDeviceSettingsPatch per (capName, addonId) tuple. Per-patch failures are reported in failures[] without aborting the others; consumers inspect the list and surface targeted errors.",

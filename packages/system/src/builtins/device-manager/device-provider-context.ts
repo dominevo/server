@@ -24,6 +24,7 @@ import type {
 import { deviceProviderCapability } from '@dominevo/types'
 import type { AdoptionAutopilot } from './adoption-autopilot.js'
 import type { AdoptionJobEngine } from './adoption-job-engine.js'
+import type { AreaStore } from './area-store.js'
 import type { RoomStore } from './room-store.js'
 import type { BindingsDeps } from './device-bindings-store.js'
 import type { DeviceConfigReads } from './device-config-memo.js'
@@ -119,6 +120,8 @@ export interface ProviderContext {
   readonly host: ProviderHost
   /** The rooms and site zones, as records with an id (D1089). */
   readonly rooms: RoomStore
+  /** The areas (planning#961): one recursive record kind that replaces rooms and zones. */
+  readonly areas: AreaStore
   /** The current name of tag `id`; `null` for an id with no record (D1089). */
   /** Revalidate the tag-name copy when older than its window (the reader's freshness, D224). */
   readonly freshTagNames: () => Promise<void>

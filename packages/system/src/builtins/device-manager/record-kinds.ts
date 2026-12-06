@@ -8,6 +8,7 @@ import {
   DeviceTombstoneSchema,
   DiscoveryProposalBodySchema,
   IdentityLinkBodySchema,
+  AreaBodySchema,
   RoomBodySchema,
   ZoneBodySchema,
   defineRecordKinds,
@@ -16,6 +17,7 @@ import {
   type DefinedRecordKind,
   type DiscoveryProposalBody,
   type IdentityLinkBody,
+  type AreaBody,
   type RoomBody,
   type ZoneBody,
 } from '@dominevo/types'
@@ -101,6 +103,18 @@ const _deviceManagerRecordKinds = defineRecordKinds({
     indexes: [],
     retention: { none: 'a room lives until the operator deletes it' },
   },
+  // planning#961: ONE recursive kind replaces `rooms` and `zones`; a device meta carries
+  // `areaId`. The old kinds stay declared until the migration has removed their records.
+  areas: {
+    schema: AreaBodySchema,
+    class: 'config',
+    writeTrigger:
+      '`ensureArea` creates one, `updateArea` edits it (rename, icon, description, parent); `deleteArea` removes it and moves its areas and devices to its parent',
+    device: 'none',
+    at: 'none',
+    indexes: [],
+    retention: { none: 'an area lives until the operator deletes it' },
+  },
   zones: {
     schema: ZoneBodySchema,
     class: 'config',
@@ -137,6 +151,7 @@ export type DeviceManagerRecordKindsMap = {
   readonly 'discovery-proposals': DefinedRecordKind<z.ZodType<DiscoveryProposalBody>>
   readonly 'identity-links': DefinedRecordKind<z.ZodType<IdentityLinkBody>>
   readonly rooms: DefinedRecordKind<z.ZodType<RoomBody>>
+  readonly areas: DefinedRecordKind<z.ZodType<AreaBody>>
   readonly zones: DefinedRecordKind<z.ZodType<ZoneBody>>
 }
 

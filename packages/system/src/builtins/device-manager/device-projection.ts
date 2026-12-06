@@ -289,6 +289,7 @@ export function toDeviceInfo(
     ...liveSecretConfigPaths(device),
     metadata,
     ...(metaRow?.alias !== undefined ? { alias: metaRow.alias } : {}),
+    ...(metaRow?.areaId !== undefined ? { areaId: metaRow.areaId } : {}),
     ...(metaRow?.integrationId !== undefined ? { integrationId: metaRow.integrationId } : {}),
     ...(metaRow?.linkDeviceId !== undefined ? { linkDeviceId: metaRow.linkDeviceId } : {}),
     ...(metaRow?.ownerUserId !== undefined ? { ownerUserId: metaRow.ownerUserId } : {}),

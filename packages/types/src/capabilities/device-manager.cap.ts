@@ -39,8 +39,14 @@ import { SourceInfoSchema } from '../device/source-info.js'
 import { DeviceIdentifierKeySchema, DeviceIdentifiersSchema } from '../device/device-identifiers.js'
 import { IdentityCandidatesSchema } from '../device/device-identity-candidates.js'
 import { IdentityLinkDecisionSchema, IdentityLinksReadSchema } from '../device/identity-links.js'
-import { TagsFieldSchema } from '../tags/tag.js'
-import { RoomNameSchema, RoomPatchSchema, RoomSchema } from '../entities/entities.js'
+import { TagColorIdSchema, TagsFieldSchema } from '../tags/tag.js'
+import {
+  AreaPatchSchema,
+  AreaSchema,
+  RoomNameSchema,
+  RoomPatchSchema,
+  RoomSchema,
+} from '../entities/entities.js'
 import { ReadingQuantitySchema } from '../units/quantity.js'
 import { DeviceSearchInputSchema, DeviceSearchResultSchema } from './device-search.js'
 import { AdoptionJobSchema } from '../interfaces/adoption-job.js'
@@ -150,6 +156,9 @@ export const DeviceInfoSchema = z.object({
   location: z.string().nullable(),
   /** The room id (D1089); `location` is its current name, DERIVED and read-only. */
   locationId: z.string().nullable().optional(),
+  /** The area (planning#961): the id of an `areas` record, `null` when unassigned. Callers
+   *  resolve the name and path through `listAreas`. */
+  areaId: z.string().nullable().optional(),
   /** Operator tags (D1054), kept on the device meta beside `location`. Absent = no tags. */
   tags: TagsFieldSchema.optional(),
   /** The tag ids (D1089); `tags` is their current names, DERIVED and read-only. */
@@ -1175,6 +1184,50 @@ export const deviceManagerCapability = {
       kind: 'mutation',
       auth: 'admin',
     }),
+
+    /** Every area, sorted by `order` then name. An area with no device is listed. */
+    listAreas: method(z.void(), z.array(AreaSchema), { role: 'baseline' }),
+
+    /** Create the area named `name` under `parentId` (`null` = a root), or return the one
+     *  that already has that name under that parent (trimmed, case-insensitive). A name is
+     *  unique across ALL areas: the name used under another parent is refused
+     *  (`area-name-taken`); an unknown `parentId` is refused (`area-not-found`). */
+    ensureArea: method(
+      z.object({
+        name: RoomNameSchema,
+        parentId: z.string().min(1).nullable(),
+        icon: IconKeySchema.optional(),
+        description: z.string().optional(),
+        colour: TagColorIdSchema.optional(),
+      }),
+      AreaSchema,
+      { kind: 'mutation', auth: 'admin' },
+    ),
+
+    /** ONE write to ONE record: rename, restyle, describe, move under another parent. A field
+     *  left out is kept, `null` clears an optional one. Refused by name: `area-not-found`,
+     *  `area-name-taken` (the folded name is used by any other area), `area-cycle` (the new
+     *  parent is the area itself or one of its descendants). */
+    updateArea: method(z.object({ id: z.string().min(1), patch: AreaPatchSchema }), AreaSchema, {
+      kind: 'mutation',
+      auth: 'admin',
+    }),
+
+    /** Delete an area. Its child areas and its devices move to its parent (a root: the
+     *  children become roots, the devices unassigned). Idempotent; nothing is lost. */
+    deleteArea: method(
+      z.object({ id: z.string().min(1) }),
+      z.object({ movedAreas: z.number(), movedDevices: z.number() }),
+      { kind: 'mutation', auth: 'admin' },
+    ),
+
+    /** Assign a device to an area (`null` unassigns). Cascades to every descendant device,
+     *  as `setLocation` does. An unknown area is refused (`area-not-found`). */
+    setDeviceArea: method(
+      z.object({ deviceId: z.number(), areaId: z.string().min(1).nullable() }),
+      z.void(),
+      { kind: 'mutation', auth: 'admin' },
+    ),
 
     /** Operator-curated location registry. Returns the union of:
      *  (1) labels persisted in the registry via `addLocation`, and

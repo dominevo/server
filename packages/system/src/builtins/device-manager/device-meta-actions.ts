@@ -1283,7 +1283,7 @@ export async function setName(
  * or re-emitted. Depth is unbounded on purpose — a nested container's own
  * children are still `rootId`'s descendants and must align too.
  */
-async function collectDescendants(
+export async function collectDescendants(
   metaStore: DeviceMetaStore,
   rootId: number,
 ): Promise<PersistedDeviceMeta[]> {

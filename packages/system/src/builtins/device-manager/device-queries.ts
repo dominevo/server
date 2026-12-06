@@ -110,6 +110,7 @@ export async function listPersistedByAddon(
       type: m.type,
       name: m.name,
       location: m.location ?? null,
+      ...(m.areaId !== undefined ? { areaId: m.areaId } : {}),
       disabled: m.disabled ?? false,
       parentDeviceId: m.parentDeviceId,
     })
@@ -292,6 +293,7 @@ export async function listAll(
       type: persistedType,
       name: m.name,
       location: m.location ?? null,
+      ...(m.areaId !== undefined ? { areaId: m.areaId } : {}),
       disabled: m.disabled ?? false,
       parentDeviceId: m.parentDeviceId ?? null,
       // role is a first-class meta field — read from the persisted
@@ -393,6 +395,7 @@ export async function getDevice(
     type: m.type as DeviceType,
     name: m.name,
     location: m.location ?? null,
+    ...(m.areaId !== undefined ? { areaId: m.areaId } : {}),
     disabled: m.disabled ?? false,
     parentDeviceId: m.parentDeviceId,
     // role is a first-class meta field — read from the persisted
@@ -526,6 +529,7 @@ function projectChildren(
       type: m.type as DeviceType,
       name: m.name,
       location: m.location ?? null,
+      ...(m.areaId !== undefined ? { areaId: m.areaId } : {}),
       disabled: m.disabled ?? false,
       parentDeviceId,
       // role is a first-class meta field — read from the persisted

@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**229 capabilities · 1647 methods.**
+**229 capabilities · 1652 methods.**
 
 ## Method index
 
@@ -367,6 +367,11 @@
 | `deviceManager.listRooms` | query | protected | device-manager |
 | `deviceManager.updateRoom` | mutation | admin | device-manager |
 | `deviceManager.deleteRoom` | mutation | admin | device-manager |
+| `deviceManager.listAreas` | query | protected | device-manager |
+| `deviceManager.ensureArea` | mutation | admin | device-manager |
+| `deviceManager.updateArea` | mutation | admin | device-manager |
+| `deviceManager.deleteArea` | mutation | admin | device-manager |
+| `deviceManager.setDeviceArea` | mutation | admin | device-manager |
 | `deviceManager.listLocations` | query | protected | device-manager |
 | `deviceManager.addLocation` | mutation | admin | device-manager |
 | `deviceManager.removeLocation` | mutation | admin | device-manager |
@@ -2625,7 +2630,7 @@
 
 ### `device-manager` → `deviceManager.*`
 
-- **Source:** `packages/types/src/capabilities/device-manager.cap.ts:595`
+- **Source:** `packages/types/src/capabilities/device-manager.cap.ts:604`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IDeviceManagerProvider`
@@ -2673,6 +2678,11 @@
 | listRooms | `deviceManager.listRooms` | query | protected | `void` | `({ name: string; icon?: <custom>; description?: string; zoneId?: string; colour?: "tag-a" \| "tag-b" \| "tag-c" \| "tag-d" \| "tag-e" \| "tag-f" \| "tag-g" \| "tag-h"; order?: number; id: string })[]` |
 | updateRoom | `deviceManager.updateRoom` | mutation | admin | `{ id: string; patch: { name?: string; icon?: <custom> \| null; description?: string \| null; zoneId?: string \| null; colour?: "tag-a" \| "tag-b" \| "tag-c" \| "tag-d" \| "tag-e" \| "tag-f" \| "tag-g" \| "tag-h" \| null; order?: number \| null } }` | `{ name: string; icon?: <custom>; description?: string; zoneId?: string; colour?: "tag-a" \| "tag-b" \| "tag-c" \| "tag-d" \| "tag-e" \| "tag-f" \| "tag-g" \| "tag-h"; order?: number; id: string }` |
 | deleteRoom | `deviceManager.deleteRoom` | mutation | admin | `{ id: string }` | `{ cleared: number }` |
+| listAreas | `deviceManager.listAreas` | query | protected | `void` | `({ name: string; icon?: <custom>; description?: string; colour?: "tag-a" \| "tag-b" \| "tag-c" \| "tag-d" \| "tag-e" \| "tag-f" \| "tag-g" \| "tag-h"; order?: number; parentId: string \| null; id: string })[]` |
+| ensureArea | `deviceManager.ensureArea` | mutation | admin | `{ name: string; parentId: string \| null; icon?: <custom>; description?: string; colour?: "tag-a" \| "tag-b" \| "tag-c" \| "tag-d" \| "tag-e" \| "tag-f" \| "tag-g" \| "tag-h" }` | `{ name: string; icon?: <custom>; description?: string; colour?: "tag-a" \| "tag-b" \| "tag-c" \| "tag-d" \| "tag-e" \| "tag-f" \| "tag-g" \| "tag-h"; order?: number; parentId: string \| null; id: string }` |
+| updateArea | `deviceManager.updateArea` | mutation | admin | `{ id: string; patch: { name?: string; icon?: <custom> \| null; description?: string \| null; colour?: "tag-a" \| "tag-b" \| "tag-c" \| "tag-d" \| "tag-e" \| "tag-f" \| "tag-g" \| "tag-h" \| null; order?: number \| null; parentId?: string \| null } }` | `{ name: string; icon?: <custom>; description?: string; colour?: "tag-a" \| "tag-b" \| "tag-c" \| "tag-d" \| "tag-e" \| "tag-f" \| "tag-g" \| "tag-h"; order?: number; parentId: string \| null; id: string }` |
+| deleteArea | `deviceManager.deleteArea` | mutation | admin | `{ id: string }` | `{ movedAreas: number; movedDevices: number }` |
+| setDeviceArea | `deviceManager.setDeviceArea` | mutation | admin | `{ deviceId: number; areaId: string \| null }` | `void` |
 | listLocations | `deviceManager.listLocations` | query | protected | `void` | `string[]` |
 | addLocation | `deviceManager.addLocation` | mutation | admin | `{ name: string }` | `void` |
 | removeLocation | `deviceManager.removeLocation` | mutation | admin | `{ name: string; cascade?: boolean }` | `void` |
