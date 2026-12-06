@@ -263,7 +263,9 @@ function planGeneric(draft: Draft, expose: Z2mExpose): void {
   const name = expose.name ?? property
   if (property === null || name === null) return
   if (name === 'action' && expose.type === 'enum') {
-    draft.actions = expose.values ?? []
+    // z2m may list `action` several times (a knob's rotation and press tokens come from different
+    // converters): the device can fire the union, so a later expose never replaces an earlier one.
+    draft.actions = [...new Set([...draft.actions, ...(expose.values ?? [])])]
     draft.caps.add('event-emitter')
     draft.props['event-emitter'] = property
     return

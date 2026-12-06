@@ -6,6 +6,7 @@ import {
   buttonExposes,
   co2MonitorExposes,
   contactSensorExposes,
+  knobExposes,
   lockExposes,
   meteringPlugExposes,
   shutterExposes,
@@ -14,6 +15,14 @@ import {
 } from './fixtures/z2m-fixtures.js'
 
 describe('planZ2mDevice', () => {
+  it('exposes every value of every action enum of a knob, so a press is fireable next to a rotation', () => {
+    const plan = planZ2mDevice(knobExposes)
+    expect(plan?.deviceType).toBe(DeviceType.EventEmitter)
+    expect([...(plan?.actions ?? [])].sort()).toEqual(
+      ['double', 'hold', 'rotate_left', 'rotate_right', 'single'].sort(),
+    )
+  })
+
   it('maps a contact sensor to contact + battery, with the inverted Zigbee2MQTT polarity kept', () => {
     const plan = planZ2mDevice(contactSensorExposes)
     expect(plan?.deviceType).toBe(DeviceType.Sensor)

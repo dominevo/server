@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Zigbee2MQTT knobs and buttons whose action list is split across several entries now offer every press and rotation as an event
+
 ## [0.1.19] - 2026-12-06
 
 ### Changed

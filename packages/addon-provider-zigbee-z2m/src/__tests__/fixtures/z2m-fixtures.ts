@@ -226,6 +226,36 @@ export const buttonExposes = parse([
   linkquality,
 ])
 
+/**
+ * A Tuya-style rotary knob: z2m lists `action` more than once (the rotation tokens and the press
+ * tokens come from different converters), plus a settable `operation_mode` select.
+ */
+export const knobExposes = parse([
+  battery,
+  {
+    type: 'enum',
+    name: 'action',
+    property: 'action',
+    access: 1,
+    values: ['single', 'double', 'hold'],
+  },
+  {
+    type: 'enum',
+    name: 'action',
+    property: 'action',
+    access: 1,
+    values: ['rotate_left', 'rotate_right'],
+  },
+  {
+    type: 'enum',
+    name: 'operation_mode',
+    property: 'operation_mode',
+    access: 7,
+    values: ['command', 'event'],
+  },
+  linkquality,
+])
+
 export const co2MonitorExposes = parse([
   { type: 'numeric', name: 'co2', property: 'co2', access: 1, unit: 'ppm' },
   { type: 'numeric', name: 'temperature', property: 'temperature', access: 1, unit: '°C' },
