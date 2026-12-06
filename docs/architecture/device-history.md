@@ -367,7 +367,7 @@ happened.
   `pickPrimarySeriesKey` takes the data-bearing primary of the highest-priority
   ENABLED cap. `hero-measurement` reads its `historyKey` from the same
   declarations.
-- **System → History** (`/system/history`) overlays up to 24 series of any
+- **System → History** (`/history`) overlays up to 24 series of any
   device or node over one window; node series are read with `forNodeId`. Saved
   panels and the charts an operator hid live in the ACCOUNT preference row
   `admin.history-panels` (D894).

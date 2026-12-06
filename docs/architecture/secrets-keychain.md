@@ -170,7 +170,7 @@ called an orphan), the audit, an audited reveal, orphan deletion, rotation,
 the recovery key and, when the key is lost, reset.
 
 The page (`pages/system/Secrets.tsx`, parts in `components/system/secrets/`;
-the fourth tab of Data, `/system/data?tab=secrets`, sub-view `?secretsView=audit`)
+the fourth tab of Data, `/system/storage?tab=secrets`, sub-view `?secretsView=audit`)
 has three parts, and two rules came from an operator report (2026-10-08):
 
 - **One notice region.** Every condition is one line in a single

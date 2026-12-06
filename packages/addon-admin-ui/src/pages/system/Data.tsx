@@ -7,6 +7,7 @@ import { AdminSectionedPage } from '../../components/AdminSectionedPage'
 import { Navigate, useSearchParams } from 'react-router-dom'
 
 import { navChromeForPath } from '../../lib/nav-items'
+import { DATA_PAGE_PATH } from '../../lib/system-page-url'
 import { StoragePage } from './Storage'
 import { BackupPage } from './Backup'
 import { SecretsPage } from './Secrets'
@@ -22,7 +23,7 @@ const LEGACY_TABS: Readonly<Record<string, string | null>> = {
 
 export function DataPage() {
   const { t } = useTranslation()
-  const chrome = navChromeForPath('/system/storage', { t, isAdmin: true }) ?? {
+  const chrome = navChromeForPath(DATA_PAGE_PATH, { t, isAdmin: true }) ?? {
     icon: Database,
     title: t('system.data', 'Data'),
   }

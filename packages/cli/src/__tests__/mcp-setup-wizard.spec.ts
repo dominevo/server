@@ -408,7 +408,7 @@ describe('setup_wizard: against a hub', () => {
     })
     const secure = answer.nextStep?.actions.find((a) => a.id === 'secure-admin')
     expect(secure?.tool).toBeUndefined()
-    expect(secure?.manual?.ui?.route).toBe('/system/identity')
+    expect(secure?.manual?.ui?.route).toBe('/system/access')
   })
 
   it('no recordings location is missing; only the default one is suggested', async () => {
@@ -776,7 +776,7 @@ describe('setup_wizard: actions', () => {
     const create = answer.requestedStep?.actions.find((x) => x.id === 'add-location')
     expect(create?.tool).toBeUndefined()
     expect(create?.note).toContain('not served')
-    expect(create?.manual?.ui?.route).toBe('/system/data?tab=storage')
+    expect(create?.manual?.ui?.route).toBe('/system/storage?tab=storage')
   })
 
   it('every tool an answer names is a tool this server lists', async () => {

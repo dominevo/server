@@ -2,7 +2,9 @@
  * Sidebar docking for addon pages (pure).
  *
  * An addon page declaration may carry `section`: a well-known section id
- * (`'detection' | 'cluster' | 'administration'`) to render inside that
+ * (`'detection' | 'cluster' | 'administration'`, a legacy set that
+ * `LEGACY_DOCK` maps onto the cameras and system sections until Task 2 adds
+ * the `cameras | connections | system` ids) to render inside that
  * built-in sidebar group, or any other string to create/join a CUSTOM
  * section (labelled by `sectionLabel`, first declaration wins, falling
  * back to the id). Pages without `section` land in the legacy
@@ -74,7 +76,8 @@ export function partitionAddonPages(pages: readonly AddonPageInfo[]): Partitione
 
 /**
  * The built-in sidebar sections an addon page's legacy well-known `section` id
- * docks into. A bridge until pages declare the new section ids.
+ * docks into. A bridge until Task 2 of planning#959 adds the
+ * `cameras | connections | system` ids to the page declaration.
  */
 const LEGACY_DOCK: Readonly<Record<string, readonly WellKnownPageSection[]>> = {
   cameras: ['detection'],

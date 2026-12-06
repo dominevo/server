@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 3,
-  "contentHash": "027439a54540e59f",
+  "revision": 5,
+  "contentHash": "7bb4353f7245ccc4",
   "docsBaseUrl": "https://dominevo.app",
   "steps": [
     {
@@ -128,10 +128,10 @@
           "manual": {
             "text": "Change the password, then add a passkey or an authenticator app to the admin account.",
             "ui": {
-              "route": "/system/identity",
+              "route": "/system/access",
               "nav": [
-                "Administration",
-                "Identity & Access"
+                "System",
+                "Users & access"
               ]
             },
             "page": "/docs/get-started/admin-first-run"
@@ -188,10 +188,10 @@
           "manual": {
             "text": "Open the Storage tab: one section per kind of data, each location with its mode and free space.",
             "ui": {
-              "route": "/system/data?tab=storage",
+              "route": "/system/storage?tab=storage",
               "nav": [
-                "Administration",
-                "Data"
+                "System",
+                "Storage & backup"
               ]
             },
             "page": "/docs/recording/storage"
@@ -212,10 +212,10 @@
           "manual": {
             "text": "Add a location on a dedicated disk, not the volume the other locations already use. Pick its provider and its path, and test it. Two locations of one kind cannot share a folder, or sit one inside the other.",
             "ui": {
-              "route": "/system/data?tab=storage",
+              "route": "/system/storage?tab=storage",
               "nav": [
-                "Administration",
-                "Data"
+                "System",
+                "Storage & backup"
               ]
             },
             "page": "/docs/recording/storage"
@@ -231,10 +231,10 @@
           "manual": {
             "text": "Set the location that takes new data to Active. Read-only keeps what is there; Drain empties it over time.",
             "ui": {
-              "route": "/system/data?tab=storage",
+              "route": "/system/storage?tab=storage",
               "nav": [
-                "Administration",
-                "Data"
+                "System",
+                "Storage & backup"
               ]
             },
             "page": "/docs/recording/storage"
@@ -495,10 +495,10 @@
           "manual": {
             "text": "Open Pipeline and Auto tune: it proposes a model per device and how the cameras are spread over the nodes.",
             "ui": {
-              "route": "/system/pipeline",
+              "route": "/detection",
               "nav": [
-                "Cluster",
-                "Pipeline"
+                "Cameras",
+                "Detection"
               ]
             },
             "page": "/docs/detection/choosing-a-detector"
@@ -514,10 +514,10 @@
           "manual": {
             "text": "Apply the plan.",
             "ui": {
-              "route": "/system/pipeline",
+              "route": "/detection",
               "nav": [
-                "Cluster",
-                "Pipeline"
+                "Cameras",
+                "Detection"
               ]
             },
             "page": "/docs/detection/choosing-a-detector"
@@ -606,9 +606,9 @@
           "manual": {
             "text": "Open Notifications and its Targets tab.",
             "ui": {
-              "route": "/system/notifications",
+              "route": "/notifications",
               "nav": [
-                "Administration",
+                "Connections",
                 "Notifications"
               ]
             },
@@ -625,9 +625,9 @@
           "manual": {
             "text": "Add the phone app, email or another target.",
             "ui": {
-              "route": "/system/notifications",
+              "route": "/notifications",
               "nav": [
-                "Administration",
+                "Connections",
                 "Notifications"
               ]
             },
@@ -643,9 +643,9 @@
           "manual": {
             "text": "Send a test notification to the target.",
             "ui": {
-              "route": "/system/notifications",
+              "route": "/notifications",
               "nav": [
-                "Administration",
+                "Connections",
                 "Notifications"
               ]
             },
@@ -662,9 +662,9 @@
           "manual": {
             "text": "Create a rule: what triggers it, on which cameras, and where it is sent.",
             "ui": {
-              "route": "/system/notifications",
+              "route": "/notifications",
               "nav": [
-                "Administration",
+                "Connections",
                 "Notifications"
               ]
             },
@@ -680,9 +680,9 @@
           "manual": {
             "text": "Save the rule and leave it enabled.",
             "ui": {
-              "route": "/system/notifications",
+              "route": "/notifications",
               "nav": [
-                "Administration",
+                "Connections",
                 "Notifications"
               ]
             },
@@ -707,10 +707,10 @@
           "manual": {
             "text": "On the Backup tab, create a backup entry with the Backups locations it targets and a schedule, then run it once by hand.",
             "ui": {
-              "route": "/system/data?tab=backup",
+              "route": "/system/storage?tab=backup",
               "nav": [
-                "Administration",
-                "Data"
+                "System",
+                "Storage & backup"
               ]
             },
             "page": "/docs/admin/backup"
@@ -982,10 +982,10 @@
       ],
       "page": "/docs/recording/storage",
       "ui": {
-        "route": "/system/data?tab=storage",
+        "route": "/system/storage?tab=storage",
         "nav": [
-          "Administration",
-          "Data"
+          "System",
+          "Storage & backup"
         ]
       }
     }

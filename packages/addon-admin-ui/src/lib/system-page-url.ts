@@ -10,7 +10,7 @@
  *
  * Secrets moved to Data (`/system/storage?tab=secrets`). Data's Records tab owns
  * `?view=`, so the Secrets sub-view is `?secretsView=`; the former System
- * addresses (`/system/secrets`, `/system/settings?tab=secrets`) redirect there.
+ * address `/system/settings?tab=secrets` redirects there (`System.tsx`).
  */
 
 export const SYSTEM_PAGE_PATH = '/system/settings'

@@ -789,7 +789,7 @@ the same write the edges use). It used to live in RAM only, so every restart
 re-seeded cold and a departure that spanned the downtime was lost as a phantom
 re-seed. A seed still fires nothing; a durable row still wins on reseed.
 
-The operator surface is the **Simulate** tab on `/system/notifications`, plus a
+The operator surface is the **Simulate** tab on `/notifications`, plus a
 per-row **Test** button on the rules list that pre-fills the form with what that
 rule would match and pins `onlyRuleId` to it. Its class/kind/zone pickers are
 driven by `pipelineAnalytics.listEventKindsBatch` and the NC condition
@@ -4193,7 +4193,7 @@ A mode with no such enabled rule arms nothing at all. That is why
 `notificationRules.getAlarmConfig` returns a **coverage** list DERIVED from the
 rule set on every read — one row per mode, including the empty ones — and why
 the arm notification SAYS SO when a mode watches nothing (D134). The Alarm tab
-under `/system/notifications` is the editor.
+under `/notifications` is the editor.
 
 Three durations, all expressed as an INSTANT the state changes at, never as a
 timer that must survive (`alarm-state-machine.ts`):
@@ -4723,7 +4723,7 @@ state-word transition.
 
 **Where it is operated.**
 
-- Admin UI, `/system/notifications` → Alarm (`NotificationAlarm.tsx`,
+- Admin UI, `/notifications` → Alarm (`NotificationAlarm.tsx`,
   `alarm-live-card.tsx`, `alarm-mode-card.tsx`, `alarm-sensor-table.tsx`): the
   live state polled every 2 s while arming/pending/triggered and 15 s otherwise,
   one Arm per mode, the refusal with Arm anyway, the exclusions with their phase,

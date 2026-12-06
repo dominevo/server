@@ -170,8 +170,8 @@ function actionFor(
   const only = group.addons.length === 1 ? group.addons[0] : undefined
   if (!canInstall) {
     return {
-      text: `${WANTED_TEXT(group)} This server was started without the configure toolset, so the person installs it in the admin UI: Cluster → Addons.`,
-      ui: { route: '/system/addons', nav: ['Cluster', 'Addons'] },
+      text: `${WANTED_TEXT(group)} This server was started without the configure toolset, so the person installs it in the admin UI: System → Addons.`,
+      ui: { route: '/system/addons', nav: ['System', 'Addons'] },
     }
   }
   return {
