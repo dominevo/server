@@ -9,6 +9,7 @@ import {
   devicePath,
 } from '@dominevo/types'
 import {
+  Badge,
   BatteryBadge,
   Breadcrumb,
   ConnectedCameraCard,
@@ -900,8 +901,7 @@ export function DeviceDetailPage() {
         {/* Row 2: device info on the left, actions on the right.
             Action layout (left → right):
               1. Enable/Disable toggle (primary, high-frequency).
-              2. Panel toggles (live stream / logs / events / REPL).
-              3. Kebab menu (Snapshot / Reboot / Restart addon / Delete).
+              2. Kebab menu (Snapshot / Reboot / Restart addon / Delete).
             Secondary actions stay collapsed in the kebab so the toolbar
             scales as more device-scoped operations land. */}
         <div className="flex items-center gap-2 sm:gap-3">
@@ -911,6 +911,18 @@ export function DeviceDetailPage() {
               integrationId={integration.id}
               name={integration.name}
             />
+          )}
+          {/* An unanswered integrations query is not an absent integration (D315):
+              it reads as loading, and only a link nothing answers reads as missing. */}
+          {integrationResolution?.kind === 'unknown' && (
+            <span className="text-[10px] text-foreground-subtle">
+              {t('deviceDetail.loadingIntegration', 'Loading integration…')}
+            </span>
+          )}
+          {integrationResolution?.kind === 'orphan' && (
+            <Badge variant="warning" size="sm">
+              {t('deviceDetail.missingIntegration', 'Missing integration')}
+            </Badge>
           )}
           <RunningBadge running={runningBadge}>
             <TypeIcon className="h-5 w-5 text-foreground-subtle shrink-0" aria-hidden />
@@ -1027,11 +1039,8 @@ export function DeviceDetailPage() {
                 nothing renders a disabled button (D62). */}
             <DeviceAdminLinkButton deviceId={deviceId} />
 
-            {/* Header shortcut icons removed: the common-panels live as
-                an always-visible tab block under the hero (left column
-                on desktop/tablet, stacked on mobile). The header keeps
-                only Enable/Disable + the kebab so it scales for every
-                device type without growing horizontally. */}
+            {/* The header keeps only Enable/Disable + the kebab; the console
+                panels (logs, REPL, events, state) are the Diagnostics tab. */}
 
             <KebabMenu
               triggerClassName="ml-1"

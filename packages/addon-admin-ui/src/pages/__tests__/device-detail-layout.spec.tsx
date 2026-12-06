@@ -11,7 +11,10 @@ import type { ReactElement } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const state = vi.hoisted(() => ({ location: 'Kitchen' as string | null }))
+const state = vi.hoisted(() => ({
+  location: 'Kitchen' as string | null,
+  integrationId: 'int_0024',
+}))
 const BLOCKS = {
   id: 'int_0024',
   addonId: 'core-blocks',
@@ -24,7 +27,7 @@ const deviceRecord = () => ({
   name: 'Porch light',
   stableId: 'porch-light',
   addonId: 'composer',
-  integrationId: 'int_0024',
+  integrationId: state.integrationId,
   type: 'generic',
   online: true,
   disabled: false,
@@ -170,6 +173,7 @@ function renderPage(entry = '/devices/4603'): ReactElement {
 describe('DeviceDetailPage — the page opens on the device', () => {
   beforeEach(() => {
     state.location = 'Kitchen'
+    state.integrationId = 'int_0024'
     auth.isAdmin = true
     localStorage.clear()
   })
@@ -212,6 +216,7 @@ describe('DeviceDetailPage — the page opens on the device', () => {
 describe('DeviceDetailPage — breadcrumb Devices > Room > Device', () => {
   beforeEach(() => {
     state.location = 'Kitchen'
+    state.integrationId = 'int_0024'
     localStorage.clear()
   })
 
@@ -232,5 +237,34 @@ describe('DeviceDetailPage — breadcrumb Devices > Room > Device', () => {
     expect(nav.textContent).toContain('Devices')
     expect(nav.textContent).toContain('Porch light')
     expect(nav.textContent).not.toContain('Kitchen')
+  })
+})
+
+describe('DeviceDetailPage — the integration state stays visible (D315)', () => {
+  beforeEach(() => {
+    state.location = 'Kitchen'
+    state.integrationId = 'int_0024'
+    integrationState.answered = true
+    localStorage.clear()
+  })
+
+  it('names a link no integration answers as missing', () => {
+    state.integrationId = 'int_gone'
+    render(renderPage())
+    expect(screen.getByText('Missing integration')).toBeTruthy()
+    expect(screen.queryByText('Loading integration…')).toBeNull()
+  })
+
+  it('reads an unanswered integrations query as loading, never as missing', () => {
+    integrationState.answered = false
+    render(renderPage())
+    expect(screen.getByText('Loading integration…')).toBeTruthy()
+    expect(screen.queryByText('Missing integration')).toBeNull()
+  })
+
+  it('shows neither when the integration resolves', () => {
+    render(renderPage())
+    expect(screen.queryByText('Missing integration')).toBeNull()
+    expect(screen.queryByText('Loading integration…')).toBeNull()
   })
 })
