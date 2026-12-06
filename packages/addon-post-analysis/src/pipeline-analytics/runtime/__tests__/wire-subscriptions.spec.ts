@@ -111,6 +111,7 @@ describe('the system-event subscription topology', () => {
         EventCategory.BackupRunCompleted,
         // A settled vocabulary command (D1022) - the device-command kind.
         EventCategory.DeviceCommandSettled,
+        EventCategory.ClimateWindowOpenWhileRunning,
         EventCategory.DeviceDisabled,
         EventCategory.DeviceEnabled,
         EventCategory.DeviceOffline,

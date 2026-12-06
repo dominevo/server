@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A new device event, climate.window-open-while-running, is raised when a climate runs too long with a linked window contact open.
 - Media library: a season now carries its own poster, and a continue-watching entry says when it is the next episode of a finished one.
+- A climate left running with a linked window open is a device-events notification kind (climate-window-open) a rule can pick
 
 ## [0.1.53] - 2026-12-06
 

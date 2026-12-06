@@ -110,6 +110,7 @@ const DEVICE_EVENTS: readonly NcSystemEventKind[] = [
   'recording-degraded',
   ...DEVICE_ATTENTION,
   'device-command',
+  'climate-window-open',
   ...ALARM,
 ]
 
@@ -825,7 +826,13 @@ export const NC_TEMPLATE_VARS: readonly NcTemplateVarDescriptor[] = [
     families: ['rule'],
     fields: [...RULE_TEXT],
     kinds: ['system'],
-    systemEventKinds: ['detection-blind', 'motion-noisy', 'motion-calm', 'recording-stalled'],
+    systemEventKinds: [
+      'detection-blind',
+      'motion-noisy',
+      'motion-calm',
+      'recording-stalled',
+      'climate-window-open',
+    ],
   },
   {
     name: 'duty',
@@ -1472,7 +1479,10 @@ export const NC_TEMPLATE_VARS: readonly NcTemplateVarDescriptor[] = [
  * (which reads this list as the viewer's allowance and notes any held-back
  * kind the viewer already parses) says its OTA is installed.
  */
-export const NC_TEMPLATE_HELD_BACK_SYSTEM_EVENT_KINDS: readonly NcSystemEventKind[] = []
+export const NC_TEMPLATE_HELD_BACK_SYSTEM_EVENT_KINDS: readonly NcSystemEventKind[] = [
+  // planning#975: the climate window kind, until the viewer mirrors it.
+  'climate-window-open',
+]
 
 /**
  * The catalog as `getTemplateCatalog` SERVES it: every descriptor, with the

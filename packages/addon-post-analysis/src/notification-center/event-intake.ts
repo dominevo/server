@@ -1511,6 +1511,26 @@ export function incomingFromSystemEvent(
         ...(identity !== undefined ? { deviceType: identity.type } : {}),
       })
     }
+    case 'climate.window-open-while-running': {
+      // The climate-window watch (planning#975): a climate kept running with a
+      // linked window open. The device is the climate; the minutes are the alert time.
+      const deviceId = numberField(data, 'deviceId')
+      if (deviceId === undefined) return null
+      const identity = lookup(deviceId)
+      return systemSubject({
+        facts,
+        kind: 'climate-window-open',
+        subject: `climate-window-open:${deviceId}:${facts.eventId}`,
+        titleKey: 'system.climate-window-open.title',
+        bodyKey: 'system.climate-window-open.body',
+        textParams: {
+          ...deviceTextParams(deviceId, identity),
+          minutes: String(numberField(data, 'minutes') ?? 0),
+        },
+        deviceId,
+        ...(identity !== undefined ? { deviceType: identity.type } : {}),
+      })
+    }
     case 'device.command-settled': {
       // A vocabulary command the transition audit settled (D1022). The action id is
       // the whole identity; the dispatcher resolves its label from the same index the

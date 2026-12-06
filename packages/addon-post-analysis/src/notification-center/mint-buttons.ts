@@ -15,6 +15,11 @@ import {
   ALERT_INVOKE_BUTTON_ID,
 } from './alert-action-buttons.js'
 import { acknowledgeableSubject } from './acknowledgeable-fault-subject.js'
+import {
+  buildClimateWindowButtons,
+  climateWindowButtonRefusal,
+  CLIMATE_WINDOW_OFF_ACTION,
+} from './climate-window-buttons.js'
 import { buildDeviceFaultButtons, deviceFaultButtonRefusal } from './device-fault-buttons.js'
 import { addonUpdateButtonRefusal, buildAddonUpdateButtons } from './addon-update-buttons.js'
 import { intrusionDeviceOf } from './alarm/alarm-push-policy.js'
@@ -159,7 +164,11 @@ export interface MintButtonsHost {
   readonly alarmPanel: NcAlarmPanelPort | null
   readonly deps: Pick<
     NotificationCenterDeps,
-    'mintActionUrl' | 'invokeAddonAction' | 'acknowledgeDeviceFault' | 'acknowledgeableFaultCodes'
+    | 'mintActionUrl'
+    | 'invokeAddonAction'
+    | 'acknowledgeDeviceFault'
+    | 'acknowledgeableFaultCodes'
+    | 'actuate'
   > & {
     readonly dispatcher: Pick<NotificationCenterDeps['dispatcher'], 'publicUrlBase'>
   }
@@ -325,6 +334,50 @@ export async function mintButtons(
       meta: {
         ruleId: input.ruleId,
         reason: faultAckWired ? faultRefusal : 'no-acknowledger-wired',
+        targetId: input.targetId,
+      },
+    })
+  }
+
+  // 00c. "Spegni" on a climate window event: the vocabulary action `climate.off`
+  //      on the device the row named. Needs the actuator, like every device press.
+  const climateRecipient = input.ownerUserId !== undefined ? { ownerUserId: input.ownerUserId } : {}
+  const climateKind = input.systemEvent?.kind
+  const climateActuatorWired = host.deps.actuate !== undefined
+  const climateRefusal = climateWindowButtonRefusal(climateKind, climateRecipient)
+  const climateWindowButtons = !climateActuatorWired
+    ? []
+    : buildClimateWindowButtons({
+        kind: climateKind,
+        recipient: climateRecipient,
+        label: host.texts.text({ key: 'button.climate-window.off' }),
+        mintUrl: (actionId) => {
+          const id = randomUUID()
+          drafts.push({
+            id,
+            ttlMs: actionTtlMs({ kind: 'device-command' }),
+            grant: (expiresAt) => ({
+              kind: 'device-command',
+              id,
+              vocabActionId: CLIMATE_WINDOW_OFF_ACTION,
+              deviceId: input.deviceId,
+              actionId,
+              targetId: input.targetId,
+              expiresAt,
+            }),
+          })
+          return id
+        },
+      })
+  if (
+    climateKind === 'climate-window-open' &&
+    (!climateActuatorWired || climateRefusal === 'unowned-target')
+  ) {
+    host.logger.info('climate window notification carries no off button', {
+      tags: { deviceId: input.deviceId },
+      meta: {
+        ruleId: input.ruleId,
+        reason: climateActuatorWired ? climateRefusal : 'no-actuator-wired',
         targetId: input.targetId,
       },
     })
@@ -702,6 +755,7 @@ export async function mintButtons(
   const out = [
     ...alertInvokeButtons,
     ...deviceFaultButtons,
+    ...climateWindowButtons,
     ...verdictButtons,
     ...actionButtons,
     ...snoozeButtons,

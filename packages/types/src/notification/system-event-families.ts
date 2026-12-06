@@ -53,6 +53,7 @@ export const NC_SYSTEM_EVENT_FAMILY: Readonly<
   'device-attention-required': 'device-events',
   'device-attention-resolved': 'device-events',
   'device-command': 'device-events',
+  'climate-window-open': 'device-events',
   'node-online': 'system',
   'node-offline': 'system',
   'node-restarting': 'system',
@@ -197,6 +198,12 @@ export const NC_SYSTEM_EVENT_KIND_GROUP_SPECS: readonly NcSystemEventKindGroupSp
     family: 'device-events',
     label: 'Commands given to devices',
     kinds: ['device-command'],
+  },
+  {
+    id: 'climate-window',
+    family: 'device-events',
+    label: 'Window open, climate running',
+    kinds: ['climate-window-open'],
   },
   {
     id: 'nodes',

@@ -102,6 +102,8 @@ export const NC_SYSTEM_EVENT_CATEGORIES: readonly EventCategory[] = [
   // A vocabulary command the hub's transition audit settled (D1022): operator,
   // addon, automation or schedule asked a device to do something.
   EventCategory.DeviceCommandSettled,
+  // A climate kept running with a linked window open (planning#975).
+  EventCategory.ClimateWindowOpenWhileRunning,
   // Storage location capacity bands — emitted by storage-orchestrator.
   EventCategory.StorageLocationLow,
   EventCategory.StorageLocationCritical,

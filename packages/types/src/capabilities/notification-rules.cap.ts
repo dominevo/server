@@ -212,6 +212,12 @@ export const NcSystemEventKindSchema = z.enum([
   // action ids (`commandActions`), outcome and actor kind; the cap an action
   // belongs to is derived from the action index.
   'device-command',
+  // ── A CLIMATE RUNNING WITH A WINDOW OPEN (planning#975) ───────────────
+  //
+  // The climate-window watch saw a linked window stay open for the alert
+  // time while the climate ran. Raised on the climate device; its
+  // notification offers one "Turn off" button (`climate.off`, D983).
+  'climate-window-open',
   // ── STORAGE LOCATIONS RUNNING OUT (OR UNREADABLE) ─────────────────────
   //
   // Per location, not per camera: free space on the class subtree (D327).
@@ -2206,6 +2212,7 @@ export const NC_CONDITION_CATALOG: readonly NcConditionDescriptor[] = [
         label: 'Device attention resolved',
       },
       { value: 'device-command', label: 'Command given to a device' },
+      { value: 'climate-window-open', label: 'Window open while the climate runs' },
       { value: 'storage-location-low', label: 'Storage location low' },
       {
         value: 'storage-location-critical',

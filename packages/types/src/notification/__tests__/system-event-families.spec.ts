@@ -59,6 +59,7 @@ describe('every kind has exactly one family', () => {
       'device-attention-required',
       'device-attention-resolved',
       'device-command',
+      'climate-window-open',
     ])
     expect(systemEventKindsOfFamily('system')).toEqual([
       'node-offline',

@@ -231,6 +231,21 @@ export interface NcDeviceFaultAckGrant extends NcActionGrantBase {
 }
 
 /**
+ * Run ONE vocabulary action (D983) on ONE device, from the notification that
+ * named it (the climate window event's "Spegni", planning#975).
+ *
+ * The grant freezes `{deviceId, vocabActionId}` from the outbox row and nothing
+ * else: cap, method and arguments are resolved from the action index at tap
+ * time, so a forwarded or edited URL (`(id, exp, sig)`) can name neither another
+ * device nor another action. Single-use like every grant.
+ */
+export interface NcDeviceCommandGrant extends NcActionGrantBase {
+  readonly kind: 'device-command'
+  /** The vocabulary action id, e.g. `climate.off`. */
+  readonly vocabActionId: string
+}
+
+/**
  * "This detection was right / wrong": mark ONE track for retraining (#243).
  *
  * The grant freezes WHICH track (the one the notification reported), the
@@ -319,6 +334,7 @@ export type NcActionGrant =
   | NcServerUpdateGrant
   | NcAlertInvokeGrant
   | NcDeviceFaultAckGrant
+  | NcDeviceCommandGrant
   | NcDetectionVerdictGrant
 
 /** Why a claim did not produce a grant. Each is a DIFFERENT thing to tell a
@@ -417,6 +433,7 @@ export type NcActionTtlSubject =
   | { readonly kind: 'server-update' }
   | { readonly kind: 'alert-invoke' }
   | { readonly kind: 'device-fault-ack' }
+  | { readonly kind: 'device-command' }
   | { readonly kind: 'detection-verdict' }
 
 /**
@@ -464,6 +481,10 @@ export function actionTtlMs(subject: NcActionTtlSubject): number {
     // system over a link that travelled through a push relay; an operator who
     // reads the notification later opens the app, where the fault still shows.
     case 'device-fault-ack':
+      return DEFAULT_ACTION_TTL_MS
+    // The Action window: the window alert is current now, and an operator who
+    // reads it later turns the climate off from the app.
+    case 'device-command':
       return DEFAULT_ACTION_TTL_MS
     // A day. The blast radius is the smallest in this file (one more
     // retraining mark on a track the recipient was shown, bounded by the

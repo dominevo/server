@@ -3642,7 +3642,8 @@
       "device-command": "Command given to a device",
       "storage-drain-progress": "Storage drain progress",
       "storage-drain-complete": "Storage drain complete",
-      "addon-event": "Addon event"
+      "addon-event": "Addon event",
+      "climate-window-open": "Window open while the climate runs"
     },
     "systemEventGroups": {
       "device-state": "Device state",
@@ -3665,7 +3666,8 @@
       "alarm": "Alarm",
       "device-command": "Commands given to devices",
       "storage-drain": "Storage drain progress",
-      "addon-events": "Addon events"
+      "addon-events": "Addon events",
+      "climate-window": "Window open, climate running"
     },
     "systemEventHints": {
       "device-state": "A device the hub can no longer reach, or that came back. Switched off / on is a device an operator turned off or back on — not a fault, a choice.",
@@ -3688,7 +3690,8 @@
       "alarm": "The alarm panel refusing to arm, arming, armed, counting down to a siren, going off, re-arming, excluding an open sensor, or being disarmed.",
       "device-command": "A command an operator, an automation or an addon gave a device, and whether it worked, as the device audit settled it.",
       "storage-drain": "A storage location draining — regular progress and the one completion event.",
-      "addon-events": "An event an addon announces about itself; pick which declared kinds you want."
+      "addon-events": "An event an addon announces about itself; pick which declared kinds you want.",
+      "climate-window": "A climate that keeps running while a window linked to it stays open for the alert time. The notification offers a Turn off button."
     },
     "schedule": {
       "hint": "Only fire inside these weekly windows. Leave it empty to fire at any time."

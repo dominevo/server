@@ -2416,6 +2416,20 @@ A RAISED episode carries `Alert.action` whole (`AlertEpisodePayload.action`; `ac
   Dropped on a link-only target — a preview bot must not run it.
 - a rule's `offerAlertAction: false` switches both off; absent means on. A resolved edge has none.
 
+### A climate window notification carries a Spegni button (planning#975)
+
+The `climate-window-watch` builtin raises `climate.window-open-while-running` on a climate that
+keeps running while a linked window stays open. The NC subscribes to it and announces it as the
+`climate-window-open` kind of the `device-events` family, so a DEVICE rule picks it like any other
+device event kind (`{{minutes}}` is the alert time). Recipients are whoever that rule targets; no rule
+ships by default. `climate-window-buttons.ts` mints ONE background button, `climate-window-off`, on
+the D47 token plane, grant kind `device-command` (frozen device + vocabulary action id `climate.off`,
+15 min window, one tap). A tap resolves the id through the action index (D983) at run time and
+actuates the climate's `setMode off`; the cap, method and arguments never travel in the URL. Offered
+on an OWNED target, when the node wires `actuate`. Turning the climate back on after the windows close
+is the watch's own restore, not a second button. The kind is held back from the served template catalog
+until the viewer mirrors it (`NC_TEMPLATE_HELD_BACK_SYSTEM_EVENT_KINDS`).
+
 ### A device fault notification carries a Confirm button (planning#829)
 
 A `device-attention-required` row freezes the fault codes of its episode (`systemEvent.faultCodes`,

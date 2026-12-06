@@ -710,6 +710,16 @@ const SYSTEM_SAMPLES: readonly SystemSample[] = [
       }),
   },
   {
+    name: 'climate.window-open-while-running',
+    build: () =>
+      fromBus('climate.window-open-while-running', {
+        deviceId: 102,
+        openContactIds: [7],
+        openSinceMs: SYS_AT,
+        minutes: 10,
+      }),
+  },
+  {
     name: 'storage.location.low',
     build: () =>
       fromBus('storage.location.low', {

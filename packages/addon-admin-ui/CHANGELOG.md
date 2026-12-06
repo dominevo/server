@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
+### Changed
+
+- The climate window event can be picked in a device notification rule
 
 ## [0.1.72] - 2026-12-06
 

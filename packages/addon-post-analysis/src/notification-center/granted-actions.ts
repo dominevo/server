@@ -13,6 +13,7 @@ import type {
   NcRunActionGrant,
   NcServerUpdateGrant,
   NcAlertInvokeGrant,
+  NcDeviceCommandGrant,
   NcDeviceFaultAckGrant,
   NcSnoozeGrant,
   NcVerdictSubject,
@@ -33,7 +34,7 @@ import { isSnoozeExempt, type ActionStepsOf } from './snooze-exempt.js'
 import { NcSnoozeStore } from './snooze-store.js'
 import { NcTextCatalog } from './text-catalog.js'
 import type { IScopedLogger, RetrainVerdictSubject } from '@dominevo/types'
-import { alarmPanelCapability } from '@dominevo/types'
+import { alarmPanelCapability, findVocabAction } from '@dominevo/types'
 import type { NcAlarmPanelPort, NotificationCenterDeps } from './index.js'
 
 /** The one cap whose `trigger` the combined alarm notification joins on. */
@@ -84,6 +85,7 @@ export interface GrantedActionsHost {
   applyGrantedServerUpdate(grant: NcServerUpdateGrant): Promise<void>
   applyGrantedAlertInvoke(grant: NcAlertInvokeGrant): Promise<void>
   applyGrantedDeviceFaultAck(grant: NcDeviceFaultAckGrant): Promise<void>
+  applyGrantedDeviceCommand(grant: NcDeviceCommandGrant): Promise<void>
   applyGrantedDetectionVerdict(grant: NcDetectionVerdictGrant): Promise<void>
   applyGrantedSnooze(grant: NcSnoozeGrant): Promise<void>
   readonly deps: NotificationCenterDeps
@@ -281,6 +283,8 @@ export async function runGrantedAction(
       return host.applyGrantedAlertInvoke(grant)
     case 'device-fault-ack':
       return host.applyGrantedDeviceFaultAck(grant)
+    case 'device-command':
+      return host.applyGrantedDeviceCommand(grant)
     case 'detection-verdict':
       return host.applyGrantedDetectionVerdict(grant)
   }
@@ -357,6 +361,47 @@ export async function applyGrantedDeviceFaultAck(
   host.logger.info('device fault confirmed from a notification button', {
     tags,
     meta: { faultCode: grant.faultCode },
+  })
+}
+
+/**
+ * Run the ONE vocabulary action (D983) a notification button was minted for, on
+ * the device the grant froze. Cap, method and arguments come from the action
+ * index, never from the request; an id the index no longer knows, or an
+ * unwired actuator, is a failure the page says so (a spent token is never
+ * reported as success).
+ */
+export async function applyGrantedDeviceCommand(
+  host: GrantedActionsHost,
+  grant: NcDeviceCommandGrant,
+): Promise<void> {
+  const tags = { deviceId: grant.deviceId }
+  if (host.deps.actuate === undefined) throw new Error('no actuator is wired on this node')
+  const found = findVocabAction(grant.vocabActionId)
+  if (found === undefined) {
+    host.logger.warn('device command from a notification button names an unknown action', {
+      tags,
+      meta: { vocabActionId: grant.vocabActionId },
+    })
+    throw new Error(`'${grant.vocabActionId}' is not a vocabulary action`)
+  }
+  try {
+    await host.actuateWithAttribution({
+      deviceId: grant.deviceId,
+      cap: found.cap,
+      method: found.action.method,
+      args: found.action.args ?? {},
+    })
+  } catch (err) {
+    host.logger.warn('device command from a notification button failed', {
+      tags,
+      meta: { vocabActionId: grant.vocabActionId, error: String(err) },
+    })
+    throw err instanceof Error ? err : new Error(String(err))
+  }
+  host.logger.info('device command run from a notification button', {
+    tags,
+    meta: { vocabActionId: grant.vocabActionId },
   })
 }
 
