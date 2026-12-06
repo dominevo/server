@@ -9,11 +9,7 @@
  * catalog descriptors the Devices / Conditions sub-screens show. Actions is
  * dropped for a non-admin because the hub refuses the field from one.
  */
-import {
-  NC_RULE_EDITOR_SECTION_ORDER,
-  conditionVisibleForKind,
-  ruleEditorSectionsForKind,
-} from '@dominevo/types/client'
+import { conditionVisibleForKind, ruleEditorSectionsForKind } from '@dominevo/types/client'
 import type { NcKindVisibilitySubject, NcRuleEditorSectionKey, NcRuleKind } from '@dominevo/types'
 import type { NcRuleFormState } from './rule-editor.js'
 import { isKindLockedOut } from './rule-kind-nav.js'
@@ -98,11 +94,6 @@ export function editorSectionsFor(
       titleKey: editorSectionLabelKey(section.key, kind),
       fields: NC_VIEWER_SECTION_FIELDS[section.key],
     }))
-}
-
-/** Narrow a route param back to a shared section key (no cast). */
-export function parseSectionKey(value: string | undefined): NcRuleEditorSectionKey | undefined {
-  return NC_RULE_EDITOR_SECTION_ORDER.find((key) => key === value)
 }
 
 /** The descriptors the Devices sub-screen draws, as one scope field. */

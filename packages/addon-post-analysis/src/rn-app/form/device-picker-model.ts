@@ -70,23 +70,15 @@ export interface PickerItem<Id extends PickerId> {
   readonly parentDeviceId?: number | null
 }
 
-/** One device as the picker lists it. */
-export type PickerDevice = PickerItem<number>
-
 /** Numbers numerically, anything else by its text — the name tie-break. */
 function compareIds(a: PickerId, b: PickerId): number {
   if (typeof a === 'number' && typeof b === 'number') return a - b
   return String(a).localeCompare(String(b))
 }
-
-/** How long the search waits after the last keystroke. */
-export const PICKER_SEARCH_DEBOUNCE_MS = 200
 /** A group with more devices than this starts collapsed (unless searching). */
 export const PICKER_GROUP_COLLAPSE_AT = 8
 /** How many selected chips are drawn before "+N more". */
 export const PICKER_CHIP_LIMIT = 6
-/** Rows a capped render draws per "show more". */
-export const PICKER_PAGE_SIZE = 60
 /** Rows a virtualised list renders per batch and initially. */
 export const PICKER_WINDOW = 30
 
@@ -315,17 +307,6 @@ export function pageRows<Id extends PickerId>(
 /** How the device picker groups its list. */
 export type PickerGroupBy = 'zone' | 'location' | 'none'
 
-/** The modes, in the order the control draws them. */
-export const PICKER_GROUP_BY_MODES: readonly PickerGroupBy[] = ['zone', 'location', 'none']
-
-/** What an operator who never chose gets. */
-export const PICKER_DEFAULT_GROUP_BY: PickerGroupBy = 'zone'
-
-/** A stored choice; anything unreadable is the default. */
-export function parsePickerGroupBy(raw: unknown): PickerGroupBy {
-  return raw === 'zone' || raw === 'location' || raw === 'none' ? raw : PICKER_DEFAULT_GROUP_BY
-}
-
 /** One site zone as the picker groups by it. */
 export interface PickerZone {
   readonly zoneKey: string
@@ -482,49 +463,6 @@ export function groupPickerDevicesBy<Id extends PickerId>(
   return { groupBy: effective, fallback, flat: false, groups }
 }
 
-/** The grouping as rows: a flat grouping draws no header and is always open. */
-export function flattenPickerGrouping<Id extends PickerId>(
-  grouping: PickerGrouping<Id>,
-  selected: readonly Id[],
-  toggles: ReadonlyMap<string, boolean>,
-  searching: boolean,
-): readonly PickerRow<Id>[] {
-  if (!grouping.flat) return flattenPickerRows(grouping.groups, selected, toggles, searching)
-  const picked = new Set<Id>(selected)
-  const rows: PickerRow<Id>[] = []
-  for (const group of grouping.groups) {
-    for (const device of group.devices) {
-      rows.push({
-        kind: 'device',
-        key: `d:${String(device.id)}`,
-        device,
-        groupKey: group.key,
-        selected: picked.has(device.id),
-      })
-    }
-  }
-  return rows
-}
-
-/**
- * What a row's second line adds under "Group by": the device TYPE (it left the
- * group key), and the room wherever the header does not already say it.
- */
-export interface PickerRowFacts {
-  readonly location: string | null
-  readonly type: string | null
-}
-
-export function pickerRowFacts<Id extends PickerId>(
-  device: PickerItem<Id>,
-  groupBy: PickerGroupBy,
-): PickerRowFacts {
-  return {
-    location: groupBy === 'location' ? null : blankToNull(device.location),
-    type: blankToNull(device.type),
-  }
-}
-
 // ── Filters: Type / Zone / Location + Reset (D697) ───────────────────────────
 //
 // Filters NARROW the list; "Group by" only arranges it, is remembered, and is not a filter —
@@ -624,11 +562,6 @@ export function pickerFacetOptions<Id extends PickerId>(
   return options.sort(compareFacetOptions)
 }
 
-/** A zone filter is chosen but the zones read has not answered: it is paused, not applied. */
-export function pickerZoneFilterSuspended(filters: PickerFilters, zones: PickerZonesRead): boolean {
-  return filters.zones.length > 0 && zones.state !== 'answered'
-}
-
 function keepFacet<Id extends PickerId>(
   items: readonly PickerItem<Id>[],
   facet: PickerFacet,
@@ -656,15 +589,6 @@ export function togglePickerKey(chosen: readonly string[], key: string): string[
   return chosen.includes(key) ? chosen.filter((k) => k !== key) : [...chosen, key]
 }
 
-export function pickerFiltersActive(filters: PickerFilters): boolean {
-  return (
-    filters.query.trim() !== '' ||
-    filters.types.length > 0 ||
-    filters.zones.length > 0 ||
-    filters.locations.length > 0
-  )
-}
-
 /** Reset clears search, Type, Zone and Location — never "Group by". */
 export function resetPickerFilters(): PickerFilters {
   return PICKER_NO_FILTERS
@@ -683,12 +607,4 @@ export function pickerHiddenSelectedCount<Id extends PickerId>(
   const listed = new Set<Id>(list.map((item) => item.id))
   const shown = new Set<Id>(matches.map((item) => item.id))
   return selected.filter((id) => listed.has(id) && !shown.has(id)).length
-}
-
-/** A dropdown is drawn when it can narrow (two values or more) or a key is chosen. */
-export function pickerFacetFilterShown(
-  options: readonly PickerFacetOption[],
-  chosen: readonly string[],
-): boolean {
-  return options.length >= 2 || chosen.length > 0
 }

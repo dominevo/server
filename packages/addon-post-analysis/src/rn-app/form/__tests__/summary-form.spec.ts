@@ -17,7 +17,6 @@ import { describe, expect, it } from 'vitest'
 import { NcSummaryRuleSchema, type NcSummaryRule } from '../nc-wire.js'
 import {
   emptySummaryForm,
-  isSummaryFormValid,
   summaryAiImagesShown,
   summaryClearsFor,
   summaryMaxTilesChange,
@@ -121,11 +120,6 @@ describe('what a save must not be allowed to be', () => {
     expect(summaryFormProblems(form({ quietSeconds: 600, maxWindowSeconds: 300 }))).toContain(
       'window',
     )
-  })
-
-  it('accepts the round-tripped rules unchanged', () => {
-    expect(summaryFormProblems(form())).toEqual([])
-    expect(isSummaryFormValid(summaryRuleToForm(SCHEDULE_RULE))).toBe(true)
   })
 })
 

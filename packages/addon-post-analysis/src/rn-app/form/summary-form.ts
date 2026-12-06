@@ -327,10 +327,6 @@ export function summaryFormProblems(
   return problems
 }
 
-export function isSummaryFormValid(form: SummaryFormState, targets?: TargetSaveContext): boolean {
-  return summaryFormProblems(form, targets).length === 0
-}
-
 /** The tile and AI budgets as the hub will apply them. */
 export interface SummaryBudget {
   readonly tiles: number

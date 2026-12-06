@@ -213,7 +213,6 @@ describe('words', () => {
       ...NC_SYSTEM_EVENT_KIND_GROUP_SPECS.map((group) => systemEventGroupLabelKey(group.id)),
       'v2.nc.rules.editor.systemFilters.excludeDevices',
       'v2.nc.rules.editor.systemFilters.batteryTypesWarning',
-      'v2.nc.rules.mustRecreate',
     ]
     expect(keys.length).toBeGreaterThanOrEqual(13)
     for (const key of keys) {

@@ -160,11 +160,6 @@ export function sensorTransitionDrop(
   return { conditionId: 'sensorTransition', reason: NC_SENSOR_TRANSITION_UNSUPPORTED_REASON }
 }
 
-/** The i18n key of the drop reason (the shared sentence is its English). */
-export function sensorTransitionReasonKey(): string {
-  return 'v2.nc.rules.editor.dropReason.sensor.sensorTransition'
-}
-
 /** The i18n key of the never-fires warning (the shared sentence is its English). */
 export const SENSOR_TRANSITION_NEVER_FIRES_KEY = `${PREFIX}.neverFires`
 

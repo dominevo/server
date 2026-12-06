@@ -7,7 +7,7 @@
  * sub-screens split the condition catalog without overlap.
  */
 import { describe, expect, it } from 'vitest'
-import { NC_RULE_EDITOR_SECTION_ORDER, ruleEditorSectionsForKind } from '@dominevo/types/client'
+import { ruleEditorSectionsForKind } from '@dominevo/types/client'
 import type { NcRuleKind } from '@dominevo/types'
 import { emptyRuleForm } from '../rule-editor.js'
 import {
@@ -17,7 +17,6 @@ import {
   editorSectionLabelKey,
   editorSectionsFor,
   kindBlurbKey,
-  parseSectionKey,
 } from '../rule-editor-sections.js'
 import { NC_CONDITION_CATALOG } from '@dominevo/types'
 import { enLocale, itLocale } from './locales.js'
@@ -75,12 +74,6 @@ describe('the viewer editor sections ARE the shared ones', () => {
     for (const section of editorSectionsFor('detection', true)) {
       expect(section.fields).toBe(NC_VIEWER_SECTION_FIELDS[section.key])
     }
-  })
-
-  it('parseSectionKey accepts only the shared keys', () => {
-    for (const key of NC_RULE_EDITOR_SECTION_ORDER) expect(parseSectionKey(key)).toBe(key)
-    expect(parseSectionKey('targets')).toBeUndefined()
-    expect(parseSectionKey(undefined)).toBeUndefined()
   })
 })
 

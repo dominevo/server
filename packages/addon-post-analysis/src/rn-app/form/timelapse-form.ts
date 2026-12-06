@@ -245,13 +245,6 @@ function denseCadenceRefused(dense: number | undefined, cadenceSec: number): boo
   )
 }
 
-export function isTimelapseFormValid(
-  form: TimelapseFormState,
-  targets?: TargetSaveContext,
-): boolean {
-  return timelapseFormProblems(form, targets).length === 0
-}
-
 /** What the two builders need from the surface around them. */
 export interface TimelapseBuildOptions {
   /**

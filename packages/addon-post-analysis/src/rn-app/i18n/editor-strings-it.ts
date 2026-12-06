@@ -108,12 +108,6 @@ export const EDITOR_IT: Readonly<Record<string, string>> = {
   'v2.nc.deviceType.weather': 'Meteo',
   'v2.nc.deviceType.weather-station': 'Stazione meteo',
   'v2.nc.deviceType.workload': 'Carico di lavoro',
-  'v2.nc.family.cameras_one': '{{count}} telecamera',
-  'v2.nc.family.cameras_other': '{{count}} telecamere',
-  'v2.nc.family.last': 'Ultimo invio {{when}}.',
-  'v2.nc.family.never': 'Non ha ancora inviato nulla.',
-  'v2.nc.family.off': 'Disattivato — non verrà eseguito.',
-  'v2.nc.family.readOnly': 'Creato da un amministratore. Qui puoi vederlo ma non modificarlo.',
   'v2.nc.rules.actions.buttonMissingAction': "Un pulsante non ha un'Azione scelta",
   'v2.nc.rules.actions.buttonMissingLabel': 'Un pulsante non ha etichetta',
   'v2.nc.rules.actions.duplicateButton': 'Due pulsanti hanno lo stesso id',
@@ -122,16 +116,9 @@ export const EDITOR_IT: Readonly<Record<string, string>> = {
   'v2.nc.rules.actions.labelTooLong': "L'etichetta di un pulsante supera i 40 caratteri",
   'v2.nc.rules.actions.tooManyActions': 'Al massimo 4 per fronte',
   'v2.nc.rules.actions.tooManyButtons': 'Al massimo 8 pulsanti',
-  'v2.nc.rules.add': 'Nuova regola',
-  'v2.nc.rules.admin': 'Regole admin',
-  'v2.nc.rules.adminBadge': 'Admin',
   'v2.nc.rules.ai.defaultPrompt.detection-immediate': "Cosa c'è in questa immagine?",
   'v2.nc.rules.ai.defaultPrompt.detection-track': 'Cosa è successo durante questo passaggio?',
   'v2.nc.rules.ai.defaultPrompt.occupancy': 'Il conteggio dichiarato è corretto?',
-  'v2.nc.rules.cancel': 'Annulla',
-  'v2.nc.rules.delete': 'Elimina',
-  'v2.nc.rules.deleteConfirmMessage': 'Eliminare "{{name}}"? L\'operazione non è reversibile.',
-  'v2.nc.rules.deleteConfirmTitle': 'Eliminare la regola?',
   'v2.nc.rules.edit': 'Modifica',
   'v2.nc.rules.editor.actions.actionById': '{{id}}',
   'v2.nc.rules.editor.actions.actionLabel': 'Azione',
@@ -894,24 +881,7 @@ export const EDITOR_IT: Readonly<Record<string, string>> = {
   'v2.nc.rules.editor.zonePicker.needCamera':
     'Seleziona prima una camera — le zone appartengono a una camera.',
   'v2.nc.rules.editor.zonePicker.none': 'Le camere selezionate non hanno zone.',
-  'v2.nc.rules.empty': 'Nessuna regola.',
-  'v2.nc.rules.enableFailed': 'Impossibile {{state}} la regola: {{error}}',
   'v2.nc.rules.enableNotApplied': "l'hub ha mantenuto lo stato precedente",
-  'v2.nc.rules.enableStateOff': 'disattivare',
-  'v2.nc.rules.enableStateOn': 'attivare',
-  'v2.nc.rules.enabledSwitch': 'Abilitata',
-  'v2.nc.rules.history.action': 'Storico',
-  'v2.nc.rules.history.adminOnly': 'Solo un amministratore può vedere gli invii di una regola',
-  'v2.nc.rules.history.deviceById': 'Dispositivo #{{id}}',
-  'v2.nc.rules.history.empty': 'Nessun invio per questa regola',
-  'v2.nc.rules.history.error': 'Impossibile caricare lo storico',
-  'v2.nc.rules.history.noImage': 'Nessuna immagine al momento',
-  'v2.nc.rules.history.stateSummary': 'Riepilogo di stato',
-  'v2.nc.rules.history.target': 'Destinazione',
-  'v2.nc.rules.history.title': 'Invii di {{name}}',
-  'v2.nc.rules.history.titleFallback': 'Invii della regola',
-  'v2.nc.rules.history.verdictUnknown':
-    'Impossibile verificare il tuo accesso agli invii di questa regola',
   'v2.nc.rules.kind.alarm': 'Allarme',
   'v2.nc.rules.kind.all': 'Tutte',
   'v2.nc.rules.kind.detection': 'Rilevamento',
@@ -921,68 +891,8 @@ export const EDITOR_IT: Readonly<Record<string, string>> = {
   'v2.nc.rules.kind.sensor': 'Sensore',
   'v2.nc.rules.kind.sound': 'Suono',
   'v2.nc.rules.kind.system': 'Sistema',
-  'v2.nc.rules.kindCreate.alarm': 'Nuova regola allarme',
-  'v2.nc.rules.kindCreate.all': 'Nuova regola',
-  'v2.nc.rules.kindCreate.detection': 'Nuova regola di rilevamento',
-  'v2.nc.rules.kindCreate.device-events': 'Nuova regola dispositivi',
-  'v2.nc.rules.kindCreate.mixed': 'Nuova regola',
-  'v2.nc.rules.kindCreate.occupancy': 'Nuova regola di occupazione',
-  'v2.nc.rules.kindCreate.sensor': 'Nuova regola sensore',
-  'v2.nc.rules.kindCreate.sound': 'Nuova regola suono',
-  'v2.nc.rules.kindCreate.system': 'Nuova regola di sistema',
-  'v2.nc.rules.kindEmpty.alarm':
-    "Nessuna regola allarme. Una regola così ti avvisa di cosa fa la centrale d'allarme — inserimento, inserito, scattato, disinserito.",
-  'v2.nc.rules.kindEmpty.all':
-    'Nessuna regola. Creane una per sapere cosa vedono telecamere e sensori.',
-  'v2.nc.rules.kindEmpty.detection':
-    'Nessuna regola di rilevamento. Creane una per sapere cosa vedono le telecamere.',
-  'v2.nc.rules.kindEmpty.device-events':
-    'Nessuna regola dispositivi. Una regola così ti avvisa quando un dispositivo o il suo stream cade o torna, una batteria è scarica, o un filtro, una spazzola o un panno vanno sostituiti — su qualsiasi dispositivo, non solo sulle videocamere.',
-  'v2.nc.rules.kindEmpty.mixed': 'Nessuna regola da ricreare.',
-  'v2.nc.rules.kindEmpty.occupancy':
-    'Nessuna regola di occupazione. Una nuova si apre sulla condizione di occupazione — scegli prima la telecamera, poi la zona e il conteggio.',
-  'v2.nc.rules.kindEmpty.sensor':
-    'Nessuna regola sensore. Una regola sensore scatta su un evento di un dispositivo — una porta che si apre, un interruttore che cambia.',
-  'v2.nc.rules.kindEmpty.sound':
-    'Nessuna regola suono. Una nuova si apre con una soglia di livello già impostata: basta indicare i suoni e le destinazioni.',
-  'v2.nc.rules.kindEmpty.system':
-    "Nessuna regola di sistema. Una regola di sistema ti avvisa sull'impianto stesso — un nodo offline, un addon in crash continuo, un aggiornamento, un backup completato.",
   'v2.nc.rules.kindPicker.subtitle': 'Cosa deve osservare questa regola?',
   'v2.nc.rules.kindPicker.title': 'Nuova regola',
-  'v2.nc.rules.lastRun.label': 'Ultima esecuzione',
-  'v2.nc.rules.lastRun.never': 'Nessun invio registrato',
-  'v2.nc.rules.lastRun.notInDays_one': "Non nell'ultimo giorno",
-  'v2.nc.rules.lastRun.notInDays_other': 'Non negli ultimi {{count}} giorni',
-  'v2.nc.rules.lastRun.notInHours_one': "Non nell'ultima ora",
-  'v2.nc.rules.lastRun.notInHours_other': 'Non nelle ultime {{count}} ore',
-  'v2.nc.rules.lastRun.notInMinutes_one': "Non nell'ultimo minuto",
-  'v2.nc.rules.lastRun.notInMinutes_other': 'Non negli ultimi {{count}} minuti',
-  'v2.nc.rules.lastRun.notInWindow': 'Non nella finestra letta',
-  'v2.nc.rules.lastRun.status.dead': 'Fallita',
-  'v2.nc.rules.lastRun.status.pending': 'In attesa',
-  'v2.nc.rules.lastRun.status.sent': 'Inviata',
-  'v2.nc.rules.lastRun.unavailable': "Impossibile leggere l'ultima esecuzione",
-  'v2.nc.rules.loadError': 'Impossibile caricare le regole. Riprova.',
-  'v2.nc.rules.mediaBadge.clip': 'Video',
-  'v2.nc.rules.mediaBadge.gif': 'GIF',
-  'v2.nc.rules.mediaBadge.image.clean': 'Scena pulita',
-  'v2.nc.rules.mediaBadge.image.crop': 'Ritaglio soggetto',
-  'v2.nc.rules.mediaBadge.image.none': 'Nessuna immagine',
-  'v2.nc.rules.mediaBadge.image.scene-boxes': 'Scena con riquadri',
-  'v2.nc.rules.mediaBadge.profile': 'Qualità {{profile}}',
-  'v2.nc.rules.mediaBadge.subjectPath': 'Percorso del soggetto',
-  'v2.nc.rules.mediaBadge.triggerZone': 'Zona di attivazione',
-  'v2.nc.rules.mine': 'Le mie regole',
-  'v2.nc.rules.mustRecreate':
-    'Questa regola mescola eventi di più famiglie (dispositivi, sistema, allarme). Continua a funzionare ma non è più modificabile: crea una regola per famiglia, poi elimina questa.',
-  'v2.nc.rules.mustRecreateByAdmin':
-    'Questa regola mescola eventi di più famiglie (dispositivi, sistema, allarme). Continua a funzionare, ma è in sola lettura: un amministratore deve ricrearla.',
-  'v2.nc.rules.noOwnedTargets': 'Questa regola non invia ad alcuna delle tue destinazioni.',
-  'v2.nc.rules.offNotice': 'Disattivata — non verrà eseguita.',
-  'v2.nc.rules.ownTargetsUnavailable':
-    'Impossibile caricare le tue destinazioni, quindi le tue esclusioni per questa regola non si possono mostrare.',
-  'v2.nc.rules.personalBadge': 'Personale',
-  'v2.nc.rules.receiveOn': 'Ricevi su {{name}}',
   'v2.nc.rules.scope.all': 'Tutti',
   'v2.nc.rules.scope.anyKnownFace': 'Qualsiasi volto conosciuto',
   'v2.nc.rules.scope.classNoMatches': 'Nessuna classe corrisponde',
@@ -1018,16 +928,6 @@ export const EDITOR_IT: Readonly<Record<string, string>> = {
   'v2.nc.rules.scope.zonesEmptyWidens':
     'Nessuna zona rimasta: salvando, la regola vale per tutte le zone.',
   'v2.nc.rules.scope.zonesUnavailable': 'Impossibile leggere l’elenco delle zone.',
-  'v2.nc.rules.section.create.summary': 'Nuovo riepilogo',
-  'v2.nc.rules.section.create.timelapse': 'Nuovo timelapse',
-  'v2.nc.rules.section.empty.summary':
-    'Nessun riepilogo. Un riepilogo raccoglie lo scatto migliore di tutto ciò che è passato davanti a più telecamere e invia una sola immagine.',
-  'v2.nc.rules.section.empty.timelapse':
-    'Nessun timelapse. Un timelapse trasforma una notte di registrazioni in un video breve e lo invia alla chiusura della finestra — scegli le telecamere e le ore.',
-  'v2.nc.rules.section.summary': 'Riepilogo',
-  'v2.nc.rules.section.timelapse': 'Timelapse',
-  'v2.nc.rules.snoozeFailed': 'Impossibile cambiare il silenziamento della regola: {{error}}',
-  'v2.nc.rules.snoozeSwitch': 'Silenzia 30 min',
   'v2.nc.rules.summary.actions.count': 'Azioni: {{bindings}} · pulsanti: {{buttons}}',
   'v2.nc.rules.summary.actions.invalid': 'Problemi da correggere: {{count}}',
   'v2.nc.rules.summary.actions.none': 'Nessuna azione',
@@ -1062,64 +962,6 @@ export const EDITOR_IT: Readonly<Record<string, string>> = {
     "Messaggio predefinito dell'hub · priorità {{priority}}",
   'v2.nc.rules.summary.rule.noTargets': 'Nessuna destinazione',
   'v2.nc.rules.summary.rule.targets': 'Invia a {{names}}',
-  'v2.nc.rules.summaryDelivery.custom': 'Riepilogo · pianificazione personalizzata',
-  'v2.nc.rules.summaryDelivery.daily': 'ogni giorno',
-  'v2.nc.rules.summaryDelivery.label': 'Riepilogo · {{when}}',
-  'v2.nc.rules.summaryDelivery.weekdays': 'feriali',
-  'v2.nc.rules.summaryDelivery.weekends': 'weekend',
-  'v2.nc.rules.system': 'Eventi di sistema',
-  'v2.nc.rules.test.detail': '· {{note}}',
-  'v2.nc.rules.test.deviceEventUnsupported':
-    'Le regole dei sensori non si possono simulare: non esiste un archivio di eventi sensore passati da rigiocare. La regola scatta comunque dal vivo alla pressione o al cambio corrispondente.',
-  'v2.nc.rules.test.dryRun.button': 'Simula (ultimi 60 min)',
-  'v2.nc.rules.test.dryRun.hint':
-    'Valuta la regola ATTUALE, non ancora salvata, sui record degli ultimi 60 minuti. Non viene inviato nulla.',
-  'v2.nc.rules.test.dryRun.incomplete':
-    'Dai alla regola un nome e una destinazione prima di simularla.',
-  'v2.nc.rules.test.dryRun.more': 'Mostrati {{shown}} di {{total}} record.',
-  'v2.nc.rules.test.dryRun.targetsFailed':
-    'Impossibile caricare le tue destinazioni, quindi la simulazione non può costruire questa regola. Torna indietro e riaprila.',
-  'v2.nc.rules.test.failed': "Non corrisponde — la condizione “{{condition}}” l'ha respinta",
-  'v2.nc.rules.test.firingCount':
-    '{{firing}} di {{total}} record valutati farebbero scattare la regola',
-  'v2.nc.rules.test.noRecords': 'Nessun record negli ultimi 60 minuti — niente da valutare.',
-  'v2.nc.rules.test.notMatched': 'Non corrisponde',
-  'v2.nc.rules.test.note': '{{condition}}: {{note}}',
-  'v2.nc.rules.test.now.button': 'Prova ora',
-  'v2.nc.rules.test.now.confirm': 'Invia prova',
-  'v2.nc.rules.test.now.confirmBody':
-    'Consegna davvero “{{name}}” a tutte le sue destinazioni, marcata [TEST].',
-  'v2.nc.rules.test.now.confirmTitle': 'Inviare una notifica di prova?',
-  'v2.nc.rules.test.now.dropped':
-    "Nulla è stato valutato ({{reason}}) — l'evento è stato scartato prima di consultare le regole.",
-  'v2.nc.rules.test.now.hint':
-    "Costruisce l'evento di cui parla la regola, esegue la valutazione reale e INVIA la notifica a ogni destinazione, marcata [TEST]. Cooldown e silenziamento vengono ignorati; le azioni della regola non vengono mai eseguite. Prova la regola SALVATA: salva prima per provare una modifica.",
-  'v2.nc.rules.test.now.noneQueued':
-    'Corrisponde, ma nulla è stato messo in coda: ogni destinazione ha escluso questa regola, oppure non ne ha nessuna.',
-  'v2.nc.rules.test.now.notCandidate':
-    "Questa regola non era candidata per un evento {{trigger}} — controlla l'attivazione e che sia abilitata.",
-  'v2.nc.rules.test.now.queued':
-    'Corrisponde — notifiche in coda: {{count}}, destinazioni: {{targets}}. Marcate [TEST] nel testo.',
-  'v2.nc.rules.test.now.still.live': "Con un'istantanea dal vivo.",
-  'v2.nc.rules.test.now.still.unattachable':
-    'Questo tipo di regola non porta immagini nemmeno in produzione.',
-  'v2.nc.rules.test.now.still.unavailable':
-    "La telecamera non ha restituito un'istantanea, quindi parte solo testo.",
-  'v2.nc.rules.test.now.summary.noneQueued':
-    'Il riepilogo è stato creato, ma nulla è in coda: la regola non raggiunge alcuna destinazione (i suoi utenti non sono admin, o ogni destinazione ne è esclusa).',
-  'v2.nc.rules.test.now.summary.nothing':
-    'Nulla da segnalare ora — non è stato inviato nulla, esattamente come non invierebbe nulla il riepilogo programmato.',
-  'v2.nc.rules.test.now.summary.queued':
-    'Riepilogo creato ora — notifiche in coda: {{count}}, destinazioni: {{targets}}. Segnate [TEST] nel testo.',
-  'v2.nc.rules.test.now.summary.queuedPerCategory':
-    'Riepilogo creato ora — notifiche in coda: {{count}}, una per categoria ({{sections}}), destinazioni: {{targets}}. Segnate [TEST] nel testo.',
-  'v2.nc.rules.test.now.summary.sectionRead': '{{section}}: {{items}} aperti',
-  'v2.nc.rules.test.now.summary.sectionUnavailable':
-    '{{section}}: non disponibile — lo stato non è leggibile',
-  'v2.nc.rules.test.now.title': 'Prova la regola sul serio',
-  'v2.nc.rules.test.title': 'Prova questa regola',
-  'v2.nc.rules.test.unavailable': 'Impossibile eseguire la prova: {{message}}',
-  'v2.nc.rules.test.wouldFire': 'Scatterebbe',
   'v2.nc.summary.aiEnabledHint':
     'Un modello di visione guarda insieme le immagini della finestra e scrive nel messaggio cosa è successo.',
   'v2.nc.summary.aiEnabledLabel': "Descrivi con l'AI",

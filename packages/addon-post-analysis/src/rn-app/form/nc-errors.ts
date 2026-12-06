@@ -27,14 +27,6 @@ export class NcLocalizedError extends Error {
   }
 }
 
-/**
- * No system handle: the request was never sent. The message stays the
- * app-wide `'not connected'` so logs and existing matchers read the same.
- */
-export function ncNotConnectedError(): NcLocalizedError {
-  return new NcLocalizedError('v2.nc.rules.editor.notConnected', 'not connected')
-}
-
 /** Any key an editor may send in `clear`, across the three rule families. */
 export type NcAnyClearableKey =
   | NcRuleClearableKey

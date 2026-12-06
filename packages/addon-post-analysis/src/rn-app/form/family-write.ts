@@ -62,8 +62,3 @@ export function familyEnabledCall(
 export function familyDeleteCall(family: FamilyKind, ruleId: string): FamilyCall {
   return { action: FAMILY_ACTIONS[family].remove, input: { ruleId } }
 }
-
-/** Which sentence goes under a family card's name: has it ever produced anything. */
-export function familyStatusKey(generatedAt: number | undefined): string {
-  return generatedAt === undefined || generatedAt === 0 ? 'v2.nc.family.never' : 'v2.nc.family.last'
-}

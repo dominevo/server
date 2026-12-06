@@ -34,20 +34,23 @@ import {
 } from '../rule-editor.js'
 import { NC_VIEWER_SECTION_FIELDS } from '../rule-editor-sections.js'
 import {
-  defaultSummaryDelivery,
+  NC_SUMMARY_DEFAULT_SEND_TIME,
   hubKeepsSummaryDelivery,
   minuteOfHhmm,
-  NC_SUMMARY_DELIVERY_LABEL_KEYS,
   NC_SUMMARY_FORM_PROBLEMS,
   scheduleForSendTimes,
   sendTimesOfSchedule,
   summaryBodyWarning,
-  summaryDeliveryLabel,
   summaryDeliveryOffered,
   summaryFormProblems,
   systemEventDeliveryForSave,
   type NcSummarySendTime,
 } from '../system-event-delivery.js'
+
+const defaultSummaryDelivery = () => ({
+  mode: 'summary' as const,
+  schedule: scheduleForSendTimes([NC_SUMMARY_DEFAULT_SEND_TIME]),
+})
 
 const BASE = {
   id: 'r1',
@@ -382,50 +385,9 @@ describe('send times ⇄ schedule (Hermes-safe copies of the published pair)', (
     expect(minuteOfHhmm('8')).toBeNull()
     expect(minuteOfHhmm('ab:cd')).toBeNull()
   })
-
-  it('the default is every day at 08:00', () => {
-    expect(defaultSummaryDelivery()).toEqual({ mode: 'summary', schedule: DAILY_8 })
-  })
 })
 
 describe('the words — "Summary · daily 08:00"', () => {
-  const t = (key: string, params?: Readonly<Record<string, string>>): string => {
-    const words: Record<string, string> = {
-      'v2.nc.rules.summaryDelivery.daily': 'daily',
-      'v2.nc.rules.summaryDelivery.weekdays': 'weekdays',
-      'v2.nc.rules.summaryDelivery.weekends': 'weekends',
-      'v2.nc.rules.summaryDelivery.custom': 'Summary · custom schedule',
-      'v2.nc.rules.editor.weekday.mon': 'Mon',
-      'v2.nc.rules.editor.weekday.thu': 'Thu',
-      'v2.nc.rules.editor.weekday.sun': 'Sun',
-    }
-    if (key === 'v2.nc.rules.summaryDelivery.label') return `Summary · ${params?.['when'] ?? ''}`
-    return words[key] ?? key
-  }
-
-  it('says when, grouped by days', () => {
-    expect(summaryDeliveryLabel(DAILY_8, t)).toBe('Summary · daily 08:00')
-    expect(
-      summaryDeliveryLabel(
-        scheduleForSendTimes([
-          { days: [1, 2, 3, 4, 5], minute: 1140 },
-          { days: [1, 2, 3, 4, 5], minute: 450 },
-          { days: [0, 6], minute: 600 },
-        ]),
-        t,
-      ),
-    ).toBe('Summary · weekdays 07:30, 19:00; weekends 10:00')
-    expect(summaryDeliveryLabel(scheduleForSendTimes([{ days: [4, 1, 0], minute: 0 }]), t)).toBe(
-      'Summary · Mon, Thu, Sun 00:00',
-    )
-  })
-
-  it('a custom schedule is named as one', () => {
-    expect(
-      summaryDeliveryLabel({ windows: [{ days: [1], startMinute: 540, endMinute: 1080 }] }, t),
-    ).toBe('Summary · custom schedule')
-  })
-
   it('every problem the editor can name has its sentence in en and it', () => {
     const lookup = (tree: unknown, key: string): unknown =>
       key
@@ -437,21 +399,6 @@ describe('the words — "Summary · daily 08:00"', () => {
         )
     for (const problem of NC_SUMMARY_FORM_PROBLEMS) {
       const key = `v2.nc.rules.editor.problem.${problem}`
-      expect(typeof lookup(enLocale, key), `en:${key}`).toBe('string')
-      expect(typeof lookup(itLocale, key), `it:${key}`).toBe('string')
-    }
-  })
-
-  it('every key exists in en and it', () => {
-    const lookup = (tree: unknown, key: string): unknown =>
-      key
-        .split('.')
-        .reduce<unknown>(
-          (node, part) =>
-            typeof node === 'object' && node !== null ? Reflect.get(node, part) : undefined,
-          tree,
-        )
-    for (const key of NC_SUMMARY_DELIVERY_LABEL_KEYS) {
       expect(typeof lookup(enLocale, key), `en:${key}`).toBe('string')
       expect(typeof lookup(itLocale, key), `it:${key}`).toBe('string')
     }

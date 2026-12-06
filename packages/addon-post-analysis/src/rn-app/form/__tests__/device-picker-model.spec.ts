@@ -9,35 +9,24 @@ import {
   chipOverflow,
   clearPickerGroup,
   filterPickerDevices,
-  flattenPickerGrouping,
   flattenPickerRows,
   groupPickerDevices,
   groupPickerDevicesBy,
   isGroupExpanded,
   PICKER_CHIP_LIMIT,
-  PICKER_DEFAULT_GROUP_BY,
   PICKER_GROUP_COLLAPSE_AT,
   PICKER_NO_FILTERS,
   PICKER_NONE_KEY,
-  PICKER_PAGE_SIZE,
-  type PickerDevice,
+  type PickerItem,
   type PickerZonesRead,
-  pageRows,
-  parsePickerGroupBy,
-  pickerFacetFilterShown,
   pickerFacetOptions,
-  pickerFiltersActive,
   pickerHiddenSelectedCount,
-  pickerRowFacts,
-  pickerZoneFilterSuspended,
-  resetPickerFilters,
   selectPickerGroup,
   togglePickerDevice,
-  togglePickerKey,
 } from '../device-picker-model.js'
 
 /** 500 sensors in 5 rooms — 100 per room, every one called "Temperatura". */
-function fleetOfSensors(): readonly PickerDevice[] {
+function fleetOfSensors(): readonly PickerItem<number>[] {
   const rooms = ['Hall', 'Kitchen', 'Camera', 'Bathroom', 'Studio']
   return Array.from({ length: 500 }, (_, i) => ({
     id: 1000 + i,
@@ -64,16 +53,6 @@ describe('device picker model — 500 devices of one type', () => {
     // At rest the list is FIVE header rows, not 505.
     const rows = flattenPickerRows(groups, [], NO_TOGGLES, false)
     expect(rows).toHaveLength(5)
-  })
-
-  it('a capped render draws at most one page, and says how many are left', () => {
-    const groups = groupPickerDevices(fleetOfSensors(), [])
-    const everyGroupOpen = new Map(groups.map((g) => [g.key, true]))
-    const rows = flattenPickerRows(groups, [], everyGroupOpen, false)
-    expect(rows).toHaveLength(505)
-    const page = pageRows(rows, PICKER_PAGE_SIZE)
-    expect(page.rows).toHaveLength(PICKER_PAGE_SIZE)
-    expect(page.remaining).toBe(505 - PICKER_PAGE_SIZE)
   })
 
   it('search is an AND over name, room, container and id', () => {
@@ -193,7 +172,7 @@ describe('string ids — node and package pickers (D637)', () => {
  * "No zone" group (D315): Zone mode then groups by location and says why.
  */
 describe('group by — zone, location, none', () => {
-  const HOUSE: readonly PickerDevice[] = [
+  const HOUSE: readonly PickerItem<number>[] = [
     { id: 1, name: 'Bedroom cam', type: 'camera', location: 'Camera Carol' },
     { id: 2, name: 'Kitchen cam', type: 'camera', location: 'Kitchen' },
     { id: 3, name: 'Hall temp', type: 'sensor', location: 'hall ' },
@@ -223,15 +202,6 @@ describe('group by — zone, location, none', () => {
       return h.kind
     })
   }
-
-  it('the default is Zone, and anything unreadable parses back to it', () => {
-    expect(PICKER_DEFAULT_GROUP_BY).toBe('zone')
-    expect(parsePickerGroupBy('location')).toBe('location')
-    expect(parsePickerGroupBy('none')).toBe('none')
-    expect(parsePickerGroupBy('type')).toBe('zone')
-    expect(parsePickerGroupBy(null)).toBe('zone')
-    expect(parsePickerGroupBy(undefined)).toBe('zone')
-  })
 
   it('Zone: one group per zone by label, then "No zone", then "No location"', () => {
     const grouping = groupPickerDevicesBy(HOUSE, [2], 'zone', ZONES)
@@ -276,21 +246,6 @@ describe('group by — zone, location, none', () => {
     expect(grouping.groups[4]!.devices.map((d) => d.id)).toEqual([8, 2])
   })
 
-  it('None: one flat list by name, then id — no group to act on', () => {
-    const grouping = groupPickerDevicesBy(
-      [...HOUSE, { id: 0, name: 'Bathroom', type: 'light', location: 'Bathroom' }],
-      [],
-      'none',
-      ZONES,
-    )
-    expect(grouping.flat).toBe(true)
-    expect(grouping.groups).toHaveLength(1)
-    expect(grouping.groups[0]!.devices.map((d) => d.id)).toEqual([0, 6, 1, 4, 5, 3, 2, 7])
-    const rows = flattenPickerGrouping(grouping, [], NO_TOGGLES, false)
-    expect(rows.every((row) => row.kind === 'device')).toBe(true)
-    expect(rows).toHaveLength(8)
-  })
-
   it('a PENDING zone read groups by location and flags it — never "No zone"', () => {
     const grouping = groupPickerDevicesBy(HOUSE, [], 'zone', { state: 'pending' })
     expect(grouping.groupBy).toBe('location')
@@ -316,30 +271,10 @@ describe('group by — zone, location, none', () => {
     expect(groupPickerDevicesBy(HOUSE, [], 'location', { state: 'failed' }).fallback).toBeNull()
     expect(groupPickerDevicesBy(HOUSE, [], 'none', { state: 'pending' }).fallback).toBeNull()
   })
-
-  it('group actions keep working on a zone group', () => {
-    const grouping = groupPickerDevicesBy(HOUSE, [], 'zone', ZONES)
-    const notte = grouping.groups[0]!
-    expect(selectPickerGroup([4], notte)).toEqual([4, 1, 7])
-    expect(clearPickerGroup([4, 1, 7], notte)).toEqual([4])
-    const rows = flattenPickerGrouping(grouping, [], NO_TOGGLES, false)
-    expect(rows.filter((row) => row.kind === 'header')).toHaveLength(4)
-  })
-
-  it("the row's second line carries the TYPE, and the room wherever the header does not", () => {
-    const cam = HOUSE[0]!
-    expect(pickerRowFacts(cam, 'zone')).toEqual({ location: 'Camera Carol', type: 'camera' })
-    expect(pickerRowFacts(cam, 'location')).toEqual({ location: null, type: 'camera' })
-    expect(pickerRowFacts(cam, 'none')).toEqual({ location: 'Camera Carol', type: 'camera' })
-    expect(pickerRowFacts({ id: 9, name: 'X', location: ' ' }, 'none')).toEqual({
-      location: null,
-      type: null,
-    })
-  })
 })
 
 describe('filters: type, zone, location, reset (D697)', () => {
-  const items: readonly PickerDevice[] = [
+  const items: readonly PickerItem<number>[] = [
     { id: 1, name: 'Porch', type: 'sensor', location: 'Sala' },
     { id: 2, name: 'Garage', type: 'cover', location: 'Garage' },
     { id: 3, name: 'Porta', type: 'lock', location: ' sala ' },
@@ -385,20 +320,6 @@ describe('filters: type, zone, location, reset (D697)', () => {
     const byLocation = { ...PICKER_NO_FILTERS, locations: ['garage'] }
     expect(applyPickerFilters(items, byLocation, zonesAnswered).map((d) => d.id)).toEqual([2])
   })
-  it('suspends a zone filter while the zones read has not answered (D315)', () => {
-    const byZone = { ...PICKER_NO_FILTERS, zones: ['giorno'] }
-    expect(applyPickerFilters(items, byZone, { state: 'failed' })).toBe(items)
-    expect(pickerZoneFilterSuspended(byZone, { state: 'failed' })).toBe(true)
-    expect(pickerZoneFilterSuspended(byZone, zonesAnswered)).toBe(false)
-  })
-  it('toggles a key, says when filters are active, and Reset clears them all', () => {
-    expect(togglePickerKey(['lock'], 'lock')).toEqual([])
-    expect(togglePickerKey([], 'lock')).toEqual(['lock'])
-    expect(pickerFiltersActive(PICKER_NO_FILTERS)).toBe(false)
-    expect(pickerFiltersActive({ ...PICKER_NO_FILTERS, locations: ['sala'] })).toBe(true)
-    expect(pickerFiltersActive({ ...PICKER_NO_FILTERS, query: ' x ' })).toBe(true)
-    expect(resetPickerFilters()).toEqual(PICKER_NO_FILTERS)
-  })
   it('counts selected LISTED ids the filters hide; an off-list id (9) is a chip, not hidden', () => {
     const visible = applyPickerFilters(
       items,
@@ -406,10 +327,5 @@ describe('filters: type, zone, location, reset (D697)', () => {
       zonesAnswered,
     )
     expect(pickerHiddenSelectedCount([1, 2, 9], items, visible)).toBe(1)
-  })
-  it('draws a dropdown only when it can narrow, or a key is chosen', () => {
-    const one = pickerFacetOptions([{ id: 1, name: 'a', type: 'lock' }], 'type', [], zonesAnswered)
-    expect(pickerFacetFilterShown(one, [])).toBe(false)
-    expect(pickerFacetFilterShown(one, ['lock'])).toBe(true)
   })
 })

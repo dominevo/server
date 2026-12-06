@@ -12,13 +12,7 @@ import {
   stepActuatesAlarmPanel,
 } from '@dominevo/types/client'
 import type { ActionStep, NcRuleKind } from '@dominevo/types'
-import {
-  NC_COMMAND_ACTOR_KINDS,
-  NC_COMMAND_OUTCOMES,
-  NcConfirmExpectSchema,
-  type NcConditions,
-  type NcConfirmExpect,
-} from './nc-wire.js'
+import { type NcConditions } from './nc-wire.js'
 
 /** The cooldown stepper's ceiling. The hub accepts a day; a phone stepper past
  *  an hour is not a control anybody uses — a stored longer value still shows. */
@@ -41,16 +35,6 @@ export const NC_CLIP_SPEED_CHOICES: readonly number[] = [1, 2, 3, 4, 6, 8]
  */
 export function linkedCamerasApplies(kind: NcRuleKind): boolean {
   return kind === 'sensor'
-}
-
-export type NcConfirmOp = NcConfirmExpect['op']
-
-/** The comparisons the AI confirm gate's count may be held to. */
-export const NC_CONFIRM_OPS: readonly NcConfirmOp[] = NcConfirmExpectSchema.shape.op.options
-
-/** A picked value back to an operator — `undefined` for "the model decides". */
-export function parseConfirmOp(value: string): NcConfirmOp | undefined {
-  return NC_CONFIRM_OPS.find((op) => op === value)
 }
 
 /**
@@ -82,22 +66,6 @@ export function timeZoneChoices(): readonly string[] | null {
 }
 
 const ALARM_KINDS: ReadonlySet<string> = new Set<string>(NC_ALARM_SYSTEM_EVENT_KINDS)
-
-/** Vocabulary outcomes a `device-command` rule can be narrowed to (D1022). */
-export const NC_COMMAND_OUTCOME_CHOICES: readonly string[] = NC_COMMAND_OUTCOMES
-
-/** Who gave the command, as the transition audit names the actor (D1022). */
-export const NC_COMMAND_ACTOR_KIND_CHOICES: readonly string[] = NC_COMMAND_ACTOR_KINDS
-
-/** i18n key for one command outcome (`v2.nc.rules.editor.commandOutcomes.<outcome>`). */
-export function commandOutcomeLabelKey(outcome: string): string {
-  return `v2.nc.rules.editor.commandOutcomes.${outcome}`
-}
-
-/** i18n key for one command actor (`v2.nc.rules.editor.commandActorKinds.<kind>`). */
-export function commandActorKindLabelKey(kind: string): string {
-  return `v2.nc.rules.editor.commandActorKinds.${kind}`
-}
 
 /**
  * Is this rule one a snooze can never silence? The admin's

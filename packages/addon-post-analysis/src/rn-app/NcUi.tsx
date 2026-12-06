@@ -4,7 +4,7 @@
  * kit's theme tokens, like the viewer's own rows.
  */
 import React, { createContext, useContext } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import {
   Icon,
   ScreenToolbar,
@@ -14,8 +14,6 @@ import {
 } from '@dominevo/viewer-kit'
 import { RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './nc-tokens.js'
 import { useNcT } from './use-nc-t.js'
-
-export type Tone = 'success' | 'warning' | 'danger' | 'info' | 'neutral'
 
 export interface ActionButtonProps {
   readonly label: string
@@ -61,37 +59,6 @@ export function ActionButton({
   )
 }
 
-export function Pill({
-  label,
-  tone,
-}: {
-  readonly label: string
-  readonly tone: Tone
-}): React.JSX.Element {
-  const { colors } = useKitTheme()
-  const fill = {
-    success: colors.successFill,
-    warning: colors.warningFill,
-    danger: colors.dangerFill,
-    info: colors.infoFill,
-    neutral: colors.neutralFill,
-  }[tone]
-  const ink = {
-    success: colors.successOn,
-    warning: colors.warningOn,
-    danger: colors.dangerOn,
-    info: colors.infoOn,
-    neutral: colors.neutralOn,
-  }[tone]
-  return (
-    <View style={[styles.pill, { backgroundColor: fill }]}>
-      <Text style={[styles.pillText, { color: ink }]} numberOfLines={1}>
-        {label}
-      </Text>
-    </View>
-  )
-}
-
 export function Chip({
   label,
   selected,
@@ -126,52 +93,6 @@ export function Chip({
         {label}
       </Text>
     </Pressable>
-  )
-}
-
-export function SearchField({
-  value,
-  onChangeText,
-  placeholder,
-}: {
-  readonly value: string
-  readonly onChangeText: (text: string) => void
-  readonly placeholder: string
-}): React.JSX.Element {
-  const { colors } = useKitTheme()
-  return (
-    <View style={[styles.search, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <Icon name="search" size={16} color={colors.foregroundSubtle} />
-      <TextInput
-        style={[styles.searchInput, { color: colors.foreground }]}
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor={colors.foregroundSubtle}
-        accessibilityLabel={placeholder}
-        autoCorrect={false}
-        autoCapitalize="none"
-        returnKeyType="search"
-      />
-    </View>
-  )
-}
-
-export function Fact({
-  label,
-  value,
-}: {
-  readonly label: string
-  readonly value: string
-}): React.JSX.Element {
-  const { colors } = useKitTheme()
-  return (
-    <View style={styles.fact}>
-      <Text style={[styles.factLabel, { color: colors.foregroundSubtle }]}>{label}</Text>
-      <Text style={[styles.factValue, { color: colors.foreground }]} numberOfLines={3}>
-        {value}
-      </Text>
-    </View>
   )
 }
 

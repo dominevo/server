@@ -16,12 +16,7 @@ import {
   NcSummaryRulePatchSchema,
   NcSummaryRuleSchema,
 } from '../nc-wire.js'
-import {
-  familyDeleteCall,
-  familyEnabledCall,
-  familyStatusKey,
-  familyUpsertCall,
-} from '../family-write.js'
+import { familyDeleteCall, familyEnabledCall, familyUpsertCall } from '../family-write.js'
 
 const CREATE_INPUT = {
   name: 'Garden digest',
@@ -95,12 +90,6 @@ describe('family write calls', () => {
       action: 'nc.deleteSummaryRule',
       input: { ruleId: 'b' },
     })
-  })
-
-  it('a card says "nothing sent" until a window has been delivered', () => {
-    expect(familyStatusKey(undefined)).toBe('v2.nc.family.never')
-    expect(familyStatusKey(0)).toBe('v2.nc.family.never')
-    expect(familyStatusKey(9)).toBe('v2.nc.family.last')
   })
 })
 

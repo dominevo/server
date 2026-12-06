@@ -4,7 +4,6 @@ import { emptyRuleForm, formToInput, ruleFormKind } from '../rule-editor.js'
 import { withDeliveryChange } from '../rule-kind-nav.js'
 import {
   resolveDraftSource,
-  ruleDryRunInput,
   ruleFormProblems,
   ruleSaveRequest,
   seedFormForKind,
@@ -187,31 +186,6 @@ describe('ruleSaveRequest', () => {
       mode: 'create',
       input: formToInput(form, { ownTargetIds: ['t1'], catalog: [] }),
     })
-  })
-})
-
-describe('ruleDryRunInput — the dry-run sends what a save would send', () => {
-  it('an edited rule sends the update patch, preserved throttle and all', () => {
-    const rule = makeRule({
-      throttle: { cooldownSec: 90, scope: 'rule', granularity: 'per-class' },
-    })
-    const source = resolveDraftSource({ id: 'r1' }, [rule])
-    if (source.status !== 'ready') throw new Error('not ready')
-    const form = { ...source.draft.form, name: 'Edited, unsaved' }
-    const options = { ownTargetIds: ['t1'], catalog: [], isAdmin: true }
-    const request = ruleSaveRequest(form, rule, options)
-    if (request.mode !== 'update') throw new Error('expected update')
-    const input = ruleDryRunInput(form, rule, options)
-    expect(input).toEqual(request.patch)
-    expect(input.name).toBe('Edited, unsaved')
-    expect(input.throttle).toEqual(rule.throttle)
-  })
-
-  it('a new rule sends the create input', () => {
-    const form = { ...seedFormForKind('detection'), name: 'x', targetIds: ['t1', 'foreign'] }
-    const options = { ownTargetIds: ['t1'], catalog: [] }
-    expect(ruleDryRunInput(form, null, options)).toEqual(formToInput(form, options))
-    expect(ruleDryRunInput(form, null, options).targets).toEqual([{ targetId: 't1' }])
   })
 })
 

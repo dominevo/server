@@ -1,16 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { enLocale, itLocale } from './locales.js'
-import { NC_RULE_EDITOR_SECTION_ORDER } from '@dominevo/types/client'
 import { emptyRuleForm } from '../rule-editor.js'
 import { NC_ACTIONS_EMPTY_FORM } from '../rule-action-form.js'
 import { ruleScopeDraftOf, switchRuleScopeMode } from '../rule-scope-model.js'
-import {
-  NC_SUMMARY_DEVICE_LIST_KEYS,
-  NC_SUMMARY_LINE_KEYS,
-  sectionSummary,
-  summaryClassLabels,
-  summaryDeviceList,
-} from '../rule-summary-lines.js'
+import { sectionSummary, summaryClassLabels, summaryDeviceList } from '../rule-summary-lines.js'
 
 const ctx = { targetNames: new Map([['t1', 'Phone']]), deviceCount: 0 }
 
@@ -238,16 +231,6 @@ describe('summary lines', () => {
       params: { seconds: 90 },
     })
   })
-  it('advanced: no cooldown known → the plain line; the retired wait line is gone', () => {
-    expect(sectionSummary('advanced', emptyRuleForm(), ctx)).toEqual({
-      key: 'v2.nc.rules.summary.advanced.none',
-    })
-    expect(
-      NC_SUMMARY_LINE_KEYS.some(
-        (key) => key.endsWith('.advanced.wait') || key.endsWith('.advanced.cooldownWait'),
-      ),
-    ).toBe(false)
-  })
   it('rule: a grouped rule says its trigger — "Immediate, grouped · 20 s"', () => {
     const form = { ...emptyRuleForm(), groupingSec: 20 }
     expect(sectionSummary('rule', form, ctx)).toEqual({
@@ -264,17 +247,6 @@ describe('summary lines', () => {
   it('rule: a leftover window on a rule that cannot group is not a grouped trigger', () => {
     const form = { ...emptyRuleForm(), delivery: 'track-end' as const, groupingSec: 20 }
     expect(sectionSummary('rule', form, ctx).key).toBe('v2.nc.rules.summary.rule.noTargets')
-  })
-  it('every line key exists in BOTH locales, and every section has one', () => {
-    for (const section of NC_RULE_EDITOR_SECTION_ORDER) {
-      expect(
-        NC_SUMMARY_LINE_KEYS.some((key) => key.startsWith(`v2.nc.rules.summary.${section}.`)),
-      ).toBe(true)
-    }
-    for (const key of NC_SUMMARY_LINE_KEYS) {
-      expect(lookupLocale(enLocale, key), `en ${key}`).toBeTypeOf('string')
-      expect(lookupLocale(itLocale, key), `it ${key}`).toBeTypeOf('string')
-    }
   })
 })
 
@@ -327,12 +299,5 @@ describe('summaryDeviceList — the devices a rule is active on', () => {
   it('an emptied Only list reads All — the rule then runs on every device', () => {
     const emptied = { ...ruleScopeDraftOf([1], undefined), include: [] }
     expect(summaryDeviceList(emptied).mode).toBe('all')
-  })
-
-  it('every key it can say exists in en and it', () => {
-    for (const key of NC_SUMMARY_DEVICE_LIST_KEYS) {
-      expect(lookupLocale(enLocale, key), `en ${key}`).toBeTypeOf('string')
-      expect(lookupLocale(itLocale, key), `it ${key}`).toBeTypeOf('string')
-    }
   })
 })

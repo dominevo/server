@@ -96,13 +96,6 @@ export function systemEventDeliveryModesOf(rule: {
   }
 }
 
-/** Is this delivery the combined-moments shape (D1019) — the only one the editor writes? */
-export function isModesDelivery(
-  delivery: NcSystemEventDelivery | undefined,
-): delivery is NcModesDelivery {
-  return delivery?.mode === 'modes'
-}
-
 /** The three moments a system-event rule can speak at (D1019). */
 export type NcDeliveryMoment = 'activation' | 'deactivation' | 'schedule'
 
@@ -207,9 +200,6 @@ export function withScheduledSummary(
   })
 }
 
-/** A summary rule's delivery — the one variant that carries a schedule. */
-export type NcSummaryDelivery = Extract<NcSystemEventDelivery, { readonly mode: 'summary' }>
-
 const DAY_MINUTES = 1440
 const EVERY_DAY: readonly number[] = [0, 1, 2, 3, 4, 5, 6]
 
@@ -251,14 +241,6 @@ export function sendTimesOfSchedule(schedule: NcSchedule): readonly NcSummarySen
   return times
 }
 
-/** The delivery a switch to Summary starts on: one send time, every day at 08:00. */
-export function defaultSummaryDelivery(): NcSummaryDelivery {
-  return {
-    mode: 'summary',
-    schedule: scheduleForSendTimes([NC_SUMMARY_DEFAULT_SEND_TIME]),
-  }
-}
-
 /** Does this rule kind offer the Delivery control? The alarm stays instant; `mixed` is read-only. */
 export function summaryDeliveryOffered(kind: NcRuleKind): boolean {
   const family = systemFamilyOfKind(kind)
@@ -283,12 +265,6 @@ export function isStateSummaryForm(form: NcDeliveryFormSlice): boolean {
     systemEventDelivery: form.systemEventDelivery,
   })
   return modes.schedule !== null && !modes.activation && !modes.deactivation
-}
-
-/** The summary's schedule, or `null` for any rule that is not a summary system rule. */
-export function summaryScheduleOf(rule: NcDeliveryFormSlice): NcSchedule | null {
-  const delivery = rule.systemEventDelivery
-  return rule.delivery === 'system-event' && delivery?.mode === 'summary' ? delivery.schedule : null
 }
 
 /**
@@ -406,30 +382,6 @@ export function summaryBodyWarning(
   return isStateSummaryForm(form) && !templateCarriesSummary(form.templateBody)
 }
 
-// ── The split (D698): one message, or one per category ─────────────────────
-
-/** How this summary is sent; absent (every rule before D698) is one message. */
-export function summarySplitOf(value: NcSummaryDelivery): NcStateSummarySplit {
-  return value.split ?? 'rule'
-}
-
-/** The summary with a new schedule — its split KEPT. */
-export function withSummarySchedule(
-  value: NcSummaryDelivery,
-  schedule: NcSchedule,
-): NcSummaryDelivery {
-  return { ...value, schedule }
-}
-
-/** The summary with a split; `rule` is stored as ABSENT, as on the admin. */
-export function withSummarySplit(
-  value: NcSummaryDelivery,
-  split: NcStateSummarySplit,
-): NcSummaryDelivery {
-  const { split: _previous, ...rest } = value
-  return split === 'section' ? { ...rest, split } : rest
-}
-
 /**
  * Does a SPLIT rule's body need the "completed on the other categories"
  * warning? A body naming one section's variable and no `{{summaryText}}` would
@@ -452,19 +404,7 @@ export function summarySplitBodyWarning(
   )
 }
 
-const SPLIT_KEY = 'v2.nc.rules.editor.systemDelivery'
-
-/** Every key the split control and its warning use — the locale spec walks it. */
-export const NC_SUMMARY_SPLIT_KEYS: readonly string[] = [
-  `${SPLIT_KEY}.splitRule`,
-  `${SPLIT_KEY}.splitSection`,
-  `${SPLIT_KEY}.splitHint`,
-  `${SPLIT_KEY}.splitBodyWarning`,
-]
-
 // ── The words: "Summary · daily 08:00" ────────────────────────────────────
-
-const LABEL = 'v2.nc.rules.summaryDelivery'
 
 /** The weekday word keys, in the editor's Monday-first order. */
 export const NC_SUMMARY_WEEKDAYS: readonly {
@@ -478,15 +418,6 @@ export const NC_SUMMARY_WEEKDAYS: readonly {
   { value: 5, labelKey: 'v2.nc.rules.editor.weekday.fri' },
   { value: 6, labelKey: 'v2.nc.rules.editor.weekday.sat' },
   { value: 0, labelKey: 'v2.nc.rules.editor.weekday.sun' },
-]
-
-/** Every key {@link summaryDeliveryLabel} can use — the locale spec walks it. */
-export const NC_SUMMARY_DELIVERY_LABEL_KEYS: readonly string[] = [
-  `${LABEL}.label`,
-  `${LABEL}.custom`,
-  `${LABEL}.daily`,
-  `${LABEL}.weekdays`,
-  `${LABEL}.weekends`,
 ]
 
 /** A translator, injected so the words stay testable without i18next. */
@@ -505,68 +436,4 @@ export function minuteOfHhmm(value: string): number | null {
   const h = Number(match[1])
   const m = Number(match[2])
   return h <= 23 && m <= 59 ? h * 60 + m : null
-}
-
-function sameDays(a: readonly number[], b: readonly number[]): boolean {
-  const x = sortedDays(a)
-  const y = sortedDays(b)
-  return x.length === y.length && x.every((day, i) => day === y[i])
-}
-
-function daysPhrase(days: readonly number[], t: NcTranslate): string {
-  if (sameDays(days, EVERY_DAY)) return t(`${LABEL}.daily`)
-  if (sameDays(days, [1, 2, 3, 4, 5])) return t(`${LABEL}.weekdays`)
-  if (sameDays(days, [0, 6])) return t(`${LABEL}.weekends`)
-  return NC_SUMMARY_WEEKDAYS.filter((d) => days.includes(d.value))
-    .map((d) => t(d.labelKey))
-    .join(', ')
-}
-
-/**
- * "Summary · daily 08:00", "Summary · weekdays 07:30, 19:00", "Summary · Mon,
- * Thu 09:00; weekends 10:00" — send times grouped by their days, in the order
- * they were authored. A schedule that is not a list of send times is "Summary
- * · custom schedule": its windows are shown in the editor, not squeezed here.
- */
-export function summaryDeliveryLabel(schedule: NcSchedule, t: NcTranslate): string {
-  const times = sendTimesOfSchedule(schedule)
-  if (times === null || times.length === 0) return t(`${LABEL}.custom`)
-  const groups: { days: readonly number[]; minutes: number[] }[] = []
-  for (const time of times) {
-    const group = groups.find((g) => sameDays(g.days, time.days))
-    if (group === undefined) groups.push({ days: time.days, minutes: [time.minute] })
-    else group.minutes.push(time.minute)
-  }
-  const when = groups
-    .map(
-      (g) =>
-        `${daysPhrase(g.days, t)} ${[...g.minutes]
-          .sort((a, b) => a - b)
-          .map(hhmmOfMinute)
-          .join(', ')}`,
-    )
-    .join('; ')
-  return t(`${LABEL}.label`, { when })
-}
-
-// ── History: a summary row is about no one device ─────────────────────────
-
-/** The part of a history row that says whether it is a state summary. */
-export interface NcHistoryRowSlice {
-  readonly recordId: string
-  readonly subject: {
-    readonly systemEvent?: { readonly data: Readonly<Record<string, unknown>> }
-  }
-}
-
-/**
- * Is this delivery a STATE SUMMARY? The hub files one under the system device
- * (0), with `data.stateSummary` and a `state-summary:<rule>:<window end>`
- * record id — so the row is named "State summary", never "Device #0".
- */
-export function isStateSummaryHistoryRow(entry: NcHistoryRowSlice): boolean {
-  return (
-    entry.subject.systemEvent?.data['stateSummary'] === true ||
-    entry.recordId.startsWith('state-summary:')
-  )
 }

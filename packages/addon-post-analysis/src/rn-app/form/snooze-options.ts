@@ -14,13 +14,8 @@
  * every optional field is ABSENT unless it was chosen, because absence carries
  * meaning on this contract (no classes = all classes).
  */
-import { pickerForCondition } from './condition-taxonomy.js'
-import type { NcSnooze, NcSnoozeInput, NcSnoozeScope, NcTaxonomy } from './nc-wire.js'
-import {
-  NC_DEFAULT_SNOOZE_MINUTES,
-  NC_SNOOZE_MAX_MINUTES,
-  NC_SNOOZE_OPTIONS_MAX,
-} from './nc-wire.js'
+import type { NcSnooze, NcSnoozeInput, NcSnoozeScope } from './nc-wire.js'
+import { NC_DEFAULT_SNOOZE_MINUTES, NC_SNOOZE_OPTIONS_MAX } from './nc-wire.js'
 
 /** One preset button. */
 export interface SnoozeDuration {
@@ -44,12 +39,6 @@ export const SNOOZE_DURATIONS: readonly SnoozeDuration[] = [
   { minutes: 30, labelKey: 'm30' },
   { minutes: 60, labelKey: 'h1' },
 ]
-
-/** A duration the hub will accept. Guards the panel against offering one it
- *  would reject — the schema's ceiling and this list must not drift apart. */
-export function isOfferableDuration(minutes: number): boolean {
-  return Number.isInteger(minutes) && minutes >= 1 && minutes <= NC_SNOOZE_MAX_MINUTES
-}
 
 /** Whether a window is silencing anything at `nowMs`. Expiry is a comparison. */
 export function isActive(snooze: NcSnooze, nowMs: number): boolean {
@@ -93,11 +82,6 @@ export function remainingLabel(snooze: NcSnooze, nowMs: number): SnoozeRemaining
   return { key: 'hoursMinutes', params: { hours, minutes } }
 }
 
-/** i18n key for what a window covers — the scope, in the words it was set with. */
-export function scopeLabelKey(scope: NcSnoozeScope): string {
-  return `v2.nc.snooze.scope.${scope}`
-}
-
 /**
  * May this caller ask for a GLOBAL window?
  *
@@ -116,39 +100,6 @@ export function canOfferGlobal(input: {
   return input.ruleAllowsGlobal === true
 }
 
-// ── The class narrowing ────────────────────────────────────────────────────
-
-/** One class chip. */
-export interface SnoozeClassOption {
-  readonly value: string
-  readonly label: string
-}
-
-/**
- * The classes a window can be narrowed to, flattened from the SHARED picker the
- * `classes` RULE condition uses — never a local list. Two surfaces that name
- * the same class differently is how an operator concludes "person" and "Person"
- * are two things.
- *
- * Empty when the hub served no taxonomy (an older hub): the selector then
- * disappears and every window covers every class, which is the behaviour that
- * existed before this control did.
- */
-export function snoozeClassOptions(taxonomy: NcTaxonomy | undefined): readonly SnoozeClassOption[] {
-  const picker = pickerForCondition('classes', taxonomy)
-  if (picker === null) return []
-  const seen = new Set<string>()
-  const options: SnoozeClassOption[] = []
-  for (const group of picker.groups) {
-    for (const option of group.options) {
-      if (seen.has(option.value)) continue
-      seen.add(option.value)
-      options.push({ value: option.value, label: option.label })
-    }
-  }
-  return options
-}
-
 /** What the window is aimed at: the scope, and the id that scope needs. */
 export interface SnoozeTarget {
   readonly scope: NcSnoozeScope
@@ -163,19 +114,6 @@ export interface SnoozeDraft extends SnoozeTarget {
   readonly summary: boolean
   /** Chosen classes. Empty = every class (the field is then omitted). */
   readonly classes: readonly string[]
-}
-
-/**
- * Can this window be opened at all?
- *
- * A scoped window with nothing to scope to matches NOTHING — the hub refuses
- * it, so the button refuses first rather than turning a mis-tap into an error
- * toast. `all` needs nothing.
- */
-export function isSnoozeTargetComplete(target: SnoozeTarget): boolean {
-  if (target.scope === 'rule') return target.ruleId !== null
-  if (target.scope === 'device') return target.deviceId !== null
-  return true
 }
 
 /**
@@ -245,14 +183,4 @@ export function snoozeToggleRefused(list: readonly number[] | undefined, minutes
 export function snoozeMinuteLabel(minutes: number): SnoozeRemainingLabel {
   if (minutes >= 60 && minutes % 60 === 0) return { key: 'hours', params: { hours: minutes / 60 } }
   return { key: 'minutes', params: { minutes } }
-}
-
-/** The `key = value` pairs of a window's payload filter, in key order; `[]` when it has none. */
-export function snoozePayloadMatchPairs(
-  payloadMatch: Readonly<Record<string, string>> | undefined,
-): readonly { readonly key: string; readonly value: string }[] {
-  if (payloadMatch === undefined) return []
-  return Object.keys(payloadMatch)
-    .sort()
-    .map((key) => ({ key, value: payloadMatch[key] ?? '' }))
 }

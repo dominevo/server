@@ -94,15 +94,6 @@ export function offListSelections<Id extends SelectionId = number>(
   )
 }
 
-/** The "no cameras" hint: only an ANSWERED empty list with nothing selected. */
-export function showsNoCamerasHint(
-  state: DeviceListState,
-  cameraCount: number,
-  selectedCount: number,
-): boolean {
-  return state === 'answered' && cameraCount === 0 && selectedCount === 0
-}
-
 /**
  * The widening warning: on a picker where an empty selection means ALL
  * devices, an empty selection that once held devices must say so.

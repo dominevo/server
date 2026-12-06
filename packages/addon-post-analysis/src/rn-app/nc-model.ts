@@ -86,7 +86,6 @@ export const NcRulesAnswerSchema = z.object({
   rules: z.array(NcViewerRuleSchema),
 })
 export type NcRulesAnswer = z.infer<typeof NcRulesAnswerSchema>
-export const NcRuleAnswerSchema = z.object({ rule: NcRuleSchema })
 /** A write whose answer the app does not read (the rule it changed is re-read). */
 export const NcAnySchema = z.unknown()
 export const NcSuccessSchema = z.object({ success: z.literal(true) })

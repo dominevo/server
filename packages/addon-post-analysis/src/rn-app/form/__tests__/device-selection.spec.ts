@@ -14,7 +14,6 @@ import {
   emptyDevicesWidens,
   offListSelections,
   resolveSelectedDevices,
-  showsNoCamerasHint,
 } from '../device-selection.js'
 
 const CAMERAS = [
@@ -86,18 +85,6 @@ describe('deviceListStateOf', () => {
   })
   it('no data and no error is pending', () => {
     expect(deviceListStateOf({ data: undefined, isError: false })).toBe('pending')
-  })
-})
-
-describe('showsNoCamerasHint', () => {
-  it('only an answered-empty list with nothing selected', () => {
-    expect(showsNoCamerasHint('answered', 0, 0)).toBe(true)
-    expect(showsNoCamerasHint('answered', 0, 1)).toBe(false)
-    expect(showsNoCamerasHint('answered', 2, 0)).toBe(false)
-  })
-  it('never while pending or failed', () => {
-    expect(showsNoCamerasHint('pending', 0, 0)).toBe(false)
-    expect(showsNoCamerasHint('failed', 0, 0)).toBe(false)
   })
 })
 

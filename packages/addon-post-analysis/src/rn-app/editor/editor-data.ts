@@ -8,7 +8,7 @@
  * addon event kinds. They answer FAILED, so a stored id stays a removable chip (D49) and never
  * claims absence (D315).
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useCapClient } from '@dominevo/viewer-kit'
 import { z } from 'zod'
 import type { NodeDirectory } from '@dominevo/types'
@@ -37,13 +37,7 @@ import {
   type Target,
 } from '../form/nc-wire.js'
 import type { CameraZoneList } from '../form/zone-choices.js'
-import {
-  mergeZoneLists,
-  parseZoneList,
-  parseZoneOutlines,
-  type NcZoneRef,
-  type ZoneOutline,
-} from '../form/zones.js'
+import { mergeZoneLists, parseZoneList, type NcZoneRef } from '../form/zones.js'
 import { hubKeepsSummaryDelivery } from '../form/system-event-delivery.js'
 import { selectTemplateCatalog } from '../form/template-field.js'
 import { adminVerdictFrom, type AdminVerdict } from '../form/admin-verdict.js'
@@ -187,18 +181,6 @@ export function useCameraZoneLists(
           }),
         ),
       ),
-  )
-  return queryOf(read)
-}
-
-/** A camera's zone geometry, for the custom-zone overlay. */
-export function useCameraZoneOutlines(
-  deviceId: number,
-  enabled: boolean,
-): QueryLike<readonly ZoneOutline[]> {
-  const client = useCapClient()
-  const read = useNcRead(enabled ? `editor:zone-outlines:${deviceId}` : null, async () =>
-    parseZoneOutlines(await client.query('zones', 'listZones', { deviceId })),
   )
   return queryOf(read)
 }
@@ -353,11 +335,6 @@ export function useAdminVerdict(): AdminVerdict {
     failed: me.error !== null && me.data === undefined,
     isAdmin: me.data === undefined ? undefined : me.data.isAdmin === true,
   })
-}
-
-/** The admin's user directory is not a personal-rule read: no rows, answered. */
-export function useUsers(_enabled: boolean): QueryLike<readonly never[]> {
-  return useMemo(() => ({ ...NEVER, data: [], isError: false }), [])
 }
 
 /** The listed actions (rule actions are admin authoring, out of this surface). */

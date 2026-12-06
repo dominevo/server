@@ -4,25 +4,18 @@
  * mirror's own schema so the phone never offers a value the hub refuses.
  */
 import { describe, expect, it } from 'vitest'
-import {
-  NcConfirmExpectSchema,
-  NcMediaPolicySchema,
-  NcRuleInputSchema,
-  NcThrottleSchema,
-} from '../nc-wire.js'
+import { NcMediaPolicySchema, NcRuleInputSchema, NcThrottleSchema } from '../nc-wire.js'
 import { NC_CLIP_SPEED_DEFAULT } from '../rule-editor.js'
 import { NC_ALARM_SYSTEM_EVENT_KINDS } from '@dominevo/types/client'
 import type { ActionStep } from '@dominevo/types'
 import { actionStepsResolver } from '../listed-actions.js'
 import {
   NC_CLIP_SPEED_CHOICES,
-  NC_CONFIRM_OPS,
   NC_COOLDOWN_UI_MAX_SEC,
   NC_GROUPING_STEPPER,
   isSnoozeExempt,
   isValidTimeZone,
   linkedCamerasApplies,
-  parseConfirmOp,
   timeZoneChoices,
 } from '../rule-field-choices.js'
 
@@ -103,18 +96,6 @@ describe('bounds the steppers use', () => {
     expect(
       NcRuleInputSchema.safeParse({ ...base, groupingSec: NC_GROUPING_STEPPER.max + 1 }).success,
     ).toBe(false)
-  })
-})
-
-describe('confirm expectation operator', () => {
-  it('offers exactly the schema’s operators', () => {
-    expect([...NC_CONFIRM_OPS].sort()).toEqual([...NcConfirmExpectSchema.shape.op.options].sort())
-  })
-
-  it('parses a picked value back to an operator, and anything else to undefined', () => {
-    expect(parseConfirmOp('>=')).toBe('>=')
-    expect(parseConfirmOp('')).toBeUndefined()
-    expect(parseConfirmOp('gte')).toBeUndefined()
   })
 })
 

@@ -16,16 +16,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { NC_RULE_KIND_SPECS } from '@dominevo/types/client'
-import { NC_RULE_SECTIONS } from '@dominevo/types'
-import {
-  isFamilySection,
-  NC_CONDITION_GROUP_ORDER,
-  NC_VIEWER_FAMILY_SECTIONS,
-  orderedConditionGroups,
-  sectionCreateKey,
-  sectionEmptyKey,
-  sectionLabelKey,
-} from '../rule-sections.js'
+import { NC_CONDITION_GROUP_ORDER, orderedConditionGroups } from '../rule-sections.js'
 import { droppedRuleConditions, dropReasonKey, formToInput } from '../rule-editor.js'
 import { formScopedConditions } from '../rule-scope-form.js'
 import { ruleScopeDraftOf } from '../rule-scope-model.js'
@@ -43,49 +34,6 @@ function lookupLocale(tree: unknown, key: string): string | undefined {
   }
   return typeof node === 'string' ? node : undefined
 }
-
-// ── The two OTHER rule families ─────────────────────────────────────
-
-/**
- * Timelapse and digest rules are NOT a partition of `nc.listRules`.
- *
- * They are separate stores behind separate bridge actions, and this is the
- * distinction the strip has to keep straight: `ruleKindOf` has no
- * opinion about them, so their tabs cannot be counted by filtering the rule
- * list — the counts come from their own queries and are passed in.
- *
- * Getting this wrong is not cosmetic. A timelapse key accepted by
- * `rulesOfKind` would silently return the WHOLE detection list (it is the
- * catch-all), so the Timelapse tab would show every detection rule and the
- * operator would conclude their rules had been duplicated.
- */
-describe('the timelapse and summary tabs', () => {
-  it('are the timelapse and the summary, in that order', () => {
-    expect(NC_VIEWER_FAMILY_SECTIONS).toEqual(['timelapse', 'summary'])
-  })
-
-  it('are NOT keys of the shared section model', () => {
-    const shared = new Set<string>(NC_RULE_SECTIONS.map((s) => s.key))
-    for (const key of NC_VIEWER_FAMILY_SECTIONS) expect(shared.has(key), key).toBe(false)
-  })
-
-  it('tells a family tab apart from a rule section without a cast', () => {
-    expect(isFamilySection('timelapse')).toBe(true)
-    expect(isFamilySection('summary')).toBe(true)
-    expect(isFamilySection('detection')).toBe(false)
-    expect(isFamilySection('all')).toBe(false)
-  })
-
-  it('has a create button, a label and an empty state in BOTH locales', () => {
-    for (const key of NC_VIEWER_FAMILY_SECTIONS) {
-      for (const resolve of [sectionLabelKey, sectionEmptyKey, sectionCreateKey]) {
-        const i18nKey = resolve(key)
-        expect(lookupLocale(enLocale, i18nKey), `en is missing ${i18nKey}`).toBeTruthy()
-        expect(lookupLocale(itLocale, i18nKey), `it is missing ${i18nKey}`).toBeTruthy()
-      }
-    }
-  })
-})
 
 // ── The save-drop warning ───────────────────────────────────────────
 

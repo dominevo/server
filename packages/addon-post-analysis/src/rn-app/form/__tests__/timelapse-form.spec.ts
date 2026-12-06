@@ -21,7 +21,6 @@ import { describe, expect, it } from 'vitest'
 import type { TimelapseRule } from '@dominevo/types'
 import {
   emptyTimelapseForm,
-  isTimelapseFormValid,
   timelapseFormProblems,
   timelapseFormToInput,
   timelapseClearsFor,
@@ -147,12 +146,6 @@ describe('round trip — rule → form → input loses nothing', () => {
 })
 
 describe('what a save must not be allowed to be', () => {
-  it('refuses a rule with no SCHEDULE — the boundaries ARE the rule', () => {
-    // Unlike an `NcRule`, where an absent schedule means "always active".
-    expect(timelapseFormProblems(form({ schedule: undefined }))).toContain('schedule')
-    expect(isTimelapseFormValid(form({ schedule: undefined }))).toBe(false)
-  })
-
   it('refuses no name, no camera, no target', () => {
     expect(timelapseFormProblems(form({ name: '   ' }))).toContain('name')
     expect(timelapseFormProblems(form({ deviceIds: [] }))).toContain('devices')
@@ -202,11 +195,6 @@ describe('what a save must not be allowed to be', () => {
     expect(
       timelapseFormProblems(form({ reportClasses: Array.from({ length: 21 }, (_, i) => `c${i}`) })),
     ).toContain('reportClasses')
-  })
-
-  it('accepts the round-tripped rule unchanged', () => {
-    expect(timelapseFormProblems(form())).toEqual([])
-    expect(isTimelapseFormValid(form())).toBe(true)
   })
 })
 

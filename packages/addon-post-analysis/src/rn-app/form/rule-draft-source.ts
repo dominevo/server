@@ -192,20 +192,6 @@ export function ruleSaveRequest(
     : { mode: 'create', input }
 }
 
-/**
- * What a DRY-RUN evaluates: the current draft through the exact conversion a
- * save would send — the create input, or the update patch with its preserved
- * throttle. A second conversion would test a rule nobody is about to save.
- */
-export function ruleDryRunInput(
-  form: NcRuleFormState,
-  rule: NcViewerRule | null,
-  options: RuleSaveOptions,
-): NcRuleInput {
-  const request = ruleSaveRequest(form, rule, options)
-  return request.mode === 'update' ? request.patch : request.input
-}
-
 /** What a save DOES, injected so the order and the recovery are testable. */
 export interface RuleSaveEffects {
   readonly create: (input: NcRuleInput) => Promise<NcRule>

@@ -27,7 +27,6 @@ import {
   SENSOR_TRANSITION_NEVER_FIRES_KEY,
   sensorTransitionChoices,
   sensorTransitionNeverFiresFor,
-  sensorTransitionReasonKey,
 } from '../sensor-transition.js'
 import { enLocale, itLocale } from './locales.js'
 
@@ -176,12 +175,6 @@ describe('pruned on save, with the reason', () => {
       },
     })
     expect(formToInput(form, {}).conditions).not.toHaveProperty('sensorTransition')
-  })
-
-  it('the reason has a translated key in both locales', () => {
-    const key = sensorTransitionReasonKey()
-    expect(lookupLocale(enLocale, key)).toBe(NC_SENSOR_TRANSITION_UNSUPPORTED_REASON)
-    expect(lookupLocale(itLocale, key)).toBeTypeOf('string')
   })
 })
 

@@ -13,13 +13,10 @@ import {
   NC_RULE_KIND_SPECS,
   isSystemRuleKind,
   kindsForDiscriminator,
-  ruleKindOf,
   ruleSeedForSection,
 } from '@dominevo/types/client'
-import type { NcRuleKind, NcRuleSectionSubject, NcRuleSeed } from '@dominevo/types'
-import type { AdminVerdict } from './admin-verdict.js'
+import type { NcRuleKind, NcRuleSeed } from '@dominevo/types'
 import type { NcConditions, NcDelivery } from './nc-wire.js'
-import { isFamilySection, type NcViewerFamilySection } from './rule-sections.js'
 
 /**
  * The kinds the viewer lists, in strip order — exactly the shared `NcRuleKind`s
@@ -46,26 +43,10 @@ function adminOnly(kind: NcRuleKind): boolean {
   return isSystemRuleKind(kind)
 }
 
-export interface NcKindStripTab {
-  readonly key: NcKindFilter
-  readonly labelKey: string
-  readonly count: number
-}
-
 const KIND_PREFIX = 'v2.nc.rules.kind'
 
 export function kindLabelKey(kind: NcKindFilter): string {
   return `${KIND_PREFIX}.${kind}`
-}
-
-/** Anything the Rules tab's strip can have selected: a kind, or a family. */
-export type NcRulesStripKey = NcKindFilter | NcViewerFamilySection
-
-/** Validate a REMEMBERED strip key. An old section key (`audio`) is not one. */
-export function parseStripKey(value: string | null | undefined): NcRulesStripKey | undefined {
-  if (value === 'all' || (value !== null && value !== undefined && isFamilySection(value)))
-    return value
-  return parseKind(value ?? undefined)
 }
 
 export function parseKind(value: string | undefined): NcRuleKind | undefined {
@@ -79,63 +60,6 @@ export function parseKind(value: string | undefined): NcRuleKind | undefined {
  */
 export function creatableKinds(isAdmin: boolean): readonly NcRuleKind[] {
   return NC_VIEWER_KIND_ORDER.filter((kind) => kind !== 'mixed' && (isAdmin || !adminOnly(kind)))
-}
-
-export function rulesOfKind<T extends NcRuleSectionSubject>(
-  rules: readonly T[],
-  filter: NcKindFilter,
-): readonly T[] {
-  return filter === 'all' ? rules : rules.filter((rule) => ruleKindOf(rule) === filter)
-}
-
-/** The strip's tabs — counted by the SAME predicate that fills the list. */
-export function kindStrip<T extends NcRuleSectionSubject>(
-  rules: readonly T[],
-): readonly NcKindStripTab[] {
-  const keys: readonly NcKindFilter[] = ['all', ...NC_VIEWER_KIND_ORDER]
-  return keys.map((key) => ({
-    key,
-    labelKey: kindLabelKey(key),
-    count: rulesOfKind(rules, key).length,
-  }))
-}
-
-/**
- * The strip as THIS caller sees it: an empty system-family tab is noise for
- * someone who can neither author one nor is targeted by one — but only once
- * the hub has said they are not an admin. Before it answers, nothing is
- * claimed absent (D315). A tab that HOLDS rules is always shown: hiding the one
- * kind a caller cannot author their way out of is how "why am I still getting
- * this?" becomes unanswerable.
- *
- * An EMPTY `mixed` tab is hidden for everyone, admins included: nobody can
- * create one, so an empty "To recreate" tab only says "there is nothing to do".
- * Its count is known only once the list answered — while it is pending the
- * count is 0 and the tab is absent, which claims nothing (no empty message is
- * drawn for a tab that is not there).
- */
-export function viewerKindStrip<T extends NcRuleSectionSubject>(
-  rules: readonly T[],
-  verdict: AdminVerdict,
-): readonly NcKindStripTab[] {
-  // `unknown` (a failed role read) hides like `not-admin`: fail-closed, as
-  // before that state had a name.
-  const notAdmin = verdict === 'not-admin' || verdict === 'unknown'
-  return kindStrip(rules).filter((tab) => {
-    if (tab.key === 'all' || tab.count > 0) return true
-    if (tab.key === 'mixed') return false
-    return !(adminOnly(tab.key) && notAdmin)
-  })
-}
-
-/** The "New …" button's words for a strip filter. */
-export function kindCreateKey(filter: NcKindFilter): string {
-  return `v2.nc.rules.kindCreate.${filter}`
-}
-
-/** What a kind's list says when it holds nothing. */
-export function kindEmptyKey(filter: NcKindFilter): string {
-  return `v2.nc.rules.kindEmpty.${filter}`
 }
 
 /**

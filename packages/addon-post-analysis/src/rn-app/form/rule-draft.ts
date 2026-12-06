@@ -61,43 +61,6 @@ export function draftKey(ruleId: string | null, kind: NcRuleKind): string {
   return ruleId ?? `new:${kind}`
 }
 
-/** Opening a draft that is already open keeps its edits (a sub-screen round trip). */
-export function openDraft(drafts: NcRuleDrafts, draft: NcRuleDraft): NcRuleDrafts {
-  const existing = drafts[draft.key]
-  // A NEW rule's route never joins a draft that already belongs to a stored
-  // rule: its save would UPDATE that rule. Adoption moves the draft off the
-  // `new:<kind>` key, so this is the second lock on the same door.
-  if (existing !== undefined && !(draft.ruleId === null && existing.adopted !== undefined))
-    return drafts
-  return { ...drafts, [draft.key]: draft }
-}
-
-export function patchDraft(
-  drafts: NcRuleDrafts,
-  key: string,
-  patch: Partial<NcRuleFormState>,
-): NcRuleDrafts {
-  const draft = drafts[key]
-  if (!draft) return drafts
-  return { ...drafts, [key]: { ...draft, form: { ...draft.form, ...patch } } }
-}
-
-export function patchDraftAi(
-  drafts: NcRuleDrafts,
-  key: string,
-  ai: NcRuleAiFormState,
-): NcRuleDrafts {
-  const draft = drafts[key]
-  if (!draft) return drafts
-  return { ...drafts, [key]: { ...draft, ai } }
-}
-
-export function markDraftSaveAttempted(drafts: NcRuleDrafts, key: string): NcRuleDrafts {
-  const draft = drafts[key]
-  if (!draft) return drafts
-  return { ...drafts, [key]: { ...draft, saveAttempted: true } }
-}
-
 /**
  * The hub stored this NEW draft's rule although the save failed after it:
  * move the draft under the rule's own key, bound to its id, so it edits that
@@ -118,13 +81,6 @@ export function adoptDraftRule(
     ...rest,
     [key]: { ...draft, key, ruleId: rule.id, adopted: rule, notice, adoptedAt: at },
   }
-}
-
-/** The rules list has shown the adopted rule: its local copy stands in no more. */
-export function markAdoptedSeen(drafts: NcRuleDrafts, key: string): NcRuleDrafts {
-  const draft = drafts[key]
-  if (!draft || draft.adopted === undefined || draft.adoptedSeen === true) return drafts
-  return { ...drafts, [key]: { ...draft, adoptedSeen: true } }
 }
 
 export function discardDraft(drafts: NcRuleDrafts, key: string): NcRuleDrafts {

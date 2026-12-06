@@ -1002,14 +1002,12 @@ export function pruneMediaPolicy(
  *  `audio` is the D62 audio marker — offered because the hub stamps it and a
  *  choice the control cannot render is a rule the operator cannot author. */
 export const NC_SOURCE_VALUES = ['any', 'pipeline', 'onboard', 'sensor', 'audio'] as const
-export type NcSourceValue = (typeof NC_SOURCE_VALUES)[number]
 export function parseSource(value: string): NcConditions['source'] {
   return NC_SOURCE_VALUES.find((v) => v === value)
 }
 
 /** Package-phase choices (`packagePhase` valueType). */
 export const NC_PACKAGE_PHASE_VALUES = ['delivered', 'picked-up', 'both'] as const
-export type NcPackagePhaseValue = (typeof NC_PACKAGE_PHASE_VALUES)[number]
 export function parsePackagePhase(value: string): NcConditions['packagePhase'] {
   return NC_PACKAGE_PHASE_VALUES.find((v) => v === value)
 }
