@@ -26,8 +26,16 @@ vi.mock('@dominevo/ui-library', async () => {
       ],
     }),
     useDeviceManagerSetOwner: () => ({ mutate: setOwnerMutate, isPending: false, error: null }),
-    ShareDialog: (props: { open: boolean; resourceName: string }) =>
-      props.open ? <div data-testid="share-dialog-stub">{props.resourceName}</div> : null,
+    ShareDialog: (props: {
+      open: boolean
+      resourceName: string
+      resource: { kind: string; id: string }
+    }) =>
+      props.open ? (
+        <div data-testid="share-dialog-stub" data-resource={JSON.stringify(props.resource)}>
+          {props.resourceName}
+        </div>
+      ) : null,
   }
 })
 
@@ -88,6 +96,11 @@ describe('DeviceOwnerCard', () => {
     cleanup()
     renderCard('u-ann')
     fireEvent.click(screen.getByRole('button', { name: /^share$/i }))
-    expect(screen.getByTestId('share-dialog-stub').textContent).toBe("Ann's phone")
+    const stub = screen.getByTestId('share-dialog-stub')
+    expect(stub.textContent).toBe("Ann's phone")
+    expect(JSON.parse(stub.getAttribute('data-resource') ?? 'null')).toEqual({
+      kind: 'device',
+      id: '7',
+    })
   })
 })
