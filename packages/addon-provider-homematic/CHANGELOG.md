@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.15] - 2026-12-06
+
 ### Changed
 
 - Heating groups: channels the CCU would refuse are shown disabled with the reason, and a group no longer offers a second wall thermostat
