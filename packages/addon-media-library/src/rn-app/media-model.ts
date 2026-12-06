@@ -157,6 +157,21 @@ export function parseDetail(raw: unknown): MediaItemDetail | null {
     chapters: parseChapters(raw.chapters),
     externalSubtitles: parseExternalSubtitles(raw.externalSubtitles),
     trickplay: parseTrickplay(raw.trickplay),
+    markers: parseMarkers(raw.markers),
+  }
+}
+
+function parseMarkers(raw: unknown): MediaItemDetail['markers'] {
+  if (!isWire(raw)) return { intro: null, credits: null }
+  const intro = isWire(raw.intro) ? raw.intro : null
+  const credits = isWire(raw.credits) ? raw.credits : null
+  const introStart = intro === null ? null : num(intro.startSec)
+  const introEnd = intro === null ? null : num(intro.endSec)
+  const creditsStart = credits === null ? null : num(credits.startSec)
+  return {
+    intro:
+      introStart === null || introEnd === null ? null : { startSec: introStart, endSec: introEnd },
+    credits: creditsStart === null ? null : { startSec: creditsStart },
   }
 }
 

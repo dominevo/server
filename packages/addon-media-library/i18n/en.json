@@ -65,5 +65,7 @@
   "mediaLibraryAddon.clusterSettings.s_subtitles.opensubtitlesPassword.label": "OpenSubtitles password",
   "mediaLibraryAddon.clusterSettings.s_subtitles.opensubtitlesPassword.description": "Stored in the keychain.",
   "mediaLibraryAddon.clusterSettings.s_subtitles.subtitleLanguages.label": "Preferred subtitle languages",
-  "mediaLibraryAddon.clusterSettings.s_subtitles.subtitleLanguages.description": "Two-letter codes separated by commas, for example en,it. Offered first when searching online. Optional."
+  "mediaLibraryAddon.clusterSettings.s_subtitles.subtitleLanguages.description": "Two-letter codes separated by commas, for example en,it. Offered first when searching online. Optional.",
+  "mediaLibraryAddon.clusterSettings.s_folders.markers.label": "Skip intro and credits",
+  "mediaLibraryAddon.clusterSettings.s_folders.markers.description": "Find each episode's opening and ending from the audio the episodes of a season share, in the background, one ffmpeg at a time at low priority."
 }

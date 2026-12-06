@@ -26,6 +26,10 @@ import { createFilePlaneHandler } from './file-plane.js'
 import { createSubtitlePlaneHandler } from './subtitle-plane.js'
 import { createSubtitleService, OnlineSubtitleStore } from './online-subtitles.js'
 import { createOpenSubtitlesClient, packageVersionOf } from './opensubtitles.js'
+import { MarkerStore } from './marker-store.js'
+import { createAudioMarkerDetector } from './markers.js'
+import { createFfmpegAudioReader } from './markers-ffmpeg.js'
+import { MarkerService } from './markers-service.js'
 import { createTrickplayPlaneHandler } from './trickplay-plane.js'
 import { createFfmpegTrickplayGenerator, TrickplayService } from './trickplay.js'
 import { walkFolder } from './folder-walker.js'
@@ -73,6 +77,8 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
   private scans: ScanController | null = null
   /** The trickplay switch, held in memory: the generator reads it off the settings path. */
   private trickplayOn = true
+  /** The markers switch, held in memory like the trickplay one. */
+  private markersOn = true
 
   constructor() {
     super({})
@@ -93,6 +99,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
   protected override async onScopedSettingsChanged(): Promise<void> {
     const settings = await this.readSettings()
     this.trickplayOn = settings.trickplay
+    this.markersOn = settings.markers
     this.scans?.schedule(settings.rescanMinutes)
     this.scans?.start('settings')
   }
@@ -119,11 +126,22 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       ].filter((root) => root !== '')
     }
 
-    this.trickplayOn = (await this.readSettings()).trickplay
+    const initial = await this.readSettings()
+    this.trickplayOn = initial.trickplay
+    this.markersOn = initial.markers
     const trickplay = new TrickplayService({
       cacheDir: join(ctx.dataDir, TRICKPLAY_CACHE_DIR),
       generate: createFfmpegTrickplayGenerator(ffmpeg),
       enabled: () => this.trickplayOn,
+      inRoots: async (path) => (await resolveServable(path, await roots())) !== null,
+      logger,
+      now: () => Date.now(),
+    })
+    const markerStore = new MarkerStore(db, logger)
+    const markers = new MarkerService({
+      store: markerStore,
+      detectors: [createAudioMarkerDetector({ read: createFfmpegAudioReader(ffmpeg), logger })],
+      enabled: () => this.markersOn,
       inRoots: async (path) => (await resolveServable(path, await roots())) !== null,
       logger,
       now: () => Date.now(),
@@ -135,6 +153,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       undefined,
       undefined,
       trickplay,
+      markerStore,
     )
     await store.init()
     // One TMDB caller per token, shared by the metadata scan and the streaming search: one pacing.
@@ -182,6 +201,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       async () => resolveSources(await this.readSettings()),
       logger,
       async () => {
+        if (this.markersOn) markers.sweep(await store.markerSeasons())
         if (!this.trickplayOn) return
         for (const source of await store.trickplaySources())
           await trickplay.request(source, trickplayBaseOf(source.itemId))

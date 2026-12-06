@@ -12,6 +12,7 @@ export const PROGRESS = 'media-library:progress'
 export const PINS = 'media-library:pins'
 export const WATCHLIST = 'media-library:watchlist'
 export const BLOCKS = 'media-library:blocks'
+export const MARKERS = 'media-library:markers'
 
 /** Item row: one series, movie or episode of the catalogue. */
 export const ItemRowSchema = z.object({
@@ -107,6 +108,26 @@ export const WatchlistRowSchema = z.object({
   addedAt: z.number().int(),
 })
 export type WatchlistRow = z.infer<typeof WatchlistRowSchema>
+
+/**
+ * The intro and ending markers of one episode, with what they were computed from: the season's file
+ * fingerprint (a changed episode file recomputes the whole season) and this episode's own file fingerprint
+ * (a row that no longer matches its file is never served).
+ */
+export const MarkerRowSchema = z.object({
+  itemId: z.string(),
+  seasonFingerprint: z.string(),
+  fileFingerprint: z.string(),
+  introStartSec: z.number().nullable(),
+  introEndSec: z.number().nullable(),
+  creditsStartSec: z.number().nullable(),
+  /** The audio language read for the whole season (`und` when the streams name none). */
+  audioTrack: z.string().nullable(),
+  /** Which detector decided the marker (`audio`); `null` when none did. */
+  source: z.string().nullable(),
+  computedAt: z.number().int(),
+})
+export type MarkerRow = z.infer<typeof MarkerRowSchema>
 
 const text = (name: string, notNull = false) => ({
   name,
@@ -216,6 +237,22 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
     indexes: [
       // The watchlist: userId = ? ORDER BY addedAt DESC.
       { name: 'idx_media_watchlist_user', columns: ['userId', 'addedAt'] },
+    ],
+  },
+  {
+    collection: MARKERS,
+    primaryKey: ['itemId'],
+    withoutRowid: true,
+    columns: [
+      text('itemId', true),
+      text('seasonFingerprint', true),
+      text('fileFingerprint', true),
+      { name: 'introStartSec', type: 'REAL' },
+      { name: 'introEndSec', type: 'REAL' },
+      { name: 'creditsStartSec', type: 'REAL' },
+      text('audioTrack'),
+      text('source'),
+      int('computedAt', true),
     ],
   },
   {

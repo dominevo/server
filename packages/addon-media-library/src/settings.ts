@@ -145,6 +145,8 @@ export const MediaLibrarySettingsSchema = z.object({
   rescanMinutes: z.number().int().min(0).default(60),
   /** Scrub thumbnails, generated in the background with ffmpeg and cached under the addon's data dir. */
   trickplay: z.boolean().default(true),
+  /** Intro and ending markers per episode, found in the background from the audio a season shares. */
+  markers: z.boolean().default(true),
   /** The metadata chain, one row per step in the order they answer; the first answer to a field wins (D1125). */
   metadataProviders: z.array(MetadataProviderRowSchema).default(defaultProviderRows),
   /** The Plex import (a one-shot, re-runnable action): the server, a token, and how paths and users line up. */
@@ -406,6 +408,16 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
             'Generate preview pictures for the seek bar in the background, one ffmpeg at a time at low priority.',
           descriptionKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_folders.trickplay.description',
+        },
+        {
+          type: 'boolean',
+          key: 'markers',
+          label: 'Skip intro and credits',
+          labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_folders.markers.label',
+          description:
+            "Find each episode's opening and ending from the audio the episodes of a season share, in the background, one ffmpeg at a time at low priority.",
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_folders.markers.description',
         },
       ],
     },

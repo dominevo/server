@@ -56,6 +56,9 @@ import { discoverSubtitles, type SubtitleSidecar } from './subtitle-sidecars.js'
 import { readdir } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { foldTitle } from './naming.js'
+import { fileFingerprintOf, type MarkerStore } from './marker-store.js'
+import { NO_MARKERS } from './markers.js'
+import type { MarkerSeasonSource, MarkerSourceEpisode } from './markers-service.js'
 import type { TrickplayService, TrickplaySource } from './trickplay.js'
 import { languageKey, resolveItemText, sortByShownTitle } from './item-text.js'
 
@@ -139,6 +142,8 @@ export class LibraryStore {
     private readonly listDir: (dir: string) => Promise<DirListing> = defaultListDir,
     /** The scrub-thumbnail cache; `null` where there is none (the answer is then `disabled`). */
     private readonly trickplay: Pick<TrickplayService, 'request'> | null = null,
+    /** Intro and ending markers of episodes; `null` where the job is not wired (an item then has none). */
+    private readonly markers: MarkerStore | null = null,
   ) {}
 
   /** Where subtitles fetched online are kept; the one lister reads them beside the ones next to the video. */
@@ -498,7 +503,57 @@ export class LibraryStore {
         file === undefined || this.trickplay === null
           ? null
           : await this.trickplay.request(trickplaySourceOf(row.id, file), trickplayBaseOf(row.id)),
+      markers:
+        row.kind !== 'episode' || this.markers === null
+          ? NO_MARKERS
+          : await this.markers.markersOf(
+              row.id,
+              file === undefined ? null : fileFingerprintOf(file),
+            ),
     }
+  }
+
+  /** Every season with the files of its episodes, for the markers sweep after a scan. */
+  async markerSeasons(): Promise<MarkerSeasonSource[]> {
+    const episodes = await this.queryAllItems({ where: { kind: 'episode' } })
+    const files = new Map(
+      parseRows(FileRowSchema, await queryAll(this.db, FILES, 'path', {}), this.invalid(FILES)).map(
+        (file) => [file.path, file] as const,
+      ),
+    )
+    const seasons = new Map<
+      string,
+      { seriesId: string; seasonNumber: number; episodes: MarkerSourceEpisode[] }
+    >()
+    for (const episode of episodes) {
+      const file = episode.filePath === null ? undefined : files.get(episode.filePath)
+      if (
+        file === undefined ||
+        episode.parentId === null ||
+        episode.seasonNumber === null ||
+        episode.episodeNumber === null
+      )
+        continue
+      const key = `${episode.parentId}\u0000${episode.seasonNumber}`
+      const season = seasons.get(key) ?? {
+        seriesId: episode.parentId,
+        seasonNumber: episode.seasonNumber,
+        episodes: [],
+      }
+      season.episodes.push({
+        itemId: episode.id,
+        episodeNumber: episode.episodeNumber,
+        path: file.path,
+        sizeBytes: file.sizeBytes,
+        mtimeMs: file.mtimeMs,
+        durationSec: file.probeOk && file.durationMs !== null ? file.durationMs / 1000 : null,
+        audio: file.streams
+          .filter((stream) => stream.kind === 'audio')
+          .map((stream) => ({ language: stream.language, isDefault: stream.isDefault })),
+      })
+      seasons.set(key, season)
+    }
+    return [...seasons.values()]
   }
 
   /** The catalogued file of `itemId` as the trickplay cache sees it; `null` when it has none. */

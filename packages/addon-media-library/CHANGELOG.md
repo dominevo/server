@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Episodes get skip-intro and credits markers, found in the background from the audio a season shares (setting: Skip intro and credits)
+
 ## [0.1.23] - 2026-12-06
 
 ### Changed

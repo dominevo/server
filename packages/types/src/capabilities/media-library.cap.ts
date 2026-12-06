@@ -178,6 +178,17 @@ export const MediaTrickplaySchema = z.object({
 })
 export type MediaTrickplay = z.infer<typeof MediaTrickplaySchema>
 
+/**
+ * Where the player may offer "skip intro" and "next episode" for an episode, in seconds of the file. Found
+ * from the audio the episodes of a season share, never guessed: a `null` field means no button, and a movie
+ * has none. `credits.startSec` is where the ending begins (the end of the file is its end).
+ */
+export const MediaMarkersSchema = z.object({
+  intro: z.object({ startSec: z.number(), endSec: z.number() }).nullable(),
+  credits: z.object({ startSec: z.number() }).nullable(),
+})
+export type MediaMarkers = z.infer<typeof MediaMarkersSchema>
+
 export const MediaItemDetailSchema = MediaItemSummarySchema.extend({
   overview: z.string().nullable(),
   ids: z.object({
@@ -195,6 +206,8 @@ export const MediaItemDetailSchema = MediaItemSummarySchema.extend({
   externalSubtitles: z.array(ExternalSubtitleSchema).readonly(),
   /** Scrub thumbnails of the file; `null` when the item has no file. */
   trickplay: MediaTrickplaySchema.nullable(),
+  /** Intro and ending markers of an episode; both `null` when none was found or the item is not an episode. */
+  markers: MediaMarkersSchema,
 })
 export type MediaItemDetail = z.infer<typeof MediaItemDetailSchema>
 

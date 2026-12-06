@@ -65,5 +65,7 @@
   "mediaLibraryAddon.clusterSettings.s_subtitles.opensubtitlesPassword.label": "Password OpenSubtitles",
   "mediaLibraryAddon.clusterSettings.s_subtitles.opensubtitlesPassword.description": "Salvata nel portachiavi.",
   "mediaLibraryAddon.clusterSettings.s_subtitles.subtitleLanguages.label": "Lingue preferite per i sottotitoli",
-  "mediaLibraryAddon.clusterSettings.s_subtitles.subtitleLanguages.description": "Codici di due lettere separati da virgole, per esempio en,it. Proposte per prime nella ricerca online. Facoltativo."
+  "mediaLibraryAddon.clusterSettings.s_subtitles.subtitleLanguages.description": "Codici di due lettere separati da virgole, per esempio en,it. Proposte per prime nella ricerca online. Facoltativo.",
+  "mediaLibraryAddon.clusterSettings.s_folders.markers.label": "Salta sigla e titoli di coda",
+  "mediaLibraryAddon.clusterSettings.s_folders.markers.description": "Trova sigla e titoli di coda di ogni episodio dall'audio che gli episodi di una stagione hanno in comune, in background, un solo ffmpeg alla volta a bassa priorità."
 }
