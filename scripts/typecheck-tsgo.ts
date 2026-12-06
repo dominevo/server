@@ -63,7 +63,9 @@ function runShell(command: string, cwd: string): Promise<ShellResult> {
     child.stdout.on('data', (c: Buffer) => chunks.push(c))
     child.stderr.on('data', (c: Buffer) => chunks.push(c))
     child.on('error', (err) => resolve({ status: 1, output: String(err) }))
-    child.on('close', (code) => resolve({ status: code ?? 1, output: Buffer.concat(chunks).toString('utf8') }))
+    child.on('close', (code) =>
+      resolve({ status: code ?? 1, output: Buffer.concat(chunks).toString('utf8') }),
+    )
   })
 }
 
@@ -82,6 +84,10 @@ function parseArgs(argv: readonly string[]): ReadonlySet<string> {
 }
 
 async function main(): Promise<number> {
+  // A harness-made worktree lacks per-package node_modules: self-heal (silent when nothing to add).
+  spawnSync('bash', [path.join(ROOT, 'scripts/worktree-setup.sh'), '--link', '--quiet'], {
+    stdio: 'inherit',
+  })
   const tsgoBin = resolveTsgoBinary(ROOT)
   if (tsgoBin === null) {
     console.error(
@@ -102,7 +108,9 @@ async function main(): Promise<number> {
   if (only.size > 0 && projects.length < only.size) {
     const found = new Set(projects.map((p) => path.basename(p.dir)))
     const missing = [...only].filter((name) => !found.has(name))
-    console.error(`no typecheck project named: ${missing.join(', ')} (want a packages/<dir> or server/backend basename)`)
+    console.error(
+      `no typecheck project named: ${missing.join(', ')} (want a packages/<dir> or server/backend basename)`,
+    )
     return 2
   }
   const failures: string[] = []
@@ -150,15 +158,11 @@ async function main(): Promise<number> {
 
   const elapsed = ((Date.now() - started) / 1000).toFixed(0)
   if (failures.length > 0) {
-    console.error(
-      `\ntsgo typecheck: ${failures.length} failure(s) (${elapsed}s):`,
-    )
+    console.error(`\ntsgo typecheck: ${failures.length} failure(s) (${elapsed}s):`)
     for (const f of failures) console.error(`  ${f}`)
     return 1
   }
-  console.log(
-    `\ntsgo typecheck: ${projects.length} project(s) within baseline (${elapsed}s)`,
-  )
+  console.log(`\ntsgo typecheck: ${projects.length} project(s) within baseline (${elapsed}s)`)
   return 0
 }
 

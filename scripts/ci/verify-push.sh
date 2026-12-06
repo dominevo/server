@@ -54,6 +54,9 @@ set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 
+# A harness-made worktree lacks the per-package node_modules: self-heal links.
+bash scripts/worktree-setup.sh --link || true
+
 BASE=""
 STAGE_ONLY=0
 if [[ "${VERIFY_STAGE:-}" == "1" ]]; then STAGE_ONLY=1; fi

@@ -11,6 +11,16 @@
 #       .claude/worktrees that are not registered worktrees, and registered
 #       worktrees that carry a real (installed) node_modules.
 #
+#   scripts/worktree-setup.sh --link [<dir>] [--quiet]
+#       Idempotent self-heal for ANY worktree (also one made by the agent
+#       harness, not by this script): links the root node_modules and every
+#       packages/*/node_modules and server/*/node_modules of the main clone
+#       that is missing in <dir> (default: the current worktree root). Never
+#       replaces a real installed dir or an existing link; a no-op in the main
+#       clone. `npm run ship`, verify:stage / verify:push, test:related,
+#       test:pkg and typecheck:pkg call it first. --quiet prints only when
+#       something was linked.
+#
 # Never `npm install` in a worktree. Six of thirteen worktrees once held a full
 # install each (gigabytes, and every install a CPU-bound minute on a machine
 # that was already swapping). The symlinked node_modules IS the main clone's
@@ -21,7 +31,7 @@
 set -euo pipefail
 
 usage() {
-  echo "usage: $0 <name> <branch> | --prune" >&2
+  echo "usage: $0 <name> <branch> | --prune | --link [<dir>] [--quiet]" >&2
   exit 2
 }
 
@@ -58,6 +68,45 @@ prune() {
   if [[ $found -eq 0 ]]; then echo "worktree-setup: nothing stray under $WT_ROOT"; fi
 }
 
+# Link the main clone's root and workspace node_modules into <dir> where they
+# are missing; prints the number of links added. npm workspaces also install
+# per-package node_modules (a dependency whose version differs from the root's,
+# e.g. nunjucks under packages/system); the root link alone leaves those
+# unresolved and the build fails. A real dir or an existing link stays as is.
+link_node_modules() {
+  local dest="$1" nm rel linked=0
+  if [[ "$dest" == "$MAIN" || ! -d "$MAIN/node_modules" ]]; then
+    echo 0
+    return 0
+  fi
+  for nm in "$MAIN/node_modules" "$MAIN"/packages/*/node_modules "$MAIN"/server/*/node_modules; do
+    [[ -d "$nm" ]] || continue
+    rel="${nm#"$MAIN"/}"
+    [[ "$rel" == node_modules || -d "$dest/$(dirname "$rel")" ]] || continue
+    if [[ -e "$dest/$rel" || -L "$dest/$rel" ]]; then continue; fi
+    ln -s "$nm" "$dest/$rel"
+    linked=$((linked + 1))
+  done
+  echo "$linked"
+}
+
+link() {
+  local dir="" quiet=0 arg linked
+  for arg in "$@"; do
+    if [[ "$arg" == --quiet ]]; then quiet=1; else dir="$arg"; fi
+  done
+  [[ -n "$dir" ]] || dir=$(git rev-parse --show-toplevel)
+  dir=$(cd "$dir" && pwd -P)
+  if [[ "$dir" == "$MAIN" ]]; then
+    [[ $quiet -eq 1 ]] || echo "worktree-setup: main clone, nothing to link"
+    return 0
+  fi
+  linked=$(link_node_modules "$dir")
+  if [[ $quiet -eq 0 || $linked -gt 0 ]]; then
+    echo "worktree-setup: linked $linked node_modules from $MAIN into $dir"
+  fi
+}
+
 create() {
   local name="$1" branch="$2" dest email username
   if ! [[ "$name" =~ ^[A-Za-z0-9._-]+$ ]]; then
@@ -89,21 +138,8 @@ create() {
   if [[ -n "$email" ]]; then git -C "$dest" config --local user.email "$email"; fi
   if [[ -n "$username" ]]; then git -C "$dest" config --local user.name "$username"; fi
 
-  ln -s "$MAIN/node_modules" "$dest/node_modules"
-
-  # npm workspaces also install per-package node_modules (a dependency whose
-  # version differs from the root's, e.g. nunjucks under packages/system). The
-  # root link alone leaves those unresolved and the build fails, so every
-  # workspace node_modules of the main clone is linked at the same path.
-  local nm rel linked=0
-  for nm in "$MAIN"/packages/*/node_modules "$MAIN"/server/*/node_modules; do
-    [[ -d "$nm" ]] || continue
-    rel="${nm#"$MAIN"/}"
-    [[ -d "$dest/$(dirname "$rel")" ]] || continue
-    [[ -e "$dest/$rel" || -L "$dest/$rel" ]] && continue
-    ln -s "$nm" "$dest/$rel"
-    linked=$((linked + 1))
-  done
+  local linked
+  linked=$(link_node_modules "$dest")
 
   echo "worktree-setup: $dest on $branch (from origin/main)"
   echo "  author:       ${username:-<unset>} <${email:-unset}>"
@@ -115,6 +151,10 @@ case "${1:-}" in
   --prune)
     [[ $# -eq 1 ]] || usage
     prune
+    ;;
+  --link)
+    shift
+    link "$@"
     ;;
   --install | --npm-install)
     echo "worktree-setup: refused — never npm install in a worktree; node_modules is the main clone's" >&2

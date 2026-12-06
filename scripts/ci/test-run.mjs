@@ -123,6 +123,10 @@ function main() {
     console.error('usage: npm run test:related -- <files…> | npm run test:pkg -- <package…>')
     process.exit(2)
   }
+  // A harness-made worktree lacks per-package node_modules: self-heal (silent when nothing to add).
+  spawnSync('bash', [path.join(import.meta.dirname, '../worktree-setup.sh'), '--link', '--quiet'], {
+    stdio: 'inherit',
+  })
   process.exit(mode === 'related' ? related(rest) : pkg(rest))
 }
 

@@ -84,6 +84,38 @@ describe('worktree-setup', () => {
     expect(existsSync(join(wt, 'packages/system/node_modules/nunjucks'))).toBe(true)
   })
 
+  it('--link heals a harness-made worktree: missing links added, idempotent, a real dir untouched', () => {
+    for (const pkg of ['a', 'b']) {
+      mkdirSync(join(main, `packages/${pkg}/node_modules/dep`), { recursive: true })
+      writeFileSync(join(main, `packages/${pkg}/package.json`), '{}')
+      git(main, 'add', `packages/${pkg}/package.json`)
+    }
+    git(main, 'commit', '--quiet', '-m', 'ws')
+    git(main, 'push', '--quiet', 'origin', 'main')
+    // a worktree the harness made: no setup script, no links at all
+    const wt = join(base, 'harness-wt')
+    git(main, 'worktree', 'add', '--quiet', '-b', 'harness', wt, 'origin/main')
+    // packages/b holds a REAL installed dir that must never be replaced
+    mkdirSync(join(wt, 'packages/b/node_modules'), { recursive: true })
+    writeFileSync(join(wt, 'packages/b/node_modules/own'), 'mine')
+
+    const first = setup(wt, '--link')
+    expect(first.code).toBe(0)
+    expect(first.out).toContain('linked 2 node_modules')
+    expect(readlinkSync(join(wt, 'node_modules'))).toBe(join(main, 'node_modules'))
+    expect(readlinkSync(join(wt, 'packages/a/node_modules'))).toBe(
+      join(main, 'packages/a/node_modules'),
+    )
+    expect(lstatSync(join(wt, 'packages/b/node_modules')).isSymbolicLink()).toBe(false)
+    expect(existsSync(join(wt, 'packages/b/node_modules/own'))).toBe(true)
+
+    const again = setup(wt, '--link')
+    expect(again.out).toContain('linked 0 node_modules')
+    expect(setup(wt, '--link', '--quiet').out).toBe('')
+    // the main clone is a no-op
+    expect(setup(main, '--link').out).toContain('main clone, nothing to link')
+  })
+
   it('refuses an existing branch and an npm install', () => {
     expect(setup(main, 'a', 'main').code).toBe(1)
     expect(setup(main, '--install').code).toBe(2)

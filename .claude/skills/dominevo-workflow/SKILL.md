@@ -93,7 +93,12 @@ with a bare `npx vitest`. Every `vitest.config.ts` defaults to
 **A new worktree:** `scripts/worktree-setup.sh <name> <branch>` (from
 `origin/main`, the clone's `user.email`, `node_modules` symlinked to main —
 never `npm install` in a worktree). `scripts/worktree-setup.sh --prune` lists
-stray directories in the worktree folder; it never deletes them.
+stray directories in the worktree folder; it never deletes them. A worktree
+made by the agent harness (`isolation: worktree`) has no per-package
+`node_modules`: `scripts/worktree-setup.sh --link [<dir>]` links the main
+clone's root and `packages/*` / `server/*` ones that are missing (idempotent,
+never replaces a real dir). `npm run ship`, `verify:stage` / `verify:push`,
+`test:related` / `test:pkg` and `typecheck:pkg` run it first, so they self-heal.
 
 Cursor also has `.cursor/rules/dominevo-model-routing.mdc` (always on).
 

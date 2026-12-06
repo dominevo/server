@@ -102,6 +102,8 @@ function findRun(sha, branch) {
 
 function main() {
   const noWatch = process.argv.includes('--no-watch')
+  // A harness-made worktree has no per-package node_modules: self-heal the links.
+  sh('bash', ['scripts/worktree-setup.sh', '--link'], { stdio: 'inherit' })
   if (must('git', ['status', '--porcelain'], 'git status') !== '') {
     console.error('ship: the working tree is dirty; commit or discard first')
     process.exit(1)
