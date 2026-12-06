@@ -91,10 +91,10 @@ describe('My access sections', () => {
     expect(bodies()).toEqual(['my tokens'])
   })
 
-  it('has no Preferences section and sends the old deep link to System settings', () => {
+  it('has no Preferences section; an unknown ?tab= falls back to the first section', () => {
     renderAt('/system/my-access?tab=preferences')
     expect(screen.queryByRole('tab', { name: 'Preferences' })).toBeNull()
-    expect(screen.getByTestId('where').textContent).toBe('/system/settings')
+    expect(screen.getByTestId('where').textContent).toBe('/system/my-access?tab=preferences')
   })
 
   it('a linked-account return opens Sign-in & security and keeps the outcome', () => {

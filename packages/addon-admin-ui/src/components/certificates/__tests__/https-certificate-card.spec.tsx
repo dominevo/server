@@ -31,7 +31,6 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
 })
 
 import { LocalAccessPage } from '../../../pages/system/LocalAccess'
-import { NetworkPage } from '../../../pages/system/Network'
 import { HttpsCertificateCard } from '../HttpsCertificateCard'
 
 function renderAt(node: React.ReactNode, path = '/') {
@@ -39,7 +38,6 @@ function renderAt(node: React.ReactNode, path = '/') {
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
-          <Route path="/system/access" element={<div data-testid="identity-page" />} />
           <Route path="*" element={node} />
         </Routes>
       </MemoryRouter>
@@ -86,10 +84,5 @@ describe('HTTPS certificate placement', () => {
     expect(screen.queryByText('Regenerate')).toBeNull()
     const link = screen.getByRole('link', { name: 'Identity → Certificates' })
     expect(link.getAttribute('href')).toBe('/system/access?tab=certificates')
-  })
-
-  it('the retired Network certificate tab redirects to Identity → Certificates', () => {
-    renderAt(<NetworkPage />, '/system/network?tab=certificate')
-    expect(screen.getByTestId('identity-page')).toBeTruthy()
   })
 })

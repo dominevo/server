@@ -73,11 +73,6 @@ export function MyAccessPage(): ReactElement {
     )
   }
 
-  // Preferences moved to System → Settings (units live there now).
-  if (searchParams.get('tab') === 'preferences') {
-    return <Navigate to="/system/settings" replace />
-  }
-
   const returnsFromLink = LINK_OUTCOME_PARAMS.some((p) => searchParams.has(p))
   if (returnsFromLink && !searchParams.has('tab')) {
     const next = new URLSearchParams(searchParams)

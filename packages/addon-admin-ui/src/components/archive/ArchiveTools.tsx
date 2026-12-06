@@ -11,7 +11,11 @@ import { CleanupSection } from '../recordings/CleanupSection'
 import { DiskReconcileSection } from '../recordings/DiskReconcileSection'
 import { StorageMigrationSection } from '../recordings/migration/StorageMigrationSection'
 
-export function ArchiveTools({ openOnMount }: { readonly openOnMount: boolean }): ReactElement {
+export function ArchiveTools({
+  openOnMount = false,
+}: {
+  readonly openOnMount?: boolean
+}): ReactElement {
   const { t } = useTranslation()
   const [expanded, setExpanded] = useState(openOnMount)
   useEffect(() => {

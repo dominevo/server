@@ -5,9 +5,8 @@
  */
 import { SectionCard } from '@dominevo/ui-library'
 import { Activity, Camera, HardDrive } from 'lucide-react'
-import { useEffect, type ReactElement } from 'react'
+import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useLocation } from 'react-router-dom'
 import { ArchiveActivity } from './ArchiveActivity'
 import { ArchiveCameraTable } from './ArchiveCameraTable'
 import { ArchiveKeyNumbers } from './ArchiveKeyNumbers'
@@ -21,12 +20,6 @@ export interface ArchiveOverviewProps {
 
 export function ArchiveOverview({ data }: ArchiveOverviewProps): ReactElement {
   const { t } = useTranslation()
-  const { hash } = useLocation()
-
-  // A retired `/recordings?tab=activity|management` lands on `#activity` / `#tools`.
-  useEffect(() => {
-    if (hash.length > 1) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' })
-  }, [hash])
 
   return (
     <div className="flex flex-col gap-4">
@@ -59,7 +52,7 @@ export function ArchiveOverview({ data }: ArchiveOverviewProps): ReactElement {
         </SectionCard>
       </div>
       <div id="tools">
-        <ArchiveTools openOnMount={hash === '#tools'} />
+        <ArchiveTools />
       </div>
     </div>
   )

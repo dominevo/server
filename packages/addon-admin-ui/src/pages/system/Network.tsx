@@ -7,7 +7,6 @@
  */
 import { Globe } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Navigate, useSearchParams } from 'react-router-dom'
 import { AdminSectionedPage } from '../../components/AdminSectionedPage'
 
 import { INTEGRATION_HUB_OWNED_PARAMS, INTEGRATION_HUB_PAGES } from '../../lib/integration-hub-url'
@@ -17,22 +16,11 @@ import { TurnServersPage } from './TurnServers'
 import { NetworkAddressesPage } from './NetworkAddresses'
 import { EgressRoutesPage } from './EgressRoutes'
 import { MeshNetworksPage } from './MeshNetworks'
-import { HTTPS_CERTIFICATE_HREF, LocalAccessPage } from './LocalAccess'
+import { LocalAccessPage } from './LocalAccess'
 import { NetworkDiagnosticsPage } from './NetworkDiagnostics'
-
-/** Retired Network tabs: the HTTPS certificate now lives under Identity → Certificates. */
-export const RETIRED_NETWORK_CERTIFICATE_TABS: readonly string[] = [
-  'certificate',
-  'certificates',
-  'https',
-]
 
 export function NetworkPage() {
   const { t } = useTranslation()
-  const [searchParams] = useSearchParams()
-  if (RETIRED_NETWORK_CERTIFICATE_TABS.includes(searchParams.get('tab') ?? '')) {
-    return <Navigate to={HTTPS_CERTIFICATE_HREF} replace />
-  }
   const chrome = navChromeForPath('/system/network', { t, isAdmin: true }) ?? {
     icon: Globe,
     title: t('system.network', 'Network'),

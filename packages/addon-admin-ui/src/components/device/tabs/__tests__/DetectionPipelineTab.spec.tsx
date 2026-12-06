@@ -42,9 +42,4 @@ describe('DetectionPipelineTab', () => {
     render(<DetectionPipelineTab deviceId={7} activeSubTab="tracking" />)
     expect(seen.current?.activeSubTab).toBe('tracking')
   })
-
-  it('maps the legacy sub=settings to object-detection', () => {
-    render(<DetectionPipelineTab deviceId={7} activeSubTab="settings" />)
-    expect(seen.current?.activeSubTab).toBe('object-detection')
-  })
 })

@@ -12,8 +12,7 @@
  *     one save controller and unsaved edits accumulate across tabs.
  *
  * The active tab is the shared `?sub=` URL param (a tab id: `steps`,
- * `zones`, `object-detection` …) so a refresh restores it. The legacy
- * `?sub=settings` opens `object-detection`.
+ * `zones`, `object-detection` …) so a refresh restores it.
  */
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -23,8 +22,6 @@ import { CameraStepInspector } from './CameraStepInspector'
 import { SETTINGS_GROUP_TABS, groupOfSettingsSection } from './detection-settings-groups'
 
 const TAB_STEPS = 'steps'
-const LEGACY_SETTINGS = 'settings'
-const LEGACY_SETTINGS_TARGET = 'object-detection'
 
 interface DetectionPipelineTabProps {
   readonly deviceId: number
@@ -66,7 +63,6 @@ export function DetectionPipelineTab({
     ],
     [deviceId, t],
   )
-  const active = activeSubTab === LEGACY_SETTINGS ? LEGACY_SETTINGS_TARGET : activeSubTab
 
   return (
     <DeviceAggregateSection
@@ -74,7 +70,7 @@ export function DetectionPipelineTab({
       sectionFilter={isDetectionSettingsSection}
       subTabGrouping={SUB_TAB_GROUPING}
       leadingTabs={leadingTabs}
-      activeSubTab={active}
+      activeSubTab={activeSubTab}
       onSubTabChange={onSubTabChange}
     />
   )

@@ -55,13 +55,6 @@ describe('removed standalone routes', () => {
     expect(screen.getByTestId('where').textContent).toBe(from)
     expect(screen.queryByText('diagnostics-page')).toBeNull()
   })
-
-  it('the old /system/settings?tab=secrets deep link follows to Data', () => {
-    renderAt('/system/settings?view=audit&tab=secrets')
-    expect(screen.getByTestId('where').textContent).toBe(
-      '/system/storage?tab=secrets&secretsView=audit',
-    )
-  })
 })
 
 describe('sidebar', () => {

@@ -5,9 +5,8 @@
  * already used) keeps only Settings. Logs, Jobs, Terminal, Capabilities and the API explorer
  * are the tabs of Diagnostics (`/system/diagnostics`, `?tab=`).
  *
- * Secrets moved to Data (`/system/storage?tab=secrets`). Data's Records tab owns
- * `?view=`, so the Secrets sub-view is `?secretsView=`; the former System
- * address `/system/settings?tab=secrets` redirects there (`System.tsx`).
+ * Secrets are a tab of Data (`/system/storage?tab=secrets`). Data's Records tab owns
+ * `?view=`, so the Secrets sub-view is `?secretsView=`.
  */
 
 export const SYSTEM_PAGE_PATH = '/system/settings'
@@ -32,17 +31,3 @@ export function diagnosticsTabHref(tab: DiagnosticsTab, search = ''): string {
 }
 
 export const DATA_PAGE_PATH = '/system/storage'
-
-/**
- * `/system/storage?tab=secrets[&secretsView=audit]` from a query written for the
- * old Secrets tab (`?view=audit`). Every other parameter is carried; the old
- * `view` is renamed because Data's Records tab owns that name.
- */
-export function secretsTabHref(search = ''): string {
-  const params = new URLSearchParams(search)
-  const legacyView = params.get('view')
-  params.delete('view')
-  params.set('tab', 'secrets')
-  if (legacyView === 'audit') params.set('secretsView', 'audit')
-  return `${DATA_PAGE_PATH}?${params.toString()}`
-}

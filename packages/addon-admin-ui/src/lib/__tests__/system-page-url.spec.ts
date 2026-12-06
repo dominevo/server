@@ -10,7 +10,6 @@ import {
   DIAGNOSTICS_TABS,
   SYSTEM_PAGE_PATH,
   diagnosticsTabHref,
-  secretsTabHref,
 } from '../system-page-url'
 
 describe('diagnosticsTabHref', () => {
@@ -44,22 +43,5 @@ describe('Diagnostics tabs', () => {
 
   it('the System page itself stays at the path every old link and the sidebar use', () => {
     expect(SYSTEM_PAGE_PATH).toBe('/system/settings')
-  })
-})
-
-describe('secretsTabHref', () => {
-  it('lands on the Secrets tab of Data', () => {
-    expect(secretsTabHref()).toBe('/system/storage?tab=secrets')
-  })
-
-  it('renames the old ?view=audit so it no longer collides with Records', () => {
-    expect(secretsTabHref('?view=audit&tab=secrets')).toBe(
-      '/system/storage?tab=secrets&secretsView=audit',
-    )
-  })
-
-  it('drops the default view and any other Records-owned value', () => {
-    expect(secretsTabHref('?view=values')).toBe('/system/storage?tab=secrets')
-    expect(secretsTabHref('?view=deleted-devices')).toBe('/system/storage?tab=secrets')
   })
 })
