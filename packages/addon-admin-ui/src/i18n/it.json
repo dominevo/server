@@ -15198,7 +15198,10 @@
     },
     "addDialog": {
       "alreadyHere": "Già in questo ambiente",
-      "suggested": "Ancora senza ambiente"
+      "suggested": "Ancora senza ambiente",
+      "nonePicked": "Nessun dispositivo scelto",
+      "cancel": "Annulla",
+      "confirm": "Aggiungi {{count}}"
     }
   }
 }

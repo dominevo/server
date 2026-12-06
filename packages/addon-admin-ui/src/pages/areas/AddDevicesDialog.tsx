@@ -104,7 +104,7 @@ export function AddDevicesDialog({
               value={picked}
               onChange={(next) => setPicked(next)}
               noun="device"
-              emptyLabel={t('locations.addDialog.nonePicked')}
+              emptyLabel={t('areas.addDialog.nonePicked')}
               showAll
               lockedIds={lockedIds}
               lockedNote={lockedNote}
@@ -114,10 +114,10 @@ export function AddDevicesDialog({
         </DialogBody>
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>
-            {t('locations.addDialog.cancel')}
+            {t('areas.addDialog.cancel')}
           </Button>
           <Button disabled={picked.length === 0 || busy} onClick={() => onConfirm(picked)}>
-            {t('locations.addDialog.confirm', { count: picked.length })}
+            {t('areas.addDialog.confirm', { count: picked.length })}
           </Button>
         </DialogFooter>
       </DialogContent>

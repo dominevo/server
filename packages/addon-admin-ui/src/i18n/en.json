@@ -15176,7 +15176,10 @@
     },
     "addDialog": {
       "alreadyHere": "Already in this area",
-      "suggested": "Not in an area yet"
+      "suggested": "Not in an area yet",
+      "nonePicked": "Nothing picked yet",
+      "cancel": "Cancel",
+      "confirm": "Add {{count}}"
     }
   }
 }
