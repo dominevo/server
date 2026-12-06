@@ -141,6 +141,8 @@ export interface HarnessOptions {
   readonly targets?: readonly NcTargetRef[]
   /** Replaces the catalog READ (a spec makes it reject to model an unreadable owner). */
   readonly listTargets?: () => Promise<readonly NcTargetRef[]>
+  /** The dispatcher's catalog cache lifetime (a spec expires it to model a stale read). */
+  readonly targetCacheTtlMs?: number
   /** The records world another harness already wrote — a RESTART of the centre over it. */
   readonly world?: InMemoryRecords
   /** The clock at construction (default {@link T0}) — a restart boots later. */
@@ -186,6 +188,9 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
     }),
     dispatcher: {
       listTargets: options.listTargets ?? (async () => targets),
+      ...(options.targetCacheTtlMs !== undefined
+        ? { targetCacheTtlMs: options.targetCacheTtlMs }
+        : {}),
       send: async (input) => {
         sends.push(input)
         return { success: true }

@@ -100,7 +100,8 @@ function make(
   opts: {
     failReads?: () => boolean
     limit?: (targetId: string) => number | null
-    immediate?: boolean
+    abandonMs?: number
+    prepare?: () => Promise<void>
     deadlineMs?: number
     holdPutMany?: boolean
   } = {},
@@ -127,7 +128,8 @@ function make(
     deliver: (entry) => deliver(entry.recordId, entry.targetId),
     now: () => now,
     ...(opts.limit !== undefined ? { targetConcurrencyLimit: opts.limit } : {}),
-    ...(opts.immediate === true ? { dispatchOnEnqueue: true } : {}),
+    ...(opts.abandonMs !== undefined ? { deliveryAbandonMs: opts.abandonMs } : {}),
+    ...(opts.prepare !== undefined ? { prepareDrain: opts.prepare } : {}),
     ...(opts.deadlineMs !== undefined ? { deliveryDeadlineMs: opts.deadlineMs } : {}),
   })
   return {
@@ -249,64 +251,6 @@ describe('drain fairness (planning#986)', () => {
   })
 })
 
-describe('no queue for a target without a limit (planning#986)', () => {
-  it('a row is attempted when it is enqueued, with no drain tick', async () => {
-    const attempted: string[] = []
-    const h = make(
-      async (id) => {
-        attempted.push(id)
-        return { ok: true }
-      },
-      { immediate: true },
-    )
-    await h.outbox.enqueue([input('bulk', 'scraper', 0)])
-    await h.outbox.idle()
-    expect(attempted).toEqual(['ev-bulk-scraper-0'])
-    expect(h.outbox.pendingCount()).toBe(0)
-    const [row] = await h.outbox.queryHistory({ limit: 10 })
-    expect(row?.status).toBe('sent')
-  })
-
-  it('a target with a limit is not dispatched at enqueue: it waits for the tick', async () => {
-    const attempted: string[] = []
-    const h = make(
-      async (id) => {
-        attempted.push(id)
-        return { ok: true }
-      },
-      { immediate: true, limit: () => 1 },
-    )
-    await h.outbox.enqueue([input('bulk', 'scraper', 0)])
-    await h.outbox.idle()
-    expect(attempted).toEqual([])
-    await h.outbox.drainOnce()
-    expect(attempted).toHaveLength(1)
-  })
-
-  it('the row is durable before it is dispatched', async () => {
-    let storedAtSend: string | null = null
-    const world = makeNcRecords()
-    const outbox = new NcOutbox({
-      records: world.records,
-      logger: makeSilentLogger(),
-      deliver: async (entry) => {
-        const rows = await new NcOutbox({
-          records: world.records,
-          logger: makeSilentLogger(),
-          deliver: async () => ({ ok: true }),
-        }).queryHistory({ limit: 10 })
-        storedAtSend = rows.find((r) => r.id === entry.id)?.status ?? null
-        return { ok: true }
-      },
-      now: () => 1_000_000,
-      dispatchOnEnqueue: true,
-    })
-    await outbox.enqueue([input('bulk', 'scraper', 0)])
-    await outbox.idle()
-    expect(storedAtSend).toBe('pending')
-  })
-})
-
 describe('fair pick inside one target and the lane cap (planning#986)', () => {
   it('a fault lane on the SAME bounded target is started second, not last', async () => {
     const g = gated()
@@ -366,28 +310,115 @@ describe('fair pick inside one target and the lane cap (planning#986)', () => {
 })
 
 describe('delivery deadline and the discard window (planning#986)', () => {
-  it('a hanging deliver frees its slot after the deadline and the row is retried', async () => {
+  it('past the deadline the row stays in flight and its slot stays taken', async () => {
+    vi.useFakeTimers()
+    try {
+      const started: string[] = []
+      const h = make(
+        (id) => {
+          started.push(id)
+          return new Promise<NcDeliverResult>(() => undefined)
+        },
+        { deadlineMs: 5_000, abandonMs: 60_000, limit: () => 1 },
+      )
+      await h.outbox.enqueue([input('A', 'phone', 0), input('B', 'phone', 0)])
+      void h.outbox.drainOnce()
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(h.warns.some((w) => /slow/.test(w.message))).toBe(true)
+      h.advance(60_000)
+      await vi.advanceTimersByTimeAsync(0)
+      void h.outbox.drainOnce()
+      await vi.advanceTimersByTimeAsync(0)
+      // The slow row is still counted: neither it nor the second row was started again.
+      expect(started).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a deliver that succeeds after the deadline is recorded sent once and not re-attempted', async () => {
     vi.useFakeTimers()
     try {
       let calls = 0
+      let late: (r: NcDeliverResult) => void = () => undefined
+      const h = make(
+        () => {
+          calls += 1
+          return new Promise<NcDeliverResult>((resolve) => {
+            late = resolve
+          })
+        },
+        { deadlineMs: 5_000, abandonMs: 60_000 },
+      )
+      await h.outbox.enqueue([input('A', 'phone', 0)])
+      const run = h.outbox.drainOnce()
+      await vi.advanceTimersByTimeAsync(10_000)
+      h.advance(10 * 60_000)
+      void h.outbox.drainOnce()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(calls).toBe(1)
+      late({ ok: true })
+      await run
+      await h.outbox.idle()
+      expect(calls).toBe(1)
+      expect(h.outbox.pendingCount()).toBe(0)
+      expect(await h.outbox.queryHistory({ status: 'sent', limit: 10 })).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a deliver that fails after the deadline follows the normal retry path', async () => {
+    vi.useFakeTimers()
+    try {
+      let late: (r: NcDeliverResult) => void = () => undefined
+      const h = make(
+        () =>
+          new Promise<NcDeliverResult>((resolve) => {
+            late = resolve
+          }),
+        { deadlineMs: 5_000, abandonMs: 60_000 },
+      )
+      await h.outbox.enqueue([input('A', 'phone', 0)])
+      const run = h.outbox.drainOnce()
+      await vi.advanceTimersByTimeAsync(10_000)
+      late({ ok: false, error: 'boom', permanent: false })
+      await run
+      expect(h.outbox.pendingEntries()[0]?.attempts).toBe(1)
+      expect(h.outbox.pendingEntries()[0]?.lastError).toBe('boom')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('after the abandon ceiling the slot is freed, the row retried, and a late settle ignored', async () => {
+    vi.useFakeTimers()
+    try {
+      let calls = 0
+      let late: (r: NcDeliverResult) => void = () => undefined
       const h = make(
         () => {
           calls += 1
           return calls === 1
-            ? new Promise<NcDeliverResult>(() => undefined)
+            ? new Promise<NcDeliverResult>((resolve) => {
+                late = resolve
+              })
             : Promise.resolve<NcDeliverResult>({ ok: true })
         },
-        { deadlineMs: 5_000, limit: () => 1 },
+        { deadlineMs: 5_000, abandonMs: 20_000, limit: () => 1 },
       )
       await h.outbox.enqueue([input('A', 'phone', 0)])
       const first = h.outbox.drainOnce()
-      await vi.advanceTimersByTimeAsync(5_000)
+      await vi.advanceTimersByTimeAsync(20_000)
       await first
       await h.outbox.idle()
-      expect(calls).toBe(1)
+      expect(h.warns.some((w) => /abandoned/.test(w.message))).toBe(true)
       const [failed] = h.outbox.pendingEntries()
       expect(failed?.attempts).toBe(1)
       expect(failed?.lastError).toMatch(/did not settle/)
+      late({ ok: true })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(h.outbox.pendingCount()).toBe(1)
       h.advance(10 * 60_000)
       await h.outbox.drainOnce()
       expect(calls).toBe(2)
@@ -397,28 +428,21 @@ describe('delivery deadline and the discard window (planning#986)', () => {
     }
   })
 
-  it('a late settle after the deadline is ignored', async () => {
-    vi.useFakeTimers()
-    try {
-      let late: (r: NcDeliverResult) => void = () => undefined
-      const h = make(
-        () =>
-          new Promise<NcDeliverResult>((resolve) => {
-            late = resolve
-          }),
-        { deadlineMs: 5_000 },
-      )
-      await h.outbox.enqueue([input('A', 'phone', 0)])
-      const run = h.outbox.drainOnce()
-      await vi.advanceTimersByTimeAsync(5_000)
-      await run
-      late({ ok: true })
-      await vi.advanceTimersByTimeAsync(0)
-      expect(h.outbox.pendingCount()).toBe(1)
-      expect(h.outbox.pendingEntries()[0]?.attempts).toBe(1)
-    } finally {
-      vi.useRealTimers()
-    }
+  it('the drain loads the limits before it applies them: a cold catalog starts exactly maxConcurrent', async () => {
+    let limits: number | null = null
+    const g = gated()
+    const h = make(g.deliver, {
+      limit: () => limits,
+      prepare: async () => {
+        limits = 1
+      },
+    })
+    await h.outbox.enqueue(Array.from({ length: 5 }, (_, i) => input('A', 'phone', i)))
+    const drain = h.outbox.drainOnce()
+    await new Promise((r) => setTimeout(r, 0))
+    expect(g.started).toHaveLength(1)
+    g.releaseAll()
+    await drain
   })
 
   it('an attempt finishing while a discard is writing cannot write over it', async () => {

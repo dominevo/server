@@ -17,10 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Notifications app: removed code and strings left over from the old section screens.
 - Notifications app: the History filters (kind, rule, notifier, camera, status, age) now search the whole delivery history on the hub instead of only the pages already loaded, and a target without an on/off state no longer shows a switch.
-- Notification delivery no longer runs one row at a time: every due row is sent concurrently, a target can set maxConcurrent to bound its in-flight sends, a send gets 120 s to settle before it counts as a failed attempt and is retried, at most 256 sends run at once, and a send already in flight when a rule's pending notifications are discarded still goes out, but its late result is ignored and cannot revive the row.
+- Notification delivery no longer runs one row at a time: every due row is sent concurrently, a target can set maxConcurrent to bound its in-flight sends, a send still unsettled after 120 s is logged as slow but keeps its slot and is never repeated while it runs (it is abandoned and retried only after 10 minutes), a target's maxConcurrent applies from the very first delivery pass after a start, at most 256 sends run at once, and a send already in flight when a rule's pending notifications are discarded still goes out, but its late result is ignored and cannot revive the row.
 
 ### Fixed
 
+- Discarding a rule's pending notifications now reads past stored rows the outbox cannot parse instead of stopping at them.
 - Notification delivery is fair across rules and targets: a bulk rule can no longer starve another target's alerts, delivery to different targets runs in parallel, a backlogged rule is logged, and a message folded into a group summary reads sent only once the summary was delivered.
 
 ## [0.1.28] - 2026-12-06

@@ -9,6 +9,7 @@ import { makeNcActionHandlers, ncActions } from '../nc-actions.js'
 import { NcOutbox, type NcOutboxEnqueueInput } from '../outbox.js'
 import { NcRuleAiStore } from '../rule-ai-store.js'
 import { NcRuleStore } from '../rule-store.js'
+import { ncDurableRecordKinds } from '../nc-durable-record-kinds.js'
 import { makeNcRecords } from './support/nc-test-deps.js'
 
 function input(ruleId: string, n: number): NcOutboxEnqueueInput {
@@ -151,6 +152,28 @@ describe('nc.discardPending', () => {
     expect(rows.find((e) => e.ruleId === 'B')?.status).toBe('pending')
     expect(await respawned.discardPending(undefined, 'discarded by operator')).toBe(1)
     expect(await respawned.discardPending(undefined, 'discarded by operator')).toBe(0)
+  })
+
+  it('a page of unparseable rows does not end the sweep: a valid row behind it is discarded', async () => {
+    const world = makeNcRecords()
+    const deps = {
+      records: world.records,
+      logger: makeSilentLogger(),
+      deliver: async () => ({ ok: true as const }),
+      now: () => 10_000,
+    }
+    await new NcOutbox(deps).enqueue([input('A', 0)])
+    const kind = world.records.kind(ncDurableRecordKinds.outbox)
+    await kind.putMany(
+      Array.from({ length: 600 }, (_, i) => ({
+        id: `junk-${i}`,
+        deviceId: 3,
+        data: { ruleId: 'A', status: 'pending', createdAt: 50_000 + i },
+      })),
+    )
+    const respawned = new NcOutbox(deps)
+    expect(await respawned.discardPending('A', 'discarded by operator')).toBe(1)
+    expect(await respawned.queryHistory({ status: 'pending', limit: 10 })).toHaveLength(0)
   })
 
   it('a failed write puts the rows back into pending and throws', async () => {

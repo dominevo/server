@@ -135,6 +135,8 @@ describe('grouped close — review T9a round 1', () => {
     const build = (): Harness =>
       makeHarness({
         targets: OWNED_TARGETS,
+        // A catalog read the first drain warmed would still answer: let it expire before the close.
+        targetCacheTtlMs: 1,
         listTargets: async () => {
           if (!readable) throw new Error('catalog unreachable')
           return OWNED_TARGETS

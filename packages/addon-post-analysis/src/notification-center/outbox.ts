@@ -30,13 +30,14 @@
  * persist and its outbox insert.
  */
 
-import type {
-  AlertEpisodeAction,
-  IScopedLogger,
-  NcConfirmExpect,
-  NcMediaImage,
-  NcSystemEventKind,
-  RecordKindHandle,
+import {
+  type AlertEpisodeAction,
+  type IScopedLogger,
+  type NcConfirmExpect,
+  type NcMediaImage,
+  type NcSystemEventKind,
+  RECORD_QUERY_MAX,
+  type RecordKindHandle,
 } from '@dominevo/types'
 import type { DurableLedgerBody } from '../durable/durable-record-body.js'
 import type { DurableKindDeps } from '../durable/durable-wiring.js'
@@ -826,13 +827,15 @@ export interface NcOutboxDeps extends DurableKindDeps {
    */
   readonly targetConcurrencyLimit?: (targetId: string) => number | null
   /**
-   * Dispatch a row the moment it is durable, when its target has no limit (the default), instead
-   * of leaving it to the drain tick. The tick then only serves retries, group-window releases
-   * and targets that set a limit. Off by default so a unit harness can drive the drain itself.
+   * Awaited at the start of every drain, before the concurrency limits are read: the owner loads
+   * whatever `targetConcurrencyLimit` answers from (a cold catalog answers "unlimited"). A throw
+   * is logged and the drain goes on with what is known.
    */
-  readonly dispatchOnEnqueue?: boolean
-  /** Per-attempt delivery deadline; default {@link DELIVERY_DEADLINE_MS}. */
+  readonly prepareDrain?: () => Promise<void>
+  /** Delivery deadline, a warning only; default {@link DELIVERY_DEADLINE_MS}. */
   readonly deliveryDeadlineMs?: number
+  /** Hard ceiling after which a still-unsettled delivery is abandoned; default {@link DELIVERY_ABANDON_MS}. */
+  readonly deliveryAbandonMs?: number
 }
 
 const DEFAULT_BACKOFF_BASE_MS = 5_000
@@ -848,11 +851,16 @@ const BACKLOG_WARN_AGE_MS = 10 * 60_000
 /** A backlogged lane is reported at most once per this window. */
 const BACKLOG_WARN_EVERY_MS = 15 * 60_000
 /**
- * One delivery attempt may not hold its in-flight slot longer than this. A deliver that has
- * not settled by then counts as a failed attempt (retry with the normal backoff); its late
- * settle is ignored.
+ * A deliver that has not settled by now is SLOW: it is warned about, but the row stays in
+ * flight and keeps its slot (it may still succeed, and a retry beside it would send twice).
  */
 const DELIVERY_DEADLINE_MS = 120_000
+/**
+ * The hard ceiling: a deliver still unsettled this long is abandoned. Its slot is released and
+ * the row counts as a failed attempt (normal backoff). Rare, and a bounded duplicate risk: the
+ * abandoned send may still land, and the retry then sends again. Its late settle is ignored.
+ */
+const DELIVERY_ABANDON_MS = 600_000
 /** Where a folded member's summary stands. */
 type SummaryState =
   | { readonly kind: 'sent' }
@@ -904,7 +912,8 @@ export class NcOutbox {
   private readonly maxAttempts: number
   private readonly drainBatchSize: number
   private readonly targetConcurrencyLimit: (targetId: string) => number | null
-  private readonly dispatchOnEnqueue: boolean
+  private readonly prepareDrain: (() => Promise<void>) | null
+  private readonly deliveryAbandonMs: number
   private readonly deliveryDeadlineMs: number
   /** Attempts started and not yet finished, awaited by {@link idle}. */
   private readonly running = new Set<Promise<void>>()
@@ -939,7 +948,8 @@ export class NcOutbox {
     this.maxAttempts = deps.maxAttempts ?? DEFAULT_MAX_ATTEMPTS
     this.drainBatchSize = deps.drainBatchSize ?? DEFAULT_DRAIN_BATCH
     this.targetConcurrencyLimit = deps.targetConcurrencyLimit ?? ((): null => null)
-    this.dispatchOnEnqueue = deps.dispatchOnEnqueue ?? false
+    this.prepareDrain = deps.prepareDrain ?? null
+    this.deliveryAbandonMs = deps.deliveryAbandonMs ?? DELIVERY_ABANDON_MS
     this.deliveryDeadlineMs = deps.deliveryDeadlineMs ?? DELIVERY_DEADLINE_MS
   }
 
@@ -1245,28 +1255,33 @@ export class NcOutbox {
     now: number,
   ): Promise<number> {
     let discarded = 0
+    // ONE keyset walk over the store's pending rows: a row this process cannot parse stays
+    // pending, so re-asking from the top would return it again and never get past it. The sweep
+    // ends when the store has no further page, not when a page held nothing discardable.
+    let cursor: string | undefined
     for (let page = 0; page < DISCARD_STORE_MAX_PAGES; page += 1) {
-      const { rows } = await collectRecordPages(
-        this.rows,
-        {
-          where: {
-            status: 'pending',
-            ...(ruleId !== undefined ? { ruleId } : {}),
-            createdAt: { gte: RANGE_FLOOR },
-          },
-          desc: true,
+      const result = await this.rows.query({
+        where: {
+          status: 'pending',
+          ...(ruleId !== undefined ? { ruleId } : {}),
+          createdAt: { gte: RANGE_FLOOR },
         },
-        DISCARD_WRITE_CHUNK,
-      )
+        desc: true,
+        limit: Math.min(RECORD_QUERY_MAX, DISCARD_WRITE_CHUNK),
+        ...(cursor !== undefined ? { cursor } : {}),
+      })
       const dead: NcOutboxEntry[] = []
-      for (const row of rows) {
+      for (const row of result.records) {
         const entry = rowToEntry(row.id, row.data)
         if (entry === null || entry.status !== 'pending' || this.pending.has(entry.id)) continue
         dead.push({ ...entry, status: 'dead', updatedAt: now, lastError: reason })
       }
-      if (dead.length === 0) break
-      await this.rows.putMany(dead.map((entry) => outboxPut(entry)))
-      discarded += dead.length
+      if (dead.length > 0) {
+        await this.rows.putMany(dead.map((entry) => outboxPut(entry)))
+        discarded += dead.length
+      }
+      if (result.nextCursor === null) break
+      cursor = result.nextCursor
     }
     return discarded
   }
@@ -1327,18 +1342,6 @@ export class NcOutbox {
         })
       }
     }
-    // The rows are durable now (a crash mid-send is retried by the next boot). A target with no
-    // limit is not queued: its row goes out at once, not on the next tick.
-    if (this.dispatchOnEnqueue) {
-      for (const entry of fresh) {
-        if (
-          entry.payload.groupHold === undefined &&
-          this.targetConcurrencyLimit(entry.targetId) === null
-        ) {
-          this.startAttempt(entry)
-        }
-      }
-    }
     return inserted
   }
 
@@ -1393,6 +1396,15 @@ export class NcOutbox {
    * twice. The lane round-robin decides the START ORDER, so a bound never favours a flood.
    */
   async drainOnce(): Promise<void> {
+    if (this.prepareDrain !== null) {
+      try {
+        await this.prepareDrain()
+      } catch (err) {
+        this.logger.warn('outbox drain: preparing the target limits failed', {
+          meta: { error: String(err) },
+        })
+      }
+    }
     const now = this.now()
     this.reportBacklog(now)
     const room = this.drainBatchSize - this.inFlight.size
@@ -1787,39 +1799,41 @@ export class NcOutbox {
   }
 
   /**
-   * `deliver`, bounded by the attempt deadline. When the deadline wins the attempt is a
-   * failed one and the deliver's own late settle is dropped (nothing awaits it any more).
+   * `deliver`, watched by two timers. At the deadline a warn is logged and the attempt goes on:
+   * the row keeps its in-flight slot until the deliver really settles (a late success is
+   * recorded, a late failure retries normally). Only the abandon ceiling gives up on it: the
+   * attempt then counts as failed and the deliver's own late settle is dropped.
    */
   private deliverWithin(entry: NcOutboxEntry): Promise<NcDeliverResult> {
     return new Promise<NcDeliverResult>((resolve) => {
-      const timer = setTimeout(() => {
-        this.logger.warn('outbox delivery missed its deadline — the attempt counts as failed', {
+      const meta = { id: entry.id, ruleId: entry.ruleId, targetId: entry.targetId }
+      const deadlineTimer = setTimeout(() => {
+        this.logger.warn('outbox delivery is slow — still in flight, its slot stays taken', {
           tags: { deviceId: entry.deviceId },
-          meta: {
-            id: entry.id,
-            ruleId: entry.ruleId,
-            targetId: entry.targetId,
-            deadlineMs: this.deliveryDeadlineMs,
-          },
+          meta: { ...meta, deadlineMs: this.deliveryDeadlineMs },
+        })
+      }, this.deliveryDeadlineMs)
+      const abandonTimer = setTimeout(() => {
+        this.logger.warn('outbox delivery abandoned — the attempt counts as failed', {
+          tags: { deviceId: entry.deviceId },
+          meta: { ...meta, abandonMs: this.deliveryAbandonMs },
         })
         resolve({
           ok: false,
-          error: `delivery did not settle within ${this.deliveryDeadlineMs} ms`,
+          error: `delivery did not settle within ${this.deliveryAbandonMs} ms`,
           permanent: false,
         })
-      }, this.deliveryDeadlineMs)
+      }, this.deliveryAbandonMs)
+      const settle = (result: NcDeliverResult): void => {
+        clearTimeout(deadlineTimer)
+        clearTimeout(abandonTimer)
+        resolve(result)
+      }
       Promise.resolve()
         .then(() => this.deliver(entry))
-        .then(
-          (result) => {
-            clearTimeout(timer)
-            resolve(result)
-          },
-          (err: unknown) => {
-            clearTimeout(timer)
-            resolve({ ok: false, error: String(err), permanent: false })
-          },
-        )
+        .then(settle, (err: unknown) => {
+          settle({ ok: false, error: String(err), permanent: false })
+        })
     })
   }
 

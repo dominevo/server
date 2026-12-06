@@ -2023,14 +2023,8 @@ export class NcDispatcher {
       })
       throw new Error(`target catalog empty (transient) while resolving ${targetId}`)
     }
-    this.targetCache = new Map(targets.map((t) => [t.id, t]))
-    this.lastKnownLimits.clear()
-    for (const t of targets) {
-      if (t.maxConcurrent !== undefined) this.lastKnownLimits.set(t.id, t.maxConcurrent)
-    }
-    this.targetCacheAt = this.now()
-    this.targetCacheGeneration += 1
-    const found = this.targetCache.get(targetId) ?? null
+    this.adoptCatalog(targets)
+    const found = targets.find((t) => t.id === targetId) ?? null
     const unreadable = this.deps.unreadableTargetHolders?.() ?? []
     if (found === null && unreadable.length > 0) {
       // Absent from a PARTIAL catalog is not absent: the holder that could not be read may own it.
@@ -2062,6 +2056,29 @@ export class NcDispatcher {
       at: this.targetCacheAt,
       targets: [...this.targetCache.values()],
     }
+  }
+
+  private adoptCatalog(targets: readonly NcTargetRef[]): void {
+    this.targetCache = new Map(targets.map((t) => [t.id, t]))
+    this.lastKnownLimits.clear()
+    for (const t of targets) {
+      if (t.maxConcurrent !== undefined) this.lastKnownLimits.set(t.id, t.maxConcurrent)
+    }
+    this.targetCacheAt = this.now()
+    this.targetCacheGeneration += 1
+  }
+
+  /**
+   * Load the catalog when it was never read (a fresh process), so the first drain applies each
+   * target's `maxConcurrent` instead of running unlimited. A warm catalog is left alone (the
+   * limits of the last read stand); an empty or unreachable one changes nothing and is retried
+   * by the next drain.
+   */
+  async loadTargetLimits(): Promise<void> {
+    if (this.targetCache !== null) return
+    const targets = await this.deps.listTargets()
+    if (targets.length === 0) return
+    this.adoptCatalog(targets)
   }
 
   /** The in-flight bound of a target from the cached catalog; `null` = unlimited or unknown. */
