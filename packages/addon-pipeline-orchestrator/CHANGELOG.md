@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Viewer 0.1.53: sheets keep landscape; apps reopen where they were
+
 ## [0.1.64] - 2026-12-06
 
 ### Changed
