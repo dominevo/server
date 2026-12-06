@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Acknowledging a CCU WatchDog alarm now works: it is acknowledged on the CCU like the WebUI does, instead of writing a read-only variable.
 - Pairing lists every device waiting in the CCU inbox, and Save (or Confirm in the device list) takes a device out of it like Done in the CCU web interface; the app page scrolls above the keyboard.
+- Heating groups: channels the CCU would refuse are shown disabled with the reason, and a group no longer offers a second wall thermostat
 
 ## [0.1.13] - 2026-12-06
 

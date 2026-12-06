@@ -233,7 +233,7 @@ export function CcuHeatingTab(props: { readonly trpc: CcuTrpc; readonly integrat
       {dialog.kind === 'form' && data !== undefined && (
         <GroupFormDialog
           group={dialog.group}
-          candidates={data.candidates}
+          overview={data}
           onClose={() => setDialog({ kind: 'closed' })}
           onSave={(draft) => save(dialog.group, draft)}
         />

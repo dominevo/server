@@ -52,6 +52,8 @@ export interface CheckItem {
   readonly id: string
   readonly label: string
   readonly detail?: string
+  /** Shown but not tickable; the detail says why. */
+  readonly disabled?: boolean
 }
 
 /** A list the operator ticks; `selected` is the full set, `onToggle` flips one id. */
@@ -72,6 +74,7 @@ export function CheckList({
           label={item.label}
           {...(item.detail === undefined ? {} : { description: item.detail })}
           value={selected.includes(item.id)}
+          disabled={item.disabled === true}
           onValueChange={() => onToggle(item.id)}
           last={index === items.length - 1}
         />

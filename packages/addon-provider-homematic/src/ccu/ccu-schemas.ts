@@ -239,20 +239,54 @@ export const ThermostatSchema = z.object({
 })
 export type Thermostat = z.infer<typeof ThermostatSchema>
 
-export const GroupCandidateSchema = z.object({
+/** Why a channel cannot join a group; the UI words it, no logic reads a sentence. */
+export const CandidateRefusalSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('member-of-other-group'),
+    groupId: z.number(),
+    groupName: z.string(),
+  }),
+  z.object({ kind: z.literal('group-has-wall-thermostat') }),
+  z.object({ kind: z.literal('interface-mismatch') }),
+])
+export type CandidateRefusal = z.infer<typeof CandidateRefusalSchema>
+
+const GroupCandidateBaseSchema = z.object({
   /** Channel address a group can take as member. */
   address: z.string(),
   type: z.string(),
   deviceName: z.string().nullable(),
 })
+
+/** A channel offered to ONE group (or to a group about to be created): assignable, or refused with the reason. */
+export const GroupCandidateSchema = z.discriminatedUnion('assignable', [
+  GroupCandidateBaseSchema.extend({ assignable: z.literal(true) }),
+  GroupCandidateBaseSchema.extend({
+    assignable: z.literal(false),
+    reason: CandidateRefusalSchema,
+  }),
+])
 export type GroupCandidate = z.infer<typeof GroupCandidateSchema>
+
+/** The candidates of an existing group; its own members stay assignable. */
+export const GroupCandidatesSchema = z.object({
+  groupId: z.number(),
+  candidates: z.array(GroupCandidateSchema),
+})
+
+/** The candidates of a group that does not exist yet, per group type (no members). */
+export const NewGroupCandidatesSchema = z.object({
+  type: z.enum(HEATING_GROUP_TYPES),
+  candidates: z.array(GroupCandidateSchema),
+})
 
 export const HeatingOverviewSchema = z.object({
   groups: z.array(HeatingGroupSchema),
   /** Why the groups could not be read (no WebUI credentials, ...); `null` when they were. */
   groupsError: z.string().nullable(),
   thermostats: z.array(ThermostatSchema),
-  candidates: z.array(GroupCandidateSchema),
+  groupCandidates: z.array(GroupCandidatesSchema),
+  newGroupCandidates: z.array(NewGroupCandidatesSchema),
 })
 export type HeatingOverview = z.infer<typeof HeatingOverviewSchema>
 

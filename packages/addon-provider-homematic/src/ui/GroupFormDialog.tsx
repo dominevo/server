@@ -1,7 +1,13 @@
 import { useState } from 'react'
 import { Button, Checkbox, FormField, Input, ItemFormDialog, Select } from '@dominevo/ui-library'
 import { Flame } from 'lucide-react'
-import { HEATING_GROUP_TYPES, type GroupCandidate, type HeatingGroup } from '../ccu/ccu-schemas.js'
+import {
+  HEATING_GROUP_TYPES,
+  type CandidateRefusal,
+  type HeatingGroup,
+  type HeatingOverview,
+} from '../ccu/ccu-schemas.js'
+import { candidatesForEditor, refusalText } from '../ccu/heating-refusal.js'
 import { useT } from '../i18n/index.js'
 
 export interface GroupDraft {
@@ -13,11 +19,11 @@ export interface GroupDraft {
 /** Create (no `group`) or edit (a `group`) a heating group; saving hands the draft to the caller, which asks the operator. */
 export function GroupFormDialog(props: {
   readonly group: HeatingGroup | null
-  readonly candidates: readonly GroupCandidate[]
+  readonly overview: HeatingOverview
   readonly onClose: () => void
   readonly onSave: (draft: GroupDraft) => Promise<void>
 }) {
-  const { group, candidates, onClose, onSave } = props
+  const { group, overview, onClose, onSave } = props
   const { t } = useT()
   const [name, setName] = useState(group?.name ?? '')
   const [type, setType] = useState(group?.type ?? HEATING_GROUP_TYPES[0])
@@ -25,7 +31,12 @@ export function GroupFormDialog(props: {
     () => group?.members.map((member) => member.address) ?? [],
   )
   const [saving, setSaving] = useState(false)
+  const candidates = candidatesForEditor(overview, group, type)
 
+  const reasonText = (reason: CandidateRefusal): string => {
+    const text = refusalText(reason)
+    return t(text.key, text.params)
+  }
   const toggle = (address: string): void =>
     setMembers((prev) =>
       prev.includes(address) ? prev.filter((a) => a !== address) : [...prev, address],
@@ -63,7 +74,10 @@ export function GroupFormDialog(props: {
           <FormField label={t('heating.fieldType')}>
             <Select
               value={type}
-              onChange={(event) => setType(event.target.value)}
+              onChange={(event) => {
+                setType(event.target.value)
+                setMembers([])
+              }}
               options={HEATING_GROUP_TYPES.map((value) => ({
                 value,
                 label: t(
@@ -83,10 +97,16 @@ export function GroupFormDialog(props: {
                   <label className="flex items-center gap-2 text-sm text-foreground">
                     <Checkbox
                       checked={members.includes(candidate.address)}
+                      disabled={!candidate.assignable}
                       onChange={() => toggle(candidate.address)}
                     />
                     <span>{candidate.deviceName ?? candidate.address}</span>
                     <span className="text-xs text-foreground-subtle">{candidate.address}</span>
+                    {!candidate.assignable && (
+                      <span className="text-xs text-foreground-subtle">
+                        {reasonText(candidate.reason)}
+                      </span>
+                    )}
                   </label>
                 </li>
               ))}

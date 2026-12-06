@@ -1,29 +1,14 @@
-import type { HmDevice, HmGroup } from 'nodehomematic'
+import type { HmGroup } from 'nodehomematic'
 import type { CcuActionDeps } from './ccu-facade.js'
 import { errorText, requireConfirmed, requireFacade } from './ccu-facade.js'
 import { revalidateCcuNames } from './ccu-names-revalidate.js'
 import {
-  HEATING_GROUP_TYPES,
-  type GroupCandidate,
-  type HeatingGroup,
-  type HeatingOverview,
-} from './ccu-schemas.js'
-
-/**
- * Channel types the CCU accepts as heating-group members: the climate channel
- * that both reports and is commanded (`*_TRANSCEIVER`: HmIP thermostats and
- * radiator valves `:1`, floor-heating actuators, the HomeMatic RT thermostat),
- * and the classic wall thermostat's `THERMALCONTROL_TRANSMIT`. The device's other
- * climate channels (`*_RECEIVER`, `*_TRANSMITTER`: link endpoints for the
- * shutter contact, key, floor sensor, boiler demand) are not members.
- */
-const HEATING_GROUP_MEMBER =
-  /^(?:HEATING_)?CLIMATECONTROL_(?:RT_|FLOOR_)?TRANSCEIVER$|^THERMALCONTROL_TRANSMIT$/
-
-function deviceAddressOf(channelAddress: string): string {
-  const colon = channelAddress.indexOf(':')
-  return colon === -1 ? channelAddress : channelAddress.slice(0, colon)
-}
+  assertMembersAssignable,
+  candidatesFor,
+  deviceAddressOf,
+  isGroupType,
+} from './ccu-heating-candidates.js'
+import { HEATING_GROUP_TYPES, type HeatingGroup, type HeatingOverview } from './ccu-schemas.js'
 
 function toGroup(group: HmGroup, names: ReadonlyMap<string, string | null>): HeatingGroup {
   return {
@@ -41,30 +26,12 @@ function toGroup(group: HmGroup, names: ReadonlyMap<string, string | null>): Hea
   }
 }
 
-function candidatesOf(devices: readonly HmDevice[]): GroupCandidate[] {
-  const out: GroupCandidate[] = []
-  for (const device of devices) {
-    for (const channel of device.channels) {
-      if (channel.type !== undefined && HEATING_GROUP_MEMBER.test(channel.type)) {
-        out.push({
-          address: channel.address,
-          type: channel.type,
-          deviceName: device.name ?? null,
-        })
-      }
-    }
-  }
-  return out
-}
-
-function isGroupType(value: string): value is (typeof HEATING_GROUP_TYPES)[number] {
-  return HEATING_GROUP_TYPES.some((known) => known === value)
-}
-
 /** The Heating tab: thermostats and heating groups, and the group writes (create / edit / delete). */
 export function buildCcuHeatingHandlers(deps: CcuActionDeps) {
   const logWrite = (what: string, integrationId: string, extra: Record<string, unknown>): void => {
-    deps.logger.info(`Homematic: heating group ${what}`, { meta: { integrationId, ...extra } })
+    deps.logger.info(`Homematic: heating group ${what}`, {
+      meta: { integrationId, ...extra },
+    })
   }
 
   return {
@@ -73,10 +40,12 @@ export function buildCcuHeatingHandlers(deps: CcuActionDeps) {
       revalidateCcuNames(deps, input.integrationId, facade)
       const devices = facade.devices()
       const names = new Map(devices.map((device) => [device.address, device.name ?? null]))
+      let raw: readonly HmGroup[] = []
       let groups: HeatingGroup[] = []
       let groupsError: string | null = null
       try {
-        groups = (await facade.groups()).map((group) => toGroup(group, names))
+        raw = await facade.groups()
+        groups = raw.map((group) => toGroup(group, names))
       } catch (err) {
         groupsError = errorText(err)
         deps.logger.warn('Homematic: heating groups unavailable', {
@@ -98,7 +67,19 @@ export function buildCcuHeatingHandlers(deps: CcuActionDeps) {
             ]
           : [],
       )
-      return { groups, groupsError, thermostats, candidates: candidatesOf(devices) }
+      return {
+        groups,
+        groupsError,
+        thermostats,
+        groupCandidates: raw.map((group) => ({
+          groupId: group.id,
+          candidates: candidatesFor(devices, raw, group.type, group),
+        })),
+        newGroupCandidates: HEATING_GROUP_TYPES.map((type) => ({
+          type,
+          candidates: candidatesFor(devices, raw, type, null),
+        })),
+      }
     },
 
     createHeatingGroup: async (input: {
@@ -114,7 +95,12 @@ export function buildCcuHeatingHandlers(deps: CcuActionDeps) {
       if (input.members.length === 0) throw new Error('A heating group needs at least one member')
       if (!isGroupType(input.type)) throw new Error(`Unknown heating group type ${input.type}`)
       const facade = requireFacade(deps, input.integrationId)
-      const created = await facade.createGroup({ name, type: input.type, members: input.members })
+      await assertMembersAssignable(facade, input.type, null, input.members)
+      const created = await facade.createGroup({
+        name,
+        type: input.type,
+        members: input.members,
+      })
       logWrite('created', input.integrationId, {
         groupId: created.id,
         members: input.members.length,
@@ -138,6 +124,11 @@ export function buildCcuHeatingHandlers(deps: CcuActionDeps) {
       if (name === '') throw new Error('A heating group needs a name')
       if (input.members?.length === 0) throw new Error('A heating group needs at least one member')
       const facade = requireFacade(deps, input.integrationId)
+      if (input.members !== undefined) {
+        const current = (await facade.groups()).find((group) => group.id === input.id)
+        if (current === undefined) throw new Error(`Heating group ${input.id} not found`)
+        await assertMembersAssignable(facade, current.type, current, input.members)
+      }
       const updated = await facade.updateGroup(input.id, {
         ...(name === undefined ? {} : { name }),
         ...(input.members === undefined ? {} : { members: input.members }),

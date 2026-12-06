@@ -83,7 +83,7 @@ describe('listHeatingGroups', () => {
         activity: 'heating',
       },
     ])
-    expect(out.candidates.map((c) => c.address)).toEqual(['TRV1:1'])
+    expect(out.groupCandidates[0]?.candidates.map((c) => c.address)).toEqual(['TRV1:1'])
   })
 
   it('offers only the control channels the CCU accepts as group members, not every climate channel', async () => {
@@ -118,7 +118,8 @@ describe('listHeatingGroups', () => {
       groups: vi.fn().mockResolvedValue([]),
     })
     const out = await handlers.listHeatingGroups({ integrationId: 'hm_1' })
-    expect(out.candidates.map((c) => c.address)).toEqual(['WTH:1', 'FLR:3'])
+    const hmip = out.newGroupCandidates.find((n) => n.type === 'hmip.heating.group')
+    expect(hmip?.candidates.map((c) => c.address)).toEqual(['WTH:1', 'FLR:3'])
   })
 
   it('still renders a group whose members are channels that are no longer candidates', async () => {
@@ -145,7 +146,7 @@ describe('listHeatingGroups', () => {
 describe('group writes', () => {
   it('creates a group from the trimmed name and the picked members', async () => {
     const createGroup = vi.fn().mockResolvedValue(GROUP)
-    const { handlers, logger } = setup({ createGroup })
+    const { handlers, logger } = setup({ createGroup, groups: vi.fn().mockResolvedValue([]) })
     const out = await handlers.createHeatingGroup({
       integrationId: 'hm_1',
       name: '  Bedroom ',
@@ -177,7 +178,7 @@ describe('group writes', () => {
 
   it('updates the name and the full member list', async () => {
     const updateGroup = vi.fn().mockResolvedValue(GROUP)
-    const { handlers } = setup({ updateGroup })
+    const { handlers } = setup({ updateGroup, groups: vi.fn().mockResolvedValue([GROUP]) })
     await handlers.updateHeatingGroup({
       integrationId: 'hm_1',
       id: 7,

@@ -286,13 +286,33 @@ describe('HomematicCcuPage heating', () => {
         activity: 'heating',
       },
     ],
-    candidates: [
-      { address: 'TRV1:1', type: 'HEATING_CLIMATECONTROL_TRANSCEIVER', deviceName: 'Radiator' },
+    groupCandidates: [{ groupId: 7, candidates: [] }],
+    newGroupCandidates: [
       {
-        address: 'TRV2:1',
-        type: 'HEATING_CLIMATECONTROL_TRANSCEIVER',
-        deviceName: 'Study radiator',
+        type: 'hmip.heating.group',
+        candidates: [
+          {
+            assignable: true,
+            address: 'TRV1:1',
+            type: 'HEATING_CLIMATECONTROL_TRANSCEIVER',
+            deviceName: 'Radiator',
+          },
+          {
+            assignable: true,
+            address: 'TRV2:1',
+            type: 'HEATING_CLIMATECONTROL_TRANSCEIVER',
+            deviceName: 'Study radiator',
+          },
+          {
+            assignable: false,
+            reason: { kind: 'member-of-other-group', groupId: 9, groupName: 'Hall' },
+            address: 'TRV3:1',
+            type: 'HEATING_CLIMATECONTROL_TRANSCEIVER',
+            deviceName: 'Hall radiator',
+          },
+        ],
       },
+      { type: 'HomeMatic.heating', candidates: [] },
     ],
   }
 
@@ -347,6 +367,17 @@ describe('HomematicCcuPage heating', () => {
     await waitFor(() =>
       expect(calls.filter((c) => c.action === 'listHeatingGroups').length).toBe(2),
     )
+  })
+
+  it('shows a channel the CCU would refuse disabled, with the reason', async () => {
+    mountHeating({})
+    const newGroup = await screen.findByRole('button', { name: /New group/ })
+    await waitFor(() => expect((newGroup as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(newGroup)
+    const form = await screen.findByTestId('hm-group-dialog')
+    expect((within(form).getByLabelText(/Hall radiator/) as HTMLInputElement).disabled).toBe(true)
+    expect(within(form).getByText('In group Hall')).toBeTruthy()
+    expect((within(form).getByLabelText(/Study radiator/) as HTMLInputElement).disabled).toBe(false)
   })
 
   it('deletes a group only after the operator confirms', async () => {

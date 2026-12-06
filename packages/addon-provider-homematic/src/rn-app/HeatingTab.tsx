@@ -10,9 +10,10 @@ import {
   HeatingGroupSchema,
   HeatingOverviewSchema,
   OkResultSchema,
-  type GroupCandidate,
+  type HeatingOverview,
   type HeatingGroup,
 } from '../ccu/ccu-schemas.js'
+import { candidatesForEditor, refusalText } from '../ccu/heating-refusal.js'
 import type { CcuTrpc } from '../ui/ccu-client.js'
 import { useCcuData } from '../ui/use-ccu-data.js'
 import { useCcuWrite } from './ccu-api.js'
@@ -46,12 +47,12 @@ function temperature(value: number | null): string {
 
 function GroupSheet({
   group,
-  candidates,
+  overview,
   onClose,
   onSave,
 }: {
   readonly group: HeatingGroup | null
-  readonly candidates: readonly GroupCandidate[]
+  readonly overview: HeatingOverview
   readonly onClose: () => void
   readonly onSave: (draft: GroupDraft) => Promise<void>
 }): React.JSX.Element {
@@ -62,6 +63,7 @@ function GroupSheet({
     () => group?.members.map((member) => member.address) ?? [],
   )
   const [saving, setSaving] = useState(false)
+  const candidates = candidatesForEditor(overview, group, type)
   const canSave = name.trim() !== '' && members.length > 0 && !saving
   const save = async (): Promise<void> => {
     setSaving(true)
@@ -84,7 +86,10 @@ function GroupSheet({
             <SelectRow
               label={t('heating.fieldType')}
               value={type}
-              onChange={setType}
+              onChange={(value) => {
+                setType(value)
+                setMembers([])
+              }}
               options={HEATING_GROUP_TYPES.map((value) => ({
                 value,
                 label: t(
@@ -109,7 +114,10 @@ function GroupSheet({
             items={candidates.map((c) => ({
               id: c.address,
               label: c.deviceName ?? c.address,
-              detail: c.address,
+              detail: c.assignable
+                ? c.address
+                : `${c.address} · ${t(refusalText(c.reason).key, refusalText(c.reason).params)}`,
+              disabled: !c.assignable,
             }))}
             selected={members}
             onToggle={(id) => setMembers((prev) => toggleIn(prev, id))}
@@ -256,7 +264,7 @@ export function HeatingTab({
       {form === null ? null : (
         <GroupSheet
           group={form.group}
-          candidates={data.candidates}
+          overview={data}
           onClose={() => setForm(null)}
           onSave={(draft) => save(form.group, draft)}
         />
