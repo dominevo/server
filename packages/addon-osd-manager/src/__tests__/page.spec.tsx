@@ -32,6 +32,12 @@ const VIRTUAL_LAYERS_BY_DEVICE: Record<number, unknown[]> = {
       enabled: true,
       source: { kind: 'static', text: 'VIRTUAL-TEXT' },
       position: 'top-left',
+      schedule: {
+        windows: [{ days: [1, 2, 3], startMinute: 480, endMinute: 1020 }],
+        timezone: 'Europe/Rome',
+        invert: true,
+      },
+      conditions: { devices: [7, 9] },
     },
   ],
 }
@@ -602,6 +608,28 @@ describe('OsdManagerPage — virtual layers', () => {
     expect(mockSetSlotBinding).not.toHaveBeenCalled()
   })
 
+  it('keeps the schedule and conditions of a layer unchanged when only its anchor or text is edited', async () => {
+    render(<OsdManagerPage {...pageProps} />)
+    await openCameraEditor('Front Door')
+    const layer = within(await waitFor(() => screen.getByTestId('osd-virtual-layer-vl-1')))
+    fireEvent.click(layer.getByRole('radio', { name: 'Middle center' }))
+    fireEvent.change(layer.getByTestId('osd-virtual-value-vl-1-input'), {
+      target: { value: 'EDITED' },
+    })
+    fireEvent.click(screen.getByTestId('osd-camera-save'))
+
+    await waitFor(() => expect(mockSetVirtualLayer).toHaveBeenCalledTimes(1))
+    const saved = mockSetVirtualLayer.mock.calls[0]?.[0].layer
+    const original = VIRTUAL_LAYERS_BY_DEVICE[1]?.[0] as {
+      schedule: unknown
+      conditions: unknown
+    }
+    expect(saved.position).toBe('middle-center')
+    expect(saved.source).toEqual({ kind: 'static', text: 'EDITED' })
+    expect(saved.schedule).toEqual(original.schedule)
+    expect(saved.conditions).toEqual(original.conditions)
+  })
+
   it('adds a new layer, saves it, and removes one through removeVirtualLayer', async () => {
     render(<OsdManagerPage {...pageProps} />)
     await openCameraEditor('Front Door')
@@ -624,5 +652,10 @@ describe('OsdManagerPage — virtual layers', () => {
     await waitFor(() =>
       expect(mockRemoveVirtualLayer).toHaveBeenCalledWith({ deviceId: 1, id: 'vl-1' }),
     )
+    expect(mockSetVirtualLayer).toHaveBeenCalledTimes(1)
+    expect(mockSetVirtualLayer.mock.calls[0]?.[0]).toMatchObject({
+      deviceId: 1,
+      layer: { id: 'vl-2', enabled: true, position: 'top-left' },
+    })
   })
 })

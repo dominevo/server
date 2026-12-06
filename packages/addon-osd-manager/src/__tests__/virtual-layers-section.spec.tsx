@@ -35,3 +35,16 @@ describe('dirtyVirtualLayers', () => {
     expect(dirtyVirtualLayers([], [a])).toEqual({ upserts: [], removedIds: ['a'] })
   })
 })
+
+describe('dirtyVirtualLayers, remove then re-add', () => {
+  it('writes nothing when an identical layer is removed and added back', () => {
+    const layer = {
+      id: 'a',
+      enabled: true,
+      source: { kind: 'static' as const, text: 'x' },
+      position: 'top-left' as const,
+    }
+    const reAdded = { ...layer, source: { ...layer.source } }
+    expect(dirtyVirtualLayers([reAdded], [layer])).toEqual({ upserts: [], removedIds: [] })
+  })
+})
