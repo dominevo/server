@@ -35,6 +35,7 @@
 
 import {
   NcHistoryEntrySchema,
+  NcHistoryRecordKindSchema,
   NcHistoryStatusSchema,
   NC_HISTORY_LIMIT_DEFAULT,
   NC_HISTORY_LIMIT_MAX,
@@ -498,12 +499,21 @@ export const ncActions = defineCustomActions({
    * `getHistory`). The paging cursor is the oldest row's `createdAt` as `until` and its `id` as `untilId`
    * (rows of one millisecond are ordered by id), so a page boundary inside a millisecond loses nothing.
    * `truncated` says the scan hit its bound before the page filled: older rows may exist.
+   *
+   * Filters run on the hub over the WHOLE history, before the limit, and only ever NARROW what the caller
+   * may read: `ruleId`, `deviceId` (camera), `status` and the fire-time window `since`..`until` are pushed
+   * to the indexed store query; `kind` (the record kind) and `targetId` (the notifier, which must be one
+   * the caller owns) are applied to the rows of the bounded scan, since the store has no index for them.
+   * `until` is both the window's upper bound and, with `untilId`, the paging cursor.
    */
   'nc.listHistory': customAction(
     z.object({
       ruleId: z.string().optional(),
       deviceId: z.number().optional(),
       status: NcHistoryStatusSchema.optional(),
+      kind: NcHistoryRecordKindSchema.optional(),
+      targetId: z.string().optional(),
+      since: z.number().optional(),
       until: z.number().optional(),
       untilId: z.string().optional(),
       limit: z.number().int().min(1).max(NC_HISTORY_LIMIT_MAX).default(NC_HISTORY_LIMIT_DEFAULT),

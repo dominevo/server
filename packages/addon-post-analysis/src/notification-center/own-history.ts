@@ -17,6 +17,12 @@ export interface OwnHistoryQuery {
   readonly ruleId?: string
   readonly deviceId?: number
   readonly status?: NcHistoryEntry['status']
+  /** The record kind; not indexed in the store, so it narrows the rows of the scan. */
+  readonly kind?: NcHistoryEntry['recordKind']
+  /** One notifier; it can only narrow the caller's own set, never add a target to it. */
+  readonly targetId?: string
+  /** Inclusive lower bound of the fire time (epoch ms), pushed to the store. */
+  readonly since?: number
   /**
    * The page cursor, a COMPOUND one: the last row's `createdAt` (inclusive) with its id as `untilId`. Rows
    * of that same millisecond whose id sorts below `untilId` are still to come; without `untilId` the
@@ -33,6 +39,7 @@ export interface OwnHistoryDeps {
     readonly ruleId?: string
     readonly deviceId?: number
     readonly status?: NcHistoryEntry['status']
+    readonly since?: number
     readonly until?: number
     readonly limit: number
   }) => Promise<readonly NcHistoryEntry[]>
@@ -83,6 +90,7 @@ export async function listOwnHistory(
       ...(query.ruleId !== undefined ? { ruleId: query.ruleId } : {}),
       ...(query.deviceId !== undefined ? { deviceId: query.deviceId } : {}),
       ...(query.status !== undefined ? { status: query.status } : {}),
+      ...(query.since !== undefined ? { since: query.since } : {}),
       ...(until !== undefined ? { until } : {}),
       limit: SCAN_BATCH,
     })
@@ -99,6 +107,8 @@ export async function listOwnHistory(
       if (seen.has(row.id)) continue
       seen.add(row.id)
       if (!pastCursor(row, query.until, query.untilId)) continue
+      if (query.kind !== undefined && row.recordKind !== query.kind) continue
+      if (query.targetId !== undefined && row.targetId !== query.targetId) continue
       if (own.has(row.targetId) && out.length < query.limit) out.push(row)
     }
     if (!full || edge === undefined) {

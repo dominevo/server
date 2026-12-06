@@ -160,6 +160,170 @@ describe('listOwnHistory scan bound and ties', () => {
   })
 })
 
+/** A newest-first outbox that applies the indexed filters like the store does, and records every batch asked. */
+function filteringOutbox(rows: readonly NcHistoryEntry[]): {
+  readonly deps: Pick<OwnHistoryDeps, 'readBatch'>
+  readonly asked: Parameters<OwnHistoryDeps['readBatch']>[0][]
+} {
+  const asked: Parameters<OwnHistoryDeps['readBatch']>[0][] = []
+  return {
+    asked,
+    deps: {
+      readBatch: async (q) => {
+        asked.push(q)
+        return rows
+          .filter(
+            (r) =>
+              (q.ruleId === undefined || r.ruleId === q.ruleId) &&
+              (q.deviceId === undefined || r.deviceId === q.deviceId) &&
+              (q.status === undefined || r.status === q.status) &&
+              (q.since === undefined || r.createdAt >= q.since) &&
+              (q.until === undefined || r.createdAt <= q.until),
+          )
+          .slice(0, q.limit)
+      },
+    },
+  }
+}
+
+function variant(id: number, patch: Partial<NcHistoryEntry>): NcHistoryEntry {
+  return { ...entry(id, 'mine'), ...patch }
+}
+
+describe('listOwnHistory filters', () => {
+  const own = async (): Promise<readonly string[]> => ['mine', 'mine2']
+  const rows = [
+    variant(1, {
+      ruleId: 'r1',
+      deviceId: 1,
+      status: 'sent',
+      recordKind: 'object-event',
+    }),
+    variant(2, {
+      ruleId: 'r2',
+      deviceId: 2,
+      status: 'dead',
+      recordKind: 'track-end',
+    }),
+    variant(3, {
+      ruleId: 'r1',
+      deviceId: 2,
+      status: 'sent',
+      recordKind: 'track-end',
+    }),
+    variant(4, {
+      ruleId: 'r1',
+      deviceId: 1,
+      status: 'pending',
+      recordKind: 'object-event',
+    }),
+    variant(5, {
+      ruleId: 'r2',
+      deviceId: 1,
+      status: 'sent',
+      recordKind: 'system-event',
+      targetId: 'mine2',
+    }),
+    variant(6, {
+      ruleId: 'r1',
+      deviceId: 1,
+      status: 'sent',
+      recordKind: 'object-event',
+      targetId: 'theirs',
+    }),
+  ]
+  const ids = (e: readonly NcHistoryEntry[]): string[] => e.map((r) => r.id)
+
+  it('pushes rule, camera, status and the window to the store query, before the limit', async () => {
+    const { deps, asked } = filteringOutbox(rows)
+    await listOwnHistory(
+      { ...deps, ownTargetIds: own },
+      {
+        ruleId: 'r1',
+        deviceId: 2,
+        status: 'sent',
+        since: 5,
+        until: 9_999_999,
+        limit: 10,
+      },
+    )
+    expect(asked[0]).toMatchObject({
+      ruleId: 'r1',
+      deviceId: 2,
+      status: 'sent',
+      since: 5,
+      until: 9_999_999,
+    })
+  })
+
+  it('filters by each field', async () => {
+    const { deps } = filteringOutbox(rows)
+    const run = async (q: Partial<Parameters<typeof listOwnHistory>[1]>): Promise<string[]> =>
+      ids((await listOwnHistory({ ...deps, ownTargetIds: own }, { limit: 50, ...q })).entries)
+    expect(await run({ ruleId: 'r2' })).toEqual(['h2', 'h5'])
+    expect(await run({ deviceId: 2 })).toEqual(['h2', 'h3'])
+    expect(await run({ status: 'sent' })).toEqual(['h1', 'h3', 'h5'])
+    expect(await run({ kind: 'track-end' })).toEqual(['h2', 'h3'])
+    expect(await run({ targetId: 'mine2' })).toEqual(['h5'])
+    // the window: fire times are 1_000_000 - id, so since keeps the newer (lower id)
+    expect(await run({ since: 1_000_000 - 3 })).toEqual(['h1', 'h2', 'h3'])
+    expect(await run({ until: 1_000_000 - 4 })).toEqual(['h4', 'h5'])
+  })
+
+  it('combines filters as AND', async () => {
+    const { deps } = filteringOutbox(rows)
+    const out = await listOwnHistory(
+      { ...deps, ownTargetIds: own },
+      { ruleId: 'r1', kind: 'object-event', status: 'sent', limit: 50 },
+    )
+    expect(ids(out.entries)).toEqual(['h1'])
+  })
+
+  it('pages a filtered result with the cursor and loses nothing', async () => {
+    const many = Array.from({ length: 40 }, (_v, i) =>
+      variant(i + 1, {
+        recordKind: i % 2 === 0 ? 'track-end' : 'object-event',
+      }),
+    )
+    const { deps } = filteringOutbox(many)
+    const filter = { kind: 'track-end' as const }
+    const first = await listOwnHistory({ ...deps, ownTargetIds: own }, { ...filter, limit: 8 })
+    const last = first.entries[first.entries.length - 1]
+    if (last === undefined) throw new Error('empty page')
+    const rest = await listOwnHistory(
+      { ...deps, ownTargetIds: own },
+      { ...filter, limit: 50, until: last.createdAt, untilId: last.id },
+    )
+    const all = [...first.entries, ...rest.entries]
+    expect(all.every((e) => e.recordKind === 'track-end')).toBe(true)
+    expect(ids(all)).toEqual(many.filter((r) => r.recordKind === 'track-end').map((r) => r.id))
+  })
+
+  it('a targetId filter cannot widen the own set', async () => {
+    const { deps } = filteringOutbox(rows)
+    const out = await listOwnHistory(
+      { ...deps, ownTargetIds: own },
+      { targetId: 'theirs', limit: 50 },
+    )
+    expect(out.entries).toEqual([])
+  })
+
+  it('reports truncation when a narrow in-scan filter ends the scan at its bound', async () => {
+    const wall = Array.from({ length: OWN_HISTORY_MAX_BATCHES * 500 + 10 }, (_v, i) => ({
+      ...entry(0, 'mine'),
+      id: `x${i}`,
+      createdAt: 5_000_000 - i,
+    }))
+    const { deps } = filteringOutbox(wall)
+    const out = await listOwnHistory(
+      { ...deps, ownTargetIds: own },
+      { kind: 'track-end', limit: 10 },
+    )
+    expect(out.entries).toEqual([])
+    expect(out.truncated).toBe(true)
+  })
+})
+
 describe('nc.listHistory action', () => {
   async function handlers(): Promise<ReturnType<typeof makeNcActionHandlers>> {
     const world = makeNcRecords()
@@ -202,6 +366,25 @@ describe('nc.listHistory action', () => {
     expect(u2.entries.map((e) => e.targetId)).toEqual(['u2-target'])
     const admin = await h['nc.listHistory']({ limit: 100 }, { userId: 'admin1', isAdmin: true })
     expect(admin.entries).toEqual([])
+  })
+
+  it('a person asking for a notifier that is not theirs gets nothing, an admin included', async () => {
+    const h = await handlers()
+    const u1 = await h['nc.listHistory'](
+      { limit: 100, targetId: 'u2-target' },
+      { userId: 'u1', isAdmin: false },
+    )
+    expect(u1.entries).toEqual([])
+    const admin = await h['nc.listHistory'](
+      { limit: 100, targetId: 'u1-target' },
+      { userId: 'admin1', isAdmin: true },
+    )
+    expect(admin.entries).toEqual([])
+    const own = await h['nc.listHistory'](
+      { limit: 100, targetId: 'u1-target' },
+      { userId: 'u1', isAdmin: false },
+    )
+    expect(own.entries).toHaveLength(2)
   })
 
   it('refuses a missing caller', async () => {

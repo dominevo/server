@@ -141,7 +141,10 @@ describe('NcOutbox.queryHistory (delivery history view)', () => {
     await h.outbox.enqueue([makeInput({ ruleId: 'pending-rule', trackId: 'b' })])
     const sent = await h.outbox.queryHistory({ status: 'sent', limit: 100 })
     expect(sent.map((r) => r.ruleId)).toEqual(['sent-rule'])
-    const pending = await h.outbox.queryHistory({ status: 'pending', limit: 100 })
+    const pending = await h.outbox.queryHistory({
+      status: 'pending',
+      limit: 100,
+    })
     expect(pending.map((r) => r.ruleId)).toEqual(['pending-rule'])
   })
 
@@ -152,8 +155,29 @@ describe('NcOutbox.queryHistory (delivery history view)', () => {
     await h.outbox.enqueue([makeInput({ ruleId: 'mid', trackId: 'b' })])
     h.setNow(300_000)
     await h.outbox.enqueue([makeInput({ ruleId: 'late', trackId: 'c' })])
-    const rows = await h.outbox.queryHistory({ since: 150_000, until: 250_000, limit: 100 })
+    const rows = await h.outbox.queryHistory({
+      since: 150_000,
+      until: 250_000,
+      limit: 100,
+    })
     expect(rows.map((r) => r.ruleId)).toEqual(['mid'])
+  })
+
+  it('combines rule, camera, status and the window as one AND over the whole table', async () => {
+    h.setNow(100_000)
+    await h.outbox.enqueue([makeInput({ ruleId: 'r-a', deviceId: 102, trackId: 'old' })])
+    h.setNow(200_000)
+    await h.outbox.enqueue([makeInput({ ruleId: 'r-a', deviceId: 102, trackId: 'hit' })])
+    await h.outbox.enqueue([makeInput({ ruleId: 'r-a', deviceId: 104, trackId: 'cam' })])
+    await h.outbox.enqueue([makeInput({ ruleId: 'r-b', deviceId: 102, trackId: 'rule' })])
+    const rows = await h.outbox.queryHistory({
+      ruleId: 'r-a',
+      deviceId: 102,
+      status: 'pending',
+      since: 150_000,
+      limit: 100,
+    })
+    expect(rows.map((r) => r.trackId)).toEqual(['hit'])
   })
 
   it('bounds the page to the limit (newest kept)', async () => {

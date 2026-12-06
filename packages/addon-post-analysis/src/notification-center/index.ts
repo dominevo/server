@@ -2072,6 +2072,7 @@ export class NotificationCenter implements NcEventConsumer {
             ...(batch.ruleId !== undefined ? { ruleId: batch.ruleId } : {}),
             ...(batch.deviceId !== undefined ? { deviceId: batch.deviceId } : {}),
             ...(batch.status !== undefined ? { status: batch.status } : {}),
+            ...(batch.since !== undefined ? { since: batch.since } : {}),
             ...(batch.until !== undefined ? { until: batch.until } : {}),
             limit: batch.limit,
           })
