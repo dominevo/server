@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The settings schemas carry catalog keys, so the forms show in Italian
 - The addon name and description are translated; Italian included
 - Each ESPHome board links to its own web page from the device page.
+- The ESPHome Builder (editor, compile, install, logs) now runs inside the hub and opens as an admin-only app; secrets.yaml stays in the keychain.
 
 ### Removed
 

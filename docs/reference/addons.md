@@ -78,7 +78,7 @@ this column exists to stop.
 | `provider-dreo` | `@dominevo/addon-provider-dreo` | providers | own runner | `hub-only` | — | multiple | `device-adoption` `device-provider` `integration-instances` |
 | `provider-ecowitt` | `@dominevo/addon-provider-ecowitt` | providers | own runner | `hub-only` | — | multiple | `device-adoption` `device-provider` `integration-instances` `weather-station` |
 | `provider-enpal` | `@dominevo/addon-provider-enpal` | providers | own runner | `hub-only` | — | multiple | `device-adoption` `device-provider` `integration-instances` |
-| `provider-esphome` | `@dominevo/addon-provider-esphome` | providers | own runner | `hub-only` | — | multiple | `device-adoption` `device-provider` `integration-instances` |
+| `provider-esphome` | `@dominevo/addon-provider-esphome` | providers | own runner | `hub-only` | — | multiple | `app-source` `device-adoption` `device-provider` `integration-instances` |
 | `provider-gree` | `@dominevo/addon-provider-gree` | providers | own runner | `hub-only` | — | multiple | `device-provider` `integration-instances` |
 | `provider-hikvision` | `@dominevo/addon-provider-hikvision` | providers | own runner | `hub-only` | — | unique | `day-night` `device-provider` `failure-contribution` `image-settings` `integration-instances` `motion-zones` `privacy-mask` `recording-onboard` `stream-params` `videoclips` |
 | `provider-homeassistant` | `@dominevo/addon-provider-homeassistant` | messaging | own runner | `hub-only` | — | multiple | `addon-routes` `board-key-source` `broker` `calendar-source` `device-adoption` `humidifier` `image` `integration-instances` `lawn-mower-control` `notification-output` `running-state` `update` `vacuum-control` `valve` `water-heater` `weather` |

@@ -74,3 +74,11 @@ Package `@dominevo/addon-provider-esphome` on npm.
 See [CHANGELOG.md](./CHANGELOG.md) for what changed in each version.
 
 <!-- readme:generated:end -->
+
+## ESPHome Builder
+
+The addon runs the ESPHome Device Builder (YAML editor, validate, compile, install, logs) on the hub and shows it in the viewer as the admin-only "ESPHome Builder" app.
+
+- It starts on the first request and stops after the idle time set in the addon settings, never while a compile, upload or log view is open.
+- The YAML files live in the addon's data directory. `secrets.yaml` is kept in the keychain (addon settings) and exists on disk only while the builder runs; an edit made inside the builder is kept.
+- The builder version is a setting. A version that is not installed is installed beside the others on first start; nothing upgrades on its own.

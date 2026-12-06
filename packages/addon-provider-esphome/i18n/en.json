@@ -11,5 +11,13 @@
   "eSPHomeProviderAddon.deviceSettings.s_esp-ir.irServices.label": "Transmitter services",
   "eSPHomeProviderAddon.deviceSettings.s_esp-ir.irServices.description": "API services of this board that become transmitters. Leave unset for automatic (every service whose only argument is an int[]). Write a name, or name:rf for a radio transmitter. Setting the list empty removes every transmitter.",
   "manifest.provider-esphome.name": "ESPHome",
-  "manifest.provider-esphome.description": "Connect to the ESPHome boards of an integration over their native API and adopt each board with its switches, lights, covers, buttons, sensors, numbers and selects"
+  "manifest.provider-esphome.description": "Connect to the ESPHome boards of an integration over their native API and adopt each board with its switches, lights, covers, buttons, sensors, numbers and selects",
+  "apps.esphomeBuilder": "ESPHome Builder",
+  "eSPHomeProviderAddon.clusterSettings.s_builder.title": "ESPHome Builder",
+  "eSPHomeProviderAddon.clusterSettings.s_builder.builderVersion.label": "Builder version",
+  "eSPHomeProviderAddon.clusterSettings.s_builder.builderVersion.description": "The ESPHome Device Builder release to run. A version that is not installed yet is installed beside the others the first time the builder starts; nothing is upgraded on its own.",
+  "eSPHomeProviderAddon.clusterSettings.s_builder.builderIdleMinutes.label": "Stop after idle (minutes)",
+  "eSPHomeProviderAddon.clusterSettings.s_builder.builderIdleMinutes.description": "The builder stops when nobody has used it for this long. It never stops while a compile, upload or log view is open.",
+  "eSPHomeProviderAddon.clusterSettings.s_builder.builderSecrets.label": "secrets.yaml",
+  "eSPHomeProviderAddon.clusterSettings.s_builder.builderSecrets.description": "The content of secrets.yaml (Wi-Fi names and passwords, keys). It lives in the keychain and is written to a private file only while the builder runs."
 }

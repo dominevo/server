@@ -1,7 +1,7 @@
 ---
 id: D1134
 title: The ESPHome device builder runs inside the ESPHome addon on the hub, and offloads compiles to nodes paired as build servers
-status: proposed
+status: accepted
 date: 2026-12-05
 supersedes:
 applies-to:
@@ -106,7 +106,9 @@ The `provider-esphome` addon owns the builder end to end.
 ## Enforcement
 
 - A spec on the spawn arguments: a socket path, never `--address` or
-  `--port`; the relative-URL setting is present.
+  `--port`. Upstream (1.29) has no relative-URL flag: the subpath comes from
+  the `X-Forwarded-Prefix` request header, so the same spec file pins that
+  header on every forwarded request and that no client can replace it.
 - A spec on the secrets file: mode 0600, written before spawn, removed on
   exit.
 - A spec on the idle stop: no stop while a job or socket is open.

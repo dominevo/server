@@ -1,4 +1,9 @@
+import { execFile } from 'node:child_process'
+import { existsSync, mkdirSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { promisify } from 'node:util'
 import {
+  appSourceCapability,
   BaseDeviceProvider,
   deviceAdoptionCapability,
   DeviceType,
@@ -52,11 +57,68 @@ import {
   type KeySourceClient,
 } from './esphome-key-import.js'
 import { EspKeyRotation } from './esphome-key-rotation.js'
+import { createEsphomeBuilderAppSource } from './builder-app-source.js'
+import { BUILDER_DATA_PLANE_PREFIX } from './builder/builder-args.js'
+import { ensureBuilderEnv } from './builder/builder-env.js'
+import { spawnBuilderChild, waitForSocket } from './builder/builder-process.js'
+import { createBuilderProxy } from './builder/builder-proxy.js'
+import {
+  BUILDER_SETTINGS_CAP,
+  espBuilderSettingsSchema,
+  type EspBuilderSettings,
+} from './builder/builder-settings.js'
+import { BuilderSupervisor } from './builder/builder-supervisor.js'
 import type { EspServiceArgValue, EspServiceInfo } from './esphome-link.js'
 
 export { espServiceActions as customActions } from './custom-actions.js'
 
 const DEFAULTS: EspAddonConfig = {}
+
+const execFileAsync = promisify(execFile)
+
+/** The builder's settings form (D1134); the keys are those of `espBuilderSettingsSchema`. */
+const BUILDER_CLUSTER_SCHEMA: ConfigUISchema = {
+  sections: [
+    {
+      id: 'builder',
+      title: 'ESPHome Builder',
+      titleKey: 'provider-esphome:eSPHomeProviderAddon.clusterSettings.s_builder.title',
+      fields: [
+        {
+          type: 'text',
+          key: 'builderVersion',
+          label: 'Builder version',
+          labelKey: 'provider-esphome:eSPHomeProviderAddon.clusterSettings.s_builder.builderVersion.label',
+          description:
+            'The ESPHome Device Builder release to run. A version that is not installed yet is installed beside the others the first time the builder starts; nothing is upgraded on its own.',
+          descriptionKey:
+            'provider-esphome:eSPHomeProviderAddon.clusterSettings.s_builder.builderVersion.description',
+        },
+        {
+          type: 'number',
+          key: 'builderIdleMinutes',
+          label: 'Stop after idle (minutes)',
+          labelKey:
+            'provider-esphome:eSPHomeProviderAddon.clusterSettings.s_builder.builderIdleMinutes.label',
+          description:
+            'The builder stops when nobody has used it for this long. It never stops while a compile, upload or log view is open.',
+          descriptionKey:
+            'provider-esphome:eSPHomeProviderAddon.clusterSettings.s_builder.builderIdleMinutes.description',
+        },
+        {
+          type: 'password',
+          key: 'builderSecrets',
+          label: 'secrets.yaml',
+          labelKey: 'provider-esphome:eSPHomeProviderAddon.clusterSettings.s_builder.builderSecrets.label',
+          description:
+            'The content of secrets.yaml (Wi-Fi names and passwords, keys). It lives in the keychain and is written to a private file only while the builder runs.',
+          descriptionKey:
+            'provider-esphome:eSPHomeProviderAddon.clusterSettings.s_builder.builderSecrets.description',
+        },
+      ],
+    },
+  ],
+}
 
 /**
  * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
@@ -83,6 +145,8 @@ export class ESPHomeProviderAddon extends BaseDeviceProvider<EspAddonConfig> {
   private services: EspServiceRunner | null = null
   private integrationBoards: EspIntegrationBoards | null = null
   private keyRotation: EspKeyRotation | null = null
+  private builder: BuilderSupervisor | null = null
+  private builderPlane: { dispose(): Promise<void> } | null = null
 
   constructor() {
     super({ ...DEFAULTS })
@@ -145,6 +209,8 @@ export class ESPHomeProviderAddon extends BaseDeviceProvider<EspAddonConfig> {
       meta: { boardCount: this.requireBoards().boards().length },
     })
 
+    await this.serveBuilder()
+
     this.services = new EspServiceRunner({
       getLink: (brokerId) => registry.getLink(brokerId),
       logger: this.ctx.logger,
@@ -155,6 +221,7 @@ export class ESPHomeProviderAddon extends BaseDeviceProvider<EspAddonConfig> {
         ...regs,
         { capability: deviceAdoptionCapability, provider: this.buildAdoptionProvider() },
         { capability: integrationInstancesCapability, provider: instances.toProvider() },
+        { capability: appSourceCapability, provider: createEsphomeBuilderAppSource() },
       ],
       customActions: espServiceActions,
       actionHandlers: {
@@ -174,6 +241,84 @@ export class ESPHomeProviderAddon extends BaseDeviceProvider<EspAddonConfig> {
         },
       },
     }
+  }
+
+  protected override scopedSettingsCapabilities(): readonly string[] {
+    return ['device-provider']
+  }
+
+  protected override async clusterSettingsSchema(cap: string): Promise<ConfigUISchema | null> {
+    return cap === 'device-provider' ? BUILDER_CLUSTER_SCHEMA : null
+  }
+
+  private builderSettings() {
+    return this.clusterSettings(BUILDER_SETTINGS_CAP, espBuilderSettingsSchema)
+  }
+
+  /**
+   * Serve the ESPHome Device Builder through this addon's data plane (D1134, D1133). The child is
+   * not started here: the first request starts it, and it stops again when nobody uses it.
+   */
+  private async serveBuilder(): Promise<void> {
+    const dataPlane = this.ctx.dataPlane
+    if (dataPlane === undefined) {
+      this.ctx.logger.warn('ESPHome Builder: no data plane, the builder app is unavailable')
+      return
+    }
+    const root = join(this.ctx.dataDir, 'builder')
+    const configDir = join(root, 'config')
+    const settings = this.builderSettings()
+    const supervisor = new BuilderSupervisor({
+      configDir,
+      runDir: join(root, 'run'),
+      settings: async () => {
+        const s: EspBuilderSettings = await settings.get()
+        return { version: s.builderVersion, idleMs: s.builderIdleMinutes * 60_000 }
+      },
+      ensureEnv: (version) =>
+        ensureBuilderEnv(
+          {
+            envsDir: join(root, 'envs'),
+            ensurePython: () => this.ctx.deps.ensurePython(),
+            run: async (cmd, args) => {
+              await execFileAsync(cmd, [...args], { maxBuffer: 16 * 1024 * 1024 })
+            },
+            exists: existsSync,
+            remove: (path) => rmSync(path, { recursive: true, force: true }),
+          },
+          version,
+        ),
+      secrets: {
+        read: async () => (await settings.get()).builderSecrets,
+        write: (content) => settings.patch({ builderSecrets: content }),
+      },
+      spawn: (cmd, args) =>
+        spawnBuilderChild(cmd, args, {
+          cwd: configDir,
+          env: {
+            ...process.env,
+            PLATFORMIO_CORE_DIR: join(root, 'platformio'),
+            PYTHONUNBUFFERED: '1',
+          },
+        }),
+      waitReady: (socketPath) => waitForSocket(socketPath),
+      logger: this.ctx.logger.child('builder'),
+    })
+    mkdirSync(configDir, { recursive: true })
+    const proxy = createBuilderProxy({
+      ensureRunning: () => supervisor.ensureRunning(),
+      begin: (kind) => supervisor.begin(kind),
+      logger: this.ctx.logger.child('builder'),
+    })
+    this.builder = supervisor
+    this.builderPlane = await dataPlane.serve({
+      prefix: BUILDER_DATA_PLANE_PREFIX,
+      access: 'admin',
+      frameable: true,
+      handler: proxy.handler,
+      websocket: true,
+      upgrade: proxy.upgrade,
+    })
   }
 
   /** The key sources the integration can read a board's encryption key from. */
@@ -206,6 +351,14 @@ export class ESPHomeProviderAddon extends BaseDeviceProvider<EspAddonConfig> {
   }
 
   protected override async onShutdown(): Promise<void> {
+    try {
+      await this.builderPlane?.dispose()
+      await this.builder?.shutdown()
+    } catch (err: unknown) {
+      this.ctx.logger.warn('ESPHome: builder shutdown error', { meta: { error: errMsg(err) } })
+    }
+    this.builderPlane = null
+    this.builder = null
     try {
       await this.registry?.shutdown()
     } catch (err: unknown) {

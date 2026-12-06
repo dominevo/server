@@ -57,6 +57,9 @@
           },
           {
             "name": "device-adoption"
+          },
+          {
+            "name": "app-source"
           }
         ]
       }
