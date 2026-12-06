@@ -444,6 +444,42 @@ describe('nc.listHistory action', () => {
     expect(many.entries.map((e) => e.targetId)).toEqual(['u1-target', 'u1-target'])
   })
 
+  it('refuses more rule x camera x status combinations than the store will ask', async () => {
+    const h = await handlers()
+    const caller = { userId: 'u1', isAdmin: false }
+    const ok = {
+      ruleId: ['a', 'b', 'c', 'd', 'e'],
+      deviceId: [1, 2, 3, 4, 5],
+      status: ['sent', 'dead'] as const,
+    }
+    await expect(
+      h['nc.listHistory']({ limit: 10, ...ok, status: [...ok.status] }, caller),
+    ).resolves.toBeDefined()
+    await expect(
+      h['nc.listHistory'](
+        {
+          limit: 10,
+          ruleId: ['a', 'b', 'c', 'd', 'e', 'f'],
+          deviceId: [1, 2, 3, 4, 5, 6],
+          status: ['pending', 'sent', 'dead'],
+        },
+        caller,
+      ),
+    ).rejects.toThrow(/too many filter values/)
+  })
+
+  it('bounds a filter list to 1..50 values', () => {
+    const input = ncActions['nc.listHistory'].input
+    expect(input.safeParse({ limit: 10, ruleId: [] }).success).toBe(false)
+    expect(
+      input.safeParse({ limit: 10, ruleId: Array.from({ length: 51 }, (_, i) => `r${i}`) }).success,
+    ).toBe(false)
+    expect(
+      input.safeParse({ limit: 10, ruleId: Array.from({ length: 50 }, (_, i) => `r${i}`) }).success,
+    ).toBe(true)
+    expect(input.safeParse({ limit: 10, ruleId: 'one' }).success).toBe(true)
+  })
+
   it('refuses a missing caller', async () => {
     const h = await handlers()
     await expect(h['nc.listHistory']({ limit: 10 }, undefined)).rejects.toThrow(/forbidden|caller/i)

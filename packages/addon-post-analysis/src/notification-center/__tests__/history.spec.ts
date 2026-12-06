@@ -7,7 +7,7 @@
  * history row. Fake store + fake clock.
  */
 import type { InMemoryRecords } from '@dominevo/types'
-import { makeNcRecords } from './support/nc-test-deps.js'
+import { makeNcRecords, withNcFaults } from './support/nc-test-deps.js'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
 import { toStoreQuery } from '../own-history.js'
@@ -203,6 +203,109 @@ describe('NcOutbox.queryHistory (delivery history view)', () => {
     const rows = await h.outbox.queryHistory({ limit: 2 })
     expect(rows).toHaveLength(2)
     expect(rows.map((r) => r.ruleId)).toEqual(['r-4', 'r-3'])
+  })
+})
+
+describe('NcOutbox.queryHistory with a set of values per filter', () => {
+  let h: Harness
+  beforeEach(() => {
+    h = makeHarness()
+  })
+
+  async function seed(
+    n: number,
+    over: (i: number) => Partial<NcOutboxEnqueueInput>,
+    at: (i: number) => number,
+  ) {
+    for (let i = 0; i < n; i += 1) {
+      h.setNow(at(i))
+      await h.outbox.enqueue([makeInput({ trackId: `t-${i}`, recordId: `e-${i}`, ...over(i) })])
+    }
+  }
+
+  it('asks the rule x camera x status product and keeps only matches, newest first', async () => {
+    const rules = ['r-a', 'r-b', 'r-c']
+    const cams = [101, 102, 103]
+    await seed(
+      9,
+      (i) => ({ ruleId: rules[i % 3], deviceId: cams[Math.floor(i / 3)] }),
+      (i) => 100_000 + i * 1_000,
+    )
+    const rows = await h.outbox.queryHistory({
+      ruleId: ['r-a', 'r-b'],
+      deviceId: [101, 103],
+      status: ['pending', 'sent'],
+      limit: 100,
+    })
+    expect(rows.map((r) => `${r.ruleId}/${r.deviceId}`)).toEqual([
+      'r-b/103',
+      'r-a/103',
+      'r-b/101',
+      'r-a/101',
+    ])
+  })
+
+  it('pages across two pages with no gap and no duplicate', async () => {
+    await seed(
+      10,
+      (i) => ({ ruleId: i % 2 === 0 ? 'r-a' : 'r-b' }),
+      (i) => 100_000 + i * 1_000,
+    )
+    const q = { ruleId: ['r-a', 'r-b'], limit: 4 }
+    const first = await h.outbox.queryHistory(q)
+    const last = first[first.length - 1]
+    expect(last).toBeDefined()
+    const second = await h.outbox.queryHistory({ ...q, until: (last?.createdAt ?? 0) - 1 })
+    const ids = [...first, ...second].map((r) => r.trackId)
+    expect(ids).toEqual(['t-9', 't-8', 't-7', 't-6', 't-5', 't-4', 't-3', 't-2'])
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+
+  it('orders same-millisecond ties by id, newest id first, across sub-queries', async () => {
+    await seed(
+      4,
+      (i) => ({ ruleId: i % 2 === 0 ? 'r-a' : 'r-b' }),
+      () => 100_000,
+    )
+    const rows = await h.outbox.queryHistory({ ruleId: ['r-a', 'r-b'], limit: 100 })
+    const ids = rows.map((r) => r.id)
+    expect(ids).toHaveLength(4)
+    expect(ids).toEqual([...ids].sort().reverse())
+  })
+
+  it('keeps the newest overall when one sub-query alone fills the limit', async () => {
+    // r-a holds the five newest rows, r-b one older row: limit 3 must come
+    // wholly from r-a, and r-b's row must not displace any of them.
+    await seed(
+      6,
+      (i) => ({ ruleId: i === 0 ? 'r-b' : 'r-a' }),
+      (i) => 100_000 + i * 1_000,
+    )
+    const rows = await h.outbox.queryHistory({ ruleId: ['r-a', 'r-b'], limit: 3 })
+    expect(rows.map((r) => r.trackId)).toEqual(['t-5', 't-4', 't-3'])
+  })
+
+  it('throws, instead of answering an empty page, when the store fails', async () => {
+    const failing = new NcOutbox({
+      records: withNcFaults(h.world, { read: () => 'store down' }).records,
+      logger: makeSilentLogger(),
+      deliver: async () => ({ ok: true }),
+      now: () => 0,
+      maxAttempts: 1,
+    })
+    await expect(failing.queryHistory({ ruleId: ['a', 'b'], limit: 10 })).rejects.toThrow(
+      'store down',
+    )
+  })
+
+  it('refuses more combinations than the cap instead of answering empty', async () => {
+    await expect(
+      h.outbox.queryHistory({
+        ruleId: Array.from({ length: 11 }, (_, i) => `r${i}`),
+        deviceId: Array.from({ length: 10 }, (_, i) => i),
+        limit: 10,
+      }),
+    ).rejects.toThrow(/combinations/)
   })
 })
 

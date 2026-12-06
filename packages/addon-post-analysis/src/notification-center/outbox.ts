@@ -1148,8 +1148,8 @@ export class NcOutbox {
    *
    * Filters (`ruleId` / `deviceId` / `status` / `since`..`until`) are pushed
    * to the store; the in-memory `pending` map is deliberately NOT consulted
-   * (terminal sent / dead rows live only in the store). Best-effort: a store
-   * error yields an empty page rather than throwing into the cap call.
+   * (terminal sent / dead rows live only in the store). A store
+   * error is logged and rethrown: an empty page would read as "no history".
    */
   async queryHistory(query: NcHistoryQuery): Promise<readonly NcOutboxEntry[]> {
     // Every combination of the three filters has its own index ending in
@@ -1160,10 +1160,9 @@ export class NcOutbox {
     try {
       const combos = historyCombinations(query)
       if (combos.length > HISTORY_QUERY_MAX_COMBINATIONS) {
-        this.logger.warn('outbox history query refused: too many filter combinations', {
-          meta: { combinations: combos.length },
-        })
-        return []
+        throw new Error(
+          `history query: ${combos.length} filter combinations (at most ${HISTORY_QUERY_MAX_COMBINATIONS})`,
+        )
       }
       const merged: NcOutboxEntry[] = []
       for (const combo of combos) {
@@ -1198,8 +1197,8 @@ export class NcOutbox {
       )
       return merged.slice(0, query.limit)
     } catch (err) {
-      this.logger.debug('outbox history query failed', { meta: { error: String(err) } })
-      return []
+      this.logger.warn('outbox history query failed', { meta: { error: String(err) } })
+      throw err
     }
   }
 
