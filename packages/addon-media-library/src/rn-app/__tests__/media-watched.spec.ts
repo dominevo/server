@@ -27,6 +27,7 @@ const entry = (id: string, seriesId: string | null, updatedAt: number): MediaCon
     progress: null,
   },
   progress: { itemId: id, positionMs: 1, durationMs: 1000, updatedAt, watched: false },
+  upNext: false,
 })
 
 describe('dedupeContinue', () => {

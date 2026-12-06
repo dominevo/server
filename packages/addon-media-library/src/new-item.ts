@@ -27,6 +27,7 @@ export function newItem(
     imdbId: null,
     posterSource: null,
     fanartSource: null,
+    seasonPosters: null,
     filePath: null,
     addedHint: null,
     titlePlaceholder: false,

@@ -136,7 +136,7 @@ describe('LibraryStore progress and reads over the real SQLite store', () => {
     })
     expect(undone).toMatchObject({ watched: false, positionMs: 0 })
     expect(await store.listSeasons('ann', 'arr-series:s:1')).toEqual([
-      { seasonNumber: 1, episodeCount: 1, watchedCount: 0 },
+      { seasonNumber: 1, episodeCount: 1, watchedCount: 0, posterUrl: null },
     ])
   })
 

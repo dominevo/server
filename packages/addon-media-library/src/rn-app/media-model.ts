@@ -126,7 +126,12 @@ export function parseSeasons(raw: unknown): readonly MediaSeason[] {
     const seasonNumber = int(row.seasonNumber)
     const episodeCount = int(row.episodeCount)
     if (seasonNumber === null || episodeCount === null) continue
-    out.push({ seasonNumber, episodeCount, watchedCount: int(row.watchedCount) ?? 0 })
+    out.push({
+      seasonNumber,
+      episodeCount,
+      watchedCount: int(row.watchedCount) ?? 0,
+      posterUrl: str(row.posterUrl),
+    })
   }
   return out
 }
@@ -138,7 +143,9 @@ export function parseContinue(raw: unknown): readonly MediaContinueEntry[] {
     if (!isWire(row)) continue
     const item = parseSummary(row.item)
     const progress = parseProgress(row.progress)
-    if (item !== null && progress !== null) out.push({ item, progress })
+    if (item !== null && progress !== null) {
+      out.push({ item, progress, upNext: row.upNext === true })
+    }
   }
   return out
 }

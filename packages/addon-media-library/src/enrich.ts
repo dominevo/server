@@ -59,9 +59,20 @@ function fill(into: Fields, from: Fields): Fields {
     imdbId: into.imdbId ?? from.imdbId,
     poster: into.poster ?? from.poster,
     fanart: into.fanart ?? from.fanart,
+    seasonPosters: mergeSeasonPosters(into.seasonPosters, from.seasonPosters),
     season: into.season ?? from.season,
     episode: into.episode ?? from.episode,
   }
+}
+
+/** Per season, the earlier step's poster stays; a later step only fills the seasons still without one. */
+function mergeSeasonPosters(
+  into: Fields['seasonPosters'],
+  from: Fields['seasonPosters'],
+): Fields['seasonPosters'] {
+  if (from === null) return into
+  if (into === null) return from
+  return { ...from, ...into }
 }
 
 function isArr(item: NewItem): boolean {
@@ -379,6 +390,7 @@ class Enricher {
         imdbId: match.imdbId,
         poster: match.poster,
         fanart: match.fanart,
+        seasonPosters: match.seasonPosters ?? null,
       }
     }
     const parent = item.parentId === null ? undefined : resolved.get(item.parentId)
@@ -500,6 +512,7 @@ class Enricher {
       imdbId: acc.imdbId,
       posterSource: acc.poster,
       fanartSource: acc.fanart,
+      seasonPosters: item.kind === 'series' ? acc.seasonPosters : null,
       seasonNumber: item.seasonNumber ?? acc.season,
       episodeNumber: item.episodeNumber ?? acc.episode,
     }

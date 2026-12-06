@@ -106,7 +106,9 @@ const DetailsSchema = z.object({
       tvdb_id: z.number().int().nullish(),
     })
     .nullish(),
-  seasons: z.array(z.object({ season_number: z.number().int() })).nullish(),
+  seasons: z
+    .array(z.object({ season_number: z.number().int(), poster_path: z.string().nullish() }))
+    .nullish(),
   translations: TranslationsSchema.nullish(),
   genres: z.array(z.object({ name: z.string().nullish() })).nullish(),
   runtime: z.number().nullish(),
@@ -370,6 +372,16 @@ export function createTmdbClient(deps: TmdbDeps): TmdbClient {
   return view(deps.language ?? DEFAULT_LANGUAGE)
 }
 
+/** The season posters a series answer lists (no extra request); absent when it lists none. */
+function seasonPostersOf(details: Details): { readonly seasonPosters?: Record<string, string> } {
+  const posters: Record<string, string> = {}
+  for (const season of details.seasons ?? []) {
+    const url = image('w500', season.poster_path)
+    if (url !== null) posters[String(season.season_number)] = url
+  }
+  return Object.keys(posters).length === 0 ? {} : { seasonPosters: posters }
+}
+
 /** TMDB: movies and series, with the installation's own read token. All calls go through the shared remote fetch. */
 export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
   const { language, call } = (deps.client ?? createTmdbClient(deps)).withLanguage(
@@ -389,6 +401,7 @@ export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
     imdbId: text(details.external_ids?.imdb_id) ?? text(details.imdb_id),
     poster: image('w500', details.poster_path),
     fanart: image('w1280', details.backdrop_path),
+    ...seasonPostersOf(details),
     translations: translationsOf(details),
     details: itemDetailsOf(details, language, region),
   })

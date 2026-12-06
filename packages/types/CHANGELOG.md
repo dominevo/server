@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A cap history field can keep its raw points longer and skip rollups (location latitude/longitude: raw for a year, never averaged; wind bearing, dishwasher and consumables remaining: never averaged)
 - A climate can keep window contacts and an alert threshold per device (new climate-window capability).
 - MediaItemDetail carries intro and credits markers for episodes
+- Media library: a season now carries its own poster, and a continue-watching entry says when it is the next episode of a finished one.
 
 ## [0.1.52] - 2026-12-06
 

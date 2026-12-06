@@ -30,6 +30,8 @@ export const ProviderMatchSchema = z.object({
   imdbId: z.string().nullable(),
   poster: z.string().nullable(),
   fanart: z.string().nullable(),
+  /** A series match: the poster of each season by number, for the seasons the provider has one for. */
+  seasonPosters: z.record(z.string(), z.string()).optional(),
   /** The title and overview in other languages, when the provider answered them with the match. */
   translations: TranslationMapSchema.optional(),
   /** Genres, rating, crew and cast, answered with the match. Absent from a match cached before they were kept. */

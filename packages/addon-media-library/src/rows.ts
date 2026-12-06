@@ -36,6 +36,8 @@ export const ItemRowSchema = z.object({
   /** Where the poster comes from: an arr-relative path, or `null`. Never handed to a client. */
   posterSource: z.string().nullable(),
   fanartSource: z.string().nullable(),
+  /** Series only: a poster source per season number (a `local:` path or an https URL), the same forms as `posterSource`. */
+  seasonPosters: z.record(z.string(), z.string()).nullish(),
   /** Which source owns the item (`arr-series`, `arr-movies`, `folder`). */
   sourceId: z.string(),
   filePath: z.string().nullable(),
@@ -164,6 +166,7 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
       text('imdbId'),
       text('posterSource'),
       text('fanartSource'),
+      { name: 'seasonPosters', type: 'JSON' },
       text('sourceId', true),
       text('filePath'),
       { name: 'topLevel', type: 'BOOLEAN', notNull: true },
