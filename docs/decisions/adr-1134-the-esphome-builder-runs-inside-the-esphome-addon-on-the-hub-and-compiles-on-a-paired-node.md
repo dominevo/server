@@ -53,8 +53,11 @@ The `provider-esphome` addon owns the builder end to end.
   - The hub's data plane sends `X-Forwarded-Prefix:
     /addon/provider-esphome/builder`, so the SPA's `<base href>` resolves
     under the mount.
-  - It sends a `Host` that the builder's Origin/Host check accepts. When the
-    check cannot pass, the hub's public names go into `--trusted-domains`.
+  - It drops `Origin` and every client forwarding header, and sends
+    `Host: localhost`. Upstream refuses a browser request whose Origin is not its own
+    Host (`helpers/auth.py` `reject_untrusted_browser_request`, called from
+    `api/ws.py`), the hub's data plane has already dropped the browser's Host, and the hub
+    checked the Origin and the session itself; a request without Origin passes.
     `*` is never used.
 - **Serving.** The addon's own data plane (`ctx.dataPlane.serve`, with
   `websocket: true`, D1133, access `admin`) forwards to that socket. The viewer
