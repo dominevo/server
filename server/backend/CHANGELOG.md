@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Input helpers: a Toggle, Number, Select, Text or Date helper whose value you set yourself, kept across restarts (composer side)
+
 ## [0.1.94] - 2026-12-06
 
 ### Changed
@@ -14,7 +18,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Rebuilt against updated dependencies.
 ### Changed
 
-- Input helpers: a Toggle, Number, Select, Text or Date helper whose value you set yourself, kept across restarts (composer side)
 
 ## [0.1.93] - 2026-12-06
 
