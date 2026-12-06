@@ -169,8 +169,8 @@ interface FormFieldProps {
 const INPUT_CLASS =
   'w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-foreground focus:border-primary focus:ring-1 focus:ring-primary/30 outline-none disabled:opacity-50 disabled:cursor-not-allowed'
 
-const LABEL_CLASS = 'block text-[11px] font-medium text-foreground mb-1 break-words'
-const DESC_CLASS = `text-[10px] text-foreground-subtle mt-0.5 break-words ${FORM_DESCRIPTION_MEASURE}`
+const LABEL_CLASS = 'block text-caption font-medium text-foreground mb-1 break-words'
+const DESC_CLASS = `text-caption text-foreground-subtle mt-0.5 break-words ${FORM_DESCRIPTION_MEASURE}`
 
 /**
  * The key of the field being drawn, set by `FormField`: `FieldWrapper` stamps it as
@@ -949,7 +949,7 @@ function SliderField({
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex min-w-0 flex-1 basis-[160px] items-center gap-2">
-          <span className="text-[10px] text-foreground-subtle tabular-nums shrink-0">
+          <span className="text-caption text-foreground-subtle tabular-nums shrink-0">
             {displayMin}
           </span>
           <Slider
@@ -961,7 +961,7 @@ function SliderField({
             disabled={isDisabled}
             onChange={(e) => onChange(Number(e.target.value) * scale)}
           />
-          <span className="text-[10px] text-foreground-subtle tabular-nums shrink-0">
+          <span className="text-caption text-foreground-subtle tabular-nums shrink-0">
             {displayMax}
           </span>
         </div>
@@ -1021,10 +1021,12 @@ function SliderField({
                 <Plus className="h-3 w-3" />
               </button>
             )}
-            {field.unit && <span className="text-[10px] text-foreground-subtle">{field.unit}</span>}
+            {field.unit && (
+              <span className="text-caption text-foreground-subtle">{field.unit}</span>
+            )}
             {isNullable && (
               <button
-                className="text-[10px] text-foreground-subtle hover:text-primary transition-colors"
+                className="text-caption text-foreground-subtle hover:text-primary transition-colors"
                 title={t('uiLibrary.configFormField.resetTo', 'Reset to {{label}}', {
                   label: nullLabel,
                 })}
@@ -1604,7 +1606,7 @@ function SubTabsField({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setActive(t.id)}
-                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] transition-colors ${
+                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-caption transition-colors ${
                   isActive
                     ? 'bg-primary text-primary-foreground font-medium shadow-sm'
                     : 'bg-transparent text-foreground-subtle hover:bg-surface hover:text-foreground'
@@ -1613,7 +1615,7 @@ function SubTabsField({
                 <span>{resolveLabel(t.label, translationFn)}</span>
                 {t.badge && (
                   <span
-                    className={`text-[9px] px-1 py-0.5 rounded-full font-medium ${
+                    className={`text-caption px-1 py-0.5 rounded-full font-medium ${
                       isActive
                         ? 'bg-primary-foreground/20 text-primary-foreground'
                         : 'bg-primary/10 text-primary'
@@ -1796,7 +1798,7 @@ function ObjectArrayCell({
     return <span className="text-foreground-subtle/60">—</span>
   }
   if (kind === 'monospace') {
-    return <span className="font-mono text-[11px]">{String(value)}</span>
+    return <span className="font-mono text-caption">{String(value)}</span>
   }
   if (kind === 'status') {
     const k = String(value).toLowerCase()
@@ -1809,10 +1811,10 @@ function ObjectArrayCell({
     )
   }
   if (kind === 'duration' && typeof value === 'number') {
-    return <span className="font-mono text-[11px]">{formatDuration(value)}</span>
+    return <span className="font-mono text-caption">{formatDuration(value)}</span>
   }
   if (kind === 'timestamp' && typeof value === 'number') {
-    return <span className="font-mono text-[11px]">{formatTimestamp(value)}</span>
+    return <span className="font-mono text-caption">{formatTimestamp(value)}</span>
   }
   return <span>{String(value)}</span>
 }
@@ -1824,7 +1826,7 @@ function ObjectArrayField({ field }: { field: ConfigObjectArrayField }) {
   return (
     <div className="col-span-full">
       {field.label && (
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-foreground-subtle mb-1">
+        <p className="text-caption font-semibold uppercase tracking-wider text-foreground-subtle mb-1">
           {field.label}
         </p>
       )}
@@ -1961,19 +1963,19 @@ function EditableArrayField({
     <div className="col-span-full space-y-2">
       <div className="space-y-0.5">
         {field.label && (
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-foreground-subtle">
+          <p className="text-caption font-semibold uppercase tracking-wider text-foreground-subtle">
             {resolveLabel(field.label, translationFn)}
           </p>
         )}
         {field.description && (
-          <p className="text-[11px] text-foreground-subtle">
+          <p className="text-caption text-foreground-subtle">
             {resolveLabel(field.description, translationFn)}
           </p>
         )}
       </div>
 
       {rows.length === 0 ? (
-        <div className="rounded-md border border-dashed border-border bg-background px-3 py-3 text-center text-[11px] text-foreground-subtle">
+        <div className="rounded-md border border-dashed border-border bg-background px-3 py-3 text-center text-caption text-foreground-subtle">
           {field.emptyMessage ?? t('uiLibrary.configFormField.noEntries', 'No entries')}
         </div>
       ) : (
@@ -2011,7 +2013,7 @@ function EditableArrayField({
                       type="button"
                       onClick={() => removeRow(idx)}
                       disabled={disabled || !canRemove}
-                      className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] text-danger hover:bg-danger/10 disabled:opacity-30 disabled:cursor-not-allowed"
+                      className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-caption text-danger hover:bg-danger/10 disabled:opacity-30 disabled:cursor-not-allowed"
                       title={
                         !canRemove
                           ? t(
@@ -2059,13 +2061,13 @@ function EditableArrayField({
             type="button"
             onClick={addRow}
             disabled={disabled || !canAdd}
-            className="inline-flex items-center gap-1 rounded border border-border bg-surface px-3 py-1 text-[11px] font-medium text-foreground hover:border-primary/40 hover:bg-primary/5 disabled:opacity-30 disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-1 rounded border border-border bg-surface px-3 py-1 text-caption font-medium text-foreground hover:border-primary/40 hover:bg-primary/5 disabled:opacity-30 disabled:cursor-not-allowed"
           >
             <Plus className="h-3 w-3" />
             {field.addLabel ?? t('uiLibrary.configFormField.add', 'Add')}
           </button>
           {!canAdd && Number.isFinite(maxRows) && (
-            <span className="ml-2 text-[10px] text-foreground-subtle">
+            <span className="ml-2 text-caption text-foreground-subtle">
               {t('uiLibrary.configFormField.limit', '(limit: {{max}})', {
                 max: maxRows,
               })}
@@ -2295,7 +2297,7 @@ function AddonActionSelectField({
       span={fieldSpan(field)}
     >
       {missingParam ? (
-        <div className="text-[11px] text-foreground-subtle italic">
+        <div className="text-caption text-foreground-subtle italic">
           {field.emptyParamsMessage ??
             t(
               'uiLibrary.configFormField.fillPrerequisites',
@@ -2303,14 +2305,14 @@ function AddonActionSelectField({
             )}
         </div>
       ) : loading ? (
-        <div className="flex items-center gap-2 text-[11px] text-foreground-subtle">
+        <div className="flex items-center gap-2 text-caption text-foreground-subtle">
           <Loader2 className="h-3 w-3 animate-spin" />{' '}
           {t('uiLibrary.configFormField.loadingOptions', 'Loading options…')}
         </div>
       ) : error ? (
-        <div className="text-[11px] text-danger">{error}</div>
+        <div className="text-caption text-danger">{error}</div>
       ) : options && options.length === 0 ? (
-        <div className="text-[11px] text-foreground-subtle italic">
+        <div className="text-caption text-foreground-subtle italic">
           {field.emptyResultsMessage ??
             t('uiLibrary.configFormField.noOptions', 'No options returned.')}
         </div>
@@ -2486,7 +2488,7 @@ function AddonActionButtonField({
         </button>
         {status && (
           <div
-            className={`text-[11px] ${status.kind === 'ok' ? 'text-emerald-700 dark:text-emerald-300' : 'text-danger'}`}
+            className={`text-caption ${status.kind === 'ok' ? 'text-emerald-700 dark:text-emerald-300' : 'text-danger'}`}
           >
             {status.text}
           </div>
@@ -2583,7 +2585,7 @@ function DeviceActionButtonField({
         </button>
         {status && (
           <div
-            className={`text-[11px] ${status.kind === 'ok' ? 'text-emerald-700 dark:text-emerald-300' : 'text-danger'}`}
+            className={`text-caption ${status.kind === 'ok' ? 'text-emerald-700 dark:text-emerald-300' : 'text-danger'}`}
           >
             {status.text}
           </div>
@@ -2938,7 +2940,7 @@ function MultipleFieldWrapper({
           ) : (
             <span />
           )}
-          <span className="text-[10px] text-foreground-subtle tabular-nums">
+          <span className="text-caption text-foreground-subtle tabular-nums">
             {items.length}/{max}
           </span>
         </div>
