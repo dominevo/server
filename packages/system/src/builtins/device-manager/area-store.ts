@@ -9,8 +9,16 @@
 import { AreaBodySchema, type AreaBody, type RecordsAccess } from '@dominevo/types'
 import { NamedEntityStore } from '../../records/named-entity-store.js'
 import { deviceManagerRecordKinds } from './record-kinds.js'
+import { createWriteLock, type WriteLock } from './write-lock.js'
 
 export class AreaStore {
+  /**
+   * ONE lock over every area write (ensure, update, delete, and a device assignment's area
+   * validation): a cycle check or a child walk is only true while nothing else moves the tree.
+   * It is the OUTER lock; the store's own lock and the device meta lock nest inside it.
+   */
+  readonly withAreaWriteLock: WriteLock = createWriteLock()
+
   constructor(readonly areas: NamedEntityStore<AreaBody>) {}
 
   static of(records: Pick<RecordsAccess, 'kind'>): AreaStore {

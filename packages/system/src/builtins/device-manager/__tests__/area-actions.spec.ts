@@ -292,3 +292,46 @@ describe('areas: assignment and delete', () => {
     expect((await provider.getDevice({ deviceId: lamp }))?.areaId).toBe(casa.id)
   })
 })
+
+describe('areas: write ordering and renames', () => {
+  it('a case-only rename of the same area succeeds', async () => {
+    const { provider } = await setup()
+    const cucina = await provider.ensureArea({ name: 'Cucina', parentId: null })
+    const renamed = await provider.updateArea({ id: cucina.id, patch: { name: 'cucina' } })
+    expect(renamed.id).toBe(cucina.id)
+    expect(renamed.name).toBe('cucina')
+  })
+
+  it('two concurrent moves that would close a cycle: exactly one wins, the other is area-cycle', async () => {
+    const { provider } = await setup()
+    const a = await provider.ensureArea({ name: 'A', parentId: null })
+    const b = await provider.ensureArea({ name: 'B', parentId: null })
+    const outcomes = await Promise.allSettled([
+      provider.updateArea({ id: a.id, patch: { parentId: b.id } }),
+      provider.updateArea({ id: b.id, patch: { parentId: a.id } }),
+    ])
+    expect(outcomes.filter((o) => o.status === 'fulfilled')).toHaveLength(1)
+    const rejected = outcomes.filter((o) => o.status === 'rejected')
+    expect(rejected).toHaveLength(1)
+    expect(Reflect.get(rejected[0]?.reason ?? {}, 'i18nCode')).toBe('system.area-cycle')
+    const areas = await provider.listAreas()
+    expect(areas.filter((x) => x.parentId === null)).toHaveLength(1)
+  })
+
+  it('a re-registration of an existing device keeps its areaId', async () => {
+    const { provider, store } = await setup()
+    const casa = await provider.ensureArea({ name: 'Casa', parentId: null })
+    const lamp = await registerDevice(provider, 'lamp', DeviceType.Light, null)
+    await provider.setDeviceArea({ deviceId: lamp, areaId: casa.id })
+    await provider.registerDevice({
+      addonId: 'rtsp',
+      stableId: 'lamp',
+      id: lamp,
+      type: DeviceType.Light,
+      name: 'lamp renamed by the provider',
+      parentDeviceId: null,
+      config: {},
+    })
+    expect(await storedAreaId(store, lamp)).toBe(casa.id)
+  })
+})

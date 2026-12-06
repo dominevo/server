@@ -61,6 +61,13 @@ export async function ensureArea(
   pctx: ProviderContext,
   input: Parameters<IDeviceManagerProvider['ensureArea']>[0],
 ): ReturnType<IDeviceManagerProvider['ensureArea']> {
+  return pctx.areas.withAreaWriteLock(() => ensureAreaLocked(pctx, input))
+}
+
+async function ensureAreaLocked(
+  pctx: ProviderContext,
+  input: Parameters<IDeviceManagerProvider['ensureArea']>[0],
+): ReturnType<IDeviceManagerProvider['ensureArea']> {
   if (input.parentId !== null) requireArea(pctx, input.parentId)
   const body: Omit<AreaBody, 'name'> = {
     parentId: input.parentId,
@@ -82,6 +89,13 @@ export async function ensureArea(
 }
 
 export async function updateArea(
+  pctx: ProviderContext,
+  input: Parameters<IDeviceManagerProvider['updateArea']>[0],
+): ReturnType<IDeviceManagerProvider['updateArea']> {
+  return pctx.areas.withAreaWriteLock(() => updateAreaLocked(pctx, input))
+}
+
+async function updateAreaLocked(
   pctx: ProviderContext,
   input: Parameters<IDeviceManagerProvider['updateArea']>[0],
 ): ReturnType<IDeviceManagerProvider['updateArea']> {
@@ -125,6 +139,13 @@ export async function deleteArea(
   pctx: ProviderContext,
   input: Parameters<IDeviceManagerProvider['deleteArea']>[0],
 ): ReturnType<IDeviceManagerProvider['deleteArea']> {
+  return pctx.areas.withAreaWriteLock(() => deleteAreaLocked(pctx, input))
+}
+
+async function deleteAreaLocked(
+  pctx: ProviderContext,
+  input: Parameters<IDeviceManagerProvider['deleteArea']>[0],
+): ReturnType<IDeviceManagerProvider['deleteArea']> {
   const area = pctx.areas.areas.get(input.id)
   if (area === null) return { movedAreas: 0, movedDevices: 0 }
   const parentId = area.parentId
@@ -155,6 +176,13 @@ export async function setDeviceArea(
   pctx: ProviderContext,
   input: Parameters<IDeviceManagerProvider['setDeviceArea']>[0],
 ): ReturnType<IDeviceManagerProvider['setDeviceArea']> {
+  return pctx.areas.withAreaWriteLock(() => setDeviceAreaLocked(pctx, input))
+}
+
+async function setDeviceAreaLocked(
+  pctx: ProviderContext,
+  input: Parameters<IDeviceManagerProvider['setDeviceArea']>[0],
+): Promise<void> {
   const { deviceId, areaId } = input
   if (areaId !== null) requireArea(pctx, areaId)
   const cascaded: number[] = []
