@@ -2049,6 +2049,7 @@ Enum: `"open" \| "closed"`
 
 ### `DeviceSearchFacetsSchema`
 
+- `areas`: `DeviceSearchFacetValueSchema[]`
 - `locations`: `DeviceSearchFacetValueSchema[]`
 - `integrations`: `DeviceSearchFacetIntegrationSchema[]`
 - `types`: `DeviceSearchFacetValueSchema[]`
@@ -2060,6 +2061,7 @@ Enum: `"open" \| "closed"`
 
 ### `DeviceSearchFiltersSchema`
 
+- `areas?`: `string[]`
 - `locations?`: `string[]`
 - `integrationIds?`: `string[]`
 - `types?`: `string[]`

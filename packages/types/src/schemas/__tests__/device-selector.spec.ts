@@ -36,31 +36,28 @@ function meta(id: number): DeviceMetaLike {
 describe('deviceSelectorMatches', () => {
   it('all matches every device', () => {
     const sel: DeviceSelector = { kind: 'all' }
-    for (const d of FLEET) expect(deviceSelectorMatches(sel, d)).toBe(true)
+    for (const d of FLEET) expect(deviceSelectorMatches(sel, d, [])).toBe(true)
   })
 
   it('ids matches only listed ids', () => {
     const sel: DeviceSelector = { kind: 'ids', ids: [5, 7] }
-    expect(deviceSelectorMatches(sel, meta(5))).toBe(true)
-    expect(deviceSelectorMatches(sel, meta(7))).toBe(true)
-    expect(deviceSelectorMatches(sel, meta(9))).toBe(false)
-    expect(deviceSelectorMatches(sel, meta(51))).toBe(false)
+    expect(deviceSelectorMatches(sel, meta(5), [])).toBe(true)
+    expect(deviceSelectorMatches(sel, meta(7), [])).toBe(true)
+    expect(deviceSelectorMatches(sel, meta(9), [])).toBe(false)
+    expect(deviceSelectorMatches(sel, meta(51), [])).toBe(false)
   })
 
   it('types matches by device type (dynamic)', () => {
     const sel: DeviceSelector = { kind: 'types', types: [DeviceType.Camera] }
-    expect(deviceSelectorMatches(sel, meta(5))).toBe(true)
-    expect(deviceSelectorMatches(sel, meta(9))).toBe(true)
-    expect(deviceSelectorMatches(sel, meta(51))).toBe(false) // siren
-    expect(deviceSelectorMatches(sel, meta(20))).toBe(false) // light
+    expect(deviceSelectorMatches(sel, meta(5), [])).toBe(true)
+    expect(deviceSelectorMatches(sel, meta(9), [])).toBe(true)
+    expect(deviceSelectorMatches(sel, meta(51), [])).toBe(false) // siren
+    expect(deviceSelectorMatches(sel, meta(20), [])).toBe(false) // light
   })
 
-  it('locations matches by location label; null location matches nothing', () => {
+  it('a legacy locations selector parses but selects nothing (the migration rewrites it)', () => {
     const sel: DeviceSelector = { kind: 'locations', locations: ['Garden'] }
-    expect(deviceSelectorMatches(sel, meta(7))).toBe(true)
-    expect(deviceSelectorMatches(sel, meta(20))).toBe(true)
-    expect(deviceSelectorMatches(sel, meta(5))).toBe(false) // Front door
-    expect(deviceSelectorMatches(sel, meta(51))).toBe(false) // null location
+    for (const d of FLEET) expect(deviceSelectorMatches(sel, d, [])).toBe(false)
   })
 })
 
@@ -125,7 +122,7 @@ describe('resolveViewableDeviceIds — fleet expansion + inheritance', () => {
     expect([...set].sort((a, b) => a - b)).toEqual([5, 7, 9, 51, 52, 53, 71])
   })
 
-  it('locations selector covers devices in the location', () => {
+  it('a legacy locations grant covers no device', () => {
     const scopes: TokenScope[] = [
       {
         type: 'device',
@@ -134,8 +131,7 @@ describe('resolveViewableDeviceIds — fleet expansion + inheritance', () => {
         includeLinked: false,
       },
     ]
-    const set = resolveViewableDeviceIds(scopes, FLEET, 'view')
-    expect([...set].sort((a, b) => a - b)).toEqual([7, 20])
+    expect(resolveViewableDeviceIds(scopes, FLEET, 'view').size).toBe(0)
   })
 })
 

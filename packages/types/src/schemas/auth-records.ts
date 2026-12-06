@@ -80,14 +80,19 @@ export type CapScope = z.infer<typeof CapScopeSchema>
  *   - `types`     — every device of a `DeviceType` (e.g. every `camera`).
  *     DYNAMIC. A device that changes type, or a new device of the type,
  *     re-resolves on the next request.
- *   - `locations` — every device whose operator-assigned `location` label is
- *     in the set (e.g. "Garden", "Front door"). DYNAMIC. A device with a
- *     null/unset location matches NO `locations` selector.
+ *   - `areas`     — every device in one of the listed areas OR in a descendant
+ *     of one (`areaIncludes`, planning#961). DYNAMIC: a device moved into a
+ *     grandchild later is covered with no re-save. An area id that resolves to
+ *     no area selects nothing.
+ *   - `locations` — LEGACY label selector, read-only: a stored grant of this
+ *     shape still parses (a parse failure would read as a lockout) but
+ *     selects NOTHING until the areas migration rewrites it.
  */
 export const DeviceSelectorSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('all') }),
   z.object({ kind: z.literal('ids'), ids: z.array(z.number().int()).min(1) }),
   z.object({ kind: z.literal('types'), types: z.array(z.enum(DeviceType)).min(1) }),
+  z.object({ kind: z.literal('areas'), areas: z.array(z.string().min(1)).min(1) }),
   z.object({ kind: z.literal('locations'), locations: z.array(z.string().min(1)).min(1) }),
 ])
 export type DeviceSelector = z.infer<typeof DeviceSelectorSchema>

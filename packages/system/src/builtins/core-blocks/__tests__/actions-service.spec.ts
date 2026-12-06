@@ -42,6 +42,7 @@ function addonEntry(id: string, overrides: Partial<ActionEntry> = {}): ActionEnt
 
 /** A registry where every device id the specs use offers every cap, so the save check passes. */
 const OFFERS_ALL: DeviceDirectory = {
+  listAreas: async () => [],
   listDeviceIdsByCaps: async () => Array.from({ length: 2000 }, (_, id) => id),
   listDevices: async () => {
     throw new Error('the registry must not be listed by a devices target')
@@ -685,18 +686,23 @@ describe('runs ledger', () => {
 describe('actions — D983 targets', () => {
   const DOMAIN_STEP = {
     kind: 'command',
-    target: { kind: 'domain', roomId: 'Kitchen' },
+    target: { kind: 'domain', areaId: 'kitchen' },
     actionId: 'cover.open',
   } as const
 
-  function coverRegistry(seed: ReadonlyArray<{ id: number; location: string | null }>): {
+  function coverRegistry(seed: ReadonlyArray<{ id: number; areaId: string | null }>): {
     directory: DeviceDirectory
-    add(id: number, location: string | null): void
+    add(id: number, areaId: string | null): void
   } {
     const devices = [...seed]
     return {
-      add: (id, location) => void devices.push({ id, location }),
+      add: (id, areaId) => void devices.push({ id, areaId }),
       directory: {
+        listAreas: async () => [
+          { id: 'house', name: 'House', parentId: null },
+          { id: 'kitchen', name: 'Kitchen', parentId: 'house' },
+          { id: 'garage', name: 'Garage', parentId: null },
+        ],
         listDeviceIdsByCaps: async (caps) =>
           caps.includes('cover') ? devices.map((d) => d.id) : [],
         listDevices: async (ids) =>
@@ -705,7 +711,8 @@ describe('actions — D983 targets', () => {
             .map((d) => ({
               id: d.id,
               type: DeviceType.Generic,
-              location: d.location,
+              location: null,
+              areaId: d.areaId,
               disabled: false,
             })),
       },
@@ -714,8 +721,8 @@ describe('actions — D983 targets', () => {
 
   it('runs a domain step on every device in the room, and on one added later after invalidation', async () => {
     const reg = coverRegistry([
-      { id: 1, location: 'Kitchen' },
-      { id: 2, location: 'Garage' },
+      { id: 1, areaId: 'kitchen' },
+      { id: 2, areaId: 'garage' },
     ])
     const w = await world({ directory: reg.directory })
     const { action } = await w.service.create({
@@ -733,7 +740,7 @@ describe('actions — D983 targets', () => {
 
   it('an empty domain is logged with the action id and traced as empty, never silent', async () => {
     const w = await world({
-      directory: coverRegistry([{ id: 2, location: 'Garage' }]).directory,
+      directory: coverRegistry([{ id: 2, areaId: 'garage' }]).directory,
     })
     const { action } = await w.service.create({
       action: { name: 'Open', steps: [DOMAIN_STEP] },

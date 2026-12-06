@@ -267,6 +267,7 @@ function start(block: BlockFn, options: Options = {}): Harness {
               : (options.registry?.directory.listDevices(q.deviceIds) ?? [])
           },
         },
+        listAreas: { query: async () => (await options.registry?.directory.listAreas()) ?? [] },
         listDeviceIdsByCaps: {
           query: async (q: { capNames: string[] }) =>
             options.registry?.directory.listDeviceIdsByCaps(q.capNames) ?? [],
@@ -491,19 +492,26 @@ describe('device value templates in action args (D1021)', () => {
 })
 
 describe('a domain target (D983)', () => {
-  const openIn = (roomId: string): AutomationRecipe['actions'] => [
-    { kind: 'command', target: { kind: 'domain', roomId }, actionId: 'cover.open' },
+  const openIn = (areaId: string): AutomationRecipe['actions'] => [
+    { kind: 'command', target: { kind: 'domain', areaId }, actionId: 'cover.open' },
   ]
   const covers = () =>
-    fakeRegistry([
-      { id: 1, caps: ['cover'], type: DeviceType.Cover, location: 'Living room' },
-      { id: 2, caps: ['cover'], type: DeviceType.Cover, location: 'Kitchen' },
-      { id: 3, caps: ['cover'], type: DeviceType.Cover, location: 'living room' },
-    ])
+    fakeRegistry(
+      [
+        { id: 1, caps: ['cover'], type: DeviceType.Cover, areaId: 'living' },
+        { id: 2, caps: ['cover'], type: DeviceType.Cover, areaId: 'kitchen' },
+        { id: 3, caps: ['cover'], type: DeviceType.Cover, areaId: 'balcony' },
+      ],
+      [
+        { id: 'living', name: 'Living room', parentId: null },
+        { id: 'balcony', name: 'Balcony', parentId: 'living' },
+        { id: 'kitchen', name: 'Kitchen', parentId: null },
+      ],
+    )
 
   it('runs the action on every device of the room, traced per device, and a device registered later is included', async () => {
     const registry = covers()
-    const block = await load({ when: MOTION, actions: openIn('Living room') })
+    const block = await load({ when: MOTION, actions: openIn('living') })
     const h = start(block, { registry })
     await settle()
     h.emit('motion.on-motion-changed', {}, 1)
@@ -523,7 +531,8 @@ describe('a domain target (D983)', () => {
       id: 9,
       caps: ['cover'],
       type: DeviceType.Cover,
-      location: 'Living room',
+      location: null,
+      areaId: 'living',
       disabled: false,
     })
     h.emit('device.registered', {}, 9)

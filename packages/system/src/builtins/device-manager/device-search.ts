@@ -17,6 +17,7 @@
  * vocabulary resolution the command picker uses); it does not fill `values`.
  */
 import type {
+  Area,
   DeviceInfo,
   DeviceSearchFacets,
   DeviceSearchInput,
@@ -26,6 +27,7 @@ import type {
   IScopedLogger,
 } from '@dominevo/types'
 import {
+  areaIncludes,
   DEVICE_SEARCH_DEFAULT_LIMIT,
   DEVICE_SEARCH_MAX_LIMIT,
   deviceOffersActions,
@@ -58,6 +60,8 @@ export interface DeviceSearchDeps {
     deviceIds: readonly number[],
     caps: readonly string[],
   ) => Promise<Readonly<Record<string, Readonly<Record<string, unknown>>>>>
+  /** The area tree; the one source descendants are computed from (`areaIncludes`). */
+  readonly listAreas: () => Promise<readonly Area[]>
   /** Integration id → display name. */
   readonly integrationLabels: () => Promise<ReadonlyMap<string, string>>
   /**
@@ -206,6 +210,33 @@ function facetList(counts: ReadonlyMap<string, number>): Array<{ value: string; 
     .sort((a, b) => b.count - a.count || (a.value < b.value ? -1 : a.value > b.value ? 1 : 0))
 }
 
+/**
+ * The ids a filter on `selected` admits: each named area and every descendant,
+ * from `areaIncludes`. `null` = no area filter. An id that is no area admits
+ * nothing, so a stale filter narrows to empty rather than widening to all.
+ */
+function areaFilterSet(
+  areas: readonly Area[],
+  selected: readonly string[] | undefined,
+): ReadonlySet<string> | null {
+  if (selected === undefined || selected.length === 0) return null
+  const out = new Set<string>()
+  for (const id of selected) for (const included of areaIncludes(areas, id)) out.add(included)
+  return out
+}
+
+/** One device counts under its own area and every ancestor (its area is in that area's `areaIncludes`). */
+function countAreas(
+  counts: Map<string, number>,
+  areas: readonly Area[],
+  areaId: string | null | undefined,
+): void {
+  if (areaId === null || areaId === undefined) return
+  for (const area of areas) {
+    if (areaIncludes(areas, area.id).has(areaId)) bump(counts, area.id)
+  }
+}
+
 function bump(counts: Map<string, number>, key: string | null): void {
   if (key === null) return
   counts.set(key, (counts.get(key) ?? 0) + 1)
@@ -281,6 +312,9 @@ export async function searchDevices(
   // Faceted search: each facet is counted over the compatible set with the
   // OTHER two facets applied, so choosing a location never zeroes the other
   // locations' counts.
+  const areas = await deps.listAreas()
+  const areaFilter = areaFilterSet(areas, input.filters?.areas)
+  const areaCounts = new Map<string, number>()
   const locationCounts = new Map<string, number>()
   const integrationCounts = new Map<string, number>()
   const typeCounts = new Map<string, number>()
@@ -291,14 +325,17 @@ export async function searchDevices(
   const locationFilter = filters?.locations?.map((value) => deps.roomNameOf?.(value) ?? value)
   for (const c of textPass) {
     const okLocation = matches(locationFilter, c.device.location)
+    const okArea =
+      areaFilter === null || (c.device.areaId != null && areaFilter.has(c.device.areaId))
     const okIntegration = matches(filters?.integrationIds, c.integrationId)
     const okType = matches(filters?.types, c.device.type)
     if (c.compatible) {
-      if (okIntegration && okType) bump(locationCounts, c.device.location)
-      if (okLocation && okType) bump(integrationCounts, c.integrationId)
-      if (okLocation && okIntegration) bump(typeCounts, c.device.type)
+      if (okArea && okIntegration && okType) bump(locationCounts, c.device.location)
+      if (okLocation && okIntegration && okType) countAreas(areaCounts, areas, c.device.areaId)
+      if (okLocation && okArea && okType) bump(integrationCounts, c.integrationId)
+      if (okLocation && okArea && okIntegration) bump(typeCounts, c.device.type)
     }
-    if (!(okLocation && okIntegration && okType)) continue
+    if (!(okLocation && okArea && okIntegration && okType)) continue
     if (c.compatible) {
       compatibleTotal += 1
       listed.push(c)
@@ -336,6 +373,7 @@ export async function searchDevices(
   const byId = new Map(items.map((i) => [i.id, i]))
 
   const facets: DeviceSearchFacets = {
+    areas: facetList(areaCounts),
     locations: facetList(locationCounts),
     integrations: [...integrationCounts.entries()]
       .map(([id, count]) => ({ id, label: labels.get(id) ?? id, count }))
@@ -404,7 +442,7 @@ async function resolveIds(
     compatibleTotal: found.filter((c) => c.compatible).length,
     fleetTotal: candidates.length,
     hiddenIncompatible: found.filter((c) => !c.compatible).length,
-    facets: { locations: [], integrations: [], types: [] },
+    facets: { areas: [], locations: [], integrations: [], types: [] },
     suggested: [],
     missingIds,
   }

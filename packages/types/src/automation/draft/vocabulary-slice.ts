@@ -17,6 +17,7 @@ import type {
   VocabEventTrigger,
 } from '../../device/cap-vocabulary/types.js'
 import { overlap, tokenize } from './draft-text.js'
+import type { DraftSiteArea } from './draft-types.js'
 import {
   type DraftSite,
   type DraftSiteDevice,
@@ -164,12 +165,18 @@ function deviceLine(d: SliceDevice): string {
 
 function renderLines(
   rooms: readonly string[],
+  areas: readonly DraftSiteArea[],
   devices: readonly SliceDevice[],
   caps: readonly SliceCap[],
   internal: VocabularySlice['internalActions'],
 ): readonly string[] {
   return [
     `rooms: ${rooms.join(', ')}`,
+    ...(areas.length === 0
+      ? []
+      : [
+          `areas (name one by id; it includes its sub-areas): ${areas.map((a) => `${a.id}="${a.path}"`).join(' ')}`,
+        ]),
     ...devices.map(deviceLine),
     ...caps.map(describeCap),
     ...(internal.length === 0
@@ -214,14 +221,15 @@ export function buildVocabularySlice(
     score,
   }))
   const internal = site.actions.filter((a) => overlap(tokenize(a.name), words) > 0)
-  let lines = renderLines(site.rooms, chosen, capsOf(chosen), internal)
+  let lines = renderLines(site.rooms, site.areas, chosen, capsOf(chosen), internal)
   while (lines.length > maxLines && chosen.length > 1) {
     chosen = chosen.slice(0, -1)
-    lines = renderLines(site.rooms, chosen, capsOf(chosen), internal)
+    lines = renderLines(site.rooms, site.areas, chosen, capsOf(chosen), internal)
   }
   const caps = capsOf(chosen)
   return {
     rooms: site.rooms,
+    areas: site.areas,
     devices: chosen,
     caps,
     zones: [...new Set(chosen.flatMap((d) => d.zones))].toSorted(),

@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Areas: a recursive area model and one inclusion function (an area includes everything inside it)
 - Areas: the device manager lists, creates, edits, deletes and assigns areas (an area can sit inside another); devices carry an areaId
+- Device selectors, grants, action targets and device search can name an area; a parent area includes its sub-areas.
 
 ## [0.1.51] - 2026-12-06
 

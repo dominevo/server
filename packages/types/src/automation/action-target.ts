@@ -15,14 +15,18 @@
  * (a {@link DeviceDirectory} is handed in) so the hub's core-blocks service and
  * a generated automation block share it.
  *
- * A room is the device's `location` label (`DeviceInfo.location`); two labels
- * name the same room when `locationIconKey` agrees (trimmed, lower-cased).
+ * An area is named by id (planning#961) and includes every descendant area
+ * (`areaIncludes`, the one computation). An area id that resolves to no area
+ * selects nothing, and says so in the log. A stored `roomId` label (legacy,
+ * rewritten by the areas migration) parses but selects nothing for the same
+ * reason: it is never widened to "every device".
  */
 import { z } from 'zod'
 import { findVocabAction } from '../device/cap-vocabulary/action-index.js'
 import { canonicalStoredDeviceType } from '../device/device-kind.js'
 import { DeviceType } from '../device/device-type.js'
-import { locationIconKey } from '../device/location-icon.js'
+import { areaIncludes } from '../entities/area-tree.js'
+import type { Area } from '../entities/entities.js'
 import { EventCategory } from '../enums/event-category.js'
 import type { IScopedLogger } from '../interfaces/logging.js'
 
@@ -35,7 +39,9 @@ export const ActionTargetSchema = z.discriminatedUnion('kind', [
     kind: z.literal('domain'),
     /** Narrow to one kind of device. */
     deviceType: z.enum(DeviceType).optional(),
-    /** Narrow to one room: the `location` label devices carry. */
+    /** Narrow to one area, descendants included. */
+    areaId: z.string().min(1).optional(),
+    /** LEGACY room label: parses, selects nothing (the migration rewrites it to `areaId`). */
     roomId: z.string().min(1).optional(),
   }),
   z.object({
@@ -79,8 +85,10 @@ function canonicalStoredTarget(target: unknown): unknown {
 export interface DirectoryDevice {
   readonly id: number
   readonly type: DeviceType
-  /** The room label, `null` when unset. */
+  /** LEGACY room label, `null` when unset. Removed with the labels. */
   readonly location: string | null
+  /** The area the device sits in, `null` when unassigned. */
+  readonly areaId: string | null
   readonly disabled: boolean
 }
 
@@ -90,6 +98,8 @@ export interface DirectoryDevice {
  * reads the listed devices' type and room.
  */
 export interface DeviceDirectory {
+  /** The area tree, read when a target narrows by area (never cached here). */
+  listAreas(): Promise<readonly Area[]>
   listDeviceIdsByCaps(capNames: readonly string[]): Promise<readonly number[]>
   listDevices(deviceIds: readonly number[]): Promise<readonly DirectoryDevice[]>
 }
@@ -126,7 +136,8 @@ function describeTarget(target: ActionTarget, actionId: string | undefined): str
   const parts = [
     actionId ?? 'no action',
     ...(target.deviceType === undefined ? [] : [`type ${target.deviceType}`]),
-    ...(target.roomId === undefined ? [] : [`room ${target.roomId}`]),
+    ...(target.areaId === undefined ? [] : [`area ${target.areaId}`]),
+    ...(target.roomId === undefined ? [] : [`legacy room ${target.roomId}`]),
   ]
   return `domain (${parts.join(', ')})`
 }
@@ -184,14 +195,21 @@ export class ActionTargetResolver {
     }
     const found = findVocabAction(actionId)
     if (found === undefined) throw new Error(`unknown vocabulary action "${actionId}"`)
-    const room = target.roomId === undefined ? undefined : locationIconKey(target.roomId)
+    // `null` = the target narrows by area. A legacy label, or an id that is no
+    // area, leaves an EMPTY set: it selects nothing, never everything.
+    const inArea =
+      target.areaId !== undefined
+        ? areaIncludes(await this.directory.listAreas(), target.areaId)
+        : target.roomId !== undefined
+          ? new Set<string>()
+          : null
     const devices = await this.devicesOfCap(found.cap)
     const deviceIds = devices
       .filter(
         (d) =>
           !d.disabled &&
           (target.deviceType === undefined || d.type === target.deviceType) &&
-          (room === undefined || (d.location !== null && locationIconKey(d.location) === room)),
+          (inArea === null || (d.areaId !== null && inArea.has(d.areaId))),
       )
       .map((d) => d.id)
       .toSorted((a, b) => a - b)

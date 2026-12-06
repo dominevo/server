@@ -21,6 +21,8 @@ import type {
   UserScope,
 } from './auth-records.js'
 import { UserScopeSchema } from './auth-records.js'
+import { areaIncludes } from '../entities/area-tree.js'
+import type { Area } from '../entities/entities.js'
 import { type GrantItem, grantsAllDevices, grantsCoverDevice } from '../auth/user-access.js'
 
 /**
@@ -49,6 +51,12 @@ function grantedDeviceIds(
   return out
 }
 
+/**
+ * No area list known: an `areas` selector then selects nothing (fail closed).
+ * A caller that holds the list passes it; this default never widens a grant.
+ */
+const NO_AREAS: readonly Area[] = []
+
 /** Ancestor-walk bound — defence-in-depth against a corrupt parentage cycle. */
 const MAX_ANCESTOR_HOPS = 8
 
@@ -57,8 +65,10 @@ export interface DeviceMetaLike {
   readonly id: number
   /** `DeviceType` string value (e.g. `'camera'`). */
   readonly type: string
-  /** Operator-assigned location label; `null` when unset. */
+  /** LEGACY operator-assigned location label; `null` when unset. Removed with the labels. */
   readonly location: string | null
+  /** The area the device sits in; absent/`null` = unassigned (planning#961). */
+  readonly areaId?: string | null
   readonly parentDeviceId: number | null
 }
 
@@ -67,7 +77,11 @@ export interface DeviceMetaLike {
  * layered on by the resolver/matcher, which tests this against a device's
  * ancestors too.
  */
-export function deviceSelectorMatches(selector: DeviceSelector, device: DeviceMetaLike): boolean {
+export function deviceSelectorMatches(
+  selector: DeviceSelector,
+  device: DeviceMetaLike,
+  areas: readonly Area[],
+): boolean {
   switch (selector.kind) {
     case 'all':
       return true
@@ -77,8 +91,16 @@ export function deviceSelectorMatches(selector: DeviceSelector, device: DeviceMe
       // Compare stringwise so the enum-typed selector matches the mirror's
       // string `type` without a cast.
       return selector.types.some((t) => String(t) === device.type)
+    case 'areas': {
+      const areaId = device.areaId ?? null
+      if (areaId === null) return false
+      // The ONE descendant computation; the list is the caller's, so a device
+      // moved into a grandchild is covered by the grant on its ancestor now.
+      return selector.areas.some((id) => areaIncludes(areas, id).has(areaId))
+    }
     case 'locations':
-      return device.location !== null && selector.locations.includes(device.location)
+      // Legacy label shape: selects nothing until the migration rewrites it.
+      return false
   }
 }
 
@@ -130,12 +152,13 @@ export function resolveViewableDeviceIds(
   scopes: readonly UserScope[],
   fleet: readonly DeviceMetaLike[],
   access: MethodAccess,
+  areas: readonly Area[] = NO_AREAS,
 ): Set<number> {
   // A person reaches its admitted devices at every flavour; what it may DO
   // there is the method's role, decided by the matcher.
   const items = grantItemsOf(scopes)
   if (items !== null) return grantedDeviceIds(items, fleet)
-  return resolveGrantDeviceIds(grantRowsOf(scopes), fleet, access)
+  return resolveGrantDeviceIds(grantRowsOf(scopes), fleet, access, areas)
 }
 
 /**
@@ -152,6 +175,7 @@ function resolveGrantDeviceIds(
   scopes: readonly TokenScope[],
   fleet: readonly DeviceMetaLike[],
   access: MethodAccess,
+  areas: readonly Area[],
 ): Set<number> {
   if (hasBroadDeviceGrant(scopes, access)) {
     return new Set(fleet.map((d) => d.id))
@@ -162,14 +186,14 @@ function resolveGrantDeviceIds(
   const out = new Set<number>()
   for (const d of fleet) {
     for (const grant of grants) {
-      if (deviceSelectorMatches(grant.selector, d)) {
+      if (deviceSelectorMatches(grant.selector, d, areas)) {
         out.add(d.id)
         break
       }
       if (scopeInherits(grant, access)) {
         const covered = ancestorsOf(d.id, byId).some((ancestorId) => {
           const ancestor = byId.get(ancestorId)
-          return ancestor !== undefined && deviceSelectorMatches(grant.selector, ancestor)
+          return ancestor !== undefined && deviceSelectorMatches(grant.selector, ancestor, areas)
         })
         if (covered) {
           out.add(d.id)
@@ -257,6 +281,7 @@ function deviceReach(
   fleet: readonly DeviceMetaLike[],
   access: MethodAccess,
   isAdmin: boolean,
+  areas: readonly Area[],
 ): DeviceReachSummary {
   if (isAdmin) return { all: true, deviceCount: fleet.length }
   const items = grantItemsOf(scopes)
@@ -274,7 +299,7 @@ function deviceReach(
   const all =
     hasBroadDeviceGrant(rows, access) ||
     deviceScopesFor(rows, access).some((s) => s.selector.kind === 'all')
-  const ids = resolveViewableDeviceIds(scopes, fleet, access)
+  const ids = resolveViewableDeviceIds(scopes, fleet, access, areas)
   return { all, deviceCount: ids.size }
 }
 
@@ -304,11 +329,12 @@ export function summarizeEffectiveScope(
   fleet: readonly DeviceMetaLike[],
   isAdmin: boolean,
   effectiveFeatures: ReadonlySet<string>,
+  areas: readonly Area[] = NO_AREAS,
 ): EffectiveScope {
   const device: Record<MethodAccess, DeviceReachSummary> = {
-    view: deviceReach(scopes, fleet, 'view', isAdmin),
-    create: deviceReach(scopes, fleet, 'create', isAdmin),
-    delete: deviceReach(scopes, fleet, 'delete', isAdmin),
+    view: deviceReach(scopes, fleet, 'view', isAdmin, areas),
+    create: deviceReach(scopes, fleet, 'create', isAdmin, areas),
+    delete: deviceReach(scopes, fleet, 'delete', isAdmin, areas),
   }
   const system = isAdmin
     ? ALL_ACCESS

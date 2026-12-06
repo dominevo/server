@@ -346,6 +346,7 @@ describe('scheduler engine — edges and the queue', () => {
       id: 2,
       type: DeviceType.Switch,
       location: null,
+      areaId: null,
       disabled: false,
     })
     w.engine.invalidateTargets()

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DeviceType } from '../../device/device-type.js'
+import type { Area } from '../../entities/entities.js'
 import { ActionTargetResolver } from '../action-target.js'
 import {
   AutomationCommandStepSchema,
@@ -33,9 +34,9 @@ describe('a command step names a vocabulary action and a target', () => {
     const domain = AutomationCommandStepSchema.parse({
       kind: 'command',
       actionId: 'cover.open',
-      target: { kind: 'domain', roomId: 'Living room' },
+      target: { kind: 'domain', areaId: 'living' },
     })
-    expect(domain.target).toEqual({ kind: 'domain', roomId: 'Living room' })
+    expect(domain.target).toEqual({ kind: 'domain', areaId: 'living' })
     const byVar = AutomationCommandStepSchema.parse({
       kind: 'command',
       actionId: 'switch.on',
@@ -88,58 +89,67 @@ describe('a command step names a vocabulary action and a target', () => {
   })
 })
 
+const AREAS: readonly Area[] = [
+  { id: 'living', name: 'Living room', parentId: null },
+  { id: 'balcony', name: 'Balcony', parentId: 'living' },
+  { id: 'kitchen', name: 'Kitchen', parentId: null },
+]
+
 describe('ActionTargetResolver — a domain is resolved when the step runs', () => {
   const fleet = () =>
-    fakeRegistry([
-      {
-        id: 1,
-        caps: ['cover'],
-        type: DeviceType.Cover,
-        location: 'Living room',
-      },
-      {
-        id: 2,
-        caps: ['cover'],
-        type: DeviceType.Cover,
-        location: ' living ROOM ',
-      },
-      { id: 3, caps: ['cover'], type: DeviceType.Cover, location: 'Kitchen' },
-      {
-        id: 4,
-        caps: ['cover', 'switch'],
-        type: DeviceType.Light,
-        location: 'Living room',
-      },
-      {
-        id: 5,
-        caps: ['switch'],
-        type: DeviceType.Light,
-        location: 'Living room',
-      },
-      {
-        id: 6,
-        caps: ['cover'],
-        type: DeviceType.Cover,
-        location: 'Living room',
-        disabled: true,
-      },
-    ])
+    fakeRegistry(
+      [
+        {
+          id: 1,
+          caps: ['cover'],
+          type: DeviceType.Cover,
+          areaId: 'living',
+        },
+        {
+          id: 2,
+          caps: ['cover'],
+          type: DeviceType.Cover,
+          areaId: 'balcony',
+        },
+        { id: 3, caps: ['cover'], type: DeviceType.Cover, areaId: 'kitchen' },
+        {
+          id: 4,
+          caps: ['cover', 'switch'],
+          type: DeviceType.Light,
+          areaId: 'living',
+        },
+        {
+          id: 5,
+          caps: ['switch'],
+          type: DeviceType.Light,
+          areaId: 'living',
+        },
+        {
+          id: 6,
+          caps: ['cover'],
+          type: DeviceType.Cover,
+          areaId: 'living',
+          disabled: true,
+        },
+      ],
+      AREAS,
+    )
 
-  it('every device offering the action, narrowed by type and by room (labels compare trimmed, case-insensitive)', async () => {
+  it('every device offering the action, narrowed by type and by area (a parent area includes its sub-areas)', async () => {
     const registry = fleet()
     const { logger } = recordingLogger()
     const resolver = new ActionTargetResolver(registry.directory, logger)
     const all = await resolver.resolve({ kind: 'domain' }, 'cover.open', {}, ORIGIN)
     expect(all.deviceIds).toEqual([1, 2, 3, 4])
     const room = await resolver.resolve(
-      { kind: 'domain', roomId: 'living room' },
+      { kind: 'domain', areaId: 'living' },
       'cover.open',
       {},
       ORIGIN,
     )
     expect(room.deviceIds).toEqual([1, 2, 4])
     const typed = await resolver.resolve(
-      { kind: 'domain', roomId: 'Living room', deviceType: DeviceType.Cover },
+      { kind: 'domain', areaId: 'living', deviceType: DeviceType.Cover },
       'cover.open',
       {},
       ORIGIN,
@@ -152,7 +162,7 @@ describe('ActionTargetResolver — a domain is resolved when the step runs', () 
     const resolver = new ActionTargetResolver(registry.directory, recordingLogger().logger)
     const target = {
       kind: 'domain',
-      roomId: 'Living room',
+      areaId: 'living',
       deviceType: DeviceType.Cover,
     } as const
     expect((await resolver.resolve(target, 'cover.open', {}, ORIGIN)).deviceIds).toEqual([1, 2])
@@ -160,7 +170,8 @@ describe('ActionTargetResolver — a domain is resolved when the step runs', () 
       id: 7,
       caps: ['cover'],
       type: DeviceType.Cover,
-      location: 'Living room',
+      location: null,
+      areaId: 'living',
       disabled: false,
     })
     // cached: the registry was read once
@@ -174,13 +185,13 @@ describe('ActionTargetResolver — a domain is resolved when the step runs', () 
     const { logger, lines } = recordingLogger()
     const resolver = new ActionTargetResolver(fakeRegistry([]).directory, logger)
     const result = await resolver.resolve(
-      { kind: 'domain', roomId: 'Attic' },
+      { kind: 'domain', areaId: 'attic' },
       'cover.open',
       {},
       ORIGIN,
     )
     expect(result.deviceIds).toEqual([])
-    expect(result.emptyReason).toContain('room Attic')
+    expect(result.emptyReason).toContain('area attic')
     expect(lines).toHaveLength(1)
     expect(lines[0]).toMatchObject({
       level: 'warn',
@@ -221,7 +232,7 @@ describe('a multi-device step in the runner', () => {
   const domainStep: AutomationCommandStep = {
     kind: 'command',
     actionId: 'cover.open',
-    target: { kind: 'domain', roomId: 'Living room' },
+    target: { kind: 'domain', areaId: 'living' },
   }
 
   function run(
@@ -250,8 +261,9 @@ describe('a multi-device step in the runner', () => {
         id,
         caps: ['cover'],
         type: DeviceType.Cover,
-        location: 'Living room',
+        areaId: 'living',
       })),
+      AREAS,
     )
 
   it('records an outcome per device, tries every device when one fails, and bounds the parallelism', async () => {

@@ -22,6 +22,8 @@ export const DraftSiteDeviceSchema = z.object({
   /** A `DeviceRole` value, when the device has one (it narrows the on-for limit). */
   role: z.string().min(1).nullable().optional(),
   room: z.string().min(1).nullable(),
+  /** The area the device sits in (planning#961); absent/`null` = unassigned. */
+  areaId: z.string().min(1).nullable().optional(),
   addonId: z.string().min(1),
   stableId: z.string().min(1),
   /** The device-scope caps it serves (vocabulary names). */
@@ -31,10 +33,19 @@ export const DraftSiteDeviceSchema = z.object({
 })
 export type DraftSiteDevice = z.infer<typeof DraftSiteDeviceSchema>
 
+/** One area a draft may name, by id; `path` reads root first (`Casa › Piano terra › Cucina`). */
+export const DraftSiteAreaSchema = z.object({
+  id: z.string().min(1),
+  path: z.string().min(1),
+  parentId: z.string().min(1).nullable(),
+})
+export type DraftSiteArea = z.infer<typeof DraftSiteAreaSchema>
+
 export const DraftSiteSchema = z.object({
   timeZone: z.string().min(1),
   location: z.object({ latitude: z.number(), longitude: z.number() }).nullable(),
   rooms: z.array(z.string().min(1)),
+  areas: z.array(DraftSiteAreaSchema).default([]),
   devices: z.array(DraftSiteDeviceSchema).min(1),
   /** Existing internal actions a step may call (`internal:<uuid>`). */
   actions: z.array(z.object({ id: z.string().min(1), name: z.string().min(1) })).default([]),
@@ -90,6 +101,7 @@ export interface SliceDevice {
 
 /** The part of the site one description is about. Deterministic for a (site, description). */
 export interface VocabularySlice {
+  readonly areas: readonly DraftSiteArea[]
   readonly rooms: readonly string[]
   readonly devices: readonly SliceDevice[]
   readonly caps: readonly SliceCap[]

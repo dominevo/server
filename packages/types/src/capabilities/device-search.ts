@@ -31,6 +31,8 @@ export const DeviceSearchRequiresSchema = z.object({
 export type DeviceSearchRequires = z.infer<typeof DeviceSearchRequiresSchema>
 
 export const DeviceSearchFiltersSchema = z.object({
+  /** Area ids; a device in a descendant area of any of them matches. */
+  areas: z.array(z.string()).readonly().optional(),
   locations: z.array(z.string()).readonly().optional(),
   integrationIds: z.array(z.string()).readonly().optional(),
   types: z.array(z.string()).readonly().optional(),
@@ -97,6 +99,8 @@ export const DeviceSearchFacetIntegrationSchema = z.object({
 export type DeviceSearchFacetIntegration = z.infer<typeof DeviceSearchFacetIntegrationSchema>
 
 export const DeviceSearchFacetsSchema = z.object({
+  /** Per area id: the devices in it or any descendant (a Cucina device counts under Casa too). */
+  areas: z.array(DeviceSearchFacetValueSchema).readonly(),
   locations: z.array(DeviceSearchFacetValueSchema).readonly(),
   integrations: z.array(DeviceSearchFacetIntegrationSchema).readonly(),
   types: z.array(DeviceSearchFacetValueSchema).readonly(),

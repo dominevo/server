@@ -610,6 +610,7 @@ export class DeviceManagerAddon extends BaseAddon {
         },
         readStatus: (deviceIds, caps) =>
           getDeviceStatusAggregateBatch(this.aggregationDeps, { deviceIds, caps }),
+        listAreas: () => areaActions.listAreas(pctx),
         integrationLabels: async () => {
           const api = this.ctx.api
           if (api === undefined) return new Map<string, string>()

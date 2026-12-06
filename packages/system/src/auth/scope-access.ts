@@ -25,6 +25,7 @@
  *   4. No matching scope → FORBIDDEN with a human-readable reason.
  */
 import type {
+  Area,
   DeviceMetaLike,
   DeviceTokenScope,
   MethodAccess,
@@ -62,6 +63,14 @@ export interface DeviceScopeLookup {
   getAncestors: DeviceAncestorLookup
   getType: (deviceId: number) => string | null
   getLocation: (deviceId: number) => string | null
+  /** The area a device sits in; absent = unknown (an `areas` grant then admits nothing). */
+  getAreaId?: (deviceId: number) => string | null
+  /**
+   * The area tree, read per request from the one area source (never copied
+   * here): a grant on a parent area reaches a device moved into a grandchild
+   * with no re-save. Absent = no tree known, so an `areas` grant admits nothing.
+   */
+  getAreas?: () => readonly Area[]
   /**
    * The owning user of a device (planning#946), tri-state: a user id = owned,
    * `null` = known unowned, `undefined` = NOT KNOWN YET (a mirror not warmed).
@@ -129,6 +138,7 @@ function candidateMetas(
     id,
     type: lookup?.getType(id) ?? '',
     location: lookup?.getLocation(id) ?? null,
+    areaId: lookup?.getAreaId?.(id) ?? null,
     parentDeviceId: null,
   })
   if (!lookup) return [toMeta(deviceId)]
@@ -144,13 +154,14 @@ function deviceScopeCovers(
   scope: DeviceTokenScope,
   access: MethodAccess,
   candidates: readonly DeviceMetaLike[],
+  areas: readonly Area[],
 ): boolean {
   const inherit = scopeInherits(scope, access)
   return candidates.some((cand, index) => {
     // index 0 is the device itself (always eligible); ancestors only when the
     // grant inherits.
     if (index > 0 && !inherit) return false
-    return deviceSelectorMatches(scope.selector, cand)
+    return deviceSelectorMatches(scope.selector, cand, areas)
   })
 }
 
@@ -164,6 +175,8 @@ function describeSelector(scope: DeviceTokenScope): string {
       return `ids:${sel.ids.join(',')}`
     case 'types':
       return `types:${sel.types.join(',')}`
+    case 'areas':
+      return `areas:${sel.areas.join(',')}`
     case 'locations':
       return `locations:${sel.locations.join(',')}`
   }
@@ -264,9 +277,10 @@ function deviceRefsSatisfied(
   const grants = scopes.filter(
     (s): s is DeviceTokenScope => s.type === 'device' && s.access.includes(access),
   )
+  const areas = lookup?.getAreas?.() ?? []
   for (const deviceId of refs) {
     const candidates = candidateMetas(deviceId, lookup)
-    const covered = grants.some((g) => deviceScopeCovers(g, access, candidates))
+    const covered = grants.some((g) => deviceScopeCovers(g, access, candidates, areas))
     if (!covered) return { ok: false, deviceId }
   }
   return { ok: true }
@@ -369,7 +383,14 @@ export function checkScopeAccess(
         const refs = meta.capScope === 'device' ? referencedDeviceIds(path, input) : []
         targetMatches =
           refs.length > 0
-            ? refs.every((id) => deviceScopeCovers(s, meta.access, candidateMetas(id, lookup)))
+            ? refs.every((id) =>
+                deviceScopeCovers(
+                  s,
+                  meta.access,
+                  candidateMetas(id, lookup),
+                  lookup?.getAreas?.() ?? [],
+                ),
+              )
             : DEVICE_ENUMERATION_METHODS.has(path)
         break
       }

@@ -133,6 +133,7 @@ export async function harness(options: HarnessOptions): Promise<Harness> {
     id: d.id,
     type: d.type ?? DeviceType.Switch,
     location: d.location ?? null,
+    areaId: null,
     disabled: false,
   }))
   const calls: CapCall[] = []
@@ -140,6 +141,7 @@ export async function harness(options: HarnessOptions): Promise<Harness> {
   const site: { value: SiteReading | null } = { value: ROME }
   const phase: { value: DaylightPhaseReading | null } = { value: null }
   const directory: DeviceDirectory = {
+    listAreas: async () => [],
     listDeviceIdsByCaps: async () => devices.map((d) => d.id),
     listDevices: async (idsIn) => devices.filter((d) => idsIn.includes(d.id)),
   }

@@ -9,7 +9,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import { checkScopeAccess } from '../scope-access.js'
-import type { TokenScope } from '@dominevo/types'
+import type { Area, TokenScope } from '@dominevo/types'
 
 function scope(
   type: 'addon' | 'capability',
@@ -106,5 +106,46 @@ describe('checkScopeAccess', () => {
     const result = checkScopeAccess(rows, 'backup.list')
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.reason).toContain('legacy-viewer-row')
+  })
+})
+
+describe('checkScopeAccess — a grant on an area reaches its descendants (planning#961)', () => {
+  const areas: readonly Area[] = [
+    { id: 'casa', name: 'Casa', parentId: null },
+    { id: 'piano-terra', name: 'Piano terra', parentId: 'casa' },
+    { id: 'cucina', name: 'Cucina', parentId: 'piano-terra' },
+    { id: 'garage', name: 'Garage', parentId: null },
+  ]
+  const grant: TokenScope = {
+    type: 'device',
+    selector: { kind: 'areas', areas: ['casa'] },
+    access: ['view'],
+  }
+  /** `placed` is the live device -> area answer: it changes between requests, the grant does not. */
+  function lookupOver(placed: Map<number, string | null>) {
+    return {
+      getType: (): string | null => 'light',
+      getLocation: (): string | null => null,
+      getAncestors: (): readonly number[] => [],
+      getAreaId: (id: number): string | null => placed.get(id) ?? null,
+      getAreas: (): readonly Area[] => areas,
+    }
+  }
+
+  it('admits a device later put in a grandchild, refuses a sibling root, with no re-save', () => {
+    const placed = new Map<number, string | null>([[9, null]])
+    const lookup = lookupOver(placed)
+    expect(checkScopeAccess([grant], 'switch.getStatus', { deviceId: 9 }, lookup).ok).toBe(false)
+    placed.set(9, 'cucina')
+    expect(checkScopeAccess([grant], 'switch.getStatus', { deviceId: 9 }, lookup).ok).toBe(true)
+    placed.set(9, 'garage')
+    expect(checkScopeAccess([grant], 'switch.getStatus', { deviceId: 9 }, lookup).ok).toBe(false)
+  })
+
+  it('a lookup that cannot say where the areas are admits nothing (fail closed)', () => {
+    const { getAreas: _omit, ...withoutAreas } = lookupOver(new Map([[9, 'cucina']]))
+    expect(checkScopeAccess([grant], 'switch.getStatus', { deviceId: 9 }, withoutAreas).ok).toBe(
+      false,
+    )
   })
 })

@@ -33,6 +33,7 @@ import { ActionInputSchema } from '../action.js'
 import { SchedulerInputSchema, validateSchedulerInput } from '../scheduler.js'
 import type { SiteReading } from '../../time/time-spec.js'
 import { recipeSiteIssues, stepGuardSiteIssues } from '../when-site.js'
+import { areaIncludes } from '../../entities/area-tree.js'
 import { isRecord } from './draft-json.js'
 import { sliceCapOf } from './vocabulary-slice.js'
 import type { DraftKind, DraftSite, DraftSiteDevice, DraftValidation } from './draft-types.js'
@@ -150,6 +151,7 @@ interface StepLike {
         readonly kind: string
         readonly ids?: readonly number[]
         readonly deviceType?: string
+        readonly areaId?: string
         readonly roomId?: string
       }
     | undefined
@@ -186,12 +188,24 @@ function stepIssues(site: DraftSite, step: StepLike, at: string): readonly strin
     }
   }
   if (target?.kind === 'domain') {
-    const room = target.roomId?.toLowerCase()
+    if (target.roomId !== undefined) {
+      issues.push(`${at}.target: roomId is retired — name an area by "areaId"`)
+    }
+    const inArea =
+      target.areaId === undefined
+        ? null
+        : areaIncludes(
+            site.areas.map((a) => ({ id: a.id, name: a.path, parentId: a.parentId })),
+            target.areaId,
+          )
+    if (target.areaId !== undefined && inArea?.size === 0) {
+      issues.push(`${at}.target: no area has id "${target.areaId}"`)
+    }
     const matches = site.devices.filter(
       (d) =>
         d.caps.includes(found.cap) &&
         (target.deviceType === undefined || d.type === target.deviceType) &&
-        (room === undefined || d.room?.toLowerCase() === room),
+        (inArea === null || (d.areaId != null && inArea.has(d.areaId))),
     )
     if (matches.length === 0)
       issues.push(`${at}.target: the domain matches no device that can do ${step.actionId}`)

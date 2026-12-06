@@ -144,6 +144,7 @@ export function directoryOver(api: () => AddonApi | undefined): DeviceDirectory 
     return current
   }
   return {
+    listAreas: () => need().deviceManager.listAreas.query(),
     listDeviceIdsByCaps: (capNames) =>
       need().deviceManager.listDeviceIdsByCaps.query({ capNames: [...capNames] }),
     listDevices: async (deviceIds) => {
@@ -155,6 +156,7 @@ export function directoryOver(api: () => AddonApi | undefined): DeviceDirectory 
         id: d.id,
         type: d.type,
         location: d.location,
+        areaId: d.areaId ?? null,
         disabled: d.disabled,
       }))
     },

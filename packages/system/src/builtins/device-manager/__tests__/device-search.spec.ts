@@ -8,7 +8,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { DeviceType } from '@dominevo/types'
-import type { DeviceInfo } from '@dominevo/types'
+import type { Area, DeviceInfo } from '@dominevo/types'
 import { searchDevices, type DeviceSearchDeps } from '../device-search.js'
 
 const LOCATIONS = ['Kitchen', 'Garage', 'Garden', 'Hall', 'Office'] as const
@@ -39,6 +39,7 @@ interface FakeOpts {
   /** device id → bound caps; default: even ids hold `temperature`, ids divisible by 6 also `battery`. */
   readonly caps?: (id: number) => readonly string[]
   readonly status?: DeviceSearchDeps['readStatus']
+  readonly areas?: readonly Area[]
 }
 
 function makeDeps(o: FakeOpts): DeviceSearchDeps {
@@ -50,6 +51,7 @@ function makeDeps(o: FakeOpts): DeviceSearchDeps {
     ])
   return {
     listDevices: async () => o.fleet,
+    listAreas: async () => o.areas ?? [],
     boundCaps: async (ids) => new Map(ids.map((id) => [id, caps(id)])),
     fieldsOf: (cap) =>
       cap === 'temperature'
@@ -461,5 +463,41 @@ describe('searchDevices', () => {
     // Measured ~15 ms; the budget leaves headroom for a loaded CI box while
     // still failing on an accidental O(n^2) over the fleet.
     expect(elapsed).toBeLessThan(250)
+  })
+})
+
+describe('searchDevices — areas include their descendants', () => {
+  const areas: readonly Area[] = [
+    { id: 'casa', name: 'Casa', parentId: null },
+    { id: 'piano-terra', name: 'Piano terra', parentId: 'casa' },
+    { id: 'cucina', name: 'Cucina', parentId: 'piano-terra' },
+    { id: 'garage', name: 'Garage', parentId: null },
+  ]
+  const fleet = [
+    device(1, { areaId: 'cucina' }),
+    device(2, { areaId: 'cucina' }),
+    device(3, { areaId: 'piano-terra' }),
+    device(4, { areaId: 'garage' }),
+    device(5, { areaId: null }),
+  ]
+
+  it('filters.areas names a parent: its grandchildren devices are returned', async () => {
+    const result = await searchDevices(makeDeps({ fleet, areas }), {
+      filters: { areas: ['casa'] },
+    })
+    expect(result.items.map((i) => i.id).sort()).toEqual([1, 2, 3])
+  })
+
+  it('an area id that is no area filters everything out', async () => {
+    const result = await searchDevices(makeDeps({ fleet, areas }), {
+      filters: { areas: ['gone'] },
+    })
+    expect(result.items).toHaveLength(0)
+  })
+
+  it('facets.areas counts a Cucina device under Cucina, Piano terra and Casa', async () => {
+    const result = await searchDevices(makeDeps({ fleet, areas }), {})
+    const counts = Object.fromEntries(result.facets.areas.map((f) => [f.value, f.count]))
+    expect(counts).toEqual({ casa: 3, 'piano-terra': 3, cucina: 2, garage: 1 })
   })
 })

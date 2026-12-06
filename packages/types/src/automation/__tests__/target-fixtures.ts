@@ -1,6 +1,7 @@
 /** Test doubles for D983 target resolution: a registry we can change, and a logger that remembers. */
 import { DeviceType } from '../../device/device-type.js'
 import type { IScopedLogger } from '../../interfaces/logging.js'
+import type { Area } from '../../entities/entities.js'
 import type { DeviceDirectory, DirectoryDevice } from '../action-target.js'
 
 export interface LoggedLine {
@@ -34,15 +35,20 @@ export interface FakeRegistry {
 
 export function fakeRegistry(
   seed: readonly (Pick<DirectoryDevice, 'id'> & Partial<DirectoryDevice> & { caps: string[] })[],
+  areas: readonly Area[] = [],
 ): FakeRegistry {
   const devices = new Map(
-    seed.map((d) => [d.id, { type: DeviceType.Generic, location: null, disabled: false, ...d }]),
+    seed.map((d) => [
+      d.id,
+      { type: DeviceType.Generic, location: null, areaId: null, disabled: false, ...d },
+    ]),
   )
   const reads = { ids: 0, devices: 0 }
   return {
     devices,
     reads,
     directory: {
+      listAreas: async () => areas,
       listDeviceIdsByCaps: async (capNames) => {
         reads.ids += 1
         return [...devices.values()]
@@ -60,6 +66,7 @@ export function fakeRegistry(
                   id: d.id,
                   type: d.type,
                   location: d.location,
+                  areaId: d.areaId,
                   disabled: d.disabled,
                 },
               ]

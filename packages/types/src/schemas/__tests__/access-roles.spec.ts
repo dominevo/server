@@ -213,14 +213,22 @@ describe('composed grants against the real resolver', () => {
     ])
   })
 
-  it('a location role covers only devices carrying that label', () => {
+  it('an area role covers the devices in that area and its sub-areas', () => {
     const scopes = buildRoleScopes({
       roleId: 'viewer',
-      selector: { kind: 'locations', locations: ['Garden'] },
+      selector: { kind: 'areas', areas: ['outdoor'] },
       includeLinked: false,
     })
-    expect([...resolveViewableDeviceIds(scopes, FLEET, 'view')].toSorted((a, b) => a - b)).toEqual([
-      7, 20,
-    ])
+    const areas = [
+      { id: 'outdoor', name: 'Outdoor', parentId: null },
+      { id: 'garden', name: 'Garden', parentId: 'outdoor' },
+    ]
+    const fleet = FLEET.map((d) => ({
+      ...d,
+      areaId: d.location === 'Garden' ? 'garden' : null,
+    }))
+    expect(
+      [...resolveViewableDeviceIds(scopes, fleet, 'view', areas)].toSorted((a, b) => a - b),
+    ).toEqual([7, 20])
   })
 })

@@ -18,6 +18,7 @@ import { recordingLogger } from './fixtures.js'
 const ADMIN: CapCaller = { userId: 'root', isAdmin: true }
 
 const NO_DEVICES: DeviceDirectory = {
+  listAreas: async () => [],
   listDeviceIdsByCaps: async () => [],
   listDevices: async () => [],
 }

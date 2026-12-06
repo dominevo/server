@@ -1150,10 +1150,11 @@ ${
    *  it; an empty answer is logged by the resolver and traced as \`empty\`. */
   const targets = new ActionTargetResolver(
     {
+      listAreas: () => ctx.api.deviceManager.listAreas.query(),
       listDeviceIdsByCaps: (capNames) => ctx.api.deviceManager.listDeviceIdsByCaps.query({ capNames: [...capNames] }),
       listDevices: async (deviceIds) => {
         const rows = await ctx.api.deviceManager.listAll.query({ deviceIds: [...deviceIds], projection: 'slim' })
-        return rows.map((d) => ({ id: d.id, type: d.type, location: d.location, disabled: d.disabled }))
+        return rows.map((d) => ({ id: d.id, type: d.type, location: d.location, areaId: d.areaId ?? null, disabled: d.disabled }))
       },
     },
     ctx.logger,

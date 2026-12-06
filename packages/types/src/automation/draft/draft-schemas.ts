@@ -62,6 +62,7 @@ interface Ids {
   readonly actionIds: readonly string[]
   readonly zones: readonly string[]
   readonly rooms: readonly string[]
+  readonly areas: readonly string[]
   readonly categories: readonly string[]
   readonly deviceTypes: readonly string[]
 }
@@ -75,6 +76,7 @@ function idsOf(slice: VocabularySlice): Ids {
     actionIds: slice.caps.flatMap((c) => c.actions.map((a) => a.id)),
     zones: slice.zones,
     rooms: slice.rooms,
+    areas: slice.areas.map((a) => a.id),
     categories: slice.eventCategories,
     deviceTypes: slice.deviceTypes,
   }
@@ -168,7 +170,7 @@ function whenTree(leaves: readonly JsonSchema[], depth: number): JsonSchema {
 function steps(ids: Ids, slice: VocabularySlice, max: number): JsonSchema {
   const target = anyOf([
     obj({ kind: lit('devices'), ids: arr(enumOf(ids.deviceIds)) }, ['kind', 'ids']),
-    obj({ kind: lit('domain'), deviceType: enumOf(ids.deviceTypes), roomId: enumOf(ids.rooms) }, [
+    obj({ kind: lit('domain'), deviceType: enumOf(ids.deviceTypes), areaId: enumOf(ids.areas) }, [
       'kind',
     ]),
   ])

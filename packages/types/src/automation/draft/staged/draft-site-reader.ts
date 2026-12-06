@@ -6,7 +6,7 @@
  * absent (D315).
  */
 import type { IntegrationInstance } from '../../../capabilities/integration-instances.cap.js'
-import type { DraftSite, DraftSiteDevice } from '../draft-types.js'
+import type { DraftSite, DraftSiteArea, DraftSiteDevice } from '../draft-types.js'
 import type { AiProfileFact } from './ai-availability.js'
 
 export interface SiteDeviceRow {
@@ -15,6 +15,7 @@ export interface SiteDeviceRow {
   readonly type: string
   readonly role?: string | null
   readonly room: string | null
+  readonly areaId?: string | null
   readonly addonId: string
   readonly stableId: string
   readonly disabled: boolean
@@ -35,6 +36,8 @@ export interface DraftSiteReader {
   readonly devices: () => Promise<readonly SiteDeviceRow[]>
   readonly bindings: () => Promise<readonly SiteBindingRow[]>
   readonly rooms: () => Promise<readonly string[]>
+  /** The area tree as `{ id, path, parentId }`; absent = a site with no areas read yet. */
+  readonly areas?: () => Promise<readonly DraftSiteArea[]>
   readonly zones: (cameraId: number) => Promise<readonly SiteZoneRow[]>
   readonly actions: () => Promise<readonly { readonly id: string; readonly name: string }[]>
 }
@@ -50,12 +53,13 @@ const CAMERA_TYPE = 'camera'
 export class DraftSiteUnavailableError extends Error {}
 
 export async function readDraftSite(reader: DraftSiteReader): Promise<ReadDraftSite> {
-  const [clock, rows, bindings, rooms, actions] = await Promise.all([
+  const [clock, rows, bindings, rooms, actions, areas] = await Promise.all([
     reader.clock(),
     reader.devices(),
     reader.bindings(),
     reader.rooms(),
     reader.actions(),
+    reader.areas?.() ?? [],
   ])
   const live = rows.filter((d) => !d.disabled)
   if (live.length === 0)
@@ -83,6 +87,7 @@ export async function readDraftSite(reader: DraftSiteReader): Promise<ReadDraftS
       type: d.type,
       role: d.role ?? null,
       room: d.room,
+      ...(d.areaId === undefined ? {} : { areaId: d.areaId }),
       addonId: d.addonId,
       stableId: d.stableId,
       caps: [...(capsOf.get(d.id) ?? [])],
@@ -90,7 +95,7 @@ export async function readDraftSite(reader: DraftSiteReader): Promise<ReadDraftS
     }
   })
   return {
-    site: { ...clock, rooms: [...rooms], devices, actions: [...actions] },
+    site: { ...clock, rooms: [...rooms], areas: [...areas], devices, actions: [...actions] },
     zoneIds,
   }
 }
