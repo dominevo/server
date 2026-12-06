@@ -43,28 +43,28 @@ describe('check-onboarding-manifest', () => {
 
   it('a route the admin UI no longer mounts is named with the step that points at it', () => {
     const facts = agreeing()
-    const routes = new Set([...facts.routes].filter((r) => r !== '/system/data'))
+    const routes = new Set([...facts.routes].filter((r) => r !== '/system/storage'))
 
     const problems = manifestProblems(MANIFEST, { ...facts, routes })
 
     expect(problems.length).toBeGreaterThan(0)
-    expect(problems.every((p) => p.includes('no route /system/data'))).toBe(true)
+    expect(problems.every((p) => p.includes('no route /system/storage'))).toBe(true)
     expect(problems.join('\n')).toContain('step storage')
   })
 
   it('a claim with a ?tab= query is judged by the path the admin UI mounts', () => {
     const tabbed = uiClaims(MANIFEST).filter((c) => c.ui.route.includes('?tab='))
     expect(tabbed.length).toBeGreaterThan(0)
-    expect(agreeing().routes.has('/system/data')).toBe(true)
+    expect(agreeing().routes.has('/system/storage')).toBe(true)
     expect(manifestProblems(MANIFEST, agreeing())).toEqual([])
   })
 
   it('a renamed sidebar label is a problem', () => {
     const facts = agreeing()
-    const labels = new Set([...facts.labels].filter((l) => l !== 'Identity & Access'))
+    const labels = new Set([...facts.labels].filter((l) => l !== 'Users & access'))
 
     expect(manifestProblems(MANIFEST, { ...facts, labels }).join('\n')).toContain(
-      'no label "Identity & Access"',
+      'no label "Users & access"',
     )
   })
 
