@@ -6,7 +6,7 @@
  * it to the component.
  */
 import type { AppNavSection } from '@dominevo/types'
-import { DIAGNOSTICS_PAGE_PATH, SYSTEM_PAGE_PATH } from './system-page-url'
+import { DIAGNOSTICS_PAGE_PATH, PLACES_PAGE_PATH, SYSTEM_PAGE_PATH } from './system-page-url'
 
 export type NavSectionKey = 'top' | 'cameras' | 'connections' | 'system'
 
@@ -167,6 +167,14 @@ export const NAV_SECTION_SPECS: readonly NavSectionSpec[] = [
         icon: 'map-pin',
         path: '/system/areas',
         keywords: ['Locations', 'Posizioni'],
+        adminOnly: true,
+      },
+      {
+        labelKey: 'nav.places',
+        fallback: 'Places',
+        icon: 'map',
+        path: PLACES_PAGE_PATH,
+        keywords: ['Map', 'Presence', 'Home', 'Luoghi', 'Mappa'],
         adminOnly: true,
       },
       {

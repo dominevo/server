@@ -36,6 +36,7 @@ import { ProtectedRoute } from './layouts/ProtectedRoute'
 import { onSessionRotated, reconnectWithFreshSession, recoverSession } from './lib/admin-session'
 import { getSystem, resetSystem } from './lib/backend'
 import { COMPOSITION_EDITOR_ROUTE, NEW_COMPOSITION_PATH } from './lib/customization-routes'
+import { PLACES_PAGE_PATH } from './lib/system-page-url'
 import { HOME_ROUTES } from './pages/home-routes'
 import { watchThemeColor } from './lib/theme-color'
 import { routerBasename } from './lib/mount'
@@ -132,6 +133,9 @@ const HistoryPage = lazy(() =>
 )
 const DiagnosticsPage = lazy(() =>
   import('./pages/system/Diagnostics').then((m) => ({ default: m.DiagnosticsPage })),
+)
+const PlacesPage = lazy(() =>
+  import('./pages/system/Places').then((m) => ({ default: m.PlacesPage })),
 )
 const CalendarsPage = lazy(() =>
   import('./pages/system/Calendars').then((m) => ({
@@ -568,6 +572,14 @@ export function App() {
                                   element={
                                     <ProtectedRoute requireAdmin>
                                       <LocationsPage />
+                                    </ProtectedRoute>
+                                  }
+                                />
+                                <Route
+                                  path={PLACES_PAGE_PATH}
+                                  element={
+                                    <ProtectedRoute requireAdmin>
+                                      <PlacesPage />
                                     </ProtectedRoute>
                                   }
                                 />

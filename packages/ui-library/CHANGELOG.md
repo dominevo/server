@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- New ShareDialog: share a device or other resource with chosen users and stop sharing
+
 ## [0.1.39] - 2026-12-06
 
 ### Changed

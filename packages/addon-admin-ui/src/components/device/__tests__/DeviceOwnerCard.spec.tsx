@@ -1,0 +1,93 @@
+// @vitest-environment jsdom
+/**
+ * The owner row of a device page: admin only, saved through Save / Discard, and the Share button
+ * (which opens the generic share dialog) only for a device that has an owner.
+ */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const setOwnerMutate = vi.fn()
+let isAdmin = true
+
+vi.mock('../../../contexts/auth-context', () => ({
+  useAuth: () => ({ user: { isAdmin } }),
+}))
+
+vi.mock('@dominevo/ui-library', async () => {
+  const actual =
+    await vi.importActual<typeof import('@dominevo/ui-library')>('@dominevo/ui-library')
+  return {
+    ...actual,
+    useUserManagementListUsers: () => ({
+      data: [
+        { id: 'u-ann', username: 'ann' },
+        { id: 'u-bob', username: 'bob' },
+      ],
+    }),
+    useDeviceManagerSetOwner: () => ({ mutate: setOwnerMutate, isPending: false, error: null }),
+    ShareDialog: (props: { open: boolean; resourceName: string }) =>
+      props.open ? <div data-testid="share-dialog-stub">{props.resourceName}</div> : null,
+  }
+})
+
+import { DeviceOwnerCard } from '../DeviceOwnerCard'
+
+function renderCard(ownerUserId: string | null): void {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <DeviceOwnerCard deviceId={7} deviceName="Ann's phone" ownerUserId={ownerUserId} />
+    </QueryClientProvider>,
+  )
+}
+
+beforeEach(() => {
+  isAdmin = true
+  setOwnerMutate.mockReset()
+})
+afterEach(cleanup)
+
+describe('DeviceOwnerCard', () => {
+  it('is not rendered for a non-admin', () => {
+    isAdmin = false
+    renderCard('u-ann')
+    expect(screen.queryByTestId('device-owner-card')).toBeNull()
+  })
+
+  it('shows the owner by name', () => {
+    renderCard('u-ann')
+    expect(screen.getByRole('combobox').textContent).toContain('ann')
+  })
+
+  it('writes nothing until Save, and Discard restores the stored owner', () => {
+    renderCard('u-ann')
+    fireEvent.click(screen.getByRole('combobox'))
+    fireEvent.click(screen.getByRole('option', { name: 'bob' }))
+    expect(setOwnerMutate).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: /discard/i }))
+    expect(screen.getByRole('combobox').textContent).toContain('ann')
+    expect(screen.queryByRole('button', { name: /^save$/i })).toBeNull()
+    fireEvent.click(screen.getByRole('combobox'))
+    fireEvent.click(screen.getByRole('option', { name: 'bob' }))
+    fireEvent.click(screen.getByRole('button', { name: /^save$/i }))
+    expect(setOwnerMutate).toHaveBeenCalledWith({ deviceId: 7, userId: 'u-bob' })
+  })
+
+  it('clears the owner with null', () => {
+    renderCard('u-ann')
+    fireEvent.click(screen.getByRole('combobox'))
+    fireEvent.click(screen.getByRole('option', { name: /no owner/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^save$/i }))
+    expect(setOwnerMutate).toHaveBeenCalledWith({ deviceId: 7, userId: null })
+  })
+
+  it('offers Share only for an owned device', () => {
+    renderCard(null)
+    expect(screen.queryByRole('button', { name: /^share$/i })).toBeNull()
+    cleanup()
+    renderCard('u-ann')
+    fireEvent.click(screen.getByRole('button', { name: /^share$/i }))
+    expect(screen.getByTestId('share-dialog-stub').textContent).toBe("Ann's phone")
+  })
+})

@@ -11,6 +11,9 @@
 
 export const SYSTEM_PAGE_PATH = '/system/settings'
 
+/** Places: the named circles on the map that presence is read against. */
+export const PLACES_PAGE_PATH = '/system/places'
+
 export const DIAGNOSTICS_PAGE_PATH = '/system/diagnostics'
 
 export const DIAGNOSTICS_TABS = [

@@ -18805,6 +18805,51 @@
       "summary": "The holes every series shares (the intersection), so the chart shades only what NOBODY measured. Series without `gapMs` never contribute a hole and so make the intersection empty: a held value is not unmeasured."
     },
     {
+      "name": "ShareDialog",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/share-dialog/ShareDialog.tsx",
+      "summary": "Who a resource is shared with: the current grants (each revocable) and one picker to add a user. Generic over `ShareResource`, so a device and, later, a notification target use the same dialog.",
+      "props": [
+        {
+          "name": "open",
+          "type": "boolean",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "onClose",
+          "type": "() => void",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "resource",
+          "type": "ShareResource",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "resourceName",
+          "type": "string",
+          "optional": false,
+          "doc": "What the operator calls the resource (a device name)."
+        },
+        {
+          "name": "users",
+          "type": "readonly ShareUser[]",
+          "optional": false,
+          "doc": "The people it can be shared with."
+        },
+        {
+          "name": "ownerUserId",
+          "type": "string | null",
+          "optional": true,
+          "doc": "The owner has access already and is not offered."
+        }
+      ]
+    },
+    {
       "name": "shiftButton",
       "kind": "function",
       "area": "composites",

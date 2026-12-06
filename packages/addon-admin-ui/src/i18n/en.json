@@ -21,7 +21,8 @@
     "camerasSection": "Cameras",
     "connectionsSection": "Connections",
     "systemSection": "System",
-    "home": "Home"
+    "home": "Home",
+    "places": "Places"
   },
   "system": {
     "title": "Administration",
@@ -1560,7 +1561,29 @@
     },
     "diagnostics": "Diagnostics",
     "addonsTabInstalled": "Installed",
-    "addonsTabSettings": "Settings"
+    "addonsTabSettings": "Settings",
+    "places": {
+      "name": "Name",
+      "position": "Position",
+      "positionNotSortable": "Coordinates have no order",
+      "radius": "Radius",
+      "radiusValue": "{{radius}} m",
+      "actionsNotSortable": "Row actions",
+      "deleteTitle": "Delete {{name}}?",
+      "deleteMessage": "Devices inside it read as not home, unless another place holds them.",
+      "loadFailed": "Could not load the places.",
+      "emptyTitle": "No places yet",
+      "emptyDescription": "Draw a place on the map, such as the office or the gym, to know when a phone or a car arrives or leaves.",
+      "deleteFailed": "Could not delete {{name}}",
+      "title": "Places",
+      "subtitle": "Named circles on the map. A device is in a place while its position is inside the circle.",
+      "add": "Add place",
+      "addTitle": "Add place",
+      "editTitle": "Edit place",
+      "area": "Area",
+      "areaHint": "Click the map to place it, then drag the ring to size it.",
+      "areaValue": "{{coordinates}} · radius {{radius}} m"
+    }
   },
   "common": {
     "save": "Save",
@@ -5238,6 +5261,13 @@
     "webInterface": {
       "title": "Web interface",
       "open": "Open"
+    },
+    "owner": {
+      "title": "Owner",
+      "pick": "Owner",
+      "none": "No owner",
+      "share": "Share",
+      "help": "An owned device is visible only to its owner, the people it is shared with and admins. Without an owner it follows each user’s access as before."
     }
   },
   "hero": {
@@ -12116,6 +12146,18 @@
     "deviceFleet": {
       "actions": "Actions",
       "delete": "Delete"
+    },
+    "shareDialog": {
+      "stopTitle": "Stop sharing with {{name}}?",
+      "stopMessage": "{{name}} loses access to {{resource}} at once.",
+      "stop": "Stop sharing",
+      "title": "Share {{resource}}",
+      "intro": "People you share with can see and use it. The owner and admins always can.",
+      "none": "Not shared with anyone.",
+      "stopWith": "Stop sharing with {{name}}",
+      "pick": "Share with",
+      "pickPlaceholder": "Pick a person",
+      "share": "Share"
     }
   },
   "helpers": {

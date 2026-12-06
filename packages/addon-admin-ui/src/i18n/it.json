@@ -21,7 +21,8 @@
     "camerasSection": "Telecamere",
     "connectionsSection": "Connessioni",
     "systemSection": "Sistema",
-    "home": "Home"
+    "home": "Home",
+    "places": "Luoghi"
   },
   "system": {
     "title": "Amministrazione",
@@ -1560,7 +1561,29 @@
     },
     "diagnostics": "Diagnostica",
     "addonsTabInstalled": "Installati",
-    "addonsTabSettings": "Impostazioni"
+    "addonsTabSettings": "Impostazioni",
+    "places": {
+      "name": "Nome",
+      "position": "Posizione",
+      "positionNotSortable": "Le coordinate non hanno un ordine",
+      "radius": "Raggio",
+      "radiusValue": "{{radius}} m",
+      "actionsNotSortable": "Azioni di riga",
+      "deleteTitle": "Eliminare {{name}}?",
+      "deleteMessage": "I dispositivi al suo interno risultano fuori casa, a meno che un altro luogo li contenga.",
+      "loadFailed": "Impossibile caricare i luoghi.",
+      "emptyTitle": "Nessun luogo",
+      "emptyDescription": "Disegna un luogo sulla mappa, come l’ufficio o la palestra, per sapere quando un telefono o un’auto arriva o parte.",
+      "deleteFailed": "Impossibile eliminare {{name}}",
+      "title": "Luoghi",
+      "subtitle": "Cerchi con nome sulla mappa. Un dispositivo è in un luogo finché la sua posizione è dentro il cerchio.",
+      "add": "Aggiungi luogo",
+      "addTitle": "Aggiungi luogo",
+      "editTitle": "Modifica luogo",
+      "area": "Area",
+      "areaHint": "Clicca sulla mappa per posizionarlo, poi trascina il cerchio per dimensionarlo.",
+      "areaValue": "{{coordinates}} · raggio {{radius}} m"
+    }
   },
   "common": {
     "save": "Salva",
@@ -5313,6 +5336,13 @@
     "webInterface": {
       "title": "Interfaccia web",
       "open": "Apri"
+    },
+    "owner": {
+      "title": "Proprietario",
+      "pick": "Proprietario",
+      "none": "Nessun proprietario",
+      "share": "Condividi",
+      "help": "Un dispositivo con proprietario è visibile solo al proprietario, a chi lo condivide con lui e agli amministratori. Senza proprietario segue l’accesso di ogni utente come prima."
     }
   },
   "hero": {
@@ -12138,6 +12168,18 @@
     "deviceFleet": {
       "actions": "Azioni",
       "delete": "Elimina"
+    },
+    "shareDialog": {
+      "stopTitle": "Smettere di condividere con {{name}}?",
+      "stopMessage": "{{name}} perde subito l’accesso a {{resource}}.",
+      "stop": "Smetti di condividere",
+      "title": "Condividi {{resource}}",
+      "intro": "Le persone con cui condividi possono vederlo e usarlo. Il proprietario e gli amministratori possono sempre.",
+      "none": "Non condiviso con nessuno.",
+      "stopWith": "Smetti di condividere con {{name}}",
+      "pick": "Condividi con",
+      "pickPlaceholder": "Scegli una persona",
+      "share": "Condividi"
     }
   },
   "helpers": {

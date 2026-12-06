@@ -62,6 +62,7 @@ describe('Admin manifest sections (planning#959)', () => {
         paths: [
           '/system/nodes',
           '/system/areas',
+          '/system/places',
           '/system/addons',
           '/system/ai',
           '/system/network',

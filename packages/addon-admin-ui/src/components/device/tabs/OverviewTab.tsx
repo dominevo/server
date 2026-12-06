@@ -9,6 +9,7 @@ import {
 import { Wifi } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { DeviceNotificationMute } from '../DeviceNotificationMute'
+import { DeviceOwnerCard } from '../DeviceOwnerCard'
 import { HelperGroupStatus } from '../HelperGroupStatus'
 import { MigrateDeviceCard } from '../MigrateDeviceCard'
 import { DeviceInfoAdapter } from '../overview-adapters/DeviceInfoAdapter'
@@ -112,6 +113,15 @@ export function OverviewTab({ device }: OverviewTabProps) {
           on the device's identity, not a setting. ── */}
       {isCamera && numericId !== null && (
         <MigrateDeviceCard deviceId={numericId} deviceName={deviceLabel} />
+      )}
+
+      {/* ── Owner and sharing — admin only (the card renders nothing for anyone else). ── */}
+      {numericId !== null && (
+        <DeviceOwnerCard
+          deviceId={numericId}
+          deviceName={deviceLabel}
+          ownerUserId={typeof device.ownerUserId === 'string' ? device.ownerUserId : null}
+        />
       )}
 
       {/* ── Notifications — the notification centre's own per-device setting
