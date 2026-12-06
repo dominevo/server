@@ -71,12 +71,18 @@ function rig() {
 interface Hub {
   messages: ServiceMessage[]
   failMessages: boolean
+  vars?: HmSysVar[]
+}
+
+/** A system variable as the library lists it. */
+function sysvar(name: string, type: string, value: boolean): HmSysVar {
+  return { id: `v-${name}`, name, type, value, writable: false, isInternal: false }
 }
 
 function publishHub(hub: Hub): void {
   const stub = {
     refreshHub: async (): Promise<void> => {},
-    systemVariables: (): HmSysVar[] => [],
+    systemVariables: (): HmSysVar[] => hub.vars ?? [],
     serviceMessages: async (): Promise<ServiceMessage[]> => {
       if (hub.failMessages) throw new Error('rega busy')
       return hub.messages
@@ -110,23 +116,52 @@ describe('CCU messages as gateway faults', () => {
     homematicFacades.clear()
   })
 
-  it('an alarm message becomes a gateway error once held', async () => {
+  it('an ALARM system variable that is on becomes a gateway error once held; WatchDog ones are skipped', async () => {
     const r = rig()
     const device = new HomematicGatewayDevice(r.ctx)
-    publishHub({ messages: [message({ id: 'a1', name: 'Smoke alarm' })], failMessages: false })
-    await tick(device, 0)
-    expect(r.slice()).toMatchObject({ active: false })
-    await tick(device, MESSAGE_FAULT_HOLD_MS)
-    expect(r.slice()).toMatchObject({
-      active: true,
-      severity: 'error',
-      faults: [{ code: 'alarm:Smoke alarm', severity: 'error' }],
+    publishHub({
+      messages: [],
+      failMessages: false,
+      vars: [
+        sysvar('Smoke alarm', 'ALARM', true),
+        sysvar('Water alarm', 'ALARM', false),
+        sysvar('SV WatchDog: no-internet', 'ALARM', true),
+        sysvar('Presence', 'LOGIC', true),
+      ],
     })
+    const codes = (): string[] =>
+      (homematicFacades.gatewayFaults(INT) ?? []).map((fault) => fault.code)
+    await tick(device, 0)
+    expect(codes()).toEqual(['no-internet'])
+    await tick(device, MESSAGE_FAULT_HOLD_MS)
+    expect(codes()).toEqual(['alarm:Smoke alarm', 'no-internet'])
+    expect(homematicFacades.gatewayFaults(INT)?.[0]).toMatchObject({ severity: 'error' })
     expect(
       r.logger.lines.some(
         (l) => /message fault raised/.test(l.message) && l.tags['deviceId'] === 7,
       ),
     ).toBe(true)
+  })
+
+  it('a service message with no device is a CCU-level fault, not an alarm', async () => {
+    const r = rig()
+    const device = new HomematicGatewayDevice(r.ctx)
+    publishHub({
+      messages: [
+        message({ id: 'c1', name: 'CCU', address: null, type: 'CONFIG_PENDING' }),
+        message({ id: 'c2', name: 'Odd', address: null, type: 'SOMETHING_NEW' }),
+      ],
+      failMessages: false,
+    })
+    await tick(device, 0)
+    await tick(device, MESSAGE_FAULT_HOLD_MS)
+    expect(r.slice()).toMatchObject({
+      active: true,
+      faults: [
+        { code: 'ccu:CONFIG_PENDING', severity: 'warning', label: 'CCU: Configuration pending' },
+        { code: 'ccu:SOMETHING_NEW', severity: 'warning', label: 'CCU: something new' },
+      ],
+    })
   })
 
   it('an unadopted UNREACH is a gateway error and an unadopted LOWBAT a warning', async () => {
@@ -189,14 +224,50 @@ describe('CCU messages as gateway faults', () => {
     const r = rig()
     const device = new HomematicGatewayDevice(r.ctx)
     const hub: Hub = {
-      messages: [message({ id: 'a1', name: 'Smoke alarm' })],
+      messages: [message({ id: 'u', name: 'Valve', address: 'OTHER01', type: 'UNREACH' })],
       failMessages: false,
+      vars: [sysvar('Smoke alarm', 'ALARM', true)],
     }
     publishHub(hub)
     await tick(device, 0)
     await tick(device, MESSAGE_FAULT_HOLD_MS)
     hub.failMessages = true
     await tick(device, MESSAGE_FAULT_HOLD_MS + 60_000)
-    expect(r.slice()).toMatchObject({ active: true, faults: [{ code: 'alarm:Smoke alarm' }] })
+    expect(r.slice()).toMatchObject({
+      active: true,
+      faults: [{ code: 'OTHER01:UNREACH' }, { code: 'alarm:Smoke alarm' }].map((f) =>
+        expect.objectContaining(f),
+      ),
+    })
+  })
+
+  it('a failed read before any read answered is unknown and opens nothing', async () => {
+    const r = rig()
+    const device = new HomematicGatewayDevice(r.ctx)
+    publishHub({
+      messages: [message({ id: 'u', address: 'OTHER01', type: 'UNREACH' })],
+      failMessages: true,
+    })
+    await tick(device, 0)
+    await tick(device, MESSAGE_FAULT_HOLD_MS * 2)
+    expect(r.slice()).toMatchObject({ active: null })
+    expect(homematicFacades.gatewayFaults(INT)).toBeNull()
+  })
+
+  it('an adoption list that cannot answer changes nothing', async () => {
+    const r = rig()
+    const device = new HomematicGatewayDevice(r.ctx)
+    const hub: Hub = {
+      messages: [message({ id: 'u', address: 'OTHER01', type: 'UNREACH' })],
+      failMessages: false,
+    }
+    publishHub(hub)
+    await tick(device, 0)
+    await tick(device, MESSAGE_FAULT_HOLD_MS)
+    expect(r.slice()).toMatchObject({ active: true })
+    homematicFacades.setAdoptedAddressSource(async () => null)
+    hub.messages = []
+    await tick(device, MESSAGE_FAULT_HOLD_MS * 2)
+    expect(r.slice()).toMatchObject({ active: true, faults: [{ code: 'OTHER01:UNREACH' }] })
   })
 })

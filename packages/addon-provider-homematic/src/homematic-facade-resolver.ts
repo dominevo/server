@@ -52,10 +52,10 @@ export class HmFacadeResolver {
   }
 
   /** CCU addresses of the adopted devices of an integration, set by the addon. */
-  #adoptedSource: ((integrationId: string) => Promise<ReadonlySet<string>>) | null = null
+  #adoptedSource: ((integrationId: string) => Promise<ReadonlySet<string> | null>) | null = null
 
   setAdoptedAddressSource(
-    source: ((integrationId: string) => Promise<ReadonlySet<string>>) | null,
+    source: ((integrationId: string) => Promise<ReadonlySet<string> | null>) | null,
   ): void {
     this.#adoptedSource = source
   }

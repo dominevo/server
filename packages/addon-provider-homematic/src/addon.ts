@@ -265,33 +265,36 @@ export class HomematicProviderAddon extends BaseDeviceProvider {
   }
 
   /** CCU address → Dominevo device id for containers adopted from one integration. */
-  private async adoptedAddressSet(integrationId: string): Promise<ReadonlySet<string>> {
-    return new Set((await this.adoptedContainers(integrationId)).ids.keys())
+  private async adoptedAddressSet(integrationId: string): Promise<ReadonlySet<string> | null> {
+    const found = await this.adoptedContainers(integrationId)
+    return found === null ? null : new Set(found.ids.keys())
   }
 
   private async adoptedCcuAddresses(integrationId: string): Promise<ReadonlyMap<string, number>> {
     const found = await this.adoptedContainers(integrationId)
-    return found.ids
+    return found?.ids ?? new Map()
   }
 
   /** CCU address → Dominevo device name, for the same containers. */
   private async adoptedCcuNames(integrationId: string): Promise<ReadonlyMap<string, string>> {
     const found = await this.adoptedContainers(integrationId)
-    return found.names
+    return found?.names ?? new Map()
   }
 
+  /** `null` is unanswered (the registry is not there, or a config would not load), never "nothing adopted". */
   private async adoptedContainers(integrationId: string): Promise<{
     readonly ids: ReadonlyMap<string, number>
     readonly names: ReadonlyMap<string, string>
-  }> {
+  } | null> {
     const reg = this.ctx.kernel.deviceRegistry
     const devices = this.ctx.kernel.devices
     const ids = new Map<string, number>()
     const names = new Map<string, string>()
-    if (!reg || !devices) return { ids, names }
+    if (!reg || !devices) return null
     for (const device of reg.getAllForAddon(this.addonId)) {
       if (device.parentDeviceId !== null) continue
-      const config = await devices.loadConfig(device.id).catch((): Record<string, unknown> => ({}))
+      const config = await devices.loadConfig(device.id).catch((): null => null)
+      if (config === null) return null
       if (config['integrationId'] !== integrationId) continue
       if (typeof config['hmEntityKey'] === 'string') continue
       const address = config['hmAddress']

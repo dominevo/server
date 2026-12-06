@@ -1,4 +1,5 @@
 import type { DeviceFault } from '@dominevo/types'
+import type { HmSysVar } from 'nodehomematic'
 import type { ServiceMessage } from './ccu/ccu-schemas.js'
 import { maintenanceRuleOf, toFault, watchdogRuleOf } from './homematic-fault-mapping.js'
 
@@ -19,12 +20,15 @@ function humanFlag(type: string): string {
 }
 
 /**
- * The faults the CCU's own messages stand for, on the GATEWAY:
- * - an ALARM message (no device address) is an error, unless it is one of the
- *   WatchDog variables, which the gateway already reports under their own code;
- * - a SERVICE message of a device that is not adopted is `<address>:<flag>`, the
- *   severity of the table an adopted device's MAINTENANCE flags use.
+ * The faults the CCU's service messages stand for, on the GATEWAY:
+ * - a service message of a device that is not adopted is `<address>:<flag>`, the
+ *   severity of the table an adopted device's MAINTENANCE flags use (anything
+ *   not in it is a warning);
+ * - a service message with no device (a CCU-level one) is `ccu:<flag or name>`.
  * A service message of an adopted device stays on that device.
+ *
+ * An unadopted `<address>:UNREACH` sits beside `radio-unreachable` on purpose:
+ * that one says several radio devices dropped together, this one names a device.
  */
 export function messageFaultCandidates(
   messages: readonly ServiceMessage[],
@@ -33,12 +37,14 @@ export function messageFaultCandidates(
   const out = new Map<string, DeviceFault>()
   for (const message of messages) {
     if (message.address === null) {
-      const subject = message.name ?? message.id
-      if (message.name !== null && watchdogRuleOf(message.name) !== null) continue
-      out.set(`alarm:${subject}`, {
-        code: `alarm:${subject}`,
-        label: `CCU alarm: ${subject}`,
-        severity: 'error',
+      const subject = message.type ?? message.name
+      if (subject === null) continue
+      const rule = message.type === null ? null : maintenanceRuleOf(message.type, true)
+      const code = `ccu:${message.type === null ? subject : message.type.toUpperCase()}`
+      out.set(code, {
+        code,
+        label: `CCU: ${rule === null ? humanFlag(subject) : toFault(rule).label}`,
+        severity: rule === null ? 'warning' : rule.severity,
       })
       continue
     }
@@ -52,6 +58,21 @@ export function messageFaultCandidates(
       label: `${message.name ?? address}: ${flag}`,
       severity: rule === null ? 'warning' : rule.severity,
     })
+  }
+  return out
+}
+
+/**
+ * The ALARM-type system variables that are on, as gateway errors `alarm:<name>`.
+ * The WatchDog ones are skipped: the gateway already reports them under their own codes.
+ */
+export function alarmFaultCandidates(vars: readonly HmSysVar[]): Map<string, DeviceFault> {
+  const out = new Map<string, DeviceFault>()
+  for (const variable of vars) {
+    if (variable.type !== 'ALARM' || variable.value !== true) continue
+    if (watchdogRuleOf(variable.name) !== null) continue
+    const code = `alarm:${variable.name}`
+    out.set(code, { code, label: `CCU alarm: ${variable.name}`, severity: 'error' })
   }
   return out
 }

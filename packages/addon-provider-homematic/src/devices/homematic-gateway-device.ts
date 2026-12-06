@@ -24,7 +24,13 @@ import {
   unknownReading,
   watchdogFaultReading,
 } from '../homematic-fault-mapping.js'
-import { MessageFaultTracker, messageFaultCandidates } from '../homematic-message-faults.js'
+import {
+  alarmFaultCandidates,
+  type MessageFaultChange,
+  MessageFaultTracker,
+  messageFaultCandidates,
+} from '../homematic-message-faults.js'
+import type { HmSysVar } from 'nodehomematic'
 import type { ServiceMessage } from '../ccu/ccu-schemas.js'
 import { radioUnreachableReading } from '../homematic-radio-unreachable.js'
 import { gatewayMetadataPatch } from '../homematic-gateway-metadata.js'
@@ -65,6 +71,8 @@ export class HomematicGatewayDevice extends BaseDevice<typeof homematicGatewayDe
   private readonly warnedSources = new Set<string>()
   private readonly seenUnmatchedWatchdog = new Set<string>()
   private readonly messageFaults = new MessageFaultTracker()
+  private readonly alarmFaults = new MessageFaultTracker()
+  private sawAlarmVariable = false
 
   constructor(ctx: DeviceContext) {
     const cfg = homematicGatewayDeviceSchema.parse(ctx.persistedConfig ?? {})
@@ -192,7 +200,8 @@ export class HomematicGatewayDevice extends BaseDevice<typeof homematicGatewayDe
     const unreachable = this.readRadioUnreachable(facade, messages, now)
     const silent = this.readRadioSilent(facade, now)
     const held = await this.readMessageFaults(messages, now)
-    const reading = mergeFaultReadings([watchdog, unreachable, silent, held], now)
+    const alarms = this.readAlarmFaults(facade.systemVariables(), now)
+    const reading = mergeFaultReadings([watchdog, unreachable, silent, held, alarms], now)
     if (reading.active === null) {
       this.ctx.logger.debug(
         'Homematic gateway: no WatchDog system variable and no other fault source readable, faults stay unknown',
@@ -252,7 +261,7 @@ export class HomematicGatewayDevice extends BaseDevice<typeof homematicGatewayDe
   }
 
   /**
-   * Alarm messages and the service messages of devices that are not adopted,
+   * Service messages of devices that are not adopted, and CCU-level ones,
    * after the hold. A read that did not answer leaves the open faults as they
    * are; before any read answered the source is unknown.
    */
@@ -260,7 +269,6 @@ export class HomematicGatewayDevice extends BaseDevice<typeof homematicGatewayDe
     messages: readonly ServiceMessage[] | null,
     now: number,
   ): Promise<ErrorStatus> {
-    const tags = { deviceId: this.id }
     let adopted: ReadonlySet<string> | null = null
     if (messages !== null) {
       try {
@@ -270,22 +278,35 @@ export class HomematicGatewayDevice extends BaseDevice<typeof homematicGatewayDe
       }
     }
     if (messages !== null && adopted !== null) {
-      const change = this.messageFaults.observe(messageFaultCandidates(messages, adopted), now)
-      for (const fault of change.raised) {
-        this.ctx.logger.info('Homematic gateway: CCU message fault raised', {
-          tags,
-          meta: { code: fault.code, severity: fault.severity, label: fault.label },
-        })
-      }
-      for (const fault of change.resolved) {
-        this.ctx.logger.info('Homematic gateway: CCU message fault resolved', {
-          tags,
-          meta: { code: fault.code, label: fault.label },
-        })
-      }
+      this.logChange(this.messageFaults.observe(messageFaultCandidates(messages, adopted), now))
     }
     if (!this.messageFaults.answered) return unknownReading(now)
     return faultListReading(this.messageFaults.open(), now)
+  }
+
+  /** ALARM system variables that are on, after the hold; `refreshHub` already answered by now. */
+  private readAlarmFaults(vars: readonly HmSysVar[], now: number): ErrorStatus {
+    this.logChange(this.alarmFaults.observe(alarmFaultCandidates(vars), now))
+    // A CCU that lists no ALARM variable at all says nothing about alarms: unknown, never "fine".
+    if (vars.some((variable) => variable.type === 'ALARM')) this.sawAlarmVariable = true
+    if (!this.sawAlarmVariable) return unknownReading(now)
+    return faultListReading(this.alarmFaults.open(), now)
+  }
+
+  private logChange(change: MessageFaultChange): void {
+    const tags = { deviceId: this.id }
+    for (const fault of change.raised) {
+      this.ctx.logger.info('Homematic gateway: CCU message fault raised', {
+        tags,
+        meta: { code: fault.code, severity: fault.severity, label: fault.label },
+      })
+    }
+    for (const fault of change.resolved) {
+      this.ctx.logger.info('Homematic gateway: CCU message fault resolved', {
+        tags,
+        meta: { code: fault.code, label: fault.label },
+      })
+    }
   }
 
   /** No real radio event for too long, from the stamps the registry's event listener keeps. */
