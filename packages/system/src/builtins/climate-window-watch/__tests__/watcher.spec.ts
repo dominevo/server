@@ -33,6 +33,11 @@ interface Rig {
   readonly log: ReturnType<typeof logger>
   readonly slices: Map<string, Record<string, unknown> | 'throw'>
   links: ClimateLinks
+  ids: number[]
+  loadFails: boolean
+  saveFails: boolean
+  gate: Promise<void> | null
+  readonly saves: (HoldState | null)[]
 }
 
 function rig(opts: { held?: HoldState } = {}): Rig {
@@ -40,21 +45,32 @@ function rig(opts: { held?: HoldState } = {}): Rig {
   const saved = new Map<number, HoldState | null>()
   const slices = new Map<string, Record<string, unknown> | 'throw'>()
   const log = logger()
-  const state: { links: ClimateLinks } = {
-    links: { contactIds: [10], minutes: 45 },
+  const state = {
+    links: { contactIds: [10], minutes: 45 } as ClimateLinks,
+    ids: [1],
+    loadFails: false,
+    saveFails: false,
+    gate: null as Promise<void> | null,
   }
+  const saves: (HoldState | null)[] = []
   const deps: WatcherDeps = {
     logger: log,
     now: () => Date.now(),
-    listClimateIds: async () => [1],
+    listClimateIds: async () => state.ids,
     readLinks: async () => state.links,
     readSlice: async (id, cap) => {
+      if (state.gate !== null) await state.gate
       const v = slices.get(`${id}:${cap}`)
       if (v === 'throw') throw new Error('rpc down')
       return v ?? null
     },
-    loadHold: async () => opts.held ?? null,
+    loadHold: async () => {
+      if (state.loadFails) throw new Error('store down')
+      return opts.held ?? null
+    },
     saveHold: async (id, s) => {
+      saves.push(s)
+      if (state.saveFails) throw new Error('store down')
       saved.set(id, s)
     },
     emit: (e) => events.push(e),
@@ -71,6 +87,31 @@ function rig(opts: { held?: HoldState } = {}): Rig {
     set links(v: ClimateLinks) {
       state.links = v
     },
+    get ids() {
+      return state.ids
+    },
+    set ids(v: number[]) {
+      state.ids = v
+    },
+    get loadFails() {
+      return state.loadFails
+    },
+    set loadFails(v: boolean) {
+      state.loadFails = v
+    },
+    get saveFails() {
+      return state.saveFails
+    },
+    set saveFails(v: boolean) {
+      state.saveFails = v
+    },
+    get gate() {
+      return state.gate
+    },
+    set gate(v: Promise<void> | null) {
+      state.gate = v
+    },
+    saves,
   }
   return r
 }
@@ -184,5 +225,113 @@ describe('ClimateWindowWatcher', () => {
     r.watcher.onState(99, 'contact', { entryOpen: true })
     await vi.advanceTimersByTimeAsync(120 * MIN)
     expect(r.events).toHaveLength(0)
+  })
+
+  const heating = (r: Rig, contactOpen: boolean): void => {
+    r.slices.set('1:climate-control', { mode: 'heat' })
+    r.slices.set('10:contact', { entryOpen: contactOpen })
+  }
+
+  it('a failed load of the persisted hold keeps the climate silent until a load succeeds', async () => {
+    const r = rig({ held: { since: 1_000_000, fired: true } })
+    heating(r, true)
+    r.loadFails = true
+    await r.watcher.refresh()
+    await vi.advanceTimersByTimeAsync(120 * MIN)
+    expect(r.events).toHaveLength(0)
+    expect(r.saves).toHaveLength(0)
+    expect(r.log.warns.some((w) => (w.tags as { deviceId: number }).deviceId === 1)).toBe(true)
+    r.loadFails = false
+    await r.watcher.refresh()
+    await vi.advanceTimersByTimeAsync(120 * MIN)
+    expect(r.events).toHaveLength(0) // the restored hold had already fired
+  })
+
+  it('a failed save is logged with the deviceId and retried on the next change', async () => {
+    const r = rig()
+    heating(r, true)
+    r.saveFails = true
+    await r.watcher.refresh()
+    expect(r.log.warns.some((w) => w.msg.includes('persist'))).toBe(true)
+    r.saveFails = false
+    r.watcher.onState(10, 'contact', { entryOpen: false })
+    r.watcher.onState(10, 'contact', { entryOpen: true })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(r.saved.get(1)).not.toBeNull()
+  })
+
+  it('boot writes nothing for a climate with no hold', async () => {
+    const r = rig()
+    heating(r, false)
+    await r.watcher.refresh()
+    expect(r.saves).toHaveLength(0)
+  })
+
+  it('a failed or empty read keeps the value the bus gave', async () => {
+    const r = rig()
+    heating(r, false)
+    await r.watcher.refresh()
+    r.watcher.onState(10, 'contact', { entryOpen: true })
+    r.slices.set('10:contact', 'throw')
+    await r.watcher.refresh()
+    r.slices.delete('10:contact')
+    await r.watcher.refresh()
+    await vi.advanceTimersByTimeAsync(45 * MIN)
+    expect(r.events).toHaveLength(1)
+  })
+
+  it('a bus value wins over a polled read that began before it', async () => {
+    const r = rig()
+    heating(r, false)
+    let release: () => void = () => undefined
+    r.gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const pending = r.watcher.refresh()
+    await vi.advanceTimersByTimeAsync(10)
+    r.watcher.onState(10, 'contact', { entryOpen: true })
+    release()
+    await pending
+    await vi.advanceTimersByTimeAsync(45 * MIN)
+    expect(r.events).toHaveLength(1)
+  })
+
+  it('a climate missing from one list read writes nothing and keeps its hold', async () => {
+    const r = rig()
+    heating(r, true)
+    await r.watcher.refresh()
+    const savesBefore = r.saves.length
+    await vi.advanceTimersByTimeAsync(10 * MIN)
+    r.ids = []
+    await r.watcher.refresh()
+    expect(r.saves).toHaveLength(savesBefore)
+    r.ids = [1]
+    await r.watcher.refresh()
+    await vi.advanceTimersByTimeAsync(35 * MIN)
+    expect(r.events).toHaveLength(1)
+    expect(r.events[0]?.openSinceMs).toBe(1_000_000)
+  })
+
+  it('a persisted hold whose contact is now closed is dropped', async () => {
+    const r = rig({ held: { since: 1_000_000, fired: false } })
+    heating(r, false)
+    await r.watcher.refresh()
+    expect(r.saved.get(1)).toBeNull()
+    await vi.advanceTimersByTimeAsync(120 * MIN)
+    expect(r.events).toHaveLength(0)
+  })
+
+  it('polls the links on the interval and picks up a Customize edit', async () => {
+    const r = rig()
+    heating(r, true)
+    r.links = { contactIds: [99], minutes: 45 }
+    r.watcher.startPolling(60_000, () => undefined)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(r.events).toHaveLength(0)
+    r.links = { contactIds: [10], minutes: 45 }
+    await vi.advanceTimersByTimeAsync(60_000)
+    await vi.advanceTimersByTimeAsync(45 * MIN)
+    expect(r.events).toHaveLength(1)
+    r.watcher.stop()
   })
 })

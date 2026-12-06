@@ -20,7 +20,11 @@ import { parseConfirmedStateChanged } from '../shared/device-state-changed.js'
 import { ClimateWindowWatcher, type ClimateWindowOpenEvent } from './watcher.js'
 import type { HoldState } from './watch.js'
 
-/** Links and the thresholds are re-read at this pace, to pick up Customize edits. */
+/**
+ * Links and thresholds are re-read at this pace, to pick up Customize edits. A
+ * `climate-window` change event would replace this poll; until one exists it is
+ * the only way an edit reaches the watcher.
+ */
 const REFRESH_INTERVAL_MS = 60_000
 
 const HOLD_KEY = 'windowHold'
@@ -35,7 +39,6 @@ function holdFromStore(raw: unknown): HoldState | null {
 
 export class ClimateWindowWatchAddon extends BaseAddon<Record<string, unknown>> {
   private watcher: ClimateWindowWatcher | null = null
-  private timer: ReturnType<typeof setInterval> | null = null
 
   constructor() {
     super({})
@@ -83,8 +86,11 @@ export class ClimateWindowWatchAddon extends BaseAddon<Record<string, unknown>> 
     )
     this.ctx.addDisposer(async () => this.stopWatching())
     void this.refreshSafely(watcher)
-    this.timer = setInterval(() => void this.refreshSafely(watcher), REFRESH_INTERVAL_MS)
-    this.timer.unref?.()
+    watcher.startPolling(REFRESH_INTERVAL_MS, (err) =>
+      this.ctx.logger.error('climate-window-watch: refresh failed, watching with what is known', {
+        meta: { error: errMsg(err) },
+      }),
+    )
     logger.info('climate-window-watch started')
     return []
   }
@@ -94,8 +100,6 @@ export class ClimateWindowWatchAddon extends BaseAddon<Record<string, unknown>> 
   }
 
   private stopWatching(): void {
-    if (this.timer) clearInterval(this.timer)
-    this.timer = null
     this.watcher?.stop()
   }
 
