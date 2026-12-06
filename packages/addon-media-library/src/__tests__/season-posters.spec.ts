@@ -1,3 +1,4 @@
+import { EMPTY_DETAILS } from '../item-details.js'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { DEFAULT_STEPS, enrichItems } from '../enrich.js'
 import { imagePathOf, LibraryStore } from '../library-store.js'
@@ -159,5 +160,73 @@ describe('season posters served by listSeasons', () => {
       { kind: 'local', path: `${SHOW_DIR}/season02.jpg` },
     ])
     expect(await store.imageSource(SERIES, 'season-3')).toEqual([])
+  })
+})
+
+describe('a cached TMDB match and season posters', () => {
+  async function run(cache: MatchCache) {
+    let calls = 0
+    const counting: RemoteFetch = async (url) => {
+      if (new URL(url).pathname === '/3/search/tv') calls += 1
+      return tmdbFetch(url)
+    }
+    const out = await enrichItems(
+      [
+        newItem({ id: SERIES, kind: 'series', title: 'Show', sourceId: 'folder', topLevel: true }),
+        newItem({
+          id: 'folder:e:1',
+          kind: 'episode',
+          title: 'Pilot',
+          sourceId: 'folder',
+          topLevel: false,
+          parentId: SERIES,
+          seasonNumber: 1,
+          episodeNumber: 1,
+          filePath: `${SHOW_DIR}/Season 01/S01E01.mkv`,
+        }),
+      ],
+      DEFAULT_STEPS,
+      {
+        reader: readerWith([]),
+        providers: [createTmdbProvider({ fetch: counting, token: 'tok' })],
+        cache,
+        logger: recordingLogger(),
+      },
+    )
+    return { series: out.find((item) => item.id === SERIES), calls }
+  }
+  const key = 'tmdb:id:series:show:0'
+  const cached = (seasonPosters?: Record<string, string>) => {
+    const cache = new MatchCache(() => 0)
+    cache.putMatch(key, {
+      found: true,
+      match: {
+        providerId: 'tmdb',
+        remoteId: '1399',
+        title: 'Show',
+        year: null,
+        overview: 'Online plot.',
+        tvdbId: null,
+        tmdbId: 1399,
+        imdbId: null,
+        poster: 'https://image.tmdb.org/t/p/w500/sp.jpg',
+        fanart: null,
+        translations: {},
+        details: EMPTY_DETAILS,
+        ...(seasonPosters === undefined ? {} : { seasonPosters }),
+      },
+    })
+    return cache
+  }
+
+  it('a cached match without the field is asked again once and the posters are stored', async () => {
+    const { series, calls } = await run(cached())
+    expect(calls).toBe(1)
+    expect(series?.seasonPosters?.['1']).toBe(TMDB_S1)
+  })
+
+  it('a cached match with an empty map is not asked again', async () => {
+    const { calls } = await run(cached({}))
+    expect(calls).toBe(0)
   })
 })

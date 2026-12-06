@@ -379,7 +379,8 @@ function seasonPostersOf(details: Details): { readonly seasonPosters?: Record<st
     const url = image('w500', season.poster_path)
     if (url !== null) posters[String(season.season_number)] = url
   }
-  return Object.keys(posters).length === 0 ? {} : { seasonPosters: posters }
+  // A series answer always names the map, empty included: that is how a cached match says "asked already".
+  return details.seasons == null ? {} : { seasonPosters: posters }
 }
 
 /** TMDB: movies and series, with the installation's own read token. All calls go through the shared remote fetch. */
@@ -428,6 +429,7 @@ export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
     id: TMDB_ID,
     translates: true,
     providesDetails: true,
+    providesSeasonPosters: true,
     kinds: ['movie', 'series'],
     lookupBy: ['tmdbId', 'imdbId', 'tvdbId'],
     async identify(kind, title, year) {
