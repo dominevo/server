@@ -6909,6 +6909,27 @@
       "summary": "What a device picker says about the ids it has SELECTED — including the ones the hub no longer has."
     },
     {
+      "name": "DeviceLocationButton",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-location-dialog/DeviceLocationButton.tsx",
+      "summary": "The button and its dialog. Gate it with .",
+      "props": [
+        {
+          "name": "deviceId",
+          "type": "number",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "deviceName",
+          "type": "string",
+          "optional": true,
+          "doc": "Names the device in the dialog title; absent, the title is just \"Location\"."
+        }
+      ]
+    },
+    {
       "name": "DeviceLocationDialog",
       "kind": "component",
       "area": "composites",
@@ -6936,8 +6957,8 @@
         {
           "name": "deviceName",
           "type": "string",
-          "optional": false,
-          "doc": ""
+          "optional": true,
+          "doc": "Names the device in the title; absent, the title is just \"Location\"."
         }
       ]
     },
@@ -22764,6 +22785,13 @@
       "area": "lib",
       "file": "packages/ui-library/src/lib/form-grid.ts",
       "summary": "form-grid — the ONE place a form's column grid and field spans are decided."
+    },
+    {
+      "name": "useHasLocationBinding",
+      "kind": "hook",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-location-dialog/DeviceLocationButton.tsx",
+      "summary": "True only once the bindings ANSWERED and include `location`; unanswered reads as no."
     },
     {
       "name": "useHistoryPanels",

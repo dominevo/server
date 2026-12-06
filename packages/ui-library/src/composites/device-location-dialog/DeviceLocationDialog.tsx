@@ -30,7 +30,8 @@ export interface DeviceLocationDialogProps {
   readonly open: boolean
   readonly onClose: () => void
   readonly deviceId: number
-  readonly deviceName: string
+  /** Names the device in the title; absent, the title is just "Location". */
+  readonly deviceName?: string
 }
 
 export function DeviceLocationDialog({
@@ -54,6 +55,9 @@ export function DeviceLocationDialog({
     return { latitude: fix.latitude, longitude: fix.longitude, radiusM: null }
   }, [fix])
 
+  // "In no place" is a claim of absence: only an ANSWERED membership (and place list) may make it.
+  // A pending, failed or admin-refused read says nothing (D315).
+  const placesAnswered = membership.data !== undefined && places.data !== undefined
   const inside = useMemo(() => {
     const ids = new Set(membership.data?.placeIds ?? [])
     return (places.data ?? []).filter((p) => ids.has(p.id))
@@ -98,17 +102,19 @@ export function DeviceLocationDialog({
                   age,
                 })}
           </p>
-          <p className="text-sm text-foreground-muted">
-            {inside.length === 0
-              ? t('uiLibrary.deviceLocation.noPlace', 'In no place')
-              : t('uiLibrary.deviceLocation.inPlaces', 'In')}{' '}
-            {inside.map((p, i) => (
-              <span key={p.id} className="font-medium text-foreground">
-                {i > 0 ? ', ' : ''}
-                {p.name}
-              </span>
-            ))}
-          </p>
+          {placesAnswered ? (
+            <p className="text-sm text-foreground-muted">
+              {inside.length === 0
+                ? t('uiLibrary.deviceLocation.noPlace', 'In no place')
+                : t('uiLibrary.deviceLocation.inPlaces', 'In')}{' '}
+              {inside.map((p, i) => (
+                <span key={p.id} className="font-medium text-foreground">
+                  {i > 0 ? ', ' : ''}
+                  {p.name}
+                </span>
+              ))}
+            </p>
+          ) : null}
           <div className="h-72 overflow-hidden rounded-md border border-border">
             {settings.data === undefined ? (
               <Skeleton className="h-full w-full" />

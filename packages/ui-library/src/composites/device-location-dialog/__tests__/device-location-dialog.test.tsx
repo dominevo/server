@@ -23,6 +23,8 @@ let fix: Fix = {
   lastChangedAt: NOW,
 }
 let inside: readonly string[] = ['pl_office']
+// `false`: the membership read has not answered (pending, refused for a non-admin, or failed).
+let membershipAnswered = true
 
 vi.mock('../../../generated/system-hooks', () => ({
   useLocationGetStatus: () => ({ data: fix, isPending: false }),
@@ -46,8 +48,10 @@ vi.mock('../../../generated/system-hooks', () => ({
     isPending: false,
   }),
   usePlacesGetMembership: () => ({
-    data: { placeIds: inside, lastFixAt: fix.fixAt, presence: 'Office' },
-    isPending: false,
+    data: membershipAnswered
+      ? { placeIds: inside, lastFixAt: fix.fixAt, presence: 'Office' }
+      : undefined,
+    isPending: !membershipAnswered,
   }),
   usePlacesGetMapSettings: () => ({
     data: {
@@ -97,6 +101,7 @@ describe('DeviceLocationDialog', () => {
       lastChangedAt: NOW,
     }
     inside = ['pl_office']
+    membershipAnswered = true
   })
   afterEach(() => {
     cleanup()
@@ -117,6 +122,14 @@ describe('DeviceLocationDialog', () => {
     inside = []
     open()
     expect(screen.getByText('In no place')).toBeTruthy()
+  })
+
+  it('says nothing about places while the membership read has not answered (D315)', () => {
+    membershipAnswered = false
+    open()
+    expect(screen.getByText(/5m ago/)).toBeTruthy()
+    expect(screen.queryByText('In no place')).toBeNull()
+    expect(screen.queryByText('Office')).toBeNull()
   })
 
   it('latitude null: shows "No position yet" and draws no marker, never 0,0', () => {

@@ -1,9 +1,6 @@
 import type { HeroAction, HeroCall } from '@dominevo/types'
-import { MapPin } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useState } from 'react'
-import { useUiText } from '../../contexts/ui-text'
-import { IconButton } from '../../primitives/icon-button'
-import { DeviceLocationDialog } from '../device-location-dialog'
+import { DeviceLocationButton, useHasLocationBinding } from '../device-location-dialog'
 import { useTrpcClient } from '../../contexts/system-context'
 import { Skeleton } from '../../primitives/skeleton'
 import {
@@ -62,8 +59,7 @@ export function ModelHero({
   const model = useHeroLayoutGetHeroModel({ deviceId, canActuate })
   useHeroLiveRefresh(deviceId, model.refetch)
   const bindings = useDeviceManagerGetBindings({ deviceId })
-  const t = useUiText()
-  const [locationOpen, setLocationOpen] = useState(false)
+  const hasLocation = useHasLocationBinding(deviceId)
 
   const run = useCallback(
     (call: HeroCall, action: HeroAction | null): void => {
@@ -127,9 +123,21 @@ export function ModelHero({
       bindings.data.entries.map((e) => e.capName),
     )
   ) {
-    return <>{fallback}</>
+    // The fallback card has no top row of its own: the location action rides under it.
+    return (
+      <>
+        {fallback}
+        {hasLocation ? (
+          <div className="flex justify-end px-3 pb-3 sm:px-4">
+            <DeviceLocationButton
+              deviceId={deviceId}
+              {...(built === null || built === undefined ? {} : { deviceName: built.name })}
+            />
+          </div>
+        ) : null}
+      </>
+    )
   }
-  const hasLocation = bindings.data.entries.some((e) => e.capName === 'location')
   return (
     <div className="p-3 sm:p-4">
       <CardDisplaySubjectProvider deviceId={deviceId}>
@@ -147,26 +155,11 @@ export function ModelHero({
           {...(hasLocation
             ? {
                 locationAction: (
-                  <IconButton
-                    data-testid="hero-location-button"
-                    aria-label={t('uiLibrary.deviceLocation.button', 'Location')}
-                    icon={MapPin}
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setLocationOpen(true)}
-                  />
+                  <DeviceLocationButton deviceId={deviceId} deviceName={built.name} />
                 ),
               }
             : {})}
         />
-        {hasLocation ? (
-          <DeviceLocationDialog
-            open={locationOpen}
-            onClose={() => setLocationOpen(false)}
-            deviceId={deviceId}
-            deviceName={built.name}
-          />
-        ) : null}
       </CardDisplaySubjectProvider>
     </div>
   )
