@@ -174,6 +174,12 @@ interface Conversion {
   readonly errors: readonly string[]
   readonly roomRids: readonly number[]
   readonly zoneRids: readonly number[]
+  /** Room ids that stay as records (unreadable or not a valid area): nothing may be pointed away from them. */
+  readonly heldIds: ReadonlySet<string>
+  /** Folded names of rooms that could not become an area: a device label naming one is left alone. */
+  readonly heldKeys: ReadonlySet<string>
+  /** True when a zone or room was dropped: the legacy maps may still be its only copy. */
+  readonly dropped: boolean
 }
 
 function readZones(db: MigrationDatabase, errors: string[]): { zones: ZoneDraft[]; rids: number[] } {
@@ -191,13 +197,18 @@ function readZones(db: MigrationDatabase, errors: string[]): { zones: ZoneDraft[
   return { zones, rids }
 }
 
-function readRooms(db: MigrationDatabase, errors: string[]): { rooms: RoomDraft[]; rids: number[] } {
+function readRooms(
+  db: MigrationDatabase,
+  errors: string[],
+  held: Set<string>,
+): { rooms: RoomDraft[]; rids: number[] } {
   const rooms: RoomDraft[] = []
   const rids: number[] = []
   for (const record of recordsOf(db, kindIdOf(db, 'rooms'))) {
     const parsed = RoomBodySchema.safeParse(record.body)
     if (!parsed.success) {
       errors.push(`room ${record.id}: unreadable record, left in place`)
+      held.add(record.id)
       continue
     }
     rooms.push({ id: record.id, ...parsed.data, rid: record.rid })
@@ -285,31 +296,34 @@ function convert(
   const notes: string[] = []
   const errors: string[] = []
   const readZ = readZones(db, errors)
-  const readR = readRooms(db, errors)
+  const heldIds = new Set<string>()
+  const heldKeys = new Set<string>()
+  const droppedIds = new Set<string>()
+  const readR = readRooms(db, errors, heldIds)
   foldLegacyMaps(db, readZ.zones, readR.rooms, notes)
   const used = new Set(existingNames)
   const areas: PlannedArea[] = []
   const zoneName = new Map<string, string>()
-  const zoneIds = new Set<string>()
-  for (const zone of readZ.zones) {
-    zoneName.set(entityNameKey(zone.name), zone.name)
-    zoneIds.add(zone.id)
-  }
+  for (const zone of readZ.zones) zoneName.set(entityNameKey(zone.name), zone.name)
   const roomIndex = new Map<string, string>()
-  const place = (id: string, label: string, body: AreaBody): void => {
+  const place = (id: string, label: string, body: AreaBody): boolean => {
     const valid = validBody(body)
     if (valid === null) {
-      errors.push(`${label} (${id}): not a valid area, dropped`)
-      return
+      errors.push(`${label} (${id}): not a valid area, left in place`)
+      droppedIds.add(id)
+      return false
     }
     if (valid.icon !== body.icon) errors.push(`${label} (${id}): icon "${body.icon}" dropped`)
     used.add(entityNameKey(valid.name))
     areas.push({ id, body: valid })
     notes.push(`${label} (${id}) -> area "${valid.name}" under ${valid.parentId ?? 'the root'}`)
+    return true
   }
+  const zoneIds = new Set<string>()
   for (const zone of readZ.zones) {
-    if (existingIds.has(zone.id)) continue
-    place(zone.id, 'zone', { name: zone.name, icon: zone.icon, parentId: null })
+    if (existingIds.has(zone.id) || place(zone.id, 'zone', { name: zone.name, icon: zone.icon, parentId: null })) {
+      zoneIds.add(zone.id)
+    }
   }
   for (const room of readR.rooms) {
     if (existingIds.has(room.id)) continue
@@ -326,8 +340,7 @@ function convert(
     if (room.zoneId !== undefined && parentId === null) {
       errors.push(`room ${room.id} "${room.name}": zone ${room.zoneId} has no record, now a root`)
     }
-    roomIndex.set(key, room.id)
-    place(room.id, 'room', {
+    const placed = place(room.id, 'room', {
       name,
       icon: room.icon,
       description: room.description,
@@ -335,8 +348,25 @@ function convert(
       order: room.order,
       parentId,
     })
+    if (placed) roomIndex.set(key, room.id)
+    else {
+      heldIds.add(room.id)
+      heldKeys.add(key)
+    }
   }
-  return { areas, roomIndex, notes, errors, roomRids: readR.rids, zoneRids: readZ.rids }
+  const kept = (drafts: readonly { id: string; rid?: number }[]): number[] =>
+    drafts.flatMap((d) => (d.rid === undefined || droppedIds.has(d.id) ? [] : [d.rid]))
+  return {
+    areas,
+    roomIndex,
+    notes,
+    errors,
+    roomRids: kept(readR.rooms),
+    zoneRids: kept(readZ.zones),
+    heldIds,
+    heldKeys,
+    dropped: droppedIds.size > 0,
+  }
 }
 
 /** Declares the `areas` kind the way the engine would, so the boot declaration reads unchanged. */
@@ -356,12 +386,17 @@ interface AreaIndex {
   readonly ids: ReadonlySet<string>
   /** Folded label -> area id: rooms as they were named, then every other area by name. */
   readonly byLabel: ReadonlyMap<string, string>
+  /** Room ids and folded names that did NOT become an area: a pointer to one stays as it is. */
+  readonly heldIds: ReadonlySet<string>
+  readonly heldKeys: ReadonlySet<string>
 }
 
 function areaIndexOf(
   existing: readonly StoredRecord[],
   planned: readonly PlannedArea[],
   roomIndex: ReadonlyMap<string, string>,
+  heldIds: ReadonlySet<string>,
+  heldKeys: ReadonlySet<string>,
 ): AreaIndex {
   const ids = new Set<string>([...existing.map((a) => a.id), ...planned.map((a) => a.id)])
   const byLabel = new Map<string, string>()
@@ -371,7 +406,7 @@ function areaIndexOf(
   }
   for (const a of planned) byLabel.set(entityNameKey(a.body.name), a.id)
   for (const [key, id] of roomIndex) byLabel.set(key, id)
-  return { ids, byLabel }
+  return { ids, byLabel, heldIds, heldKeys }
 }
 
 interface DeviceColumns {
@@ -424,6 +459,16 @@ function assignDevices(
     const label = str(row['location'])
     if (locationId === undefined && label === undefined) continue
     const id = String(row['id'])
+    const heldBy =
+      locationId !== undefined && index.heldIds.has(locationId)
+        ? `room ${locationId}`
+        : label !== undefined && index.heldKeys.has(entityNameKey(label)) && !index.ids.has(locationId ?? '')
+          ? `label "${label}"`
+          : undefined
+    if (heldBy !== undefined) {
+      errors.push(`device ${id}: ${heldBy} could not become an area, pointer left untouched`)
+      continue
+    }
     const byId = locationId !== undefined && index.ids.has(locationId) ? locationId : undefined
     const byLabel = label === undefined ? undefined : index.byLabel.get(entityNameKey(label))
     const target = byId ?? byLabel
@@ -517,7 +562,13 @@ export function migrateRecursiveAreas(db: MigrationDatabase): MigrationNote | un
     existing.flatMap((a) => (str(a.body['name']) === undefined ? [] : [entityNameKey(String(a.body['name']))])),
   )
   const conversion = convert(db, existingNames, existingIds)
-  const index = areaIndexOf(existing, conversion.areas, conversion.roomIndex)
+  const index = areaIndexOf(
+    existing,
+    conversion.areas,
+    conversion.roomIndex,
+    conversion.heldIds,
+    conversion.heldKeys,
+  )
 
   const areasKind = conversion.areas.length > 0 ? ensureAreasKind(db) : undefined
   if (areasKind !== undefined) {
@@ -540,12 +591,15 @@ export function migrateRecursiveAreas(db: MigrationDatabase): MigrationNote | un
   const del = db.prepare('DELETE FROM records WHERE rid = ?')
   for (const rid of [...conversion.roomRids, ...conversion.zoneRids]) del.run(rid)
   let legacyRows = 0
-  if (tableExists(db, ADDON_SETTINGS_TABLE)) {
+  const keptNotes: string[] = []
+  if (conversion.dropped) {
+    keptNotes.push('legacy location maps kept: a room or zone could not become an area')
+  } else if (tableExists(db, ADDON_SETTINGS_TABLE)) {
     const drop = db.prepare(`DELETE FROM "${ADDON_SETTINGS_TABLE}" WHERE id = ?`)
     for (const key of LEGACY_KEYS) legacyRows += Number(drop.run(`${OWNER}.${key}`).changes)
   }
 
-  const errors = [...conversion.errors, ...deviceErrors, ...refErrors]
+  const errors = [...conversion.errors, ...keptNotes, ...deviceErrors, ...refErrors]
   const touched =
     conversion.areas.length +
     conversion.roomRids.length +
