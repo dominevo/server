@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.14] - 2026-12-06
+
 ### Changed
 
 - Acknowledging a CCU WatchDog alarm now works: it is acknowledged on the CCU like the WebUI does, instead of writing a read-only variable.

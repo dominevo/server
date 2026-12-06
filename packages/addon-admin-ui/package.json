@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-admin-ui",
-  "version": "0.1.70",
+  "version": "0.1.71",
   "private": false,
   "type": "module",
   "description": "Admin UI — Vite frontend build and server-side addon",
@@ -54,7 +54,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.90"
+      "server": ">=0.1.91"
     }
   },
   "scripts": {

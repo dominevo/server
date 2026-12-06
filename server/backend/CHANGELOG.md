@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.91] - 2026-12-06
+
 ### Changed
 
 - Areas: the device manager gains recursive areas (listAreas, ensureArea, updateArea, deleteArea, setDeviceArea); deleting an area moves its areas and devices to its parent
