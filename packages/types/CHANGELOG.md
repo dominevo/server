@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.53] - 2026-12-06
+
 ### Changed
 
 - Device selectors, grants, action targets and device search can name an area; a parent area includes its sub-areas.
