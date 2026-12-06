@@ -35,7 +35,7 @@ export interface FaultRule {
 
 const SEVERITY_ORDER: Readonly<Record<DeviceErrorSeverity, number>> = { error: 0, warning: 1 }
 
-function toFault(rule: FaultRule): DeviceFault {
+export function toFault(rule: FaultRule): DeviceFault {
   return { code: rule.key, label: phraseText(rule.words, englishLookup), severity: rule.severity }
 }
 
@@ -63,6 +63,16 @@ function reading(faults: readonly DeviceFault[], now: number): ErrorStatus {
 
 function unknown(now: number): ErrorStatus {
   return { ...ERROR_STATUS_COLD, lastFetchedAt: now }
+}
+
+/** A reading from a known list of faults (empty is "fine"). */
+export function faultListReading(faults: readonly DeviceFault[], now: number): ErrorStatus {
+  return reading(faults, now)
+}
+
+/** The UNKNOWN reading: no source has answered. */
+export function unknownReading(now: number): ErrorStatus {
+  return unknown(now)
 }
 
 /** A LOGIC value as the CCU hands it over: a boolean, 0/1, or its text. `null` is unread. */
@@ -122,7 +132,7 @@ export const WATCHDOG_FAULTS: readonly FaultRule[] = [
 ]
 
 /** Which WatchDog fault a system variable is, or `null` when it is not one of them. */
-function watchdogRuleOf(name: string): FaultRule | null {
+export function watchdogRuleOf(name: string): FaultRule | null {
   const key = name.trim().replace(WATCHDOG_PREFIX, '').trim().toLowerCase()
   return WATCHDOG_FAULTS.find((rule) => rule.key === key) ?? null
 }
@@ -272,7 +282,7 @@ function errorFlagRule(param: string): FaultRule {
   }
 }
 
-function maintenanceRuleOf(param: string, value: HmValue): FaultRule | null {
+export function maintenanceRuleOf(param: string, value: HmValue): FaultRule | null {
   const upper = param.toUpperCase()
   const fixed = MAINTENANCE_FAULTS.find((rule) => rule.key === upper)
   if (fixed !== undefined) return fixed

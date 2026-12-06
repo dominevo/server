@@ -51,6 +51,20 @@ export class HmFacadeResolver {
     await this.#gatewayRefreshers.get(integrationId)?.()
   }
 
+  /** CCU addresses of the adopted devices of an integration, set by the addon. */
+  #adoptedSource: ((integrationId: string) => Promise<ReadonlySet<string>>) | null = null
+
+  setAdoptedAddressSource(
+    source: ((integrationId: string) => Promise<ReadonlySet<string>>) | null,
+  ): void {
+    this.#adoptedSource = source
+  }
+
+  /** The adopted addresses, or `null` when nobody can say (then no message is judged unadopted). */
+  async adoptedAddresses(integrationId: string): Promise<ReadonlySet<string> | null> {
+    return this.#adoptedSource === null ? null : this.#adoptedSource(integrationId)
+  }
+
   /** Publish the radio-event tracker of an integration (a fresh one per facade). */
   setRadioActivity(integrationId: string, tracker: RadioActivityTracker | null): void {
     if (tracker === null) this.#radioActivity.delete(integrationId)
@@ -138,6 +152,7 @@ export class HmFacadeResolver {
     this.#radioActivity.clear()
     this.#gatewayFaults.clear()
     this.#gatewayRefreshers.clear()
+    this.#adoptedSource = null
     this.#sessions.clear()
     this.#snapshotSubs.clear()
     clearStoredKeyLinkStates()

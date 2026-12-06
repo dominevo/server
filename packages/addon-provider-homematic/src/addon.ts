@@ -123,6 +123,9 @@ export class HomematicProviderAddon extends BaseDeviceProvider {
     this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     await this.serveDeviceImages()
     const regs = this.providerRegistrationsFromSuper(await super.onInitialize())
+    homematicFacades.setAdoptedAddressSource((integrationId) =>
+      this.adoptedAddressSet(integrationId),
+    )
 
     const records = this.ctx.records
     if (records === undefined) {
@@ -262,6 +265,10 @@ export class HomematicProviderAddon extends BaseDeviceProvider {
   }
 
   /** CCU address → Dominevo device id for containers adopted from one integration. */
+  private async adoptedAddressSet(integrationId: string): Promise<ReadonlySet<string>> {
+    return new Set((await this.adoptedContainers(integrationId)).ids.keys())
+  }
+
   private async adoptedCcuAddresses(integrationId: string): Promise<ReadonlyMap<string, number>> {
     const found = await this.adoptedContainers(integrationId)
     return found.ids

@@ -14,14 +14,18 @@ import { clearWatchdogVariable, resolveWatchdogVariable } from '../ccu/ccu-fault
 import { homematicGatewayDeviceSchema } from '../config.js'
 import { homematicFacades } from '../homematic-facade-resolver.js'
 import {
+  faultListReading,
   gatewayFaultTypes,
   isWatchdogKey,
   mergeFaultReadings,
   RADIO_SILENT_FAULT,
   RADIO_UNREACHABLE_FAULT,
   ruleReading,
+  unknownReading,
   watchdogFaultReading,
 } from '../homematic-fault-mapping.js'
+import { MessageFaultTracker, messageFaultCandidates } from '../homematic-message-faults.js'
+import type { ServiceMessage } from '../ccu/ccu-schemas.js'
 import { radioUnreachableReading } from '../homematic-radio-unreachable.js'
 import { gatewayMetadataPatch } from '../homematic-gateway-metadata.js'
 import { registerHomematicStateRefresh } from '../homematic-state-refresh.js'
@@ -60,6 +64,7 @@ export class HomematicGatewayDevice extends BaseDevice<typeof homematicGatewayDe
   private warnedReadFailure = false
   private readonly warnedSources = new Set<string>()
   private readonly seenUnmatchedWatchdog = new Set<string>()
+  private readonly messageFaults = new MessageFaultTracker()
 
   constructor(ctx: DeviceContext) {
     const cfg = homematicGatewayDeviceSchema.parse(ctx.persistedConfig ?? {})
@@ -183,9 +188,11 @@ export class HomematicGatewayDevice extends BaseDevice<typeof homematicGatewayDe
     const watchdog = watchdogFaultReading(facade.systemVariables(), now, (name) =>
       this.noteUnmatchedWatchdog(name),
     )
-    const unreachable = await this.readRadioUnreachable(facade, now)
+    const messages = await this.readMessages(facade)
+    const unreachable = this.readRadioUnreachable(facade, messages, now)
     const silent = this.readRadioSilent(facade, now)
-    const reading = mergeFaultReadings([watchdog, unreachable, silent], now)
+    const held = await this.readMessageFaults(messages, now)
+    const reading = mergeFaultReadings([watchdog, unreachable, silent, held], now)
     if (reading.active === null) {
       this.ctx.logger.debug(
         'Homematic gateway: no WatchDog system variable and no other fault source readable, faults stay unknown',
@@ -222,18 +229,63 @@ export class HomematicGatewayDevice extends BaseDevice<typeof homematicGatewayDe
     )
   }
 
-  /** Several HmIP-RF devices unreachable together; needs the service messages for the start times. */
-  private async readRadioUnreachable(
+  /** The CCU's service and alarm messages; `null` when the read failed (D49: that changes nothing). */
+  private async readMessages(
     facade: NonNullable<ReturnType<typeof homematicFacades.get>>,
+  ): Promise<readonly ServiceMessage[] | null> {
+    try {
+      return await facade.serviceMessages()
+    } catch (err) {
+      this.noteSourceFailure('service messages', errMsg(err))
+      return null
+    }
+  }
+
+  /** Several HmIP-RF devices unreachable together; needs the service messages for the start times. */
+  private readRadioUnreachable(
+    facade: NonNullable<ReturnType<typeof homematicFacades.get>>,
+    messages: readonly ServiceMessage[] | null,
+    now: number,
+  ): ErrorStatus {
+    if (messages === null) return ruleReading(RADIO_UNREACHABLE_FAULT, null, now)
+    return radioUnreachableReading(facade.devices(), messages, now)
+  }
+
+  /**
+   * Alarm messages and the service messages of devices that are not adopted,
+   * after the hold. A read that did not answer leaves the open faults as they
+   * are; before any read answered the source is unknown.
+   */
+  private async readMessageFaults(
+    messages: readonly ServiceMessage[] | null,
     now: number,
   ): Promise<ErrorStatus> {
-    try {
-      const messages = await facade.serviceMessages()
-      return radioUnreachableReading(facade.devices(), messages, now)
-    } catch (err) {
-      this.noteSourceFailure('radio unreachable check', errMsg(err))
-      return ruleReading(RADIO_UNREACHABLE_FAULT, null, now)
+    const tags = { deviceId: this.id }
+    let adopted: ReadonlySet<string> | null = null
+    if (messages !== null) {
+      try {
+        adopted = await homematicFacades.adoptedAddresses(this.integrationId)
+      } catch (err) {
+        this.noteSourceFailure('adopted devices', errMsg(err))
+      }
     }
+    if (messages !== null && adopted !== null) {
+      const change = this.messageFaults.observe(messageFaultCandidates(messages, adopted), now)
+      for (const fault of change.raised) {
+        this.ctx.logger.info('Homematic gateway: CCU message fault raised', {
+          tags,
+          meta: { code: fault.code, severity: fault.severity, label: fault.label },
+        })
+      }
+      for (const fault of change.resolved) {
+        this.ctx.logger.info('Homematic gateway: CCU message fault resolved', {
+          tags,
+          meta: { code: fault.code, label: fault.label },
+        })
+      }
+    }
+    if (!this.messageFaults.answered) return unknownReading(now)
+    return faultListReading(this.messageFaults.open(), now)
   }
 
   /** No real radio event for too long, from the stamps the registry's event listener keeps. */
