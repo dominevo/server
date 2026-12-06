@@ -21,13 +21,13 @@ export function AddonsPage() {
   const tabs: readonly AdminTab[] = [
     {
       id: ADDONS_TAB_INSTALLED,
-      label: t('system.addons.tabInstalled', 'Installed'),
+      label: t('system.addonsTabInstalled', 'Installed'),
       content: null,
       ownedParams: ADDON_OWNED_PARAMS,
     },
     {
       id: ADDONS_TAB_SETTINGS,
-      label: t('system.addons.tabSettings', 'Settings'),
+      label: t('system.addonsTabSettings', 'Settings'),
       content: null,
       ownedParams: ADDON_OWNED_PARAMS,
     },

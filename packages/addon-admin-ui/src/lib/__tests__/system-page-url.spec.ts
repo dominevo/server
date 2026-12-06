@@ -1,14 +1,13 @@
 /**
  * Diagnostics (`/system/diagnostics`) hosts Logs, Jobs, Terminal, Capabilities and the API
  * explorer as `?tab=` tabs; System (`/system/settings`) keeps only Settings. The pages that used
- * to stand alone redirect to their tab, carrying their own query. Secrets moved to Data, and its sub-view
+ * to stand alone are gone, with no redirect. Secrets moved to Data, and its sub-view
  * param is `secretsView` because Records owns `view`.
  */
 import { describe, expect, it } from 'vitest'
 import {
   DIAGNOSTICS_PAGE_PATH,
   DIAGNOSTICS_TABS,
-  SYSTEM_LEGACY_ROUTES,
   SYSTEM_PAGE_PATH,
   diagnosticsTabHref,
   secretsTabHref,
@@ -19,7 +18,7 @@ describe('diagnosticsTabHref', () => {
     expect(diagnosticsTabHref('capabilities')).toBe(`${DIAGNOSTICS_PAGE_PATH}?tab=capabilities`)
   })
 
-  it('keeps the query a legacy link carried', () => {
+  it('keeps the query an old link carried', () => {
     expect(diagnosticsTabHref('capabilities', '?node=hub')).toBe(
       `${DIAGNOSTICS_PAGE_PATH}?node=hub&tab=capabilities`,
     )
@@ -32,16 +31,15 @@ describe('diagnosticsTabHref', () => {
   })
 })
 
-describe('SYSTEM_LEGACY_ROUTES', () => {
-  it('every former standalone page redirects to its tab', () => {
-    expect(Object.fromEntries(SYSTEM_LEGACY_ROUTES.map((r) => [r.path, r.tab]))).toEqual({
-      '/system/capabilities': 'capabilities',
-      '/system/api-explorer': 'api-explorer',
-    })
-  })
-
-  it('every redirect lands on a tab the page declares', () => {
-    for (const r of SYSTEM_LEGACY_ROUTES) expect(DIAGNOSTICS_TABS).toContain(r.tab)
+describe('Diagnostics tabs', () => {
+  it('declares the five tabs', () => {
+    expect([...DIAGNOSTICS_TABS]).toEqual([
+      'logs',
+      'jobs',
+      'terminal',
+      'capabilities',
+      'api-explorer',
+    ])
   })
 
   it('the System page itself stays at the path every old link and the sidebar use', () => {

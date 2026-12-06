@@ -1558,7 +1558,10 @@
         "error": "Impossibile caricare i tipi dichiarati.",
         "none": "Nessun addon dichiara tipi di evento."
       }
-    }
+    },
+    "diagnostics": "Diagnostica",
+    "addonsTabInstalled": "Installati",
+    "addonsTabSettings": "Impostazioni"
   },
   "common": {
     "save": "Salva",
@@ -2097,7 +2100,8 @@
     "adoptFilters": "Filtri dei candidati",
     "adoptClearFilters": "Azzera i filtri",
     "adoptLoading": "Caricamento…",
-    "adoptTreeOrder": "I candidati sono elencati con i figli sotto di loro."
+    "adoptTreeOrder": "I candidati sono elencati con i figli sotto di loro.",
+    "tabServices": "Servizi"
   },
   "serverManagement": {
     "title": "Gestione server",
@@ -7757,14 +7761,16 @@
         "connectivity": "Connettività",
         "externalSystemsThisHubTalks": "Sistemi esterni con cui questo hub comunica — exporter, email, broker e sorgenti di calendario.",
         "devices": "Dispositivi",
-        "exposed": "{{linkState}} · {{exposedDeviceCount}} esposti"
+        "exposed": "{{linkState}} · {{exposedDeviceCount}} esposti",
+        "servicesSections": "Sezioni dei servizi"
       },
       "logs": {
         "viewer": "Visualizzatore",
         "destinations": "Destinazioni",
         "levels": "Livelli",
         "diagnostics": "Diagnostica",
-        "events": "Eventi"
+        "events": "Eventi",
+        "views": "Viste dei log"
       },
       "secrets": {
         "revealRefused": "Rivelazione rifiutata",
@@ -8285,7 +8291,8 @@
     "shellLastActivity": "Ultimo input o output {{when}}",
     "cameraUnknown": "Sconosciuta",
     "deleteCamera": "Anche la sua telecamera {{name}} viene eliminata.",
-    "addCamera": "Aggiungi una telecamera"
+    "addCamera": "Aggiungi una telecamera",
+    "views": "Viste del terminale"
   },
   "deviceQuickDetail": {
     "discard": "Annulla",

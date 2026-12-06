@@ -676,8 +676,10 @@ breakdown ("3 active, 137 expired") and a field that must hold the count.
 | `section` | a body section to scroll into view: `settings`, `activity`, or a panel id (`devices`, `connections`, `status`, `ice-servers`, `about`) |
 | `tab` | NOT the hub's — the hosting `AdminTabs` id (`remote-access`, `mesh`, `turn`, `authentication`, `destinations`) |
 
-`integrationHubHref('connectivity', { integration: 'export-alexa', section:
-'settings' })` → `/integrations?tab=services&integration=export-alexa&section=settings`.
+`integrationHubHref('turn', { integration: 'cloudflare-turn', section: 'settings' })` ->
+`/system/network?tab=turn&integration=cloudflare-turn&section=settings`. On Integrations ->
+Services `?section=` names the KIND, so that page takes `kindSection` and no body `section`:
+`integrationHubHref('connectivity', { integration: 'export-alexa', kindSection: 'exporters' })`.
 
 - **Choosing a pill pushes history** (unlike `?node=` / `?tab=`, which replace):
   back/forward walks the integrations opened. Every other param survives.
@@ -784,46 +786,48 @@ names the page work that removes it. System → Settings does not keep its own o
 aggregate panel drops a section whose capability is an InstancesTable function cap (`login-method`
 included), and the unscoped bootstrap form leaves the sign-in policy on Identity → Authentication.
 
-## System is one page with tabs; a page with its own `?tab=` stays out
+## Diagnostics is one page with tabs; a page's sub-views are a segmented control
 
-Until 2026-10-08 the sidebar's Administration section carried Secrets,
-Capabilities, System (hub settings) and Terminal as four standalone entries.
-The first three are now tabs of ONE page (Terminal stays standalone), `pages/system/System.tsx`, at the path the
-"System" entry already used, `/system/settings`:
+Logs, Jobs, Terminal, Capabilities and the API explorer are the tabs of ONE page,
+`pages/system/Diagnostics.tsx`, at `/system/diagnostics` (`?tab=logs|jobs|terminal|capabilities|api-explorer`).
+System (`/system/settings`) keeps only Settings. The old standalone addresses (`/system/logs`,
+`/system/jobs`, `/system/terminal`, `/system/capabilities`, `/system/api-explorer`) are not
+routes any more and redirect nowhere.
 
-| Tab | `?tab=` | Content |
+| Tab | `?tab=` | Owns |
 | --- | --- | --- |
-| Settings (default) | `settings` | site location + the hub's addon settings |
-| Capabilities | `capabilities` | registered capabilities, singleton providers |
+| Logs (default) | `logs` | `?view=viewer|events|destinations|levels|diagnostics`, `deviceId`, the events category and the hub's `integration` / `section` |
+| Jobs | `jobs` | nothing |
+| Terminal | `terminal` | `?view=devices|shells`, `node` |
+| Capabilities | `capabilities` | nothing |
+| API explorer | `api-explorer` | `method` |
 
-The shell is `AdminTabs`, the same `?tab=` strip as Network, Identity, Data and
-Logs. `lib/system-page-url.ts` is the one builder: `systemTabHref(tab, search)`
-and `SYSTEM_LEGACY_ROUTES`, which App.tsx maps to `SystemTabRedirect` so
-`/system/capabilities` lands on its tab **keeping its query**. `/system`
-redirects to the page.
+The shell is `AdminTabs`, the same `?tab=` strip as Network, Identity and Data. A hosted page
+that has sub-views of its own cannot add a second tab strip: it uses `AdminViewSwitch`
+(`components/AdminViewSwitch.tsx`), a segmented control on `?view=`; each view declares the
+`ownedParams` dropped when the operator leaves it. `lib/system-page-url.ts` is the one builder:
+`diagnosticsTabHref(tab, search)`. A Logs deep link into Destinations is
+`integrationHubHref('logging')` -> `/system/diagnostics?tab=logs&view=destinations`.
+
+A page that needs tabs AND its own header actions draws the strip in its header:
+`useAdminTabState` + `AdminTabStrip` passed as `AdminPage nav` (Addons: Installed / Settings;
+Integrations: Integrations / Services).
 
 Secrets is not a System tab: it is the fourth tab of Data
 (`/system/storage?tab=secrets`). Its sub-view is `?secretsView=audit` (default
 values), because Data's Records tab owns `?view=`. `secretsTabHref` maps the
-old addresses — `/system/secrets` and `/system/settings?tab=secrets`, with
-their `?view=audit` — onto it.
+old `/system/settings?tab=secrets` address, with its `?view=audit`, onto it.
 
 What deliberately did NOT move in:
 
-- **Pages that already own `?tab=`** — Network, Identity & Access, Data, Logs.
-  Nesting one under another `?tab=` strip makes two strips fight over one
-  parameter; a second param name for the inner strip would break every deep
-  link those pages already hand out (`integrationHubHref` targets
-  `?tab=remote-access`, `?tab=authentication`, `?tab=destinations`).
-- **Cluster, Addons, AI** — their own sidebar section ("Cluster & Server"),
+- **Pages that already own `?tab=`** - Network, Identity & Access, Data. Nesting one under
+  another `?tab=` strip makes two strips fight over one parameter.
+- **Cluster, Addons, AI** - their own sidebar section ("Cluster & Server"),
   and Cluster owns `?node=`.
-- **Notifications, Calendars, Connectivity** — operator-authored content and
-  integrations, not hub configuration.
+- **Notifications, Calendars** - operator-authored content, not hub configuration.
 
-The sidebar lost two entries (Secrets, Capabilities; Terminal stays its own entry by operator decision); global
-search indexes the sidebar, so those two are reached through "System".
-`pages/system/__tests__/system-page.spec.tsx` pins the tabs, the deep links,
-the redirects and the sidebar.
+`pages/system/__tests__/system-page.spec.tsx` pins the removed routes and the sidebar;
+`diagnostics.spec.tsx` and `diagnostics-views.spec.tsx` pin the tabs and the inner views.
 
 ## A tall dialog pins its chrome — `scroll="body"`
 

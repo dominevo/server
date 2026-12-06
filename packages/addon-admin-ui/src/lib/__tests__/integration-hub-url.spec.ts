@@ -136,18 +136,17 @@ describe('integrationHubHref — the one builder for a link into an integration'
     ).toBe('/integrations?tab=services&integration=google-services&section=brokers')
   })
 
-  it('never lets a kind section override a page’s own tab', () => {
-    expect(integrationHubHref('turn', { kindSection: 'brokers' })).toBe('/system/network?tab=turn')
-  })
-
   it('carries the page’s own tab for an integration page embedded under a tab strip', () => {
     expect(integrationHubHref('remoteAccess')).toBe('/system/network?tab=remote-access')
   })
 
-  it('names the integration and the section', () => {
+  it('names the integration and, off Services, its body section', () => {
+    expect(integrationHubHref('connectivity', { integration: 'export-alexa' })).toBe(
+      '/integrations?tab=services&integration=export-alexa',
+    )
     expect(
-      integrationHubHref('connectivity', { integration: 'export-alexa', section: 'settings' }),
-    ).toBe('/integrations?tab=services&integration=export-alexa&section=settings')
+      integrationHubHref('turn', { integration: 'cloudflare-turn', section: 'settings' }),
+    ).toBe('/system/network?tab=turn&integration=cloudflare-turn&section=settings')
     expect(integrationHubHref('turn', { integration: 'cloudflare-turn' })).toBe(
       '/system/network?tab=turn&integration=cloudflare-turn',
     )

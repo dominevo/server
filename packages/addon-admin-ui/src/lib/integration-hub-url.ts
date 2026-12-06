@@ -86,30 +86,40 @@ export type ConnectivitySectionId = 'exporters' | 'email' | 'brokers' | 'calenda
 export const SETTINGS_SECTION = 'settings'
 export const ACTIVITY_SECTION = 'activity'
 
+/** A link into any integration page except Services. */
 export interface IntegrationTarget {
   /** The integration (addon id) to open. Omitted → the page's default. */
   readonly integration?: string
   /** The section of its body to bring into view. */
   readonly section?: string
-  /** On Integrations → Services: the kind section to open. */
+}
+
+/**
+ * A link into Integrations → Services. `?section=` there names the KIND, so a Services link
+ * takes `kindSection` and has no body `section`: the two cannot share the one parameter.
+ */
+export interface ServicesTarget {
+  readonly integration?: string
   readonly kindSection?: ConnectivitySectionId
 }
 
 /** A link to an integration page — the only way one is spelled. */
+export function integrationHubHref(page: 'connectivity', target?: ServicesTarget): string
+export function integrationHubHref(
+  page: Exclude<IntegrationHubPage, 'connectivity'>,
+  target?: IntegrationTarget,
+): string
 export function integrationHubHref(
   page: IntegrationHubPage,
-  target: IntegrationTarget = {},
+  target: IntegrationTarget & ServicesTarget = {},
 ): string {
   const entry: HubPageEntry = INTEGRATION_HUB_PAGES[page]
   const params = new URLSearchParams()
   if (entry.tab !== null) params.set('tab', entry.tab)
   if (entry.view !== undefined) params.set('view', entry.view)
   if (target.integration !== undefined) params.set(INTEGRATION_PARAM, target.integration)
-  if (page === 'connectivity' && target.kindSection !== undefined) {
-    params.set(SECTION_PARAM, target.kindSection)
-  } else if (target.section !== undefined) {
-    params.set(SECTION_PARAM, target.section)
-  }
+  const section = page === 'connectivity' ? target.kindSection : target.section
+  if (section !== undefined) params.set(SECTION_PARAM, section)
   const query = params.toString()
   return query.length > 0 ? `${entry.path}?${query}` : entry.path
 }

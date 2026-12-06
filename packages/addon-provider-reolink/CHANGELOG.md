@@ -7,10 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-
-- A code comment names the Diagnostics page instead of the removed Logs address.
-
 ## [0.1.5] - 2026-12-04
 
 ### Removed

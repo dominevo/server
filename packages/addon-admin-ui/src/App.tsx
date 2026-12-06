@@ -23,7 +23,6 @@ import { DeviceQuickDetailHost } from './components/device/DeviceQuickDetail'
 import { ModelSelector } from './components/form-builder/ModelSelector'
 import { KeychainRevealHost } from './components/system/KeychainRevealHost'
 import { ReconnectOverlay } from './components/system/ReconnectOverlay'
-import { SystemTabRedirect } from './components/system/SystemTabRedirect'
 import { AddonIconsProvider } from './contexts/addon-icons-context'
 import { AuthProvider, useAuth } from './contexts/auth-context'
 import { AdminUiTextProvider } from './i18n/AdminUiTextProvider'
@@ -42,7 +41,7 @@ import { readLastLocation } from './lib/last-location'
 import { stripLegacyAdminPrefix } from './lib/legacy-admin-path'
 import { watchThemeColor } from './lib/theme-color'
 import { routerBasename } from './lib/mount'
-import { SYSTEM_LEGACY_ROUTES, SYSTEM_PAGE_PATH } from './lib/system-page-url'
+import { SYSTEM_PAGE_PATH } from './lib/system-page-url'
 import { AccessDeniedPage } from './pages/AccessDenied'
 import { ApprovePage } from './pages/Approve'
 import { ChangePasswordPage } from './pages/ChangePassword'
@@ -553,18 +552,11 @@ export function App() {
                                   }
                                 />
 
-                                {/* Former standalone System pages → their tab of System. */}
+                                {/* `/system` alone lands on System → Settings. */}
                                 <Route
                                   path="/system"
                                   element={<Navigate to={SYSTEM_PAGE_PATH} replace />}
                                 />
-                                {SYSTEM_LEGACY_ROUTES.map((r) => (
-                                  <Route
-                                    key={r.path}
-                                    path={r.path}
-                                    element={<SystemTabRedirect tab={r.tab} />}
-                                  />
-                                ))}
                                 {/* Legacy single-cap routes — redirect to combined page with the
                           matching tab pre-selected. Operators with bookmarks land on the
                           right tab. */}

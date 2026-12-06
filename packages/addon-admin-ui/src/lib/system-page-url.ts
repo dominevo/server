@@ -23,16 +23,6 @@ export const DIAGNOSTICS_TABS = [
 ] as const
 export type DiagnosticsTab = (typeof DIAGNOSTICS_TABS)[number]
 
-/** Former standalone routes, each now a tab of Diagnostics. */
-export const SYSTEM_LEGACY_ROUTES: readonly {
-  readonly path: string
-  readonly tab: DiagnosticsTab
-}[] = [
-  { path: '/system/capabilities', tab: 'capabilities' },
-  // The API explorer's public address (planning#595): the docs link here with `?method=`.
-  { path: '/system/api-explorer', tab: 'api-explorer' },
-]
-
 /** `/system/diagnostics?…&tab=<tab>`, keeping every other parameter of `search`. */
 export function diagnosticsTabHref(tab: DiagnosticsTab, search = ''): string {
   const params = new URLSearchParams(search)

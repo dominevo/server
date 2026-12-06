@@ -14,11 +14,12 @@ import {
 import { useTranslation } from 'react-i18next'
 import { AdminPage } from '../../components/AdminPage'
 import { AdminTabs, type AdminTab } from '../../components/AdminTabs'
-import { INTEGRATION_HUB_PAGES } from '../../lib/integration-hub-url'
+import { INTEGRATION_HUB_OWNED_PARAMS, INTEGRATION_HUB_PAGES } from '../../lib/integration-hub-url'
 import { type DiagnosticsTab } from '../../lib/system-page-url'
 import { ApiExplorerPage } from './ApiExplorer'
 import { CapabilitiesPage } from './Capabilities'
 import { JobsPage } from './Jobs'
+import { EVENTS_CATEGORIES_PARAM } from './LogEvents'
 import { LogsPage } from './Logs'
 import { TerminalPage } from './Terminal'
 
@@ -30,7 +31,7 @@ export function DiagnosticsPage() {
       label: t('system.logs', 'Logs'),
       icon: ScrollText,
       content: <LogsPage />,
-      ownedParams: ['view', 'deviceId'],
+      ownedParams: ['view', 'deviceId', EVENTS_CATEGORIES_PARAM, ...INTEGRATION_HUB_OWNED_PARAMS],
     },
     {
       id: 'jobs' satisfies DiagnosticsTab,

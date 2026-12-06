@@ -120,7 +120,10 @@ function main(): void {
       const innermost = field === 'view' || hosts.length === 1
       if (!innermost) continue
       const owned = source.split(marker)[1]?.split('}')[0] ?? ''
-      if (!owned.includes('ownedParams: INTEGRATION_HUB_OWNED_PARAMS')) {
+      if (
+        !owned.includes('ownedParams: INTEGRATION_HUB_OWNED_PARAMS') &&
+        !/ownedParams: \[[^\]]*\.\.\.INTEGRATION_HUB_OWNED_PARAMS/.test(owned)
+      ) {
         problems.push(
           `${file}: the "${page}" ${field} must declare ownedParams: INTEGRATION_HUB_OWNED_PARAMS`,
         )
