@@ -53,6 +53,9 @@ export type CcuFacade = Pick<
   | 'setValue'
   | 'systemVariables'
   | 'setSystemVariable'
+  | 'acknowledgeAlarm'
+  | 'confirmInboxDevice'
+  | 'inboxAddresses'
 >
 
 /** What every CCU action handler is built from. */

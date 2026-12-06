@@ -4,7 +4,7 @@
  * it refuses to claim.
  */
 import { type DeviceContext, DeviceType, type IDeviceRuntimeState } from '@dominevo/types'
-import type { HmSysVar, HmValue, Homematic } from 'nodehomematic'
+import type { HmAlarmAcknowledge, HmSysVar, HmValue, Homematic } from 'nodehomematic'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { HomematicConfig } from '../config.js'
 import { HomematicGatewayDevice } from '../devices/homematic-gateway-device.js'
@@ -314,9 +314,10 @@ describe('HomematicGatewayDevice error cap', () => {
           hub.refreshes += 1
         },
         systemVariables: (): HmSysVar[] => hub.vars,
-        setSystemVariable: async (name: string, value: HmValue): Promise<void> => {
-          written.push([name, value])
-          hub.vars = hub.vars.map((v) => (v.name === name ? { ...v, value } : v))
+        acknowledgeAlarm: async (name: string): Promise<HmAlarmAcknowledge> => {
+          written.push([name, false])
+          hub.vars = hub.vars.map((v) => (v.name === name ? { ...v, value: false } : v))
+          return { name, alState: 'false', value: false }
         },
       }
       homematicFacades.set(INT, stub as unknown as Homematic)

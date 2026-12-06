@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { HmSysVar } from 'nodehomematic'
 import { buildCcuFaultHandlers } from '../ccu/ccu-faults-actions.js'
-import { WATCHDOG_CLEAR_VALUE, watchdogFaultReading } from '../homematic-fault-mapping.js'
+import { watchdogFaultReading } from '../homematic-fault-mapping.js'
 import { fakeDeps } from './ccu-fake.js'
 
 function message(id: string, acknowledgeable: boolean) {
@@ -16,8 +16,9 @@ function message(id: string, acknowledgeable: boolean) {
   }
 }
 
+/** A WatchDog alarm variable: the CCU makes it read-only for a value write. */
 function sysVar(name: string, value: boolean): HmSysVar {
-  return { id: name, name, type: 'LOGIC', value, writable: true, isInternal: false }
+  return { id: name, name, type: 'LOGIC', value, writable: false, isInternal: false }
 }
 
 function setup(facade: Parameters<typeof fakeDeps>[0]) {
@@ -28,9 +29,9 @@ function setup(facade: Parameters<typeof fakeDeps>[0]) {
   return { handlers: buildCcuFaultHandlers(withGateway), logger, ccuChanged, refreshHub }
 }
 
-describe('WatchDog reset value', () => {
+describe('WatchDog alarm reading', () => {
   it('maps to no fault', () => {
-    const cleared = [sysVar('WatchDog: low-voltage', WATCHDOG_CLEAR_VALUE)]
+    const cleared = [sysVar('WatchDog: low-voltage', false)]
     expect(watchdogFaultReading(cleared, 1).active).toBe(false)
     expect(watchdogFaultReading([sysVar('WatchDog: low-voltage', true)], 1).active).toBe(true)
   })
@@ -82,10 +83,14 @@ describe('acknowledgeAllServiceMessages', () => {
 })
 
 describe('resetWatchdogFault', () => {
-  it('writes the clear value to the variable, refreshes the gateway and logs the device id', async () => {
-    const setSystemVariable = vi.fn().mockResolvedValue(undefined)
+  it('acknowledges the read-only alarm variable (never writes it), refreshes the gateway and logs the device id', async () => {
+    const acknowledgeAlarm = vi
+      .fn()
+      .mockResolvedValue({ name: 'WatchDog: low-voltage', alState: 'false', value: false })
+    const setSystemVariable = vi.fn()
     const { handlers, logger, ccuChanged } = setup({
       systemVariables: () => [sysVar('WatchDog: low-voltage', true)],
+      acknowledgeAlarm,
       setSystemVariable,
     })
     const out = await handlers.resetWatchdogFault({
@@ -94,31 +99,32 @@ describe('resetWatchdogFault', () => {
       confirmed: true,
     })
     expect(out).toEqual({ ok: true })
-    expect(setSystemVariable).toHaveBeenCalledWith('WatchDog: low-voltage', WATCHDOG_CLEAR_VALUE)
+    expect(acknowledgeAlarm).toHaveBeenCalledWith('WatchDog: low-voltage')
+    expect(setSystemVariable).not.toHaveBeenCalled()
     expect(ccuChanged).toHaveBeenCalledWith('hm_1')
     expect(logger.lines.some((l) => l.tags['deviceId'] === 77)).toBe(true)
   })
 
   it('refuses a key that is not a WatchDog alarm and one the CCU has no variable for', async () => {
-    const setSystemVariable = vi.fn()
-    const { handlers } = setup({ systemVariables: () => [], setSystemVariable })
+    const acknowledgeAlarm = vi.fn()
+    const { handlers } = setup({ systemVariables: () => [], acknowledgeAlarm })
     await expect(
       handlers.resetWatchdogFault({ integrationId: 'hm_1', key: 'radio-silent', confirmed: true }),
     ).rejects.toThrow(/not a WatchDog/)
     await expect(
       handlers.resetWatchdogFault({ integrationId: 'hm_1', key: 'low-voltage', confirmed: true }),
     ).rejects.toThrow(/no system variable/)
-    expect(setSystemVariable).not.toHaveBeenCalled()
+    expect(acknowledgeAlarm).not.toHaveBeenCalled()
   })
 
-  it('surfaces a write failure, logging it with the device id', async () => {
+  it('surfaces a failure saying which alarm and why, logging it with the device id', async () => {
     const { handlers, logger, ccuChanged } = setup({
       systemVariables: () => [sysVar('WatchDog: low-voltage', true)],
-      setSystemVariable: vi.fn().mockRejectedValue(new Error('read-only')),
+      acknowledgeAlarm: vi.fn().mockRejectedValue(new Error('Unknown alarm')),
     })
     await expect(
       handlers.resetWatchdogFault({ integrationId: 'hm_1', key: 'low-voltage', confirmed: true }),
-    ).rejects.toThrow(/read-only/)
+    ).rejects.toThrow(/did not acknowledge the alarm "WatchDog: low-voltage": Unknown alarm/)
     expect(ccuChanged).not.toHaveBeenCalled()
     expect(logger.lines.some((l) => l.level === 'warn' && l.tags['deviceId'] === 77)).toBe(true)
   })
@@ -130,8 +136,9 @@ describe('the fresh state is published before the action answers', () => {
     let gatewayDone = false
     const { deps } = fakeDeps({
       systemVariables: () => [sysVar('WatchDog: low-voltage', true)],
-      setSystemVariable: async () => {
+      acknowledgeAlarm: async () => {
         order.push('write')
+        return { name: 'WatchDog: low-voltage', alState: 'false', value: false }
       },
       refreshHub: async () => {
         order.push('refreshHub')

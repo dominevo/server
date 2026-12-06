@@ -114,8 +114,8 @@ export class HomematicGatewayDevice extends BaseDevice<typeof homematicGatewayDe
   }
 
   /**
-   * `error.acknowledgeFault`: a WatchDog alarm is cleared by writing its system
-   * variable (the same write the CCU page's reset does); a fault derived from
+   * `error.acknowledgeFault`: a WatchDog alarm is acknowledged on the CCU
+   * (`AlReceipt`, the same call the CCU page's reset makes); a fault derived from
    * radio behaviour has nothing on the CCU to clear, so it is `unsupported`.
    * An alarm that is not on right now is `not-active`, and nothing is written.
    */

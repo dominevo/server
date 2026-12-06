@@ -1,9 +1,5 @@
 import type { Homematic } from 'nodehomematic'
-import {
-  WATCHDOG_CLEAR_VALUE,
-  isWatchdogKey,
-  watchdogVariableName,
-} from '../homematic-fault-mapping.js'
+import { isWatchdogKey, watchdogVariableName } from '../homematic-fault-mapping.js'
 import type { ServiceMessage } from './ccu-schemas.js'
 
 /**
@@ -14,7 +10,7 @@ import type { ServiceMessage } from './ccu-schemas.js'
  * button in a notification does is exactly what the page's button does.
  */
 
-export type WatchdogResetFacade = Pick<Homematic, 'systemVariables' | 'setSystemVariable'>
+export type WatchdogResetFacade = Pick<Homematic, 'systemVariables' | 'acknowledgeAlarm'>
 export type MessageAckFacade = Pick<Homematic, 'serviceMessages' | 'acknowledgeServiceMessage'>
 
 /** The real system-variable name of a WatchDog alarm key. Throws (no write yet) when it has none. */
@@ -32,12 +28,23 @@ export function resolveWatchdogVariable(
   return name
 }
 
-/** Write the value that clears a WatchDog alarm variable. */
+/**
+ * Acknowledge a WatchDog alarm variable on the CCU (ReGa `AlReceipt()`, what the
+ * WebUI's "Acknowledge" does). An alarm variable is read-only for a value write,
+ * so it is never cleared by setting it. A failure says which alarm and why.
+ */
 export async function clearWatchdogVariable(
-  facade: Pick<Homematic, 'setSystemVariable'>,
+  facade: Pick<Homematic, 'acknowledgeAlarm'>,
   variable: string,
 ): Promise<void> {
-  await facade.setSystemVariable(variable, WATCHDOG_CLEAR_VALUE)
+  try {
+    await facade.acknowledgeAlarm(variable)
+  } catch (error: unknown) {
+    const reason = error instanceof Error ? error.message : String(error)
+    throw new Error(`The CCU did not acknowledge the alarm "${variable}": ${reason}`, {
+      cause: error,
+    })
+  }
 }
 
 export interface MessageAckFailure {

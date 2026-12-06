@@ -127,12 +127,6 @@ function watchdogRuleOf(name: string): FaultRule | null {
   return WATCHDOG_FAULTS.find((rule) => rule.key === key) ?? null
 }
 
-/**
- * The value that clears a WatchDog alarm variable: what {@link watchdogFaultReading}
- * reads as "no fault" (`truthy(false)` is `false`). Resetting writes this, never a guess.
- */
-export const WATCHDOG_CLEAR_VALUE = false
-
 /** Whether a gateway fault code is one of the WatchDog alarm keys (the only ones an operator can reset). */
 export function isWatchdogKey(key: string): boolean {
   return WATCHDOG_FAULTS.some((rule) => rule.key === key)
