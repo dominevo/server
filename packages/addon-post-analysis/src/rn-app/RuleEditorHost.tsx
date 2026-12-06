@@ -5,34 +5,36 @@
  * own row actions (`useRuleRowActions`), not a second copy.
  */
 import React, { useMemo, useState } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
-import { Section, useKitTheme, type KitHeaderAction } from '@dominevo/viewer-kit'
+import { Section, type KitHeaderAction } from '@dominevo/viewer-kit'
 import type { NcTargetInstance } from './nc-model.js'
 import { EditorChromeContext, PushedFrame, type EditorChrome } from './PushedFrame.js'
 import { RuleEditorScreen } from './editor/RuleEditorScreen.js'
 import { SummaryEditorScreen } from './editor/SummaryEditorScreen.js'
 import { TimelapseEditorScreen } from './editor/TimelapseEditorScreen.js'
 import { editorAccess } from './rule-editor-access.js'
-import { isNotifyMeRow, kindLabelKey, type RuleFamily, type RuleRow } from './rules-table.js'
-import { SPACING, TYPOGRAPHY } from './nc-tokens.js'
+import { kindLabelKey, type RuleRow } from './rules-table.js'
+import {
+  applyNotify,
+  notifyState,
+  onSaved,
+  openSession,
+  runManage,
+  type EditingRule,
+} from './rule-editor-session.js'
+export type { EditingRule } from './rule-editor-session.js'
+import { Muted } from './NcUi.js'
 import { useRuleRowActions } from './use-rule-row-actions.js'
 import { useNcT } from './use-nc-t.js'
 
-/** The rule being edited: its family and id (`new` / the family's new id opens the editor on a blank rule). */
-export interface EditingRule {
-  readonly family: RuleFamily
-  readonly ruleId: string
-}
-
 export function RuleEditorHost({
   editing,
-  row,
+  row: liveRow,
   notifiers,
   onClose,
   onChanged,
 }: {
   readonly editing: EditingRule
-  /** The table row of a stored rule; absent for a new rule. */
+  /** The table's CURRENT row of a stored rule (absent for a new rule): it only refreshes the switches. */
   readonly row: RuleRow | undefined
   readonly notifiers: readonly NcTargetInstance[]
   readonly onClose: () => void
@@ -41,9 +43,13 @@ export function RuleEditorHost({
 }): React.JSX.Element {
   const t = useNcT()
   const rowActions = useRuleRowActions(onChanged)
-  const access = editorAccess(row)
+  // The row and the screen are chosen once, when the editor opens; a reload never re-chooses them.
+  const [session] = useState(() => openSession(editing, liveRow))
   // The switch the person flipped, shown at once; put back when the hub refuses.
-  const [optimistic, setOptimistic] = useState<Readonly<Record<string, boolean>>>({})
+  const [held, setHeld] = useState<Readonly<Record<string, boolean>>>({})
+  const row = session.row
+  const access = editorAccess(row)
+  const notify = notifyState(session, liveRow, held)
 
   const chrome = useMemo((): EditorChrome => {
     const actions: readonly KitHeaderAction[] =
@@ -54,43 +60,39 @@ export function RuleEditorHost({
               id: 'duplicate',
               icon: 'copy',
               label: t('app.rules.duplicate'),
-              onPress: () => void rowActions.duplicate(row).then((ok) => ok && onClose()),
+              onPress: () => void runManage(() => rowActions.duplicate(row), { onClose }),
             },
             {
               id: 'delete',
               icon: 'trash',
               label: t('app.rules.delete'),
-              onPress: () => void rowActions.remove(row).then((ok) => ok && onClose()),
+              onPress: () => void runManage(() => rowActions.remove(row), { onClose }),
             },
           ]
     return {
       actions,
-      notify: access.notify.map((n) => ({
+      notify: notify.map((n) => ({
         ...n,
-        enabled: optimistic[n.targetId] ?? n.enabled,
         name: notifiers.find((x) => x.id === n.targetId)?.name ?? t('app.rules.targetOther'),
       })),
       onNotify: (targetId, enabled) => {
         if (row === undefined) return
-        setOptimistic((held) => ({ ...held, [targetId]: enabled }))
-        void rowActions.toggleNotify(row, targetId, enabled).then((ok) => {
-          if (!ok) setOptimistic((held) => withoutKey(held, targetId))
+        void applyNotify(targetId, enabled, (id, next) => rowActions.toggleNotify(row, id, next), {
+          hold: (id, value) => setHeld((h) => ({ ...h, [id]: value })),
+          release: (id) => setHeld((h) => withoutKey(h, id)),
         })
       },
     }
-  }, [row, access.canManage, access.notify, optimistic, notifiers, rowActions, onClose, t])
+  }, [row, access.canManage, notify, notifiers, rowActions, onClose, t])
 
   const body =
-    row !== undefined && isNotifyMeRow(row) ? (
+    session.screen === 'shared' && row !== undefined ? (
       <SharedRuleScreen row={row} onClose={onClose} />
     ) : (
       <EditorOfFamily
-        editing={editing}
+        editing={session.editing}
         onClose={onClose}
-        onSaved={() => {
-          onChanged()
-          onClose()
-        }}
+        onSaved={() => onSaved({ onClose, onChanged })}
       />
     )
   return <EditorChromeContext.Provider value={chrome}>{body}</EditorChromeContext.Provider>
@@ -123,7 +125,6 @@ function SharedRuleScreen({
   readonly onClose: () => void
 }): React.JSX.Element {
   const t = useNcT()
-  const { colors } = useKitTheme()
   return (
     <PushedFrame
       title={row.name}
@@ -132,16 +133,7 @@ function SharedRuleScreen({
       onClose={onClose}
     >
       <Section title={t('app.rules.editor.sharedTitle')}>
-        <View style={styles.note}>
-          <Text
-            style={{
-              color: colors.foregroundSubtle,
-              fontSize: TYPOGRAPHY.size.md,
-            }}
-          >
-            {t('app.rules.editor.sharedReadOnly')}
-          </Text>
-        </View>
+        <Muted text={t('app.rules.editor.sharedReadOnly')} />
       </Section>
     </PushedFrame>
   )
@@ -153,7 +145,3 @@ function withoutKey(
 ): Readonly<Record<string, boolean>> {
   return Object.fromEntries(Object.entries(held).filter(([k]) => k !== key))
 }
-
-const styles = StyleSheet.create({
-  note: { padding: SPACING.lg },
-})

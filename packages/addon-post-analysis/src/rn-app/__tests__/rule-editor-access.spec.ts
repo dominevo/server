@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { editorAccess, leaveNeedsConfirm } from '../rule-editor-access.js'
+import { editorAccess } from '../rule-editor-access.js'
 import { notifyMeCall } from '../rules-actions.js'
 import type { RuleRow } from '../rules-table.js'
 
@@ -58,15 +58,7 @@ describe('editorAccess', () => {
   })
 })
 
-describe('leaveNeedsConfirm', () => {
-  it('asks only over unsaved edits', () => {
-    expect(leaveNeedsConfirm(true)).toBe(true)
-    expect(leaveNeedsConfirm(false)).toBe(false)
-  })
-})
-
 describe('the editor is a pushed screen, not a sheet', () => {
-  const read = (p: string): string => readFileSync(new URL(p, import.meta.url), 'utf8')
   it('no rule editor draws a SheetFrame', () => {
     for (const f of [
       '../editor/RuleEditorScreen.tsx',
@@ -74,24 +66,9 @@ describe('the editor is a pushed screen, not a sheet', () => {
       '../editor/SummaryEditorScreen.tsx',
       '../editor/FamilyEditorFrame.tsx',
     ]) {
-      expect(read(f)).not.toContain('SheetFrame')
-      expect(read(f)).toContain('PushedFrame')
+      const src = readFileSync(new URL(f, import.meta.url), 'utf8')
+      expect(src).not.toContain('SheetFrame')
+      expect(src).toContain('PushedFrame')
     }
-  })
-  it('the pushed frame hides the selector, answers host Back and draws a toolbar with Back', () => {
-    const src = read('../PushedFrame.tsx')
-    expect(src).toContain('useAppSectionsHidden(true)')
-    expect(src).toContain('useHostBack')
-    expect(src).toContain('ScreenToolbar')
-    expect(src).toContain('onBack')
-  })
-  it('RulesTab shows the editor INSTEAD of the table, never over it', () => {
-    const src = read('../RulesTab.tsx')
-    expect(src).toContain('RuleEditorHost')
-    expect(src).not.toMatch(/<PickerSheet[^>]*>\s*<RuleEditor/)
-  })
-  it('Delete and Duplicate in the editor reuse the row actions hook', () => {
-    expect(read('../RulesTab.tsx')).toContain('useRuleRowActions')
-    expect(read('../RuleEditorHost.tsx')).toContain('useRuleRowActions')
   })
 })

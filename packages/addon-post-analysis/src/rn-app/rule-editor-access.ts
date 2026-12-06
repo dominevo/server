@@ -31,8 +31,3 @@ export function editorAccess(row: RuleRow | undefined): EditorAccess {
     })),
   }
 }
-
-/** Leaving over unsaved edits asks first, in-app. */
-export function leaveNeedsConfirm(dirty: boolean): boolean {
-  return dirty
-}
