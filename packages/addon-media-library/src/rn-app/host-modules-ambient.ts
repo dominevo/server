@@ -74,7 +74,10 @@ declare module 'react-native' {
     }
   }
   export interface GestureResponderEvent {
-    readonly nativeEvent: { readonly locationX: number; readonly locationY: number }
+    readonly nativeEvent: {
+      readonly locationX: number
+      readonly locationY: number
+    }
   }
   export interface PanResponderGestureState {
     readonly dx: number
@@ -158,6 +161,36 @@ declare module 'react-native' {
     readonly columnWrapperStyle?: StyleProp<ViewStyle>
     readonly ItemSeparatorComponent?: ComponentType
     readonly ListFooterComponent?: ReactNode
+    readonly ListHeaderComponent?: ReactNode
+    readonly ListEmptyComponent?: ReactNode
+    /** Fixed-size rows: lets the list scroll to an index without measuring. */
+    readonly getItemLayout?: (
+      data: readonly TItem[] | null | undefined,
+      index: number,
+    ) => {
+      readonly length: number
+      readonly offset: number
+      readonly index: number
+    }
+    readonly onScrollToIndexFailed?: (info: {
+      readonly index: number
+      readonly highestMeasuredFrameIndex: number
+      readonly averageItemLength: number
+    }) => void
+    readonly initialNumToRender?: number
+    readonly windowSize?: number
+  }
+  /** The imperative handle of a FlatList ref. */
+  export interface FlatListHandle {
+    readonly scrollToIndex: (options: {
+      readonly index: number
+      readonly animated?: boolean
+      readonly viewPosition?: number
+    }) => void
+    readonly scrollToOffset: (options: {
+      readonly offset: number
+      readonly animated?: boolean
+    }) => void
   }
 
   export const View: ComponentType<ViewProps>
@@ -167,7 +200,9 @@ declare module 'react-native' {
     ScrollViewProps & RefAttributes<ScrollViewHandle>
   >
   export const TextInput: ComponentType<TextInputProps>
-  export function FlatList<TItem>(props: FlatListProps<TItem>): ReactNode
+  export const FlatList: <TItem>(
+    props: FlatListProps<TItem> & RefAttributes<FlatListHandle>,
+  ) => ReactNode
 
   export const StyleSheet: {
     readonly hairlineWidth: number
@@ -183,7 +218,10 @@ declare module 'react-native' {
       listener: (state: string) => void,
     ) => { readonly remove: () => void }
   }
-  export function useWindowDimensions(): { readonly width: number; readonly height: number }
+  export function useWindowDimensions(): {
+    readonly width: number
+    readonly height: number
+  }
 
   export interface PanResponderHandle {
     readonly panHandlers: GestureResponderHandlers
@@ -199,7 +237,9 @@ declare module 'react-native' {
       g: PanResponderGestureState,
     ) => void
   }
-  export const PanResponder: { readonly create: (config: PanResponderConfig) => PanResponderHandle }
+  export const PanResponder: {
+    readonly create: (config: PanResponderConfig) => PanResponderHandle
+  }
 }
 
 declare module 'expo-image' {
@@ -338,7 +378,10 @@ declare module '@react-navigation/native' {
 
   export interface NavigationRouteState {
     readonly index: number
-    readonly routes: readonly { readonly name: string; readonly params?: object }[]
+    readonly routes: readonly {
+      readonly name: string
+      readonly params?: object
+    }[]
   }
   /** The imperative handle of a container ref: what the Back handler reads. */
   export interface NavigationContainerRefHandle {

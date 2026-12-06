@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Player: a Skip intro button during the intro, and the next-episode card at the credits marker when the item has one
 - Series seasons get their own poster (a season01-poster sidecar, else TMDB), and Continue shows the next episode after one is finished.
+- Series screen: seasons are a row of posters, episodes scroll smoothly, a jump button and a season change land on the first unwatched episode, and Continue labels the next episode "Up next"
 
 ## [0.1.24] - 2026-12-06
 

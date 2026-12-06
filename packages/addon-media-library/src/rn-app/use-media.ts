@@ -34,7 +34,7 @@ import {
   type MediaSeason,
   type StreamingTitle,
 } from './media-model.js'
-import { nextUpHeads, selectNextEpisode, stampedWrite } from './media-progress.js'
+import { selectNextEpisode, stampedWrite } from './media-progress.js'
 import { seasonsWatchActions, type WatchAction } from './media-watched.js'
 import { buildMediaUrls, type MediaUrls } from './media-urls.js'
 import { withMediaLanguage } from './media-language.js'
@@ -102,7 +102,9 @@ async function read(
   method: string,
   input: Readonly<Record<string, unknown>>,
 ): Promise<unknown> {
-  const raw = await client.query(MEDIA_CAP, method, input, { deadlineMs: BULK_QUERY_DEADLINE_MS })
+  const raw = await client.query(MEDIA_CAP, method, input, {
+    deadlineMs: BULK_QUERY_DEADLINE_MS,
+  })
   // A hub with no such capability answers null: the library is absent, never "empty".
   if (raw === null || raw === undefined) throw new Error('media library not available')
   return raw
@@ -340,32 +342,6 @@ export function useNextEpisode(
   })
 }
 
-/** How many series the "next episode" shelf follows. */
-export const NEXT_UP_LIMIT = 8
-
-/**
- * The next-episode shelf: for each series the caller has an episode in progress
- * in, the episode that follows it. One entry per series, in continue order.
- */
-export function useNextUp(entries: readonly MediaContinueEntry[] | undefined): {
-  readonly items: readonly MediaItemSummary[]
-  readonly pending: boolean
-} {
-  const { client, connected } = useClientRef()
-  const language = useMediaLanguage()
-  const heads = useMemo(() => nextUpHeads(entries ?? [], NEXT_UP_LIMIT), [entries])
-  const results = useQueries({
-    queries: heads.map((head) => ({
-      queryKey: [...MEDIA_KEY, 'next', head.id, language],
-      enabled: connected,
-      queryFn: async () => fetchNextEpisode(client(), head, language),
-    })),
-  })
-  const items: MediaItemSummary[] = []
-  for (const r of results) if (r.data !== undefined && r.data !== null) items.push(r.data)
-  return { items, pending: entries === undefined || results.some((r) => r.isPending) }
-}
-
 export interface ProgressWrite {
   readonly itemId: string
   readonly positionMs: number
@@ -389,7 +365,9 @@ export function useMediaProgressWriter(): MediaProgressWriter {
   const setProgress = useMutation({
     mutationFn: async (input: ProgressWrite): Promise<MediaProgress | null> => {
       return parseProgress(
-        await client().mutate(MEDIA_CAP, 'setProgress', { ...stampedWrite(input, Date.now()) }),
+        await client().mutate(MEDIA_CAP, 'setProgress', {
+          ...stampedWrite(input, Date.now()),
+        }),
       )
     },
   })
@@ -399,7 +377,9 @@ export function useMediaProgressWriter(): MediaProgressWriter {
       watched: boolean
     }): Promise<MediaProgress | null> => {
       return parseProgress(
-        await client().mutate(MEDIA_CAP, 'markWatched', { ...stampedWrite(input, Date.now()) }),
+        await client().mutate(MEDIA_CAP, 'markWatched', {
+          ...stampedWrite(input, Date.now()),
+        }),
       )
     },
     onSuccess: () => {
@@ -500,7 +480,10 @@ export function useSetWatchlisted(): (itemId: string, on: boolean) => Promise<Wa
         itemId,
         on,
         async () => {
-          const raw = await client().mutate(MEDIA_CAP, 'setWatchlisted', { itemId, on })
+          const raw = await client().mutate(MEDIA_CAP, 'setWatchlisted', {
+            itemId,
+            on,
+          })
           if (!isWatchlistAnswer(raw, on)) throw new Error('watchlist write refused')
           return on
         },
@@ -570,10 +553,18 @@ export function useFetchOnlineSubtitle(
   return useCallback(
     async (fileId, language) => {
       const subtitle = parseFetchedSubtitle(
-        await client().mutate(MEDIA_CAP, 'fetchSubtitle', { itemId, fileId, language }),
+        await client().mutate(MEDIA_CAP, 'fetchSubtitle', {
+          itemId,
+          fileId,
+          language,
+        }),
       )
-      await queryClient.refetchQueries({ queryKey: [...MEDIA_KEY, 'item', itemId] })
-      await queryClient.invalidateQueries({ queryKey: [...MEDIA_KEY, 'subtitle-quota'] })
+      await queryClient.refetchQueries({
+        queryKey: [...MEDIA_KEY, 'item', itemId],
+      })
+      await queryClient.invalidateQueries({
+        queryKey: [...MEDIA_KEY, 'subtitle-quota'],
+      })
       return subtitle
     },
     [client, queryClient, itemId],

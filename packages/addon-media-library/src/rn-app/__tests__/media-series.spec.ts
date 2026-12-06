@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
-  continueTarget,
+  jumpSeason,
+  episodeItemLayout,
+  EPISODE_ROW_HEIGHT,
+  firstUnwatchedIndex,
+  resumingEpisode,
+  seasonCardPoster,
+  seasonLabelKey,
   openingSeason,
   overviewNeedsMore,
   parseSeasonParam,
-  scrollOffsetFor,
 } from '../media-series.js'
 
 const seasons = [
@@ -34,39 +39,6 @@ describe('openingSeason', () => {
   })
 })
 
-describe('continueTarget', () => {
-  const ep = (id: string, watched: boolean, playable = true) => ({
-    id,
-    playable,
-    progress: watched
-      ? { itemId: id, positionMs: 1, durationMs: 1, updatedAt: 1, watched: true }
-      : null,
-  })
-  it('the episode in progress wins, in its own season', () => {
-    expect(continueTarget(seasons, { id: 'e9', seasonNumber: 3 }, () => undefined)).toEqual({
-      season: 3,
-      episodeId: 'e9',
-    })
-  })
-  it('else the first unwatched playable episode of the first open season', () => {
-    const episodes = (n: number) =>
-      n === 2 ? [ep('a', true), ep('b', false, false), ep('c', false)] : undefined
-    expect(continueTarget(seasons, null, episodes)).toEqual({ season: 2, episodeId: 'c' })
-  })
-  it('names the season while its episodes are not loaded', () => {
-    expect(continueTarget(seasons, null, () => undefined)).toEqual({ season: 2, episodeId: null })
-  })
-  it('is null when everything is watched', () => {
-    expect(
-      continueTarget(
-        [{ seasonNumber: 1, episodeCount: 2, watchedCount: 2, posterUrl: null }],
-        null,
-        () => undefined,
-      ),
-    ).toBeNull()
-  })
-})
-
 describe('overviewNeedsMore', () => {
   it('offers More only for a long overview', () => {
     expect(overviewNeedsMore('short')).toBe(false)
@@ -75,13 +47,89 @@ describe('overviewNeedsMore', () => {
   })
 })
 
-describe('scrollOffsetFor', () => {
-  it('answers only for the row waited for', () => {
-    expect(scrollOffsetFor(null, 'a', 100, 40, 16)).toBeNull()
-    expect(scrollOffsetFor('b', 'a', 100, 40, 16)).toBeNull()
-    expect(scrollOffsetFor('a', 'a', 100, 40, 16)).toBe(124)
+describe('jumpSeason', () => {
+  it('stays on the season shown while it has something to watch', () => {
+    expect(jumpSeason(seasons, 3)).toBe(3)
   })
-  it('never scrolls above the top', () => {
-    expect(scrollOffsetFor('a', 'a', 0, 4, 16)).toBe(0)
+  it('else goes to the first season that has something to watch', () => {
+    expect(jumpSeason(seasons, 1)).toBe(2)
+    expect(jumpSeason(seasons, null)).toBe(2)
+  })
+  it('is null when everything is watched', () => {
+    expect(
+      jumpSeason(
+        seasons.map((s) => ({ ...s, watchedCount: s.episodeCount })),
+        1,
+      ),
+    ).toBeNull()
+  })
+})
+
+const mark = (watched: boolean, positionMs = 0) => ({
+  itemId: 'x',
+  positionMs,
+  durationMs: 100,
+  updatedAt: 1,
+  watched,
+})
+const row = (watched: boolean | null, playable = true, positionMs = 0) => ({
+  playable,
+  progress: watched === null ? null : mark(watched, positionMs),
+})
+
+describe('firstUnwatchedIndex', () => {
+  it('the first episode that is not watched', () => {
+    expect(firstUnwatchedIndex([row(true), row(true), row(null), row(null)])).toBe(2)
+  })
+  it('an episode in progress counts only when it is the first not watched', () => {
+    expect(firstUnwatchedIndex([row(true), row(false, true, 50), row(null)])).toBe(1)
+    expect(firstUnwatchedIndex([row(true), row(null), row(false, true, 90)])).toBe(1)
+  })
+  it('never picks by remaining time, and skips an episode with no file', () => {
+    expect(firstUnwatchedIndex([row(false, true, 1), row(false, true, 99)])).toBe(0)
+    expect(firstUnwatchedIndex([row(true), row(null, false), row(null)])).toBe(2)
+  })
+  it('is -1 when everything is watched or the list is empty', () => {
+    expect(firstUnwatchedIndex([row(true), row(true)])).toBe(-1)
+    expect(firstUnwatchedIndex([])).toBe(-1)
+  })
+})
+
+describe('seasonLabelKey', () => {
+  it('season 0 is the specials', () => {
+    expect(seasonLabelKey(0)).toBe('media.series.specials')
+    expect(seasonLabelKey(3)).toBe('media.series.season')
+  })
+})
+
+describe('seasonCardPoster', () => {
+  it('the season poster, else the series poster, else nothing', () => {
+    expect(seasonCardPoster({ posterUrl: '/s1.jpg' }, '/series.jpg')).toBe('/s1.jpg')
+    expect(seasonCardPoster({ posterUrl: null }, '/series.jpg')).toBe('/series.jpg')
+    expect(seasonCardPoster({ posterUrl: null }, null)).toBeNull()
+  })
+})
+
+describe('episodeItemLayout', () => {
+  it('a fixed row below the header', () => {
+    expect(episodeItemLayout(0, 500)).toEqual({
+      length: EPISODE_ROW_HEIGHT,
+      offset: 500,
+      index: 0,
+    })
+    expect(episodeItemLayout(3, 500).offset).toBe(500 + 3 * EPISODE_ROW_HEIGHT)
+  })
+})
+
+describe('resumingEpisode', () => {
+  const entry = (upNext: boolean, seriesId = 's1') => ({
+    item: { kind: 'episode', seriesId } as never,
+    progress: mark(false),
+    upNext,
+  })
+  it('an up-next entry is not an episode in progress', () => {
+    expect(resumingEpisode([entry(true)], 's1')).toBeNull()
+    const inProgress = entry(false)
+    expect(resumingEpisode([entry(true), inProgress], 's1')).toBe(inProgress)
   })
 })

@@ -2,6 +2,7 @@
  * media-series — the pure choices of a series page: which season opens first
  * and what the main button plays.
  */
+import { SPACING } from './media-tokens.js'
 import type { MediaContinueEntry, MediaItemSummary, MediaSeason } from './media-model.js'
 
 /**
@@ -22,12 +23,15 @@ export function initialSeason(
   return (open ?? ordered[0]!).seasonNumber
 }
 
-/** The caller's episode in progress for one series, when the continue row has one. */
+/** The caller's episode in progress for one series, when the continue row has one (an up-next entry is not one). */
 export function resumingEpisode(
   entries: readonly MediaContinueEntry[],
   seriesId: string,
 ): MediaContinueEntry | null {
-  return entries.find((e) => e.item.kind === 'episode' && e.item.seriesId === seriesId) ?? null
+  return (
+    entries.find((e) => !e.upNext && e.item.kind === 'episode' && e.item.seriesId === seriesId) ??
+    null
+  )
 }
 
 /** The `?season=` of the series route: a whole number from 0, else `null`. */
@@ -49,35 +53,17 @@ export function openingSeason(
   return initialSeason(seasons, resuming)
 }
 
-/** Where the series button takes the person: a season and, once its episodes are known, the episode. */
-export interface ContinueTarget {
-  readonly season: number
-  /** `null` while the season's episodes are not loaded yet. */
-  readonly episodeId: string | null
-}
-
 /**
- * The target of the scroll button: the episode in progress first, else the
- * first episode not yet watched, in the first season that still has one.
- * `null` when everything is watched (the button is hidden).
+ * The season the jump button goes to: the one on screen while it still has an
+ * episode to watch, else the first season that has one. `null` when everything
+ * is watched (the button is hidden).
  */
-export function continueTarget(
-  seasons: readonly MediaSeason[],
-  resuming: Pick<MediaItemSummary, 'id' | 'seasonNumber'> | null,
-  episodesOf: (
-    season: number,
-  ) => readonly Pick<MediaItemSummary, 'id' | 'playable' | 'progress'>[] | undefined,
-): ContinueTarget | null {
-  if (resuming !== null && resuming.seasonNumber !== null)
-    return { season: resuming.seasonNumber, episodeId: resuming.id }
-  const open = [...seasons]
-    .sort((a, b) => a.seasonNumber - b.seasonNumber)
-    .find((s) => s.watchedCount < s.episodeCount)
-  if (open === undefined) return null
-  const first = episodesOf(open.seasonNumber)?.find(
-    (e) => e.playable && e.progress?.watched !== true,
-  )
-  return { season: open.seasonNumber, episodeId: first?.id ?? null }
+export function jumpSeason(seasons: readonly MediaSeason[], current: number | null): number | null {
+  const open = (s: MediaSeason): boolean => s.watchedCount < s.episodeCount
+  const shown = seasons.find((s) => s.seasonNumber === current)
+  if (shown !== undefined && open(shown)) return shown.seasonNumber
+  const first = [...seasons].sort((a, b) => a.seasonNumber - b.seasonNumber).find(open)
+  return first?.seasonNumber ?? null
 }
 
 /** The overview is long enough to be cut at three lines on a phone. */
@@ -88,17 +74,46 @@ export function overviewNeedsMore(overview: string | null | undefined): boolean 
 }
 
 /**
- * The scroll offset for one row, or `null` when it is not the row waited for.
- * The screen calls it from every row's layout, so a season switch scrolls once
- * the target row exists instead of trying before the rows are mounted.
+ * The first episode to watch: the first one with a file that is not watched.
+ * An episode in progress counts only when it is that first one; remaining time
+ * never decides. -1 when there is none.
  */
-export function scrollOffsetFor(
-  waitingFor: string | null,
-  rowId: string,
-  listTop: number,
-  rowTop: number,
-  margin: number,
-): number | null {
-  if (waitingFor === null || waitingFor !== rowId) return null
-  return Math.max(0, listTop + rowTop - margin)
+export function firstUnwatchedIndex(
+  episodes: readonly Pick<MediaItemSummary, 'playable' | 'progress'>[],
+): number {
+  return episodes.findIndex((e) => e.playable && e.progress?.watched !== true)
+}
+
+/** The i18n key of a season's name: season 0 holds the specials. */
+export function seasonLabelKey(
+  seasonNumber: number,
+): 'media.series.specials' | 'media.series.season' {
+  return seasonNumber === 0 ? 'media.series.specials' : 'media.series.season'
+}
+
+/** A season card's picture: its own poster, else the series'. */
+export function seasonCardPoster(
+  season: Pick<MediaSeason, 'posterUrl'>,
+  seriesPoster: string | null,
+): string | null {
+  return season.posterUrl ?? seriesPoster
+}
+
+/** One fixed episode row: the thumbnail and the row's padding. */
+export const EPISODE_THUMB = { width: 148, height: 84 } as const
+export const EPISODE_ROW_HEIGHT = EPISODE_THUMB.height + 2 * SPACING.xl
+
+export interface EpisodeItemLayout {
+  readonly length: number
+  readonly offset: number
+  readonly index: number
+}
+
+/** `getItemLayout` of the episode list: rows are fixed and sit below the list header. */
+export function episodeItemLayout(index: number, headerHeight: number): EpisodeItemLayout {
+  return {
+    length: EPISODE_ROW_HEIGHT,
+    offset: headerHeight + index * EPISODE_ROW_HEIGHT,
+    index,
+  }
 }
