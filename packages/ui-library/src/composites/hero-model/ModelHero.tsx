@@ -1,5 +1,9 @@
 import type { HeroAction, HeroCall } from '@dominevo/types'
+import { MapPin } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useState } from 'react'
+import { useUiText } from '../../contexts/ui-text'
+import { IconButton } from '../../primitives/icon-button'
+import { DeviceLocationDialog } from '../device-location-dialog'
 import { useTrpcClient } from '../../contexts/system-context'
 import { Skeleton } from '../../primitives/skeleton'
 import {
@@ -58,6 +62,8 @@ export function ModelHero({
   const model = useHeroLayoutGetHeroModel({ deviceId, canActuate })
   useHeroLiveRefresh(deviceId, model.refetch)
   const bindings = useDeviceManagerGetBindings({ deviceId })
+  const t = useUiText()
+  const [locationOpen, setLocationOpen] = useState(false)
 
   const run = useCallback(
     (call: HeroCall, action: HeroAction | null): void => {
@@ -123,6 +129,7 @@ export function ModelHero({
   ) {
     return <>{fallback}</>
   }
+  const hasLocation = bindings.data.entries.some((e) => e.capName === 'location')
   return (
     <div className="p-3 sm:p-4">
       <CardDisplaySubjectProvider deviceId={deviceId}>
@@ -137,7 +144,29 @@ export function ModelHero({
           }}
           remote={renderRemote?.(built.name)}
           showName={showName}
+          {...(hasLocation
+            ? {
+                locationAction: (
+                  <IconButton
+                    data-testid="hero-location-button"
+                    aria-label={t('uiLibrary.deviceLocation.button', 'Location')}
+                    icon={MapPin}
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setLocationOpen(true)}
+                  />
+                ),
+              }
+            : {})}
         />
+        {hasLocation ? (
+          <DeviceLocationDialog
+            open={locationOpen}
+            onClose={() => setLocationOpen(false)}
+            deviceId={deviceId}
+            deviceName={built.name}
+          />
+        ) : null}
       </CardDisplaySubjectProvider>
     </div>
   )

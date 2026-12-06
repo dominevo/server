@@ -12161,6 +12161,15 @@
       "pick": "Share with",
       "pickPlaceholder": "Pick a person",
       "share": "Share"
+    },
+    "deviceLocation": {
+      "title": "Location of {{name}}",
+      "button": "Location",
+      "noPosition": "No position yet",
+      "fixAge": "Last fix {{age}}",
+      "fixUnknown": "Fix time unknown",
+      "noPlace": "In no place",
+      "inPlaces": "In"
     }
   },
   "helpers": {

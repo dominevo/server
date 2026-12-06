@@ -12183,6 +12183,15 @@
       "pick": "Condividi con",
       "pickPlaceholder": "Scegli una persona",
       "share": "Condividi"
+    },
+    "deviceLocation": {
+      "title": "Posizione di {{name}}",
+      "button": "Posizione",
+      "noPosition": "Nessuna posizione ancora",
+      "fixAge": "Ultima rilevazione {{age}}",
+      "fixUnknown": "Ora della rilevazione sconosciuta",
+      "noPlace": "In nessun luogo",
+      "inPlaces": "In"
     }
   },
   "helpers": {

@@ -6909,6 +6909,39 @@
       "summary": "What a device picker says about the ids it has SELECTED — including the ones the hub no longer has."
     },
     {
+      "name": "DeviceLocationDialog",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-location-dialog/DeviceLocationDialog.tsx",
+      "summary": "Where a device is, read-only: its last fix on the cluster map, how old the fix is, and the places it is inside. A device with no fix (`latitude` null) shows the empty text and no marker; an unknown position is never d…",
+      "props": [
+        {
+          "name": "open",
+          "type": "boolean",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "onClose",
+          "type": "() => void",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "deviceId",
+          "type": "number",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "deviceName",
+          "type": "string",
+          "optional": false,
+          "doc": ""
+        }
+      ]
+    },
+    {
       "name": "deviceMatchesFilter",
       "kind": "function",
       "area": "composites",
@@ -10848,6 +10881,12 @@
           "doc": "Inline chips next to the title (brand, power, state). Never wrap: the row clips."
         },
         {
+          "name": "topAction",
+          "type": "ReactNode",
+          "optional": true,
+          "doc": "A small action at the end of the top row (the location button); drawn only when given."
+        },
+        {
           "name": "scene",
           "type": "ReactNode",
           "optional": false,
@@ -10922,6 +10961,12 @@
           "type": "boolean",
           "optional": true,
           "doc": "Draw the device name in the top row (default true); see `HeroCardA.showTitle`."
+        },
+        {
+          "name": "locationAction",
+          "type": "ReactNode",
+          "optional": true,
+          "doc": "The location button, drawn at the end of the top row when the host gives one."
         }
       ]
     },

@@ -724,6 +724,8 @@ export interface HeroModelCardProps {
   readonly remote?: ReactNode
   /** Draw the device name in the top row (default true); see `HeroCardA.showTitle`. */
   readonly showName?: boolean
+  /** The location button, drawn at the end of the top row when the host gives one. */
+  readonly locationAction?: ReactNode
 }
 
 /** Layout A, drawn from the hero model and nothing else (D1023). */
@@ -732,18 +734,28 @@ export function HeroModelCard({
   host,
   remote,
   showName = true,
+  locationAction,
 }: HeroModelCardProps): ReactNode {
+  const action = locationAction === undefined ? {} : { locationAction }
   if (model.measurement !== undefined) {
-    return <MeasurementCard model={model} host={host} remote={remote} showName={showName} />
+    return (
+      <MeasurementCard model={model} host={host} remote={remote} showName={showName} {...action} />
+    )
   }
-  return <SceneCard model={model} host={host} remote={remote} showName={showName} />
+  return <SceneCard model={model} host={host} remote={remote} showName={showName} {...action} />
 }
 
 /**
  * A simple sensor: its one reading drawn once, inside the scene. No caption, tiles or
  * value chips repeat it; the state corner opens the history, so the foot does not.
  */
-function MeasurementCard({ model, host, remote, showName = true }: HeroModelCardProps): ReactNode {
+function MeasurementCard({
+  model,
+  host,
+  remote,
+  showName = true,
+  locationAction,
+}: HeroModelCardProps): ReactNode {
   const { measurement } = model
   const utilities = useHeroUtilities(model, host).filter((u) => u.id !== 'history')
   if (measurement === undefined) return null
@@ -755,6 +767,7 @@ function MeasurementCard({ model, host, remote, showName = true }: HeroModelCard
     <HeroCardA
       title={model.name}
       showTitle={showName}
+      {...(locationAction === undefined ? {} : { topAction: locationAction })}
       chips={<Chips model={model} lang={host.lang} omitFact={measurement.quantity} />}
       scene={
         <MeasurementScene
@@ -779,7 +792,13 @@ function MeasurementCard({ model, host, remote, showName = true }: HeroModelCard
   )
 }
 
-function SceneCard({ model, host, remote, showName = true }: HeroModelCardProps): ReactNode {
+function SceneCard({
+  model,
+  host,
+  remote,
+  showName = true,
+  locationAction,
+}: HeroModelCardProps): ReactNode {
   const { lang } = host
   const scene = sceneOf(model)
   const gated = new Set(model.gated)
@@ -802,6 +821,7 @@ function SceneCard({ model, host, remote, showName = true }: HeroModelCardProps)
     <HeroCardA
       title={model.name}
       showTitle={showName}
+      {...(locationAction === undefined ? {} : { topAction: locationAction })}
       chips={<Chips model={model} lang={lang} />}
       scene={
         <HeroScene

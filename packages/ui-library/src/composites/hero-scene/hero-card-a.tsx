@@ -11,6 +11,8 @@ export interface HeroCardAProps {
   readonly showTitle?: boolean
   /** Inline chips next to the title (brand, power, state). Never wrap: the row clips. */
   readonly chips?: ReactNode
+  /** A small action at the end of the top row (the location button); drawn only when given. */
+  readonly topAction?: ReactNode
   /** The HeroScene. */
   readonly scene: ReactNode
   /** Controls / facts under the scene. */
@@ -33,6 +35,7 @@ export function HeroCardA({
   title,
   showTitle = true,
   chips,
+  topAction,
   scene,
   rows,
   footChips,
@@ -41,7 +44,7 @@ export function HeroCardA({
   className,
 }: HeroCardAProps): ReactNode {
   const hasFoot = footChips !== undefined || footAction !== undefined
-  const hasTop = showTitle || chips !== undefined
+  const hasTop = showTitle || chips !== undefined || topAction !== undefined
   return (
     <section
       data-testid="hero-card-a"
@@ -66,6 +69,7 @@ export function HeroCardA({
           {chips !== undefined ? (
             <div className="flex shrink-0 flex-nowrap items-center gap-1.5">{chips}</div>
           ) : null}
+          {topAction !== undefined ? <div className="shrink-0">{topAction}</div> : null}
         </div>
       ) : null}
       {scene}
