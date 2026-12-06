@@ -47,6 +47,7 @@ Power, energy, voltage and current fold into `power-meter`; CO2, VOC, PM2.5, PM1
 Read-only and diagnostic exposes (link quality, …) feed nothing. A stored plan written before select children existed is re-planned on the next listing and the children spawn then; a child whose enum later vanishes is not pruned (one listing is not a confirmed shrink, D49), and `fan` is not mapped yet.
 State is pushed by the server; nothing is polled (D224). The first state a device sends after the
 socket opens is the server's replay, so its `action` is never read as a button press.
+A press the exposes never listed (a knob's `single`) is saved in the plan's `observedActions` the first time it fires, so it stays selectable after a restart; a re-plan from the exposes never drops one.
 
 The role of an adopted device comes from its primary function when that function names one.
 

@@ -82,6 +82,11 @@ export const Z2mPlanSchema = z.object({
   /** What the `action` property of a button can announce. */
   actions: z.array(z.string()),
   /**
+   * Actions the device was seen to send that its exposes never listed (a knob's `single` press).
+   * Kept apart from `actions` so a re-plan from the exposes never drops one; see `plannedActions`.
+   */
+  observedActions: z.array(z.string()).default([]),
+  /**
    * Writable, non-diagnostic enums: each becomes a child `Control` device (a select) of the
    * device. A plan stored before this field existed reads as no selects.
    */
@@ -90,6 +95,11 @@ export const Z2mPlanSchema = z.object({
   skipped: z.array(z.object({ property: z.string(), reason: z.string() })),
 })
 export type Z2mPlan = z.infer<typeof Z2mPlanSchema>
+
+/** What a button can announce: the declared actions first, then the ones observed on the wire. */
+export function plannedActions(plan: Pick<Z2mPlan, 'actions' | 'observedActions'>): string[] {
+  return [...new Set([...plan.actions, ...plan.observedActions])]
+}
 
 type Props = Record<string, string>
 type Units = Record<string, string>

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A button press the device never declared (e.g. a knob's single press) becomes selectable after it fires once, and stays after a restart
+
 ## [0.1.20] - 2026-12-06
 
 ### Changed

@@ -62,7 +62,13 @@ import {
   Z2M_SYSTEM,
 } from './z2m-device-config.js'
 import { ZigbeeSelectDevice } from './z2m-select-device.js'
-import { type Z2mCap, type Z2mPlan, planZ2mDevice, roleForPrimaryCap } from './z2m-exposes.js'
+import {
+  type Z2mCap,
+  type Z2mPlan,
+  planZ2mDevice,
+  plannedActions,
+  roleForPrimaryCap,
+} from './z2m-exposes.js'
 import { type Z2mConnection } from './z2m-client.js'
 import { z2mHub } from './z2m-hub.js'
 import type { Z2mDevice, Z2mScalar, Z2mState } from './z2m-protocol.js'
@@ -272,7 +278,12 @@ export class ZigbeeDevice extends BaseDevice<typeof zigbeeDeviceSchema> {
     }
     const exposes = entry.definition?.exposes
     if (exposes === undefined) return
-    const next = planZ2mDevice(exposes)
+    const planned = planZ2mDevice(exposes)
+    // A re-plan never drops an action the device was seen to send.
+    const next =
+      planned === null
+        ? null
+        : { ...planned, observedActions: this.plan?.observedActions ?? planned.observedActions }
     if (next === null || JSON.stringify(next) === JSON.stringify(this.plan)) return
     const added = next.capabilities.filter((c) => !this.registered.has(c))
     const selectsChanged = JSON.stringify(next.selects) !== JSON.stringify(this.plan?.selects ?? [])
@@ -678,6 +689,22 @@ export class ZigbeeDevice extends BaseDevice<typeof zigbeeDeviceSchema> {
     })
   }
 
+  /** An action the exposes never listed: remember it in the stored plan so it survives a restart. */
+  private observeAction(plan: Z2mPlan, action: string): void {
+    const next: Z2mPlan = { ...plan, observedActions: [...plan.observedActions, action] }
+    this.plan = next
+    this.ctx.logger.info('zigbee2mqtt: an action the device never declared was observed', {
+      tags: { deviceId: this.id },
+      meta: { action },
+    })
+    void this.config.set('plan', next).catch((err: unknown) => {
+      this.ctx.logger.warn('zigbee2mqtt: observed action was not persisted', {
+        tags: { deviceId: this.id },
+        meta: { action, error: errMsg(err) },
+      })
+    })
+  }
+
   /** A button press: only a message that CARRIED an `action` is an event, never a merged picture. */
   private fireAction(delta: Z2mState): void {
     const property = this.prop('event-emitter')
@@ -719,7 +746,9 @@ export class ZigbeeDevice extends BaseDevice<typeof zigbeeDeviceSchema> {
         fire,
       ),
     )
-    const eventTypes = [...new Set([...this.plan.actions, action])]
+    const known = plannedActions(this.plan)
+    if (!known.includes(action)) this.observeAction(this.plan, action)
+    const eventTypes = this.plan === null ? [action] : plannedActions(this.plan)
     this.setCapSlice(eventEmitterCapability, {
       eventTypes,
       vocabulary: conventionalEventVocabulary(eventTypes),
@@ -863,8 +892,8 @@ export class ZigbeeDevice extends BaseDevice<typeof zigbeeDeviceSchema> {
         return this.registerClimate(plan)
       case 'event-emitter': {
         const COLD: EventEmitterStatus = {
-          eventTypes: [...plan.actions],
-          vocabulary: conventionalEventVocabulary(plan.actions),
+          eventTypes: plannedActions(plan),
+          vocabulary: conventionalEventVocabulary(plannedActions(plan)),
           lastEvent: null,
           eventCountSinceStart: 0,
         }

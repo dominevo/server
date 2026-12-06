@@ -47,6 +47,7 @@ interface Harness {
   readonly warn: ReturnType<typeof vi.fn>
   readonly debug: ReturnType<typeof vi.fn>
   readonly reprobe: ReturnType<typeof vi.fn>
+  readonly persist: ReturnType<typeof vi.fn>
 }
 
 /**
@@ -66,6 +67,7 @@ async function setup(
   const emitted: unknown[] = []
   const providers: Harness['providers'] = new Map()
   const setRole = vi.fn(async () => {})
+  const persist = vi.fn(async () => {})
   const warn = vi.fn()
   const debug = vi.fn()
   const ctx = {
@@ -88,7 +90,7 @@ async function setup(
       subscribe: vi.fn(() => () => {}),
       getRecent: vi.fn(() => []),
     },
-    persistConfig: vi.fn(async () => {}),
+    persistConfig: persist,
     fetchDevice: vi.fn(async () => ({ deviceState: { setCapSlice: vi.fn(async () => {}) } })),
     devices: {},
     bindRuntimeState: (rs: IDeviceRuntimeState) => {
@@ -145,6 +147,7 @@ async function setup(
     warn,
     debug,
     reprobe,
+    persist,
     slice: (cap) => {
       if (runtime === null) throw new Error('runtime state not bound')
       return runtime.getCapState(cap)
@@ -333,6 +336,35 @@ describe('ZigbeeDevice buttons', () => {
     })
     h.net.last.push('button', { battery: 89 }) // merged state still holds `double`: not a second press
     expect(presses(h)).toHaveLength(1)
+  })
+})
+
+describe('ZigbeeDevice observed actions (planning#982)', () => {
+  const eventTypes = (h: Harness): unknown =>
+    (h.slice('event-emitter') as { eventTypes: string[] }).eventTypes
+
+  it('persists an action the exposes never listed, and the slice carries it', async () => {
+    const h = await setup(DeviceType.EventEmitter, '0x7', 'button', buttonExposes)
+    h.net.last.push('button', { action: 'single' }) // the snapshot
+    h.net.last.push('button', { action: 'knob_press' })
+    expect(eventTypes(h)).toContain('knob_press')
+    const stored = h.persist.mock.calls.map((c) => JSON.stringify(c))
+    expect(stored.some((c) => c.includes('"observedActions":["knob_press"]'))).toBe(true)
+  })
+
+  it('a fresh instance and a re-plan from the same exposes keep it', async () => {
+    const first = await setup(DeviceType.EventEmitter, '0x7', 'button', buttonExposes)
+    first.net.last.push('button', { action: 'single' })
+    first.net.last.push('button', { action: 'knob_press' })
+    const saved: unknown = first.persist.mock.calls.at(-1)?.[0]
+    const plan =
+      typeof saved === 'object' && saved !== null && 'plan' in saved ? saved.plan : undefined
+    expect(plan).toBeDefined()
+    z2mHub.disconnectAll()
+    const second = await setup(DeviceType.EventEmitter, '0x7', 'button', buttonExposes, null, plan)
+    expect(eventTypes(second)).toContain('knob_press')
+    second.net.last.push('bridge/devices', [listing('0x7', 'button', buttonExposes)])
+    expect(eventTypes(second)).toContain('knob_press')
   })
 })
 
