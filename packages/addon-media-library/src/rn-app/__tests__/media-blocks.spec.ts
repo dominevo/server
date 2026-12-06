@@ -5,6 +5,9 @@ import {
   blocksView,
   draftChanged,
   isBlockableKind,
+  parseBlockUsers,
+  parseItemBlocks,
+  parseSetAnswer,
   toggleUser,
   type ItemBlock,
 } from '../media-blocks.js'
@@ -63,5 +66,21 @@ describe('empty is not unanswered', () => {
   })
   it('a stale answer stays on screen while a refetch failed', () => {
     expect(blocksView({ data: [block], isError: true })).toBe('list')
+  })
+})
+
+describe('answers are checked by hand', () => {
+  it('a malformed answer is null (an error), never an empty list', () => {
+    expect(parseItemBlocks({})).toBeNull()
+    expect(parseItemBlocks([{ itemId: 1 }])).toBeNull()
+    expect(parseItemBlocks([{ ...block, kind: 'album' }])).toBeNull()
+    expect(parseBlockUsers([{ id: 'u1' }])).toBeNull()
+    expect(parseSetAnswer(null)).toBeNull()
+  })
+  it('a good answer passes, an empty one is empty', () => {
+    expect(parseItemBlocks([block])).toEqual([block])
+    expect(parseItemBlocks([])).toEqual([])
+    expect(parseBlockUsers([{ id: 'u1', username: 'ann' }])).toHaveLength(1)
+    expect(parseSetAnswer({ itemId: 's1', userIds: [] })).toBe(true)
   })
 })
