@@ -12352,6 +12352,20 @@
       "summary": "Multiplier on the root font size. Default is exactly 1: nobody who never opens the page sees a change."
     },
     {
+      "name": "INTERFACE_SCALE_PROPERTY",
+      "kind": "constant",
+      "area": "lib",
+      "file": "packages/ui-library/src/lib/interface-size.ts",
+      "summary": "The CSS custom property the admin-ui stylesheet multiplies the root size by."
+    },
+    {
+      "name": "INTERFACE_SIZE_STORAGE_KEY",
+      "kind": "constant",
+      "area": "lib",
+      "file": "packages/ui-library/src/lib/interface-size.ts",
+      "summary": "Per-viewer mirror of the chosen size, read by the inline script in the admin `index.html` before first paint so a Compact / Large user does not reflow on every load. A convenience only: the account preference stays th…"
+    },
+    {
       "name": "INTERFACE_SIZES",
       "kind": "constant",
       "area": "lib",
@@ -12363,7 +12377,7 @@
       "kind": "component",
       "area": "contexts",
       "file": "packages/ui-library/src/contexts/interface-size-from-server.tsx",
-      "summary": "Reads the user's interface size ONCE, at the top, and applies it to the document root as `--interface-scale`. While the read is pending or failed the default (1) applies — the page never waits for the preference."
+      "summary": "Applies the user's interface size to the document root as `--interface-scale`. Until the account preference answers, the per-viewer mirror (localStorage, also applied by the inline script in index.html before first pa…"
     },
     {
       "name": "IR_PROBE_IDLE",

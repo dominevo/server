@@ -45,6 +45,21 @@
       })()
     </script>
     <!--
+      Interface size before first paint: the per-viewer mirror of the account
+      preference (key and multipliers MIRROR INTERFACE_SIZE_STORAGE_KEY and
+      INTERFACE_SCALE in ui-library lib/interface-size.ts; pinned by
+      src/lib/__tests__/interface-size-boot.spec.ts). InterfaceSizeFromServer
+      takes over once React mounts and the server answers.
+    -->
+    <script>
+      (function () {
+        try {
+          var scale = { compact: 0.9375, large: 1.125 }[localStorage.getItem('dominevo-interface-size')]
+          if (scale) document.documentElement.style.setProperty('--interface-scale', String(scale))
+        } catch (e) {}
+      })()
+    </script>
+    <!--
       Stale-deploy self-heal. The admin UI is a PWA: a service worker can keep
       serving a previous build's shell after a redeploy, whose code-split /
       Module Federation chunks no longer exist on the server. A stale chunk then

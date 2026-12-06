@@ -36,6 +36,7 @@ beforeEach(() => {
   put.mockReset()
   get.mockImplementation(async () => ({ rows }))
   document.documentElement.style.removeProperty('--interface-scale')
+  window.localStorage.clear()
 })
 
 describe('useAccountInterfaceSize', () => {
@@ -90,5 +91,52 @@ describe('InterfaceSizeFromServer', () => {
     await waitFor(() =>
       expect(document.documentElement.style.getPropertyValue('--interface-scale')).toBe('1.125'),
     )
+  })
+
+  it('holds the per-viewer mirror while the server has not answered (no reflow on load)', async () => {
+    window.localStorage.setItem('dominevo-interface-size', 'compact')
+    get.mockImplementation(() => new Promise(() => undefined))
+    render(
+      <InterfaceSizeFromServer>
+        <span />
+      </InterfaceSizeFromServer>,
+      { wrapper },
+    )
+    await waitFor(() =>
+      expect(document.documentElement.style.getPropertyValue('--interface-scale')).toBe('0.9375'),
+    )
+  })
+
+  it('lets the server win over the mirror, and refreshes the mirror', async () => {
+    window.localStorage.setItem('dominevo-interface-size', 'compact')
+    rows = [{ namespace: 'admin.interface', value: { size: 'large' }, revision: 1 }]
+    render(
+      <InterfaceSizeFromServer>
+        <span />
+      </InterfaceSizeFromServer>,
+      { wrapper },
+    )
+    await waitFor(() =>
+      expect(document.documentElement.style.getPropertyValue('--interface-scale')).toBe('1.125'),
+    )
+    expect(window.localStorage.getItem('dominevo-interface-size')).toBe('large')
+  })
+
+  it('ignores an unreadable mirror and survives blocked storage', async () => {
+    window.localStorage.setItem('dominevo-interface-size', 'huge')
+    const blocked = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked')
+    })
+    rows = []
+    render(
+      <InterfaceSizeFromServer>
+        <span />
+      </InterfaceSizeFromServer>,
+      { wrapper },
+    )
+    await waitFor(() =>
+      expect(document.documentElement.style.getPropertyValue('--interface-scale')).toBe('1'),
+    )
+    blocked.mockRestore()
   })
 })

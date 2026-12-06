@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Device selector and scope pickers show an existing area rule (by area name) instead of failing on it.
 - A device card with a location shows a location button that opens its last fix on the map, the fix age and the places it is in
 - Progress can stack a second neutral segment after the fill (trail)
-- Type-scale tokens (text-caption … text-display), a page column capped at 100rem, and an Interface size preference hook; text-[Npx] sizes replaced by tokens
+- Type-scale tokens (text-caption … text-display), a page column capped at 100rem, and an Interface size preference hook; text-[Npx] sizes replaced by tokens (text smaller than 11px now renders at 11px, the caption size); the chosen Interface size is kept per browser so a Compact / Large screen does not reflow on load
 
 ## [0.1.39] - 2026-12-06
 

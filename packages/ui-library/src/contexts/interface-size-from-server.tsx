@@ -1,24 +1,36 @@
 /**
- * Reads the user's interface size ONCE, at the top, and applies it to the
- * document root as `--interface-scale`. While the read is pending or failed the
- * default (1) applies — the page never waits for the preference.
+ * Applies the user's interface size to the document root as `--interface-scale`.
+ * Until the account preference answers, the per-viewer mirror (localStorage,
+ * also applied by the inline script in index.html before first paint) holds, so
+ * a Compact / Large user does not reflow on load; with no mirror the default
+ * (1) applies. The page never waits for the preference. Once the server
+ * answers, its value wins and refreshes the mirror. A failed read changes
+ * nothing.
  */
 import { useEffect, type ReactElement, type ReactNode } from 'react'
 import { useAccountInterfaceSize } from '../hooks/use-account-interface-size'
-import { INTERFACE_SCALE, INTERFACE_SCALE_PROPERTY } from '../lib/interface-size'
+import {
+  DEFAULT_INTERFACE_SIZE,
+  INTERFACE_SCALE,
+  INTERFACE_SCALE_PROPERTY,
+  readStoredInterfaceSize,
+  storeInterfaceSize,
+} from '../lib/interface-size'
 
 export function InterfaceSizeFromServer({
   children,
 }: {
   readonly children: ReactNode
 }): ReactElement {
-  const { value } = useAccountInterfaceSize()
+  const { status, value } = useAccountInterfaceSize()
   useEffect(() => {
     const root = document.documentElement
-    root.style.setProperty(INTERFACE_SCALE_PROPERTY, String(INTERFACE_SCALE[value]))
+    const size = status === 'ok' ? value : (readStoredInterfaceSize() ?? DEFAULT_INTERFACE_SIZE)
+    if (status === 'ok') storeInterfaceSize(value)
+    root.style.setProperty(INTERFACE_SCALE_PROPERTY, String(INTERFACE_SCALE[size]))
     return () => {
       root.style.removeProperty(INTERFACE_SCALE_PROPERTY)
     }
-  }, [value])
+  }, [status, value])
   return <>{children}</>
 }

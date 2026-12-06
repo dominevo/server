@@ -21,6 +21,8 @@ export { useAccountInterfaceSize } from './hooks/use-account-interface-size'
 export type { AccountInterfaceSizeState } from './hooks/use-account-interface-size'
 export {
   INTERFACE_SCALE,
+  INTERFACE_SCALE_PROPERTY,
+  INTERFACE_SIZE_STORAGE_KEY,
   INTERFACE_SIZES,
   isInterfaceSize,
   type InterfaceSize,

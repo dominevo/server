@@ -46,3 +46,29 @@ export function readInterfaceSize(raw: unknown): ParsedInterfaceSize {
     ? { value: size, parsed: true }
     : { value: DEFAULT_INTERFACE_SIZE, parsed: false }
 }
+
+/**
+ * Per-viewer mirror of the chosen size, read by the inline script in the admin
+ * `index.html` before first paint so a Compact / Large user does not reflow on
+ * every load. A convenience only: the account preference stays the authority
+ * and overwrites it whenever the server answers.
+ */
+export const INTERFACE_SIZE_STORAGE_KEY = 'dominevo-interface-size'
+
+/** The mirrored size, or null when there is none, it is unreadable or storage is blocked. */
+export function readStoredInterfaceSize(): InterfaceSize | null {
+  try {
+    const raw = window.localStorage.getItem(INTERFACE_SIZE_STORAGE_KEY)
+    return isInterfaceSize(raw) ? raw : null
+  } catch {
+    return null
+  }
+}
+
+export function storeInterfaceSize(size: InterfaceSize): void {
+  try {
+    window.localStorage.setItem(INTERFACE_SIZE_STORAGE_KEY, size)
+  } catch {
+    // Private window or blocked storage: the server value still applies.
+  }
+}
