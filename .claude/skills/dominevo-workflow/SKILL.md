@@ -271,7 +271,7 @@ npm run ui:shots -- --route "/system/access?tab=access" --fixtures access --labe
 - **The viewer** (Expo web export, signed in on the dev hub, same measurements and
   report): build `EXPO_PUBLIC_WEB_BASE_PATH=/viewer npx expo export --platform web
   --output-dir dist --clear` in the viewer checkout, then
-  `npm run ui:shots -- --viewer <checkout>/dist --hub https://192.168.1.50:4443 --route /cameras --label before`.
+  `npm run ui:shots -- --viewer <checkout>/dist --hub https://192.168.1.50:4443 --route /cameras --label before`. <!-- admin-path-ok: a viewer route -->
   Routes carry no `/viewer/dominevo` prefix; credentials are hub mode's
   (`~/.dominevo/<host>_<port>.agent-admin.pw`); a viewer error screen is reported
   as a page error, its row reads `FAIL (error screen)` and the run exits non-zero

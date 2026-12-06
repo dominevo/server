@@ -1,7 +1,7 @@
 ---
 id: D1135
 title: The admin sidebar is grouped by what the operator manages, an address names what the page is, and an old address is not kept
-status: proposed
+status: accepted
 date: 2026-12-06
 supersedes:
 applies-to:
@@ -78,8 +78,11 @@ addon that was published earlier in its group.
 - `admin-app-manifest.spec.ts` pins the sections and items of the published
   manifest.
 - `scripts/check-admin-paths-declared.ts` lists every admin path literal written
-  outside `addon-admin-ui` and in `docs/`, and fails when one is not a declared
-  route. It extends `check-notification-tap-targets` to every writer and is
+  outside `addon-admin-ui`, in `docs/` (not history) and in the skills, and fails
+  when one is not a declared route. It judges `/system/…`, `/devices…`,
+  `/integrations…` and the retired top-level addresses; `/addon/…`, `/login` and
+  other segments the hub's own HTTP surface or the file system share are not
+  judged. It extends `check-notification-tap-targets` to every writer and is
   wired into `checks.yml`.
 - `legacy-routes.spec.tsx` asserts that the router declares no `Navigate`
   route.

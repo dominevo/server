@@ -1114,7 +1114,7 @@ that rots.
 | D1132 | [A feature is declared next to the methods it covers, and each method names one feature](adr-1132-a-feature-is-declared-by-its-cap-and-named-by-each-method.md) | ✅ accepted | 2026-12-04 |
 | D1133 | [An addon data plane carries WebSocket upgrades, hub-local only, under the same authentication as its HTTP](adr-1133-an-addon-data-plane-carries-websocket-upgrades-hub-local-only.md) | 💭 proposed | 2026-12-05 |
 | D1134 | [The ESPHome device builder runs inside the ESPHome addon on the hub, and offloads compiles to nodes paired as build servers](adr-1134-the-esphome-builder-runs-inside-the-esphome-addon-on-the-hub-and-compiles-on-a-paired-node.md) | 💭 proposed | 2026-12-05 |
-| D1135 | [The admin sidebar is grouped by what the operator manages, an address names what the page is, and an old address is not kept](adr-1135-the-admin-sidebar-is-grouped-by-what-the-operator-manages-and-an-old-address-is-not-kept.md) | 💭 proposed | 2026-12-06 |
+| D1135 | [The admin sidebar is grouped by what the operator manages, an address names what the page is, and an old address is not kept](adr-1135-the-admin-sidebar-is-grouped-by-what-the-operator-manages-and-an-old-address-is-not-kept.md) | ✅ accepted | 2026-12-06 |
 | DNNN | [A rule groups system events that arrive within a few seconds into one summary](adr-DNNN-a-rule-groups-system-events-arriving-together.md) | 💭 proposed | 2026-11-12 |
 
 Conventions, and why the numbering looks the way it does:

@@ -2600,7 +2600,7 @@ A section row carries the rule's first selected kind OF THAT SECTION
 (`sectionKindOf`, D708 — it used to carry the rule's first kind, so every row
 tapped where the first kind did) and taps through to the section's page
 (`SUMMARY_SECTION_PATHS` in `system-event-tap-url.ts`): nodes and server
-updates → `/system/cluster`, addon updates → `/system/addons`, unscoped; other
+updates → `/system/nodes`, addon updates → `/system/addons`, unscoped; other
 sections tap through their kind.
 Changing the split while a window is being retried can send that window in
 both shapes (each shape has its own record ids) — an edge, not guarded.
@@ -3442,7 +3442,7 @@ target's params always wins over it.
 | --- | --- |
 | a detection | the VIEWER camera at that instant (2026-08-18, D1 of the click-actions design): by default the Dominevo app link `https://viewer.dominevo.app/camera/<id>?at=<ts>&hub=<hub origin>`, or `<base>/viewer/dominevo/camera/<id>?at=<ts>` when a hub address is flagged (see below, [D709](../decisions/adr-0709-a-notification-tap-opens-the-address-flagged-on-the-network-page-and-the-default-is-the-dominevo-app-link.md)) |
 | `addon-update-available` | `<base>/system/addons?node=<nodeId>` |
-| `server-update-available` | `<base>/system/cluster?node=<nodeId>` |
+| `server-update-available` | `<base>/system/nodes?node=<nodeId>` |
 | `stream-offline`, `device-offline` on a camera (and legacy `camera-offline`) | `<base>/devices/<deviceId>?tab=stream-broker` |
 | `device-offline` on anything else | `<base>/devices/<deviceId>` |
 | every other kind, and an unknown camera | nothing |

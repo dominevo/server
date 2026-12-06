@@ -639,9 +639,8 @@ page) and the Linked Sessions tab into one page. A pill per kind,
 grouped: **Sessions** (Login sessions, Linked apps), **Tokens** (Scoped tokens,
 Admin tokens, Share links) and
 **Identity** (Sign-in links, Audit). The pills carry no health dot
-(`showState: false`: a kind is always "there"). `?tab=api-keys` and
-`?tab=linked-sessions` redirect to `?tab=access&integration=scoped-tokens` /
-`linked-apps` (`Identity.tsx`, `RETIRED_IDENTITY_TABS`).
+(`showState: false`: a kind is always "there"). The retired tab ids `api-keys` and
+`linked-sessions` are not mapped to a kind (D1135).
 
 Every body is `components/access/CredentialTable.tsx` over one row shape
 (`credential-row.ts` maps each hub record): the SAME columns in the same order —
@@ -790,9 +789,8 @@ included), and the unscoped bootstrap form leaves the sign-in policy on Identity
 
 Logs, Jobs, Terminal, Capabilities and the API explorer are the tabs of ONE page,
 `pages/system/Diagnostics.tsx`, at `/system/diagnostics` (`?tab=logs|jobs|terminal|capabilities|api-explorer`).
-System (`/system/settings`) keeps only Settings. The old standalone addresses (`/system/logs`,
-`/system/jobs`, `/system/terminal`, `/system/capabilities`, `/system/api-explorer`) are not
-routes any more and redirect nowhere.
+System (`/system/settings`) keeps only Settings. The old standalone addresses of those pages
+are not routes any more and redirect nowhere (D1135).
 
 | Tab | `?tab=` | Owns |
 | --- | --- | --- |
@@ -822,8 +820,8 @@ What deliberately did NOT move in:
 
 - **Pages that already own `?tab=`** - Network, Identity & Access, Data. Nesting one under
   another `?tab=` strip makes two strips fight over one parameter.
-- **Cluster, Addons, AI** - their own sidebar section ("Cluster & Server"),
-  and Cluster owns `?node=`.
+- **Nodes, Addons, AI** - items of the sidebar's System section, and Nodes
+  owns `?node=`.
 - **Notifications, Calendars** - operator-authored content, not hub configuration.
 
 `pages/system/__tests__/system-page.spec.tsx` pins the removed routes and the sidebar;

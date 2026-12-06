@@ -54,7 +54,7 @@ applies-to:
 covers:
   - packages/addon-admin-ui/src/**
   - packages/ui-library/src/**
-last-verified: 2026-12-01
+last-verified: 2026-12-06
 ---
 
 # Admin UI
@@ -738,13 +738,23 @@ back into the admin UI.
 ## The sidebar is data (planning#959)
 
 `lib/nav-data.ts` holds `NAV_SECTION_SPECS`: the sections `top | cameras | connections | system`, each
-with its items, labels, keywords and address. `AppLayout` iterates that table (no section is
+with its items, labels, keywords and address. Top: Home (`/home`, also `/`), Devices, Automations,
+History, Viewer. Cameras: Library, Recordings, Detection. Connections: Integrations (its Services tab
+holds what used to be the Services page), Notifications, Calendars. System: Nodes, Areas, Addons (its
+Settings tab holds the addon settings), AI, Network, Users & access, Storage & backup, Settings and
+Diagnostics (tabs Logs, Jobs, Terminal, Capabilities, API explorer). A device page opens on Overview;
+its Diagnostics tab gathers the console panels (Logs, REPL, Events, State). `AppLayout` iterates that table (no section is
 hard-coded), the global search and the `app-source` manifest are built from it, and a section none of
 whose items the user may see renders no header. The look of a section (header icon, one shared
 accent) is `SECTION_LOOK` in `lib/nav-accent.ts`. The expanded footer holds the Alerts and Activity
 rows and one user menu (`components/users/UserMenu.tsx`: My access, Language, Theme, Sign out);
 the folded rail and framed mode keep their own footers. A renamed item keeps its old labels in
 `keywords`, so the search still finds it.
+
+A renamed page keeps no redirect and no old query-parameter mapping (D1135): the router declares no
+`Navigate` route, and an address nothing declares renders `pages/NotFound.tsx` (the library
+`EmptyState` with a link to `/home`). Every admin address written outside the admin UI is checked
+against the route table by `scripts/check-admin-paths-declared.ts`.
 
 ## The sidebar search finds settings, and a link scrolls to one (planning#810)
 
@@ -941,7 +951,7 @@ that reason. Hrefs come only from `lib/customization-routes.ts`.
 
 Curation lives on the Training addon MF page (`packages/addon-training/src/page/`),
 **Frames** tab — not a Library tab and not `pages/Retrain.tsx` (removed;
-`/retrain` redirects here). Architecture of jobs / providers / live selection:
+the address is gone, not redirected). Architecture of jobs / providers / live selection:
 [cloud-training.md](./cloud-training.md). Library and the viewer only enqueue
 (mark a track or send a recording still).
 
@@ -1764,7 +1774,7 @@ did not work.
 
 ## Pipeline page (`Pipeline.tsx`)
 
-The route is `/detection` (there is no `/system/server`). The top bar
+The route is `/detection` (there is no `/system/server`). The top bar <!-- admin-path-ok: says the address does not exist -->
 switches **Nodes** (`?view=nodes`, default) vs **Cameras** (`?view=cameras`).
 Nodes mode is master-detail: `?node=` selects the synthetic Cluster entry
 (`__cluster__`, default) or a cluster node id for `ClusterDetail` /

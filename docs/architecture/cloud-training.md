@@ -95,7 +95,7 @@ any ──► failed{reason}   cancelling ──► cancelled   lost   expired (
 | **Jobs** | DataTable of jobs + **Add job** `ItemFormDialog` (same pattern as Providers). Default: one `baseModelId` (trainer exports ONNX / OpenVINO / CoreML). Advanced: several architectures → sequential `startJobBatch`. Caps: `planJob` / `startJob` / `startJobBatch`, live progress, register / canary / discard |
 | **Providers** | DataTable of entries; one form (type → `configSchema` + `ConfigFormBuilder`) via `createEntry` + `updateEntry`; Delete = `deleteEntry`; secrets keychain (D787/D829), not D634 |
 
-Legacy `/retrain` and Library `?tab=retrain` redirect here. Public operator
+The old `/retrain` address and Library `?tab=retrain` are gone, not redirected. Public operator
 pages: `dominevo/docs` → Detection → Training data / Training.
 
 ### The annotation editor
