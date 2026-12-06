@@ -44,6 +44,7 @@ import {
   watchActions,
 } from './media-watched.js'
 import { MediaSeriesInfoSheet } from './components/MediaSeriesInfoSheet.js'
+import { MediaBlockedFor } from './components/MediaBlockedFor.js'
 import { MediaCastRow } from './components/MediaCastRow.js'
 import { MediaWatchlistButton } from './components/MediaWatchlistButton.js'
 import { detailFacts } from './media-watchlist.js'
@@ -295,6 +296,9 @@ export function MediaSeriesScreen({
               />
             ) : null}
           </View>
+          {detail !== undefined && detail !== null ? (
+            <MediaBlockedFor itemId={seriesId} title={detail.title} />
+          ) : null}
           <MediaCastRow
             details={details.data}
             resolve={urls.resolve}

@@ -6,6 +6,7 @@
  */
 import React from 'react'
 import { Section, SettingsSchemaForm, useKitIsAdmin } from '@dominevo/viewer-kit'
+import { MediaBlockedItems } from './components/MediaBlockedItems.js'
 import { hasAdminKit } from './media-admin-kit.js'
 import { useMediaT } from './use-media-t.js'
 
@@ -26,6 +27,7 @@ function AdminGate(): React.JSX.Element | null {
         cap={MEDIA_SETTINGS_CAP}
         scope="cluster"
       />
+      <MediaBlockedItems />
     </Section>
   )
 }

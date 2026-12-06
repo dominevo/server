@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { formatClock, formatDuration, movieEntry, progressFraction } from './media-progress.js'
 import { playPath } from './media-routes.js'
 import { singleOutcome, watchActions } from './media-watched.js'
+import { MediaBlockedFor } from './components/MediaBlockedFor.js'
 import { MediaCastRow } from './components/MediaCastRow.js'
 import { MediaSeriesInfoSheet } from './components/MediaSeriesInfoSheet.js'
 import { MediaWatchlistButton } from './components/MediaWatchlistButton.js'
@@ -184,6 +185,9 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
             <Text style={[styles.overview, { color: colors.foregroundMuted }]}>
               {detail.overview}
             </Text>
+          ) : null}
+          {detail !== undefined && detail !== null ? (
+            <MediaBlockedFor itemId={movieId} title={detail.title} />
           ) : null}
           <MediaCastRow
             details={details.data}

@@ -8,7 +8,7 @@
 declare module '@dominevo/viewer-kit' {
   import type { ReactElement, ReactNode } from 'react'
   import type { StyleProp, ViewStyle } from 'react-native'
-  import type { mediaLibraryCapability } from '@dominevo/types'
+  import type { addonsCapability, mediaLibraryCapability } from '@dominevo/types'
   import type { z } from 'zod'
 
   export interface ColorTokens {
@@ -110,6 +110,8 @@ declare module '@dominevo/viewer-kit' {
    */
   export interface PluginCaps {
     readonly mediaLibrary: typeof mediaLibraryCapability
+    /** Only its `custom` dispatcher: the admin-only item-block actions ride it. */
+    readonly addons: typeof addonsCapability
   }
   type PluginMethod<
     K extends keyof PluginCaps,
