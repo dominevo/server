@@ -14,12 +14,20 @@
  * A restored `since` can be stale: if the contact closed and reopened while the hub was
  * down, the history is not available to know, and that is accepted.
  *
+ * RESUME. A climate switched off while its open-window hold is active is put
+ * on a ledger with the mode it was running in; when every linked contact is
+ * known closed the watcher sets that mode back and drops the entry. This is an
+ * observer: the off is the operator's (a plain `climate.off`), nothing here
+ * switches a climate off. Any other mode change while an entry exists drops
+ * it, and an off with no hold active never arms one.
+ *
  * A value from the bus always wins over a polled read made before it; a polled
  * read that fails or answers nothing keeps the previous value. A hold whose
  * persisted state could not be loaded makes the climate "unknown": no event
  * until a load succeeds, so a restart can never fire twice.
  */
-import { type IScopedLogger, errMsg } from '@dominevo/types'
+import { type HvacMode, type IScopedLogger, errMsg } from '@dominevo/types'
+import { ResumeModeSchema, type ResumeEntry } from './resume-ledger.js'
 import { ClimateWindowWatch, type HoldState } from './watch.js'
 
 export const CLIMATE_CAP = 'climate-control'
@@ -52,6 +60,10 @@ export interface WatcherDeps {
   ) => Promise<Readonly<Record<string, unknown>> | null>
   readonly loadHold: (climateId: number) => Promise<HoldState | null>
   readonly saveHold: (climateId: number, state: HoldState | null) => Promise<void>
+  readonly loadResume: (climateId: number) => Promise<ResumeEntry | null>
+  readonly saveResume: (climateId: number, entry: ResumeEntry | null) => Promise<void>
+  /** Puts the climate back in `mode`; throws when the climate cannot be reached. */
+  readonly setMode: (climateId: number, mode: HvacMode) => Promise<void>
   readonly emit: (event: ClimateWindowOpenEvent) => void
 }
 
@@ -79,6 +91,13 @@ export class ClimateWindowWatcher {
   /** Climates whose persisted hold could not be loaded: they stay silent. */
   private readonly holdUnknown = new Set<number>()
   private readonly loadFailedSaid = new Set<number>()
+  /** The resume ledger in memory, the mode each climate last ran in, and what the store holds. */
+  private readonly ledger = new Map<number, ResumeEntry>()
+  private readonly activeModes = new Map<number, HvacMode>()
+  private readonly ledgerPersisted = new Map<number, string>()
+  private readonly ledgerLoaded = new Set<number>()
+  private readonly resuming = new Set<number>()
+  private readonly resumeFailedSaid = new Set<number>()
 
   constructor(private readonly deps: WatcherDeps) {}
 
@@ -119,7 +138,7 @@ export class ClimateWindowWatcher {
     if (needsRestore) await this.restoreHold(climateId)
     const mode = await this.readMode(climateId)
     if (mode !== undefined && (this.modeBusAt.get(climateId) ?? -1) <= startedAt) {
-      this.modes.set(climateId, mode)
+      this.noteMode(climateId, mode)
     }
     for (const contactId of links.contactIds) {
       const open = await this.readContact(contactId)
@@ -134,6 +153,15 @@ export class ClimateWindowWatcher {
   private async restoreHold(climateId: number): Promise<void> {
     try {
       const held = await this.deps.loadHold(climateId)
+      if (!this.ledgerLoaded.has(climateId)) {
+        const entry = await this.deps.loadResume(climateId)
+        this.ledgerLoaded.add(climateId)
+        this.ledgerPersisted.set(
+          climateId,
+          entry === null ? 'none' : `${entry.mode}:${entry.createdAt}`,
+        )
+        if (entry !== null) this.ledger.set(climateId, entry)
+      }
       this.holdUnknown.delete(climateId)
       this.loadFailedSaid.delete(climateId)
       // What is in the store is what a later "unchanged" write compares against.
@@ -179,7 +207,7 @@ export class ClimateWindowWatcher {
   /** A `device.state-changed` slice (the confirmed one). */
   onState(deviceId: number, capName: string, slice: Readonly<Record<string, unknown>>): void {
     if (capName === CLIMATE_CAP && this.links.has(deviceId)) {
-      this.modes.set(deviceId, modeOfSlice(slice))
+      this.noteMode(deviceId, modeOfSlice(slice))
       this.modeBusAt.set(deviceId, this.deps.now())
       this.evaluate(deviceId)
       return
@@ -191,6 +219,42 @@ export class ClimateWindowWatcher {
       this.contactBusAt.set(deviceId, this.deps.now())
       this.evaluate(climateId)
     }
+  }
+
+  /**
+   * The one place a climate's mode is recorded. It sees the change before the
+   * hold is re-evaluated, so it can tell an off made while the hold was active
+   * (arm) from any other, and a manual change away from off (drop).
+   */
+  private noteMode(climateId: number, mode: string | null): void {
+    const before = this.modes.get(climateId) ?? null
+    this.modes.set(climateId, mode)
+    const active = ResumeModeSchema.safeParse(mode)
+    if (active.success) {
+      this.activeModes.set(climateId, active.data)
+      // Not caused by our resume: that deletes the entry before the device answers.
+      if (this.ledger.delete(climateId)) this.persistLedger(climateId)
+      return
+    }
+    if (mode !== 'off' || before === null || before === 'off' || this.holdUnknown.has(climateId)) {
+      return
+    }
+    if (this.core.stateOf(climateId) === null || this.ledger.has(climateId)) return
+    const resumeMode = this.activeModes.get(climateId)
+    if (resumeMode === undefined) {
+      this.deps.logger.info(
+        'climate window: switched off during an alert but its previous mode is unknown, not arming a resume',
+        {
+          tags: { deviceId: climateId },
+        },
+      )
+      return
+    }
+    this.ledger.set(climateId, {
+      mode: resumeMode,
+      createdAt: this.deps.now(),
+    })
+    this.persistLedger(climateId)
   }
 
   /** Re-reads everything every `intervalMs`; the caller stops it with `stop()`. */
@@ -242,6 +306,8 @@ export class ClimateWindowWatcher {
       minutes: links.minutes,
     })
     this.persist(climateId)
+    this.persistLedger(climateId)
+    this.maybeResume(climateId, links.contactIds)
     this.clearTimer(climateId)
     if (out.kind === 'idle') return
     if (out.kind === 'fire') {
@@ -270,6 +336,60 @@ export class ClimateWindowWatcher {
       openContactIds,
       openSinceMs: since,
       minutes,
+    })
+  }
+
+  /** Every linked contact known closed and the climate known off: put the mode back. */
+  private maybeResume(climateId: number, contactIds: readonly number[]): void {
+    const entry = this.ledger.get(climateId)
+    if (entry === undefined || this.resuming.has(climateId)) return
+    if (this.modes.get(climateId) !== 'off' || contactIds.length === 0) return
+    if (!contactIds.every((id) => this.contacts.get(id) === false)) return
+    this.resuming.add(climateId)
+    void this.resume(climateId, entry)
+  }
+
+  private async resume(climateId: number, entry: ResumeEntry): Promise<void> {
+    try {
+      await this.deps.setMode(climateId, entry.mode)
+      this.resumeFailedSaid.delete(climateId)
+      this.ledger.delete(climateId)
+      this.persistLedger(climateId)
+      this.deps.logger.info('climate window: windows closed, mode resumed', {
+        tags: { deviceId: climateId },
+        meta: { mode: entry.mode },
+      })
+    } catch (err) {
+      if (!this.resumeFailedSaid.has(climateId)) {
+        this.resumeFailedSaid.add(climateId)
+        this.deps.logger.warn(
+          'climate window: cannot resume the mode, keeping it for the next close',
+          {
+            tags: { deviceId: climateId },
+            meta: { mode: entry.mode, error: errMsg(err) },
+          },
+        )
+      }
+    } finally {
+      this.resuming.delete(climateId)
+    }
+  }
+
+  /** Writes the ledger entry only when it changed; a failed write is logged, the next change retries. */
+  private persistLedger(climateId: number): void {
+    const entry = this.ledger.get(climateId) ?? null
+    const key = entry === null ? 'none' : `${entry.mode}:${entry.createdAt}`
+    if (this.ledgerPersisted.get(climateId) === key) return
+    this.ledgerPersisted.set(climateId, key)
+    void this.deps.saveResume(climateId, entry).catch((err: unknown) => {
+      this.ledgerPersisted.delete(climateId)
+      this.deps.logger.warn(
+        'climate window: cannot persist the resume entry; a restart would lose it',
+        {
+          tags: { deviceId: climateId },
+          meta: { error: errMsg(err) },
+        },
+      )
     })
   }
 

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A climate that runs for its alert minutes with a linked window or door contact open raises a device event once per open episode (climate window watch).
+- A climate switched off during a window alert is put back in its previous mode once every linked window contact is closed.
 
 ## [0.1.92] - 2026-12-06
 

@@ -7,6 +7,7 @@ import {
   type WatcherDeps,
 } from '../watcher.js'
 import type { HoldState } from '../watch.js'
+import type { ResumeEntry } from '../resume-ledger.js'
 
 const MIN = 60_000
 
@@ -39,9 +40,13 @@ interface Rig {
   gate: Promise<void> | null
   loadGate: Promise<void> | null
   readonly saves: (HoldState | null)[]
+  /** The store behind the resume ledger, per climate. */
+  readonly ledger: Map<number, ResumeEntry | null>
+  readonly modeCalls: { id: number; mode: string }[]
+  setModeFails: boolean
 }
 
-function rig(opts: { held?: HoldState } = {}): Rig {
+function rig(opts: { held?: HoldState; entry?: ResumeEntry } = {}): Rig {
   const events: ClimateWindowOpenEvent[] = []
   const saved = new Map<number, HoldState | null>()
   const slices = new Map<string, Record<string, unknown> | 'throw'>()
@@ -51,10 +56,13 @@ function rig(opts: { held?: HoldState } = {}): Rig {
     ids: [1],
     loadFails: false,
     saveFails: false,
+    setModeFails: false,
     gate: null as Promise<void> | null,
     loadGate: null as Promise<void> | null,
   }
   const saves: (HoldState | null)[] = []
+  const ledger = new Map<number, ResumeEntry | null>(opts.entry ? [[1, opts.entry]] : [])
+  const modeCalls: { id: number; mode: string }[] = []
   const deps: WatcherDeps = {
     logger: log,
     now: () => Date.now(),
@@ -75,6 +83,14 @@ function rig(opts: { held?: HoldState } = {}): Rig {
       saves.push(s)
       if (state.saveFails) throw new Error('store down')
       saved.set(id, s)
+    },
+    loadResume: async (id) => ledger.get(id) ?? null,
+    saveResume: async (id, entry) => {
+      ledger.set(id, entry)
+    },
+    setMode: async (id, mode) => {
+      if (state.setModeFails) throw new Error('climate offline')
+      modeCalls.push({ id, mode })
     },
     emit: (e) => events.push(e),
   }
@@ -121,6 +137,14 @@ function rig(opts: { held?: HoldState } = {}): Rig {
       state.loadGate = v
     },
     saves,
+    ledger,
+    modeCalls,
+    get setModeFails() {
+      return state.setModeFails
+    },
+    set setModeFails(v: boolean) {
+      state.setModeFails = v
+    },
   }
   return r
 }
@@ -357,8 +381,111 @@ describe('ClimateWindowWatcher', () => {
     r.watcher.onState(1, 'climate-control', { mode: 'heat' })
     release()
     await pending
-    expect(r.saves).not.toContainEqual({ since: expect.any(Number), fired: false })
+    expect(r.saves).not.toContainEqual({
+      since: expect.any(Number),
+      fired: false,
+    })
     await vi.advanceTimersByTimeAsync(120 * MIN)
     expect(r.events).toHaveLength(0)
+  })
+
+  describe('resume ledger', () => {
+    async function holding(r: Rig): Promise<void> {
+      r.slices.set('1:climate-control', { mode: 'heat' })
+      r.slices.set('10:contact', { entryOpen: true })
+      await r.watcher.refresh()
+      await vi.advanceTimersByTimeAsync(10 * MIN)
+    }
+
+    it('restores the previous mode when all contacts close', async () => {
+      const r = rig()
+      await holding(r)
+      r.watcher.onState(1, 'climate-control', { mode: 'off' })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(r.ledger.get(1)).toEqual({
+        mode: 'heat',
+        createdAt: 1_000_000 + 10 * MIN,
+      })
+      expect(r.modeCalls).toEqual([])
+      r.watcher.onState(10, 'contact', { entryOpen: false })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(r.modeCalls).toEqual([{ id: 1, mode: 'heat' }])
+      expect(r.ledger.get(1)).toBeNull()
+    })
+
+    it('does not restore after a manual mode change', async () => {
+      const r = rig()
+      await holding(r)
+      r.watcher.onState(1, 'climate-control', { mode: 'off' })
+      r.watcher.onState(1, 'climate-control', { mode: 'cool' })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(r.ledger.get(1)).toBeNull()
+      r.watcher.onState(10, 'contact', { entryOpen: false })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(r.modeCalls).toEqual([])
+    })
+
+    it('an off without an active window hold never restores', async () => {
+      const r = rig()
+      r.slices.set('1:climate-control', { mode: 'heat' })
+      r.slices.set('10:contact', { entryOpen: false })
+      await r.watcher.refresh()
+      r.watcher.onState(1, 'climate-control', { mode: 'off' })
+      r.watcher.onState(10, 'contact', { entryOpen: true })
+      r.watcher.onState(10, 'contact', { entryOpen: false })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(r.ledger.get(1) ?? null).toBeNull()
+      expect(r.modeCalls).toEqual([])
+    })
+
+    it('the ledger survives a restart (store round-trip)', async () => {
+      const first = rig()
+      await holding(first)
+      first.watcher.onState(1, 'climate-control', { mode: 'off' })
+      await vi.advanceTimersByTimeAsync(0)
+      const stored = first.ledger.get(1) ?? undefined
+      expect(stored).toBeDefined()
+      first.watcher.stop()
+
+      const second = rig({ entry: stored })
+      second.slices.set('1:climate-control', { mode: 'off' })
+      second.slices.set('10:contact', { entryOpen: true })
+      await second.watcher.refresh()
+      expect(second.modeCalls).toEqual([])
+      second.watcher.onState(10, 'contact', { entryOpen: false })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(second.modeCalls).toEqual([{ id: 1, mode: 'heat' }])
+    })
+
+    it('a failed resume is logged once and kept, then retried on the next close', async () => {
+      const r = rig()
+      await holding(r)
+      r.watcher.onState(1, 'climate-control', { mode: 'off' })
+      r.setModeFails = true
+      r.watcher.onState(10, 'contact', { entryOpen: false })
+      await vi.advanceTimersByTimeAsync(0)
+      r.watcher.onState(10, 'contact', { entryOpen: true })
+      r.watcher.onState(10, 'contact', { entryOpen: false })
+      await vi.advanceTimersByTimeAsync(0)
+      const failures = r.log.warns.filter((w) => w.msg.includes('cannot resume'))
+      expect(failures).toHaveLength(1)
+      expect(failures[0]?.tags).toEqual({ deviceId: 1 })
+      expect(r.ledger.get(1)).not.toBeNull()
+      r.setModeFails = false
+      r.watcher.onState(10, 'contact', { entryOpen: true })
+      r.watcher.onState(10, 'contact', { entryOpen: false })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(r.modeCalls).toEqual([{ id: 1, mode: 'heat' }])
+      expect(r.ledger.get(1)).toBeNull()
+    })
+
+    it('an unknown contact does not resume', async () => {
+      const r = rig()
+      await holding(r)
+      r.watcher.onState(1, 'climate-control', { mode: 'off' })
+      r.watcher.onState(10, 'contact', {})
+      await vi.advanceTimersByTimeAsync(0)
+      expect(r.modeCalls).toEqual([])
+    })
   })
 })

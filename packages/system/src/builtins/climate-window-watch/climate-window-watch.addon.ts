@@ -12,12 +12,15 @@ import {
   BaseAddon,
   bareAddonId,
   DeviceType,
+  deviceRemovalHookCapability,
   EventCategory,
   type ProviderRegistration,
   errMsg,
 } from '@dominevo/types'
 import { parseConfirmedStateChanged } from '../shared/device-state-changed.js'
 import { ClimateWindowWatcher, type ClimateWindowOpenEvent } from './watcher.js'
+import { createWatchRemovalHook, HOLD_KEY } from './removal-hook.js'
+import { RESUME_KEY, resumeFromStore } from './resume-ledger.js'
 import type { HoldState } from './watch.js'
 
 /**
@@ -26,8 +29,6 @@ import type { HoldState } from './watch.js'
  * the only way an edit reaches the watcher.
  */
 const REFRESH_INTERVAL_MS = 60_000
-
-const HOLD_KEY = 'windowHold'
 
 /** The persisted shape of a hold; anything else reads as no hold. */
 function holdFromStore(raw: unknown): HoldState | null {
@@ -74,6 +75,14 @@ export class ClimateWindowWatchAddon extends BaseAddon<Record<string, unknown>> 
         // `undefined` is not a clearable value for a store patch; null is the cleared hold.
         await settings?.writeDeviceStore(climateId, { [HOLD_KEY]: state })
       },
+      loadResume: async (climateId) =>
+        resumeFromStore((await settings?.readDeviceStore(climateId))?.[RESUME_KEY]),
+      saveResume: async (climateId, entry) => {
+        await settings?.writeDeviceStore(climateId, { [RESUME_KEY]: entry })
+      },
+      setMode: async (climateId, mode) => {
+        await api.climateControl.setMode.mutate({ deviceId: climateId, mode })
+      },
       emit: (event) => this.emitOpenWhileRunning(event),
     })
     this.watcher = watcher
@@ -92,7 +101,23 @@ export class ClimateWindowWatchAddon extends BaseAddon<Record<string, unknown>> 
       }),
     )
     logger.info('climate-window-watch started')
-    return []
+    return this.removalRegistrations()
+  }
+
+  /** The tombstone clears a deleted climate's hold and resume entry (D865). */
+  private removalRegistrations(): ProviderRegistration[] {
+    const settings = this.ctx.settings
+    if (settings === undefined) return []
+    return [
+      {
+        capability: deviceRemovalHookCapability,
+        provider: createWatchRemovalHook({
+          readDeviceStore: (id) => settings.readDeviceStore(id),
+          clearDeviceStore: (id) => settings.clearDeviceStore(id),
+          listDeviceStoreIds: () => settings.listDeviceStoreIds(),
+        }),
+      },
+    ]
   }
 
   protected async onShutdown(): Promise<void> {

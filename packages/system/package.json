@@ -340,13 +340,18 @@
         "name": "Climate Window Watch",
         "icon": "assets/climate-window-watch/icon.svg",
         "color": "#0891b2",
-        "description": "Raises a device event when a climate has run for its alert minutes with a linked window or door contact open. Read-only: it never changes a climate; a notification rule turns the event into buttons. Hub-only.",
+        "description": "Raises a device event when a climate has run for its alert minutes with a linked window or door contact open. It switches nothing off; when a climate was turned off during an alert, it puts the previous mode back once every linked contact is closed. A notification rule turns the event into buttons. Hub-only.",
         "entry": "./dist/builtins/climate-window-watch/index.js",
         "protected": true,
         "execution": {
           "placement": "hub-only"
         },
-        "capabilities": []
+        "capabilities": [
+          {
+            "name": "device-removal-hook",
+            "optional": true
+          }
+        ]
       },
       {
         "id": "system-config",
