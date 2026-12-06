@@ -64,21 +64,21 @@ export function NodeDetailHeader({ nodeId, refreshToken: _refreshToken }: NodeDe
       <div className="flex items-center gap-2 mb-1">
         <h2 className="text-base font-semibold text-foreground">{node.name}</h2>
         {node.isOnline ? (
-          <span className="text-[10px] px-2 py-0.5 rounded-full bg-success/10 text-success">
+          <span className="text-caption px-2 py-0.5 rounded-full bg-success/10 text-success">
             {t('common.online')}
           </span>
         ) : (
-          <span className="text-[10px] px-2 py-0.5 rounded-full bg-danger/10 text-danger">
+          <span className="text-caption px-2 py-0.5 rounded-full bg-danger/10 text-danger">
             {t('common.offline')}
           </span>
         )}
         {node.isHub && (
-          <span className="text-[9px] uppercase tracking-wider text-foreground-subtle border border-border rounded px-1 py-0.5">
+          <span className="text-caption uppercase tracking-wider text-foreground-subtle border border-border rounded px-1 py-0.5">
             {t('common.hubWord')}
           </span>
         )}
       </div>
-      <div className="text-[11px] text-foreground-subtle flex items-center gap-2 flex-wrap">
+      <div className="text-caption text-foreground-subtle flex items-center gap-2 flex-wrap">
         <span>{node.cpuModel ?? 'CPU'}</span>
         <span>•</span>
         <span>{t('common.coresCount', { count: node.cpuCores })}</span>

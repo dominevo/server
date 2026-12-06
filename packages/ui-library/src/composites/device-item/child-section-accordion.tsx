@@ -5,7 +5,7 @@
  * section's children) when open.
  *
  * Open by default. Styling mirrors `children-accordion.tsx` (uppercase
- * text-[10px] section headers, `hover:bg-surface-hover`, subtle dividers) so
+ * text-caption section headers, `hover:bg-surface-hover`, subtle dividers) so
  * the device-detail accordions read consistently with the rest of the list.
  *
  * The TABLE context can't reuse this component (rows must be `<tr>`/`<td>`),
@@ -46,10 +46,10 @@ export function ChildSectionAccordion({
         ) : (
           <ChevronRight className="h-3 w-3 text-foreground-subtle flex-shrink-0" />
         )}
-        <span className="text-[10px] font-semibold uppercase tracking-wide text-foreground-subtle flex-1 truncate">
+        <span className="text-caption font-semibold uppercase tracking-wide text-foreground-subtle flex-1 truncate">
           {title}
         </span>
-        <span className="text-[10px] font-medium text-foreground-subtle/70 tabular-nums">
+        <span className="text-caption font-medium text-foreground-subtle/70 tabular-nums">
           {count}
         </span>
       </button>

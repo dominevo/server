@@ -143,22 +143,22 @@ function AlertCard({
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5">
           <span
-            className={`text-[11px] font-semibold ${alert.read ? 'text-foreground-subtle' : 'text-foreground'}`}
+            className={`text-caption font-semibold ${alert.read ? 'text-foreground-subtle' : 'text-foreground'}`}
           >
             {alert.title}
           </span>
           {!alert.read && <span className="h-1.5 w-1.5 rounded-full bg-primary shrink-0" />}
         </div>
         {nodeLabel !== undefined && (
-          <div className="text-foreground-subtle text-[10px] mt-0.5 truncate">{nodeLabel}</div>
+          <div className="text-foreground-subtle text-caption mt-0.5 truncate">{nodeLabel}</div>
         )}
-        <div className="text-[10px] text-foreground-subtle mt-0.5 line-clamp-2">
+        <div className="text-caption text-foreground-subtle mt-0.5 line-clamp-2">
           {alert.message}
         </div>
         {action !== undefined && (
           <AlertActionLink
             action={action}
-            className="inline-flex mt-1.5 items-center rounded-md bg-primary px-2 py-0.5 text-[10px] font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
+            className="inline-flex mt-1.5 items-center rounded-md bg-primary px-2 py-0.5 text-caption font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
             onActivate={(e) => e.stopPropagation()}
           />
         )}
@@ -170,12 +170,12 @@ function AlertCard({
                 style={{ width: `${String(Math.min(100, Math.max(0, alert.progress)))}%` }}
               />
             </div>
-            <span className="text-[9px] text-foreground-subtle font-mono shrink-0">
+            <span className="text-caption text-foreground-subtle font-mono shrink-0">
               {String(Math.round(alert.progress))}%
             </span>
           </div>
         )}
-        <div className="text-[9px] text-foreground-subtle/60 mt-1">
+        <div className="text-caption text-foreground-subtle/60 mt-1">
           {formatTimeAgo(alert.updatedAt)}
         </div>
       </div>
@@ -350,7 +350,7 @@ export function AlertBell({ variant = 'icon', compact = false }: AlertBellProps 
           ref={buttonRef}
           type="button"
           onClick={() => setOpen(!open)}
-          className={`flex w-full items-center gap-2.5 rounded-md ${compact ? 'justify-center px-0 py-2' : 'px-2.5 py-1.5'} text-[13px] text-foreground-muted hover:bg-surface-hover hover:text-foreground transition-colors`}
+          className={`flex w-full items-center gap-2.5 rounded-md ${compact ? 'justify-center px-0 py-2' : 'px-2.5 py-1.5'} text-body text-foreground-muted hover:bg-surface-hover hover:text-foreground transition-colors`}
           title={
             compact
               ? unreadCount > 0
@@ -369,7 +369,7 @@ export function AlertBell({ variant = 'icon', compact = false }: AlertBellProps 
             <span className="flex-1 text-left">{t('ui.alertBell.alerts', 'Alerts')}</span>
           )}
           {!compact && unreadCount > 0 && (
-            <span className="flex items-center justify-center h-4 min-w-4 px-1 rounded-full bg-primary text-primary-foreground text-[9px] font-bold leading-none">
+            <span className="flex items-center justify-center h-4 min-w-4 px-1 rounded-full bg-primary text-primary-foreground text-caption font-bold leading-none">
               {unreadCount > 99 ? '99+' : String(unreadCount)}
             </span>
           )}
@@ -385,7 +385,7 @@ export function AlertBell({ variant = 'icon', compact = false }: AlertBellProps 
         >
           <ScrollText className="h-4.5 w-4.5" />
           {unreadCount > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 flex items-center justify-center h-4 min-w-4 px-0.5 rounded-full bg-primary text-primary-foreground text-[9px] font-bold leading-none">
+            <span className="absolute -top-0.5 -right-0.5 flex items-center justify-center h-4 min-w-4 px-0.5 rounded-full bg-primary text-primary-foreground text-caption font-bold leading-none">
               {unreadCount > 99 ? '99+' : String(unreadCount)}
             </span>
           )}
@@ -401,12 +401,12 @@ export function AlertBell({ variant = 'icon', compact = false }: AlertBellProps 
           >
             {/* Header */}
             <div className="flex items-center justify-between px-3 py-2 border-b border-border shrink-0">
-              <span className="text-[12px] font-semibold text-foreground">
+              <span className="text-label font-semibold text-foreground">
                 {t('ui.alertBell.alerts', 'Alerts')}
               </span>
               <div className="flex items-center gap-2">
                 {readCount > 0 && (
-                  <label className="flex items-center gap-1 text-[10px] text-foreground-subtle cursor-pointer select-none">
+                  <label className="flex items-center gap-1 text-caption text-foreground-subtle cursor-pointer select-none">
                     <Checkbox
                       checked={showRead}
                       onChange={(e) => setShowRead(e.target.checked)}
@@ -420,7 +420,7 @@ export function AlertBell({ variant = 'icon', compact = false }: AlertBellProps 
                     variant="unstyled"
                     type="button"
                     onClick={handleMarkAllRead}
-                    className="flex items-center gap-1 text-[10px] text-primary hover:text-primary/80 transition-colors"
+                    className="flex items-center gap-1 text-caption text-primary hover:text-primary/80 transition-colors"
                   >
                     <CheckCheck className="h-3 w-3" />
                     {t('ui.alertBell.markAllRead', 'Mark all read')}
@@ -440,7 +440,7 @@ export function AlertBell({ variant = 'icon', compact = false }: AlertBellProps 
               {!isLoading && alerts.length === 0 && (
                 <div className="flex flex-col items-center justify-center py-8 text-foreground-subtle">
                   <ScrollText className="h-6 w-6 mb-2 opacity-40" />
-                  <span className="text-[11px]">
+                  <span className="text-caption">
                     {rawAlerts.length > 0
                       ? t('ui.alertBell.noUnreadAlerts', 'No unread alerts')
                       : t('ui.alertBell.noAlerts', 'No alerts')}
@@ -450,7 +450,7 @@ export function AlertBell({ variant = 'icon', compact = false }: AlertBellProps 
                       variant="unstyled"
                       type="button"
                       onClick={() => setShowRead(true)}
-                      className="text-[10px] text-primary mt-1 hover:underline"
+                      className="text-caption text-primary mt-1 hover:underline"
                     >
                       {t('ui.alertBell.showRead', { count: readCount })}
                     </Button>
@@ -461,7 +461,7 @@ export function AlertBell({ variant = 'icon', compact = false }: AlertBellProps 
               {urgentAlerts.length > 0 && (
                 <div className="border-b border-border">
                   <div className="px-3 py-1.5 bg-danger/5">
-                    <span className="text-[9px] font-semibold uppercase tracking-widest text-danger">
+                    <span className="text-caption font-semibold uppercase tracking-widest text-danger">
                       {t('ui.alertBell.urgent', 'Urgent')}
                     </span>
                   </div>
@@ -480,7 +480,7 @@ export function AlertBell({ variant = 'icon', compact = false }: AlertBellProps 
               {inProgressAlerts.length > 0 && (
                 <div className="border-b border-border">
                   <div className="px-3 py-1.5 bg-surface-hover/50">
-                    <span className="text-[9px] font-semibold uppercase tracking-widest text-foreground-subtle/60">
+                    <span className="text-caption font-semibold uppercase tracking-widest text-foreground-subtle/60">
                       {t('ui.alertBell.inProgress', 'In Progress')}
                     </span>
                   </div>

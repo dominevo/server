@@ -91,7 +91,7 @@ export function NotificationSnoozes({ rules }: NotificationSnoozesProps) {
         </h3>
       </div>
       {active.length === 0 && (
-        <p className="text-[11px] text-foreground-subtle">
+        <p className="text-caption text-foreground-subtle">
           {t(
             'system.notificationSnoozes.nothingIsSilencedASnooze',
             'Nothing is silenced. A snooze opened from the app or from a notification button appears here until its clock runs out.',
@@ -119,7 +119,7 @@ export function NotificationSnoozes({ rules }: NotificationSnoozesProps) {
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-foreground truncate">{what}</span>
                   {snooze.global && (
-                    <Badge variant="warning" className="text-[10px]">
+                    <Badge variant="warning" className="text-caption">
                       {t('common.everyone')}
                     </Badge>
                   )}
@@ -128,7 +128,7 @@ export function NotificationSnoozes({ rules }: NotificationSnoozesProps) {
                       and a card that hid that would answer "why is 102 quiet"
                       only halfway. Absent = every class. */}
                   {snooze.classes !== undefined && snooze.classes.length > 0 && (
-                    <Badge variant="info" className="text-[10px]">
+                    <Badge variant="info" className="text-caption">
                       {snooze.classes.join(', ')}
                     </Badge>
                   )}
@@ -137,19 +137,19 @@ export function NotificationSnoozes({ rules }: NotificationSnoozesProps) {
                   {snooze.payloadMatch !== undefined && (
                     <Badge
                       variant="info"
-                      className="text-[10px]"
+                      className="text-caption"
                       data-testid="snooze-payload-match"
                     >
                       {payloadMatchLabel(snooze.payloadMatch)}
                     </Badge>
                   )}
                   {!snooze.summary && (
-                    <Badge variant="default" className="text-[10px]">
+                    <Badge variant="default" className="text-caption">
                       {t('system.notificationSnoozes.noSummary', 'no summary')}
                     </Badge>
                   )}
                 </div>
-                <span className="text-[10px] text-foreground-subtle">
+                <span className="text-caption text-foreground-subtle">
                   {t('system.notificationSnoozes.setBy', {
                     user: snooze.userId,
                     remaining: remainingLabel(minutesLeft(snooze, now)),

@@ -299,7 +299,7 @@ export function SwipeActionsTray({
               action.onClick()
             }}
             className={cn(
-              'flex w-16 flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-medium leading-tight',
+              'flex w-16 flex-col items-center justify-center gap-0.5 px-1 text-caption font-medium leading-tight',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary',
               'disabled:opacity-50',
               action.danger

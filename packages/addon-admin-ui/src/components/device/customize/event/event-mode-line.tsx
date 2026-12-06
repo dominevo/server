@@ -35,7 +35,7 @@ export function ModeLine({ mode, modes, name, onChange }: ModeLineProps): ReactN
           if (next !== null) onChange(next)
         }}
       />
-      <p className="text-[11px] text-foreground-muted">{t(`customize.motion.modeLine.${mode}`)}</p>
+      <p className="text-caption text-foreground-muted">{t(`customize.motion.modeLine.${mode}`)}</p>
     </div>
   )
 }

@@ -96,7 +96,7 @@ const PRESET_LABELS: Readonly<Record<TestPresetId, string>> = {
 
 const FIELD_CLASS =
   'w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-foreground focus:border-primary focus:ring-1 focus:ring-primary/30 outline-none'
-const LABEL_CLASS = 'block text-[11px] font-medium text-foreground mb-1'
+const LABEL_CLASS = 'block text-caption font-medium text-foreground mb-1'
 
 export function NotificationTestPanel({ target, kind, open, onClose }: NotificationTestPanelProps) {
   const { t } = useTranslation()
@@ -206,7 +206,7 @@ export function NotificationTestPanel({ target, kind, open, onClose }: Notificat
                   return (
                     <div className="mt-1 space-y-1">
                       {lvl.description && (
-                        <p className="text-[10px] text-foreground-subtle">{lvl.description}</p>
+                        <p className="text-caption text-foreground-subtle">{lvl.description}</p>
                       )}
                       <div className="flex flex-wrap gap-1">
                         {lvl.flags?.critical && (
@@ -220,7 +220,7 @@ export function NotificationTestPanel({ target, kind, open, onClose }: Notificat
                         {lvl.flags?.noPush && <Badge variant="warning">no-push</Badge>}
                       </div>
                       {lvl.requires && lvl.requires.length > 0 && (
-                        <p className="text-[10px] text-warning">
+                        <p className="text-caption text-warning">
                           {t(
                             'system.notificationTestPanel.requiresTargetConfig',
                             'Requires target config:',
@@ -326,7 +326,7 @@ export function NotificationTestPanel({ target, kind, open, onClose }: Notificat
               <div className="space-y-1.5">
                 {controls.attachmentSlots.map((mt) => (
                   <div key={mt} className="flex items-center gap-2">
-                    <span className="text-[10px] w-12 shrink-0 text-foreground-subtle">{mt}</span>
+                    <span className="text-caption w-12 shrink-0 text-foreground-subtle">{mt}</span>
                     <Input
                       className={FIELD_CLASS}
                       placeholder={t('system.notificationTestPanel.url', '{{mt}} URL', { mt })}
@@ -425,7 +425,7 @@ export function NotificationTestPanel({ target, kind, open, onClose }: Notificat
           {result && <TestResultReport result={result} />}
 
           {/* Debug: the exact sample that will be sent */}
-          <details className="text-[10px]">
+          <details className="text-caption">
             <summary className="cursor-pointer text-foreground-subtle">
               {t('system.notificationTestPanel.payloadPreview', 'Payload preview')}
             </summary>
@@ -494,7 +494,7 @@ function TestResultReport({ result }: { readonly result: TestResult }) {
         />
       )}
       {r && (
-        <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px] text-foreground-subtle">
+        <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-0.5 text-caption text-foreground-subtle">
           <dt>{t('system.notificationTestPanel.resolvedLevel', 'Resolved level')}</dt>
           <dd className="text-foreground">{r.level}</dd>
           <dt>{t('system.notificationTestPanel.formatSent', 'Format sent')}</dt>

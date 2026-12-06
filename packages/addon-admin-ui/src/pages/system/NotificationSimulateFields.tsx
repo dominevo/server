@@ -64,7 +64,7 @@ export function WhatHappenedSection({
   if (form.trigger === 'device-event') {
     return (
       <div className="space-y-3 rounded-md border border-border px-3 py-2">
-        <div className="text-[11px] font-semibold text-foreground">
+        <div className="text-caption font-semibold text-foreground">
           {t('system.notificationSimulateFields.whatHappened', 'What happened')}
         </div>
         <DeviceEventFields form={form} kinds={kinds} loading={kindsLoading} onPatch={onPatch} />
@@ -78,7 +78,7 @@ export function WhatHappenedSection({
       .map((k) => ({ value: k.kind, label: k.label }))
     return (
       <div className="space-y-3 rounded-md border border-border px-3 py-2">
-        <div className="text-[11px] font-semibold text-foreground">
+        <div className="text-caption font-semibold text-foreground">
           {t('system.notificationSimulateFields.whatHappened', 'What happened')}
         </div>
         <div>
@@ -116,7 +116,7 @@ export function WhatHappenedSection({
   if (form.trigger === 'occupancy-event') {
     return (
       <div className="space-y-3 rounded-md border border-border px-3 py-2">
-        <div className="text-[11px] font-semibold text-foreground">
+        <div className="text-caption font-semibold text-foreground">
           {t('system.notificationSimulateFields.whatHappened', 'What happened')}
         </div>
         <OccupancyFields form={form} cameras={cameras} taxonomy={taxonomy} onPatch={onPatch} />
@@ -126,7 +126,7 @@ export function WhatHappenedSection({
 
   return (
     <div className="space-y-3 rounded-md border border-border px-3 py-2">
-      <div className="text-[11px] font-semibold text-foreground">
+      <div className="text-caption font-semibold text-foreground">
         {t('system.notificationSimulateFields.whatHappened', 'What happened')}
       </div>
       <div>
@@ -361,7 +361,7 @@ function OccupancyFields({ form, cameras, taxonomy, onPatch }: OccupancyFieldsPr
         />
       </div>
       <div className="flex flex-wrap items-end gap-3">
-        <label className="text-[11px] text-foreground-subtle">
+        <label className="text-caption text-foreground-subtle">
           {t('system.notificationSimulateFields.countNow', 'Count now')}
           <Input
             type="number"
@@ -373,7 +373,7 @@ function OccupancyFields({ form, cameras, taxonomy, onPatch }: OccupancyFieldsPr
             }
           />
         </label>
-        <label className="text-[11px] text-foreground-subtle">
+        <label className="text-caption text-foreground-subtle">
           {t('system.notificationSimulateFields.countBefore', 'Count before')}
           <Input
             type="number"
@@ -385,7 +385,7 @@ function OccupancyFields({ form, cameras, taxonomy, onPatch }: OccupancyFieldsPr
             }
           />
         </label>
-        <label className="text-[11px] text-foreground-subtle">
+        <label className="text-caption text-foreground-subtle">
           {t('system.notificationSimulateFields.threshold', 'Threshold')}
           <Input
             type="number"
@@ -397,7 +397,7 @@ function OccupancyFields({ form, cameras, taxonomy, onPatch }: OccupancyFieldsPr
             }
           />
         </label>
-        <label className="flex items-center gap-2 pb-1 text-[11px] text-foreground">
+        <label className="flex items-center gap-2 pb-1 text-caption text-foreground">
           <Switch
             checked={occupancy.occupied}
             onCheckedChange={(next) => patchOccupancy({ occupied: next })}
@@ -417,13 +417,13 @@ export function AdvancedSection({ form, cameras, onPatch }: SectionProps) {
   const deviceIds = form.deviceId === null ? [] : [form.deviceId]
   return (
     <details className="rounded-md border border-border px-3 py-2">
-      <summary className="cursor-pointer text-[11px] font-semibold text-foreground">
+      <summary className="cursor-pointer text-caption font-semibold text-foreground">
         {t('system.notificationSimulateFields.advanced', 'Advanced')}
       </summary>
       <div className="mt-2 space-y-3">
         {form.trigger === 'object-event' && (
           <div>
-            <label className="flex items-center gap-2 text-[11px] font-medium text-foreground">
+            <label className="flex items-center gap-2 text-caption font-medium text-foreground">
               <Switch
                 checked={form.crossingEnabled}
                 onCheckedChange={(next) => onPatch({ crossingEnabled: next })}
@@ -469,7 +469,7 @@ export function AdvancedSection({ form, cameras, onPatch }: SectionProps) {
         )}
 
         <div>
-          <label className="flex items-center gap-2 text-[11px] font-medium text-foreground">
+          <label className="flex items-center gap-2 text-caption font-medium text-foreground">
             <Switch
               checked={form.bboxEnabled}
               onCheckedChange={(next) => onPatch({ bboxEnabled: next })}
@@ -486,7 +486,7 @@ export function AdvancedSection({ form, cameras, onPatch }: SectionProps) {
           {form.bboxEnabled && (
             <div className="mt-1 flex flex-wrap gap-2">
               {(['x', 'y', 'w', 'h'] as const).map((axis) => (
-                <label key={axis} className="text-[11px] text-foreground-subtle">
+                <label key={axis} className="text-caption text-foreground-subtle">
                   {axis}
                   <Input
                     type="number"
@@ -602,7 +602,7 @@ export function RunSwitch({ checked, label, hint, danger = false, onChange }: Ru
   const { t } = useTranslation()
   return (
     <div>
-      <label className="flex items-center gap-2 text-[11px] font-medium text-foreground">
+      <label className="flex items-center gap-2 text-caption font-medium text-foreground">
         <Switch checked={checked} onCheckedChange={onChange} aria-label={label} />
         {label}
         {danger && (

@@ -526,7 +526,7 @@ export function useProducerRulesHost({
             <div>
               {/* One rule is SEVERAL videos: the action renders exactly one
                   camera, so the choice is explicit rather than "the first". */}
-              <label className="mb-1 block text-[11px] font-medium text-foreground">
+              <label className="mb-1 block text-caption font-medium text-foreground">
                 {t('system.notificationProducerRules.whichCamera', 'Which camera')}
               </label>
               <Select
@@ -581,7 +581,7 @@ function SummaryOutcomeNotice({ outcome, onDismiss }: OutcomeNoticeProps<Summary
   const { t } = useTranslation()
   return (
     <div
-      className="mb-3 rounded-md border border-border px-3 py-2 text-[11px] text-foreground-subtle"
+      className="mb-3 rounded-md border border-border px-3 py-2 text-caption text-foreground-subtle"
       data-testid="summary-test-outcome"
     >
       {outcome.error !== undefined ? (
@@ -627,7 +627,7 @@ function TimelapseOutcomeNotice({ outcome, onDismiss }: OutcomeNoticeProps<Timel
   const { t } = useTranslation()
   return (
     <div
-      className="mb-3 rounded-md border border-border px-3 py-2 text-[11px] text-foreground-subtle"
+      className="mb-3 rounded-md border border-border px-3 py-2 text-caption text-foreground-subtle"
       data-testid="timelapse-test-outcome"
     >
       {outcome.error !== undefined ? (

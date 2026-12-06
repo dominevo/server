@@ -76,7 +76,7 @@ export function NodeList({ selectedNodeId, onSelect, refreshToken: _refreshToken
           <div className="text-xs font-semibold truncate">
             {t('pipeline.nodeList.cluster', 'Cluster')}
           </div>
-          <div className="text-[10px] text-foreground-subtle">
+          <div className="text-caption text-foreground-subtle">
             {t(
               'pipeline.nodeList.assignmentsLoadBalancingRoles',
               'Assignments, load balancing, roles',
@@ -113,7 +113,7 @@ export function NodeList({ selectedNodeId, onSelect, refreshToken: _refreshToken
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-semibold truncate">{node.name}</span>
                   {node.isHub && (
-                    <span className="text-[9px] uppercase tracking-wider text-foreground-subtle border border-border rounded px-1 py-0.5">
+                    <span className="text-caption uppercase tracking-wider text-foreground-subtle border border-border rounded px-1 py-0.5">
                       {t('common.hubWord')}
                     </span>
                   )}
@@ -124,7 +124,7 @@ export function NodeList({ selectedNodeId, onSelect, refreshToken: _refreshToken
                     <span className="h-1.5 w-1.5 rounded-full bg-success flex-shrink-0" />
                   )}
                 </div>
-                <div className="text-[10px] text-foreground-subtle flex items-center gap-2 mt-0.5">
+                <div className="text-caption text-foreground-subtle flex items-center gap-2 mt-0.5">
                   <span>{t('common.coresCount', { count: node.cpuCores })}</span>
                   <span>•</span>
                   <span>{Math.round(node.memoryMB / 1024)} GB</span>
@@ -152,7 +152,7 @@ export function NodeList({ selectedNodeId, onSelect, refreshToken: _refreshToken
                 <div className="mt-0.5 flex items-center gap-1">
                   <Badge
                     variant={enablement.pipeline ? 'success' : 'danger'}
-                    className="px-1 py-0 text-[9px] leading-3"
+                    className="px-1 py-0 text-caption leading-3"
                     title={
                       enablement.pipeline
                         ? t('pipeline.nodeList.pipelineEnabled', 'Pipeline: enabled')
@@ -166,7 +166,7 @@ export function NodeList({ selectedNodeId, onSelect, refreshToken: _refreshToken
                   </Badge>
                   <Badge
                     variant={enablement.audio ? 'success' : 'danger'}
-                    className="px-1 py-0 text-[9px] leading-3"
+                    className="px-1 py-0 text-caption leading-3"
                     title={
                       enablement.audio
                         ? t('pipeline.nodeList.audioEnabled', 'Audio: enabled')
@@ -186,7 +186,7 @@ export function NodeList({ selectedNodeId, onSelect, refreshToken: _refreshToken
       </div>
 
       {/* Footer status */}
-      <div className="px-4 py-2 border-t border-border text-[10px] text-foreground-subtle flex items-center justify-between">
+      <div className="px-4 py-2 border-t border-border text-caption text-foreground-subtle flex items-center justify-between">
         <span>{t('common.onlineCount', { count: onlineCount })}</span>
         {offlineCount > 0 && (
           <span className="text-danger">{t('common.offlineCount', { count: offlineCount })}</span>

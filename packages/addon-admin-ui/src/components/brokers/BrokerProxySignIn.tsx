@@ -198,7 +198,7 @@ export function BrokerProxySignIn({
       {flow.ready ? (
         <>
           <p className="text-xs font-semibold text-foreground">{t('brokers.signIn.openLink')}</p>
-          <p className="text-[11px] text-foreground-subtle">{t('brokers.signIn.afterLogin')}</p>
+          <p className="text-caption text-foreground-subtle">{t('brokers.signIn.afterLogin')}</p>
           <Button
             variant="primary"
             size="sm"
@@ -216,7 +216,7 @@ export function BrokerProxySignIn({
         </div>
       )}
       <div className="flex items-center justify-between gap-2 pt-1">
-        <span className="flex items-center gap-2 text-[11px] text-foreground-subtle">
+        <span className="flex items-center gap-2 text-caption text-foreground-subtle">
           <Loader2 className="h-3 w-3 animate-spin" /> {t('brokers.signIn.waitingForLogin')}
         </span>
         <Button variant="outline" size="sm" onClick={cancel}>

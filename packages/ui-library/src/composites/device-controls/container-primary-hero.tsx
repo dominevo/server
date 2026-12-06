@@ -67,7 +67,7 @@ export function ContainerPrimaryHero({
   if (primaryChild === undefined) {
     // Container with no children — nothing to render as. Degrade gracefully.
     return (
-      <div className="flex h-full w-full items-center justify-center p-4 text-[11px] italic text-foreground-subtle">
+      <div className="flex h-full w-full items-center justify-center p-4 text-caption italic text-foreground-subtle">
         {t('uiLibrary.containerPrimaryHero.empty', 'No child entities to display.')}
       </div>
     )

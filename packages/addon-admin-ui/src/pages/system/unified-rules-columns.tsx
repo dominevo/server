@@ -157,7 +157,7 @@ function whenColumn(deps: UnifiedColumnsDeps): DataColumn<UnifiedRuleRow> {
     render: (row, index, table) => {
       const label = producerWhenLabel(row)
       if (label !== null) {
-        return <span className="text-[11px] text-foreground-subtle">{label}</span>
+        return <span className="text-caption text-foreground-subtle">{label}</span>
       }
       return row.family === 'event'
         ? (trigger?.render(row.rule, index, forwardRowApi(table, row)) ?? null)
@@ -175,7 +175,7 @@ function allColumns(deps: UnifiedColumnsDeps): readonly DataColumn<UnifiedRuleRo
       header: i18n.t('system.unifiedRulesColumns.type', 'Type'),
       nowrap: true,
       render: (row) => (
-        <span className="text-[11px] text-foreground-subtle" data-testid={`rule-type-${row.id}`}>
+        <span className="text-caption text-foreground-subtle" data-testid={`rule-type-${row.id}`}>
           {unifiedKindLabel(row.kind)}
         </span>
       ),

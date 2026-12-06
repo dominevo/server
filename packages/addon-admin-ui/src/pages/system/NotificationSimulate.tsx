@@ -214,7 +214,7 @@ export function NotificationSimulatePage() {
       )}
 
       {seededFrom !== null && (
-        <div className="rounded-md border border-primary/40 bg-primary/5 px-3 py-2 text-[11px] text-foreground">
+        <div className="rounded-md border border-primary/40 bg-primary/5 px-3 py-2 text-caption text-foreground">
           <Trans
             i18nKey="system.notificationSimulate.seededFrom"
             values={{ rule: seededFrom }}
@@ -226,7 +226,7 @@ export function NotificationSimulatePage() {
       {caveats.length > 0 && (
         <div className="space-y-1 rounded-md border border-warning/40 bg-warning/5 px-3 py-2">
           {caveats.map((caveat) => (
-            <p key={caveat.conditionId} className="flex gap-1.5 text-[11px] text-foreground">
+            <p key={caveat.conditionId} className="flex gap-1.5 text-caption text-foreground">
               <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0 text-warning" />
               <span>{caveat.note}</span>
             </p>
@@ -360,7 +360,7 @@ export function NotificationSimulatePage() {
 
         {/* ── Quality ──────────────────────────────────────────── */}
         <details className="rounded-md border border-border px-3 py-2" open>
-          <summary className="cursor-pointer text-[11px] font-semibold text-foreground">
+          <summary className="cursor-pointer text-caption font-semibold text-foreground">
             {t('system.notificationSimulate.quality', 'Quality')}
           </summary>
           <div className="mt-2 space-y-3">
@@ -441,7 +441,7 @@ export function NotificationSimulatePage() {
 
         {/* ── How to run it ────────────────────────────────────── */}
         <div className="space-y-2 rounded-md border border-border px-3 py-2">
-          <div className="text-[11px] font-semibold text-foreground">
+          <div className="text-caption font-semibold text-foreground">
             {t('system.notificationSimulate.howToRunIt', 'How to run it')}
           </div>
           <RunSwitch
@@ -537,7 +537,7 @@ export function NotificationSimulatePage() {
             that DELIVERS. Squeezing them onto one row at phone width cut the
             sentence, and it is the sentence that says what the button does. */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="min-w-0 flex-1 text-[10px] text-foreground-subtle">
+          <p className="min-w-0 flex-1 text-caption text-foreground-subtle">
             {t(
               'system.notificationSimulate.nothingIsPersistedNoTrack',
               'Nothing is persisted: no track, no event row, no stored media. Delivery is real.',
@@ -560,7 +560,7 @@ export function NotificationSimulatePage() {
       </Card>
 
       {unreadable && (
-        <div className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-[11px] text-foreground">
+        <div className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-caption text-foreground">
           {t(
             'system.notificationSimulate.theHubAnsweredButThis',
             'The hub answered, but this build could not read the answer. That is what a hub older than the simulator looks like — update the server, then re-run.',

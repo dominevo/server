@@ -21,7 +21,7 @@ export interface CardBlockProps {
 export function CardBlock({ title, children }: CardBlockProps) {
   return (
     <div className="bg-background px-3.5 py-3 min-w-0">
-      <div className="text-[9px] font-semibold uppercase tracking-[0.14em] text-foreground-subtle mb-2">
+      <div className="text-caption font-semibold uppercase tracking-[0.14em] text-foreground-subtle mb-2">
         {title}
       </div>
       <div className="flex flex-col gap-1 min-w-0">{children}</div>
@@ -42,7 +42,7 @@ export interface KVRowProps {
 
 export function KVRow({ label, children, overridden = false }: KVRowProps) {
   return (
-    <div className="flex items-baseline gap-2 text-[11px] leading-snug min-w-0">
+    <div className="flex items-baseline gap-2 text-caption leading-snug min-w-0">
       <span className="text-foreground-subtle shrink-0 w-24 truncate" title={label}>
         {label}
       </span>
@@ -94,7 +94,7 @@ export function Chip({ tone = 'neutral', children, title }: ChipProps) {
   return (
     <span
       title={title}
-      className={`inline-flex items-center gap-1 rounded border px-1.5 py-px text-[10px] font-medium leading-tight whitespace-nowrap ${CHIP_TONE_CLASS[tone]}`}
+      className={`inline-flex items-center gap-1 rounded border px-1.5 py-px text-caption font-medium leading-tight whitespace-nowrap ${CHIP_TONE_CLASS[tone]}`}
     >
       {children}
     </span>
@@ -110,5 +110,5 @@ export interface StageInactiveProps {
 }
 
 export function StageInactive({ children }: StageInactiveProps) {
-  return <div className="text-[11px] text-foreground-subtle italic">{children}</div>
+  return <div className="text-caption text-foreground-subtle italic">{children}</div>
 }

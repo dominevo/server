@@ -16,8 +16,8 @@ interface FormFieldProps<F> {
   readonly translationFn?: TranslationFn
 }
 
-const LABEL_CLASS = 'block text-[11px] font-medium text-foreground mb-1 break-words'
-const DESC_CLASS = 'text-[10px] text-foreground-subtle mt-0.5 break-words'
+const LABEL_CLASS = 'block text-caption font-medium text-foreground mb-1 break-words'
+const DESC_CLASS = 'text-caption text-foreground-subtle mt-0.5 break-words'
 
 export interface FieldShellProps {
   readonly label?: string

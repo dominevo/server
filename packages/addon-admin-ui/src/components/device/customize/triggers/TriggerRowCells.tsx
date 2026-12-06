@@ -23,7 +23,7 @@ export function TriggerItem({ line }: { readonly line: TriggerTableLine }): Reac
   switch (line.kind) {
     case 'triggerSection':
       return (
-        <span className="text-[11px] font-medium uppercase tracking-wide text-foreground-muted">
+        <span className="text-caption font-medium uppercase tracking-wide text-foreground-muted">
           {t('customize.triggers.title')}
         </span>
       )
@@ -48,7 +48,7 @@ export function TriggerItem({ line }: { readonly line: TriggerTableLine }): Reac
       return (
         <LinkedNameCell name={line.row.name} deviceId={line.row.deviceId} detail={line.row.detail}>
           {line.row.flagged && (
-            <span role="alert" className="text-[11px] text-warning">
+            <span role="alert" className="text-caption text-warning">
               {t('customize.triggers.flagged')}
             </span>
           )}
@@ -77,7 +77,7 @@ function EventSummary({ row }: { readonly row: TriggerTableRow }): ReactNode {
                   : [t('customize.triggers.partsNamed', { parts: summary.parts.join(', ') })]),
               ].join(' · ')}
       {(row.activeWindow !== null || row.activeWhen !== null) && (
-        <span className="ml-1 text-[11px] text-foreground-muted">
+        <span className="ml-1 text-caption text-foreground-muted">
           {t('customize.triggers.windowSet')}
         </span>
       )}

@@ -53,7 +53,7 @@ function CameraField({
   }, [cameras, t])
   return (
     <label className="flex min-w-0 flex-col gap-1">
-      <span className="text-[11px] text-foreground-subtle">
+      <span className="text-caption text-foreground-subtle">
         {t('system.networkDiagnostics.camera', 'Camera')}
       </span>
       <Select

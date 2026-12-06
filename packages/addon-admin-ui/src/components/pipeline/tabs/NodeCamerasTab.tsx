@@ -24,7 +24,7 @@ export function NodeCamerasTab({ nodeId, refreshToken }: NodeCamerasTabProps) {
           <h3 className="text-sm font-semibold text-foreground">
             {t('pipeline.nodeCamerasTab.camerasOn', { node: name })}
           </h3>
-          <p className="text-[11px] text-foreground-subtle">
+          <p className="text-caption text-foreground-subtle">
             {t(
               'pipeline.nodeCamerasTab.theRolesEachCameraRuns',
               'The roles each camera runs here right now. Move a role or unpin it from the row menu; pins for every camera are on Cluster → Assignments.',

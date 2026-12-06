@@ -70,7 +70,7 @@ export function SourceSelectorColumns({
           <div className="mb-2 flex items-center justify-between gap-2 sm:hidden">
             <p
               data-testid="source-selector-picked-count"
-              className="text-[11px] text-foreground-muted"
+              className="text-caption text-foreground-muted"
             >
               {done.countLabel}
             </p>

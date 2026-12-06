@@ -60,7 +60,7 @@ export function FilterBar({
               <SlidersHorizontal className="h-3.5 w-3.5" />
               {t('uiLibrary.filterBar.filters', 'Filters')}
               {activeCount > 0 && (
-                <Badge variant="info" className="ml-1 text-[10px] px-1 py-0">
+                <Badge variant="info" className="ml-1 text-caption px-1 py-0">
                   {activeCount}
                 </Badge>
               )}

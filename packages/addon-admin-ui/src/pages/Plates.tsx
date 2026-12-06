@@ -28,7 +28,7 @@ export function PlatesPage() {
         testId="library-section-vehicles"
       >
         <div className={`${SECTION_BODY} space-y-3`}>
-          <p className="text-[11px] leading-relaxed text-foreground-subtle">
+          <p className="text-caption leading-relaxed text-foreground-subtle">
             {t(
               'plates.enrolledVehicleIdentitiesUsedFor',
               'Enrolled vehicle identities used for plate recognition. Open a vehicle to rename it or remove plate samples.',
@@ -45,7 +45,7 @@ export function PlatesPage() {
         testId="library-section-recent-plates"
       >
         <div className={`${SECTION_BODY} space-y-3`}>
-          <p className="text-[11px] leading-relaxed text-foreground-subtle">
+          <p className="text-caption leading-relaxed text-foreground-subtle">
             {t(
               'plates.licensePlatesReadByThe',
               'License plates read by the detection pipeline. Assign them to a vehicle, correct the OCR text, or delete.',

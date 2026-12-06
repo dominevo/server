@@ -130,7 +130,7 @@ export function PrimaryLoginMethods({
     <div className="mt-6 space-y-3">
       <div className="flex items-center gap-3">
         <div className="h-px flex-1 bg-border" />
-        <span className="text-[10px] uppercase tracking-wider text-foreground-subtle">
+        <span className="text-caption uppercase tracking-wider text-foreground-subtle">
           {t('login.primaryLoginMethods.orContinueWith', 'Or continue with')}
         </span>
         <div className="h-px flex-1 bg-border" />

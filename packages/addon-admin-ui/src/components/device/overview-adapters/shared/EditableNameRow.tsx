@@ -31,7 +31,7 @@ export function EditableNameRow({
           aria-label={label}
           placeholder={initialName}
           onChange={(e) => bound.onChange(e.target.value)}
-          className="flex-1 min-w-0 w-full px-1.5 py-0.5 text-[11px] bg-background border border-border rounded focus:outline-none focus:border-primary"
+          className="flex-1 min-w-0 w-full px-1.5 py-0.5 text-caption bg-background border border-border rounded focus:outline-none focus:border-primary"
         />
       }
     />

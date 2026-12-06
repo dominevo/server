@@ -106,7 +106,7 @@ export function StreamBrokerSelector({
         onChange={(e) => onChange(e.target.value as 'auto' | string)}
       />
       {helperText !== null && (
-        <p className="text-foreground-subtle text-[10px] mt-1">{helperText}</p>
+        <p className="text-foreground-subtle text-caption mt-1">{helperText}</p>
       )}
     </div>
   )

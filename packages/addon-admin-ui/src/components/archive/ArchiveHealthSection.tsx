@@ -42,7 +42,7 @@ export function ArchiveHealthSection({
   return (
     <div className="flex flex-col gap-4" data-testid="archive-health">
       {data.findings === null && (
-        <p className="text-[11px] text-foreground-subtle">
+        <p className="text-caption text-foreground-subtle">
           {t(
             'archive.health.noDigest',
             'The health digest has not run yet — findings are not available.',
@@ -61,7 +61,7 @@ export function ArchiveHealthSection({
               </Badge>
             </div>
             {f.findings.map((finding) => (
-              <div key={finding.id} className="text-[11px] text-foreground-subtle">
+              <div key={finding.id} className="text-caption text-foreground-subtle">
                 <span className="text-foreground">{finding.what}</span> — {finding.action}
               </div>
             ))}

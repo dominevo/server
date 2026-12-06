@@ -95,7 +95,7 @@ export function ClusterDetail({ refreshToken }: ClusterDetailProps) {
         <h2 className="text-base font-semibold text-foreground">
           {t('pipeline.clusterDetail.clusterOrchestration', 'Cluster Orchestration')}
         </h2>
-        <div className="text-[11px] text-foreground-subtle mt-1">
+        <div className="text-caption text-foreground-subtle mt-1">
           {t(
             'pipeline.clusterDetail.cameraAssignmentsLoadBalancingThe',
             'Camera assignments, load balancing, the detector recommendation, cluster roles, settings and the display palette.',

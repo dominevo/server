@@ -63,7 +63,7 @@ export function LocationModeTrigger({ mode, open, onToggle }: LocationModeTrigge
       aria-label={t('storage.locationModeSelector.locationState', 'Location state')}
       onClick={onToggle}
       title={current.consequence}
-      className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[10px] font-medium border ${MODE_TRIGGER_CLASS[mode]}`}
+      className={`inline-flex items-center gap-1 rounded px-2 py-1 text-caption font-medium border ${MODE_TRIGGER_CLASS[mode]}`}
     >
       <Icon className="h-3 w-3" />
       {current.label}
@@ -105,7 +105,7 @@ export function LocationModeChoices({
       aria-label={t('storage.locationModeSelector.locationStateChoices', 'Location state choices')}
     >
       <div className="flex items-center justify-between px-2 py-1">
-        <span className="text-[10px] uppercase tracking-wide text-foreground-subtle">
+        <span className="text-caption uppercase tracking-wide text-foreground-subtle">
           {t('storage.locationModeSelector.locationState', 'Location state')}
         </span>
         <Button
@@ -148,17 +148,17 @@ export function LocationModeChoices({
                   : 'hover:bg-primary/5'
             }`}
           >
-            <span className="flex items-center gap-1.5 text-[11px] font-medium text-foreground">
+            <span className="flex items-center gap-1.5 text-caption font-medium text-foreground">
               <Icon className="h-3 w-3" />
               {choice.label}
               {selected && (
-                <span className="text-[9px] uppercase text-primary">{t('common.current')}</span>
+                <span className="text-caption uppercase text-primary">{t('common.current')}</span>
               )}
             </span>
-            <span className="text-[10px] leading-snug text-foreground-subtle">
+            <span className="text-caption leading-snug text-foreground-subtle">
               {choice.consequence}
             </span>
-            {blocked && <span className="text-[10px] leading-snug text-warning">{reason}</span>}
+            {blocked && <span className="text-caption leading-snug text-warning">{reason}</span>}
           </Button>
         )
       })}

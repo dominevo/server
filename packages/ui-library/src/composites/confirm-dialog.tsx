@@ -569,7 +569,7 @@ function PromptBody({ options, value, error, inputRef, onChange }: PromptBodyPro
       )}
       <label
         htmlFor={inputId}
-        className="mt-3 block text-[11px] font-medium text-foreground-subtle"
+        className="mt-3 block text-caption font-medium text-foreground-subtle"
       >
         {options.label ?? options.title}
       </label>
@@ -588,7 +588,7 @@ function PromptBody({ options, value, error, inputRef, onChange }: PromptBodyPro
         spellCheck={false}
         className="mt-1 w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-foreground outline-none focus:border-primary"
       />
-      {error !== null && <p className="mt-1.5 text-[11px] text-danger">{error}</p>}
+      {error !== null && <p className="mt-1.5 text-caption text-danger">{error}</p>}
     </>
   )
 }

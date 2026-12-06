@@ -82,14 +82,14 @@ export function DeviceOwnerCard({
             </Button>
           )}
         </div>
-        <p className="text-[11px] leading-relaxed text-foreground-subtle">
+        <p className="text-caption leading-relaxed text-foreground-subtle">
           {t(
             'device.owner.help',
             'An owned device is visible only to its owner, the people it is shared with and admins. Without an owner it follows each user’s access as before.',
           )}
         </p>
         {setOwner.error !== null && (
-          <p className="text-[11px] text-danger">{setOwner.error.message}</p>
+          <p className="text-caption text-danger">{setOwner.error.message}</p>
         )}
         <FormSaveBar
           pendingCount={dirty ? 1 : 0}

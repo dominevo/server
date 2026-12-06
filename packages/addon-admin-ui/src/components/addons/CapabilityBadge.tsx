@@ -39,7 +39,7 @@ export function CapabilityBadge({ capability, mode, size = 'xs' }: CapabilityBad
   const capMode = mode ?? (typeof capability === 'object' ? capability.mode : undefined)
   const lower = capName.toLowerCase()
   const color = CAPABILITY_COLORS[lower] ?? 'bg-primary/10 text-primary'
-  const textSize = size === 'sm' ? 'text-xs' : 'text-[10px]'
+  const textSize = size === 'sm' ? 'text-xs' : 'text-caption'
 
   return (
     <span

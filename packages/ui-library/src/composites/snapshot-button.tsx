@@ -99,7 +99,7 @@ export function SnapshotButton({
     [trpc, deviceId, safeName],
   )
 
-  const sizeClasses = size === 'md' ? 'h-9 px-3 text-sm gap-2' : 'h-7 px-2.5 text-[11px] gap-1.5'
+  const sizeClasses = size === 'md' ? 'h-9 px-3 text-sm gap-2' : 'h-7 px-2.5 text-caption gap-1.5'
 
   // Long-press detection: if the button is held > 600ms, the action
   // becomes "copy data URL" instead of "download".

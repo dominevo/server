@@ -41,7 +41,7 @@ export function ScalarTransformControls({
   if (control === 'none') return null
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="text-[11px] font-medium text-foreground-muted">
+      <h3 className="text-caption font-medium text-foreground-muted">
         {t('customize.scalar.stepTransform')}
       </h3>
       {control === 'choice' && (
@@ -58,7 +58,7 @@ export function ScalarTransformControls({
         />
       )}
       {value.kind === 'invert' || (control === 'invert' && value.kind !== 'threshold') ? (
-        <label className="flex items-center gap-2 text-[11px] text-foreground">
+        <label className="flex items-center gap-2 text-caption text-foreground">
           <Switch
             checked={value.kind === 'invert'}
             aria-label={t('customize.scalar.invert')}
@@ -123,7 +123,7 @@ function ThresholdFields({
   const spec = declaredOf(declared, 'threshold')
   const comparisons = spec?.kind === 'threshold' ? spec.comparisons : []
   return (
-    <div className="grid grid-cols-2 gap-2 text-[11px] text-foreground">
+    <div className="grid grid-cols-2 gap-2 text-caption text-foreground">
       {comparisons.length > 0 && (
         <label className="flex flex-col gap-1">
           {t('customize.scalar.comparison')}
@@ -192,7 +192,7 @@ function LinearFields({ declared, value, onChange }: LinearFieldsProps): ReactNo
   const { t } = useTranslation()
   const bounds = clampBounds(declaredOf(declared, 'linear'))
   return (
-    <div className="grid grid-cols-2 gap-2 text-[11px] text-foreground">
+    <div className="grid grid-cols-2 gap-2 text-caption text-foreground">
       <NumberField
         label={t('customize.scalar.scale')}
         value={value.scale}

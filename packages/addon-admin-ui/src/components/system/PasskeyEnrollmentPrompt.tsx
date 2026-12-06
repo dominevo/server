@@ -123,14 +123,14 @@ export function PasskeyEnrollmentPrompt() {
         <Button
           variant="unstyled"
           onClick={() => setEnrollOpen((v) => !v)}
-          className="rounded bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground hover:bg-primary/90"
+          className="rounded bg-primary px-2.5 py-1 text-caption font-semibold text-primary-foreground hover:bg-primary/90"
         >
           {t('passkeyPrompt.enrollNow', 'Enroll now')}
         </Button>
         <Button
           variant="unstyled"
           onClick={dismiss}
-          className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-[11px] text-foreground-subtle hover:text-foreground hover:bg-surface-hover"
+          className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-caption text-foreground-subtle hover:text-foreground hover:bg-surface-hover"
         >
           {t('passkeyPrompt.notNow', 'Not now')}
         </Button>
@@ -153,7 +153,7 @@ export function PasskeyEnrollmentPrompt() {
               <Button
                 variant="unstyled"
                 onClick={closeEnroll}
-                className="rounded border border-border px-2.5 py-1 text-[11px] text-foreground-subtle hover:text-foreground hover:bg-surface-hover"
+                className="rounded border border-border px-2.5 py-1 text-caption text-foreground-subtle hover:text-foreground hover:bg-surface-hover"
               >
                 {t('common.close', 'Close')}
               </Button>

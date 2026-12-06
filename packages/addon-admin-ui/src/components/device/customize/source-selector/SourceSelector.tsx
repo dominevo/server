@@ -320,7 +320,7 @@ function SourceSelectorSingle(props: SingleSelectorProps): ReactNode {
         {props.shape === 'pulse' && (
           <>
             <EventEdgeField edges={props.edges} edge={props.edge} onChange={props.onEdgeChange} />
-            <div className="flex flex-col gap-1 text-[11px] text-foreground">
+            <div className="flex flex-col gap-1 text-caption text-foreground">
               {t('customize.event.debounce')}
               <DurationInput
                 aria-label={t('customize.event.debounce')}
@@ -334,7 +334,7 @@ function SourceSelectorSingle(props: SingleSelectorProps): ReactNode {
         )}
         {props.shape === 'span' && (
           <>
-            <div className="flex flex-col gap-1 text-[11px] text-foreground">
+            <div className="flex flex-col gap-1 text-caption text-foreground">
               {t('customize.event.timeout')}
               <DurationInput
                 aria-label={t('customize.event.timeout')}
@@ -345,7 +345,7 @@ function SourceSelectorSingle(props: SingleSelectorProps): ReactNode {
               />
             </div>
             {props.cooldownSec !== null && (
-              <div className="flex flex-col gap-1 text-[11px] text-foreground">
+              <div className="flex flex-col gap-1 text-caption text-foreground">
                 {t('customize.event.cooldown')}
                 <DurationInput
                   aria-label={t('customize.event.cooldown')}
@@ -395,7 +395,7 @@ function SourceSelectorSingle(props: SingleSelectorProps): ReactNode {
     props.kind !== 'event' && props.preview !== undefined ? (
       props.preview
     ) : chosenRow === undefined ? undefined : (
-      <p data-testid="source-preview-reads" className="text-[11px] text-foreground-muted">
+      <p data-testid="source-preview-reads" className="text-caption text-foreground-muted">
         {t('customize.sourceSelector.sourceReads', {
           value: chosenRow.currentText,
         })}
@@ -576,7 +576,7 @@ function DeclaredEventFields({
   emptyLabel,
 }: DeclaredEventFieldsProps): ReactNode {
   if (fields.length === 0) {
-    return <p className="text-[11px] text-foreground-subtle">{emptyLabel}</p>
+    return <p className="text-caption text-foreground-subtle">{emptyLabel}</p>
   }
   return (
     <ul className="flex flex-col gap-1">
@@ -584,7 +584,7 @@ function DeclaredEventFields({
         <li
           key={`${field.cap}.${field.path}`}
           data-testid="source-declared-field"
-          className="text-[11px] text-foreground"
+          className="text-caption text-foreground"
         >
           <span className="font-medium">{vocabularyCapTitle(field.cap, language)}</span>
           {' · '}

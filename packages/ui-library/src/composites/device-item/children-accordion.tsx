@@ -106,7 +106,7 @@ function ChildrenSection({
 }: ChildrenSectionProps): ReactNode {
   return (
     <div>
-      <div className="px-3 pt-1.5 pb-1 text-[9px] font-semibold uppercase tracking-wide text-foreground-subtle">
+      <div className="px-3 pt-1.5 pb-1 text-caption font-semibold uppercase tracking-wide text-foreground-subtle">
         {label}
       </div>
       <ul>
@@ -164,7 +164,7 @@ function ChildRow({ trpc, child, onNavigate, parentName }: ChildRowProps): React
             type: 'unknown',
             stableId: '',
           }}
-          className="text-[10.5px] text-foreground flex-1 truncate"
+          className="text-caption text-foreground flex-1 truncate"
         />
         {showMotionTrigger && (
           <ChildMotionTriggerToggle trpc={trpc} deviceId={child.id} features={child.features} />

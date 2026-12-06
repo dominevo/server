@@ -330,7 +330,7 @@ export function DevicePicker<Id extends PickerId = number>({
   if (listState === 'answered' && showsNoCamerasHint(listState, devices.length, value.length)) {
     return (
       <div data-testid={testId}>
-        <p className="text-[10px] text-foreground-subtle mt-0.5">
+        <p className="text-caption text-foreground-subtle mt-0.5">
           {noItemsSentence(noun, emptyMeansAll, t)}
         </p>
         {widening && <DevicesWidenWarning noun={noun} />}
@@ -350,7 +350,7 @@ export function DevicePicker<Id extends PickerId = number>({
       {!(selection === 'single' && chips.length === 0 && showAll) && (
         <div className="flex flex-wrap items-center gap-1">
           {chips.length === 0 ? (
-            <span className="text-[11px] text-foreground-subtle">
+            <span className="text-caption text-foreground-subtle">
               {emptyLabel ??
                 (emptyMeansAll
                   ? t(
@@ -380,7 +380,7 @@ export function DevicePicker<Id extends PickerId = number>({
           {overflow.hidden > 0 && (
             <button
               type="button"
-              className="rounded-md border border-border px-1.5 py-0.5 text-[11px] text-foreground-subtle hover:bg-surface-hover"
+              className="rounded-md border border-border px-1.5 py-0.5 text-caption text-foreground-subtle hover:bg-surface-hover"
               onClick={() => setChipsExpanded(true)}
             >
               {t('uiLibrary.devicePicker.moreChips', '+{{count}} more', {
@@ -391,7 +391,7 @@ export function DevicePicker<Id extends PickerId = number>({
           {chipsExpanded && chips.length > PICKER_CHIP_LIMIT && (
             <button
               type="button"
-              className="text-[11px] text-foreground-subtle underline"
+              className="text-caption text-foreground-subtle underline"
               onClick={() => setChipsExpanded(false)}
             >
               {t('uiLibrary.devicePicker.showFewer', 'Show fewer')}
@@ -403,7 +403,7 @@ export function DevicePicker<Id extends PickerId = number>({
               disabled={disabled}
               aria-expanded={open}
               onClick={() => setOpen((o) => !o)}
-              className="rounded-md border border-dashed border-border px-1.5 py-0.5 text-[11px] text-foreground hover:bg-surface-hover disabled:opacity-50"
+              className="rounded-md border border-dashed border-border px-1.5 py-0.5 text-caption text-foreground hover:bg-surface-hover disabled:opacity-50"
             >
               {open
                 ? t('uiLibrary.devicePicker.done', 'Done')
@@ -636,7 +636,7 @@ function PickerPanel<Id extends PickerId>({
         }
         disabled={disabled}
       />
-      <p className="mt-1 text-[10px] text-foreground-subtle">
+      <p className="mt-1 text-caption text-foreground-subtle">
         {selection === 'single'
           ? t('uiLibrary.devicePicker.shownOfSingle', '{{shown}} of {{total}} shown', {
               shown: matches.length,
@@ -653,7 +653,7 @@ function PickerPanel<Id extends PickerId>({
             )}
       </p>
       {rows.length === 0 ? (
-        <p className="py-2 text-[11px] text-foreground-subtle italic">
+        <p className="py-2 text-caption text-foreground-subtle italic">
           {noun === 'camera' || noun === 'device'
             ? t('uiLibrary.devicePicker.noDeviceMatches', 'No device matches.')
             : t('uiLibrary.devicePicker.noNounMatches', 'No {{noun}} matches.', {
@@ -694,7 +694,7 @@ function PickerPanel<Id extends PickerId>({
           {page.remaining > 0 && (
             <button
               type="button"
-              className="mt-1 w-full rounded border border-border py-1 text-[11px] text-foreground-subtle hover:bg-surface-hover"
+              className="mt-1 w-full rounded border border-border py-1 text-caption text-foreground-subtle hover:bg-surface-hover"
               onClick={() => setShown((n) => n + PICKER_PAGE_SIZE)}
             >
               {t('uiLibrary.devicePicker.showMore', 'Show {{count}} more ({{left}} left)', {
@@ -706,7 +706,10 @@ function PickerPanel<Id extends PickerId>({
         </div>
       )}
       {hiddenSelected > 0 && (
-        <p className="mt-1 text-[10px] text-foreground-subtle" data-testid="picker-hidden-selected">
+        <p
+          className="mt-1 text-caption text-foreground-subtle"
+          data-testid="picker-hidden-selected"
+        >
           {t('uiLibrary.devicePicker.hiddenSelected', '{{count}} selected hidden by filters', {
             count: hiddenSelected,
           })}
@@ -781,7 +784,7 @@ function PickerRowView<Id extends PickerId>({
           type="button"
           aria-expanded={expanded}
           onClick={() => onToggleGroup(group, expanded)}
-          className="flex min-w-0 flex-1 items-center gap-1 text-left text-[10px] font-semibold uppercase tracking-wide text-foreground-subtle"
+          className="flex min-w-0 flex-1 items-center gap-1 text-left text-caption font-semibold uppercase tracking-wide text-foreground-subtle"
         >
           <DisclosureChevron expanded={expanded} />
           <span className="truncate">{groupTitle(group)}</span>
@@ -795,7 +798,7 @@ function PickerRowView<Id extends PickerId>({
           <button
             type="button"
             disabled={disabled}
-            className="text-[10px] text-primary hover:underline disabled:opacity-50"
+            className="text-caption text-primary hover:underline disabled:opacity-50"
             onClick={() => onChange(selectPickerGroup(value, group))}
           >
             {t('uiLibrary.devicePicker.all', 'All')}
@@ -805,7 +808,7 @@ function PickerRowView<Id extends PickerId>({
           <button
             type="button"
             disabled={disabled}
-            className="text-[10px] text-foreground-subtle hover:underline disabled:opacity-50"
+            className="text-caption text-foreground-subtle hover:underline disabled:opacity-50"
             onClick={() => onChange(clearPickerGroup(value, group))}
           >
             {t('uiLibrary.devicePicker.clear', 'Clear')}
@@ -841,11 +844,11 @@ function PickerRowView<Id extends PickerId>({
       <span className="flex min-w-0 flex-1 flex-col">
         <PickerDeviceName id={row.device.id} stored={row.device.name} className="truncate" />
         {second !== undefined && (
-          <span className="truncate text-[10px] text-foreground-subtle">{second}</span>
+          <span className="truncate text-caption text-foreground-subtle">{second}</span>
         )}
         {provider !== undefined && (
           <span
-            className="truncate text-[10px] text-foreground-subtle"
+            className="truncate text-caption text-foreground-subtle"
             data-testid="device-picker-provider"
           >
             {provider}
@@ -853,7 +856,9 @@ function PickerRowView<Id extends PickerId>({
         )}
         {note !== undefined && (
           <span
-            className={isLocked ? 'text-[10px] text-foreground-subtle' : 'text-[10px] text-warning'}
+            className={
+              isLocked ? 'text-caption text-foreground-subtle' : 'text-caption text-warning'
+            }
           >
             {note}
           </span>

@@ -137,7 +137,7 @@ function SilencePayloadActions({ entry }: { readonly entry: NcHistoryEntry }) {
   if (pairs.length === 0) return null
   return (
     <div className="space-y-2" data-testid="history-silence-payload">
-      <dt className="text-[10px] font-medium uppercase tracking-wide text-foreground-subtle">
+      <dt className="text-caption font-medium uppercase tracking-wide text-foreground-subtle">
         {t('system.notificationHistory.silenceThis')}
       </dt>
       <dd className="flex flex-wrap gap-2">
@@ -161,11 +161,11 @@ function SilencePayloadActions({ entry }: { readonly entry: NcHistoryEntry }) {
         ))}
       </dd>
       {silence.isSuccess && (
-        <p className="text-[11px] text-foreground-subtle">
+        <p className="text-caption text-foreground-subtle">
           {t('system.notificationHistory.silenced')}
         </p>
       )}
-      {error !== null && <p className="text-[11px] text-danger">{error}</p>}
+      {error !== null && <p className="text-caption text-danger">{error}</p>}
     </div>
   )
 }
@@ -196,14 +196,14 @@ function HistoryDeliveryDialog({
         <DialogBody>
           <dl className="space-y-3">
             <div>
-              <dt className="text-[10px] font-medium uppercase tracking-wide text-foreground-subtle">
+              <dt className="text-caption font-medium uppercase tracking-wide text-foreground-subtle">
                 {t('system.notificationHistory.body', 'Body')}
               </dt>
               <dd className="mt-1 whitespace-pre-wrap text-sm text-foreground">
                 {text.body.length > 0 ? text.body : '—'}
               </dd>
             </div>
-            <div className="grid grid-cols-2 gap-3 text-[11px]">
+            <div className="grid grid-cols-2 gap-3 text-caption">
               <div>
                 <dt className="font-medium text-foreground-subtle">
                   {t('system.notificationHistory.when', 'When')}
@@ -342,7 +342,7 @@ export function NotificationHistoryPage() {
       {/* Filters */}
       <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
         <div>
-          <label className="mb-1 block text-[10px] font-medium text-foreground-subtle">
+          <label className="mb-1 block text-caption font-medium text-foreground-subtle">
             {t('system.notificationHistory.rule', 'Rule')}
           </label>
           <Select
@@ -359,7 +359,7 @@ export function NotificationHistoryPage() {
           />
         </div>
         <div>
-          <label className="mb-1 block text-[10px] font-medium text-foreground-subtle">
+          <label className="mb-1 block text-caption font-medium text-foreground-subtle">
             {t('system.notificationHistory.camera', 'Camera')}
           </label>
           <Select
@@ -375,7 +375,7 @@ export function NotificationHistoryPage() {
           />
         </div>
         <div>
-          <label className="mb-1 block text-[10px] font-medium text-foreground-subtle">
+          <label className="mb-1 block text-caption font-medium text-foreground-subtle">
             {t('system.notificationHistory.status', 'Status')}
           </label>
           <Select
@@ -385,7 +385,7 @@ export function NotificationHistoryPage() {
           />
         </div>
         <div>
-          <label className="mb-1 block text-[10px] font-medium text-foreground-subtle">
+          <label className="mb-1 block text-caption font-medium text-foreground-subtle">
             {t('system.notificationHistory.window', 'Window')}
           </label>
           <Select
@@ -395,7 +395,7 @@ export function NotificationHistoryPage() {
           />
         </div>
         <div>
-          <label className="mb-1 block text-[10px] font-medium text-foreground-subtle">
+          <label className="mb-1 block text-caption font-medium text-foreground-subtle">
             {t('system.notificationHistory.limit', 'Limit')}
           </label>
           <Select
@@ -433,7 +433,7 @@ export function NotificationHistoryPage() {
               variant="unstyled"
               type="button"
               onClick={() => void historyQuery.refetch()}
-              className="mt-1 inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-[11px] text-foreground-subtle hover:bg-surface-hover hover:text-foreground"
+              className="mt-1 inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-caption text-foreground-subtle hover:bg-surface-hover hover:text-foreground"
             >
               <RefreshCw className="h-3 w-3" /> {t('common.retry')}
             </Button>
@@ -498,7 +498,7 @@ function historyColumns(
       header: i18n.t('system.notificationHistory.when', 'When'),
       nowrap: true,
       render: (e) => (
-        <span className="text-[11px] text-foreground-subtle">
+        <span className="text-caption text-foreground-subtle">
           {formatLocaleDateTime(e.createdAt)}
         </span>
       ),
@@ -515,7 +515,7 @@ function historyColumns(
       header: i18n.t('system.notificationHistory.camera', 'Camera'),
       nowrap: true,
       render: (e) => (
-        <span className="text-[11px] text-foreground-subtle">{cameraName(e.deviceId)}</span>
+        <span className="text-caption text-foreground-subtle">{cameraName(e.deviceId)}</span>
       ),
     },
     {
@@ -526,11 +526,13 @@ function historyColumns(
         const text = historyNotificationText(e)
         return (
           <span className="block max-w-[18rem]">
-            <span className="block truncate text-[11px] font-medium text-foreground">
+            <span className="block truncate text-caption font-medium text-foreground">
               {text.title.length > 0 ? text.title : (e.subject.label ?? e.subject.className)}
             </span>
             {text.body.length > 0 ? (
-              <span className="block truncate text-[10px] text-foreground-subtle">{text.body}</span>
+              <span className="block truncate text-caption text-foreground-subtle">
+                {text.body}
+              </span>
             ) : null}
           </span>
         )
@@ -545,7 +547,7 @@ function historyColumns(
         <span className="flex items-center gap-1.5">
           <Badge variant={statusVariant(e.status)}>{e.status}</Badge>
           {e.attempts > 1 ? (
-            <span className="text-[10px] text-foreground-subtle">×{e.attempts}</span>
+            <span className="text-caption text-foreground-subtle">×{e.attempts}</span>
           ) : null}
         </span>
       ),
@@ -556,9 +558,9 @@ function historyColumns(
       header: i18n.t('system.notificationHistory.detail', 'Detail'),
       render: (e) =>
         e.error ? (
-          <span className="text-[11px] text-danger">{e.error}</span>
+          <span className="text-caption text-danger">{e.error}</span>
         ) : (
-          <span className="text-[11px] text-foreground-subtle">—</span>
+          <span className="text-caption text-foreground-subtle">—</span>
         ),
     },
   ]

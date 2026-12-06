@@ -80,7 +80,7 @@ export function ModelPicker({
       : models[0]?.id
 
   const unresolvedBanner = valueUnresolvable && (
-    <div className="rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-[10px] text-amber-300 space-y-1.5">
+    <div className="rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-caption text-amber-300 space-y-1.5">
       {/* D725: a pin to a model DELETED from the catalog is reset to the default
           by the hub on its own (orchestrator stored-pin reset), so it never
           reaches here once the hub has swept. What still can: an id this
@@ -100,7 +100,7 @@ export function ModelPicker({
           type="button"
           disabled={disabled}
           onClick={() => onChange(fallbackId)}
-          className="rounded border border-amber-500/50 px-2 py-0.5 text-[10px] font-medium hover:bg-amber-500/20 disabled:opacity-50"
+          className="rounded border border-amber-500/50 px-2 py-0.5 text-caption font-medium hover:bg-amber-500/20 disabled:opacity-50"
         >
           <UiTrans
             uiKey="uiLibrary.modelPicker.useDefault"
@@ -142,7 +142,7 @@ export function ModelPicker({
       {unresolvedBanner}
       {presentProviders.length > 1 && (
         <div>
-          <p className="text-[10px] uppercase tracking-wide text-foreground-subtle mb-1.5">
+          <p className="text-caption uppercase tracking-wide text-foreground-subtle mb-1.5">
             {t('uiLibrary.modelPicker.provider', 'Provider')}
           </p>
           <div className="flex flex-wrap gap-1.5">
@@ -153,7 +153,7 @@ export function ModelPicker({
                 disabled={disabled}
                 onClick={() => setProvider(id)}
                 className={cn(
-                  'rounded-full px-3 py-1 text-[11px] font-medium border transition-colors',
+                  'rounded-full px-3 py-1 text-caption font-medium border transition-colors',
                   id === provider
                     ? 'border-primary bg-primary/10 text-primary'
                     : 'border-border bg-background text-foreground-subtle hover:text-foreground hover:border-foreground-subtle/40',
@@ -182,7 +182,7 @@ export function ModelPicker({
           plainly also names the action: this is a fact about the FORMAT, not
           about the operator's choice, so there is no control to offer. */}
       {models.length === 0 && (
-        <p className="text-[11px] text-foreground-subtle">
+        <p className="text-caption text-foreground-subtle">
           {t('uiLibrary.modelPicker.none', 'No model is published for this engine format.')}
         </p>
       )}

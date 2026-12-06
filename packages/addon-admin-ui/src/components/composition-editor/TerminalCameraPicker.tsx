@@ -35,17 +35,17 @@ export function TerminalCameraPicker({
 
   if (terminals.isError || index.kind === 'unknown') {
     return (
-      <p className="text-[11px] text-foreground-muted" data-testid="terminal-camera-unknown">
+      <p className="text-caption text-foreground-muted" data-testid="terminal-camera-unknown">
         {t('helper.terminal.unknown')}
       </p>
     )
   }
   if (terminals.data === undefined || index.kind === 'pending') {
-    return <p className="text-[11px] text-foreground-subtle">{t('common.loading')}</p>
+    return <p className="text-caption text-foreground-subtle">{t('common.loading')}</p>
   }
   if (terminals.data.length === 0) {
     return (
-      <p className="text-[11px] text-foreground-muted" data-testid="terminal-camera-none">
+      <p className="text-caption text-foreground-muted" data-testid="terminal-camera-none">
         {t('helper.terminal.none')}{' '}
         <Link to={TERMINAL_PAGE} className="text-primary hover:underline">
           {t('helper.terminal.openPage')}
@@ -55,7 +55,7 @@ export function TerminalCameraPicker({
   }
   const choices = terminalChoices(terminals.data, index, ownBlockId)
   return (
-    <label className="flex flex-col gap-1 text-[11px]">
+    <label className="flex flex-col gap-1 text-caption">
       {label}
       <Select
         aria-label={label}

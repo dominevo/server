@@ -335,12 +335,14 @@ export function AddDeviceForm({ integrationId, addonId, onClose }: AddDeviceForm
             variant="unstyled"
             type="button"
             onClick={() => setShowLogs((v) => !v)}
-            className="flex w-full items-center justify-between px-3 py-2 text-[11px] text-foreground-subtle hover:text-foreground hover:bg-surface-hover transition-colors"
+            className="flex w-full items-center justify-between px-3 py-2 text-caption text-foreground-subtle hover:text-foreground hover:bg-surface-hover transition-colors"
           >
             <span className="flex items-center gap-2">
               <ScrollText className="h-3.5 w-3.5" />
               {t('integrations.addDeviceDialog.testLogs', 'Test logs')}
-              <span className="font-mono text-[9px] opacity-60">{probeRequestId.slice(0, 14)}</span>
+              <span className="font-mono text-caption opacity-60">
+                {probeRequestId.slice(0, 14)}
+              </span>
             </span>
             <ChevronDown
               className={`h-3.5 w-3.5 transition-transform ${showLogs ? 'rotate-180' : ''}`}
@@ -369,7 +371,7 @@ export function AddDeviceForm({ integrationId, addonId, onClose }: AddDeviceForm
         <div className="border-t border-danger/30 bg-danger/5 px-3 py-2 shrink-0">
           <div className="flex items-start gap-2">
             <AlertTriangle className="h-3.5 w-3.5 text-danger mt-0.5 shrink-0" />
-            <p className="text-[11px] text-danger">
+            <p className="text-caption text-danger">
               {submitError
                 ? submitError
                 : t('integrations.addDeviceDialog.required', 'Required: {{value1}}', {

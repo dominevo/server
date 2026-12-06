@@ -406,7 +406,7 @@ export function InstancesTable({
             </span>
             {row.kind === 'fixed' && row.description.length > 0 && (
               <span
-                className="line-clamp-2 text-[11px] text-foreground-subtle"
+                className="line-clamp-2 text-caption text-foreground-subtle"
                 title={row.description}
               >
                 {row.description}
@@ -647,7 +647,7 @@ export function InstancesTable({
         <p className="px-3 pt-2 text-xs text-foreground-muted">{subtitle}</p>
       )}
       {data.state === 'ready' && addDisabledReason !== undefined && (
-        <p className="px-3 pt-1 text-[11px] text-foreground-subtle">{addDisabledReason}</p>
+        <p className="px-3 pt-1 text-caption text-foreground-subtle">{addDisabledReason}</p>
       )}
       {data.state === 'ready' && (
         <>
@@ -679,7 +679,7 @@ export function InstancesTable({
       )}
       {lastTest !== null && (
         <div className="space-y-1 p-3">
-          <p className="text-[11px] font-medium text-foreground">{lastTest.name}</p>
+          <p className="text-caption font-medium text-foreground">{lastTest.name}</p>
           <TestVerdictBanner verdict={lastTest.verdict} />
         </div>
       )}
@@ -767,7 +767,7 @@ function ProviderActivity({
                   type="button"
                   aria-pressed={chip.addonId === current.addonId}
                   onClick={() => onSelect(chip.addonId)}
-                  className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                  className={`rounded px-2 py-0.5 text-caption font-medium transition-colors ${
                     chip.addonId === current.addonId
                       ? 'bg-primary/10 text-primary'
                       : 'text-foreground-subtle hover:bg-surface-hover hover:text-foreground'

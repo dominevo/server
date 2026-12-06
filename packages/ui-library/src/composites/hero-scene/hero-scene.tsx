@@ -140,7 +140,7 @@ function Tiles({ tiles }: { tiles: readonly SceneTile[] | undefined }): ReactNod
           data-testid="scene-tile"
           className="flex min-w-0 flex-col gap-0.5 rounded-lg bg-surface-hover px-2 py-1.5"
         >
-          <span className="text-[10px] leading-tight text-foreground-muted">{tile.label}</span>
+          <span className="text-caption leading-tight text-foreground-muted">{tile.label}</span>
           <span
             className={cn(
               'whitespace-nowrap text-sm font-semibold leading-tight tabular-nums',
@@ -186,7 +186,7 @@ function SceneCaption({
           aria-label={action.label}
           data-testid="scene-power-toggle"
           disabled={action.disabled === true}
-          className="h-auto max-w-full gap-1.5 px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-current"
+          className="h-auto max-w-full gap-1.5 px-2 py-1 text-caption font-semibold uppercase tracking-wide text-current"
           onClick={action.onPress}
         >
           <Power className="size-3.5 shrink-0" aria-hidden />
@@ -271,7 +271,7 @@ export function HeroScene({
       {caption === undefined && power === undefined ? null : (
         <div
           data-testid="scene-caption"
-          className="absolute inset-x-0 top-1 z-20 flex justify-center px-2 text-[11px] font-semibold uppercase tracking-wide"
+          className="absolute inset-x-0 top-1 z-20 flex justify-center px-2 text-caption font-semibold uppercase tracking-wide"
         >
           <SceneCaption caption={caption} power={power} />
         </div>

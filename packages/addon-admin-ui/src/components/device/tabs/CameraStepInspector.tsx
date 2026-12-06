@@ -244,7 +244,7 @@ export function CameraStepInspector({ deviceId }: CameraStepInspectorProps) {
         />
       </p>
       {selection.staleStepId !== null && (
-        <p className="rounded-md border border-warning/40 bg-warning/10 px-3 py-1.5 text-[11px] text-warning">
+        <p className="rounded-md border border-warning/40 bg-warning/10 px-3 py-1.5 text-caption text-warning">
           {t('stepInspector.stepMatrixFrame.staleStep', { id: selection.staleStepId })}
         </p>
       )}
@@ -387,7 +387,7 @@ function CameraStepDetail({
         {notice !== null && (
           <p
             role="note"
-            className="rounded-md border border-warning/40 bg-warning/10 px-3 py-1.5 text-[11px] text-warning"
+            className="rounded-md border border-warning/40 bg-warning/10 px-3 py-1.5 text-caption text-warning"
           >
             {notice}
           </p>

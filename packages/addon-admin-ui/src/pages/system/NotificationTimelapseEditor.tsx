@@ -526,7 +526,7 @@ export function NotificationTimelapseEditor({
                   family="timelapse"
                   testIdPrefix="timelapse-template"
                 />
-                <p className="text-[10px] text-foreground-subtle">
+                <p className="text-caption text-foreground-subtle">
                   <Trans
                     i18nKey="system.notificationTimelapseEditor.detectionSummaryNote"
                     values={{ token: '{{detectionSummary}}' }}

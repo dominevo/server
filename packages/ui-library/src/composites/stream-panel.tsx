@@ -388,7 +388,7 @@ function MenuToggle({
     <button
       type="button"
       onClick={onClick}
-      className="w-full flex items-center justify-between gap-3 px-3 py-1.5 text-[11px] text-foreground hover:bg-surface-hover transition-colors"
+      className="w-full flex items-center justify-between gap-3 px-3 py-1.5 text-caption text-foreground hover:bg-surface-hover transition-colors"
     >
       <span>{label}</span>
       <span
@@ -730,7 +730,7 @@ export function StreamPanel({
                 data-testid="stream-profile-select"
                 value={effectiveStreamId}
                 onChange={(e) => handleStreamChange(e.target.value)}
-                className="h-auto cursor-pointer bg-surface-hover hover:bg-surface text-[11px] font-medium py-1"
+                className="h-auto cursor-pointer bg-surface-hover hover:bg-surface text-caption font-medium py-1"
               >
                 {visibleStreams.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -746,7 +746,7 @@ export function StreamPanel({
                 data-testid="vod-quality-select"
                 value={vodLevel}
                 onChange={(e) => setVodLevel(Number(e.target.value))}
-                className="h-auto cursor-pointer bg-surface-hover hover:bg-surface text-[11px] font-medium py-1"
+                className="h-auto cursor-pointer bg-surface-hover hover:bg-surface text-caption font-medium py-1"
               >
                 {vodQuality.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -913,7 +913,7 @@ export function StreamPanel({
                 <div className="absolute right-0 top-full mt-1 z-30 min-w-[200px] rounded-lg border border-border bg-surface shadow-xl py-1.5">
                   {/* Stats */}
                   {showStreamStats && streamStats && (
-                    <div className="px-3 py-1.5 text-[10px] text-foreground-subtle border-b border-border-subtle">
+                    <div className="px-3 py-1.5 text-caption text-foreground-subtle border-b border-border-subtle">
                       <div className="flex justify-between gap-3">
                         <span>{t('uiLibrary.streamPanel.input', 'Input')}</span>
                         <span className="tabular-nums text-foreground">
@@ -930,7 +930,7 @@ export function StreamPanel({
                     </div>
                   )}
                   {!showStreamStats && choiceStats && choiceStats.inputFps > 0 && (
-                    <div className="px-3 py-1.5 text-[10px] text-foreground-subtle border-b border-border-subtle">
+                    <div className="px-3 py-1.5 text-caption text-foreground-subtle border-b border-border-subtle">
                       <div className="flex justify-between gap-3">
                         <span>{t('uiLibrary.streamPanel.input', 'Input')}</span>
                         <span className="tabular-nums text-foreground">
@@ -951,7 +951,7 @@ export function StreamPanel({
                   )}
                   {/* Phase */}
                   {(pipelineMetrics || (hasDetections && effectivePhase)) && (
-                    <div className="px-3 py-1.5 text-[10px] text-foreground-subtle border-b border-border-subtle">
+                    <div className="px-3 py-1.5 text-caption text-foreground-subtle border-b border-border-subtle">
                       <div className="flex justify-between gap-3 items-center">
                         <span>{t('uiLibrary.streamPanel.phase', 'Phase')}</span>
                         <span

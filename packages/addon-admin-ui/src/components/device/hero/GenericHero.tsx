@@ -18,7 +18,7 @@ export function GenericHero({ deviceName, deviceType, provider, isOnline, featur
       <ProviderIcon type={provider} size="lg" />
       <div>
         <div className="text-sm font-semibold text-foreground">{deviceName}</div>
-        <div className="text-[10px] text-foreground-subtle uppercase tracking-wider mt-0.5">
+        <div className="text-caption text-foreground-subtle uppercase tracking-wider mt-0.5">
           {deviceType}
         </div>
       </div>
@@ -26,7 +26,7 @@ export function GenericHero({ deviceName, deviceType, provider, isOnline, featur
         {!isOnline && <StatusBadge status="offline" />}
         {features.length > 0 && <CapabilityBadges capabilities={features} />}
       </div>
-      <div className="text-[10px] text-foreground-subtle italic max-w-xs mt-1">
+      <div className="text-caption text-foreground-subtle italic max-w-xs mt-1">
         {t(
           'hero.genericHero.noLiveViewForThis',
           'No live view for this device type. Use the Config tab or the shortcut row to interact.',

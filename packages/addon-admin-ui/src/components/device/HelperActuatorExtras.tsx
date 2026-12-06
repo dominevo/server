@@ -94,7 +94,7 @@ export function HelperActuatorExtras({
       {shared !== null && <SharedMethods view={shared} />}
       {template.id === 'lock' && <LockButtons deviceId={deviceId} />}
       <div data-testid="helper-commands">
-        <h3 className="text-[10px] font-semibold uppercase tracking-wider text-foreground-subtle">
+        <h3 className="text-caption font-semibold uppercase tracking-wider text-foreground-subtle">
           {t('helper.commandTitle')}
         </h3>
         {commands.kind === 'pending' && (
@@ -120,7 +120,7 @@ function SharedMethods({ view }: { readonly view: SharedMethodsView }): ReactNod
     view.kind === 'ready' ? view.methods.filter((name) => name !== 'switch.setState') : []
   return (
     <div data-testid="helper-shared-caps">
-      <h3 className="text-[10px] font-semibold uppercase tracking-wider text-foreground-subtle">
+      <h3 className="text-caption font-semibold uppercase tracking-wider text-foreground-subtle">
         {t('helper.sharedCaps')}
       </h3>
       {view.kind === 'pending' && (

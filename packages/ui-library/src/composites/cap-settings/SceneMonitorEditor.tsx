@@ -71,11 +71,11 @@ import {
 } from './scene-monitor-copy'
 
 const BTN_NEUTRAL =
-  'rounded-md border border-border bg-surface px-2 py-1 text-[11px] font-medium text-foreground-subtle hover:bg-surface-hover disabled:opacity-40 transition-colors'
+  'rounded-md border border-border bg-surface px-2 py-1 text-caption font-medium text-foreground-subtle hover:bg-surface-hover disabled:opacity-40 transition-colors'
 const BTN_PRIMARY =
-  'rounded-md border border-primary/50 bg-primary/15 px-2.5 py-1 text-[11px] font-medium text-primary hover:bg-primary/25 disabled:opacity-40 transition-colors'
+  'rounded-md border border-primary/50 bg-primary/15 px-2.5 py-1 text-caption font-medium text-primary hover:bg-primary/25 disabled:opacity-40 transition-colors'
 const BTN_DANGER =
-  'rounded-md border border-danger/50 bg-danger/10 px-2 py-1 text-[11px] font-medium text-danger hover:bg-danger/20 disabled:opacity-40 transition-colors'
+  'rounded-md border border-danger/50 bg-danger/10 px-2 py-1 text-caption font-medium text-danger hover:bg-danger/20 disabled:opacity-40 transition-colors'
 
 const TONE_CLASS: Readonly<Record<'alarm' | 'ok' | 'unknown', string>> = {
   alarm: 'border-danger/50 bg-danger/15 text-danger',
@@ -301,7 +301,7 @@ export function SceneMonitorEditor({ deviceId }: SceneMonitorEditorProps): JSX.E
                     )}
               </p>
               {draftRoi !== null && roiTooLarge(draftRoi) && (
-                <p className="text-[11px] leading-relaxed text-warning">
+                <p className="text-caption leading-relaxed text-warning">
                   {t(
                     'uiLibrary.sceneMonitor.tooLarge',
                     'That box covers most of the frame. A scene that big is dominated by the weather, the sky and passing cars — it will quietly stop noticing the thing you actually care about. Draw it tighter.',
@@ -314,7 +314,7 @@ export function SceneMonitorEditor({ deviceId }: SceneMonitorEditorProps): JSX.E
                   value={draftLabel}
                   onChange={(e) => setDraftLabel(e.target.value)}
                   placeholder={t('uiLibrary.sceneMonitor.placeholder', 'e.g. Immondizia prelevata')}
-                  className="flex-1 rounded-md border border-border bg-surface px-2 py-1 text-[12px] text-foreground"
+                  className="flex-1 rounded-md border border-border bg-surface px-2 py-1 text-label text-foreground"
                 />
                 <button
                   type="button"
@@ -328,7 +328,7 @@ export function SceneMonitorEditor({ deviceId }: SceneMonitorEditorProps): JSX.E
             </div>
           )}
 
-          {error !== null && <p className="text-[11px] leading-relaxed text-danger">{error}</p>}
+          {error !== null && <p className="text-caption leading-relaxed text-danger">{error}</p>}
 
           {monitors.length === 0 ? (
             <p className={`${TEXT_HINT} leading-relaxed`}>
@@ -348,13 +348,13 @@ export function SceneMonitorEditor({ deviceId }: SceneMonitorEditorProps): JSX.E
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        className="flex-1 text-left text-[12px] font-medium text-foreground"
+                        className="flex-1 text-left text-label font-medium text-foreground"
                         onClick={() => setSelectedId(m.id)}
                       >
                         {m.label}
                       </button>
                       <span
-                        className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${TONE_CLASS[badge.tone]}`}
+                        className={`rounded border px-1.5 py-0.5 text-caption font-medium ${TONE_CLASS[badge.tone]}`}
                       >
                         {badge.text}
                       </span>

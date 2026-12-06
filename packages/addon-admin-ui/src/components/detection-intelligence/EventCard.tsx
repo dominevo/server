@@ -156,7 +156,7 @@ export function EventCard<T extends TrackSubject>({
             would be in feed mode; the two never coexist. */}
         {scorePct !== undefined && (
           <span
-            className="absolute left-1 top-1 z-10 rounded bg-primary/85 px-1.5 py-0.5 text-[10px] font-semibold text-white tabular-nums"
+            className="absolute left-1 top-1 z-10 rounded bg-primary/85 px-1.5 py-0.5 text-caption font-semibold text-white tabular-nums"
             title={t(
               'detectionIntelligence.eventCard.clipSemanticMatchScore',
               'CLIP semantic-match score',
@@ -168,7 +168,7 @@ export function EventCard<T extends TrackSubject>({
 
         {/* Importance badge (top-right). */}
         {importancePct > 0 && (
-          <span className="absolute right-1 top-1 z-10 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+          <span className="absolute right-1 top-1 z-10 rounded bg-black/60 px-1.5 py-0.5 text-caption font-semibold text-white">
             {String(importancePct)}
           </span>
         )}
@@ -180,7 +180,7 @@ export function EventCard<T extends TrackSubject>({
             origin was never recorded. */}
         {provBadge !== null && (
           <span
-            className={`absolute bottom-1 right-1 z-10 rounded px-1.5 py-0.5 text-[10px] font-semibold text-white ${
+            className={`absolute bottom-1 right-1 z-10 rounded px-1.5 py-0.5 text-caption font-semibold text-white ${
               provBadge.tone === 'warning' ? 'bg-warning/90' : 'bg-black/70'
             }`}
             title={provBadge.title}
@@ -258,21 +258,21 @@ export function EventCard<T extends TrackSubject>({
         onClick={openDetail}
         className="min-w-0 px-2 py-1.5 text-left space-y-0.5"
       >
-        <p className="text-[11px] font-medium text-foreground truncate" title={row.className}>
+        <p className="text-caption font-medium text-foreground truncate" title={row.className}>
           {row.className}
           {rowDisplayLabel(row) ? (
             <span className="text-foreground-subtle"> · {rowDisplayLabel(row)}</span>
           ) : null}
         </p>
-        <p className="text-[10px] text-foreground-subtle truncate" title={cameraName}>
+        <p className="text-caption text-foreground-subtle truncate" title={cameraName}>
           {cameraName}
         </p>
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[10px] text-foreground-subtle truncate">
+          <span className="text-caption text-foreground-subtle truncate">
             {formatFaceTimestamp(row.timestamp, nowMs)}
           </span>
           {duration && (
-            <span className="text-[10px] text-foreground-subtle shrink-0">{duration}</span>
+            <span className="text-caption text-foreground-subtle shrink-0">{duration}</span>
           )}
         </div>
       </Button>

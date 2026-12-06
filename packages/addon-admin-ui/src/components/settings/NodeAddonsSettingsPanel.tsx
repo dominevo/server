@@ -950,7 +950,7 @@ export function NodeAddonsSettingsPanel({
   // tab body instead of the whole component collapsing).
   const unavailableNotice =
     unavailableAddonIds.length > 0 ? (
-      <div className="space-y-1 text-[11px] text-foreground-subtle" role="status">
+      <div className="space-y-1 text-caption text-foreground-subtle" role="status">
         {unavailableAddonIds.map((addonId) => (
           <div key={addonId}>
             {t('settings.nodeAddonsSettingsPanel.addonUnavailable', '{{name}} not available.', {
@@ -965,7 +965,7 @@ export function NodeAddonsSettingsPanel({
     // Not asked is not "nothing to configure": say the addon did not answer.
     if (unavailableNotice !== null) return unavailableNotice
     return (
-      <div className="text-[11px] text-foreground-subtle italic">
+      <div className="text-caption text-foreground-subtle italic">
         {emptyMessage ??
           t('settings.nodeAddonsSettingsPanel.noAddonsIn', {
             scope:
@@ -993,7 +993,7 @@ export function NodeAddonsSettingsPanel({
         <div className="border-b border-border pb-2">
           {title && <h2 className="text-sm font-semibold text-foreground">{title}</h2>}
           {description && (
-            <p className="text-[11px] text-foreground-subtle mt-0.5">{description}</p>
+            <p className="text-caption text-foreground-subtle mt-0.5">{description}</p>
           )}
         </div>
       )}
@@ -1014,7 +1014,7 @@ export function NodeAddonsSettingsPanel({
       )}
 
       {saveMutation.isError && (
-        <div className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-[11px] text-red-400">
+        <div className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-caption text-red-400">
           {t('settings.nodeAddonsSettingsPanel.saveFailed', 'Save failed:')}{' '}
           {String((saveMutation.error as Error)?.message ?? saveMutation.error)}
         </div>
@@ -1107,7 +1107,7 @@ export function NodeAddonsSettingsPanel({
 
               if (visibleEntries.length === 0 && tabExtras.length === 0) {
                 return (
-                  <div className="text-[11px] text-foreground-subtle italic">
+                  <div className="text-caption text-foreground-subtle italic">
                     {emptyMessage ??
                       t(
                         'settings.nodeAddonsSettingsPanel.nothingToConfigureHereFor',

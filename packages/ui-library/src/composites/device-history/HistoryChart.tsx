@@ -200,7 +200,7 @@ function UnitSwitch({
       aria-label={t('uiLibrary.history.unitSwitch', 'Unit')}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="h-6 text-[10px] py-0"
+      className="h-6 text-caption py-0"
       options={choices.map((u) => ({ value: u, label: u }))}
     />
   )
@@ -499,7 +499,7 @@ function OccupancyChart({
           aria-label={t('uiLibrary.history.filterZone', 'Zone')}
           value={zone}
           onChange={(e) => setZone(e.target.value)}
-          className="h-6 text-[10px] py-0"
+          className="h-6 text-caption py-0"
           options={[
             { value: ALL, label: t('uiLibrary.history.allZones', 'All zones') },
             ...facets.zones.map((z) => ({ value: z, label: zoneName(z) })),
@@ -511,7 +511,7 @@ function OccupancyChart({
           aria-label={t('uiLibrary.history.filterClass', 'Class')}
           value={cls}
           onChange={(e) => setCls(e.target.value)}
-          className="h-6 text-[10px] py-0"
+          className="h-6 text-caption py-0"
           options={[
             { value: ALL, label: t('uiLibrary.history.allClasses', 'All classes') },
             ...facets.classes.map((c) => ({ value: c, label: c })),
@@ -551,7 +551,7 @@ function ReadFailed({
   return (
     <figure className="min-w-0 m-0">
       <div className="flex items-baseline justify-between gap-2 mb-1">
-        <figcaption className="text-[10px] uppercase tracking-wider text-foreground-subtle truncate">
+        <figcaption className="text-caption uppercase tracking-wider text-foreground-subtle truncate">
           {title}
         </figcaption>
         {actions}

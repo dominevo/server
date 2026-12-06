@@ -44,7 +44,7 @@ export function NodeLiveTab({ nodeId, refreshToken: _refreshToken }: NodeLiveTab
         <h3 className="text-sm font-semibold text-foreground mb-1">
           {t('pipeline.nodeLiveTab.liveStatus', 'Live status')}
         </h3>
-        <p className="text-[11px] text-foreground-subtle">
+        <p className="text-caption text-foreground-subtle">
           {t(
             'pipeline.nodeLiveTab.runtimeMetricsForTheRunner',
             'Runtime metrics for the runner instance on this node. Refreshes every 2s.',
@@ -93,7 +93,7 @@ export function NodeLiveTab({ nodeId, refreshToken: _refreshToken }: NodeLiveTab
             header: t('pipeline.nodeLiveTab.phase', 'Phase'),
             render: (cam) => (
               <span
-                className={`text-[10px] px-1.5 py-0.5 rounded-full ${getPhaseVisual(cam.phase, uiText).badgeClass}`}
+                className={`text-caption px-1.5 py-0.5 rounded-full ${getPhaseVisual(cam.phase, uiText).badgeClass}`}
               >
                 {getPhaseVisual(cam.phase, uiText).label}
               </span>
@@ -129,7 +129,7 @@ export function NodeLiveTab({ nodeId, refreshToken: _refreshToken }: NodeLiveTab
 function MetricCard({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg border border-border bg-surface/60 p-3">
-      <div className="text-[10px] uppercase tracking-wider text-foreground-subtle mb-1">
+      <div className="text-caption uppercase tracking-wider text-foreground-subtle mb-1">
         {label}
       </div>
       <div className="text-lg font-semibold text-foreground">{value}</div>

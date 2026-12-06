@@ -270,7 +270,7 @@ export function HubSessionTestCard({
         <div className={`grid grid-cols-1 sm:grid-cols-2 ${GRID_GAP}`}>
           {cameraField}
           <label className="flex min-w-0 flex-col gap-1">
-            <span className="text-[11px] text-foreground-subtle">
+            <span className="text-caption text-foreground-subtle">
               {t('uiLibrary.hubSessionTest.stream', 'Stream (pinned)')}
             </span>
             <Select

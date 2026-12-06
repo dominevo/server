@@ -344,7 +344,7 @@ export function PTZOverlay({
   return (
     <div className={cn(containerClass, className)}>
       {error && (
-        <div className="rounded bg-danger/90 px-2 py-1 text-[10px] font-medium text-white shadow-lg max-w-[200px] self-center">
+        <div className="rounded bg-danger/90 px-2 py-1 text-caption font-medium text-white shadow-lg max-w-[200px] self-center">
           {t('uiLibrary.ptzOverlay.error', 'PTZ: {{error}}', { error })}
         </div>
       )}
@@ -468,7 +468,7 @@ export function PTZOverlay({
               onClick={() => setPresetsOpen((v) => !v)}
               disabled={busy}
               className={cn(
-                'flex items-center gap-1 rounded px-2 text-[10px] disabled:opacity-40',
+                'flex items-center gap-1 rounded px-2 text-caption disabled:opacity-40',
                 isPanel
                   ? 'h-9 text-foreground hover:bg-surface-hover'
                   : 'h-7 text-white hover:bg-white/15',
@@ -501,7 +501,7 @@ export function PTZOverlay({
                   {presets.length === 0 && (
                     <div
                       className={cn(
-                        'px-3 py-1.5 text-[10px]',
+                        'px-3 py-1.5 text-caption',
                         isPanel ? 'text-foreground-subtle' : 'text-white/60',
                       )}
                     >
@@ -524,7 +524,7 @@ export function PTZOverlay({
                         }}
                         disabled={busy}
                         className={cn(
-                          'flex-1 px-3 py-1.5 text-left text-[10px] disabled:opacity-40',
+                          'flex-1 px-3 py-1.5 text-left text-caption disabled:opacity-40',
                           isPanel ? 'text-foreground' : 'text-white',
                         )}
                       >
@@ -595,7 +595,7 @@ export function PTZOverlay({
                           placeholder={t('uiLibrary.ptzOverlay.newPreset', 'New preset name')}
                           maxLength={64}
                           className={cn(
-                            'min-w-0 flex-1 rounded border px-2 py-1 text-[11px]',
+                            'min-w-0 flex-1 rounded border px-2 py-1 text-caption',
                             'focus:outline-none focus:ring-1 focus:ring-primary/50 disabled:opacity-40',
                             isPanel
                               ? 'border-border bg-surface text-foreground placeholder:text-foreground-subtle'
@@ -629,7 +629,7 @@ export function PTZOverlay({
                       {maxPresetsReached && (
                         <span
                           className={cn(
-                            'block px-2 pb-1 text-[10px]',
+                            'block px-2 pb-1 text-caption',
                             isPanel ? 'text-foreground-subtle' : 'text-white/60',
                           )}
                         >

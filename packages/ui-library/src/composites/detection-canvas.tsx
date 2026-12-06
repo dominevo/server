@@ -185,7 +185,7 @@ function BoundingBox({
       style={{ bottom: '100%', marginBottom: '2px' }}
     >
       <span
-        className="text-[10px] px-1 rounded-sm whitespace-nowrap text-white"
+        className="text-caption px-1 rounded-sm whitespace-nowrap text-white"
         style={{ backgroundColor: color }}
       >
         {detection.macroClass}
@@ -194,7 +194,7 @@ function BoundingBox({
       {detection.labels.map((l: ScoredLabel, k: number) => (
         <span
           key={`${detection.id}-lbl-${k}`}
-          className="text-[9px] font-semibold px-1 rounded-sm whitespace-nowrap text-white"
+          className="text-caption font-semibold px-1 rounded-sm whitespace-nowrap text-white"
           style={{ backgroundColor: paint(l.label) }}
         >
           {l.label} {(l.score * 100).toFixed(0)}%
@@ -328,7 +328,7 @@ function ChildBoundingBox({
         style={{ bottom: '100%', marginBottom: '1px' }}
       >
         <span
-          className="text-[9px] px-0.5 rounded-sm whitespace-nowrap text-white"
+          className="text-caption px-0.5 rounded-sm whitespace-nowrap text-white"
           style={{ backgroundColor: color }}
         >
           {child.macroClass}
@@ -337,7 +337,7 @@ function ChildBoundingBox({
         {child.labels.map((l: ScoredLabel, k: number) => (
           <span
             key={`${child.id}-lbl-${k}`}
-            className="text-[8px] font-semibold px-0.5 rounded-sm whitespace-nowrap text-white"
+            className="text-caption font-semibold px-0.5 rounded-sm whitespace-nowrap text-white"
             style={{ backgroundColor: paint(l.label) }}
           >
             {l.label} {(l.score * 100).toFixed(0)}%

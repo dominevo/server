@@ -130,7 +130,7 @@ export function SignInApprovalPanel({
             alt={t('login.approval.qrAlt', 'Sign-in approval QR code')}
           />
           <div className="min-w-0 flex-1 space-y-2">
-            <div className="text-[11px] text-foreground-subtle">
+            <div className="text-caption text-foreground-subtle">
               {t(
                 'login.approval.matchCode',
                 'Match code - the approver types it on the other device',

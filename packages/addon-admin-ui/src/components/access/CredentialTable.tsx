@@ -284,7 +284,7 @@ function BulkBar({
       ))}
       {targets.length > 0 && (
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <span className="text-[11px] tabular-nums text-foreground" aria-live="polite">
+          <span className="text-caption tabular-nums text-foreground" aria-live="polite">
             {t('access.credentialTable.selectedLabel', { what: countLabel(targets.length, noun) })}
           </span>
           <Button type="button" variant="ghost" size="sm" onClick={() => onSelect(new Set())}>

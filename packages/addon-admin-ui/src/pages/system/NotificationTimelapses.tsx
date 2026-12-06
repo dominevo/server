@@ -226,7 +226,7 @@ export function NotificationTimelapsesPage() {
 
           {testOutcome !== null && (
             <div
-              className="mb-3 rounded-md border border-border px-3 py-2 text-[11px] text-foreground-subtle"
+              className="mb-3 rounded-md border border-border px-3 py-2 text-caption text-foreground-subtle"
               data-testid="timelapse-test-outcome"
             >
               {testOutcome.error !== undefined ? (
@@ -320,7 +320,7 @@ export function NotificationTimelapsesPage() {
             <div>
               {/* One rule is SEVERAL videos: the action renders exactly one
                   camera, so the choice is explicit rather than "the first". */}
-              <label className="mb-1 block text-[11px] font-medium text-foreground">
+              <label className="mb-1 block text-caption font-medium text-foreground">
                 {t('system.notificationTimelapses.whichCamera', 'Which camera')}
               </label>
               <Select
@@ -409,7 +409,7 @@ export function timelapseColumns(
       key: 'cameras',
       header: i18n.t('system.notificationTimelapses.cameras', 'Cameras'),
       render: (rule) => (
-        <span className="text-[11px] text-foreground-subtle">
+        <span className="text-caption text-foreground-subtle">
           {rule.deviceIds.length === 1
             ? (deps.cameraNameById.get(rule.deviceIds[0] ?? -1) ?? `#${rule.deviceIds[0]}`)
             : i18n.t('system.notificationTimelapses.cameras2', '{{length}} cameras', {
@@ -423,7 +423,7 @@ export function timelapseColumns(
       key: 'schedule',
       header: i18n.t('system.notificationTimelapses.window', 'Window'),
       render: (rule) => (
-        <span className="text-[11px] text-foreground-subtle">
+        <span className="text-caption text-foreground-subtle">
           {timelapseScheduleLabel(rule.schedule)}
         </span>
       ),
@@ -439,7 +439,7 @@ export function timelapseColumns(
         // actually looking for.
         const dense = denseCadenceView(timelapseRuleToForm(rule))
         return (
-          <span className="text-[11px] text-foreground-subtle">
+          <span className="text-caption text-foreground-subtle">
             {i18n.t(
               dense.derived
                 ? 'system.notificationTimelapses.ruleSummaryAuto'
@@ -461,7 +461,7 @@ export function timelapseColumns(
         const first = rule.targets[0]
         const name = first ? (deps.targetNameById.get(first.targetId) ?? first.targetId) : null
         return (
-          <span className="text-[11px] text-foreground-subtle">
+          <span className="text-caption text-foreground-subtle">
             {rule.targets.length === 1 && name !== null
               ? name
               : i18n.t('common.targetCount', { count: rule.targets.length })}
@@ -476,7 +476,7 @@ export function timelapseColumns(
       nowrap: true,
       render: (rule) => (
         <span
-          className="text-[11px] text-foreground-subtle"
+          className="text-caption text-foreground-subtle"
           data-testid={`timelapse-last-${rule.id}`}
         >
           {timelapseLastGeneratedLabel(rule.lastGeneratedAt, deps.nowMs)}

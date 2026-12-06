@@ -80,14 +80,14 @@ export function DeviceSummaryCard({
       </div>
 
       {/* Subtitle */}
-      {subtitle && <div className="text-[11px] text-foreground-muted">{subtitle}</div>}
+      {subtitle && <div className="text-caption text-foreground-muted">{subtitle}</div>}
 
       {/* Badges */}
       {badges && badges.length > 0 && (
         <div className="flex flex-wrap gap-1 mt-2">
           {badges.map((badge, i) => {
             const cls = cn(
-              'rounded px-1.5 py-0.5 text-[10px] flex items-center gap-0.5',
+              'rounded px-1.5 py-0.5 text-caption flex items-center gap-0.5',
               selected ? 'bg-primary/20' : 'bg-surface-hover',
               badge.onClick && 'hover:opacity-80 transition-opacity cursor-pointer',
             )

@@ -143,12 +143,12 @@ function WindowsScheduleField({
           variant="unstyled"
           type="button"
           onClick={addWindow}
-          className="flex items-center gap-1 rounded-md bg-surface-hover px-2 py-1 text-[11px] text-foreground-subtle hover:text-foreground"
+          className="flex items-center gap-1 rounded-md bg-surface-hover px-2 py-1 text-caption text-foreground-subtle hover:text-foreground"
         >
           <Plus className="h-3 w-3" /> {t('system.notificationScheduleField.addWindow')}
         </Button>
         {windows.length > 0 && (
-          <label className="flex items-center gap-1.5 text-[11px] text-foreground-subtle">
+          <label className="flex items-center gap-1.5 text-caption text-foreground-subtle">
             <Checkbox
               checked={invert}
               onChange={(e) => commit([...windows], e.target.checked)}
@@ -241,7 +241,7 @@ function TimesScheduleField({
         variant="unstyled"
         type="button"
         onClick={() => commit([...rows, newSendTime(defaultMinute)])}
-        className="flex items-center gap-1 rounded-md bg-surface-hover px-2 py-1 text-[11px] text-foreground-subtle hover:text-foreground"
+        className="flex items-center gap-1 rounded-md bg-surface-hover px-2 py-1 text-caption text-foreground-subtle hover:text-foreground"
         data-testid="schedule-field-add-time"
       >
         <Plus className="h-3 w-3" /> {t('system.notificationScheduleField.addTime')}
@@ -348,7 +348,7 @@ function WeekdayToggles({
             key={d.value}
             type="button"
             onClick={() => onToggle(d.value)}
-            className={`rounded px-1.5 py-0.5 text-[10px] ${on ? 'bg-primary text-primary-foreground' : 'bg-surface-hover text-foreground-subtle'}`}
+            className={`rounded px-1.5 py-0.5 text-caption ${on ? 'bg-primary text-primary-foreground' : 'bg-surface-hover text-foreground-subtle'}`}
           >
             {d.label}
           </Button>

@@ -84,7 +84,7 @@ function BackendPendingState({ label }: { readonly label: string }) {
     <div className="flex flex-col items-center justify-center py-10 text-foreground-subtle">
       <AlertCircle className="h-6 w-6 mb-2 opacity-30" />
       <p className="text-xs">{t('device.tracksTab.backendPending', 'Backend pending')}</p>
-      <p className="text-[10px] mt-0.5 opacity-70">
+      <p className="text-caption mt-0.5 opacity-70">
         {t('device.tracksTab.routeUnavailable', { label })}
       </p>
     </div>
@@ -101,16 +101,16 @@ function ActiveTrackCard({ track }: { readonly track: Track }) {
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
           <span
-            className={`text-[9px] font-semibold uppercase rounded px-1.5 py-0.5 ${classColor(track.className)}`}
+            className={`text-caption font-semibold uppercase rounded px-1.5 py-0.5 ${classColor(track.className)}`}
           >
             {track.className}
           </span>
-          <span className="text-[10px] font-mono text-foreground-subtle">#{track.trackId}</span>
-          <span className="text-[9px] rounded bg-surface-hover px-1.5 py-0.5 text-foreground-subtle">
+          <span className="text-caption font-mono text-foreground-subtle">#{track.trackId}</span>
+          <span className="text-caption rounded bg-surface-hover px-1.5 py-0.5 text-foreground-subtle">
             {track.state}
           </span>
         </div>
-        <div className="flex items-center gap-3 mt-1.5 text-[10px] text-foreground-subtle">
+        <div className="flex items-center gap-3 mt-1.5 text-caption text-foreground-subtle">
           <span className="inline-flex items-center gap-1">
             <Clock className="h-3 w-3" />
             {formatDuration(track.firstSeen)}
@@ -126,7 +126,7 @@ function ActiveTrackCard({ track }: { readonly track: Track }) {
             {track.zonesVisited.map((zone) => (
               <span
                 key={zone}
-                className="text-[9px] rounded bg-surface-hover px-1.5 py-0.5 text-foreground-subtle"
+                className="text-caption rounded bg-surface-hover px-1.5 py-0.5 text-foreground-subtle"
               >
                 {zone}
               </span>
@@ -139,7 +139,7 @@ function ActiveTrackCard({ track }: { readonly track: Track }) {
 }
 
 function PositionCell({ children }: { readonly children: ReactNode }) {
-  return <span className="font-mono text-[10px] text-foreground-subtle">{children}</span>
+  return <span className="font-mono text-caption text-foreground-subtle">{children}</span>
 }
 
 function HistoricalTrackRow({ track }: { readonly track: Track }) {
@@ -161,16 +161,16 @@ function HistoricalTrackRow({ track }: { readonly track: Track }) {
           )}
         </div>
         <span
-          className={`text-[9px] font-semibold uppercase rounded px-1.5 py-0.5 ${classColor(track.className)}`}
+          className={`text-caption font-semibold uppercase rounded px-1.5 py-0.5 ${classColor(track.className)}`}
         >
           {track.className}
         </span>
-        <div className="flex-1 min-w-0 flex items-center gap-3 text-[10px] text-foreground-subtle">
+        <div className="flex-1 min-w-0 flex items-center gap-3 text-caption text-foreground-subtle">
           <span>{formatTimestamp(track.firstSeen)}</span>
           <span className="opacity-50">—</span>
           <span>{formatTimestamp(track.lastSeen)}</span>
         </div>
-        <div className="flex items-center gap-3 text-[10px] text-foreground-subtle flex-shrink-0">
+        <div className="flex items-center gap-3 text-caption text-foreground-subtle flex-shrink-0">
           <span>{formatDistance(track.totalDistance)}</span>
           <span>{t('device.tracksTab.points', { count: track.positions.length })}</span>
         </div>
@@ -180,13 +180,13 @@ function HistoricalTrackRow({ track }: { readonly track: Track }) {
         <div className="px-4 pb-3 pl-11">
           {track.zonesVisited.length > 0 && (
             <div className="flex flex-wrap gap-1 mb-2">
-              <span className="text-[9px] text-foreground-subtle mr-1">
+              <span className="text-caption text-foreground-subtle mr-1">
                 {t('device.tracksTab.zones', 'Zones:')}
               </span>
               {track.zonesVisited.map((zone) => (
                 <span
                   key={zone}
-                  className="text-[9px] rounded bg-surface-hover px-1.5 py-0.5 text-foreground-subtle"
+                  className="text-caption rounded bg-surface-hover px-1.5 py-0.5 text-foreground-subtle"
                 >
                   {zone}
                 </span>
@@ -259,7 +259,7 @@ export function TracksTab({ deviceId }: TracksTabProps) {
   return (
     <div className="space-y-4">
       {/* Hint — tuning knobs moved to device settings aggregator */}
-      <div className="rounded border border-border/60 bg-surface-muted px-3 py-2 text-[11px] text-foreground-subtle">
+      <div className="rounded border border-border/60 bg-surface-muted px-3 py-2 text-caption text-foreground-subtle">
         <Trans
           i18nKey="device.tracksTab.trackingHint"
           components={{
@@ -279,7 +279,7 @@ export function TracksTab({ deviceId }: TracksTabProps) {
             </h2>
           </div>
           {!activeErr && activeTracks && activeTracks.length > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] text-primary font-medium">
+            <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-caption text-primary font-medium">
               {t('device.tracksTab.liveCount', { count: activeTracks.length })}
             </span>
           )}
@@ -321,7 +321,7 @@ export function TracksTab({ deviceId }: TracksTabProps) {
             </h2>
           </div>
           {!historicalErr && historicalTracks && historicalTracks.length > 0 && (
-            <span className="text-[10px] text-foreground-subtle">
+            <span className="text-caption text-foreground-subtle">
               {t('device.tracksTab.trackCount', { count: historicalTracks.length })}
             </span>
           )}

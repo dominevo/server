@@ -28,7 +28,7 @@ import { InfoRow } from '../overview-adapters/shared/overview-primitives'
 import { DisplayIconPicker } from '../tabs/DisplayIconPicker'
 
 const FIELD_CLASS =
-  'w-full min-w-0 px-1.5 py-0.5 text-[11px] bg-background border border-border rounded focus:outline-none focus:border-primary disabled:opacity-50'
+  'w-full min-w-0 px-1.5 py-0.5 text-caption bg-background border border-border rounded focus:outline-none focus:border-primary disabled:opacity-50'
 
 export interface IdentityDisplayFieldsProps {
   readonly device: DeviceInfo

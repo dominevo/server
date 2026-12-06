@@ -42,9 +42,9 @@ export function EffectiveModelSummary({ rows, hint }: EffectiveModelSummaryProps
               {row.label}
             </span>
             <span className="font-mono text-foreground">{row.modelId ?? '—'}</span>
-            <span className="text-[10px] text-foreground-subtle">{row.sourceLabel}</span>
+            <span className="text-caption text-foreground-subtle">{row.sourceLabel}</span>
             {row.href !== undefined && (
-              <Link to={row.href} className="ml-auto text-[11px] text-primary hover:underline">
+              <Link to={row.href} className="ml-auto text-caption text-primary hover:underline">
                 {t('stepInspector.effectiveModelSummary.changeOnAccelerator')}
               </Link>
             )}

@@ -82,7 +82,7 @@ export function RunningStatusLine({
             state: base,
             phase: parts.phase,
           })
-    return <p className={cn('text-[11px] text-foreground-muted', className)}>{text}</p>
+    return <p className={cn('text-caption text-foreground-muted', className)}>{text}</p>
   }
   let base: string
   if (parts.duration === undefined) {
@@ -103,5 +103,5 @@ export function RunningStatusLine({
           state: base,
           phase: parts.phase,
         })
-  return <p className={cn('text-[11px] text-foreground-muted', className)}>{text}</p>
+  return <p className={cn('text-caption text-foreground-muted', className)}>{text}</p>
 }

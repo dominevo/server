@@ -28,7 +28,7 @@ export function CropCameraFields({ draft, onChange }: CropCameraFieldsProps): Re
 
   return (
     <div className="flex flex-col gap-2" data-testid="crop-camera-fields">
-      <div className="flex max-w-md flex-col gap-1 text-[11px]">
+      <div className="flex max-w-md flex-col gap-1 text-caption">
         <span>{t('helper.crop.source')}</span>
         <DeviceValuePicker
           pick="device"

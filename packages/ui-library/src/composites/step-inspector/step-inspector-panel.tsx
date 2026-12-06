@@ -71,7 +71,7 @@ function SaveBar({ dirtyCount, saving, status, error, onSave, onDiscard, scope }
         <span
           role="status"
           className={cn(
-            'min-w-0 flex-1 truncate text-[11px]',
+            'min-w-0 flex-1 truncate text-caption',
             status === 'error' && !dirty
               ? 'text-danger'
               : dirty
@@ -126,7 +126,7 @@ export const StepInspectorPanel: ForwardRefExoticComponent<
               {title}
             </h2>
             {subtitle !== undefined && (
-              <div className="mt-0.5 text-[11px] text-foreground-subtle">{subtitle}</div>
+              <div className="mt-0.5 text-caption text-foreground-subtle">{subtitle}</div>
             )}
           </div>
           {headerActions}

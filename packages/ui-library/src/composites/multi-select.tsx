@@ -122,7 +122,7 @@ export function MultiSelectDropdown({
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border text-[10.5px] font-medium transition-colors ${
+        className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border text-caption font-medium transition-colors ${
           count > 0
             ? 'border-primary/40 bg-primary/15 text-primary'
             : 'border-border bg-surface text-foreground-subtle hover:text-foreground hover:bg-surface-hover'
@@ -152,7 +152,7 @@ export function MultiSelectDropdown({
             <button
               type="button"
               onClick={() => onChange([])}
-              className="flex w-full items-center px-3 py-1.5 text-left text-[10.5px] text-foreground-subtle hover:bg-surface-hover hover:text-foreground"
+              className="flex w-full items-center px-3 py-1.5 text-left text-caption text-foreground-subtle hover:bg-surface-hover hover:text-foreground"
             >
               {t('uiLibrary.multiSelect.clear', 'Clear selection')}
             </button>
@@ -167,7 +167,7 @@ export function MultiSelectDropdown({
                 role="option"
                 aria-selected={active}
                 onClick={() => toggle(o.id)}
-                className="flex w-full min-w-0 items-center gap-2 px-3 py-1.5 text-left text-[10.5px] text-foreground hover:bg-surface-hover"
+                className="flex w-full min-w-0 items-center gap-2 px-3 py-1.5 text-left text-caption text-foreground hover:bg-surface-hover"
               >
                 <span
                   className={`flex h-3.5 w-3.5 items-center justify-center rounded border shrink-0 ${active ? 'border-primary bg-primary' : 'border-border'}`}

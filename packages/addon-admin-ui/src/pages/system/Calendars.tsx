@@ -413,7 +413,7 @@ function CalendarLegend({
                 >
                   {row.name}
                 </div>
-                <div className="truncate text-[11px] text-foreground-subtle">
+                <div className="truncate text-caption text-foreground-subtle">
                   {row.providerName}
                   {off ? ` · ${t('systemPage.calendars.switchedOff')}` : ''}
                   {cal !== null && !cal.enabled
@@ -438,7 +438,7 @@ function CalendarLegend({
       />
       <Link
         to={integrationHubHref('connectivity', { kindSection: 'calendars' })}
-        className="block text-[11px] text-primary underline-offset-2 hover:underline"
+        className="block text-caption text-primary underline-offset-2 hover:underline"
         data-testid="calendars-manage-sources"
       >
         {t('systemPage.calendars.manageSources', 'Manage sources')}
@@ -464,7 +464,7 @@ function EventChip({
       type="button"
       className={
         compact
-          ? 'block w-full truncate rounded px-1 py-0.5 text-left text-[10px] leading-tight text-white hover:brightness-110'
+          ? 'block w-full truncate rounded px-1 py-0.5 text-left text-caption leading-tight text-white hover:brightness-110'
           : 'block w-full rounded-md px-2 py-1.5 text-left text-xs text-white hover:brightness-110'
       }
       style={{ backgroundColor: color }}
@@ -511,7 +511,7 @@ function MonthGrid({
         {WEEKDAY_LABELS.map((label) => (
           <div
             key={label}
-            className="px-1 py-1 text-center text-[11px] font-medium text-foreground-subtle"
+            className="px-1 py-1 text-center text-caption font-medium text-foreground-subtle"
           >
             {label}
           </div>
@@ -531,8 +531,8 @@ function MonthGrid({
               <div
                 className={
                   isToday
-                    ? 'mb-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground'
-                    : 'mb-1 text-[11px] font-medium text-foreground-subtle'
+                    ? 'mb-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-caption font-semibold text-primary-foreground'
+                    : 'mb-1 text-caption font-medium text-foreground-subtle'
                 }
               >
                 {day.getDate()}
@@ -548,7 +548,7 @@ function MonthGrid({
                   />
                 ))}
                 {dayEvents.length > 3 ? (
-                  <div className="text-[10px] text-foreground-subtle">
+                  <div className="text-caption text-foreground-subtle">
                     {t('common.moreCount', { count: dayEvents.length - 3 })}
                   </div>
                 ) : null}
@@ -602,7 +602,7 @@ function WeekGrid({
             </div>
             <div className="space-y-1">
               {dayEvents.length === 0 ? (
-                <p className="text-[11px] text-foreground-subtle">—</p>
+                <p className="text-caption text-foreground-subtle">—</p>
               ) : (
                 dayEvents.map((ev) => (
                   <EventChip

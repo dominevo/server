@@ -302,7 +302,7 @@ export function ScopePicker({
   return (
     <div className="space-y-2">
       {value.length === 0 && emptyHint && (
-        <div className="text-[10px] text-foreground-subtle italic px-2 py-2">{emptyHint}</div>
+        <div className="text-caption text-foreground-subtle italic px-2 py-2">{emptyHint}</div>
       )}
       {value.map((row, idx) => {
         const allowedAccess = clampedAccessForRow(row, clampToParent)
@@ -314,7 +314,7 @@ export function ScopePicker({
             <Select
               value={row.type}
               onChange={(e) => update(idx, { type: e.target.value as TokenScope['type'] })}
-              className="rounded border border-border bg-background px-2 py-1 text-[11px] focus:outline-none focus:ring-1 focus:ring-primary"
+              className="rounded border border-border bg-background px-2 py-1 text-caption focus:outline-none focus:ring-1 focus:ring-primary"
             >
               {/* i18n-ignore-start: scope-type tokens are API enum names, shown verbatim */}
               <option value="category">category</option>
@@ -332,7 +332,7 @@ export function ScopePicker({
                   onChange={(selector) => update(idx, { selector })}
                   clampToDeviceIds={parentDeviceClamp}
                 />
-                <label className="flex flex-wrap items-center gap-1.5 text-[10px] text-foreground-subtle">
+                <label className="flex flex-wrap items-center gap-1.5 text-caption text-foreground-subtle">
                   {t('uiLibrary.scopePicker.linkedDevices', 'Linked devices')}
                   <Select
                     value={row.includeLinked === undefined ? '' : row.includeLinked ? 'yes' : 'no'}
@@ -341,7 +341,7 @@ export function ScopePicker({
                         includeLinked: INCLUDE_LINKED_VALUES[e.target.value],
                       })
                     }
-                    className="rounded border border-border bg-background px-1.5 py-0.5 text-[10px] focus:outline-none focus:ring-1 focus:ring-primary"
+                    className="rounded border border-border bg-background px-1.5 py-0.5 text-caption focus:outline-none focus:ring-1 focus:ring-primary"
                   >
                     {/* Absence is a real, distinct state — never collapse it
                         into "no", which would revoke accessory access. */}
@@ -361,7 +361,7 @@ export function ScopePicker({
               <Select
                 value={row.target}
                 onChange={(e) => update(idx, { target: e.target.value })}
-                className="flex-1 min-w-[160px] rounded border border-border bg-background px-2 py-1 text-[11px] font-mono focus:outline-none focus:ring-1 focus:ring-primary"
+                className="flex-1 min-w-[160px] rounded border border-border bg-background px-2 py-1 text-caption font-mono focus:outline-none focus:ring-1 focus:ring-primary"
               >
                 <option value="">
                   {t('uiLibrary.scopePicker.pickType', '— pick {{type}} —', {
@@ -400,7 +400,7 @@ export function ScopePicker({
                             )
                           : hint
                       }
-                      className={`inline-flex items-center gap-1 rounded px-1.5 py-1 text-[10px] cursor-pointer transition-colors ${
+                      className={`inline-flex items-center gap-1 rounded px-1.5 py-1 text-caption cursor-pointer transition-colors ${
                         checked
                           ? 'bg-primary/15 text-primary font-medium'
                           : 'text-foreground-subtle hover:bg-foreground-subtle/10'
@@ -440,7 +440,7 @@ export function ScopePicker({
       <button
         type="button"
         onClick={append}
-        className="inline-flex items-center gap-1 rounded px-2 py-1 text-[10px] text-foreground-subtle hover:text-foreground hover:bg-foreground-subtle/10 transition-colors"
+        className="inline-flex items-center gap-1 rounded px-2 py-1 text-caption text-foreground-subtle hover:text-foreground hover:bg-foreground-subtle/10 transition-colors"
       >
         <Plus className="h-3 w-3" />
         {t('uiLibrary.scopePicker.addScope', 'Add scope')}

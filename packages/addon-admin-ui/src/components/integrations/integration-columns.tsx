@@ -72,7 +72,7 @@ function NameCell({ integration, expanded, onToggleExpand }: NameCellProps): Rea
       <ProviderIcon type={integration.addonId} size="sm" />
       <div className="flex min-w-0 flex-col">
         <span className="truncate text-xs font-semibold text-foreground">{integration.name}</span>
-        <span className="truncate text-[10px] text-foreground-subtle">{integration.addonId}</span>
+        <span className="truncate text-caption text-foreground-subtle">{integration.addonId}</span>
       </div>
     </div>
   )
@@ -110,7 +110,7 @@ export function buildIntegrationColumns(
       mobile: 'detail',
       sortValue: (integration) => integration.deviceCount,
       render: (integration) => (
-        <span className="text-[11px] text-foreground-subtle">
+        <span className="text-caption text-foreground-subtle">
           {i18n.t('integrations.integrationColumns.deviceCount', {
             count: integration.deviceCount,
           })}

@@ -541,7 +541,7 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
         if (isProviderLine(line)) return <ProviderItem line={line} />
         if (line.kind === 'section' || line.kind === 'capSection') {
           return (
-            <span className="text-[11px] font-medium uppercase tracking-wide text-foreground-muted">
+            <span className="text-caption font-medium uppercase tracking-wide text-foreground-muted">
               {line.kind === 'section'
                 ? t(`customize.table.section.${line.section}`)
                 : capGroupTitle(i18n.language, line.cap)}
@@ -578,7 +578,7 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
                 ? titleOf(line.plan.spec)
                 : fieldRowTitle(i18n.language, line.row)}
             </span>
-            {hint !== null && <span className="text-[11px] text-foreground-muted">{hint}</span>}
+            {hint !== null && <span className="text-caption text-foreground-muted">{hint}</span>}
           </span>
         )
       },

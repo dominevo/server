@@ -70,7 +70,7 @@ function ProblemBanner({ problems }: ProblemBannerProps) {
       {problems.map((problem) => (
         <div
           key={problem.code}
-          className={`flex items-start gap-2 px-4 py-1.5 text-[11px] font-medium ${
+          className={`flex items-start gap-2 px-4 py-1.5 text-caption font-medium ${
             problem.severity === 'error' ? 'bg-danger/10 text-danger' : 'bg-warning/10 text-warning'
           }`}
         >
@@ -173,10 +173,10 @@ export function CameraPipelineCard({
           aria-label={hasError ? t('common.error', 'Error') : t(HEALTH_LABEL_KEY[health])}
           role="img"
         />
-        <h3 className="text-[13px] font-semibold text-foreground truncate" title={name}>
+        <h3 className="text-body font-semibold text-foreground truncate" title={name}>
           {name}
         </h3>
-        <span className="text-[10px] text-foreground-subtle shrink-0">#{deviceId}</span>
+        <span className="text-caption text-foreground-subtle shrink-0">#{deviceId}</span>
         {!online && <Chip tone="danger">{t('common.offline')}</Chip>}
         <span className="ml-auto flex items-center gap-1.5 shrink-0">
           {settings.detectionMode !== null && (
@@ -224,7 +224,7 @@ export function CameraPipelineCard({
 
       {/* Body */}
       {status === undefined ? (
-        <div className="px-4 py-5 text-[11px] text-foreground-subtle italic">
+        <div className="px-4 py-5 text-caption text-foreground-subtle italic">
           {t(
             'cameras.cameraPipelineCard.noPipelineStatusYetThe',
             'No pipeline status yet — the orchestrator has not composed a snapshot for this camera.',

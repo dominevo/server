@@ -294,7 +294,7 @@ function ArgHint({ arg, value, issue }: ArgHintProps) {
           })
   return (
     <span
-      className={`text-[11px] ${issue === null ? 'text-foreground-subtle' : 'text-danger'}`}
+      className={`text-caption ${issue === null ? 'text-foreground-subtle' : 'text-danger'}`}
       role={issue === null ? undefined : 'alert'}
     >
       {range.trim()}

@@ -252,7 +252,7 @@ export function SlotHeading({ slot }: { readonly slot: PipelineSlot }): JSX.Elem
   return (
     <span
       className={cn(
-        'text-[9px] font-semibold uppercase tracking-widest leading-none',
+        'text-caption font-semibold uppercase tracking-widest leading-none',
         cfg.className,
       )}
     >
@@ -262,7 +262,7 @@ export function SlotHeading({ slot }: { readonly slot: PipelineSlot }): JSX.Elem
 }
 
 const CLASS_PILL =
-  'inline-flex items-center rounded bg-muted px-1.5 py-px text-[9px] font-medium text-foreground-subtle'
+  'inline-flex items-center rounded bg-muted px-1.5 py-px text-caption font-medium text-foreground-subtle'
 
 export function ClassChips({
   inputs,
@@ -280,7 +280,7 @@ export function ClassChips({
         </span>
       ))}
       {inputs.length > 0 && outputs.length > 0 && (
-        <span className="text-foreground-subtle/60 text-[9px]">→</span>
+        <span className="text-foreground-subtle/60 text-caption">→</span>
       )}
       {outputs.map((c) => (
         <span key={`out-${c}`} className={cn(CLASS_PILL, 'bg-emerald-500/10 text-emerald-500')}>
@@ -314,18 +314,21 @@ export function AgentColumnLines({ column }: { readonly column: AgentColumn }): 
       {(name !== undefined || column.disabled === true) && (
         <div className="flex min-w-0 items-center gap-1">
           {name !== undefined && (
-            <span className="truncate text-[10px] font-medium text-foreground/90">{name}</span>
+            <span className="truncate text-caption font-medium text-foreground/90">{name}</span>
           )}
           {column.disabled === true && (
-            <span className="shrink-0 rounded bg-muted px-1 text-[8px] font-semibold uppercase text-foreground-subtle">
+            <span className="shrink-0 rounded bg-muted px-1 text-caption font-semibold uppercase text-foreground-subtle">
               {t('uiLibrary.pipelineMatrixShared.offWord', 'off')}
             </span>
           )}
         </div>
       )}
-      <div className="truncate text-[9px] text-foreground-subtle">{column.engineLabel}</div>
+      <div className="truncate text-caption text-foreground-subtle">{column.engineLabel}</div>
       {column.detail !== undefined && (
-        <div className="truncate font-mono text-[9px] text-foreground-subtle" title={column.detail}>
+        <div
+          className="truncate font-mono text-caption text-foreground-subtle"
+          title={column.detail}
+        >
           {column.detail}
         </div>
       )}
@@ -401,7 +404,7 @@ export function renderCellContent(t: UiTextFn, state: CellState): ReactNode {
         <span className="font-mono text-foreground truncate">{state.modelId}</span>
         {state.suppliedByRoot !== undefined && (
           <span
-            className="ml-auto shrink-0 truncate rounded bg-primary/10 px-1 text-[8px] font-semibold uppercase text-primary"
+            className="ml-auto shrink-0 truncate rounded bg-primary/10 px-1 text-caption font-semibold uppercase text-primary"
             title={t(
               'uiLibrary.pipelineMatrix.rootModelTitle',
               "Uses the root model {{model}} — this step's own model does not run here",
@@ -413,7 +416,7 @@ export function renderCellContent(t: UiTextFn, state: CellState): ReactNode {
         )}
         {state.clusterWide === true && (
           <span
-            className="ml-auto shrink-0 text-[8px] font-semibold uppercase text-primary"
+            className="ml-auto shrink-0 text-caption font-semibold uppercase text-primary"
             title={t(
               'uiLibrary.pipelineMatrix.clusterTitle',
               'One value for the whole cluster — this step writes into a shared vector index',
@@ -424,7 +427,7 @@ export function renderCellContent(t: UiTextFn, state: CellState): ReactNode {
         )}
         {state.jumpTo !== undefined && (
           <span
-            className="ml-auto shrink-0 text-[8px] font-semibold text-sky-500"
+            className="ml-auto shrink-0 text-caption font-semibold text-sky-500"
             title={t('uiLibrary.pipelineMatrix.runsOn', 'runs on {{target}}', {
               target: state.jumpTo,
             })}
@@ -433,7 +436,7 @@ export function renderCellContent(t: UiTextFn, state: CellState): ReactNode {
           </span>
         )}
         {state.overridden && state.jumpTo === undefined && (
-          <span className="ml-auto shrink-0 text-[8px] font-semibold uppercase text-amber-500">
+          <span className="ml-auto shrink-0 text-caption font-semibold uppercase text-amber-500">
             {t('uiLibrary.pipelineMatrix.ovr', 'ovr')}
           </span>
         )}
@@ -454,7 +457,7 @@ export function renderCellContent(t: UiTextFn, state: CellState): ReactNode {
         />
         <span className="truncate">{t('uiLibrary.pipelineMatrix.off', 'off')}</span>
         {state.overridden && (
-          <span className="ml-auto shrink-0 text-[8px] font-semibold uppercase text-amber-500">
+          <span className="ml-auto shrink-0 text-caption font-semibold uppercase text-amber-500">
             {t('uiLibrary.pipelineMatrix.ovr', 'ovr')}
           </span>
         )}

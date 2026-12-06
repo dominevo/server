@@ -212,7 +212,7 @@ function WordsCell({ name, variant, words }: WordsCellProps) {
       </Badge>
       {words.note === null ? null : (
         <span
-          className="text-[10px] text-foreground-subtle"
+          className="text-caption text-foreground-subtle"
           data-testid={`alarm-cell-${name}-note`}
         >
           {words.note}
@@ -283,7 +283,7 @@ function sensorColumns(props: AlarmSensorTableProps): readonly DataColumn<AlarmS
             <AlarmDeviceName id={r.device.id} stored={r.device.name} />
             {place === '' ? null : (
               <span
-                className="truncate text-[10px] text-foreground-subtle"
+                className="truncate text-caption text-foreground-subtle"
                 data-testid="alarm-cell-zone"
               >
                 {place}
@@ -299,7 +299,7 @@ function sensorColumns(props: AlarmSensorTableProps): readonly DataColumn<AlarmS
       mobile: 'hidden',
       sortValue: (r) => typeLabel(r.device.type ?? null, adminUiText),
       render: (r) => (
-        <span className="text-[11px] text-foreground-subtle">
+        <span className="text-caption text-foreground-subtle">
           {typeLabel(r.device.type ?? null, adminUiText)}
         </span>
       ),
@@ -383,7 +383,7 @@ function sensorColumns(props: AlarmSensorTableProps): readonly DataColumn<AlarmS
       ),
       render: (r) => {
         if (!r.controllable) {
-          return <span className="text-[10px] text-foreground-subtle">—</span>
+          return <span className="text-caption text-foreground-subtle">—</span>
         }
         const busy =
           inFlight !== null &&

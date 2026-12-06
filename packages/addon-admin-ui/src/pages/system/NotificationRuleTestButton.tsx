@@ -140,7 +140,7 @@ export function NotificationRuleTestButton({
       )}
 
       {showResult && error !== null && (
-        <div className="mt-2 rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-[11px] text-danger">
+        <div className="mt-2 rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-caption text-danger">
           {error}
         </div>
       )}
@@ -148,7 +148,7 @@ export function NotificationRuleTestButton({
       {showResult && outcome !== null && (
         <div
           data-testid="nc-rule-test-result"
-          className="mt-2 space-y-1 rounded-md border border-border px-3 py-2 text-[11px] text-foreground-subtle"
+          className="mt-2 space-y-1 rounded-md border border-border px-3 py-2 text-caption text-foreground-subtle"
         >
           <p className="text-foreground">{summariseRuleTest(outcome)}</p>
           {outcome.planNotes.map((note) => (

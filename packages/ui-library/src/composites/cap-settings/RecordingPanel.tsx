@@ -141,7 +141,7 @@ export function RecordingPanel({ deviceId }: HostWidgetProps): JSX.Element {
         headerRight={
           <span className="flex items-center gap-2">
             {isRecording ? (
-              <span className="flex items-center gap-1.5 text-[10px] text-emerald-500">
+              <span className="flex items-center gap-1.5 text-caption text-emerald-500">
                 <Radio className="h-3 w-3" /> {t('uiLibrary.recordingPanel.recording', 'Recording')}
               </span>
             ) : null}
@@ -224,7 +224,7 @@ export function RecordingPanel({ deviceId }: HostWidgetProps): JSX.Element {
 
           <RecordingTimeline deviceId={deviceId} />
 
-          <p className="text-[11px] text-foreground-subtle">
+          <p className="text-caption text-foreground-subtle">
             {t(
               'uiLibrary.recordingPanel.playbackHint',
               'Recordings play in the main player above — switch back to live from there.',

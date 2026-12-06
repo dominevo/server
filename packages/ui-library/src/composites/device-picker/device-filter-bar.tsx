@@ -123,7 +123,7 @@ function GroupByControl({ grouping }: GroupByControlProps) {
       <div
         role="radiogroup"
         aria-label={t('uiLibrary.deviceFilterBar.groupBy', 'Group by')}
-        className="flex flex-wrap items-center gap-1 text-[10px] text-foreground-subtle"
+        className="flex flex-wrap items-center gap-1 text-caption text-foreground-subtle"
       >
         <span className="mr-1 font-semibold uppercase tracking-wide">
           {t('uiLibrary.deviceFilterBar.groupBy', 'Group by')}
@@ -139,8 +139,8 @@ function GroupByControl({ grouping }: GroupByControlProps) {
               onClick={() => grouping.onGroupByChange(mode)}
               className={
                 active
-                  ? 'rounded-md border border-primary bg-primary/10 px-1.5 py-0.5 text-[11px] text-primary'
-                  : 'rounded-md border border-border px-1.5 py-0.5 text-[11px] text-foreground-subtle hover:bg-surface-hover'
+                  ? 'rounded-md border border-primary bg-primary/10 px-1.5 py-0.5 text-caption text-primary'
+                  : 'rounded-md border border-border px-1.5 py-0.5 text-caption text-foreground-subtle hover:bg-surface-hover'
               }
             >
               {groupByLabel(mode, t)}
@@ -149,7 +149,7 @@ function GroupByControl({ grouping }: GroupByControlProps) {
         })}
       </div>
       {grouping.fallback !== null && (
-        <p className="mt-0.5 text-[10px] text-foreground-subtle" data-testid="picker-zones-note">
+        <p className="mt-0.5 text-caption text-foreground-subtle" data-testid="picker-zones-note">
           {grouping.fallback === 'pending'
             ? t(
                 'uiLibrary.deviceFilterBar.zonesLoadingNote',
@@ -196,7 +196,7 @@ function FacetDropdown({
       <Popover>
         <PopoverTrigger
           disabled={disabled || unavailable !== undefined}
-          className="rounded-md border border-border px-1.5 py-0.5 text-[11px] text-foreground hover:bg-surface-hover disabled:opacity-50"
+          className="rounded-md border border-border px-1.5 py-0.5 text-caption text-foreground hover:bg-surface-hover disabled:opacity-50"
         >
           {title}: {summary}
         </PopoverTrigger>
@@ -214,7 +214,7 @@ function FacetDropdown({
                   aria-label={label}
                 />
                 <span className="min-w-0 flex-1 truncate">{label}</span>
-                <span className="text-[10px] text-foreground-subtle">({option.count})</span>
+                <span className="text-caption text-foreground-subtle">({option.count})</span>
               </label>
             )
           })}
@@ -324,7 +324,7 @@ export function DeviceFilterBar({
         )}
       </div>
       {pickerZoneFilterSuspended(filters, zones) && (
-        <p className="text-[10px] text-foreground-subtle" data-testid="picker-zone-filter-paused">
+        <p className="text-caption text-foreground-subtle" data-testid="picker-zone-filter-paused">
           {t('uiLibrary.deviceFilterBar.zoneFilterPaused', 'Zone filter paused — zones not loaded')}
         </p>
       )}

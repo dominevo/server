@@ -37,7 +37,7 @@ export function DeviceFields({
   const snapshot = useDeviceStateGetSnapshot({ deviceId: device.id })
   if (catalog.status === 'pending') {
     return (
-      <p role="status" className="text-[11px] text-foreground-subtle">
+      <p role="status" className="text-caption text-foreground-subtle">
         {t('customize.picker.loadingFields')}
       </p>
     )
@@ -56,13 +56,13 @@ export function DeviceFields({
       <Button
         variant="ghost"
         size="sm"
-        className="h-auto px-0 text-[11px] text-primary"
+        className="h-auto px-0 text-caption text-primary"
         onClick={onBack}
       >
         ← <DeviceName device={device} form="compact" />
       </Button>
       {snapshot.status === 'error' && (
-        <p role="alert" className="text-[10px] text-warning">
+        <p role="alert" className="text-caption text-warning">
           {t('customize.picker.valuesFailed', {
             reason: snapshot.error?.message ?? '',
           })}
@@ -88,7 +88,7 @@ export function DeviceFields({
               role="option"
               aria-selected={selected?.cap === r.cap && selected.path === r.path}
               tabIndex={0}
-              className="flex justify-between gap-2 text-[11px] cursor-pointer hover:bg-surface-hover rounded px-1"
+              className="flex justify-between gap-2 text-caption cursor-pointer hover:bg-surface-hover rounded px-1"
               onClick={pick}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') pick()
@@ -103,7 +103,7 @@ export function DeviceFields({
         })}
       </ul>
       {hidden > 0 && targetKind !== null && (
-        <p className="text-[10px] text-foreground-subtle">
+        <p className="text-caption text-foreground-subtle">
           {t('customize.picker.hidden', {
             count: hidden,
             kind: t(`customize.kinds.${targetKind}`),

@@ -43,7 +43,7 @@ interface HomePresetPickerProps {
 }
 
 const SELECT_CLASS =
-  'rounded-md border border-border bg-surface px-2 py-1 text-[11px] text-foreground focus:border-primary focus:outline-none disabled:opacity-50'
+  'rounded-md border border-border bg-surface px-2 py-1 text-caption text-foreground focus:border-primary focus:outline-none disabled:opacity-50'
 
 export function HomePresetPicker({ controls }: HomePresetPickerProps): React.ReactElement | null {
   const t = useUiText()
@@ -76,7 +76,7 @@ export function HomePresetPicker({ controls }: HomePresetPickerProps): React.Rea
     <div className="flex flex-col gap-2 px-2 pt-2">
       {homePreset.source !== 'native' && (
         <label className="flex flex-col gap-1">
-          <span className="text-[10px] font-medium text-foreground-subtle">
+          <span className="text-caption font-medium text-foreground-subtle">
             {t('uiLibrary.homePresetPicker.label', 'Home preset')}
           </span>
           <Select
@@ -108,7 +108,7 @@ export function HomePresetPicker({ controls }: HomePresetPickerProps): React.Rea
         type="button"
         disabled={disabled}
         onClick={() => run(() => captureHomeHere())}
-        className="self-start rounded-md border border-border px-2 py-1 text-[11px] text-foreground hover:bg-primary/10 disabled:opacity-50"
+        className="self-start rounded-md border border-border px-2 py-1 text-caption text-foreground hover:bg-primary/10 disabled:opacity-50"
       >
         {t('uiLibrary.homePresetPicker.setHere', 'Set home here')}
       </button>
@@ -125,7 +125,7 @@ export function HomePresetPicker({ controls }: HomePresetPickerProps): React.Rea
               disabled={disabled}
               onChange={(e) => run(() => setHomeReturn(e.target.checked, homeReturn.seconds))}
             />
-            <span className="text-[10px] font-medium text-foreground-subtle">
+            <span className="text-caption font-medium text-foreground-subtle">
               {t('uiLibrary.homePresetPicker.returnIdle', 'Return home when idle')}
             </span>
           </label>
@@ -133,7 +133,7 @@ export function HomePresetPicker({ controls }: HomePresetPickerProps): React.Rea
               keeps it either way, and clearing it on disable would lose a
               setting the operator chose. */}
           <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-medium text-foreground-subtle">
+            <span className="text-caption font-medium text-foreground-subtle">
               {t('uiLibrary.homePresetPicker.after', 'After (s)')}
             </span>
             <DurationInput
@@ -160,7 +160,7 @@ export function HomePresetPicker({ controls }: HomePresetPickerProps): React.Rea
         </div>
       )}
 
-      <span className="text-[10px] text-foreground-subtle">{explanation}</span>
+      <span className="text-caption text-foreground-subtle">{explanation}</span>
     </div>
   )
 }

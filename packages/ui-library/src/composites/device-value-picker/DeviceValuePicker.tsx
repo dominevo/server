@@ -368,7 +368,7 @@ function MultiPicker(m: MultiPickerProps): JSX.Element {
             <Button
               variant="unstyled"
               type="button"
-              className="rounded-md bg-surface px-1.5 py-0.5 text-[11px] text-foreground-muted hover:bg-surface-hover"
+              className="rounded-md bg-surface px-1.5 py-0.5 text-caption text-foreground-muted hover:bg-surface-hover"
               onClick={m.expandChips}
             >
               {t('uiLibrary.deviceValuePicker.moreChips', '+{{count}}', {
@@ -379,7 +379,7 @@ function MultiPicker(m: MultiPickerProps): JSX.Element {
         </div>
       ) : (
         emptyText !== null && (
-          <span className="text-[11px] text-foreground-subtle" data-testid="dvp-empty-selection">
+          <span className="text-caption text-foreground-subtle" data-testid="dvp-empty-selection">
             {emptyText}
           </span>
         )

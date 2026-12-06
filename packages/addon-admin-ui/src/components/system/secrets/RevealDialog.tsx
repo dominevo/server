@@ -76,7 +76,7 @@ export function RevealDialog({ revealed, onClose }: RevealDialogProps) {
               </pre>
             </DialogBody>
             <DialogFooter className="flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-[11px] text-foreground-subtle">
+              <p className="text-caption text-foreground-subtle">
                 {t('secrets.revealDialog.recorded', { seconds })}
               </p>
               <div className="flex justify-end gap-2">

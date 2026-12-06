@@ -107,7 +107,7 @@ export function DevicePinSelect({
   )
   if (pin === undefined || nodeDevices === undefined) {
     return (
-      <span className="text-[10px] italic text-foreground-subtle">
+      <span className="text-caption italic text-foreground-subtle">
         {t('assignments.placementControls.accelerator', 'accelerator: …')}
       </span>
     )

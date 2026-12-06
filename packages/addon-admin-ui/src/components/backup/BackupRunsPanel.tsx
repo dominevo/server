@@ -199,14 +199,14 @@ export function BackupRunsPanelView({
         </h2>
         {hasActive && (
           <span
-            className="inline-flex items-center gap-1 text-[10px] font-medium text-primary"
+            className="inline-flex items-center gap-1 text-caption font-medium text-primary"
             title={t('backup.backupRunsPanel.aBackupRunIsIn', 'A backup run is in progress')}
           >
             <span className="h-1.5 w-1.5 rounded-full bg-primary animate-pulse" />
             {t('backup.runsPanel.live')}
           </span>
         )}
-        <span className="ml-auto text-[10px] text-foreground-subtle">
+        <span className="ml-auto text-caption text-foreground-subtle">
           {t(
             'backup.backupRunsPanel.oneRunExecutesAtA',
             'One run executes at a time — queued runs wait in line.',
@@ -282,7 +282,7 @@ function buildRunColumns({
         <>
           <StateBadge run={run} />
           {run.state === 'failed' && run.error !== undefined && (
-            <div className="mt-1 text-[10px] text-danger max-w-56 truncate" title={run.error}>
+            <div className="mt-1 text-caption text-danger max-w-56 truncate" title={run.error}>
               {run.error}
             </div>
           )}
@@ -325,7 +325,7 @@ function buildRunColumns({
             variant="unstyled"
             onClick={() => onCancelRequest(run)}
             disabled={cancelingId === run.id}
-            className="inline-flex items-center gap-1 rounded px-2 py-1 text-[10px] font-medium text-danger hover:bg-danger/10 disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded px-2 py-1 text-caption font-medium text-danger hover:bg-danger/10 disabled:opacity-50"
             title={
               run.state === 'queued'
                 ? t(
@@ -357,14 +357,14 @@ function StateBadge({ run }: { readonly run: BackupRun }) {
   switch (run.state) {
     case 'queued':
       return (
-        <span className="inline-flex items-center gap-1 rounded bg-foreground-subtle/10 px-1.5 py-0.5 text-[10px] font-medium text-foreground-subtle">
+        <span className="inline-flex items-center gap-1 rounded bg-foreground-subtle/10 px-1.5 py-0.5 text-caption font-medium text-foreground-subtle">
           <Clock className="h-3 w-3" />
           {t('backup.backupRunsPanel.queued', 'Queued')}
         </span>
       )
     case 'running':
       return (
-        <span className="inline-flex items-center gap-1 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+        <span className="inline-flex items-center gap-1 rounded bg-primary/10 px-1.5 py-0.5 text-caption font-medium text-primary">
           <Loader2 className="h-3 w-3 animate-spin" />
           {run.phase === 'uploading'
             ? t('backup.backupRunsPanel.uploading', 'Uploading')
@@ -373,14 +373,14 @@ function StateBadge({ run }: { readonly run: BackupRun }) {
       )
     case 'succeeded':
       return (
-        <span className="inline-flex items-center gap-1 rounded bg-success/10 px-1.5 py-0.5 text-[10px] font-medium text-success">
+        <span className="inline-flex items-center gap-1 rounded bg-success/10 px-1.5 py-0.5 text-caption font-medium text-success">
           <CheckCircle2 className="h-3 w-3" />
           {t('backup.backupRunsPanel.succeeded', 'Succeeded')}
         </span>
       )
     case 'failed':
       return (
-        <span className="inline-flex items-center gap-1 rounded bg-danger/10 px-1.5 py-0.5 text-[10px] font-medium text-danger">
+        <span className="inline-flex items-center gap-1 rounded bg-danger/10 px-1.5 py-0.5 text-caption font-medium text-danger">
           <XCircle className="h-3 w-3" />
           {t('backup.backupRunsPanel.failed', 'Failed')}
         </span>
@@ -390,7 +390,7 @@ function StateBadge({ run }: { readonly run: BackupRun }) {
       // success, even when some destinations completed first.
       return (
         <span
-          className="inline-flex items-center gap-1 rounded bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300"
+          className="inline-flex items-center gap-1 rounded bg-amber-500/10 px-1.5 py-0.5 text-caption font-medium text-amber-700 dark:text-amber-300"
           title={t(
             'backup.backupRunsPanel.stoppedBeforeCompletingEveryDestination',
             'Stopped before completing every destination — not a success',
@@ -421,8 +421,8 @@ function ProgressCell({ run }: { readonly run: BackupRun }) {
             <span
               className={
                 run.queuePosition === 1
-                  ? 'rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary'
-                  : 'rounded bg-foreground-subtle/10 px-1.5 py-0.5 text-[10px] font-medium'
+                  ? 'rounded bg-primary/10 px-1.5 py-0.5 text-caption font-medium text-primary'
+                  : 'rounded bg-foreground-subtle/10 px-1.5 py-0.5 text-caption font-medium'
               }
             >
               {positionLabel(run.queuePosition)}
@@ -493,7 +493,7 @@ function DestinationsCell({ run }: { readonly run: BackupRun }) {
       <span className="text-foreground-subtle" title={run.destinationIds.join(', ')}>
         {t('backup.runsPanel.targets', { count: total })}
       </span>
-      <span className="inline-flex items-center gap-2 text-[10px]">
+      <span className="inline-flex items-center gap-2 text-caption">
         {completed > 0 && (
           <span
             className="text-success"
@@ -541,7 +541,7 @@ function TimingCell({ run, now }: { readonly run: BackupRun; readonly now: numbe
   return (
     <div className="flex flex-col gap-0.5">
       <span>{formatTimestamp(run.finishedAt)}</span>
-      <span className="text-[10px]">
+      <span className="text-caption">
         {t('backup.runsPanel.took', { elapsed: formatElapsed(run.finishedAt - run.startedAt) })}
       </span>
     </div>

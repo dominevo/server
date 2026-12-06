@@ -91,7 +91,7 @@ export function KebabMenu({
       </PopoverTrigger>
       <PopoverContent align="end" className="min-w-[200px] p-1">
         {header && (
-          <div className="px-2 py-1 text-[10px] uppercase tracking-wider text-foreground-subtle">
+          <div className="px-2 py-1 text-caption uppercase tracking-wider text-foreground-subtle">
             {header}
           </div>
         )}
@@ -108,7 +108,7 @@ export function KebabMenu({
                   setOpen(false)
                 }}
                 className={cn(
-                  'flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-[12px]',
+                  'flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-label',
                   'transition-colors disabled:opacity-40 disabled:cursor-not-allowed',
                   item.danger
                     ? 'text-foreground hover:bg-danger/10 hover:text-danger'
@@ -123,7 +123,7 @@ export function KebabMenu({
                 <span className="flex-1 min-w-0">
                   <span className="block leading-tight">{item.label}</span>
                   {item.description && (
-                    <span className="block mt-0.5 text-[10px] text-foreground-subtle leading-tight">
+                    <span className="block mt-0.5 text-caption text-foreground-subtle leading-tight">
                       {item.description}
                     </span>
                   )}

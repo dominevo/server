@@ -136,7 +136,7 @@ export function RootModelSourceControl({
   if (state === null) return null
   const inactiveNote = state.inactive ? (
     <div
-      className="rounded bg-muted/40 px-3 py-2 text-[11px] text-foreground-subtle"
+      className="rounded bg-muted/40 px-3 py-2 text-caption text-foreground-subtle"
       data-testid="root-model-inactive"
     >
       {t(
@@ -164,7 +164,7 @@ export function RootModelSourceControl({
       {inactiveNote}
       {state.effective &&
         supplyNotes(state.supply, t).map((note) => (
-          <p key={note} className="text-[10px] leading-snug text-foreground-subtle">
+          <p key={note} className="text-caption leading-snug text-foreground-subtle">
             {note}
           </p>
         ))}

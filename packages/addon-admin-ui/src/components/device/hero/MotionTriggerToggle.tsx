@@ -97,7 +97,7 @@ export function MotionTriggerToggle({
               : t('hero.motionTriggerToggle.enableTriggerOnMotion', 'Enable trigger on motion')
       }
       aria-pressed={isUnknown ? 'mixed' : isOn}
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-caption font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
         isOn
           ? 'border-primary/50 bg-primary/15 text-primary'
           : isUnknown

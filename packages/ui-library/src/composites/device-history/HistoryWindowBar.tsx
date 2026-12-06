@@ -68,7 +68,7 @@ export function HistoryWindowBar({
               if (from !== null && from < range.to) onCustomChange({ from, to: range.to })
             }}
           />
-          <span className="text-[10px] text-foreground-subtle">–</span>
+          <span className="text-caption text-foreground-subtle">–</span>
           <Input
             type="datetime-local"
             aria-label={t('uiLibrary.history.to', 'To')}
@@ -82,7 +82,7 @@ export function HistoryWindowBar({
         </div>
       )}
       {compare !== undefined && onCompareChange && (
-        <label className="inline-flex items-center gap-1.5 text-[11px] text-foreground-muted cursor-pointer select-none">
+        <label className="inline-flex items-center gap-1.5 text-caption text-foreground-muted cursor-pointer select-none">
           <Checkbox checked={compare} onChange={(e) => onCompareChange(e.target.checked)} />
           {t('uiLibrary.history.compare', 'Compare with previous period')}
         </label>

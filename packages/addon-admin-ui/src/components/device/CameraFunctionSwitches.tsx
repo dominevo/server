@@ -171,7 +171,7 @@ export function CameraFunctionSwitches({ deviceId }: CameraFunctionSwitchesProps
       <PopoverTrigger
         aria-label={t('device.cameraFunctionSwitches.cameraFunctions', 'Camera functions')}
         title={fold.summary}
-        className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors ${
+        className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-caption font-medium transition-colors ${
           failure !== null
             ? 'border-danger/50 text-danger bg-danger/5'
             : fold.offIds.length > 0
@@ -187,7 +187,7 @@ export function CameraFunctionSwitches({ deviceId }: CameraFunctionSwitchesProps
             producing nothing because somebody turned it off must not look
             like a broken one just because the controls folded away. */}
         {fold.offIds.length > 0 && (
-          <span className="rounded bg-warning/20 px-1 text-[9px] font-semibold uppercase tracking-wide">
+          <span className="rounded bg-warning/20 px-1 text-caption font-semibold uppercase tracking-wide">
             {t('device.cameraFunctionSwitches.offCount', { count: fold.offIds.length })}
           </span>
         )}
@@ -197,7 +197,7 @@ export function CameraFunctionSwitches({ deviceId }: CameraFunctionSwitchesProps
           cost sentence off the permanently-rendered surface — this does the
           same, keeping it in the row's `title`. */}
       <PopoverContent align="end" className="min-w-[240px] max-h-[60vh] overflow-y-auto p-1">
-        <div className="px-2 py-1 text-[10px] uppercase tracking-wider text-foreground-subtle">
+        <div className="px-2 py-1 text-caption uppercase tracking-wider text-foreground-subtle">
           {t('device.cameraFunctionSwitches.cameraFunctions', 'Camera functions')}
         </div>
         <ul className="space-y-0.5">
@@ -250,7 +250,7 @@ function FunctionMenuRow({ row, failure, onToggle }: FunctionMenuRowProps) {
       disabled={!row.available}
       onClick={onToggle}
       title={title}
-      className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-[12px] text-foreground transition-colors hover:bg-surface-hover disabled:opacity-40 disabled:cursor-not-allowed"
+      className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-label text-foreground transition-colors hover:bg-surface-hover disabled:opacity-40 disabled:cursor-not-allowed"
     >
       <Icon
         className={`h-3.5 w-3.5 shrink-0 ${
@@ -265,11 +265,13 @@ function FunctionMenuRow({ row, failure, onToggle }: FunctionMenuRowProps) {
       />
       <span className="flex-1 min-w-0 truncate">
         {row.label}
-        {note !== null && <span className="ml-1 text-[10px] text-foreground-subtle">· {note}</span>}
+        {note !== null && (
+          <span className="ml-1 text-caption text-foreground-subtle">· {note}</span>
+        )}
       </span>
       {/* The row states what it IS, not what clicking it does. */}
       <span
-        className={`shrink-0 rounded px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wide ${
+        className={`shrink-0 rounded px-1 py-0.5 text-caption font-semibold uppercase tracking-wide ${
           unknown
             ? 'bg-surface-hover text-foreground-subtle/60'
             : off

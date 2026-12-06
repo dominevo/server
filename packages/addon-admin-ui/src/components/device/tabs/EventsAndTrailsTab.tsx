@@ -33,7 +33,7 @@ export function EventsAndTrailsTab({ deviceId }: EventsAndTrailsTabProps) {
               variant="unstyled"
               key={id}
               onClick={() => setActiveView(id)}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-medium transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-caption font-medium transition-colors ${
                 isActive
                   ? 'bg-primary/15 text-primary border border-primary/30'
                   : 'text-foreground-subtle hover:text-foreground hover:bg-surface-hover border border-transparent'
@@ -49,7 +49,7 @@ export function EventsAndTrailsTab({ deviceId }: EventsAndTrailsTabProps) {
       {/* Content */}
       <div className="flex-1 min-h-0 overflow-y-auto">
         {!deviceIdReady && (
-          <div className="text-[11px] text-foreground-subtle italic py-4 text-center">
+          <div className="text-caption text-foreground-subtle italic py-4 text-center">
             {t('device.eventsAndTrailsTab.notAvailable', { id: deviceId })}
           </div>
         )}

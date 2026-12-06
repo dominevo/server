@@ -32,8 +32,8 @@ import {
   shouldShowUseQueryRow,
 } from './option-select-model'
 
-const LABEL_CLASS = 'block text-[11px] font-medium text-foreground mb-1 break-words'
-const DESC_CLASS = 'text-[10px] text-foreground-subtle mt-0.5 break-words'
+const LABEL_CLASS = 'block text-caption font-medium text-foreground mb-1 break-words'
+const DESC_CLASS = 'text-caption text-foreground-subtle mt-0.5 break-words'
 
 type OptionSelectSharedProps = {
   readonly options: readonly OptionSelectOption[]
@@ -323,11 +323,11 @@ export function OptionSelect(props: OptionSelectProps): JSX.Element | null {
 
   if (showEmptyCatalog) {
     dropdownBody = (
-      <div className="px-2.5 py-2 text-[11px] text-foreground-subtle">{emptyMessage}</div>
+      <div className="px-2.5 py-2 text-caption text-foreground-subtle">{emptyMessage}</div>
     )
   } else if (dropdownRows.length === 0 && !creatable) {
     dropdownBody = (
-      <div className="px-2.5 py-2 text-[11px] text-foreground-subtle italic">
+      <div className="px-2.5 py-2 text-caption text-foreground-subtle italic">
         {t('uiLibrary.optionSelect.noMatches', 'No matches for “{{query}}”', {
           query,
         })}
@@ -374,7 +374,7 @@ export function OptionSelect(props: OptionSelectProps): JSX.Element | null {
             opt.group !== undefined && opt.group !== previousGroup ? (
               <div
                 role="presentation"
-                className="px-2.5 pb-0.5 pt-1.5 text-[10px] font-medium uppercase tracking-wide text-foreground-subtle"
+                className="px-2.5 pb-0.5 pt-1.5 text-caption font-medium uppercase tracking-wide text-foreground-subtle"
               >
                 {opt.group}
               </div>

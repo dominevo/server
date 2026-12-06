@@ -5,7 +5,7 @@
 import { Input } from '../../primitives/input.js'
 import { type ChangeEvent, useRef, type JSX } from 'react'
 
-const LABEL_CLASS = 'block text-[11px] font-medium text-foreground mb-1'
+const LABEL_CLASS = 'block text-caption font-medium text-foreground mb-1'
 const TEXTAREA_CLASS =
   'w-full rounded-md border border-border bg-surface px-2.5 py-1.5 text-xs text-foreground placeholder:text-foreground-subtle focus:outline-none focus:ring-1 focus:ring-primary'
 
@@ -106,7 +106,7 @@ export function PlaceholderChipField({
               key={chip.id}
               type="button"
               disabled={disabled}
-              className="rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary hover:bg-primary/20 disabled:opacity-50"
+              className="rounded-md bg-primary/10 px-1.5 py-0.5 text-caption text-primary hover:bg-primary/20 disabled:opacity-50"
               onClick={() => insert(chip.token)}
               data-testid={`${testId}-chip-${chip.id}`}
             >

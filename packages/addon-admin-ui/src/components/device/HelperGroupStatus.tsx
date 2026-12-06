@@ -191,7 +191,7 @@ export function HelperGroupStatus({ deviceId, stableId }: HelperGroupStatusProps
         )}
         {status.kind === 'ready' && status.excluded > 0 && (
           <div>
-            <h3 className="text-[10px] font-semibold uppercase tracking-wider text-foreground-subtle">
+            <h3 className="text-caption font-semibold uppercase tracking-wider text-foreground-subtle">
               {t('helper.excluded')}
             </h3>
             {excluded.kind === 'pending' ? (

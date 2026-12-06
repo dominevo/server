@@ -186,7 +186,7 @@ export function NodeDesktopAppRow({
         </span>
         {badge != null && (
           <span
-            className={`inline-flex items-center rounded px-2 py-0.5 text-[11px] font-medium ${TONE_CLASSES[badge.tone]}`}
+            className={`inline-flex items-center rounded px-2 py-0.5 text-caption font-medium ${TONE_CLASSES[badge.tone]}`}
           >
             {badge.label}
           </span>

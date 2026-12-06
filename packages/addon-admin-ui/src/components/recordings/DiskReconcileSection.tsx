@@ -71,7 +71,7 @@ export function DiskReconcileSection() {
       <h3 className="text-sm font-semibold text-foreground">
         {t('recordings.diskReconcileSection.diskReconcile', 'Disk reconcile')}
       </h3>
-      <p className="mt-1 text-[11px] text-foreground-subtle">
+      <p className="mt-1 text-caption text-foreground-subtle">
         {t(
           'recordings.diskReconcileSection.deletesDatabaseRowsWhoseFiles',
           'Deletes database rows whose files are gone. Enrolled identities stay.',
@@ -83,7 +83,7 @@ export function DiskReconcileSection() {
           type="button"
           onClick={() => void handleReconcile()}
           disabled={busy}
-          className="inline-flex w-fit items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-medium border border-border text-foreground-subtle hover:text-foreground hover:bg-surface-hover transition-colors disabled:opacity-50"
+          className="inline-flex w-fit items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-caption font-medium border border-border text-foreground-subtle hover:text-foreground hover:bg-surface-hover transition-colors disabled:opacity-50"
         >
           {busy ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -93,7 +93,7 @@ export function DiskReconcileSection() {
           {label}
         </Button>
         {job?.state === 'done' ? (
-          <p className="text-[11px] text-foreground-subtle">
+          <p className="text-caption text-foreground-subtle">
             {t('recordings.diskReconcileSection.lastRun', 'Last run:')}{' '}
             {t('recordings.diskReconcileSection.summary', {
               completed: String(job.completed),
@@ -111,7 +111,7 @@ export function DiskReconcileSection() {
           </p>
         ) : null}
         {job?.state === 'error' && job.error !== null ? (
-          <p className="text-[11px] text-destructive">
+          <p className="text-caption text-destructive">
             {t('recordings.diskReconcileSection.reconcileFailed', 'Reconcile failed:')} {job.error}
           </p>
         ) : null}

@@ -23,7 +23,7 @@ export function DataTablePager({ page, labels, onPageChange }: DataTablePagerPro
   const atEnd = page.page >= page.pageCount - 1
   return (
     <nav aria-label={labels.navLabel} className="flex items-center justify-end gap-2 pt-2">
-      <span aria-live="polite" className="text-[11px] tabular-nums text-foreground-subtle">
+      <span aria-live="polite" className="text-caption tabular-nums text-foreground-subtle">
         {labels.range(page.from, page.to, page.total)}
       </span>
       <Tooltip>

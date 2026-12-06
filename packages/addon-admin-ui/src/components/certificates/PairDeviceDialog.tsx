@@ -91,7 +91,7 @@ export function PairDeviceDialog({
     >
       {issued === undefined ? (
         <div className="space-y-3">
-          <p className="text-[11px] text-foreground-subtle">
+          <p className="text-caption text-foreground-subtle">
             {t(
               'certificates.pairDeviceDialog.createsAOneTimeCode',
               'Creates a one-time code for a phone you hold. Scan it with the Dominevo app on that phone; the phone then stays signed in as the chosen user until you revoke it.',
@@ -155,7 +155,7 @@ function IssuedCode({ enrollUrl, expiresAt, hubKnown, onRestart }: IssuedCodePro
           />
         </div>
         <div className="min-w-0 flex-1 space-y-2">
-          <p className="text-[11px] text-foreground-subtle">
+          <p className="text-caption text-foreground-subtle">
             {t(
               'certificates.pairDeviceDialog.openTheDominevoAppOn',
               'Open the Dominevo app on the phone and scan this code. It works once.',
@@ -176,13 +176,13 @@ function IssuedCode({ enrollUrl, expiresAt, hubKnown, onRestart }: IssuedCodePro
                 })}
           </div>
           <div className="flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1">
-            <code className="min-w-0 flex-1 select-all break-all font-mono text-[11px] text-foreground">
+            <code className="min-w-0 flex-1 select-all break-all font-mono text-caption text-foreground">
               {enrollUrl}
             </code>
             <CopyButton value={enrollUrl} srLabel="Enrollment link" />
           </div>
           {!hubKnown && (
-            <div className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning/5 px-2.5 py-1.5 text-[11px] text-foreground">
+            <div className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning/5 px-2.5 py-1.5 text-caption text-foreground">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" aria-hidden />
               <span>
                 {t(

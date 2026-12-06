@@ -106,7 +106,7 @@ export function GroupedTilePicker({
       )}
       {groups.map((group) => (
         <div key={group.id}>
-          <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-foreground-subtle">
+          <div className="mb-1.5 text-caption font-semibold uppercase tracking-wider text-foreground-subtle">
             {group.label}
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">

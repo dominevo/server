@@ -49,7 +49,7 @@ export function LocationRow({
               'shared.locationRow.roomAreaOrLeaveEmpty',
               'Room / area (or leave empty to clear)',
             )}
-            className="flex-1 min-w-0 w-full px-1.5 py-0.5 text-[11px] bg-background border border-border rounded focus:outline-none focus:border-primary"
+            className="flex-1 min-w-0 w-full px-1.5 py-0.5 text-caption bg-background border border-border rounded focus:outline-none focus:border-primary"
           />
           {suggestions.length > 0 && (
             <div className="absolute z-10 left-0 right-0 mt-0.5 max-h-40 overflow-y-auto rounded-md border border-border bg-surface shadow-md">
@@ -59,7 +59,7 @@ export function LocationRow({
                   key={loc}
                   type="button"
                   onClick={() => bound.onChange(loc)}
-                  className="w-full flex items-center gap-2 px-2 py-1 text-left text-[11px] hover:bg-surface-hover"
+                  className="w-full flex items-center gap-2 px-2 py-1 text-left text-caption hover:bg-surface-hover"
                 >
                   <MapPin className="h-3 w-3 text-foreground-subtle flex-shrink-0" />
                   <span className="truncate">{loc}</span>

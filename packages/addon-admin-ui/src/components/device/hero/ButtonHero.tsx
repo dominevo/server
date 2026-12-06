@@ -66,7 +66,7 @@ export function ButtonHero({ deviceId }: HeroProps) {
               })
             : t('hero.buttonHero.unknown', 'Unknown')}
         </div>
-        <div className="text-[10px] text-foreground-subtle mt-0.5 tabular-nums">
+        <div className="text-caption text-foreground-subtle mt-0.5 tabular-nums">
           {hasState
             ? t('hero.buttonHero.ringsToday', { count: todayCount })
             : t('hero.buttonHero.awaitingState', 'Awaiting state…')}

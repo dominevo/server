@@ -48,7 +48,7 @@ export function DrainProgressLine({ drain }: { readonly drain: DrainDisplay }) {
     return (
       <span
         data-testid="drain-unreported"
-        className="text-[10px] text-foreground-subtle"
+        className="text-caption text-foreground-subtle"
         title={t(
           'storage.drainProgressLine.thisLocationIsDrainingThe',
           'This location is draining. The hub has not reported how much is left yet — either the drain has just been set, or this hub predates the drain-progress report.',
@@ -66,7 +66,7 @@ export function DrainProgressLine({ drain }: { readonly drain: DrainDisplay }) {
     return (
       <span
         data-testid="drain-done"
-        className="text-[10px] text-success"
+        className="text-caption text-success"
         title={t(
           'storage.drainProgressLine.everythingThatWasHereHas',
           'Everything that was here has been moved. The location is still in drain mode — it receives no new writes until you change that.',
@@ -81,7 +81,7 @@ export function DrainProgressLine({ drain }: { readonly drain: DrainDisplay }) {
   return (
     <span
       data-testid="drain-progress"
-      className="flex items-center gap-1.5 text-[10px] text-foreground-subtle tabular-nums"
+      className="flex items-center gap-1.5 text-caption text-foreground-subtle tabular-nums"
     >
       {percent !== null && (
         <span

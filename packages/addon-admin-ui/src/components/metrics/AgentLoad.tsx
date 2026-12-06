@@ -98,8 +98,8 @@ export function AgentLoad() {
                       </span>
                     </div>
                     <div className="flex items-center gap-2 flex-shrink-0">
-                      <span className={`text-[10px] font-medium ${labelClass}`}>{a.state}</span>
-                      <span className="text-[10px] text-foreground-subtle tabular-nums bg-surface-hover rounded px-1.5 py-0.5">
+                      <span className={`text-caption font-medium ${labelClass}`}>{a.state}</span>
+                      <span className="text-caption text-foreground-subtle tabular-nums bg-surface-hover rounded px-1.5 py-0.5">
                         {isIdle
                           ? t('metrics.agentLoad.idle')
                           : t('metrics.agentLoad.taskCount', { count: a.activeTaskCount })}

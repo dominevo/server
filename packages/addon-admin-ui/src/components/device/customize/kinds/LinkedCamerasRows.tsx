@@ -334,7 +334,7 @@ export function LinkedCameraItem({ line }: { readonly line: LinkedCameraTableLin
     case 'cameraSection':
       return (
         <span
-          className="text-[11px] font-medium uppercase tracking-wide text-foreground-muted"
+          className="text-caption font-medium uppercase tracking-wide text-foreground-muted"
           title={t('customize.linked.reverseHint')}
         >
           {t('customize.table.section.linkedCameras')}
@@ -409,22 +409,22 @@ function CameraUnlink({ camera, state }: CameraUnlinkProps): ReactNode {
         />
       )}
       {!pendingAdd && read.kind === 'pending' && (
-        <span role="status" className="text-[11px] text-foreground-subtle">
+        <span role="status" className="text-caption text-foreground-subtle">
           {t('customize.assign.checking')}
         </span>
       )}
       {!pendingAdd && read.kind === 'unknown' && (
-        <span role="alert" className="text-[11px] text-warning break-words text-right">
+        <span role="alert" className="text-caption text-warning break-words text-right">
           {t('customize.assign.unknown', { reason: read.reason })}
         </span>
       )}
       {!pendingAdd && read.kind === 'absent' && (
-        <span role="alert" className="text-[11px] text-warning break-words text-right">
+        <span role="alert" className="text-caption text-warning break-words text-right">
           {t('customize.assign.unknown', { reason: t('customize.assign.none') })}
         </span>
       )}
       {implied && (
-        <span className="text-[11px] text-foreground-subtle text-right">
+        <span className="text-caption text-foreground-subtle text-right">
           {t('customize.linked.impliedByStructure')}
         </span>
       )}

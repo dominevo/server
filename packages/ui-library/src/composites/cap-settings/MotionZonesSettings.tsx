@@ -63,9 +63,9 @@ const GRID_MULTIPLIERS: readonly number[] = [1, 2, 3]
 const DEFAULT_MULTIPLIER = 1
 
 const BTN_NEUTRAL =
-  'rounded-md border border-border bg-surface px-2 py-1 text-[11px] font-medium text-foreground-subtle hover:bg-surface-hover disabled:opacity-40 transition-colors'
+  'rounded-md border border-border bg-surface px-2 py-1 text-caption font-medium text-foreground-subtle hover:bg-surface-hover disabled:opacity-40 transition-colors'
 const BTN_PRIMARY =
-  'rounded-md border border-primary/50 bg-primary/15 px-2.5 py-1 text-[11px] font-medium text-primary hover:bg-primary/25 disabled:opacity-40 transition-colors'
+  'rounded-md border border-primary/50 bg-primary/15 px-2.5 py-1 text-caption font-medium text-primary hover:bg-primary/25 disabled:opacity-40 transition-colors'
 
 /** Coerce an arbitrary `cells` array to exactly `width*height` booleans. */
 function normaliseCells(cells: readonly boolean[], width: number, height: number): boolean[] {
@@ -491,7 +491,7 @@ export function MotionZonesSettings({ deviceId }: CapSettingsComponentProps): JS
                 type="button"
                 onClick={revert}
                 disabled={saving || !dirty}
-                className="rounded-md border border-border bg-surface px-2 py-1 text-[11px] text-foreground-subtle hover:bg-surface-hover disabled:opacity-40 transition-colors"
+                className="rounded-md border border-border bg-surface px-2 py-1 text-caption text-foreground-subtle hover:bg-surface-hover disabled:opacity-40 transition-colors"
               >
                 {t('uiLibrary.motionZones.revert', 'Revert')}
               </button>

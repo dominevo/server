@@ -193,7 +193,7 @@ interface DevicesWidenWarningProps {
 export function DevicesWidenWarning({ noun = 'camera' }: DevicesWidenWarningProps): JSX.Element {
   const t = useUiText()
   return (
-    <p className="mt-1 text-[11px] text-warning" data-testid="devices-widen-warning">
+    <p className="mt-1 text-caption text-warning" data-testid="devices-widen-warning">
       {t(
         'uiLibrary.devicePicker.widenWarning',
         'No {{noun}} selected: the rule will apply to ALL {{plural}}.',
@@ -212,7 +212,7 @@ interface DevicesLoadingLineProps {
 export function DevicesLoadingLine({ noun = 'cameras' }: DevicesLoadingLineProps): JSX.Element {
   const t = useUiText()
   return (
-    <p className="text-[11px] text-foreground-subtle">
+    <p className="text-caption text-foreground-subtle">
       {t('uiLibrary.devicePicker.loading', 'Loading {{noun}}…', {
         noun: translatePlural(noun, t),
       })}
@@ -229,7 +229,7 @@ interface DevicesFailedLineProps {
 export function DevicesFailedLine({ noun = 'devices' }: DevicesFailedLineProps): JSX.Element {
   const t = useUiText()
   return (
-    <p className="text-[11px] text-warning">
+    <p className="text-caption text-warning">
       {t(
         'uiLibrary.devicePicker.failed',
         'The hub did not return its {{noun}} — selected ones are listed by id so they can still be removed.',

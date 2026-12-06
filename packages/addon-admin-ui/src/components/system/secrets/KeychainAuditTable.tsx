@@ -91,7 +91,7 @@ export function KeychainAuditTable({
         )}
       />
       {entries.length > KEYCHAIN_AUDIT_PAGE_SIZE && (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-foreground-subtle">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-caption text-foreground-subtle">
           <span>
             {t(
               entries.length >= KEYCHAIN_AUDIT_FETCH

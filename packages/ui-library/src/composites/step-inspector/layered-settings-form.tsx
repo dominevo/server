@@ -182,7 +182,7 @@ function SettingProvenance({
   const pinnedAt = belowSource === 'default' ? defaultLabel : (labels[belowSource] ?? belowSource)
 
   return (
-    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px]">
+    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption">
       <span
         data-testid="setting-source"
         className={cn('rounded border px-1.5 py-px font-medium', SOURCE_TONE[source])}

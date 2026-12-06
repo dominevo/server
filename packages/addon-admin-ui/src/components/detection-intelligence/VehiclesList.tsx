@@ -118,7 +118,7 @@ function SamplesGrid({ vehicleId }: SamplesGridProps) {
             </button>
           </div>
           <p
-            className="truncate px-1.5 py-1 text-center font-mono text-[11px] font-semibold tracking-wide text-foreground"
+            className="truncate px-1.5 py-1 text-center font-mono text-caption font-semibold tracking-wide text-foreground"
             title={sample.text}
           >
             {sample.text}
@@ -173,7 +173,7 @@ function vehiclesColumns(deps: VehiclesColumnsDeps): readonly DataColumn<Vehicle
       nowrap: true,
       sortValue: (vehicle) => vehicle.sampleCount,
       render: (vehicle) => (
-        <Badge variant="default" className="text-[10px]">
+        <Badge variant="default" className="text-caption">
           {vehicle.sampleCount}
         </Badge>
       ),
@@ -312,10 +312,10 @@ function VehicleFormDialog({ mode, vehicle, onClose }: VehicleFormDialogProps) {
 
         {mode === 'edit' && vehicle !== null && (
           <div>
-            <p className="mb-1 text-[11px] font-medium text-foreground">
+            <p className="mb-1 text-caption font-medium text-foreground">
               {t('detectionIntelligence.vehiclesList.plateSamples', 'Plate samples')}
             </p>
-            <p className="mb-2 text-[11px] text-foreground-subtle">
+            <p className="mb-2 text-caption text-foreground-subtle">
               {t(
                 'detectionIntelligence.vehiclesList.removeAPlateCropTo',
                 'Remove a plate crop to drop it from recognition for this vehicle. Assign new plates from Recent recognized plates.',

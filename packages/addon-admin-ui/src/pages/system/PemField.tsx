@@ -44,13 +44,13 @@ export function PemField({ kind, label, value, onChange, rows = 6 }: PemFieldPro
   return (
     <div className="space-y-1">
       <div className="flex items-center justify-between gap-2">
-        <label htmlFor={fieldId} className="text-[11px] text-foreground-subtle">
+        <label htmlFor={fieldId} className="text-caption text-foreground-subtle">
           {label}
         </label>
         <div className="flex min-w-0 items-center gap-2">
           {fileName !== null && (
             <span
-              className="truncate font-mono text-[10px] text-foreground-subtle"
+              className="truncate font-mono text-caption text-foreground-subtle"
               data-testid={`${fieldId}-file-name`}
             >
               {fileName}
@@ -84,10 +84,10 @@ export function PemField({ kind, label, value, onChange, rows = 6 }: PemFieldPro
         }}
         rows={rows}
         aria-invalid={error !== null}
-        className="w-full rounded border border-border bg-surface px-2 py-1 font-mono text-[11px]"
+        className="w-full rounded border border-border bg-surface px-2 py-1 font-mono text-caption"
       />
       {error !== null && (
-        <p className="text-[11px] text-danger" role="alert">
+        <p className="text-caption text-danger" role="alert">
           {error}
         </p>
       )}

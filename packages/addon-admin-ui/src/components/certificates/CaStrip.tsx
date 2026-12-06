@@ -97,7 +97,7 @@ export function CaStrip({ https, mesh, now }: CaStripProps): ReactNode {
           >
             {ca.validTo}
             {meshValidTo !== null && !Number.isNaN(meshValidTo) && (
-              <span className={`ml-2 text-[10px] ${TONE_CLASS[expiryTone(meshValidTo, now)]}`}>
+              <span className={`ml-2 text-caption ${TONE_CLASS[expiryTone(meshValidTo, now)]}`}>
                 ({describeExpiry(meshValidTo, now)})
               </span>
             )}
@@ -120,7 +120,7 @@ export function CaStrip({ https, mesh, now }: CaStripProps): ReactNode {
           </SettingRow>
         )}
         {mesh !== undefined && !mesh.registryAvailable && (
-          <div className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning/5 px-2.5 py-1.5 text-[11px] text-foreground @[880px]:col-span-2">
+          <div className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning/5 px-2.5 py-1.5 text-caption text-foreground @[880px]:col-span-2">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" aria-hidden />
             <span>
               {t(

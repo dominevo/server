@@ -108,7 +108,7 @@ export function CommandRowEditor(props: CommandRowEditorProps): ReactNode {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="font-mono text-xs text-foreground break-words">{label}</div>
-          <div className="text-[11px] text-foreground-muted break-words">
+          <div className="text-caption text-foreground-muted break-words">
             {row.extension ? (
               <>
                 {t('commands.viaRemote')}
@@ -226,7 +226,7 @@ function RowEditor({
       data-testid={`command-editor-${row.id}`}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[11px] text-foreground-muted">{t('commands.source')}</span>
+        <span className="text-caption text-foreground-muted">{t('commands.source')}</span>
         <Button variant="outline" size="sm" onClick={() => setPicking(true)}>
           {draft.source === null ? t('commands.chooseDevice') : sourceLabel}
         </Button>
@@ -235,11 +235,11 @@ function RowEditor({
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <PickField label={t('commands.cap')}>
             {bound.isLoading ? (
-              <span role="status" className="text-[11px] text-foreground-subtle">
+              <span role="status" className="text-caption text-foreground-subtle">
                 {t('commands.loadingCaps')}
               </span>
             ) : capOptions.length === 0 ? (
-              <span className="text-[11px] text-warning">{t('commands.noCaps')}</span>
+              <span className="text-caption text-warning">{t('commands.noCaps')}</span>
             ) : capOptions.length === 1 ? (
               <span className="text-xs text-foreground">{capLabel(capOptions[0]?.name ?? '')}</span>
             ) : (
@@ -328,7 +328,7 @@ function PickField({
   readonly children: ReactNode
 }): ReactNode {
   return (
-    <label className="flex flex-col gap-1 text-[11px] text-foreground-muted">
+    <label className="flex flex-col gap-1 text-caption text-foreground-muted">
       {label}
       {children}
     </label>

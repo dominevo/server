@@ -169,7 +169,7 @@ function TrackFindings({ track, report, analyzing }: TrackFindingsProps): JSX.El
   return (
     <div className="space-y-1 border-t border-border pt-1.5">
       {report === undefined ? (
-        <span className="text-[10px] text-foreground-subtle">
+        <span className="text-caption text-foreground-subtle">
           {analyzing
             ? t('eventsDebug.analysing', 'analysing…')
             : t('eventsDebug.notAnalysed', 'not analysed')}
@@ -178,7 +178,7 @@ function TrackFindings({ track, report, analyzing }: TrackFindingsProps): JSX.El
         <>
           <FindingBadges findings={report.findings} />
           <p
-            className="text-[10px] text-foreground-subtle"
+            className="text-caption text-foreground-subtle"
             title={
               report.mediaKinds.length > 0
                 ? report.mediaKinds.join(', ')
@@ -194,7 +194,7 @@ function TrackFindings({ track, report, analyzing }: TrackFindingsProps): JSX.El
         </>
       )}
       {miss !== null && (
-        <p className="text-[10px] text-foreground-subtle" title={miss.raw}>
+        <p className="text-caption text-foreground-subtle" title={miss.raw}>
           {miss.sentence}
         </p>
       )}

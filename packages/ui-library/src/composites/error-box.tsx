@@ -89,7 +89,7 @@ export function ErrorBox({
             type="button"
             onClick={onRetry}
             className={cn(
-              'shrink-0 inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium',
+              'shrink-0 inline-flex items-center gap-1 rounded px-2 py-1 text-caption font-medium',
               'border border-current/30 hover:bg-current/10 transition-colors',
               styles.message,
             )}

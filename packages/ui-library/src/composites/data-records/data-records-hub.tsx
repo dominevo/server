@@ -157,7 +157,7 @@ export function DataRecordsHub(): JSX.Element {
           <span className="flex flex-col">
             <span className="font-mono text-xs">{dataRecordKey(row.kind)}</span>
             {row.entryTitle !== null ? (
-              <span className="text-[11px] text-foreground-subtle">{row.entryTitle}</span>
+              <span className="text-caption text-foreground-subtle">{row.entryTitle}</span>
             ) : null}
           </span>
         ),

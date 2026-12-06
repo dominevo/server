@@ -204,7 +204,7 @@ export function HttpsCertificateCard(): ReactNode {
             {tls.sans.map((san) => (
               <span
                 key={san}
-                className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] text-foreground-subtle"
+                className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-caption text-foreground-subtle"
               >
                 {san}
               </span>

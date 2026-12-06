@@ -135,7 +135,7 @@ export function ResetDetail({
         })}
       </p>
       {pending.length > 0 && (
-        <ul className="max-h-40 space-y-0.5 overflow-y-auto rounded-md border border-border bg-background p-2 font-mono text-[11px] text-foreground">
+        <ul className="max-h-40 space-y-0.5 overflow-y-auto rounded-md border border-border bg-background p-2 font-mono text-caption text-foreground">
           {pending.map((m) => (
             <li key={m.ref} className="break-all">
               {m.owner} · {m.scope} · {m.fieldPath}

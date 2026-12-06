@@ -24,7 +24,7 @@ export function ClusterOrchestratorLogsTab() {
         <h3 className="text-sm font-semibold text-foreground mb-1">
           {t('pipeline.clusterOrchestratorLogsTab.orchestratorLogs', 'Orchestrator logs')}
         </h3>
-        <p className="text-[11px] text-foreground-subtle">
+        <p className="text-caption text-foreground-subtle">
           {t(
             'pipeline.clusterOrchestratorLogsTab.dispatchDecisionsBalancerMovesAnd',
             'Dispatch decisions, balancer moves and failover events from the pipeline orchestrator. Streaming live; the device chip on a line tells which camera it refers to.',

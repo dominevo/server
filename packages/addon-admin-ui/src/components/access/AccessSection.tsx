@@ -62,7 +62,7 @@ export function AccessSection({
       <div className={`${SECTION_BODY} space-y-3`}>
         <div
           className={cn(
-            'text-[11px] leading-relaxed',
+            'text-caption leading-relaxed',
             tone === 'danger'
               ? 'rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-foreground'
               : 'text-foreground-subtle',
@@ -96,7 +96,7 @@ function NoticeLine({
     <div
       role={notice.tone === 'danger' ? 'alert' : 'status'}
       className={cn(
-        'flex items-start gap-2 rounded-md border bg-surface px-3 py-2 text-[11px]',
+        'flex items-start gap-2 rounded-md border bg-surface px-3 py-2 text-caption',
         tone.line,
       )}
     >

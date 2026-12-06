@@ -98,7 +98,7 @@ export function ScriptDevicesPanel({ blockId }: ScriptDevicesPanelProps): ReactN
             <Trans
               i18nKey="build.scriptDevicesPanel.declaredBy"
               values={{ addonId }}
-              components={{ code: <code className="text-[11px]" /> }}
+              components={{ code: <code className="text-caption" /> }}
             />
           </p>
         </div>
@@ -136,11 +136,11 @@ export function ScriptDevicesPanel({ blockId }: ScriptDevicesPanelProps): ReactN
           renderNameExtra={(device) => (
             <>
               {device.stableId !== undefined && (
-                <span className="text-[11px] text-foreground-subtle">
+                <span className="text-caption text-foreground-subtle">
                   stableId <code>{device.stableId}</code>
                 </span>
               )}
-              <span className="text-[11px] text-foreground-subtle">#{device.id}</span>
+              <span className="text-caption text-foreground-subtle">#{device.id}</span>
             </>
           )}
         />

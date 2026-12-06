@@ -33,7 +33,7 @@ export function SemanticBadge({
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-bold leading-tight',
+        'inline-flex items-center rounded-md px-2 py-0.5 text-caption font-bold leading-tight',
         mono && 'font-mono',
         VARIANT_STYLES[variant],
         className,

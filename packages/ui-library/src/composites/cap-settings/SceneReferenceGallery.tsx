@@ -116,7 +116,7 @@ export interface SceneReferenceGalleryProps {
 }
 
 const BTN_TINY =
-  'rounded border border-danger/50 bg-danger/10 px-1 py-0.5 text-[10px] font-medium text-danger hover:bg-danger/20 disabled:opacity-40 transition-colors'
+  'rounded border border-danger/50 bg-danger/10 px-1 py-0.5 text-caption font-medium text-danger hover:bg-danger/20 disabled:opacity-40 transition-colors'
 
 export function SceneReferenceGallery({
   monitor,
@@ -143,7 +143,7 @@ export function SceneReferenceGallery({
     <div className="flex flex-col gap-2">
       {groups.map((group) => (
         <div key={group.condition} className="flex flex-col gap-1">
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-foreground-subtle">
+          <p className="text-caption font-semibold uppercase tracking-wide text-foreground-subtle">
             {variantLabel(group.condition, t)} · {group.tiles.length}
           </p>
           <ul className="flex flex-wrap gap-1.5">
@@ -228,7 +228,7 @@ function ReferenceThumb({ reference }: { readonly reference: SceneReference }) {
         )}
       >
         <ImageOff className="h-4 w-4" />
-        <span className="text-[9px]">
+        <span className="text-caption">
           {t('uiLibrary.sceneReferenceGallery.noPicture', 'no picture')}
         </span>
       </div>

@@ -47,7 +47,7 @@ function seriesColumn<T>(
           <div className="truncate text-foreground" title={s.key}>
             {seriesLabel(s)}
           </div>
-          <div className="truncate text-[10px] text-foreground-subtle">
+          <div className="truncate text-caption text-foreground-subtle">
             {deviceLabel(s, names, t)}
           </div>
         </div>
@@ -83,14 +83,14 @@ export function orphanColumns(
         <div className="flex flex-col items-start gap-0.5">
           <Badge
             variant={s.reason === 'device-gone' ? 'warning' : 'neutral'}
-            className="text-[10px]"
+            className="text-caption"
           >
             {s.reason === 'device-gone'
               ? t('history.orphans.deviceGone', 'Device removed')
               : t('history.orphans.undeclared', 'No longer declared')}
           </Badge>
           {s.missingSince !== null && (
-            <span className="text-[10px] text-foreground-subtle">
+            <span className="text-caption text-foreground-subtle">
               {t('history.orphans.since', 'since {{date}}', { date: day(s.missingSince) })}
             </span>
           )}
@@ -129,7 +129,7 @@ export function orphanColumns(
 function outcomeBadge(o: OrphanDeleteOutcome, t: TFunction): ReactNode {
   if (o.ok) {
     return (
-      <Badge variant="success" className="text-[10px]">
+      <Badge variant="success" className="text-caption">
         {t('history.orphans.deleted', {
           count: totalRows(o.deleted),
           points: formatLocaleNumber(totalRows(o.deleted)),
@@ -148,7 +148,7 @@ function outcomeBadge(o: OrphanDeleteOutcome, t: TFunction): ReactNode {
           ? t('history.orphans.refusedNotFound', 'Already gone')
           : t('history.orphans.refusedFailed', 'The hub could not delete it')
   return (
-    <Badge variant={o.reason === 'not-found' ? 'neutral' : 'warning'} className="text-[10px]">
+    <Badge variant={o.reason === 'not-found' ? 'neutral' : 'warning'} className="text-caption">
       {label}
     </Badge>
   )

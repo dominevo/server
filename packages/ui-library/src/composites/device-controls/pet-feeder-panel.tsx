@@ -485,7 +485,7 @@ function Field({
 }): ReactNode {
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-[10px] font-semibold uppercase tracking-wider text-foreground-subtle">
+      <span className="text-caption font-semibold uppercase tracking-wider text-foreground-subtle">
         {label}
       </span>
       {children}
@@ -599,7 +599,7 @@ function HopperFeed({
   const t = useUiText()
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-[10px] font-semibold uppercase tracking-wider text-foreground-subtle">
+      <span className="text-caption font-semibold uppercase tracking-wider text-foreground-subtle">
         {label}
       </span>
       <div className="flex items-center gap-2">
@@ -748,7 +748,7 @@ function ActionButton({
       disabled={busy}
       onClick={onClick}
       className={cn(
-        'flex flex-col items-center justify-center gap-1 rounded-lg border border-border/60 bg-surface-subtle px-1 py-2 text-[11px] font-medium text-foreground-subtle transition-colors hover:bg-surface-hover hover:text-foreground',
+        'flex flex-col items-center justify-center gap-1 rounded-lg border border-border/60 bg-surface-subtle px-1 py-2 text-caption font-medium text-foreground-subtle transition-colors hover:bg-surface-hover hover:text-foreground',
         busy && 'opacity-40 cursor-not-allowed',
       )}
     >
@@ -778,7 +778,7 @@ function SettingToggle({ icon, label, on, busy, onToggle }: SettingToggleProps):
         if (!busy) onToggle(!on)
       }}
       className={cn(
-        'flex flex-col items-center justify-center gap-1 rounded-lg border px-1 py-2 text-[11px] font-medium transition-colors',
+        'flex flex-col items-center justify-center gap-1 rounded-lg border px-1 py-2 text-caption font-medium transition-colors',
         on
           ? 'border-transparent bg-indigo-400 text-indigo-950 shadow-sm'
           : 'border-border/60 bg-surface-subtle text-foreground-subtle hover:bg-surface-hover hover:text-foreground',

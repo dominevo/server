@@ -134,7 +134,7 @@ export function NewExportModal({
         <DialogBody className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-[10px] uppercase tracking-wide text-foreground-subtle">
+              <label className="text-caption uppercase tracking-wide text-foreground-subtle">
                 {t('recordings.newExportModal.camera', 'Camera')}
               </label>
               <DeviceValuePicker
@@ -150,7 +150,7 @@ export function NewExportModal({
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] uppercase tracking-wide text-foreground-subtle">
+              <label className="text-caption uppercase tracking-wide text-foreground-subtle">
                 {t('recordings.newExportModal.profile', 'Profile')}
               </label>
               <Select
@@ -168,7 +168,7 @@ export function NewExportModal({
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-[10px] uppercase tracking-wide text-foreground-subtle">
+              <label className="text-caption uppercase tracking-wide text-foreground-subtle">
                 {t('recordings.newExportModal.from', 'From')}
               </label>
               <Input
@@ -179,7 +179,7 @@ export function NewExportModal({
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] uppercase tracking-wide text-foreground-subtle">
+              <label className="text-caption uppercase tracking-wide text-foreground-subtle">
                 {t('recordings.newExportModal.to', 'To')}
               </label>
               <Input
@@ -192,7 +192,7 @@ export function NewExportModal({
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-[10px] uppercase tracking-wide text-foreground-subtle">
+              <label className="text-caption uppercase tracking-wide text-foreground-subtle">
                 {t('recordings.newExportModal.speed', 'Speed')}
               </label>
               <Select
@@ -208,7 +208,7 @@ export function NewExportModal({
               </Select>
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] uppercase tracking-wide text-foreground-subtle">
+              <label className="text-caption uppercase tracking-wide text-foreground-subtle">
                 {t('recordings.newExportModal.titleOptional', 'Title (optional)')}
               </label>
               <Input
@@ -235,11 +235,11 @@ export function NewExportModal({
               : t('recordings.newExportModal.includeAudio')}
           </label>
           {!rangeValid && (
-            <p className="text-[11px] text-danger">
+            <p className="text-caption text-danger">
               {t('recordings.newExportModal.fromMustBeBeforeTo', '"From" must be before "To".')}
             </p>
           )}
-          {error && <p className="text-[11px] text-danger">{error}</p>}
+          {error && <p className="text-caption text-danger">{error}</p>}
         </DialogBody>
         <DialogFooter>
           <Button variant="outline" size="sm" onClick={onClose}>

@@ -171,7 +171,7 @@ export function SystemEventField({
       </p>
       {systemEventKindGroupsFor(family).map((group) => (
         <div key={group.id}>
-          <div className="text-[10px] font-semibold uppercase tracking-wide text-foreground-subtle">
+          <div className="text-caption font-semibold uppercase tracking-wide text-foreground-subtle">
             {group.label}
           </div>
           <div className="mt-1 flex flex-wrap gap-1.5">
@@ -192,8 +192,8 @@ export function SystemEventField({
                   onClick={() => onChange(toggleSystemEventOption(value, option, family))}
                   className={
                     selected
-                      ? 'rounded-md border border-primary bg-primary/10 px-2 py-1 text-[11px] text-primary'
-                      : 'rounded-md border border-border px-2 py-1 text-[11px] text-foreground hover:bg-surface-hover'
+                      ? 'rounded-md border border-primary bg-primary/10 px-2 py-1 text-caption text-primary'
+                      : 'rounded-md border border-border px-2 py-1 text-caption text-foreground hover:bg-surface-hover'
                   }
                 >
                   {label}
@@ -238,7 +238,7 @@ export function SystemEventField({
 
       {hubSchema === 'outdated' && (
         <p
-          className="rounded-md border border-warning/40 bg-warning/10 px-2.5 py-1.5 text-[11px] text-warning"
+          className="rounded-md border border-warning/40 bg-warning/10 px-2.5 py-1.5 text-caption text-warning"
           data-testid="system-event-hub-outdated"
         >
           {t('system.notificationSystemEventField.hubOutdated', {
@@ -350,7 +350,7 @@ export function SystemEventField({
 
       {batteryKindsNarrowedByType(value) && (
         <p
-          className="rounded-md border border-warning/40 bg-warning/10 px-2.5 py-1.5 text-[11px] text-warning"
+          className="rounded-md border border-warning/40 bg-warning/10 px-2.5 py-1.5 text-caption text-warning"
           data-testid="battery-device-types-warning"
         >
           {t(
@@ -438,7 +438,7 @@ export function MixedSystemEventNote({ value }: MixedSystemEventNoteProps) {
   const kinds = value?.kinds ?? []
   return (
     <div
-      className="mt-1 rounded-md border border-warning/40 bg-warning/10 px-2.5 py-1.5 text-[11px] text-warning"
+      className="mt-1 rounded-md border border-warning/40 bg-warning/10 px-2.5 py-1.5 text-caption text-warning"
       data-testid="system-event-mixed"
     >
       <p>
@@ -467,7 +467,7 @@ export function SystemFamilySelect({ family, onChange }: SystemFamilySelectProps
   const { t } = useTranslation()
   return (
     <div data-testid="system-family-select">
-      <label className="block text-[11px] font-medium text-foreground mb-1">
+      <label className="block text-caption font-medium text-foreground mb-1">
         {t('system.notificationSystemEventField.kindOfSystemRule', 'Kind of system rule')}
       </label>
       <Select
@@ -482,7 +482,7 @@ export function SystemFamilySelect({ family, onChange }: SystemFamilySelectProps
         }}
         options={NC_SYSTEM_EVENT_FAMILIES.map((f) => ({ value: f, label: ruleKindSpec(f).label }))}
       />
-      <p className="text-[10px] text-foreground-subtle mt-1">
+      <p className="text-caption text-foreground-subtle mt-1">
         {t(
           'system.notificationSystemEventField.oneRuleAnswersOneQuestion',
           'One rule answers one question: about devices, about the installation, or about the alarm. Changing it starts the event list over.',

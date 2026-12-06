@@ -46,7 +46,7 @@ function ClusterSettingsHint({ addonId }: { readonly addonId: string }) {
   const t = useUiText()
   if (clusterStepSettingFieldsFor(addonId).length === 0) return null
   return (
-    <p className="text-[10px] leading-snug text-foreground-subtle">
+    <p className="text-caption leading-snug text-foreground-subtle">
       {t(
         'uiLibrary.agentStepEditor.clusterHint',
         'Admission knobs for this step live in Pipeline → Cluster → Settings → Enrichment models. They apply to every camera — a per-device copy would fill the shared index from two policies.',
@@ -68,7 +68,7 @@ export function RootSuppliedModelNote({
 }): JSX.Element | null {
   return (
     <div
-      className="rounded bg-primary/10 px-3 py-2 text-[11px] text-foreground-subtle"
+      className="rounded bg-primary/10 px-3 py-2 text-caption text-foreground-subtle"
       data-testid="root-supplied-model"
     >
       <UiTrans
@@ -142,7 +142,7 @@ export function AgentStepEditor({
         <RootSuppliedModelNote rootModel={rootModel} stepModelId={runningModel} />
       ) : (
         <div>
-          <div className="text-[10px] uppercase tracking-widest text-foreground-subtle mb-1">
+          <div className="text-caption uppercase tracking-widest text-foreground-subtle mb-1">
             {t('uiLibrary.agentStepEditor.model', 'Model')}
           </div>
           <ModelPicker

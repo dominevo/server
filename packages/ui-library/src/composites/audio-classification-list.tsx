@@ -85,7 +85,7 @@ export function AudioClassificationList({
         <h3 className="text-xs font-medium text-foreground">
           {t('uiLibrary.audioClassificationList.title', 'Audio Classifications')}
         </h3>
-        <div className="flex items-center gap-3 text-[10px] text-foreground-subtle">
+        <div className="flex items-center gap-3 text-caption text-foreground-subtle">
           {items.length < classifications.length && (
             <span>
               {t('uiLibrary.audioClassificationList.showing', 'showing {{shown}} of {{total}}', {
@@ -107,7 +107,7 @@ export function AudioClassificationList({
               key={`${item.className}-${i}`}
               className="px-3 py-1.5 flex items-center gap-3 hover:bg-surface-hover/30"
             >
-              <span className="text-[10px] text-foreground-subtle w-5 text-right font-mono">
+              <span className="text-caption text-foreground-subtle w-5 text-right font-mono">
                 {i + 1}
               </span>
               <span className="text-xs font-medium text-foreground min-w-[120px]">

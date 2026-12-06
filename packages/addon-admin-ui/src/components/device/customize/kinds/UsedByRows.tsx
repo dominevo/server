@@ -348,7 +348,7 @@ export function UsedByItem({ line }: { readonly line: UsedByTableLine }): ReactN
     case 'usedBySection':
       return (
         <span
-          className="text-[11px] font-medium uppercase tracking-wide text-foreground-muted"
+          className="text-caption font-medium uppercase tracking-wide text-foreground-muted"
           title={t('customize.usedBy.reverseHint')}
         >
           {t('customize.usedBy.section')}

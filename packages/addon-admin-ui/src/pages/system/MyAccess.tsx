@@ -154,7 +154,7 @@ function ProfileSection({ user }: ProfileSectionProps): ReactElement {
         </div>
         <div className="flex-1 min-w-0">
           <div className="text-sm font-semibold text-foreground truncate">{user.username}</div>
-          <div className="text-[11px] text-foreground-subtle">
+          <div className="text-caption text-foreground-subtle">
             {isAdmin
               ? t('systemPage.myAccess.administrator', 'Administrator')
               : t('systemPage.myAccess.user', 'User')}{' '}
@@ -231,14 +231,14 @@ function GrantedScopes({ scopes }: GrantedScopesProps): ReactElement {
         <div className="text-xs font-semibold text-foreground">
           {t('systemPage.myAccess.grantedScopes', 'Granted scopes')}
         </div>
-        <div className="text-[10px] text-foreground-subtle">
+        <div className="text-caption text-foreground-subtle">
           {t(
             'systemPage.myAccess.bakedIntoYourSessionToken',
             'Baked into your session token at login; sign out + back in to refresh after changes.',
           )}
         </div>
       </div>
-      <div className="grid grid-cols-[100px_1fr_240px] gap-3 px-4 py-2 text-[10px] uppercase tracking-wide text-foreground-subtle border-b border-border">
+      <div className="grid grid-cols-[100px_1fr_240px] gap-3 px-4 py-2 text-caption uppercase tracking-wide text-foreground-subtle border-b border-border">
         <div>{t('systemPage.myAccess.type', 'Type')}</div>
         <div>{t('systemPage.myAccess.target', 'Target')}</div>
         <div>{t('systemPage.myAccess.access', 'Access')}</div>
@@ -260,7 +260,7 @@ function GrantedScopes({ scopes }: GrantedScopesProps): ReactElement {
                 return (
                   <span
                     key={a}
-                    className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                    className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-caption font-medium ${
                       granted ? cls : 'bg-transparent text-foreground-subtle/40 line-through'
                     }`}
                     title={

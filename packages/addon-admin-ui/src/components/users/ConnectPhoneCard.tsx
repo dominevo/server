@@ -55,14 +55,14 @@ export function ConnectPhoneCard(): ReactElement {
         <div className="text-xs font-semibold text-foreground">{t('connectPhone.title')}</div>
       </div>
       <div className="p-4 space-y-3">
-        <p className="text-[11px] text-foreground-subtle">{t('connectPhone.description')}</p>
+        <p className="text-caption text-foreground-subtle">{t('connectPhone.description')}</p>
         {endpointsQuery.isPending ? (
-          <div className="flex items-center gap-2 text-[11px] text-foreground-subtle">
+          <div className="flex items-center gap-2 text-caption text-foreground-subtle">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
             {t('connectPhone.loading')}
           </div>
         ) : endpointsQuery.isError ? (
-          <div className="flex items-start gap-2 text-[11px] text-danger">
+          <div className="flex items-start gap-2 text-caption text-danger">
             <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
             <div className="flex-1 min-w-0 space-y-1.5">
               <div className="break-words">
@@ -97,7 +97,7 @@ function ConnectPhoneBody({ candidates, preferredOrigin }: ConnectPhoneBodyProps
   const link = useMemo(() => (selected ? buildConnectLink(selected.origin) : null), [selected])
 
   if (selected === null || link === null) {
-    return <p className="text-[11px] text-foreground-subtle">{t('connectPhone.empty')}</p>
+    return <p className="text-caption text-foreground-subtle">{t('connectPhone.empty')}</p>
   }
 
   const tierLabel = (tier: PhoneCandidateTier): string => t(`connectPhone.tier.${tier}`)
@@ -111,7 +111,7 @@ function ConnectPhoneBody({ candidates, preferredOrigin }: ConnectPhoneBodyProps
       <QrCode value={link} size={QR_SIZE_PX} alt={t('connectPhone.qrAlt')} className="self-start" />
       <div className="flex-1 min-w-0 space-y-3">
         <label className="block space-y-1">
-          <span className="text-[11px] font-medium text-foreground">
+          <span className="text-caption font-medium text-foreground">
             {t('connectPhone.addressLabel')}
           </span>
           <Select
@@ -119,7 +119,7 @@ function ConnectPhoneBody({ candidates, preferredOrigin }: ConnectPhoneBodyProps
             options={options}
             onChange={(e) => setPickedOrigin(e.target.value)}
           />
-          <span className="block text-[10px] text-foreground-subtle">
+          <span className="block text-caption text-foreground-subtle">
             {tierLabel(selected.tier)} · {selected.label}
           </span>
         </label>
@@ -128,18 +128,18 @@ function ConnectPhoneBody({ candidates, preferredOrigin }: ConnectPhoneBodyProps
         {!selected.plausible && <Notice text={t('connectPhone.implausible')} />}
 
         <div className="space-y-1">
-          <span className="text-[11px] font-medium text-foreground">
+          <span className="text-caption font-medium text-foreground">
             {t('connectPhone.linkLabel')}
           </span>
           <div className="flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1">
-            <code className="flex-1 min-w-0 font-mono text-[11px] text-foreground break-all select-all">
+            <code className="flex-1 min-w-0 font-mono text-caption text-foreground break-all select-all">
               {link}
             </code>
             <CopyButton value={link} srLabel={t('connectPhone.linkLabel')} />
           </div>
         </div>
 
-        <p className="text-[11px] text-foreground-subtle">{t('connectPhone.signInHint')}</p>
+        <p className="text-caption text-foreground-subtle">{t('connectPhone.signInHint')}</p>
       </div>
     </div>
   )
@@ -151,7 +151,7 @@ interface NoticeProps {
 
 function Notice({ text }: NoticeProps): ReactElement {
   return (
-    <div className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning/5 px-2.5 py-1.5 text-[11px] text-foreground">
+    <div className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning/5 px-2.5 py-1.5 text-caption text-foreground">
       <AlertTriangle className="h-3.5 w-3.5 text-warning mt-0.5 shrink-0" />
       <span>{text}</span>
     </div>

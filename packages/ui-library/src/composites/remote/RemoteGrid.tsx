@@ -136,7 +136,7 @@ function Face({
       {Icon !== undefined && <Icon className="h-4 w-4" aria-hidden />}
       {legend !== undefined && <span className="text-sm font-medium">{legend}</span>}
       {words !== undefined && (!compact || button.showLegend === true) && (
-        <span className="max-w-full truncate text-[11px]">{words}</span>
+        <span className="max-w-full truncate text-caption">{words}</span>
       )}
     </span>
   )
@@ -190,14 +190,14 @@ function GroupFrame({
       style={placement(group)}
     >
       {divider ? (
-        <div className="flex w-full items-center gap-2 px-1 text-[10px] uppercase tracking-wide text-foreground-muted">
+        <div className="flex w-full items-center gap-2 px-1 text-caption uppercase tracking-wide text-foreground-muted">
           <span className="h-px flex-1 bg-border" aria-hidden />
           {title !== undefined && <span className="truncate">{title}</span>}
           {title !== undefined && <span className="h-px flex-1 bg-border" aria-hidden />}
         </div>
       ) : (
         title !== undefined && (
-          <span className="absolute -top-1.5 left-3 max-w-[70%] truncate bg-background-elevated px-1 text-[10px] uppercase leading-none tracking-wide text-foreground-muted">
+          <span className="absolute -top-1.5 left-3 max-w-[70%] truncate bg-background-elevated px-1 text-caption uppercase leading-none tracking-wide text-foreground-muted">
             {title}
           </span>
         )

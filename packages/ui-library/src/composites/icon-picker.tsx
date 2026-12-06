@@ -252,14 +252,14 @@ export function IconPicker({
             type="button"
             onClick={() => void choose(null)}
             aria-pressed={value === null}
-            className="mb-2 flex w-full items-center gap-1.5 rounded px-1.5 py-1 text-[11px] text-foreground-subtle hover:bg-surface-hover"
+            className="mb-2 flex w-full items-center gap-1.5 rounded px-1.5 py-1 text-caption text-foreground-subtle hover:bg-surface-hover"
           >
             <Clear className="h-3.5 w-3.5" />
             {labels.clear}
           </button>
 
           {rows.length === 0 ? (
-            <p className="px-1.5 py-2 text-[11px] text-foreground-subtle">{labels.noMatches}</p>
+            <p className="px-1.5 py-2 text-caption text-foreground-subtle">{labels.noMatches}</p>
           ) : (
             <div
               ref={scroller}
@@ -272,7 +272,7 @@ export function IconPicker({
                   row.kind === 'header' ? (
                     <h4
                       key={row.id}
-                      className="flex h-6 items-center px-1.5 text-[10px] uppercase tracking-wide text-foreground-subtle"
+                      className="flex h-6 items-center px-1.5 text-caption uppercase tracking-wide text-foreground-subtle"
                     >
                       {categoryLabel(row.category)}
                     </h4>

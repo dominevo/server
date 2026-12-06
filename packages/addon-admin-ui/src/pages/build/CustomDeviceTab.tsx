@@ -590,12 +590,12 @@ function RowName({ row }: RowNameProps) {
     <div className="space-y-0.5">
       <RowNameLink row={row} />
       {row.namePresence === 'missing' && (
-        <span className="ml-1.5 text-[10px] text-danger">
+        <span className="ml-1.5 text-caption text-danger">
           {t('build.customDeviceTab.deviceMissing', 'device missing')}
         </span>
       )}
       {row.features.length > 0 && (
-        <p className="text-[11px] text-foreground-subtle">{row.features.join(', ')}</p>
+        <p className="text-caption text-foreground-subtle">{row.features.join(', ')}</p>
       )}
       {row.linkedTriggers > 0 && (
         <Badge variant="default" data-testid="linked-triggers-badge">
@@ -655,7 +655,7 @@ function SourceList({ sources }: SourceListProps) {
             </Link>
           )}
           {source.presence === 'missing' && (
-            <span className="ml-1.5 text-[10px] text-danger">{t('common.missing')}</span>
+            <span className="ml-1.5 text-caption text-danger">{t('common.missing')}</span>
           )}
         </li>
       ))}

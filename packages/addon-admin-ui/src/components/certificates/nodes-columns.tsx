@@ -81,7 +81,7 @@ function Expiry({ ms, now }: { readonly ms: number | null; readonly now: number 
   return (
     <div>
       <div>{formatDateTime(ms)}</div>
-      <div className={`text-[10px] ${TONE_CLASS[expiryTone(ms, now)]}`}>
+      <div className={`text-caption ${TONE_CLASS[expiryTone(ms, now)]}`}>
         {describeExpiry(ms, now)}
       </div>
     </div>
@@ -95,18 +95,18 @@ function HttpsState({ row }: { readonly row: NodeCertificateRow }): ReactNode {
   if (https.kind === 'served') {
     return (
       <div title={https.status.leafFingerprintSha256 ?? ''}>
-        <Badge variant="success" className="text-[10px]">
+        <Badge variant="success" className="text-caption">
           {t('certificates.nodesColumns.served', 'Served')}
         </Badge>
-        <span className="ml-1.5 text-[10px] text-foreground-subtle">
+        <span className="ml-1.5 text-caption text-foreground-subtle">
           {MODE_LABEL[https.status.mode]}
         </span>
-        <div className="mt-1 font-mono text-[10px] text-foreground-subtle">
+        <div className="mt-1 font-mono text-caption text-foreground-subtle">
           {shortFingerprint(https.status.leafFingerprintSha256)}
         </div>
         {https.status.sans.length > 0 && (
           <div
-            className="mt-0.5 max-w-[14rem] truncate font-mono text-[10px] text-foreground-subtle"
+            className="mt-0.5 max-w-[14rem] truncate font-mono text-caption text-foreground-subtle"
             title={https.status.sans.join(', ')}
           >
             {https.status.sans.join(', ')}
@@ -117,12 +117,12 @@ function HttpsState({ row }: { readonly row: NodeCertificateRow }): ReactNode {
   }
   return (
     <div className="max-w-[16rem]">
-      <Badge variant={https.kind === 'unreadable' ? 'danger' : 'warning'} className="text-[10px]">
+      <Badge variant={https.kind === 'unreadable' ? 'danger' : 'warning'} className="text-caption">
         {https.kind === 'unreadable'
           ? t('certificates.nodesColumns.unreadable', 'Unreadable')
           : t('certificates.nodesColumns.notServed', 'Not served')}
       </Badge>
-      <div className="mt-1 whitespace-normal text-[10px] text-foreground-subtle">
+      <div className="mt-1 whitespace-normal text-caption text-foreground-subtle">
         {https.reason}
       </div>
     </div>
@@ -141,13 +141,13 @@ function IdentityCell({ row }: { readonly row: NodeCertificateRow }): ReactNode 
   const earlier = row.mesh?.history.length ?? 0
   return (
     <div>
-      <div className="font-mono text-[11px]" title={leaf.serial}>
+      <div className="font-mono text-caption" title={leaf.serial}>
         {shortSerial(leaf.serial)}
       </div>
-      <div className="font-mono text-[10px] text-foreground-subtle" title={leaf.fingerprintSha256}>
+      <div className="font-mono text-caption text-foreground-subtle" title={leaf.fingerprintSha256}>
         {shortFingerprint(leaf.fingerprintSha256)}
       </div>
-      <div className="text-[10px] text-foreground-subtle">
+      <div className="text-caption text-foreground-subtle">
         {ISSUED_VIA_LABEL[leaf.issuedVia]}
         {earlier > 0 ? ` · ${t('certificates.nodesColumns.earlier', { count: earlier })}` : ''}
       </div>
@@ -166,11 +166,11 @@ function Presenting({ row }: { readonly row: NodeCertificateRow }): ReactNode {
     )
   }
   return presenting ? (
-    <Badge variant="success" className="text-[10px]">
+    <Badge variant="success" className="text-caption">
       {t('common.yes', 'Yes')}
     </Badge>
   ) : (
-    <Badge variant="warning" className="text-[10px]">
+    <Badge variant="warning" className="text-caption">
       {t('certificates.nodesColumns.noPresentsAnother', 'No - presents another')}
     </Badge>
   )
@@ -217,14 +217,14 @@ function HubManaged({ reasons }: { readonly reasons: readonly string[] }): React
     <Tooltip className="inline-block">
       <TooltipTrigger>
         <span
-          className="cursor-help text-[11px] text-foreground-subtle"
+          className="cursor-help text-caption text-foreground-subtle"
           data-testid="hub-managed-note"
         >
           {t('certificates.nodesColumns.managedByTheHub', 'Managed by the hub')}
         </span>
       </TooltipTrigger>
       <TooltipContent>
-        <ul className="max-w-xs space-y-1 whitespace-normal text-left text-[11px]">
+        <ul className="max-w-xs space-y-1 whitespace-normal text-left text-caption">
           {reasons.map((r) => (
             <li key={r}>{r}</li>
           ))}
@@ -312,7 +312,7 @@ function Actions({
       {row.isHub && hubReasons.length > 0 && <HubManaged reasons={hubReasons} />}
       {!row.isHub && httpsReason !== null && row.https !== null && (
         <div
-          className="w-full whitespace-normal text-right text-[10px] text-foreground-subtle"
+          className="w-full whitespace-normal text-right text-caption text-foreground-subtle"
           data-testid={`renew-reason-${row.nodeId}`}
         >
           {httpsReason}
@@ -320,7 +320,7 @@ function Actions({
       )}
       {!row.isHub && renewReason !== null && (
         <div
-          className="w-full whitespace-normal text-right text-[10px] text-foreground-subtle"
+          className="w-full whitespace-normal text-right text-caption text-foreground-subtle"
           data-testid={`mesh-reason-${row.nodeId}`}
         >
           {renewReason}
@@ -341,12 +341,12 @@ export function nodeColumns(o: NodeColumnOptions): DataColumn<NodeCertificateRow
         <div className="flex items-center gap-1.5">
           <span className="font-medium text-foreground">{r.nodeId}</span>
           {r.nodeId === HUB_NODE_ID && (
-            <Badge variant="info" className="text-[10px]">
+            <Badge variant="info" className="text-caption">
               {i18n.t('common.hubWord')}
             </Badge>
           )}
           {!r.online && (
-            <Badge variant="default" className="text-[10px]">
+            <Badge variant="default" className="text-caption">
               {i18n.t('common.offline')}
             </Badge>
           )}

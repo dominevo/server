@@ -61,7 +61,7 @@ export function RecordingBandsEditor({
   return (
     <div className="space-y-2">
       {bands.length === 0 ? (
-        <p className="text-[11px] text-foreground-subtle">
+        <p className="text-caption text-foreground-subtle">
           {t('uiLibrary.recordingBands.empty', 'No bands — nothing is recorded. Add one to start.')}
         </p>
       ) : (
@@ -77,7 +77,7 @@ export function RecordingBandsEditor({
         ))
       )}
       {noRecordingBelow !== null ? (
-        <p role="alert" className="text-[11px] text-warning">
+        <p role="alert" className="text-caption text-warning">
           {t(
             'uiLibrary.recordingBands.batteryGap',
             'Below {{level}}% nothing is recorded, events included.',
@@ -88,7 +88,7 @@ export function RecordingBandsEditor({
       <button
         type="button"
         onClick={() => onChange([...bands, emptyBand()])}
-        className="flex items-center gap-1 rounded-md bg-surface-hover px-2 py-1 text-[11px] text-foreground-subtle hover:text-foreground"
+        className="flex items-center gap-1 rounded-md bg-surface-hover px-2 py-1 text-caption text-foreground-subtle hover:text-foreground"
       >
         <Plus className="h-3 w-3" /> {t('uiLibrary.recordingBands.add', 'Add band')}
       </button>
@@ -341,7 +341,7 @@ function BandRow({ band, onChange, onRemove, sensorContext, showBattery }: BandR
                       : [...chosen, cls]
                     setTriggers({ objectClasses: next.length > 0 ? next : undefined })
                   }}
-                  className={`rounded px-1.5 py-0.5 text-[10px] ${on ? 'bg-primary text-primary-foreground' : 'bg-surface-hover text-foreground-subtle'}`}
+                  className={`rounded px-1.5 py-0.5 text-caption ${on ? 'bg-primary text-primary-foreground' : 'bg-surface-hover text-foreground-subtle'}`}
                 >
                   {cls}
                 </button>

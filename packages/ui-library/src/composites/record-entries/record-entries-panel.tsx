@@ -157,7 +157,7 @@ export function RecordEntriesPanel({
                 // Date only: the full time is in the title. A phone has no room for both
                 // beside the row's actions.
                 <span
-                  className="text-[11px] text-foreground-subtle"
+                  className="text-caption text-foreground-subtle"
                   title={formatLocaleDateTime(row.updatedAt)}
                 >
                   {formatLocaleDate(row.updatedAt)}

@@ -87,7 +87,7 @@ export function InstanceProviderPills({
                   size="sm"
                 />
                 <span className="truncate">{pill.name}</span>
-                <span className="shrink-0 text-[10px] font-normal text-foreground-subtle">
+                <span className="shrink-0 text-caption font-normal text-foreground-subtle">
                   {pill.count}
                 </span>
                 <span

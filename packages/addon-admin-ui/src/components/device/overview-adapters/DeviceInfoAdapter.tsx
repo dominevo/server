@@ -161,7 +161,7 @@ export function DeviceInfoAdapter() {
        *  without firmware-known facts (legacy drivers, hubs that
        *  don't probe getInfo) skip it entirely. */}
       <div className="border-b border-border px-3 sm:px-4 py-2 flex items-center justify-between gap-3">
-        <h2 className="text-[11px] font-semibold text-foreground uppercase tracking-wider">
+        <h2 className="text-caption font-semibold text-foreground uppercase tracking-wider">
           {t('overviewAdapters.deviceInfoAdapter.deviceInfo', 'Device Info')}
         </h2>
         {hasHardware && (
@@ -184,7 +184,7 @@ export function DeviceInfoAdapter() {
           <InfoRow
             label="ID"
             value={
-              <span className="font-mono text-[11px] text-foreground">
+              <span className="font-mono text-caption text-foreground">
                 {`#${deviceId}`}
                 <span className="ml-1.5 text-foreground-subtle">({stableId})</span>
               </span>
@@ -196,13 +196,13 @@ export function DeviceInfoAdapter() {
           {integrationId !== null && (
             <InfoRow
               label={t('overviewAdapters.deviceInfoAdapter.integration', 'Integration')}
-              value={<span className="font-mono text-[11px]">{integrationId}</span>}
+              value={<span className="font-mono text-caption">{integrationId}</span>}
             />
           )}
           {parentDeviceId !== null && (
             <InfoRow
               label={t('overviewAdapters.deviceInfoAdapter.parent', 'Parent')}
-              value={<span className="font-mono text-[11px]">{`#${String(parentDeviceId)}`}</span>}
+              value={<span className="font-mono text-caption">{`#${String(parentDeviceId)}`}</span>}
             />
           )}
           <InfoRow
@@ -215,7 +215,7 @@ export function DeviceInfoAdapter() {
               capabilityList.length > 0 ? (
                 <CapabilityBadges capabilities={capabilityList} showLabels />
               ) : (
-                <span className="text-[11px] text-foreground-subtle">
+                <span className="text-caption text-foreground-subtle">
                   {t('overviewAdapters.deviceInfoAdapter.none', 'None')}
                 </span>
               )
@@ -244,7 +244,7 @@ function SubTabButton({
       variant="unstyled"
       type="button"
       onClick={onClick}
-      className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors ${
+      className={`px-2 py-0.5 rounded text-caption font-medium transition-colors ${
         active
           ? 'bg-surface text-foreground shadow-sm'
           : 'text-foreground-subtle hover:text-foreground'
@@ -279,7 +279,7 @@ function HardwareInfoBody({ deviceId, metadata, identifiers }: HardwareInfoBodyP
 
   return (
     <div>
-      <div className="px-3 sm:px-4 py-1.5 text-[10px] text-foreground-subtle border-b border-border">
+      <div className="px-3 sm:px-4 py-1.5 text-caption text-foreground-subtle border-b border-border">
         {t(
           'overviewAdapters.deviceInfoAdapter.autoPopulatedByTheDriver',
           'Auto-populated by the driver on every connect. Read-only.',
@@ -291,7 +291,7 @@ function HardwareInfoBody({ deviceId, metadata, identifiers }: HardwareInfoBodyP
             key={key}
             label={formatHardwareLabel(key)}
             value={
-              <span className="font-mono text-[11px] text-foreground break-all">
+              <span className="font-mono text-caption text-foreground break-all">
                 {formatHardwareValue(metadata[key])}
               </span>
             }
@@ -300,7 +300,7 @@ function HardwareInfoBody({ deviceId, metadata, identifiers }: HardwareInfoBodyP
       </div>
       {identifiers.length > 0 && (
         <>
-          <div className="px-3 sm:px-4 py-1.5 text-[10px] text-foreground-subtle border-y border-border">
+          <div className="px-3 sm:px-4 py-1.5 text-caption text-foreground-subtle border-y border-border">
             {t(
               'overviewAdapters.deviceInfoAdapter.identifiersDeclared',
               'Identifiers declared by the provider. Read-only.',
@@ -312,7 +312,7 @@ function HardwareInfoBody({ deviceId, metadata, identifiers }: HardwareInfoBodyP
                 key={`${row.key}:${row.value}`}
                 label={identifierLabel[row.key]}
                 value={
-                  <span className="font-mono text-[11px] text-foreground break-all">
+                  <span className="font-mono text-caption text-foreground break-all">
                     {row.value}
                     {row.derived && (
                       <span className="ml-1.5 text-foreground-subtle">

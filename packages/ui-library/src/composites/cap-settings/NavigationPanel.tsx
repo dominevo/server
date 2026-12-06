@@ -105,7 +105,7 @@ const DRIVE_BUTTONS: readonly DriveButtonSpec[] = [
 ]
 
 const BUTTON =
-  'inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[10px] font-medium transition-colors bg-surface-elevated/40 text-foreground-subtle hover:bg-surface-hover hover:text-foreground disabled:opacity-50'
+  'inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-caption font-medium transition-colors bg-surface-elevated/40 text-foreground-subtle hover:bg-surface-hover hover:text-foreground disabled:opacity-50'
 const BUTTON_ON = 'bg-success/15 text-success hover:bg-success/25'
 
 interface EntryButtonProps {
@@ -141,7 +141,7 @@ export function NavigationPanel({ deviceId }: CapSettingsComponentProps): JSX.El
 
   if (!ready) {
     return (
-      <div className="flex items-center justify-center h-full text-[11px] text-foreground-subtle italic">
+      <div className="flex items-center justify-center h-full text-caption text-foreground-subtle italic">
         {t('uiLibrary.navigationPanel.notLoaded', 'Device #{{deviceId}} not loaded.', { deviceId })}
       </div>
     )
@@ -170,7 +170,7 @@ export function NavigationPanel({ deviceId }: CapSettingsComponentProps): JSX.El
       bodyClassName="p-3 flex flex-col gap-3 overflow-y-auto"
     >
       {status && (
-        <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+        <div className="flex flex-wrap items-center gap-1.5 text-caption">
           <span className="rounded-full bg-surface-elevated/60 px-2 py-0.5 text-foreground">
             {status.mode}
           </span>
@@ -189,7 +189,7 @@ export function NavigationPanel({ deviceId }: CapSettingsComponentProps): JSX.El
 
       {features?.move && (
         <section className="flex flex-col gap-1.5">
-          <span className="text-[10.5px] font-semibold text-foreground">
+          <span className="text-caption font-semibold text-foreground">
             {t('uiLibrary.navigationPanel.driveHold', 'Drive (hold)')}
           </span>
           <div className="grid grid-cols-4 gap-1.5">
@@ -230,7 +230,7 @@ export function NavigationPanel({ deviceId }: CapSettingsComponentProps): JSX.El
 
       {features?.runAction && actions.length > 0 && (
         <section className="flex flex-col gap-1.5">
-          <span className="text-[10.5px] font-semibold text-foreground">
+          <span className="text-caption font-semibold text-foreground">
             {t('uiLibrary.navigationPanel.actions', 'Actions')}
           </span>
           <div className="flex flex-wrap gap-1.5">
@@ -243,7 +243,7 @@ export function NavigationPanel({ deviceId }: CapSettingsComponentProps): JSX.El
 
       {features?.playSound && sounds.length > 0 && (
         <section className="flex flex-col gap-1.5">
-          <span className="text-[10.5px] font-semibold text-foreground">
+          <span className="text-caption font-semibold text-foreground">
             {t('uiLibrary.navigationPanel.sounds', 'Sounds')}
           </span>
           <div className="flex flex-wrap gap-1.5">
@@ -257,7 +257,7 @@ export function NavigationPanel({ deviceId }: CapSettingsComponentProps): JSX.El
       {features?.light && (
         <section className="flex flex-col gap-1.5 border-t border-border/40 pt-2">
           <div className="flex items-center justify-between">
-            <span className="text-[10.5px] font-semibold text-foreground">
+            <span className="text-caption font-semibold text-foreground">
               {t('uiLibrary.navigationPanel.fillLight', 'Fill light')}
             </span>
             <button
@@ -281,7 +281,7 @@ export function NavigationPanel({ deviceId }: CapSettingsComponentProps): JSX.El
             <div className="flex items-center gap-2">
               <Select
                 aria-label={t('uiLibrary.navigationPanel.lightMode', 'Light mode')}
-                className="rounded-md bg-surface-elevated/40 px-2 py-1 text-[10px] text-foreground"
+                className="rounded-md bg-surface-elevated/40 px-2 py-1 text-caption text-foreground"
                 value={status?.lightMode ?? 'auto'}
                 disabled={nav.busy}
                 onChange={(event) => {
@@ -303,7 +303,7 @@ export function NavigationPanel({ deviceId }: CapSettingsComponentProps): JSX.El
                   disabled={nav.busy}
                   onCommit={(level) => void nav.setLightLevel(level)}
                   valueLabel={(shown) => (
-                    <span className="text-[10px] text-foreground-subtle w-8 text-right">
+                    <span className="text-caption text-foreground-subtle w-8 text-right">
                       {shown}
                     </span>
                   )}
@@ -314,7 +314,7 @@ export function NavigationPanel({ deviceId }: CapSettingsComponentProps): JSX.El
         </section>
       )}
 
-      {nav.error && <div className="text-[10px] text-danger">{nav.error}</div>}
+      {nav.error && <div className="text-caption text-danger">{nav.error}</div>}
     </WidgetPanel>
   )
 }

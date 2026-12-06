@@ -299,7 +299,7 @@ export function NodeCard({ node }: { readonly node: NodeData }) {
           {node.engines.map((e) => (
             <span
               key={e}
-              className="text-[9px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium"
+              className="text-caption px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium"
               title={t(
                 'cluster.nodeInfoTab.installedRuntimesHint',
                 'Inference runtimes installed on this node. Its live inference devices are on Pipeline → Load balancing.',
@@ -309,7 +309,7 @@ export function NodeCard({ node }: { readonly node: NodeData }) {
             </span>
           ))}
           {node.rootPackage && (
-            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+            <span className="text-caption font-mono px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
               {node.rootPackage.name}@{node.rootPackage.version}
             </span>
           )}
@@ -386,7 +386,7 @@ export function NodeCard({ node }: { readonly node: NodeData }) {
         {node.engines.map((e) => (
           <span
             key={e}
-            className="text-[9px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium shrink-0"
+            className="text-caption px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium shrink-0"
             title={t(
               'cluster.nodeInfoTab.installedRuntimesHint',
               'Inference runtimes installed on this node. Its live inference devices are on Pipeline → Load balancing.',

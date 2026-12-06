@@ -59,7 +59,7 @@ function ViewModeToggle({
         aria-selected={viewMode === 'nodes'}
         onClick={onNodes}
         className={[
-          'rounded-md px-3 py-1 text-[11px] font-medium transition-colors',
+          'rounded-md px-3 py-1 text-caption font-medium transition-colors',
           viewMode === 'nodes'
             ? 'bg-background text-foreground shadow-sm'
             : 'text-foreground-subtle hover:text-foreground',
@@ -73,7 +73,7 @@ function ViewModeToggle({
         aria-selected={viewMode === 'cameras'}
         onClick={onCameras}
         className={[
-          'rounded-md px-3 py-1 text-[11px] font-medium transition-colors',
+          'rounded-md px-3 py-1 text-caption font-medium transition-colors',
           viewMode === 'cameras'
             ? 'bg-background text-foreground shadow-sm'
             : 'text-foreground-subtle hover:text-foreground',

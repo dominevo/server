@@ -42,7 +42,7 @@ export interface NotificationRuleActionsProps {
 }
 
 const FIELD = 'mt-1 w-full rounded border border-border bg-background px-2 py-1 text-xs'
-const LABEL = 'block text-[11px] font-medium text-foreground'
+const LABEL = 'block text-caption font-medium text-foreground'
 
 function SectionHeader({
   title,
@@ -57,7 +57,7 @@ function SectionHeader({
     <div className="flex flex-col gap-2">
       <div>
         <h4 className="text-xs font-semibold text-foreground">{title}</h4>
-        <p className="text-[11px] text-foreground-subtle">{description}</p>
+        <p className="text-caption text-foreground-subtle">{description}</p>
       </div>
       {children !== undefined && (
         <div className="flex flex-wrap items-center gap-1">{children}</div>
@@ -78,7 +78,7 @@ function CreateActionLink() {
         'system.notificationRuleActions.createActionHint',
         'Opens the Actions page in a new tab. Reopen the list here afterwards.',
       )}
-      className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+      className="inline-flex items-center gap-1 text-caption font-medium text-primary hover:underline"
     >
       <ExternalLink className="h-3.5 w-3.5 shrink-0" />
       {t('system.notificationRuleActions.createActionLink', 'Create a new Action')}
@@ -98,7 +98,7 @@ function TriggerAlarmLink() {
         'system.notificationRuleActions.presetAlarmHint',
         "Presses the alarm panel. The panel's entry delay still runs, and a disarm during it cancels the alarm.",
       )}
-      className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+      className="inline-flex items-center gap-1 text-caption font-medium text-primary hover:underline"
     >
       {t('system.notificationRuleActions.presetAlarm', 'Trigger the alarm')}
     </Link>
@@ -162,7 +162,7 @@ export function NotificationRuleActions({
   return (
     <div className="space-y-4">
       {showProblems && problems.length > 0 ? (
-        <div className="space-y-1 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-[11px] text-warning">
+        <div className="space-y-1 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-caption text-warning">
           {problems.map((p) => (
             <p key={p.message}>{p.message}</p>
           ))}
@@ -170,7 +170,7 @@ export function NotificationRuleActions({
       ) : null}
 
       {actions.length === 0 && (
-        <p className="rounded border border-border px-3 py-2 text-[11px] text-foreground-subtle">
+        <p className="rounded border border-border px-3 py-2 text-caption text-foreground-subtle">
           {t(
             'system.notificationRuleActions.noActionsYet',
             'There are no Actions yet. Create one on the Actions page — a rule or a button runs an Action, it does not define its own steps.',
@@ -219,7 +219,7 @@ export function NotificationRuleActions({
         </SectionHeader>
 
         {value.buttons.length > 0 && (
-          <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-[11px] text-warning">
+          <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-caption text-warning">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             <span>
               <Trans
@@ -231,7 +231,7 @@ export function NotificationRuleActions({
         )}
 
         {value.buttons.length === 0 ? (
-          <p className="rounded border border-border px-3 py-2 text-[11px] text-foreground-subtle">
+          <p className="rounded border border-border px-3 py-2 text-caption text-foreground-subtle">
             {t(
               'system.notificationRuleActions.noButtonsTheNotificationArrives',
               'No buttons. The notification arrives with nothing to tap.',
@@ -282,7 +282,7 @@ function HookSection({
         </Button>
       </SectionHeader>
       {actionIds.length === 0 ? (
-        <p className="rounded border border-border px-3 py-2 text-[11px] text-foreground-subtle">
+        <p className="rounded border border-border px-3 py-2 text-caption text-foreground-subtle">
           {t('system.notificationRuleActions.nothingOnThisEdge', 'Nothing on this edge.')}
         </p>
       ) : (

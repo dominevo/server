@@ -237,7 +237,7 @@ export function calendarEventsColumns(
       key: 'schedule',
       header: i18n.t('system.notificationCalendarEventsPage.when', 'When'),
       render: (rule) => (
-        <span className="text-[11px] text-foreground-subtle">
+        <span className="text-caption text-foreground-subtle">
           {calendarScheduleLabel(rule.schedule)}
         </span>
       ),
@@ -248,7 +248,7 @@ export function calendarEventsColumns(
       header: i18n.t('system.notificationCalendarEventsPage.horizon', 'Horizon'),
       nowrap: true,
       render: (rule) => (
-        <span className="text-[11px] text-foreground-subtle">
+        <span className="text-caption text-foreground-subtle">
           {calendarHorizonLabel(rule.horizonDays)}
         </span>
       ),
@@ -258,7 +258,7 @@ export function calendarEventsColumns(
       key: 'calendars',
       header: i18n.t('system.notificationCalendarEventsPage.calendars', 'Calendars'),
       render: (rule) => (
-        <span className="text-[11px] text-foreground-subtle">{calendarScopeLabel(rule)}</span>
+        <span className="text-caption text-foreground-subtle">{calendarScopeLabel(rule)}</span>
       ),
     },
     {
@@ -269,7 +269,7 @@ export function calendarEventsColumns(
         const first = rule.targets[0]
         const name = first ? (deps.targetNameById.get(first.targetId) ?? first.targetId) : null
         return (
-          <span className="text-[11px] text-foreground-subtle">
+          <span className="text-caption text-foreground-subtle">
             {rule.targets.length === 1 && name !== null
               ? name
               : i18n.t('common.targetCount', { count: rule.targets.length })}
@@ -284,7 +284,7 @@ export function calendarEventsColumns(
       nowrap: true,
       render: (rule) => (
         <span
-          className="text-[11px] text-foreground-subtle"
+          className="text-caption text-foreground-subtle"
           data-testid={`calendar-events-last-${rule.id}`}
         >
           {summaryLastGeneratedLabel(rule.generatedAt, deps.nowMs)}

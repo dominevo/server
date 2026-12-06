@@ -14,7 +14,7 @@ export const Label: ForwardRefExoticComponent<LabelProps & RefAttributes<HTMLLab
       <label
         ref={ref}
         className={cn(
-          'text-[10px] uppercase tracking-wider text-foreground-muted font-medium',
+          'text-caption uppercase tracking-wider text-foreground-muted font-medium',
           className,
         )}
         {...props}

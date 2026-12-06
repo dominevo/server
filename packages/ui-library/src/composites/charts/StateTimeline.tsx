@@ -251,7 +251,7 @@ export function StateTimeline({
       <div className="flex items-baseline justify-between gap-2 mb-1 min-w-0">
         <figcaption
           className={cn(
-            'text-[10px] uppercase tracking-wider text-foreground-subtle truncate min-w-0',
+            'text-caption uppercase tracking-wider text-foreground-subtle truncate min-w-0',
             hideTitle && 'sr-only',
           )}
         >
@@ -259,7 +259,7 @@ export function StateTimeline({
         </figcaption>
         <div className="flex items-center gap-2 shrink-0">
           {cursorT !== null && (
-            <span className="text-[10px] tabular-nums text-foreground-subtle">
+            <span className="text-caption tabular-nums text-foreground-subtle">
               {formatCursorTime(cursorT, span)}
             </span>
           )}
@@ -275,7 +275,7 @@ export function StateTimeline({
               {rows.map((r) => (
                 <div
                   key={r.id}
-                  className="h-5 flex items-center text-[10px] text-foreground-muted truncate"
+                  className="h-5 flex items-center text-caption text-foreground-muted truncate"
                 >
                   {r.label}
                 </div>
@@ -302,7 +302,7 @@ export function StateTimeline({
             const now = cursorT === null ? null : stateAt(row.segments, cursorT)
             return (
               <li key={row.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 min-w-0">
-                {multi && <span className="text-[10px] text-foreground-muted">{row.label}</span>}
+                {multi && <span className="text-caption text-foreground-muted">{row.label}</span>}
                 {row.states.map((s) => {
                   const ms = durations[i]?.get(s) ?? 0
                   if (ms === 0) return null
@@ -310,7 +310,7 @@ export function StateTimeline({
                     <span
                       key={s}
                       className={cn(
-                        'inline-flex items-center gap-1 text-[10px]',
+                        'inline-flex items-center gap-1 text-caption',
                         now === s ? 'text-foreground' : 'text-foreground-muted',
                       )}
                     >

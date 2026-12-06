@@ -24,7 +24,7 @@ export function SidebarItem({
     <a
       href={href}
       className={cn(
-        'flex items-center gap-2 h-7 px-2 text-[11px] transition-colors',
+        'flex items-center gap-2 h-7 px-2 text-caption transition-colors',
         active
           ? 'border-l-2 border-primary bg-primary/[0.08] text-foreground rounded-r-md'
           : 'text-foreground-subtle hover:bg-surface-hover rounded-md',
@@ -33,7 +33,7 @@ export function SidebarItem({
     >
       <Icon className="h-3.5 w-3.5 shrink-0" />
       <span className="truncate flex-1">{label}</span>
-      {badge !== undefined && <Badge className="ml-auto text-[10px] px-1.5 py-0">{badge}</Badge>}
+      {badge !== undefined && <Badge className="ml-auto text-caption px-1.5 py-0">{badge}</Badge>}
     </a>
   )
 }

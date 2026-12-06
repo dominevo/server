@@ -23,5 +23,5 @@ export function DeviceHeroPowerLine({ deviceId }: { readonly deviceId: number })
           state,
           name: data.switchName,
         })
-  return <p className="px-3 pt-1 text-[11px] text-foreground-muted sm:px-4">{text}</p>
+  return <p className="px-3 pt-1 text-caption text-foreground-muted sm:px-4">{text}</p>
 }

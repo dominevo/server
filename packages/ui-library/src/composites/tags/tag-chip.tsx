@@ -49,7 +49,7 @@ export interface TagChipProps {
 }
 
 const BASE =
-  'inline-flex max-w-full items-center gap-1 rounded-full border px-1.5 py-0 text-[11px] leading-4'
+  'inline-flex max-w-full items-center gap-1 rounded-full border px-1.5 py-0 text-caption leading-4'
 
 export function TagChip({
   name,

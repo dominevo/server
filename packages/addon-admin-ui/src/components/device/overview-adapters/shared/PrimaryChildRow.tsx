@@ -110,7 +110,7 @@ export function PrimaryChildRow({ deviceId }: { readonly deviceId: number }) {
         }
       />
       {error !== null && (
-        <p role="alert" className="px-3 sm:px-4 py-1.5 text-[11px] text-danger">
+        <p role="alert" className="px-3 sm:px-4 py-1.5 text-caption text-danger">
           {error}
         </p>
       )}

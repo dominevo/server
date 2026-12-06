@@ -478,7 +478,7 @@ export function EventsSection({
       )}
 
       {/* Min-importance slider */}
-      <label className="flex items-center gap-1.5 text-[11px] text-foreground-subtle">
+      <label className="flex items-center gap-1.5 text-caption text-foreground-subtle">
         <span>{t('detectionIntelligence.eventsSection.minScore', 'Min score')}</span>
         <Slider
           min={0}
@@ -504,7 +504,7 @@ export function EventsSection({
               key={s.value}
               type="button"
               onClick={() => setSortMode(s.value)}
-              className={`flex items-center gap-1 rounded px-2 py-1 text-[11px] transition-colors ${
+              className={`flex items-center gap-1 rounded px-2 py-1 text-caption transition-colors ${
                 sortMode === s.value
                   ? 'bg-primary/12 text-primary font-medium'
                   : 'text-foreground-subtle hover:bg-surface-hover hover:text-foreground'
@@ -517,7 +517,7 @@ export function EventsSection({
       </div>
 
       {!isLoading && (
-        <span className="ml-auto text-[10px] text-foreground-subtle">
+        <span className="ml-auto text-caption text-foreground-subtle">
           {isFiltered
             ? t('detectionIntelligence.eventsSection.ofEvents', '{{value1}} of {{value2}} events', {
                 value1: String(list.length),
@@ -573,7 +573,7 @@ export function EventsSection({
           <button // ui-check-ok: sticky live-refresh pill; Button sizes fight the float
             type="button"
             onClick={refreshNow}
-            className="rounded-full border border-primary/40 bg-surface px-3 py-1 text-[11px] font-medium text-primary shadow-sm hover:bg-primary/10"
+            className="rounded-full border border-primary/40 bg-surface px-3 py-1 text-caption font-medium text-primary shadow-sm hover:bg-primary/10"
           >
             {t('detectionIntelligence.eventsSection.newEventsRefresh', 'New events — refresh')}
           </button>
@@ -615,7 +615,7 @@ export function EventsSection({
           <div ref={feedTop.ref} aria-hidden className="h-0" />
           {rowsLayout && (
             <div className="flex flex-wrap items-center gap-3">
-              <label className="flex items-center gap-1.5 text-[11px] text-foreground-subtle">
+              <label className="flex items-center gap-1.5 text-caption text-foreground-subtle">
                 <Checkbox
                   checked={allSelected}
                   onChange={toggleSelectAll}
@@ -627,7 +627,7 @@ export function EventsSection({
                   })}
                 </span>
               </label>
-              <label className="flex items-center gap-1.5 text-[11px] text-foreground-subtle">
+              <label className="flex items-center gap-1.5 text-caption text-foreground-subtle">
                 <ImageIcon className="h-3.5 w-3.5" />
                 <span>{t('detectionIntelligence.eventsSection.rowSize', 'Size')}</span>
                 <Slider
@@ -650,7 +650,7 @@ export function EventsSection({
           {!rowsLayout && fixedDeviceId !== undefined && sortMode === 'time'
             ? clusters.map((cluster) => (
                 <div key={cluster.toMs} className="space-y-1.5">
-                  <div className="text-[11px] font-medium text-foreground-subtle">
+                  <div className="text-caption font-medium text-foreground-subtle">
                     {t('detectionIntelligence.eventsSection.clusterHeading', {
                       count: cluster.events.length,
                       time: formatLocaleDateTime(cluster.toMs),

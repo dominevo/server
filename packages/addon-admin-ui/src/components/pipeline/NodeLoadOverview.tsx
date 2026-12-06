@@ -175,7 +175,7 @@ export function NodeLoadOverview({
       title={t('pipeline.nodeLoadOverview.nodeLoad', 'Node load')}
       icon={Activity}
       actions={
-        <span className="text-[10px] text-foreground-subtle tabular-nums">
+        <span className="text-caption text-foreground-subtle tabular-nums">
           {t('pipeline.nodeLoadOverview.summaryLine', {
             active: totalActive,
             attached: totalAttached,
@@ -191,7 +191,7 @@ export function NodeLoadOverview({
     >
       <div className={SECTION_BODY}>
         {rows.length === 0 ? (
-          <p className="text-[11px] italic text-foreground-subtle">
+          <p className="text-caption italic text-foreground-subtle">
             {t(
               'pipeline.nodeLoadOverview.noClusterNodesReportedYet',
               'No cluster nodes reported yet.',
@@ -239,13 +239,13 @@ function NodeLoadCard({ row, placed, showAccelerators }: NodeLoadCardProps) {
           {row.name}
         </span>
         {!row.detectEnabled && (
-          <span className="shrink-0 rounded bg-surface-hover px-1 text-[9px] uppercase tracking-wide text-foreground-subtle">
+          <span className="shrink-0 rounded bg-surface-hover px-1 text-caption uppercase tracking-wide text-foreground-subtle">
             {t('pipeline.nodeLoadOverview.noDetect', 'no detect')}
           </span>
         )}
         {!row.reported && row.isOnline && (
           <span
-            className="ml-auto inline-flex shrink-0 items-center gap-1 text-[9px] text-amber-400"
+            className="ml-auto inline-flex shrink-0 items-center gap-1 text-caption text-amber-400"
             title={t(
               'pipeline.nodeLoadOverview.onlineButItDidNot',
               'Online, but it did not answer the last load read — its numbers below are unknown, not zero.',
@@ -255,13 +255,13 @@ function NodeLoadCard({ row, placed, showAccelerators }: NodeLoadCardProps) {
           </span>
         )}
         {!row.isOnline && (
-          <span className="ml-auto inline-flex shrink-0 items-center gap-1 text-[9px] text-foreground-subtle">
+          <span className="ml-auto inline-flex shrink-0 items-center gap-1 text-caption text-foreground-subtle">
             <WifiOff className="h-2.5 w-2.5" /> {t('common.offline')}
           </span>
         )}
       </div>
 
-      <dl className="mt-1.5 grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10px]">
+      <dl className="mt-1.5 grid grid-cols-2 gap-x-2 gap-y-0.5 text-caption">
         <Stat
           label={t('pipeline.nodeLoadOverview.runningAttached', 'Running / attached')}
           value={sessions}
@@ -344,14 +344,14 @@ function NodeAccelerators({ row }: { readonly row: NodeLoadRow }) {
   const { t } = useTranslation()
   if (row.devices.length === 0) {
     return (
-      <p className="mt-2 text-[10px] italic text-foreground-subtle">
+      <p className="mt-2 text-caption italic text-foreground-subtle">
         {t('pipeline.nodeLoadOverview.acceleratorsNotReadYet', 'Accelerators not read yet.')}
       </p>
     )
   }
   return (
     <div className="mt-2 border-t border-border pt-1.5">
-      <div className="flex items-center gap-1 text-[9px] uppercase tracking-wider text-foreground-subtle">
+      <div className="flex items-center gap-1 text-caption uppercase tracking-wider text-foreground-subtle">
         <Gauge className="h-2.5 w-2.5" />
         {t('pipeline.nodeLoadOverview.accelerators', 'Accelerators')}
         {row.eligibleDeviceCount === 0 && (
@@ -386,7 +386,7 @@ function AcceleratorRow({ device }: AcceleratorRowProps) {
   const { t } = useTranslation()
   const exclusion = device.exclusion
   return (
-    <li className="flex items-baseline gap-1.5 text-[10px] min-w-0">
+    <li className="flex items-baseline gap-1.5 text-caption min-w-0">
       <Cpu
         className={`h-2.5 w-2.5 shrink-0 ${exclusion !== null ? 'text-foreground-subtle/50' : 'text-foreground-subtle'}`}
       />
@@ -450,7 +450,7 @@ interface StatProps {
 function Stat({ label, value, title }: StatProps) {
   return (
     <div className="min-w-0" title={title}>
-      <dt className="text-[9px] uppercase tracking-wide text-foreground-subtle">{label}</dt>
+      <dt className="text-caption uppercase tracking-wide text-foreground-subtle">{label}</dt>
       <dd className="truncate font-medium tabular-nums text-foreground">{value}</dd>
     </div>
   )

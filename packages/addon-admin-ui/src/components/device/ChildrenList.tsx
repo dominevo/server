@@ -61,7 +61,7 @@ export function ChildrenList({ parentDeviceId }: ChildrenListProps) {
   if (isLoading) {
     return (
       <div className="rounded-lg border border-border bg-surface p-3">
-        <p className="text-[10px] text-foreground-subtle">
+        <p className="text-caption text-foreground-subtle">
           {t('common.loading', { defaultValue: 'Loading…' })}
         </p>
       </div>
@@ -71,7 +71,7 @@ export function ChildrenList({ parentDeviceId }: ChildrenListProps) {
   if (isError) {
     return (
       <div className="rounded-lg border border-border bg-surface p-3">
-        <p className="text-[10px] text-warning">
+        <p className="text-caption text-warning">
           {t('integrations.childrenLoadError', { defaultValue: 'Failed to load children' })}
         </p>
       </div>
@@ -144,13 +144,13 @@ export function ChildrenList({ parentDeviceId }: ChildrenListProps) {
         {splitContainer ? (
           <div className="space-y-2">
             <div>
-              <div className="text-[10px] font-semibold uppercase tracking-wide text-foreground-subtle mb-1.5">
+              <div className="text-caption font-semibold uppercase tracking-wide text-foreground-subtle mb-1.5">
                 {t('device.primary', { defaultValue: 'Primary' })}
               </div>
               <div className="space-y-1">{groups.primary.map((c) => renderChildItem(c.id, c))}</div>
             </div>
             <div>
-              <div className="text-[10px] font-semibold uppercase tracking-wide text-foreground-subtle mb-1.5">
+              <div className="text-caption font-semibold uppercase tracking-wide text-foreground-subtle mb-1.5">
                 {t('device.parts', { defaultValue: 'Parts' })}
               </div>
               <div className="space-y-1">{groups.parts.map((c) => renderChildItem(c.id, c))}</div>
@@ -159,7 +159,7 @@ export function ChildrenList({ parentDeviceId }: ChildrenListProps) {
         ) : (
           <>
             {ungroupedHeaderLabel.length > 0 && (
-              <div className="text-[10px] font-semibold uppercase tracking-wide text-foreground-subtle mb-1.5">
+              <div className="text-caption font-semibold uppercase tracking-wide text-foreground-subtle mb-1.5">
                 {ungroupedHeaderLabel}
               </div>
             )}

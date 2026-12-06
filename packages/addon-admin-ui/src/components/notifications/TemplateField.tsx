@@ -45,7 +45,7 @@ const GROUP_LABELS: Readonly<Record<TemplateVarGroupId, string>> = {
   ai: 'AI',
 }
 
-const LABEL_CLASS = 'block text-[11px] font-medium text-foreground mb-1'
+const LABEL_CLASS = 'block text-caption font-medium text-foreground mb-1'
 
 export interface TemplateFieldProps {
   readonly label: string
@@ -134,7 +134,7 @@ export function TemplateField({
         />
       )}
       {vars && vars.length === 0 ? (
-        <p className="text-[10px] text-foreground-subtle">
+        <p className="text-caption text-foreground-subtle">
           {t('notifications.templateField.noVariablesForThisField', 'No variables for this field.')}
         </p>
       ) : null}
@@ -146,7 +146,7 @@ export function TemplateField({
               className="flex flex-wrap items-center gap-1"
               data-testid={`${testId}-group-${entry.group}`}
             >
-              <span className="text-[10px] uppercase text-foreground-subtle">
+              <span className="text-caption uppercase text-foreground-subtle">
                 {GROUP_LABELS[entry.group]}
               </span>
               {entry.vars.map((descriptor) => (
@@ -159,7 +159,7 @@ export function TemplateField({
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => insert(descriptor)}
                   title={`${descriptor.description ?? descriptor.label} — e.g. "${descriptor.example}"`}
-                  className="rounded border border-border px-1.5 py-0.5 font-mono text-[10px] text-foreground hover:bg-surface-hover"
+                  className="rounded border border-border px-1.5 py-0.5 font-mono text-caption text-foreground hover:bg-surface-hover"
                   data-testid={`${testId}-chip-${descriptor.name}`}
                 >
                   {descriptor.dynamic
@@ -175,7 +175,7 @@ export function TemplateField({
       ) : null}
       {unknown.length > 0 ? (
         <p
-          className="flex items-center gap-1 text-[10px] text-warning"
+          className="flex items-center gap-1 text-caption text-warning"
           data-testid={`${testId}-unknown`}
         >
           <AlertTriangle className="h-3 w-3" />
@@ -205,7 +205,7 @@ export function TemplatePreview({ context, title, body, testId }: TemplatePrevie
       className="rounded-md border border-border bg-surface-subtle px-2.5 py-1.5 text-xs"
       data-testid={testId}
     >
-      <p className="text-[10px] uppercase text-foreground-subtle">
+      <p className="text-caption uppercase text-foreground-subtle">
         {t('notifications.templateField.previewExampleValues', 'Preview (example values)')}
       </p>
       {preview.data.title !== null ? <p className="font-medium">{preview.data.title}</p> : null}

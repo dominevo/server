@@ -125,7 +125,7 @@ export function DiscoveredProposalsSection({
         <span className={TEXT_SECTION_LABEL}>
           {t('integrations.discoveryProposals.title', 'Found in the background')}
         </span>
-        <span className="text-[10px] text-foreground-subtle">({proposals.length})</span>
+        <span className="text-caption text-foreground-subtle">({proposals.length})</span>
       </h3>
       <div className="space-y-1.5">
         {proposals.map((proposal) => (

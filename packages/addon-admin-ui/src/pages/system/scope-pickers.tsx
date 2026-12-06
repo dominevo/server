@@ -94,7 +94,7 @@ export function NodeScopePicker({ value, onChange, testId }: ScopePickerProps) {
       />
       {query.data?.complete === false && (
         <p
-          className="mt-1 text-[10px] text-foreground-subtle"
+          className="mt-1 text-caption text-foreground-subtle"
           data-testid="node-directory-incomplete"
         >
           {t(

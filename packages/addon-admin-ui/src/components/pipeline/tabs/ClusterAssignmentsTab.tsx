@@ -15,7 +15,7 @@ export function ClusterAssignmentsTab() {
         <h3 className="text-sm font-semibold text-foreground">
           {t('pipeline.clusterAssignmentsTab.cameraPlacement', 'Camera placement')}
         </h3>
-        <p className="text-[11px] text-foreground-subtle">
+        <p className="text-caption text-foreground-subtle">
           {t(
             'pipeline.clusterAssignmentsTab.pinACameraToA',
             'Pin a camera to a node, or to one accelerator of its node; Auto lets each session pick. Decode always runs with detection. Load, shares and caps are on Load balancing.',

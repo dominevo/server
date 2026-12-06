@@ -116,11 +116,11 @@ function CodeBlock({
   return (
     <div className="space-y-1">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] text-foreground-subtle">{caption}</span>
+        <span className="text-caption text-foreground-subtle">{caption}</span>
         <CopyButton value={code.text} srLabel={t('remote.panel.copyCode')} />
       </div>
       <pre
-        className="max-h-28 overflow-auto whitespace-pre-wrap break-all rounded border border-border bg-surface p-2 font-mono text-[11px] leading-snug text-foreground"
+        className="max-h-28 overflow-auto whitespace-pre-wrap break-all rounded border border-border bg-surface p-2 font-mono text-caption leading-snug text-foreground"
         data-testid={`code-${role}`}
       >
         {code.text}

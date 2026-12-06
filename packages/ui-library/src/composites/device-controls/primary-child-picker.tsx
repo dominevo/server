@@ -37,7 +37,7 @@ export interface PrimaryChildPickerProps {
   readonly className?: string
 }
 
-const BASE_SELECT_CLASS = 'w-auto text-[11px]'
+const BASE_SELECT_CLASS = 'w-auto text-caption'
 
 export function PrimaryChildPicker({
   childrenList,

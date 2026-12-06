@@ -92,7 +92,7 @@ export function ExtensionsPanel({
     >
       <section aria-label={panelTitle} className="flex flex-col gap-3">
         {view.kind === 'pending' && (
-          <p role="status" className="text-[11px] text-foreground-subtle">
+          <p role="status" className="text-caption text-foreground-subtle">
             {t('uiLibrary.extensionsPanel.loading', 'Loading this device’s extensions…')}
           </p>
         )}
@@ -108,14 +108,14 @@ export function ExtensionsPanel({
           />
         )}
         {view.kind === 'none' && (
-          <p role="status" className="text-[11px] text-foreground-subtle italic">
+          <p role="status" className="text-caption text-foreground-subtle italic">
             {t('uiLibrary.extensionsPanel.none', 'No extensions are offered on this device.')}
           </p>
         )}
         {view.kind === 'rows' && (
           <>
             {filteredToNothing && (
-              <p role="status" className="text-[11px] text-foreground-subtle italic">
+              <p role="status" className="text-caption text-foreground-subtle italic">
                 {t(
                   'uiLibrary.extensionsPanel.filteredToNothing',
                   'None of these extensions is offered on this device.',
@@ -143,8 +143,8 @@ export function ExtensionsPanel({
                   </Badge>
                   <span className="text-xs font-semibold text-foreground">{row.slot}</span>
                 </div>
-                <p className="text-[11px] text-foreground-muted break-words">{row.slotRef}</p>
-                <p className="text-[10px] text-foreground-subtle">
+                <p className="text-caption text-foreground-muted break-words">{row.slotRef}</p>
+                <p className="text-caption text-foreground-subtle">
                   {t(
                     'uiLibrary.extensionsPanel.disagree',
                     'The admin UI and the server disagree: the server offers a slot this admin UI does not know. Update the admin UI, or the server.',
@@ -164,8 +164,8 @@ export function ExtensionsPanel({
                   </Badge>
                   <span className="text-xs font-semibold text-foreground">{row.addonId}</span>
                 </div>
-                <p className="text-[11px] text-foreground-muted break-words">{row.reason}</p>
-                <p className="text-[10px] text-foreground-subtle">
+                <p className="text-caption text-foreground-muted break-words">{row.reason}</p>
+                <p className="text-caption text-foreground-subtle">
                   {t(
                     'uiLibrary.extensionsPanel.unreachableHint',
                     'The extensions this component owns are unknown until it answers.',

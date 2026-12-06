@@ -312,7 +312,7 @@ function MemberCell({ row, tree, navigate }: MemberCellProps) {
           className="h-auto shrink-0 gap-0.5 p-0.5 text-foreground-subtle hover:text-foreground"
         >
           <Chevron className="h-3 w-3" />
-          <span className="text-[10px] tabular-nums">{accessories.length}</span>
+          <span className="text-caption tabular-nums">{accessories.length}</span>
         </Button>
       ) : (
         // Keeps the name column aligned whether or not a device has companions.
@@ -341,7 +341,7 @@ function AccessoryRows({ parent, children, navigate }: AccessoryRowsProps) {
     <ul className="divide-y divide-border-subtle/40">
       {children.map((device) => (
         <li key={device.id} className="flex items-center gap-1.5 py-1 pl-8 pr-2 text-xs">
-          <span aria-hidden="true" className="text-[10px] text-foreground-subtle">
+          <span aria-hidden="true" className="text-caption text-foreground-subtle">
             └
           </span>
           <DeviceNameCell

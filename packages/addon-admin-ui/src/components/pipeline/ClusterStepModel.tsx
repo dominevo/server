@@ -64,13 +64,13 @@ export function ClusterStepModel({ step, engineFormat, runnableModelIds }: Clust
             'pipeline.clusterStepModel.oneValueForTheWhole',
             'One value for the whole cluster — this step writes into a shared vector index, where two encoders make similarity scores meaningless.',
           )}
-          className="rounded border border-primary/40 bg-primary/10 px-1 py-px text-[9px] font-medium uppercase tracking-wide text-primary"
+          className="rounded border border-primary/40 bg-primary/10 px-1 py-px text-caption font-medium uppercase tracking-wide text-primary"
         >
           {t('pipeline.clusterStepModel.clusterWide')}
         </span>
         <Link
           to={clusterStepSettingsHref(step.stepId)}
-          className="ml-auto text-[11px] text-primary hover:underline"
+          className="ml-auto text-caption text-primary hover:underline"
         >
           {t('pipeline.clusterStepModel.changeInClusterSettings', 'Change in Cluster → Settings ›')}
         </Link>
@@ -83,7 +83,7 @@ export function ClusterStepModel({ step, engineFormat, runnableModelIds }: Clust
         {t('pipeline.clusterStepModel.indexNote', { index: step.indexName })}
       </p>
       {unservableHere && (
-        <p className="rounded border border-warning/40 bg-warning/10 px-2 py-1 text-[10px] leading-snug text-warning">
+        <p className="rounded border border-warning/40 bg-warning/10 px-2 py-1 text-caption leading-snug text-warning">
           <Trans
             i18nKey="pipeline.clusterStepModel.noBuild"
             values={{ engine: engineFormat, model: current, index: step.indexName }}

@@ -61,10 +61,10 @@ function ActivityRow({
     <li className="space-y-1.5 border-b border-border px-3 py-2.5 last:border-b-0">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[12px] font-semibold text-foreground" title={title}>
+          <div className="truncate text-label font-semibold text-foreground" title={title}>
             {title}
           </div>
-          <div className="truncate text-[10px] text-foreground-subtle">
+          <div className="truncate text-caption text-foreground-subtle">
             {kind !== title && kind}
             {showOwner && (
               <>
@@ -78,10 +78,10 @@ function ActivityRow({
       </div>
       <JobProgress job={job} />
       {job.failure !== null && (
-        <div className="line-clamp-2 text-[10px] text-danger">{job.failure.message}</div>
+        <div className="line-clamp-2 text-caption text-danger">{job.failure.message}</div>
       )}
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[10px] text-foreground-subtle">
+        <span className="text-caption text-foreground-subtle">
           {job.finishedAt === null
             ? t('activity.startedAgo', { when: formatTimeAgo(when) })
             : t('activity.finishedAgo', { when: formatTimeAgo(when) })}
@@ -102,11 +102,11 @@ function ActivityPanel({ isAdmin }: { readonly isAdmin: boolean }): ReactNode {
   return (
     <div className="flex w-[min(24rem,calc(100vw-1rem))] max-w-full flex-col">
       <div className="flex shrink-0 items-center justify-between border-b border-border px-3 py-2">
-        <span className="text-[12px] font-semibold text-foreground">{t('activity.title')}</span>
+        <span className="text-label font-semibold text-foreground">{t('activity.title')}</span>
         {isAdmin && (
           <Link
             to="/system/diagnostics?tab=jobs"
-            className="text-[10px] text-primary hover:underline"
+            className="text-caption text-primary hover:underline"
           >
             {t('activity.viewAll')}
           </Link>
@@ -157,7 +157,7 @@ export function ActivityButton({
     <Popover open={open} onOpenChange={setOpen} className="block">
       {variant === 'sidebar' ? (
         <PopoverTrigger
-          className={`flex w-full items-center gap-2.5 rounded-md ${compact ? 'justify-center px-0 py-2' : 'px-2.5 py-1.5'} text-[13px] text-foreground-muted transition-colors hover:bg-surface-hover hover:text-foreground`}
+          className={`flex w-full items-center gap-2.5 rounded-md ${compact ? 'justify-center px-0 py-2' : 'px-2.5 py-1.5'} text-body text-foreground-muted transition-colors hover:bg-surface-hover hover:text-foreground`}
           title={compact ? label : undefined}
           aria-label={label}
         >
@@ -169,7 +169,7 @@ export function ActivityButton({
           </span>
           {!compact && <span className="flex-1 text-left">{t('activity.title')}</span>}
           {!compact && count > 0 && (
-            <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold leading-none text-primary-foreground">
+            <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-caption font-bold leading-none text-primary-foreground">
               {badge}
             </span>
           )}
@@ -181,7 +181,7 @@ export function ActivityButton({
         >
           <Activity className="h-4.5 w-4.5" />
           {count > 0 && (
-            <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-0.5 text-[9px] font-bold leading-none text-primary-foreground">
+            <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-0.5 text-caption font-bold leading-none text-primary-foreground">
               {badge}
             </span>
           )}

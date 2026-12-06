@@ -111,7 +111,7 @@ function CapabilityCard({ entry, actions }: CapabilityCardProps) {
           {isPending && <Loader2 className="h-3 w-3 animate-spin text-primary" />}
         </span>
         <span
-          className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${entry.mode === 'singleton' ? 'bg-primary/10 text-primary' : 'bg-info/10 text-info'}`}
+          className={`rounded-full px-2 py-0.5 text-caption font-medium ${entry.mode === 'singleton' ? 'bg-primary/10 text-primary' : 'bg-info/10 text-info'}`}
         >
           {entry.mode}
         </span>
@@ -147,7 +147,7 @@ function SingletonBody({ entry, actions, activeProvider, isPending }: SingletonB
     return (
       <div>
         {activeProvider ? (
-          <div className="flex items-center gap-1.5 text-[10px] text-foreground">
+          <div className="flex items-center gap-1.5 text-caption text-foreground">
             <CheckCircle className="h-3 w-3 text-green-400 shrink-0" />
             <span className="font-medium">{activeProvider.addonName}</span>
             <span className="rounded-full bg-green-500/10 text-green-400 px-1.5 py-0.5 font-medium ml-auto">
@@ -155,7 +155,7 @@ function SingletonBody({ entry, actions, activeProvider, isPending }: SingletonB
             </span>
           </div>
         ) : (
-          <div className="text-[10px] text-foreground-subtle italic">
+          <div className="text-caption text-foreground-subtle italic">
             {t('addons.capabilityMap.noActiveProvider', 'No active provider')}
           </div>
         )}
@@ -165,7 +165,7 @@ function SingletonBody({ entry, actions, activeProvider, isPending }: SingletonB
 
   if (entry.providers.length === 0) {
     return (
-      <div className="text-[10px] text-foreground-subtle italic">
+      <div className="text-caption text-foreground-subtle italic">
         {t('addons.capabilityMap.noProviders', 'No providers')}
       </div>
     )
@@ -187,7 +187,7 @@ function SingletonBody({ entry, actions, activeProvider, isPending }: SingletonB
               type="button"
               disabled={isPending || selected}
               onClick={() => actions.onSelectSingleton(entry.name, p.addonId)}
-              className={`flex w-full items-center gap-1.5 rounded px-1.5 py-1 text-[10px] text-left transition-colors ${
+              className={`flex w-full items-center gap-1.5 rounded px-1.5 py-1 text-caption text-left transition-colors ${
                 selected
                   ? 'bg-green-500/10 text-foreground cursor-default'
                   : 'text-foreground-subtle hover:bg-surface-hover hover:text-foreground disabled:opacity-50'
@@ -234,7 +234,7 @@ function SingletonBody({ entry, actions, activeProvider, isPending }: SingletonB
 
             return (
               <div key={nv.nodeId} className="space-y-0.5">
-                <div className="text-[9px] font-semibold uppercase tracking-widest text-foreground-subtle/60 px-1.5">
+                <div className="text-caption font-semibold uppercase tracking-widest text-foreground-subtle/60 px-1.5">
                   {nv.nodeId}
                   {nv.hasOverride && (
                     <span className="ml-1.5 rounded-full bg-primary/10 text-primary px-1 py-0.5 normal-case tracking-normal font-medium">
@@ -251,7 +251,7 @@ function SingletonBody({ entry, actions, activeProvider, isPending }: SingletonB
                       type="button"
                       disabled={disabled || isSelected}
                       onClick={() => onChange(opt.value)}
-                      className={`flex w-full items-center gap-1.5 rounded px-1.5 py-1 text-[10px] text-left transition-colors ${
+                      className={`flex w-full items-center gap-1.5 rounded px-1.5 py-1 text-caption text-left transition-colors ${
                         isSelected
                           ? 'bg-green-500/10 text-foreground cursor-default'
                           : 'text-foreground-subtle hover:bg-surface-hover hover:text-foreground disabled:opacity-50'
@@ -292,7 +292,7 @@ function CollectionBody({ entry, actions, isPending }: CollectionBodyProps) {
   const { t } = useTranslation()
   if (entry.providers.length === 0) {
     return (
-      <div className="text-[10px] text-foreground-subtle italic">
+      <div className="text-caption text-foreground-subtle italic">
         {t('addons.capabilityMap.noProviders', 'No providers')}
       </div>
     )
@@ -303,7 +303,7 @@ function CollectionBody({ entry, actions, isPending }: CollectionBodyProps) {
     return (
       <div className="space-y-1">
         {entry.providers.map((p) => (
-          <div key={p.addonId} className="flex items-center justify-between gap-2 text-[10px]">
+          <div key={p.addonId} className="flex items-center justify-between gap-2 text-caption">
             <span className="text-foreground-subtle">{p.addonName}</span>
             {p.active && (
               <span className="rounded-full bg-green-500/10 text-green-400 px-1.5 py-0.5 font-medium">
@@ -331,7 +331,7 @@ function CollectionBody({ entry, actions, isPending }: CollectionBodyProps) {
       {entry.providers.map((p) => (
         <label
           key={p.addonId}
-          className={`flex items-center justify-between gap-2 text-[10px] rounded px-1.5 py-1 transition-colors ${
+          className={`flex items-center justify-between gap-2 text-caption rounded px-1.5 py-1 transition-colors ${
             isPending ? 'opacity-50' : 'hover:bg-surface-hover cursor-pointer'
           }`}
         >

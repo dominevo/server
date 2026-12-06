@@ -261,7 +261,7 @@ export function StepMatrixFrame({
           className="h-9 w-56 rounded-md border border-border bg-background px-2 text-xs text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary/30 md:h-7"
         />
         {disabledCount > 0 && (
-          <label className="inline-flex items-center gap-1.5 text-[11px] text-foreground-subtle">
+          <label className="inline-flex items-center gap-1.5 text-caption text-foreground-subtle">
             <Checkbox
               checked={showDisabled}
               onChange={(e) => onShowDisabledChange(e.target.checked)}
@@ -272,7 +272,7 @@ export function StepMatrixFrame({
         {toolbar}
       </div>
       {selection.staleStepId !== null && (
-        <p className="rounded-md border border-warning/40 bg-warning/10 px-3 py-1.5 text-[11px] text-warning">
+        <p className="rounded-md border border-warning/40 bg-warning/10 px-3 py-1.5 text-caption text-warning">
           {t('stepInspector.stepMatrixFrame.staleStep', { id: selection.staleStepId })}
         </p>
       )}

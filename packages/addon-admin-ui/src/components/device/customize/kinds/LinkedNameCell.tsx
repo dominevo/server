@@ -32,7 +32,7 @@ export function LinkedNameCell({
         </Link>
       )}
       {detail !== null && (
-        <span className="truncate text-[11px] text-foreground-subtle">{detail}</span>
+        <span className="truncate text-caption text-foreground-subtle">{detail}</span>
       )}
       {children}
     </div>

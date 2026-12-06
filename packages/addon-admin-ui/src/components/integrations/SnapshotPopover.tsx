@@ -62,20 +62,20 @@ export function SnapshotPopover({
           <div className="px-3 py-2 space-y-0.5">
             <p className="text-xs font-semibold text-foreground">{deviceName}</p>
             {(resolution || codec || fps) && (
-              <p className="text-[10px] text-foreground-subtle">
+              <p className="text-caption text-foreground-subtle">
                 {[codec, resolution, fps ? `${fps}fps` : null].filter(Boolean).join(' · ')}
               </p>
             )}
             {lastSnapshot && (
-              <p className="text-[10px] text-foreground-subtle">
+              <p className="text-caption text-foreground-subtle">
                 {t('integrations.lastSnapshot')} {lastSnapshot}
               </p>
             )}
             {status === 'offline' && (
-              <p className="text-[10px] text-danger">{t('integrations.offline')}</p>
+              <p className="text-caption text-danger">{t('integrations.offline')}</p>
             )}
             {status === 'disabled' && (
-              <p className="text-[10px] text-warning">
+              <p className="text-caption text-warning">
                 {t('integrations.snapshotPopover.disabled', 'Disabled')}
               </p>
             )}

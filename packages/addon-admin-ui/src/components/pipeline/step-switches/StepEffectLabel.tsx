@@ -30,7 +30,7 @@ export function StepEffectLabel({ effect, unknownHint, ownLevel }: StepEffectLab
   const held = ownLevel === undefined ? null : heldOffBy(effect, ownLevel)
   if (held !== null) {
     return (
-      <span className="text-[11px] text-foreground-muted">
+      <span className="text-caption text-foreground-muted">
         {held === 'cluster'
           ? t('pipeline.stepSwitches.held.cluster', 'Held off by the cluster — this switch is kept')
           : t('pipeline.stepSwitches.held.node', 'Held off by the node — this switch is kept')}
@@ -51,7 +51,7 @@ export function StepEffectLabel({ effect, unknownHint, ownLevel }: StepEffectLab
         <Badge variant="warning" size="sm">
           {t('pipeline.stepSwitches.state.off', 'Off')}
         </Badge>
-        <span className="text-[11px] text-foreground-muted">{t(key, fallback)}</span>
+        <span className="text-caption text-foreground-muted">{t(key, fallback)}</span>
       </span>
     )
   }
@@ -61,19 +61,19 @@ export function StepEffectLabel({ effect, unknownHint, ownLevel }: StepEffectLab
         {t('pipeline.stepSwitches.state.on', 'On')}
       </Badge>
       {effect.via === 'jump' && effect.toDeviceKey !== undefined && (
-        <span className="text-[11px] text-foreground-muted">
+        <span className="text-caption text-foreground-muted">
           {t('pipeline.stepSwitches.via.jump', 'Runs on {{device}}', {
             device: effect.toDeviceKey,
           })}
         </span>
       )}
       {effect.via === 'root' && (
-        <span className="text-[11px] text-foreground-muted">
+        <span className="text-caption text-foreground-muted">
           {t('pipeline.stepSwitches.via.root', 'Supplied by the root model')}
         </span>
       )}
       {effect.via === 'zone' && (
-        <span className="text-[11px] text-foreground-muted">
+        <span className="text-caption text-foreground-muted">
           {t('pipeline.stepSwitches.via.zone', 'Runs where a zone is drawn')}
         </span>
       )}

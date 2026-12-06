@@ -42,8 +42,8 @@ export function SelectedChip({
       data-testid={testId}
       className={
         warning
-          ? 'inline-flex items-center gap-1 rounded-md bg-warning/10 px-1.5 py-0.5 text-[11px] text-warning max-w-full'
-          : 'inline-flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-[11px] text-primary max-w-full'
+          ? 'inline-flex items-center gap-1 rounded-md bg-warning/10 px-1.5 py-0.5 text-caption text-warning max-w-full'
+          : 'inline-flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-caption text-primary max-w-full'
       }
     >
       {iconUrl !== undefined ? (

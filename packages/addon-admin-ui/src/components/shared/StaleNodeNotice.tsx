@@ -27,7 +27,7 @@ export function StaleNodeNotice({ staleNodeId, shownNodeName }: StaleNodeNoticeP
   return (
     <div
       role="status"
-      className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning/5 px-3 py-2 text-[11px] text-foreground-subtle"
+      className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning/5 px-3 py-2 text-caption text-foreground-subtle"
     >
       <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" />
       <span>

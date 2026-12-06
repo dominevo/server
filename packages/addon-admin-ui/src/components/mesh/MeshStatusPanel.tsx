@@ -44,13 +44,13 @@ export function MeshStatusPanel({ addonId }: { readonly addonId: string }): Reac
 
         {status.endpoints.length > 0 && (
           <div className="space-y-1.5">
-            <div className="text-[11px] font-semibold text-foreground-subtle uppercase tracking-wide">
+            <div className="text-caption font-semibold text-foreground-subtle uppercase tracking-wide">
               {t('system.meshNetworks.endpoints', 'Endpoints')}
             </div>
             {status.endpoints.map((ep) => (
               <div key={ep.id} className="flex items-center gap-2 text-xs flex-wrap">
                 <span
-                  className={`text-[10px] rounded-full px-2 py-0.5 font-medium ${SCOPE_BADGE[ep.scope] ?? 'bg-foreground-subtle/15 text-foreground-subtle'}`}
+                  className={`text-caption rounded-full px-2 py-0.5 font-medium ${SCOPE_BADGE[ep.scope] ?? 'bg-foreground-subtle/15 text-foreground-subtle'}`}
                 >
                   {ep.scope === 'public' ? <Globe className="inline h-2.5 w-2.5 mr-0.5" /> : null}
                   {ep.label}
@@ -161,7 +161,7 @@ function PeersTable({
               {row.exitNodeOption && <Badge variant="warning">exit-node</Badge>}
             </div>
             {row.userLogin && (
-              <div className="text-[10px] text-foreground-subtle truncate">{row.userLogin}</div>
+              <div className="text-caption text-foreground-subtle truncate">{row.userLogin}</div>
             )}
           </div>
         ),
@@ -218,7 +218,7 @@ function PeersTable({
           <div className="flex items-center gap-1.5">
             <Badge variant={connectionVariant(row.connection)}>{row.connection}</Badge>
             {row.relay && (
-              <span className="text-[10px] text-foreground-subtle font-mono">{row.relay}</span>
+              <span className="text-caption text-foreground-subtle font-mono">{row.relay}</span>
             )}
           </div>
         ),
@@ -229,7 +229,7 @@ function PeersTable({
         header: t('system.meshNetworks.routes', 'Routes'),
         render: (row) =>
           row.advertisedRoutes.length > 0 ? (
-            <span className="text-[10px] font-mono text-foreground-subtle truncate">
+            <span className="text-caption font-mono text-foreground-subtle truncate">
               {row.advertisedRoutes.join(', ')}
             </span>
           ) : (
@@ -241,7 +241,7 @@ function PeersTable({
         key: 'tx',
         header: t('system.meshNetworks.txRx', 'TX / RX'),
         render: (row) => (
-          <span className="text-[10px] text-foreground-subtle font-mono">
+          <span className="text-caption text-foreground-subtle font-mono">
             ↑ {formatBytes(row.txBytes)} · ↓ {formatBytes(row.rxBytes)}
           </span>
         ),
@@ -251,7 +251,7 @@ function PeersTable({
         key: 'lastSeen',
         header: t('system.meshNetworks.lastSeen', 'Last seen'),
         render: (row) => (
-          <span className="text-[10px] text-foreground-subtle">
+          <span className="text-caption text-foreground-subtle">
             {row.lastSeenMs > 0 ? formatRelative(row.lastSeenMs) : '—'}
           </span>
         ),

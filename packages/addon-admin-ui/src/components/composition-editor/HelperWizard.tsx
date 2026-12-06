@@ -170,7 +170,7 @@ export function HelperWizard({
   if (layingOut !== null) {
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="helper-grid-cells">
-        <p className="text-[11px] text-foreground-muted">{t('helper.step.camera.gridCells')}</p>
+        <p className="text-caption text-foreground-muted">{t('helper.step.camera.gridCells')}</p>
         <CameraGridLayoutEditor deviceId={layingOut} />
         <div className="mt-auto flex shrink-0 flex-wrap gap-2">
           <Button data-testid="helper-grid-done" onClick={() => onOpenDevice?.(layingOut)}>
@@ -201,14 +201,14 @@ export function HelperWizard({
           />
         </p>
       )}
-      <p className="text-[11px] text-foreground-muted">{t(stepCopy(step, draft))}</p>
+      <p className="text-caption text-foreground-muted">{t(stepCopy(step, draft))}</p>
       {step === 'template' && (
         <HelperTemplatePicker onPick={pick} onDevice={onDevice} onPreset={onPreset} />
       )}
       {step === 'parameters' && draft?.kind === 'group' && template !== null && (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {template.family === 'actuator' && draft.active !== null ? (
-            <label className="flex flex-col gap-1 text-[11px]">
+            <label className="flex flex-col gap-1 text-caption">
               {t('helper.criterion')}
               <Select
                 aria-label={t('helper.criterion')}
@@ -225,7 +225,7 @@ export function HelperWizard({
               />
             </label>
           ) : (
-            <label className="flex flex-col gap-1 text-[11px]">
+            <label className="flex flex-col gap-1 text-caption">
               {t('helper.reducer')}
               <Select
                 aria-label={t('helper.reducer')}
@@ -242,7 +242,7 @@ export function HelperWizard({
               />
             </label>
           )}
-          <label className="flex flex-col gap-1 text-[11px]">
+          <label className="flex flex-col gap-1 text-caption">
             {t('helper.name')}
             <Input
               aria-label={t('helper.name')}
@@ -316,7 +316,7 @@ export function HelperWizard({
         <ExpressionEditor draft={draft} onChange={setDraft} />
       )}
       {step === 'members' && (draft?.kind === 'arithmetic' || draft?.kind === 'threshold') && (
-        <p className="text-[11px] text-foreground-muted" data-testid="helper-math-hint">
+        <p className="text-caption text-foreground-muted" data-testid="helper-math-hint">
           {t(mathMembersHint(draft))}
         </p>
       )}
@@ -383,7 +383,7 @@ interface NumberFieldProps {
 
 function NumberField({ label, testId, value, onValue }: NumberFieldProps): ReactNode {
   return (
-    <label className="flex flex-col gap-1 text-[11px]">
+    <label className="flex flex-col gap-1 text-caption">
       {label}
       <Input
         type="number"
@@ -620,7 +620,7 @@ function SignedField({
   readonly onValue: (value: number) => void
 }): ReactNode {
   return (
-    <label className="flex flex-col gap-1 text-[11px]">
+    <label className="flex flex-col gap-1 text-caption">
       {label}
       <Input
         type="number"
@@ -749,7 +749,7 @@ function ExpressionParameters({
       </Field>
       <NameField name={draft.name} onChange={(name) => onChange({ ...draft, name })} />
       <p
-        className="text-[11px] text-foreground-muted sm:col-span-2"
+        className="text-caption text-foreground-muted sm:col-span-2"
         data-testid="helper-stale-note"
       >
         {t('helper.detail.expressionStale')}
@@ -774,7 +774,7 @@ function ExpressionEditor({
         {draft.inputs.map((input, index) => (
           <li
             key={`${input.member.source.addonId}/${input.member.source.stableId}/${input.member.cap}.${input.member.fieldPath}`}
-            className="flex items-center gap-2 text-[11px]"
+            className="flex items-center gap-2 text-caption"
           >
             <Input
               className="w-24 font-mono"
@@ -859,7 +859,7 @@ function Field({
   readonly children: ReactNode
 }): ReactNode {
   return (
-    <label className="flex flex-col gap-1 text-[11px]">
+    <label className="flex flex-col gap-1 text-caption">
       {label}
       {children}
     </label>

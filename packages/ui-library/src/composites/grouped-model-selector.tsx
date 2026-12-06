@@ -44,7 +44,7 @@ function Chip({
       disabled={disabled}
       title={title}
       className={cn(
-        'rounded-full px-3 py-1 text-[11px] font-medium border transition-colors',
+        'rounded-full px-3 py-1 text-caption font-medium border transition-colors',
         active
           ? 'border-primary bg-primary/10 text-primary'
           : 'border-border bg-background text-foreground-subtle hover:text-foreground hover:border-foreground-subtle/40',
@@ -146,7 +146,7 @@ export function GroupedModelSelector({
       {/* Family — only when more than one exists */}
       {families.length > 1 && (
         <div>
-          <p className="text-[10px] uppercase tracking-wide text-foreground-subtle mb-1.5">
+          <p className="text-caption uppercase tracking-wide text-foreground-subtle mb-1.5">
             {t('uiLibrary.groupedModelSelector.family', 'Family')}
           </p>
           <div className="flex flex-wrap gap-1.5">
@@ -163,7 +163,7 @@ export function GroupedModelSelector({
             ))}
           </div>
           {family.hint !== undefined && (
-            <p className="mt-1 text-[10px] text-foreground-subtle" data-testid="model-family-hint">
+            <p className="mt-1 text-caption text-foreground-subtle" data-testid="model-family-hint">
               {family.label}: {family.hint}
             </p>
           )}
@@ -173,7 +173,7 @@ export function GroupedModelSelector({
       {/* Tier — size ladder; hide when the family has only one size */}
       {family.tiers.length > 1 && (
         <div>
-          <p className="text-[10px] uppercase tracking-wide text-foreground-subtle mb-1.5">
+          <p className="text-caption uppercase tracking-wide text-foreground-subtle mb-1.5">
             {t('uiLibrary.groupedModelSelector.size', '{{family}} — size', {
               family: family.label,
             })}
@@ -211,7 +211,7 @@ export function GroupedModelSelector({
                     {active && <Check className="h-3 w-3 text-primary" />}
                   </div>
                   {quoted !== undefined && quoted.sizeMB > 0 && (
-                    <span className="text-[10px] text-foreground-subtle">
+                    <span className="text-caption text-foreground-subtle">
                       {t('uiLibrary.groupedModelSelector.approxSize', '~{{size}} MB', {
                         size: quoted.sizeMB,
                       })}
@@ -227,7 +227,7 @@ export function GroupedModelSelector({
       {/* Resolution — input-size axis; only when the tier ships reduced-input builds */}
       {resolutions.length > 1 && (
         <div>
-          <p className="text-[10px] uppercase tracking-wide text-foreground-subtle mb-1.5">
+          <p className="text-caption uppercase tracking-wide text-foreground-subtle mb-1.5">
             {t('uiLibrary.groupedModelSelector.resolution', 'Resolution')}
           </p>
           <div className="flex flex-wrap gap-1.5">
@@ -259,7 +259,7 @@ export function GroupedModelSelector({
       {/* Variant — precision / optimization; hide when there is nothing to pick */}
       {variantOptions.length > 1 && (
         <div>
-          <p className="text-[10px] uppercase tracking-wide text-foreground-subtle mb-1.5">
+          <p className="text-caption uppercase tracking-wide text-foreground-subtle mb-1.5">
             {t('uiLibrary.groupedModelSelector.variant', 'Variant')}
           </p>
           <div className="flex flex-wrap gap-1.5">
@@ -293,7 +293,7 @@ export function GroupedModelSelector({
       )}
 
       {/* Selected summary */}
-      <div className="flex items-center gap-2 text-[10px] text-foreground-subtle pt-0.5">
+      <div className="flex items-center gap-2 text-caption text-foreground-subtle pt-0.5">
         <Cpu className="h-3 w-3" />
         <span className="font-mono">{value || '—'}</span>
         {selectedOption && (

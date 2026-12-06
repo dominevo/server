@@ -45,11 +45,11 @@ export interface LogChannelRowProps {
   readonly onStopWatch: () => void
 }
 
-const BADGE = 'rounded border border-border px-1.5 py-0.5 text-[10px] text-foreground-subtle'
+const BADGE = 'rounded border border-border px-1.5 py-0.5 text-caption text-foreground-subtle'
 const WARN_BADGE =
-  'inline-flex items-center gap-1 rounded bg-warning/10 px-1.5 py-0.5 text-[10px] font-semibold text-warning'
+  'inline-flex items-center gap-1 rounded bg-warning/10 px-1.5 py-0.5 text-caption font-semibold text-warning'
 const ARM_BUTTON =
-  'rounded border border-border px-2 py-1 text-[11px] text-foreground-subtle hover:text-foreground disabled:opacity-50'
+  'rounded border border-border px-2 py-1 text-caption text-foreground-subtle hover:text-foreground disabled:opacity-50'
 
 export function LogChannelRow(props: LogChannelRowProps): ReactElement {
   const { channel, armed, watch, nowMs, busy } = props
@@ -85,13 +85,13 @@ export function LogChannelRow(props: LogChannelRowProps): ReactElement {
             <span className={BADGE}>{t('logging.diagnostics.disarmed', 'disarmed')}</span>
           )}
           {!isDebug && isArmed && armed?.deviceIds != null && (
-            <span className="inline-flex items-center gap-1 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+            <span className="inline-flex items-center gap-1 rounded bg-primary/10 px-1.5 py-0.5 text-caption font-semibold text-primary">
               <Camera className="h-3 w-3" />
               {armed.deviceIds.join(', ')}
             </span>
           )}
           {isDebug && watch !== undefined && (
-            <span className="text-[11px] text-foreground-subtle">
+            <span className="text-caption text-foreground-subtle">
               #{watch.deviceIds.join(', #')}
               {left !== undefined &&
                 ` · ${t('logging.diagnostics.capIn', { left: formatRemaining(left.capMs) })}`}
@@ -103,7 +103,9 @@ export function LogChannelRow(props: LogChannelRowProps): ReactElement {
             </span>
           )}
         </div>
-        <p className="mt-0.5 max-w-2xl text-[11px] text-foreground-subtle">{channel.description}</p>
+        <p className="mt-0.5 max-w-2xl text-caption text-foreground-subtle">
+          {channel.description}
+        </p>
       </div>
       <div className="flex shrink-0 flex-col gap-1 lg:items-end">
         {channel.perDevice && (
@@ -167,7 +169,7 @@ export function LogChannelRow(props: LogChannelRowProps): ReactElement {
               type="button"
               disabled={busy || !isArmed}
               onClick={() => props.onArm(0, null)}
-              className="rounded bg-primary px-2 py-1 text-[11px] font-medium text-primary-foreground disabled:opacity-40"
+              className="rounded bg-primary px-2 py-1 text-caption font-medium text-primary-foreground disabled:opacity-40"
             >
               {t('logging.diagnostics.disarm', 'Disarm')}
             </Button>

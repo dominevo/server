@@ -78,7 +78,7 @@ function NodeCard({
       <header className={`${SECTION_HEADER} flex flex-wrap items-center gap-2`}>
         <Cpu className="h-3.5 w-3.5 shrink-0 text-foreground-subtle" aria-hidden />
         <h3 className={`${TEXT_SECTION_LABEL} min-w-0 flex-auto`}>{nodeName(node.nodeId)}</h3>
-        <span className="text-[11px] text-foreground-subtle">
+        <span className="text-caption text-foreground-subtle">
           {hardwareLabel(node.hardwareClass)}
           {node.cpuModel !== null ? ` · ${node.cpuModel}` : ''}
         </span>
@@ -93,7 +93,7 @@ function NodeCard({
         )}
       </header>
       {node.reasons.length > 0 && (
-        <ul className="px-3 pt-2 text-[11px] text-foreground-muted">
+        <ul className="px-3 pt-2 text-caption text-foreground-muted">
           {node.reasons.map((r, i) => (
             <li key={i}>{reasonText(r)}</li>
           ))}
@@ -112,7 +112,7 @@ function NodeCard({
             render: (d) => (
               <>
                 <div className="font-mono text-foreground">{d.deviceKey}</div>
-                <div className="text-[11px] text-foreground-subtle">
+                <div className="text-caption text-foreground-subtle">
                   {acceleratorLabel(d.accelerator)}
                 </div>
               </>
@@ -132,7 +132,7 @@ function NodeCard({
                       fps: plan.cameraFps,
                     })}
                 {d.chosen !== null && (
-                  <div className="text-[11px] text-foreground-subtle">
+                  <div className="text-caption text-foreground-subtle">
                     {t('pipeline.clusterAutoTuneTab.fpsKeptFree', {
                       fps: d.chosen.fps,
                       percent: Math.round(plan.headroom * 100),
@@ -170,7 +170,7 @@ function NodeCard({
             header: t('pipeline.clusterAutoTuneTab.why', 'Why'),
             nowrap: false,
             render: (d) => (
-              <span className="text-[11px] text-foreground-muted">
+              <span className="text-caption text-foreground-muted">
                 {d.reasons.map((r, i) => (
                   <div key={i}>{reasonText(r)}</div>
                 ))}
@@ -388,7 +388,7 @@ export function ClusterAutoTuneTab() {
           {planQuery.error !== null && <div className="text-danger">{planQuery.error.message}</div>}
           {result !== null && <ApplyResult result={result} />}
           {counts !== null && (
-            <div className="text-[11px] text-foreground-subtle">
+            <div className="text-caption text-foreground-subtle">
               {t('pipeline.clusterAutoTuneTab.planSummary', {
                 modelChanges: counts.modelChanges,
                 thresholdClears: counts.thresholdClears,

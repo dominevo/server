@@ -65,10 +65,10 @@ export function GalleryPager({
   const buttons = computePageButtons(currentPage, totalPages)
 
   const btnBase =
-    'inline-flex h-7 min-w-7 items-center justify-center rounded-md px-2 text-[11px] transition-colors disabled:opacity-40'
+    'inline-flex h-7 min-w-7 items-center justify-center rounded-md px-2 text-caption transition-colors disabled:opacity-40'
 
   return (
-    <div className="flex items-center justify-between gap-4 flex-wrap pt-2 text-[11px] text-foreground-subtle">
+    <div className="flex items-center justify-between gap-4 flex-wrap pt-2 text-caption text-foreground-subtle">
       <span>
         {t('galleryPager.showing', {
           from: startIdx,

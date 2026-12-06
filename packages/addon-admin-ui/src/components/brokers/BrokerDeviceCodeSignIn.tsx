@@ -54,7 +54,7 @@ function Countdown({ expiresAt }: { readonly expiresAt: number }) {
     return () => clearInterval(id)
   }, [])
   return (
-    <span className="text-[11px] text-foreground-subtle">
+    <span className="text-caption text-foreground-subtle">
       {t('brokers.signIn.codeExpiresIn', {
         time: formatRemaining(expiresAt - now),
       })}
@@ -228,7 +228,7 @@ export function BrokerDeviceCodeSignIn({
         })}
       </Button>
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-        <span className="flex min-w-0 flex-col text-[11px] text-foreground-subtle">
+        <span className="flex min-w-0 flex-col text-caption text-foreground-subtle">
           <span className="flex items-center gap-2">
             <Loader2 className="h-3 w-3 animate-spin flex-shrink-0" />{' '}
             {t('brokers.signIn.waitingForCode')}

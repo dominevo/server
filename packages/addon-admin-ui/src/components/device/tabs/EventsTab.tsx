@@ -9,7 +9,7 @@ export function EventsTab() {
         <h2 className="text-xs font-semibold text-foreground uppercase tracking-wider">
           {t('device.eventsTab.eventTimeline', 'Event Timeline')}
         </h2>
-        <span className="inline-flex items-center gap-1 rounded-full bg-foreground-subtle/10 px-2 py-0.5 text-[10px] text-foreground-subtle">
+        <span className="inline-flex items-center gap-1 rounded-full bg-foreground-subtle/10 px-2 py-0.5 text-caption text-foreground-subtle">
           {t('device.eventsTab.0Events', '0 events')}
         </span>
       </div>

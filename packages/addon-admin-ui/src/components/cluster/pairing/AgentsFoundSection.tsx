@@ -278,7 +278,7 @@ export function AgentsFoundSection({ onOpenNode }: AgentsFoundSectionProps): Rea
       }
     >
       <div className={`${SECTION_BODY} space-y-3`}>
-        <p className="text-[11px] leading-relaxed text-foreground-muted">
+        <p className="text-caption leading-relaxed text-foreground-muted">
           {t(
             'pairing.agentsFoundSection.anAgentHoldsNoSecret',
             'An agent holds no secret: pairing issues it a certificate after you confirm the same six digits on this page and on the agent. Discovery needs the agent on its own IP or host networking; a Docker bridge hides it — add it by address.',

@@ -893,7 +893,7 @@ export function EventStream({
       {/* Toolbar */}
       <div className="flex items-center justify-between px-3 py-1.5 bg-surface-hover/30 gap-2 shrink-0">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-[10px] uppercase tracking-wide text-foreground-subtle font-medium">
+          <span className="text-caption uppercase tracking-wide text-foreground-subtle font-medium">
             {t('uiLibrary.eventStream.title', 'Events')}
           </span>
           {/* i18n-ignore-start: scope field names, shown verbatim */}
@@ -911,7 +911,7 @@ export function EventStream({
                 scrollRef.current.scrollTo({ top: 0, behavior: 'smooth' })
             }}
             className={cn(
-              'inline-flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded border transition-colors',
+              'inline-flex items-center gap-1 text-caption px-1.5 py-0.5 rounded border transition-colors',
               autoScroll
                 ? 'border-border text-foreground-subtle hover:text-foreground'
                 : 'border-amber-500/30 bg-amber-500/10 text-amber-400',
@@ -929,7 +929,7 @@ export function EventStream({
                 type="button"
                 onClick={() => setFilterOpen((v) => !v)}
                 className={cn(
-                  'inline-flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded border transition-colors',
+                  'inline-flex items-center gap-1 text-caption px-1.5 py-0.5 rounded border transition-colors',
                   !allSelected
                     ? 'border-violet-500/30 bg-violet-500/10 text-violet-400'
                     : 'border-border text-foreground-subtle hover:text-foreground',
@@ -959,7 +959,7 @@ export function EventStream({
           <button
             type="button"
             onClick={handleReset}
-            className="inline-flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded border border-border text-foreground-subtle hover:text-foreground transition-colors"
+            className="inline-flex items-center gap-1 text-caption px-1.5 py-0.5 rounded border border-border text-foreground-subtle hover:text-foreground transition-colors"
             title={t('uiLibrary.eventStream.resetTitle', 'Reset filters to defaults')}
           >
             <RotateCcw className="h-2.5 w-2.5" />
@@ -969,7 +969,7 @@ export function EventStream({
           <button
             type="button"
             onClick={handleClear}
-            className="inline-flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded border border-border text-foreground-subtle hover:text-foreground transition-colors"
+            className="inline-flex items-center gap-1 text-caption px-1.5 py-0.5 rounded border border-border text-foreground-subtle hover:text-foreground transition-colors"
             title={t('uiLibrary.eventStream.clearTitle', 'Clear visible entries')}
           >
             <Trash2 className="h-2.5 w-2.5" />
@@ -981,7 +981,7 @@ export function EventStream({
             onClick={handleCopyAll}
             disabled={allEvents.length === 0}
             className={cn(
-              'inline-flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded border transition-colors',
+              'inline-flex items-center gap-1 text-caption px-1.5 py-0.5 rounded border transition-colors',
               copiedAll
                 ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
                 : 'border-border text-foreground-subtle hover:text-foreground',
@@ -1002,7 +1002,7 @@ export function EventStream({
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               placeholder={t('uiLibrary.eventStream.search', 'Search…')}
-              className="w-32 pl-1.5 pr-5 py-0.5 rounded border border-border bg-background text-foreground text-[10px] focus:outline-none focus:border-primary/50"
+              className="w-32 pl-1.5 pr-5 py-0.5 rounded border border-border bg-background text-foreground text-caption focus:outline-none focus:border-primary/50"
             />
             {searchText && (
               <button
@@ -1017,7 +1017,7 @@ export function EventStream({
           </div>
 
           {liveEvents.length > 0 && (
-            <span className="text-[9px] text-emerald-400 font-medium">
+            <span className="text-caption text-emerald-400 font-medium">
               {t('uiLibrary.eventStream.live', '+{{count}} live', {
                 count: liveEvents.length,
               })}
@@ -1038,7 +1038,7 @@ export function EventStream({
 
       {/* Events content — flex-1 fills the panel; max-h-* applied
           on the panel root drives the actual height bound. */}
-      <div ref={scrollRef} className={cn('flex-1 min-h-0 overflow-auto text-[10px]', maxHeight)}>
+      <div ref={scrollRef} className={cn('flex-1 min-h-0 overflow-auto text-caption', maxHeight)}>
         {isLoading && (
           <div className="flex items-center justify-center gap-2 py-6 text-foreground-subtle">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1076,7 +1076,7 @@ export function EventStream({
                       )}
                       <span
                         className={cn(
-                          'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-medium',
+                          'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-caption font-medium',
                           style.color,
                         )}
                       >
@@ -1084,16 +1084,16 @@ export function EventStream({
                         {style.label}
                       </span>
                       {event.source.nodeId && event.source.nodeId !== 'hub' && (
-                        <span className="text-[9px] px-1 py-0.5 rounded bg-foreground-subtle/10 text-foreground-subtle font-mono">
+                        <span className="text-caption px-1 py-0.5 rounded bg-foreground-subtle/10 text-foreground-subtle font-mono">
                           {event.source.nodeId}
                         </span>
                       )}
                     </div>
                     {summary && (
-                      <p className="text-foreground-subtle text-[10px] mt-0.5 ml-5">{summary}</p>
+                      <p className="text-foreground-subtle text-caption mt-0.5 ml-5">{summary}</p>
                     )}
                     {expanded && (
-                      <div className="mt-1 ml-5 text-[9px] bg-surface rounded px-2 py-1.5 space-y-0.5 font-mono overflow-x-auto">
+                      <div className="mt-1 ml-5 text-caption bg-surface rounded px-2 py-1.5 space-y-0.5 font-mono overflow-x-auto">
                         <div>
                           <span className="text-primary/70">
                             {/* i18n-ignore: event field name */}source
@@ -1161,7 +1161,7 @@ export function FloatingEventStream({
 
 function ScopeBadge({ label, value }: { readonly label: string; readonly value: string }) {
   return (
-    <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
+    <span className="text-caption px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
       {label}: {value}
     </span>
   )

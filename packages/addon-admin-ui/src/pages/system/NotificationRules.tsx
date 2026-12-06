@@ -665,7 +665,7 @@ export function NotificationRulesPage({
             {shownAreas.map((entry) => (
               <TabsTrigger key={entry.key} value={entry.key}>
                 {entry.label}
-                <span className="ml-1.5 text-[10px] text-foreground-subtle">
+                <span className="ml-1.5 text-caption text-foreground-subtle">
                   {countForArea(entry.key, bags)}
                 </span>
               </TabsTrigger>
@@ -801,7 +801,7 @@ function RuleTypePicker({
             className="flex flex-col items-start gap-1 rounded-lg border border-border bg-surface px-3 py-3 text-left text-xs hover:border-primary/50 hover:bg-surface-hover transition-colors"
           >
             <span className="font-medium text-foreground">{opt.label}</span>
-            <span className="text-[10px] font-normal text-foreground-subtle">{opt.hint}</span>
+            <span className="text-caption font-normal text-foreground-subtle">{opt.hint}</span>
           </button>
         ))}
       </div>
@@ -1162,7 +1162,7 @@ function RuleFormDialog({
             {dropped.length > 0 && (
               <div
                 data-testid="rule-form-dropped"
-                className="rounded-md border border-border bg-surface-subtle px-3 py-2 text-[11px] text-foreground-subtle space-y-1 text-left"
+                className="rounded-md border border-border bg-surface-subtle px-3 py-2 text-caption text-foreground-subtle space-y-1 text-left"
               >
                 <p className="text-foreground">
                   {t('system.notificationRules.savingDrops', { count: dropped.length })}
@@ -1177,7 +1177,7 @@ function RuleFormDialog({
             {problemsRevealed && problems.length > 0 ? (
               <div
                 data-testid="rule-form-problems"
-                className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-[11px] text-warning space-y-1 text-left"
+                className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-caption text-warning space-y-1 text-left"
               >
                 {problems.map((problem) => (
                   <p key={problem}>{problem}</p>
@@ -1211,7 +1211,7 @@ function RuleFormDialog({
           {/* Name + enabled */}
           <div className="flex items-end gap-3">
             <div className="min-w-0 flex-1">
-              <label className="block text-[11px] font-medium text-foreground mb-1">
+              <label className="block text-caption font-medium text-foreground mb-1">
                 {t('system.notificationRules.name', 'Name')}
               </label>
               <Input
@@ -1223,7 +1223,7 @@ function RuleFormDialog({
                 )}
               />
             </div>
-            <label className="flex items-center gap-2 pb-1.5 text-[11px] font-medium text-foreground">
+            <label className="flex items-center gap-2 pb-1.5 text-caption font-medium text-foreground">
               <Switch
                 checked={form.enabled}
                 onCheckedChange={(next) => patch({ enabled: next })}
@@ -1235,7 +1235,7 @@ function RuleFormDialog({
 
           {/* Tags (D1054) — the same free entry, autocomplete and style modal as Build. */}
           <div>
-            <span className="block text-[11px] font-medium text-foreground mb-1">
+            <span className="block text-caption font-medium text-foreground mb-1">
               {t('common.tags', 'Tags')}
             </span>
             <TagInput
@@ -1247,7 +1247,7 @@ function RuleFormDialog({
 
           {/* Trigger */}
           <div>
-            <label className="block text-[11px] font-medium text-foreground mb-1">
+            <label className="block text-caption font-medium text-foreground mb-1">
               {t('system.notificationRules.trigger', 'Trigger')}
             </label>
             <Select
@@ -1262,7 +1262,7 @@ function RuleFormDialog({
               options={deliveryChoices.map((o) => ({ value: o.value, label: o.label }))}
             />
             {deliveryHint && (
-              <p className="text-[10px] text-foreground-subtle mt-1">{deliveryHint}</p>
+              <p className="text-caption text-foreground-subtle mt-1">{deliveryHint}</p>
             )}
             {/* The seconds of a grouped rule (D692): 5..60, pre-filled with the
                     default the moment the choice is made. The floor is the
@@ -1270,7 +1270,7 @@ function RuleFormDialog({
                     one message — and says so under the box. */}
             {groupedSelected && (
               <div className="mt-2">
-                <label className="block text-[11px] font-medium text-foreground mb-1">
+                <label className="block text-caption font-medium text-foreground mb-1">
                   {t('notificationRules.grouping.seconds', 'Group for (seconds)')}
                 </label>
                 <DurationInput
@@ -1281,14 +1281,14 @@ function RuleFormDialog({
                   testIdPrefix="rule-grouping-sec"
                   onChange={(seconds) => patch({ groupingSec: seconds })}
                 />
-                <p className="text-[10px] text-foreground-subtle mt-1">
+                <p className="text-caption text-foreground-subtle mt-1">
                   {t(
                     'notificationRules.grouping.minNote',
                     'At least 5 s: subjects arriving together share one message.',
                   )}
                 </p>
                 {ruleAwaitsRecognition && (
-                  <p className="text-[10px] text-foreground-subtle mt-1">
+                  <p className="text-caption text-foreground-subtle mt-1">
                     {t('notificationRules.grouping.scopedHint', {
                       n: groupingSecN,
                       defaultValue: 'A subject not recognised within {{n}} s is not notified.',
@@ -1298,7 +1298,7 @@ function RuleFormDialog({
               </div>
             )}
             <div className="mt-2">
-              <label className="block text-[11px] font-medium text-foreground mb-1">
+              <label className="block text-caption font-medium text-foreground mb-1">
                 {t('notificationRules.groupWithin.seconds', 'Group notifications within (s)')}
               </label>
               <DurationInput
@@ -1312,7 +1312,7 @@ function RuleFormDialog({
                 testIdPrefix="rule-group-within-sec"
                 onChange={(seconds) => patch({ groupWithinSec: seconds })}
               />
-              <p className="text-[10px] text-foreground-subtle mt-1">
+              <p className="text-caption text-foreground-subtle mt-1">
                 {t(
                   'notificationRules.groupWithin.hint',
                   '0 sends each notification immediately. Two or more in the window become one summary.',
@@ -1322,7 +1322,7 @@ function RuleFormDialog({
             {/* Plain Immediate with a name scope fires only on an event written
                     after recognition (D692 §3.7): said here, not discovered. */}
             {deliveryChoice === 'immediate' && ruleAwaitsRecognition && (
-              <p className="text-[10px] text-foreground-subtle mt-1">
+              <p className="text-caption text-foreground-subtle mt-1">
                 {t(
                   'notificationRules.grouping.plainRecognitionHint',
                   'Fires only if the name is already known when an event is written — choose Immediate, grouped to wait for it.',
@@ -1398,7 +1398,7 @@ function RuleFormDialog({
                   from the list by this narrowing (D49). */}
           {scopedDevicesLoading && (
             <p
-              className="text-[10px] text-foreground-subtle"
+              className="text-caption text-foreground-subtle"
               data-testid="rule-devices-compat-loading"
             >
               {t(
@@ -1409,7 +1409,7 @@ function RuleFormDialog({
           )}
           {scopedDevicesFailed && (
             <p
-              className="text-[10px] text-foreground-subtle"
+              className="text-caption text-foreground-subtle"
               data-testid="rule-devices-compat-failed"
             >
               {t(
@@ -1455,7 +1455,7 @@ function RuleFormDialog({
                 the intervals the operator actually wanted — could only be
                 authored through the API. The hub always took 0..86400. */}
           <div>
-            <label className="block text-[11px] font-medium text-foreground mb-1">
+            <label className="block text-caption font-medium text-foreground mb-1">
               {t('system.notificationRules.cooldownSeconds', 'Cooldown (seconds)')}
             </label>
             <DurationInput
@@ -1466,7 +1466,7 @@ function RuleFormDialog({
               testIdPrefix="rule-cooldown"
               onChange={(seconds) => patch({ cooldownSec: seconds })}
             />
-            <p className="text-[10px] text-foreground-subtle mt-1">
+            <p className="text-caption text-foreground-subtle mt-1">
               {systemRule
                 ? t(
                     'system.notificationRules.aCameraThatFlapsOr',
@@ -1485,7 +1485,7 @@ function RuleFormDialog({
                   operator could not see why a dog after a cat stayed silent. */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-medium text-foreground mb-1">
+              <label className="block text-caption font-medium text-foreground mb-1">
                 {t('system.notificationRules.cooldownCounted', 'Cooldown counted')}
               </label>
               <Select
@@ -1500,7 +1500,7 @@ function RuleFormDialog({
                 }))}
                 data-testid="rule-cooldown-scope"
               />
-              <p className="text-[10px] text-foreground-subtle mt-1">
+              <p className="text-caption text-foreground-subtle mt-1">
                 {t(
                   'system.notificationRules.perDeviceADeliveryAbout',
                   'Per device: a delivery about one camera (or node) does not hold back another. Whole rule: one delivery per cooldown, whichever device matched.',
@@ -1508,7 +1508,7 @@ function RuleFormDialog({
               </p>
             </div>
             <div>
-              <label className="block text-[11px] font-medium text-foreground mb-1">
+              <label className="block text-caption font-medium text-foreground mb-1">
                 {t('system.notificationRules.acrossObjectClasses', 'Across object classes')}
               </label>
               <Select
@@ -1522,7 +1522,7 @@ function RuleFormDialog({
                 }))}
                 data-testid="rule-cooldown-granularity"
               />
-              <p className="text-[10px] text-foreground-subtle mt-1">
+              <p className="text-caption text-foreground-subtle mt-1">
                 {t(
                   'system.notificationRules.separateDefaultADogAfter',
                   'Separate (default): a dog after a cat is delivered at once, a second cat still waits. Shared: a cat holds back the next dog for the cooldown. Sounds always count per class.',
@@ -1533,7 +1533,7 @@ function RuleFormDialog({
 
           {/* Snooze — the one setting on a rule that can silence OTHER people */}
           <div>
-            <label className="flex items-center gap-2 text-[11px] font-medium text-foreground">
+            <label className="flex items-center gap-2 text-caption font-medium text-foreground">
               <Switch
                 checked={form.snoozeAllowGlobal}
                 onCheckedChange={(next) => patch({ snoozeAllowGlobal: next })}
@@ -1545,7 +1545,7 @@ function RuleFormDialog({
                 'Anyone may snooze this rule for everyone',
               )}
             </label>
-            <p className="text-[10px] text-foreground-subtle mt-1">
+            <p className="text-caption text-foreground-subtle mt-1">
               {t(
                 'system.notificationRules.aSnoozeIsPersonalBy',
                 'A snooze is personal by default — it silences only the person who set it. Turn this on for a rule where silencing the whole household is legitimate (the gardener is here all afternoon). Admins can always do it.',
@@ -1557,7 +1557,7 @@ function RuleFormDialog({
                   a track has one to ask about. */}
           {verdictApplies(form) && (
             <div>
-              <label className="flex items-center gap-2 text-[11px] font-medium text-foreground">
+              <label className="flex items-center gap-2 text-caption font-medium text-foreground">
                 <Switch
                   checked={form.askVerdict === true}
                   onCheckedChange={(next) => patch({ askVerdict: next })}
@@ -1569,7 +1569,7 @@ function RuleFormDialog({
                 />
                 {t('system.notificationRules.askVerdict', 'Ask me to confirm detections')}
               </label>
-              <p className="text-[10px] text-foreground-subtle mt-1">
+              <p className="text-caption text-foreground-subtle mt-1">
                 {t(
                   'system.notificationRules.askVerdictHint',
                   'The notification carries Correct and Wrong. A tap marks the detection for retraining, the same mark as in the Library, and records who was asked and when. Channels with no buttons (email, Pushover, Gotify, WhatsApp, Discord) get the same two choices as links.',
@@ -1581,7 +1581,7 @@ function RuleFormDialog({
           {/* The alert's own action: only a rule on an alert kind has one. */}
           {alertActionApplies(form) && (
             <div>
-              <label className="flex items-center gap-2 text-[11px] font-medium text-foreground">
+              <label className="flex items-center gap-2 text-caption font-medium text-foreground">
                 <Switch
                   checked={form.offerAlertAction !== false}
                   onCheckedChange={(next) => patch({ offerAlertAction: next })}
@@ -1593,7 +1593,7 @@ function RuleFormDialog({
                 />
                 {t('system.notificationRules.offerAlertAction', 'Offer the alert’s action')}
               </label>
-              <p className="text-[10px] text-foreground-subtle mt-1">
+              <p className="text-caption text-foreground-subtle mt-1">
                 {t(
                   'system.notificationRules.offerAlertActionHint',
                   'The notification carries the alert’s own button, such as signing in again.',
@@ -1608,7 +1608,7 @@ function RuleFormDialog({
                   in for it (R3). */}
           {!snoozeExempt && (
             <div>
-              <label className="block text-[11px] font-medium text-foreground mb-1">
+              <label className="block text-caption font-medium text-foreground mb-1">
                 {t('system.notificationRules.snoozeButtons', 'Snooze buttons')}
               </label>
               <>
@@ -1635,7 +1635,7 @@ function RuleFormDialog({
                     )
                   })}
                 </div>
-                <p className="text-[10px] text-foreground-subtle mt-1">
+                <p className="text-caption text-foreground-subtle mt-1">
                   {form.snoozeOptions === undefined
                     ? t(
                         'system.notificationRules.notSetTheNotificationOffers',
@@ -1675,7 +1675,7 @@ function RuleFormDialog({
                   window needs a rule id to be scoped to. */}
           {isExisting && rule && !snoozeExempt && (
             <div>
-              <label className="block text-[11px] font-medium text-foreground mb-1">
+              <label className="block text-caption font-medium text-foreground mb-1">
                 {t('system.notificationRules.silenceItNow', 'Silence it now')}
               </label>
               <NotificationRuleSnoozeControl
@@ -1699,7 +1699,7 @@ function RuleFormDialog({
                   the selected targets that do not. */}
             {shows('priority') && (
               <div data-testid="rule-priority">
-                <label className="block text-[11px] font-medium text-foreground mb-1">
+                <label className="block text-caption font-medium text-foreground mb-1">
                   {t('system.notificationRules.priority', 'Priority')}
                 </label>
                 <Select
@@ -1725,7 +1725,7 @@ function RuleFormDialog({
                   controls plus one line saying what its picture IS. */}
             {!kindSpec.carriesMedia && (
               <div
-                className="rounded-md border border-border px-3 py-2 text-[11px] text-foreground-subtle"
+                className="rounded-md border border-border px-3 py-2 text-caption text-foreground-subtle"
                 data-testid="rule-media-none"
               >
                 {kindSpec.mediaBlurb ??
@@ -1737,7 +1737,7 @@ function RuleFormDialog({
             )}
             {kindSpec.carriesMedia && !shows('attachments') && (
               <div
-                className="rounded-md border border-border px-3 py-2 text-[11px] text-foreground-subtle"
+                className="rounded-md border border-border px-3 py-2 text-caption text-foreground-subtle"
                 data-testid="rule-media-undeliverable"
               >
                 {t(
@@ -1747,7 +1747,7 @@ function RuleFormDialog({
               </div>
             )}
             {kindSpec.carriesMedia && shows('attachments') && kindSpec.mediaBlurb !== undefined && (
-              <div className="rounded-md border border-border px-3 py-2 text-[11px] text-foreground-subtle">
+              <div className="rounded-md border border-border px-3 py-2 text-caption text-foreground-subtle">
                 {kindSpec.mediaBlurb}
               </div>
             )}
@@ -1758,7 +1758,7 @@ function RuleFormDialog({
                   (`imageModesForKind`: a sound is never offered a crop). */}
             {kindSpec.carriesMedia && shows('attachments') && (
               <div>
-                <label className="block text-[11px] font-medium text-foreground mb-1">
+                <label className="block text-caption font-medium text-foreground mb-1">
                   {t('system.notificationRules.notificationImage', 'Image')}
                 </label>
                 <FieldDropHint support={fieldSupport.get('attachments')} />
@@ -1771,7 +1771,7 @@ function RuleFormDialog({
                   options={imageOptions.map((o) => ({ value: o.value, label: o.label }))}
                   data-testid="rule-media-image"
                 />
-                <p className="mt-1 text-[10px] text-foreground-subtle">
+                <p className="mt-1 text-caption text-foreground-subtle">
                   {imageOptions.find((o) => o.value === form.mediaImage)?.description}
                 </p>
                 <div className="mt-2 space-y-1">
@@ -1791,7 +1791,7 @@ function RuleFormDialog({
                           'system.notificationRules.showTriggerZone',
                           'Draw the zone that triggered the rule',
                         )}
-                        <span className="block text-[10px] text-foreground-subtle">
+                        <span className="block text-caption text-foreground-subtle">
                           {t(
                             'system.notificationRules.showTriggerZoneHelp',
                             'Outlines the zone on the scene. Not drawn on a subject crop.',
@@ -1813,7 +1813,7 @@ function RuleFormDialog({
                       />
                       <span>
                         {t('system.notificationRules.showSubjectPath', "Show the subject's path")}
-                        <span className="block text-[10px] text-foreground-subtle">
+                        <span className="block text-caption text-foreground-subtle">
                           {t(
                             'system.notificationRules.showSubjectPathHelp',
                             'Draws the line the subject walked, up to the moment of the picture. On a crop, only the part inside it.',
@@ -1847,7 +1847,7 @@ function RuleFormDialog({
                 </div>
                 {(form.mediaGif || form.mediaClip) && (
                   <div className="mt-2">
-                    <label className="block text-[11px] font-medium text-foreground mb-1">
+                    <label className="block text-caption font-medium text-foreground mb-1">
                       {t('system.notificationRules.videoQuality', 'Video quality')}
                     </label>
                     <Select
@@ -1858,13 +1858,13 @@ function RuleFormDialog({
                         label: o.label,
                       }))}
                     />
-                    <p className="mt-1 text-[10px] text-foreground-subtle">
+                    <p className="mt-1 text-caption text-foreground-subtle">
                       {t(
                         'system.notificationRules.aNotificationIsWatchedOn',
                         'A notification is watched on a phone — the cheapest stream is normally the right one, and the high profile only costs CPU to render.',
                       )}
                     </p>
-                    <label className="mt-2 block text-[11px] font-medium text-foreground mb-1">
+                    <label className="mt-2 block text-caption font-medium text-foreground mb-1">
                       {t('system.notificationRules.playbackSpeed', 'Playback speed')}
                     </label>
                     <Select
@@ -1875,7 +1875,7 @@ function RuleFormDialog({
                         label: o.label,
                       }))}
                     />
-                    <p className="mt-1 text-[10px] text-foreground-subtle">
+                    <p className="mt-1 text-caption text-foreground-subtle">
                       {t(
                         'system.notificationRules.aNotificationClipIsGlanced',
                         'A notification clip is glanced at, not watched: at 2× the recipient sees the whole passage in half the time and the file is half the size. Real time is there when the detail matters more than the glance.',
@@ -1890,7 +1890,7 @@ function RuleFormDialog({
                   the rule ships no image — the save drops the choice then. */}
             {kind === 'sensor' && kindSpec.carriesMedia && form.mediaImage !== 'none' && (
               <div>
-                <label className="block text-[11px] font-medium text-foreground mb-1">
+                <label className="block text-caption font-medium text-foreground mb-1">
                   {t('system.notificationRules.linkedCameras', 'Linked cameras')}
                 </label>
                 <Select
@@ -1904,7 +1904,7 @@ function RuleFormDialog({
                   }))}
                   data-testid="rule-media-linked-cameras"
                 />
-                <p className="mt-1 text-[10px] text-foreground-subtle">
+                <p className="mt-1 text-caption text-foreground-subtle">
                   {t(
                     'system.notificationRules.whenTheSensorIsLinked',
                     'When the sensor is linked to several cameras, all of them are photographed the moment it fires. Cameras that are offline or asleep are left out.',
@@ -1924,7 +1924,7 @@ function RuleFormDialog({
                       'system.notificationRules.wakeSleepingCamera',
                       'Wake a sleeping battery camera for the picture',
                     )}
-                    <span className="block text-[10px] text-foreground-subtle">
+                    <span className="block text-caption text-foreground-subtle">
                       {t(
                         'system.notificationRules.wakeSleepingCameraHelp',
                         'Costs battery and waits up to 15 s before the notification is sent.',
@@ -1965,14 +1965,14 @@ function RuleFormDialog({
                 <FieldDropHint support={fieldSupport.get('body')} />
               </>
             )}
-            <p className="text-[10px] text-foreground-subtle">
+            <p className="text-caption text-foreground-subtle">
               {t(
                 'system.notificationRules.leaveBothBlankForThe',
                 "Leave both blank for the hub's own wording (editable on the Texts tab).",
               )}
             </p>
             {summaryTemplateWarning(form) !== null && (
-              <p className="text-[10px] text-warning" data-testid="rule-template-summary-warning">
+              <p className="text-caption text-warning" data-testid="rule-template-summary-warning">
                 {summaryTemplateWarning(form)}
               </p>
             )}
@@ -1998,14 +1998,14 @@ function RuleFormDialog({
         <TabsContent value="conditions" className="space-y-4">
           {/* Catalog-driven conditions editor (D2). */}
           <div className="rounded-md border border-border px-3 py-3">
-            <div className="mb-2 text-[11px] font-semibold text-foreground">
+            <div className="mb-2 text-caption font-semibold text-foreground">
               {systemRule
                 ? t('system.notificationRules.whichSystemEvents', 'Which system events')
                 : (conditionTabLabel(form.conditions) ??
                   t('system.notificationRules.conditions', 'Conditions'))}
             </div>
             {form.conditions.audio !== undefined && (
-              <p className="mb-2 text-[10px] text-foreground-subtle">
+              <p className="mb-2 text-caption text-foreground-subtle">
                 {t(
                   'system.notificationRules.thisIsASoundRule',
                   'This is a SOUND rule: it fires on a confirmed sampling window of audio, never on a picture. Name the sounds and/or keep a level threshold — with neither it can never match. Everything else below still composes (a camera scope, a schedule).',
@@ -2013,7 +2013,7 @@ function RuleFormDialog({
               </p>
             )}
             {form.conditions.occupancy !== undefined && (
-              <p className="mb-2 text-[10px] text-foreground-subtle">
+              <p className="mb-2 text-caption text-foreground-subtle">
                 {t(
                   'system.notificationRules.thisIsAnOccupancyRule',
                   "This is an OCCUPANCY rule: it fires when the count in a camera frame or a zone crosses your threshold and holds. Pick the camera on the Devices tab first — the zone list is that camera's.",
@@ -2021,7 +2021,7 @@ function RuleFormDialog({
               </p>
             )}
             {systemRule && (
-              <p className="mb-2 text-[10px] text-foreground-subtle">
+              <p className="mb-2 text-caption text-foreground-subtle">
                 {t(
                   'system.notificationRules.pickTheEventsThisRule',
                   'Pick the events this rule reacts to, then narrow them if you want. Nothing else on a system rule is a condition — there is no detection behind it.',
@@ -2029,7 +2029,7 @@ function RuleFormDialog({
               </p>
             )}
             {catalog.length === 0 ? (
-              <p className="text-[10px] text-foreground-subtle">
+              <p className="text-caption text-foreground-subtle">
                 {t(
                   'system.notificationRules.conditionCatalogUnavailableThisRule',
                   'Condition catalog unavailable — this rule matches on its trigger and targets alone.',
@@ -2077,7 +2077,7 @@ function RuleFormDialog({
           {isExisting && rule && (
             <div className="rounded-md border border-border px-3 py-3">
               <div className="flex items-center justify-between gap-2">
-                <div className="text-[11px] font-semibold text-foreground">
+                <div className="text-caption font-semibold text-foreground">
                   {t('system.notificationRules.testThisRuleForReal', 'Test this rule for real')}
                 </div>
                 <NotificationRuleTestButton
@@ -2092,7 +2092,7 @@ function RuleFormDialog({
               </div>
               {showSummaryTest && (
                 <div className="mt-2 flex items-center justify-between gap-2">
-                  <span className="text-[10px] text-foreground-subtle">
+                  <span className="text-caption text-foreground-subtle">
                     {t(
                       'system.notificationRules.sendSummaryHint',
                       'The scheduled summary is sent on its own: to every target, now.',
@@ -2107,7 +2107,7 @@ function RuleFormDialog({
                   />
                 </div>
               )}
-              <p className="mt-1 text-[10px] text-foreground-subtle">
+              <p className="mt-1 text-caption text-foreground-subtle">
                 {t(
                   'system.notificationRules.buildsTheEventThisRule',
                   "Builds the event this rule is about, runs the REAL evaluation and delivery, and sends the notification to every target — marked [TEST] in the body. The cooldown and the camera mute are bypassed (neither window is consumed); the rule's actions are never run. Saved conditions only: save first to test an edit.",
@@ -2123,7 +2123,7 @@ function RuleFormDialog({
           {!systemRule && (
             <div className="rounded-md border border-border px-3 py-3">
               <div className="flex items-center justify-between gap-2">
-                <div className="text-[11px] font-semibold text-foreground">
+                <div className="text-caption font-semibold text-foreground">
                   {t('system.notificationRules.testRule', 'Test rule')}
                 </div>
                 <Button
@@ -2144,7 +2144,7 @@ function RuleFormDialog({
                   {t('system.notificationRules.dryRunLast60Min', 'Dry-run (last 60 min)')}
                 </Button>
               </div>
-              <p className="mt-1 text-[10px] text-foreground-subtle">
+              <p className="mt-1 text-caption text-foreground-subtle">
                 {t(
                   'system.notificationRules.evaluateTheCurrentUnsavedRule',
                   'Evaluate the CURRENT (unsaved) rule against recently persisted records — no notification is sent.',
@@ -2203,7 +2203,7 @@ function UnsupportedTriggerDialog({ rule, onCancel }: UnsupportedTriggerDialogPr
           components={{ code: <code /> }}
         />
       </div>
-      <dl className="mt-3 space-y-1.5 text-[11px]">
+      <dl className="mt-3 space-y-1.5 text-caption">
         <div className="flex gap-2">
           <dt className="w-24 shrink-0 text-foreground-subtle">
             {t('system.notificationRules.trigger', 'Trigger')}
@@ -2246,7 +2246,7 @@ function TestRunResults({ delivery, results, targetNames }: TestRunResultsProps)
   const { t } = useTranslation()
   if (delivery === 'device-event') {
     return (
-      <p className="mt-2 text-[11px] text-foreground-subtle">
+      <p className="mt-2 text-caption text-foreground-subtle">
         {t(
           'system.notificationRules.deviceEventRulesCannotBe',
           'Device-event rules cannot be dry-run: the sensor-event store has no cross-device scan surface, so a test returns no candidate records. The rule still fires live on a matching doorbell press / sensor change.',
@@ -2256,7 +2256,7 @@ function TestRunResults({ delivery, results, targetNames }: TestRunResultsProps)
   }
   if (results.length === 0) {
     return (
-      <p className="mt-2 text-[11px] text-foreground-subtle">
+      <p className="mt-2 text-caption text-foreground-subtle">
         {t(
           'system.notificationRules.noRecordsInTheLast',
           'No records in the last 60 minutes matched — nothing to evaluate.',
@@ -2267,12 +2267,12 @@ function TestRunResults({ delivery, results, targetNames }: TestRunResultsProps)
   const firing = results.filter((r) => r.wouldFire).length
   return (
     <div className="mt-2 space-y-1.5">
-      <div className="text-[11px] text-foreground-subtle">
+      <div className="text-caption text-foreground-subtle">
         {t('system.notificationRules.wouldFire', { firing, count: results.length })}
       </div>
       <ul className="divide-y divide-border rounded-md border border-border">
         {results.slice(0, 50).map((r) => (
-          <li key={r.recordId} className="flex items-center gap-2 px-2.5 py-1.5 text-[11px]">
+          <li key={r.recordId} className="flex items-center gap-2 px-2.5 py-1.5 text-caption">
             {r.wouldFire ? (
               <CheckCircle className="h-3.5 w-3.5 shrink-0 text-success" />
             ) : (

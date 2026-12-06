@@ -68,7 +68,7 @@ export function CameraStatusStrip({ nodeId, title }: CameraStatusStripProps) {
 
   if (visible.length === 0) {
     return (
-      <div className="rounded-md border border-border bg-surface px-3 py-2 text-[11px] text-foreground-subtle italic">
+      <div className="rounded-md border border-border bg-surface px-3 py-2 text-caption text-foreground-subtle italic">
         {title ?? t('pipeline.cameraStatusStrip.cameras', 'Cameras')}: no live snapshots yet
       </div>
     )
@@ -77,10 +77,10 @@ export function CameraStatusStrip({ nodeId, title }: CameraStatusStripProps) {
   return (
     <div className="rounded-md border border-border bg-surface px-3 py-2">
       <div className="flex items-center gap-2 mb-1.5">
-        <span className="text-[10px] uppercase tracking-wider text-foreground-subtle">
+        <span className="text-caption uppercase tracking-wider text-foreground-subtle">
           {title ?? t('pipeline.cameraStatusStrip.cameras', 'Cameras')}
         </span>
-        <span className="text-[10px] text-foreground-subtle">{visible.length}</span>
+        <span className="text-caption text-foreground-subtle">{visible.length}</span>
       </div>
       <div className="flex flex-wrap gap-1.5">
         {visible.map((snap) => {
@@ -100,7 +100,7 @@ export function CameraStatusStrip({ nodeId, title }: CameraStatusStripProps) {
                   queueDepth: snap.metrics.queueDepth,
                 },
               )}
-              className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] ${phaseCfg.badgeClass}`}
+              className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-caption ${phaseCfg.badgeClass}`}
             >
               <PhaseIcon phase={snap.metrics.phase} className="h-2.5 w-2.5" />
               <span className="font-medium text-foreground/90 max-w-[220px] truncate">{name}</span>

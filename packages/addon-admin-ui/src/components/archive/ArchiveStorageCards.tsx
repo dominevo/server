@@ -70,7 +70,7 @@ export function ArchiveStorageCards(): ReactElement {
                   <div className="truncate text-sm font-medium text-foreground">
                     {location.displayName}
                   </div>
-                  <div className="text-[11px] text-foreground-subtle">
+                  <div className="text-caption text-foreground-subtle">
                     {location.type}
                     {location.nodeId === undefined ? '' : ` · ${location.nodeId}`}
                   </div>
@@ -83,7 +83,7 @@ export function ArchiveStorageCards(): ReactElement {
               />
               <DrainProgressLine drain={facts.drainOf(location)} />
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] text-foreground-subtle">
+                <span className="text-caption text-foreground-subtle">
                   {mode === 'active'
                     ? t('archive.storage.writing', 'Taking new writes')
                     : t('archive.storage.notWriting', 'Not taking new writes')}

@@ -303,7 +303,7 @@ export function AccountSignInField({
         <div className="flex flex-col gap-1.5">
           {authorizeUrl !== null && (
             <a
-              className="text-[11px] text-primary break-all"
+              className="text-caption text-primary break-all"
               href={authorizeUrl}
               target="_blank"
               rel="noopener noreferrer"
@@ -311,7 +311,7 @@ export function AccountSignInField({
               {t('uiLibrary.accountSignIn.open', 'Open the sign-in page')}
             </a>
           )}
-          <p className="text-[11px] text-foreground-muted">
+          <p className="text-caption text-foreground-muted">
             {t(
               'uiLibrary.accountSignIn.pasteHint',
               'Paste the address the browser stopped on, or only its code.',
@@ -332,14 +332,14 @@ export function AccountSignInField({
         </div>
       )}
       {unavailable && (
-        <p className="text-[11px] text-foreground-muted">
+        <p className="text-caption text-foreground-muted">
           {t(
             'uiLibrary.accountSignIn.unavailable',
             'Sign-in is not available here: this form cannot reach the integration.',
           )}
         </p>
       )}
-      {error !== null && <p className="text-[11px] text-danger">{error}</p>}
+      {error !== null && <p className="text-caption text-danger">{error}</p>}
     </div>
   )
 }

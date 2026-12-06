@@ -661,7 +661,7 @@ function TurnBubble({
         </p>
         {turn.attachment !== undefined && <AttachmentThumb attachment={turn.attachment} />}
         {turn.attachmentLabel !== undefined && (
-          <p className="mt-1 flex items-center gap-1 text-[10px] text-foreground-subtle">
+          <p className="mt-1 flex items-center gap-1 text-caption text-foreground-subtle">
             {turn.attachmentKind === 'track' ? (
               <Box className="h-3 w-3" />
             ) : (
@@ -671,7 +671,7 @@ function TurnBubble({
           </p>
         )}
         {turn.attachment !== undefined && (
-          <p className="mt-1 flex items-center gap-1 text-[10px] text-foreground-subtle">
+          <p className="mt-1 flex items-center gap-1 text-caption text-foreground-subtle">
             {turn.attachment.kind === 'snapshot' ? (
               <Camera className="h-3 w-3" />
             ) : (
@@ -681,7 +681,7 @@ function TurnBubble({
           </p>
         )}
         {turn.model !== undefined && (
-          <p className="mt-1 text-[10px] text-foreground-subtle">
+          <p className="mt-1 text-caption text-foreground-subtle">
             {t('system.aiTestChat.tokMs', '{{model}} · {{value2}} tok · {{value3}} ms', {
               model: turn.model,
               value2: String(turn.outputTokens ?? 0),
@@ -729,7 +729,7 @@ function CameraPicker({ onPick }: CameraPickerProps) {
   }
   if (cameras.length === 0) {
     return (
-      <p className="text-[11px] text-foreground-subtle">{t('ai.noCameras', 'No camera found.')}</p>
+      <p className="text-caption text-foreground-subtle">{t('ai.noCameras', 'No camera found.')}</p>
     )
   }
   return (
@@ -764,7 +764,7 @@ function CameraTile({
       </span>
       <span className="flex items-center gap-1 px-2 py-1">
         {!device.online && <Badge variant="warning">{t('common.off')}</Badge>}
-        <span className="truncate text-[10px] text-foreground">{label}</span>
+        <span className="truncate text-caption text-foreground">{label}</span>
       </span>
     </button>
   )
@@ -807,7 +807,7 @@ function TrackPicker({ onPick }: TrackPickerProps) {
   const tracks = tracksQuery.data?.tracks ?? []
   if (tracks.length === 0) {
     return (
-      <p className="text-[11px] text-foreground-subtle">
+      <p className="text-caption text-foreground-subtle">
         {t('ai.noTracks', 'No track in the last 6 hours.')}
       </p>
     )
@@ -819,7 +819,7 @@ function TrackPicker({ onPick }: TrackPickerProps) {
           key={track.trackId}
           type="button"
           onClick={() => onPick(track, nameById.get(track.deviceId) ?? String(track.deviceId))}
-          className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-[11px] hover:bg-surface-hover"
+          className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-caption hover:bg-surface-hover"
         >
           <Box className="h-3.5 w-3.5 shrink-0 text-foreground-subtle" />
           <span className="min-w-0 flex-1 truncate text-foreground">

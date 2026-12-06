@@ -796,7 +796,7 @@ export function DeviceDetailPage() {
             i18nKey="deviceDetail.invalidSegment"
             values={{ segment: params.deviceId }}
             components={{
-              code: <code className="font-mono bg-surface px-1.5 py-0.5 rounded text-[11px]" />,
+              code: <code className="font-mono bg-surface px-1.5 py-0.5 rounded text-caption" />,
             }}
           />
         </p>
@@ -838,7 +838,7 @@ export function DeviceDetailPage() {
             i18nKey="deviceDetail.noDeviceWithId"
             values={{ id: deviceId }}
             components={{
-              code: <code className="font-mono bg-surface px-1.5 py-0.5 rounded text-[11px]" />,
+              code: <code className="font-mono bg-surface px-1.5 py-0.5 rounded text-caption" />,
             }}
           />
         </p>
@@ -915,7 +915,7 @@ export function DeviceDetailPage() {
           {/* An unanswered integrations query is not an absent integration (D315):
               it reads as loading, and only a link nothing answers reads as missing. */}
           {integrationResolution?.kind === 'unknown' && (
-            <span className="text-[10px] text-foreground-subtle">
+            <span className="text-caption text-foreground-subtle">
               {t('deviceDetail.loadingIntegration', 'Loading integration…')}
             </span>
           )}
@@ -947,7 +947,7 @@ export function DeviceDetailPage() {
                 variant="unstyled"
                 type="button"
                 onClick={() => navigate(devicePath(parentDeviceId))}
-                className="text-[10px] text-foreground-subtle hover:text-primary transition-colors mt-0.5 inline-flex items-center gap-1"
+                className="text-caption text-foreground-subtle hover:text-primary transition-colors mt-0.5 inline-flex items-center gap-1"
                 title={t('deviceDetail.openParentDevice', 'Open parent device {{name}}', {
                   name: parentLabel,
                 })}
@@ -960,7 +960,7 @@ export function DeviceDetailPage() {
                 title row from wrapping. The CapabilityBadges set is
                 already in compact icon form, but on phones it still
                 eats space we'd rather give to the title + toolbar. */}
-            <div className="hidden md:flex items-center gap-3 mt-0.5 text-[10px] text-foreground-subtle">
+            <div className="hidden md:flex items-center gap-3 mt-0.5 text-caption text-foreground-subtle">
               {capabilities.length > 0 && <CapabilityBadges capabilities={capabilities} />}
             </div>
           </div>
@@ -1002,7 +1002,7 @@ export function DeviceDetailPage() {
                   ? t('deviceDetail.disableDevice', 'Disable device')
                   : t('deviceDetail.enableDevice', 'Enable device')
               }
-              className={`inline-flex items-center gap-1.5 rounded-lg px-2 sm:px-2.5 py-1.5 text-[11px] font-medium border transition-colors disabled:opacity-50 ${
+              className={`inline-flex items-center gap-1.5 rounded-lg px-2 sm:px-2.5 py-1.5 text-caption font-medium border transition-colors disabled:opacity-50 ${
                 isEnabled
                   ? 'border-success/30 text-success hover:bg-success/10'
                   : 'border-border text-foreground-subtle/50 hover:text-foreground hover:bg-surface-hover'
@@ -1424,17 +1424,17 @@ function DetectionStatsBar({
     <div className="flex items-center gap-3 flex-shrink-0">
       <div className="flex items-center gap-1.5">
         <span className={`h-1.5 w-1.5 rounded-full ${phaseCfg.dotClass}`} />
-        <span className={`text-[10px] font-medium ${phaseCfg.textColor}`}>{phaseCfg.label}</span>
+        <span className={`text-caption font-medium ${phaseCfg.textColor}`}>{phaseCfg.label}</span>
       </div>
       <div className="h-3 w-px bg-border" />
-      <div className="flex items-center gap-1 text-[10px] text-foreground-subtle">
+      <div className="flex items-center gap-1 text-caption text-foreground-subtle">
         <Activity className="h-3 w-3" />
         <span className="text-foreground tabular-nums">
           {formatNumeric(metrics.actualFps ?? 0, undefined)}
         </span>
         <span>{t('common.fpsWord')}</span>
       </div>
-      <div className="flex items-center gap-1 text-[10px] text-foreground-subtle">
+      <div className="flex items-center gap-1 text-caption text-foreground-subtle">
         <Cpu className="h-3 w-3" />
         <span className="text-foreground tabular-nums">
           {(metrics.avgInferenceTimeMs ?? 0).toFixed(0)}
@@ -1442,7 +1442,7 @@ function DetectionStatsBar({
         <span>ms</span>
       </div>
       <div
-        className="flex items-center gap-1 text-[10px] text-foreground-subtle"
+        className="flex items-center gap-1 text-caption text-foreground-subtle"
         title={t('deviceDetail.currentAudioLevelDbfs', 'Current audio level (dBFS)')}
       >
         <Volume2 className="h-3 w-3" />
@@ -1452,7 +1452,7 @@ function DetectionStatsBar({
         <span>dB</span>
       </div>
       {(metrics.queueDepth ?? 0) > 0 && (
-        <span className="text-[10px] text-warning tabular-nums">q:{metrics.queueDepth}</span>
+        <span className="text-caption text-warning tabular-nums">q:{metrics.queueDepth}</span>
       )}
     </div>
   )

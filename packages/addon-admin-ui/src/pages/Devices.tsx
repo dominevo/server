@@ -211,12 +211,12 @@ export function DevicesPage(): ReactNode {
             <h2 className="text-sm font-semibold text-foreground">
               {t('devices.orphanDevices', 'Orphan devices')}
             </h2>
-            <span className="text-[10px] text-foreground-subtle">
+            <span className="text-caption text-foreground-subtle">
               {t('common.deviceOrphans', { count: orphanDevices.length })}
             </span>
           </div>
           <div className="rounded-lg border border-warning/30 bg-warning/5 p-2">
-            <p className="text-[11px] text-foreground-subtle px-2 pb-2">
+            <p className="text-caption text-foreground-subtle px-2 pb-2">
               {t(
                 'devices.theseDevicesReferenceAnIntegration',
                 'These devices reference an integration that is no longer registered (their `integrationId`, or — for older devices without one — their `addonId`). Delete them, or re-install the missing integration to bring them back online. The provider badge beside each row is the addon that serves it.',

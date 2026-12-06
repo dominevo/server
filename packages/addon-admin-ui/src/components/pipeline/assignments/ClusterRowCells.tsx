@@ -109,7 +109,7 @@ export function ResolvedPlacementCell({
   const placement = useLastPlacement(state)
   if (placement?.nodeId == null) {
     return (
-      <span className="text-[11px] text-foreground-subtle">
+      <span className="text-caption text-foreground-subtle">
         {t('assignments.clusterRowCells.noSessionYet', '— no session yet')}
       </span>
     )
@@ -142,7 +142,7 @@ export function ResolvedPlacementCell({
         </span>
       </span>
       <span
-        className={`truncate pl-3 text-[10px] ${placement.pinned ? 'text-warning' : 'text-foreground-subtle'}`}
+        className={`truncate pl-3 text-caption ${placement.pinned ? 'text-warning' : 'text-foreground-subtle'}`}
       >
         {running
           ? how

@@ -142,7 +142,7 @@ export function MigrateDeviceCard({ deviceId, deviceName }: MigrateDeviceCardPro
           <h2 className="text-xs font-semibold uppercase tracking-wider text-foreground">
             {t('deviceMigrate.title', 'Migrate to…')}
           </h2>
-          <p className="mt-0.5 text-[11px] text-foreground-subtle">
+          <p className="mt-0.5 text-caption text-foreground-subtle">
             {t(
               'deviceMigrate.subtitle',
               'Replace this camera with other hardware you have already adopted. The new camera ' +
@@ -193,7 +193,7 @@ export function MigrateDeviceCard({ deviceId, deviceName }: MigrateDeviceCardPro
       {/* An answered query with nothing in it is the only thing allowed to say
           there is nothing to pick. */}
       {answered && targets.length === 0 && (
-        <p className="mt-2 text-[11px] text-foreground-subtle">
+        <p className="mt-2 text-caption text-foreground-subtle">
           {t(
             'deviceMigrate.noTargets',
             'No other camera is adopted, so there is nothing to migrate to.',
@@ -202,7 +202,7 @@ export function MigrateDeviceCard({ deviceId, deviceName }: MigrateDeviceCardPro
       )}
 
       {failure !== null && (
-        <p className="mt-2 text-[11px] text-danger">
+        <p className="mt-2 text-caption text-danger">
           {t('deviceMigrate.failed', 'Migration failed: {{error}}', { error: failure })}
         </p>
       )}
@@ -223,7 +223,7 @@ function MigrationReportBlock({ report }: { report: MigrationReport }) {
 
   return (
     <div className="mt-3 space-y-2 border-t border-border pt-3">
-      <p className="text-[11px] text-foreground-subtle">
+      <p className="text-caption text-foreground-subtle">
         {t(
           'deviceMigrate.swapped',
           'The replacement now answers on number {{inheritedId}}; the old camera was handed number {{retiredId}}.',
@@ -234,7 +234,7 @@ function MigrationReportBlock({ report }: { report: MigrationReport }) {
       {quiet ? (
         <div className="flex items-start gap-2 rounded-md border border-success/30 bg-success/5 px-3 py-2">
           <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success" />
-          <p className="text-[11px] leading-relaxed text-foreground">
+          <p className="text-caption leading-relaxed text-foreground">
             {t(
               'deviceMigrate.quiet',
               'Every function on the replaced camera was switched off — the old hardware is quiet.',
@@ -245,7 +245,7 @@ function MigrationReportBlock({ report }: { report: MigrationReport }) {
         <div className="rounded-md border border-warning/40 bg-warning/5 px-3 py-2">
           <div className="flex items-start gap-2">
             <Radio className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" />
-            <p className="text-[11px] leading-relaxed text-foreground">
+            <p className="text-caption leading-relaxed text-foreground">
               {t(
                 'deviceMigrate.stillLive',
                 'The replaced camera could not be reached, so these functions are STILL RUNNING on ' +
@@ -256,7 +256,7 @@ function MigrationReportBlock({ report }: { report: MigrationReport }) {
           </div>
           <ul className="mt-2 space-y-1 pl-5">
             {report.stillLive.map((line) => (
-              <li key={line.switchId} className="text-[11px] text-foreground">
+              <li key={line.switchId} className="text-caption text-foreground">
                 <span className="font-medium">{line.label}</span>
                 {line.detail !== null && (
                   <span className="text-foreground-subtle"> — {line.detail}</span>
@@ -273,7 +273,7 @@ function MigrationReportBlock({ report }: { report: MigrationReport }) {
         <div className="rounded-md border border-border px-3 py-2">
           <div className="flex items-start gap-2">
             <CircleSlash className="mt-0.5 h-3.5 w-3.5 shrink-0 text-foreground-subtle" />
-            <p className="text-[11px] leading-relaxed text-foreground-subtle">
+            <p className="text-caption leading-relaxed text-foreground-subtle">
               {t(
                 'deviceMigrate.neverOffered',
                 'The replaced camera never offered these, so there was nothing to switch off. They ' +
@@ -283,7 +283,7 @@ function MigrationReportBlock({ report }: { report: MigrationReport }) {
           </div>
           <ul className="mt-2 space-y-1 pl-5">
             {report.neverOffered.map((line) => (
-              <li key={line.switchId} className="text-[11px] text-foreground-subtle">
+              <li key={line.switchId} className="text-caption text-foreground-subtle">
                 {line.label}
               </li>
             ))}

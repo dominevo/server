@@ -226,7 +226,7 @@ export function CoverageTrack({
       {hoverInfo !== null && hoverLabel !== null ? (
         <div
           data-testid="coverage-hover-tooltip"
-          className="pointer-events-none absolute top-full z-10 mt-0.5 -translate-x-1/2 rounded bg-popover px-1.5 py-0.5 text-[9px] text-popover-foreground shadow"
+          className="pointer-events-none absolute top-full z-10 mt-0.5 -translate-x-1/2 rounded bg-popover px-1.5 py-0.5 text-caption text-popover-foreground shadow"
           style={{ left: `${hoverInfo.xPct}%` }}
         >
           {hoverLabel}

@@ -83,8 +83,8 @@ function FlagSwitch({
     >
       <span className={checked ? 'text-primary' : 'text-foreground-subtle'}>{icon}</span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[11px] font-medium text-foreground">{label}</span>
-        <span className="block text-[10px] text-foreground-subtle">{hint}</span>
+        <span className="block text-caption font-medium text-foreground">{label}</span>
+        <span className="block text-caption text-foreground-subtle">{hint}</span>
       </span>
       <span
         aria-hidden="true"

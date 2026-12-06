@@ -74,7 +74,7 @@ function AutofocusToggle({ deviceId }: { readonly deviceId: number }) {
   // appear to escape the padded content edge.
   return (
     <div className="flex items-center justify-between border-t border-border/40 mt-2 pt-2">
-      <span className="text-[10.5px] font-semibold text-foreground">
+      <span className="text-caption font-semibold text-foreground">
         {t('uiLibrary.ptzPanel.autofocus', 'Autofocus')}
       </span>
       <button
@@ -82,7 +82,7 @@ function AutofocusToggle({ deviceId }: { readonly deviceId: number }) {
         onClick={() => void toggle()}
         disabled={busy}
         aria-pressed={enabled}
-        className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-[10px] font-medium transition-colors ${
+        className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-caption font-medium transition-colors ${
           enabled
             ? 'bg-success/15 text-success hover:bg-success/25'
             : 'bg-surface-elevated/40 text-foreground-subtle hover:bg-surface-hover hover:text-foreground'
@@ -107,7 +107,7 @@ export function PtzPanel({ deviceId }: CapSettingsComponentProps): JSX.Element |
 
   if (!ready) {
     return (
-      <div className="flex items-center justify-center h-full text-[11px] text-foreground-subtle italic">
+      <div className="flex items-center justify-center h-full text-caption text-foreground-subtle italic">
         {t('uiLibrary.ptzPanel.notLoaded', 'Device #{{deviceId}} not loaded.', { deviceId })}
       </div>
     )

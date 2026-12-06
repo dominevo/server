@@ -94,7 +94,7 @@ export function SystemEventDeliveryField({ value, family, kinds, onChange, draft
     .map(describeSystemEventDeliveryProblem)
   return (
     <div className="rounded-md border border-border px-3 py-3" data-testid="rule-delivery">
-      <div className="mb-2 text-[11px] font-semibold text-foreground">
+      <div className="mb-2 text-caption font-semibold text-foreground">
         {t('system.notificationSystemEventDelivery.delivery', 'Delivery')}
       </div>
       <div className="flex flex-wrap gap-1.5" role="group">
@@ -116,7 +116,7 @@ export function SystemEventDeliveryField({ value, family, kinds, onChange, draft
       {problems.map((problem) => (
         <p
           key={problem}
-          className="mt-2 text-[11px] text-danger"
+          className="mt-2 text-caption text-danger"
           data-testid="rule-delivery-problem"
         >
           {problem}

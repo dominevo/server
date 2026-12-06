@@ -51,7 +51,7 @@ export function formatWhen(ts: number | null, none: string): string {
 
 function CredentialStatusBadge({ status }: { readonly status: CredentialStatus }): ReactNode {
   return (
-    <Badge variant={STATUS_VARIANT[status]} className="text-[10px]">
+    <Badge variant={STATUS_VARIANT[status]} className="text-caption">
       {statusLabel(status)}
     </Badge>
   )
@@ -126,7 +126,10 @@ export function credentialColumns(opts: CredentialColumnOptions): DataColumn<Cre
             {r.name}
           </div>
           {r.detail !== null && (
-            <div className="truncate font-mono text-[10px] text-foreground-subtle" title={r.detail}>
+            <div
+              className="truncate font-mono text-caption text-foreground-subtle"
+              title={r.detail}
+            >
               {r.detail}
             </div>
           )}
@@ -152,7 +155,7 @@ export function credentialColumns(opts: CredentialColumnOptions): DataColumn<Cre
         <div className="min-w-[8rem] max-w-[16rem]">
           <div className="text-foreground">{r.kind}</div>
           {r.scope !== null && (
-            <div className="line-clamp-2 text-[10px] text-foreground-subtle" title={r.scope}>
+            <div className="line-clamp-2 text-caption text-foreground-subtle" title={r.scope}>
               {r.scope}
             </div>
           )}
@@ -190,7 +193,7 @@ export function credentialColumns(opts: CredentialColumnOptions): DataColumn<Cre
       header: i18n.t('access.credentialColumns.lastUsedFrom', 'From'),
       sortValue: (r) => r.lastUsedFrom,
       render: (r) => (
-        <span className="font-mono text-[11px] text-foreground-subtle">
+        <span className="font-mono text-caption text-foreground-subtle">
           {r.lastUsedFrom ?? '—'}
         </span>
       ),

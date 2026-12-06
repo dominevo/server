@@ -53,9 +53,9 @@ export interface SensorPieCardProps {
 
 /** The size of the value, so a word and a long number stay inside the wedge. */
 function valueSizeClass(n: number, value: string): string {
-  if (value.length > 6) return 'text-[9px]'
-  if (n >= 5 || value.length > 4) return 'text-[12px]'
-  return n >= 3 ? 'text-[16px]' : 'text-[20px]'
+  if (value.length > 6) return 'text-caption'
+  if (n >= 5 || value.length > 4) return 'text-label'
+  return n >= 3 ? 'text-title' : 'text-heading'
 }
 
 function onKey(handler: () => void): (e: KeyboardEvent<SVGGElement>) => void {
@@ -118,12 +118,17 @@ function Wedge({ wedge, count, reading, selected, dimmed, onSelect }: WedgeProps
       >
         {reading.value}
         {reading.unit === null ? null : (
-          <tspan dx={1.5} className="fill-foreground-muted text-[8px] font-normal">
+          <tspan dx={1.5} className="fill-foreground-muted text-caption font-normal">
             {reading.unit}
           </tspan>
         )}
       </text>
-      <text x={at.x} y={at.y + 10} textAnchor="middle" className="fill-foreground-muted text-[8px]">
+      <text
+        x={at.x}
+        y={at.y + 10}
+        textAnchor="middle"
+        className="fill-foreground-muted text-caption"
+      >
         {reading.label}
       </text>
     </g>

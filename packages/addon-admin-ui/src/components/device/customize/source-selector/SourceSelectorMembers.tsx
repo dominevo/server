@@ -124,11 +124,11 @@ function MemberValueSection({
   const radioName = `helper-member-value-${device.id}`
   return (
     <section className="flex flex-col gap-1" data-testid={`helper-member-section-${device.id}`}>
-      <h3 className="text-[11px] font-medium text-foreground">
+      <h3 className="text-caption font-medium text-foreground">
         <DeviceName device={device} form="compact" />
       </h3>
       {wireable.status === 'pending' || snapshot.status === 'pending' ? (
-        <p role="status" className="text-[11px] text-foreground-subtle">
+        <p role="status" className="text-caption text-foreground-subtle">
           {t('customize.picker.loadingFields')}
         </p>
       ) : wireable.status === 'error' ? (
@@ -137,7 +137,7 @@ function MemberValueSection({
           message={wireable.error?.message ?? ''}
         />
       ) : direct.length === 0 ? (
-        <p className="text-[11px] text-foreground-muted">{t('helper.noUsableValue')}</p>
+        <p className="text-caption text-foreground-muted">{t('helper.noUsableValue')}</p>
       ) : (
         <ul className="flex flex-col gap-1">
           {direct.map((field) => {
@@ -154,7 +154,7 @@ function MemberValueSection({
                 : undefined
             return (
               <li key={`${field.cap}.${field.fieldPath}`}>
-                <label className="flex flex-wrap items-center gap-2 text-[11px] text-foreground">
+                <label className="flex flex-wrap items-center gap-2 text-caption text-foreground">
                   <Radio
                     name={radioName}
                     checked={selectedField}
@@ -172,7 +172,7 @@ function MemberValueSection({
         </ul>
       )}
       {withoutHistory.length > 0 && (
-        <p className="text-[11px] text-foreground-muted" data-testid="helper-no-history">
+        <p className="text-caption text-foreground-muted" data-testid="helper-no-history">
           {t('helper.noHistory')}
         </p>
       )}
@@ -246,7 +246,7 @@ export function SourceSelectorMembers({
           : 'flex max-h-72 min-h-0 flex-col gap-2 overflow-y-auto sm:max-h-[min(24rem,60vh)]'
       }
     >
-      <h3 className="text-[11px] font-medium text-foreground-muted">{t('helper.pickMembers')}</h3>
+      <h3 className="text-caption font-medium text-foreground-muted">{t('helper.pickMembers')}</h3>
       {devices.status === 'error' ? (
         <ErrorBox
           title={t('customize.picker.devicesFailed')}
@@ -279,7 +279,7 @@ export function SourceSelectorMembers({
   const valueColumn = (
     <div className="flex min-h-0 flex-col gap-3">
       {selectedDevices.length === 0 ? (
-        <p className="text-[11px] text-foreground-subtle">{t('helper.pickMembersHint')}</p>
+        <p className="text-caption text-foreground-subtle">{t('helper.pickMembersHint')}</p>
       ) : (
         selectedDevices.map((device) => (
           <MemberValueSection

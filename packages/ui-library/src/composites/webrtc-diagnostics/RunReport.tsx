@@ -131,7 +131,7 @@ export function RunReport({
             ]}
           />
           {hub.candidates.length > 0 && (
-            <ul className="mt-1 space-y-0.5 font-mono text-[10px] text-foreground-subtle">
+            <ul className="mt-1 space-y-0.5 font-mono text-caption text-foreground-subtle">
               {hub.candidates.map((c) => (
                 <li key={c.raw} className="break-all">
                   {candidateText(c, t)}

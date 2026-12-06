@@ -65,8 +65,8 @@ export function PermissionsPage(): React.ReactElement {
 
   return (
     <div className="space-y-3 sm:space-y-4">
-      <p className="text-[12px] text-foreground-subtle">{t('permissions.page.intro')}</p>
-      <div className="text-[10px] text-foreground-subtle">
+      <p className="text-label text-foreground-subtle">{t('permissions.page.intro')}</p>
+      <div className="text-caption text-foreground-subtle">
         {t('permissions.summary', { count: shownChangedCount(shown, catalogQuery.data.entries) })}
       </div>
       <PermissionTree catalog={catalogQuery.data.entries} overrides={shown} onChange={pick} />

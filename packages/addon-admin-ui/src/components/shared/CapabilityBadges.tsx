@@ -68,7 +68,7 @@ export function CapabilityBadges({ capabilities, showLabels = false }: Capabilit
         return (
           <span
             key={cap}
-            className="inline-flex items-center gap-1 rounded-md bg-surface-hover px-1.5 py-0.5 text-[10px] text-foreground-subtle"
+            className="inline-flex items-center gap-1 rounded-md bg-surface-hover px-1.5 py-0.5 text-caption text-foreground-subtle"
             title={label}
           >
             <Icon className="h-3 w-3" />

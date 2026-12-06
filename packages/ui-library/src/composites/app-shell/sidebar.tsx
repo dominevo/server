@@ -31,7 +31,7 @@ export function Sidebar({
         {sections.map((section, sectionIndex) => (
           <div key={sectionIndex} className={cn(sectionIndex > 0 ? 'mt-3' : '')}>
             {section.label && (
-              <span className="text-[10px] text-foreground-disabled uppercase tracking-wider px-2 mb-1 block">
+              <span className="text-caption text-foreground-disabled uppercase tracking-wider px-2 mb-1 block">
                 {section.label}
               </span>
             )}

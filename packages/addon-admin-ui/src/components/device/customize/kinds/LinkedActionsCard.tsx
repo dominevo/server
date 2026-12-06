@@ -202,7 +202,7 @@ export function LinkedActionItem({ line }: { readonly line: LinkedActionTableLin
     case 'actionSection':
       return (
         <span
-          className="text-[11px] font-medium uppercase tracking-wide text-foreground-muted"
+          className="text-caption font-medium uppercase tracking-wide text-foreground-muted"
           title={t('customize.linkedActions.hint')}
         >
           {t('customize.table.section.actions')}

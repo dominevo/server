@@ -120,7 +120,7 @@ export function LinkedSignInsSection() {
         </div>
       </div>
       <div className="p-4 space-y-3">
-        <p className="text-[11px] text-foreground-subtle">
+        <p className="text-caption text-foreground-subtle">
           {t(
             'users.linkedSignInsSection.signInWithAnExternal',
             'Sign in with an external account instead of your password. Only accounts you link here can sign you in; your two-factor authentication still applies.',
@@ -170,7 +170,7 @@ export function LinkedSignInsSection() {
                   })
                 }}
                 disabled={begin.isPending}
-                className="inline-flex items-center gap-1.5 rounded border border-border px-2.5 py-1 text-[11px] font-medium text-foreground hover:bg-surface-hover disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded border border-border px-2.5 py-1 text-caption font-medium text-foreground hover:bg-surface-hover disabled:opacity-50"
               >
                 {begin.isPending && begin.variables?.provider === p.provider ? (
                   <Loader2 className="h-3 w-3 animate-spin" />

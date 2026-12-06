@@ -112,7 +112,7 @@ function ModelCard({
             <span className="text-xs font-semibold text-foreground truncate">{entry.name}</span>
             {selected && <Check className="h-3.5 w-3.5 text-primary shrink-0" />}
           </div>
-          <p className="text-[10px] text-foreground-subtle mt-0.5 line-clamp-2">
+          <p className="text-caption text-foreground-subtle mt-0.5 line-clamp-2">
             {entry.description}
           </p>
         </div>
@@ -120,17 +120,17 @@ function ModelCard({
 
       {/* Metadata row */}
       <div className="flex items-center gap-3 mt-2 flex-wrap">
-        <span className="inline-flex items-center gap-1 text-[10px] text-foreground-subtle">
+        <span className="inline-flex items-center gap-1 text-caption text-foreground-subtle">
           <Cpu className="h-3 w-3" />
           {dims}
         </span>
-        {size && <span className="text-[10px] text-foreground-subtle">{size}</span>}
+        {size && <span className="text-caption text-foreground-subtle">{size}</span>}
         {formats.length > 0 && (
           <div className="flex gap-1">
             {formats.map((fmt) => (
               <span
                 key={fmt}
-                className="text-[9px] uppercase rounded bg-surface border border-border px-1 py-0.5 text-foreground-subtle font-mono"
+                className="text-caption uppercase rounded bg-surface border border-border px-1 py-0.5 text-foreground-subtle font-mono"
               >
                 {fmt}
               </span>
@@ -138,7 +138,7 @@ function ModelCard({
           </div>
         )}
         {entry.labels.length > 0 && (
-          <span className="text-[10px] text-foreground-subtle">
+          <span className="text-caption text-foreground-subtle">
             {t('common.labels', { count: entry.labels.length })}
           </span>
         )}
@@ -222,7 +222,7 @@ export function ModelSelector({ field, value, onChange, disabled }: ModelSelecto
       {activeTab === 'catalog' && !hasCatalog && (
         <div className="rounded-md border border-info/30 bg-info/5 px-3 py-2 flex items-start gap-2">
           <Info className="h-3.5 w-3.5 text-info shrink-0 mt-0.5" />
-          <p className="text-[11px] text-foreground-subtle leading-relaxed">
+          <p className="text-caption text-foreground-subtle leading-relaxed">
             {t(
               'formBuilder.modelSelector.noPredefinedModelsAvailableUse',
               'No predefined models available. Use the Custom Path tab to specify a model file path or URL.',
@@ -246,7 +246,7 @@ export function ModelSelector({ field, value, onChange, disabled }: ModelSelecto
             onChange={(e) => onChange(e.target.value)}
           />
           {field.acceptFormats && field.acceptFormats.length > 0 && (
-            <p className="text-[10px] text-foreground-subtle">
+            <p className="text-caption text-foreground-subtle">
               {t('formBuilder.modelSelector.acceptedFormats', 'Accepted formats:')}{' '}
               {field.acceptFormats.join(', ')}
             </p>
@@ -258,7 +258,7 @@ export function ModelSelector({ field, value, onChange, disabled }: ModelSelecto
       {(field.compatibilityNote || field.conversionGuideUrl) && (
         <div className="flex items-start justify-between gap-3 pt-1">
           {field.compatibilityNote && (
-            <p className="flex items-start gap-1 text-[10px] text-foreground-subtle">
+            <p className="flex items-start gap-1 text-caption text-foreground-subtle">
               <Info className="h-3 w-3 mt-0.5 shrink-0" />
               {field.compatibilityNote}
             </p>
@@ -268,7 +268,7 @@ export function ModelSelector({ field, value, onChange, disabled }: ModelSelecto
               href={field.conversionGuideUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-1 text-[11px] text-primary hover:underline shrink-0"
+              className="flex items-center gap-1 text-caption text-primary hover:underline shrink-0"
             >
               {t('formBuilder.modelSelector.howToConvertYourModel', 'How to convert your model')}
               <ExternalLink className="h-3 w-3" />

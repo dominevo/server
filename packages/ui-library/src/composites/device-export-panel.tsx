@@ -261,7 +261,7 @@ function SetupSection({ setup }: { readonly setup: ExportSetup }): ReactElement 
     <div className="border-b border-border bg-surface-hover/10">
       <div className="flex items-center gap-2 px-2 sm:px-4 py-2 border-b border-border">
         <QrCodeIcon className="h-3.5 w-3.5 text-foreground-subtle shrink-0" />
-        <span className="text-[11px] font-semibold text-foreground-subtle uppercase tracking-wide">
+        <span className="text-caption font-semibold text-foreground-subtle uppercase tracking-wide">
           {t('uiLibrary.deviceExport.setup', 'Setup')}
         </span>
       </div>
@@ -557,7 +557,7 @@ function BulkSummary({
   return (
     <div
       data-testid="export-bulk-summary"
-      className={`flex flex-col gap-1 px-2 sm:px-4 py-2 border-b border-border text-[11px] ${
+      className={`flex flex-col gap-1 px-2 sm:px-4 py-2 border-b border-border text-caption ${
         clean ? 'text-foreground-subtle' : 'text-danger'
       }`}
     >
@@ -1040,7 +1040,7 @@ export function DeviceExportInstancePanel({
     >
       <span
         data-testid="export-selection-count"
-        className="text-[11px] font-medium text-foreground"
+        className="text-caption font-medium text-foreground"
       >
         {t('uiLibrary.deviceExport.selected', '{{count}} selected', {
           count: selectedIds.size,
@@ -1071,7 +1071,7 @@ export function DeviceExportInstancePanel({
       <div className="flex items-center justify-between gap-3 px-2 sm:px-4 py-2.5 border-b border-border bg-surface-hover/20">
         <div className="flex items-center gap-2 min-w-0">
           <Share2 className="h-3.5 w-3.5 text-foreground-subtle shrink-0" />
-          <span className="text-[11px] font-semibold text-foreground-subtle uppercase tracking-wide">
+          <span className="text-caption font-semibold text-foreground-subtle uppercase tracking-wide">
             {t('uiLibrary.deviceExport.title', 'Exported devices')}
           </span>
           {named && (
@@ -1080,7 +1080,7 @@ export function DeviceExportInstancePanel({
           <Badge variant={statusVariant(linkState, status?.push)}>
             {capitaliseLinkState(t, linkState, status?.push)}
           </Badge>
-          <span className="text-[11px] text-foreground-subtle">
+          <span className="text-caption text-foreground-subtle">
             {t('uiLibrary.deviceExport.exposedCount', '{{count}} exposed', {
               count: exposedCount,
             })}

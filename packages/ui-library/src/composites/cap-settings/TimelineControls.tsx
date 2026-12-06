@@ -136,7 +136,7 @@ export function TimelineControls({
         value={formatDateInput(day)}
         max={formatDateInput(new Date())}
         onChange={handleDateChange}
-        className="rounded border border-border bg-background px-2 py-0.5 text-[11px] text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+        className="rounded border border-border bg-background px-2 py-0.5 text-caption text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
         aria-label={t('uiLibrary.timelineControls.day', 'Select recording day')}
       />
 
@@ -184,7 +184,7 @@ export function TimelineControls({
         </button>
       </div>
 
-      <span className="text-[9px] text-foreground-subtle">{zoomLabel(viewSpan)}</span>
+      <span className="text-caption text-foreground-subtle">{zoomLabel(viewSpan)}</span>
     </div>
   )
 }

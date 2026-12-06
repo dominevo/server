@@ -508,7 +508,7 @@ export function StateValuesStream({
       {/* Toolbar — stays fixed; only the tree body below scrolls. */}
       <div className="flex items-center justify-between px-3 py-1.5 bg-surface-hover/30 gap-2 shrink-0">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-[10px] uppercase tracking-wide text-foreground-subtle font-medium">
+          <span className="text-caption uppercase tracking-wide text-foreground-subtle font-medium">
             {t('uiLibrary.stateValuesStream.state', 'State')}
           </span>
           <ScopeBadge
@@ -527,7 +527,7 @@ export function StateValuesStream({
                   type="button"
                   onClick={() => setFilterOpen((v) => !v)}
                   className={cn(
-                    'inline-flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded border transition-colors',
+                    'inline-flex items-center gap-1 text-caption px-1.5 py-0.5 rounded border transition-colors',
                     !allSelected
                       ? 'border-violet-500/30 bg-violet-500/10 text-violet-400'
                       : 'border-border text-foreground-subtle hover:text-foreground',
@@ -556,7 +556,7 @@ export function StateValuesStream({
               <button
                 type="button"
                 onClick={handleReset}
-                className="inline-flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded border border-border text-foreground-subtle hover:text-foreground transition-colors"
+                className="inline-flex items-center gap-1 text-caption px-1.5 py-0.5 rounded border border-border text-foreground-subtle hover:text-foreground transition-colors"
                 title={t('uiLibrary.stateValuesStream.resetFilters', 'Reset filters')}
               >
                 <RotateCcw className="h-2.5 w-2.5" />
@@ -568,7 +568,7 @@ export function StateValuesStream({
                 onClick={handleCopyAll}
                 disabled={filteredCapNames.length === 0}
                 className={cn(
-                  'inline-flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded border transition-colors',
+                  'inline-flex items-center gap-1 text-caption px-1.5 py-0.5 rounded border transition-colors',
                   copiedAll
                     ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
                     : 'border-border text-foreground-subtle hover:text-foreground',
@@ -589,7 +589,7 @@ export function StateValuesStream({
                   value={searchText}
                   onChange={(e) => setSearchText(e.target.value)}
                   placeholder={t('uiLibrary.stateValuesStream.search', 'Search…')}
-                  className="w-32 pl-1.5 pr-5 py-0.5 rounded border border-border bg-background text-foreground text-[10px] focus:outline-none focus:border-primary/50"
+                  className="w-32 pl-1.5 pr-5 py-0.5 rounded border border-border bg-background text-foreground text-caption focus:outline-none focus:border-primary/50"
                 />
                 {searchText && (
                   <button
@@ -603,7 +603,7 @@ export function StateValuesStream({
                 )}
               </div>
 
-              <span className="text-[9px] text-emerald-400 font-medium inline-flex items-center gap-1">
+              <span className="text-caption text-emerald-400 font-medium inline-flex items-center gap-1">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
                 {t('uiLibrary.stateValuesStream.live', 'live')}
               </span>
@@ -612,7 +612,7 @@ export function StateValuesStream({
 
           {mode === 'raw' && rawState && (
             <>
-              <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/30 bg-sky-500/15 text-sky-400 px-2 py-0.5 text-[9px] font-medium font-sans">
+              <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/30 bg-sky-500/15 text-sky-400 px-2 py-0.5 text-caption font-medium font-sans">
                 {t('uiLibrary.stateValuesStream.source', 'source: {{source}}', {
                   source: rawState.source,
                 })}
@@ -622,7 +622,7 @@ export function StateValuesStream({
                 onClick={() => rawQuery.refetch()}
                 disabled={rawQuery.isFetching}
                 className={cn(
-                  'inline-flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded border border-border text-foreground-subtle hover:text-foreground transition-colors',
+                  'inline-flex items-center gap-1 text-caption px-1.5 py-0.5 rounded border border-border text-foreground-subtle hover:text-foreground transition-colors',
                   rawQuery.isFetching && 'opacity-60 cursor-wait',
                 )}
                 title={t('uiLibrary.stateValuesStream.rereadTitle', 'Re-read raw upstream state')}
@@ -653,7 +653,7 @@ export function StateValuesStream({
 
       {/* Tree body — flex-1 fills remaining panel space; overflow-auto
           bounds the scroll within the fixed-height panel. */}
-      <div className={cn('flex-1 min-h-0 overflow-auto text-[10px] font-mono', maxHeight)}>
+      <div className={cn('flex-1 min-h-0 overflow-auto text-caption font-mono', maxHeight)}>
         {mode === 'raw' ? (
           rawCapStates.size === 0 ? (
             <div className="py-4 text-center text-foreground-subtle font-sans">
@@ -743,7 +743,7 @@ function ModeToggle({ mode, onChange }: ModeToggleProps) {
           type="button"
           onClick={() => onChange(opt.value)}
           className={cn(
-            'text-[9px] px-1.5 py-0.5 transition-colors',
+            'text-caption px-1.5 py-0.5 transition-colors',
             mode === opt.value
               ? 'bg-violet-500/15 text-violet-400'
               : 'text-foreground-subtle hover:text-foreground',
@@ -819,17 +819,17 @@ function CapNode({ capName, slice, updatedAt, searchNeedle, isPathOpen, onToggle
         onClick={() => onToggle(path, open)}
       >
         <Chevron open={open} hasChildren={entries.length > 0} />
-        <span className="inline-flex items-center gap-1 rounded-full border border-violet-500/30 bg-violet-500/15 text-violet-400 px-2 py-0.5 text-[9px] font-medium font-sans">
+        <span className="inline-flex items-center gap-1 rounded-full border border-violet-500/30 bg-violet-500/15 text-violet-400 px-2 py-0.5 text-caption font-medium font-sans">
           {capName}
         </span>
-        <span className="text-[9px] text-foreground-subtle font-sans">
+        <span className="text-caption text-foreground-subtle font-sans">
           {t(
             'uiLibrary.stateValuesStream.keys',
             { one: '{{count}} key', other: '{{count}} keys' },
             { count: entries.length },
           )}
         </span>
-        <span className="ml-auto text-[9px] text-foreground-subtle/70 font-sans tabular-nums">
+        <span className="ml-auto text-caption text-foreground-subtle/70 font-sans tabular-nums">
           {t('uiLibrary.stateValuesStream.updated', 'updated {{age}}', {
             age: formatAge(updatedAt, t),
           })}
@@ -921,7 +921,7 @@ function TreeNode({
       >
         <Chevron open={open} hasChildren={branch.entries.length > 0} />
         <span className={highlightCls(nodeKey, searchNeedle, 'text-primary/70')}>{nodeKey}</span>
-        <span className="text-foreground-subtle/70 text-[9px]">{branch.summary}</span>
+        <span className="text-foreground-subtle/70 text-caption">{branch.summary}</span>
       </div>
       {open &&
         (branch.entries.length === 0 ? (
@@ -1060,7 +1060,7 @@ function formatAge(updatedAt: number, t: UiTextFn): string {
 
 function ScopeBadge({ label, value }: { readonly label: string; readonly value: string }) {
   return (
-    <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium font-sans">
+    <span className="text-caption px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium font-sans">
       {label}: {value}
     </span>
   )
@@ -1105,7 +1105,7 @@ function CapFilterPopover({
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder={t('uiLibrary.stateValuesStream.filterCaps', 'Filter caps…')}
-          className="flex-1 bg-transparent text-[10px] focus:outline-none text-foreground placeholder:text-foreground-subtle"
+          className="flex-1 bg-transparent text-caption focus:outline-none text-foreground placeholder:text-foreground-subtle"
           autoFocus
         />
         {search && (
@@ -1118,7 +1118,7 @@ function CapFilterPopover({
           </button>
         )}
       </div>
-      <div className="flex items-center gap-1 px-2 py-1 border-b border-border/50 text-[9px]">
+      <div className="flex items-center gap-1 px-2 py-1 border-b border-border/50 text-caption">
         <button
           type="button"
           onClick={onSelectAll}
@@ -1143,7 +1143,7 @@ function CapFilterPopover({
       </div>
       <div className="overflow-y-auto flex-1">
         {caps.length === 0 && (
-          <div className="text-[10px] text-foreground-subtle italic px-2 py-3 text-center">
+          <div className="text-caption text-foreground-subtle italic px-2 py-3 text-center">
             {t('uiLibrary.stateValuesStream.noMatches', 'No matches')}
           </div>
         )}
@@ -1154,10 +1154,10 @@ function CapFilterPopover({
               key={cap}
               type="button"
               onClick={() => onToggle(cap)}
-              className="w-full flex items-center gap-2 px-2 py-1 text-left hover:bg-surface-hover/40 text-[10px]"
+              className="w-full flex items-center gap-2 px-2 py-1 text-left hover:bg-surface-hover/40 text-caption"
             >
               <Checkbox readOnly checked={checked} className="" />
-              <span className="inline-flex items-center gap-1 rounded-full border border-violet-500/30 bg-violet-500/15 text-violet-400 px-1.5 py-0.5 text-[9px] font-medium shrink-0">
+              <span className="inline-flex items-center gap-1 rounded-full border border-violet-500/30 bg-violet-500/15 text-violet-400 px-1.5 py-0.5 text-caption font-medium shrink-0">
                 {cap}
               </span>
             </button>

@@ -26,7 +26,7 @@ export function MiniStat({ label, value, warning }: MiniStatProps) {
     <div className="min-w-0">
       <p className={`${TEXT_HINT} truncate`}>{label}</p>
       <p
-        className={`text-[11px] font-medium truncate ${warning ? 'text-warning' : 'text-foreground'}`}
+        className={`text-caption font-medium truncate ${warning ? 'text-warning' : 'text-foreground'}`}
       >
         {value}
       </p>
@@ -49,15 +49,17 @@ export function InfoRow({ label, value, layout = 'inline' }: InfoRowProps) {
   if (layout === 'stacked') {
     return (
       <div className="min-w-0 flex flex-col gap-0.5 px-0.5">
-        <span className="text-[11px] text-foreground-subtle">{label}</span>
-        <div className="min-w-0 text-[11px] text-foreground">{value}</div>
+        <span className="text-caption text-foreground-subtle">{label}</span>
+        <div className="min-w-0 text-caption text-foreground">{value}</div>
       </div>
     )
   }
   return (
     <div className={`${LIST_ROW} flex items-start gap-2 sm:gap-3`}>
-      <span className="w-20 sm:w-28 flex-shrink-0 text-[11px] text-foreground-subtle">{label}</span>
-      <div className="flex-1 min-w-0 text-[11px] text-foreground">{value}</div>
+      <span className="w-20 sm:w-28 flex-shrink-0 text-caption text-foreground-subtle">
+        {label}
+      </span>
+      <div className="flex-1 min-w-0 text-caption text-foreground">{value}</div>
     </div>
   )
 }

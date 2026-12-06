@@ -58,10 +58,10 @@ export function DoorbellRecentPanel({
     <div className={cn('rounded-lg border border-border bg-surface px-3 py-2', className)}>
       <div className="flex items-center gap-2 mb-2">
         <Icon className={cn('h-4 w-4 text-amber-400', latestIsFresh && 'animate-pulse')} />
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-foreground-subtle">
+        <span className="text-caption font-semibold uppercase tracking-wider text-foreground-subtle">
           {t('uiLibrary.doorbellRecentPanel.recentPresses', 'Recent presses')}
         </span>
-        <span className="ml-auto rounded-full bg-foreground-subtle/10 px-1.5 py-0.5 text-[10px] font-medium text-foreground-subtle border border-border">
+        <span className="ml-auto rounded-full bg-foreground-subtle/10 px-1.5 py-0.5 text-caption font-medium text-foreground-subtle border border-border">
           {history.length}
         </span>
       </div>
@@ -69,11 +69,11 @@ export function DoorbellRecentPanel({
         {visible.map((p) => (
           <li
             key={`${p.deviceId}-${p.timestamp}`}
-            className="flex items-center justify-between text-[11px]"
+            className="flex items-center justify-between text-caption"
             title={formatLocaleDateTime(p.timestamp)}
           >
             <span className="text-foreground">{formatRelative(p.timestamp, t)}</span>
-            <span className="text-foreground-subtle font-mono text-[10px]">
+            <span className="text-foreground-subtle font-mono text-caption">
               {formatLocaleTime(p.timestamp)}
             </span>
           </li>

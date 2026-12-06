@@ -405,7 +405,7 @@ function ScanBar({
             : t('uiLibrary.deviceMesh.scanNetwork', 'Scan network')}
         </Button>
       </div>
-      <p className="text-[11px] text-foreground-subtle">
+      <p className="text-caption text-foreground-subtle">
         {running
           ? t(
               'uiLibrary.deviceMesh.scanRunning',
@@ -417,7 +417,7 @@ function ScanBar({
             )}
       </p>
       {result !== null && !running && (
-        <p className="text-[11px] text-foreground-subtle">
+        <p className="text-caption text-foreground-subtle">
           {t(
             'uiLibrary.deviceMesh.scanResult',
             '{{read}} read, {{failed}} failed, {{skipped}} skipped.',

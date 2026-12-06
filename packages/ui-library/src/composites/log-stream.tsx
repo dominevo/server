@@ -561,7 +561,7 @@ export function LogStream({
       {/* Toolbar */}
       <div className="flex items-center justify-between px-3 py-1.5 bg-surface-hover/30 gap-2 shrink-0">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-[10px] uppercase tracking-wide text-foreground-subtle font-medium">
+          <span className="text-caption uppercase tracking-wide text-foreground-subtle font-medium">
             {t('uiLibrary.logStream.logs', 'Logs')}
           </span>
 
@@ -580,7 +580,7 @@ export function LogStream({
           )}
 
           {/* Level filter */}
-          <div className="flex rounded border border-border overflow-hidden text-[9px]">
+          <div className="flex rounded border border-border overflow-hidden text-caption">
             {LEVEL_OPTIONS.map((l, i) => (
               <button
                 key={l}
@@ -606,7 +606,7 @@ export function LogStream({
             <div className="w-36">
               <Select
                 aria-label={t('uiLibrary.logStream.source', 'Log source')}
-                className="h-5 text-[10px]"
+                className="h-5 text-caption"
                 value={sourceChoice ?? readableSources.find((x) => x.isDefault)?.addonId ?? ''}
                 onChange={(e) => setSourceChoice(e.target.value)}
                 options={readableSources.map((x) => ({ value: x.addonId, label: x.addonId }))}
@@ -614,7 +614,7 @@ export function LogStream({
             </div>
           )}
           {sourceSelectOn && readableSources.length <= 1 && history.source && (
-            <span className="text-[9px] text-foreground-subtle">
+            <span className="text-caption text-foreground-subtle">
               {t('uiLibrary.logStream.sourceName', 'Source: {{name}}', { name: history.source })}
             </span>
           )}
@@ -686,7 +686,7 @@ export function LogStream({
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               placeholder={t('uiLibrary.logStream.searchPlaceholder', 'Search…')}
-              className="w-32 pl-1.5 pr-5 py-0.5 rounded border border-border bg-background text-foreground text-[10px] focus:outline-none focus:border-primary/50"
+              className="w-32 pl-1.5 pr-5 py-0.5 rounded border border-border bg-background text-foreground text-caption focus:outline-none focus:border-primary/50"
             />
             {searchText && (
               <button
@@ -701,7 +701,7 @@ export function LogStream({
           </div>
 
           {liveLogs.length > 0 && (
-            <span className="text-[9px] text-emerald-400 font-medium">
+            <span className="text-caption text-emerald-400 font-medium">
               {t('uiLibrary.logStream.live', '+{{count}} live', { count: liveLogs.length })}
             </span>
           )}
@@ -734,7 +734,7 @@ export function LogStream({
 
       {/* Inline scope selectors (only for unlocked levels) */}
       {showFilters && (!propsAddonId || !propsDeviceId) && (
-        <div className="flex items-center gap-2 px-3 py-1 border-b border-border/50 bg-surface/50 text-[10px]">
+        <div className="flex items-center gap-2 px-3 py-1 border-b border-border/50 bg-surface/50 text-caption">
           {!propsAddonId && (
             <label className="flex items-center gap-1">
               <span className="text-foreground-subtle">
@@ -745,7 +745,7 @@ export function LogStream({
                 value={localAddonId}
                 onChange={(e) => setLocalAddonId(e.target.value)}
                 placeholder={t('uiLibrary.logStream.all', 'all')}
-                className="w-28 px-1.5 py-0.5 rounded border border-border bg-background text-foreground text-[10px] focus:outline-none focus:border-primary/50"
+                className="w-28 px-1.5 py-0.5 rounded border border-border bg-background text-foreground text-caption focus:outline-none focus:border-primary/50"
               />
             </label>
           )}
@@ -753,7 +753,7 @@ export function LogStream({
             <div className="w-32">
               <Select
                 aria-label={t('uiLibrary.logStream.origin', 'Origin')}
-                className="h-5 text-[10px]"
+                className="h-5 text-caption"
                 value={viewerOnly ? 'viewer' : 'all'}
                 onChange={(e) => setViewerOnly(e.target.value === 'viewer')}
                 options={[
@@ -774,7 +774,7 @@ export function LogStream({
                 value={localDeviceId}
                 onChange={(e) => setLocalDeviceId(e.target.value)}
                 placeholder={t('uiLibrary.logStream.all', 'all')}
-                className="w-16 px-1.5 py-0.5 rounded border border-border bg-background text-foreground text-[10px] focus:outline-none focus:border-primary/50"
+                className="w-16 px-1.5 py-0.5 rounded border border-border bg-background text-foreground text-caption focus:outline-none focus:border-primary/50"
               />
             </label>
           )}
@@ -792,7 +792,7 @@ export function LogStream({
           <button
             type="button"
             onClick={resumeFollow}
-            className="absolute bottom-2 left-1/2 -translate-x-1/2 z-10 inline-flex items-center gap-1 px-2 py-1 rounded-full border border-primary/40 bg-primary/15 text-primary text-[10px] font-medium shadow-md backdrop-blur-sm hover:bg-primary/25 transition-colors"
+            className="absolute bottom-2 left-1/2 -translate-x-1/2 z-10 inline-flex items-center gap-1 px-2 py-1 rounded-full border border-primary/40 bg-primary/15 text-primary text-caption font-medium shadow-md backdrop-blur-sm hover:bg-primary/25 transition-colors"
             title={t(
               'uiLibrary.logStream.jumpTitle',
               'Jump to the newest log line and resume following',
@@ -805,7 +805,7 @@ export function LogStream({
         <div
           ref={scrollRef}
           onScroll={handleScroll}
-          className={cn('flex-1 min-h-0 overflow-auto font-mono text-[10px]', maxHeight)}
+          className={cn('flex-1 min-h-0 overflow-auto font-mono text-caption', maxHeight)}
         >
           <HistoryEdge
             status={history.status}
@@ -891,7 +891,7 @@ export function LogStream({
                             {phone && (showScope || showIntegration || showDevice) && (
                               <div
                                 data-phone-detail=""
-                                className="mt-0.5 flex max-h-5 items-start gap-1.5 overflow-hidden whitespace-nowrap text-[10px] text-foreground-subtle"
+                                className="mt-0.5 flex max-h-5 items-start gap-1.5 overflow-hidden whitespace-nowrap text-caption text-foreground-subtle"
                               >
                                 {showScope && log.scope !== undefined && (
                                   <span className="min-w-0 max-w-full">
@@ -915,7 +915,7 @@ export function LogStream({
                               // main line (no JSON block, no boxed card) so
                               // the metadata reads like a continuation of the
                               // log entry itself.
-                              <div className="mt-0.5 pl-3 text-[9px] leading-snug">
+                              <div className="mt-0.5 pl-3 text-caption leading-snug">
                                 {hasMeta &&
                                   Object.entries(log.meta!)
                                     .filter(([, v]) => v !== undefined && v !== '')
@@ -1008,7 +1008,7 @@ function DeviceChip({
   const label = deviceName ? `${deviceName} #${deviceId}` : `#${deviceId}`
   return (
     <span
-      className="inline-block align-middle mr-1 px-1 py-0 rounded bg-primary/10 text-primary text-[9px] font-medium whitespace-nowrap"
+      className="inline-block align-middle mr-1 px-1 py-0 rounded bg-primary/10 text-primary text-caption font-medium whitespace-nowrap"
       title={t('uiLibrary.logStream.deviceTitle', 'device {{id}}', { id: deviceId })}
     >
       {label}
@@ -1083,7 +1083,7 @@ function HistoryEdge({
 
 function ScopeBadge({ label, value }: { readonly label: string; readonly value: string }) {
   return (
-    <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
+    <span className="text-caption px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
       {label}: {value}
     </span>
   )
@@ -1169,7 +1169,7 @@ function ColumnsMenu({
   return (
     <Popover>
       <PopoverTrigger
-        className="inline-flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded border border-border text-foreground-subtle hover:text-foreground transition-colors"
+        className="inline-flex items-center gap-1 text-caption px-1.5 py-0.5 rounded border border-border text-foreground-subtle hover:text-foreground transition-colors"
         data-testid="log-columns-open"
       >
         <Columns3 className="h-2.5 w-2.5" />
@@ -1222,7 +1222,7 @@ function ToolbarButton({
       disabled={disabled}
       data-testid={testId}
       className={cn(
-        'inline-flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded border transition-colors',
+        'inline-flex items-center gap-1 text-caption px-1.5 py-0.5 rounded border transition-colors',
         active
           ? 'border-amber-500/30 bg-amber-500/10 text-amber-400'
           : 'border-border text-foreground-subtle hover:text-foreground',

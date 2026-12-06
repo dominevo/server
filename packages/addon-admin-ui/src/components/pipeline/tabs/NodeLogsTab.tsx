@@ -28,7 +28,7 @@ export function NodeLogsTab({ nodeId }: NodeLogsTabProps) {
         <h3 className="text-sm font-semibold text-foreground mb-1">
           {t('pipeline.nodeLogsTab.runnerLogs', 'Runner logs')}
         </h3>
-        <p className="text-[11px] text-foreground-subtle">
+        <p className="text-caption text-foreground-subtle">
           {t('pipeline.nodeLogsTab.description', { node: nodeId })}
         </p>
       </div>

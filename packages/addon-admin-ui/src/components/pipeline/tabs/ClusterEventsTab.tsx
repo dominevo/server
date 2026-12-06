@@ -78,7 +78,7 @@ export function ClusterEventsTab() {
         <h3 className="text-sm font-semibold text-foreground">
           {t('pipeline.clusterEventsTab.postProcessingNode', 'Post-processing node')}
         </h3>
-        <p className="mt-1 text-[11px] text-foreground-subtle">
+        <p className="mt-1 text-caption text-foreground-subtle">
           {t(
             'pipeline.clusterEventsTab.theSingleNodeThatRuns',
             'The single node that runs detection post-processing (events, media, audio & motion). Every other node stays inert — no multi-node balancing. Takes effect on addon restart.',
@@ -123,7 +123,7 @@ export function ClusterEventsTab() {
         <h3 className="mb-1 text-sm font-semibold text-foreground">
           {t('pipeline.clusterEventsTab.eventsFolder', 'Events folder')}
         </h3>
-        <p className="mb-3 text-[11px] text-foreground-subtle">
+        <p className="mb-3 text-caption text-foreground-subtle">
           {t(
             'pipeline.clusterEventsTab.whereEventCropsFullFrames',
             'Where event crops / full frames are stored. A single folder — no collection / equal-splitting.',

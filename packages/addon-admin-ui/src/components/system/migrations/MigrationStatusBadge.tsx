@@ -32,7 +32,7 @@ export function MigrationStatusBadge({
 }): ReactNode {
   const { t } = useTranslation()
   return (
-    <Badge variant={VARIANT[status]} className="text-[10px]">
+    <Badge variant={VARIANT[status]} className="text-caption">
       {t(MIGRATION_STATUS_LABEL[status])}
     </Badge>
   )

@@ -66,7 +66,7 @@ export function ChartFrame({
       <div className="flex items-baseline justify-between gap-2 mb-1 min-w-0">
         <figcaption
           className={cn(
-            'text-[10px] tracking-wider text-foreground-subtle truncate min-w-0',
+            'text-caption tracking-wider text-foreground-subtle truncate min-w-0',
             hideTitle && 'sr-only',
             // A unit named as a title keeps its case: `kW` is not `KW`.
             unitDimension(title) === undefined ? 'uppercase' : 'normal-case',
@@ -76,7 +76,7 @@ export function ChartFrame({
         </figcaption>
         <div className="flex items-center gap-2 shrink-0">
           {readoutTime && (
-            <span className="text-[10px] tabular-nums text-foreground-subtle">{readoutTime}</span>
+            <span className="text-caption tabular-nums text-foreground-subtle">{readoutTime}</span>
           )}
           {single?.value !== undefined && placeholder === undefined && (
             <LegendValue entry={single} />
@@ -100,7 +100,7 @@ export function ChartFrame({
           ))}
         </ul>
       )}
-      {footer && <div className="mt-1 text-[10px] text-foreground-subtle">{footer}</div>}
+      {footer && <div className="mt-1 text-caption text-foreground-subtle">{footer}</div>}
     </figure>
   )
 }
@@ -133,7 +133,7 @@ function LegendItem({ entry }: { readonly entry: ChartLegendEntry }): JSX.Elemen
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 text-[10px] min-w-0',
+        'inline-flex items-center gap-1 text-caption min-w-0',
         entry.muted ? 'text-foreground-subtle' : 'text-foreground-muted',
       )}
     >
@@ -148,7 +148,7 @@ function LegendItem({ entry }: { readonly entry: ChartLegendEntry }): JSX.Elemen
 
 function LegendValue({ entry }: { readonly entry: ChartLegendEntry }): JSX.Element {
   return (
-    <span className="inline-flex items-center gap-1 text-[11px] tabular-nums text-foreground">
+    <span className="inline-flex items-center gap-1 text-caption tabular-nums text-foreground">
       <ChartSwatch token={entry.token} dashed={entry.dashed} />
       {entry.value}
     </span>
@@ -168,7 +168,7 @@ export function ChartPlaceholder({
     <div
       className={cn(
         h,
-        'flex items-center justify-center rounded border border-dashed border-border text-[10px] text-foreground-subtle text-center px-2',
+        'flex items-center justify-center rounded border border-dashed border-border text-caption text-foreground-subtle text-center px-2',
       )}
     >
       {message}

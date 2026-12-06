@@ -341,7 +341,7 @@ export function AddonScopedSettingsForm({
           <h3 className="text-xs font-semibold text-foreground uppercase tracking-wide flex-1">
             {title ?? addonId}
           </h3>
-          <span className="text-[10px] text-foreground-subtle">
+          <span className="text-caption text-foreground-subtle">
             {open
               ? t('uiLibrary.addonGlobalSettingsForm.hide', 'hide')
               : t('uiLibrary.addonGlobalSettingsForm.edit', 'edit')}

@@ -123,8 +123,8 @@ export function RuleScopeField<Id extends RuleScopeId>({
               onClick={() => onChange(switchRuleScopeMode(draft, mode))}
               className={
                 active
-                  ? 'rounded-md border border-primary bg-primary/10 px-2 py-0.5 text-[11px] text-primary'
-                  : 'rounded-md border border-border px-2 py-0.5 text-[11px] text-foreground-subtle hover:bg-surface-hover'
+                  ? 'rounded-md border border-primary bg-primary/10 px-2 py-0.5 text-caption text-primary'
+                  : 'rounded-md border border-border px-2 py-0.5 text-caption text-foreground-subtle hover:bg-surface-hover'
               }
             >
               {t(`ruleScope.mode.${mode}`, RULE_SCOPE_MODE_LABEL[mode])}
@@ -133,7 +133,7 @@ export function RuleScopeField<Id extends RuleScopeId>({
         })}
       </div>
       {listMode === null ? (
-        <p className="text-[11px] text-foreground-subtle">
+        <p className="text-caption text-foreground-subtle">
           {t(`ruleScope.every.${plural}`, AXIS_WORDS[plural].every)}
         </p>
       ) : (
@@ -144,7 +144,7 @@ export function RuleScopeField<Id extends RuleScopeId>({
         )
       )}
       {legacy.length > 0 && (
-        <p className="text-[11px] text-warning" data-testid="scope-legacy-exclusions">
+        <p className="text-caption text-warning" data-testid="scope-legacy-exclusions">
           {withItems(
             'ruleScope.legacy',
             'This rule also excludes {{items}} — kept when you save.',
@@ -161,7 +161,7 @@ export function RuleScopeField<Id extends RuleScopeId>({
         </p>
       )}
       {cleared.length > 0 && (
-        <p className="text-[11px] text-foreground-subtle" data-testid="scope-cleared-on-save">
+        <p className="text-caption text-foreground-subtle" data-testid="scope-cleared-on-save">
           {withItems(
             'ruleScope.cleared',
             'Saving in this mode clears {{items}} from the rule.',

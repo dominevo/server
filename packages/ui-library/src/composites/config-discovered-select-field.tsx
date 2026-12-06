@@ -199,7 +199,7 @@ export function ConfigDiscoveredSelectControl({
         {answered && found.length > 0 ? null : (
           <p
             data-testid={`${controlId}-status`}
-            className={`text-[11px] ${query.isError ? 'text-danger' : 'text-foreground-subtle'}`}
+            className={`text-caption ${query.isError ? 'text-danger' : 'text-foreground-subtle'}`}
           >
             {discoveryStatus(t, ready, settled, query, false)}
           </p>
@@ -237,7 +237,7 @@ export function ConfigDiscoveredSelectControl({
         {answered ? null : (
           <p
             data-testid={`${controlId}-status`}
-            className={`text-[11px] ${query.isError ? 'text-danger' : 'text-foreground-subtle'}`}
+            className={`text-caption ${query.isError ? 'text-danger' : 'text-foreground-subtle'}`}
           >
             {discoveryStatus(t, ready, settled, query)}
           </p>
@@ -281,7 +281,7 @@ export function ConfigDiscoveredSelectControl({
       />
       <p
         data-testid={`${controlId}-status`}
-        className={`text-[11px] ${query.isError ? 'text-danger' : 'text-foreground-subtle'}`}
+        className={`text-caption ${query.isError ? 'text-danger' : 'text-foreground-subtle'}`}
       >
         {status}
       </p>

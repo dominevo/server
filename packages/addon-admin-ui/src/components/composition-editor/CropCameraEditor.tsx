@@ -59,7 +59,7 @@ export function CropCameraEditor({
 
   if (sourceDeviceId === null) {
     return (
-      <p className="text-[11px] text-foreground-muted" data-testid="crop-pick-source">
+      <p className="text-caption text-foreground-muted" data-testid="crop-pick-source">
         {t('helper.crop.pickSource')}
       </p>
     )
@@ -93,7 +93,7 @@ export function CropCameraEditor({
         className="flex flex-wrap items-center gap-1"
         data-testid="crop-ratio"
       >
-        <span className="mr-1 text-[11px] text-foreground-muted">{t('helper.crop.ratio')}</span>
+        <span className="mr-1 text-caption text-foreground-muted">{t('helper.crop.ratio')}</span>
         {CROP_ASPECTS.map((aspect) => (
           <Button
             key={aspect}
@@ -122,7 +122,7 @@ export function CropCameraEditor({
           if (!touched.current) onChange({ ...value, rect: seedCropRect(value.aspect, aspect) })
         }}
       />
-      <p className="text-[11px] text-foreground-muted">{t('helper.crop.hint')}</p>
+      <p className="text-caption text-foreground-muted">{t('helper.crop.hint')}</p>
     </div>
   )
 }

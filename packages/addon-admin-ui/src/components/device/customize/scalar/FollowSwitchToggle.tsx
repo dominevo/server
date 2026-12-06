@@ -46,7 +46,7 @@ export function FollowSwitchToggle({ handle }: FollowSwitchToggleProps): ReactNo
         />
       </span>
       {refusal !== null && (
-        <span role="alert" className="text-[11px] text-danger">
+        <span role="alert" className="text-caption text-danger">
           {refusal}
         </span>
       )}

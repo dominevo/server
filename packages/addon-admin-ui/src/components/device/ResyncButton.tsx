@@ -42,7 +42,7 @@ export function ResyncButton({ deviceId }: ResyncButtonProps) {
           <h2 className="text-xs font-semibold uppercase tracking-wider text-foreground">
             {t('device.resyncButton.reSync', 'Re-sync')}
           </h2>
-          <p className="mt-0.5 text-[11px] text-foreground-subtle">
+          <p className="mt-0.5 text-caption text-foreground-subtle">
             {t(
               'device.resyncButton.reAlignThisDeviceS',
               "Re-align this device's type, role, capabilities and units with its source.",
@@ -65,7 +65,7 @@ export function ResyncButton({ deviceId }: ResyncButtonProps) {
             : t('device.resyncButton.reSync', 'Re-sync')}
         </Button>
       </div>
-      {result !== null && <p className="mt-2 text-[11px] text-foreground-subtle">{result}</p>}
+      {result !== null && <p className="mt-2 text-caption text-foreground-subtle">{result}</p>}
     </div>
   )
 }

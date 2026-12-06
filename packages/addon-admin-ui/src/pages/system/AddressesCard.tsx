@@ -134,13 +134,13 @@ export function AddressesCard({
       render: (row) => (
         <div className="min-w-0 py-0.5">
           <div
-            className={`font-mono text-[12px] break-all ${
+            className={`font-mono text-label break-all ${
               row.plausible ? 'text-foreground' : 'text-foreground-subtle'
             }`}
           >
             {row.baseUrl}
           </div>
-          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-foreground-subtle">
+          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-caption text-foreground-subtle">
             <span>{row.label}</span>
             {row.kind === 'app-link' && (
               <span className="font-mono">
@@ -185,7 +185,7 @@ export function AddressesCard({
       render: (row) => {
         const badge = KIND_BADGE[row.kind] ?? KIND_BADGE.loopback!
         return (
-          <span className={`text-[10px] rounded-full px-2 py-0.5 font-medium ${badge.className}`}>
+          <span className={`text-caption rounded-full px-2 py-0.5 font-medium ${badge.className}`}>
             {t(badge.labelKey)}
           </span>
         )
@@ -235,7 +235,7 @@ export function AddressesCard({
                 aria-label={`${column.title}: ${row.baseUrl}`}
               />
               {checked && !flagged && allowed && (
-                <span className="hidden text-[9px] text-foreground-subtle sm:inline">
+                <span className="hidden text-caption text-foreground-subtle sm:inline">
                   {t('common.auto')}
                 </span>
               )}
@@ -277,7 +277,7 @@ export function AddressesCard({
                 aria-label={`${declaredLabel(role)}: ${row.baseUrl}`}
               />
               {checked && !flagged && allowed && (
-                <span className="hidden text-[9px] text-foreground-subtle sm:inline">
+                <span className="hidden text-caption text-foreground-subtle sm:inline">
                   {t('common.auto')}
                 </span>
               )}
@@ -440,7 +440,7 @@ export function AddressesCard({
           </div>
         )}
         {error !== null && (
-          <div className="text-[11px] text-red-600 dark:text-red-400" role="alert">
+          <div className="text-caption text-red-600 dark:text-red-400" role="alert">
             {error}
           </div>
         )}
@@ -471,7 +471,7 @@ export function AddressesCard({
             disabled={saving}
           />
           {urlError !== null && (
-            <div className="mt-1 text-[11px] text-red-600 dark:text-red-400">{urlError}</div>
+            <div className="mt-1 text-caption text-red-600 dark:text-red-400">{urlError}</div>
           )}
         </div>
         <div className="w-48">

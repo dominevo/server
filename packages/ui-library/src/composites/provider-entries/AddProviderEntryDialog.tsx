@@ -165,7 +165,7 @@ function TypeIcon({ url }: { readonly url: string | null }): JSX.Element {
       <span
         className={cn(
           'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md',
-          'border border-border bg-surface text-[10px] text-foreground-subtle',
+          'border border-border bg-surface text-caption text-foreground-subtle',
         )}
         aria-hidden
       >

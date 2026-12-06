@@ -129,13 +129,13 @@ function DetectionNode({
           <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: color }} />
           <span className="text-sm font-medium text-foreground">{detection.macroClass}</span>
           {detection.kind === 'detail' && (
-            <span className="text-[9px] font-mono px-1 py-0.5 rounded bg-primary/10 text-primary">
+            <span className="text-caption font-mono px-1 py-0.5 rounded bg-primary/10 text-primary">
               {/* i18n-ignore: model-output tag, shown verbatim */}
               detail
             </span>
           )}
           {mask && maskWidth && maskHeight && (
-            <span className="text-[9px] font-mono px-1 py-0.5 rounded bg-primary/10 text-primary">
+            <span className="text-caption font-mono px-1 py-0.5 rounded bg-primary/10 text-primary">
               {/* i18n-ignore: model-output tag, shown verbatim */}
               mask {maskWidth}x{maskHeight}
             </span>
@@ -144,7 +144,7 @@ function DetectionNode({
         <ConfidenceBadge confidence={detection.score} />
       </div>
 
-      <div className="text-[10px] text-foreground-subtle font-mono">
+      <div className="text-caption text-foreground-subtle font-mono">
         bbox: [{Math.round(detection.bbox.x)}, {Math.round(detection.bbox.y)},{' '}
         {Math.round(detection.bbox.x + detection.bbox.width)},{' '}
         {Math.round(detection.bbox.y + detection.bbox.height)}]
@@ -156,7 +156,7 @@ function DetectionNode({
           {detection.labels.map((l: ScoredLabel, k: number) => (
             <span
               key={k}
-              className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full"
+              className="inline-flex items-center gap-1 text-caption font-medium px-1.5 py-0.5 rounded-full"
               style={{
                 backgroundColor: paint(l.label, colors) + '20',
                 color: paint(l.label, colors),
@@ -164,7 +164,7 @@ function DetectionNode({
             >
               {l.label}
               <span className="opacity-60">{(l.score * 100).toFixed(0)}%</span>
-              {l.detectionId && <span className="opacity-40 text-[8px]">→ {l.detectionId}</span>}
+              {l.detectionId && <span className="opacity-40 text-caption">→ {l.detectionId}</span>}
             </span>
           ))}
         </div>
@@ -228,7 +228,7 @@ function ChildrenTree({
               </span>
               <span className="text-foreground-subtle">{(child.score * 100).toFixed(0)}%</span>
               {mask && maskWidth && maskHeight && (
-                <span className="text-[9px] font-mono px-1 py-0.5 rounded bg-primary/10 text-primary">
+                <span className="text-caption font-mono px-1 py-0.5 rounded bg-primary/10 text-primary">
                   {/* i18n-ignore: model-output tag, shown verbatim */}
                   mask {maskWidth}x{maskHeight}
                 </span>
@@ -239,7 +239,7 @@ function ChildrenTree({
                 {child.labels.map((l: ScoredLabel, k: number) => (
                   <span
                     key={k}
-                    className="inline-flex items-center gap-0.5 text-[9px] font-medium px-1 py-0.5 rounded-full"
+                    className="inline-flex items-center gap-0.5 text-caption font-medium px-1 py-0.5 rounded-full"
                     style={{
                       backgroundColor: paint(l.label, colors) + '20',
                       color: paint(l.label, colors),
@@ -275,7 +275,7 @@ function AlternateLabelsSection({
         type="button"
         aria-expanded={expanded}
         onClick={() => setExpanded((v) => !v)}
-        className="text-[9px] text-foreground-subtle hover:text-foreground transition-colors flex items-center gap-1"
+        className="text-caption text-foreground-subtle hover:text-foreground transition-colors flex items-center gap-1"
       >
         <DisclosureChevron expanded={expanded} />
         {t(
@@ -291,12 +291,14 @@ function AlternateLabelsSection({
             if (!labels || labels.length === 0) return null
             return (
               <div key={source}>
-                <div className="text-[9px] font-medium text-foreground-subtle mb-0.5">{source}</div>
+                <div className="text-caption font-medium text-foreground-subtle mb-0.5">
+                  {source}
+                </div>
                 <div className="flex flex-wrap gap-1">
                   {labels.map((l, k) => (
                     <span
                       key={k}
-                      className="inline-flex items-center gap-0.5 text-[9px] px-1 py-0.5 rounded-full"
+                      className="inline-flex items-center gap-0.5 text-caption px-1 py-0.5 rounded-full"
                       style={{
                         backgroundColor: paint(source, colors) + '10',
                         color: paint(source, colors),

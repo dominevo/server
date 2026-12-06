@@ -65,7 +65,7 @@ export function DisplayIconPicker({
         labels={labels}
         disabled={disabled}
       />
-      <span className="text-[11px] text-foreground-subtle">
+      <span className="text-caption text-foreground-subtle">
         {value !== '' ? value : inheritedLabel}
       </span>
     </div>

@@ -336,7 +336,7 @@ export function WeightSliderStack({
           </div>
         )
       })}
-      <p className="text-[10px] leading-tight text-foreground-subtle">
+      <p className="text-caption leading-tight text-foreground-subtle">
         {footnote ?? (
           <>
             {t(

@@ -64,7 +64,7 @@ export function Pagination({
 
   return (
     // One line on a phone: a short range on the left, the buttons on the right.
-    <div className="flex w-full items-center justify-between gap-2 pt-2 text-[11px] text-foreground-subtle sm:flex-wrap sm:gap-4">
+    <div className="flex w-full items-center justify-between gap-2 pt-2 text-caption text-foreground-subtle sm:flex-wrap sm:gap-4">
       <span className="min-w-0 truncate">
         {phone
           ? t('uiLibrary.pagination.rangeShort', '{{start}}–{{end}} of {{total}}', {
@@ -108,7 +108,7 @@ export function Pagination({
               type="button"
               onClick={() => onPageChange(b.n)}
               className={cn(
-                'inline-flex items-center justify-center h-7 min-w-7 px-1.5 rounded border text-[10.5px] font-medium transition-colors',
+                'inline-flex items-center justify-center h-7 min-w-7 px-1.5 rounded border text-caption font-medium transition-colors',
                 active
                   ? 'border-primary/40 bg-primary/10 text-primary'
                   : 'border-border bg-surface text-foreground-subtle hover:text-foreground hover:bg-surface-hover',

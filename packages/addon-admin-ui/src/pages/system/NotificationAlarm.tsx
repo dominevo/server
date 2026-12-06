@@ -567,7 +567,7 @@ export function NotificationAlarmPage() {
             {config.coverage.map((row) => (
               <TabsTrigger key={row.mode} value={row.mode} data-testid={`alarm-tab-${row.mode}`}>
                 {alarmModeLabel(row.mode)}
-                <span className="ml-1.5 text-[10px] text-foreground-subtle">
+                <span className="ml-1.5 text-caption text-foreground-subtle">
                   {rowsByMode.get(row.mode)?.length ?? 0}
                 </span>
               </TabsTrigger>

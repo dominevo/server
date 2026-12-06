@@ -293,7 +293,7 @@ function Step1({
   return (
     <div className="p-4 space-y-3">
       <div className="space-y-1.5">
-        <label className="text-[10px] text-foreground-subtle uppercase tracking-wide">
+        <label className="text-caption text-foreground-subtle uppercase tracking-wide">
           {t('backup.restoreWizard.destination', 'Destination')}
         </label>
         <Select
@@ -310,7 +310,7 @@ function Step1({
       </div>
 
       <div className="space-y-1.5">
-        <label className="text-[10px] text-foreground-subtle uppercase tracking-wide">
+        <label className="text-caption text-foreground-subtle uppercase tracking-wide">
           {t('backup.restoreWizard.archive', 'Archive')}
         </label>
         {!destinationId && (
@@ -361,7 +361,7 @@ function Step1({
                         )}
                         {a.label ?? a.id}
                       </div>
-                      <div className="text-[10px] text-foreground-subtle">
+                      <div className="text-caption text-foreground-subtle">
                         {formatLocaleDateTime(a.createdAt)}
                       </div>
                       <div className="pt-1">
@@ -371,7 +371,7 @@ function Step1({
                       </div>
                     </div>
                   </div>
-                  <span className="text-[10px] text-foreground-subtle tabular-nums">
+                  <span className="text-caption text-foreground-subtle tabular-nums">
                     {formatBytes(a.sizeBytes)}
                   </span>
                 </label>
@@ -398,12 +398,12 @@ function Step2({ locations, picked, onToggle, databases, snapshotsOnly }: Step2P
     return (
       <div className="space-y-3 p-4">
         <div className="space-y-1.5">
-          <div className="text-[10px] uppercase tracking-wide text-foreground-subtle">
+          <div className="text-caption uppercase tracking-wide text-foreground-subtle">
             {t('backup.restoreWizard.databasesInThisArchive', 'Databases in this archive')}
           </div>
           <BackupDatabaseBadges databases={databases} />
         </div>
-        <div className="rounded border border-info/30 bg-info/10 px-3 py-2 text-[11px] text-info">
+        <div className="rounded border border-info/30 bg-info/10 px-3 py-2 text-caption text-info">
           {t(
             'backup.restoreWizard.snapshotsOnlyRestoringThisArchive',
             'Snapshots only: restoring this archive replaces just these databases. It does NOT touch configuration, addons, addon data or certificates.',
@@ -427,19 +427,19 @@ function Step2({ locations, picked, onToggle, databases, snapshotsOnly }: Step2P
   return (
     <div className="p-4 space-y-3">
       <div className="space-y-1.5">
-        <div className="text-[10px] uppercase tracking-wide text-foreground-subtle">
+        <div className="text-caption uppercase tracking-wide text-foreground-subtle">
           {t('backup.restoreWizard.databasesInThisArchive', 'Databases in this archive')}
         </div>
         <BackupDatabaseBadges databases={databases} />
       </div>
-      <div className="rounded border border-warning/30 bg-warning/10 px-3 py-2 text-[11px] text-warning">
+      <div className="rounded border border-warning/30 bg-warning/10 px-3 py-2 text-caption text-warning">
         {t(
           'backup.restoreWizard.selectedEntriesWillOverwriteLive',
           'Selected entries will overwrite live data on the next server restart. Unchecked entries stay current.',
         )}
       </div>
       <div className="space-y-1.5">
-        <label className="text-[10px] text-foreground-subtle uppercase tracking-wide">
+        <label className="text-caption text-foreground-subtle uppercase tracking-wide">
           {t('common.apply', 'Apply')}
         </label>
         <div className="rounded border border-border bg-background divide-y divide-border max-h-64 overflow-y-auto">
@@ -454,7 +454,7 @@ function Step2({ locations, picked, onToggle, databases, snapshotsOnly }: Step2P
                 className="accent-primary"
               />
               <span className="font-mono text-foreground">{loc}</span>
-              <span className="ml-auto text-[10px] text-foreground-subtle">
+              <span className="ml-auto text-caption text-foreground-subtle">
                 {describeLocation(loc)}
               </span>
             </label>
@@ -535,7 +535,7 @@ function BackupKeyField({
     <div className="space-y-1.5 px-4 pb-3">
       <label
         htmlFor="restore-backup-key"
-        className="text-[10px] uppercase tracking-wide text-foreground-subtle"
+        className="text-caption uppercase tracking-wide text-foreground-subtle"
       >
         {t('backup.restoreWizard.backupKey', 'Backup key')}
       </label>
@@ -552,7 +552,7 @@ function BackupKeyField({
         )}
         className="w-full rounded border border-border bg-background px-2 py-1.5 font-mono text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
       />
-      <p className="text-[11px] text-foreground-subtle">
+      <p className="text-caption text-foreground-subtle">
         <Trans
           i18nKey="backup.restoreWizard.encryptedTo"
           values={{ keyId }}

@@ -364,7 +364,7 @@ export function AddonsInstalledPage({ nav }: AddonsInstalledPageProps = {}) {
           </div>
         )}
         {phase === 'ready' && filters.capability !== null && rows.length > 0 && (
-          <h2 className="text-[10px] uppercase tracking-wide text-foreground-subtle">
+          <h2 className="text-caption uppercase tracking-wide text-foreground-subtle">
             {t('admin.system.addons.installed', 'Installed')}
           </h2>
         )}

@@ -223,10 +223,10 @@ function NodeSelectorBar({
       aria-label={t('uiLibrary.deviceStepMatrix.node', 'Node')}
     >
       <Server className="h-3.5 w-3.5 text-foreground-subtle" />
-      <span className="text-[10px] uppercase tracking-wider text-foreground-subtle">
+      <span className="text-caption uppercase tracking-wider text-foreground-subtle">
         {t('uiLibrary.deviceStepMatrix.node', 'Node')}
       </span>
-      <div className="flex overflow-hidden rounded-md border border-border text-[11px] font-medium">
+      <div className="flex overflow-hidden rounded-md border border-border text-caption font-medium">
         {nodes.map((a, idx) => {
           const isSelected = a.agentNodeId === selected
           return (
@@ -392,7 +392,7 @@ const MatrixGrid = forwardRef<DeviceStepMatrixHandle, GridProps>(function Matrix
             <div
               role="columnheader"
               className={cn(
-                'top-0 z-20 border-b border-border bg-muted/60 px-3 py-2 text-[10px] uppercase tracking-widest text-foreground-subtle',
+                'top-0 z-20 border-b border-border bg-muted/60 px-3 py-2 text-caption uppercase tracking-widest text-foreground-subtle',
                 stickySteps ? 'sticky left-0' : 'sticky',
               )}
             >

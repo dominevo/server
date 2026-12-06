@@ -110,7 +110,7 @@ export function LinkedSignInsTable({
     <div className="space-y-3">
       {targets.length > 0 && (
         <div className="flex flex-wrap items-center gap-2" data-testid="linked-bulk-bar">
-          <span className="text-[11px] tabular-nums text-foreground" aria-live="polite">
+          <span className="text-caption tabular-nums text-foreground" aria-live="polite">
             {t('users.linkedSignIns.selected', {
               count: targets.length,
               defaultValue: '{{count}} selected',

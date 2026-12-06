@@ -316,7 +316,7 @@ function CandidateRow({
       <div className="min-w-0 flex-1">
         <p className="truncate text-xs font-medium text-foreground">{row.name}</p>
         {row.address !== null && (
-          <p className="truncate font-mono text-[10px] text-foreground-subtle">{row.address}</p>
+          <p className="truncate font-mono text-caption text-foreground-subtle">{row.address}</p>
         )}
       </div>
       {already ? (

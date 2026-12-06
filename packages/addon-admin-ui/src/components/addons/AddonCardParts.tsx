@@ -124,7 +124,7 @@ export function AddonLoadError({
 }) {
   const { t } = useTranslation()
   return (
-    <div className="pointer-events-auto relative z-10 flex items-center gap-1.5 text-[11px] text-danger">
+    <div className="pointer-events-auto relative z-10 flex items-center gap-1.5 text-caption text-danger">
       <AlertOctagon className="h-3.5 w-3.5 shrink-0" aria-hidden />
       <span className="min-w-0 flex-1 truncate font-mono">
         {message.length > 0 ? message : t('addons.addonCard.unknownError', 'Unknown error')}

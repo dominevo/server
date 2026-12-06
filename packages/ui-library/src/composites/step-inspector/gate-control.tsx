@@ -40,7 +40,7 @@ export function GateControl({ gate, busy = false, onSet }: GateControlProps): JS
   if (gate.kind === 'zone-driven') {
     return (
       <span
-        className="inline-flex items-center rounded-md border border-violet-500/40 bg-violet-500/10 px-2 py-1 text-[11px] font-medium text-violet-400"
+        className="inline-flex items-center rounded-md border border-violet-500/40 bg-violet-500/10 px-2 py-1 text-caption font-medium text-violet-400"
         title={t(
           'uiLibrary.gateControl.zoneDrivenTitle',
           'Runs where this camera has package zones — set on the Zones tab',
@@ -95,7 +95,7 @@ export function GateControl({ gate, busy = false, onSet }: GateControlProps): JS
           'bg-foreground-subtle/70 text-white',
         )}
       </div>
-      <span className="hidden text-[10px] text-foreground-subtle @3xl/inspector:inline">
+      <span className="hidden text-caption text-foreground-subtle @3xl/inspector:inline">
         {t('uiLibrary.gateControl.defaultState', 'default: {{state}}', {
           state: gate.defaultOn
             ? t('uiLibrary.gateControl.on', 'on')
@@ -111,7 +111,7 @@ export function GateBadge({ gate }: { readonly gate: StepGate }): JSX.Element {
   const t = useUiText()
   if (gate.kind === 'zone-driven') {
     return (
-      <span className="shrink-0 text-[9px] font-semibold uppercase text-violet-400">
+      <span className="shrink-0 text-caption font-semibold uppercase text-violet-400">
         {t('uiLibrary.gateControl.zonesBadge', 'zones')}
       </span>
     )
@@ -120,7 +120,7 @@ export function GateBadge({ gate }: { readonly gate: StepGate }): JSX.Element {
   return (
     <span
       className={cn(
-        'shrink-0 rounded px-1.5 py-px text-[9px] font-semibold uppercase',
+        'shrink-0 rounded px-1.5 py-px text-caption font-semibold uppercase',
         on ? 'bg-emerald-500/15 text-emerald-500' : 'bg-muted text-foreground-subtle',
         gate.explicit && 'ring-1 ring-inset ring-current',
       )}

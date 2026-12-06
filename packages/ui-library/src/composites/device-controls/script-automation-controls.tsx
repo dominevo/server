@@ -310,7 +310,7 @@ function EnabledPill({ enabled, busy, onToggle }: EnabledPillProps): ReactNode {
       }}
       className={cn(
         'inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5',
-        'text-[11px] font-medium whitespace-nowrap transition-colors',
+        'text-caption font-medium whitespace-nowrap transition-colors',
         enabled
           ? 'border-success/40 bg-success/10 text-success'
           : 'border-border bg-surface-subtle text-foreground-subtle',

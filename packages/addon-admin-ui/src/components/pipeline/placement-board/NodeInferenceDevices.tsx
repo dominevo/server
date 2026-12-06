@@ -366,7 +366,7 @@ export function NodeInferenceDevices({
         const label = acceleratorFace(row.device).label
         return (
           <div className="flex items-center justify-end gap-1">
-            <span className="text-[11px] text-foreground-subtle sm:hidden">
+            <span className="text-caption text-foreground-subtle sm:hidden">
               {t('placementBoard.nodeInferenceDevices.colCap', 'Max sessions')}
             </span>
             <Input

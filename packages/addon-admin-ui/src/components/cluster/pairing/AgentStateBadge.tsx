@@ -21,11 +21,11 @@ export function AgentStateBadge({
   const { t } = useTranslation()
   return (
     <span className="inline-flex items-center gap-1.5">
-      <Badge variant={VARIANT[state]} className="text-[10px]">
+      <Badge variant={VARIANT[state]} className="text-caption">
         {AGENT_STATE_LABEL[state]}
       </Badge>
       {state === 'paired' && (
-        <span className="text-[10px] text-foreground-muted">
+        <span className="text-caption text-foreground-muted">
           {connected
             ? t('common.connected')
             : t('pairing.agentStateBadge.notConnected', 'not connected')}

@@ -151,7 +151,7 @@ export function LogExportDialog({
             )}
           </p>
           <fieldset className="space-y-1" data-testid="log-export-sources">
-            <legend className="mb-1 text-[11px] font-medium text-foreground">
+            <legend className="mb-1 text-caption font-medium text-foreground">
               {t('uiLibrary.logExport.source', 'Log source')}
             </legend>
             {sourcesQuery.isError ? (
@@ -271,7 +271,7 @@ export function LogExportDialog({
               />
             )}
             {sourceInfo !== undefined && retentionDays === null && (
-              <p className="text-[11px] text-foreground-subtle">
+              <p className="text-caption text-foreground-subtle">
                 {t(
                   'uiLibrary.logExport.reachUnknownHint',
                   'How far back this source reaches is unknown: an older range may return fewer lines.',

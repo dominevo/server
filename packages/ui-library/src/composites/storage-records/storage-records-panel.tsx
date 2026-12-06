@@ -70,7 +70,7 @@ export function StorageRecordsPanel({ kind }: StorageRecordsPanelProps): JSX.Ele
         header: t('uiLibrary.storageRecords.colAt', 'At'),
         nowrap: true,
         render: (row) => (
-          <span className="text-[11px] text-foreground-subtle">
+          <span className="text-caption text-foreground-subtle">
             {row.at === null ? '—' : formatLocaleDateTime(row.at)}
           </span>
         ),
@@ -81,7 +81,7 @@ export function StorageRecordsPanel({ kind }: StorageRecordsPanelProps): JSX.Ele
         header: t('uiLibrary.storageRecords.colUpdated', 'Updated'),
         nowrap: true,
         render: (row) => (
-          <span className="text-[11px] text-foreground-subtle">
+          <span className="text-caption text-foreground-subtle">
             {formatLocaleDateTime(row.updatedAt)}
           </span>
         ),

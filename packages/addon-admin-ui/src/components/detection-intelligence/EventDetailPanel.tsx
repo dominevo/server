@@ -365,11 +365,11 @@ function MetaRow({
 }) {
   return (
     <div className="flex items-baseline justify-between gap-3 border-b border-border/60 py-1.5 last:border-0">
-      <span className="shrink-0 text-[11px] uppercase tracking-wide text-foreground-subtle">
+      <span className="shrink-0 text-caption uppercase tracking-wide text-foreground-subtle">
         {label}
       </span>
       <span
-        className={`min-w-0 ${wrap ? 'break-words' : 'truncate'} text-right text-xs font-medium text-foreground ${mono ? 'font-mono text-[11px]' : ''}`}
+        className={`min-w-0 ${wrap ? 'break-words' : 'truncate'} text-right text-xs font-medium text-foreground ${mono ? 'font-mono text-caption' : ''}`}
         title={value}
       >
         {value}
@@ -676,7 +676,7 @@ export function EventDetailPanel({
                 <span className="text-foreground-subtle"> · {rowDisplayLabel(row)}</span>
               ) : null}
             </div>
-            <div className="mt-0.5 truncate text-[11px] text-foreground-subtle">{cameraName}</div>
+            <div className="mt-0.5 truncate text-caption text-foreground-subtle">{cameraName}</div>
           </div>
         </header>
 
@@ -706,7 +706,7 @@ export function EventDetailPanel({
               {hero.failed ? (
                 <>
                   <ImageOff className="h-8 w-8 opacity-60" />
-                  <span className="text-[11px]">
+                  <span className="text-caption">
                     {t(
                       'detectionIntelligence.eventDetailPanel.keyFrameMediaUnavailable',
                       'Key-frame media unavailable',
@@ -740,13 +740,13 @@ export function EventDetailPanel({
                     </Button>
                     <figcaption className="min-w-0 px-0.5">
                       <div
-                        className="truncate text-[10px] font-medium leading-tight text-foreground"
+                        className="truncate text-caption font-medium leading-tight text-foreground"
                         title={label}
                       >
                         {label}
                       </div>
                       <div
-                        className="text-[10px] leading-tight text-foreground-subtle"
+                        className="text-caption leading-tight text-foreground-subtle"
                         title={formatFaceTimestampFull(m.timestamp)}
                       >
                         {formatClockTime(m.timestamp)}
@@ -799,14 +799,14 @@ export function EventDetailPanel({
               looking at, which is the question they opened the panel with. */}
           {previewMiss !== null && (
             <div className="rounded-lg border border-warning/40 bg-warning/8 px-3 py-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-foreground-subtle">
+              <p className="text-caption font-semibold uppercase tracking-wide text-foreground-subtle">
                 {t('detectionIntelligence.eventDetailPanel.bestShot', 'Best shot')}
               </p>
               <p className="mt-0.5 text-xs text-foreground">{previewMiss.sentence}</p>
               {/* The pipeline's own tokens, verbatim: this is the string an
                   operator greps the hub log for, and paraphrasing it away
                   would make the two impossible to correlate. */}
-              <code className="mt-1 block break-all font-mono text-[10px] text-foreground-subtle">
+              <code className="mt-1 block break-all font-mono text-caption text-foreground-subtle">
                 {previewMiss.raw}
               </code>
             </div>

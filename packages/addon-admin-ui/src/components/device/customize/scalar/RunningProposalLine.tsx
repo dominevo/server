@@ -26,7 +26,7 @@ export function RunningProposalLine({ state, onApply }: RunningProposalLineProps
   const { t } = useTranslation()
   return (
     <div
-      className="flex flex-wrap items-center gap-2 text-[11px] text-foreground"
+      className="flex flex-wrap items-center gap-2 text-caption text-foreground"
       data-testid="running-proposal"
     >
       <span className="text-foreground-muted">{t('customize.scalar.proposal.label')}</span>

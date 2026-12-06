@@ -61,7 +61,7 @@ export interface PageActionsProps {
 }
 
 const PLAIN_BUTTON_CLASS =
-  'flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-[11px] text-foreground-subtle transition-colors hover:bg-surface-hover hover:text-foreground' as const
+  'flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-caption text-foreground-subtle transition-colors hover:bg-surface-hover hover:text-foreground' as const
 const DANGER_BUTTON_CLASS =
   'border-danger bg-danger/10 text-danger hover:bg-danger hover:text-background' as const
 

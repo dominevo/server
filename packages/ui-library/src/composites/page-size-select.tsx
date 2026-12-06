@@ -41,7 +41,7 @@ export function PageSizeSelect({
         wrapperClassName="w-16"
         value={value}
         onChange={(e) => onChange(Number.parseInt(e.target.value, 10))}
-        className="h-7 px-1.5 rounded-md border border-border bg-surface text-[11px] text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40"
+        className="h-7 px-1.5 rounded-md border border-border bg-surface text-caption text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40"
       >
         {options.map((opt) => (
           <option key={opt} value={opt}>

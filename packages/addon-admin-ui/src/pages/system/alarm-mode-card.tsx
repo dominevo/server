@@ -120,14 +120,14 @@ function ModeNotifySwitches({
   const policy = resolveModeNotifyPolicy(settings, coverage.mode)
   return (
     <div className="space-y-2" data-testid={`alarm-notify-${coverage.mode}`}>
-      <label className="block text-[11px] font-medium text-foreground">
+      <label className="block text-caption font-medium text-foreground">
         {t('notificationRules.alarmNotify.title')}
       </label>
       {NOTIFY_SWITCHES.map(({ field, key }) => (
         <div key={field} className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs text-foreground">{t(`notificationRules.alarmNotify.${key}`)}</p>
-            <p className="text-[10px] text-foreground-subtle">
+            <p className="text-caption text-foreground-subtle">
               {t(`notificationRules.alarmNotify.${key}Hint`)}
             </p>
           </div>
@@ -314,7 +314,7 @@ function ModeDelays({
           )
         })}
         <div>
-          <label className="mb-1 block text-[11px] font-medium text-foreground">
+          <label className="mb-1 block text-caption font-medium text-foreground">
             {t('system.alarmModeCard.afterTrigger', 'After trigger')}
             {actionInherited ? (
               <Badge
@@ -410,10 +410,10 @@ function ModeDelays({
           : null}
       </div>
       <div data-testid={`alarm-schedule-${mode}`}>
-        <label className="mb-1 block text-[11px] font-medium text-foreground">
+        <label className="mb-1 block text-caption font-medium text-foreground">
           {t('system.alarmModeCard.activationSchedule', 'Activation schedule')}
         </label>
-        <p className="mb-1 text-[10px] text-foreground-subtle">
+        <p className="mb-1 text-caption text-foreground-subtle">
           {t(
             'system.alarmModeCard.whenThisModeMayBe',
             'When this mode may be armed. Empty means any day and time.',
@@ -480,7 +480,7 @@ export function AlarmModeCard({
         onPostTriggeredEdit={onPostTriggeredEdit}
         onScheduleEdit={onScheduleEdit}
       />
-      <p className="text-[10px] text-foreground-subtle" data-testid="alarm-delays-hint">
+      <p className="text-caption text-foreground-subtle" data-testid="alarm-delays-hint">
         {t('system.alarmModeCard.delaysHint', { seconds: NC_ALARM_DEFAULT_TRIGGERED_DURATION_SEC })}
       </p>
       <ModeNotifySwitches

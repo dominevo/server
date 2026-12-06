@@ -476,7 +476,7 @@ export function TerminalDevices() {
             {showConfig && (
               <div className="border-t border-border p-3">
                 {hasNoProfiles && (
-                  <p className="mb-3 text-[11px] text-warning">
+                  <p className="mb-3 text-caption text-warning">
                     {t(
                       'systemPage.terminal.thisNodeOffersNoTerminal',
                       'This node offers no terminal profile. Enable BTM, Top or Glances below, or add a custom profile.',

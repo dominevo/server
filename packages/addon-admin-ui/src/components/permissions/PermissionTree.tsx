@@ -112,9 +112,9 @@ function PermissionRowView({
       )}
     >
       <div className="min-w-0">
-        <div className="text-[12px] font-medium text-foreground">{label}</div>
+        <div className="text-label font-medium text-foreground">{label}</div>
         {description !== null && (
-          <div className="text-[10px] text-foreground-subtle">{description}</div>
+          <div className="text-caption text-foreground-subtle">{description}</div>
         )}
       </div>
       <SegmentedChoice<PermissionChoice>

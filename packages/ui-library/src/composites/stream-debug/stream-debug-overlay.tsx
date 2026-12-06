@@ -143,10 +143,10 @@ function SectionHeader({
   const stale = measuredAt !== null && now - measuredAt > STALE_AFTER_MS
   return (
     <div className="flex items-baseline justify-between gap-3 mt-2 first:mt-0 pb-0.5 border-b border-white/20">
-      <span className="text-white/80 font-semibold tracking-wide uppercase text-[9px]">
+      <span className="text-white/80 font-semibold tracking-wide uppercase text-caption">
         {title}
       </span>
-      <span className={stale ? 'text-amber-300 text-[9px]' : 'text-white/45 text-[9px]'}>
+      <span className={stale ? 'text-amber-300 text-caption' : 'text-white/45 text-caption'}>
         {stale ? `${t('uiLibrary.streamDebugOverlay.staleUpper', 'STALE')} · ` : ''}
         {age(measuredAt, now, t)}
       </span>
@@ -178,7 +178,7 @@ export function StreamDebugOverlay(props: StreamDebugOverlayProps): ReactNode {
       <button
         type="button"
         onClick={() => setExpanded(true)}
-        className="absolute bottom-10 left-2 z-20 transform-gpu flex items-center gap-1.5 rounded bg-neutral-950/90 ring-1 ring-white/20 px-1.5 py-0.5 text-[9px] font-mono text-white/85 tabular-nums select-text"
+        className="absolute bottom-10 left-2 z-20 transform-gpu flex items-center gap-1.5 rounded bg-neutral-950/90 ring-1 ring-white/20 px-1.5 py-0.5 text-caption font-mono text-white/85 tabular-nums select-text"
         data-testid="stream-debug-pill"
         title={verdict.label}
       >
@@ -199,13 +199,13 @@ export function StreamDebugOverlay(props: StreamDebugOverlayProps): ReactNode {
 
   return (
     <div
-      className="absolute bottom-10 left-2 z-20 transform-gpu w-[13.5rem] max-h-[70%] overflow-y-auto rounded-md bg-neutral-950/95 ring-1 ring-white/25 shadow-lg px-1.5 py-1 text-[9px] font-mono text-white/90 select-text"
+      className="absolute bottom-10 left-2 z-20 transform-gpu w-[13.5rem] max-h-[70%] overflow-y-auto rounded-md bg-neutral-950/95 ring-1 ring-white/25 shadow-lg px-1.5 py-1 text-caption font-mono text-white/90 select-text"
       data-testid="stream-debug-overlay"
     >
       <button
         type="button"
         onClick={() => setExpanded(false)}
-        className={`w-full text-left rounded px-1.5 py-0.5 mb-1 text-[9px] font-semibold ${VERDICT_CLASS[verdict.kind]}`}
+        className={`w-full text-left rounded px-1.5 py-0.5 mb-1 text-caption font-semibold ${VERDICT_CLASS[verdict.kind]}`}
       >
         {verdict.label}
       </button>

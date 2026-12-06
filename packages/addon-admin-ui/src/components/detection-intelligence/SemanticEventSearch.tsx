@@ -285,7 +285,7 @@ export function SemanticEventSearch({
 
           {/* Device filter (single); fixed on a camera page */}
           {fixedDeviceId === undefined && (
-            <div className="flex items-center gap-1.5 text-[11px] text-foreground-subtle">
+            <div className="flex items-center gap-1.5 text-caption text-foreground-subtle">
               <span>{t('detectionIntelligence.semanticEventSearch.camera', 'Camera')}</span>
               <DeviceValuePicker
                 pick="device"
@@ -300,7 +300,7 @@ export function SemanticEventSearch({
           )}
 
           {/* strictness presets — model-relative floors */}
-          <div className="flex items-center gap-1.5 text-[11px] text-foreground-subtle">
+          <div className="flex items-center gap-1.5 text-caption text-foreground-subtle">
             <span>{t('detectionIntelligence.semanticEventSearch.match', 'Match')}</span>
             <div className="flex items-center gap-1 rounded-md border border-border p-0.5">
               {STRICTNESS_PRESETS.map((p) => (
@@ -308,7 +308,7 @@ export function SemanticEventSearch({
                   key={p.value}
                   type="button"
                   onClick={() => setStrictness(p.value)}
-                  className={`rounded px-2 py-1 text-[11px] transition-colors ${
+                  className={`rounded px-2 py-1 text-caption transition-colors ${
                     strictness === p.value
                       ? 'bg-primary/12 text-primary font-medium'
                       : 'text-foreground-subtle hover:bg-surface-hover hover:text-foreground'
@@ -322,7 +322,7 @@ export function SemanticEventSearch({
           </div>
 
           {active && !isFetching && !isError && (
-            <span className="ml-auto text-[10px] text-foreground-subtle">
+            <span className="ml-auto text-caption text-foreground-subtle">
               {t('common.matches', { count: rows.length })}
             </span>
           )}

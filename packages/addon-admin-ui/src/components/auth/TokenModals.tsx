@@ -42,7 +42,7 @@ export function RevealTokenModal({
               'Copy this token now. Once you close this dialog the secret cannot be displayed again.',
             )}
           </div>
-          <div className="select-all break-all rounded-md border border-border bg-background p-2 font-mono text-[11px] text-foreground">
+          <div className="select-all break-all rounded-md border border-border bg-background p-2 font-mono text-caption text-foreground">
             {token}
           </div>
         </DialogBody>

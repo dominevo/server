@@ -601,7 +601,7 @@ function DeviceTableBody<T extends DeviceTableRow>({
         renderTable(topRows, 'all')
       )}
       {pageSizeSelector !== undefined && (
-        <div className="flex justify-end text-[11px] text-foreground-muted">
+        <div className="flex justify-end text-caption text-foreground-muted">
           <PageSizeSelect
             value={chosenSize}
             options={pageSizeSelector.options}

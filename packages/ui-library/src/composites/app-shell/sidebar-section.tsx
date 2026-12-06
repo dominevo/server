@@ -48,7 +48,7 @@ export function SidebarSectionGroup({
         >
           <Icon className="h-3 w-3" />
         </span>
-        <span className="flex-1 truncate text-[11px] font-semibold uppercase text-foreground-subtle">
+        <span className="flex-1 truncate text-caption font-semibold uppercase text-foreground-subtle">
           {label}
         </span>
         <ChevronDown

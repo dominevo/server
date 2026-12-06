@@ -33,24 +33,24 @@ export function AppleNodePicker({ value, onChange }: AppleNodePickerProps) {
 
   return (
     <div>
-      <div className="mb-1 text-[11px] font-medium text-foreground">
+      <div className="mb-1 text-caption font-medium text-foreground">
         {t('ai.appleNode', 'Mac that runs it')}
       </div>
       {nodesQuery.isPending && (
-        <div className="flex items-center gap-1.5 text-[11px] text-foreground-subtle">
+        <div className="flex items-center gap-1.5 text-caption text-foreground-subtle">
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
           {t('ai.appleAsking', 'Asking the nodes…')}
         </div>
       )}
       {nodesQuery.isError && (
-        <p className="text-[11px] text-danger">
+        <p className="text-caption text-danger">
           {nodesQuery.error instanceof Error
             ? nodesQuery.error.message
             : t('ai.runtimesFailed', 'Failed to read runtime nodes')}
         </p>
       )}
       {nodesQuery.isSuccess && nodesQuery.data.length === 0 && (
-        <p className="text-[11px] text-foreground-subtle">
+        <p className="text-caption text-foreground-subtle">
           {t('ai.noRuntimes', 'No node advertises the llm-runtime capability.')}
         </p>
       )}
@@ -77,7 +77,7 @@ export function AppleNodePicker({ value, onChange }: AppleNodePickerProps) {
                 <span className="min-w-0">
                   <span className="block font-medium text-foreground">{view.nodeId}</span>
                   {view.detail !== null && (
-                    <span className="block truncate text-[10px] text-foreground-subtle">
+                    <span className="block truncate text-caption text-foreground-subtle">
                       {view.detail}
                     </span>
                   )}
@@ -88,7 +88,7 @@ export function AppleNodePicker({ value, onChange }: AppleNodePickerProps) {
           })}
         </div>
       )}
-      <p className="mt-1.5 text-[10px] leading-relaxed text-foreground-subtle">
+      <p className="mt-1.5 text-caption leading-relaxed text-foreground-subtle">
         {t(
           'ai.appleHint',
           'Text only for now — notification titles and summaries. Apple refuses prompts framed as surveillance; when it does, the next profile in the chain answers instead.',

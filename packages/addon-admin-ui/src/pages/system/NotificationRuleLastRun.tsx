@@ -72,13 +72,13 @@ export function RuleLastRunCellView({ cell }: { readonly cell: RuleLastRunCell }
             'Last run could not be read: {{reason}}',
             { reason: cell.reason },
           )}
-          className="text-[11px] text-foreground-subtle"
+          className="text-caption text-foreground-subtle"
         >
           —
         </span>
       )
     case 'absent':
-      return <span className="text-[11px] text-foreground-subtle">{cell.phrase}</span>
+      return <span className="text-caption text-foreground-subtle">{cell.phrase}</span>
     case 'ran':
       return (
         <span className="flex items-center gap-1.5" title={formatLocaleDateTime(cell.lastAt)}>
@@ -87,7 +87,7 @@ export function RuleLastRunCellView({ cell }: { readonly cell: RuleLastRunCell }
             title={cell.status}
             className={`inline-block h-2 w-2 rounded-full ${STATUS_DOT[cell.status]}`}
           />
-          <span className="text-[11px] text-foreground-subtle">
+          <span className="text-caption text-foreground-subtle">
             {formatRelativeTime(cell.lastAt)}
           </span>
         </span>

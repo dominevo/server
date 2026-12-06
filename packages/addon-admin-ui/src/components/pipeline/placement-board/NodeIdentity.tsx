@@ -29,17 +29,17 @@ export function NodeIdentity({ node, emphasis = false }: NodeIdentityProps) {
         >
           <span className="truncate">{node.name}</span>
           {node.isHub && (
-            <Badge variant="info" className="px-1.5 py-0 text-[9px] uppercase tracking-wider">
+            <Badge variant="info" className="px-1.5 py-0 text-caption uppercase tracking-wider">
               {t('common.hubWord')}
             </Badge>
           )}
           {!node.isOnline && (
-            <Badge variant="danger" className="px-1.5 py-0 text-[9px] uppercase tracking-wider">
+            <Badge variant="danger" className="px-1.5 py-0 text-caption uppercase tracking-wider">
               {t('common.offline')}
             </Badge>
           )}
         </div>
-        <div className="font-mono text-[10px] text-foreground-subtle truncate">{node.id}</div>
+        <div className="font-mono text-caption text-foreground-subtle truncate">{node.id}</div>
       </div>
     </div>
   )

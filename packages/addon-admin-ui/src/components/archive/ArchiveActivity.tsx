@@ -120,7 +120,7 @@ export function ArchiveActivity({
           <div className="flex flex-col">
             <span className="text-foreground">{r.title}</span>
             {r.detail !== null && (
-              <span className="text-[11px] text-foreground-subtle">{r.detail}</span>
+              <span className="text-caption text-foreground-subtle">{r.detail}</span>
             )}
           </div>
         ),

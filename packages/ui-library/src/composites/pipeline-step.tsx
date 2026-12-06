@@ -97,7 +97,7 @@ export function PipelineStep({
   const header = (
     <>
       <div className="flex-1 min-w-0">
-        <span className="text-[10px] uppercase tracking-wider font-medium text-foreground-subtle/60 block leading-none">
+        <span className="text-caption uppercase tracking-wider font-medium text-foreground-subtle/60 block leading-none">
           {step.slot}
         </span>
         <span className="text-sm font-semibold text-foreground truncate block leading-tight">
@@ -107,18 +107,18 @@ export function PipelineStep({
           {step.inputClasses.map((c) => (
             <span
               key={c}
-              className="text-[9px] uppercase font-semibold tracking-wide px-1.5 py-0.5 rounded bg-blue-500/12 text-blue-400"
+              className="text-caption uppercase font-semibold tracking-wide px-1.5 py-0.5 rounded bg-blue-500/12 text-blue-400"
             >
               {c}
             </span>
           ))}
           {step.inputClasses.length > 0 && step.outputClasses.length > 0 && (
-            <span className="text-foreground-subtle/40 text-[10px]">→</span>
+            <span className="text-foreground-subtle/40 text-caption">→</span>
           )}
           {step.outputClasses.map((c) => (
             <span
               key={c}
-              className="text-[9px] uppercase font-semibold tracking-wide px-1.5 py-0.5 rounded bg-green-500/12 text-green-400"
+              className="text-caption uppercase font-semibold tracking-wide px-1.5 py-0.5 rounded bg-green-500/12 text-green-400"
             >
               {c}
             </span>
@@ -157,7 +157,7 @@ export function PipelineStep({
     >
       <div className="space-y-3">
         <div className="space-y-2">
-          <label className="block text-[10px] font-medium text-foreground-subtle uppercase tracking-wide">
+          <label className="block text-caption font-medium text-foreground-subtle uppercase tracking-wide">
             {t('uiLibrary.pipelineStep.model', 'Model')}
           </label>
           <ModelPicker
@@ -204,7 +204,7 @@ function ConfigSelect({
   const t = useUiText()
   return (
     <div>
-      <label className="block text-[10px] font-medium text-foreground-subtle uppercase tracking-wide mb-1.5">
+      <label className="block text-caption font-medium text-foreground-subtle uppercase tracking-wide mb-1.5">
         {label}
       </label>
       <Select
@@ -253,10 +253,12 @@ function ConfigMultiSelect({
 
   return (
     <div>
-      <label className="block text-[10px] font-medium text-foreground-subtle uppercase tracking-wide mb-1">
+      <label className="block text-caption font-medium text-foreground-subtle uppercase tracking-wide mb-1">
         {label}
       </label>
-      {description && <p className="text-[10px] text-foreground-subtle/60 mb-1.5">{description}</p>}
+      {description && (
+        <p className="text-caption text-foreground-subtle/60 mb-1.5">{description}</p>
+      )}
       <div className="flex flex-wrap gap-1.5">
         {options.map((o) => {
           const selected = value.includes(o.value)
@@ -267,7 +269,7 @@ function ConfigMultiSelect({
               disabled={disabled}
               onClick={() => toggle(o.value)}
               className={cn(
-                'inline-flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded-md border transition-colors',
+                'inline-flex items-center gap-1 text-caption font-medium px-2 py-1 rounded-md border transition-colors',
                 selected
                   ? 'bg-primary/20 text-primary border-primary/40'
                   : 'bg-surface text-foreground-subtle border-border hover:border-primary/30',
@@ -340,7 +342,7 @@ export function ConfigSchemaField({
   return (
     <div className="space-y-1">
       {control}
-      <div className="text-[10px] text-amber-400/90">
+      <div className="text-caption text-amber-400/90">
         {t('uiLibrary.pipelineStep.noEffect', 'No effect with the selected model — {{reason}}', {
           reason: inapplicableReason,
         })}
@@ -449,7 +451,7 @@ function ConfigSchemaFieldControl({
     return (
       <div>
         <div className="flex items-center justify-between mb-1">
-          <span className="text-[10px] font-medium text-foreground-subtle uppercase tracking-wide">
+          <span className="text-caption font-medium text-foreground-subtle uppercase tracking-wide">
             {field.label}
           </span>
           {showValue && (
@@ -460,7 +462,7 @@ function ConfigSchemaFieldControl({
           )}
         </div>
         {field.description && (
-          <p className="text-[10px] text-foreground-subtle/60 mb-1.5">{field.description}</p>
+          <p className="text-caption text-foreground-subtle/60 mb-1.5">{field.description}</p>
         )}
         <Slider
           min={min}
@@ -486,7 +488,7 @@ function ConfigSchemaFieldControl({
           onChange={(e) => handleChange(e.target.checked)}
           className="h-3.5 w-3.5 accent-primary"
         />
-        <span className="text-[10px] font-medium text-foreground-subtle uppercase tracking-wide">
+        <span className="text-caption font-medium text-foreground-subtle uppercase tracking-wide">
           {field.label}
         </span>
       </label>
@@ -499,7 +501,7 @@ function ConfigSchemaFieldControl({
     const inputType = field.type === 'password' ? 'password' : 'text'
     return (
       <div>
-        <label className="block text-[10px] font-medium text-foreground-subtle uppercase tracking-wide mb-1.5">
+        <label className="block text-caption font-medium text-foreground-subtle uppercase tracking-wide mb-1.5">
           {field.label}
         </label>
         {field.type === 'textarea' ? (
@@ -531,7 +533,7 @@ function ConfigSchemaFieldControl({
 
   if (field.type === 'info') {
     return (
-      <div className="rounded-md border border-border bg-surface px-2 py-1.5 text-[10px] text-foreground-subtle">
+      <div className="rounded-md border border-border bg-surface px-2 py-1.5 text-caption text-foreground-subtle">
         {field.content}
       </div>
     )

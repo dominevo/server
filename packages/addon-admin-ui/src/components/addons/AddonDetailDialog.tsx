@@ -128,7 +128,7 @@ export function AddonDetailDialog({
                 <AddonStatusChip status={row.status} />
                 <AddonBadges row={row} />
               </span>
-              <span className="block truncate font-mono text-[11px] font-normal text-foreground-subtle">
+              <span className="block truncate font-mono text-caption font-normal text-foreground-subtle">
                 {row.packageName} · <AddonVersionText row={row} />
                 {proc !== null && ` · ${proc}`}
               </span>

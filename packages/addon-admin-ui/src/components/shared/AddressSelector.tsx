@@ -134,10 +134,10 @@ export function AddressSelector(props: AddressSelectorProps) {
           <div key={kind} className="rounded-md border border-border overflow-hidden">
             <div className="flex items-center gap-2 px-3 py-1.5 bg-surface-hover/30 border-b border-border">
               <Icon className="h-3.5 w-3.5 text-foreground-subtle" />
-              <span className="text-[11px] font-semibold uppercase tracking-wide text-foreground-subtle">
+              <span className="text-caption font-semibold uppercase tracking-wide text-foreground-subtle">
                 {KIND_LABEL[kind] ?? kind}
               </span>
-              <span className="text-[10px] text-foreground-subtle">· {items.length}</span>
+              <span className="text-caption text-foreground-subtle">· {items.length}</span>
             </div>
             <ul className="divide-y divide-border">
               {items.map((iface) => {
@@ -184,22 +184,22 @@ export function AddressSelector(props: AddressSelectorProps) {
                         >
                           {iface.name}
                         </span>
-                        <span className="text-[10px] rounded px-1.5 py-0.5 bg-foreground-subtle/10 text-foreground-subtle font-mono">
+                        <span className="text-caption rounded px-1.5 py-0.5 bg-foreground-subtle/10 text-foreground-subtle font-mono">
                           {iface.family}
                         </span>
                         {iface.preferred && (
-                          <span className="text-[10px] rounded-full px-2 py-0.5 font-medium bg-primary/15 text-primary">
+                          <span className="text-caption rounded-full px-2 py-0.5 font-medium bg-primary/15 text-primary">
                             {t('shared.addressSelector.autoPreferred', 'Auto-preferred')}
                           </span>
                         )}
                         {isLoopback && (
-                          <span className="text-[10px] rounded-full px-2 py-0.5 font-medium bg-foreground-subtle/15 text-foreground-subtle">
+                          <span className="text-caption rounded-full px-2 py-0.5 font-medium bg-foreground-subtle/15 text-foreground-subtle">
                             {t('shared.addressSelector.alwaysIncluded', 'Always included')}
                           </span>
                         )}
                         {isNonPlausible && (
                           <span
-                            className="inline-flex items-center gap-1 text-[10px] rounded-full px-2 py-0.5 font-medium bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                            className="inline-flex items-center gap-1 text-caption rounded-full px-2 py-0.5 font-medium bg-amber-500/15 text-amber-700 dark:text-amber-300"
                             title={iface.plausibleReason || undefined}
                           >
                             <AlertTriangle className="h-2.5 w-2.5" />

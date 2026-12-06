@@ -134,7 +134,7 @@ function ArmedDiscard({ location }: { readonly location: StorageLocation }) {
           variant="unstyled"
           type="button"
           onClick={() => void cancel()}
-          className="inline-flex items-center gap-1 rounded px-2 py-1 text-[10px] font-medium text-danger border border-danger/40 hover:bg-danger/10"
+          className="inline-flex items-center gap-1 rounded px-2 py-1 text-caption font-medium text-danger border border-danger/40 hover:bg-danger/10"
         >
           <X className="h-3 w-3" />
           {t('common.cancel', 'Cancel')}
@@ -149,7 +149,7 @@ function ArmedDiscard({ location }: { readonly location: StorageLocation }) {
             'storage.locationDiscardControl.permanentlyDeleteLeftoverFilesOn',
             'Permanently delete leftover files on this location. Other locations are not affected.',
           )}
-          className="inline-flex items-center gap-1 rounded px-2 py-1 text-[10px] font-medium text-danger border border-danger/40 hover:bg-danger/10 disabled:opacity-50"
+          className="inline-flex items-center gap-1 rounded px-2 py-1 text-caption font-medium text-danger border border-danger/40 hover:bg-danger/10 disabled:opacity-50"
         >
           {starting ? <Loader2 className="h-3 w-3 animate-spin" /> : <Eraser className="h-3 w-3" />}
           {t('storage.locationDiscardControl.discardLeftovers', 'Discard leftovers')}
@@ -164,7 +164,7 @@ function ArmedDiscard({ location }: { readonly location: StorageLocation }) {
               style={{ width: `${discardProgressPct(status)}%` }}
             />
           </div>
-          <p className="text-[10px] text-foreground-subtle leading-tight">
+          <p className="text-caption text-foreground-subtle leading-tight">
             {status.phase}
             {status.camerasTotal > 0
               ? ` · ${t('storage.locationDiscardControl.camsProgress', { done: status.camerasDone, total: status.camerasTotal })}`
@@ -177,7 +177,7 @@ function ArmedDiscard({ location }: { readonly location: StorageLocation }) {
         </div>
       )}
       {(actionError || (mine && status?.error)) && (
-        <p className="text-[10px] text-danger leading-tight">{actionError ?? status?.error}</p>
+        <p className="text-caption text-danger leading-tight">{actionError ?? status?.error}</p>
       )}
     </div>
   )

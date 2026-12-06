@@ -133,7 +133,7 @@ export function AlarmDelayField({
         {adornment}
       </div>
       {readout !== `${value} s` ? (
-        <span className="text-[10px] text-foreground-subtle">{readout}</span>
+        <span className="text-caption text-foreground-subtle">{readout}</span>
       ) : null}
     </FormField>
   )

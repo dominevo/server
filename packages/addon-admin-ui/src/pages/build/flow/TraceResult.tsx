@@ -67,7 +67,7 @@ function NamedValues({
   if (items.length === 0) return null
   return (
     <dl
-      className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-[11px]"
+      className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-caption"
       data-testid={testId}
     >
       {items.map((item) => (
@@ -111,9 +111,9 @@ export function ConditionResult({ node, vars = [], expected, observed }: Conditi
           <span className="min-w-0 break-words text-foreground">{node.reason}</span>
         )}
       </div>
-      {subject !== null && <div className="text-[11px] text-foreground-subtle">{subject}</div>}
+      {subject !== null && <div className="text-caption text-foreground-subtle">{subject}</div>}
       {(expected !== null || observed !== null) && (
-        <div className="flex flex-wrap gap-x-3 text-[11px] text-foreground-subtle">
+        <div className="flex flex-wrap gap-x-3 text-caption text-foreground-subtle">
           {expected !== null && (
             <span data-testid="trace-expected">
               {t('flow.runs.expected', 'Expected')} <TraceValueText value={expected} />
@@ -162,12 +162,12 @@ export function StepResult({ step, deviceName }: StepResultProps) {
         <ErrorBox message={step.failure} title={t('flow.runs.stepFailed', 'This step failed')} />
       )}
       {step.attemptNote !== undefined && (
-        <div className="text-[11px] text-foreground-subtle" data-testid="step-attempts">
+        <div className="text-caption text-foreground-subtle" data-testid="step-attempts">
           {step.attemptNote}
         </div>
       )}
       {step.conditionReason !== undefined && (
-        <div className="text-[11px] text-foreground-subtle" data-testid="step-guard">
+        <div className="text-caption text-foreground-subtle" data-testid="step-guard">
           {t('flow.runs.stepGuard', 'Condition')}: {step.conditionReason}
         </div>
       )}
@@ -184,7 +184,7 @@ export function StepResult({ step, deviceName }: StepResultProps) {
         </div>
       )}
       {step.nested.length > 0 && (
-        <ol className="space-y-0.5 text-[11px]" data-testid="step-nested">
+        <ol className="space-y-0.5 text-caption" data-testid="step-nested">
           {step.nested.map((inner, at) => (
             <li key={String(at)} className="space-y-0.5">
               <div className="flex flex-wrap items-center gap-2">
@@ -242,7 +242,7 @@ export function StepResult({ step, deviceName }: StepResultProps) {
       )}
       <NamedValues testId="step-args" items={step.args} />
       {step.devices.length > 0 && (
-        <ul className="space-y-0.5 text-[11px]" data-testid="step-devices">
+        <ul className="space-y-0.5 text-caption" data-testid="step-devices">
           {step.devices.map((d) => (
             <li key={d.deviceId} className="flex flex-wrap items-center gap-2">
               <Badge variant={TONE_VARIANT[d.tone]}>{deviceName(d.deviceId)}</Badge>

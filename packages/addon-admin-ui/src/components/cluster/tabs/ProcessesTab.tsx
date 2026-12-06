@@ -121,7 +121,7 @@ export function ProcessesTab({ nodeId }: ProcessesTabProps) {
         sortValue: (r) => PROCESS_CLASS_RANK[r.classification],
         render: (r) => (
           <span
-            className={`inline-block rounded-full px-1.5 py-0.5 text-[10px] font-medium ${
+            className={`inline-block rounded-full px-1.5 py-0.5 text-caption font-medium ${
               r.classification === 'root'
                 ? 'bg-info/20 text-info'
                 : r.classification === 'system'
@@ -157,7 +157,7 @@ export function ProcessesTab({ nodeId }: ProcessesTabProps) {
         // directions rather than clumping under an invented empty string.
         sortValue: (r) => r.addonId,
         render: (r) => (
-          <span className="text-foreground-subtle text-[11px]">{r.addonId ?? '—'}</span>
+          <span className="text-foreground-subtle text-caption">{r.addonId ?? '—'}</span>
         ),
       },
       {
@@ -166,7 +166,7 @@ export function ProcessesTab({ nodeId }: ProcessesTabProps) {
         header: t('cluster.processesTab.command', 'Command'),
         nowrap: false,
         render: (r) => (
-          <span className="font-mono text-[10px] text-foreground-subtle break-all">
+          <span className="font-mono text-caption text-foreground-subtle break-all">
             {shortCmd(r.command)}
           </span>
         ),
@@ -220,7 +220,7 @@ export function ProcessesTab({ nodeId }: ProcessesTabProps) {
           onClick={() =>
             queryClient.invalidateQueries({ queryKey: [['metricsProvider', 'listNodeProcesses']] })
           }
-          className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-[11px] text-foreground hover:bg-surface-hover"
+          className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-caption text-foreground hover:bg-surface-hover"
         >
           <RefreshCw className="h-3 w-3" /> {t('common.refresh')}
         </Button>

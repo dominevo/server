@@ -63,7 +63,7 @@ function Mark({
         />
       )}
       <span>{label}</span>
-      <span className="font-mono text-[11px] opacity-80">{hex}</span>
+      <span className="font-mono text-caption opacity-80">{hex}</span>
     </span>
   )
 }
@@ -83,7 +83,7 @@ function GroupBlock({
       <Mark id={group.id} label={group.label} swatch={swatches[group.id]} />
       {group.children.length > 0 && (
         <details data-testid={`palette-subs-${ground}-${group.id}`}>
-          <summary className="cursor-pointer text-[11px] opacity-80">
+          <summary className="cursor-pointer text-caption opacity-80">
             {t('pipeline.palette.subclasses', 'Subclasses')}
           </summary>
           <div className="mt-1 flex flex-col gap-1 pl-4">
@@ -106,7 +106,7 @@ export function PaletteLegend({ swatches }: { readonly swatches: PaletteSwatchMa
   ] as const
   return (
     <div className="flex flex-col gap-2" data-testid="palette-preview">
-      <div className="text-[11px] text-foreground-subtle">
+      <div className="text-caption text-foreground-subtle">
         {t('pipeline.palette.preview', 'Timeline marks')}
       </div>
       {rows.map((row) => (

@@ -49,7 +49,7 @@ export function SmartIrImportPanel({ transmitterId, onApply }: SmartIrImportPane
             setFileName(null)
             setResult(null)
           }}
-          className="w-full rounded border border-border bg-surface px-2 py-1 font-mono text-[11px]"
+          className="w-full rounded border border-border bg-surface px-2 py-1 font-mono text-caption"
           data-testid="smartir-text"
         />
       </FormField>
@@ -66,7 +66,7 @@ export function SmartIrImportPanel({ transmitterId, onApply }: SmartIrImportPane
           {t('remote.import.chooseFile')}
         </Button>
         {fileName !== null && (
-          <span className="truncate font-mono text-[11px] text-foreground-subtle">{fileName}</span>
+          <span className="truncate font-mono text-caption text-foreground-subtle">{fileName}</span>
         )}
         <Button
           size="sm"
@@ -93,7 +93,7 @@ export function SmartIrImportPanel({ transmitterId, onApply }: SmartIrImportPane
               <p className="text-xs text-warning">
                 {t('remote.import.skipped', { count: result.skipped.length })}
               </p>
-              <ul className="max-h-24 space-y-0.5 overflow-y-auto text-[11px] text-foreground-muted">
+              <ul className="max-h-24 space-y-0.5 overflow-y-auto text-caption text-foreground-muted">
                 {result.skipped.map((s) => (
                   <li key={`${s.name}:${s.reason}`}>
                     {s.name} — {s.reason}

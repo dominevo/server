@@ -97,7 +97,7 @@ export function RoleNodePill({
 
   const roleChrome = roleLabel !== undefined && roleId !== undefined
   const className = cn(
-    'inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-[10px] leading-tight ring-1 ring-inset',
+    'inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-caption leading-tight ring-1 ring-inset',
     roleChrome
       ? emphasized
         ? cn('role-node-pill-emphasized font-semibold ring-2', ROLE_EMPHASIZED_CLASS[roleId])

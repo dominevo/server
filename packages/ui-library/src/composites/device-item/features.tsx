@@ -133,7 +133,7 @@ function ChildrenCountBadge({
   const title = countedTitle(t, { accessoryCount, adoptedCount, partCount, primaryCount })
   return (
     <span
-      className="text-[9px] font-medium text-foreground-subtle bg-surface-elevated/60 rounded px-1.5 py-0.5 flex-shrink-0"
+      className="text-caption font-medium text-foreground-subtle bg-surface-elevated/60 rounded px-1.5 py-0.5 flex-shrink-0"
       title={title}
     >
       +{total}
@@ -215,7 +215,7 @@ function FeatureRowPopover({ resolved, position }: FeatureRowPopoverProps): Reac
       }}
       className="z-[9999] rounded-md border border-border bg-surface shadow-lg shadow-black/30 p-2"
     >
-      <h5 className="text-[9px] font-semibold uppercase tracking-wider text-foreground-subtle mb-1.5">
+      <h5 className="text-caption font-semibold uppercase tracking-wider text-foreground-subtle mb-1.5">
         {t('uiLibrary.deviceItemFeatures.features', 'Features')}
       </h5>
       <ul className="space-y-0.5">
@@ -235,7 +235,7 @@ function FeaturePopoverRow({ entry }: FeaturePopoverRowProps): ReactNode {
   const Icon: LucideIcon | undefined = FEATURE_ICON_MAP[entry.feature]
   const label = FEATURE_LABEL_MAP[entry.feature] ?? entry.feature
   return (
-    <li className="flex items-center justify-between gap-2 text-[10px]">
+    <li className="flex items-center justify-between gap-2 text-caption">
       <span className="flex items-center gap-1.5 text-foreground">
         {Icon && <Icon className="h-3 w-3 text-foreground-subtle" />}
         <span>{label}</span>
@@ -257,7 +257,7 @@ function FeatureKindPill({ kind }: FeatureKindPillProps): ReactNode {
     // explains while keeping the row visually quiet.
     return (
       <span
-        className="text-[8.5px] px-1 rounded text-foreground-subtle"
+        className="text-caption px-1 rounded text-foreground-subtle"
         title={t(
           'uiLibrary.deviceItemFeatures.markerTitle',
           'Informational marker (no cap registered)',
@@ -270,7 +270,7 @@ function FeatureKindPill({ kind }: FeatureKindPillProps): ReactNode {
   return (
     <span
       className={cn(
-        'text-[8.5px] px-1 rounded',
+        'text-caption px-1 rounded',
         kind === 'native' ? 'bg-success/15 text-success' : 'bg-primary/15 text-primary',
       )}
     >

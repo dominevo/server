@@ -60,11 +60,11 @@ export function CapLinkCell(props: CapLinkCellProps): JSX.Element {
         onChange={(picked) => props.onChange(picked === null ? null : picked.deviceId)}
       />
       {props.error !== undefined && props.error !== null && props.error !== '' ? (
-        <span role="alert" className="text-[11px] text-danger break-words">
+        <span role="alert" className="text-caption text-danger break-words">
           {props.error}
         </span>
       ) : (
-        <span className="text-[11px] text-foreground-muted">
+        <span className="text-caption text-foreground-muted">
           {props.hint ??
             t(
               'uiLibrary.capLink.hint',

@@ -119,11 +119,11 @@ export function NodeInfoTab(props: NodeInfoTabProps) {
     [
       'Role',
       props.isHub ? (
-        <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/10 text-primary font-medium">
+        <span className="text-caption px-1.5 py-0.5 rounded bg-primary/10 text-primary font-medium">
           {t('cluster.nodeInfoTab.hub', 'Hub')}
         </span>
       ) : (
-        <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground font-medium">
+        <span className="text-caption px-1.5 py-0.5 rounded bg-muted text-muted-foreground font-medium">
           {t('cluster.nodeInfoTab.agent', 'Agent')}
         </span>
       ),
@@ -174,7 +174,7 @@ export function NodeInfoTab(props: NodeInfoTabProps) {
           {props.engines.map((e) => (
             <span
               key={e}
-              className="text-[9px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium"
+              className="text-caption px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium"
             >
               {e}
             </span>
@@ -205,7 +205,7 @@ export function NodeInfoTab(props: NodeInfoTabProps) {
         {ipv6.map((ip, i) => (
           <span
             key={`${ip}-${i}`}
-            className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-muted truncate max-w-[280px]"
+            className="font-mono text-caption px-1.5 py-0.5 rounded bg-muted truncate max-w-[280px]"
             title={ip}
           >
             {ip}

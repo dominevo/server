@@ -36,7 +36,7 @@ describe('Badge', () => {
       </Badge>,
     )
     const el = screen.getByText('s')
-    expect(el.className).toContain('text-[10px]')
+    expect(el.className).toContain('text-caption')
     expect(el.className).toContain('gap-1')
     expect(screen.getByTestId('i')).not.toBeNull()
   })

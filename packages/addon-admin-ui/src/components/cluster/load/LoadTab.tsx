@@ -126,7 +126,7 @@ export function LoadTab({ nodeId, isHub }: LoadTabProps) {
       <WindowCaption bucketMs={bucketMs} cadenceMs={cadenceMs} />
 
       {!threadSplitAvailable && sampleCount > 0 && (
-        <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/5 px-3 py-2 text-[11px] text-warning">
+        <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/5 px-3 py-2 text-caption text-warning">
           <AlertTriangle className="h-3 w-3 mt-0.5 shrink-0" />
           <span>
             {t(
@@ -138,7 +138,7 @@ export function LoadTab({ nodeId, isHub }: LoadTabProps) {
       )}
 
       {sampleCount === 0 && (
-        <div className="rounded-md border border-dashed border-border px-3 py-6 text-center text-[11px] text-foreground-subtle">
+        <div className="rounded-md border border-dashed border-border px-3 py-6 text-center text-caption text-foreground-subtle">
           {loadingRetained
             ? t('clusterLoad.loadingRetained', 'Reading the retained series from this node…')
             : t(
@@ -160,7 +160,7 @@ export function LoadTab({ nodeId, isHub }: LoadTabProps) {
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t('clusterLoad.searchPlaceholder', 'Find a runner…')}
                 aria-label={t('clusterLoad.searchLabel', 'Find a runner')}
-                className="w-full rounded border border-border bg-background py-1 pl-7 pr-2 text-[11px] text-foreground placeholder:text-foreground-subtle"
+                className="w-full rounded border border-border bg-background py-1 pl-7 pr-2 text-caption text-foreground placeholder:text-foreground-subtle"
               />
             </label>
             <SortControl sort={sort} onChange={setSort} />
@@ -180,7 +180,7 @@ export function LoadTab({ nodeId, isHub }: LoadTabProps) {
                   type="button"
                   aria-pressed={on}
                   onClick={() => toggleKey(s.key)}
-                  className={`rounded-full border px-2 py-0.5 text-[10px] transition-colors ${
+                  className={`rounded-full border px-2 py-0.5 text-caption transition-colors ${
                     on
                       ? 'border-primary bg-primary/10 text-primary'
                       : 'border-border text-foreground-subtle hover:text-foreground'
@@ -195,7 +195,7 @@ export function LoadTab({ nodeId, isHub }: LoadTabProps) {
                 variant="unstyled"
                 type="button"
                 onClick={() => setSelectedKeys(new Set())}
-                className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-[10px] text-foreground-subtle hover:text-foreground"
+                className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-caption text-foreground-subtle hover:text-foreground"
               >
                 <X className="h-2.5 w-2.5" />
                 {t('clusterLoad.clearFilter', 'All runners')}
@@ -206,7 +206,7 @@ export function LoadTab({ nodeId, isHub }: LoadTabProps) {
       )}
 
       {series.length > 0 && visible.length === 0 && (
-        <div className="rounded-md border border-dashed border-border px-3 py-6 text-center text-[11px] text-foreground-subtle">
+        <div className="rounded-md border border-dashed border-border px-3 py-6 text-center text-caption text-foreground-subtle">
           {t(
             'clusterLoad.noMatches',
             'No runner matches this search on {{count}} present. The node is reporting — the filter is hiding them.',
@@ -220,7 +220,7 @@ export function LoadTab({ nodeId, isHub }: LoadTabProps) {
           <div key={s.key} className="rounded-lg border border-border p-3">
             <div className="flex items-baseline justify-between gap-2 mb-2">
               <span className="text-xs font-medium text-foreground">{labelFor(s)}</span>
-              <span className="text-[10px] text-foreground-subtle">
+              <span className="text-caption text-foreground-subtle">
                 {t('clusterLoad.processCount', '{{count}} process(es)', {
                   count: s.points.at(-1)?.processCount ?? 0,
                 })}
@@ -293,7 +293,7 @@ function WindowCaption({
   if (bucketMs === null) return null
   const reduced = cadenceMs !== null && bucketMs > cadenceMs
   return (
-    <p className="text-[10px] text-foreground-subtle">
+    <p className="text-caption text-foreground-subtle">
       {reduced
         ? t('clusterLoad.captionBucket', '1 point = {{bucket}}s (bucket MAXIMUM, not a mean)', {
             bucket: Math.round(bucketMs / 1000),
@@ -326,7 +326,7 @@ function SortControl({
   ]
   return (
     <div className="flex items-center gap-1">
-      <span className="text-[10px] text-foreground-subtle">
+      <span className="text-caption text-foreground-subtle">
         {t('clusterLoad.sortBy', 'Sort by')}
       </span>
       {options.map((option) => {
@@ -347,7 +347,7 @@ function SortControl({
                   : { key: option.key, dir: option.key === 'name' ? 'asc' : 'desc' },
               )
             }
-            className={`rounded border px-1.5 py-0.5 text-[10px] transition-colors ${
+            className={`rounded border px-1.5 py-0.5 text-caption transition-colors ${
               active
                 ? 'border-primary bg-primary/10 text-primary'
                 : 'border-border text-foreground-subtle hover:text-foreground'

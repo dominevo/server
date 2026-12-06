@@ -23,7 +23,7 @@ import { useTranslation } from 'react-i18next'
 const STATE_QUERY_KEYS = [[['addons', 'listCapabilityProviders']], [['addons', 'list']]] as const
 
 /** A status pill at the size the integration chrome uses. */
-export const STATUS_BADGE_CLASS = 'text-[10px]' as const
+export const STATUS_BADGE_CLASS = 'text-caption' as const
 
 function useRestartAddon(): ReturnType<typeof useAddonsRestartAddon> {
   const queryClient = useQueryClient()

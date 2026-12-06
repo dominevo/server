@@ -194,13 +194,13 @@ function FieldShell({
 }) {
   return (
     <div className="space-y-1">
-      <label className="block text-[11px] font-medium text-foreground mb-1 break-words">
+      <label className="block text-caption font-medium text-foreground mb-1 break-words">
         {resolveLabel(label, translationFn)}
         {required === true ? <span className="text-danger"> *</span> : null}
       </label>
       {children}
       {description !== undefined && (
-        <p className="text-[10px] text-foreground-subtle mt-0.5 break-words">
+        <p className="text-caption text-foreground-subtle mt-0.5 break-words">
           {resolveLabel(description, translationFn)}
         </p>
       )}
@@ -257,7 +257,7 @@ export function ConfigNotificationTargetMultiSelectFieldView({
         required={field.required}
         translationFn={translationFn}
       >
-        <p className="text-[11px] text-foreground-subtle">
+        <p className="text-caption text-foreground-subtle">
           {t('uiLibrary.notificationTargetsField.loading', 'Loading targets…')}
         </p>
       </FieldShell>
@@ -272,7 +272,7 @@ export function ConfigNotificationTargetMultiSelectFieldView({
         required={field.required}
         translationFn={translationFn}
       >
-        <p className="text-[11px] text-danger">
+        <p className="text-caption text-danger">
           {t(
             'uiLibrary.notificationTargetsField.loadError',
             'Could not load targets: {{message}}',
@@ -346,7 +346,7 @@ export function ConfigNotificationTargetSelectFieldView({
         required={field.required}
         translationFn={translationFn}
       >
-        <p className="text-[11px] text-foreground-subtle">
+        <p className="text-caption text-foreground-subtle">
           {t('uiLibrary.notificationTargetsField.loading', 'Loading targets…')}
         </p>
       </FieldShell>
@@ -361,7 +361,7 @@ export function ConfigNotificationTargetSelectFieldView({
         required={field.required}
         translationFn={translationFn}
       >
-        <p className="text-[11px] text-danger">
+        <p className="text-caption text-danger">
           {t(
             'uiLibrary.notificationTargetsField.loadError',
             'Could not load targets: {{message}}',

@@ -52,7 +52,7 @@ export function IntegrationActivity({ addonId, switcher }: IntegrationActivityPr
                 type="button"
                 aria-pressed={kind === k}
                 onClick={() => setKind(k)}
-                className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-caption font-medium transition-colors ${
                   kind === k
                     ? 'bg-primary/10 text-primary'
                     : 'text-foreground-subtle hover:bg-surface-hover hover:text-foreground'

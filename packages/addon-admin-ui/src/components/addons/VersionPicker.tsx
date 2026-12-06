@@ -75,7 +75,7 @@ export function VersionPicker({
     >
       {/* Header */}
       <div className="flex items-center justify-between px-3 py-2 border-b border-border">
-        <span className="text-[10px] uppercase tracking-wide text-foreground-subtle font-medium">
+        <span className="text-caption uppercase tracking-wide text-foreground-subtle font-medium">
           {t('addons.versionPicker.versions', 'Versions')}
         </span>
         <Button
@@ -93,7 +93,7 @@ export function VersionPicker({
           installable so the operator can swap back to the registry
           release without bumping the version number. */}
       {isOverridden && (
-        <div className="flex items-start gap-2 px-3 py-2 border-b border-border bg-info/10 text-[10px]">
+        <div className="flex items-start gap-2 px-3 py-2 border-b border-border bg-info/10 text-caption">
           <Upload className="h-3 w-3 mt-0.5 text-info shrink-0" />
           <div className="text-info">
             <span className="font-semibold">
@@ -115,14 +115,14 @@ export function VersionPicker({
 
       {/* Loading */}
       {isLoading && (
-        <div className="flex items-center justify-center gap-2 py-6 text-[10px] text-foreground-subtle">
+        <div className="flex items-center justify-center gap-2 py-6 text-caption text-foreground-subtle">
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
           {t('addons.versionPicker.loadingVersions', 'Loading versions...')}
         </div>
       )}
 
       {isError && (
-        <div className="px-3 py-4 text-center text-[10px] text-danger">
+        <div className="px-3 py-4 text-center text-caption text-danger">
           {t('addons.versionPicker.registryError', 'Could not load versions from the registry.')}
         </div>
       )}
@@ -144,14 +144,14 @@ export function VersionPicker({
                   {v.version}
                 </span>
                 {isCurrent && (
-                  <span className="text-[9px] rounded-full px-1.5 py-0.5 font-medium bg-primary/10 text-primary">
+                  <span className="text-caption rounded-full px-1.5 py-0.5 font-medium bg-primary/10 text-primary">
                     {t('common.current')}
                   </span>
                 )}
                 {v.distTags.map((tag) => (
                   <span
                     key={tag}
-                    className={`text-[9px] rounded-full px-1.5 py-0.5 font-medium ${
+                    className={`text-caption rounded-full px-1.5 py-0.5 font-medium ${
                       tag === 'latest'
                         ? 'bg-success/15 text-success'
                         : tag === 'beta'
@@ -163,11 +163,11 @@ export function VersionPicker({
                   </span>
                 ))}
                 {isDeprecatedVersion(v) && (
-                  <span className="text-[9px] text-danger line-through">
+                  <span className="text-caption text-danger line-through">
                     {t('common.deprecated')}
                   </span>
                 )}
-                <span className="text-[9px] text-foreground-subtle shrink-0">
+                <span className="text-caption text-foreground-subtle shrink-0">
                   {formatLocaleDate(v.publishedAt)}
                 </span>
               </>
@@ -184,7 +184,7 @@ export function VersionPicker({
                     version: v.version,
                   })}
                   onClick={() => onSelect(v.version)}
-                  className={`w-full flex items-center gap-2 px-3 py-2 text-[11px] ${isSelected ? 'bg-primary/5' : 'hover:bg-surface-hover'} transition-colors`}
+                  className={`w-full flex items-center gap-2 px-3 py-2 text-caption ${isSelected ? 'bg-primary/5' : 'hover:bg-surface-hover'} transition-colors`}
                 >
                   {rowBody}
                   {isSelected ? (
@@ -198,7 +198,7 @@ export function VersionPicker({
             return (
               <div
                 key={v.version}
-                className={`flex items-center gap-2 px-3 py-2 text-[11px] ${isCurrent ? 'bg-primary/5' : 'hover:bg-surface-hover'} transition-colors`}
+                className={`flex items-center gap-2 px-3 py-2 text-caption ${isCurrent ? 'bg-primary/5' : 'hover:bg-surface-hover'} transition-colors`}
               >
                 {rowBody}
                 <Button
@@ -227,7 +227,7 @@ export function VersionPicker({
       )}
 
       {!isLoading && !isError && versions && versions.length === 0 && (
-        <div className="py-4 text-center text-[10px] text-foreground-subtle">
+        <div className="py-4 text-center text-caption text-foreground-subtle">
           {t('addons.versionPicker.noVersionsFound', 'No versions found')}
         </div>
       )}
@@ -237,7 +237,7 @@ export function VersionPicker({
           type="button"
           variant="ghost"
           size="sm"
-          className="h-auto w-full justify-start rounded-none border-t border-border px-3 py-2 text-left text-[10px] font-normal text-foreground-subtle"
+          className="h-auto w-full justify-start rounded-none border-t border-border px-3 py-2 text-left text-caption font-normal text-foreground-subtle"
           onClick={() => setShowOlder((current) => !current)}
         >
           {showOlder

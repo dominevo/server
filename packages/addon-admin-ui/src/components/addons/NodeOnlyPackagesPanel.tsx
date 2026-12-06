@@ -65,14 +65,14 @@ export function NodeOnlyPackagesPanel({ selectedNode }: { selectedNode: Uninstal
               name: selectedNode.name,
             })}
       </h2>
-      <p className="text-[11px] text-foreground-subtle">
+      <p className="text-caption text-foreground-subtle">
         {t(
           'addons.nodeOnlyPackagesPanel.installedOnAgentsButNot',
           'Installed on agents but not on the hub',
         )}
       </p>
       {unreachable.length > 0 && (
-        <p className="text-[11px] text-warning">
+        <p className="text-caption text-warning">
           {t('addons.nodeOnlyPackagesPanel.unreachable', {
             nodes: unreachable.map((u) => u.nodeId).join(', '),
           })}

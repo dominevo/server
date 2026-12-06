@@ -87,7 +87,7 @@ export function ReleaseIdentityFooter({
   return (
     <div
       data-testid="release-identity"
-      className={`pt-1 text-[10px] text-foreground-disabled select-none truncate ${compact ? 'text-center' : 'px-2'}`}
+      className={`pt-1 text-caption text-foreground-disabled select-none truncate ${compact ? 'text-center' : 'px-2'}`}
       title={text}
     >
       {text}

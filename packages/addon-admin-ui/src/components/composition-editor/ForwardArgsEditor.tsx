@@ -54,7 +54,7 @@ export function ForwardArgsEditor({
         checked={!mapping}
         onCheckedChange={(passThrough) => onChange(passThrough ? undefined : startMapping())}
         label={t('commands.args.passThrough')}
-        className="text-[11px] text-foreground"
+        className="text-caption text-foreground"
       />
       {mapping && (
         <ul className="flex flex-col gap-2" aria-label={t('commands.args.template')}>
@@ -102,7 +102,7 @@ function ArgRow({ field, builtFields, arg, onChange }: ArgRowProps): ReactNode {
   }
   return (
     <li className="grid grid-cols-1 gap-1 sm:grid-cols-[8rem_10rem_1fr] sm:items-start">
-      <span className="font-mono text-[11px] text-foreground-muted break-words">
+      <span className="font-mono text-caption text-foreground-muted break-words">
         {field.name}
         {field.required ? ' *' : ''}
       </span>
@@ -114,7 +114,7 @@ function ArgRow({ field, builtFields, arg, onChange }: ArgRowProps): ReactNode {
           options={kinds.map((k) => ({ value: k, label: t(`commands.args.kinds.${k}`) }))}
         />
       ) : (
-        <span className="text-[11px] text-foreground-muted">
+        <span className="text-caption text-foreground-muted">
           {t(`commands.args.kinds.${kinds[0] ?? 'structured'}`)}
         </span>
       )}
@@ -139,7 +139,7 @@ interface ArgValueProps {
 function ArgValue({ field, builtFields, choice, onChange }: ArgValueProps): ReactNode {
   const { t } = useTranslation()
   if (choice === null)
-    return <span className="text-[11px] text-foreground-subtle">{t('commands.args.omitted')}</span>
+    return <span className="text-caption text-foreground-subtle">{t('commands.args.omitted')}</span>
   if (choice.kind === 'input') {
     return (
       <Select
@@ -204,7 +204,7 @@ function StructuredInput({ field, value, onChange }: StructuredInputProps): Reac
         }}
       />
       {invalid && (
-        <p role="alert" className="text-[11px] text-danger">
+        <p role="alert" className="text-caption text-danger">
           {t('commands.args.invalidStructured')}
         </p>
       )}

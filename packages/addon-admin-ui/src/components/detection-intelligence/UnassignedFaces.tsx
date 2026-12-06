@@ -134,7 +134,7 @@ function FaceCard({
             )}
           >
             <ImageOff className="h-7 w-7 text-warning/70" />
-            <span className="text-[9px] font-medium uppercase tracking-wide text-warning/80">
+            <span className="text-caption font-medium uppercase tracking-wide text-warning/80">
               {t('detectionIntelligence.unassignedFaces.noCrop', 'No crop')}
             </span>
           </button>
@@ -166,14 +166,14 @@ function FaceCard({
       </div>
 
       <div className="min-w-0 px-2 pt-1.5 space-y-0.5">
-        <p className="text-[10px] font-medium text-foreground truncate" title={cameraName}>
+        <p className="text-caption font-medium text-foreground truncate" title={cameraName}>
           {cameraName}
         </p>
-        <p className="text-[10px] text-foreground-subtle truncate">
+        <p className="text-caption text-foreground-subtle truncate">
           {formatFaceTimestamp(face.timestamp, nowMs)}
         </p>
         <p
-          className={`min-h-[0.875rem] truncate text-[10px] font-medium leading-tight ${
+          className={`min-h-[0.875rem] truncate text-caption font-medium leading-tight ${
             face.identityName ? 'text-primary' : 'invisible'
           }`}
           title={face.identityName}
@@ -461,7 +461,7 @@ export function UnassignedFaces() {
         )}
         {!isLoading && (
           <span
-            className={`text-[10px] text-foreground-subtle ${croplessCount > 0 ? 'ml-2' : 'ml-auto'}`}
+            className={`text-caption text-foreground-subtle ${croplessCount > 0 ? 'ml-2' : 'ml-auto'}`}
           >
             {isFiltered
               ? t(

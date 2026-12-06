@@ -141,7 +141,7 @@ export function FormulaFieldDialog({
             bindings={bindingNames}
             onChange={(expr) => setDraft({ ...draft, expr })}
           />
-          <ul className="flex flex-col gap-0.5 text-[11px]">
+          <ul className="flex flex-col gap-0.5 text-caption">
             {Object.entries(draft.bindings).map(([name, binding]) => (
               <li key={name} className="flex flex-wrap items-center gap-2">
                 <span className="font-mono">{name}</span>

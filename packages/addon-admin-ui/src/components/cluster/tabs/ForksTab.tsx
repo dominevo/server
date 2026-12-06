@@ -142,24 +142,24 @@ function ProcessBlock({
         <span className="text-xs font-semibold min-w-0 flex-1 basis-full truncate sm:basis-auto">
           {proc.name}
         </span>
-        <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">
+        <span className="text-caption text-muted-foreground tabular-nums shrink-0">
           PID {proc.pid}
         </span>
         <StatusBadge status={processStatus(proc.state)} label={proc.state} />
-        <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">
+        <span className="text-caption text-muted-foreground tabular-nums shrink-0">
           {t('cluster.forksTab.cpu', { percent: proc.cpuPercent })}
         </span>
-        <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">
+        <span className="text-caption text-muted-foreground tabular-nums shrink-0">
           {formatBytes(proc.memoryRss)}
         </span>
-        <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">
+        <span className="text-caption text-muted-foreground tabular-nums shrink-0">
           {formatUptime(proc.uptimeSeconds)}
         </span>
         {!isMain && (
           <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
             <Dropdown>
               <DropdownTrigger
-                className="text-[9px] px-1.5 py-0.5 rounded border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors font-mono"
+                className="text-caption px-1.5 py-0.5 rounded border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors font-mono"
                 title={t('cluster.forksTab.setLogLevel', 'Set log level')}
               >
                 {logLevel}
@@ -169,7 +169,7 @@ function ProcessBlock({
                   <DropdownItem
                     key={lvl}
                     onClick={() => handleSetLogLevel(lvl)}
-                    className={`h-auto px-2 py-1 text-[10px] font-mono ${
+                    className={`h-auto px-2 py-1 text-caption font-mono ${
                       lvl === logLevel ? 'text-primary font-semibold' : ''
                     }`}
                   >
@@ -207,13 +207,13 @@ function ProcessBlock({
                     {svc.capabilities.slice(0, 3).map((cap) => (
                       <span
                         key={cap}
-                        className="text-[9px] px-1 py-0.5 rounded bg-info/10 text-info truncate max-w-[80px]"
+                        className="text-caption px-1 py-0.5 rounded bg-info/10 text-info truncate max-w-[80px]"
                       >
                         {cap}
                       </span>
                     ))}
                     {svc.capabilities.length > 3 && (
-                      <span className="text-[9px] text-muted-foreground">
+                      <span className="text-caption text-muted-foreground">
                         +{svc.capabilities.length - 3}
                       </span>
                     )}
@@ -293,7 +293,7 @@ function ProcessBlock({
       )}
 
       {expanded && services.length === 0 && (
-        <div className="px-3 py-2 pl-9 text-[10px] text-muted-foreground">
+        <div className="px-3 py-2 pl-9 text-caption text-muted-foreground">
           {t('cluster.forksTab.noServices', 'No services')}
         </div>
       )}

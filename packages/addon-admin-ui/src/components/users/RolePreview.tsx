@@ -42,7 +42,7 @@ export function RolePreview({ scopes, invalidReason }: RolePreviewProps): React.
 
   if (invalidReason !== null) {
     return (
-      <p className="flex items-center gap-1.5 text-[11px] text-warning" data-testid="role-preview">
+      <p className="flex items-center gap-1.5 text-caption text-warning" data-testid="role-preview">
         <ShieldAlert className="h-3 w-3 shrink-0" />
         {invalidReason}
       </p>
@@ -52,7 +52,7 @@ export function RolePreview({ scopes, invalidReason }: RolePreviewProps): React.
   if (preview.isLoading) {
     return (
       <p
-        className="flex items-center gap-1.5 text-[11px] text-foreground-subtle"
+        className="flex items-center gap-1.5 text-caption text-foreground-subtle"
         data-testid="role-preview"
       >
         <Loader2 className="h-3 w-3 shrink-0 animate-spin" />
@@ -64,7 +64,7 @@ export function RolePreview({ scopes, invalidReason }: RolePreviewProps): React.
   if (preview.isError || !preview.data) {
     // Unreadable is reported as unreadable — zeros would claim "sees nothing".
     return (
-      <p className="text-[11px] text-danger" data-testid="role-preview">
+      <p className="text-caption text-danger" data-testid="role-preview">
         {t('users.rolePreview.couldNotResolve')}
       </p>
     )
@@ -79,7 +79,7 @@ export function RolePreview({ scopes, invalidReason }: RolePreviewProps): React.
 
   return (
     <p
-      className={`flex items-center gap-1.5 text-[11px] ${count === 0 ? 'text-warning' : 'text-foreground'}`}
+      className={`flex items-center gap-1.5 text-caption ${count === 0 ? 'text-warning' : 'text-foreground'}`}
       data-testid="role-preview"
     >
       {count === 0 ? (

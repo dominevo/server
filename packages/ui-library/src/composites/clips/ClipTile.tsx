@@ -140,7 +140,7 @@ export function ClipTile({ clip, selected, onSelect }: ClipTileProps): JSX.Eleme
             playable ? 'hover:bg-surface-hover' : 'opacity-70'
           }`}
         >
-          <div className="flex h-16 w-28 shrink-0 items-center justify-center overflow-hidden rounded bg-surface-hover text-[10px] text-foreground-subtle">
+          <div className="flex h-16 w-28 shrink-0 items-center justify-center overflow-hidden rounded bg-surface-hover text-caption text-foreground-subtle">
             {media.kind === 'vouched' ? (
               <img src={media.url} alt="" className="h-full w-full object-cover" />
             ) : media.kind === 'mint' || media.kind === 'deferred' ? (
@@ -170,13 +170,13 @@ export function ClipTile({ clip, selected, onSelect }: ClipTileProps): JSX.Eleme
               {/* The length was on every row all along. An in-progress clip
                   has no length to give: its `endMs` is a frozen index entry,
                   not an end (D563). */}
-              <span className="text-[11px] text-foreground-subtle">
+              <span className="text-caption text-foreground-subtle">
                 {clip.inProgress === true
                   ? t('uiLibrary.clipTile.recording', 'Recording…')
                   : formatDurationMs(clip.timeRange.endMs - clip.timeRange.startMs)}
               </span>
             </div>
-            <div className="text-[10px] text-foreground-subtle">{clip.source}</div>
+            <div className="text-caption text-foreground-subtle">{clip.source}</div>
             {labels.length === 0 && clip.nativeTypes === undefined ? null : (
               <div className="flex flex-wrap gap-1">
                 {labels.map((label) => (
@@ -192,7 +192,7 @@ export function ClipTile({ clip, selected, onSelect }: ClipTileProps): JSX.Eleme
               </div>
             )}
             {playable ? null : (
-              <div className="text-[11px] text-warning">
+              <div className="text-caption text-warning">
                 {t('uiLibrary.clipTile.notPlayable', 'Not playable — {{reason}}', {
                   reason:
                     clip.unplayableReason ??

@@ -162,7 +162,7 @@ export function NodeEnginesTab({ nodeId, refreshToken: _refreshToken }: NodeEngi
             'Inference engines on this node',
           )}
         </h3>
-        <p className="text-[11px] text-foreground-subtle">
+        <p className="text-caption text-foreground-subtle">
           {t('pipeline.nodeEnginesTab.summary', {
             engines: (engines ?? []).length,
             cameras: (attachedCameras ?? []).length,
@@ -193,7 +193,7 @@ export function NodeEnginesTab({ nodeId, refreshToken: _refreshToken }: NodeEngi
               const isPool = e.kind === 'device-pool'
               return (
                 <span
-                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium ${
+                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-caption font-medium ${
                     isPool ? 'bg-primary/15 text-primary' : 'bg-success/15 text-success'
                   }`}
                 >
@@ -210,7 +210,7 @@ export function NodeEnginesTab({ nodeId, refreshToken: _refreshToken }: NodeEngi
             key: 'engine',
             header: t('pipeline.nodeEnginesTab.runtimeBackendDevice', 'Runtime / Backend / Device'),
             render: (e) => (
-              <span className="inline-flex items-center gap-1 text-[11px] text-info">
+              <span className="inline-flex items-center gap-1 text-caption text-info">
                 <Zap className="h-3 w-3 shrink-0" />
                 {e.engine.runtime}/{e.engine.backend}
                 {e.engine.device ? `/${e.engine.device}` : ''}
@@ -225,13 +225,13 @@ export function NodeEnginesTab({ nodeId, refreshToken: _refreshToken }: NodeEngi
             nowrap: false,
             render: (e) =>
               e.modelsLoaded.length === 0 ? (
-                <span className="text-foreground-subtle text-[11px]">—</span>
+                <span className="text-foreground-subtle text-caption">—</span>
               ) : (
                 <div className="flex flex-wrap gap-1">
                   {e.modelsLoaded.map((m) => (
                     <span
                       key={m}
-                      className="inline-block rounded bg-surface px-1.5 py-0.5 text-[10px] font-mono text-foreground-subtle"
+                      className="inline-block rounded bg-surface px-1.5 py-0.5 text-caption font-mono text-foreground-subtle"
                     >
                       {m}
                     </span>
@@ -253,11 +253,11 @@ export function NodeEnginesTab({ nodeId, refreshToken: _refreshToken }: NodeEngi
             align: 'right',
             render: (e) =>
               e.idleMs !== null && e.idleTtlMs !== null ? (
-                <span className="text-[11px] text-foreground-subtle">
+                <span className="text-caption text-foreground-subtle">
                   {formatIdle(e.idleMs, e.idleTtlMs)}
                 </span>
               ) : (
-                <span className="text-[11px] text-foreground-subtle/50">{t('common.never')}</span>
+                <span className="text-caption text-foreground-subtle/50">{t('common.never')}</span>
               ),
           },
           {
@@ -277,7 +277,7 @@ export function NodeEnginesTab({ nodeId, refreshToken: _refreshToken }: NodeEngi
               e.kind === 'device-pool' ? (
                 // Device pools are reaper-managed (idle TTL) — not manually
                 // killable via the default-engine kill path.
-                <span className="text-[11px] text-foreground-subtle">{t('common.auto')}</span>
+                <span className="text-caption text-foreground-subtle">{t('common.auto')}</span>
               ) : (
                 // The app's destructive row action: a ghost Button in the
                 // danger colour; the confirm (when cameras use it) is red.
@@ -296,7 +296,7 @@ export function NodeEnginesTab({ nodeId, refreshToken: _refreshToken }: NodeEngi
         ]}
       />
 
-      <div className="text-[10px] text-foreground-subtle leading-relaxed">
+      <div className="text-caption text-foreground-subtle leading-relaxed">
         <Trans
           i18nKey="pipeline.nodeEnginesTab.legend"
           components={{ strong: <strong className="text-foreground" /> }}

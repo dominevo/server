@@ -213,12 +213,12 @@ export function TerminalPanel({
       className={`overflow-hidden rounded-lg border border-border bg-[#0b0d10] ${fill ? 'flex min-h-0 flex-1 flex-col' : ''} ${className ?? ''}`}
     >
       {error && (
-        <div className="border-b border-danger/30 bg-danger/10 px-3 py-1.5 text-[11px] text-danger">
+        <div className="border-b border-danger/30 bg-danger/10 px-3 py-1.5 text-caption text-danger">
           {error}
         </div>
       )}
       {exited && !error && (
-        <div className="border-b border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-[11px] text-amber-300">
+        <div className="border-b border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-caption text-amber-300">
           {typeof exited.signal === 'number'
             ? t('terminal.panel.exitedSignal', {
                 code: exited.exitCode,

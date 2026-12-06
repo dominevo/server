@@ -84,13 +84,13 @@ export function DetectionBlock({
     <CardBlock title={t('cameras.runtimeBlocks.detectionRuntime', 'Detection runtime')}>
       <div className="flex items-center gap-1.5 mb-0.5">
         <span
-          className={`inline-flex items-center gap-1 rounded border px-1.5 py-px text-[10px] font-semibold uppercase tracking-wider ${phaseCfg.badgeClass}`}
+          className={`inline-flex items-center gap-1 rounded border px-1.5 py-px text-caption font-semibold uppercase tracking-wider ${phaseCfg.badgeClass}`}
         >
           <PhaseIcon phase={phase} className="h-2.5 w-2.5" />
           {phaseCfg.label}
         </span>
         {live !== undefined && (
-          <span className="text-[9px] text-foreground-subtle uppercase tracking-wider">
+          <span className="text-caption text-foreground-subtle uppercase tracking-wider">
             {t('common.live')}
           </span>
         )}
@@ -127,7 +127,7 @@ export function DetectionBlock({
           {detection.provisioning.state}
         </Chip>
         {detection.provisioning.error !== undefined && (
-          <span className="text-danger text-[10px]"> {detection.provisioning.error}</span>
+          <span className="text-danger text-caption"> {detection.provisioning.error}</span>
         )}
       </KVRow>
     </CardBlock>
@@ -171,7 +171,7 @@ export function BrokerBlock({ broker }: BrokerBlockProps) {
             return (
               <div
                 key={profile.profile}
-                className="flex items-center gap-2 text-[11px] font-mono tabular-nums min-w-0"
+                className="flex items-center gap-2 text-caption font-mono tabular-nums min-w-0"
               >
                 <span
                   className={`inline-block h-1.5 w-1.5 rounded-full shrink-0 ${

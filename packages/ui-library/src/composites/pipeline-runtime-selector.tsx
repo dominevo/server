@@ -44,13 +44,13 @@ export function PipelineRuntimeSelector({
             <Cpu className="h-3.5 w-3.5 shrink-0" />
             {opt.label}
             {opt.isBest && (
-              <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-400">
+              <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-caption font-semibold text-amber-400">
                 <Star className="h-2.5 w-2.5" />
                 {t('uiLibrary.pipelineRuntimeSelector.best', 'Best')}
               </span>
             )}
             {opt.platformScore != null && (
-              <span className="text-[10px] text-foreground-subtle/60">({opt.platformScore})</span>
+              <span className="text-caption text-foreground-subtle/60">({opt.platformScore})</span>
             )}
             <span
               className={`h-1.5 w-1.5 rounded-full ${opt.available ? 'bg-success' : 'bg-danger'}`}

@@ -148,7 +148,7 @@ export function rowStats(key: string, props: RowStatsProps): BottomRow {
         const cell = (
           <>
             {stat.visual == null ? null : <MeasurementFx visual={stat.visual} />}
-            <span className="line-clamp-2 max-w-full break-words text-[11px] leading-tight">
+            <span className="line-clamp-2 max-w-full break-words text-caption leading-tight">
               {stat.name}
             </span>
             <span

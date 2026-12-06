@@ -250,7 +250,7 @@ function CameraLinksBlock({ camera, byId }: CameraLinksBlockProps) {
             }
             renderNameExtra={(row) =>
               row.implied ? (
-                <span className="text-[10px] text-foreground-subtle">
+                <span className="text-caption text-foreground-subtle">
                   {t('locations.links.implied')}
                 </span>
               ) : null

@@ -120,7 +120,7 @@ export function LightHero({ deviceId, deviceName }: HeroProps) {
             aria-label={t('hero.lightHero.brightness', 'Brightness')}
             className="w-full accent-warning disabled:cursor-not-allowed disabled:opacity-50"
           />
-          <div className="text-[10px] text-foreground-subtle tabular-nums">
+          <div className="text-caption text-foreground-subtle tabular-nums">
             {hasBrightness
               ? `${String(sliderValue)}%`
               : t('hero.lightHero.brightnessUnavailable', 'Brightness unavailable')}
@@ -140,7 +140,7 @@ export function LightHero({ deviceId, deviceName }: HeroProps) {
               : t('hero.lightHero.off', 'Off')
             : t('hero.lightHero.unknown', 'Unknown')}
         </div>
-        <div className="text-[10px] text-foreground-subtle mt-0.5">
+        <div className="text-caption text-foreground-subtle mt-0.5">
           {hasSwitch
             ? t('hero.lightHero.changed', 'Changed {{value1}}', {
                 value1: formatRelativeTime(lastChangedAt),

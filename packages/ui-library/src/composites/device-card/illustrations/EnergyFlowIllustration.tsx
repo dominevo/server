@@ -207,7 +207,7 @@ function Node({ node }: { readonly node: EnergyNodeView }): ReactElement {
         x={place.lx}
         y={place.ly}
         textAnchor={place.anchor}
-        className="fill-foreground-muted text-[11px]"
+        className="fill-foreground-muted text-caption"
       >
         {node.label}
       </text>
@@ -215,7 +215,7 @@ function Node({ node }: { readonly node: EnergyNodeView }): ReactElement {
         x={place.lx}
         y={place.ly + 14}
         textAnchor={place.anchor}
-        className="fill-foreground text-[13px] font-semibold tabular-nums"
+        className="fill-foreground text-body font-semibold tabular-nums"
       >
         {node.value}
       </text>
@@ -243,18 +243,18 @@ function CentreFigures({
         const y = BUS.y + (i - (rows.length - 1) / 2) * ROW_DY + 3
         return (
           <g key={f.id} data-testid={`dc-energy-centre-${f.id}`}>
-            <text x={BUS.x - ROW_DX} y={y} className="fill-foreground-muted text-[6px]">
+            <text x={BUS.x - ROW_DX} y={y} className="fill-foreground-muted text-caption">
               {f.label}
             </text>
             <text
               x={BUS.x + ROW_DX}
               y={y}
               textAnchor="end"
-              className="fill-foreground text-[10px] font-semibold tabular-nums"
+              className="fill-foreground text-caption font-semibold tabular-nums"
             >
               {f.value}
               {f.unit === undefined ? null : (
-                <tspan dx={1.5} className="fill-foreground-muted text-[6.5px] font-normal">
+                <tspan dx={1.5} className="fill-foreground-muted text-caption font-normal">
                   {f.unit}
                 </tspan>
               )}

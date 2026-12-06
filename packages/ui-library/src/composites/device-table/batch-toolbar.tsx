@@ -67,7 +67,7 @@ export function DeviceBatchToolbar({
           type="button"
           onClick={handleDisable}
           className={cn(
-            'inline-flex items-center h-6 px-2.5 rounded-md border text-[10.5px] font-medium transition-colors',
+            'inline-flex items-center h-6 px-2.5 rounded-md border text-caption font-medium transition-colors',
             'border-border bg-surface text-foreground-subtle hover:text-foreground hover:bg-surface',
           )}
         >
@@ -78,7 +78,7 @@ export function DeviceBatchToolbar({
           type="button"
           onClick={handleEnable}
           className={cn(
-            'inline-flex items-center h-6 px-2.5 rounded-md border text-[10.5px] font-medium transition-colors',
+            'inline-flex items-center h-6 px-2.5 rounded-md border text-caption font-medium transition-colors',
             'border-border bg-surface text-foreground-subtle hover:text-foreground hover:bg-surface',
           )}
         >
@@ -89,7 +89,7 @@ export function DeviceBatchToolbar({
           type="button"
           onClick={() => void handleDelete()}
           className={cn(
-            'inline-flex items-center h-6 px-2.5 rounded-md border text-[10.5px] font-medium transition-colors',
+            'inline-flex items-center h-6 px-2.5 rounded-md border text-caption font-medium transition-colors',
             'border-danger/40 bg-danger/10 text-danger hover:bg-danger/20',
           )}
         >
@@ -100,7 +100,7 @@ export function DeviceBatchToolbar({
           type="button"
           onClick={onClear}
           className={cn(
-            'inline-flex items-center h-6 px-2.5 rounded-md border text-[10.5px] font-medium transition-colors',
+            'inline-flex items-center h-6 px-2.5 rounded-md border text-caption font-medium transition-colors',
             'border-border bg-surface text-foreground-subtle hover:text-foreground hover:bg-surface',
           )}
         >

@@ -58,19 +58,19 @@ export function DeviceTemplateFeedback({
   return (
     <>
       {refused !== null && (
-        <p role="alert" className="text-[11px] text-danger" data-testid={`${testId}-refusal`}>
+        <p role="alert" className="text-caption text-danger" data-testid={`${testId}-refusal`}>
           {refused}
         </p>
       )}
       {unknownAliases.length > 0 && (
-        <p role="alert" className="text-[11px] text-danger" data-testid={`${testId}-unknown`}>
+        <p role="alert" className="text-caption text-danger" data-testid={`${testId}-unknown`}>
           {t('uiLibrary.deviceTemplateField.unknownDevice', 'No device is named {{names}}.', {
             names: unknownAliases.join(', '),
           })}
         </p>
       )}
       {outOfScope.length > 0 && (
-        <p role="alert" className="text-[11px] text-danger" data-testid={`${testId}-scope`}>
+        <p role="alert" className="text-caption text-danger" data-testid={`${testId}-scope`}>
           {t(
             'uiLibrary.deviceTemplateField.outOfScope',
             '{{names}} is outside what this can read.',
@@ -79,7 +79,7 @@ export function DeviceTemplateFeedback({
         </p>
       )}
       {result?.ok === true && (
-        <p className="text-[11px] text-foreground-muted" data-testid={`${testId}-preview`}>
+        <p className="text-caption text-foreground-muted" data-testid={`${testId}-preview`}>
           {t('uiLibrary.deviceTemplateField.preview', 'Now reads: {{text}}', { text: result.text })}
         </p>
       )}

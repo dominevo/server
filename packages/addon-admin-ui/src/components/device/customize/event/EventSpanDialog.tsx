@@ -97,7 +97,7 @@ function SpanForm(props: EventSpanDialogProps): ReactNode {
   return (
     <>
       <DialogBody className="flex flex-col gap-3 p-2 sm:p-4">
-        <p className="text-[11px] text-foreground-muted">{t('customize.event.spanBody')}</p>
+        <p className="text-caption text-foreground-muted">{t('customize.event.spanBody')}</p>
         <SourceSelector
           kind="event"
           shape="span"
@@ -199,7 +199,7 @@ function SpanLevelPreview({
   const next = stepSpan(INITIAL_SPAN, sample, { timeoutMs, cooldownMs: 0, nowMs: Date.now() })
   if (sample.kind === 'unread') return null
   return (
-    <p role="status" className="text-[11px] text-foreground-subtle">
+    <p role="status" className="text-caption text-foreground-subtle">
       {t(spanPreviewKey(sample, next.open))}
     </p>
   )

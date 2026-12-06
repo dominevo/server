@@ -60,7 +60,7 @@ export function NotificationSimulateResultPanel({
     <div className="space-y-3 rounded-md border border-border px-3 py-3">
       <p className="text-xs font-medium text-foreground">{summariseSimulateResult(result)}</p>
 
-      <div className="flex flex-wrap items-center gap-2 text-[11px] text-foreground-subtle">
+      <div className="flex flex-wrap items-center gap-2 text-caption text-foreground-subtle">
         <RecordIdChip recordId={result.recordId} />
         <span>
           <Trans
@@ -93,7 +93,7 @@ export function NotificationSimulateResultPanel({
       {result.notes.length > 0 && (
         <ul className="space-y-1 rounded-md border border-border bg-surface px-2.5 py-2">
           {result.notes.map((note) => (
-            <li key={note} className="text-[11px] leading-snug text-foreground-subtle">
+            <li key={note} className="text-caption leading-snug text-foreground-subtle">
               {note}
             </li>
           ))}
@@ -101,7 +101,7 @@ export function NotificationSimulateResultPanel({
       )}
 
       {result.outcomes.length === 0 ? (
-        <p className="text-[11px] text-foreground-subtle">
+        <p className="text-caption text-foreground-subtle">
           <Trans
             i18nKey="system.notificationSimulateResult.noRuleEvaluated"
             values={{ delivery: result.delivery }}
@@ -146,7 +146,7 @@ function RecordIdChip({ recordId }: RecordIdChipProps) {
   }
   return (
     <span className="inline-flex items-center gap-1 rounded border border-border px-1.5 py-0.5">
-      <code className="text-[10px] text-foreground">{recordId}</code>
+      <code className="text-caption text-foreground">{recordId}</code>
       <Button
         size="sm"
         variant="ghost"
@@ -156,7 +156,7 @@ function RecordIdChip({ recordId }: RecordIdChipProps) {
       >
         <Copy className="h-3 w-3" />
       </Button>
-      {copied && <span className="text-[10px] text-success">{t('common.copiedLower')}</span>}
+      {copied && <span className="text-caption text-success">{t('common.copiedLower')}</span>}
     </span>
   )
 }
@@ -178,7 +178,7 @@ function OutcomeRow({ outcome, targetName }: OutcomeRowProps) {
         )}
         <span className="min-w-0 flex-1 truncate text-xs text-foreground">{outcome.ruleName}</span>
         <span
-          className="shrink-0 text-[10px] text-foreground-subtle"
+          className="shrink-0 text-caption text-foreground-subtle"
           title={COOLDOWN_HINT[outcome.cooldown]}
         >
           cooldown: {outcome.cooldown}
@@ -186,7 +186,7 @@ function OutcomeRow({ outcome, targetName }: OutcomeRowProps) {
       </div>
 
       {!outcome.matched && (
-        <p className="pl-5 text-[11px] text-foreground-subtle">
+        <p className="pl-5 text-caption text-foreground-subtle">
           {outcome.failedCondition !== undefined ? (
             <Trans
               i18nKey="system.notificationSimulateResult.failingCondition"
@@ -203,7 +203,7 @@ function OutcomeRow({ outcome, targetName }: OutcomeRowProps) {
       )}
 
       {outcome.matched && (
-        <p className="pl-5 text-[11px] text-foreground-subtle">
+        <p className="pl-5 text-caption text-foreground-subtle">
           {t('system.notificationSimulateResult.enqueued', { count: outcome.enqueued })}
           {outcome.targetIds.length > 0
             ? ` → ${outcome.targetIds.map(targetName).join(', ')}`
@@ -213,7 +213,7 @@ function OutcomeRow({ outcome, targetName }: OutcomeRowProps) {
       )}
 
       {outcome.matchedOn !== undefined && outcome.matchedOn.length > 0 && (
-        <p className="pl-5 text-[10px] text-foreground-muted">
+        <p className="pl-5 text-caption text-foreground-muted">
           {t('system.notificationSimulateResult.matchedOn', { on: outcome.matchedOn.join(', ') })}
         </p>
       )}

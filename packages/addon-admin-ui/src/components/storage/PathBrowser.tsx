@@ -129,7 +129,7 @@ export function PathBrowser({ nodeId, value, onChange }: PathBrowserProps) {
             variant="unstyled"
             key={r}
             onClick={() => void browse(r, true)}
-            className="rounded border border-border px-2 py-0.5 text-[10px] font-mono hover:border-primary/40"
+            className="rounded border border-border px-2 py-0.5 text-caption font-mono hover:border-primary/40"
           >
             {r}
           </Button>
@@ -145,10 +145,10 @@ export function PathBrowser({ nodeId, value, onChange }: PathBrowserProps) {
           onChange(ev.target.value)
         }}
         placeholder="/absolute/path"
-        className="w-full rounded border border-border bg-background px-2 py-1 text-[11px] font-mono"
+        className="w-full rounded border border-border bg-background px-2 py-1 text-caption font-mono"
       />
       {result && (
-        <div className="text-[10px] text-foreground-subtle">
+        <div className="text-caption text-foreground-subtle">
           {t('storage.pathBrowser.free', {
             free: fmtGb(result.freeBytes),
             total: fmtGb(result.totalBytes),
@@ -182,7 +182,7 @@ export function PathBrowser({ nodeId, value, onChange }: PathBrowserProps) {
           {t('storage.pathBrowser.create', 'Create')}
         </Button>
       </div>
-      {error && <div className="text-[10px] text-danger">{error}</div>}
+      {error && <div className="text-caption text-danger">{error}</div>}
     </div>
   )
 }

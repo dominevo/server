@@ -88,7 +88,7 @@ export function stepSwitchedOffOn(
 function OffWithParent({ parent }: { readonly parent: StepTreeNode }) {
   const { t } = useTranslation()
   return (
-    <span className="text-[11px] text-foreground-muted" data-testid="off-with-parent">
+    <span className="text-caption text-foreground-muted" data-testid="off-with-parent">
       {t('pipeline.stepSwitches.offWithParent', 'Off with {{parent}}', {
         parent: parent.addonName,
       })}

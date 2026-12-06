@@ -73,7 +73,7 @@ export function ReviewFilterBar({
         {t('archive.camera.debugFilter', 'Debug-marked tracks only')}
       </label>
       {unchecked > 0 && (
-        <span className="text-[11px] text-warning" data-testid="archive-review-unchecked">
+        <span className="text-caption text-warning" data-testid="archive-review-unchecked">
           {t('archive.review.unchecked', 'Events not checked by this filter: {{count}}', {
             count: unchecked,
           })}

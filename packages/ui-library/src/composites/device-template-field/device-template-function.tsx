@@ -144,7 +144,7 @@ export function DeviceTemplateFunction(props: DeviceTemplateFunctionProps): Reac
           >
             {groups.map((group) => (
               <div key={group.category}>
-                <p className="text-[10px] uppercase tracking-wide text-foreground-muted">
+                <p className="text-caption uppercase tracking-wide text-foreground-muted">
                   {t(`uiLibrary.deviceTemplateField.category.${group.category}`, group.category)}
                 </p>
                 <div className="mt-1 flex flex-col gap-1">
@@ -172,7 +172,7 @@ export function DeviceTemplateFunction(props: DeviceTemplateFunctionProps): Reac
                   deviceTemplateCatalogueSentence(entry.descriptionKey, 'en') ?? entry.name,
                 )}
               </p>
-              <p className="font-mono text-[11px] text-foreground-muted">
+              <p className="font-mono text-caption text-foreground-muted">
                 {t(entry.exampleKey, deviceTemplateCatalogueSentence(entry.exampleKey, 'en') ?? '')}
               </p>
               {entry.params.map((item) => (

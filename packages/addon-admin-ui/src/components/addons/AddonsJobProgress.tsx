@@ -220,7 +220,7 @@ export function AddonsJobProgress({ progress }: AddonsJobProgressProps) {
   return (
     <span
       data-testid="addon-job-progress"
-      className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] rounded shrink-0 ${variant.cls}`}
+      className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-caption rounded shrink-0 ${variant.cls}`}
       title={title}
     >
       <Icon className={`w-2.5 h-2.5 ${variant.spin ? 'animate-spin' : ''}`} />

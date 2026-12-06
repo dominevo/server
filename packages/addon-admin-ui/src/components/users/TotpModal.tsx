@@ -83,7 +83,7 @@ export function TotpModal({ userId, username, onClose }: TotpModalProps) {
             <Smartphone className="h-4 w-4 text-primary" />
             <span>
               {t('users.totpModal.twoFactorAuthentication', 'Two-factor authentication')}
-              <span className="mt-0.5 block text-[11px] font-normal text-foreground-subtle">
+              <span className="mt-0.5 block text-caption font-normal text-foreground-subtle">
                 {t('users.totpModal.user', 'User:')} <span className="font-mono">{username}</span>
               </span>
             </span>
@@ -129,7 +129,7 @@ export function TotpModal({ userId, username, onClose }: TotpModalProps) {
                   </div>
                 </div>
               </div>
-              <div className="text-[11px] text-foreground-subtle">
+              <div className="text-caption text-foreground-subtle">
                 {t(
                   'users.totpModal.removingHereClearsTheServer',
                   "Removing here clears the server-side secret. Use this only when the user has lost access — they'll have to re-enroll from their profile page afterwards.",

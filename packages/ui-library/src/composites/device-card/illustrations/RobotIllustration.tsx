@@ -142,7 +142,7 @@ export function RobotIllustration({
       <g className="dc-r-mover">
         <g className={cn('dc-r-bot', BOT_TONE[activity])}>{mower ? <Mower /> : <Vacuum />}</g>
       </g>
-      <g className="dc-r-zzz fill-foreground-muted text-[9px] font-bold">
+      <g className="dc-r-zzz fill-foreground-muted text-caption font-bold">
         <text x={196} y={40}>
           z
         </text>

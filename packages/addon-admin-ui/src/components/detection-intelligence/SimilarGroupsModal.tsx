@@ -100,7 +100,7 @@ function RailItem({ cluster, face, active, onSelect }: RailItemProps) {
           <ImageOff className="h-24 w-24 p-6 text-foreground-subtle" />
         )}
       </div>
-      <span className="w-24 text-[11px] leading-tight text-foreground-subtle md:w-auto">
+      <span className="w-24 text-caption leading-tight text-foreground-subtle md:w-auto">
         {t('detectionIntelligence.similarGroupsModal.clusterMeta', {
           count: cluster.size,
           percent: Math.round(cluster.cohesion * 100),
@@ -153,7 +153,7 @@ function GroupFaceCard({
         ) : (
           <div className="flex h-full w-full flex-col items-center justify-center gap-1 bg-warning/5 text-foreground-subtle">
             <ImageOff className="h-7 w-7 text-warning/70" />
-            <span className="text-[9px] font-medium uppercase tracking-wide text-warning/80">
+            <span className="text-caption font-medium uppercase tracking-wide text-warning/80">
               {t('detectionIntelligence.similarGroupsModal.noCrop', 'No crop')}
             </span>
           </div>
@@ -183,10 +183,10 @@ function GroupFaceCard({
       </div>
 
       <div className="min-w-0 px-2 pt-1.5 space-y-0.5">
-        <p className="text-[10px] font-medium text-foreground truncate" title={cameraName}>
+        <p className="text-caption font-medium text-foreground truncate" title={cameraName}>
           {cameraName}
         </p>
-        <p className="text-[10px] text-foreground-subtle truncate">
+        <p className="text-caption text-foreground-subtle truncate">
           {formatFaceTimestamp(face.timestamp, nowMs)}
         </p>
       </div>
@@ -355,7 +355,7 @@ export function SimilarGroupsModal({
           </div>
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <label className="flex items-center gap-2 text-[11px] text-foreground-subtle">
+            <label className="flex items-center gap-2 text-caption text-foreground-subtle">
               {t('detectionIntelligence.similarGroupsModal.threshold', 'Threshold')}
               <Slider
                 min={THRESHOLD_MIN}
@@ -365,12 +365,12 @@ export function SimilarGroupsModal({
                 onChange={(e) => setThreshold(Number(e.target.value))}
                 className="h-1.5 w-28 cursor-pointer accent-primary"
               />
-              <span className="w-8 shrink-0 text-right font-mono text-[11px] tabular-nums text-foreground">
+              <span className="w-8 shrink-0 text-right font-mono text-caption tabular-nums text-foreground">
                 {formatNumeric(threshold, undefined)}
               </span>
             </label>
 
-            <label className="flex items-center gap-2 text-[11px] text-foreground-subtle">
+            <label className="flex items-center gap-2 text-caption text-foreground-subtle">
               {t('detectionIntelligence.similarGroupsModal.minSize', 'Min size')}
               <Input
                 type="number"
@@ -458,7 +458,7 @@ export function SimilarGroupsModal({
                 {selectedCluster && (
                   <>
                     {hiddenCount > 0 && (
-                      <p className="mb-2 text-[11px] text-foreground-subtle">
+                      <p className="mb-2 text-caption text-foreground-subtle">
                         {t('detectionIntelligence.similarGroupsModal.hiddenCount', {
                           count: hiddenCount,
                         })}

@@ -63,7 +63,7 @@ function ClassFlow({
         </Badge>
       ))}
       {inputs.length > 0 && outputs.length > 0 && (
-        <span className="text-[10px] text-foreground-subtle" aria-hidden>
+        <span className="text-caption text-foreground-subtle" aria-hidden>
           →
         </span>
       )}
@@ -134,7 +134,7 @@ export function CameraStepTree({
                 {kindLabel(row.kind)}
               </Badge>
               <ClassFlow inputs={row.inputs} outputs={row.outputs} />
-              {reason !== null && <span className="text-[11px] text-warning">{reason}</span>}
+              {reason !== null && <span className="text-caption text-warning">{reason}</span>}
             </button>
             <GateControl
               gate={gateOf(row)}

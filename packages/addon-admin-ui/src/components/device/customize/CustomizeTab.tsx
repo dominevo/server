@@ -191,10 +191,12 @@ function CustomizationStatus({ state }: CustomizationStatusProps): ReactNode {
           <Badge variant={variant}>{t(`customize.blockStatus.${block.status}`)}</Badge>
           {!block.enabled && <Badge variant="default">{t('customize.status.off')}</Badge>}
           {block.lastError !== undefined && (
-            <span className="text-[11px] text-foreground-muted break-words">{block.lastError}</span>
+            <span className="text-caption text-foreground-muted break-words">
+              {block.lastError}
+            </span>
           )}
           {state.view.state.kind === 'unreachable' && (
-            <span className="text-[11px] text-warning">
+            <span className="text-caption text-warning">
               {t('customize.status.composerUnreachable', {
                 reason: state.view.state.error,
               })}

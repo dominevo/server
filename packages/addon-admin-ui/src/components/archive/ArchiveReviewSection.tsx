@@ -196,11 +196,11 @@ function ReviewBody({ deviceId }: ArchiveReviewSectionProps): ReactElement {
 
   const sourcesState =
     sources.status === 'pending' ? (
-      <span className="text-[11px] text-foreground-subtle" role="status">
+      <span className="text-caption text-foreground-subtle" role="status">
         {t('archive.review.sourcesLoading', 'Loading sources…')}
       </span>
     ) : sources.status === 'error' ? (
-      <span className="text-[11px] text-danger" role="alert">
+      <span className="text-caption text-danger" role="alert">
         {t('archive.review.sourcesFailed', 'Sources could not be read — {{reason}}', {
           reason: sources.error?.message ?? t('archive.review.noReason', 'no reason given'),
         })}
@@ -211,7 +211,7 @@ function ReviewBody({ deviceId }: ArchiveReviewSectionProps): ReactElement {
   const tracksState =
     tracks.status === 'error' ? (
       <span
-        className="text-[11px] text-danger"
+        className="text-caption text-danger"
         role="alert"
         data-testid="archive-review-tracks-failed"
       >
@@ -299,7 +299,7 @@ function ReviewBody({ deviceId }: ArchiveReviewSectionProps): ReactElement {
             <div className="contents" data-testid="archive-review-bar">
               {sourcePicker}
               {exportQueued && (
-                <span className="text-[11px] text-success" role="status">
+                <span className="text-caption text-success" role="status">
                   {t('archive.review.exportQueued', 'Export queued.')}{' '}
                   <Link to={libraryExportsPath(deviceId)} className="font-medium underline">
                     {t('archive.review.openExports', 'Open Library → Exports')}

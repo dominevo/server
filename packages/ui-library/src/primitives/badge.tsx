@@ -33,7 +33,7 @@ const badgeVariants = cva(
         outline: 'border bg-transparent',
       },
       size: {
-        sm: 'text-[10px] leading-4 px-1.5 py-0',
+        sm: 'text-caption leading-4 px-1.5 py-0',
         md: 'text-xs px-2 py-0.5',
       },
       hasIcon: {

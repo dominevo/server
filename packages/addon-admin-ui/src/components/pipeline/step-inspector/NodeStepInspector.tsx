@@ -445,7 +445,7 @@ export function NodeStepInspector({ nodeId, nodeName, toolbar }: NodeStepInspect
           ) : undefined
           const runOn = multi ? (
             <label className="block space-y-1">
-              <span className="text-[11px] font-medium text-foreground">
+              <span className="text-caption font-medium text-foreground">
                 {t('stepInspector.nodeStepInspector.runOn', 'Run on')}
               </span>
               <Select

@@ -356,7 +356,7 @@ export function BarSeries<TId extends string = string>({
       actions={
         <>
           {totalLine && (
-            <span className="text-[11px] tabular-nums text-foreground">{totalLine}</span>
+            <span className="text-caption tabular-nums text-foreground">{totalLine}</span>
           )}
           {windowToggle && <ChartWindowToggle {...windowToggle} />}
           {actions}

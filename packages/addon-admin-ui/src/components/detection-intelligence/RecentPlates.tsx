@@ -129,7 +129,7 @@ function PlateCard({
             )}
           >
             <ImageOff className="h-7 w-7 text-warning/70" />
-            <span className="text-[9px] font-medium uppercase tracking-wide text-warning/80">
+            <span className="text-caption font-medium uppercase tracking-wide text-warning/80">
               {t('detectionIntelligence.recentPlates.noCrop', 'No crop')}
             </span>
           </button>
@@ -159,7 +159,7 @@ function PlateCard({
         {/* Corrected badge */}
         {plate.corrected && (
           <span
-            className="absolute right-0 top-0 z-10 flex items-center gap-0.5 rounded-bl-md bg-primary/80 px-1 py-0.5 text-[8px] font-semibold uppercase tracking-wide text-white"
+            className="absolute right-0 top-0 z-10 flex items-center gap-0.5 rounded-bl-md bg-primary/80 px-1 py-0.5 text-caption font-semibold uppercase tracking-wide text-white"
             title={t('detectionIntelligence.recentPlates.manuallyCorrected', 'Manually corrected')}
           >
             <BadgeCheck className="h-3 w-3" /> {t('detectionIntelligence.recentPlates.fixed')}
@@ -175,14 +175,14 @@ function PlateCard({
         >
           {plate.text || '—'}
         </p>
-        <p className="truncate text-[10px] text-foreground-subtle" title={cameraName}>
+        <p className="truncate text-caption text-foreground-subtle" title={cameraName}>
           {cameraName}
         </p>
-        <p className="truncate text-[10px] text-foreground-subtle">
+        <p className="truncate text-caption text-foreground-subtle">
           {formatFaceTimestamp(plate.timestamp, nowMs)}
         </p>
         {plate.vehicleName && (
-          <p className="truncate text-[10px] font-medium text-primary" title={plate.vehicleName}>
+          <p className="truncate text-caption font-medium text-primary" title={plate.vehicleName}>
             {plate.vehicleName}
           </p>
         )}
@@ -427,7 +427,7 @@ export function RecentPlates() {
         />
 
         {!isLoading && (
-          <span className="ml-auto text-[10px] text-foreground-subtle">
+          <span className="ml-auto text-caption text-foreground-subtle">
             {isFiltered
               ? t(
                   'detectionIntelligence.recentPlates.ofPlates',

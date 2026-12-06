@@ -74,7 +74,7 @@ export function BackupDatabasePicker({
                 <span className="flex flex-wrap items-center gap-1.5 text-foreground">
                   {databaseLabel(id)}
                 </span>
-                <span className="block text-[11px] text-foreground-subtle">
+                <span className="block text-caption text-foreground-subtle">
                   {presence === 'absent' ? notCreatedHint() : databaseDescription(id)}
                 </span>
               </span>

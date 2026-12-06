@@ -119,13 +119,13 @@ export function WidgetMetricCard({
   // Same geometry as `StatCard` (page KPI) — one metric language.
   return (
     <div className="min-w-0 rounded-lg border border-border bg-surface p-2 sm:p-2.5">
-      <div className="mb-0.5 flex min-w-0 items-center gap-1.5 text-[10px] uppercase tracking-wider text-foreground-subtle">
+      <div className="mb-0.5 flex min-w-0 items-center gap-1.5 text-caption uppercase tracking-wider text-foreground-subtle">
         {icon}
         <span className="min-w-0 truncate">{label}</span>
       </div>
       <div className="truncate text-lg font-semibold leading-tight text-foreground">{children}</div>
       {footer != null ? (
-        <div className="mt-0.5 truncate text-[10px] text-foreground-subtle">{footer}</div>
+        <div className="mt-0.5 truncate text-caption text-foreground-subtle">{footer}</div>
       ) : null}
     </div>
   )

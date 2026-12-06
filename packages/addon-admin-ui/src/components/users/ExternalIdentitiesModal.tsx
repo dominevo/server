@@ -79,7 +79,7 @@ export function ExternalIdentitiesModal({
             <Link2 className="h-4 w-4 text-primary" />
             <span>
               {t('users.externalIdentitiesModal.linkedSignInAccounts', 'Linked sign-in accounts')}
-              <span className="mt-0.5 block text-[11px] font-normal text-foreground-subtle">
+              <span className="mt-0.5 block text-caption font-normal text-foreground-subtle">
                 {t('users.externalIdentitiesModal.user', 'User:')}{' '}
                 <span className="font-mono">{username}</span>
               </span>
@@ -113,7 +113,7 @@ export function ExternalIdentitiesModal({
                       <div className="font-medium text-foreground truncate">
                         {label}
                         {live === undefined && (
-                          <span className="ml-2 rounded bg-foreground-subtle/15 px-1.5 py-0.5 text-[10px] font-normal text-foreground-subtle">
+                          <span className="ml-2 rounded bg-foreground-subtle/15 px-1.5 py-0.5 text-caption font-normal text-foreground-subtle">
                             {t(
                               'users.externalIdentitiesModal.providerUnavailable',
                               'provider unavailable',
@@ -121,7 +121,7 @@ export function ExternalIdentitiesModal({
                           </span>
                         )}
                       </div>
-                      <div className="text-[11px] text-foreground-subtle truncate">
+                      <div className="text-caption text-foreground-subtle truncate">
                         {link.label ?? link.subject} · {formatLocaleDate(link.linkedAt)}
                       </div>
                     </div>
@@ -129,7 +129,7 @@ export function ExternalIdentitiesModal({
                       variant="unstyled"
                       onClick={() => void handleUnlink(link, label)}
                       disabled={unlink.isPending}
-                      className="inline-flex items-center gap-1 rounded px-2 py-1 text-[10px] text-danger hover:bg-danger/10 disabled:opacity-50"
+                      className="inline-flex items-center gap-1 rounded px-2 py-1 text-caption text-danger hover:bg-danger/10 disabled:opacity-50"
                     >
                       <Unlink className="h-3 w-3" />
                       {t('common.remove', 'Remove')}

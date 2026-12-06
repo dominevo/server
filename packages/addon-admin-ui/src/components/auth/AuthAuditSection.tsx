@@ -53,7 +53,7 @@ function AuthAudit() {
         <div className="text-xs font-semibold text-foreground">
           {t('auth.authAuditSection.authenticationAudit', 'Authentication audit')}
         </div>
-        <span className="ml-auto text-[10px] text-foreground-subtle">
+        <span className="ml-auto text-caption text-foreground-subtle">
           {t('auth.authAuditSection.latest', { count: AUDIT_LIMIT })}
         </span>
       </div>
@@ -64,7 +64,7 @@ function AuthAudit() {
             {t('auth.authAuditSection.loadingAuditTrail', 'Loading audit trail…')}
           </div>
         ) : query.isError ? (
-          <div className="text-[11px] text-danger">
+          <div className="text-caption text-danger">
             {t('auth.authAuditSection.couldNotLoadTheAudit', 'Could not load the audit trail:')}{' '}
             {query.error?.message ?? t('auth.authAuditSection.requestFailed', 'Request failed')}
           </div>
@@ -76,7 +76,7 @@ function AuthAudit() {
                 'No authentication events recorded yet.',
               )}
             </div>
-            <div className="text-[11px] text-foreground-subtle/90">
+            <div className="text-caption text-foreground-subtle/90">
               {t(
                 'auth.authAuditSection.thisTrailRecordsAdminToken',
                 'This trail records admin-token create/use/revoke, trusted-network 2FA skips, and credential revokes (including single share-link revoke). Browser password logins are not listed here.',
@@ -112,11 +112,11 @@ function AuditItem({ record, userName, tokenNameById }: AuditItemProps) {
     <li data-testid="auth-audit-row" className="px-3 py-2 text-xs space-y-0.5">
       <div className="flex flex-wrap items-baseline gap-x-2">
         <span className="font-medium text-foreground">{wording.title}</span>
-        <span className="ml-auto text-[10px] text-foreground-subtle">
+        <span className="ml-auto text-caption text-foreground-subtle">
           {formatDateTime(record.at)}
         </span>
       </div>
-      <div className="flex flex-wrap gap-x-3 text-[11px] text-foreground-subtle">
+      <div className="flex flex-wrap gap-x-3 text-caption text-foreground-subtle">
         {userName !== null && <span className="text-foreground">{userName}</span>}
         {record.ip !== undefined && <span className="font-mono">{record.ip}</span>}
         {wording.details.map((d) => (

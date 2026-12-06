@@ -163,7 +163,7 @@ export function DeviceConfigPanel({
             variant="unstyled"
             onClick={handleSave}
             disabled={updateConfig.isPending}
-            className="inline-flex items-center gap-1 rounded px-2.5 py-1 text-[10px] font-medium bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded px-2.5 py-1 text-caption font-medium bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50"
           >
             <Save className="h-3 w-3" />
             {updateConfig.isPending

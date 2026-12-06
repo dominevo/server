@@ -82,12 +82,12 @@ export function InstallAddonDialog({
           </DialogTitle>
         </DialogHeader>
         <DialogBody className="space-y-3">
-          <p className="font-mono text-[10px] text-foreground-subtle">{target.name}</p>
+          <p className="font-mono text-caption text-foreground-subtle">{target.name}</p>
           {target.description.length > 0 && (
             <p className="text-xs text-foreground">{target.description}</p>
           )}
           <div className="space-y-1.5">
-            <span className="text-[10px] text-foreground-subtle">
+            <span className="text-caption text-foreground-subtle">
               {t('addons.installDialog.version', 'Version')}
             </span>
             <Select
@@ -104,7 +104,7 @@ export function InstallAddonDialog({
               onChange={(event) => setSelectedVersion(event.target.value)}
             />
             {versionsQuery.isError && (
-              <p className="text-[10px] text-danger">
+              <p className="text-caption text-danger">
                 {t(
                   'addons.versionPicker.registryError',
                   'Could not load versions from the registry.',
@@ -116,7 +116,7 @@ export function InstallAddonDialog({
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="h-auto justify-start px-0 text-[10px] font-normal text-foreground-subtle underline"
+                className="h-auto justify-start px-0 text-caption font-normal text-foreground-subtle underline"
                 onClick={() => setShowOlder((current) => !current)}
               >
                 {showOlder

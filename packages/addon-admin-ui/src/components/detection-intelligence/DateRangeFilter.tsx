@@ -55,7 +55,7 @@ export function DateRangeFilter({ onChange }: DateRangeFilterProps) {
   }
 
   const dateInputClass =
-    'rounded-md border border-border bg-surface px-2 py-1.5 text-[11px] text-foreground outline-none focus:border-primary [color-scheme:light] dark:[color-scheme:dark]'
+    'rounded-md border border-border bg-surface px-2 py-1.5 text-caption text-foreground outline-none focus:border-primary [color-scheme:light] dark:[color-scheme:dark]'
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
@@ -66,7 +66,7 @@ export function DateRangeFilter({ onChange }: DateRangeFilterProps) {
             key={p.value}
             type="button"
             onClick={() => pickPreset(p.value)}
-            className={`rounded px-2.5 py-1 text-[11px] transition-colors ${
+            className={`rounded px-2.5 py-1 text-caption transition-colors ${
               selection === p.value
                 ? 'bg-primary/12 text-primary font-medium'
                 : 'text-foreground-subtle hover:bg-surface-hover hover:text-foreground'
@@ -85,7 +85,7 @@ export function DateRangeFilter({ onChange }: DateRangeFilterProps) {
           onChange={(e) => pickCustom(e.target.value, toStr)}
           className={`${dateInputClass} ${selection === 'custom' && fromStr ? 'border-primary/50' : ''}`}
         />
-        <span className="text-[11px] text-foreground-subtle">→</span>
+        <span className="text-caption text-foreground-subtle">→</span>
         <Input
           type="date"
           aria-label={t('detectionIntelligence.dateRangeFilter.toDate', 'To date')}

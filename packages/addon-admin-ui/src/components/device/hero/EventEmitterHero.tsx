@@ -145,7 +145,7 @@ export function EventEmitterHero({ deviceId }: HeroProps): ReactElement {
               ? t('hero.eventEmitterHero.noPressRecorded', 'No press recorded')
               : t('hero.eventEmitterHero.awaitingState', 'Awaiting state…'))}
         </div>
-        <div className="text-[10px] text-foreground-subtle mt-0.5">
+        <div className="text-caption text-foreground-subtle mt-0.5">
           {lastEvent
             ? formatEventAge(lastEvent.timestamp, now)
             : t('hero.eventEmitterHero.waitingForTheFirstEvent', 'Waiting for the first event')}
@@ -170,7 +170,7 @@ export function EventEmitterHero({ deviceId }: HeroProps): ReactElement {
               className="flex max-w-full flex-wrap items-center justify-center gap-1"
             >
               {group.source !== null && (
-                <span className="text-[10px] font-semibold text-foreground-subtle">
+                <span className="text-caption font-semibold text-foreground-subtle">
                   {group.source.label}
                 </span>
               )}
@@ -179,7 +179,7 @@ export function EventEmitterHero({ deviceId }: HeroProps): ReactElement {
                   key={`${group.source?.id ?? ''}:${entry.id}`}
                   data-testid="event-emitter-chip"
                   title={entry.description ?? entry.id}
-                  className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                  className={`rounded-full border px-2 py-0.5 text-caption font-medium ${
                     entry === lastEntry
                       ? 'border-primary bg-primary/15 text-primary'
                       : 'border-border bg-surface text-foreground-subtle'
@@ -193,7 +193,7 @@ export function EventEmitterHero({ deviceId }: HeroProps): ReactElement {
         </div>
       )}
 
-      <div className="text-[10px] text-foreground-subtle">
+      <div className="text-caption text-foreground-subtle">
         {t('hero.eventEmitterHero.sinceStart', { count })}
       </div>
     </div>

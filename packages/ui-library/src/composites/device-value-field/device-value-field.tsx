@@ -172,7 +172,7 @@ export function DeviceValueField(props: DeviceValueFieldProps): ReactNode {
     <>
       {props.valuesBefore}
       {props.deviceId !== null && !phone && (
-        <div className="text-[11px] font-medium text-foreground">{props.deviceLabel}</div>
+        <div className="text-caption font-medium text-foreground">{props.deviceLabel}</div>
       )}
       <ValuesBody {...props} onPick={pickValue} noDeviceText={props.noDeviceText} />
     </>
@@ -180,7 +180,7 @@ export function DeviceValueField(props: DeviceValueFieldProps): ReactNode {
   if (props.resizableColumns !== undefined && !phone) {
     return (
       <div data-testid={testId} data-mode="picker" className="flex min-h-0 flex-col gap-2">
-        <h3 className="text-[11px] font-medium text-foreground-muted">{props.heading}</h3>
+        <h3 className="text-caption font-medium text-foreground-muted">{props.heading}</h3>
         {props.suggestions}
         <div
           data-testid={props.deviceListTestId ?? `${testId}-device-picker`}
@@ -247,7 +247,7 @@ export function DeviceValueField(props: DeviceValueFieldProps): ReactNode {
       }
     >
       <div data-testid={`${testId}-devices`} className="flex min-h-0 flex-col gap-2">
-        <h3 className="text-[11px] font-medium text-foreground-muted">{props.heading}</h3>
+        <h3 className="text-caption font-medium text-foreground-muted">{props.heading}</h3>
         {props.suggestions}
         <div
           data-testid={props.deviceListTestId ?? `${testId}-device-picker`}
@@ -319,24 +319,24 @@ function ValuesBody(
     return props.valuesOverride
   }
   if (props.deviceId === null) {
-    return <p className="text-[11px] text-foreground-subtle">{props.noDeviceText}</p>
+    return <p className="text-caption text-foreground-subtle">{props.noDeviceText}</p>
   }
   if (props.valuesState === 'loading') {
     return (
-      <p role="status" className="text-[11px] text-foreground-subtle">
+      <p role="status" className="text-caption text-foreground-subtle">
         {t('uiLibrary.deviceValueField.loading', 'Reading the values…')}
       </p>
     )
   }
   if (props.valuesState === 'failed') {
     return (
-      <p role="alert" className="text-[11px] text-danger">
+      <p role="alert" className="text-caption text-danger">
         {t('uiLibrary.deviceValueField.failed', 'The values could not be read.')}
       </p>
     )
   }
   if (props.groups.every((g) => g.rows.length === 0)) {
-    return <p className="text-[11px] text-foreground-subtle">{props.noValuesText}</p>
+    return <p className="text-caption text-foreground-subtle">{props.noValuesText}</p>
   }
   return (
     <DeviceValueGroupList
@@ -377,7 +377,7 @@ export function DeviceValueGroupList({
         .filter((g) => g.rows.length > 0)
         .map((group) => (
           <section key={group.cap} aria-label={group.title}>
-            <h4 className="text-[10px] font-medium uppercase tracking-wide text-foreground-muted">
+            <h4 className="text-caption font-medium uppercase tracking-wide text-foreground-muted">
               {group.title}
             </h4>
             <ul className="mt-1 flex flex-col gap-1">
@@ -385,7 +385,7 @@ export function DeviceValueGroupList({
                 const selected = value?.cap === row.cap && value.path === row.path
                 return (
                   <li key={`${row.cap}.${row.path}`}>
-                    <label className="flex flex-wrap items-center gap-2 text-[11px] text-foreground">
+                    <label className="flex flex-wrap items-center gap-2 text-caption text-foreground">
                       <Radio
                         name={name}
                         checked={selected}

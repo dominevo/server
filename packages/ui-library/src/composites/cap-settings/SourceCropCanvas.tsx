@@ -146,7 +146,7 @@ export function SourceCropCanvas({
       }}
     >
       {src === null ? (
-        <div className="absolute inset-0 flex items-center justify-center text-[10px] text-foreground-subtle">
+        <div className="absolute inset-0 flex items-center justify-center text-caption text-foreground-subtle">
           {t(
             'uiLibrary.cameraGridLayout.noSnapshot',
             'No snapshot from this camera yet — the numbers below still apply.',

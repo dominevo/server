@@ -315,7 +315,7 @@ export function GlobalSearch({
             inputRef.current?.blur()
           }
         }}
-        className="w-full rounded-md border border-border bg-surface py-1.5 pl-7 pr-6 text-[13px] text-foreground placeholder:text-foreground-muted focus:outline-none focus:ring-1 focus:ring-primary/50"
+        className="w-full rounded-md border border-border bg-surface py-1.5 pl-7 pr-6 text-body text-foreground placeholder:text-foreground-muted focus:outline-none focus:ring-1 focus:ring-primary/50"
       />
       {query.length > 0 && (
         <Button

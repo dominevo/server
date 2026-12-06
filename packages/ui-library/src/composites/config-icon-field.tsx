@@ -52,7 +52,7 @@ export function ConfigIconFieldControl({
         labels={labelsFor(label)}
         disabled={disabled}
       />
-      <span className="text-[11px] text-foreground-subtle font-mono">{key}</span>
+      <span className="text-caption text-foreground-subtle font-mono">{key}</span>
     </div>
   )
 }

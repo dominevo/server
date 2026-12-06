@@ -19,7 +19,7 @@ import { AddonClusterSettings } from './AddonClusterSettings'
 import { useNewInUpdate } from './AddonDocsTabs'
 import type { AddonListItem, AddonManifest } from './addon-types'
 
-const SUBHEAD = 'text-[10px] font-medium uppercase tracking-wide text-foreground-subtle'
+const SUBHEAD = 'text-caption font-medium uppercase tracking-wide text-foreground-subtle'
 
 function capabilityName(cap: AddonManifest['capabilities'][number]): string {
   return typeof cap === 'string' ? cap : cap.name
@@ -62,7 +62,7 @@ function HealthBanner({ addon }: { readonly addon: AddonListItem }): ReactElemen
               />
             </div>
             {health.nextRetryAt !== null && !health.retrying && (
-              <div className="text-[10px] text-foreground-subtle">
+              <div className="text-caption text-foreground-subtle">
                 {t('addons.addonCard.autoRetryAt', {
                   time: formatLocaleTime(health.nextRetryAt),
                 })}
@@ -214,7 +214,7 @@ export function AddonSettingsTab({ row }: { readonly row: AddonRowModel }): Reac
   const { manifest, installSource } = row.item.addon
   return (
     <div className="space-y-4" data-testid="addon-settings">
-      <p className="text-[11px] text-foreground-subtle">
+      <p className="text-caption text-foreground-subtle">
         {t(
           'addons.addonCard.clusterWideSettingsOneValue',
           'Cluster-wide settings — one value for every node. Per-node settings live under Cluster → the node → Settings.',

@@ -81,7 +81,7 @@ export function CamerasOverview({ refreshToken }: CamerasOverviewProps) {
     <div className="h-full overflow-y-auto">
       <div className="max-w-6xl mx-auto flex flex-col gap-3 px-4 py-4">
         {/* Summary strip */}
-        <div className="flex items-center gap-4 text-[11px] text-foreground-subtle px-1">
+        <div className="flex items-center gap-4 text-caption text-foreground-subtle px-1">
           <span>
             <Trans
               i18nKey="pipeline.camerasOverview.camerasTotal"
@@ -104,7 +104,7 @@ export function CamerasOverview({ refreshToken }: CamerasOverviewProps) {
             </span>{' '}
             {t('cameras.camerasOverview.withIssues', 'with issues')}
           </span>
-          <span className="ml-auto hidden sm:inline text-[10px]">
+          <span className="ml-auto hidden sm:inline text-caption">
             {t(
               'cameras.camerasOverview.polledEvery5SDetection',
               'polled every 5 s · detection metrics live at 1 Hz',

@@ -678,7 +678,7 @@ export function RecordingTimeline({
       {recorded.channelOpen ? (
         <div
           data-testid="frame-push-status-row"
-          className="flex flex-wrap items-center gap-2 text-[10px]"
+          className="flex flex-wrap items-center gap-2 text-caption"
         >
           <span
             data-testid="frame-push-mode-chip"
@@ -756,7 +756,7 @@ export function RecordingTimeline({
       <div ref={trackAreaRef} onWheel={handleWheel} className="space-y-1">
         {/* Coverage track */}
         <div className="space-y-1">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-foreground-subtle">
+          <div className="text-caption font-semibold uppercase tracking-wider text-foreground-subtle">
             {t('uiLibrary.recordingTimeline.recorded', 'Recorded')}
           </div>
           {coverageLoading ? (
@@ -817,7 +817,7 @@ export function RecordingTimeline({
 
         {/* Event-density heatmap */}
         <div className="space-y-1">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-foreground-subtle">
+          <div className="text-caption font-semibold uppercase tracking-wider text-foreground-subtle">
             {t('uiLibrary.recordingTimeline.density', 'Events · density')}
           </div>
           {densityLoading ? (
@@ -838,7 +838,7 @@ export function RecordingTimeline({
           {ticks.map((tick) => (
             <span
               key={tick.pct}
-              className="absolute -translate-x-1/2 text-[9px] text-foreground-subtle"
+              className="absolute -translate-x-1/2 text-caption text-foreground-subtle"
               style={{ left: `${tick.pct}%` }}
             >
               {tick.label}
@@ -860,7 +860,7 @@ export function RecordingTimeline({
           onLoadMore={handleLoadMore}
         />
       ) : (
-        <p className="text-[11px] text-foreground-subtle">
+        <p className="text-caption text-foreground-subtle">
           {onExportRange === undefined
             ? null
             : `${t('uiLibrary.recordingTimeline.helpExportRange', 'Shift + drag on the coverage bar to export that range.')} `}

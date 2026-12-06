@@ -49,7 +49,7 @@ export function SeriesPicker({ catalog, selected, onChange, loading }: SeriesPic
         render: (c) => (
           <div className="min-w-0">
             <div className="truncate text-foreground">{c.metric}</div>
-            <div className="truncate text-[10px] text-foreground-subtle">
+            <div className="truncate text-caption text-foreground-subtle">
               {c.location !== '' ? `${subjectOf(c)} · ${c.location}` : subjectOf(c)}
             </div>
           </div>
@@ -115,7 +115,7 @@ export function SeriesPicker({ catalog, selected, onChange, loading }: SeriesPic
         onToggleGroupFacet={filter.toggleGroupFacet}
         onClear={filter.clear}
       />
-      <p className="text-[10px] text-foreground-subtle" aria-live="polite">
+      <p className="text-caption text-foreground-subtle" aria-live="polite">
         {t('history.picker.count', '{{count}} of {{max}} selected', {
           count: selected.size,
           max: HISTORY_SELECTION_MAX,

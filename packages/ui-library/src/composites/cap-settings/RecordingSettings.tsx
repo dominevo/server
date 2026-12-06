@@ -183,7 +183,7 @@ export function RecordingSettings({
       </div>
 
       {deviceDecision ? (
-        <p className="text-[11px] text-foreground-subtle">
+        <p className="text-caption text-foreground-subtle">
           {t(
             'uiLibrary.recordingSettings.deviceDecides',
             'The DEVICE decides: this camera records for as long as it reports it is in function — a robot while it cleans — and one job is one clip. There is nothing to schedule, so this mode has no bands.',
@@ -191,11 +191,11 @@ export function RecordingSettings({
         </p>
       ) : (
         <div>
-          <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-foreground-subtle">
+          <div className="mb-1.5 text-caption font-semibold uppercase tracking-wider text-foreground-subtle">
             {t('uiLibrary.recordingSettings.bands', 'Recording bands')}
           </div>
           <RecordingBandsEditor bands={bands} onChange={setBands} sensorContext={sensorContext} />
-          <p className="mt-1.5 text-[11px] text-foreground-subtle">
+          <p className="mt-1.5 text-caption text-foreground-subtle">
             {t(
               'uiLibrary.recordingSettings.bandsHint',
               'A band says WHEN to record and HOW. Nothing is recorded outside every band — an empty table means this camera is off.',
@@ -247,7 +247,7 @@ export function RecordingSettings({
       </div>
 
       <div>
-        <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-foreground-subtle">
+        <div className="mb-1.5 text-caption font-semibold uppercase tracking-wider text-foreground-subtle">
           {t('uiLibrary.recordingSettings.retention', 'Retention (empty = node default)')}
         </div>
         <div className="flex flex-wrap items-center gap-3 text-xs">

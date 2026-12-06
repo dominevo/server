@@ -55,7 +55,7 @@ export function SettingsPanel({
           <div className="min-w-0">
             {title && <h3 className="text-sm font-semibold text-foreground">{title}</h3>}
             {description && (
-              <p className="text-[11px] text-foreground-subtle mt-0.5">{description}</p>
+              <p className="text-caption text-foreground-subtle mt-0.5">{description}</p>
             )}
           </div>
         )}
@@ -67,7 +67,7 @@ export function SettingsPanel({
               type="button"
               onClick={onReset}
               disabled={!canReset || isSaving}
-              className="inline-flex items-center gap-1 rounded px-2 py-1 text-[10px] font-medium text-foreground-subtle hover:text-foreground hover:bg-surface-hover border border-border transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-1 rounded px-2 py-1 text-caption font-medium text-foreground-subtle hover:text-foreground hover:bg-surface-hover border border-border transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <RotateCcw className="h-3 w-3" />
               {resetLabel}
@@ -78,7 +78,7 @@ export function SettingsPanel({
             type="button"
             onClick={onSave}
             disabled={!dirty || isSaving}
-            className="inline-flex items-center gap-1 rounded px-2.5 py-1 text-[10px] font-medium bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-1 rounded px-2.5 py-1 text-caption font-medium bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <Save className="h-3 w-3" />
             {isSaving ? t('pipeline.settingsPanel.saving', 'Saving…') : t('common.save', 'Save')}

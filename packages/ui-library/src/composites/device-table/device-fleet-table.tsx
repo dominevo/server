@@ -364,7 +364,7 @@ function FleetChildRow({
         />
       </div>
       {cell.context === 'devices' && (
-        <span className="hidden w-24 shrink-0 whitespace-nowrap text-[10px] text-foreground-subtle lg:inline">
+        <span className="hidden w-24 shrink-0 whitespace-nowrap text-caption text-foreground-subtle lg:inline">
           {effectiveType(accessory, undefined)}
         </span>
       )}
@@ -443,10 +443,10 @@ function FleetChildren({ parent, children, cell }: FleetChildrenProps): JSX.Elem
           ) : (
             <ChevronRight className="h-3 w-3 shrink-0 text-foreground-subtle" />
           )}
-          <span className="flex-1 truncate text-[10px] font-semibold uppercase tracking-wide text-foreground-subtle">
+          <span className="flex-1 truncate text-caption font-semibold uppercase tracking-wide text-foreground-subtle">
             {s.title}
           </span>
-          <span className="text-[10px] font-medium tabular-nums text-foreground-subtle/70">
+          <span className="text-caption font-medium tabular-nums text-foreground-subtle/70">
             {s.children.length}
           </span>
         </button>
@@ -542,7 +542,7 @@ function fleetColumns(args: FleetColumnArgs): readonly FleetColumn[] {
       width: COLUMN_BREAKPOINT_CLASS.type,
       sortValue: (d) => effectiveType(d, tree.childrenOf(d)).toLowerCase(),
       render: (d) => (
-        <span className="text-[10px] text-foreground-subtle">
+        <span className="text-caption text-foreground-subtle">
           {effectiveType(d, tree.childrenOf(d))}
         </span>
       ),

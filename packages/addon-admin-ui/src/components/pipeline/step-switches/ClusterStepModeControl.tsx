@@ -62,7 +62,7 @@ export function ClusterStepModeControl({ row, writers }: ClusterStepModeControlP
           writers.setClusterMode(row.stepId, parsed.success ? parsed.data : null)
         }}
       />
-      <p className="text-[11px] text-foreground-muted">
+      <p className="text-caption text-foreground-muted">
         {row.effectiveMode === 'off'
           ? t('pipeline.stepSwitches.cluster.hardOff', 'Off everywhere: no camera can turn it on')
           : t('pipeline.stepSwitches.cluster.cameras', {

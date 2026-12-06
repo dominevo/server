@@ -352,7 +352,7 @@ export function AlarmInlineControl({ trpc, deviceId }: DeviceControlProps): Reac
     <div className="flex min-w-0 items-center gap-2">
       <span
         className={cn(
-          'inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap',
+          'inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-caption font-medium whitespace-nowrap',
           config.colorClass,
           isTransitioningState(display.state) && 'animate-pulse',
         )}

@@ -47,7 +47,7 @@ export function ChartWindowToggle<TId extends string>({
             aria-checked={active}
             onClick={() => onChange(id)}
             className={cn(
-              'px-2 py-0.5 rounded text-[10px] font-medium transition-colors',
+              'px-2 py-0.5 rounded text-caption font-medium transition-colors',
               active
                 ? 'bg-primary/10 text-primary'
                 : 'text-foreground-subtle hover:text-foreground',

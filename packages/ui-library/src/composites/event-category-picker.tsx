@@ -110,7 +110,7 @@ export function EventCategoryPicker({
         )}
         {visible.map((g) => (
           <section key={g.group} aria-label={t(`uiLibrary.eventPicker.group.${g.group}`, g.group)}>
-            <h4 className="sticky top-0 bg-surface px-3 py-1 text-[10px] font-medium uppercase tracking-wide text-foreground-subtle">
+            <h4 className="sticky top-0 bg-surface px-3 py-1 text-caption font-medium uppercase tracking-wide text-foreground-subtle">
               {t(`uiLibrary.eventPicker.group.${g.group}`, g.group)}
             </h4>
             {g.entries.map((e) => (

@@ -31,7 +31,7 @@ export interface HeroUtilityGridProps {
 }
 
 const FACE =
-  'flex w-full min-w-0 items-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-2 text-left text-[13px] text-foreground'
+  'flex w-full min-w-0 items-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-2 text-left text-body text-foreground'
 const INTERACTIVE =
   'hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
 

@@ -40,7 +40,7 @@ export function DeviceAdminLinkButton({ deviceId }: DeviceAdminLinkButtonProps):
       // back into the admin UI.
       rel="noopener noreferrer"
       title={`${link.label} — ${link.host}`}
-      className="inline-flex items-center gap-1.5 rounded-lg px-2 sm:px-2.5 py-1.5 text-[11px] font-medium border border-border text-foreground-subtle hover:text-foreground hover:bg-surface-hover transition-colors"
+      className="inline-flex items-center gap-1.5 rounded-lg px-2 sm:px-2.5 py-1.5 text-caption font-medium border border-border text-foreground-subtle hover:text-foreground hover:bg-surface-hover transition-colors"
     >
       <ExternalLink className="h-3.5 w-3.5" />
       {/* Label hides on phones — the glyph carries it, as with Enable/Disable. */}

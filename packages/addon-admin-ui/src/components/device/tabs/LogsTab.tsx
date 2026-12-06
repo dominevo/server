@@ -9,7 +9,7 @@ export function LogsTab({ deviceId }: LogsTabProps) {
   const { t } = useTranslation()
   if (!Number.isFinite(deviceId)) {
     return (
-      <div className="rounded-lg border border-border bg-surface overflow-hidden px-4 py-3 text-[11px] text-foreground-subtle italic">
+      <div className="rounded-lg border border-border bg-surface overflow-hidden px-4 py-3 text-caption text-foreground-subtle italic">
         {t('device.logsTab.notAvailable', { id: deviceId })}
       </div>
     )

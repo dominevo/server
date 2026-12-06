@@ -28,7 +28,7 @@ export interface UserMenuProps {
 
 function MenuHeading({ children }: { readonly children: string }): ReactElement {
   return (
-    <div className="px-2 pb-0.5 pt-1.5 text-[10px] font-semibold uppercase tracking-wide text-foreground-subtle">
+    <div className="px-2 pb-0.5 pt-1.5 text-caption font-semibold uppercase tracking-wide text-foreground-subtle">
       {children}
     </div>
   )

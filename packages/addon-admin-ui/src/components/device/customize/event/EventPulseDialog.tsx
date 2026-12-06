@@ -106,7 +106,7 @@ function PulseForm(props: EventPulseDialogProps): ReactNode {
   return (
     <>
       <DialogBody className="flex flex-col gap-3 p-2 sm:p-4">
-        <p className="text-[11px] text-foreground-muted">{t('customize.event.pulseBody')}</p>
+        <p className="text-caption text-foreground-muted">{t('customize.event.pulseBody')}</p>
         <SourceSelector
           kind="event"
           shape="pulse"
@@ -130,7 +130,7 @@ function PulseForm(props: EventPulseDialogProps): ReactNode {
           onCooldownSecChange={() => undefined}
         />
         {sample.kind === 'level' ? (
-          <p role="status" className="text-[11px] text-foreground-subtle">
+          <p role="status" className="text-caption text-foreground-subtle">
             {t(previewKey(sample, preview.lastPressedAt))}
           </p>
         ) : null}

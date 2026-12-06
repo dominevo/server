@@ -176,7 +176,7 @@ export function OverviewTab({ device }: OverviewTabProps) {
               <div key={streamId} className="px-4 py-2.5">
                 <div className="flex items-center gap-2 mb-2">
                   <Wifi className="h-3 w-3 text-foreground-subtle" />
-                  <span className="text-[11px] font-medium text-foreground">{streamId}</span>
+                  <span className="text-caption font-medium text-foreground">{streamId}</span>
                 </div>
                 <div className="grid grid-cols-2 @[640px]:grid-cols-4 gap-2">
                   <MiniStat
@@ -217,7 +217,7 @@ export function OverviewTab({ device }: OverviewTabProps) {
 function MiniStat({ label, value, warning }: { label: string; value: string; warning?: boolean }) {
   return (
     <div>
-      <p className="text-[10px] text-foreground-subtle">{label}</p>
+      <p className="text-caption text-foreground-subtle">{label}</p>
       <p className={`text-xs font-medium ${warning ? 'text-warning' : 'text-foreground'}`}>
         {value}
       </p>

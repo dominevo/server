@@ -64,7 +64,7 @@ interface UserAccessModalProps {
   readonly error: string | null
 }
 
-const SECTION_HEADING = 'text-[11px] font-semibold uppercase tracking-wide text-foreground-subtle'
+const SECTION_HEADING = 'text-caption font-semibold uppercase tracking-wide text-foreground-subtle'
 
 /** A slim fleet row, the fields the picker reads. */
 interface FleetRow {
@@ -214,7 +214,7 @@ export function UserAccessModal({
               <section className="space-y-3">
                 <div className="flex items-baseline justify-between gap-2">
                   <h3 className={SECTION_HEADING}>{t('users.userAccessModal.permissions')}</h3>
-                  <span className="text-[10px] text-foreground-subtle">
+                  <span className="text-caption text-foreground-subtle">
                     {t('permissions.summary', {
                       count: shownChangedCount(featureOverrides, catalogQuery.data?.entries ?? []),
                     })}
@@ -292,8 +292,8 @@ function RoleOption({
         className="mt-0.5"
       />
       <span className="min-w-0">
-        <span className="block text-[12px] font-medium text-foreground">{label}</span>
-        <span className="block text-[10px] text-foreground-subtle">{description}</span>
+        <span className="block text-label font-medium text-foreground">{label}</span>
+        <span className="block text-caption text-foreground-subtle">{description}</span>
       </span>
     </label>
   )

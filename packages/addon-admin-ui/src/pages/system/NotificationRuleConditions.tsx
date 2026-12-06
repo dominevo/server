@@ -296,7 +296,7 @@ export function RuleConditionsEditor({
     <div className="space-y-4">
       {groups.map((group) => (
         <div key={group.id} className="space-y-2.5" data-testid={`condition-group-${group.id}`}>
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-foreground-subtle">
+          <div className="text-caption font-semibold uppercase tracking-wide text-foreground-subtle">
             {t(`notificationRules.groups.${group.id}`, group.label)}
           </div>
           {group.descriptors.map((descriptor) => {
@@ -378,7 +378,7 @@ function SensorTransitionInfo({ kinds }: { readonly kinds: readonly string[] }) 
         />
       </TooltipTrigger>
       <TooltipContent className="left-auto right-0 translate-x-0">
-        <ul className="w-60 space-y-1 whitespace-normal text-left text-[11px]">
+        <ul className="w-60 space-y-1 whitespace-normal text-left text-caption">
           {lines.map((line) => (
             <li key={line.kind}>{line.text}</li>
           ))}
@@ -681,7 +681,7 @@ function ConditionWidget({
           </div>
           {neverFires && (
             <p
-              className="mt-1 text-[11px] text-warning"
+              className="mt-1 text-caption text-warning"
               data-testid="nc-sensor-transition-never-fires"
             >
               {NC_SENSOR_TRANSITION_NEVER_FIRES_WARNING}

@@ -116,7 +116,7 @@ function PhaseBadge({ phase }: { readonly phase: string }) {
   return (
     <div className="absolute top-2 left-2 flex items-center gap-1.5 px-2 py-1 rounded-md bg-black/60 backdrop-blur-sm">
       <span className={`w-2 h-2 rounded-full ${cfg.dotClass}`} />
-      <span className="text-[10px] font-semibold text-white uppercase tracking-wider">
+      <span className="text-caption font-semibold text-white uppercase tracking-wider">
         {cfg.label}
       </span>
     </div>
@@ -238,7 +238,7 @@ function StationaryBoxes({ boxes }: { readonly boxes: readonly StationaryOverlay
             }}
           >
             <span
-              className="absolute -top-5 left-0 px-1 text-[10px] font-medium rounded-sm whitespace-nowrap"
+              className="absolute -top-5 left-0 px-1 text-caption font-medium rounded-sm whitespace-nowrap"
               style={{ backgroundColor: color, color: '#000' }}
             >
               {b.label ?? b.className} · {formatParkedFor(now - b.becameStationaryAt)}
@@ -290,7 +290,7 @@ function DetectionBoxes({
             }}
           >
             <div
-              className="absolute -top-4 left-0 px-1 py-0.5 text-[9px] font-bold text-white rounded-sm whitespace-nowrap"
+              className="absolute -top-4 left-0 px-1 py-0.5 text-caption font-bold text-white rounded-sm whitespace-nowrap"
               style={{ backgroundColor: color }}
             >
               {parts.join(' | ')}

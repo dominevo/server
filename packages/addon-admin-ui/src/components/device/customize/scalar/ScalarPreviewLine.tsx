@@ -11,7 +11,7 @@ export interface ScalarPreviewLineProps {
 export function ScalarPreviewLine({ preview }: ScalarPreviewLineProps): ReactNode {
   const { t } = useTranslation()
   return (
-    <p className="text-[11px] text-foreground" data-testid="scalar-preview">
+    <p className="text-caption text-foreground" data-testid="scalar-preview">
       <span className="text-foreground-muted">{t('customize.scalar.preview')} </span>
       {preview.kind === 'pending' && <span>…</span>}
       {preview.kind === 'value' && <span>{preview.text}</span>}

@@ -133,7 +133,7 @@ export function EventKindFilter({
                 variant="unstyled"
                 type="button"
                 onClick={clearAll}
-                className="text-[10px] text-foreground-subtle hover:text-foreground"
+                className="text-caption text-foreground-subtle hover:text-foreground"
               >
                 {t('detectionIntelligence.eventKindFilter.clear', 'Clear')}
               </Button>
@@ -141,7 +141,7 @@ export function EventKindFilter({
           </div>
 
           {visibleGroups.length === 0 && (
-            <div className="px-1 py-2 text-[11px] text-foreground-subtle">
+            <div className="px-1 py-2 text-caption text-foreground-subtle">
               {loading
                 ? t('detectionIntelligence.eventKindFilter.loadingKinds', 'Loading kinds…')
                 : q.length > 0

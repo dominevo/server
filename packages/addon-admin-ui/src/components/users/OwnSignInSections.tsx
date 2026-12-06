@@ -82,7 +82,7 @@ export function ChangePasswordSection(): ReactElement {
           autoComplete="new-password"
         />
         {(mismatch || tooShort) && (
-          <div className="text-[11px] text-danger">
+          <div className="text-caption text-danger">
             {mismatch
               ? t('systemPage.myAccess.passwordsDoNotMatch', 'Passwords do not match.')
               : t(
@@ -93,7 +93,7 @@ export function ChangePasswordSection(): ReactElement {
         )}
         {feedback && (
           <div
-            className={`text-[11px] flex items-center gap-1 ${feedback.kind === 'success' ? 'text-success' : 'text-danger'}`}
+            className={`text-caption flex items-center gap-1 ${feedback.kind === 'success' ? 'text-success' : 'text-danger'}`}
           >
             {feedback.kind === 'success' ? (
               <CheckCircle className="h-3 w-3" />
@@ -141,7 +141,7 @@ function PasswordField({
 }: PasswordFieldProps): ReactElement {
   return (
     <div className="space-y-1">
-      <label className="text-[10px] uppercase tracking-wide text-foreground-subtle">{label}</label>
+      <label className="text-caption uppercase tracking-wide text-foreground-subtle">{label}</label>
       <Input
         type="password"
         value={value}
@@ -149,7 +149,7 @@ function PasswordField({
         autoComplete={autoComplete}
         className="w-full rounded border border-border bg-background px-2 py-1.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
       />
-      {hint && <div className="text-[10px] text-foreground-subtle">{hint}</div>}
+      {hint && <div className="text-caption text-foreground-subtle">{hint}</div>}
     </div>
   )
 }
@@ -275,7 +275,7 @@ export function TotpSection({ username }: TotpSectionProps): ReactElement {
 
         {phase === 'setup_in_progress' && setupResult && (
           <>
-            <div className="text-[11px] text-foreground-subtle">
+            <div className="text-caption text-foreground-subtle">
               <Trans
                 i18nKey="systemPage.myAccess.scanQr"
                 values={{ username }}
@@ -288,11 +288,11 @@ export function TotpSection({ username }: TotpSectionProps): ReactElement {
                 <TotpQrCode value={setupResult.otpauthUrl} size={180} />
               </div>
               <div className="w-full">
-                <div className="text-[10px] uppercase tracking-wide text-foreground-subtle mb-1">
+                <div className="text-caption uppercase tracking-wide text-foreground-subtle mb-1">
                   {t('systemPage.myAccess.secretManualEntry', 'Secret (manual entry)')}
                 </div>
                 <div className="flex items-center gap-2 rounded border border-border bg-surface-hover/30 px-2 py-1.5">
-                  <code className="text-[11px] font-mono text-foreground break-all flex-1">
+                  <code className="text-caption font-mono text-foreground break-all flex-1">
                     {setupResult.secret}
                   </code>
                   <Button variant="ghost" onClick={copySecret}>
@@ -307,7 +307,7 @@ export function TotpSection({ username }: TotpSectionProps): ReactElement {
               </div>
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] uppercase tracking-wide text-foreground-subtle">
+              <label className="text-caption uppercase tracking-wide text-foreground-subtle">
                 6-digit code
               </label>
               <Input
@@ -321,7 +321,7 @@ export function TotpSection({ username }: TotpSectionProps): ReactElement {
               />
             </div>
             {error && (
-              <div className="text-[11px] text-danger flex items-center gap-1">
+              <div className="text-caption text-danger flex items-center gap-1">
                 <AlertCircle className="h-3 w-3" />
                 {error}
               </div>
@@ -371,7 +371,7 @@ export function TotpSection({ username }: TotpSectionProps): ReactElement {
               </div>
             </div>
             {error && (
-              <div className="text-[11px] text-danger flex items-center gap-1">
+              <div className="text-caption text-danger flex items-center gap-1">
                 <AlertCircle className="h-3 w-3" />
                 {error}
               </div>

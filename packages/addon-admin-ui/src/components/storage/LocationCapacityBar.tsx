@@ -70,7 +70,7 @@ export function LocationCapacityBar({ location, ownedBytes }: LocationCapacityBa
   )
   if (bar.kind === 'unknown') {
     return (
-      <div className="text-[10px] text-foreground-subtle italic" title={bar.summary}>
+      <div className="text-caption text-foreground-subtle italic" title={bar.summary}>
         {bar.owned === null
           ? t('storage.locationCapacityBar.capacityUnknown', 'Capacity unknown')
           : t(
@@ -130,7 +130,7 @@ export function LocationCapacityBar({ location, ownedBytes }: LocationCapacityBa
               className={`inline-block h-2 w-2 shrink-0 rounded-sm ${swatchClass(entry.segment, bar.severity)}`}
             />
             <span
-              className={`text-[10px] tabular-nums ${
+              className={`text-caption tabular-nums ${
                 entry.alarming ? 'text-danger' : 'text-foreground-subtle'
               }`}
             >

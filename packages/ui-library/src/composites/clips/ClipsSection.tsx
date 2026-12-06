@@ -360,13 +360,13 @@ export function ClipsSection({ deviceId }: ClipsSectionProps): JSX.Element | nul
         <h3 className="text-sm font-semibold text-foreground">
           {t('uiLibrary.clipsSection.clips', 'Clips')}
         </h3>
-        <p className="mt-1 text-[11px] text-foreground-subtle">
+        <p className="mt-1 text-caption text-foreground-subtle">
           {t(
             'uiLibrary.clipsSection.intro',
             "Every source this camera has, side by side — Dominevo's own recordings and whatever the camera or an export keeps of its own. A source is listed because it exists, not because it was switched on here; pick sources to narrow the view.",
           )}
         </p>
-        <p className="mt-1 text-[11px] text-foreground-subtle">
+        <p className="mt-1 text-caption text-foreground-subtle">
           {t(
             'uiLibrary.clipsSection.periodHint',
             "The list follows the period selected on the timebar below — the recording section's own control. Zoom out to widen it, pan or pick a day to move it, click a density bar to narrow it to that window.",
@@ -377,7 +377,7 @@ export function ClipsSection({ deviceId }: ClipsSectionProps): JSX.Element | nul
       <div className="flex flex-wrap items-center gap-2">
         <label
           htmlFor="clips-provider"
-          className="text-[10px] uppercase tracking-wide text-foreground-subtle"
+          className="text-caption uppercase tracking-wide text-foreground-subtle"
         >
           {t('uiLibrary.clipsSection.source', 'Source')}
         </label>
@@ -395,7 +395,7 @@ export function ClipsSection({ deviceId }: ClipsSectionProps): JSX.Element | nul
           // `getBindings`, and this camera is bound to exactly one provider
           // today. Saying so is the difference between a fleet state and a
           // surface that looks broken.
-          <span className="text-[11px] text-foreground-subtle">
+          <span className="text-caption text-foreground-subtle">
             {t(
               'uiLibrary.clipsSection.oneProvider',
               'This camera is bound to one clip provider today.',

@@ -75,10 +75,10 @@ function jobColumns(): readonly DataColumn<JobRow>[] {
             {r.title}
           </div>
           {r.kindLabel !== r.title && (
-            <div className="truncate text-[10px] text-foreground-subtle">{r.kindLabel}</div>
+            <div className="truncate text-caption text-foreground-subtle">{r.kindLabel}</div>
           )}
           {r.job.failure !== null && (
-            <div className="truncate text-[10px] text-danger" title={r.job.failure.message}>
+            <div className="truncate text-caption text-danger" title={r.job.failure.message}>
               {r.job.failure.message}
             </div>
           )}

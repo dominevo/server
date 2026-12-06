@@ -61,9 +61,9 @@ const PRIVACY_MASK_OVERLAY_ORDER = 120
 const OVERLAY_ID = 'privacy-mask'
 
 const BTN_NEUTRAL =
-  'rounded-md border border-border bg-surface px-2 py-1 text-[11px] font-medium text-foreground-subtle hover:bg-surface-hover disabled:opacity-40 transition-colors'
+  'rounded-md border border-border bg-surface px-2 py-1 text-caption font-medium text-foreground-subtle hover:bg-surface-hover disabled:opacity-40 transition-colors'
 const BTN_PRIMARY =
-  'rounded-md border border-primary/50 bg-primary/15 px-2.5 py-1 text-[11px] font-medium text-primary hover:bg-primary/25 disabled:opacity-40 transition-colors'
+  'rounded-md border border-primary/50 bg-primary/15 px-2.5 py-1 text-caption font-medium text-primary hover:bg-primary/25 disabled:opacity-40 transition-colors'
 
 /** Narrow the full MaskShape union to a privacy-mask shape (rect|polygon). */
 function toPrivacyMaskShape(shape: MaskShape): PrivacyMaskShape | null {
@@ -529,7 +529,7 @@ export function PrivacyMaskSettings({ deviceId }: CapSettingsComponentProps): JS
                 type="button"
                 onClick={revert}
                 disabled={saving || !dirty}
-                className="rounded-md border border-border bg-surface px-2 py-1 text-[11px] text-foreground-subtle hover:bg-surface-hover disabled:opacity-40 transition-colors"
+                className="rounded-md border border-border bg-surface px-2 py-1 text-caption text-foreground-subtle hover:bg-surface-hover disabled:opacity-40 transition-colors"
               >
                 {t('uiLibrary.privacyMaskSettings.revert', 'Revert')}
               </button>
@@ -563,7 +563,7 @@ export function PrivacyMaskSettings({ deviceId }: CapSettingsComponentProps): JS
                         type="button"
                         onClick={() => selectRegion(r.id)}
                         disabled={saving}
-                        className="flex flex-1 items-center gap-2 text-left text-[11px] font-medium text-foreground-subtle hover:text-foreground disabled:opacity-40 transition-colors"
+                        className="flex flex-1 items-center gap-2 text-left text-caption font-medium text-foreground-subtle hover:text-foreground disabled:opacity-40 transition-colors"
                       >
                         <ShapeIcon className="h-3.5 w-3.5 shrink-0" />
                         <span>

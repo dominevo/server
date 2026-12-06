@@ -98,14 +98,14 @@ export function EventRow<T extends TrackSubject>({
         })}
       >
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[12px] font-medium text-foreground">
+          <span className="block truncate text-label font-medium text-foreground">
             {row.className}
             {label ? <span className="text-foreground-subtle"> · {label}</span> : null}
           </span>
-          <span className="block text-[11px] tabular-nums text-foreground-subtle">{time}</span>
+          <span className="block text-caption tabular-nums text-foreground-subtle">{time}</span>
         </span>
         {importancePct > 0 && (
-          <span className="shrink-0 rounded bg-surface-hover px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-foreground-muted">
+          <span className="shrink-0 rounded bg-surface-hover px-1.5 py-0.5 text-caption font-semibold tabular-nums text-foreground-muted">
             {String(importancePct)}
           </span>
         )}

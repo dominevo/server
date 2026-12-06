@@ -369,7 +369,7 @@ function DialCentre({
       className="flex flex-col items-center gap-1 text-current"
     >
       {view.heading === null ? null : (
-        <span className="text-[11px] font-semibold uppercase tracking-wide">{view.heading}</span>
+        <span className="text-caption font-semibold uppercase tracking-wide">{view.heading}</span>
       )}
       <div className="flex items-center gap-2">
         <IconButton

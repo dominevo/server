@@ -90,7 +90,9 @@ function NodePickerBar({
     <div className="flex h-7 items-center gap-1.5">
       {!hideIcon && <Server className="h-3.5 w-3.5 shrink-0 text-foreground-subtle" />}
       {label ? (
-        <span className="text-[10px] uppercase tracking-wider text-foreground-subtle">{label}</span>
+        <span className="text-caption uppercase tracking-wider text-foreground-subtle">
+          {label}
+        </span>
       ) : null}
       {/* h-7 matches Select — a shorter bar looked mid-height next to filters. */}
       <div className="flex h-7 overflow-hidden rounded-md border border-border text-xs font-medium">

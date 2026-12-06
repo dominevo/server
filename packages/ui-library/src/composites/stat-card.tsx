@@ -34,7 +34,7 @@ export function StatCard({
       <div className="flex items-center gap-1.5 mb-0.5 min-w-0">
         {Icon && <Icon className="h-3 w-3 text-foreground-subtle flex-shrink-0" />}
         <span
-          className="text-[10px] text-foreground-subtle uppercase tracking-wider whitespace-nowrap overflow-hidden text-ellipsis min-w-0"
+          className="text-caption text-foreground-subtle uppercase tracking-wider whitespace-nowrap overflow-hidden text-ellipsis min-w-0"
           title={label}
         >
           {label}
@@ -67,7 +67,7 @@ export function StatCard({
         )}
       </div>
       {subtext && (
-        <p className="text-[10px] text-foreground-subtle mt-0.5 truncate" title={subtext}>
+        <p className="text-caption text-foreground-subtle mt-0.5 truncate" title={subtext}>
           {subtext}
         </p>
       )}

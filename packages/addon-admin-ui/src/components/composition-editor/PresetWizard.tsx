@@ -96,8 +96,8 @@ export function PresetWizard({ preset, saving, onSave, onBack }: PresetWizardPro
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="preset-wizard">
-      <p className="text-[11px] text-foreground-muted">{t(preset.descriptionKey)}</p>
-      <label className="flex flex-col gap-1 text-[11px]">
+      <p className="text-caption text-foreground-muted">{t(preset.descriptionKey)}</p>
+      <label className="flex flex-col gap-1 text-caption">
         {t('preset.name')}
         <Input
           aria-label={t('preset.name')}
@@ -119,7 +119,7 @@ export function PresetWizard({ preset, saving, onSave, onBack }: PresetWizardPro
                   {t(s.labelKey)}
                   {s.optionalGroup === undefined ? ' *' : ''}
                 </div>
-                <div className="text-[11px] text-foreground-muted break-words">
+                <div className="text-caption text-foreground-muted break-words">
                   {vocabularyCapTitle(s.expectedCap, i18n.language)}
                   {s.optionalGroup === undefined ? '' : ` · ${t('preset.optional')}`}
                 </div>
@@ -139,19 +139,19 @@ export function PresetWizard({ preset, saving, onSave, onBack }: PresetWizardPro
         })}
       </ul>
       {composition === null && missing.length > 0 && (
-        <p className="text-[11px] text-foreground-muted" data-testid="preset-missing">
+        <p className="text-caption text-foreground-muted" data-testid="preset-missing">
           {t('preset.missing', { slots: missing.map((s) => t(s.labelKey)).join(', ') })}
         </p>
       )}
       {composition === null && missing.length === 0 && (
-        <p className="text-[11px] text-foreground-muted" data-testid="preset-nothing-picked">
+        <p className="text-caption text-foreground-muted" data-testid="preset-nothing-picked">
           {t('preset.nothingPicked')}
         </p>
       )}
       {composition !== null && (
         <section className="flex flex-col gap-1" data-testid="preset-preview">
           <h3 className="text-xs font-medium text-foreground">{t('preset.preview')}</h3>
-          <ul className="flex flex-col gap-1 text-[11px] text-foreground-muted">
+          <ul className="flex flex-col gap-1 text-caption text-foreground-muted">
             {composition.features.map((feature) =>
               feature.kind === 'fields' ? (
                 <li key={feature.cap}>

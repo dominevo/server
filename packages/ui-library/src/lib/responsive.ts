@@ -100,7 +100,7 @@ export const SETTING_ROW =
 
 /** Label lane. Full width (and free to wrap) at L1; a fixed lane from `sm` up. */
 export const SETTING_ROW_LABEL =
-  'min-w-0 text-[11px] leading-tight text-foreground-subtle sm:w-32 sm:shrink-0 sm:pr-2' as const
+  'min-w-0 text-caption leading-tight text-foreground-subtle sm:w-32 sm:shrink-0 sm:pr-2' as const
 
 /**
  * Value lane — the value text plus its trailing affordances (copy / reveal).
@@ -138,16 +138,16 @@ export const SETTING_ROW_VALUE_WRAP = 'sm:w-auto sm:flex-auto' as const
 
 /** Section header label (uppercase tracking-wider). */
 export const TEXT_SECTION_LABEL =
-  'text-[10px] sm:text-[11px] font-semibold text-foreground uppercase tracking-wider' as const
+  'text-caption font-semibold text-foreground uppercase tracking-wider' as const
 
 /** Field label inside a row. */
-export const TEXT_FIELD_LABEL = 'text-[11px] sm:text-xs text-foreground' as const
+export const TEXT_FIELD_LABEL = 'text-caption sm:text-xs text-foreground' as const
 
 /** Sub-label / hint text. */
-export const TEXT_HINT = 'text-[10px] text-foreground-subtle' as const
+export const TEXT_HINT = 'text-caption text-foreground-subtle' as const
 
 /** Primary value (a metric, badge, …). */
-export const TEXT_VALUE = 'text-[11px] sm:text-xs font-medium text-foreground' as const
+export const TEXT_VALUE = 'text-caption sm:text-xs font-medium text-foreground' as const
 
 /** Big metric value (StatCard). */
 export const TEXT_METRIC =
@@ -159,19 +159,19 @@ export const TEXT_METRIC =
 
 /** Default compact button. */
 export const BTN_COMPACT =
-  'inline-flex items-center justify-center gap-1 rounded border border-border bg-surface px-1.5 py-0.5 sm:px-2 sm:py-1 text-[10px] sm:text-[11px] font-medium text-foreground hover:bg-surface-hover transition-colors disabled:opacity-40' as const
+  'inline-flex items-center justify-center gap-1 rounded border border-border bg-surface px-1.5 py-0.5 sm:px-2 sm:py-1 text-caption font-medium text-foreground hover:bg-surface-hover transition-colors disabled:opacity-40' as const
 
 /** Primary compact button. */
 export const BTN_COMPACT_PRIMARY =
-  'inline-flex items-center justify-center gap-1 rounded border border-primary/40 bg-primary/15 px-1.5 py-0.5 sm:px-2 sm:py-1 text-[10px] sm:text-[11px] font-medium text-primary hover:bg-primary/25 transition-colors disabled:opacity-40' as const
+  'inline-flex items-center justify-center gap-1 rounded border border-primary/40 bg-primary/15 px-1.5 py-0.5 sm:px-2 sm:py-1 text-caption font-medium text-primary hover:bg-primary/25 transition-colors disabled:opacity-40' as const
 
 /** Danger compact button. */
 export const BTN_COMPACT_DANGER =
-  'inline-flex items-center justify-center gap-1 rounded border border-danger/40 bg-danger/10 px-1.5 py-0.5 sm:px-2 sm:py-1 text-[10px] sm:text-[11px] font-medium text-danger hover:bg-danger/20 transition-colors disabled:opacity-40' as const
+  'inline-flex items-center justify-center gap-1 rounded border border-danger/40 bg-danger/10 px-1.5 py-0.5 sm:px-2 sm:py-1 text-caption font-medium text-danger hover:bg-danger/20 transition-colors disabled:opacity-40' as const
 
 /** Warning compact button (e.g. cancel-drawing). */
 export const BTN_COMPACT_WARNING =
-  'inline-flex items-center justify-center gap-1 rounded border border-warning/40 bg-warning/10 px-1.5 py-0.5 sm:px-2 sm:py-1 text-[10px] sm:text-[11px] font-medium text-warning hover:bg-warning/20 transition-colors disabled:opacity-40' as const
+  'inline-flex items-center justify-center gap-1 rounded border border-warning/40 bg-warning/10 px-1.5 py-0.5 sm:px-2 sm:py-1 text-caption font-medium text-warning hover:bg-warning/20 transition-colors disabled:opacity-40' as const
 
 // ---------------------------------------------------------------------------
 // Inputs — height matches the compact button so they line up in a row
@@ -179,11 +179,11 @@ export const BTN_COMPACT_WARNING =
 
 /** Compact text/select/number input. */
 export const INPUT_COMPACT =
-  'w-full rounded border border-border bg-background px-1.5 py-0.5 sm:px-2 sm:py-1 text-[11px] sm:text-xs text-foreground focus:border-primary focus:ring-1 focus:ring-primary/30 outline-none' as const
+  'w-full rounded border border-border bg-background px-1.5 py-0.5 sm:px-2 sm:py-1 text-caption sm:text-xs text-foreground focus:border-primary focus:ring-1 focus:ring-primary/30 outline-none' as const
 
 /** Chip-style toggle (zone / class selectors in ZoneRulesEditor). */
 export const CHIP_BASE =
-  'inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-medium transition-colors' as const
+  'inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-caption font-medium transition-colors' as const
 
 export const CHIP_ACTIVE = 'border-primary/50 bg-primary/15 text-primary' as const
 

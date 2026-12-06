@@ -247,7 +247,7 @@ export function CommandArgs({
         if (value === undefined) return null
         const set = (next: typeof value): void => onChange({ ...values, [arg.key]: next })
         return (
-          <label key={arg.key} className="flex flex-col gap-1 text-[11px] text-foreground">
+          <label key={arg.key} className="flex flex-col gap-1 text-caption text-foreground">
             {vocabTextFor(locale).text(arg.label)}
             {deviceId === null ? (
               <ArgField

@@ -263,7 +263,7 @@ export function StreamsTab({ deviceId }: StreamsTabProps) {
               <div key={key} className="flex items-center gap-4 px-4 py-3">
                 <div className="w-20 flex-shrink-0">
                   <span
-                    className={`inline-block text-[10px] font-bold uppercase px-2 py-0.5 rounded border ${color}`}
+                    className={`inline-block text-caption font-bold uppercase px-2 py-0.5 rounded border ${color}`}
                   >
                     {label}
                   </span>
@@ -354,7 +354,7 @@ export function StreamsTab({ deviceId }: StreamsTabProps) {
                     {assignedProfiles.map((p) => (
                       <span
                         key={p}
-                        className={`text-[9px] font-bold uppercase px-1 py-0.5 rounded border ${
+                        className={`text-caption font-bold uppercase px-1 py-0.5 rounded border ${
                           PROFILES.find((pr) => pr.key === p)?.color ?? ''
                         }`}
                       >
@@ -451,7 +451,7 @@ function RtspRestreamSection({
         </h2>
         {ipv4Addresses.length > 0 && (
           <div className="flex items-center gap-2">
-            <span className="text-[10px] text-foreground-subtle">
+            <span className="text-caption text-foreground-subtle">
               {t('cameras.streamsTab.host', 'Host:')}
             </span>
             <Select
@@ -548,7 +548,7 @@ function RtspRestreamSection({
                     }
                   }}
                   disabled={regenerateMutation.isPending}
-                  className="flex items-center gap-1 text-[10px] font-medium text-foreground-subtle hover:text-foreground border border-border rounded px-1.5 py-0.5 transition-colors disabled:opacity-40"
+                  className="flex items-center gap-1 text-caption font-medium text-foreground-subtle hover:text-foreground border border-border rounded px-1.5 py-0.5 transition-colors disabled:opacity-40"
                   title={t(
                     'cameras.streamsTab.regenerateRtspTokenCurrentUrl',
                     'Regenerate RTSP token (current URL will change)',
@@ -573,7 +573,7 @@ function RtspRestreamSection({
                 </div>
               )}
               {!isEnabled && (
-                <p className="text-[10px] text-foreground-subtle italic pl-[4.75rem]">
+                <p className="text-caption text-foreground-subtle italic pl-[4.75rem]">
                   {t(
                     'cameras.streamsTab.restreamDisabledRtspClientsWill',
                     'Restream disabled — RTSP clients will receive 403',
@@ -605,13 +605,13 @@ function CopyableUrl({
   const isCopied = copiedUrl === url
   return (
     <div className="flex items-center gap-2">
-      <span className="text-[10px] font-bold text-foreground-subtle uppercase w-10 flex-shrink-0">
+      <span className="text-caption font-bold text-foreground-subtle uppercase w-10 flex-shrink-0">
         {label}
       </span>
       <Button
         variant="unstyled"
         onClick={() => onCopy(url)}
-        className="flex-1 min-w-0 flex items-center gap-2 text-[11px] font-mono text-foreground-subtle hover:text-foreground truncate transition-colors"
+        className="flex-1 min-w-0 flex items-center gap-2 text-caption font-mono text-foreground-subtle hover:text-foreground truncate transition-colors"
         title={t('cameras.streamsTab.clickToCopy', 'Click to copy: {{url}}', { url })}
       >
         <span className="truncate">{url}</span>
@@ -622,7 +622,7 @@ function CopyableUrl({
         )}
       </Button>
       {description && (
-        <span className="text-[9px] text-foreground-subtle/60 flex-shrink-0">{description}</span>
+        <span className="text-caption text-foreground-subtle/60 flex-shrink-0">{description}</span>
       )}
     </div>
   )
@@ -678,7 +678,7 @@ function StreamDetail({
       {/* Stream URL — StreamSourceEntry has a single url, not a protocols array */}
       {stream.url && (
         <div className="space-y-2">
-          <h3 className="text-[10px] font-semibold text-foreground-subtle uppercase tracking-wider">
+          <h3 className="text-caption font-semibold text-foreground-subtle uppercase tracking-wider">
             {t('cameras.streamsTab.sourceUrl', 'Source URL')}
           </h3>
           <div className="space-y-1.5">
@@ -698,7 +698,7 @@ function StreamDetail({
 function MetaCell({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-md bg-surface-hover/50 px-3 py-2">
-      <span className="text-[10px] text-foreground-subtle uppercase tracking-wider">{label}</span>
+      <span className="text-caption text-foreground-subtle uppercase tracking-wider">{label}</span>
       <p className="text-sm font-semibold text-foreground mt-0.5">{value}</p>
     </div>
   )

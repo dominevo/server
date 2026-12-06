@@ -149,7 +149,7 @@ export function NotificationRuleStatus({ ruleId, cameraName }: NotificationRuleS
   return (
     <div
       data-testid="nc-rule-status"
-      className="rounded-md border border-border bg-surface-subtle px-3 py-2 text-[11px] text-foreground-subtle space-y-1"
+      className="rounded-md border border-border bg-surface-subtle px-3 py-2 text-caption text-foreground-subtle space-y-1"
     >
       {status.kind === 'occupancy' && (
         <p className="flex items-start gap-1.5">

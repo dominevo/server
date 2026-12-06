@@ -450,7 +450,7 @@ function AddonIntegrationsView({ addonId }: AddonIntegrationsViewProps): ReactEl
           <h2 className="text-sm font-semibold text-foreground">
             {t('integrations.integrationNotFound', { defaultValue: 'Integration not found' })}
           </h2>
-          <p className="text-[11px] text-foreground-subtle">
+          <p className="text-caption text-foreground-subtle">
             {t('integrations.integrationNotFoundHint', {
               defaultValue:
                 'The integration "{{id}}" does not exist. It may have been deleted, or the URL may be wrong.',
@@ -461,7 +461,7 @@ function AddonIntegrationsView({ addonId }: AddonIntegrationsViewProps): ReactEl
         <Button
           variant="unstyled"
           onClick={() => navigate('/integrations')}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-[11px] font-medium text-foreground hover:bg-surface-hover transition-colors"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-caption font-medium text-foreground hover:bg-surface-hover transition-colors"
         >
           <ArrowLeft className="h-3 w-3" />
           {t('integrations.backToList', { defaultValue: 'Back to integrations' })}
@@ -493,7 +493,7 @@ function AddonIntegrationsView({ addonId }: AddonIntegrationsViewProps): ReactEl
           <IntegrationHeaderIcon addonId={integration.addonId} />
           <div className="min-w-0">
             <h1 className="text-lg font-semibold text-foreground truncate">{addonTitle}</h1>
-            <p className="text-[11px] text-foreground-subtle mt-0.5 truncate">
+            <p className="text-caption text-foreground-subtle mt-0.5 truncate">
               {topLevelCountLabel} {t('integrations.devices')}
             </p>
           </div>
@@ -542,7 +542,7 @@ function AddonIntegrationsView({ addonId }: AddonIntegrationsViewProps): ReactEl
                 }
               />
               <span
-                className={`text-[11px] font-medium ${
+                className={`text-caption font-medium ${
                   integration.enabled ? 'text-success' : 'text-foreground-subtle'
                 }`}
               >
@@ -737,7 +737,7 @@ function AddonIntegrationsView({ addonId }: AddonIntegrationsViewProps): ReactEl
               <DialogTitle className="flex items-center gap-2 min-w-0">
                 <ScrollText className="h-4 w-4 text-primary shrink-0" />
                 <span className="truncate">{integration.name}</span>
-                <span className="text-[10px] text-foreground-subtle font-mono truncate font-normal">
+                <span className="text-caption text-foreground-subtle font-mono truncate font-normal">
                   {integration.addonId}
                   {integrationId ? ` · ${integrationId}` : ''}
                 </span>

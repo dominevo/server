@@ -184,7 +184,7 @@ export function FlipperIrdbPanel({
               <p className="text-xs text-warning">
                 {t('remote.import.skipped', { count: result.skipped.length })}
               </p>
-              <ul className="max-h-24 space-y-0.5 overflow-y-auto text-[11px] text-foreground-muted">
+              <ul className="max-h-24 space-y-0.5 overflow-y-auto text-caption text-foreground-muted">
                 {result.skipped.map((s) => (
                   <li key={`${s.name}:${s.reason}`}>
                     {s.name} — {s.reason}

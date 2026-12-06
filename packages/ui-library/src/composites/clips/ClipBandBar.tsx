@@ -100,7 +100,7 @@ export function ClipBandBar({
       />
 
       <div ref={trackAreaRef} onWheel={handleWheel} className="space-y-1">
-        <div className="text-[10px] font-semibold uppercase tracking-wider text-foreground-subtle">
+        <div className="text-caption font-semibold uppercase tracking-wider text-foreground-subtle">
           {t('uiLibrary.clipBandBar.eventsDensity', 'Events · density')}
         </div>
         {densityLoading ? (
@@ -119,7 +119,7 @@ export function ClipBandBar({
           {ticks.map((tick) => (
             <span
               key={tick.pct}
-              className="absolute -translate-x-1/2 text-[9px] text-foreground-subtle"
+              className="absolute -translate-x-1/2 text-caption text-foreground-subtle"
               style={{ left: `${String(tick.pct)}%` }}
             >
               {tick.label}

@@ -143,10 +143,10 @@ function FieldNode({
     return (
       <div className={`space-y-1 ${spanClass}`} data-testid={`config-schedule-${field.key}`}>
         {label !== undefined && (
-          <label className="block text-[11px] font-medium text-foreground-subtle">{label}</label>
+          <label className="block text-caption font-medium text-foreground-subtle">{label}</label>
         )}
         {description !== undefined && (
-          <p className={`text-[10px] text-foreground-subtle ${FORM_DESCRIPTION_MEASURE}`}>
+          <p className={`text-caption text-foreground-subtle ${FORM_DESCRIPTION_MEASURE}`}>
             {description}
           </p>
         )}
@@ -339,13 +339,13 @@ function SectionCard({
           >
             <div>
               {section.title && (
-                <h3 className="text-[11px] font-semibold text-foreground-subtle uppercase tracking-wider">
+                <h3 className="text-caption font-semibold text-foreground-subtle uppercase tracking-wider">
                   {resolveLabel(section.title, translationFn)}
                 </h3>
               )}
               {section.description && (
                 <p
-                  className={`text-[10px] text-foreground-subtle mt-0.5 ${FORM_DESCRIPTION_MEASURE}`}
+                  className={`text-caption text-foreground-subtle mt-0.5 ${FORM_DESCRIPTION_MEASURE}`}
                 >
                   {resolveLabel(section.description, translationFn)}
                 </p>
@@ -357,13 +357,13 @@ function SectionCard({
           <div className="flex items-center justify-between mb-2">
             <div>
               {section.title && (
-                <h3 className="text-[11px] font-semibold text-foreground-subtle uppercase tracking-wider">
+                <h3 className="text-caption font-semibold text-foreground-subtle uppercase tracking-wider">
                   {resolveLabel(section.title, translationFn)}
                 </h3>
               )}
               {section.description && (
                 <p
-                  className={`text-[10px] text-foreground-subtle mt-0.5 ${FORM_DESCRIPTION_MEASURE}`}
+                  className={`text-caption text-foreground-subtle mt-0.5 ${FORM_DESCRIPTION_MEASURE}`}
                 >
                   {resolveLabel(section.description, translationFn)}
                 </p>

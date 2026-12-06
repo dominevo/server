@@ -92,7 +92,7 @@ export function SwitchHero({
               : t('hero.switchHero.off', 'Off')
             : t('hero.switchHero.unknown', 'Unknown')}
         </div>
-        <div className="text-[10px] text-foreground-subtle mt-0.5">
+        <div className="text-caption text-foreground-subtle mt-0.5">
           {hasState
             ? t('hero.switchHero.changed', 'Changed {{value1}}', {
                 value1: formatRelativeTime(lastChangedAt),

@@ -95,7 +95,7 @@ export function BatteryBadge({
     return (
       <span
         className={cn(
-          'inline-flex items-center gap-1 text-[10px] font-medium text-foreground-subtle',
+          'inline-flex items-center gap-1 text-caption font-medium text-foreground-subtle',
           className,
         )}
         title={t('uiLibrary.batteryBadge.titleUnknown', 'Battery: unknown')}
@@ -113,7 +113,7 @@ export function BatteryBadge({
     return (
       <span
         className={cn(
-          'inline-flex items-center gap-1 text-[10px] font-medium',
+          'inline-flex items-center gap-1 text-caption font-medium',
           low ? 'text-rose-400' : 'text-foreground-subtle',
           className,
         )}
@@ -136,7 +136,7 @@ export function BatteryBadge({
 
   const badge = (
     <span
-      className={cn('inline-flex items-center gap-1 text-[10px] font-medium', color, className)}
+      className={cn('inline-flex items-center gap-1 text-caption font-medium', color, className)}
       title={[
         t('uiLibrary.batteryBadge.titlePercent', 'Battery: {{percent}}%', {
           percent: Math.round(percentage),

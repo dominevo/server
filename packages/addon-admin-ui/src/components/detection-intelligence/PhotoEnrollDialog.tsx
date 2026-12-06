@@ -182,19 +182,19 @@ function FaceCard({ face, identities, value, onChange, disabled }: FaceCardProps
                 { value1: face.faceIndex + 1 },
               )}
             />
-            <p className="mt-1 text-[10px] text-foreground-subtle">
+            <p className="mt-1 text-caption text-foreground-subtle">
               {Math.round(face.quality.detectionShortSidePx)} px
               {face.modelId ? ` · ${face.modelId}` : ''}
             </p>
           </>
         ) : (
           <div className="space-y-1">
-            <Badge variant="warning" className="text-[10px]">
+            <Badge variant="warning" className="text-caption">
               {t('detectionIntelligence.photoEnrollDialog.notUsable', 'Not usable')}
             </Badge>
             {/* The reason, not just the refusal: "nothing happened" is how an
                 operator concludes the feature is broken. */}
-            <p className="text-[10px] leading-tight text-foreground-subtle">
+            <p className="text-caption leading-tight text-foreground-subtle">
               {refusalLabel(face.refusedReason)}
             </p>
           </div>

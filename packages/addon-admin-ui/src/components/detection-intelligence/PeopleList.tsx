@@ -194,7 +194,7 @@ function peopleColumns(deps: PeopleColumnsDeps): readonly DataColumn<Identity>[]
       nowrap: true,
       sortValue: (identity) => identity.sampleCount,
       render: (identity) => (
-        <Badge variant="default" className="text-[10px]">
+        <Badge variant="default" className="text-caption">
           {identity.sampleCount}
         </Badge>
       ),
@@ -333,10 +333,10 @@ function PersonFormDialog({ mode, identity, onClose }: PersonFormDialogProps) {
 
         {mode === 'edit' && identity !== null && (
           <div>
-            <p className="mb-1 text-[11px] font-medium text-foreground">
+            <p className="mb-1 text-caption font-medium text-foreground">
               {t('detectionIntelligence.peopleList.trainingSamples', 'Training samples')}
             </p>
-            <p className="mb-2 text-[11px] text-foreground-subtle">
+            <p className="mb-2 text-caption text-foreground-subtle">
               {t(
                 'detectionIntelligence.peopleList.removeASampleToDrop',
                 'Remove a sample to drop it from recognition training for this person.',

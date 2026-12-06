@@ -71,7 +71,7 @@ export function SchemaTabBar({
             }`}
           >
             {t.label}
-            {count > 0 && <span className="ml-1.5 text-[10px] opacity-60">({count})</span>}
+            {count > 0 && <span className="ml-1.5 text-caption opacity-60">({count})</span>}
             {pending > 0 && (
               <span className="ml-1.5 inline-flex h-1.5 w-1.5 rounded-full bg-primary" />
             )}

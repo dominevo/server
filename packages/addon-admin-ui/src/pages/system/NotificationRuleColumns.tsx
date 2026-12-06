@@ -103,7 +103,7 @@ export function ruleColumns(deps: RuleColumnsDeps): readonly DataColumn<NcRule>[
       nowrap: true,
       render: (rule) => (
         <span className="flex items-center gap-1.5">
-          <span className="text-[11px] text-foreground-subtle">
+          <span className="text-caption text-foreground-subtle">
             {ruleDeliveryLabel(
               rule,
               deps.t('notificationRules.grouping.choice', NC_GROUPED_CHOICE_LABEL),
@@ -128,7 +128,7 @@ export function ruleColumns(deps: RuleColumnsDeps): readonly DataColumn<NcRule>[
         const first = rule.targets[0]
         const name = first ? (deps.targetNameById.get(first.targetId) ?? first.targetId) : null
         return (
-          <span className="text-[11px] text-foreground-subtle">
+          <span className="text-caption text-foreground-subtle">
             {rule.targets.length === 1 && name
               ? name
               : i18n.t('common.targetCount', { count: rule.targets.length })}
@@ -149,7 +149,9 @@ export function ruleColumns(deps: RuleColumnsDeps): readonly DataColumn<NcRule>[
       header: i18n.t('system.notificationRuleColumns.priority', 'Priority'),
       align: 'center',
       nowrap: true,
-      render: (rule) => <span className="text-[11px] text-foreground-subtle">{rule.priority}</span>,
+      render: (rule) => (
+        <span className="text-caption text-foreground-subtle">{rule.priority}</span>
+      ),
     },
     {
       mobile: 'sheet',
@@ -338,7 +340,7 @@ export function systemRuleColumns(deps: RuleColumnsDeps): readonly DataColumn<Nc
       key: 'events',
       header: i18n.t('system.notificationRuleColumns.events', 'Events'),
       render: (rule) => (
-        <span className="text-[11px] text-foreground-subtle">
+        <span className="text-caption text-foreground-subtle">
           {summariseSystemEventKinds(rule.conditions.systemEvent?.kinds)}
         </span>
       ),
@@ -349,7 +351,7 @@ export function systemRuleColumns(deps: RuleColumnsDeps): readonly DataColumn<Nc
       header: i18n.t('system.notificationRuleColumns.scope', 'Scope'),
       nowrap: true,
       render: (rule) => (
-        <span className="text-[11px] text-foreground-subtle">
+        <span className="text-caption text-foreground-subtle">
           {summariseSystemEventScope(rule.conditions.systemEvent)}
         </span>
       ),
@@ -362,7 +364,7 @@ export function systemRuleColumns(deps: RuleColumnsDeps): readonly DataColumn<Nc
         const first = rule.targets[0]
         const name = first ? (deps.targetNameById.get(first.targetId) ?? first.targetId) : null
         return (
-          <span className="text-[11px] text-foreground-subtle">
+          <span className="text-caption text-foreground-subtle">
             {rule.targets.length === 1 && name
               ? name
               : i18n.t('common.targetCount', { count: rule.targets.length })}
@@ -376,7 +378,7 @@ export function systemRuleColumns(deps: RuleColumnsDeps): readonly DataColumn<Nc
       header: i18n.t('system.notificationRuleColumns.cooldown', 'Cooldown'),
       nowrap: true,
       render: (rule) => (
-        <span className="text-[11px] text-foreground-subtle">
+        <span className="text-caption text-foreground-subtle">
           {cooldownLabel(rule.throttle.cooldownSec)}
         </span>
       ),

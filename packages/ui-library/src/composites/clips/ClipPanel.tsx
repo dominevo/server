@@ -72,7 +72,7 @@ export function ClipPanel({
     <Card className="space-y-2 text-sm">
       <div className="font-medium text-foreground">{label}</div>
       <div className="flex items-center gap-1">
-        <span className="mr-1 text-[10px] uppercase tracking-wide text-foreground-subtle">
+        <span className="mr-1 text-caption uppercase tracking-wide text-foreground-subtle">
           {t('uiLibrary.clipPanel.quality', 'Quality')}
         </span>
         {PROFILES.map((option) => (

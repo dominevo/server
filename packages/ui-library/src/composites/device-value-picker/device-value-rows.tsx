@@ -27,7 +27,7 @@ import {
 
 const ROW =
   'flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-foreground hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-none'
-const SUB = 'truncate text-[11px] text-foreground-subtle'
+const SUB = 'truncate text-caption text-foreground-subtle'
 const READING = 'shrink-0 text-xs tabular-nums text-foreground-muted'
 const ROW_ATTR = { 'data-dvp-row': '' } as const
 
@@ -67,7 +67,7 @@ function SectionHeading({ section }: { readonly section: ListSection }): JSX.Ele
         ? t('uiLibrary.deviceValuePicker.recent', 'Recently used')
         : humanizeIdentifier(section.heading ?? '')
   return (
-    <div className="sticky top-0 z-10 border-b border-border-subtle bg-background-elevated px-3 py-1 text-[10px] font-medium uppercase tracking-wide text-foreground-subtle">
+    <div className="sticky top-0 z-10 border-b border-border-subtle bg-background-elevated px-3 py-1 text-caption font-medium uppercase tracking-wide text-foreground-subtle">
       {text}
     </div>
   )
@@ -181,7 +181,7 @@ function DeviceRow({
               {count}
             </Badge>
           )}
-          <span className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-border px-1.5 py-0.5 text-[11px] text-foreground-muted">
+          <span className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-border px-1.5 py-0.5 text-caption text-foreground-muted">
             {item.values.length}
             <ChevronRight
               className={cn('h-3 w-3', open && 'rotate-90')}

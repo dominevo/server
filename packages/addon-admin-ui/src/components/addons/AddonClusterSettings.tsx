@@ -87,7 +87,7 @@ function ClaimedElsewhereLinks({ addonId, onOpen }: ClaimedElsewhereLinksProps) 
     }
   }
   return (
-    <div className="mb-2 flex flex-wrap items-center gap-2 text-[10px] text-foreground-subtle">
+    <div className="mb-2 flex flex-wrap items-center gap-2 text-caption text-foreground-subtle">
       <span>
         {t('addons.addonCard.settingsElsewhere', "More of this addon's settings are on:")}
       </span>

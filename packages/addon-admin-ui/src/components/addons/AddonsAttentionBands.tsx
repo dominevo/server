@@ -37,7 +37,7 @@ function Band({
     <div
       role={tone === 'danger' ? 'alert' : 'status'}
       data-testid={testId}
-      className={`flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-[11px] ${TONE_CLASS[tone]}`}
+      className={`flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-caption ${TONE_CLASS[tone]}`}
     >
       <Icon className={`h-3.5 w-3.5 shrink-0 ${TONE_ICON[tone]}`} aria-hidden />
       <div className="min-w-0 flex-1 text-foreground">{children}</div>

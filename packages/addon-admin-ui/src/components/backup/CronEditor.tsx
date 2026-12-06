@@ -135,7 +135,7 @@ export function CronEditor({
   return (
     <div className="space-y-3">
       <div className="space-y-1">
-        <div className="text-[10px] uppercase tracking-wide text-foreground-subtle">
+        <div className="text-caption uppercase tracking-wide text-foreground-subtle">
           {t('backup.cronEditor.schedulePreset', 'Schedule preset')}
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -149,7 +149,7 @@ export function CronEditor({
                 onClick={() => handlePreset(p)}
                 disabled={disabled}
                 className={
-                  'rounded border px-2 py-1 text-[11px] transition-colors disabled:opacity-50 ' +
+                  'rounded border px-2 py-1 text-caption transition-colors disabled:opacity-50 ' +
                   (isActive
                     ? 'border-primary bg-primary/10 text-primary'
                     : 'border-border bg-background text-foreground-subtle hover:bg-primary/5 hover:text-foreground')
@@ -178,7 +178,7 @@ export function CronEditor({
             }}
             disabled={disabled}
             className={
-              'rounded border px-2 py-1 text-[11px] transition-colors disabled:opacity-50 ' +
+              'rounded border px-2 py-1 text-caption transition-colors disabled:opacity-50 ' +
               (isCustomActive
                 ? 'border-primary bg-primary/10 text-primary'
                 : 'border-border bg-background text-foreground-subtle hover:bg-primary/5 hover:text-foreground')
@@ -191,7 +191,7 @@ export function CronEditor({
 
       {isCustomActive && (
         <div className="space-y-1">
-          <div className="text-[10px] uppercase tracking-wide text-foreground-subtle">
+          <div className="text-caption uppercase tracking-wide text-foreground-subtle">
             {t('backup.cronEditor.cronExpression5FieldPosix', 'Cron expression (5-field POSIX)')}
           </div>
           <Input
@@ -203,7 +203,7 @@ export function CronEditor({
             spellCheck={false}
             className="w-full rounded border border-border bg-background px-2 py-1.5 text-xs font-mono text-foreground placeholder:text-foreground-subtle focus:outline-none focus:ring-1 focus:ring-primary"
           />
-          <p className="text-[10px] text-foreground-subtle">
+          <p className="text-caption text-foreground-subtle">
             {t('backup.cronEditor.format', 'Format:')}{' '}
             <Trans
               i18nKey="backup.cronEditor.formatLine"
@@ -228,7 +228,7 @@ function PreviewBlock({ cron: _cron, preview, loading }: PreviewBlockProps) {
   const { t } = useTranslation()
   if (loading && preview === null) {
     return (
-      <div className="flex items-center gap-2 rounded border border-border bg-background/40 px-3 py-2 text-[11px] text-foreground-subtle">
+      <div className="flex items-center gap-2 rounded border border-border bg-background/40 px-3 py-2 text-caption text-foreground-subtle">
         <Loader2 className="h-3 w-3 animate-spin" />
         {t('backup.cronEditor.validating', 'Validating…')}
       </div>
@@ -239,31 +239,31 @@ function PreviewBlock({ cron: _cron, preview, loading }: PreviewBlockProps) {
   }
   if (!preview.ok) {
     return (
-      <div className="rounded border border-danger/40 bg-danger/10 px-3 py-2 text-[11px] text-danger">
+      <div className="rounded border border-danger/40 bg-danger/10 px-3 py-2 text-caption text-danger">
         {preview.error ?? t('backup.cronEditor.invalidCronExpression', 'Invalid cron expression')}
       </div>
     )
   }
   if (preview.nextRuns.length === 0) {
     return (
-      <div className="rounded border border-border bg-background/40 px-3 py-2 text-[11px] text-foreground-subtle">
+      <div className="rounded border border-border bg-background/40 px-3 py-2 text-caption text-foreground-subtle">
         {t('backup.cronEditor.noFutureRunsMatchThis', 'No future runs match this expression.')}
       </div>
     )
   }
   return (
     <div className="space-y-1">
-      <div className="text-[10px] uppercase tracking-wide text-foreground-subtle">
+      <div className="text-caption uppercase tracking-wide text-foreground-subtle">
         {t('backup.cronEditor.nextRuns', 'Next runs')}
       </div>
       <ul className="rounded border border-border bg-background/40 divide-y divide-border">
         {preview.nextRuns.map((ts, idx) => (
           <li
             key={`${ts}-${idx}`}
-            className="flex items-center justify-between px-3 py-1.5 text-[11px]"
+            className="flex items-center justify-between px-3 py-1.5 text-caption"
           >
             <span className="text-foreground tabular-nums">{formatLocaleDateTime(ts)}</span>
-            <span className="text-foreground-subtle text-[10px] tabular-nums">
+            <span className="text-foreground-subtle text-caption tabular-nums">
               {formatRelativeFuture(ts)}
             </span>
           </li>

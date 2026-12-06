@@ -123,7 +123,7 @@ export function ProcessResources() {
           {/* Process table */}
           <div className="space-y-1.5">
             {/* Header */}
-            <div className="grid grid-cols-[1fr_4rem_5rem_4rem_3rem] gap-2 text-[10px] font-medium text-foreground-subtle uppercase tracking-wider pb-1">
+            <div className="grid grid-cols-[1fr_4rem_5rem_4rem_3rem] gap-2 text-caption font-medium text-foreground-subtle uppercase tracking-wider pb-1">
               <span>{t('metrics.processResources.process', 'Process')}</span>
               <span className="text-right">CPU</span>
               <span className="text-right">{t('metrics.processResources.memory', 'Memory')}</span>
@@ -137,7 +137,7 @@ export function ProcessResources() {
                 className="grid grid-cols-[1fr_4rem_5rem_4rem_3rem] gap-2 text-xs items-center"
               >
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <span className={`text-[10px] font-semibold ${stateColor(p.state)}`}>●</span>
+                  <span className={`text-caption font-semibold ${stateColor(p.state)}`}>●</span>
                   <span className="text-foreground truncate">{p.label ?? p.id}</span>
                 </div>
                 <span className="tabular-nums text-foreground-subtle text-right">

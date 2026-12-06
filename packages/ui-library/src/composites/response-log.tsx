@@ -35,7 +35,7 @@ export function ResponseLog({
           <DisclosureChevron expanded={expanded} />
           <h3 className="text-xs font-medium text-foreground">{label}</h3>
         </div>
-        <span className="text-[10px] text-foreground-subtle font-mono">
+        <span className="text-caption text-foreground-subtle font-mono">
           {json.length > 1000
             ? t('uiLibrary.responseLog.kb', '{{size}} KB', {
                 size: (json.length / 1024).toFixed(1),
@@ -45,7 +45,7 @@ export function ResponseLog({
       </button>
       {expanded && (
         <div className="max-h-80 overflow-y-auto overflow-x-auto">
-          <pre className="p-3 text-[10px] leading-4 font-mono text-foreground-subtle whitespace-pre">
+          <pre className="p-3 text-caption leading-4 font-mono text-foreground-subtle whitespace-pre">
             {json}
           </pre>
         </div>

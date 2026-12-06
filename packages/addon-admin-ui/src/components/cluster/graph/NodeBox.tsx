@@ -78,7 +78,7 @@ export function NodeBox({ data }: NodeBoxProps) {
       {/* Header */}
       <div className="flex items-center gap-2 px-3 py-2 border-b border-border">
         {/* Hub/Agent badge */}
-        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-muted text-muted-foreground shrink-0">
+        <span className="text-caption font-semibold px-1.5 py-0.5 rounded bg-muted text-muted-foreground shrink-0">
           {data.isHub ? 'HUB' : 'AGENT'}
         </span>
         {/* Online dot */}
@@ -89,7 +89,7 @@ export function NodeBox({ data }: NodeBoxProps) {
         {/* Offline badge with relative last-seen */}
         {isOffline && (
           <span
-            className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-destructive/10 text-destructive shrink-0"
+            className="text-caption font-semibold px-1.5 py-0.5 rounded bg-destructive/10 text-destructive shrink-0"
             title={
               relativeLastSeen !== null
                 ? t('graph.nodeBox.lastSeen', 'last seen {{relativeLastSeen}}', {

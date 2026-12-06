@@ -79,7 +79,7 @@ export function ProviderConfigForm({
         <div>
           <label
             htmlFor="integration-name"
-            className="block text-[11px] font-medium text-foreground mb-1"
+            className="block text-caption font-medium text-foreground mb-1"
           >
             {t('integrations.integrationName')}
           </label>

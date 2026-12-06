@@ -137,7 +137,7 @@ function PulseSource({ cap, view, handle }: PulseSourceProps): ReactNode {
   if (devices.kind === 'pending') return <PendingText />
   if (devices.kind === 'unknown') {
     return (
-      <span role="alert" className="text-[11px] text-warning">
+      <span role="alert" className="text-caption text-warning">
         {t('customize.scalar.sourceUnreadable')}
       </span>
     )

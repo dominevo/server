@@ -37,7 +37,7 @@ export function Breadcrumb({ items, className }: BreadcrumbProps): JSX.Element {
     // without a per-call-site wrapper. SSR-safe (CSS only, no
     // `useMediaQuery`).
     <nav
-      className={`hidden md:flex items-center gap-1 text-[11px] text-foreground-subtle ${className ?? ''}`}
+      className={`hidden md:flex items-center gap-1 text-caption text-foreground-subtle ${className ?? ''}`}
     >
       {items.map((item, i) => {
         const isLast = i === items.length - 1

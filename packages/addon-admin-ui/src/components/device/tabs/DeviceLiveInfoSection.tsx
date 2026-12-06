@@ -58,7 +58,7 @@ export function DeviceLiveInfoSection({ deviceId }: { deviceId: number }) {
     return (
       <div className="flex items-center justify-center py-6 text-foreground-subtle">
         <Loader2 className="h-3.5 w-3.5 animate-spin mr-2" />
-        <span className="text-[11px]">
+        <span className="text-caption">
           {t('device.deviceLiveInfoSection.loadingLiveInfo', 'Loading live info…')}
         </span>
       </div>

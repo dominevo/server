@@ -18,7 +18,7 @@ export function AssignmentStatusCell({
   if (snap === undefined) {
     return (
       <div
-        className="flex h-8 items-center text-[11px] text-foreground-subtle"
+        className="flex h-8 items-center text-caption text-foreground-subtle"
         title={t(
           'assignments.assignmentStatusCell.noMetricsInTheLast',
           'No metrics in the last 10 s — the camera has no session running',
@@ -32,7 +32,7 @@ export function AssignmentStatusCell({
     snap.metrics
   const visual = getPhaseVisual(phase, uiText)
   return (
-    <div className="flex h-8 min-w-0 flex-col justify-center font-mono text-[10px] leading-tight tabular-nums">
+    <div className="flex h-8 min-w-0 flex-col justify-center font-mono text-caption leading-tight tabular-nums">
       <span className={`inline-flex min-w-0 items-center gap-1 ${visual.textColor}`}>
         <PhaseIcon phase={phase} className="h-2.5 w-2.5 shrink-0" />
         <span className="truncate font-semibold uppercase tracking-wider">{visual.label}</span>

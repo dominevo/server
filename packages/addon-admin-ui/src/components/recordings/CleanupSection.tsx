@@ -135,14 +135,14 @@ function CleanupPanel() {
       <h2 className="text-sm font-semibold text-foreground">
         {t('recordings.cleanupSection.cleanup', 'Cleanup')}
       </h2>
-      <p className="mt-1 text-[11px] text-foreground-subtle">
+      <p className="mt-1 text-caption text-foreground-subtle">
         {t(
           'recordings.cleanupSection.onePassOverLeftoverAnalytics',
           'One pass over leftover analytics (database + files) and ghost footage rows on frozen locations. Does not time out — progress updates here until it finishes.',
         )}
       </p>
 
-      <label className="mt-3 flex items-start gap-2 text-[11px] text-foreground">
+      <label className="mt-3 flex items-start gap-2 text-caption text-foreground">
         <Checkbox
           checked={includeDebugMedia}
           disabled={running}
@@ -180,14 +180,14 @@ function CleanupPanel() {
             onClick={() => {
               void handleCancel()
             }}
-            className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-[10px] font-medium text-danger hover:bg-danger/10"
+            className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-caption font-medium text-danger hover:bg-danger/10"
           >
             {t('common.cancel', 'Cancel')}
           </Button>
         )}
       </div>
 
-      {actionError && <p className="mt-2 text-[11px] text-danger">{actionError}</p>}
+      {actionError && <p className="mt-2 text-caption text-danger">{actionError}</p>}
 
       {job && (
         <div className="mt-3 space-y-1 rounded-md border border-border px-2.5 py-2">
@@ -196,9 +196,9 @@ function CleanupPanel() {
             <span className="font-medium">{job.phase}</span>
             {running && <Loader2 className="ml-2 inline h-3 w-3 animate-spin text-primary" />}
           </p>
-          {job.detail && <p className="text-[11px] text-foreground-subtle">{job.detail}</p>}
-          <p className="text-[11px] text-foreground-subtle">{progressLine(job)}</p>
-          {job.error && <p className="text-[11px] text-danger">{job.error}</p>}
+          {job.detail && <p className="text-caption text-foreground-subtle">{job.detail}</p>}
+          <p className="text-caption text-foreground-subtle">{progressLine(job)}</p>
+          {job.error && <p className="text-caption text-danger">{job.error}</p>}
         </div>
       )}
     </section>

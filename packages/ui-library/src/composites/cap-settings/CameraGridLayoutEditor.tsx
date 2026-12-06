@@ -213,7 +213,7 @@ export function CameraGridLayoutEditor({ deviceId }: CameraGridLayoutEditorProps
         title={t('uiLibrary.cameraGridLayout.title', 'Grid layout')}
         icon={<Grid2x2 className="h-3.5 w-3.5" />}
       >
-        <div className="flex items-center gap-2 text-[10.5px] text-foreground-subtle">
+        <div className="flex items-center gap-2 text-caption text-foreground-subtle">
           <Loader2 className="h-3 w-3 animate-spin" />{' '}
           {t('uiLibrary.cameraGridLayout.loading', 'Loading the layout…')}
         </div>
@@ -226,7 +226,7 @@ export function CameraGridLayoutEditor({ deviceId }: CameraGridLayoutEditorProps
         title={t('uiLibrary.cameraGridLayout.title', 'Grid layout')}
         icon={<Grid2x2 className="h-3.5 w-3.5" />}
       >
-        <div className="flex items-center gap-2 text-[10.5px] text-danger">
+        <div className="flex items-center gap-2 text-caption text-danger">
           <AlertCircle className="h-3 w-3" />
           {t(
             'uiLibrary.cameraGridLayout.unreadable',
@@ -242,7 +242,7 @@ export function CameraGridLayoutEditor({ deviceId }: CameraGridLayoutEditorProps
         title={t('uiLibrary.cameraGridLayout.title', 'Grid layout')}
         icon={<Grid2x2 className="h-3.5 w-3.5" />}
       >
-        <div className="text-[10.5px] text-foreground-subtle">
+        <div className="text-caption text-foreground-subtle">
           {t('uiLibrary.cameraGridLayout.notGrid', 'This camera is not a grid.')}
         </div>
       </WidgetPanel>
@@ -285,7 +285,7 @@ export function CameraGridLayoutEditor({ deviceId }: CameraGridLayoutEditorProps
                 })),
               })
             }}
-            className="flex items-center gap-1 rounded border border-border px-2 py-0.5 text-[10px] uppercase"
+            className="flex items-center gap-1 rounded border border-border px-2 py-0.5 text-caption uppercase"
           >
             <LayoutGrid className="h-3 w-3" />{' '}
             {t('uiLibrary.cameraGridLayout.autofill', 'Autofill')}
@@ -294,7 +294,7 @@ export function CameraGridLayoutEditor({ deviceId }: CameraGridLayoutEditorProps
             type="button"
             disabled={saving}
             onClick={() => void save()}
-            className="flex items-center gap-1 rounded border border-border px-2 py-0.5 text-[10px] uppercase"
+            className="flex items-center gap-1 rounded border border-border px-2 py-0.5 text-caption uppercase"
           >
             {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
             {t('uiLibrary.cameraGridLayout.save', 'Save')}
@@ -304,7 +304,7 @@ export function CameraGridLayoutEditor({ deviceId }: CameraGridLayoutEditorProps
     >
       <div className="flex flex-col gap-3">
         {saveError !== null && (
-          <div className="flex items-center gap-2 text-[10.5px] text-danger">
+          <div className="flex items-center gap-2 text-caption text-danger">
             <AlertCircle className="h-3 w-3" /> {saveError}
           </div>
         )}
@@ -343,14 +343,14 @@ export function CameraGridLayoutEditor({ deviceId }: CameraGridLayoutEditorProps
             />
           ))}
           {draft.cells.length === 0 && (
-            <div className="absolute inset-0 flex items-center justify-center text-[10.5px] text-foreground-subtle">
+            <div className="absolute inset-0 flex items-center justify-center text-caption text-foreground-subtle">
               {t('uiLibrary.cameraGridLayout.noCells', 'No cells yet — add one below.')}
             </div>
           )}
         </div>
 
         {/* ── the non-spatial knobs, beside the picture they describe ── */}
-        <div className="grid grid-cols-4 gap-2 text-[10.5px]">
+        <div className="grid grid-cols-4 gap-2 text-caption">
           {/* No Width/Height. A grid's resolution is derived per profile from
               the cells and the sources' own dimensions — see the report below
               for what each one came out as. */}
@@ -448,7 +448,7 @@ function GridProfileReport({ offers, cameras, onToggle }: GridProfileReportProps
   const nameOf = (deviceId: number): string =>
     cameras.find((camera) => camera.id === deviceId)?.name ?? `#${String(deviceId)}`
   return (
-    <div className="flex flex-col gap-1 rounded border border-border p-2 text-[10.5px]">
+    <div className="flex flex-col gap-1 rounded border border-border p-2 text-caption">
       <span className="uppercase text-foreground-subtle">
         {t('uiLibrary.cameraGridLayout.published', 'Published profiles')}
       </span>
@@ -575,7 +575,7 @@ interface CellInspectorProps {
 function CellInspector({ cell, index, selfDeviceId, onChange, onRemove }: CellInspectorProps) {
   const t = useUiText()
   return (
-    <div className="flex flex-col gap-2 rounded border border-border p-2 text-[10.5px]">
+    <div className="flex flex-col gap-2 rounded border border-border p-2 text-caption">
       <div className="flex items-center justify-between">
         <span className="uppercase text-foreground-subtle">
           {t('uiLibrary.cameraGridLayout.cellN', 'Cell {{index}}', {

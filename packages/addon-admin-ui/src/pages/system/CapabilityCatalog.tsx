@@ -16,21 +16,23 @@ export function NpmAddonRow({
   const { t } = useTranslation()
   return (
     <div className="flex items-center gap-3 px-3 py-2 hover:bg-surface-hover transition-colors">
-      <div className="w-6 h-6 rounded-md bg-primary/10 flex items-center justify-center text-primary text-[9px] font-bold shrink-0">
+      <div className="w-6 h-6 rounded-md bg-primary/10 flex items-center justify-center text-primary text-caption font-bold shrink-0">
         {addon.name.replace('@dominevo/addon-', '').charAt(0).toUpperCase()}
       </div>
       <div className="flex-1 min-w-0">
         <div className="flex items-baseline gap-2 min-w-0">
           {/* Friendly name first — the scope/prefix truncated everything
               readable on narrow screens. */}
-          <span className="text-[11px] font-semibold break-words">
+          <span className="text-caption font-semibold break-words">
             {addon.name.replace(/^@dominevo\/(addon-)?/, '')}
           </span>
-          <span className="text-[10px] text-foreground-subtle shrink-0">v{addon.version}</span>
+          <span className="text-caption text-foreground-subtle shrink-0">v{addon.version}</span>
         </div>
-        <div className="font-mono text-[9px] text-foreground-subtle/80 truncate">{addon.name}</div>
+        <div className="font-mono text-caption text-foreground-subtle/80 truncate">
+          {addon.name}
+        </div>
         {addon.description && (
-          <div className="text-[10px] text-foreground-subtle truncate">{addon.description}</div>
+          <div className="text-caption text-foreground-subtle truncate">{addon.description}</div>
         )}
       </div>
       {addon.installed ? (
@@ -127,7 +129,7 @@ export function AvailableToInstall({
       className="rounded-md border border-border bg-surface overflow-hidden"
       aria-label={t('system.capabilityCatalog.availableToInstall', 'Available to install')}
     >
-      <h2 className="px-3 py-1.5 text-[10px] uppercase tracking-wide text-foreground-subtle border-b border-border">
+      <h2 className="px-3 py-1.5 text-caption uppercase tracking-wide text-foreground-subtle border-b border-border">
         {t('system.capabilityCatalog.availableToInstall', 'Available to install')}
       </h2>
       {body}

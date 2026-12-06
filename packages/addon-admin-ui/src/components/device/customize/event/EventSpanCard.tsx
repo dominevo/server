@@ -159,7 +159,7 @@ export function EventSpanCard({
                   ))}
                 </ul>
               )}
-              <p className="text-[11px] text-foreground-subtle">
+              <p className="text-caption text-foreground-subtle">
                 {t('customize.event.timeoutSeconds', {
                   duration: formatCustomizeSeconds(timeoutMs / 1000),
                 })}

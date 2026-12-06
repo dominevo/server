@@ -130,7 +130,7 @@ export function NotificationRuleSnoozeControl({
 
   if (exempt) {
     return variant === 'icon' ? null : (
-      <p className="text-[10px] text-foreground-subtle">
+      <p className="text-caption text-foreground-subtle">
         {t(
           'system.notificationRuleSnoozeControl.thisRuleConcernsOrTriggers',
           'This rule concerns — or triggers — the alarm panel, so no snooze window can silence it.',
@@ -231,13 +231,13 @@ export function NotificationRuleSnoozeControl({
           )}
         </div>
       )}
-      <p className="text-[10px] text-foreground-subtle">
+      <p className="text-caption text-foreground-subtle">
         {t(
           'system.notificationRuleSnoozeControl.opensARealSnoozeWindow',
           'Opens a real snooze window right now — distinct from the buttons above, which only choose the durations this rule\'s NOTIFICATION offers. It appears under "Silenced right now" and can be ended from there.',
         )}
       </p>
-      {error !== null && <p className="text-[10px] text-danger">{error}</p>}
+      {error !== null && <p className="text-caption text-danger">{error}</p>}
     </div>
   )
 }

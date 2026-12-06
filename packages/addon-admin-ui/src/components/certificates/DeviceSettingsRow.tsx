@@ -54,7 +54,7 @@ export function DeviceSettingsRow(): ReactNode {
               />
             }
           >
-            <span className="text-[11px] text-foreground-subtle">
+            <span className="text-caption text-foreground-subtle">
               {(draft ?? query.data.selfEnrollment) === 'allowed'
                 ? t(
                     'certificates.deviceSettingsRow.allowedAUserSignedIn',
@@ -65,7 +65,7 @@ export function DeviceSettingsRow(): ReactNode {
                     'Disabled - only an admin can pair a device, with a QR code.',
                   )}
             </span>
-            {error !== null && <span className="block text-[11px] text-danger">{error}</span>}
+            {error !== null && <span className="block text-caption text-danger">{error}</span>}
           </SettingRow>
           <FormSaveBar
             pendingCount={draft !== null && draft !== query.data.selfEnrollment ? 1 : 0}

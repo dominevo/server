@@ -75,12 +75,12 @@ function ScalarSource(props: ScalarRowProps): ReactNode {
           })}
         </span>
         {linkStampOf(featureOf(currentComposition(props.handle.state), props.cap)) !== null && (
-          <span className="text-[11px] text-foreground-subtle">
+          <span className="text-caption text-foreground-subtle">
             {t('customize.table.fromLink')}
           </span>
         )}
         {row.presence === 'unknown' && (
-          <span role="alert" className="text-[11px] text-warning">
+          <span role="alert" className="text-caption text-warning">
             {t('customize.scalar.sourceUnreadable')}
           </span>
         )}

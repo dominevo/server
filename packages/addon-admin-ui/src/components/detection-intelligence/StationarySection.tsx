@@ -64,13 +64,13 @@ function StationaryCard({
             <ParkingSquare className="h-6 w-6" />
           </div>
         )}
-        <span className="absolute left-1 top-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-medium capitalize text-white">
+        <span className="absolute left-1 top-1 rounded bg-black/60 px-1.5 py-0.5 text-caption font-medium capitalize text-white">
           {row.label ?? row.className}
         </span>
       </div>
       <div className="flex flex-col gap-0.5 p-1.5">
-        <span className="truncate text-[11px] text-foreground">{cameraName}</span>
-        <span className="text-[10px] text-foreground-subtle">
+        <span className="truncate text-caption text-foreground">{cameraName}</span>
+        <span className="text-caption text-foreground-subtle">
           {t('common.parkedSince', { since: parkedSince(nowMs, row.becameStationaryAt) })}
         </span>
       </div>
@@ -136,17 +136,17 @@ export function StationarySection({
         <span className="text-sm font-semibold text-foreground">
           {t('detectionIntelligence.stationarySection.stationary', 'Stationary')}
         </span>
-        <span className="rounded-full bg-surface-hover px-2 py-0.5 text-[10px] font-medium text-foreground-subtle">
+        <span className="rounded-full bg-surface-hover px-2 py-0.5 text-caption font-medium text-foreground-subtle">
           {rows.length}
         </span>
-        <span className="ml-2 text-[11px] text-foreground-subtle">
+        <span className="ml-2 text-caption text-foreground-subtle">
           {t(
             'detectionIntelligence.stationarySection.parkedObjectsKeptOutOf',
             'Parked objects — kept out of the event feed',
           )}
         </span>
         {unreadableCount > 0 ? (
-          <span className="ml-2 text-[11px] text-warning">
+          <span className="ml-2 text-caption text-warning">
             {t('detectionIntelligence.stationarySection.unreadable', { count: unreadableCount })}
           </span>
         ) : null}

@@ -313,14 +313,14 @@ function CandidateRow({
       <div className="min-w-0 flex-1">
         <p className="truncate text-xs font-medium text-foreground">{candidate.suggestedName}</p>
         {address && (
-          <p className="truncate font-mono text-[10px] text-foreground-subtle">{address}</p>
+          <p className="truncate font-mono text-caption text-foreground-subtle">{address}</p>
         )}
         {alreadyExists && candidate.onboardedName !== undefined && (
-          <p className="truncate text-[10px] text-foreground-subtle">{candidate.onboardedName}</p>
+          <p className="truncate text-caption text-foreground-subtle">{candidate.onboardedName}</p>
         )}
       </div>
       {isAdopted ? (
-        <span className="flex items-center gap-1 text-[11px] text-foreground-subtle">
+        <span className="flex items-center gap-1 text-caption text-foreground-subtle">
           <Check className="h-3.5 w-3.5" />{' '}
           {alreadyExists
             ? t('integrations.scanNetworkModal.alreadyAdded', 'Already added')
@@ -366,7 +366,7 @@ function IntegrationGroup({
       <h3 className="flex items-center gap-2">
         <ProviderIcon type={addonId} size="sm" />
         <span className={TEXT_SECTION_LABEL}>{label}</span>
-        <span className="text-[10px] text-foreground-subtle">({candidates.length})</span>
+        <span className="text-caption text-foreground-subtle">({candidates.length})</span>
       </h3>
       <CandidateRows addonId={addonId} nodes={nodes} row={row} depth={0} />
     </section>

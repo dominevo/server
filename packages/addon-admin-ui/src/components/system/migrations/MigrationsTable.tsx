@@ -56,7 +56,7 @@ export function MigrationsTable({ rows, onOpen }: MigrationsTableProps): ReactNo
             </div>
             {r.meta !== null && (
               <div
-                className="truncate text-[10px] text-foreground-subtle"
+                className="truncate text-caption text-foreground-subtle"
                 title={r.meta.description}
               >
                 {r.meta.description}

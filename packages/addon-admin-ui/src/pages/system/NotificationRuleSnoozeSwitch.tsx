@@ -132,7 +132,7 @@ export function NotificationRuleSnoozeSwitch({
         data-testid="nc-rule-snooze-switch"
       />
       {failed && (
-        <span className="text-[10px] text-danger" role="alert">
+        <span className="text-caption text-danger" role="alert">
           {t('notificationRules.snooze.failed', 'The snooze could not be changed.')}
         </span>
       )}

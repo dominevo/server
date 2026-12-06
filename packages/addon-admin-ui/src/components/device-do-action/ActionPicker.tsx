@@ -173,7 +173,7 @@ function PseudoTargets({
     <ul className="flex flex-col gap-1" data-testid="action-pseudo-targets">
       {entries.map((entry) => (
         <li key={entry.name}>
-          <label className="flex items-center gap-2 text-[11px] text-foreground">
+          <label className="flex items-center gap-2 text-caption text-foreground">
             <Radio
               name="action-pseudo-target"
               checked={target?.kind === 'var' && target.name === entry.name}
@@ -276,7 +276,7 @@ export function ActionPicker({
       className={fillHeight ? 'flex min-h-0 flex-1 flex-col gap-2' : 'flex min-h-0 flex-col gap-2'}
       data-testid="action-device-column"
     >
-      <h3 className="text-[11px] font-medium text-foreground-muted">
+      <h3 className="text-caption font-medium text-foreground-muted">
         {t('customize.sourceSelector.action.devicesHeading')}
       </h3>
       <PseudoTargets
@@ -286,7 +286,7 @@ export function ActionPicker({
         onPick={setTarget}
       />
       {mode === 'by-action' && value.actionId === null ? (
-        <p className="text-[11px] text-foreground-subtle">
+        <p className="text-caption text-foreground-subtle">
           {t('customize.sourceSelector.action.pickActionFirst')}
         </p>
       ) : (
@@ -312,7 +312,7 @@ export function ActionPicker({
   )
   const actionList = (
     <div className="flex min-h-0 flex-col gap-2" data-testid="action-command-column">
-      <h3 className="text-[11px] font-medium text-foreground-muted">
+      <h3 className="text-caption font-medium text-foreground-muted">
         {t('customize.sourceSelector.action.actionsHeading')}
       </h3>
       {(mode === 'by-action' || listed.length >= 8) && (
@@ -326,15 +326,15 @@ export function ActionPicker({
         />
       )}
       {mode === 'by-device' && value.target === null ? (
-        <p className="text-[11px] text-foreground-subtle">
+        <p className="text-caption text-foreground-subtle">
           {t('customize.sourceSelector.action.pickDeviceFirst')}
         </p>
       ) : listState === 'pending' ? (
-        <p role="status" className="text-[11px] text-foreground-subtle">
+        <p role="status" className="text-caption text-foreground-subtle">
           {t('customize.sourceSelector.action.loading')}
         </p>
       ) : filtered.length === 0 ? (
-        <p className="text-[11px] text-foreground-subtle" data-testid="action-none">
+        <p className="text-caption text-foreground-subtle" data-testid="action-none">
           {query.trim() !== ''
             ? t('customize.sourceSelector.action.noMatch', { query })
             : targetDeviceIds(value.target).length > 1

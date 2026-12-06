@@ -13,7 +13,7 @@ export interface AppBrandGlyphProps {
 export function AppBrandGlyph({ brand }: AppBrandGlyphProps): ReactNode {
   if (brand.mark.kind === 'lettermark') {
     return (
-      <span className="text-[11px] font-semibold leading-none" aria-hidden>
+      <span className="text-caption font-semibold leading-none" aria-hidden>
         {brand.mark.text}
       </span>
     )

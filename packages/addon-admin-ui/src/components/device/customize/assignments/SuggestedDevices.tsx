@@ -47,7 +47,7 @@ function SuggestedRow({ device, action, onPick }: SuggestedRowProps): ReactNode 
       <div className="min-w-0 flex-1">
         <div className="text-xs text-foreground break-words">{label}</div>
         {second !== '' && (
-          <div className="text-[11px] text-foreground-subtle break-words">{second}</div>
+          <div className="text-caption text-foreground-subtle break-words">{second}</div>
         )}
       </div>
       <Button

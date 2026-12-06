@@ -39,7 +39,7 @@ export function SegmentedChoice<T extends string>({
           title={option.disabled === true ? option.reason : undefined}
           onClick={() => onChange(option.value)}
           className={cn(
-            'h-9 rounded-md border px-2.5 text-[11px] font-medium transition-colors md:h-7',
+            'h-9 rounded-md border px-2.5 text-caption font-medium transition-colors md:h-7',
             value === option.value
               ? 'border-primary/50 bg-primary/15 text-primary-text'
               : 'border-border text-foreground-subtle hover:bg-surface-hover hover:text-foreground',

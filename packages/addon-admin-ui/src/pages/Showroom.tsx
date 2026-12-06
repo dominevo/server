@@ -37,7 +37,7 @@ function ColorSwatch({ name, cssVar, hex }: { name: string; cssVar?: string; hex
         className="h-10 w-10 rounded-lg border border-border shadow-inner"
         style={{ backgroundColor: bg }}
       />
-      <span className="text-[10px] text-foreground-subtle text-center leading-tight">{name}</span>
+      <span className="text-caption text-foreground-subtle text-center leading-tight">{name}</span>
     </div>
   )
 }
@@ -384,10 +384,10 @@ export function ShowroomPage() {
       <Section title="Form Builder Demo">
         <FormBuilder schema={DEMO_SCHEMA} values={formValues} onChange={setFormValues} />
         <details className="mt-3">
-          <summary className="text-[10px] text-foreground-subtle cursor-pointer hover:text-foreground">
+          <summary className="text-caption text-foreground-subtle cursor-pointer hover:text-foreground">
             View current values
           </summary>
-          <pre className="mt-2 rounded-md bg-background p-3 text-[10px] text-foreground-subtle overflow-auto">
+          <pre className="mt-2 rounded-md bg-background p-3 text-caption text-foreground-subtle overflow-auto">
             {JSON.stringify(formValues, null, 2)}
           </pre>
         </details>

@@ -271,7 +271,7 @@ export function LiveLoadPanel({ refreshToken: _refreshToken, nodeId }: LiveLoadP
 function MetricCard({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg border border-border bg-surface/60 p-3">
-      <div className="text-[10px] uppercase tracking-wider text-foreground-subtle mb-1">
+      <div className="text-caption uppercase tracking-wider text-foreground-subtle mb-1">
         {label}
       </div>
       <div className="text-lg font-semibold text-foreground">{value}</div>

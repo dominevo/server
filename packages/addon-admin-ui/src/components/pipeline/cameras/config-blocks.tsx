@@ -50,7 +50,7 @@ function PlacementRoleRow({
 }: PlacementRoleRowProps) {
   const { t } = useTranslation()
   return (
-    <div className="flex items-center gap-2 text-[11px] leading-snug min-w-0">
+    <div className="flex items-center gap-2 text-caption leading-snug min-w-0">
       <Icon className="h-3 w-3 text-foreground-subtle shrink-0" />
       <span className="text-foreground-subtle w-[4.5rem] shrink-0">{label}</span>
       {nodeId === null ? (
@@ -64,13 +64,13 @@ function PlacementRoleRow({
           </span>
           {pinned ? (
             <span
-              className="inline-flex items-center gap-0.5 text-[10px] text-warning shrink-0"
+              className="inline-flex items-center gap-0.5 text-caption text-warning shrink-0"
               title={t('cameras.configBlocks.manuallyPinned', 'Manually pinned')}
             >
               <Pin className="h-2.5 w-2.5" /> {t('cameras.configBlocks.manual')}
             </span>
           ) : (
-            <span className="text-[10px] text-foreground-subtle shrink-0 truncate">
+            <span className="text-caption text-foreground-subtle shrink-0 truncate">
               {t('cameras.configBlocks.autoReason', {
                 reason:
                   reason !== undefined && reason.length > 0
@@ -291,7 +291,7 @@ export function StreamsMotionBlock({
           streams.map((stream) => (
             <div
               key={stream.camStreamId}
-              className="text-[10px] font-mono text-foreground-subtle truncate"
+              className="text-caption font-mono text-foreground-subtle truncate"
               title={stream.camStreamId}
             >
               <span className="text-foreground-muted">{stream.kind}</span> {formatStream(stream)}

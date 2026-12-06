@@ -32,8 +32,8 @@ import { DevicePicker } from './DevicePicker'
 import type { DeviceFleetView } from './device-fleet-view'
 import { useTranslation } from 'react-i18next'
 
-export const DIGEST_LABEL_CLASS = 'block text-[11px] font-medium text-foreground mb-1'
-export const DIGEST_HINT_CLASS = 'mt-1 text-[10px] text-foreground-subtle'
+export const DIGEST_LABEL_CLASS = 'block text-caption font-medium text-foreground mb-1'
+export const DIGEST_HINT_CLASS = 'mt-1 text-caption text-foreground-subtle'
 
 // ── Layout ───────────────────────────────────────────────────────────
 
@@ -48,8 +48,8 @@ export interface DigestSectionProps {
 export function DigestSection({ title, hint, children }: DigestSectionProps) {
   return (
     <div className="rounded-md border border-border px-3 py-3">
-      <div className="mb-2 text-[11px] font-semibold text-foreground">{title}</div>
-      {hint !== undefined && <p className="mb-2 text-[10px] text-foreground-subtle">{hint}</p>}
+      <div className="mb-2 text-caption font-semibold text-foreground">{title}</div>
+      {hint !== undefined && <p className="mb-2 text-caption text-foreground-subtle">{hint}</p>}
       <div className="space-y-3">{children}</div>
     </div>
   )
@@ -74,7 +74,7 @@ export function DigestProblems({ problems, testId = 'digest-problems' }: DigestP
   if (problems.length === 0) return null
   return (
     <div
-      className="rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-[11px] text-danger"
+      className="rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-caption text-danger"
       data-testid={testId}
     >
       <div className="mb-1 flex items-center gap-1.5 font-medium">
@@ -104,7 +104,7 @@ export function DigestWarnings({ warnings, testId = 'digest-warnings' }: DigestW
   if (warnings.length === 0) return null
   return (
     <div
-      className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-[11px] text-warning"
+      className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-caption text-warning"
       data-testid={testId}
     >
       <div className="mb-1 flex items-center gap-1.5 font-medium">
@@ -335,7 +335,7 @@ export function DigestSwitchField({
 }: DigestSwitchFieldProps) {
   return (
     <div>
-      <label className="flex items-center gap-2 text-[11px] font-medium text-foreground">
+      <label className="flex items-center gap-2 text-caption font-medium text-foreground">
         <Switch
           checked={checked}
           onCheckedChange={onChange}
@@ -398,7 +398,7 @@ export function DigestTemplateFields({
         multiline
         testId={`${testIdPrefix}-body`}
       />
-      <p className="text-[10px] text-foreground-subtle">
+      <p className="text-caption text-foreground-subtle">
         {t(
           'system.notificationDigestFields.leaveBothBlankToUse',
           "Leave both blank to use the hub's own wording (editable on the Texts tab).",
@@ -473,7 +473,7 @@ export function DigestTestConfirm({
               target: targetDescription,
             })}
           </p>
-          <p className="text-[11px] text-foreground-subtle">
+          <p className="text-caption text-foreground-subtle">
             {t(
               'system.notificationDigestFields.itDoesNotConsumeThe',
               'It does not consume the schedule: the next scheduled run still happens.',

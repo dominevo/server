@@ -117,7 +117,7 @@ export function UserSessionsModal({ userId, username, onClose }: UserSessionsMod
             <MonitorSmartphone className="h-4 w-4 text-primary" />
             <span>
               {t('users.userSessionsModal.activeSessions', 'Active sessions')}
-              <span className="mt-0.5 block text-[11px] font-normal text-foreground-subtle">
+              <span className="mt-0.5 block text-caption font-normal text-foreground-subtle">
                 {t('users.userSessionsModal.user', 'User:')}{' '}
                 <span className="font-mono">{username}</span>
               </span>
@@ -129,7 +129,7 @@ export function UserSessionsModal({ userId, username, onClose }: UserSessionsMod
             <div
               role={notice.tone === 'danger' ? 'alert' : 'status'}
               className={
-                notice.tone === 'danger' ? 'text-[11px] text-danger' : 'text-[11px] text-success'
+                notice.tone === 'danger' ? 'text-caption text-danger' : 'text-caption text-success'
               }
             >
               {notice.message}
@@ -150,7 +150,7 @@ export function UserSessionsModal({ userId, username, onClose }: UserSessionsMod
             variant="unstyled"
             onClick={() => void handleEverywhere()}
             disabled={revoke.isPending || (query.data ?? []).length === 0}
-            className="inline-flex items-center gap-1.5 rounded border border-danger/40 px-2.5 py-1 text-[11px] font-medium text-danger hover:bg-danger/10 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded border border-danger/40 px-2.5 py-1 text-caption font-medium text-danger hover:bg-danger/10 disabled:opacity-50"
           >
             {revoke.isPending && revokingId === null ? (
               <Loader2 className="h-3 w-3 animate-spin" />

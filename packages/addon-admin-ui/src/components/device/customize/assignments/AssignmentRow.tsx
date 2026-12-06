@@ -56,15 +56,15 @@ export function AssignmentRow({
       <div className="min-w-0">
         <div className="text-xs text-foreground break-words">{name}</div>
         {detail !== null && (
-          <div className="text-[11px] text-foreground-subtle break-words">{detail}</div>
+          <div className="text-caption text-foreground-subtle break-words">{detail}</div>
         )}
         {problem !== undefined && (
-          <div role="alert" className="text-[11px] text-warning break-words">
+          <div role="alert" className="text-caption text-warning break-words">
             {problem}
           </div>
         )}
       </div>
-      <div className="row-start-2 col-start-1 text-[11px] text-foreground-subtle empty:hidden sm:row-start-auto sm:col-start-auto sm:empty:block">
+      <div className="row-start-2 col-start-1 text-caption text-foreground-subtle empty:hidden sm:row-start-auto sm:col-start-auto sm:empty:block">
         {meta}
       </div>
       <div className="row-start-3 col-start-1 empty:hidden sm:row-start-auto sm:col-start-auto sm:empty:block">

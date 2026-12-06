@@ -126,7 +126,7 @@ export function DeviceNotificationMute({ deviceId, isCamera }: DeviceNotificatio
         {/* An off function is REPORTED off (D113): a device that never
             notifies must not read as a notification centre that is broken. */}
         {off && (
-          <span className="rounded bg-warning/20 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-warning">
+          <span className="rounded bg-warning/20 px-1.5 py-0.5 text-caption font-semibold uppercase tracking-wide text-warning">
             {t('common.muted')}
           </span>
         )}
@@ -156,7 +156,7 @@ export function DeviceNotificationMute({ deviceId, isCamera }: DeviceNotificatio
                     { costWhenOff },
                   )
           }
-          className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors disabled:cursor-not-allowed ${
+          className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-caption font-medium transition-colors disabled:cursor-not-allowed ${
             failure !== null
               ? 'border-danger/50 text-danger bg-danger/5'
               : unknown
@@ -175,7 +175,7 @@ export function DeviceNotificationMute({ deviceId, isCamera }: DeviceNotificatio
                 : t('device.deviceNotificationMute.notifying', 'Notifying')}
           </span>
         </Button>
-        <p className="flex-1 text-[11px] leading-relaxed text-foreground-subtle">
+        <p className="flex-1 text-caption leading-relaxed text-foreground-subtle">
           {failure !== null
             ? t('device.deviceNotificationMute.writeFailed', 'Write failed: {{failure}}', {
                 failure,

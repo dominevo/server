@@ -70,7 +70,7 @@ export function ValueReadout({ value, unit }: ValueReadoutProps): ReactNode {
     <span className="text-sm text-foreground">
       {value}
       {unit ? (
-        <span data-unit className="ml-0.5 text-[11px] text-foreground-subtle">
+        <span data-unit className="ml-0.5 text-caption text-foreground-subtle">
           {unit}
         </span>
       ) : null}
@@ -100,7 +100,7 @@ export function Stepper({ value, unit, onDelta }: StepperProps): ReactNode {
       <span className="flex flex-1 items-center justify-center gap-0.5 border-x border-border/60 text-sm">
         {value}
         {unit ? (
-          <span data-unit className="text-[11px] text-foreground-subtle">
+          <span data-unit className="text-caption text-foreground-subtle">
             {unit}
           </span>
         ) : null}

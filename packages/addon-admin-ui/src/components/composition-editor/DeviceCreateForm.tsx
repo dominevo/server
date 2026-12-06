@@ -70,7 +70,7 @@ export function DeviceCreateForm({ onTitle }: DeviceCreateFormProps): ReactNode 
   return (
     <div className="flex flex-col gap-3" data-testid="device-create-form">
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <label className="flex flex-col gap-1 text-[11px]">
+        <label className="flex flex-col gap-1 text-caption">
           {t('compositionEditor.targetType')}
           <Select
             value={type}
@@ -86,7 +86,7 @@ export function DeviceCreateForm({ onTitle }: DeviceCreateFormProps): ReactNode 
             }))}
           />
         </label>
-        <label className="flex flex-col gap-1 text-[11px]">
+        <label className="flex flex-col gap-1 text-caption">
           {t('compositionEditor.name')}
           <Input
             aria-label={t('compositionEditor.name')}
@@ -97,7 +97,7 @@ export function DeviceCreateForm({ onTitle }: DeviceCreateFormProps): ReactNode 
       </div>
       {request !== null && (
         <div className="flex flex-col gap-1" data-testid="device-create-source">
-          <p className="text-[11px] text-foreground-muted">
+          <p className="text-caption text-foreground-muted">
             {t(`helper.deviceSource.${createNeedOf(type)}`)}
           </p>
           <SourceSelector

@@ -69,10 +69,10 @@ export function StepModelRow({
       <div className={cn(LIST_ROW, 'space-y-1')}>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
           <span className="font-medium text-foreground">{label}</span>
-          <span className="text-[10px] text-foreground-subtle">{format}</span>
+          <span className="text-caption text-foreground-subtle">{format}</span>
           <span
             className={cn(
-              'ml-auto rounded border px-1.5 py-px text-[10px] font-medium',
+              'ml-auto rounded border px-1.5 py-px text-caption font-medium',
               SOURCE_TONE[source],
             )}
           >
@@ -110,7 +110,7 @@ export function StepModelRow({
         </div>
       </div>
       {note !== undefined && (
-        <div className="border-t border-border/60 px-3 py-1.5 text-[10px] leading-snug text-foreground-subtle">
+        <div className="border-t border-border/60 px-3 py-1.5 text-caption leading-snug text-foreground-subtle">
           {note}
         </div>
       )}

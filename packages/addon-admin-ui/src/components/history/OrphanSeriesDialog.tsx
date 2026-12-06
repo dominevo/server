@@ -172,7 +172,7 @@ export function OrphanSeriesDialog({
           />
         </DialogBody>
         <DialogFooter>
-          <span className="mr-auto text-[11px] tabular-nums text-foreground" aria-live="polite">
+          <span className="mr-auto text-caption tabular-nums text-foreground" aria-live="polite">
             {t('history.orphans.selected', {
               count: targets.length,
               defaultValue_one: '{{count}} selected',

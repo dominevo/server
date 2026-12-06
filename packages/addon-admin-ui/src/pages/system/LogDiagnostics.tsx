@@ -179,14 +179,14 @@ export function LogDiagnosticsPage(): ReactElement {
       <h3 className="mt-6 text-sm font-medium text-foreground">
         {t('logging.diagnostics.channels', 'Log channels')}
       </h3>
-      <p className="mb-2 max-w-3xl text-[11px] text-foreground-subtle">
+      <p className="mb-2 max-w-3xl text-caption text-foreground-subtle">
         {t(
           'logging.diagnostics.channelsSubtitle',
           'Declared by the addons that own them, grouped by addon. A diagnostic channel opens a window with a deadline; a debug channel starts a live watch that this page keeps renewed while it stays open.',
         )}
       </p>
       {groups.length === 0 ? (
-        <p className="text-[11px] text-foreground-subtle">
+        <p className="text-caption text-foreground-subtle">
           {t(
             'logging.diagnostics.noChannels',
             'No addon on this cluster declares a log channel, or none could be reached right now.',
@@ -216,9 +216,9 @@ export function LogDiagnosticsPage(): ReactElement {
           ))}
         </div>
       )}
-      {watch.isError && <p className="mt-2 text-[11px] text-danger">{watch.error.message}</p>}
+      {watch.isError && <p className="mt-2 text-caption text-danger">{watch.error.message}</p>}
       {lapsedNotice.length > 0 && (
-        <p className="mt-2 text-[11px] text-warning">
+        <p className="mt-2 text-caption text-warning">
           {t(
             'logging.diagnostics.lapsed',
             'Already ended, not renewed: {{names}}. Start again to continue.',
@@ -262,24 +262,24 @@ function WindowRow({
         <div className="flex items-center gap-2">
           <span className="text-sm font-medium text-foreground">{window.id}</span>
           {window.armed ? (
-            <span className="inline-flex items-center gap-1 rounded bg-warning/10 px-1.5 py-0.5 text-[10px] font-semibold text-warning">
+            <span className="inline-flex items-center gap-1 rounded bg-warning/10 px-1.5 py-0.5 text-caption font-semibold text-warning">
               <TimerReset className="h-3 w-3" />
               {t('logging.diagnostics.expiresIn', 'expires in {{left}}', {
                 left: formatRemaining(window.remainingMs),
               })}
             </span>
           ) : (
-            <span className="rounded border border-border px-1.5 py-0.5 text-[10px] text-foreground-subtle">
+            <span className="rounded border border-border px-1.5 py-0.5 text-caption text-foreground-subtle">
               {t('logging.diagnostics.disarmed', 'disarmed')}
             </span>
           )}
           {window.armed && !window.persisted && (
-            <span className="text-[10px] text-warning">
+            <span className="text-caption text-warning">
               {t('logging.diagnostics.notPersisted', 'not persisted — will not survive a restart')}
             </span>
           )}
         </div>
-        <p className="mt-0.5 max-w-2xl text-[11px] text-foreground-subtle">
+        <p className="mt-0.5 max-w-2xl text-caption text-foreground-subtle">
           {t(`logging.diagnostics.caption.${window.id}`, { defaultValue: '' })}
         </p>
       </div>
@@ -301,7 +301,7 @@ function WindowRow({
           type="button"
           disabled={busy || !window.armed}
           onClick={() => onArm(0)}
-          className="rounded bg-primary px-2 py-1 text-[11px] font-medium text-primary-foreground disabled:opacity-40"
+          className="rounded bg-primary px-2 py-1 text-caption font-medium text-primary-foreground disabled:opacity-40"
         >
           {t('logging.diagnostics.disarm', 'Disarm')}
         </Button>

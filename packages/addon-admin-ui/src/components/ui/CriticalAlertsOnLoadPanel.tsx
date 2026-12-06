@@ -25,13 +25,13 @@ function CriticalAlertPanelRow({
 
   return (
     <div className="border-b border-border last:border-b-0 px-3 py-2.5">
-      <div className="text-[12px] font-semibold text-foreground">{alert.title}</div>
-      <div className="text-[11px] text-foreground-muted mt-0.5">{alert.message}</div>
+      <div className="text-label font-semibold text-foreground">{alert.title}</div>
+      <div className="text-caption text-foreground-muted mt-0.5">{alert.message}</div>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         {action !== undefined && (
           <AlertActionLink
             action={action}
-            className="inline-flex items-center justify-center rounded-md bg-primary px-2.5 py-1 text-[11px] font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
+            className="inline-flex items-center justify-center rounded-md bg-primary px-2.5 py-1 text-caption font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
           />
         )}
         <Button type="button" variant="ghost" size="sm" onClick={() => onMarkRead(alert.id)}>
@@ -87,11 +87,11 @@ export function CriticalAlertsOnLoadPanel() {
           <div>
             <h2
               id="critical-alerts-panel-title"
-              className="text-[12px] font-semibold text-foreground"
+              className="text-label font-semibold text-foreground"
             >
               {t('ui.criticalAlertsPanel.title', 'Urgent alerts')}
             </h2>
-            <p className="text-[10px] text-foreground-muted mt-0.5">
+            <p className="text-caption text-foreground-muted mt-0.5">
               {t('ui.criticalAlertsPanel.subtitle', 'These need your attention.')}
             </p>
           </div>

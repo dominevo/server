@@ -85,7 +85,7 @@ export function SearchResultsList({
     return (
       <div
         role="status"
-        className="px-3 py-4 text-center text-[12px] text-foreground-subtle"
+        className="px-3 py-4 text-center text-label text-foreground-subtle"
         data-testid="search-pending"
       >
         {t('search.resultsList.searching', 'Searching…')}
@@ -95,9 +95,9 @@ export function SearchResultsList({
 
   if (groups.length === 0) {
     return (
-      <div className="px-3 py-4 text-center text-[12px] text-foreground-subtle">
+      <div className="px-3 py-4 text-center text-label text-foreground-subtle">
         {t('search.resultsList.noResults', { query })}
-        {notice !== undefined && <p className="mt-1 text-[10px] text-warning">{notice}</p>}
+        {notice !== undefined && <p className="mt-1 text-caption text-warning">{notice}</p>}
       </div>
     )
   }
@@ -112,7 +112,7 @@ export function SearchResultsList({
           const GroupIcon = meta.icon
           return (
             <div key={group.domain} className="px-1 py-1">
-              <div className="sticky top-0 z-10 flex items-center gap-1.5 bg-surface px-2 py-1 text-[10px] font-semibold uppercase tracking-widest text-foreground-subtle/60">
+              <div className="sticky top-0 z-10 flex items-center gap-1.5 bg-surface px-2 py-1 text-caption font-semibold uppercase tracking-widest text-foreground-subtle/60">
                 <GroupIcon className="h-3 w-3" />
                 {t(meta.labelKey)}
               </div>
@@ -129,7 +129,7 @@ export function SearchResultsList({
                     data-key={item.key}
                     onMouseEnter={() => onHover(item)}
                     onClick={() => onSelect(item)}
-                    className={`flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[12px] transition-colors ${
+                    className={`flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-label transition-colors ${
                       active
                         ? 'bg-primary/12 text-primary'
                         : 'text-foreground hover:bg-surface-hover'
@@ -141,7 +141,7 @@ export function SearchResultsList({
                     <span className="flex-1 min-w-0">
                       <span className="block truncate font-medium">{item.label}</span>
                       {item.subtitle && (
-                        <span className="block truncate text-[10px] text-foreground-subtle">
+                        <span className="block truncate text-caption text-foreground-subtle">
                           {item.subtitle}
                         </span>
                       )}
@@ -156,13 +156,13 @@ export function SearchResultsList({
       {notice !== undefined && (
         <div
           role="status"
-          className="border-t border-border px-3 py-1.5 text-center text-[10px] text-warning"
+          className="border-t border-border px-3 py-1.5 text-center text-caption text-warning"
         >
           {notice}
         </div>
       )}
       {truncated && (
-        <div className="border-t border-border px-3 py-1.5 text-center text-[10px] text-foreground-subtle">
+        <div className="border-t border-border px-3 py-1.5 text-center text-caption text-foreground-subtle">
           {t(
             'search.truncatedResults',
             'Showing first {{shown}} of {{total}} — refine your search.',

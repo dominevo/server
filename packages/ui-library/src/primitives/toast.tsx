@@ -44,7 +44,7 @@ export function Toast({
         <Icon className="h-4 w-4 shrink-0 mt-0.5 text-foreground-subtle" />
         <div className="flex-1 min-w-0">
           <div className="text-xs font-semibold text-foreground">{title}</div>
-          <div className="text-[11px] text-foreground-subtle mt-0.5">{message}</div>
+          <div className="text-caption text-foreground-subtle mt-0.5">{message}</div>
         </div>
         {onDismiss ? (
           <Button

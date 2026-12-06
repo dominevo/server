@@ -169,7 +169,7 @@ export function DeviceValuePanel(props: DeviceValuePanelProps): JSX.Element {
         {first === undefined ? (
           <Skeleton className="h-4 w-40" />
         ) : (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-foreground-muted">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-foreground-muted">
             <span>
               {hasRequire
                 ? t(

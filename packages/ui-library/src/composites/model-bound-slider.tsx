@@ -107,7 +107,7 @@ export function ModelBoundSlider({
   return (
     <div>
       <div className="flex items-center justify-between mb-1">
-        <span className="text-[10px] font-medium text-foreground-subtle uppercase tracking-wide">
+        <span className="text-caption font-medium text-foreground-subtle uppercase tracking-wide">
           {field.label}
         </span>
         <span className="text-xs font-medium text-foreground tabular-nums">
@@ -116,7 +116,7 @@ export function ModelBoundSlider({
         </span>
       </div>
       {field.description && (
-        <p className="text-[10px] text-foreground-subtle/60 mb-1.5">{field.description}</p>
+        <p className="text-caption text-foreground-subtle/60 mb-1.5">{field.description}</p>
       )}
       <Slider
         min={field.min ?? 0}
@@ -128,7 +128,7 @@ export function ModelBoundSlider({
         className="w-full accent-primary h-1.5"
       />
       {!hideSourceRow && (
-        <div className="mt-1 flex items-center justify-between gap-2 text-[10px]">
+        <div className="mt-1 flex items-center justify-between gap-2 text-caption">
           <span
             data-testid="model-bound-source"
             className={
@@ -150,7 +150,7 @@ export function ModelBoundSlider({
         </div>
       )}
       {stale !== undefined && typeof stale.value === 'number' && (
-        <p className="mt-1 text-[10px] text-amber-400/90">
+        <p className="mt-1 text-caption text-amber-400/90">
           {t(
             'uiLibrary.modelBoundSlider.staleOverride',
             'The override {{value}} was set for {{modelId}} and does not apply to this model.',
@@ -201,7 +201,7 @@ export function ResetModelDefaultsButton({
     <button
       type="button"
       disabled={disabled}
-      className="text-[10px] text-primary hover:underline disabled:opacity-50"
+      className="text-caption text-primary hover:underline disabled:opacity-50"
       onClick={() => onReset(clearModelBoundOverrides(settings, keys, model))}
     >
       {t('uiLibrary.modelBoundSlider.resetThresholds', 'Reset thresholds to model defaults')}

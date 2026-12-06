@@ -62,15 +62,15 @@ export function InstanceSwitchCell({
         }}
       />
       {notRunning !== null && (
-        <span className="text-[11px] text-foreground-subtle">{notRunning}</span>
+        <span className="text-caption text-foreground-subtle">{notRunning}</span>
       )}
       {pinning > 0 && (
-        <span className="text-[11px] text-foreground-subtle">
+        <span className="text-caption text-foreground-subtle">
           {t('providerInstances.pinnedBy', { count: pinning })}
         </span>
       )}
       {failure !== null && (
-        <span className="text-[11px] text-danger" role="alert">
+        <span className="text-caption text-danger" role="alert">
           {t('providerInstances.switchFailed', 'Could not change {{name}}: {{message}}', {
             name: row.name,
             message: failure,

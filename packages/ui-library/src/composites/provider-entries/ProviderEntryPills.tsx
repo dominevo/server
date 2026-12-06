@@ -125,7 +125,7 @@ function EntryPill({
         aria-hidden
       />
       <span
-        className={quiet ? 'sr-only' : 'shrink-0 text-[10px] font-normal text-foreground-subtle'}
+        className={quiet ? 'sr-only' : 'shrink-0 text-caption font-normal text-foreground-subtle'}
       >
         {t(STATE_LABEL[entry.status].key, STATE_LABEL[entry.status].fallback)}
       </span>
@@ -137,7 +137,7 @@ function EntryIcon({ url }: { readonly url: string | null }): JSX.Element {
   if (url === null) {
     return (
       <span
-        className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-surface text-[9px] text-foreground-subtle"
+        className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-surface text-caption text-foreground-subtle"
         aria-hidden
       >
         ?

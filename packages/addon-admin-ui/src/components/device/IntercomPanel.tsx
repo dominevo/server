@@ -77,14 +77,14 @@ export function IntercomPanel({ deviceId }: IntercomPanelProps) {
       </Button>
 
       <div className="flex flex-col items-center gap-0.5">
-        <span className="text-[12px] font-semibold text-foreground">{buttonLabel}</span>
-        <span className="text-[10.5px] text-foreground-subtle text-center max-w-[240px]">
+        <span className="text-label font-semibold text-foreground">{buttonLabel}</span>
+        <span className="text-caption text-foreground-subtle text-center max-w-[240px]">
           {buttonHint}
         </span>
       </div>
 
       {error && (
-        <div className="w-full rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-[10.5px] text-danger">
+        <div className="w-full rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-caption text-danger">
           <div className="flex items-start gap-2">
             <AlertCircle className="h-3 w-3 flex-shrink-0 mt-0.5" />
             <span className="leading-snug break-words">{error}</span>
@@ -93,13 +93,13 @@ export function IntercomPanel({ deviceId }: IntercomPanelProps) {
       )}
 
       <div className="w-full border-t border-border/40 pt-3 mt-1 space-y-1.5">
-        <p className="text-[10px] text-foreground-subtle leading-relaxed">
+        <p className="text-caption text-foreground-subtle leading-relaxed">
           <Trans
             i18nKey="device.intercomPanel.micNote"
             components={{ b: <strong className="font-semibold text-foreground/80" /> }}
           />
         </p>
-        <p className="text-[10px] text-foreground-subtle leading-relaxed">
+        <p className="text-caption text-foreground-subtle leading-relaxed">
           <Trans
             i18nKey="device.intercomPanel.audioPathNote"
             components={{ b: <strong className="font-semibold text-foreground/80" /> }}

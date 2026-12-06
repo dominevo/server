@@ -80,7 +80,7 @@ export function LivePreview({ source }: LivePreviewProps): ReactNode {
       ? slices.filter((s) => s.device === undefined).map((s) => compositionSourceKey(s.read.source))
       : []
   return (
-    <div className="flex flex-wrap items-center gap-2 text-[11px]">
+    <div className="flex flex-wrap items-center gap-2 text-caption">
       {slices.map((s) =>
         s.device === undefined ? null : (
           <SliceProbe

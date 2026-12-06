@@ -168,7 +168,7 @@ export function AddonMarkdown({ markdown }: { readonly markdown: string }): JSX.
         block.kind === 'code' ? (
           <pre
             key={`code-${index}`}
-            className="mb-2 overflow-auto rounded-md bg-surface-hover p-2 font-mono text-[10px] last:mb-0"
+            className="mb-2 overflow-auto rounded-md bg-surface-hover p-2 font-mono text-caption last:mb-0"
           >
             {block.body.replace(/\n$/, '')}
           </pre>

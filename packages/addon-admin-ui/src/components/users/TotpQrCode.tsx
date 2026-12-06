@@ -65,7 +65,7 @@ export function TotpQrCode({ value, size = 192 }: TotpQrCodeProps) {
   if (error) {
     return (
       <div
-        className="flex items-center justify-center text-[10px] text-foreground-subtle text-center p-4"
+        className="flex items-center justify-center text-caption text-foreground-subtle text-center p-4"
         style={{ width: size, height: size }}
       >
         {t(
@@ -79,7 +79,7 @@ export function TotpQrCode({ value, size = 192 }: TotpQrCodeProps) {
   if (!matrix) {
     return (
       <div
-        className="flex items-center justify-center text-[10px] text-foreground-subtle animate-pulse"
+        className="flex items-center justify-center text-caption text-foreground-subtle animate-pulse"
         style={{ width: size, height: size }}
       >
         {t('users.totpQrCode.generating', 'Generating…')}

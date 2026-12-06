@@ -106,7 +106,7 @@ export function UpdateHeroCard({ trpc, deviceId }: DeviceControlProps): ReactNod
       )}
 
       {slice?.state != null && slice.state !== '' && (
-        <span className="text-[10px] text-foreground-subtle">{slice.state}</span>
+        <span className="text-caption text-foreground-subtle">{slice.state}</span>
       )}
     </div>
   )

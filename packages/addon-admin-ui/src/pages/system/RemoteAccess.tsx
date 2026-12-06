@@ -171,7 +171,7 @@ function TunnelStatusCell({
           href={status.endpoint.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex min-w-0 items-center gap-1 break-all text-[11px] text-success hover:underline"
+          className="flex min-w-0 items-center gap-1 break-all text-caption text-success hover:underline"
         >
           <ExternalLink className="h-3 w-3" />
           {status.endpoint.url}

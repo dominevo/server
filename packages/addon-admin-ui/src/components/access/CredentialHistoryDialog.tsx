@@ -58,7 +58,7 @@ function HistoryList({ credentialId }: { readonly credentialId: string }): React
   }
   if (query.isError) {
     return (
-      <div className="text-[11px] text-danger">
+      <div className="text-caption text-danger">
         {t('access.credentialHistory.loadFailed', { message: query.error.message })}
       </div>
     )
@@ -80,11 +80,11 @@ function HistoryList({ credentialId }: { readonly credentialId: string }): React
           <li key={r.id} className="px-3 py-2 text-xs space-y-0.5">
             <div className="flex flex-wrap items-baseline gap-x-2">
               <span className="font-mono text-foreground">{r.ip ?? '—'}</span>
-              <span className="ml-auto text-[10px] text-foreground-subtle">
+              <span className="ml-auto text-caption text-foreground-subtle">
                 {formatDateTime(r.at)}
               </span>
             </div>
-            <div className="flex flex-wrap gap-x-3 text-[11px] text-foreground-subtle">
+            <div className="flex flex-wrap gap-x-3 text-caption text-foreground-subtle">
               {wording.details.map((d) => (
                 <span key={d} className="font-mono">
                   {d}

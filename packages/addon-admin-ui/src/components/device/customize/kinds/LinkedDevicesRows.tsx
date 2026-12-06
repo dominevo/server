@@ -301,7 +301,7 @@ export function LinkedDeviceItem({ line }: { readonly line: LinkedDeviceTableLin
   switch (line.kind) {
     case 'deviceSection':
       return (
-        <span className="text-[11px] font-medium uppercase tracking-wide text-foreground-muted">
+        <span className="text-caption font-medium uppercase tracking-wide text-foreground-muted">
           {t('customize.table.section.linked')}
         </span>
       )
@@ -321,7 +321,7 @@ export function LinkedDeviceItem({ line }: { readonly line: LinkedDeviceTableLin
       )
     case 'deviceHint':
       return (
-        <span className="text-[11px] text-foreground-muted">
+        <span className="text-caption text-foreground-muted">
           {line.hint === 'controls'
             ? t('customize.linked.controlsAlways')
             : t('customize.linked.trackedHint')}
@@ -331,18 +331,18 @@ export function LinkedDeviceItem({ line }: { readonly line: LinkedDeviceTableLin
       return (
         <LinkedNameCell name={line.row.name} deviceId={line.row.deviceId} detail={line.row.detail}>
           {line.row.orphan && (
-            <span className="text-[11px] text-foreground-subtle">
+            <span className="text-caption text-foreground-subtle">
               {t('customize.linked.notLinked')}
             </span>
           )}
           <span
-            className="text-[11px] text-foreground-subtle"
+            className="text-caption text-foreground-subtle"
             data-testid={`linked-controls-${line.row.deviceId}`}
           >
             {t('customize.linked.controls')}: {line.row.orphan ? '—' : t('customize.linked.yes')}
           </span>
           {line.row.health !== 'ok' && (
-            <span role="alert" className="text-[11px] text-warning">
+            <span role="alert" className="text-caption text-warning">
               {t(`customize.linked.health.${line.row.health}`)}
             </span>
           )}
@@ -370,7 +370,7 @@ export function LinkedDeviceSource({
   if (line.kind !== 'deviceEntry' || !state.trackable) return null
   const { row } = line
   return (
-    <label className="flex items-center gap-2 text-[11px] text-foreground-muted">
+    <label className="flex items-center gap-2 text-caption text-foreground-muted">
       {t('customize.linked.tracked')}
       <Switch
         checked={row.tracked}

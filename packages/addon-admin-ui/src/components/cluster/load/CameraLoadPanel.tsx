@@ -83,7 +83,7 @@ export function CameraLoadPanel({ scope, cadenceMs }: CameraLoadPanelProps) {
   return (
     <section className="space-y-3">
       {state.error !== null && (
-        <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-[11px] text-destructive">
+        <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-caption text-destructive">
           <AlertTriangle className="h-3 w-3 mt-0.5 shrink-0" />
           <span>
             {t(
@@ -98,7 +98,7 @@ export function CameraLoadPanel({ scope, cadenceMs }: CameraLoadPanelProps) {
       <UnclaimedBadge unclaimed={state.unclaimed} />
 
       {state.series.length === 0 && state.error === null && (
-        <div className="rounded-md border border-dashed border-border px-3 py-6 text-center text-[11px] text-foreground-subtle">
+        <div className="rounded-md border border-dashed border-border px-3 py-6 text-center text-caption text-foreground-subtle">
           {state.loading
             ? t('cameraLoad.loading', 'Reading what the addons report…')
             : t('cameraLoad.waitingWindow', 'No per-camera window yet.')}
@@ -110,7 +110,7 @@ export function CameraLoadPanel({ scope, cadenceMs }: CameraLoadPanelProps) {
           <div key={camera.deviceId} className="rounded-lg border border-border p-3">
             <div className="flex items-baseline justify-between gap-2 mb-2">
               <CameraTitle deviceId={camera.deviceId} name={names.get(camera.deviceId)} />
-              <span className="text-[10px] text-foreground-subtle">
+              <span className="text-caption text-foreground-subtle">
                 {t('cameraLoad.unitCount', '{{count}} unit(s): {{roles}}', {
                   count: camera.points.at(-1)?.unitCount ?? 0,
                   roles: (camera.points.at(-1)?.roles ?? []).join(', '),
@@ -177,7 +177,7 @@ function CameraTitle({
   return (
     <span className="flex items-baseline gap-1.5 min-w-0">
       <span className="text-xs font-medium text-foreground truncate">{name}</span>
-      <span className="shrink-0 text-[10px] font-mono text-foreground-subtle">#{deviceId}</span>
+      <span className="shrink-0 text-caption font-mono text-foreground-subtle">#{deviceId}</span>
     </span>
   )
 }
@@ -201,7 +201,7 @@ function UnclaimedBadge({ unclaimed }: { readonly unclaimed: CameraLoadBucket | 
   if (unclaimed === null || unclaimed.unitCount === 0) return null
   return (
     <div className="flex items-center gap-2">
-      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-warning/10 text-warning font-medium tabular-nums">
+      <span className="text-caption px-1.5 py-0.5 rounded-full bg-warning/10 text-warning font-medium tabular-nums">
         {t('cameraLoad.unclaimedBadge', '{{count}} unclaimed · {{rss}}', {
           count: unclaimed.unitCount,
           rss: unclaimed.rssBytes === null ? '—' : formatBytes(unclaimed.rssBytes),

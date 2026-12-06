@@ -303,14 +303,14 @@ export function AiModelPicker({ nodeId, value, onChange }: AiModelPickerProps) {
       {resolution?.ok === true && (
         <div className="space-y-2 rounded-md border border-border bg-surface p-2.5">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-medium text-foreground">{resolution.label}</span>
+            <span className="text-caption font-medium text-foreground">{resolution.label}</span>
             <Badge variant={resolution.purpose === 'vision' ? 'info' : 'default'}>
               {resolution.purpose}
             </Badge>
             <Badge variant="default">{gbOf(resolution.totalBytes)}</Badge>
           </div>
           {resolution.extraFilenames.length > 0 && (
-            <p className="text-[10px] text-foreground-subtle">
+            <p className="text-caption text-foreground-subtle">
               {t('ai.hfExtras', 'Also downloads: {{files}}', {
                 files: resolution.extraFilenames.join(', '),
               })}
@@ -333,7 +333,7 @@ export function AiModelPicker({ nodeId, value, onChange }: AiModelPickerProps) {
                 : t('ai.hfInstall', 'Download to {{node}}', { node: nodeId })}
             </Button>
             {download !== undefined && (
-              <span className="text-[10px] text-foreground-subtle">
+              <span className="text-caption text-foreground-subtle">
                 {download.phase === 'verifying'
                   ? t('ai.hfVerifying', 'verifying {{file}}…', { file: download.file })
                   : t('ai.hfDownloading', '{{file}} ({{index}}/{{count}}) — {{done}}{{total}}', {

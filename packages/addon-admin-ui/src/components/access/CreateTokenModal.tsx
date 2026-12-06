@@ -235,7 +235,7 @@ export function CreateTokenModal({
 
         {danger ? (
           <div
-            className="space-y-1 rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-[11px] leading-relaxed text-foreground"
+            className="space-y-1 rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-caption leading-relaxed text-foreground"
             data-testid="admin-token-warning"
           >
             <p>
@@ -275,8 +275,8 @@ export function CreateTokenModal({
           <div className="space-y-1">
             <Label>{t('access.createTokenModal.scopes', 'Scopes')}</Label>
             <ScopePicker value={scopes} onChange={setScopes} clampToParent={callerScopes} />
-            {validationError && <p className="text-[10px] text-danger">{validationError}</p>}
-            <p className="text-[10px] text-foreground-subtle">
+            {validationError && <p className="text-caption text-danger">{validationError}</p>}
+            <p className="text-caption text-foreground-subtle">
               {t(
                 'access.createTokenModal.eachScopePicksACap',
                 "Each scope picks a (cap or addon) target + one or more access flavours. The token can access ONLY what's listed.",

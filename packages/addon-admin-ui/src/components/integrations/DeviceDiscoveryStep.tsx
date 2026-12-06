@@ -103,7 +103,7 @@ export function DeviceDiscoveryStep({ providerId, onImport, onSkip }: DeviceDisc
                 <Camera className="h-3.5 w-3.5 text-foreground-subtle flex-shrink-0" />
                 <span className="text-xs font-medium text-foreground truncate">{name}</span>
                 {owned && (
-                  <span className="ml-auto flex-shrink-0 rounded bg-surface-muted px-1.5 py-0.5 text-[10px] font-medium text-foreground-subtle">
+                  <span className="ml-auto flex-shrink-0 rounded bg-surface-muted px-1.5 py-0.5 text-caption font-medium text-foreground-subtle">
                     {t('integrations.alreadyAdded', { defaultValue: 'Already added' })}
                   </span>
                 )}

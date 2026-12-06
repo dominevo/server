@@ -44,7 +44,7 @@ export function OfflineBadge({ lastChangedAt, className }: OfflineBadgeProps): R
       title={title}
       className={cn(
         'inline-flex items-center gap-1 rounded-full px-2 py-0.5',
-        'bg-surface-hover text-foreground-subtle text-[10px] font-medium',
+        'bg-surface-hover text-foreground-subtle text-caption font-medium',
         'border border-border',
         className,
       )}

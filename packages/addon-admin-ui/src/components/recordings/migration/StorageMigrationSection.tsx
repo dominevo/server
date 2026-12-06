@@ -328,7 +328,7 @@ function StorageMigrationPanel() {
           <ArrowRightLeft className="h-3.5 w-3.5" />
           {t('migration.storageMigrationSection.storageMigration', 'Storage migration')}
         </h3>
-        <p className="mt-1 text-[11px] text-foreground-subtle">
+        <p className="mt-1 text-caption text-foreground-subtle">
           {t(
             'migration.storageMigrationSection.moveRecordingsLowResRecordings',
             'Move recordings, low-res recordings and/or event media from one location to another: copies via the recorder / pipeline-analytics movers, verifies, then either repoints the default (when the source was the default) or disables the source (when it was not). Skip a class with an empty destination.',
@@ -341,13 +341,13 @@ function StorageMigrationPanel() {
             const soleWriteTargetId = soleWriteTargetByType.get(cls.locationType) ?? ''
             return (
               <div key={cls.id} className="space-y-2">
-                <div className="text-[10px] uppercase tracking-wide text-foreground-subtle">
+                <div className="text-caption uppercase tracking-wide text-foreground-subtle">
                   {t(cls.labelKey)}
                 </div>
                 <div className="space-y-1">
                   <label
                     htmlFor={`migration-from-${cls.id}`}
-                    className="text-[10px] text-foreground-subtle"
+                    className="text-caption text-foreground-subtle"
                   >
                     {t('recordings.storageMigrationSection.classFrom', { label: t(cls.labelKey) })}
                   </label>
@@ -374,7 +374,7 @@ function StorageMigrationPanel() {
                 <div className="space-y-1">
                   <label
                     htmlFor={`migration-dest-${cls.id}`}
-                    className="text-[10px] text-foreground-subtle"
+                    className="text-caption text-foreground-subtle"
                   >
                     {t('recordings.storageMigrationSection.classTo', { label: t(cls.labelKey) })}
                   </label>
@@ -403,7 +403,7 @@ function StorageMigrationPanel() {
           })}
         </div>
 
-        {actionError && <p className="mt-2 text-[11px] text-danger">{actionError}</p>}
+        {actionError && <p className="mt-2 text-caption text-danger">{actionError}</p>}
 
         <div className="mt-3 flex items-center gap-2">
           <Button
@@ -435,7 +435,7 @@ function StorageMigrationPanel() {
         {plan && (
           <div className="mt-3 divide-y divide-border rounded-md border border-border">
             {plan.moves.length === 0 ? (
-              <p className="px-2.5 py-1.5 text-[11px] text-foreground-subtle">
+              <p className="px-2.5 py-1.5 text-caption text-foreground-subtle">
                 {t(
                   'migration.storageMigrationSection.nothingToMoveSelectedDestinations',
                   'Nothing to move — selected destinations match the current defaults.',
@@ -445,7 +445,7 @@ function StorageMigrationPanel() {
               plan.moves.map((m) => (
                 <div
                   key={`${m.storageClass}-${m.toLocationId}`}
-                  className="px-2.5 py-1.5 text-[11px] text-foreground"
+                  className="px-2.5 py-1.5 text-caption text-foreground"
                 >
                   {m.storageClass}: {m.fromLocationId} → {m.toLocationId}
                 </div>
@@ -467,7 +467,7 @@ function StorageMigrationPanel() {
                   onClick={() => {
                     void handleCancel()
                   }}
-                  className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-[10px] font-medium text-danger hover:bg-danger/10"
+                  className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-caption font-medium text-danger hover:bg-danger/10"
                 >
                   <X className="h-3 w-3" />
                   {t('common.cancel', 'Cancel')}
@@ -479,9 +479,9 @@ function StorageMigrationPanel() {
               <span className="font-medium">{job.phase}</span>
               {running && <Loader2 className="ml-2 inline h-3 w-3 animate-spin text-primary" />}
             </p>
-            {job.error && <p className="mt-1 text-[11px] text-danger">{job.error}</p>}
+            {job.error && <p className="mt-1 text-caption text-danger">{job.error}</p>}
             {job.pausedParticipants.length > 0 && (
-              <p className="mt-1 text-[11px] text-foreground-subtle">
+              <p className="mt-1 text-caption text-foreground-subtle">
                 {t('migration.storageMigrationSection.paused', 'Paused:')}{' '}
                 {job.pausedParticipants.join(', ')}
               </p>
@@ -519,7 +519,7 @@ function MoveRow({ move }: MoveRowProps) {
   const { t } = useTranslation()
   const line = move.progress === null ? null : describeProgress(move.progress)
   return (
-    <div className="px-2.5 py-1.5 text-[11px]">
+    <div className="px-2.5 py-1.5 text-caption">
       <div className="flex items-center justify-between">
         <span className="text-foreground">
           {move.storageClass}: {move.fromLocationId} → {move.toLocationId}
@@ -539,7 +539,7 @@ function MoveRow({ move }: MoveRowProps) {
               />
             </div>
           )}
-          <p className="text-[10px] text-foreground-subtle">{progressSummary(move.progress)}</p>
+          <p className="text-caption text-foreground-subtle">{progressSummary(move.progress)}</p>
         </div>
       )}
     </div>
@@ -557,7 +557,7 @@ function MigrationHistory() {
       </h4>
       <div className="mt-2 divide-y divide-border rounded-md border border-border">
         {jobs.map((job) => (
-          <div key={job.jobId} className="px-2.5 py-1.5 text-[11px] text-foreground-subtle">
+          <div key={job.jobId} className="px-2.5 py-1.5 text-caption text-foreground-subtle">
             <span className="font-medium text-foreground">{job.phase}</span>
             {' · '}
             {Object.entries(job.destinations)
@@ -654,7 +654,7 @@ function DrainSection({ running }: DrainSectionProps) {
           {t('migration.storageMigrationSection.leftOnTheOldLocation', 'Left on the old location')}
         </h3>
         <div className="flex shrink-0 items-center gap-2">
-          <span className="text-[10px] text-foreground-subtle">
+          <span className="text-caption text-foreground-subtle">
             {residueQuery.dataUpdatedAt > 0
               ? t('migration.storageMigrationSection.measured', 'Measured {{value1}}', {
                   value1: formatLocaleTime(residueQuery.dataUpdatedAt),
@@ -671,7 +671,7 @@ function DrainSection({ running }: DrainSectionProps) {
              * whole-collection walk — the accumulation, by hand. The label
              * changes with the state so a disabled button is never a mystery. */
             disabled={residueQuery.isFetching}
-            className="rounded border border-border px-2 py-1 text-[10px] font-medium text-foreground-subtle hover:bg-surface-hover hover:text-foreground disabled:opacity-50"
+            className="rounded border border-border px-2 py-1 text-caption font-medium text-foreground-subtle hover:bg-surface-hover hover:text-foreground disabled:opacity-50"
           >
             {residueQuery.isFetching
               ? t('migration.storageMigrationSection.counting', 'Counting…')
@@ -679,24 +679,24 @@ function DrainSection({ running }: DrainSectionProps) {
           </Button>
         </div>
       </div>
-      <p className="mt-1 text-[11px] text-foreground-subtle">
+      <p className="mt-1 text-caption text-foreground-subtle">
         {t(
           'migration.storageMigrationSection.aMigrationRepointsFirstAnd',
           'A migration repoints first and drains behind. If the drain was cancelled, failed, or was interrupted by a restart, the data below is still on the source — readable, but not where the defaults now point. Draining moves it; it changes no default and pauses nothing.',
         )}
       </p>
-      <p className="mt-1 text-[10px] text-foreground-subtle">
+      <p className="mt-1 text-caption text-foreground-subtle">
         {t(
           'migration.storageMigrationSection.thisCountIsTakenOn',
           'This count is taken on demand: measuring it walks the whole media collection, so it is not refreshed on a timer. Press Refresh after a drain finishes.',
         )}
       </p>
-      {drainError && <p className="mt-2 text-[11px] text-danger">{drainError}</p>}
+      {drainError && <p className="mt-2 text-caption text-danger">{drainError}</p>}
       <div className="mt-2 divide-y divide-border rounded-md border border-border">
         {residue.map((entry) => (
           <div
             key={`${entry.storageClass}-${entry.fromLocationId}`}
-            className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-[11px]"
+            className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-caption"
           >
             <span className="text-foreground">
               {entry.storageClass}: {entry.fromLocationId} → {entry.toLocationId}
@@ -709,7 +709,7 @@ function DrainSection({ running }: DrainSectionProps) {
                 void handleDrain(entry)
               }}
               disabled={running || drainMigration.isPending}
-              className="shrink-0 rounded border border-border px-2 py-1 text-[10px] font-medium text-foreground-subtle hover:bg-surface-hover hover:text-foreground disabled:opacity-50"
+              className="shrink-0 rounded border border-border px-2 py-1 text-caption font-medium text-foreground-subtle hover:bg-surface-hover hover:text-foreground disabled:opacity-50"
             >
               {t('migration.storageMigrationSection.drainRemaining2', 'Drain remaining')}
             </Button>
@@ -762,14 +762,14 @@ function UnmanagedMovers() {
       </h3>
       <div className="mt-2 divide-y divide-border rounded-md border border-border">
         {unmanaged.map((mover) => (
-          <div key={mover.job.jobId} className="px-2.5 py-1.5 text-[11px]">
+          <div key={mover.job.jobId} className="px-2.5 py-1.5 text-caption">
             <div className="text-foreground">
               {mover.lane}: {mover.job.fromLocationId} → {mover.job.toLocationId}
             </div>
             {/* Both timestamps are the HUB's — `observedAt` is stamped by the
                 coordinator when it read the mover — so the rate is not made of
                 two different clocks. */}
-            <p className="mt-1 text-[10px] text-foreground-subtle">
+            <p className="mt-1 text-caption text-foreground-subtle">
               {progressSummary({
                 filesMoved: mover.job.filesMoved,
                 filesTotal: mover.job.filesTotal,

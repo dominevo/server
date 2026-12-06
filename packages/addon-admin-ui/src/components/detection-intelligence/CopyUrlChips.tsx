@@ -74,7 +74,7 @@ function CopyChip({ label, value, title }: CopyChipProps): JSX.Element {
       onClick={onCopy}
       title={title}
       aria-label={t('detectionIntelligence.copyUrlChips.copyUrl', 'Copy {{label}} URL', { label })}
-      className={`flex min-w-0 items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-medium transition-colors ${
+      className={`flex min-w-0 items-center gap-1 rounded border px-1.5 py-0.5 text-caption font-medium transition-colors ${
         copied
           ? 'border-success/40 bg-success/10 text-success'
           : 'border-border text-foreground-subtle hover:border-primary hover:text-foreground'

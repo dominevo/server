@@ -2697,7 +2697,7 @@ export function CameraStreamPlayer({
       )}
 
       {label && state === 'playing' && (
-        <div className="absolute top-2 left-2 z-10 transform-gpu px-2 py-0.5 rounded bg-black/60 text-[10px] text-white font-medium">
+        <div className="absolute top-2 left-2 z-10 transform-gpu px-2 py-0.5 rounded bg-black/60 text-caption text-white font-medium">
           {label}
         </div>
       )}

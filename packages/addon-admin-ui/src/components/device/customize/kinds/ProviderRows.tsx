@@ -154,7 +154,7 @@ export function ProviderItem({ line }: { readonly line: ProviderTableLine }): Re
     case 'providerSection':
       return (
         <span
-          className="text-[11px] font-medium uppercase tracking-wide text-foreground-muted"
+          className="text-caption font-medium uppercase tracking-wide text-foreground-muted"
           title={t('customize.providers.hint')}
         >
           {t('customize.providers.title')}

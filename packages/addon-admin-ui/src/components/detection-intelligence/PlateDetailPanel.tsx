@@ -157,7 +157,7 @@ function MetaRow({
 }) {
   return (
     <div className="flex items-baseline justify-between gap-3 py-1.5 border-b border-border/60 last:border-0">
-      <span className="shrink-0 text-[11px] uppercase tracking-wide text-foreground-subtle">
+      <span className="shrink-0 text-caption uppercase tracking-wide text-foreground-subtle">
         {label}
       </span>
       <span
@@ -183,7 +183,7 @@ function PlateBoxOverlay({ box }: { readonly box: NormalizedBox }) {
         height: `${String(box.height * 100)}%`,
       }}
     >
-      <span className="absolute -top-4 left-0 rounded bg-primary px-1 text-[9px] font-semibold uppercase tracking-wide text-white">
+      <span className="absolute -top-4 left-0 rounded bg-primary px-1 text-caption font-semibold uppercase tracking-wide text-white">
         {t('detectionIntelligence.plateDetailPanel.plate', 'Plate')}
       </span>
     </div>
@@ -301,7 +301,7 @@ export function PlateDetailPanel({
               {plate.text ||
                 t('detectionIntelligence.plateDetailPanel.plateDetail', 'Plate detail')}
             </div>
-            <div className="mt-0.5 truncate text-[11px] text-foreground-subtle">{cameraName}</div>
+            <div className="mt-0.5 truncate text-caption text-foreground-subtle">{cameraName}</div>
           </div>
         </header>
 
@@ -365,10 +365,10 @@ export function PlateDetailPanel({
           ) : (
             <div className="flex aspect-[2/1] w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-border bg-warning/5 text-foreground-subtle">
               <ImageOff className="h-8 w-8 text-warning/70" />
-              <span className="text-[11px] font-medium uppercase tracking-wide text-warning/80">
+              <span className="text-caption font-medium uppercase tracking-wide text-warning/80">
                 {t('detectionIntelligence.plateDetailPanel.noImage', 'No image')}
               </span>
-              <span className="px-6 text-center text-[10px] text-foreground-subtle">
+              <span className="px-6 text-center text-caption text-foreground-subtle">
                 {t(
                   'detectionIntelligence.plateDetailPanel.theCropMediaForThis',
                   'The crop media for this plate could not be resolved. Safe to delete.',
@@ -380,7 +380,7 @@ export function PlateDetailPanel({
           {/* OCR text — editable (self-labeling identity) */}
           <div className="rounded-lg border border-border bg-surface px-3 py-2">
             <div className="flex items-center justify-between gap-3">
-              <span className="shrink-0 text-[11px] uppercase tracking-wide text-foreground-subtle">
+              <span className="shrink-0 text-caption uppercase tracking-wide text-foreground-subtle">
                 {t('detectionIntelligence.plateDetailPanel.plateText', 'Plate text')}
               </span>
               {editingText ? (

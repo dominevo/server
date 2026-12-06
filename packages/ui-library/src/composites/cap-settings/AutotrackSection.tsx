@@ -71,7 +71,7 @@ export function AutotrackSection({ deviceId }: AutotrackSectionProps): JSX.Eleme
   if (isLoading && !status) {
     return (
       <WidgetPanel title={t('uiLibrary.autotrack.title', 'Autotrack')} icon={panelIcon}>
-        <div className="flex items-center gap-2 text-[10.5px] text-foreground-subtle">
+        <div className="flex items-center gap-2 text-caption text-foreground-subtle">
           <Loader2 className="h-3 w-3 animate-spin" />
           {t('uiLibrary.autotrack.loading', 'Loading autotrack…')}
         </div>
@@ -86,7 +86,7 @@ export function AutotrackSection({ deviceId }: AutotrackSectionProps): JSX.Eleme
         void setEnabled(!(status?.enabled ?? false))
       }}
       disabled={isPending}
-      className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-[10px] font-medium transition-colors ${
+      className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-caption font-medium transition-colors ${
         status?.enabled
           ? 'bg-success/15 text-success hover:bg-success/25'
           : 'bg-surface-elevated/40 text-foreground-subtle hover:bg-surface-hover hover:text-foreground'
@@ -115,7 +115,7 @@ export function AutotrackSection({ deviceId }: AutotrackSectionProps): JSX.Eleme
       bodyClassName="p-3 space-y-2"
     >
       {error && (
-        <div className="flex items-start gap-1.5 rounded-md border border-danger/30 bg-danger/5 px-2 py-1.5 text-[10px] text-danger">
+        <div className="flex items-start gap-1.5 rounded-md border border-danger/30 bg-danger/5 px-2 py-1.5 text-caption text-danger">
           <AlertCircle className="h-3 w-3 flex-shrink-0 mt-0.5" />
           <span className="leading-snug break-words">{error}</span>
         </div>
@@ -126,14 +126,14 @@ export function AutotrackSection({ deviceId }: AutotrackSectionProps): JSX.Eleme
             at least one supported value via the cap. */}
         {(status?.supportedTargetTypes?.length ?? 0) > 0 && (
           <label className="col-span-2 flex flex-col gap-1">
-            <span className="text-[10px] font-medium text-foreground-subtle">
+            <span className="text-caption font-medium text-foreground-subtle">
               {t('uiLibrary.autotrack.targetType', 'Target type')}
             </span>
             <Select
               value={draft.targetType}
               onChange={(e) => setDraft((d) => ({ ...d, targetType: e.target.value }))}
               disabled={isPending}
-              className="rounded-md border border-border bg-surface px-2 py-1 text-[11px] text-foreground focus:border-primary focus:outline-none disabled:opacity-50"
+              className="rounded-md border border-border bg-surface px-2 py-1 text-caption text-foreground focus:border-primary focus:outline-none disabled:opacity-50"
             >
               {(status?.supportedTargetTypes ?? []).map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -145,7 +145,7 @@ export function AutotrackSection({ deviceId }: AutotrackSectionProps): JSX.Eleme
         )}
 
         <div className="flex flex-col gap-1">
-          <span className="text-[10px] font-medium text-foreground-subtle">
+          <span className="text-caption font-medium text-foreground-subtle">
             {t('uiLibrary.autotrack.stopDelay', 'Stop delay (s)')}
           </span>
           <DurationInput
@@ -159,7 +159,7 @@ export function AutotrackSection({ deviceId }: AutotrackSectionProps): JSX.Eleme
         </div>
 
         <div className="flex flex-col gap-1">
-          <span className="text-[10px] font-medium text-foreground-subtle">
+          <span className="text-caption font-medium text-foreground-subtle">
             {t('uiLibrary.autotrack.disappearDelay', 'Disappear delay (s)')}
           </span>
           <DurationInput
@@ -173,7 +173,7 @@ export function AutotrackSection({ deviceId }: AutotrackSectionProps): JSX.Eleme
         </div>
       </div>
 
-      <p className="px-2 text-[9.5px] text-foreground-subtle leading-snug italic">
+      <p className="px-2 text-caption text-foreground-subtle leading-snug italic">
         {t(
           'uiLibrary.autotrack.note',
           'Vendor support varies — Reolink honours all three; Hikvision honours target type + stop delay only (disappear delay is accepted but ignored at firmware push).',

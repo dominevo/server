@@ -49,7 +49,7 @@ export function NetworkLinkBadge({ status, className }: NetworkLinkBadgeProps): 
     return (
       <span
         className={cn(
-          'inline-flex items-center gap-1 text-[10px] font-medium text-foreground-subtle',
+          'inline-flex items-center gap-1 text-caption font-medium text-foreground-subtle',
           className,
         )}
         title={t('uiLibrary.networkLinkBadge.ethernet', 'Network: ethernet')}
@@ -80,7 +80,7 @@ export function NetworkLinkBadge({ status, className }: NetworkLinkBadgeProps): 
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 text-[10px] font-medium',
+        'inline-flex items-center gap-1 text-caption font-medium',
         signalColor(reading),
         className,
       )}

@@ -182,11 +182,11 @@ export function LogLevelsPage(): ReactElement {
             ))}
           </div>
           {component !== NO_COMPONENT && (
-            <p className="text-[11px] text-foreground-subtle">
+            <p className="text-caption text-foreground-subtle">
               {channelOptions.find((c) => c.name === component)?.description ?? ''}
             </p>
           )}
-          <p className="text-[11px] text-foreground-subtle">
+          <p className="text-caption text-foreground-subtle">
             {t(
               'logging.levels.componentNote',
               'A component is a log channel an addon declared. Its level is cluster-wide and beats both the node and the cluster layer.',
@@ -251,10 +251,10 @@ function OpsLogRetention({
             }}
             className="w-20 rounded border border-border bg-surface px-2 py-1 text-xs"
           />
-          <span className="text-[11px] text-foreground-subtle">{t('common.days', 'days')}</span>
+          <span className="text-caption text-foreground-subtle">{t('common.days', 'days')}</span>
         </span>
       </label>
-      <p className="text-[11px] text-foreground-subtle">
+      <p className="text-caption text-foreground-subtle">
         {t(
           'logging.levels.opsLogRetentionNote',
           'How long the record of what retention deleted is kept. Cluster-wide, and deliberately longer than any camera window — it is the history of the sweep, not of the camera, and it is what makes a storage leak explainable after the fact. 0 keeps it forever.',
@@ -283,14 +283,14 @@ function EffectiveBanner({
         <span className="rounded bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
           {level}
         </span>
-        <span className="text-[11px] text-foreground-subtle">
+        <span className="text-caption text-foreground-subtle">
           {source === 'default'
             ? t('logging.levels.fromDefault', 'nothing is set anywhere — this is the default')
             : t('logging.levels.fromLayer', 'decided by the {{source}} layer', { source })}
         </span>
       </div>
       {!persisted && (
-        <p className="mt-1 text-[11px] text-warning">
+        <p className="mt-1 text-caption text-warning">
           {t(
             'logging.levels.notPersisted',
             'The settings store could not be read or written — what you see is live, but it would not survive a restart.',
@@ -327,7 +327,7 @@ function LayerRow({
                 : (layer.nodeId ?? '')}
           </span>
           {inForce && (
-            <span className="inline-flex items-center gap-1 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+            <span className="inline-flex items-center gap-1 rounded bg-primary/10 px-1.5 py-0.5 text-caption font-semibold text-primary">
               <Check className="h-3 w-3" />
               {t('logging.levels.inForce', 'in force')}
             </span>
@@ -335,7 +335,7 @@ function LayerRow({
         </div>
         {/* The one distinction the page exists for: a layer that holds nothing
             says so in words, and never shows the value it inherits. */}
-        <p className="mt-0.5 text-[11px] text-foreground-subtle">
+        <p className="mt-0.5 text-caption text-foreground-subtle">
           {layer.level === null
             ? t('logging.levels.inherits', 'inherits — nothing set at this layer')
             : t('logging.levels.setHere', 'set here: {{level}}', { level: layer.level })}
@@ -349,7 +349,7 @@ function LayerRow({
             type="button"
             disabled={busy}
             onClick={() => onSet(level)}
-            className={`rounded px-2 py-1 text-[11px] font-medium transition-colors disabled:opacity-50 ${
+            className={`rounded px-2 py-1 text-caption font-medium transition-colors disabled:opacity-50 ${
               layer.level === level
                 ? 'bg-primary text-primary-foreground'
                 : 'border border-border text-foreground-subtle hover:text-foreground'
@@ -363,7 +363,7 @@ function LayerRow({
           type="button"
           disabled={busy || layer.level === null}
           onClick={onClear}
-          className="rounded border border-border px-2 py-1 text-[11px] text-foreground-subtle hover:text-foreground disabled:opacity-40"
+          className="rounded border border-border px-2 py-1 text-caption text-foreground-subtle hover:text-foreground disabled:opacity-40"
         >
           {t('logging.levels.clear', 'Clear')}
         </Button>

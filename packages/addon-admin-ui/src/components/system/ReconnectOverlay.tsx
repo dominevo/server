@@ -129,8 +129,8 @@ function ToastStack({ toasts }: { toasts: readonly CompletionToast[] }) {
         >
           <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-green-400" />
           <div>
-            <div className="text-[11px] font-semibold text-foreground">{t.title}</div>
-            <div className="text-[10px] text-foreground-subtle mt-0.5">{t.message}</div>
+            <div className="text-caption font-semibold text-foreground">{t.title}</div>
+            <div className="text-caption text-foreground-subtle mt-0.5">{t.message}</div>
           </div>
         </div>
       ))}

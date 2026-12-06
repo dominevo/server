@@ -288,7 +288,7 @@ export function HistoryPage() {
                     <HistoryOverlay part={part} window={range} />
                   )}
                   {part.missing.length > 0 && catalog.status === 'ok' && (
-                    <p className="text-[11px] text-foreground-subtle">
+                    <p className="text-caption text-foreground-subtle">
                       {t('history.page.missing', {
                         count: part.missing.length,
                         defaultValue_one: '{{count}} selected series is no longer recorded.',

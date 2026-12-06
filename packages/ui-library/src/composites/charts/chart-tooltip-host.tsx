@@ -171,7 +171,7 @@ function ChartTooltipCard({ view }: ChartTooltipCardProps): JSX.Element {
       data-chart-tooltip=""
       className="pointer-events-none absolute z-20 max-w-64 rounded-md border border-border bg-background-elevated px-2 py-1 text-foreground shadow-md"
     >
-      <p className="m-0 text-[10px] tabular-nums text-foreground-subtle">{view.body.heading}</p>
+      <p className="m-0 text-caption tabular-nums text-foreground-subtle">{view.body.heading}</p>
       <ul className="m-0 list-none p-0">
         {view.body.lines.map((line) => (
           <li key={line.id} className="flex items-baseline justify-between gap-3 text-xs">

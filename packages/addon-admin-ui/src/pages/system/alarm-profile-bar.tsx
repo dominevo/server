@@ -184,7 +184,7 @@ export function AlarmProfileBar({
           </>
         )}
       </div>
-      <p className="text-[11px] text-foreground-subtle">
+      <p className="text-caption text-foreground-subtle">
         {t(
           'system.alarmProfileBar.createStartsFromSystemDefaults',
           'Create starts from system defaults. Clone copies the selected profile (sensors, secure-on-arm, delays). Switching applies that profile for the next arm.',

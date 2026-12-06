@@ -77,8 +77,8 @@ import {
 import { useStateLabel } from './use-state-label'
 import i18n from '../../i18n/index'
 
-export const LABEL_CLASS = 'block text-[11px] font-medium text-foreground'
-export const HINT_CLASS = 'text-[10px] text-foreground-subtle mt-0.5'
+export const LABEL_CLASS = 'block text-caption font-medium text-foreground'
+export const HINT_CLASS = 'text-caption text-foreground-subtle mt-0.5'
 
 interface DeviceListFieldProps {
   readonly cameras: readonly RuleCameraOption[]
@@ -153,7 +153,7 @@ export function TagListField({ value, placeholder, onChange }: TagListFieldProps
           {value.map((v) => (
             <span
               key={v}
-              className="inline-flex items-center gap-1 rounded bg-surface-hover px-1.5 py-0.5 text-[11px] text-foreground"
+              className="inline-flex items-center gap-1 rounded bg-surface-hover px-1.5 py-0.5 text-caption text-foreground"
             >
               {v}
               <Button
@@ -226,7 +226,7 @@ export function TaxonomyPickerField({ picker, value, onChange }: TaxonomyPickerF
               key={v}
               type="button"
               onClick={() => onChange(value.filter((x) => x !== v))}
-              className="inline-flex items-center gap-1 rounded border border-border px-1.5 py-0.5 text-[10px] text-foreground hover:bg-surface-hover"
+              className="inline-flex items-center gap-1 rounded border border-border px-1.5 py-0.5 text-caption text-foreground hover:bg-surface-hover"
               title={t(
                 'system.notificationConditionWidgets.customValueClickToRemove',
                 'Custom value — click to remove',
@@ -239,7 +239,7 @@ export function TaxonomyPickerField({ picker, value, onChange }: TaxonomyPickerF
       )}
       {picker.groups.map((group) => (
         <div key={group.key}>
-          <div className="text-[10px] uppercase tracking-wide text-foreground-muted mb-1">
+          <div className="text-caption uppercase tracking-wide text-foreground-muted mb-1">
             {group.fallbackLabel}
           </div>
           <div className="flex flex-wrap gap-1">
@@ -254,8 +254,8 @@ export function TaxonomyPickerField({ picker, value, onChange }: TaxonomyPickerF
                   onClick={() => toggle(option.value)}
                   className={
                     on
-                      ? 'rounded border border-primary bg-primary/15 px-1.5 py-0.5 text-[10px] text-foreground'
-                      : 'rounded border border-border px-1.5 py-0.5 text-[10px] text-foreground hover:bg-surface-hover'
+                      ? 'rounded border border-primary bg-primary/15 px-1.5 py-0.5 text-caption text-foreground'
+                      : 'rounded border border-border px-1.5 py-0.5 text-caption text-foreground hover:bg-surface-hover'
                   }
                 >
                   {option.label}
@@ -458,7 +458,7 @@ export function EventTokensField({
         placeholder={t('system.notificationConditionWidgets.eventToken', 'Event token…')}
       />
       {declared.unknownDevices.length > 0 && (
-        <p className="mt-1 text-[10px] text-foreground-subtle">
+        <p className="mt-1 text-caption text-foreground-subtle">
           {t(
             'system.notificationConditionWidgets.eventTokensUnknown',
             'Could not read the events of: {{devices}}. They are unknown, not absent.',
@@ -628,14 +628,14 @@ export function OccupancyField({
         ) : null}
       </div>
       {deviceIds.length === 0 && (
-        <p className="text-[11px] text-warning">
+        <p className="text-caption text-warning">
           {t(
             'system.notificationConditionWidgets.noCameraPickedOnThe',
             "No camera picked on the Devices tab: this watches EVERY camera's occupancy, and no zone can be offered until you choose one — a zone id belongs to a camera.",
           )}
         </p>
       )}
-      <p className="text-[11px] text-foreground-subtle">
+      <p className="text-caption text-foreground-subtle">
         {t(
           'system.notificationConditionWidgets.countsConfirmedTrackedObjectsFrom',
           'Counts confirmed tracked objects from zone analytics. The change must hold for the sustain window before it fires; with no snapshot for the camera or zone the rule never fires.',
@@ -717,7 +717,7 @@ export function AudioField({ taxonomy, value, onChange }: AudioFieldProps) {
             type="button"
             aria-pressed={mode === choice.value}
             onClick={() => patch({ mode: choice.value })}
-            className={`rounded border px-2 py-0.5 text-[11px] ${
+            className={`rounded border px-2 py-0.5 text-caption ${
               mode === choice.value
                 ? 'border-primary bg-primary/15 text-foreground'
                 : 'border-border text-foreground-subtle hover:bg-surface-hover'
@@ -766,7 +766,7 @@ export function AudioField({ taxonomy, value, onChange }: AudioFieldProps) {
                       : undefined
                   }
                   onClick={() => patch({ labels: toggleAudioLabel(current.labels, choice.value) })}
-                  className={`rounded border px-1.5 py-0.5 text-[10px] ${tone}`}
+                  className={`rounded border px-1.5 py-0.5 text-caption ${tone}`}
                 >
                   <span className="inline-flex items-center gap-1">
                     {/* The SHARED class glyph, not an emoji: the same icon the
@@ -781,7 +781,7 @@ export function AudioField({ taxonomy, value, onChange }: AudioFieldProps) {
             })}
           </div>
           {unknownLabels.length > 0 && (
-            <p className="text-[10px] text-warning">
+            <p className="text-caption text-warning">
               {t(
                 'system.notificationConditionWidgets.keptFromTheRuleUnknown',
                 'Kept from the rule, unknown to this hub:',
@@ -814,7 +814,7 @@ export function AudioField({ taxonomy, value, onChange }: AudioFieldProps) {
               />{' '}
             </div>
           </div>
-          <p className="text-[11px] text-foreground-subtle">
+          <p className="text-caption text-foreground-subtle">
             {t('system.notificationConditionWidgets.audioConfirmHint', {
               hits: NC_AUDIO_CONFIRM_HITS_DEFAULT,
               window: NC_AUDIO_CONFIRM_WINDOW_SEC_DEFAULT,
@@ -868,14 +868,14 @@ export function AudioField({ taxonomy, value, onChange }: AudioFieldProps) {
               })}
             </div>
           </div>
-          <p className="text-[11px] text-foreground-subtle">
+          <p className="text-caption text-foreground-subtle">
             {t('system.notificationConditionWidgets.dbfsHint', { min: NC_AUDIO_DB_MIN })}
           </p>
         </>
       )}
 
       {audioIsFailClosed(value) ? (
-        <p className="text-[11px] text-warning">
+        <p className="text-caption text-warning">
           {t(
             'system.notificationConditionWidgets.withNeitherASoundNor',
             'With neither a sound nor a level threshold this can never match — every sample would be a hit, so the engine refuses it rather than notifying on silence.',
@@ -912,7 +912,7 @@ export function PlateMatcherField({ value, onChange }: PlateMatcherFieldProps) {
       />
       {suggestions.length > 0 && (
         <div className="flex flex-wrap items-center gap-1">
-          <span className="text-[10px] text-foreground-subtle">
+          <span className="text-caption text-foreground-subtle">
             {t('system.notificationConditionWidgets.seen', 'Seen:')}
           </span>
           {suggestions.slice(0, 12).map((t) => (
@@ -921,14 +921,14 @@ export function PlateMatcherField({ value, onChange }: PlateMatcherFieldProps) {
               key={t}
               type="button"
               onClick={() => setValues([...values, t])}
-              className="rounded border border-border px-1.5 py-0.5 text-[10px] text-foreground-subtle hover:bg-surface-hover hover:text-foreground"
+              className="rounded border border-border px-1.5 py-0.5 text-caption text-foreground-subtle hover:bg-surface-hover hover:text-foreground"
             >
               {t}
             </Button>
           ))}
         </div>
       )}
-      <label className="flex items-center gap-2 text-[11px] text-foreground-subtle">
+      <label className="flex items-center gap-2 text-caption text-foreground-subtle">
         {t('system.notificationConditionWidgets.maxDistance', 'Max distance')}
         <Input
           type="number"
@@ -1016,8 +1016,8 @@ export function DeviceStateField({ gateable, value, onChange }: DeviceStateField
               onClick={() => toggleState(state)}
               className={
                 chosen.has(state)
-                  ? 'rounded-md border border-primary bg-primary/10 px-2 py-0.5 text-[11px] text-primary'
-                  : 'rounded-md border border-border px-2 py-0.5 text-[11px] text-foreground-subtle'
+                  ? 'rounded-md border border-primary bg-primary/10 px-2 py-0.5 text-caption text-primary'
+                  : 'rounded-md border border-border px-2 py-0.5 text-caption text-foreground-subtle'
               }
             >
               {label(state)}
@@ -1141,7 +1141,7 @@ export function SceneConditionField({ scenes, value, onChange }: SceneConditionF
       />
       {value !== undefined && (
         <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-2 text-[11px] text-foreground-subtle">
+          <label className="flex items-center gap-2 text-caption text-foreground-subtle">
             {t('notificationRules.scene.onlyWhile', 'Only while it is')}
             <Select
               value={value.requiredState}
@@ -1152,7 +1152,7 @@ export function SceneConditionField({ scenes, value, onChange }: SceneConditionF
               onChange={(e) => setRequired(e.target.value)}
             />
           </label>
-          <label className="flex items-center gap-2 text-[11px] text-foreground-subtle">
+          <label className="flex items-center gap-2 text-caption text-foreground-subtle">
             {t('notificationRules.scene.read', 'Read')}
             <Select
               value={value.latched === undefined ? '' : value.latched ? 'latched' : 'live'}

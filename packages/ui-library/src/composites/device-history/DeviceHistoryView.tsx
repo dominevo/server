@@ -313,7 +313,7 @@ export function DeviceHistoryView({
                   <span className="text-xs font-semibold text-foreground truncate">
                     {humanizeName(section.name)}
                   </span>
-                  <span className="text-[10px] text-foreground-subtle shrink-0">
+                  <span className="text-caption text-foreground-subtle shrink-0">
                     {t(
                       'uiLibrary.history.chartCount',
                       { one: '{{count}} chart', other: '{{count}} charts' },

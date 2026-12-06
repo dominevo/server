@@ -78,7 +78,7 @@ export function SlotSourceList({ sources, tracked }: SlotSourceListProps): JSX.E
   const t = useUiText()
   if (sources.length === 0) {
     return (
-      <p className="text-[11px] text-foreground-subtle italic">
+      <p className="text-caption text-foreground-subtle italic">
         {t('uiLibrary.associationSlotCard.noDevicesPicked', 'No devices picked.')}
       </p>
     )
@@ -86,7 +86,7 @@ export function SlotSourceList({ sources, tracked }: SlotSourceListProps): JSX.E
   return (
     <ul className="flex flex-col gap-1">
       {sources.map((s) => (
-        <li key={s.deviceId} className="flex flex-wrap items-center gap-2 text-[11px]">
+        <li key={s.deviceId} className="flex flex-wrap items-center gap-2 text-caption">
           <span className="text-foreground">
             {s.name ??
               t('uiLibrary.associationSlotCard.deviceN', 'Device {{id}}', { id: s.deviceId })}
@@ -98,7 +98,7 @@ export function SlotSourceList({ sources, tracked }: SlotSourceListProps): JSX.E
             </Badge>
           )}
           {s.detail !== undefined && (
-            <span className="text-[10px] text-foreground-subtle">{s.detail}</span>
+            <span className="text-caption text-foreground-subtle">{s.detail}</span>
           )}
         </li>
       ))}
@@ -140,7 +140,7 @@ function ActivationLine({ row }: ActivationLineProps) {
         ? t('uiLibrary.associationSlotCard.inactive', 'Inactive')
         : t('uiLibrary.associationSlotCard.unknown', 'Unknown')
   return (
-    <div className="flex flex-wrap items-center gap-2 text-[10px] text-foreground-subtle">
+    <div className="flex flex-wrap items-center gap-2 text-caption text-foreground-subtle">
       <Badge variant={variant}>{label}</Badge>
       <span>
         {t('uiLibrary.associationSlotCard.setBy', 'set by {{authority}}', {
@@ -167,7 +167,7 @@ function ImpliedSourceList({ sources, tracked }: ImpliedSourceListProps) {
   if (sources.length === 0) return null
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-[10px] text-foreground-subtle">
+      <span className="text-caption text-foreground-subtle">
         {t('uiLibrary.associationSlotCard.alwaysLinked', 'Always linked (device tree):')}
       </span>
       <ul
@@ -175,7 +175,7 @@ function ImpliedSourceList({ sources, tracked }: ImpliedSourceListProps) {
         className="flex flex-col gap-1"
       >
         {sources.map((s) => (
-          <li key={s.deviceId} className="flex flex-wrap items-center gap-2 text-[11px]">
+          <li key={s.deviceId} className="flex flex-wrap items-center gap-2 text-caption">
             <span className="text-foreground">
               {s.name ??
                 t('uiLibrary.associationSlotCard.deviceN', 'Device {{id}}', { id: s.deviceId })}
@@ -219,14 +219,14 @@ function TrackedToggles({ options, tracked, nameOf, onToggle }: TrackedTogglesPr
   if (options.length === 0) return null
   return (
     <fieldset className="flex flex-col gap-1">
-      <legend className="text-[10px] text-foreground-subtle">
+      <legend className="text-caption text-foreground-subtle">
         {t(
           'uiLibrary.associationSlotCard.produceTracked',
           'Produce tracked events on this camera (opt-in):',
         )}
       </legend>
       {options.map(({ deviceId: id, origin }) => (
-        <label key={id} className="flex items-center gap-2 text-[11px] text-foreground">
+        <label key={id} className="flex items-center gap-2 text-caption text-foreground">
           <Checkbox
             aria-label={t(
               'uiLibrary.associationSlotCard.trackedFrom',
@@ -240,7 +240,7 @@ function TrackedToggles({ options, tracked, nameOf, onToggle }: TrackedTogglesPr
           />
           {nameOf(id)}
           {originNote(origin, t) !== null && (
-            <span className="text-[10px] text-foreground-subtle">· {originNote(origin, t)}</span>
+            <span className="text-caption text-foreground-subtle">· {originNote(origin, t)}</span>
           )}
         </label>
       ))}
@@ -322,8 +322,8 @@ export function AssociationSlotCard({
       <div className="flex items-start justify-between gap-2">
         <div className="flex flex-col gap-0.5">
           <span className="text-xs font-semibold text-foreground">{descriptor.label}</span>
-          <span className="text-[10px] text-foreground-subtle">{descriptor.description}</span>
-          <span className="text-[10px] text-foreground-subtle">
+          <span className="text-caption text-foreground-subtle">{descriptor.description}</span>
+          <span className="text-caption text-foreground-subtle">
             {t('uiLibrary.associationSlotCard.storedIn', 'Stored in {{authority}}', {
               authority: row.authority,
             })}
@@ -354,7 +354,7 @@ export function AssociationSlotCard({
                     name: nameOf(id),
                   })}
                   onClick={() => removePick(id)}
-                  className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[11px] text-foreground"
+                  className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-caption text-foreground"
                 >
                   {nameOf(id)}
                   <X className="h-3 w-3" />
@@ -364,12 +364,12 @@ export function AssociationSlotCard({
           </ul>
 
           {candidatesQuery.status === 'pending' && (
-            <p role="status" className="text-[10px] text-foreground-subtle">
+            <p role="status" className="text-caption text-foreground-subtle">
               {t('uiLibrary.associationSlotCard.loadingCandidates', 'Loading candidates…')}
             </p>
           )}
           {candidatesQuery.status === 'error' && (
-            <p role="alert" className="text-[10px] text-danger">
+            <p role="alert" className="text-caption text-danger">
               {t(
                 'uiLibrary.associationSlotCard.candidatesError',
                 'Candidates could not be read: {{message}}',
@@ -380,7 +380,7 @@ export function AssociationSlotCard({
 
           {pendingSuggestions(candidates, draft).length > 0 && (
             <div className="flex flex-col gap-1">
-              <span className="text-[10px] text-foreground-subtle">
+              <span className="text-caption text-foreground-subtle">
                 {t(
                   'uiLibrary.associationSlotCard.suggested',
                   'Suggested — added only if you click them:',
@@ -400,7 +400,7 @@ export function AssociationSlotCard({
                       onClick={() =>
                         setDraft(togglePick(draft, c.deviceId, descriptor.cardinality))
                       }
-                      className="inline-flex items-center gap-1 rounded-full border border-dashed border-border px-2 py-0.5 text-[11px] text-foreground-muted"
+                      className="inline-flex items-center gap-1 rounded-full border border-dashed border-border px-2 py-0.5 text-caption text-foreground-muted"
                     >
                       <Plus className="h-3 w-3" />
                       {c.name}
@@ -439,7 +439,7 @@ export function AssociationSlotCard({
                       setDraft(togglePick(draft, c.deviceId, descriptor.cardinality))
                       setSearch('')
                     }}
-                    className="w-full rounded px-2 py-1 text-left text-[11px] text-foreground hover:bg-surface-hover"
+                    className="w-full rounded px-2 py-1 text-left text-caption text-foreground hover:bg-surface-hover"
                   >
                     {c.name}
                     {c.parentName !== null && (
@@ -473,7 +473,7 @@ export function AssociationSlotCard({
           )}
 
           {refusal !== null && (
-            <p role="alert" className="text-[11px] text-danger break-words">
+            <p role="alert" className="text-caption text-danger break-words">
               {t('uiLibrary.associationSlotCard.notSaved', 'Not saved: {{reason}}', {
                 reason: refusal,
               })}

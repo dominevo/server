@@ -538,7 +538,7 @@ export function IntegrationWizard({
                 })}
               </p>
               {!createOverdue && (
-                <p className="text-[10px] text-foreground-subtle">
+                <p className="text-caption text-foreground-subtle">
                   {t('integrations.creatingHint', {
                     defaultValue: 'Waiting for the addon to restart and register',
                   })}
@@ -546,7 +546,7 @@ export function IntegrationWizard({
               )}
               {createOverdue && (
                 <>
-                  <p className="text-[10px] text-foreground-subtle max-w-xs">
+                  <p className="text-caption text-foreground-subtle max-w-xs">
                     {t('integrations.creatingOverdue', {
                       defaultValue:
                         'This is taking longer than expected. The integration may already have been created — close this dialog and refresh to check.',
@@ -555,7 +555,7 @@ export function IntegrationWizard({
                   <Button
                     variant="unstyled"
                     onClick={handleClose}
-                    className="mt-1 rounded-md border border-border bg-surface px-3 py-1.5 text-[11px] font-medium text-foreground hover:bg-surface-hover transition-colors"
+                    className="mt-1 rounded-md border border-border bg-surface px-3 py-1.5 text-caption font-medium text-foreground hover:bg-surface-hover transition-colors"
                   >
                     {t('integrations.closeAndRefresh', {
                       defaultValue: 'Close',

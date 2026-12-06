@@ -29,7 +29,7 @@ export function DetectionIntelligencePage() {
         testId="library-section-people"
       >
         <div className={`${SECTION_BODY} space-y-3`}>
-          <p className="text-[11px] leading-relaxed text-foreground-subtle">
+          <p className="text-caption leading-relaxed text-foreground-subtle">
             {t(
               'detectionIntelligence.enrolledIdentitiesUsedForFace',
               'Enrolled identities used for face recognition. Open a person to rename them or remove training samples.',
@@ -46,7 +46,7 @@ export function DetectionIntelligencePage() {
         testId="library-section-recent-faces"
       >
         <div className={`${SECTION_BODY} space-y-3`}>
-          <p className="text-[11px] leading-relaxed text-foreground-subtle">
+          <p className="text-caption leading-relaxed text-foreground-subtle">
             {t(
               'detectionIntelligence.faceCropsCapturedByThe',
               'Face crops captured by the detection pipeline. Assign them to a person to build recognition training data.',

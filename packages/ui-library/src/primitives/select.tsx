@@ -289,7 +289,7 @@ export const Select: ForwardRefExoticComponent<SelectProps & RefAttributes<HTMLB
             <div
               key={`g-${entry.group}-${index}`}
               role="presentation"
-              className="px-2.5 pt-1.5 pb-0.5 text-[10px] font-medium uppercase tracking-wide text-foreground-subtle"
+              className="px-2.5 pt-1.5 pb-0.5 text-caption font-medium uppercase tracking-wide text-foreground-subtle"
             >
               {entry.group}
             </div>,

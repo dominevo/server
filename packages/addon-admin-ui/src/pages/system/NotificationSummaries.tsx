@@ -238,7 +238,7 @@ export function NotificationSummariesPage() {
 
           {testOutcome !== null && (
             <div
-              className="mb-3 rounded-md border border-border px-3 py-2 text-[11px] text-foreground-subtle"
+              className="mb-3 rounded-md border border-border px-3 py-2 text-caption text-foreground-subtle"
               data-testid="summary-test-outcome"
             >
               {testOutcome.error !== undefined ? (
@@ -418,7 +418,7 @@ export function summaryColumns(deps: SummaryColumnsDeps): readonly DataColumn<Su
       align: 'center',
       nowrap: true,
       render: (rule) => (
-        <span className="text-[11px] text-foreground-subtle">{rule.deviceIds.length}</span>
+        <span className="text-caption text-foreground-subtle">{rule.deviceIds.length}</span>
       ),
     },
     {
@@ -426,7 +426,7 @@ export function summaryColumns(deps: SummaryColumnsDeps): readonly DataColumn<Su
       key: 'window',
       header: i18n.t('system.notificationSummaries.window', 'Window'),
       render: (rule) => (
-        <span className="text-[11px] text-foreground-subtle">
+        <span className="text-caption text-foreground-subtle">
           {summaryWindowLabel(rule.window)}
         </span>
       ),
@@ -436,7 +436,7 @@ export function summaryColumns(deps: SummaryColumnsDeps): readonly DataColumn<Su
       key: 'filters',
       header: i18n.t('system.notificationSummaries.keeps', 'Keeps'),
       render: (rule) => (
-        <span className="text-[11px] text-foreground-subtle">
+        <span className="text-caption text-foreground-subtle">
           {summaryFilterLabel(rule.filters)}
         </span>
       ),
@@ -447,7 +447,7 @@ export function summaryColumns(deps: SummaryColumnsDeps): readonly DataColumn<Su
       header: i18n.t('system.notificationSummaries.mosaic', 'Mosaic'),
       nowrap: true,
       render: (rule) => (
-        <span className="text-[11px] text-foreground-subtle">
+        <span className="text-caption text-foreground-subtle">
           {i18n.t('system.notificationSummaries.tilesRank', {
             count: rule.maxTiles,
             rank: rule.rank,
@@ -463,7 +463,7 @@ export function summaryColumns(deps: SummaryColumnsDeps): readonly DataColumn<Su
         const first = rule.targets[0]
         const name = first ? (deps.targetNameById.get(first.targetId) ?? first.targetId) : null
         return (
-          <span className="text-[11px] text-foreground-subtle">
+          <span className="text-caption text-foreground-subtle">
             {rule.targets.length === 1 && name !== null
               ? name
               : i18n.t('common.targetCount', { count: rule.targets.length })}
@@ -478,7 +478,7 @@ export function summaryColumns(deps: SummaryColumnsDeps): readonly DataColumn<Su
       nowrap: true,
       render: (rule) => (
         <span
-          className="text-[11px] text-foreground-subtle"
+          className="text-caption text-foreground-subtle"
           data-testid={`summary-last-${rule.id}`}
         >
           {summaryLastGeneratedLabel(rule.generatedAt, deps.nowMs)}

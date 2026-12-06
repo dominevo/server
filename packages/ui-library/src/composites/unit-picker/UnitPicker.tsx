@@ -8,7 +8,7 @@ import { normalizeUnit, type UnitDimension, unitsForDimension } from '@dominevo/
 import type { ReactNode } from 'react'
 
 const FIELD_CLASS =
-  'w-full min-w-0 px-1.5 py-0.5 text-[11px] bg-background border border-border rounded focus:outline-none focus:border-primary disabled:opacity-50 disabled:cursor-not-allowed'
+  'w-full min-w-0 px-1.5 py-0.5 text-caption bg-background border border-border rounded focus:outline-none focus:border-primary disabled:opacity-50 disabled:cursor-not-allowed'
 
 export interface UnitPickerProps {
   readonly dimension: UnitDimension | undefined
@@ -66,7 +66,7 @@ export function UnitPicker({
         ))}
       </Select>
       {isEmpty && emptyReason !== undefined && emptyReason !== '' && (
-        <span className="text-[10px] text-foreground-subtle">{emptyReason}</span>
+        <span className="text-caption text-foreground-subtle">{emptyReason}</span>
       )}
     </div>
   )

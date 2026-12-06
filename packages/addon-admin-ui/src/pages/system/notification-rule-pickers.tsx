@@ -274,7 +274,7 @@ export function OptionListField({
               key={v}
               type="button"
               onClick={() => onChange(value.filter((x) => x !== v))}
-              className="inline-flex items-center gap-1 rounded border border-border px-1.5 py-0.5 text-[10px] text-foreground hover:bg-surface-hover"
+              className="inline-flex items-center gap-1 rounded border border-border px-1.5 py-0.5 text-caption text-foreground hover:bg-surface-hover"
               title={t(
                 'system.notificationRulePickers.customValueClickToRemove',
                 'Custom value — click to remove',
@@ -299,13 +299,13 @@ export function OptionListField({
               />
               <span className="flex-1 truncate">{o.label}</span>
               {o.hint !== undefined && (
-                <span className="text-[10px] text-foreground-subtle">{o.hint}</span>
+                <span className="text-caption text-foreground-subtle">{o.hint}</span>
               )}
             </label>
           ))}
         </div>
       ) : (
-        <p className="text-[10px] text-foreground-subtle">
+        <p className="text-caption text-foreground-subtle">
           {loading === true ? t('common.loading', 'Loading…') : emptyHint}
         </p>
       )}

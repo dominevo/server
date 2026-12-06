@@ -58,14 +58,14 @@ function buildResultColumns(t: UiTextFn): readonly DataColumn<EndpointTestRow>[]
       key: 'endpoint',
       header: t('uiLibrary.endpointTest.colEndpoint', 'Endpoint'),
       nowrap: false,
-      render: (r) => <span className="break-all font-mono text-[11px]">{r.url}</span>,
+      render: (r) => <span className="break-all font-mono text-caption">{r.url}</span>,
     },
     {
       mobile: 'detail',
       key: 'srflx',
       header: t('uiLibrary.endpointTest.colMapped', 'Mapped (srflx)'),
       render: (r) => (
-        <span className="font-mono text-[11px]">
+        <span className="font-mono text-caption">
           {r.srflx ?? t('uiLibrary.endpointTest.none', 'none')}
         </span>
       ),
@@ -113,7 +113,9 @@ function buildResultColumns(t: UiTextFn): readonly DataColumn<EndpointTestRow>[]
       key: 'url',
       header: t('uiLibrary.endpointTest.colUrl', 'Event url'),
       nowrap: false,
-      render: (r) => <span className="break-all font-mono text-[10px]">{fmtText(r.eventUrl)}</span>,
+      render: (r) => (
+        <span className="break-all font-mono text-caption">{fmtText(r.eventUrl)}</span>
+      ),
     },
     {
       mobile: 'detail',
@@ -172,7 +174,7 @@ function NatResult({ result }: { readonly result: NatCheckResult }): ReactNode {
           {
             key: t('uiLibrary.endpointTest.mappings', 'Mappings seen'),
             value: (
-              <span className="font-mono text-[11px]">
+              <span className="font-mono text-caption">
                 {verdict.mappings.length > 0
                   ? verdict.mappings.join(', ')
                   : t('uiLibrary.endpointTest.none', 'none')}
@@ -182,7 +184,7 @@ function NatResult({ result }: { readonly result: NatCheckResult }): ReactNode {
           {
             key: t('uiLibrary.endpointTest.stunQueried', 'STUN queried'),
             value: (
-              <span className="break-all font-mono text-[11px]">
+              <span className="break-all font-mono text-caption">
                 {result.destinations.join(', ')}
               </span>
             ),
@@ -250,10 +252,10 @@ function EndpointRow({
       className={`${LIST_ROW} flex cursor-pointer items-center gap-2 hover:bg-surface-hover/40`}
     >
       <Checkbox checked={checked} onChange={() => onToggle(endpoint.id)} />
-      <Badge variant={SCHEME_VARIANT[endpoint.scheme]} className="shrink-0 uppercase text-[10px]">
+      <Badge variant={SCHEME_VARIANT[endpoint.scheme]} className="shrink-0 uppercase text-caption">
         {endpoint.scheme}
       </Badge>
-      <span className="min-w-0 flex-1 break-all font-mono text-[11px] text-foreground">
+      <span className="min-w-0 flex-1 break-all font-mono text-caption text-foreground">
         {endpoint.url}
       </span>
       {endpoint.transport !== null && (

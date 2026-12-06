@@ -138,10 +138,10 @@ function FlowStepBox({ step, onClick }: FlowStepBoxProps) {
         {step.icon}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[10px] font-semibold uppercase tracking-wider text-foreground-subtle">
+        <span className="block text-caption font-semibold uppercase tracking-wider text-foreground-subtle">
           {step.label}
         </span>
-        <span className="block w-full truncate text-[11px]">
+        <span className="block w-full truncate text-caption">
           {bound ? (
             <span className="text-foreground">{step.addonId}</span>
           ) : (

@@ -89,12 +89,12 @@ export function AddonCard({ row, busy, onOpen, onUpdate }: AddonCardProps): Reac
             </p>
             <AddonStatusChip status={row.status} />
           </div>
-          <p className="line-clamp-1 min-h-4 text-[11px] text-foreground-subtle">
+          <p className="line-clamp-1 min-h-4 text-caption text-foreground-subtle">
             {row.description ?? ''}
           </p>
         </div>
       </div>
-      <div className="pointer-events-none relative z-10 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-foreground-subtle">
+      <div className="pointer-events-none relative z-10 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-caption text-foreground-subtle">
         <AddonVersionText row={row} />
         {row.nodes !== null && row.nodes.total > 1 && (
           <span>

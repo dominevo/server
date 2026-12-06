@@ -173,10 +173,10 @@ export function BackupEntryModal({ entry, onClose, onSaved }: BackupEntryModalPr
                     <span className="text-foreground">{d.displayName}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="rounded border border-border bg-surface px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-foreground-subtle">
+                    <span className="rounded border border-border bg-surface px-1.5 py-0.5 text-caption uppercase tracking-wide text-foreground-subtle">
                       {d.kind}
                     </span>
-                    <span className="font-mono text-[10px] text-foreground-subtle">{d.id}</span>
+                    <span className="font-mono text-caption text-foreground-subtle">{d.id}</span>
                   </div>
                 </label>
               ))}

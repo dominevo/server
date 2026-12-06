@@ -704,7 +704,7 @@ export function LoginPage() {
             {factors.includes('passkey') && factors.includes('totp') && (
               <div className="flex items-center gap-3">
                 <div className="h-px flex-1 bg-border" />
-                <span className="text-[10px] uppercase tracking-wider text-foreground-subtle">
+                <span className="text-caption uppercase tracking-wider text-foreground-subtle">
                   or
                 </span>
                 <div className="h-px flex-1 bg-border" />
@@ -784,7 +784,7 @@ export function LoginPage() {
           />
         )}
 
-        <p className="mt-6 text-center text-[10px] text-foreground-subtle/50">
+        <p className="mt-6 text-center text-caption text-foreground-subtle/50">
           <ReleaseIdentityFooter placement="login" />
         </p>
       </div>

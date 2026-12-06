@@ -78,10 +78,10 @@ interface Draft {
 }
 
 const FIELD =
-  'rounded-md border border-border bg-surface px-2 py-1 text-[11px] text-foreground focus:border-primary focus:outline-none disabled:opacity-50'
-const LABEL = 'text-[10px] font-medium text-foreground-subtle'
+  'rounded-md border border-border bg-surface px-2 py-1 text-caption text-foreground focus:border-primary focus:outline-none disabled:opacity-50'
+const LABEL = 'text-caption font-medium text-foreground-subtle'
 const GROUP = 'flex flex-col gap-2 rounded-md border border-border bg-surface/40 p-2'
-const GROUP_TITLE = 'text-[10px] font-semibold uppercase tracking-wide text-foreground-subtle'
+const GROUP_TITLE = 'text-caption font-semibold uppercase tracking-wide text-foreground-subtle'
 
 /** The two engine-visible interval floors, in the units the operator thinks in. */
 const MIN_INTERVAL_SEC = 5

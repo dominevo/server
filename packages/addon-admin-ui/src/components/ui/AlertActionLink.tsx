@@ -59,7 +59,7 @@ export function AlertActionLink({
           {pending ? t('ui.alertAction.running', 'Working…') : action.label}
         </button>
         {failure !== null && (
-          <span role="alert" className="text-[10px] text-destructive">
+          <span role="alert" className="text-caption text-destructive">
             {failure}
           </span>
         )}

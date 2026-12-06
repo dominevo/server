@@ -74,7 +74,7 @@ export function NotificationGroupMemberOutcomes({
   const { t } = useTranslation()
   if (members.length === 0) return null
   return (
-    <ul className="mt-2 space-y-0.5 text-[11px]" data-testid="group-member-outcomes">
+    <ul className="mt-2 space-y-0.5 text-caption" data-testid="group-member-outcomes">
       {members.map((member) => (
         <li
           key={member.targetId}

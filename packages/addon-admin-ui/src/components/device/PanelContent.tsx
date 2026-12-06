@@ -204,7 +204,7 @@ export function LogsPanelContent({ deviceId, containerDeviceId }: LogsPanelConte
   const { t } = useTranslation()
   if (!Number.isFinite(deviceId)) {
     return (
-      <div className="flex items-center justify-center h-full text-[11px] text-foreground-subtle italic">
+      <div className="flex items-center justify-center h-full text-caption text-foreground-subtle italic">
         {t('device.panelContent.notLoaded', { id: deviceId })}
       </div>
     )
@@ -231,7 +231,7 @@ export function ReplPanelContent({ deviceId }: ReplPanelContentProps) {
   const { t } = useTranslation()
   if (!Number.isFinite(deviceId)) {
     return (
-      <div className="flex items-center justify-center h-full text-[11px] text-foreground-subtle italic">
+      <div className="flex items-center justify-center h-full text-caption text-foreground-subtle italic">
         {t('device.panelContent.notLoaded', { id: deviceId })}
       </div>
     )
@@ -286,7 +286,7 @@ export function EventsPanelContent({ deviceId }: EventsPanelContentProps) {
   const { t } = useTranslation()
   if (!Number.isFinite(deviceId)) {
     return (
-      <div className="flex items-center justify-center h-full text-[11px] text-foreground-subtle italic">
+      <div className="flex items-center justify-center h-full text-caption text-foreground-subtle italic">
         {t('device.panelContent.notLoaded', { id: deviceId })}
       </div>
     )
@@ -312,7 +312,7 @@ export function StatePanelContent({ deviceId }: StatePanelContentProps) {
   const { t } = useTranslation()
   if (!Number.isFinite(deviceId)) {
     return (
-      <div className="flex items-center justify-center h-full text-[11px] text-foreground-subtle italic">
+      <div className="flex items-center justify-center h-full text-caption text-foreground-subtle italic">
         {t('device.panelContent.notLoaded', { id: deviceId })}
       </div>
     )
@@ -387,7 +387,7 @@ export function RestartPanelContent({ deviceId }: RestartPanelContentProps) {
           <div className="font-medium text-foreground">
             {t('device.panelContent.restartDevice', 'Restart device')}
           </div>
-          <div className="text-[10px] text-foreground-subtle">
+          <div className="text-caption text-foreground-subtle">
             {t(
               'device.panelContent.rebootTheFirmware30sOffline',
               'Reboot the firmware. ~30s offline.',
@@ -409,7 +409,7 @@ export function RestartPanelContent({ deviceId }: RestartPanelContentProps) {
           <div className="font-medium text-foreground">
             {t('device.panelContent.restartAddon2', 'Restart addon')}
           </div>
-          <div className="text-[10px] text-foreground-subtle">
+          <div className="text-caption text-foreground-subtle">
             <Trans
               i18nKey="device.panelContent.bouncesAddon"
               values={{ addonId }}
@@ -433,7 +433,7 @@ export function RestartPanelContent({ deviceId }: RestartPanelContentProps) {
           <div className="font-medium text-foreground">
             {t('device.panelContent.restartAgent', 'Restart agent')}
           </div>
-          <div className="text-[10px] text-foreground-subtle">
+          <div className="text-caption text-foreground-subtle">
             {t(
               'device.panelContent.disabledAgentProcessSupervisorNot',
               'Disabled — agent-process supervisor not yet wired.',
@@ -454,7 +454,7 @@ export function IntercomPanelContent({ deviceId }: IntercomPanelContentProps) {
   const { t } = useTranslation()
   if (!Number.isFinite(deviceId)) {
     return (
-      <div className="flex items-center justify-center h-full text-[11px] text-foreground-subtle italic">
+      <div className="flex items-center justify-center h-full text-caption text-foreground-subtle italic">
         {t('device.panelContent.notLoaded', { id: deviceId })}
       </div>
     )

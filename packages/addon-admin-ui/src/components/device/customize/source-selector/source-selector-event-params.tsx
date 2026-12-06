@@ -13,7 +13,7 @@ export function EventEdgeField({ edges, edge, onChange }: EventEdgeFieldProps): 
   const { t } = useTranslation()
   if (edges.length === 0) return null
   return (
-    <label className="flex flex-col gap-1 text-[11px] text-foreground">
+    <label className="flex flex-col gap-1 text-caption text-foreground">
       {t('customize.event.edge')}
       <Select
         aria-label={t('customize.event.edge')}

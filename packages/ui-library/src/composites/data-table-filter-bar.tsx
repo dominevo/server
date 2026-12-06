@@ -74,9 +74,9 @@ export interface DataTableFilterBarProps {
 }
 
 export const CHIP_ON =
-  'rounded-full border border-primary bg-primary/10 px-2 py-0.5 text-[10px] text-foreground'
+  'rounded-full border border-primary bg-primary/10 px-2 py-0.5 text-caption text-foreground'
 export const CHIP_OFF =
-  'rounded-full border border-border px-2 py-0.5 text-[10px] text-foreground-muted hover:bg-surface-hover'
+  'rounded-full border border-border px-2 py-0.5 text-caption text-foreground-muted hover:bg-surface-hover'
 
 export function DataTableFilterBar({
   state,
@@ -161,7 +161,7 @@ export function DataTableFilterBar({
             >
               <span
                 aria-hidden
-                className="text-[10px] uppercase tracking-wide text-foreground-subtle"
+                className="text-caption uppercase tracking-wide text-foreground-subtle"
               >
                 {group.label}
               </span>
@@ -188,7 +188,7 @@ export function DataTableFilterBar({
         <button
           type="button"
           onClick={onClear}
-          className="flex items-center gap-1 text-[11px] text-foreground-subtle hover:text-foreground"
+          className="flex items-center gap-1 text-caption text-foreground-subtle hover:text-foreground"
         >
           <X className="h-3 w-3" />
           {labels.clearLabel}

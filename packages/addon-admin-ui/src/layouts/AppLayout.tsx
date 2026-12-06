@@ -265,7 +265,7 @@ export function AppLayout() {
     accent: SidebarAccent = 'devices',
   ): string => {
     const padding = compact ? 'justify-center px-0 py-2' : 'px-2.5 py-1.5'
-    const text = 'text-[13px]'
+    const text = 'text-body'
     // Active: neutral fill, a thin left bar in the section accent (the icon carries the tint).
     const activeCls = active
       ? `relative bg-surface-hover text-foreground before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-0.5 before:rounded-full ${SIDEBAR_ACCENT_CLASSES[accent].bar}`
@@ -374,7 +374,7 @@ export function AppLayout() {
           <>
             <span className="flex-1 text-left">{item.label}</span>
             {isAddons && updateCount > 0 && (
-              <span className="ml-auto rounded-full bg-primary px-1.5 py-0.5 text-[9px] font-bold text-primary-foreground leading-none">
+              <span className="ml-auto rounded-full bg-primary px-1.5 py-0.5 text-caption font-bold text-primary-foreground leading-none">
                 {updateCount}
               </span>
             )}
@@ -620,7 +620,7 @@ export function AppLayout() {
               className="pointer-events-none fixed inset-x-0 top-[env(safe-area-inset-top)] z-50 flex justify-center"
             >
               <div
-                className={`pointer-events-auto flex items-center justify-center gap-2 rounded-b-md px-3 py-2 text-[12px] font-medium shadow-lg ${
+                className={`pointer-events-auto flex items-center justify-center gap-2 rounded-b-md px-3 py-2 text-label font-medium shadow-lg ${
                   connectionBanner.severity === 'danger'
                     ? 'bg-danger text-white'
                     : 'bg-surface text-warning border border-t-0 border-warning/30'
@@ -641,7 +641,7 @@ export function AppLayout() {
                   <Button
                     variant="unstyled"
                     onClick={() => logout()}
-                    className="ml-2 rounded border border-white/40 px-2 py-0.5 text-[11px] font-semibold hover:bg-white/10"
+                    className="ml-2 rounded border border-white/40 px-2 py-0.5 text-caption font-semibold hover:bg-white/10"
                   >
                     {t('connection.signIn', 'Sign in')}
                   </Button>

@@ -230,7 +230,7 @@ export function DeviceSelectorPicker({
             key={tab.id}
             type="button"
             onClick={() => onChange(emptySelectorFor(tab.id))}
-            className={`shrink-0 whitespace-nowrap rounded px-2 py-1 text-[11px] transition-colors ${
+            className={`shrink-0 whitespace-nowrap rounded px-2 py-1 text-caption transition-colors ${
               activeTab === tab.id
                 ? 'bg-primary/15 text-primary font-medium'
                 : 'text-foreground-subtle hover:bg-foreground-subtle/10 hover:text-foreground'
@@ -243,14 +243,14 @@ export function DeviceSelectorPicker({
 
       {activeTab === 'all' && (
         <div className={`rounded border border-border bg-surface ${pad}`}>
-          <p className="text-[11px] text-foreground">
+          <p className="text-caption text-foreground">
             {t(
               'uiLibrary.deviceSelectorPicker.everyDevice',
               'Every device in this deployment — {{count}} right now.',
               { count: devices.length },
             )}
           </p>
-          <p className="mt-1 text-[10px] text-foreground-subtle">
+          <p className="mt-1 text-caption text-foreground-subtle">
             {t(
               'uiLibrary.deviceSelectorPicker.laterCovered',
               'Devices added later are covered automatically.',
@@ -295,10 +295,10 @@ export function DeviceSelectorPicker({
 
       {value.kind === 'areas' && (
         <div className={`rounded border border-border bg-surface ${pad} space-y-1`}>
-          <p className="text-[11px] text-foreground">
+          <p className="text-caption text-foreground">
             {value.areas.map((id) => areaNames.get(id) ?? id).join(', ')}
           </p>
-          <p className="text-[10px] italic text-foreground-subtle">
+          <p className="text-caption italic text-foreground-subtle">
             {t(
               'uiLibrary.deviceSelectorPicker.areasFootnote',
               'An area rule covers its sub-areas too. It is shown as saved; areas are picked elsewhere.',
@@ -317,12 +317,12 @@ export function DeviceSelectorPicker({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t('uiLibrary.deviceSelectorPicker.search', 'Search devices…')}
-              className="w-full rounded border border-border bg-background py-1 pl-7 pr-2 text-[11px] text-foreground placeholder:text-foreground-subtle focus:outline-none focus:ring-1 focus:ring-primary"
+              className="w-full rounded border border-border bg-background py-1 pl-7 pr-2 text-caption text-foreground placeholder:text-foreground-subtle focus:outline-none focus:ring-1 focus:ring-primary"
             />
           </div>
           <div className="max-h-56 overflow-auto rounded border border-border">
             {visibleDevices.length === 0 && (
-              <p className="px-2 py-3 text-[10px] italic text-foreground-subtle">
+              <p className="px-2 py-3 text-caption italic text-foreground-subtle">
                 {t('uiLibrary.deviceSelectorPicker.noMatch', 'No device matches.')}
               </p>
             )}
@@ -331,7 +331,7 @@ export function DeviceSelectorPicker({
               return (
                 <label
                   key={d.id}
-                  className="flex cursor-pointer items-center gap-2 px-2 py-1.5 text-[11px] hover:bg-foreground-subtle/10"
+                  className="flex cursor-pointer items-center gap-2 px-2 py-1.5 text-caption hover:bg-foreground-subtle/10"
                 >
                   <Checkbox
                     checked={checked}
@@ -339,7 +339,7 @@ export function DeviceSelectorPicker({
                     className="rounded border-border focus:ring-primary"
                   />
                   <span className="min-w-0 flex-1 truncate text-foreground">{d.name}</span>
-                  <span className="shrink-0 font-mono text-[10px] text-foreground-subtle">
+                  <span className="shrink-0 font-mono text-caption text-foreground-subtle">
                     #{d.id}
                     {d.location !== null && d.location.length > 0 ? ` · ${d.location}` : ''}
                   </span>
@@ -347,7 +347,7 @@ export function DeviceSelectorPicker({
               )
             })}
           </div>
-          <p className="text-[10px] text-foreground-subtle">
+          <p className="text-caption text-foreground-subtle">
             <UiTrans
               uiKey="uiLibrary.deviceSelectorPicker.fixedList"
               fallback="A fixed list — a device added later is <0>not</0> covered until you edit this."
@@ -393,13 +393,13 @@ function CheckboxGrid({
   return (
     <div className={`rounded border border-border bg-surface ${pad} space-y-2`}>
       {options.length === 0 ? (
-        <p className="text-[10px] italic text-foreground-subtle">{emptyLabel}</p>
+        <p className="text-caption italic text-foreground-subtle">{emptyLabel}</p>
       ) : (
         <div className="grid max-h-56 grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-1 overflow-auto">
           {options.map((o) => (
             <label
               key={o.value}
-              className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-[11px] hover:bg-foreground-subtle/10"
+              className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-caption hover:bg-foreground-subtle/10"
             >
               <Checkbox
                 checked={selected.includes(o.value)}
@@ -407,14 +407,14 @@ function CheckboxGrid({
                 className="rounded border-border focus:ring-primary"
               />
               <span className="min-w-0 flex-1 truncate text-foreground">{o.label}</span>
-              <span className="shrink-0 font-mono text-[10px] text-foreground-subtle">
+              <span className="shrink-0 font-mono text-caption text-foreground-subtle">
                 {o.count}
               </span>
             </label>
           ))}
         </div>
       )}
-      <p className="text-[10px] text-foreground-subtle">{footnote}</p>
+      <p className="text-caption text-foreground-subtle">{footnote}</p>
     </div>
   )
 }
@@ -446,11 +446,11 @@ function IncludeLinkedToggle({
           className="mt-0.5 rounded border-border focus:ring-primary"
         />
         <span className="min-w-0">
-          <span className="flex items-center gap-1.5 text-[11px] font-medium text-foreground">
+          <span className="flex items-center gap-1.5 text-caption font-medium text-foreground">
             <Link2 className="h-3 w-3" />
             {t('uiLibrary.deviceSelectorPicker.includeLinked', 'Include linked devices')}
           </span>
-          <span className="mt-0.5 block text-[10px] text-foreground-subtle">
+          <span className="mt-0.5 block text-caption text-foreground-subtle">
             {value ? (
               <>
                 {t(

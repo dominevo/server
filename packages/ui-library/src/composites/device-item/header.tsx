@@ -146,10 +146,10 @@ export function DeviceItemHeader({
       className={cn(
         'font-semibold text-foreground',
         stacked
-          ? 'text-[13px] leading-snug line-clamp-2 break-words'
+          ? 'text-body leading-snug line-clamp-2 break-words'
           : cn(
               fullNameBelowMd ? 'max-md:break-words md:truncate' : lineClass,
-              variant === 'minimal' ? 'text-[10.5px]' : 'text-[11px]',
+              variant === 'minimal' ? 'text-caption' : 'text-caption',
             ),
       )}
     />
@@ -222,7 +222,7 @@ export function DeviceItemHeader({
         {(flags.showId || flags.showStableId) && (
           <div
             className={cn(
-              'mt-0.5 flex items-center gap-1 text-[9px] text-foreground-subtle font-mono',
+              'mt-0.5 flex items-center gap-1 text-caption text-foreground-subtle font-mono',
               lineClass,
             )}
             // i18n-ignore: `stableId` is the literal field name, shown with its value
@@ -247,7 +247,7 @@ export function DeviceItemHeader({
               e.stopPropagation()
               onNavigateToParent(parent.id)
             }}
-            className="mt-0.5 inline-flex max-w-full items-center gap-1 text-[9px] text-foreground-subtle hover:text-primary transition-colors"
+            className="mt-0.5 inline-flex max-w-full items-center gap-1 text-caption text-foreground-subtle hover:text-primary transition-colors"
             title={t('uiLibrary.deviceItemHeader.openParent', 'Open parent: {{name}} (#{{id}})', {
               name: parentLabel,
               id: parent.id,

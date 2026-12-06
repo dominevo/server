@@ -29,11 +29,11 @@ export function ExpressionInput({
   const suggestions = focused ? expressionSuggestions(value, cursor, bindings) : []
   return (
     <div className="flex flex-col gap-1">
-      <label className="flex flex-col gap-1 text-[11px]">
+      <label className="flex flex-col gap-1 text-caption">
         {label}
         <Input
           ref={input}
-          className="font-mono px-1.5 py-0.5 text-[11px] bg-background border border-border rounded"
+          className="font-mono px-1.5 py-0.5 text-caption bg-background border border-border rounded"
           value={value}
           placeholder={placeholder}
           onFocus={() => setFocused(true)}
@@ -49,7 +49,7 @@ export function ExpressionInput({
         <ul
           role="listbox"
           aria-label={t('compositionEditor.suggestions', 'Suggestions')}
-          className="rounded border border-border bg-surface text-[11px]"
+          className="rounded border border-border bg-surface text-caption"
           // Picking a suggestion must not blur the input first, or the list is gone before the click.
           onMouseDown={(e) => e.preventDefault()}
         >

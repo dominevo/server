@@ -59,7 +59,7 @@ export function IdentityLinksBlock({ deviceId }: IdentityLinksBlockProps) {
   const { t } = useTranslation()
   const query = useDeviceManagerListIdentityLinks({ deviceId })
   const header = (
-    <div className="px-3 sm:px-4 py-1.5 text-[10px] text-foreground-subtle border-y border-border">
+    <div className="px-3 sm:px-4 py-1.5 text-caption text-foreground-subtle border-y border-border">
       {t(
         'overviewAdapters.identityLinks.header',
         'Linked devices, matched on the identifiers above.',
@@ -167,17 +167,17 @@ function IdentityLinkRow({ link, deviceId }: IdentityLinkRowProps) {
             {name}
           </Link>
           {proposed && (
-            <span className="text-[11px] text-warning">
+            <span className="text-caption text-warning">
               {t('overviewAdapters.identityLinks.proposed', 'Suggested')}
             </span>
           )}
           {link.evidenceGone === true && (
-            <span className="text-[11px] text-foreground-subtle">
+            <span className="text-caption text-foreground-subtle">
               {t('overviewAdapters.identityLinks.evidenceGone', 'No longer matched')}
             </span>
           )}
           {dismissedLink && (
-            <span className="text-[11px] text-foreground-subtle">
+            <span className="text-caption text-foreground-subtle">
               {t('overviewAdapters.identityLinks.dismissedState', 'Unlinked')}
             </span>
           )}
@@ -223,7 +223,7 @@ function IdentityLinkRow({ link, deviceId }: IdentityLinkRowProps) {
             )}
           </span>
           {refusal !== null && (
-            <span className="basis-full text-[11px] text-danger">{refusal}</span>
+            <span className="basis-full text-caption text-danger">{refusal}</span>
           )}
         </div>
       }

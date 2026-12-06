@@ -59,7 +59,7 @@ export function PendingTerminalSignIns(): JSX.Element | null {
           )
         })}
       </ul>
-      <p className="text-[11px] text-foreground-subtle">
+      <p className="text-caption text-foreground-subtle">
         {t(
           'cliLogin.pendingHint',
           'To approve one, open the approval page and type the code the terminal shows.',

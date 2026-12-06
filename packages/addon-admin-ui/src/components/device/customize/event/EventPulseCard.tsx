@@ -295,21 +295,21 @@ export function DoorbellRingStatus({
   const status = doorbellRingStatus(lastRead, countRead)
   if (status.kind === 'pending') {
     return (
-      <p role="status" className="text-[11px] text-foreground-subtle">
+      <p role="status" className="text-caption text-foreground-subtle">
         {t('customize.event.checking')}
       </p>
     )
   }
   if (status.kind === 'unknown') {
     return (
-      <p role="status" className="text-[11px] text-foreground-subtle">
+      <p role="status" className="text-caption text-foreground-subtle">
         {t('customize.event.doorbellLast.unknown')}
       </p>
     )
   }
   if (status.kind === 'none') {
     return (
-      <p role="status" className="text-[11px] text-foreground-subtle">
+      <p role="status" className="text-caption text-foreground-subtle">
         {t('customize.event.doorbellLast.none', {
           when: startedAt === null ? '' : formatRelativeTime(startedAt),
         })}
@@ -321,7 +321,7 @@ export function DoorbellRingStatus({
   }
   const when = formatRelativeTime(status.lastPressedAt)
   return (
-    <p role="status" className="text-[11px] text-foreground">
+    <p role="status" className="text-caption text-foreground">
       {t('customize.event.doorbellLast.ring', { when })}
       {status.pressCount !== null
         ? ` · ${t('customize.event.doorbellCount', { count: status.pressCount })}`

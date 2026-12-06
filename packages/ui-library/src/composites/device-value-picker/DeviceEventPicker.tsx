@@ -117,7 +117,7 @@ function EventsPage({ deviceId, value, onToggle, onBack }: EventsPageProps): JSX
           groupDeviceEvents(vocabulary.entries).map((group) => (
             <div key={group.label ?? ''} role="group" aria-label={group.label ?? device}>
               {group.label !== null && (
-                <div className="px-3 pt-2 pb-0.5 text-[10px] font-medium uppercase tracking-wide text-foreground-subtle">
+                <div className="px-3 pt-2 pb-0.5 text-caption font-medium uppercase tracking-wide text-foreground-subtle">
                   {group.label}
                 </div>
               )}

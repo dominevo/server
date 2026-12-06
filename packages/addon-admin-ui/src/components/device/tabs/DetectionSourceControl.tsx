@@ -72,7 +72,7 @@ export function DetectionSourceControl({
       </p>
       {note !== '' && <p className={TEXT_HINT}>{note}</p>}
       {error !== null && (
-        <p role="alert" className="text-[11px] text-danger">
+        <p role="alert" className="text-caption text-danger">
           {error}
         </p>
       )}

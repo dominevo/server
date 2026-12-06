@@ -111,7 +111,7 @@ export function BrokerPicker({
           }`}
         >
           <span className="text-xs font-semibold text-foreground">{b.name}</span>
-          <Badge variant={STATE_VARIANT[b.state]} className="text-[10px]">
+          <Badge variant={STATE_VARIANT[b.state]} className="text-caption">
             {b.stateLabel ?? b.state}
           </Badge>
         </button>

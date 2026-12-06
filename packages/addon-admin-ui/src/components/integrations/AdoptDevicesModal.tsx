@@ -543,7 +543,7 @@ export function AdoptDevicesPanel({
     <>
       {withScan && <ScanControls scan={scan} listed={scanActive ? foundCount : 0} />}
       {supportsLocationImport && (
-        <label className="flex items-center gap-1.5 cursor-pointer text-[11px] text-foreground-subtle hover:text-foreground transition-colors">
+        <label className="flex items-center gap-1.5 cursor-pointer text-caption text-foreground-subtle hover:text-foreground transition-colors">
           <Checkbox
             checked={importLocations}
             onChange={(e) => setImportLocations(e.target.checked)}
@@ -569,7 +569,7 @@ export function AdoptDevicesPanel({
                     defaultValue: 'Could not discover devices.',
                   })}
                 </p>
-                <p className="text-[11px] text-danger/90 mt-0.5">
+                <p className="text-caption text-danger/90 mt-0.5">
                   {warmError ?? listError ?? refreshStatusError}
                 </p>
               </div>
@@ -697,7 +697,7 @@ export function AdoptDevicesPanel({
                   const meta = deviceTypeMetaOf(type, uiText)
                   const Icon = meta.icon
                   return (
-                    <span className="inline-flex items-center gap-1.5 text-[10px] text-foreground-subtle">
+                    <span className="inline-flex items-center gap-1.5 text-caption text-foreground-subtle">
                       <Icon className="h-3.5 w-3.5 shrink-0" />
                       {meta.label}
                     </span>
@@ -795,7 +795,7 @@ export function AdoptDevicesPanel({
         <div className="border-t border-danger/30 bg-danger/5 px-3 py-2 shrink-0">
           <div className="flex items-start gap-2">
             <AlertTriangle className="h-3.5 w-3.5 text-danger mt-0.5 shrink-0" />
-            <p className="text-[11px] text-danger">{submitError}</p>
+            <p className="text-caption text-danger">{submitError}</p>
           </div>
         </div>
       )}
@@ -930,7 +930,7 @@ export function CandidateNameCell({
               : t('integrations.adoptDevicesModal.expand', 'Expand')
           }
           aria-expanded={expanded}
-          className="flex h-5 flex-shrink-0 items-center justify-center gap-0.5 rounded px-0.5 text-[10px] text-foreground-subtle transition-colors hover:bg-surface-hover hover:text-foreground"
+          className="flex h-5 flex-shrink-0 items-center justify-center gap-0.5 rounded px-0.5 text-caption text-foreground-subtle transition-colors hover:bg-surface-hover hover:text-foreground"
         >
           {expanded ? (
             <ChevronDown className="h-3.5 w-3.5" />
@@ -950,7 +950,7 @@ export function CandidateNameCell({
         {/* Model and id tail: its own line, so it can never shorten the name. */}
         {distinguisher.length > 0 && (
           <div
-            className="truncate text-[10px] text-foreground-subtle"
+            className="truncate text-caption text-foreground-subtle"
             data-testid="candidate-subtitle"
           >
             {distinguisher}
@@ -958,7 +958,7 @@ export function CandidateNameCell({
         )}
         {containerName !== undefined && (
           <div
-            className="truncate text-[10px] text-foreground-subtle"
+            className="truncate text-caption text-foreground-subtle"
             data-testid="candidate-container"
           >
             {t('integrations.adoptDevicesModal.inContainer', 'in {{name}}', {
@@ -967,7 +967,7 @@ export function CandidateNameCell({
           </div>
         )}
         {/* The Type column is hidden on a phone: its label rides under the name. */}
-        <div className="truncate text-[10px] text-foreground-subtle sm:hidden">{typeLabel}</div>
+        <div className="truncate text-caption text-foreground-subtle sm:hidden">{typeLabel}</div>
       </div>
       {adopted && <AdoptedMark deviceId={deviceId} onNavigate={onNavigate} />}
     </div>
@@ -1001,9 +1001,11 @@ function FoundNameCell({
           {row.name}
         </div>
         {row.address !== null && (
-          <div className="truncate font-mono text-[10px] text-foreground-subtle">{row.address}</div>
+          <div className="truncate font-mono text-caption text-foreground-subtle">
+            {row.address}
+          </div>
         )}
-        <div className="truncate text-[10px] text-foreground-subtle sm:hidden">{typeLabel}</div>
+        <div className="truncate text-caption text-foreground-subtle sm:hidden">{typeLabel}</div>
       </div>
       {adopted && (
         <AdoptedMark deviceId={deviceId} deviceName={row.addedName} onNavigate={onNavigate} />
@@ -1041,11 +1043,11 @@ function CandidateEntities({
             key={child.childNativeId}
             className={`flex items-center gap-2 rounded px-2 py-1 ${hidden ? 'opacity-50' : ''}`}
           >
-            <span className="text-[11px] text-foreground truncate flex-1 min-w-0">
+            <span className="text-caption text-foreground truncate flex-1 min-w-0">
               {child.name}
             </span>
             {childCaps.length > 0 && (
-              <span className="text-[9px] text-foreground-subtle truncate">
+              <span className="text-caption text-foreground-subtle truncate">
                 {childCaps.join(', ')}
               </span>
             )}

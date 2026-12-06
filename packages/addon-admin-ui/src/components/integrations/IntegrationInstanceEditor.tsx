@@ -75,13 +75,13 @@ export function IntegrationInstanceEditor({
         </DialogHeader>
         <DialogBody>
           {failed ? (
-            <p className="text-[11px] text-danger">
+            <p className="text-caption text-danger">
               {t('integrations.loadFailed', {
                 defaultValue: 'Could not load this integration.',
               })}
             </p>
           ) : (
-            <div className="flex items-center gap-2 text-[11px] text-foreground-subtle">
+            <div className="flex items-center gap-2 text-caption text-foreground-subtle">
               <Loader2 className="h-3 w-3 animate-spin" />
               {t('integrations.loading', { defaultValue: 'Loading…' })}
             </div>

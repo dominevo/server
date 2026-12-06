@@ -55,7 +55,7 @@ function Badge({ label, tone }: BadgeProps) {
   }
   return (
     <span
-      className={`inline-flex items-center rounded px-2 py-0.5 text-[11px] font-medium ${tones[tone]}`}
+      className={`inline-flex items-center rounded px-2 py-0.5 text-caption font-medium ${tones[tone]}`}
     >
       {label}
     </span>
@@ -515,7 +515,7 @@ export function NodeServerManagementSection({ node }: NodeServerManagementSectio
       )}
 
       {node.isOnline && status?.lastCheckedAtMs != null && (
-        <p className="flex items-center gap-1.5 text-[11px] text-foreground-subtle">
+        <p className="flex items-center gap-1.5 text-caption text-foreground-subtle">
           <HardDriveDownload className="h-3 w-3" />
           {t('serverManagement.lastChecked', 'Last checked: {{when}}', {
             when: formatLocaleDateTime(status.lastCheckedAtMs),

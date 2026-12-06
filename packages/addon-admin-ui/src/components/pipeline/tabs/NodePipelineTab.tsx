@@ -75,9 +75,9 @@ export function NodePipelineTab({ nodeId, refreshToken: _refreshToken }: NodePip
         nodeName={nodeName}
         toolbar={
           <>
-            {resetMessage && <span className="text-[11px] text-success">{resetMessage}</span>}
+            {resetMessage && <span className="text-caption text-success">{resetMessage}</span>}
             {resetToDefault.isError && (
-              <span className="text-[11px] text-danger">
+              <span className="text-caption text-danger">
                 {resetToDefault.error instanceof Error
                   ? resetToDefault.error.message
                   : t('pipeline.nodePipelineTab.resetFailed', 'Reset failed')}

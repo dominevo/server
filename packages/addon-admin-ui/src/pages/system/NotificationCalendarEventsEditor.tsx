@@ -238,7 +238,7 @@ export function NotificationCalendarEventsEditor({
                   value={form.schedule}
                   onChange={(schedule) => patch({ schedule })}
                 />
-                <p className="text-[11px] text-foreground-subtle">
+                <p className="text-caption text-foreground-subtle">
                   {t(
                     'system.notificationCalendarEventsEditor.oneSendTimePerRow',
                     'One send time per row. The digest fires at that minute.',
@@ -290,7 +290,7 @@ export function NotificationCalendarEventsEditor({
               <DigestSection
                 title={t('system.notificationCalendarEventsEditor.template', 'Template')}
               >
-                <p className="text-[11px] text-foreground-subtle">
+                <p className="text-caption text-foreground-subtle">
                   {t(
                     'system.notificationCalendarEventsEditor.optionalLeaveBlankForThe',
                     'Optional. Leave blank for the default digest body (tomorrow highlighted, then later days). Variables:',

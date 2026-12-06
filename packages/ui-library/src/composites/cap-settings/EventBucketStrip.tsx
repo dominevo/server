@@ -91,7 +91,7 @@ export function EventBucketStrip({
     <div className="space-y-2">
       {kindFilterRow}
       {loading ? (
-        <div className="px-1 text-[10px] text-foreground-subtle">
+        <div className="px-1 text-caption text-foreground-subtle">
           {t('uiLibrary.eventBucketStrip.loading', 'Loading events…')}
         </div>
       ) : null}
@@ -126,7 +126,7 @@ export function EventBucketStrip({
                 <EventKindIcon kind={clip.kind} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-xs font-medium text-foreground">{clip.label}</div>
-                  <div className="text-[10px] text-foreground-subtle">
+                  <div className="text-caption text-foreground-subtle">
                     {formatTime(clip.timestamp)}
                   </div>
                 </div>
@@ -136,7 +136,7 @@ export function EventBucketStrip({
         })}
       </div>
       {clips.length > 0 ? (
-        <div className="flex items-center gap-2 pt-1 text-[11px] text-foreground-subtle">
+        <div className="flex items-center gap-2 pt-1 text-caption text-foreground-subtle">
           <span>
             {t('uiLibrary.eventBucketStrip.shown', '({{count}} shown)', { count: clips.length })}
           </span>
@@ -144,7 +144,7 @@ export function EventBucketStrip({
             <button
               type="button"
               onClick={onLoadMore}
-              className="rounded px-2 py-0.5 text-[11px] font-medium text-primary hover:underline"
+              className="rounded px-2 py-0.5 text-caption font-medium text-primary hover:underline"
             >
               {t('uiLibrary.eventBucketStrip.loadMore', 'Load more')}
             </button>

@@ -76,7 +76,7 @@ export function NotificationRuleTargetSettings(props: NotificationRuleTargetSett
       <p className="text-sm font-medium text-foreground">
         {t('system.notificationRules.targetSettings.title', 'Per-target settings')}
       </p>
-      <p className="text-[10px] text-foreground-subtle">
+      <p className="text-caption text-foreground-subtle">
         {t(
           'system.notificationRules.targetSettings.help',
           'Each target follows the rule unless you change it here. A target offers only what its notifier can deliver.',
@@ -304,7 +304,7 @@ export function FieldDropHint({ support }: FieldDropHintProps) {
   if (support === undefined || support.droppedBy.length === 0) return null
   return (
     <p
-      className="text-[10px] text-foreground-subtle"
+      className="text-caption text-foreground-subtle"
       data-testid={`rule-field-dropped-${support.field}`}
     >
       {t('system.notificationRules.targetSettings.droppedBy', {

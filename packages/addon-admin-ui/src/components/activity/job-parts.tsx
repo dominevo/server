@@ -48,7 +48,7 @@ export function useJobTitle(job: Pick<Job, 'kind' | 'titleKey' | 'titleParams'>)
 export function JobStateBadge({ state }: { readonly state: Job['state'] }): ReactNode {
   const { t } = useTranslation()
   return (
-    <Badge variant={jobStateTone(state)} className="text-[10px]">
+    <Badge variant={jobStateTone(state)} className="text-caption">
       {t(jobStateLabelKey(state))}
     </Badge>
   )
@@ -82,7 +82,7 @@ export function JobProgress({ job }: { readonly job: Pick<Job, 'state' | 'progre
         )}
       </div>
       {text !== null && (
-        <span className="shrink-0 font-mono text-[10px] text-foreground-subtle">{text}</span>
+        <span className="shrink-0 font-mono text-caption text-foreground-subtle">{text}</span>
       )}
     </div>
   )

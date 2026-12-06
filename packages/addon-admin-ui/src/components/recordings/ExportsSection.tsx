@@ -291,7 +291,7 @@ export function ExportsSection() {
           return (
             <div className="flex flex-col gap-0.5">
               <span
-                className={`inline-flex w-fit items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium ${style.cls}`}
+                className={`inline-flex w-fit items-center gap-1 rounded px-1.5 py-0.5 text-caption font-medium ${style.cls}`}
               >
                 {style.spin && <Loader2 className="h-2.5 w-2.5 animate-spin" />}
                 {t(style.labelKey)}
@@ -299,7 +299,7 @@ export function ExportsSection() {
                   <span className="tabular-nums">{r.progressPct}%</span>
                 )}
               </span>
-              {r.error !== null && <span className="text-[10px] text-danger">{r.error}</span>}
+              {r.error !== null && <span className="text-caption text-danger">{r.error}</span>}
             </div>
           )
         },
@@ -359,7 +359,7 @@ export function ExportsSection() {
                     void handleDownload(r)
                   }}
                   disabled={downloadingId === r.id}
-                  className="inline-flex items-center gap-1 rounded px-2 py-1 text-[10px] font-medium text-foreground-subtle hover:bg-primary/10 hover:text-foreground disabled:opacity-50"
+                  className="inline-flex items-center gap-1 rounded px-2 py-1 text-caption font-medium text-foreground-subtle hover:bg-primary/10 hover:text-foreground disabled:opacity-50"
                   title={t('recordings.exportsSection.downloadMp4', 'Download MP4')}
                 >
                   {downloadingId === r.id ? (
@@ -377,7 +377,7 @@ export function ExportsSection() {
                     void handleCancel(r)
                   }}
                   disabled={cancel.isPending}
-                  className="inline-flex items-center gap-1 rounded px-2 py-1 text-[10px] font-medium text-foreground-subtle hover:bg-warning/10 hover:text-warning disabled:opacity-50"
+                  className="inline-flex items-center gap-1 rounded px-2 py-1 text-caption font-medium text-foreground-subtle hover:bg-warning/10 hover:text-warning disabled:opacity-50"
                   title={t('recordings.exportsSection.cancelRender', 'Cancel render')}
                 >
                   <XCircle className="h-3 w-3" />
@@ -391,7 +391,7 @@ export function ExportsSection() {
                     void handleDelete(r)
                   }}
                   disabled={remove.isPending}
-                  className="inline-flex items-center gap-1 rounded px-2 py-1 text-[10px] font-medium text-danger hover:bg-danger/10 disabled:opacity-50"
+                  className="inline-flex items-center gap-1 rounded px-2 py-1 text-caption font-medium text-danger hover:bg-danger/10 disabled:opacity-50"
                   title={t('recordings.exportsSection.deleteExport', 'Delete export')}
                 >
                   <Trash2 className="h-3 w-3" />

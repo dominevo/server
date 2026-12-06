@@ -339,7 +339,7 @@ function entryColumns(deps: EntryColumnsDeps): readonly DataColumn<EntryRow>[] {
             {row.label || i18n.t('backup.backupEntriesTable.unnamed', '(unnamed)')}
           </span>
           {row.lastRunAt !== undefined && (
-            <span className="text-[10px] text-foreground-subtle">
+            <span className="text-caption text-foreground-subtle">
               {i18n.t('backup.backupEntriesTable.lastRun', {
                 when: formatLocaleDateTime(row.lastRunAt),
               })}
@@ -436,7 +436,7 @@ function EntryLocationsCell({ row, destById }: EntryLocationsCellProps): ReactNo
   const { t } = useTranslation()
   if (row.locationIds.length === 0) {
     return (
-      <span className="text-[11px] italic text-danger">
+      <span className="text-caption italic text-danger">
         {t('backup.backupEntriesTable.noLocations', 'No locations')}
       </span>
     )
@@ -446,7 +446,7 @@ function EntryLocationsCell({ row, destById }: EntryLocationsCellProps): ReactNo
       {row.locationIds.map((id) => (
         <span
           key={id}
-          className="inline-flex items-center rounded border border-border bg-background px-1.5 py-0.5 text-[10px] text-foreground"
+          className="inline-flex items-center rounded border border-border bg-background px-1.5 py-0.5 text-caption text-foreground"
           title={id}
         >
           {destById.get(id)?.displayName ?? id}
@@ -463,12 +463,12 @@ function EntryScheduleCell({ row }: { readonly row: EntryRow }): ReactNode {
     <span className="flex flex-row items-center gap-1.5 sm:flex-col sm:items-start sm:gap-0.5">
       <span className="inline-flex items-center gap-1">
         <CalendarClock className="h-3 w-3 text-foreground-subtle" />
-        <span className="font-mono text-[11px] text-foreground">
+        <span className="font-mono text-caption text-foreground">
           {hasCron ? row.cron : t('backup.backupEntriesTable.manual', 'Manual')}
         </span>
       </span>
       {hasCron && row.nextRunAt !== undefined && (
-        <span className="text-[10px] text-foreground-subtle">
+        <span className="text-caption text-foreground-subtle">
           {i18n.t('common.nextRun', { when: formatLocaleDateTime(row.nextRunAt) })}
         </span>
       )}
@@ -665,7 +665,7 @@ function EntryArchivesPanel({
   const { t } = useTranslation()
   return (
     <div className="space-y-4 rounded-lg border border-border bg-background/30 px-4 py-3">
-      <p className="text-[11px] font-medium text-foreground-subtle">
+      <p className="text-caption font-medium text-foreground-subtle">
         {t('backup.backupEntriesTable.archivesFor', { name: row.label || row.id })}
       </p>
       {row.locationIds.length === 0 && (
@@ -678,7 +678,7 @@ function EntryArchivesPanel({
       )}
       {row.locationIds.map((id) => (
         <div key={id} className="space-y-1.5">
-          <div className="text-[11px] font-medium text-foreground-subtle">
+          <div className="text-caption font-medium text-foreground-subtle">
             {destById.get(id)?.displayName ?? id}
           </div>
           <ArchiveList

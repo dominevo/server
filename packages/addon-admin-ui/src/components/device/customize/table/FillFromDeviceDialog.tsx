@@ -186,7 +186,7 @@ function ProposalRow({
   const { t, i18n } = useTranslation()
   const label = vocabularyFieldLabel(proposal.row.cap, proposal.row.path, i18n.language)
   return (
-    <li className="flex flex-col gap-1 text-[11px]" data-testid={`fill-row-${proposal.row.key}`}>
+    <li className="flex flex-col gap-1 text-caption" data-testid={`fill-row-${proposal.row.key}`}>
       <span className="font-medium text-foreground">{label}</span>
       {proposal.candidates.length === 0 ? (
         <span className="text-foreground-subtle">{t('customize.table.fillNothing')}</span>

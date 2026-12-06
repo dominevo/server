@@ -91,12 +91,12 @@ export function AdoptJobProgress({
         ) : (
           <CheckCircle2 className="h-3.5 w-3.5 text-primary shrink-0" />
         )}
-        <p className="text-[11px] text-foreground">{summary}</p>
+        <p className="text-caption text-foreground">{summary}</p>
         {running && (
           <Button
             variant="unstyled"
             onClick={() => cancelMutation.mutate({ jobId })}
-            className="ml-auto rounded-lg border border-border px-2 py-1 text-[11px] text-foreground-subtle hover:text-foreground transition-colors"
+            className="ml-auto rounded-lg border border-border px-2 py-1 text-caption text-foreground-subtle hover:text-foreground transition-colors"
           >
             {t('integrations.adoptJobCancel', { defaultValue: 'Stop' })}
           </Button>
@@ -120,7 +120,7 @@ export function AdoptJobProgress({
         .filter((r) => r.outcome === 'failed')
         .slice(0, 5)
         .map((r) => (
-          <p key={r.childNativeId} className="text-[11px] text-destructive">
+          <p key={r.childNativeId} className="text-caption text-destructive">
             {r.childNativeId}: {r.error}
           </p>
         ))}

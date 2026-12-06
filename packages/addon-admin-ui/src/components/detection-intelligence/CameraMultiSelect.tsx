@@ -78,7 +78,7 @@ export function CameraMultiSelect({ cameras, selected, onChange }: CameraMultiSe
               variant="unstyled"
               type="button"
               onClick={() => onChange(new Set())}
-              className="mb-1 w-full rounded px-2 py-1 text-left text-[11px] text-foreground-subtle hover:bg-surface-hover hover:text-foreground"
+              className="mb-1 w-full rounded px-2 py-1 text-left text-caption text-foreground-subtle hover:bg-surface-hover hover:text-foreground"
             >
               {t('detectionIntelligence.cameraMultiSelect.clearSelection', 'Clear selection')}
             </Button>

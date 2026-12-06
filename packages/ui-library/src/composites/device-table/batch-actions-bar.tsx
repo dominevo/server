@@ -63,7 +63,7 @@ export function DeviceBatchActionsBar(props: DeviceBatchActionsBarProps): ReactN
           onClick={() => setOpen((v) => !v)}
           aria-haspopup="menu"
           aria-expanded={open}
-          className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border border-primary/40 bg-primary/15 text-[10.5px] font-medium text-primary"
+          className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border border-primary/40 bg-primary/15 text-caption font-medium text-primary"
         >
           <span>
             {t('uiLibrary.deviceBatchActionsBar.actions', 'Actions · {{count}}', { count })}

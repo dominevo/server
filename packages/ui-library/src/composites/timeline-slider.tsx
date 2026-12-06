@@ -151,7 +151,7 @@ export function TimelineSlider({
           <span
             key={hour}
             aria-hidden="true"
-            className="absolute top-full mt-1 -translate-x-1/2 text-[10px] text-foreground-subtle"
+            className="absolute top-full mt-1 -translate-x-1/2 text-caption text-foreground-subtle"
             style={{ left: `${String((hour / 24) * 100)}%` }} // ui-check-ok: computed geometry (percent of the day)
           >
             {String(hour).padStart(2, '0')}
@@ -191,7 +191,7 @@ export function TimelineSlider({
               }}
               onKeyDown={(event) => onKeyDown(marker, event)}
             >
-              <span className="absolute bottom-full mb-1 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-surface px-1 text-[10px] text-foreground">
+              <span className="absolute bottom-full mb-1 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-surface px-1 text-caption text-foreground">
                 {marker.label}
               </span>
             </button>

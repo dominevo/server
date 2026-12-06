@@ -122,7 +122,7 @@ export function AutoUpdateDialog({ open, onOpenChange }: AutoUpdateDialogProps):
                 </option>
               ))}
             </Select>
-            <span className="block text-[11px] text-foreground-subtle">
+            <span className="block text-caption text-foreground-subtle">
               {t(
                 'addons.autoUpdate.checkHint',
                 'The check runs even when updates are not installed automatically, so you are told when one is available.',

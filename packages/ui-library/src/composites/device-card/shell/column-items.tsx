@@ -234,7 +234,7 @@ export function columnValue(key: string, props: ColumnValueProps): ColumnItem {
         {props.value}
       </b>
       {props.caption === undefined ? null : (
-        <small className="max-w-full truncate whitespace-nowrap text-[11px] lowercase text-foreground-muted">
+        <small className="max-w-full truncate whitespace-nowrap text-caption lowercase text-foreground-muted">
           {props.caption}
         </small>
       )}

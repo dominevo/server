@@ -688,7 +688,7 @@ export function DataTable<T>({
                               {detailColumns.length > 0 && (
                                 <div
                                   data-phone-detail=""
-                                  className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] font-normal text-foreground-subtle"
+                                  className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-caption font-normal text-foreground-subtle"
                                 >
                                   {detailColumns.map((detail) => (
                                     <span
