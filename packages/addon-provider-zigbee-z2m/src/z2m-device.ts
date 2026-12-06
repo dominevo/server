@@ -73,6 +73,9 @@ import { type Z2mConnection } from './z2m-client.js'
 import { z2mHub } from './z2m-hub.js'
 import type { Z2mDevice, Z2mScalar, Z2mState } from './z2m-protocol.js'
 
+/** Bound on remembered undeclared actions per device: action names that embed a value must not grow the plan forever. */
+const MAX_OBSERVED_ACTIONS = 64
+
 /**
  * A Zigbee frame can be repeated by the radio, or z2m can publish one press as two `action` messages a few
  * milliseconds apart. An identical action inside this window is the same press and fires once. A real second
@@ -283,7 +286,10 @@ export class ZigbeeDevice extends BaseDevice<typeof zigbeeDeviceSchema> {
     const next =
       planned === null
         ? null
-        : { ...planned, observedActions: this.plan?.observedActions ?? planned.observedActions }
+        : {
+            ...planned,
+            observedActions: this.plan?.observedActions ?? planned.observedActions,
+          }
     if (next === null || JSON.stringify(next) === JSON.stringify(this.plan)) return
     const added = next.capabilities.filter((c) => !this.registered.has(c))
     const selectsChanged = JSON.stringify(next.selects) !== JSON.stringify(this.plan?.selects ?? [])
@@ -292,7 +298,10 @@ export class ZigbeeDevice extends BaseDevice<typeof zigbeeDeviceSchema> {
     this.refresh()
     this.ctx.logger.info('zigbee2mqtt: device re-planned from its exposes', {
       tags: { deviceId: this.id },
-      meta: { added: added.join(','), selects: next.selects.map((x) => x.property).join(',') },
+      meta: {
+        added: added.join(','),
+        selects: next.selects.map((x) => x.property).join(','),
+      },
     })
     // The kernel spawns a select child on a reconcile: ask for one when the set of selects moved.
     if (selectsChanged) void this.reprobe().catch((err: unknown) => this.warnReprobe(err))
@@ -494,7 +503,10 @@ export class ZigbeeDevice extends BaseDevice<typeof zigbeeDeviceSchema> {
         // Zigbee2MQTT's `contact` is true when CLOSED: its `value_on` is false, so active means open.
         const open = this.active('contact')
         if (open === null || this.getCapSlice(contactCapability)?.entryOpen === open) return
-        this.setCapSlice(contactCapability, { entryOpen: open, lastChangedAt: now })
+        this.setCapSlice(contactCapability, {
+          entryOpen: open,
+          lastChangedAt: now,
+        })
         return
       }
       case 'motion': {
@@ -691,7 +703,20 @@ export class ZigbeeDevice extends BaseDevice<typeof zigbeeDeviceSchema> {
 
   /** An action the exposes never listed: remember it in the stored plan so it survives a restart. */
   private observeAction(plan: Z2mPlan, action: string): void {
-    const next: Z2mPlan = { ...plan, observedActions: [...plan.observedActions, action] }
+    if (plan.observedActions.length >= MAX_OBSERVED_ACTIONS) {
+      this.ctx.logger.warn(
+        'zigbee2mqtt: observed action not remembered, the device already has the maximum',
+        {
+          tags: { deviceId: this.id },
+          meta: { action, max: MAX_OBSERVED_ACTIONS },
+        },
+      )
+      return
+    }
+    const next: Z2mPlan = {
+      ...plan,
+      observedActions: [...plan.observedActions, action],
+    }
     this.plan = next
     this.ctx.logger.info('zigbee2mqtt: an action the device never declared was observed', {
       tags: { deviceId: this.id },
@@ -790,7 +815,14 @@ export class ZigbeeDevice extends BaseDevice<typeof zigbeeDeviceSchema> {
         },
         resubscribe: async () => ({ ok: true }),
       },
-      { stateRefresh: { integrationId, minIntervalMs: 1_000, batch: false, push: 'full' } },
+      {
+        stateRefresh: {
+          integrationId,
+          minIntervalMs: 1_000,
+          batch: false,
+          push: 'full',
+        },
+      },
     )
   }
 
