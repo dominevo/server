@@ -8,7 +8,7 @@ import { EventCategory } from '../enums/event-category.js'
 
 /**
  * THE cap vocabulary (D920), projected from the declarations of every
- * `*.cap.ts` (D1050): 229 caps (114 device, 115 system).
+ * `*.cap.ts` (D1050): 230 caps (114 device, 116 system).
  * Device caps in their declared picker order, then system caps by name.
  */
 export const CAP_VOCABULARY: CapVocabularyMap = {
@@ -7710,6 +7710,10 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   'calendars': {
     scope: 'system',
     notOperatorFacing: 'calendars feed schedules and conditions, not device actions',
+  },
+  'climate-window': {
+    scope: 'system',
+    notOperatorFacing: 'the per-climate window contacts and alert threshold — authored in the Customize tab, read by the climate window watcher',
   },
   'cluster-update': {
     scope: 'system',

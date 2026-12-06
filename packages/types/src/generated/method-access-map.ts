@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1652 method paths across 229 capabilities.
+ * Coverage: 1656 method paths across 230 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -206,6 +206,10 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'climateControl.setTarget': { capName: "climate-control", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'climateControl.setTargetHumidity': { capName: "climate-control", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'climateControl.setTargetRange': { capName: "climate-control", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
+  'climateWindow.getWindowAlertMinutes': { capName: "climate-window", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'climateWindow.getWindowContacts': { capName: "climate-window", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'climateWindow.setWindowAlertMinutes': { capName: "climate-window", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'climateWindow.setWindowContacts': { capName: "climate-window", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'clusterUpdate.getClusterUpdateJob': { capName: "cluster-update", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'clusterUpdate.previewClusterUpdate': { capName: "cluster-update", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'clusterUpdate.startClusterUpdate': { capName: "cluster-update", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
@@ -1720,6 +1724,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "camera-streams",
   "carbon-monoxide",
   "climate-control",
+  "climate-window",
   "cluster-update",
   "color",
   "composer",
@@ -2054,6 +2059,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "broker",
   "calendar-source",
   "calendars",
+  "climate-window",
   "cluster-update",
   "composer",
   "core-blocks",

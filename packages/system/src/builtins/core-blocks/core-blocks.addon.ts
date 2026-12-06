@@ -50,6 +50,7 @@ import {
   heroLayoutCapability,
   remoteCapability,
   fanPresetsCapability,
+  climateWindowCapability,
   actionSourceCapability,
   remoteLayoutComponentsCapability,
   tagsCapability,
@@ -103,6 +104,8 @@ import {
   automationTemplateInstancesOver,
   listTemplateInstances,
 } from './automation-template-instances.js'
+import { buildClimateWindowService } from './climate-window-wiring.js'
+import type { ClimateWindowService } from './climate-window-service.js'
 import { buildFanPresetsRuntime, type FanPresetsRuntime } from './fan-presets-wiring.js'
 import { BlockSettingsStore } from './block-settings-store.js'
 import { type BlockTypeLib, loadBlockTypeDefs } from './block-type-defs.js'
@@ -167,6 +170,7 @@ export class CoreBlocksAddon extends BaseAddon {
   private remoteRuntime: RemoteRuntime | null = null
   /** The fan presets and the action entries that list them — same per-device store, same absence. */
   private fanPresets: FanPresetsRuntime | null = null
+  private climateWindow: ClimateWindowService | null = null
   private schedulers: SchedulersRuntime | null = null
   /** The power-source provider; its pending switch-on timers are cancelled on shutdown. */
   private powerSource: PowerSourceService | null = null
@@ -238,6 +242,7 @@ export class CoreBlocksAddon extends BaseAddon {
     void this.sweepRunsLedger()
     this.remoteRuntime = this.buildRemote(records)
     this.fanPresets = this.buildFanPresets()
+    this.climateWindow = this.buildClimateWindow()
     this.installDeviceCallRedirect()
     this.armRemoteSlices()
     const timedRun = buildTimedRunService({
@@ -327,6 +332,7 @@ export class CoreBlocksAddon extends BaseAddon {
       { capability: heroLayoutCapability, provider: this.buildHeroLayout() },
       ...this.remoteRegistrations(),
       ...this.fanPresetRegistrations(),
+      ...this.climateWindowRegistrations(),
       {
         capability: aiActionsCapability,
         provider: buildAutomationAiActions({
@@ -764,6 +770,32 @@ export class CoreBlocksAddon extends BaseAddon {
     })
   }
 
+  private buildClimateWindow(): ClimateWindowService | null {
+    const settings = this.ctx.settings
+    if (settings === undefined) return null
+    return buildClimateWindowService({ settings, logger: this.ctx.logger })
+  }
+
+  /** The removal hook, plus the climate-window cleanup the tombstone drives. */
+  private withClimateWindowRemoval(hook: IDeviceRemovalHookProvider): IDeviceRemovalHookProvider {
+    const climateWindow = this.climateWindow
+    if (climateWindow === null) return hook
+    return {
+      ...hook,
+      onDeviceRemoved: async (input) => {
+        const result = await hook.onDeviceRemoved(input)
+        const counts = await climateWindow.onDeviceRemoved(input.deviceId)
+        return { counts: { ...result.counts, ...counts } }
+      },
+    }
+  }
+
+  private climateWindowRegistrations(): ProviderRegistration[] {
+    return this.climateWindow === null
+      ? []
+      : [{ capability: climateWindowCapability, provider: this.climateWindow }]
+  }
+
   private fanPresetRegistrations(): ProviderRegistration[] {
     const runtime = this.fanPresets
     if (runtime === null) return []
@@ -786,6 +818,7 @@ export class CoreBlocksAddon extends BaseAddon {
     this.ctx.kernel?.capabilityRegistry?.setDeviceCallRedirect(null)
     this.remoteRuntime = null
     this.fanPresets = null
+    this.climateWindow = null
     this.powerSource?.stop()
     this.powerSource = null
     this.timedRun?.stop()
@@ -1342,7 +1375,7 @@ export class CoreBlocksAddon extends BaseAddon {
       }
     }
     const store = this.requireStore()
-    const hook = createCoreBlocksRemovalHook({
+    const baseHook = createCoreBlocksRemovalHook({
       blocks: () => store.list(),
       composed,
       removeBlock: (blockId, existing) => this.removeBlock(blockId, existing),
@@ -1350,6 +1383,7 @@ export class CoreBlocksAddon extends BaseAddon {
       saveCode: (blockId, code) => this.saveGeneratedCode(blockId, code),
       logger: log,
     })
+    const hook = this.withClimateWindowRemoval(baseHook)
     // A burst of registrations (boot) is ONE read, a moment after the last one.
     let pending: ReturnType<typeof setTimeout> | null = null
     this.subscribe({ category: EventCategory.DeviceRegistered }, () => {

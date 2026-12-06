@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1640 of 1652 methods.
+ * Coverage: 1644 of 1656 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -188,6 +188,10 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "climateControl.setTarget": "Set the target temperature.",
   "climateControl.setTargetHumidity": "Set the target humidity, 0 to 100.",
   "climateControl.setTargetRange": "Set the low and high target temperatures for auto mode.",
+  "climateWindow.getWindowAlertMinutes": "Minutes the climate may run with a linked contact open before the alert (default 45).",
+  "climateWindow.getWindowContacts": "The contact devices the operator linked to this climate.",
+  "climateWindow.setWindowAlertMinutes": "Set that threshold; below 1 is refused by the input.",
+  "climateWindow.setWindowContacts": "Replace the linked contacts (duplicates collapse, order kept).",
   "clusterUpdate.getClusterUpdateJob": "A job's state. Without jobId: the latest job, or null when none ever ran. Survives the hub restart the job itself causes.",
   "clusterUpdate.previewClusterUpdate": "What startClusterUpdate would do now, and whether it can start. Reads only.",
   "clusterUpdate.startClusterUpdate": "Start the job and return at once with its id; the job runs on the hub (minutes to hours, across the hub's own restart). Refused, with a blocker, when the plan cannot start — one job at a time.",

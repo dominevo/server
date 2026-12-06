@@ -20,6 +20,7 @@ import type { backupCapability } from '../capabilities/backup.cap.js'
 import type { boardKeySourceCapability } from '../capabilities/board-key-source.cap.js'
 import type { brokerCapability } from '../capabilities/broker.cap.js'
 import type { calendarsCapability } from '../capabilities/calendars.cap.js'
+import type { climateWindowCapability } from '../capabilities/climate-window.cap.js'
 import type { clusterUpdateCapability } from '../capabilities/cluster-update.cap.js'
 import type { coreBlocksCapability } from '../capabilities/core-blocks.cap.js'
 import type { daylightPhaseCapability } from '../capabilities/daylight-phase.cap.js'
@@ -104,6 +105,7 @@ export interface SystemProxy {
   readonly boardKeySource: Pick<InferProvider<typeof boardKeySourceCapability>, 'listSources' | 'listBoards' | 'getBoardKey'>
   readonly broker: Pick<InferProvider<typeof brokerCapability>, 'getBrokerConfig' | 'publish' | 'subscribe' | 'unsubscribe' | 'getState' | 'getStatus'>
   readonly calendars: Pick<InferProvider<typeof calendarsCapability>, 'listCalendars' | 'listEvents' | 'importCalendarEvents' | 'getPreferences' | 'setCalendarPreference'>
+  readonly climateWindow: Pick<InferProvider<typeof climateWindowCapability>, 'getWindowAlertMinutes' | 'setWindowAlertMinutes' | 'getWindowContacts' | 'setWindowContacts'>
   readonly clusterUpdate: Pick<InferProvider<typeof clusterUpdateCapability>, 'previewClusterUpdate' | 'startClusterUpdate' | 'getClusterUpdateJob'>
   readonly coreBlocks: Pick<InferProvider<typeof coreBlocksCapability>, 'list' | 'get' | 'create' | 'update' | 'delete' | 'setEnabled' | 'restart' | 'compile' | 'getBlockSettings' | 'updateBlockSettings' | 'migrateRawSecrets' | 'getTypeDefs' | 'createComposition' | 'updateComposition' | 'getComposition' | 'listTemplateInstances' | 'listCompositions' | 'getCustomization' | 'migrateCapLinks' | 'listComposableCaps' | 'validateComposition' | 'reportAutomationRun' | 'getAutomationRunState' | 'getTraces'>
   readonly daylightPhase: Pick<InferProvider<typeof daylightPhaseCapability>, 'getPhase' | 'getSettings' | 'setSettings'>
@@ -337,6 +339,13 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     importCalendarEvents: (input?: unknown) => dispatch('calendars', 'importCalendarEvents', 'mutation', input),
     getPreferences: (input?: unknown) => dispatch('calendars', 'getPreferences', 'query', input),
     setCalendarPreference: (input?: unknown) => dispatch('calendars', 'setCalendarPreference', 'mutation', input),
+  }
+
+  const climateWindowInterface = {
+    getWindowAlertMinutes: (input?: unknown) => dispatch('climateWindow', 'getWindowAlertMinutes', 'query', input),
+    setWindowAlertMinutes: (input?: unknown) => dispatch('climateWindow', 'setWindowAlertMinutes', 'mutation', input),
+    getWindowContacts: (input?: unknown) => dispatch('climateWindow', 'getWindowContacts', 'query', input),
+    setWindowContacts: (input?: unknown) => dispatch('climateWindow', 'setWindowContacts', 'mutation', input),
   }
 
   const clusterUpdateInterface = {
@@ -1247,6 +1256,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     boardKeySource: boardKeySourceInterface,
     broker: brokerInterface,
     calendars: calendarsInterface,
+    climateWindow: climateWindowInterface,
     clusterUpdate: clusterUpdateInterface,
     coreBlocks: coreBlocksInterface,
     daylightPhase: daylightPhaseInterface,

@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1232 shared schemas.**
+**1235 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -1216,6 +1216,14 @@ Enum: `"heating" \| "cooling" \| "drying" \| "fan" \| "idle" \| "off"`
 - `tempStep?`: `number \| null`
 - `lastActiveMode?`: `"heat" \| "cool" \| "auto" \| "heat_cool" \| "fan_only" \| "dry"`
 - `lastFetchedAt`: `number`
+
+### `ClimateWindowContactsResultSchema`
+
+- `contactIds`: `WindowContactsSchema`
+
+### `ClimateWindowMinutesResultSchema`
+
+- `minutes`: `number`
 
 ### `ClipBytesOfferSchema`
 
@@ -9133,6 +9141,10 @@ Enum: `"device-tab" \| "dashboard" \| "integration-detail"`
 ### `WidgetSizeEnum`
 
 Enum: `"xs" \| "sm" \| "md" \| "lg" \| "xl"`
+
+### `WindowContactsSchema`
+
+Array of `number`
 
 ### `WorkloadOptionsSchema`
 

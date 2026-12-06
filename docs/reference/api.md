@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**229 capabilities · 1652 methods.**
+**230 capabilities · 1656 methods.**
 
 ## Method index
 
@@ -195,6 +195,10 @@
 | `climateControl.setPreset` | mutation | protected | climate-control |
 | `climateControl.setSwingVertical` | mutation | protected | climate-control |
 | `climateControl.setSwingHorizontal` | mutation | protected | climate-control |
+| `climateWindow.getWindowAlertMinutes` | query | protected | climate-window |
+| `climateWindow.setWindowAlertMinutes` | mutation | admin | climate-window |
+| `climateWindow.getWindowContacts` | query | protected | climate-window |
+| `climateWindow.setWindowContacts` | mutation | admin | climate-window |
 | `clusterUpdate.previewClusterUpdate` | query | admin | cluster-update |
 | `clusterUpdate.startClusterUpdate` | mutation | admin | cluster-update |
 | `clusterUpdate.getClusterUpdateJob` | query | admin | cluster-update |
@@ -2268,6 +2272,20 @@
 | setPreset | `climateControl.setPreset` | mutation | protected | `{ deviceId: number; preset: string }` | `void` |
 | setSwingVertical | `climateControl.setSwingVertical` | mutation | protected | `{ deviceId: number; on: boolean }` | `void` |
 | setSwingHorizontal | `climateControl.setSwingHorizontal` | mutation | protected | `{ deviceId: number; on: boolean }` | `void` |
+
+### `climate-window` → `climateWindow.*`
+
+- **Source:** `packages/types/src/capabilities/climate-window.cap.ts:56`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
+- **Archetypes:** —
+- **Provider interface:** `IClimateWindowProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| getWindowAlertMinutes | `climateWindow.getWindowAlertMinutes` | query | protected | `{ deviceId: number }` | `ClimateWindowMinutesResultSchema` |
+| setWindowAlertMinutes | `climateWindow.setWindowAlertMinutes` | mutation | admin | `{ deviceId: number; minutes: number }` | `ClimateWindowMinutesResultSchema` |
+| getWindowContacts | `climateWindow.getWindowContacts` | query | protected | `{ deviceId: number }` | `ClimateWindowContactsResultSchema` |
+| setWindowContacts | `climateWindow.setWindowContacts` | mutation | admin | `{ deviceId: number; contactIds: WindowContactsSchema }` | `ClimateWindowContactsResultSchema` |
 
 ### `cluster-update` → `clusterUpdate.*`
 

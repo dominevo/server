@@ -3320,7 +3320,8 @@
         "climate-control": "Sensore stanza",
         "weather-station": "Stazione meteo",
         "heat-pump-status": "Pompa di calore",
-        "energy-system": "Energia"
+        "energy-system": "Energia",
+        "climate-window": "Contatti finestra"
       },
       "edit": "Modifica",
       "editWhat": "Modifica {{title}}",

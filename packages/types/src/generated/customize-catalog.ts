@@ -7,7 +7,7 @@ import { DeviceType } from '../device/device-type.js'
 
 /**
  * Customize catalog, projected from every `*.cap.ts` `customize` block.
- * 15 caps. Field keys are `runtimeState` paths. No Zod.
+ * 16 caps. Field keys are `runtimeState` paths. No Zod.
  */
 export const CAP_CUSTOMIZE_CATALOG = {
   'battery': {
@@ -142,6 +142,25 @@ export const CAP_CUSTOMIZE_CATALOG = {
       {
         path: 'currentHumidity',
         by: 'room-humidity',
+      },
+    ],
+  },
+  'climate-window': {
+    version: 1,
+    targets: [
+      {
+        id: 'window-alert-minutes',
+        cardinality: 'config',
+        deviceTypes: [DeviceType.Climate],
+        apply: 'add',
+        readMethod: 'getWindowAlertMinutes',
+        writeMethod: 'setWindowAlertMinutes',
+        vocabularyCap: 'climate-window',
+        sources: [],
+        sourceReport: {
+          status: 'assignment-status',
+        },
+        advancedExpression: false,
       },
     ],
   },

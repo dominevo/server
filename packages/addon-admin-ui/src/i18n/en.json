@@ -3245,7 +3245,8 @@
         "climate-control": "Room sensor",
         "weather-station": "Weather station",
         "heat-pump-status": "Heat pump",
-        "energy-system": "Energy"
+        "energy-system": "Energy",
+        "climate-window": "Window contacts"
       },
       "edit": "Edit",
       "editWhat": "Edit {{title}}",

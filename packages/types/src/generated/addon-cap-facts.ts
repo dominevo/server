@@ -63,6 +63,7 @@ export const CAP_NAMES: readonly string[] = Object.freeze([
   "camera-streams",
   "carbon-monoxide",
   "climate-control",
+  "climate-window",
   "cluster-update",
   "color",
   "composer",

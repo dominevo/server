@@ -2436,6 +2436,20 @@ export {
   type IFanPresetsProvider,
   fanPresetsCapability,
 } from './fan-presets.cap.js'
+export {
+  CLIMATE_WINDOW_ALERT_MINUTES_DEFAULT,
+  CLIMATE_WINDOW_CONTACTS_MAX,
+  type ClimateWindowContactsResult,
+  ClimateWindowContactsResultSchema,
+  type ClimateWindowMinutesResult,
+  ClimateWindowMinutesResultSchema,
+  type IClimateWindowProvider,
+  type WindowAlertMinutes,
+  WindowAlertMinutesSchema,
+  type WindowContacts,
+  WindowContactsSchema,
+  climateWindowCapability,
+} from './climate-window.cap.js'
 // Infrared: the command map (remote); the transport (ir-transmitter) is exported below
 export {
   type IRemoteProvider,
@@ -4125,6 +4139,7 @@ import type { irTransmitterCapability } from './ir-transmitter.cap.js'
 import type { remoteCapability } from './remote.cap.js'
 import type { heroLayoutCapability } from './hero-layout.cap.js'
 import type { fanPresetsCapability } from './fan-presets.cap.js'
+import type { climateWindowCapability } from './climate-window.cap.js'
 import type { templateCapability } from './template.cap.js'
 import type { tagsCapability } from './tags.cap.js'
 import type { remoteLayoutComponentsCapability } from './remote-layout-components.cap.js'
@@ -4529,6 +4544,7 @@ type AnyCapability =
   | typeof remoteCapability
   | typeof heroLayoutCapability
   | typeof fanPresetsCapability
+  | typeof climateWindowCapability
   | typeof templateCapability
   | typeof tagsCapability
   | typeof remoteLayoutComponentsCapability

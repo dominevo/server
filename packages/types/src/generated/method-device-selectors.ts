@@ -6,8 +6,8 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 664 methods carry a device reference, of which
- * 209 are on SYSTEM-scope caps.
+ * Coverage: 668 methods carry a device reference, of which
+ * 213 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
  * a numeric device field (targets[].deviceId) are all mapped; the matcher
@@ -88,6 +88,10 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'climateControl.setTarget': [{ name: "deviceId", form: "single", optional: false }] as const,
   'climateControl.setTargetHumidity': [{ name: "deviceId", form: "single", optional: false }] as const,
   'climateControl.setTargetRange': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'climateWindow.getWindowAlertMinutes': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'climateWindow.getWindowContacts': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'climateWindow.setWindowAlertMinutes': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'climateWindow.setWindowContacts': [{ name: "deviceId", form: "single", optional: false }] as const,
   'color.getStatus': [{ name: "deviceId", form: "single", optional: false }] as const,
   'color.setColor': [{ name: "deviceId", form: "single", optional: false }] as const,
   'connectivity.getStatus': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -709,6 +713,10 @@ export const SYSTEM_SCOPE_DEVICE_METHODS: readonly string[] = [
   "audioAnalyzer.attachDevice",
   "audioAnalyzer.classify",
   "audioAnalyzer.detachDevice",
+  "climateWindow.getWindowAlertMinutes",
+  "climateWindow.getWindowContacts",
+  "climateWindow.setWindowAlertMinutes",
+  "climateWindow.setWindowContacts",
   "coreBlocks.getCapLinks",
   "coreBlocks.listTemplateInstances",
   "coreBlocks.proposeRunningThreshold",
