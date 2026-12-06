@@ -77,7 +77,8 @@ export interface TableDefinition<Row> {
   readonly defaultSort?: TableSortState
   /**
    * A stable unique key per row. A sort breaks ties by the `primary` column's text,
-   * then by this key, so rows never swap places when only a field they tie on changes.
+   * then by this key when it is set, so rows never swap places when only a field they tie on
+   * changes. Without it, ties on the primary text keep their incoming order.
    */
   readonly rowKey?: (row: Row) => string
 }
