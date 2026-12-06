@@ -2,6 +2,7 @@ import { setImmediate as yieldToLoop } from 'node:timers/promises'
 import type { IScopedLogger } from '@dominevo/types'
 import {
   NO_MARKERS,
+  PartialDetectionError,
   TAIL_FRACTION,
   type MarkerDetector,
   type MarkerEpisode,
@@ -300,9 +301,10 @@ export function createVideoCreditsDetector(deps: {
 
   return {
     id: 'video-credits',
+    perEpisode: true,
     async detect(input, prior) {
       const found = new Map<string, MarkerFinding>()
-      let unreadable = 0
+      const unreadable: string[] = []
       for (const episode of input.episodes) {
         if ((prior.get(episode.itemId) ?? NO_MARKERS).credits !== null) continue
         try {
@@ -312,14 +314,19 @@ export function createVideoCreditsDetector(deps: {
             startSec === null ? NO_MARKERS : { intro: null, credits: { startSec } },
           )
         } catch (error) {
-          unreadable += 1
+          unreadable.push(episode.itemId)
           logger.warn('markers: the picture of an episode could not be read', {
             tags: { seriesId: input.seriesId, season: input.seasonNumber, itemId: episode.itemId },
             meta: { reason: error instanceof Error ? error.message : String(error) },
           })
         }
       }
-      if (unreadable > 0) throw new Error(`${unreadable} episodes' picture unreadable`)
+      if (unreadable.length > 0)
+        throw new PartialDetectionError(
+          `${unreadable.length} episodes' picture unreadable`,
+          found,
+          unreadable,
+        )
       return found
     },
   }

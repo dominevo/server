@@ -9,6 +9,7 @@ import {
   type MarkerDetector,
   type MarkerFinding,
   type SeasonMarkerInput,
+  PartialDetectionError,
 } from '../markers.js'
 import {
   MarkerService,
@@ -320,6 +321,107 @@ describe('the markers job and their exposure on the item', () => {
     expect((await store.getItem('ann', 'folder:e:folder:s:1-1-1'))?.markers).toEqual({
       intro: { startSec: 3, endSec: 50 },
       credits: { startSec: 1350 },
+    })
+  })
+
+  describe('a per-episode detector that cannot read one episode', () => {
+    const BROKEN = 'folder:e:folder:s:1-1-2'
+
+    it('stores the audio findings for every episode and reads only that episode again, by that detector', async () => {
+      await seed([1, 2, 3, 4].map((n) => episodeRow(n)))
+      let audioRuns = 0
+      const videoSeen: string[][] = []
+      let videoBroken = true
+      const audio: MarkerDetector = {
+        id: 'audio',
+        detect: async (input) => {
+          audioRuns += 1
+          return new Map(
+            input.episodes.map((episode) => [
+              episode.itemId,
+              { intro: { startSec: 3, endSec: 50 }, credits: null },
+            ]),
+          )
+        },
+      }
+      const video: MarkerDetector = {
+        id: 'video',
+        perEpisode: true,
+        detect: async (input) => {
+          videoSeen.push(input.episodes.map((episode) => episode.itemId))
+          const found = new Map<string, MarkerFinding>(
+            input.episodes
+              .filter((episode) => !(videoBroken && episode.itemId === BROKEN))
+              .map((episode) => [episode.itemId, { intro: null, credits: { startSec: 1350 } }]),
+          )
+          if (videoBroken && input.episodes.some((episode) => episode.itemId === BROKEN))
+            throw new PartialDetectionError('picture unreadable', found, [BROKEN])
+          return found
+        },
+      }
+      const jobs = service({ detectors: [audio, video] })
+      await run(jobs)
+      const marks = async (n: number) =>
+        (await store.getItem('ann', `folder:e:folder:s:1-1-${n}`))?.markers
+      expect(await marks(1)).toEqual({
+        intro: { startSec: 3, endSec: 50 },
+        credits: { startSec: 1350 },
+      })
+      // The broken episode keeps its intro; only its ending is missing.
+      expect(await marks(2)).toEqual({ intro: { startSec: 3, endSec: 50 }, credits: null })
+      expect(
+        logger.lines.some(
+          (line) => line.message.includes('tried again later') && line.tags['itemId'] === BROKEN,
+        ),
+      ).toBe(true)
+
+      videoBroken = false
+      videoSeen.length = 0
+      await run(jobs)
+      expect(audioRuns).toBe(1)
+      expect(videoSeen).toEqual([[BROKEN]])
+      expect(await marks(2)).toEqual({
+        intro: { startSec: 3, endSec: 50 },
+        credits: { startSec: 1350 },
+      })
+      // Settled: a further sweep reads nothing.
+      videoSeen.length = 0
+      await run(jobs)
+      expect(videoSeen).toEqual([])
+      expect(audioRuns).toBe(1)
+    })
+
+    it('gives up on the per-episode pass after the bounded number of attempts, keeping the audio findings', async () => {
+      await seed([1, 2, 3, 4].map((n) => episodeRow(n)))
+      let videoRuns = 0
+      const audio: MarkerDetector = {
+        id: 'audio',
+        detect: async (input) =>
+          new Map(
+            input.episodes.map((episode) => [
+              episode.itemId,
+              { intro: { startSec: 3, endSec: 50 }, credits: null },
+            ]),
+          ),
+      }
+      const video: MarkerDetector = {
+        id: 'video',
+        perEpisode: true,
+        detect: async (input) => {
+          videoRuns += 1
+          throw new PartialDetectionError('picture unreadable', new Map(), [
+            input.episodes[0]?.itemId ?? '',
+          ])
+        },
+      }
+      const jobs = service({ detectors: [audio, video] })
+      for (let i = 0; i < MARKERS_MAX_ATTEMPTS + 3; i += 1) await run(jobs)
+      // One pass in the full run, then at most MARKERS_MAX_ATTEMPTS per-episode retries.
+      expect(videoRuns).toBe(1 + MARKERS_MAX_ATTEMPTS)
+      expect((await store.getItem('ann', 'folder:e:folder:s:1-1-1'))?.markers.intro).toEqual({
+        startSec: 3,
+        endSec: 50,
+      })
     })
   })
 

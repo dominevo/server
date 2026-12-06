@@ -50,6 +50,11 @@ export const NO_MARKERS: MarkerFinding = { intro: null, credits: null }
 export interface MarkerDetector {
   readonly id: string
   /**
+   * `true` when the detector judges each episode on its own (no season consensus): a failure on one episode
+   * is then reported as a {@link PartialDetectionError}, and only that episode is read again later.
+   */
+  readonly perEpisode?: boolean
+  /**
    * `prior` is what the detectors before this one decided (by item id); a detector may skip the work for a
    * field that is already filled. A file that cannot be read THROWS: the season is then not stored, so it is
    * tried again, instead of being recorded as "no marker".
@@ -58,6 +63,21 @@ export interface MarkerDetector {
     input: SeasonMarkerInput,
     prior: ReadonlyMap<string, MarkerFinding>,
   ): Promise<ReadonlyMap<string, MarkerFinding>>
+}
+
+/**
+ * A per-episode detector that decided some episodes and could not read others. `found` is what it did
+ * decide; `failedItemIds` are the episodes to try again (for this detector only).
+ */
+export class PartialDetectionError extends Error {
+  constructor(
+    message: string,
+    readonly found: ReadonlyMap<string, MarkerFinding>,
+    readonly failedItemIds: readonly string[],
+  ) {
+    super(message)
+    this.name = 'PartialDetectionError'
+  }
 }
 
 /** The first detector to decide a field wins it; nothing is invented when none does. */

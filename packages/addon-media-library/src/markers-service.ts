@@ -1,14 +1,18 @@
 import { createHash } from 'node:crypto'
 import type { IScopedLogger } from '@dominevo/types'
-import { fileFingerprintOf, type MarkerStore } from './marker-store.js'
+import { fileFingerprintOf, markersOfRow, type MarkerStore } from './marker-store.js'
 import {
   mergeFindings,
   NO_MARKERS,
+  PartialDetectionError,
   type MarkerDetector,
   type MarkerEpisode,
   type MarkerFinding,
+  type SeasonMarkerInput,
 } from './markers.js'
 import type { MarkerRow } from './rows.js'
+
+const VIDEO_RETRY_KEY = ':detectors-pending'
 
 /** A season is tried again on the next scan after an unexpected failure, this many times in all per run. */
 export const MARKERS_MAX_ATTEMPTS = 3
@@ -50,6 +54,10 @@ export interface MarkerServiceDeps {
   readonly inRoots: (path: string) => Promise<boolean>
   readonly logger: IScopedLogger
   readonly now: () => number
+}
+
+function sourceOf(detectors: ReadonlySet<string> | undefined): string | null {
+  return detectors === undefined || detectors.size === 0 ? null : [...detectors].join('+')
 }
 
 function languageOf(stream: AudioStreamFact): string {
@@ -96,6 +104,16 @@ export function seasonFingerprintOf(episodes: readonly MarkerSourceEpisode[]): s
 interface Verdict {
   readonly findings: ReadonlyMap<string, MarkerFinding>
   readonly audioTrack: string | null
+  /** The detectors that filled at least one field of each episode. */
+  readonly sources: ReadonlyMap<string, ReadonlySet<string>>
+  /** Episodes a per-episode detector could not read: they are read again, by that detector alone. */
+  readonly pending: ReadonlySet<string>
+}
+
+interface DetectorRun {
+  readonly findings: ReadonlyMap<string, MarkerFinding>
+  readonly sources: Map<string, Set<string>>
+  readonly pending: Set<string>
 }
 
 /**
@@ -169,7 +187,11 @@ export class MarkerService {
     const seasonFingerprint = seasonFingerprintOf(season.episodes)
     const stored = await store.rowsOf(season.episodes.map((episode) => episode.itemId))
     const current = stored.filter((row) => row.seasonFingerprint === seasonFingerprint)
-    if (current.length === season.episodes.length) return
+    if (current.length === season.episodes.length) {
+      const pending = current.filter((row) => row.detectorsPending)
+      if (pending.length > 0) await this.retryPending(season, current, pending, tags)
+      return
+    }
     const tried = this.attempts.get(seasonFingerprint) ?? 0
     if (tried >= MARKERS_MAX_ATTEMPTS) {
       logger.debug('markers skipped', {
@@ -194,7 +216,8 @@ export class MarkerService {
         introEndSec: finding.intro?.endSec ?? null,
         creditsStartSec: finding.credits?.startSec ?? null,
         audioTrack: verdict.audioTrack,
-        source: finding.intro === null && finding.credits === null ? null : 'audio',
+        source: sourceOf(verdict.sources.get(episode.itemId)),
+        detectorsPending: verdict.pending.has(episode.itemId),
         computedAt,
       }
     })
@@ -210,18 +233,13 @@ export class MarkerService {
     })
   }
 
-  /** The findings of a season, an empty verdict (with the reason logged) when it cannot be judged, or `failed`. */
-  private async judge(
+  /** The episodes of a season the detectors can read, each with the audio track of the season's language. */
+  private async usableOf(
     season: MarkerSeasonSource,
+    language: string,
     tags: Record<string, string | number>,
-  ): Promise<Verdict | 'failed'> {
+  ): Promise<MarkerEpisode[]> {
     const { logger } = this.deps
-    const none = (reason: string, audioTrack: string | null): Verdict => {
-      logger.info('markers skipped', { tags, meta: { reason } })
-      return { findings: new Map(), audioTrack }
-    }
-    const language = seasonAudioLanguage(season.episodes)
-    if (language === null) return none('no-audio', null)
     const usable: MarkerEpisode[] = []
     for (const episode of [...season.episodes].toSorted(
       (a, b) => a.episodeNumber - b.episodeNumber,
@@ -252,26 +270,158 @@ export class MarkerService {
         })
       }
     }
+    return usable
+  }
+
+  /**
+   * Runs `detectors` in order, each seeing what the ones before decided. A per-episode detector that reports
+   * a {@link PartialDetectionError} keeps what it decided: the episodes it could not read are `pending`
+   * (logged with their tags) and the other detectors' findings are kept. Any other throw fails the pass.
+   */
+  private async runDetectors(
+    detectors: readonly MarkerDetector[],
+    input: SeasonMarkerInput,
+    start: ReadonlyMap<string, MarkerFinding>,
+    tags: Record<string, string | number>,
+  ): Promise<DetectorRun> {
+    let findings = start
+    const sources = new Map<string, Set<string>>()
+    const pending = new Set<string>()
+    for (const detector of detectors) {
+      let found: ReadonlyMap<string, MarkerFinding>
+      try {
+        found = await detector.detect(input, findings)
+      } catch (error) {
+        if (!(error instanceof PartialDetectionError) || detector.perEpisode !== true) throw error
+        found = error.found
+        for (const itemId of error.failedItemIds) {
+          pending.add(itemId)
+          this.deps.logger.warn(
+            'markers: no marker from this detector for an episode, tried again later',
+            {
+              tags: { ...tags, itemId },
+              meta: { detector: detector.id, reason: error.message },
+            },
+          )
+        }
+      }
+      const before = findings
+      findings = new Map(
+        input.episodes.map((episode) => {
+          const prior = before.get(episode.itemId) ?? NO_MARKERS
+          const merged = mergeFindings([prior, found.get(episode.itemId) ?? NO_MARKERS])
+          if (
+            (prior.intro === null && merged.intro !== null) ||
+            (prior.credits === null && merged.credits !== null)
+          ) {
+            const set = sources.get(episode.itemId) ?? new Set<string>()
+            set.add(detector.id)
+            sources.set(episode.itemId, set)
+          }
+          return [episode.itemId, merged]
+        }),
+      )
+    }
+    return { findings, sources, pending }
+  }
+
+  /**
+   * The episodes a per-episode detector could not read last time: only those detectors run again, only on
+   * those episodes, and only the stored row of each is rewritten. Bounded like the full pass.
+   */
+  private async retryPending(
+    season: MarkerSeasonSource,
+    current: readonly MarkerRow[],
+    pending: readonly MarkerRow[],
+    tags: Record<string, string | number>,
+  ): Promise<void> {
+    const key = `${seasonFingerprintOf(season.episodes)}${VIDEO_RETRY_KEY}`
+    const tried = this.attempts.get(key) ?? 0
+    if (tried >= MARKERS_MAX_ATTEMPTS) {
+      this.deps.logger.debug('markers skipped', {
+        tags,
+        meta: { reason: 'failed-too-often', attempts: tried, pass: 'per-episode detectors' },
+      })
+      return
+    }
+    this.attempts.set(key, tried + 1)
+    const language = seasonAudioLanguage(season.episodes)
+    if (language === null) return
+    const wanted = new Set(pending.map((row) => row.itemId))
+    const episodes = (await this.usableOf(season, language, tags)).filter((episode) =>
+      wanted.has(episode.itemId),
+    )
+    const start = new Map(
+      episodes.map((episode) => {
+        const row = current.find((candidate) => candidate.itemId === episode.itemId)
+        return [episode.itemId, row === undefined ? NO_MARKERS : markersOfRow(row)]
+      }),
+    )
+    const detectors = this.deps.detectors.filter((detector) => detector.perEpisode === true)
+    let run: DetectorRun
+    try {
+      run = await this.runDetectors(
+        detectors,
+        { seriesId: season.seriesId, seasonNumber: season.seasonNumber, episodes },
+        start,
+        tags,
+      )
+    } catch (error) {
+      this.deps.logger.warn('markers failed', {
+        tags,
+        meta: {
+          reason: error instanceof Error ? error.message : String(error),
+          pass: 'per-episode detectors',
+        },
+      })
+      return
+    }
+    const rows: MarkerRow[] = pending.map((row) => {
+      const finding = run.findings.get(row.itemId)
+      const added = run.sources.get(row.itemId)
+      const detectorsUsed = new Set([...(row.source?.split('+') ?? []), ...(added ?? [])])
+      return {
+        ...row,
+        creditsStartSec: finding?.credits?.startSec ?? row.creditsStartSec,
+        source: sourceOf(detectorsUsed),
+        detectorsPending: run.pending.has(row.itemId),
+        computedAt: this.deps.now(),
+      }
+    })
+    await this.deps.store.write(rows)
+    this.deps.logger.info('markers per-episode pass', {
+      tags,
+      meta: {
+        episodes: rows.length,
+        stillPending: rows.filter((row) => row.detectorsPending).length,
+      },
+    })
+  }
+
+  /** The findings of a season, an empty verdict (with the reason logged) when it cannot be judged, or `failed`. */
+  private async judge(
+    season: MarkerSeasonSource,
+    tags: Record<string, string | number>,
+  ): Promise<Verdict | 'failed'> {
+    const { logger } = this.deps
+    const none = (reason: string, audioTrack: string | null): Verdict => {
+      logger.info('markers skipped', { tags, meta: { reason } })
+      return { findings: new Map(), audioTrack, sources: new Map(), pending: new Set() }
+    }
+    const language = seasonAudioLanguage(season.episodes)
+    if (language === null) return none('no-audio', null)
+    const usable = await this.usableOf(season, language, tags)
     if (usable.length < MARKERS_MIN_EPISODES)
       return none(`too-few-episodes (${usable.length} of ${MARKERS_MIN_EPISODES})`, language)
     const input = { seriesId: season.seriesId, seasonNumber: season.seasonNumber, episodes: usable }
-    // Each detector sees what the ones before it decided and only has to fill what is still null.
-    let findings: ReadonlyMap<string, MarkerFinding> = new Map(
-      usable.map((episode) => [episode.itemId, NO_MARKERS]),
-    )
     try {
-      for (const detector of this.deps.detectors) {
-        const found = await detector.detect(input, findings)
-        findings = new Map(
-          usable.map((episode) => [
-            episode.itemId,
-            mergeFindings([
-              findings.get(episode.itemId) ?? NO_MARKERS,
-              found.get(episode.itemId) ?? NO_MARKERS,
-            ]),
-          ]),
-        )
-      }
+      const run = await this.runDetectors(
+        this.deps.detectors,
+        input,
+        new Map(usable.map((episode) => [episode.itemId, NO_MARKERS])),
+        tags,
+      )
+      return { ...run, audioTrack: language }
     } catch (error) {
       logger.warn('markers failed', {
         tags,
@@ -279,6 +429,5 @@ export class MarkerService {
       })
       return 'failed'
     }
-    return { findings, audioTrack: language }
   }
 }

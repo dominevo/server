@@ -123,8 +123,10 @@ export const MarkerRowSchema = z.object({
   creditsStartSec: z.number().nullable(),
   /** The audio language read for the whole season (`und` when the streams name none). */
   audioTrack: z.string().nullable(),
-  /** Which detector decided the marker (`audio`); `null` when none did. */
+  /** The detectors that decided a marker, joined by `+` (`audio`, `audio+video-credits`); `null` when none did. */
   source: z.string().nullable(),
+  /** A per-episode detector could not read this episode: the next sweep runs that detector again, alone. */
+  detectorsPending: z.boolean(),
   computedAt: z.number().int(),
 })
 export type MarkerRow = z.infer<typeof MarkerRowSchema>
@@ -252,6 +254,7 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
       { name: 'creditsStartSec', type: 'REAL' },
       text('audioTrack'),
       text('source'),
+      { name: 'detectorsPending', type: 'BOOLEAN', notNull: true },
       int('computedAt', true),
     ],
   },
