@@ -50,10 +50,16 @@ html, body, #root {
 html {
   background-color: var(--color-primary);
   /* A fluid root (planning#959): 16px up to ~1600 px wide, growing to 19px at
-     3000 px, so rem-based type and spacing follow the screen. The user's
-     "Interface size" multiplies it (`--interface-scale`, set by
-     InterfaceSizeFromServer; 1 until set). */
-  font-size: calc(clamp(100%, 76.1% + 0.227vw, 118.75%) * var(--interface-scale, 1));
+     3000 px, so rem-based type and spacing follow the screen. The growth is
+     also bounded by the viewport HEIGHT (1.15vh): the sidebar needs about 85rem
+     to show every entry, so a wide but short screen (2560x1440) must not grow
+     the root past what keeps the last entry on screen. Below 1390 px tall the
+     floor (100%) wins, exactly as before. The user's "Interface size"
+     multiplies the result (`--interface-scale`, set by InterfaceSizeFromServer;
+     1 until set). */
+  font-size: calc(
+    clamp(100%, min(76.1% + 0.227vw, 1.15vh), 118.75%) * var(--interface-scale, 1)
+  );
 }
 
 #root {
