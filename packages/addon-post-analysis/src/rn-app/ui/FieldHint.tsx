@@ -1,4 +1,5 @@
 /** The muted explanatory line under a condition control. */
+import React from 'react'
 import { useKitTheme } from '@dominevo/viewer-kit'
 import { Text } from 'react-native'
 

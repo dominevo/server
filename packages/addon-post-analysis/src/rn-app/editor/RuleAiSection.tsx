@@ -25,6 +25,7 @@
  *    somebody typing "answer in one sentence of prose" and reporting that the
  *    feature stopped working.
  */
+import React from 'react'
 import { Section, SelectOption, SelectRow, ToggleRow, useKitTheme } from '@dominevo/viewer-kit'
 import { Text, View } from 'react-native'
 import { useNcT } from '../use-nc-t.js'
@@ -87,7 +88,10 @@ export function RuleAiSection({
 
   const profileOptions: readonly SelectOption<string>[] = [
     { value: UNSET, label: t('v2.nc.rules.editor.ai.profileAuto') },
-    ...profiles.map((profile) => ({ value: profile.id, label: ruleAiProfileLabel(profile) })),
+    ...profiles.map((profile) => ({
+      value: profile.id,
+      label: ruleAiProfileLabel(profile),
+    })),
   ]
 
   const languageOptions: readonly SelectOption<string>[] = [
@@ -181,8 +185,12 @@ export function RuleAiSection({
           <AiHint
             text={
               wordDefault.varies
-                ? t('v2.nc.rules.editor.ai.maxWordsVaries', { words: wordDefault.words })
-                : t('v2.nc.rules.editor.ai.maxWordsHint', { words: wordDefault.words })
+                ? t('v2.nc.rules.editor.ai.maxWordsVaries', {
+                    words: wordDefault.words,
+                  })
+                : t('v2.nc.rules.editor.ai.maxWordsHint', {
+                    words: wordDefault.words,
+                  })
             }
           />
           {/* The occupancy contract, stated where it is authored. */}

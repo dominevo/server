@@ -19,7 +19,7 @@
  * {@link MixedSystemEventSummary} as a plain line of its kinds.
  */
 import { useKitTheme } from '@dominevo/viewer-kit'
-import { useEffect, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Pressable, Text, TextInput, View } from 'react-native'
 import { useNcT } from '../use-nc-t.js'
 import { NC_CONSUMABLE_LOW_PERCENT_DEFAULT } from '@dominevo/types/client'
@@ -91,7 +91,12 @@ function ToggleChip({ label, selected, onPress }: ToggleChipProps) {
         paddingVertical: SPACING.xs,
       }}
     >
-      <Text style={{ color: selected ? colors.primary : colors.foreground, fontSize: 13 }}>
+      <Text
+        style={{
+          color: selected ? colors.primary : colors.foreground,
+          fontSize: 13,
+        }}
+      >
         {label}
       </Text>
     </Pressable>
@@ -384,7 +389,9 @@ export function SystemEventField({
               return (
                 <ToggleChip
                   key={option.value}
-                  label={t(deviceTypeLabelKey(option.value), { defaultValue: option.label })}
+                  label={t(deviceTypeLabelKey(option.value), {
+                    defaultValue: option.label,
+                  })}
                   selected={selected}
                   onPress={() => {
                     // Empty list is written as ABSENT: the schema's `.min(1)`

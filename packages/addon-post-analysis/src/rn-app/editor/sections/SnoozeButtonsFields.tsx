@@ -8,7 +8,7 @@
  * `isRuleSnoozeExempt`, see `isSnoozeExempt`).
  */
 import { Section, ToggleRow, useKitTheme } from '@dominevo/viewer-kit'
-import { useState } from 'react'
+import React, { useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { useNcT } from '../../use-nc-t.js'
 
@@ -86,7 +86,11 @@ export function SnoozeButtonsFields({
       {refused && !exempt ? (
         <Text
           accessibilityRole="alert"
-          style={{ color: colors.danger, fontSize: 12, paddingHorizontal: SPACING.xl }}
+          style={{
+            color: colors.danger,
+            fontSize: 12,
+            paddingHorizontal: SPACING.xl,
+          }}
         >
           {t(`${EDITOR}.snoozeMaxReached`, { max: NC_SNOOZE_OPTIONS_MAX })}
         </Text>

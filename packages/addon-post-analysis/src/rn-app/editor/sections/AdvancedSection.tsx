@@ -15,6 +15,7 @@
  *
  * Every rule of every kind has a cooldown, so this sub-screen is never empty.
  */
+import React from 'react'
 import { Section, ToggleRow } from '@dominevo/viewer-kit'
 import { View } from 'react-native'
 import { useNcT } from '../../use-nc-t.js'

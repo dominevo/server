@@ -3,6 +3,7 @@
  * picture mode (D897), the trigger-zone outline, the linked cameras of a
  * sensor, and the gif / clip cut around the moment.
  */
+import React from 'react'
 import { SelectOption, SelectRow, ToggleRow, useKitTheme } from '@dominevo/viewer-kit'
 import { Text, View } from 'react-native'
 import { useNcT } from '../../use-nc-t.js'
@@ -81,7 +82,10 @@ export function MediaPolicyFields({ media, kind, conditions, onChange }: MediaPo
   const offersSubjectPath = subjectPathDrawable(image, kind)
   const offersLinkedCameras = linkedCamerasApplies(kind) && image !== 'none'
   const profileOptions: readonly SelectOption<NcMediaProfileValue>[] = NC_MEDIA_PROFILE_VALUES.map(
-    (value) => ({ value, label: t(`v2.nc.rules.editor.profile.${value}`) }),
+    (value) => ({
+      value,
+      label: t(`v2.nc.rules.editor.profile.${value}`),
+    }),
   )
 
   const linkedOptions: readonly SelectOption<NcLinkedCameraMode>[] =
@@ -189,7 +193,13 @@ export function MediaPolicyFields({ media, kind, conditions, onChange }: MediaPo
 
       {cutsFootage ? (
         <View style={{ paddingHorizontal: SPACING.xl, paddingTop: SPACING.md }}>
-          <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: '500' }}>
+          <Text
+            style={{
+              color: colors.foreground,
+              fontSize: 15,
+              fontWeight: '500',
+            }}
+          >
             {t('v2.nc.rules.editor.clipSpeedLabel')}
           </Text>
           <ChipMultiselect<string>
@@ -198,7 +208,9 @@ export function MediaPolicyFields({ media, kind, conditions, onChange }: MediaPo
             // Single choice: the default is written as absent.
             onToggle={(value) => {
               const speed = Number(value)
-              patch({ clipSpeed: speed === NC_CLIP_SPEED_DEFAULT ? undefined : speed })
+              patch({
+                clipSpeed: speed === NC_CLIP_SPEED_DEFAULT ? undefined : speed,
+              })
             }}
           />
         </View>

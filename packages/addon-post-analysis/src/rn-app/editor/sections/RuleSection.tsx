@@ -12,6 +12,7 @@
  * "Notify users" is ADMIN-ONLY (the hub refuses a non-admin's change of
  * `targetUsers`), so it is drawn only once `auth.me` has CONFIRMED an admin.
  */
+import React from 'react'
 import { Section, ToggleRow, useKitTheme } from '@dominevo/viewer-kit'
 import { Text, View } from 'react-native'
 import { useNcT } from '../../use-nc-t.js'
@@ -100,7 +101,12 @@ export function RuleSection({ draft, patch, kind, rule }: RuleSectionProps) {
 
       {kind === 'detection' ? (
         <Section title={t(`${EDITOR}.triggerLabel`)}>
-          <View style={{ paddingHorizontal: SPACING.xl, paddingVertical: SPACING.md }}>
+          <View
+            style={{
+              paddingHorizontal: SPACING.xl,
+              paddingVertical: SPACING.md,
+            }}
+          >
             <SegmentedControl<NcDeliveryChoice>
               options={choiceOptions}
               value={choice}
@@ -155,7 +161,10 @@ export function RuleSection({ draft, patch, kind, rule }: RuleSectionProps) {
 
       <Section title={t('v2.nc.rules.editor.targetsLabel')}>
         <TargetPicker
-          targets={(targetsQuery.data ?? []).map((tgt) => ({ id: tgt.id, name: tgt.name }))}
+          targets={(targetsQuery.data ?? []).map((tgt) => ({
+            id: tgt.id,
+            name: tgt.name,
+          }))}
           readState={targetsReadState(targetsQuery)}
           selected={form.targetIds}
           invalid={noAddressee}

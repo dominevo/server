@@ -15,8 +15,10 @@
 import { transformSync } from '@babel/core'
 import { build } from 'esbuild'
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+const REACT_SHIM = join(dirname(fileURLToPath(import.meta.url)), 'rn-plugin-react-shim.js')
 
 /**
  * The modules the host registry provides (`HOST_API = 2`; a plugin of API 1 uses a subset). Never
@@ -108,7 +110,10 @@ export async function buildRnPlugin(input: BuildRnPluginInput): Promise<readonly
           jsxFragmentFactory: 'React.Fragment',
         },
       },
-      // A classic-JSX file reaches `React` through its own `import React`; each host module is a require.
+      // A file with JSX and no `import React` (valid under the addon's `react-jsx` typecheck) would leave a
+      // free `React` in the bundle. The host registry shares `react` but no `react/jsx-runtime`, so the
+      // automatic runtime is not an option: the shim binds `React` to the host's `require('react')`.
+      inject: [REACT_SHIM],
       external: [...RN_PLUGIN_HOST_MODULES, ...RN_PLUGIN_HOST_MODULES.map((id) => `${id}/*`)],
       plugins: [
         {

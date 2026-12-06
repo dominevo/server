@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildRnPlugin, RN_PLUGIN_HOST_MODULES } from '../build-rn-plugin.js'
 
 const ENTRY = join(__dirname, 'fixtures', 'rn-plugin', 'entry.tsx')
+const NO_REACT_ENTRY = join(__dirname, 'fixtures', 'rn-plugin', 'no-react-import.tsx')
 const LAZY_ENTRY = join(__dirname, 'fixtures', 'rn-plugin', 'lazy-entry.ts')
 
 describe('buildRnPlugin', () => {
@@ -45,7 +46,9 @@ describe('buildRnPlugin', () => {
     const src = readFileSync(join(outDir, 'index.native.js'), 'utf8')
     const asked: string[] = []
     const fakeReact = { createElement: (...a: unknown[]) => a, Fragment: 'F' }
-    const mod: { exports: { default?: unknown; hostApi?: unknown } } = { exports: {} }
+    const mod: { exports: { default?: unknown; hostApi?: unknown } } = {
+      exports: {},
+    }
     const host = (id: string): unknown => {
       asked.push(id)
       if (id === 'react') return fakeReact
@@ -68,7 +71,9 @@ describe('buildRnPlugin', () => {
       expect(src).not.toMatch(/process\.env/)
       const asked: string[] = []
       const orientation = { unlockAsync: () => undefined }
-      const mod: { exports: { loadOrientation?: () => Promise<unknown> } } = { exports: {} }
+      const mod: { exports: { loadOrientation?: () => Promise<unknown> } } = {
+        exports: {},
+      }
       new Function('require', 'module', 'exports', src)(
         (id: string): unknown => {
           asked.push(id)
@@ -97,7 +102,9 @@ describe('buildRnPlugin', () => {
       /\b(let|const)\s/g,
       'var ',
     )
-    const mod: { exports: { default?: unknown; hostApi?: unknown } } = { exports: {} }
+    const mod: { exports: { default?: unknown; hostApi?: unknown } } = {
+      exports: {},
+    }
     const host = (id: string): unknown => {
       if (id === 'react') return { createElement: (...a: unknown[]) => a, Fragment: 'F' }
       if (id === 'react-native') return { View: 'View', Text: 'Text' }
@@ -106,5 +113,34 @@ describe('buildRnPlugin', () => {
     new Function('require', 'module', 'exports', src)(host, mod, mod.exports)
     expect(typeof mod.exports.default).toBe('function')
     expect(mod.exports.hostApi).toBe(1)
+  })
+
+  it('renders a file whose JSX has no React import: React is bound from the host, not left free', async () => {
+    const out = mkdtempSync(join(tmpdir(), 'rn-plugin-noreact-'))
+    try {
+      await buildRnPlugin({ entry: NO_REACT_ENTRY, outDir: out })
+      const src = readFileSync(join(out, 'index.native.js'), 'utf8')
+      const react = {
+        createElement: (type: unknown, props: unknown, ...children: unknown[]) => ({
+          type,
+          props,
+          children,
+        }),
+        Fragment: 'F',
+      }
+      const mod: { exports: { default?: () => { type: () => unknown } } } = {
+        exports: {},
+      }
+      new Function('require', 'module', 'exports', src)(
+        (id: string): unknown => (id === 'react' ? react : { Text: 'Text' }),
+        mod,
+        mod.exports,
+      )
+      const root = mod.exports.default?.()
+      const notice = root?.type()
+      expect(JSON.stringify(notice)).toContain('NOTICE_MARKER')
+    } finally {
+      rmSync(out, { recursive: true, force: true })
+    }
   })
 })

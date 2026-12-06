@@ -30,6 +30,7 @@
  * label neither the hub nor this build knows renders as an explicitly-unknown,
  * removable chip rather than disappearing.
  */
+import React from 'react'
 import { haptics, useKitTheme } from '@dominevo/viewer-kit'
 import { Pressable, Text, View } from 'react-native'
 import { useNcT } from '../use-nc-t.js'
@@ -119,7 +120,9 @@ export function AudioField({ taxonomy, value, onChange }: AudioFieldProps) {
                   accessibilityState={{ checked: on }}
                   onPress={() => {
                     haptics.tap()
-                    patch({ labels: toggleAudioLabel(current.labels, choice.value) })
+                    patch({
+                      labels: toggleAudioLabel(current.labels, choice.value),
+                    })
                   }}
                   style={{
                     flexDirection: 'row',
@@ -192,7 +195,9 @@ export function AudioField({ taxonomy, value, onChange }: AudioFieldProps) {
               decimals={0}
               clearable={false}
               onChange={(next) =>
-                patch({ confirmWindowSec: next ?? NC_AUDIO_CONFIRM_WINDOW_SEC_DEFAULT })
+                patch({
+                  confirmWindowSec: next ?? NC_AUDIO_CONFIRM_WINDOW_SEC_DEFAULT,
+                })
               }
             />
             <Hint text={t('v2.nc.rules.editor.audio.confirmWindowHint')} />
@@ -274,7 +279,15 @@ export function AudioField({ taxonomy, value, onChange }: AudioFieldProps) {
 function FieldLabel({ text }: { readonly text: string }) {
   const { colors } = useKitTheme()
   return (
-    <Text style={{ color: colors.foregroundSubtle, fontSize: 12, fontWeight: '600' }}>{text}</Text>
+    <Text
+      style={{
+        color: colors.foregroundSubtle,
+        fontSize: 12,
+        fontWeight: '600',
+      }}
+    >
+      {text}
+    </Text>
   )
 }
 

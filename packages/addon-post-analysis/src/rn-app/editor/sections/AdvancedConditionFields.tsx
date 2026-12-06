@@ -9,6 +9,7 @@
  * (`advancedConditionsFor`) — a sound rule has neither — with the same widget
  * the conditions use, writing the same `conditions` keys.
  */
+import React from 'react'
 import { Section, useKitTheme } from '@dominevo/viewer-kit'
 import { Text, View } from 'react-native'
 import { useNcT } from '../../use-nc-t.js'
@@ -49,8 +50,16 @@ export function AdvancedConditionFields({ draft, patch, kind, catalog }: RuleSec
       <View style={{ gap: SPACING.xl, padding: SPACING.lg }} testID="rule-advanced-conditions">
         {descriptors.map((descriptor) => (
           <View key={descriptor.id} style={{ gap: SPACING.sm }}>
-            <Text style={{ color: colors.foreground, fontSize: 14, fontWeight: '500' }}>
-              {t(`${EDITOR}.condition.${descriptor.id}`, { defaultValue: descriptor.label })}
+            <Text
+              style={{
+                color: colors.foreground,
+                fontSize: 14,
+                fontWeight: '500',
+              }}
+            >
+              {t(`${EDITOR}.condition.${descriptor.id}`, {
+                defaultValue: descriptor.label,
+              })}
             </Text>
             <ConditionField
               descriptor={descriptor}

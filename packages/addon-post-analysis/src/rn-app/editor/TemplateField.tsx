@@ -14,7 +14,7 @@
  * Reused by the timelapse/digest editors (Plan D) — keep the props stable.
  */
 import { useKitTheme } from '@dominevo/viewer-kit'
-import { useState } from 'react'
+import React, { useState } from 'react'
 import { Pressable, Text, TextInput, View, type TextInputSelectionChangeEvent } from 'react-native'
 import { useNcT } from '../use-nc-t.js'
 
@@ -64,7 +64,12 @@ function TemplateVarChips({ vars, onPick, testID }: TemplateVarChipsProps) {
       {groupTemplateVars(vars).map((entry) => (
         <View
           key={entry.group}
-          style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SPACING.sm }}
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: SPACING.sm,
+          }}
         >
           <SectionLabel level="group">
             {t(`v2.nc.templateField.groups.${entry.group}`)}
@@ -207,7 +212,13 @@ export function TemplatePreview({ context, title, body, label }: TemplatePreview
   const preview = useNcTemplatePreview(context, { title, body }, true)
   if (!preview.data) return null
   return (
-    <View style={{ paddingHorizontal: SPACING.xl, paddingVertical: SPACING.md, gap: SPACING.xs }}>
+    <View
+      style={{
+        paddingHorizontal: SPACING.xl,
+        paddingVertical: SPACING.md,
+        gap: SPACING.xs,
+      }}
+    >
       <SectionLabel level="group">{label ?? t('v2.nc.templateField.preview')}</SectionLabel>
       {preview.data.title !== null ? (
         <Text style={{ color: colors.foreground, fontWeight: '600' }}>{preview.data.title}</Text>

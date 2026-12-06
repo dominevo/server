@@ -3,6 +3,7 @@
  * media policy, the title/body templates, and the AI sentence (part of the
  * message, so it lives here).
  */
+import React from 'react'
 import { Section, useKitTheme } from '@dominevo/viewer-kit'
 import { Text, View } from 'react-native'
 import { useNcT } from '../../use-nc-t.js'

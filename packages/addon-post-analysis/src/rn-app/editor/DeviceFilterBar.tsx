@@ -2,6 +2,7 @@
  * DeviceFilterBar — the picker's search field and its type facet chips. The viewer's zone and
  * location facets need the zones read per camera; this build narrows by name and type only.
  */
+import React from 'react'
 import { useKitTheme } from '@dominevo/viewer-kit'
 import { ScrollView, TextInput, View } from 'react-native'
 import { Chip } from '../NcUi.js'
@@ -35,7 +36,13 @@ export function DeviceFilterBar({
 }: DeviceFilterBarProps): React.JSX.Element {
   const { colors } = useKitTheme()
   return (
-    <View style={{ gap: SPACING.sm, paddingHorizontal: SPACING.lg, paddingBottom: SPACING.sm }}>
+    <View
+      style={{
+        gap: SPACING.sm,
+        paddingHorizontal: SPACING.lg,
+        paddingBottom: SPACING.sm,
+      }}
+    >
       <TextInput
         testID="device-picker-search"
         value={filters.query}
@@ -69,7 +76,10 @@ export function DeviceFilterBar({
                 label={option.label === null || option.key === PICKER_NONE_KEY ? '—' : option.label}
                 selected={filters.types.includes(option.key)}
                 onPress={() =>
-                  onFiltersChange({ ...filters, types: togglePickerKey(filters.types, option.key) })
+                  onFiltersChange({
+                    ...filters,
+                    types: togglePickerKey(filters.types, option.key),
+                  })
                 }
               />
             ))}

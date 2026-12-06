@@ -5,7 +5,7 @@
  * closing discards. The viewer's facet rail and recents are not drawn in this build.
  */
 import { useKitTheme } from '@dominevo/viewer-kit'
-import { useMemo, useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native'
 import type { DeviceSearchItem, DeviceSearchRequires, DeviceValueOption } from '@dominevo/types'
 import { useNcT } from '../use-nc-t.js'
@@ -106,7 +106,10 @@ function Row({
         {detail !== null && detail.length > 0 ? (
           <Text
             numberOfLines={1}
-            style={{ color: colors.foregroundSubtle, fontSize: TYPOGRAPHY.size.sm }}
+            style={{
+              color: colors.foregroundSubtle,
+              fontSize: TYPOGRAPHY.size.sm,
+            }}
           >
             {detail}
           </Text>
@@ -268,7 +271,12 @@ export function DeviceValueSheet({
                 {t(`${UI}.failed`)}
               </Text>
               <Pressable accessibilityRole="button" onPress={browse.retry}>
-                <Text style={{ color: colors.primary, fontSize: TYPOGRAPHY.size.md }}>
+                <Text
+                  style={{
+                    color: colors.primary,
+                    fontSize: TYPOGRAPHY.size.md,
+                  }}
+                >
                   {t(`${UI}.failedBody`)}
                 </Text>
               </Pressable>
@@ -314,10 +322,17 @@ export function DeviceValueSheet({
                   onPress={browse.fetchMore}
                   style={{ padding: SPACING.lg }}
                 >
-                  <Text style={{ color: colors.primary, fontSize: TYPOGRAPHY.size.md }}>
+                  <Text
+                    style={{
+                      color: colors.primary,
+                      fontSize: TYPOGRAPHY.size.md,
+                    }}
+                  >
                     {browse.isFetchingMore
                       ? '…'
-                      : t('v2.nc.rules.editor.loadMore', { defaultValue: 'Load more' })}
+                      : t('v2.nc.rules.editor.loadMore', {
+                          defaultValue: 'Load more',
+                        })}
                   </Text>
                 </Pressable>
               ) : null}

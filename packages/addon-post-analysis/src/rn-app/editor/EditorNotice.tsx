@@ -1,4 +1,5 @@
 /** A one-line state for an editor route: loading, missing, unknown section. */
+import React from 'react'
 import { useKitTheme } from '@dominevo/viewer-kit'
 import { ActivityIndicator, Text, View } from 'react-native'
 

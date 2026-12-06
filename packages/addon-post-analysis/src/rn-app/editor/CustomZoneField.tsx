@@ -5,6 +5,7 @@
  * address), so the zones a rule already holds are listed and removable here, and drawing a new one
  * is the viewer app's screen. The polygons ride the normal `formToInput` serialisation.
  */
+import React from 'react'
 import { useKitTheme } from '@dominevo/viewer-kit'
 import { Pressable, Text, View } from 'react-native'
 import { useNcT } from '../use-nc-t.js'

@@ -4,7 +4,7 @@
  *
  * A wrapper, not a copy: the kit's PickerSheet leaves its header buttons to the caller, this supplies the done one.
  */
-import type React from 'react'
+import React from 'react'
 import { Pressable, StyleSheet, Text } from 'react-native'
 import { PickerSheet as KitPickerSheet, useKitTheme } from '@dominevo/viewer-kit'
 import { RADIUS, SPACING, TYPOGRAPHY } from '../nc-tokens.js'
@@ -61,5 +61,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  doneText: { fontSize: TYPOGRAPHY.size.md, fontWeight: TYPOGRAPHY.weight.medium },
+  doneText: {
+    fontSize: TYPOGRAPHY.size.md,
+    fontWeight: TYPOGRAPHY.weight.medium,
+  },
 })

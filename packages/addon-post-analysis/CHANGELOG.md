@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The Notifications app opens the rule editor again, and toggling a rule no longer moves it in the list
+
 ## [0.1.24] - 2026-12-05
 
 ### Changed

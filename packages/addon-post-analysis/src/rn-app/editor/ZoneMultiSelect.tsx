@@ -15,7 +15,7 @@
  */
 
 import { haptics, useKitTheme } from '@dominevo/viewer-kit'
-import { useMemo } from 'react'
+import React, { useMemo } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { useNcT } from '../use-nc-t.js'
 
@@ -104,7 +104,9 @@ export function ZoneMultiSelect({ deviceIds, value, onChange }: ZoneMultiSelectP
               key={id}
               accessibilityRole="button"
               accessibilityState={{ selected: true }}
-              accessibilityLabel={t('v2.nc.rules.editor.zonePicker.missing', { id })}
+              accessibilityLabel={t('v2.nc.rules.editor.zonePicker.missing', {
+                id,
+              })}
               onPress={() => toggle(id, true)}
               style={{
                 flexDirection: 'row',

@@ -1,4 +1,4 @@
-import type React from 'react'
+import React from 'react'
 import { haptics, useKitTheme } from '@dominevo/viewer-kit'
 import { Pressable, Text, View } from 'react-native'
 import { Minus, Plus, type LucideIcon } from './glyphs.js'
@@ -90,7 +90,12 @@ export function StepperRow({
     >
       {Icon ? <Icon size={18} color={colors.foregroundMuted} /> : null}
       <Text
-        style={{ flex: 1, color: colors.foreground, fontSize: 15, fontWeight: '500' }}
+        style={{
+          flex: 1,
+          color: colors.foreground,
+          fontSize: 15,
+          fontWeight: '500',
+        }}
         numberOfLines={1}
       >
         {label}
