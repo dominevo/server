@@ -316,12 +316,12 @@ export const ncActions = defineCustomActions({
     { auth: 'viewer', kind: 'mutation', caller: 'required' },
   ),
   /**
-   * Throw away every notification of ONE rule that is still waiting to be delivered
-   * (pending rows, group-window summaries and the members folded into them). The rule
-   * itself is untouched. Admin-only: it destroys deliveries across users' targets.
+   * Throw away every notification of ONE rule — or of every rule when `ruleId` is omitted —
+   * that is still waiting to be delivered (pending rows, group-window summaries and the
+   * members folded into them). The rules themselves are untouched. Admin-only: it destroys deliveries across users' targets.
    */
   'nc.discardPending': customAction(
-    z.object({ ruleId: z.string() }),
+    z.object({ ruleId: z.string().optional() }),
     z.object({ discarded: z.number().int().nonnegative() }),
     { auth: 'admin', kind: 'mutation', caller: 'required' },
   ),
@@ -1078,7 +1078,7 @@ export interface NcActionDeps {
    */
   readonly listPrunes?: () => Promise<readonly NcPruneRecord[]>
   /** Mark every pending delivery of a rule dead (`nc.discardPending`); resolves to the count. */
-  readonly discardPending?: (ruleId: string) => Promise<number>
+  readonly discardPending?: (ruleId: string | undefined) => Promise<number>
   /**
    * Which device ids carry ANY of the given capability names
    * (`deviceManager.listDeviceIdsByCaps`) — the save-time device-compatibility
@@ -1752,7 +1752,7 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
         throw new Error('nc.discardPending: the outbox is not wired on this node')
       const discarded = await discard(input.ruleId)
       deps.logger.info('nc pending deliveries discarded', {
-        meta: { ruleId: input.ruleId, discarded, by: c.userId },
+        meta: { ruleId: input.ruleId ?? 'all', discarded, by: c.userId },
       })
       return { discarded }
     },

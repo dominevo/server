@@ -3752,8 +3752,8 @@ export class NotificationCenter implements NcEventConsumer {
     return this.pruner.listPrunes()
   }
 
-  /** `nc.discardPending` — every pending delivery of the rule becomes dead. */
-  discardPending(ruleId: string): Promise<number> {
+  /** `nc.discardPending` — every pending delivery of the rule (or of every rule) becomes dead. */
+  discardPending(ruleId: string | undefined): Promise<number> {
     return this.outbox.discardPending(ruleId, 'discarded by operator')
   }
 

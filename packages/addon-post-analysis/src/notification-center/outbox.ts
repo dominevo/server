@@ -883,6 +883,11 @@ export interface NcOutboxLaneBacklog {
 /** Dedup ids remembered at boot — bounded to recent rows (dedup horizon). */
 const DEDUP_HYDRATE_WINDOW_MS = 7 * 24 * 3600_000
 
+/** Rows per store write when an operator discards pending deliveries in bulk (the store refuses a batch over 1000). */
+const DISCARD_WRITE_CHUNK = 500
+/** Upper bound on store pages one discard walks (DISCARD_WRITE_CHUNK rows each). */
+const DISCARD_STORE_MAX_PAGES = 2000
+
 export class NcOutbox {
   private readonly pending = new Map<string, NcOutboxEntry>()
   /** Every id ever enqueued within the dedup horizon (incl. sent/dead). */
@@ -1189,34 +1194,81 @@ export class NcOutbox {
   }
 
   /**
-   * Every row of `ruleId` still pending becomes `dead` (`lastError: reason`) in ONE write:
-   * deliveries, group-window summaries and the members folded into them alike. Rows of other
-   * rules and rows already `sent` / `dead` are not touched. Returns how many were discarded.
+   * Every row still pending becomes `dead` (`lastError: reason`): of `ruleId`, or of every rule
+   * when `ruleId` is undefined — deliveries, group-window summaries and the members folded into
+   * them alike. Rows already `sent` / `dead` are not touched. Returns how many were discarded.
+   *
+   * Two sources: the rows in memory, and the rows the store still calls `pending` that this
+   * process never loaded (see {@link discardStoredPending}).
    */
-  async discardPending(ruleId: string, reason: string): Promise<number> {
+  async discardPending(ruleId: string | undefined, reason: string): Promise<number> {
     const now = this.now()
     const dead: NcOutboxEntry[] = []
+    const originals = new Map<string, NcOutboxEntry>()
     for (const entry of this.pending.values()) {
-      if (entry.ruleId !== ruleId) continue
+      if (ruleId !== undefined && entry.ruleId !== ruleId) continue
+      originals.set(entry.id, entry)
       dead.push({ ...entry, status: 'dead', updatedAt: now, lastError: reason })
     }
-    if (dead.length === 0) return 0
     // Out of `pending` BEFORE the write: an attempt finishing during it sees a settled row and
     // writes nothing over the discard.
-    const originals = dead.map((entry) => this.pending.get(entry.id))
     for (const entry of dead) this.pending.delete(entry.id)
+    let written = 0
     try {
-      await this.rows.putMany(dead.map((entry) => outboxPut(entry)))
+      for (let i = 0; i < dead.length; i += DISCARD_WRITE_CHUNK) {
+        const chunk = dead.slice(i, i + DISCARD_WRITE_CHUNK)
+        await this.rows.putMany(chunk.map((entry) => outboxPut(entry)))
+        written += chunk.length
+      }
     } catch (err) {
-      // Nothing was written: the rows are still pending, as they were.
-      for (const original of originals) {
+      // The chunks already written stay dead; the others were not written and are pending again.
+      for (const entry of dead.slice(written)) {
+        const original = originals.get(entry.id)
         if (original !== undefined && !this.pending.has(original.id)) {
           this.pending.set(original.id, original)
         }
       }
       throw err
     }
-    return dead.length
+    return dead.length + (await this.discardStoredPending(ruleId, reason, now))
+  }
+
+  /**
+   * The rows the store still calls `pending` that this process never loaded: the boot reads at
+   * most its load limit, so a backlog bigger than that (or one not loaded yet right after a
+   * respawn) sits in the store unseen and would be sent hours late. Paged by status, newest
+   * first, until the store answers with none; bounded so a write that does not take cannot loop.
+   */
+  private async discardStoredPending(
+    ruleId: string | undefined,
+    reason: string,
+    now: number,
+  ): Promise<number> {
+    let discarded = 0
+    for (let page = 0; page < DISCARD_STORE_MAX_PAGES; page += 1) {
+      const { rows } = await collectRecordPages(
+        this.rows,
+        {
+          where: {
+            status: 'pending',
+            ...(ruleId !== undefined ? { ruleId } : {}),
+            createdAt: { gte: RANGE_FLOOR },
+          },
+          desc: true,
+        },
+        DISCARD_WRITE_CHUNK,
+      )
+      const dead: NcOutboxEntry[] = []
+      for (const row of rows) {
+        const entry = rowToEntry(row.id, row.data)
+        if (entry === null || entry.status !== 'pending' || this.pending.has(entry.id)) continue
+        dead.push({ ...entry, status: 'dead', updatedAt: now, lastError: reason })
+      }
+      if (dead.length === 0) break
+      await this.rows.putMany(dead.map((entry) => outboxPut(entry)))
+      discarded += dead.length
+    }
+    return discarded
   }
 
   /** A muted device is not in the summary. The row is finished and was not sent. */

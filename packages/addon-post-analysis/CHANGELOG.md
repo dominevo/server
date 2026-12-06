@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- A new admin action nc.discardPending marks every notification of one rule that is still waiting to be delivered as dead; nothing is dropped automatically.
+- A new admin action nc.discardPending throws away every notification, of one rule or of all rules, that is still waiting to be delivered, including those the outbox had not loaded yet; nothing is dropped automatically.
 
 ## [0.1.29] - 2026-12-06
 
