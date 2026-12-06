@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Code comments now name the current admin addresses; no behaviour change.
+
 ## [0.1.6] - 2026-12-04
 
 ### Removed
