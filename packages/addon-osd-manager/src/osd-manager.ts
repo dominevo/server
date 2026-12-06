@@ -19,6 +19,8 @@ import {
   type DeviceTemplateRender,
   type OsdNamedTemplate,
   type OsdTemplatePreview,
+  type OsdVirtualLayer,
+  type OsdVirtualLine,
   type OsdRenderResult,
   type OsdSlotBinding,
   type OsdSlotView,
@@ -31,7 +33,21 @@ import { EMPTY_BINDINGS, withBinding, withoutBinding } from './bindings-store.js
 import type { BoundIndexHandle } from './bound-index.js'
 import { assertSupportedConditions, OSD_SUPPORTED_CONDITIONS } from './gate.js'
 import { mapWithConcurrency } from './lane-pool.js'
-import { type OsdFacts, renderSlot } from './render.js'
+import {
+  bindingOfVirtualLayer,
+  isVirtualSlotId,
+  layerIdOfSlot,
+  type OsdFacts,
+  renderSlot,
+  renderVirtualLayer,
+  virtualSlotId,
+} from './render.js'
+import {
+  EMPTY_VIRTUAL_LAYERS,
+  type VirtualLayersHandle,
+  withoutVirtualLayer,
+  withVirtualLayer,
+} from './virtual-layers-store.js'
 import {
   mentionsRecognition,
   type OsdTemplateCheck,
@@ -92,6 +108,10 @@ export interface OsdManagerDeps {
   }>
   /** Durable per-device binding map. */
   readonly bindings: (deviceId: number) => BindingsHandle
+  /** Durable per-device virtual layers (never written to a camera). */
+  readonly virtualLayers: (deviceId: number) => VirtualLayersHandle
+  /** Tell viewers a camera's virtual lines changed (`osd.virtual-changed`). Telemetry (D8). */
+  readonly emitVirtualOsdChanged?: (deviceId: number) => void
   /** Named multi-device templates (plugin catalog Templates parity). */
   readonly templates: TemplatesHandle
   readonly now?: () => number
@@ -141,6 +161,8 @@ export type ReconcileMode = 'seed' | 'reconcile'
 interface BindingProbe {
   readonly deviceId: number
   readonly bindings: OsdDeviceBindings | null
+  /** Virtual layers on the camera; `null` ⇒ that read FAILED (also decides nothing). */
+  readonly layerCount: number | null
 }
 
 type RecognitionKind = 'person' | 'plate'
@@ -157,6 +179,8 @@ export class OsdManager implements IOsdManagerProvider {
   private readonly lastWritten = new Map<string, string>()
   /** Cameras with at least one binding — the loop's work list. */
   private readonly boundDevices = new Set<number>()
+  /** Camera → layer id → the line it shows now. In memory only: re-rendered after a restart. */
+  private readonly virtualLines = new Map<number, Map<string, OsdVirtualLine>>()
   private readonly recognitions = new Map<number, CameraRecognitions>()
   private readonly recognitionHydration = new Map<number, Promise<void>>()
   private readonly recognitionGeneration = new Map<number, number>()
@@ -241,6 +265,7 @@ export class OsdManager implements IOsdManagerProvider {
     this.dependencyCache.clear()
     this.refusalLogged.clear()
     this.lastWritten.clear()
+    this.virtualLines.clear()
   }
 
   /** Resolves when the armed reconcile has settled. Tests await it; production
@@ -334,6 +359,7 @@ export class OsdManager implements IOsdManagerProvider {
       async (camera): Promise<BindingProbe> => ({
         deviceId: camera.id,
         bindings: await this.probeBindings(camera.id),
+        layerCount: await this.probeVirtualLayerCount(camera.id),
       }),
     )
 
@@ -343,11 +369,11 @@ export class OsdManager implements IOsdManagerProvider {
     const removed: number[] = []
 
     for (const probe of probes) {
-      if (probe.bindings === null) {
+      if (probe.bindings === null || probe.layerCount === null) {
         unreadable += 1
         continue
       }
-      const bound = Object.keys(probe.bindings).length > 0
+      const bound = Object.keys(probe.bindings).length > 0 || probe.layerCount > 0
       if (bound && !this.boundDevices.has(probe.deviceId)) {
         this.boundDevices.add(probe.deviceId)
         added.push(probe.deviceId)
@@ -461,19 +487,40 @@ export class OsdManager implements IOsdManagerProvider {
     }
   }
 
+  /** Layer count of one camera, or `null` when the read FAILED (D49). */
+  private async probeVirtualLayerCount(deviceId: number): Promise<number | null> {
+    try {
+      return (await this.deps.virtualLayers(deviceId).get()).length
+    } catch (err) {
+      this.logger.warn(
+        'osd-manager: virtual layer read failed during reconcile — this camera keeps its index entry',
+        { tags: { deviceId }, meta: { error: String(err) } },
+      )
+      return null
+    }
+  }
+
   // ── Cap methods ──────────────────────────────────────────────────
 
   getDeviceOsd = async ({
     deviceId,
   }: {
     deviceId: number
-  }): Promise<{ supported: boolean; slots: OsdSlotView[] }> => {
-    const status = await this.deps.readOsdStatus(deviceId)
+  }): Promise<{
+    supported: boolean
+    slots: OsdSlotView[]
+    virtualLayers: OsdVirtualLayer[]
+  }> => {
+    const [status, layers] = await Promise.all([
+      this.deps.readOsdStatus(deviceId),
+      this.readVirtualLayers(deviceId),
+    ])
+    const virtualLayers = [...layers]
     if (status === null) {
       this.logger.debug('osd-manager: camera publishes no osd cap', {
         tags: { deviceId },
       })
-      return { supported: false, slots: [] }
+      return { supported: false, slots: [], virtualLayers }
     }
     const bindings = await this.readBindings(deviceId)
     const slots = status.overlays.map((overlay): OsdSlotView => {
@@ -487,7 +534,70 @@ export class OsdManager implements IOsdManagerProvider {
         binding,
       }
     })
-    return { supported: true, slots }
+    return { supported: true, slots, virtualLayers }
+  }
+
+  setVirtualLayer = async ({
+    deviceId,
+    layer,
+  }: {
+    deviceId: number
+    layer: OsdVirtualLayer
+  }): Promise<{ layer: OsdVirtualLayer; line: OsdVirtualLine | null }> => {
+    // Refuse before persisting: a gate that can never open is a line that never shows.
+    assertSupportedConditions(layer.conditions)
+    await this.deps.virtualLayers(deviceId).update((prev) => withVirtualLayer(prev, layer))
+    this.boundDevices.add(deviceId)
+    await this.persistBoundIndex(deviceId)
+    this.logger.info('osd-manager: virtual layer saved', {
+      tags: { deviceId },
+      meta: { layerId: layer.id, source: layer.source.kind, position: layer.position },
+    })
+    await this.renderDeviceInternal(deviceId, [virtualSlotId(layer.id)])
+    return { layer, line: this.virtualLines.get(deviceId)?.get(layer.id) ?? null }
+  }
+
+  removeVirtualLayer = async ({
+    deviceId,
+    id,
+  }: {
+    deviceId: number
+    id: string
+  }): Promise<{ success: true }> => {
+    await this.deps.virtualLayers(deviceId).update((prev) => withoutVirtualLayer(prev, id))
+    this.forgetSlot(cacheKey(deviceId, virtualSlotId(id)))
+    const before = virtualSignature(this.virtualLines.get(deviceId))
+    this.virtualLines.get(deviceId)?.delete(id)
+    this.announceVirtualChange(deviceId, before)
+    const remaining = await this.readBindings(deviceId)
+    const layers = await this.readVirtualLayers(deviceId)
+    if (Object.keys(remaining).length === 0 && layers.length === 0) {
+      this.boundDevices.delete(deviceId)
+      this.virtualLines.delete(deviceId)
+    }
+    await this.persistBoundIndex(deviceId)
+    this.logger.info('osd-manager: virtual layer removed', {
+      tags: { deviceId },
+      meta: { layerId: id },
+    })
+    return { success: true }
+  }
+
+  getVirtualOsd = async ({
+    deviceId,
+  }: {
+    deviceId: number
+  }): Promise<{ lines: OsdVirtualLine[] }> => {
+    // The stored layers decide which lines exist, so a layer removed since the last
+    // render is gone at once; the rendered map only supplies their text.
+    const layers = await this.readVirtualLayers(deviceId)
+    const rendered = this.virtualLines.get(deviceId)
+    const lines: OsdVirtualLine[] = []
+    for (const layer of layers) {
+      const line = rendered?.get(layer.id)
+      if (line !== undefined) lines.push(line)
+    }
+    return { lines }
   }
 
   getConditionSupport = async (): Promise<{
@@ -549,7 +659,12 @@ export class OsdManager implements IOsdManagerProvider {
     this.lastWritten.delete(cacheKey(deviceId, slotId))
     this.forgetSlot(cacheKey(deviceId, slotId))
     const remaining = await this.readBindings(deviceId)
-    if (Object.keys(remaining).length === 0) this.boundDevices.delete(deviceId)
+    if (
+      Object.keys(remaining).length === 0 &&
+      (await this.readVirtualLayers(deviceId)).length === 0
+    ) {
+      this.boundDevices.delete(deviceId)
+    }
     await this.persistBoundIndex(deviceId)
     this.logger.info('osd-manager: slot binding cleared — slot keeps its last text', {
       tags: { deviceId },
@@ -586,27 +701,31 @@ export class OsdManager implements IOsdManagerProvider {
     if (sourceDeviceId === targetDeviceId) {
       throw new Error('osd-manager: source and target camera must be different')
     }
-    const [sourceStatus, targetStatus, sourceBindings] = await Promise.all([
+    const [sourceStatus, targetStatus, sourceBindings, sourceLayers] = await Promise.all([
       this.deps.readOsdStatus(sourceDeviceId),
       this.deps.readOsdStatus(targetDeviceId),
       this.readBindings(sourceDeviceId),
+      this.readVirtualLayers(sourceDeviceId),
     ])
-    if (sourceStatus === null) {
+    // Virtual layers need no firmware overlay, so a camera that has only those
+    // is copied even when it exposes no slots.
+    const hasLayers = sourceLayers.length > 0
+    if (sourceStatus === null && !hasLayers) {
       throw new Error(`osd-manager: source device ${sourceDeviceId} exposes no overlay slots`)
     }
-    if (targetStatus === null) {
+    if (targetStatus === null && !hasLayers) {
       throw new Error(`osd-manager: target device ${targetDeviceId} exposes no overlay slots`)
     }
 
-    const sourceSlots = sourceStatus.overlays.filter(
+    const sourceSlots = (sourceStatus?.overlays ?? []).filter(
       (slot) => slot.readOnly !== true && sourceBindings[slot.id] !== undefined,
     )
-    if (sourceSlots.length === 0) {
+    if (sourceSlots.length === 0 && !hasLayers) {
       throw new Error(
         `osd-manager: source device ${sourceDeviceId} has no configured writable slots`,
       )
     }
-    const targetSlots = targetStatus.overlays.filter((slot) => slot.readOnly !== true)
+    const targetSlots = (targetStatus?.overlays ?? []).filter((slot) => slot.readOnly !== true)
     const copiedBindings: OsdDeviceBindings = {}
     const copyCount = Math.min(sourceSlots.length, targetSlots.length)
     for (let index = 0; index < copyCount; index += 1) {
@@ -629,12 +748,20 @@ export class OsdManager implements IOsdManagerProvider {
       }
     }
 
+    // Same scoping rule as a slot: the camera scope of the source does not follow.
+    const copiedLayers = sourceLayers.map((layer): OsdVirtualLayer => {
+      if (layer.conditions === undefined) return layer
+      const { devices: _cameraScope, ...rest } = layer.conditions
+      return { ...layer, conditions: Object.keys(rest).length === 0 ? undefined : rest }
+    })
     await this.deps.bindings(targetDeviceId).set(copiedBindings)
+    await this.deps.virtualLayers(targetDeviceId).set(copiedLayers)
     for (const key of [...this.lastWritten.keys()]) {
       if (key.startsWith(`${targetDeviceId}:`)) this.lastWritten.delete(key)
     }
-    if (Object.keys(copiedBindings).length > 0) this.boundDevices.add(targetDeviceId)
-    else {
+    if (Object.keys(copiedBindings).length > 0 || copiedLayers.length > 0) {
+      this.boundDevices.add(targetDeviceId)
+    } else {
       this.boundDevices.delete(targetDeviceId)
       this.forgetCamera(targetDeviceId)
     }
@@ -644,12 +771,12 @@ export class OsdManager implements IOsdManagerProvider {
       tags: { deviceId: targetDeviceId },
       meta: {
         sourceDeviceId,
-        copied: Object.keys(copiedBindings).length,
+        copied: Object.keys(copiedBindings).length + copiedLayers.length,
         skipped: Math.max(0, sourceSlots.length - targetSlots.length),
       },
     })
     return {
-      copied: Object.keys(copiedBindings).length,
+      copied: Object.keys(copiedBindings).length + copiedLayers.length,
       skipped: Math.max(0, sourceSlots.length - targetSlots.length),
     }
   }
@@ -783,24 +910,41 @@ export class OsdManager implements IOsdManagerProvider {
     deviceId: number,
     onlySlots: readonly string[] | null,
   ): Promise<readonly OsdRenderResult[]> {
-    const bindings = await this.readBindings(deviceId)
+    const firmwareBindings = await this.readBindings(deviceId)
+    const layers = await this.readVirtualLayers(deviceId)
+    // A virtual layer is a binding under a prefixed id, so it shares the watch map,
+    // the template batch and the gate with the firmware slots.
+    const bindings: OsdDeviceBindings = { ...firmwareBindings }
+    for (const layer of layers) bindings[virtualSlotId(layer.id)] = bindingOfVirtualLayer(layer)
     this.pruneSlots(deviceId, bindings)
     const slotIds = onlySlots ?? Object.keys(bindings)
-    if (slotIds.length === 0) return []
+    const virtualBefore = virtualSignature(this.virtualLines.get(deviceId))
+    if (onlySlots === null) this.virtualLines.delete(deviceId)
+    if (slotIds.length === 0) {
+      this.announceVirtualChange(deviceId, virtualBefore)
+      return []
+    }
 
     const facts = await this.collectFacts(deviceId, bindings)
     // One status read for the whole pass — each overlay's maxCharacters
-    // lives on the device-scope `osd` cap, never on the binding.
-    const status = await this.deps.readOsdStatus(deviceId)
+    // lives on the device-scope `osd` cap, never on the binding. A camera with
+    // only virtual layers has nothing to ask.
     const maxBySlot = new Map<string, number>()
-    for (const overlay of status?.overlays ?? []) {
-      if (overlay.maxCharacters !== undefined) {
-        maxBySlot.set(overlay.id, overlay.maxCharacters)
+    if (slotIds.some((slotId) => !isVirtualSlotId(slotId))) {
+      const status = await this.deps.readOsdStatus(deviceId)
+      for (const overlay of status?.overlays ?? []) {
+        if (overlay.maxCharacters !== undefined) {
+          maxBySlot.set(overlay.id, overlay.maxCharacters)
+        }
       }
     }
     const results: OsdRenderResult[] = []
 
     for (const slotId of slotIds) {
+      if (isVirtualSlotId(slotId)) {
+        this.renderVirtual(deviceId, slotId, layers, facts)
+        continue
+      }
       const binding = bindings[slotId] ?? null
       const key = cacheKey(deviceId, slotId)
       const result = renderSlot(
@@ -853,7 +997,51 @@ export class OsdManager implements IOsdManagerProvider {
         })
       }
     }
+    this.announceVirtualChange(deviceId, virtualBefore)
     return results
+  }
+
+  /**
+   * Render one virtual layer into the in-memory line map. It never reaches a
+   * camera; a layer that renders nothing, or cannot render, has no line. A
+   * refusal is logged once per reason, tagged with the camera.
+   */
+  private renderVirtual(
+    deviceId: number,
+    slotId: string,
+    layers: readonly OsdVirtualLayer[],
+    facts: OsdFacts,
+  ): void {
+    const layerId = layerIdOfSlot(slotId)
+    const layer = layers.find((l) => l.id === layerId)
+    const lines = this.virtualLines.get(deviceId) ?? new Map<string, OsdVirtualLine>()
+    this.virtualLines.set(deviceId, lines)
+    if (layer === undefined) {
+      lines.delete(layerId)
+      return
+    }
+    const key = cacheKey(deviceId, slotId)
+    const rendered = renderVirtualLayer(layer, deviceId, facts)
+    if (rendered.outcome === 'unreadable') {
+      this.logRefusalOnce(deviceId, slotId, rendered.reason ?? 'unreadable')
+    } else {
+      this.refusalLogged.delete(key)
+    }
+    if (rendered.line === null) lines.delete(layerId)
+    else lines.set(layerId, rendered.line)
+  }
+
+  /** Emit `osd.virtual-changed` when this camera's lines differ from `before`. */
+  private announceVirtualChange(deviceId: number, before: string): void {
+    if (virtualSignature(this.virtualLines.get(deviceId)) === before) return
+    try {
+      this.deps.emitVirtualOsdChanged?.(deviceId)
+    } catch (err) {
+      this.logger.debug('osd-manager: virtual change emit failed', {
+        tags: { deviceId },
+        meta: { error: String(err) },
+      })
+    }
   }
 
   /**
@@ -1091,6 +1279,7 @@ export class OsdManager implements IOsdManagerProvider {
 
   /** A camera with no binding left (or gone): no slot of it wakes, waits or remembers a refusal. */
   private forgetCamera(deviceId: number): void {
+    this.virtualLines.delete(deviceId)
     for (const key of this.keysOfCamera(deviceId)) this.forgetSlot(key)
   }
 
@@ -1236,6 +1425,18 @@ export class OsdManager implements IOsdManagerProvider {
     }
   }
 
+  private async readVirtualLayers(deviceId: number): Promise<readonly OsdVirtualLayer[]> {
+    try {
+      return await this.deps.virtualLayers(deviceId).get()
+    } catch (err) {
+      this.logger.warn('osd-manager: virtual layer read failed — treating camera as having none', {
+        tags: { deviceId },
+        meta: { error: String(err) },
+      })
+      return EMPTY_VIRTUAL_LAYERS
+    }
+  }
+
   /**
    * A binding for a slot the camera does not expose would never render and
    * would never say why. Refuse it, naming the slots that do exist.
@@ -1258,6 +1459,12 @@ export class OsdManager implements IOsdManagerProvider {
       )
     }
   }
+}
+
+/** A comparable form of one camera's lines, to tell a change from an identical pass. */
+function virtualSignature(lines: ReadonlyMap<string, OsdVirtualLine> | undefined): string {
+  if (lines === undefined) return '[]'
+  return JSON.stringify([...lines.values()].toSorted((a, b) => a.id.localeCompare(b.id)))
 }
 
 function cacheKey(deviceId: number, slotId: string): string {

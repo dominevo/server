@@ -3,7 +3,14 @@
  * from inside the addon class) into the `BindingsHandle` the manager
  * consumes. Keeping this seam means `OsdManager` never touches a store.
  */
+import type { OsdVirtualLayer } from '@dominevo/types'
 import type { ZodType } from 'zod'
+import {
+  EMPTY_VIRTUAL_LAYERS,
+  OSD_VIRTUAL_LAYERS_KEY,
+  OsdVirtualLayersSchema,
+  type VirtualLayersHandle,
+} from './virtual-layers-store.js'
 import type { BindingsHandle, OsdDeviceBindings } from './bindings-store.js'
 import { EMPTY_BINDINGS, OSD_BINDINGS_KEY, OsdDeviceBindingsSchema } from './bindings-store.js'
 
@@ -22,6 +29,7 @@ export type DeviceStateFactory = <T>(
 
 export class OsdBindingsStore {
   private readonly handles = new Map<number, BindingsHandle>()
+  private readonly layerHandles = new Map<number, VirtualLayersHandle>()
 
   constructor(private readonly factory: DeviceStateFactory) {}
 
@@ -35,6 +43,19 @@ export class OsdBindingsStore {
       EMPTY_BINDINGS,
     )
     this.handles.set(deviceId, handle)
+    return handle
+  }
+
+  virtualLayersFor(deviceId: number): VirtualLayersHandle {
+    const existing = this.layerHandles.get(deviceId)
+    if (existing !== undefined) return existing
+    const handle = this.factory<readonly OsdVirtualLayer[]>(
+      deviceId,
+      OSD_VIRTUAL_LAYERS_KEY,
+      OsdVirtualLayersSchema,
+      EMPTY_VIRTUAL_LAYERS,
+    )
+    this.layerHandles.set(deviceId, handle)
     return handle
   }
 }

@@ -15,6 +15,7 @@ import {
   osdManagerCapability,
   type ProviderRegistration,
 } from '@dominevo/types'
+import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { OsdBindingsStore } from './bindings-handle.js'
 import {
@@ -178,6 +179,17 @@ export class OsdManagerAddon extends BaseAddon<OsdManagerConfig> {
         }
       },
       bindings: (deviceId) => store.forDevice(deviceId),
+      virtualLayers: (deviceId) => store.virtualLayersFor(deviceId),
+      // Telemetry (D8): viewers also refetch on a slow timer, so a lost event only delays a line.
+      emitVirtualOsdChanged: (deviceId) => {
+        ctx.eventBus.emit({
+          id: `osd-${randomUUID()}`,
+          timestamp: new Date(),
+          source: { type: 'addon', id: 'osd-manager', addonId: 'osd-manager' },
+          category: EventCategory.OsdVirtualChanged,
+          data: { deviceId },
+        })
+      },
       boundIndex: boundIndex,
       templates,
     })

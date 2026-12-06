@@ -21,6 +21,7 @@ import {
   SLOT_RERENDER_THROTTLE_MS,
 } from '../osd-manager.js'
 import type { OsdTemplateCheck } from '../template-context.js'
+import { noVirtualLayers } from './no-virtual-layers.js'
 
 const CAMERA = 101
 const SENSOR = 7
@@ -137,6 +138,7 @@ function makeHarness(options: { readonly text?: string } = {}): Harness {
       return input.templates.map(() => harness.check)
     },
     bindings,
+    virtualLayers: noVirtualLayers,
     boundIndex,
     templates: { get: async () => harness.templates, set: async () => undefined },
     now: () => Date.now(),

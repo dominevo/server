@@ -10,7 +10,12 @@
  * `unreadable` carries the LAST good text and is never written: an error
  * string must not reach a camera.
  */
-import type { OsdRenderResult, OsdSlotBinding } from '@dominevo/types'
+import type {
+  OsdRenderResult,
+  OsdSlotBinding,
+  OsdVirtualLayer,
+  OsdVirtualLine,
+} from '@dominevo/types'
 import { limitText } from './format.js'
 import { evaluateGate, type OsdDeviceStateLookup } from './gate.js'
 import type { TemplateOutcome } from './template-context.js'
@@ -75,6 +80,64 @@ export function renderSlot(
   }
   if (!outcome.ok) return unreadable(slotId, previousText, outcome.reason)
   return settle(slotId, limitText(outcome.text.trim(), maxCharacters), previousText, 'written')
+}
+
+/** Slot-id prefix under which a virtual layer travels the shared render path. */
+export const VIRTUAL_SLOT_PREFIX = 'virtual:'
+
+export function virtualSlotId(layerId: string): string {
+  return `${VIRTUAL_SLOT_PREFIX}${layerId}`
+}
+
+export function isVirtualSlotId(slotId: string): boolean {
+  return slotId.startsWith(VIRTUAL_SLOT_PREFIX)
+}
+
+export function layerIdOfSlot(slotId: string): string {
+  return slotId.slice(VIRTUAL_SLOT_PREFIX.length)
+}
+
+/** A layer is configured exactly like a slot, so it renders through the slot path. */
+export function bindingOfVirtualLayer(layer: OsdVirtualLayer): OsdSlotBinding {
+  return {
+    enabled: layer.enabled,
+    source: layer.source,
+    ...(layer.schedule !== undefined ? { schedule: layer.schedule } : {}),
+    ...(layer.conditions !== undefined ? { conditions: layer.conditions } : {}),
+  }
+}
+
+export interface VirtualLineRender {
+  /** `null` while the layer shows nothing: off, gated, empty or unreadable. */
+  readonly line: OsdVirtualLine | null
+  readonly outcome: OsdRenderResult['outcome']
+  readonly reason?: string
+}
+
+/**
+ * Render one virtual layer. No firmware ceiling is passed, so the text is never
+ * truncated, and nothing here can reach a camera. A layer that cannot render
+ * (a refused or missing template) has no line; it never carries a stale one.
+ */
+export function renderVirtualLayer(
+  layer: OsdVirtualLayer,
+  cameraDeviceId: number,
+  facts: OsdFacts,
+): VirtualLineRender {
+  const result = renderSlot(
+    virtualSlotId(layer.id),
+    bindingOfVirtualLayer(layer),
+    cameraDeviceId,
+    facts,
+    undefined,
+    undefined,
+  )
+  const shown = result.outcome === 'written' && result.text !== ''
+  return {
+    line: shown ? { id: layer.id, text: result.text, position: layer.position } : null,
+    outcome: result.outcome,
+    ...(result.reason !== undefined ? { reason: result.reason } : {}),
+  }
 }
 
 function unreadable(

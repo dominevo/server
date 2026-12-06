@@ -19,6 +19,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { BindingsHandle, OsdDeviceBindings } from '../bindings-store.js'
 import { EMPTY_TEMPLATES } from '../templates-store.js'
 import { EMPTY_BINDINGS } from '../bindings-store.js'
+import { noVirtualLayers } from './no-virtual-layers.js'
 import type { BoundIndexHandle, OsdBoundIndex } from '../bound-index.js'
 import { type OsdDeviceSummary, OsdManager, type OsdManagerDeps } from '../osd-manager.js'
 
@@ -140,6 +141,7 @@ function makeHarness(options: HarnessOptions = {}): Harness {
     checkTemplates: async () => [],
     readLatestRecognitions: async () => ({}),
     bindings,
+    virtualLayers: noVirtualLayers,
     boundIndex,
     templates: {
       get: async () => EMPTY_TEMPLATES,

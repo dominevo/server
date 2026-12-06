@@ -8,6 +8,7 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BindingsHandle, OsdDeviceBindings } from '../bindings-store.js'
 import { EMPTY_BINDINGS } from '../bindings-store.js'
+import { noVirtualLayers } from './no-virtual-layers.js'
 import type { BoundIndexHandle, OsdBoundIndex } from '../bound-index.js'
 import { OsdManager, type OsdManagerDeps } from '../osd-manager.js'
 
@@ -121,6 +122,7 @@ function makeHarness(overrides: Partial<OsdManagerDeps> = {}): Harness {
       texts.map(() => ({ ok: true as const, readsClock: false, aliases: [] })),
     readLatestRecognitions: async () => ({}),
     bindings,
+    virtualLayers: noVirtualLayers,
     boundIndex,
     templates: {
       get: async () => templates,
@@ -153,6 +155,7 @@ describe('OsdManager.getDeviceOsd', () => {
     expect(await h.manager.getDeviceOsd({ deviceId: 999 })).toEqual({
       supported: false,
       slots: [],
+      virtualLayers: [],
     })
   })
 
