@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.75] - 2026-12-06
+
 ### Added
 
 - New composed device offers an Inputs section (toggle, number, select, text, date/time): a helper whose value you or an automation set, and an existing input helper reopens and edits.
