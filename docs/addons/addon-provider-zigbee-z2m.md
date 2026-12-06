@@ -40,10 +40,11 @@ The mapping is by standard expose name and unit, never by model:
 | `switch` | Switch | `switch` |
 | readings, binary alarms | Sensor | temperature, humidity, pressure, ambient light, air quality, contact, motion, flood, smoke, vibration, tamper |
 | `action` enum | EventEmitter | `event-emitter` |
+| any other writable, non-diagnostic enum (`operation_mode`, `power_on_behavior`, …) | Control (SelectControl), a child of the device | `control` (kind select) |
 
 Power, energy, voltage and current fold into `power-meter`; CO2, VOC, PM2.5, PM10 and AQI into
 `air-quality-sensor`; `battery` is the `battery` cap. A device with several readings is one device.
-Diagnostic and config exposes (link quality, …) feed nothing, and `fan` is not mapped yet.
+Read-only and diagnostic exposes (link quality, …) feed nothing. A stored plan written before select children existed is re-planned on the next listing and the children spawn then; a child whose enum later vanishes is not pruned (one listing is not a confirmed shrink, D49), and `fan` is not mapped yet.
 State is pushed by the server; nothing is polled (D224). The first state a device sends after the
 socket opens is the server's replay, so its `action` is never read as a button press.
 
