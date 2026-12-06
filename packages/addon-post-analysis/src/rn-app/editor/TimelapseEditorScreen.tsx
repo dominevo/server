@@ -1,7 +1,7 @@
 /**
  * TimelapseEditorScreen — create (`new`) or edit a SCHEDULED TIMELAPSE rule, every field the admin editor has.
  *
- * One sheet, so the draft is LOCAL state; Save sends the diff (`timelapseSaveRequest`) and Discard drops it.
+ * One pushed screen, so the draft is LOCAL state; Save sends the diff (`timelapseSaveRequest`) and Discard drops it.
  *
  * ## The refusal that matters is the server's
  *
@@ -26,7 +26,7 @@ import {
   resolveTimelapseSource,
   timelapseSaveRequest,
 } from '../form/timelapse-source.js'
-import { SheetFrame } from '../SheetFrame.js'
+import { PushedFrame } from '../PushedFrame.js'
 import { EditorNotice } from './EditorNotice.js'
 import { useAdminVerdict, useNcTargets } from './editor-data.js'
 import { FamilyEditorFrame } from './FamilyEditorFrame.js'
@@ -59,13 +59,13 @@ export function TimelapseEditorScreen({
           : undefined
     // Never "New timelapse" over a rule that is loading, missing or unreadable.
     return (
-      <SheetFrame
+      <PushedFrame
         title={t('v2.nc.timelapse.editorTitle')}
         testID="nc-timelapse-editor"
         onClose={onClose}
       >
         <EditorNotice {...(message === undefined ? {} : { message })} />
-      </SheetFrame>
+      </PushedFrame>
     )
   }
   // Keyed on the rule so a list refresh that REPLACES the rule object does not reseed a form being typed into.

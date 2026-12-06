@@ -199,6 +199,11 @@ declare module '@dominevo/viewer-kit' {
   /** The section toolbar at the top of the plugin's content (API 3). */
   export function ScreenToolbar(props: ScreenToolbarProps): ReactElement
 
+  /** For a pushed screen: hides the section selector while mounted (API 4). */
+  export function useAppSectionsHidden(hidden: boolean): void
+  /** Answers the shell's Back while mounted: `true` = went back inside the plugin, `false` = leave the app. */
+  export function useHostBack(handler: () => boolean): void
+
   export interface KitAppSection {
     readonly id: string
     /** Already translated. */

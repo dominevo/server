@@ -2,12 +2,12 @@
  * SummaryEditorScreen — create (`new`) or edit a MULTI-CAMERA DIGEST rule, every field the admin editor has.
  *
  * One rule, N cameras, ONE image per window: a mosaic of the best shot of everything that passed. One
- * sheet, so the draft is LOCAL state; Save sends the diff and Discard drops it.
+ * pushed screen, so the draft is LOCAL state; Save sends the diff and Discard drops it.
  *
  * ## Two reasons it may not save, and both are SAID
  *
  * The server's per-rule verdict (`readOnly`), and a hub that refuses a digest write at all (`canAuthor`
- * absent — an older hub). Either makes the sheet read-only; "new" on such a hub is a notice, never a form
+ * absent — an older hub). Either makes the screen read-only; "new" on such a hub is a notice, never a form
  * whose only feedback would be a 403 taken after it was filled in (`summary-source.ts`).
  */
 import React, { useMemo, useState } from 'react'
@@ -27,7 +27,7 @@ import {
   summarySaveRequest,
 } from '../form/summary-source.js'
 import { targetSaveContext, unlistedTargetNote } from '../form/target-ownership.js'
-import { SheetFrame } from '../SheetFrame.js'
+import { PushedFrame } from '../PushedFrame.js'
 import { EditorNotice } from './EditorNotice.js'
 import { useAdminVerdict, useNcTargets } from './editor-data.js'
 import { FamilyEditorFrame } from './FamilyEditorFrame.js'
@@ -62,13 +62,13 @@ export function SummaryEditorScreen({
             : undefined
     // Never "New summary" over a rule that is loading, missing or unreadable.
     return (
-      <SheetFrame
+      <PushedFrame
         title={t('v2.nc.summary.editorTitle')}
         testID="nc-summary-editor"
         onClose={onClose}
       >
         <EditorNotice {...(message === undefined ? {} : { message })} />
-      </SheetFrame>
+      </PushedFrame>
     )
   }
   return (

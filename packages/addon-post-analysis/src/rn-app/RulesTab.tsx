@@ -26,27 +26,18 @@ import {
   errorText,
   NcAnySchema,
   NcRulesAnswerSchema,
-  NcSuccessSchema,
   type NcCamera,
   type NcTargetInstance,
 } from './nc-model.js'
-import { callNcAction, useNcAction, useNcConfirmedWrite, type NcData } from './nc-api.js'
+import { callNcAction, useNcAction, type NcData } from './nc-api.js'
 import { Muted, SectionRoot } from './NcUi.js'
 import { PickerSheet } from './ui/PickerSheet.js'
-import { RuleEditorScreen } from './editor/RuleEditorScreen.js'
-import { SummaryEditorScreen } from './editor/SummaryEditorScreen.js'
-import { TimelapseEditorScreen } from './editor/TimelapseEditorScreen.js'
+import { RuleEditorHost, type EditingRule } from './RuleEditorHost.js'
+import { useRuleRowActions } from './use-rule-row-actions.js'
 import { useFamilyWrites, useNcSummaryRules, useNcTimelapseRules } from './editor/family-data.js'
 import { NEW_SUMMARY_ID } from './form/summary-source.js'
 import { NEW_TIMELAPSE_ID } from './form/timelapse-source.js'
-import {
-  deleteCall,
-  deleteConfirm,
-  duplicateCall,
-  enabledCall,
-  notifyMeCall,
-  notifyMeCalls,
-} from './rules-actions.js'
+import { enabledCall, notifyMeCalls } from './rules-actions.js'
 import {
   buildRuleRows,
   buildRuleTable,
@@ -70,8 +61,8 @@ import { useNcT } from './use-nc-t.js'
 
 const SCOPE_MANAGE = { scope: 'manage' } as const
 
-/** The rule being edited: its family and id (`new` / the family's new id opens the editor on a blank rule). */
-type Editing = { readonly family: RuleRow['family']; readonly ruleId: string } | null
+/** The rule being edited, or none. */
+type Editing = EditingRule | null
 
 export function RulesTab({
   notifiers,
@@ -118,92 +109,90 @@ export function RulesTab({
   const off = rows.filter((r) => !r.enabled).length
   const actions = loading
     ? []
-    : [{ id: 'new', icon: 'plus', label: t('app.rules.new'), onPress: () => setPicking(true) }]
+    : [
+        {
+          id: 'new',
+          icon: 'plus',
+          label: t('app.rules.new'),
+          onPress: () => setPicking(true),
+        },
+      ]
+
+  const editingRow =
+    editing === null
+      ? undefined
+      : rows.find((r) => r.family === editing.family && r.ruleId === editing.ruleId)
 
   return (
-    <SectionRoot
-      title={t('app.sections.rules')}
-      subtitle={loading ? undefined : t('app.rules.subtitle', { count: rows.length, off })}
-      actions={actions}
-      scroll={false}
-    >
-      {partial ? <Muted text={t('app.rules.partialFailed')} /> : null}
-      <RulesTable
-        rows={rows}
-        loading={loading}
-        error={events.error}
-        onRetry={reload}
-        notifiers={notifiers.data ?? []}
-        cameras={cameras.data ?? []}
-        isAdmin={isAdmin}
-        onOpen={(row) => setEditing({ family: row.family, ruleId: row.ruleId })}
-        onChanged={reload}
-        onCreate={() => setPicking(true)}
-      />
-      {picking ? (
-        <PickerSheet
-          title={t('app.rules.newKindTitle')}
-          doneLabel={t('app.close')}
-          onClose={() => setPicking(false)}
-        >
-          <MenuRow
-            label={t('app.rules.newEvent')}
-            icon="bell"
-            onPress={() => {
-              setPicking(false)
-              setEditing({ family: 'event', ruleId: 'new' })
-            }}
-          />
-          <MenuRow
-            label={t('app.rules.newTimelapse')}
-            icon={kindIcon('timelapse')}
-            onPress={() => {
-              setPicking(false)
-              setEditing({ family: 'timelapse', ruleId: NEW_TIMELAPSE_ID })
-            }}
-          />
-          {canCreateSummary ? (
-            <MenuRow
-              label={t('app.rules.newSummary')}
-              icon={kindIcon('summary')}
-              onPress={() => {
-                setPicking(false)
-                setEditing({ family: 'summary', ruleId: NEW_SUMMARY_ID })
-              }}
-            />
-          ) : null}
-        </PickerSheet>
-      ) : null}
+    <View style={styles.fill}>
       {editing === null ? null : (
-        <RuleEditor
+        <RuleEditorHost
           editing={editing}
+          row={editingRow}
+          notifiers={notifiers.data ?? []}
           onClose={() => setEditing(null)}
-          onSaved={() => {
-            setEditing(null)
-            reload()
-          }}
+          onChanged={reload}
         />
       )}
-    </SectionRoot>
+      {/* The table stays mounted under the editor so its search, filters and sort come back as they were. */}
+      <View style={editing === null ? styles.fill : styles.hidden}>
+        <SectionRoot
+          title={t('app.sections.rules')}
+          subtitle={loading ? undefined : t('app.rules.subtitle', { count: rows.length, off })}
+          actions={actions}
+          scroll={false}
+        >
+          {partial ? <Muted text={t('app.rules.partialFailed')} /> : null}
+          <RulesTable
+            rows={rows}
+            loading={loading}
+            error={events.error}
+            onRetry={reload}
+            notifiers={notifiers.data ?? []}
+            cameras={cameras.data ?? []}
+            isAdmin={isAdmin}
+            onOpen={(row) => setEditing({ family: row.family, ruleId: row.ruleId })}
+            onChanged={reload}
+            onCreate={() => setPicking(true)}
+          />
+          {picking ? (
+            <PickerSheet
+              title={t('app.rules.newKindTitle')}
+              doneLabel={t('app.close')}
+              onClose={() => setPicking(false)}
+            >
+              <MenuRow
+                label={t('app.rules.newEvent')}
+                icon="bell"
+                onPress={() => {
+                  setPicking(false)
+                  setEditing({ family: 'event', ruleId: 'new' })
+                }}
+              />
+              <MenuRow
+                label={t('app.rules.newTimelapse')}
+                icon={kindIcon('timelapse')}
+                onPress={() => {
+                  setPicking(false)
+                  setEditing({ family: 'timelapse', ruleId: NEW_TIMELAPSE_ID })
+                }}
+              />
+              {canCreateSummary ? (
+                <MenuRow
+                  label={t('app.rules.newSummary')}
+                  icon={kindIcon('summary')}
+                  onPress={() => {
+                    setPicking(false)
+                    setEditing({ family: 'summary', ruleId: NEW_SUMMARY_ID })
+                  }}
+                />
+              ) : null}
+            </PickerSheet>
+          ) : null}
+        </SectionRoot>
+      </View>
+    </View>
   )
-}
-
-function RuleEditor({
-  editing,
-  onClose,
-  onSaved,
-}: {
-  readonly editing: NonNullable<Editing>
-  readonly onClose: () => void
-  readonly onSaved: () => void
-}): React.JSX.Element {
-  if (editing.family === 'timelapse') {
-    return <TimelapseEditorScreen ruleId={editing.ruleId} onClose={onClose} onSaved={onSaved} />
-  }
-  if (editing.family === 'summary') {
-    return <SummaryEditorScreen ruleId={editing.ruleId} onClose={onClose} onSaved={onSaved} />
-  }
-  return <RuleEditorScreen ruleId={editing.ruleId} onClose={onClose} onSaved={onSaved} />
 }
 
 function RulesTable({
@@ -234,8 +223,8 @@ function RulesTable({
   const language = useKitLanguage().resolved
   const client = useCapClient()
   const notice = useNotice()
-  const write = useNcConfirmedWrite()
   const writes = useFamilyWrites()
+  const rowActions = useRuleRowActions(onChanged)
   // The switch the person flipped, shown at once; put back when the hub refuses. Keyed by row.
   const [optimistic, setOptimistic] = useState<Readonly<Record<string, boolean>>>({})
   const [menuFor, setMenuFor] = useState<RuleRow | null>(null)
@@ -345,38 +334,6 @@ function RulesTable({
     )
   }
 
-  const remove = async (row: RuleRow): Promise<void> => {
-    const call = deleteCall(row)
-    const copy = deleteConfirm(row, t)
-    const done = await write({
-      action: call.action,
-      input: call.input,
-      schema: NcSuccessSchema,
-      title: copy.title,
-      message: copy.message,
-      confirmLabel: copy.confirmLabel,
-      destructive: true,
-    })
-    if (done !== null) onChanged()
-  }
-
-  const duplicate = (row: RuleRow): void => {
-    const call = duplicateCall(row, t('app.rules.duplicateName', { name: row.name }))
-    callNcAction(client, call.action, call.input, NcAnySchema).then(
-      () => onChanged(),
-      (err: unknown) => notice({ title: t('app.write.failedTitle'), message: errorText(err) }),
-    )
-  }
-
-  // The caller opting one of their own notifiers in or out of a rule they can edit (a global rule's own switch does it).
-  const toggleNotify = (row: RuleRow, targetId: string, enabled: boolean): void => {
-    const call = notifyMeCall(row, targetId, enabled)
-    callNcAction(client, call.action, call.input, NcAnySchema).then(
-      () => onChanged(),
-      (err: unknown) => notice({ title: t('app.write.failedTitle'), message: errorText(err) }),
-    )
-  }
-
   const menuProp = (row: RuleRow): { readonly menu?: NonNullable<ReturnType<typeof menuOf>> } => {
     const menu = menuOf(row)
     return menu === undefined ? {} : { menu }
@@ -394,7 +351,7 @@ function RulesTable({
             label: t(optedOut ? 'app.rules.notifyMeOn' : 'app.rules.notifyMeOff', { target }),
             icon: 'bell',
             destructive: false,
-            onPress: () => toggleNotify(row, targetId, optedOut),
+            onPress: () => void rowActions.toggleNotify(row, targetId, optedOut),
           }
         })
     const manage = row.readOnly
@@ -405,14 +362,14 @@ function RulesTable({
             label: t('app.rules.duplicate'),
             icon: 'copy',
             destructive: false,
-            onPress: () => duplicate(row),
+            onPress: () => void rowActions.duplicate(row),
           },
           {
             id: 'delete',
             label: t('app.rules.delete'),
             icon: 'trash',
             destructive: true,
-            onPress: () => void remove(row),
+            onPress: () => void rowActions.remove(row),
           },
         ]
     const items = [...notify, ...manage]
@@ -615,6 +572,7 @@ function withoutKey(
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  hidden: { display: 'none' },
   scope: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   scopeText: { fontSize: TYPOGRAPHY.size.md, flexShrink: 1 },
 })

@@ -11,6 +11,7 @@ declare module 'react-native' {
 
   export interface ViewStyle {
     readonly flex?: number
+    readonly display?: 'flex' | 'none'
     readonly flexDirection?: 'row' | 'column'
     readonly flexWrap?: 'wrap' | 'nowrap'
     readonly flexShrink?: number

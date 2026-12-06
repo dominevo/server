@@ -1,5 +1,5 @@
 /**
- * FamilyEditorFrame — the sheet both family editors (timelapse, digest) sit in: the title, the read-only
+ * FamilyEditorFrame — the pushed screen both family editors (timelapse, digest) sit in: the title, the read-only
  * line, the refused-save banner, and the pinned Discard / Save bar.
  *
  * The draft is the caller's local state. Nothing is written until Save; Discard (or a confirmed close)
@@ -10,7 +10,7 @@ import React from 'react'
 import { Text, View } from 'react-native'
 
 import { ActionButton } from '../NcUi.js'
-import { SheetFrame } from '../SheetFrame.js'
+import { PushedFrame } from '../PushedFrame.js'
 import { SPACING, TYPOGRAPHY } from '../nc-tokens.js'
 import { useNcT } from '../use-nc-t.js'
 import type { SaveBlockReason } from '../form/save-gate.js'
@@ -83,7 +83,7 @@ export function FamilyEditorFrame({
   )
 
   return (
-    <SheetFrame
+    <PushedFrame
       title={title}
       testID={testID}
       onClose={() => void leave()}
@@ -98,6 +98,6 @@ export function FamilyEditorFrame({
         {error !== null ? <RuleErrorBanner message={error} /> : null}
         <View pointerEvents={readOnly ? 'none' : 'auto'}>{children}</View>
       </View>
-    </SheetFrame>
+    </PushedFrame>
   )
 }

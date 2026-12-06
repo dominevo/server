@@ -82,6 +82,10 @@ export const APP_EN: Readonly<Record<string, string>> = {
   'app.rules.duplicate': 'Duplicate',
   'app.rules.duplicateName': '{{name}} (copy)',
   'app.rules.menu': 'Rule actions',
+  'app.rules.editor.yourNotifiers': 'Your notifiers',
+  'app.rules.editor.sharedReadOnly':
+    'This is a shared rule. You can choose which of your notifiers it reaches.',
+  'app.rules.editor.sharedTitle': 'Shared rule',
   'app.rules.notifyMeOn': 'Notify me on {{target}}',
   'app.rules.notifyMeOff': 'Stop notifying me on {{target}}',
   'app.rules.newKindTitle': 'What kind of rule?',
@@ -300,6 +304,10 @@ export const APP_IT: Readonly<Record<string, string>> = {
   'app.rules.duplicate': 'Duplica',
   'app.rules.duplicateName': '{{name}} (copia)',
   'app.rules.menu': 'Azioni della regola',
+  'app.rules.editor.yourNotifiers': 'I tuoi notificatori',
+  'app.rules.editor.sharedReadOnly':
+    'Questa è una regola condivisa. Puoi scegliere su quali dei tuoi notificatori arriva.',
+  'app.rules.editor.sharedTitle': 'Regola condivisa',
   'app.rules.notifyMeOn': 'Avvisami su {{target}}',
   'app.rules.notifyMeOff': 'Smetti di avvisarmi su {{target}}',
   'app.rules.newKindTitle': 'Che tipo di regola?',

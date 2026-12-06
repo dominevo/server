@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The alarm's {{locations}} names a device by its area path (House / Floor 1 / Lounge) when it sits in an area.
 - Notifications app: Rules is one table for every rule kind with Kind, State, Target, Camera and Source filters, search, sortable headers, a stable order, an instant on/off switch and a row menu (Duplicate, Delete with a named confirm); non-admins only receive their own rules; the app opens on Rules and History is last.
+- The Notifications rule editor opens as a full screen with Back instead of a sheet, with Duplicate and Delete in its menu and a Notify me switch per own notifier; a shared rule is read-only except those switches
 
 ## [0.1.27] - 2026-12-06
 

@@ -1,5 +1,5 @@
 /**
- * RuleEditorScreen — the rule editor, as a small stack inside one sheet.
+ * RuleEditorScreen — the rule editor, as a small stack inside one pushed screen.
  *
  * The viewer's editor is a route per page: a kind picker, a summary that lists the kind's sections, and one
  * page per section. A plugin has no routes, so the same three pages are local state here: `kind-picker`
@@ -14,7 +14,7 @@ import React, { useMemo, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { useConfirm, useKitTheme } from '@dominevo/viewer-kit'
 import type { NcRuleEditorSectionKey, NcRuleKind } from '@dominevo/types'
-import { SheetFrame } from '../SheetFrame.js'
+import { PushedFrame } from '../PushedFrame.js'
 import { ActionButton } from '../NcUi.js'
 import { RADIUS, SPACING, TYPOGRAPHY } from '../nc-tokens.js'
 import { useNcT } from '../use-nc-t.js'
@@ -77,13 +77,13 @@ export function RuleEditorScreen({
 
   if (needsKind) {
     return (
-      <SheetFrame
+      <PushedFrame
         title={t('v2.nc.rules.kindPicker.title')}
         testID="nc-rule-kind-picker"
         onClose={onClose}
       >
         <KindPicker onPick={setPickedKind} />
-      </SheetFrame>
+      </PushedFrame>
     )
   }
   return <EditorPages ruleId={ruleId} kind={pickedKind} onClose={onClose} onSaved={onSaved} t={t} />
@@ -224,9 +224,9 @@ function EditorPages({
           ? t('v2.nc.rules.editor.loadError')
           : undefined
     return (
-      <SheetFrame title={title} testID="nc-rule-editor" onClose={onClose}>
+      <PushedFrame title={title} testID="nc-rule-editor" onClose={onClose}>
         <EditorNotice {...(message === undefined ? {} : { message })} />
-      </SheetFrame>
+      </PushedFrame>
     )
   }
 
@@ -425,7 +425,7 @@ function EditorPages({
   }
 
   return (
-    <SheetFrame
+    <PushedFrame
       title={heading}
       testID="nc-rule-editor"
       onClose={() => void leave()}
@@ -433,6 +433,6 @@ function EditorPages({
       {...(footer === undefined || (readOnly && page !== 'home') ? {} : { footer })}
     >
       {content}
-    </SheetFrame>
+    </PushedFrame>
   )
 }
