@@ -252,7 +252,11 @@ class Enricher {
     const predatesTranslations =
       provider.translates === true && known.match.translations === undefined
     const predatesDetails = provider.providesDetails === true && known.match.details === undefined
-    return predatesTranslations || predatesDetails ? null : known
+    const predatesSeasons =
+      provider.providesSeasonPosters === true &&
+      key.includes(':series:') &&
+      known.match.seasonPosters === undefined
+    return predatesTranslations || predatesDetails || predatesSeasons ? null : known
   }
 
   /** A pinned id is asked for directly: an answer of "nothing" is final, never turned into a title guess. */
