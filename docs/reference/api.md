@@ -5453,7 +5453,7 @@
 
 ### `update` → `update.*`
 
-- **Source:** `packages/types/src/capabilities/update.cap.ts:28`
+- **Source:** `packages/types/src/capabilities/update.cap.ts:45`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `update`
 - **Archetypes:** status(poll) · runtimeState
 - **Provider interface:** `IUpdateProvider`

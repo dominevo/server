@@ -1,0 +1,287 @@
+/**
+ * planning#252: the firmware Update child reported `0.0.0` as a version, called
+ * every non-idle state "installing", never followed a moving update, and
+ * installed without asking whether the CCU could take it.
+ */
+import { type DeviceContext, DeviceType, type IDeviceRuntimeState } from '@dominevo/types'
+import type { HmDevice, HmInterfaceInfo, Homematic } from 'nodehomematic'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { HmUpdateDevice } from '../devices/hm-update-device.js'
+import {
+  clearTriggeredFirmwareInstalls,
+  FIRMWARE_POLL_INTERVAL_MS,
+  FIRMWARE_POLL_MAX_MS,
+  FirmwareInstallRefusedError,
+} from '../devices/hm-firmware.js'
+import { homematicFacades } from '../homematic-facade-resolver.js'
+import { hmDevice } from './hm-test-fixtures.js'
+
+const INTEGRATION_ID = 'hm_001'
+const ADDRESS = '0001D3C99AB001'
+const OTHER_ADDRESS = '0001D3C99AB002'
+const DEVICE_ID = 77
+
+interface FwSeed {
+  readonly address?: string
+  readonly firmware?: string
+  readonly availableFirmware?: string
+  readonly state?: string
+}
+
+function fwDevice(seed: FwSeed): HmDevice {
+  return hmDevice({
+    address: seed.address ?? ADDRESS,
+    type: 'HmIP-SMI',
+    channels: [],
+    firmware: seed.firmware ?? '1.8.8',
+    availableFirmware: seed.availableFirmware,
+    updatable: true,
+    firmwareUpdateState: seed.state,
+  })
+}
+
+function iface(dutyCycle: number | null): HmInterfaceInfo {
+  return {
+    name: 'HmIP-RF',
+    port: 2010,
+    info: null,
+    connected: true,
+    dutyCycle,
+    firmware: null,
+    type: null,
+    gateways: [],
+  }
+}
+
+interface Rig {
+  readonly device: HmUpdateDevice
+  readonly installs: string[]
+  readonly logs: { message: string; extras: unknown }[]
+  readonly setDevices: (devices: readonly HmDevice[]) => void
+  readonly setInterfaces: (read: () => Promise<HmInterfaceInfo[]>) => void
+  readonly slice: () => unknown
+  readonly installUpdate: () => Promise<void>
+}
+
+function build(devices: readonly HmDevice[], interfaces: () => Promise<HmInterfaceInfo[]>): Rig {
+  let current = devices
+  let readInterfaces = interfaces
+  const installs: string[] = []
+  const facade = {
+    on: () => () => undefined,
+    devices: () => [...current],
+    listInterfaces: () => readInterfaces(),
+    installFirmware: async (address: string) => {
+      installs.push(address)
+    },
+  }
+  homematicFacades.set(INTEGRATION_ID, facade as unknown as Homematic)
+  const logs: { message: string; extras: unknown }[] = []
+  const record = (message: string, extras?: unknown) => {
+    logs.push({ message, extras })
+  }
+  const logger = {
+    debug: record,
+    info: record,
+    warn: record,
+    error: record,
+    child: () => logger,
+    withTags: () => logger,
+  }
+  let rs: IDeviceRuntimeState | null = null
+  let native: { installUpdate: () => Promise<void> } | null = null
+  const ctx = {
+    id: DEVICE_ID,
+    stableId: `hm:${INTEGRATION_ID}:${ADDRESS}-update`,
+    parentDeviceId: 5597,
+    deviceMeta: {
+      id: DEVICE_ID,
+      stableId: 'x',
+      addonId: 'provider-homematic',
+      type: DeviceType.Update,
+      name: 'update',
+      location: null,
+      disabled: false,
+      parentDeviceId: 5597,
+      metadata: null,
+    },
+    persistedConfig: { address: ADDRESS, integrationId: INTEGRATION_ID },
+    initialRuntimeState: {},
+    eventBus: { emit: () => {}, subscribe: () => () => {}, getRecent: () => [] },
+    persistConfig: async () => {},
+    bindRuntimeState: (r: IDeviceRuntimeState) => {
+      rs = r
+    },
+    registerNativeCap: (
+      cap: { name: string; runtimeState?: unknown },
+      provider: { installUpdate: () => Promise<void> },
+    ) => {
+      native = provider
+      if (cap.runtimeState && rs) {
+        rs.installCapSchema(
+          cap.name,
+          cap.runtimeState as Parameters<IDeviceRuntimeState['installCapSchema']>[1],
+        )
+      }
+    },
+    logger,
+    api: {},
+  } as unknown as DeviceContext
+  const device = new HmUpdateDevice(ctx)
+  return {
+    device,
+    installs,
+    logs,
+    setDevices: (next) => {
+      current = next
+    },
+    setInterfaces: (read) => {
+      readInterfaces = read
+    },
+    slice: () => {
+      if (rs === null) throw new Error('runtime state not bound')
+      return rs.getCapState('update')
+    },
+    installUpdate: async () => {
+      if (native === null) throw new Error('update cap not registered')
+      await native.installUpdate()
+    },
+  }
+}
+
+const quiet = async () => [iface(10)]
+
+beforeEach(() => {
+  clearTriggeredFirmwareInstalls()
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  homematicFacades.clear()
+})
+
+describe('HmUpdateDevice status', () => {
+  it('maps 0.0.0 (no firmware file) to unknown', () => {
+    const rig = build([fwDevice({ availableFirmware: '0.0.0', state: 'UP_TO_DATE' })], quiet)
+    expect(rig.slice()).toMatchObject({ availableVersion: null, currentVersion: '1.8.8' })
+  })
+
+  it.each([
+    ['NEW_FIRMWARE_AVAILABLE', false],
+    ['READY_FOR_UPDATE', false],
+    ['DELIVER_FIRMWARE_IMAGE', false],
+    ['PERFORMING_UPDATE', true],
+    ['UP_TO_DATE', false],
+    ['IDLE', false],
+    ['UNKNOWN', false],
+    ['', false],
+  ])('state %s: inProgress %s, state kept verbatim', (state, inProgress) => {
+    const rig = build([fwDevice({ availableFirmware: '1.9.0', state })], quiet)
+    expect(rig.slice()).toMatchObject({ state, inProgress })
+  })
+})
+
+describe('HmUpdateDevice poll', () => {
+  it('follows DELIVER_FIRMWARE_IMAGE until a terminal state, then stops', () => {
+    vi.useFakeTimers()
+    const rig = build(
+      [fwDevice({ availableFirmware: '1.9.0', state: 'DELIVER_FIRMWARE_IMAGE' })],
+      quiet,
+    )
+    rig.setDevices([fwDevice({ availableFirmware: '1.9.0', state: 'PERFORMING_UPDATE' })])
+    vi.advanceTimersByTime(FIRMWARE_POLL_INTERVAL_MS)
+    expect(rig.slice()).toMatchObject({ state: 'PERFORMING_UPDATE', inProgress: true })
+    rig.setDevices([
+      fwDevice({ firmware: '1.9.0', availableFirmware: '1.9.0', state: 'UP_TO_DATE' }),
+    ])
+    vi.advanceTimersByTime(FIRMWARE_POLL_INTERVAL_MS)
+    expect(rig.slice()).toMatchObject({ state: 'UP_TO_DATE', currentVersion: '1.9.0' })
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('does not poll a settled device', () => {
+    vi.useFakeTimers()
+    build([fwDevice({ availableFirmware: '1.9.0', state: 'NEW_FIRMWARE_AVAILABLE' })], quiet)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('stops after the maximum duration', () => {
+    vi.useFakeTimers()
+    build([fwDevice({ availableFirmware: '1.9.0', state: 'PERFORMING_UPDATE' })], quiet)
+    expect(vi.getTimerCount()).toBe(1)
+    vi.advanceTimersByTime(FIRMWARE_POLL_MAX_MS + FIRMWARE_POLL_INTERVAL_MS)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('stops on dispose', async () => {
+    vi.useFakeTimers()
+    const rig = build([fwDevice({ availableFirmware: '1.9.0', state: 'PERFORMING_UPDATE' })], quiet)
+    await rig.device.removeDevice()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('a failed read changes nothing and tags the line', () => {
+    vi.useFakeTimers()
+    const rig = build([fwDevice({ availableFirmware: '1.9.0', state: 'PERFORMING_UPDATE' })], quiet)
+    rig.setDevices([])
+    vi.advanceTimersByTime(FIRMWARE_POLL_INTERVAL_MS)
+    expect(rig.slice()).toMatchObject({ state: 'PERFORMING_UPDATE', inProgress: true })
+    const tagged = rig.logs.filter((l) => JSON.stringify(l.extras).includes('deviceId'))
+    expect(tagged.length).toBe(rig.logs.length)
+  })
+})
+
+describe('HmUpdateDevice install guard', () => {
+  const installable = (): HmDevice[] => [
+    fwDevice({ availableFirmware: '1.9.0', state: 'NEW_FIRMWARE_AVAILABLE' }),
+  ]
+
+  it('installs when the CCU is quiet', async () => {
+    const rig = build(installable(), quiet)
+    await rig.installUpdate()
+    expect(rig.installs).toEqual([ADDRESS])
+  })
+
+  it('refuses when another device on the CCU is installing', async () => {
+    const rig = build(
+      [
+        ...installable(),
+        fwDevice({
+          address: OTHER_ADDRESS,
+          availableFirmware: '1.9.0',
+          state: 'PERFORMING_UPDATE',
+        }),
+      ],
+      quiet,
+    )
+    await expect(rig.installUpdate()).rejects.toMatchObject({
+      name: 'FirmwareInstallRefusedError',
+      reason: 'install-in-progress',
+    })
+    expect(rig.installs).toEqual([])
+  })
+
+  it('refuses when the duty cycle is at the limit', async () => {
+    const rig = build(installable(), async () => [iface(80)])
+    const failure = await rig.installUpdate().catch((err: unknown) => err)
+    expect(failure).toBeInstanceOf(FirmwareInstallRefusedError)
+    expect(failure).toMatchObject({ reason: 'duty-cycle-high' })
+    expect(rig.installs).toEqual([])
+  })
+
+  it('allows and logs when the duty cycle is unknown', async () => {
+    const rig = build(installable(), async () => [iface(null)])
+    await rig.installUpdate()
+    expect(rig.installs).toEqual([ADDRESS])
+    expect(rig.logs.some((l) => l.message.includes('no duty cycle'))).toBe(true)
+  })
+
+  it('allows and logs when the duty cycle cannot be read', async () => {
+    const rig = build(installable(), async () => {
+      throw new Error('ccu down')
+    })
+    await rig.installUpdate()
+    expect(rig.installs).toEqual([ADDRESS])
+    expect(rig.logs.some((l) => l.message.includes('unreadable'))).toBe(true)
+  })
+})

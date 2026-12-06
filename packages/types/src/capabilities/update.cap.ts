@@ -15,15 +15,32 @@ export const UpdateStatusSchema = z.object({
   availableVersion: z.string().nullable(),
   /**
    * DEVICE-CAPABILITY flag: the entity supports firmware updates at all — NOT
-   * a per-state "an update is available right now" flag. The canonical
-   * "update available" signal is `availableVersion !== currentVersion` (which
-   * is what the UI uses); HA's `state === 'on'` mirrors that same condition.
+   * a per-state "an update is available right now" flag. The one "update
+   * available" signal is `hasFirmwareUpdate(status)`: both versions known,
+   * the available one not `0.0.0` (no firmware file), and the two differ.
    */
   updatable: z.boolean(),
   state: z.string().nullable(), // e.g. 'UP_TO_DATE' / 'DELIVER_FIRMWARE_IMAGE' (provider-verbatim)
   inProgress: z.boolean(),
 })
 export type UpdateStatus = z.infer<typeof UpdateStatusSchema>
+
+/** The version a backend reports for "no firmware file available". */
+const NO_FIRMWARE_VERSION = '0.0.0'
+
+/**
+ * The ONE answer to "is an update available": both versions are known, neither
+ * is the `0.0.0` placeholder, and the two differ. Every surface uses it; none
+ * compares versions itself.
+ */
+export function hasFirmwareUpdate(status: UpdateStatus): boolean {
+  const { currentVersion, availableVersion } = status
+  if (currentVersion === null || availableVersion === null) return false
+  if (currentVersion === NO_FIRMWARE_VERSION || availableVersion === NO_FIRMWARE_VERSION) {
+    return false
+  }
+  return currentVersion !== availableVersion
+}
 
 export const updateCapability = {
   name: 'update',
@@ -67,9 +84,9 @@ export const updateCapability = {
       {
         kind: 'boolean',
         field: 'updatable',
-        label: 'Update available',
-        whenTrue: 'When an update is available for {device}',
-        whenFalse: 'When {device} is up to date',
+        label: 'Supports firmware updates',
+        whenTrue: 'When {device} supports firmware updates',
+        whenFalse: 'When {device} does not support firmware updates',
         icon: 'download',
       },
       {

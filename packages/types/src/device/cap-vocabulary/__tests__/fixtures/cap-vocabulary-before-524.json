@@ -5714,16 +5714,16 @@
     "kind": "boolean",
     "field": "updatable",
     "label": {
-     "en": "Update available",
-     "it": "Aggiornamento disponibile"
+     "en": "Supports firmware updates",
+     "it": "Supporta gli aggiornamenti firmware"
     },
     "whenTrue": {
-     "en": "When an update is available for {device}",
-     "it": "Quando è disponibile un aggiornamento per {device}"
+     "en": "When {device} supports firmware updates",
+     "it": "Quando {device} supporta gli aggiornamenti firmware"
     },
     "whenFalse": {
-     "en": "When {device} is up to date",
-     "it": "Quando {device} è aggiornato"
+     "en": "When {device} does not support firmware updates",
+     "it": "Quando {device} non supporta gli aggiornamenti firmware"
     },
     "icon": "download"
    },

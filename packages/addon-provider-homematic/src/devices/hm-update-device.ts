@@ -6,6 +6,15 @@ import {
 } from '@dominevo/types'
 import type { HmDevice } from 'nodehomematic'
 import { HmChildDevice, hmChildSchema } from './hm-child-device.js'
+import {
+  assertFirmwareInstallAllowed,
+  FIRMWARE_POLL_INTERVAL_MS,
+  FIRMWARE_POLL_MAX_MS,
+  firmwarePhase,
+  firmwareVersionOrNull,
+  isFirmwareMoving,
+  noteFirmwareInstallTriggered,
+} from './hm-firmware.js'
 
 /** Update child config: just the device address + integration (no channel). */
 export const hmUpdateSchema = hmChildSchema
@@ -19,24 +28,16 @@ const COLD_UPDATE: UpdateStatus = {
   inProgress: false,
 }
 
-/** A CCU firmware-update lifecycle state is "in progress" when it is neither
- *  up-to-date nor an idle/unknown marker. The library forwards the raw
- *  `FIRMWARE_UPDATE_STATE` descriptor verbatim. */
-function isInProgress(state: string | undefined): boolean {
-  if (state === undefined) return false
-  const s = state.toUpperCase()
-  return s !== 'UP_TO_DATE' && s !== 'IDLE' && s !== 'UNKNOWN' && s.length > 0
-}
-
-/** Read the live `update` status off the device's firmware descriptor fields. */
+/** Read the live `update` status off the device's firmware descriptor fields.
+ *  `state` stays provider-verbatim; `0.0.0` (no firmware file) is unknown. */
 function readUpdateStatus(device: HmDevice | null): UpdateStatus {
   if (!device) return COLD_UPDATE
   return {
-    currentVersion: device.firmware ?? null,
-    availableVersion: device.availableFirmware ?? null,
+    currentVersion: firmwareVersionOrNull(device.firmware),
+    availableVersion: firmwareVersionOrNull(device.availableFirmware),
     updatable: device.updatable ?? false,
     state: device.firmwareUpdateState ?? null,
-    inProgress: isInProgress(device.firmwareUpdateState),
+    inProgress: firmwarePhase(device.firmwareUpdateState).inProgress,
   }
 }
 
@@ -45,11 +46,17 @@ function readUpdateStatus(device: HmDevice | null): UpdateStatus {
  * `update` cap reads its status LIVE off the device's CCU descriptor fields
  * (`firmware` / `availableFirmware` / `updatable` / `firmwareUpdateState`) each
  * call — read-mostly is fine, the CCU descriptor is the source of truth.
- * `installUpdate` triggers the CCU update via the facade `installFirmware`.
+ * `installUpdate` triggers the CCU update via the facade `installFirmware`,
+ * after the install guard (one install per CCU, duty cycle below the limit).
  */
 export class HmUpdateDevice extends HmChildDevice<typeof hmUpdateSchema> {
   /** Unsubscribes for the firmware re-read triggers (`ready` / `connection`). */
   private firmwareTriggerUnsubs: ReadonlyArray<() => void> = []
+
+  /** The bounded poll that follows a moving firmware update; null when idle. */
+  private firmwarePollTimer: ReturnType<typeof setInterval> | null = null
+  private firmwarePollStartedAt = 0
+  private disposed = false
 
   constructor(ctx: DeviceContext) {
     super(ctx, hmUpdateSchema)
@@ -61,19 +68,85 @@ export class HmUpdateDevice extends HmChildDevice<typeof hmUpdateSchema> {
     const provider: InferNativeProvider<typeof updateCapability> = {
       getStatus: async () => readUpdateStatus(this.resolveHmDevice()),
       installUpdate: async () => {
-        await this.requireFacade().installFirmware(this.address)
+        const facade = this.requireFacade()
+        await assertFirmwareInstallAllowed({
+          facade,
+          integrationId: this.integrationId,
+          address: this.address,
+          deviceId: this.id,
+          logger: this.ctx.logger,
+          now: Date.now(),
+        })
+        await facade.installFirmware(this.address)
+        noteFirmwareInstallTriggered(this.integrationId, this.address, Date.now())
+        this.refreshFirmwareSlice()
       },
     }
     this.ctx.registerNativeCap(updateCapability, provider)
     // Seed the runtime-state slice so the device row + hero card (which subscribe
     // to `state.update`) render immediately, then keep it fresh on reconnect /
-    // post-seed (see attachFirmwareRefresh).
+    // post-seed (see attachFirmwareRefresh) and while an update is moving.
     this.seedFirmwareSlice()
   }
 
   /** Write the live firmware descriptor into the `update` runtime-state slice. */
   private seedFirmwareSlice(): void {
     this.runtimeState.setCapState('update', readUpdateStatus(this.resolveHmDevice()))
+    this.syncFirmwarePoll()
+  }
+
+  /**
+   * Re-read the descriptor into the slice. A read that finds no device (CCU
+   * disconnected) changes nothing: the last known state stays (D49).
+   */
+  private refreshFirmwareSlice(): void {
+    const device = this.resolveHmDevice()
+    if (device === null) {
+      this.ctx.logger.debug('homematic firmware refresh: device not readable, slice unchanged', {
+        tags: { deviceId: this.id },
+        meta: { address: this.address },
+      })
+      return
+    }
+    this.runtimeState.setCapState('update', readUpdateStatus(device))
+    this.syncFirmwarePoll()
+  }
+
+  /**
+   * Follow a moving update (DELIVER_FIRMWARE_IMAGE / PERFORMING_UPDATE) on a
+   * bounded interval; stop on a settled state, after FIRMWARE_POLL_MAX_MS, or on
+   * dispose. The CCU pushes no event for these transitions.
+   */
+  private syncFirmwarePoll(): void {
+    const device = this.resolveHmDevice()
+    if (device === null) return
+    if (!isFirmwareMoving(device.firmwareUpdateState)) {
+      this.stopFirmwarePoll('settled')
+      return
+    }
+    if (this.firmwarePollTimer !== null || this.disposed) return
+    this.firmwarePollStartedAt = Date.now()
+    this.ctx.logger.info('homematic firmware update moving, polling its state', {
+      tags: { deviceId: this.id },
+      meta: { address: this.address, state: device.firmwareUpdateState },
+    })
+    this.firmwarePollTimer = setInterval(() => {
+      if (Date.now() - this.firmwarePollStartedAt >= FIRMWARE_POLL_MAX_MS) {
+        this.stopFirmwarePoll('max-duration')
+        return
+      }
+      this.refreshFirmwareSlice()
+    }, FIRMWARE_POLL_INTERVAL_MS)
+  }
+
+  private stopFirmwarePoll(why: string): void {
+    if (this.firmwarePollTimer === null) return
+    clearInterval(this.firmwarePollTimer)
+    this.firmwarePollTimer = null
+    this.ctx.logger.info('homematic firmware poll stopped', {
+      tags: { deviceId: this.id },
+      meta: { address: this.address, why },
+    })
   }
 
   /**
@@ -92,6 +165,8 @@ export class HmUpdateDevice extends HmChildDevice<typeof hmUpdateSchema> {
   }
 
   override async removeDevice(): Promise<void> {
+    this.disposed = true
+    this.stopFirmwarePoll('disposed')
     for (const unsub of this.firmwareTriggerUnsubs) {
       try {
         unsub()

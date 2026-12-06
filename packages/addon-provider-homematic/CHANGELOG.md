@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Every CCU alarm message and every service message of a device that is not adopted now raises a fault on the CCU gateway (after 30 s) and notifies
+- Homematic firmware: 0.0.0 is no firmware file, only PERFORMING_UPDATE counts as installing, a moving update is followed until it settles, and an install is refused while another runs on the CCU or the radio duty cycle is 80% or more
 
 ## [0.1.15] - 2026-12-06
 

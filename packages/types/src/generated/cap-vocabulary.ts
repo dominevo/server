@@ -4522,14 +4522,14 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
       {
         kind: 'boolean',
         field: 'updatable',
-        label: { key: 'caps:update.state.updatable.label', en: 'Update available' },
+        label: { key: 'caps:update.state.updatable.label', en: 'Supports firmware updates' },
         whenTrue: {
           key: 'caps:update.state.updatable.whenTrue',
-          en: 'When an update is available for {device}',
+          en: 'When {device} supports firmware updates',
         },
         whenFalse: {
           key: 'caps:update.state.updatable.whenFalse',
-          en: 'When {device} is up to date',
+          en: 'When {device} does not support firmware updates',
         },
         icon: 'download',
       },

@@ -3922,6 +3922,7 @@ export {
 } from './temperature-sensor.cap.js'
 export { type IToastProvider, ToastSchema, toastCapability } from './toast.cap.js'
 export {
+  hasFirmwareUpdate,
   type IUpdateProvider,
   type UpdateStatus,
   UpdateStatusSchema,
