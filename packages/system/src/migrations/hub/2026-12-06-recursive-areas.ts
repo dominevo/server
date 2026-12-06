@@ -182,7 +182,10 @@ interface Conversion {
   readonly dropped: boolean
 }
 
-function readZones(db: MigrationDatabase, errors: string[]): { zones: ZoneDraft[]; rids: number[] } {
+function readZones(
+  db: MigrationDatabase,
+  errors: string[],
+): { zones: ZoneDraft[]; rids: number[] } {
   const zones: ZoneDraft[] = []
   const rids: number[] = []
   for (const record of recordsOf(db, kindIdOf(db, 'zones'))) {
@@ -281,10 +284,19 @@ function freeName(room: string, zone: string, used: ReadonlySet<string>): string
   return candidate
 }
 
-function validBody(body: AreaBody): AreaBody | null {
+/** A zone or room as stored before areas: its icon and colour are free strings. */
+type LegacyAreaBody = Omit<AreaBody, 'icon' | 'colour'> & {
+  readonly icon?: string
+  readonly colour?: string
+}
+
+/** Parse a legacy body; an icon or colour the area vocabulary rejects is dropped, never the area. */
+function validBody(body: LegacyAreaBody): AreaBody | null {
   const parsed = AreaBodySchema.safeParse(body)
   if (parsed.success) return parsed.data
-  const bare = AreaBodySchema.safeParse({ ...body, icon: undefined })
+  const noIcon = AreaBodySchema.safeParse({ ...body, icon: undefined })
+  if (noIcon.success) return noIcon.data
+  const bare = AreaBodySchema.safeParse({ ...body, icon: undefined, colour: undefined })
   return bare.success ? bare.data : null
 }
 
@@ -306,7 +318,7 @@ function convert(
   const zoneName = new Map<string, string>()
   for (const zone of readZ.zones) zoneName.set(entityNameKey(zone.name), zone.name)
   const roomIndex = new Map<string, string>()
-  const place = (id: string, label: string, body: AreaBody): boolean => {
+  const place = (id: string, label: string, body: LegacyAreaBody): boolean => {
     const valid = validBody(body)
     if (valid === null) {
       errors.push(`${label} (${id}): not a valid area, left in place`)
@@ -314,6 +326,8 @@ function convert(
       return false
     }
     if (valid.icon !== body.icon) errors.push(`${label} (${id}): icon "${body.icon}" dropped`)
+    if (valid.colour !== body.colour)
+      errors.push(`${label} (${id}): colour "${body.colour}" dropped`)
     used.add(entityNameKey(valid.name))
     areas.push({ id, body: valid })
     notes.push(`${label} (${id}) -> area "${valid.name}" under ${valid.parentId ?? 'the root'}`)
@@ -321,7 +335,10 @@ function convert(
   }
   const zoneIds = new Set<string>()
   for (const zone of readZ.zones) {
-    if (existingIds.has(zone.id) || place(zone.id, 'zone', { name: zone.name, icon: zone.icon, parentId: null })) {
+    if (
+      existingIds.has(zone.id) ||
+      place(zone.id, 'zone', { name: zone.name, icon: zone.icon, parentId: null })
+    ) {
       zoneIds.add(zone.id)
     }
   }
@@ -376,7 +393,13 @@ function ensureAreasKind(db: MigrationDatabase): number {
   db.prepare(
     `INSERT OR IGNORE INTO _record_kinds(owner, kind, database, manifest_hash, declaration, state)
      VALUES (?, ?, ?, ?, ?, 'declared')`,
-  ).run(OWNER, 'areas', declaration.database, declarationHash(declaration), JSON.stringify(declaration))
+  ).run(
+    OWNER,
+    'areas',
+    declaration.database,
+    declarationHash(declaration),
+    JSON.stringify(declaration),
+  )
   const kindId = kindIdOf(db, 'areas')
   if (kindId === undefined) throw new Error('recursive areas: the areas kind row is missing')
   return kindId
@@ -462,7 +485,9 @@ function assignDevices(
     const heldBy =
       locationId !== undefined && index.heldIds.has(locationId)
         ? `room ${locationId}`
-        : label !== undefined && index.heldKeys.has(entityNameKey(label)) && !index.ids.has(locationId ?? '')
+        : label !== undefined &&
+            index.heldKeys.has(entityNameKey(label)) &&
+            !index.ids.has(locationId ?? '')
           ? `label "${label}"`
           : undefined
     if (heldBy !== undefined) {
@@ -474,7 +499,9 @@ function assignDevices(
     const target = byId ?? byLabel
     if (target !== undefined) {
       assign.run(target, id)
-      notes.push(`device ${id}: area ${target} (from ${byId === undefined ? `label "${label}"` : 'its room'})`)
+      notes.push(
+        `device ${id}: area ${target} (from ${byId === undefined ? `label "${label}"` : 'its room'})`,
+      )
     } else {
       clear.run(id)
       errors.push(
@@ -495,7 +522,9 @@ function resolveLabel(label: string, ctx: RefContext): string {
   const found = ctx.index.byLabel.get(entityNameKey(label))
   if (found !== undefined) return found
   const unmatched = `${UNMATCHED_AREA_PREFIX}${label}`
-  ctx.errors.push(`${ctx.where}: "${label}" matches no area, kept as ${unmatched} (selects nothing)`)
+  ctx.errors.push(
+    `${ctx.where}: "${label}" matches no area, kept as ${unmatched} (selects nothing)`,
+  )
   return unmatched
 }
 
@@ -528,7 +557,12 @@ function rewriteRefs(node: unknown, ctx: RefContext): unknown {
 }
 
 /** Step 5: every record that names a room by label (a device selector, an action target). */
-function rewriteReferences(db: MigrationDatabase, index: AreaIndex, notes: string[], errors: string[]): void {
+function rewriteReferences(
+  db: MigrationDatabase,
+  index: AreaIndex,
+  notes: string[],
+  errors: string[],
+): void {
   const write = db.prepare(
     'UPDATE records SET data = jsonb(?), rev = rev + 1, updated_at = ? WHERE rid = ?',
   )
@@ -559,7 +593,9 @@ export function migrateRecursiveAreas(db: MigrationDatabase): MigrationNote | un
   const existing = recordsOf(db, kindIdOf(db, 'areas'))
   const existingIds = new Set(existing.map((a) => a.id))
   const existingNames = new Set(
-    existing.flatMap((a) => (str(a.body['name']) === undefined ? [] : [entityNameKey(String(a.body['name']))])),
+    existing.flatMap((a) =>
+      str(a.body['name']) === undefined ? [] : [entityNameKey(String(a.body['name']))],
+    ),
   )
   const conversion = convert(db, existingNames, existingIds)
   const index = areaIndexOf(
