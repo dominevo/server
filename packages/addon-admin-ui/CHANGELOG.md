@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Device cards with a location show a location button; its dialog texts are translated in English and Italian
 - Home shows each node's CPU and its RAM split between Dominevo and the system, the message of every open alert, and one camera table with where each camera runs, its status and its recording; the camera table makes Home read more camera data than before
 - Text follows a type scale and a fluid root size: larger screens render larger, pages are centred at 100rem, and Settings has an Interface size choice (Compact / Default / Large); text that used to be smaller than 11px now renders at 11px
+- The API explorer lists the climate-window methods with the devices
 
 ## [0.1.71] - 2026-12-06
 

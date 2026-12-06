@@ -35,6 +35,7 @@ const ROUTERS_BY_GROUP: Readonly<Record<MappedGroupId, readonly string[]>> = {
     'button',
     'carbonMonoxide',
     'climateControl',
+    'climateWindow',
     'color',
     'connectivity',
     'consumables',
