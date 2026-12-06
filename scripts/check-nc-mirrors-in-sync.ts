@@ -133,6 +133,10 @@ const KEY_LISTS: readonly KeyListPair[] = [
       path: 'viewer/src/data/notification-center.ts',
       marker: 'export const NcSystemEventKindSchema = z.enum(',
     },
+    // planning#975: the climate window kind, until the viewer mirrors it (the same hold
+    // as NC_TEMPLATE_HELD_BACK_SYSTEM_EVENT_KINDS). Self-expiring: the day the viewer
+    // carries it this entry turns the guard red until it is deleted.
+    aheadOfViewer: ['climate-window-open'],
   },
 ]
 

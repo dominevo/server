@@ -499,6 +499,7 @@
   "system.rule-repaired.body": "La regola \"{{ruleName}}\" si carica e non usa più nulla di eliminato.",
   "system.climate-window-open.title": "{{deviceName}}: finestra aperta",
   "system.climate-window-open.body": "Il clima è acceso con una finestra aperta da {{minutes}} min",
+  "system.climate-window-open.bodyNoMinutes": "Il clima è acceso con una finestra aperta",
   "system.device-command.title": "{{deviceName}}: {{actionLabel}}",
   "system.device-command.body.ok": "{{deviceName}}: {{actionLabel}} ({{actorLabel}}, eseguito)",
   "system.device-command.body.failed": "{{deviceName}}: {{actionLabel}} ({{actorLabel}}, fallito)",

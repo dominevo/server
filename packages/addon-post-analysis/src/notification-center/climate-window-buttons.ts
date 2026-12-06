@@ -2,9 +2,9 @@
  * The "Spegni" button on a `climate-window-open` notification (planning#975).
  *
  * One button, the vocabulary action `climate.off` (D983) on the climate the
- * event named. Like the device-fault Confirm it is offered on every rule that
- * hears the kind, so the operator never opted in per button (D47): narrowing it
- * to destinations that belong to a person is the choice made for them.
+ * event named. Like the device-fault Confirm it goes to the owner of the rule's
+ * target on every rule that hears the kind, with no per-button opt-in (D47): the
+ * same trade-off, accepted for the same reason.
  *
  * Pure: the mint and the label are injected.
  */

@@ -1517,15 +1517,20 @@ export function incomingFromSystemEvent(
       const deviceId = numberField(data, 'deviceId')
       if (deviceId === undefined) return null
       const identity = lookup(deviceId)
+      // An absent duration is unknown, never 0 (D393): the body then names none.
+      const minutes = numberField(data, 'minutes')
       return systemSubject({
         facts,
         kind: 'climate-window-open',
         subject: `climate-window-open:${deviceId}:${facts.eventId}`,
         titleKey: 'system.climate-window-open.title',
-        bodyKey: 'system.climate-window-open.body',
+        bodyKey:
+          minutes === undefined
+            ? 'system.climate-window-open.bodyNoMinutes'
+            : 'system.climate-window-open.body',
         textParams: {
           ...deviceTextParams(deviceId, identity),
-          minutes: String(numberField(data, 'minutes') ?? 0),
+          ...(minutes !== undefined ? { minutes: String(minutes) } : {}),
         },
         deviceId,
         ...(identity !== undefined ? { deviceType: identity.type } : {}),
