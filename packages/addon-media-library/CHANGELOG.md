@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.26] - 2026-12-06
+
 ### Changed
 
 - Series seasons get their own poster (a season01-poster sidecar, else TMDB), and Continue shows the next episode after one is finished.

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.93] - 2026-12-06
+
 ### Changed
 
 - A climate that runs for its alert minutes with a linked window or door contact open raises a device event once per open episode (climate window watch).

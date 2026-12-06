@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.54] - 2026-12-06
+
 ### Changed
 
 - A new device event, climate.window-open-while-running, is raised when a climate runs too long with a linked window contact open.
