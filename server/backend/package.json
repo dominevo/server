@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/server",
-  "version": "0.1.89",
+  "version": "0.1.90",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -68,20 +68,11 @@
     ],
     "requires": {
       "addons": {
-        "@dominevo/addon-admin-ui": ">=0.1.69",
-        "@dominevo/addon-agent-ui": ">=0.1.35",
-        "@dominevo/addon-benchmark": ">=0.1.4",
-        "@dominevo/addon-matter-broker": ">=0.1.14",
-        "@dominevo/addon-model-studio": ">=0.1.4",
-        "@dominevo/addon-osd-manager": ">=0.1.6",
-        "@dominevo/addon-pipeline": ">=0.1.10",
-        "@dominevo/addon-post-analysis": ">=0.1.26",
-        "@dominevo/addon-provider-bosch": ">=0.1.7",
-        "@dominevo/addon-provider-homematic": ">=0.1.12",
-        "@dominevo/addon-provider-reolink": ">=0.1.6",
-        "@dominevo/addon-provider-zigbee-z2m": ">=0.1.17",
-        "@dominevo/addon-tailscale": ">=0.1.5",
-        "@dominevo/addon-training": ">=0.1.5"
+        "@dominevo/addon-admin-ui": ">=0.1.70",
+        "@dominevo/addon-agent-ui": ">=0.1.36",
+        "@dominevo/addon-post-analysis": ">=0.1.27",
+        "@dominevo/addon-provider-homematic": ">=0.1.13",
+        "@dominevo/addon-provider-zigbee-z2m": ">=0.1.19"
       },
       "wrapper": {
         "desktop": ">=0.1.0",
