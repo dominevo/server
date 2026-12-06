@@ -199,8 +199,9 @@
     "stopTitle": "Chiudi la finestra di associazione {{name}}",
     "stopMessage": "{{name}} smetterà di accettare nuovi dispositivi.",
     "foundTitle": "Dispositivi trovati",
-    "foundNone": "Nessun nuovo dispositivo da quando hai aperto questa scheda.",
-    "foundWaiting": "In attesa di un dispositivo da associare..."
+    "foundNone": "Nessun dispositivo nella inbox della CCU e nessuno nuovo da quando hai aperto questa scheda.",
+    "foundWaiting": "In attesa di un dispositivo da associare...",
+    "inboxBadge": "Inbox"
   },
   "config": {
     "title": "Configura {{name}}",
@@ -455,5 +456,13 @@
     "faultsUnavailable": "Guasti non disponibili",
     "messagesUnavailable": "Messaggi di servizio non disponibili",
     "faultsUnreported": "La CCU non ha ancora riportato i flag di servizio di questo dispositivo"
+  },
+  "inbox": {
+    "confirmAction": "Conferma sulla CCU",
+    "confirmTitle": "Togli il dispositivo dalla inbox della CCU",
+    "confirmMessage": "Togliere {{name}} dalla inbox della CCU? Viene segnato come configurato, come Fatto nell'interfaccia web della CCU.",
+    "renameAndConfirmMessage": "Rinominare {{from}} in {{to}} sulla CCU, e ogni canale in {{to}}:1, {{to}}:2 …, poi toglierlo dalla inbox della CCU? I nomi dei canali impostati a mano vengono sostituiti.",
+    "confirmLabel": "Conferma",
+    "done": "{{name}} è configurato e fuori dalla inbox della CCU."
   }
 }

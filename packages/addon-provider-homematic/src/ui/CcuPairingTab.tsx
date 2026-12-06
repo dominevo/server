@@ -10,6 +10,7 @@ import {
 } from '@dominevo/ui-library'
 import {
   CcuDevicesResultSchema,
+  ConfirmInboxResultSchema,
   INSTALL_MODES,
   OkResultSchema,
   PairingStatusSchema,
@@ -18,6 +19,7 @@ import {
 } from '../ccu/ccu-schemas.js'
 import { useT } from '../i18n/index.js'
 import type { CcuTrpc } from './ccu-client.js'
+import { foundDevices } from './found-devices.js'
 import { useCcuData } from './use-ccu-data.js'
 import { useCcuWrite } from './use-ccu-write.js'
 
@@ -97,7 +99,7 @@ function InterfaceCard(props: {
   )
 }
 
-/** Learn mode on the radio interfaces, and the devices that appeared on the CCU since this tab opened. */
+/** Learn mode on the radio interfaces, and the devices to set up: those in the CCU inbox plus any that appeared since this tab opened. */
 export function CcuPairingTab(props: { readonly trpc: CcuTrpc; readonly integrationId: string }) {
   const { trpc, integrationId } = props
   const { t } = useT()
@@ -112,6 +114,7 @@ export function CcuPairingTab(props: { readonly trpc: CcuTrpc; readonly integrat
   })
   const [busy, setBusy] = useState(false)
   const [baseline, setBaseline] = useState<ReadonlySet<string> | null>(null)
+  const [confirmed, setConfirmed] = useState<ReadonlySet<string>>(() => new Set())
 
   useEffect(() => {
     if (baseline === null && devices.data !== undefined) {
@@ -120,12 +123,24 @@ export function CcuPairingTab(props: { readonly trpc: CcuTrpc; readonly integrat
   }, [baseline, devices.data])
 
   const found = useMemo<readonly CcuDeviceRow[]>(
-    () =>
-      baseline === null
-        ? []
-        : (devices.data?.devices ?? []).filter((device) => !baseline.has(device.address)),
-    [baseline, devices.data],
+    () => foundDevices(baseline, devices.data?.devices ?? [], confirmed),
+    [baseline, devices.data, confirmed],
   )
+
+  const confirmInbox = async (device: CcuDeviceRow): Promise<void> => {
+    const name = device.name ?? device.address
+    const done = await write({
+      action: 'confirmCcuInboxDevice',
+      input: { integrationId, address: device.address },
+      schema: ConfirmInboxResultSchema,
+      title: t('inbox.confirmTitle'),
+      message: t('inbox.confirmMessage', { name }),
+      confirmLabel: t('inbox.confirmLabel'),
+    })
+    if (done === null) return
+    setConfirmed((prev) => new Set(prev).add(device.address))
+    devices.reload()
+  }
 
   const setMode = async (
     iface: PairingInterface,
@@ -209,6 +224,15 @@ export function CcuPairingTab(props: { readonly trpc: CcuTrpc; readonly integrat
                 <span className="text-xs text-foreground-subtle">
                   {device.address} · {device.type}
                 </span>
+                {device.inbox === true ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => void confirmInbox(device)}
+                  >
+                    {t('inbox.confirmAction')}
+                  </Button>
+                ) : null}
               </li>
             ))}
           </ul>

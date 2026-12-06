@@ -17,6 +17,7 @@ import {
   glyphOf,
   type DeviceTableLabels,
 } from './ccu-table.js'
+import { Pill } from './CcuUi.js'
 import { useThumbnail } from './use-thumbnail.js'
 import { useCcuT } from './use-ccu-t.js'
 
@@ -90,6 +91,9 @@ export function CcuDeviceTable({ rows, onOpen }: DeviceTableProps): React.JSX.El
             subtitle={[row.type, row.rooms.join(', ')].filter((s) => s !== '').join(' · ')}
             thumbnail={thumbnailFor(row.imageRef, glyphOf(row.type))}
             values={row.rssi === null ? [] : [t('app.table.dbm', { dbm: row.rssi })]}
+            trailing={
+              row.inbox === true ? <Pill label={t('pairing.inboxBadge')} tone="info" /> : undefined
+            }
             status={ISSUE_TONE[issue]}
             statusLabel={t(ISSUE_LABEL[issue])}
             onPress={() => onOpen(row.address)}

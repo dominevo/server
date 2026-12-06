@@ -149,7 +149,11 @@ export function CcuPluginApp(): React.JSX.Element {
     )
   }
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <ScrollView
+      contentContainerStyle={styles.content}
+      automaticallyAdjustKeyboardInsets
+      keyboardShouldPersistTaps="handled"
+    >
       {chrome}
       {body}
     </ScrollView>

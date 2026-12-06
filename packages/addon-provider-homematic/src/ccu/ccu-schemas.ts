@@ -194,6 +194,11 @@ export const CcuDeviceRowSchema = z.object({
    * WebUI images (never an outside site, never bundled). `null` = no picture (yet): the app draws a glyph.
    */
   imageRef: z.string().nullable().default(null),
+  /**
+   * In the CCU inbox: paired but not yet confirmed (ReGa `ReadyConfig()` false). `null` when the CCU
+   * could not be asked, never `false` for a read that failed.
+   */
+  inbox: z.boolean().nullable().default(null),
 })
 export type CcuDeviceRow = z.infer<typeof CcuDeviceRowSchema>
 
@@ -502,6 +507,15 @@ export const RenameDeviceInputSchema = IntegrationRefSchema.extend({
   renameChannels: z.boolean(),
   confirmed: ConfirmedSchema,
 })
+
+export const ConfirmInboxInputSchema = IntegrationRefSchema.extend({
+  address: z.string().min(1),
+  confirmed: ConfirmedSchema,
+})
+
+/** The device after it was taken out of the CCU inbox, read back from the CCU. */
+export const ConfirmInboxResultSchema = z.object({ address: z.string(), inbox: z.boolean() })
+export type ConfirmInboxResult = z.infer<typeof ConfirmInboxResultSchema>
 
 export const RenameChannelInputSchema = IntegrationRefSchema.extend({
   address: z.string().min(1),

@@ -43,6 +43,7 @@ import { buildCcuOverviewHandlers } from './ccu/ccu-overview-actions.js'
 import { HOMEMATIC_PAGES } from './ccu/ccu-page.js'
 import { buildCcuPairingHandlers } from './ccu/ccu-pairing-actions.js'
 import { buildCcuProgramHandlers } from './ccu/ccu-programs-actions.js'
+import { buildCcuInboxHandlers } from './ccu/ccu-inbox-actions.js'
 import { buildCcuRenameHandlers } from './ccu/ccu-rename-actions.js'
 import { buildCcuRoomHandlers } from './ccu/ccu-rooms-actions.js'
 import { homematicActions } from './custom-actions.js'
@@ -195,6 +196,7 @@ export class HomematicProviderAddon extends BaseDeviceProvider {
         ...buildCcuLinkHandlers(this.ccuActionDeps()),
         ...buildCcuProgramHandlers(this.ccuActionDeps()),
         ...buildCcuRenameHandlers(this.ccuActionDeps()),
+        ...buildCcuInboxHandlers(this.ccuActionDeps()),
         ...buildCcuRoomHandlers(this.ccuActionDeps()),
         ...buildCcuDeviceStateHandlers(this.ccuActionDeps()),
         discoverCcu: async () => {

@@ -7,7 +7,12 @@ import { useCallback, useMemo } from 'react'
 import { useCapClient, useConfirm, useNotice } from '@dominevo/viewer-kit'
 import { z } from 'zod'
 import { callCcuAction, type CcuTrpc } from '../ui/ccu-client.js'
-import { type CcuWriteRequest, runConfirmedWrite } from './ccu-write.js'
+import {
+  type CcuWriteRequest,
+  type CcuWriteSequence,
+  runConfirmedSequence,
+  runConfirmedWrite,
+} from './ccu-write.js'
 import { useCcuT } from './use-ccu-t.js'
 
 /** The page's structural client (`addons.custom.mutate`) over the kit's cap client. */
@@ -41,6 +46,25 @@ export function useCcuWrite(trpc: CcuTrpc) {
   return useCallback(
     <S extends z.ZodType>(request: CcuWriteRequest<S>): Promise<z.infer<S> | null> =>
       runConfirmedWrite(
+        {
+          confirm,
+          call: (action, input) => callCcuAction(trpc, action, input, z.unknown()),
+          onFailure: (message) => notice({ title: t('write.failedTitle'), message }),
+        },
+        request,
+      ),
+    [trpc, confirm, notice, t],
+  )
+}
+
+/** Like {@link useCcuWrite}, for several writes behind one confirmation; resolves with how many were done. */
+export function useCcuWriteSequence(trpc: CcuTrpc) {
+  const confirm = useConfirm()
+  const notice = useNotice()
+  const t = useCcuT()
+  return useCallback(
+    (request: CcuWriteSequence): Promise<number> =>
+      runConfirmedSequence(
         {
           confirm,
           call: (action, input) => callCcuAction(trpc, action, input, z.unknown()),

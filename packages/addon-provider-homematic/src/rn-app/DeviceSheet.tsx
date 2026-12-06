@@ -7,6 +7,7 @@ import React, { useMemo, useState } from 'react'
 import { useKitLanguage } from '@dominevo/viewer-kit'
 import {
   CcuDeviceStateSchema,
+  ConfirmInboxResultSchema,
   CcuFaultsResultSchema,
   CcuLinksResultSchema,
   HeatingOverviewSchema,
@@ -30,7 +31,7 @@ import { valueText } from '../ui/value-format.js'
 import { EVENTS_LABEL, keyEventStatuses, type KeyEventStatus } from '../ui/key-event-programs.js'
 import { useCcuData } from '../ui/use-ccu-data.js'
 import { useCcuWrite } from './ccu-api.js'
-import { whenText } from './ccu-model.js'
+import { confirmInboxInput, whenText } from './ccu-model.js'
 import {
   ActionButton,
   Block,
@@ -206,6 +207,18 @@ export function DeviceSheet(props: DeviceSheetProps): React.JSX.Element {
     onChanged()
     state.reload()
     return true
+  }
+
+  const confirmInbox = async (): Promise<void> => {
+    const done = await write({
+      action: 'confirmCcuInboxDevice',
+      input: confirmInboxInput(integrationId, device.address),
+      schema: ConfirmInboxResultSchema,
+      title: t('inbox.confirmTitle'),
+      message: t('inbox.confirmMessage', { name }),
+      confirmLabel: t('inbox.confirmLabel'),
+    })
+    if (done !== null) onChanged()
   }
 
   const press = async (channelAddress: string, parameter: string): Promise<void> => {
@@ -543,6 +556,14 @@ export function DeviceSheet(props: DeviceSheetProps): React.JSX.Element {
         ) : null}
       </Block>
 
+      {device.inbox === true ? (
+        <ActionButton
+          label={t('inbox.confirmAction')}
+          icon="check"
+          tone="primary"
+          onPress={() => void confirmInbox()}
+        />
+      ) : null}
       <ActionButton
         label={t('devices.renameAction')}
         icon="pencil"

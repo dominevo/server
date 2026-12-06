@@ -199,8 +199,9 @@
     "stopTitle": "Close the {{name}} pairing window",
     "stopMessage": "{{name}} will stop accepting new devices.",
     "foundTitle": "Devices found",
-    "foundNone": "No new device since this tab opened.",
-    "foundWaiting": "Waiting for a device to pair..."
+    "foundNone": "No device in the CCU inbox, and none new since this tab opened.",
+    "foundWaiting": "Waiting for a device to pair...",
+    "inboxBadge": "Inbox"
   },
   "config": {
     "title": "Configure {{name}}",
@@ -455,5 +456,13 @@
     "faultsUnavailable": "Faults unavailable",
     "messagesUnavailable": "Service messages unavailable",
     "faultsUnreported": "The CCU has not reported this device's service flags yet"
+  },
+  "inbox": {
+    "confirmAction": "Confirm on the CCU",
+    "confirmTitle": "Take the device out of the CCU inbox",
+    "confirmMessage": "Take {{name}} out of the CCU inbox? It is marked as set up, like Done in the CCU web interface.",
+    "renameAndConfirmMessage": "Rename {{from}} to {{to}} on the CCU, and every channel to {{to}}:1, {{to}}:2 …, then take it out of the CCU inbox? Channel names you set by hand are replaced.",
+    "confirmLabel": "Confirm",
+    "done": "{{name}} is set up and out of the CCU inbox."
   }
 }

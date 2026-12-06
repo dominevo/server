@@ -103,16 +103,14 @@ export function issueCounts(
   })).filter((entry) => entry.count > 0)
 }
 
-/**
- * The devices that appeared on the CCU since the pairing tab took its baseline: nothing before the
- * baseline is known (so nothing is "new"), then every address the baseline did not hold.
- */
-export function justAdded(
-  baseline: ReadonlySet<string> | null,
-  devices: readonly CcuDeviceRow[],
-): readonly CcuDeviceRow[] {
-  if (baseline === null) return []
-  return devices.filter((device) => !baseline.has(device.address))
+export { foundDevices, justAdded } from '../ui/found-devices.js'
+
+/** The `confirmCcuInboxDevice` input of a found device. */
+export function confirmInboxInput(
+  integrationId: string,
+  address: string,
+): { readonly integrationId: string; readonly address: string } {
+  return { integrationId, address }
 }
 
 /** The `renameCcuDevice` input of a just-paired device: the channels follow as `<name>:<index>`. */
@@ -133,6 +131,19 @@ export function pairingRenameInput(
 export function renameReady(draft: string, current: string): boolean {
   const next = draft.trim()
   return next !== '' && next !== current
+}
+
+/**
+ * What Save does on a found device: rename (when the name changed, then confirm out of the inbox when it
+ * is in it), only confirm (the name is unchanged but the device is still in the inbox), or nothing.
+ */
+export function foundSaveAction(
+  draft: string,
+  current: string,
+  inbox: boolean | null,
+): 'rename' | 'confirm' | null {
+  if (renameReady(draft, current)) return 'rename'
+  return inbox === true ? 'confirm' : null
 }
 
 export const PAIRING_DEFAULT_SECONDS = 60

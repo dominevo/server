@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { runConfirmedWrite, type WriteEnv } from '../ccu-write.js'
+import { runConfirmedSequence, runConfirmedWrite, type WriteEnv } from '../ccu-write.js'
 
 const request = {
   action: 'deleteCcuRoom',
@@ -58,5 +58,49 @@ describe('a confirmed CCU write', () => {
     })
     expect(await runConfirmedWrite(e, request)).toBeNull()
     expect(failures).toEqual(['CCU said no'])
+  })
+})
+
+describe('a confirmed sequence of CCU writes', () => {
+  const sequence = {
+    steps: [
+      { action: 'renameCcuDevice', input: { address: 'A1' } },
+      { action: 'confirmCcuInboxDevice', input: { address: 'A1' } },
+    ],
+    title: 'Save',
+    message: 'Rename and confirm?',
+    confirmLabel: 'Save',
+  }
+
+  it('asks once, then runs every step confirmed, in order', async () => {
+    const call = vi.fn().mockResolvedValue({})
+    const confirm = vi.fn().mockResolvedValue(true)
+    const done = await runConfirmedSequence({ confirm, call, onFailure: () => undefined }, sequence)
+    expect(done).toBe(2)
+    expect(confirm).toHaveBeenCalledTimes(1)
+    expect(call.mock.calls).toEqual([
+      ['renameCcuDevice', { address: 'A1', confirmed: true }],
+      ['confirmCcuInboxDevice', { address: 'A1', confirmed: true }],
+    ])
+  })
+
+  it('sends nothing when declined, and stops at the first failure reporting it', async () => {
+    const declined = vi.fn()
+    expect(
+      await runConfirmedSequence(
+        { confirm: async () => false, call: declined, onFailure: () => undefined },
+        sequence,
+      ),
+    ).toBe(0)
+    expect(declined).not.toHaveBeenCalled()
+
+    const call = vi.fn().mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('inbox'))
+    const failures: string[] = []
+    const done = await runConfirmedSequence(
+      { confirm: async () => true, call, onFailure: (m) => failures.push(m) },
+      sequence,
+    )
+    expect(done).toBe(1)
+    expect(failures).toEqual(['inbox'])
   })
 })

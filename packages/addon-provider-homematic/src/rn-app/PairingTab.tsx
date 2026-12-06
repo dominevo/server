@@ -1,6 +1,6 @@
 /**
  * PairingTab — the learn-mode windows of the CCU's radio interfaces (open with a length and, on
- * BidCos, a mode; close early) and the devices that appeared on the CCU since the tab opened.
+ * BidCos, a mode; close early) and the devices to set up: those in the CCU inbox plus any that appeared since the tab opened.
  */
 import React, { useEffect, useMemo, useState } from 'react'
 import { StyleSheet, TextInput, View } from 'react-native'
@@ -16,7 +16,7 @@ import {
 import type { CcuTrpc } from '../ui/ccu-client.js'
 import { useCcuData } from '../ui/use-ccu-data.js'
 import { useCcuWrite } from './ccu-api.js'
-import { PAIRING_DEFAULT_SECONDS, justAdded, parsePairingSeconds } from './ccu-model.js'
+import { PAIRING_DEFAULT_SECONDS, foundDevices, parsePairingSeconds } from './ccu-model.js'
 import { FoundDeviceCard } from './FoundDeviceCard.js'
 import { ActionButton, Block, BlockSkeleton, CardRow, Muted, Pill, ReadWarning } from './CcuUi.js'
 import { RADIUS, SPACING, TYPOGRAPHY } from './ccu-tokens.js'
@@ -24,6 +24,8 @@ import { useCcuT } from './use-ccu-t.js'
 
 const STATUS_POLL_MS = 3000
 const DEVICES_POLL_MS = 4000
+/** How long the "set up" line stays after a save. */
+const SAVED_LINE_MS = 6000
 
 type InstallMode = (typeof INSTALL_MODES)[number]
 
@@ -118,6 +120,14 @@ export function PairingTab({
   })
   const [busy, setBusy] = useState(false)
   const [baseline, setBaseline] = useState<ReadonlySet<string> | null>(null)
+  const [confirmed, setConfirmed] = useState<ReadonlySet<string>>(() => new Set())
+  const [savedName, setSavedName] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (savedName === null) return undefined
+    const timer = setTimeout(() => setSavedName(null), SAVED_LINE_MS)
+    return () => clearTimeout(timer)
+  }, [savedName])
 
   useEffect(() => {
     if (baseline === null && devices.data !== undefined) {
@@ -126,8 +136,8 @@ export function PairingTab({
   }, [baseline, devices.data])
 
   const found = useMemo<readonly CcuDeviceRow[]>(
-    () => justAdded(baseline, devices.data?.devices ?? []),
-    [baseline, devices.data],
+    () => foundDevices(baseline, devices.data?.devices ?? [], confirmed),
+    [baseline, devices.data, confirmed],
   )
 
   const setWindow = async (
@@ -193,6 +203,9 @@ export function PairingTab({
           />
         ))
       )}
+      {savedName === null ? null : (
+        <Pill label={t('inbox.done', { name: savedName })} tone="success" />
+      )}
       <Block title={t('pairing.foundTitle')}>
         {devices.error !== null && baseline === null ? (
           <CardRow first>
@@ -213,7 +226,11 @@ export function PairingTab({
                 trpc={trpc}
                 integrationId={integrationId}
                 device={device}
-                onRenamed={devices.reload}
+                onSaved={(saved) => {
+                  if (saved.confirmed) setConfirmed((prev) => new Set(prev).add(saved.address))
+                  setSavedName(saved.name)
+                  devices.reload()
+                }}
               />
             </CardRow>
           ))

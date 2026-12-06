@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Device table columns declare their phone role and sort ties by name then address
 - Acknowledging a CCU WatchDog alarm now works: it is acknowledged on the CCU like the WebUI does, instead of writing a read-only variable.
+- Pairing lists every device waiting in the CCU inbox, and Save (or Confirm in the device list) takes a device out of it like Done in the CCU web interface; the app page scrolls above the keyboard.
 
 ## [0.1.12] - 2026-12-06
 

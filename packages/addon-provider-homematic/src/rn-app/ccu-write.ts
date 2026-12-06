@@ -52,3 +52,44 @@ export async function runConfirmedWrite<S extends z.ZodType>(
     return null
   }
 }
+
+export interface CcuWriteStep {
+  readonly action: string
+  /** The action input WITHOUT the confirmation flag. */
+  readonly input: Readonly<Record<string, unknown>>
+}
+
+export interface CcuWriteSequence {
+  readonly steps: readonly CcuWriteStep[]
+  readonly title: string
+  readonly message: string
+  readonly confirmLabel: string
+}
+
+/**
+ * Several writes behind ONE confirmation (a dialog that names them all): in order, stopping at the
+ * first failure, which is reported. Resolves with how many steps were done; 0 when declined.
+ */
+export async function runConfirmedSequence(
+  env: WriteEnv,
+  request: CcuWriteSequence,
+): Promise<number> {
+  const agreed = await env.confirm({
+    title: request.title,
+    message: request.message,
+    confirmLabel: request.confirmLabel,
+    destructive: false,
+  })
+  if (!agreed) return 0
+  let done = 0
+  for (const step of request.steps) {
+    try {
+      await env.call(step.action, { ...step.input, confirmed: true })
+      done += 1
+    } catch (err) {
+      env.onFailure(errorText(err))
+      break
+    }
+  }
+  return done
+}

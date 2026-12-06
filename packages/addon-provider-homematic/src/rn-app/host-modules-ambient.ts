@@ -131,6 +131,9 @@ declare module 'react-native' {
     readonly contentContainerStyle?: StyleProp<ViewStyle>
     readonly horizontal?: boolean
     readonly showsHorizontalScrollIndicator?: boolean
+    /** iOS: the content inset follows the keyboard, so the focused field stays visible. */
+    readonly automaticallyAdjustKeyboardInsets?: boolean
+    readonly keyboardShouldPersistTaps?: 'always' | 'never' | 'handled'
     readonly children?: ReactNode
   }
   /** The imperative handle of a ScrollView ref. */

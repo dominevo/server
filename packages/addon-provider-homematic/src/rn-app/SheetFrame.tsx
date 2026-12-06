@@ -41,7 +41,11 @@ export function SheetFrame({
         </Pressable>
       }
     >
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={styles.stack}>{children}</View>
       </ScrollView>
     </PickerSheet>

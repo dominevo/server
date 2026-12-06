@@ -26,6 +26,7 @@ export const APP_EN: Readonly<Record<string, string>> = {
   'app.radio.other': 'Other',
   'app.found.name': 'Device name',
   'app.found.save': 'Save name (device and channels)',
+  'app.found.done': 'Done',
   'app.detail.controls': 'State and controls',
   'app.detail.events': 'Recent events',
 }
@@ -57,6 +58,7 @@ export const APP_IT: Readonly<Record<string, string>> = {
   'app.radio.other': 'Altro',
   'app.found.name': 'Nome del dispositivo',
   'app.found.save': 'Salva il nome (dispositivo e canali)',
+  'app.found.done': 'Fatto',
   'app.detail.controls': 'Stato e controlli',
   'app.detail.events': 'Eventi recenti',
 }

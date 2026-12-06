@@ -1,15 +1,16 @@
 /**
  * FoundDeviceCard — a device that appeared on the CCU while pairing: its picture, type and address,
- * and a name to give it. Save renames the device and every channel to `<name>:<index>`, so the person
- * names a new device once, where they just paired it.
+ * and a name to give it. Save renames the device and every channel to `<name>:<index>` when the name
+ * changed, then takes the device out of the CCU inbox (what "Done" does on the CCU), behind one
+ * confirmation; a device whose name is already right is only confirmed out of the inbox.
  */
 import React, { useState } from 'react'
 import { StyleSheet, TextInput, View } from 'react-native'
 import { DataListRow, useKitTheme } from '@dominevo/viewer-kit'
-import { DeviceRenameResultSchema, type CcuDeviceRow } from '../ccu/ccu-schemas.js'
+import type { CcuDeviceRow } from '../ccu/ccu-schemas.js'
 import type { CcuTrpc } from '../ui/ccu-client.js'
-import { useCcuWrite } from './ccu-api.js'
-import { pairingRenameInput, renameReady } from './ccu-model.js'
+import { useCcuWriteSequence } from './ccu-api.js'
+import { confirmInboxInput, foundSaveAction, pairingRenameInput } from './ccu-model.js'
 import { glyphOf } from './ccu-table.js'
 import { ActionButton, Muted, Primary } from './CcuUi.js'
 import { HAS_DATA_LIST } from './DeviceTable.js'
@@ -21,39 +22,74 @@ export interface FoundDeviceCardProps {
   readonly trpc: CcuTrpc
   readonly integrationId: string
   readonly device: CcuDeviceRow
-  readonly onRenamed: () => void
+  /** A save went through; `confirmed` says the device left the CCU inbox. */
+  readonly onSaved: (result: {
+    readonly address: string
+    readonly name: string
+    readonly confirmed: boolean
+  }) => void
 }
 
 export function FoundDeviceCard({
   trpc,
   integrationId,
   device,
-  onRenamed,
+  onSaved,
 }: FoundDeviceCardProps): React.JSX.Element {
   const t = useCcuT()
   const { colors } = useKitTheme()
-  const write = useCcuWrite(trpc)
+  const writeSequence = useCcuWriteSequence(trpc)
   const thumbnailFor = useThumbnail()
   const [name, setName] = useState(device.name ?? '')
   const [busy, setBusy] = useState(false)
   const current = device.name ?? ''
 
+  const saveAction = foundSaveAction(name, current, device.inbox)
+  const label = device.name ?? device.address
+
   // save-discard: a one-shot Save on a device that was just paired, not a settings draft
   const save = async (): Promise<void> => {
+    if (saveAction === null) return
+    const renames = saveAction === 'rename'
+    const confirms = device.inbox === true
+    const steps = [
+      ...(renames
+        ? [
+            {
+              action: 'renameCcuDevice',
+              input: pairingRenameInput(integrationId, device.address, name),
+            },
+          ]
+        : []),
+      ...(confirms
+        ? [
+            {
+              action: 'confirmCcuInboxDevice',
+              input: confirmInboxInput(integrationId, device.address),
+            },
+          ]
+        : []),
+    ]
     setBusy(true)
     try {
-      const done = await write({
-        action: 'renameCcuDevice',
-        input: pairingRenameInput(integrationId, device.address, name),
-        schema: DeviceRenameResultSchema,
-        title: t('rename.deviceTitle'),
-        message: t('rename.deviceMessageChannels', {
-          from: device.name ?? device.address,
-          to: name.trim(),
-        }),
-        confirmLabel: t('rename.deviceConfirm'),
+      const done = await writeSequence({
+        steps,
+        title: confirms ? t('inbox.confirmTitle') : t('rename.deviceTitle'),
+        message:
+          renames && confirms
+            ? t('inbox.renameAndConfirmMessage', { from: label, to: name.trim() })
+            : renames
+              ? t('rename.deviceMessageChannels', { from: label, to: name.trim() })
+              : t('inbox.confirmMessage', { name: label }),
+        confirmLabel: confirms ? t('inbox.confirmLabel') : t('rename.deviceConfirm'),
       })
-      if (done !== null) onRenamed()
+      if (done > 0) {
+        onSaved({
+          address: device.address,
+          name: renames ? name.trim() : label,
+          confirmed: confirms && done === steps.length,
+        })
+      }
     } finally {
       setBusy(false)
     }
@@ -91,9 +127,9 @@ export function FoundDeviceCard({
         autoCorrect={false}
       />
       <ActionButton
-        label={t('app.found.save')}
+        label={t(saveAction === 'confirm' ? 'app.found.done' : 'app.found.save')}
         tone="primary"
-        disabled={busy || !renameReady(name, current)}
+        disabled={busy || saveAction === null}
         onPress={() => void save()}
       />
     </View>

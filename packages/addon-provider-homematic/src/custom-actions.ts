@@ -35,6 +35,8 @@ import {
   ProgramIdInputSchema,
   RenameChannelInputSchema,
   RenameDeviceInputSchema,
+  ConfirmInboxInputSchema,
+  ConfirmInboxResultSchema,
   RenameRoomInputSchema,
   RoomChannelsResultSchema,
   ServiceMessagesResultSchema,
@@ -180,6 +182,10 @@ export const homematicActions = defineCustomActions({
     auth: 'admin',
   }),
   renameCcuDevice: customAction(RenameDeviceInputSchema, DeviceRenameResultSchema, {
+    kind: 'mutation',
+    auth: 'admin',
+  }),
+  confirmCcuInboxDevice: customAction(ConfirmInboxInputSchema, ConfirmInboxResultSchema, {
     kind: 'mutation',
     auth: 'admin',
   }),

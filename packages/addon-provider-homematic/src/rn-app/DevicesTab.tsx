@@ -135,6 +135,9 @@ export function DevicesTab({
                 <Primary text={device.name ?? device.address} />
                 <Muted text={`${device.type} · ${textOrDash(device.rooms.join(', '))}`} />
                 <Pill label={t(ISSUE_LABEL[kind])} tone={ISSUE_TONE[kind]} />
+                {device.inbox === true ? (
+                  <Pill label={t('pairing.inboxBadge')} tone="info" />
+                ) : null}
               </CardRow>
             )
           })
