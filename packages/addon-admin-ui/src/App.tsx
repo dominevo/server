@@ -58,12 +58,6 @@ function LegacyAdminRedirect() {
   return <Navigate to={`${stripLegacyAdminPrefix(pathname)}${search}${hash}`} replace />
 }
 
-/** The old full-page server shell (`/system/terminal/:nodeId[/:sessionId]`) is the Node shells tab. */
-function NodeShellRedirect(): ReactElement {
-  const { nodeId = '' } = useParams()
-  return <Navigate to={`/system/terminal?tab=shells&node=${encodeURIComponent(nodeId)}`} replace />
-}
-
 /**
  * Index-route element: reopen the app on the last page the operator
  * visited (persisted by AppLayout) instead of always the devices page.
@@ -115,9 +109,6 @@ const LocationsPage = lazy(() =>
   import('./pages/Locations').then((m) => ({ default: m.LocationsPage })),
 )
 // System pages
-const AddonSettingsPage = lazy(() =>
-  import('./pages/system/AddonSettings').then((m) => ({ default: m.AddonSettingsPage })),
-)
 const AddonsPage = lazy(() =>
   import('./pages/system/Addons').then((m) => ({ default: m.AddonsPage })),
 )
@@ -129,17 +120,11 @@ const AiProfilesPage = lazy(() =>
 const MyAccessPage = lazy(() =>
   import('./pages/system/MyAccess').then((m) => ({ default: m.MyAccessPage })),
 )
-const LogsPage = lazy(() => import('./pages/system/Logs').then((m) => ({ default: m.LogsPage })))
 const IdentityPage = lazy(() =>
   import('./pages/system/Identity').then((m) => ({ default: m.IdentityPage })),
 )
 const NetworkPage = lazy(() =>
   import('./pages/system/Network').then((m) => ({ default: m.NetworkPage })),
-)
-const SystemIntegrationsPage = lazy(() =>
-  import('./pages/system/Integrations').then((m) => ({
-    default: m.IntegrationsPage,
-  })),
 )
 const TrainingProvidersPage = lazy(() =>
   import('./pages/system/TrainingProviders').then((m) => ({ default: m.TrainingProvidersPage })),
@@ -152,9 +137,6 @@ const SystemPage = lazy(() =>
 const ClusterPage = lazy(() =>
   import('./pages/system/Cluster').then((m) => ({ default: m.ClusterPage })),
 )
-const TerminalPage = lazy(() =>
-  import('./pages/system/Terminal').then((m) => ({ default: m.TerminalPage })),
-)
 const NotificationsPage = lazy(() =>
   import('./pages/system/Notifications').then((m) => ({
     default: m.NotificationsPage,
@@ -165,7 +147,9 @@ const HistoryPage = lazy(() =>
     default: m.HistoryPage,
   })),
 )
-const JobsPage = lazy(() => import('./pages/system/Jobs').then((m) => ({ default: m.JobsPage })))
+const DiagnosticsPage = lazy(() =>
+  import('./pages/system/Diagnostics').then((m) => ({ default: m.DiagnosticsPage })),
+)
 const CalendarsPage = lazy(() =>
   import('./pages/system/Calendars').then((m) => ({
     default: m.CalendarsPage,
@@ -468,14 +452,6 @@ export function App() {
                                 <Route path="/live" element={<ViewerPage />} />
                                 <Route path="/devices/:deviceId" element={<DeviceDetailPage />} />
                                 <Route
-                                  path="/system/logs"
-                                  element={
-                                    <ProtectedRoute requireAdmin>
-                                      <LogsPage />
-                                    </ProtectedRoute>
-                                  }
-                                />
-                                <Route
                                   path="/system/addons"
                                   element={
                                     <ProtectedRoute requireAdmin>
@@ -484,18 +460,18 @@ export function App() {
                                   }
                                 />
                                 <Route
-                                  path="/system/addon-settings"
-                                  element={
-                                    <ProtectedRoute requireAdmin>
-                                      <AddonSettingsPage />
-                                    </ProtectedRoute>
-                                  }
-                                />
-                                <Route
                                   path="/system/ai"
                                   element={
                                     <ProtectedRoute requireAdmin>
                                       <AiProfilesPage />
+                                    </ProtectedRoute>
+                                  }
+                                />
+                                <Route
+                                  path="/system/diagnostics"
+                                  element={
+                                    <ProtectedRoute requireAdmin>
+                                      <DiagnosticsPage />
                                     </ProtectedRoute>
                                   }
                                 />
@@ -528,14 +504,6 @@ export function App() {
                                   element={
                                     <ProtectedRoute requireAdmin>
                                       <HistoryPage />
-                                    </ProtectedRoute>
-                                  }
-                                />
-                                <Route
-                                  path="/system/jobs"
-                                  element={
-                                    <ProtectedRoute requireAdmin>
-                                      <JobsPage />
                                     </ProtectedRoute>
                                   }
                                 />
@@ -577,14 +545,6 @@ export function App() {
                                   }
                                 />
                                 <Route
-                                  path="/system/integrations"
-                                  element={
-                                    <ProtectedRoute requireAdmin>
-                                      <SystemIntegrationsPage />
-                                    </ProtectedRoute>
-                                  }
-                                />
-                                <Route
                                   path="/system/storage"
                                   element={
                                     <ProtectedRoute requireAdmin>
@@ -597,18 +557,6 @@ export function App() {
                                 <Route
                                   path="/system"
                                   element={<Navigate to={SYSTEM_PAGE_PATH} replace />}
-                                />
-                                <Route
-                                  path="/system/terminal/:nodeId/*"
-                                  element={<NodeShellRedirect />}
-                                />
-                                <Route
-                                  path="/system/terminal"
-                                  element={
-                                    <ProtectedRoute requireAdmin>
-                                      <TerminalPage />
-                                    </ProtectedRoute>
-                                  }
                                 />
                                 {SYSTEM_LEGACY_ROUTES.map((r) => (
                                   <Route

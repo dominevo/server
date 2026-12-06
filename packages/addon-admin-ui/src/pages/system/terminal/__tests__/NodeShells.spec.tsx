@@ -147,13 +147,13 @@ function Search() {
   return <div data-testid="search">{useLocation().search}</div>
 }
 
-function renderAt(path = '/system/terminal?tab=shells') {
+function renderAt(path = '/system/diagnostics?tab=terminal&view=shells') {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route
-            path="/system/terminal"
+            path="/system/diagnostics"
             element={
               <>
                 <NodeShells />
@@ -220,7 +220,7 @@ describe('NodeShells', () => {
   })
 
   it('opens nothing on a node that has not opted in, and shows its refusal and settings', async () => {
-    renderAt('/system/terminal?tab=shells&node=garage-nuc')
+    renderAt('/system/diagnostics?tab=terminal&view=shells&node=garage-nuc')
     expect(screen.getByText('Server shell is off on node garage-nuc.')).toBeInTheDocument()
     expect(screen.getByTestId('node-settings')).toHaveTextContent('settings:garage-nuc')
     await act(async () => {
@@ -231,7 +231,7 @@ describe('NodeShells', () => {
   })
 
   it('closes the session when the section is left', async () => {
-    renderAt('/system/terminal?tab=shells&node=hub')
+    renderAt('/system/diagnostics?tab=terminal&view=shells&node=hub')
     await screen.findByTestId('terminal-panel')
     fireEvent.click(screen.getByRole('button', { name: /close shell/i }))
     await waitFor(() => {
@@ -242,7 +242,7 @@ describe('NodeShells', () => {
   })
 
   it('closes the session when the page unmounts', async () => {
-    const view = renderAt('/system/terminal?tab=shells&node=hub')
+    const view = renderAt('/system/diagnostics?tab=terminal&view=shells&node=hub')
     await screen.findByTestId('terminal-panel')
     view.unmount()
     expect(mocks.closeSession).toHaveBeenCalledWith({ nodeId: 'hub', sessionId: 'sh-hub' })
@@ -256,7 +256,7 @@ describe('NodeShells', () => {
           resolveOpen = resolve
         }),
     )
-    const view = renderAt('/system/terminal?tab=shells&node=hub')
+    const view = renderAt('/system/diagnostics?tab=terminal&view=shells&node=hub')
     await waitFor(() => expect(mocks.openSession).toHaveBeenCalledTimes(1))
     view.unmount()
     expect(mocks.closeSession).not.toHaveBeenCalled()
@@ -329,14 +329,14 @@ describe('NodeShells', () => {
       ],
     }
     mocks.closeSession.mockRejectedValueOnce(new Error('node unreachable'))
-    renderAt('/system/terminal?tab=shells&node=hub')
+    renderAt('/system/diagnostics?tab=terminal&view=shells&node=hub')
     const list = (await screen.findByText('carla')).closest('table')!
     fireEvent.click(within(list).getByRole('button', { name: /^close$/i }))
     expect(await screen.findByText(/shell was not closed: node unreachable/i)).toBeInTheDocument()
   })
 
   it('shows a close on leaving the section that failed', async () => {
-    renderAt('/system/terminal?tab=shells&node=hub')
+    renderAt('/system/diagnostics?tab=terminal&view=shells&node=hub')
     await screen.findByTestId('terminal-panel')
     mocks.closeSession.mockRejectedValueOnce(new Error('node unreachable'))
     fireEvent.click(screen.getByRole('button', { name: /close shell/i }))
@@ -345,7 +345,7 @@ describe('NodeShells', () => {
   })
 
   it('puts the node back to "Open shell" when the page is restored from the back/forward cache', async () => {
-    renderAt('/system/terminal?tab=shells&node=hub')
+    renderAt('/system/diagnostics?tab=terminal&view=shells&node=hub')
     await screen.findByTestId('terminal-panel')
     act(() => {
       window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false }))
@@ -362,7 +362,7 @@ describe('NodeShells', () => {
   })
 
   it('says Terminal is not installed on a node the registry answered without', async () => {
-    renderAt('/system/terminal?tab=shells&node=edge-pi')
+    renderAt('/system/diagnostics?tab=terminal&view=shells&node=edge-pi')
     expect(screen.getByText(/terminal is not installed on this node/i)).toBeInTheDocument()
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 5))
@@ -372,7 +372,7 @@ describe('NodeShells', () => {
 
   it('keeps a node it has not heard about pending while the registry has not answered', () => {
     mocks.registry = { status: 'pending' }
-    renderAt('/system/terminal?tab=shells&node=edge-pi')
+    renderAt('/system/diagnostics?tab=terminal&view=shells&node=edge-pi')
     expect(screen.getByLabelText(/checking which nodes run a terminal/i)).toBeInTheDocument()
     expect(screen.queryByText(/not installed/i)).not.toBeInTheDocument()
   })

@@ -38,8 +38,8 @@ export interface SettingsSurface {
 const BOOTSTRAP_CAP = 'bootstrap'
 const LOCAL_NETWORK_ADDON = 'local-network'
 
-/** System -> Addon settings: one addon's cluster settings form, picked with `?addon=`. */
-export const ADDON_SETTINGS_PATH = '/system/addon-settings' // hub-path-ok: react-router path
+/** System -> Addons -> Settings: one addon's cluster settings form, picked with `?addon=`. */
+export const ADDON_SETTINGS_PATH = '/system/addons?tab=settings' // hub-path-ok: react-router path
 export const ADDON_SETTINGS_PARAM = 'addon'
 
 /** The Addons page opened on one addon (the page reads `?addon=`). */
@@ -47,9 +47,9 @@ export function addonDialogPath(addonId: string): string {
   return `/system/addons?addon=${encodeURIComponent(addonId)}` // hub-path-ok: react-router path
 }
 
-/** System -> Addon settings on one addon. */
+/** System -> Addons -> Settings on one addon. */
 export function addonSettingsPath(addonId: string): string {
-  return `${ADDON_SETTINGS_PATH}?${ADDON_SETTINGS_PARAM}=${encodeURIComponent(addonId)}`
+  return `${ADDON_SETTINGS_PATH}&${ADDON_SETTINGS_PARAM}=${encodeURIComponent(addonId)}`
 }
 
 export function resolveSettingsSurface(entry: SettingsIndexEntry): SettingsSurface {

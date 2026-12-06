@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 6,
-  "contentHash": "53ca402055a7c00d",
+  "revision": 7,
+  "contentHash": "9d6cd24ce0bbc078",
   "docsBaseUrl": "https://dominevo.app",
   "steps": [
     {
@@ -297,12 +297,12 @@
             "none": "An account token or key is a secret: it goes into the form in the admin UI, never through an assistant."
           },
           "manual": {
-            "text": "Open the addon settings and add its account or tunnel, then test it. A camera or Home Assistant integration is under Integrations; a tunnel or other connection is under Connectivity.",
+            "text": "Open the addon settings and add its account or tunnel, then test it. A camera or Home Assistant integration is under Integrations; a tunnel or other connection is under Services.",
             "ui": {
-              "route": "/system/integrations",
+              "route": "/integrations?tab=services",
               "nav": [
-                "Administration",
-                "Connectivity"
+                "Integrations",
+                "Services"
               ]
             },
             "page": "/docs/get-started/core-addons"
@@ -922,10 +922,10 @@
       ],
       "page": "/docs/network/turn",
       "ui": {
-        "route": "/system/integrations",
+        "route": "/integrations?tab=services",
         "nav": [
-          "Administration",
-          "Connectivity"
+          "Integrations",
+          "Services"
         ]
       }
     },
@@ -950,10 +950,10 @@
       ],
       "page": "/docs/network/remote-access",
       "ui": {
-        "route": "/system/integrations",
+        "route": "/integrations?tab=services",
         "nav": [
-          "Administration",
-          "Connectivity"
+          "Integrations",
+          "Services"
         ]
       }
     },

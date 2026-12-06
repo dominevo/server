@@ -43,14 +43,14 @@ function mount(url: string) {
 describe('LogEventsTab addon kind filter', () => {
   it('shows loading, not "none", while the kinds query has not answered', () => {
     query.mockReturnValue(new Promise(() => undefined))
-    mount('/system/logs?tab=events&categories=addon.event')
+    mount('/system/diagnostics?tab=logs&view=events&categories=addon.event')
     expect(screen.getByText('system.logEvents.addonKinds.loading')).toBeTruthy()
     expect(screen.queryByText('system.logEvents.addonKinds.none')).toBeNull()
   })
 
   it('is absent when the stream does not follow addon.event', () => {
     query.mockReturnValue(new Promise(() => undefined))
-    mount('/system/logs?tab=events&categories=agent.online')
+    mount('/system/diagnostics?tab=logs&view=events&categories=agent.online')
     expect(screen.queryByTestId('events-addon-kinds')).toBeNull()
   })
 
@@ -66,7 +66,9 @@ describe('LogEventsTab addon kind filter', () => {
         noise: false,
       },
     ])
-    mount('/system/logs?tab=events&categories=addon.event&addonKinds=series-scraper/new-episode')
+    mount(
+      '/system/diagnostics?tab=logs&view=events&categories=addon.event&addonKinds=series-scraper/new-episode',
+    )
     await waitFor(() => expect(screen.getByTestId('events-addon-kinds')).toBeTruthy())
     expect(screen.getByTestId('stream').getAttribute('data-filtered')).toBe('yes')
   })

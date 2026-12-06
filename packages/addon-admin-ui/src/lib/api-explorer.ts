@@ -9,7 +9,7 @@
 
 export type JsonSchema = Readonly<Record<string, unknown>>
 
-/** Explorer address of one method: `/system/settings?tab=api-explorer&method=<path>`. */
+/** Explorer address of one method: `/system/diagnostics?tab=api-explorer&method=<path>`. */
 export const API_EXPLORER_METHOD_PARAM = 'method'
 
 const MAX_DEPTH = 8

@@ -6254,7 +6254,7 @@ export class StreamBrokerManager {
    *  - the per-camera SETTING is durable and operator-owned — "this camera is
    *    under investigation until I say otherwise";
    *  - the `stream-broker.webrtc` CHANNEL is a diagnostic WINDOW with a
-   *    deadline, armed from `/system/logs` and expiring by itself.
+   *    deadline, armed from `/system/diagnostics` and expiring by itself.
    *
    * ORing them is not two authorities over one value: neither can turn the
    * other off, and each is reported where it was set. `CH_WEBRTC.on` is read

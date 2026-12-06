@@ -1,5 +1,5 @@
 /**
- * Logs → Diagnostics (`/system/logs?tab=diagnostics`): the armed windows and
+ * Logs → Diagnostics (`/system/diagnostics?tab=logs&view=diagnostics`): the armed windows and
  * the log channels the addons declare (diagnostic and debug), one of them
  * armed, one debug channel watched. Invented data only.
  */

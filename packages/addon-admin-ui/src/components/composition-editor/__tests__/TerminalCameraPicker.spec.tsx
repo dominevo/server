@@ -105,7 +105,7 @@ describe('TerminalCameraPicker', () => {
     renderPicker()
     expect(screen.queryByTestId('terminal-camera-picker')).toBeNull()
     expect(screen.getByRole('link', { name: /terminal/i }).getAttribute('href')).toBe(
-      '/system/terminal',
+      '/system/diagnostics?tab=terminal',
     )
   })
 

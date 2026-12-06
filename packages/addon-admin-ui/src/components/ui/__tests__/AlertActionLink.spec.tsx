@@ -80,7 +80,7 @@ describe('isServerAlertAction', () => {
   })
 
   it('leaves admin pages and addon PAGES (/addon/:pagePath) to the router', () => {
-    expect(isServerAlertAction({ label: 'x', href: '/system/integrations' })).toBe(false)
+    expect(isServerAlertAction({ label: 'x', href: '/integrations?tab=services' })).toBe(false)
     expect(isServerAlertAction({ label: 'x', href: '/addon/model-studio' })).toBe(false)
   })
 })

@@ -39,11 +39,25 @@ const ADMIN_SRC = path.join(ROOT, 'packages/addon-admin-ui/src')
 const BUILDER = 'packages/addon-admin-ui/src/lib/integration-hub-url.ts'
 const APP = path.join(ADMIN_SRC, 'App.tsx')
 
-/** The hosting page file for each `/system/*` path that carries an AdminTabs strip. */
-const HOST_FILES: Readonly<Record<string, string>> = {
-  '/system/network': 'pages/system/Network.tsx',
-  '/system/access': 'pages/system/Identity.tsx',
-  '/system/logs': 'pages/system/Logs.tsx',
+/**
+ * The file hosting each page's strip, and which registry field (`tab`: an `AdminTabs` id,
+ * `view`: an `AdminViewSwitch` id) it must read its id from. A page with both lists both.
+ */
+interface Host {
+  readonly file: string
+  readonly field: 'tab' | 'view'
+}
+const HOSTS: Readonly<Record<string, readonly Host[]>> = {
+  remoteAccess: [{ file: 'pages/system/Network.tsx', field: 'tab' }],
+  mesh: [{ file: 'pages/system/Network.tsx', field: 'tab' }],
+  turn: [{ file: 'pages/system/Network.tsx', field: 'tab' }],
+  authentication: [{ file: 'pages/system/Identity.tsx', field: 'tab' }],
+  access: [{ file: 'pages/system/Identity.tsx', field: 'tab' }],
+  connectivity: [{ file: 'pages/Integrations.tsx', field: 'tab' }],
+  logging: [
+    { file: 'pages/system/Diagnostics.tsx', field: 'tab' },
+    { file: 'pages/system/Logs.tsx', field: 'view' },
+  ],
 }
 
 /** A quoted or template literal that spells one of the hub's params. */
@@ -84,29 +98,33 @@ function main(): void {
   }
 
   const app = fs.readFileSync(APP, 'utf-8')
-  for (const [page, { path: route, tab }] of Object.entries(INTEGRATION_HUB_PAGES)) {
+  for (const [page, entry] of Object.entries(INTEGRATION_HUB_PAGES)) {
+    const { path: route, tab } = entry
     if (!app.includes(`path="${route}"`)) {
       problems.push(`INTEGRATION_HUB_PAGES.${page}: App.tsx routes no "${route}"`)
     }
     if (tab === null) continue
-    const host = HOST_FILES[route]
-    if (host === undefined) {
-      problems.push(
-        `INTEGRATION_HUB_PAGES.${page}: no hosting page known for "${route}" — add it to HOST_FILES`,
-      )
+    const hosts = HOSTS[page]
+    if (hosts === undefined) {
+      problems.push(`INTEGRATION_HUB_PAGES.${page}: no hosting page known — add it to HOSTS`)
       continue
     }
-    const source = fs.readFileSync(path.join(ADMIN_SRC, host), 'utf-8')
-    if (!source.includes(`id: INTEGRATION_HUB_PAGES.${page}.tab`)) {
-      problems.push(
-        `${host}: the "${tab}" tab must take its id from INTEGRATION_HUB_PAGES.${page}.tab`,
-      )
-    }
-    const owned = source.split(`id: INTEGRATION_HUB_PAGES.${page}.tab`)[1]?.split('}')[0] ?? ''
-    if (!owned.includes('ownedParams: INTEGRATION_HUB_OWNED_PARAMS')) {
-      problems.push(
-        `${host}: the "${tab}" tab must declare ownedParams: INTEGRATION_HUB_OWNED_PARAMS`,
-      )
+    for (const { file, field } of hosts) {
+      const marker = `id: INTEGRATION_HUB_PAGES.${page}.${field}`
+      const source = fs.readFileSync(path.join(ADMIN_SRC, file), 'utf-8')
+      if (!source.includes(marker)) {
+        problems.push(`${file}: the "${page}" ${field} must take its id from ${marker.slice(4)}`)
+      }
+      // The hub's params are dropped when the operator leaves the integration page itself:
+      // the innermost strip (the one hosting the page's body) declares them.
+      const innermost = field === 'view' || hosts.length === 1
+      if (!innermost) continue
+      const owned = source.split(marker)[1]?.split('}')[0] ?? ''
+      if (!owned.includes('ownedParams: INTEGRATION_HUB_OWNED_PARAMS')) {
+        problems.push(
+          `${file}: the "${page}" ${field} must declare ownedParams: INTEGRATION_HUB_OWNED_PARAMS`,
+        )
+      }
     }
   }
 

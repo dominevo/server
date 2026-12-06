@@ -1,5 +1,5 @@
 /**
- * System → Jobs (`/system/jobs`, planning#719): every job the hub's ledger
+ * System → Jobs (`/system/diagnostics?tab=jobs`, planning#719): every job the hub's ledger
  * holds, for admins. One `DataTable` with a State / Kind / Owner filter; the
  * Activity panel in the shell shows the same rows compactly and links here.
  * `jobs` has no live event, so the list polls.
@@ -147,7 +147,7 @@ export function JobsPage(): ReactNode {
   const columns = useMemo(() => jobColumns(), [t])
 
   return (
-    <AdminPage icon={Activity} title={t('jobs.title')} subtitle={t('jobs.subtitle')}>
+    <AdminPage embedded icon={Activity} title={t('jobs.title')} subtitle={t('jobs.subtitle')}>
       {list.isError ? (
         <ErrorBox title={t('jobs.loadFailed')} message={list.error.message} />
       ) : (

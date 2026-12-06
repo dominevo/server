@@ -6,7 +6,7 @@
  * it to the component.
  */
 import type { AppNavSection } from '@dominevo/types'
-import { SYSTEM_PAGE_PATH } from './system-page-url'
+import { DIAGNOSTICS_PAGE_PATH, SYSTEM_PAGE_PATH } from './system-page-url'
 
 export type NavSectionKey = 'top' | 'cameras' | 'connections' | 'system'
 
@@ -124,6 +124,7 @@ export const NAV_SECTION_SPECS: readonly NavSectionSpec[] = [
         fallback: 'Integrations',
         icon: 'plug',
         path: '/integrations',
+        keywords: ['Services', 'Connectivity', 'Connettività', 'exporters', 'brokers', 'email'],
       },
       {
         labelKey: 'system.notifications',
@@ -167,14 +168,7 @@ export const NAV_SECTION_SPECS: readonly NavSectionSpec[] = [
         icon: 'puzzle',
         path: '/system/addons',
         adminOnly: true,
-      },
-      {
-        labelKey: 'system.addonSettings.title',
-        fallback: 'Addon settings',
-        icon: 'sliders-horizontal',
-        path: '/system/addon-settings',
-        adminOnly: true,
-        keywords: ['addon', 'cluster', 'configuration', 'token'],
+        keywords: ['Addon settings', 'Impostazioni addon', 'cluster', 'configuration', 'token'],
       },
       {
         labelKey: 'system.ai',
@@ -207,15 +201,6 @@ export const NAV_SECTION_SPECS: readonly NavSectionSpec[] = [
         keywords: ['Data', 'Dati'],
       },
       {
-        labelKey: 'system.integrations',
-        fallback: 'Connectivity',
-        icon: 'cable',
-        path: '/system/integrations',
-        adminOnly: true,
-      },
-      {
-        // System hosts Settings, Secrets and Capabilities as tabs
-        // (`lib/system-page-url.ts`); they are not sidebar entries of their own.
         labelKey: 'system.systemNav',
         fallback: 'Settings',
         icon: 'settings',
@@ -223,26 +208,23 @@ export const NAV_SECTION_SPECS: readonly NavSectionSpec[] = [
         adminOnly: true,
       },
       {
-        labelKey: 'system.logs',
-        fallback: 'Logs',
-        icon: 'scroll-text',
-        path: '/system/logs',
+        labelKey: 'system.diagnostics',
+        fallback: 'Diagnostics',
+        icon: 'stethoscope',
+        path: DIAGNOSTICS_PAGE_PATH,
         adminOnly: true,
-      },
-      {
-        labelKey: 'nav.jobs',
-        fallback: 'Jobs',
-        icon: 'activity',
-        path: '/system/jobs',
-        adminOnly: true,
-        keywords: ['activity', 'tasks', 'progress', 'adoption'],
-      },
-      {
-        labelKey: 'system.terminal',
-        fallback: 'Terminal',
-        icon: 'terminal',
-        path: '/system/terminal',
-        adminOnly: true,
+        keywords: [
+          'Logs',
+          'Log',
+          'Jobs',
+          'Attività',
+          'Terminal',
+          'Terminale',
+          'Capabilities',
+          'Capacità',
+          'API explorer',
+          'Esploratore API',
+        ],
       },
       // "My access" is deliberately NOT listed here: it lives in the sidebar
       // footer's user menu, so it stays out of the "page" search domain too.

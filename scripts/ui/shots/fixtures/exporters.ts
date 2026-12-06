@@ -1,5 +1,5 @@
 /**
- * Connectivity -> Exporters as one instances table (`/system/integrations?tab=exporters`):
+ * Connectivity -> Exporters as one instances table (`/integrations?tab=services&section=exporters`):
  * the HA export and the HomeKit bridge keep records (rows), Alexa and Google are still fixed
  * rows. The Devices column opens the exported devices in a dialog. Invented data.
  */

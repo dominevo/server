@@ -1,5 +1,5 @@
 /**
- * The Activity panel (shell) and System → Jobs (`/system/jobs`, planning#719):
+ * The Activity panel (shell) and System → Jobs (`/system/diagnostics?tab=jobs`, planning#719):
  * a running adoption with progress 3/10, a running one with unknown progress, a
  * failed one, a finished one with a result link, and an automatic job.
  */

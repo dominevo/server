@@ -12,7 +12,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { addonProcessProblem } from '../../lib/addon-process-problem'
 import { rosterMembers } from '../../lib/addon-roster'
 import type { AddonRowModel } from '../../lib/addon-row-model'
-import { systemTabHref } from '../../lib/system-page-url'
+import { diagnosticsTabHref } from '../../lib/system-page-url'
 import { AddonAutoUpdateSelector } from './AddonAutoUpdateSelector'
 import { AddonRetryButton } from './AddonCardParts'
 import { AddonClusterSettings } from './AddonClusterSettings'
@@ -195,7 +195,7 @@ export function AddonOverviewTab({
           <div className={SUBHEAD}>{t('addons.overview.capabilities', 'Capabilities')}</div>
           <div className="flex flex-wrap gap-1.5">
             {capabilities.map((cap) => (
-              <Link key={cap} to={systemTabHref('capabilities')}>
+              <Link key={cap} to={diagnosticsTabHref('capabilities')}>
                 <Badge variant="neutral" size="sm">
                   <span className="font-mono">{cap}</span>
                 </Badge>

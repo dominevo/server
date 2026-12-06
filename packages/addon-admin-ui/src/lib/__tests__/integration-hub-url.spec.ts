@@ -124,16 +124,16 @@ describe('selectIntegrationParams', () => {
 
 describe('integrationHubHref — the one builder for a link into an integration', () => {
   it('builds a bare page link', () => {
-    expect(integrationHubHref('connectivity')).toBe('/system/integrations')
+    expect(integrationHubHref('connectivity')).toBe('/integrations?tab=services')
   })
 
-  it('opens a Connectivity kind section when the link names one', () => {
+  it('opens a Services kind section when the link names one', () => {
     expect(
       integrationHubHref('connectivity', {
         integration: 'google-services',
         kindSection: 'brokers',
       }),
-    ).toBe('/system/integrations?tab=brokers&integration=google-services')
+    ).toBe('/integrations?tab=services&integration=google-services&section=brokers')
   })
 
   it('never lets a kind section override a page’s own tab', () => {
@@ -147,7 +147,7 @@ describe('integrationHubHref — the one builder for a link into an integration'
   it('names the integration and the section', () => {
     expect(
       integrationHubHref('connectivity', { integration: 'export-alexa', section: 'settings' }),
-    ).toBe('/system/integrations?integration=export-alexa&section=settings')
+    ).toBe('/integrations?tab=services&integration=export-alexa&section=settings')
     expect(integrationHubHref('turn', { integration: 'cloudflare-turn' })).toBe(
       '/system/network?tab=turn&integration=cloudflare-turn',
     )
@@ -155,13 +155,13 @@ describe('integrationHubHref — the one builder for a link into an integration'
 
   it('encodes ids', () => {
     expect(integrationHubHref('logging', { integration: 'a b&c' })).toBe(
-      '/system/logs?tab=destinations&integration=a+b%26c',
+      '/system/diagnostics?tab=logs&view=destinations&integration=a+b%26c',
     )
   })
 
-  it('declares every page on a /system route', () => {
+  it('declares every page on a /system route, or on /integrations (Services)', () => {
     for (const page of Object.values(INTEGRATION_HUB_PAGES)) {
-      expect(page.path.startsWith('/system/')).toBe(true)
+      expect(page.path.startsWith('/system/') || page.path === '/integrations').toBe(true)
     }
   })
 })

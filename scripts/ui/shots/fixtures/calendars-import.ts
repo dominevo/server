@@ -1,5 +1,5 @@
 /**
- * Integrations → Calendars (`/system/integrations?tab=calendars`): one imported calendar (the
+ * Integrations → Calendars (`/integrations?tab=services&section=calendars`): one imported calendar (the
  * `imported-calendar` kind of the `calendars` builtin) next to a connected one, so the table shows
  * the import entry point and a row's Re-import action. Invented data.
  */

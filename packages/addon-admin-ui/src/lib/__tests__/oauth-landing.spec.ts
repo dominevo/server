@@ -10,24 +10,28 @@ const OK: OauthLandingOutcome = {
 }
 
 describe('oauthReturnPath', () => {
-  it('a broker flow returns to that addon on Connectivity -> Brokers', () => {
-    expect(oauthReturnPath(OK)).toBe('/system/integrations?tab=brokers&integration=google-services')
+  it('a broker flow returns to that addon on Integrations -> Services -> Brokers', () => {
+    expect(oauthReturnPath(OK)).toBe(
+      '/integrations?tab=services&integration=google-services&section=brokers',
+    )
   })
 
   it('an account link returns to its integration', () => {
     expect(
       oauthReturnPath({ status: 'error', integration: 'export-alexa', reason: 'invalid_request' }),
-    ).toBe('/system/integrations?integration=export-alexa')
+    ).toBe('/integrations?tab=services&integration=export-alexa')
   })
 
   it('never builds a path from anything but a plain id', () => {
     expect(oauthReturnPath({ status: 'success', addonId: '../../evil?x=1' })).toBe(
-      '/system/integrations',
+      '/integrations?tab=services',
     )
   })
 
   it('knows nothing -> the integrations page', () => {
-    expect(oauthReturnPath({ status: 'error', reason: 'unknown' })).toBe('/system/integrations')
+    expect(oauthReturnPath({ status: 'error', reason: 'unknown' })).toBe(
+      '/integrations?tab=services',
+    )
   })
 })
 

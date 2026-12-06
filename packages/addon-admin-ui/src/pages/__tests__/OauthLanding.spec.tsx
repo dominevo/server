@@ -20,7 +20,7 @@ describe('OauthLandingPage', () => {
       vi.advanceTimersByTime(OAUTH_RETURN_DELAY_MS)
     })
     expect(onContinue).toHaveBeenCalledWith(
-      '/system/integrations?tab=brokers&integration=google-services',
+      '/integrations?tab=services&integration=google-services&section=brokers',
     )
   })
 

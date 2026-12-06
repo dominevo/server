@@ -99,7 +99,7 @@ describe('setup_core_addons', () => {
     const turn = group(answer, 'turn')
     expect(turn.status).toBe('installed')
     expect(turn.nextAction?.tool).toBeUndefined()
-    expect(turn.nextAction?.ui?.route).toBe('/system/integrations')
+    expect(turn.nextAction?.ui?.route).toBe('/integrations?tab=services')
   })
 
   it('an enabled instance makes the group configured; one in error makes it failed', async () => {

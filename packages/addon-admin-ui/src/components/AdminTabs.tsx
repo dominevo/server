@@ -36,7 +36,18 @@ export interface AdminTabsProps {
   readonly paramName?: string
 }
 
-export function AdminTabs({ tabs, defaultTab, paramName = 'tab' }: AdminTabsProps): ReactNode {
+export interface AdminTabState {
+  readonly activeId: string
+  readonly active: AdminTab | undefined
+  readonly setActive: (id: string) => void
+}
+
+/** The active tab of a strip, read from and written to `?<paramName>=` (replace, not push). */
+export function useAdminTabState(
+  tabs: readonly AdminTab[],
+  defaultTab?: string,
+  paramName = 'tab',
+): AdminTabState {
   const [searchParams, setSearchParams] = useSearchParams()
   const urlTab = searchParams.get(paramName)
   const fallback = defaultTab ?? tabs[0]?.id ?? ''
@@ -51,27 +62,44 @@ export function AdminTabs({ tabs, defaultTab, paramName = 'tab' }: AdminTabsProp
     next.set(paramName, id)
     setSearchParams(next, { replace: true })
   }
+  return { activeId, active, setActive }
+}
+
+export interface AdminTabStripProps {
+  readonly tabs: readonly AdminTab[]
+  readonly state: AdminTabState
+}
+
+/** The strip alone, for a page that draws it in its header (`AdminPage nav`) and owns the body. */
+export function AdminTabStrip({ tabs, state }: AdminTabStripProps): ReactNode {
+  return (
+    <Tabs value={state.activeId} onValueChange={state.setActive}>
+      <TabsList className="border-border">
+        {tabs.map((tab) => {
+          const Icon = tab.icon
+          return (
+            <TabsTrigger key={tab.id} value={tab.id} className="h-auto py-2 border-b-2">
+              {Icon !== undefined && <Icon className="h-3.5 w-3.5" aria-hidden />}
+              {tab.label}
+            </TabsTrigger>
+          )
+        })}
+      </TabsList>
+    </Tabs>
+  )
+}
+
+export function AdminTabs({ tabs, defaultTab, paramName = 'tab' }: AdminTabsProps): ReactNode {
+  const state = useAdminTabState(tabs, defaultTab, paramName)
 
   return (
     <div className="space-y-3">
-      <Tabs value={activeId} onValueChange={setActive}>
-        <TabsList className="border-border">
-          {tabs.map((tab) => {
-            const Icon = tab.icon
-            return (
-              <TabsTrigger key={tab.id} value={tab.id} className="h-auto py-2 border-b-2">
-                {Icon !== undefined && <Icon className="h-3.5 w-3.5" aria-hidden />}
-                {tab.label}
-              </TabsTrigger>
-            )
-          })}
-        </TabsList>
-      </Tabs>
+      <AdminTabStrip tabs={tabs} state={state} />
       {/* Each `content` is a whole page component, so a tab switch cold-mounts
           one and its first frame is a loading stub. Without the height hold the
           scroll container collapses and the browser clamps scrollTop to 0 — see
           StableTabPanel. */}
-      <StableTabPanel tabKey={activeId}>{active?.content}</StableTabPanel>
+      <StableTabPanel tabKey={state.activeId}>{state.active?.content}</StableTabPanel>
     </div>
   )
 }

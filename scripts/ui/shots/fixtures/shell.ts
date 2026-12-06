@@ -103,7 +103,7 @@ export default defineFixtures({
         message: 'Work Google needs sign-in again',
         read: false,
         status: 'active',
-        action: { label: 'Sign in again', href: '/system/integrations' },
+        action: { label: 'Sign in again', href: '/integrations?tab=services' },
         createdAt: NOW,
         updatedAt: NOW,
       },

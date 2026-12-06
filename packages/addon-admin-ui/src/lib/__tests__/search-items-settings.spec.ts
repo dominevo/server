@@ -129,7 +129,7 @@ describe('resolveSettingsSurface', () => {
     )
     expect(claimed).toEqual({
       page: 'addons',
-      path: '/system/addon-settings?addon=device-history',
+      path: '/system/addons?tab=settings&addon=device-history',
       fallback: true,
     })
     const unclaimed = resolveSettingsSurface(entry({ addonId: 'mystery', scope: 'node' }))
@@ -155,7 +155,7 @@ describe('resolveSettingsSurface', () => {
       LABELS,
     )
     expect(item?.path).toBe(
-      '/system/addon-settings?addon=media-library&section=tmdb&field=tmdbAccessToken',
+      '/system/addons?tab=settings&addon=media-library&section=tmdb&field=tmdbAccessToken',
     )
   })
 

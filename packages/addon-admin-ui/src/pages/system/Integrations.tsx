@@ -1,23 +1,22 @@
 /**
- * Connectivity — external systems this hub talks to, one kind at a time
- * (Exporters / Email / Brokers / Calendars) under the OSD `SectionedPage` shell.
+ * Services — the body of the Services tab of /integrations: the external systems this hub talks
+ * to, one kind at a time (Exporters / Email / Brokers / Calendars) as a `SectionedPage` strip.
  *
  * Every kind is declared data (`KINDS`) and rendered as ONE `InstancesTable` over its function
  * cap: the provider pills, Add, the on switch and the actions are the shared component's. A
  * provider that keeps no records is a fixed row of that table with its own switch and Settings
  * dialog, so no kind draws a second list of its providers.
  *
- * URL: `?tab=<exporters|email|brokers|calendars>` selects the kind section.
+ * URL: `?section=<exporters|email|brokers|calendars>` selects the kind section (the page above
+ * owns `?tab=`).
  */
-import { Calendar, Mail, Plug, Radio, Share2, type LucideIcon } from 'lucide-react'
-import { useEffect, useMemo, type ReactElement } from 'react'
+import { Calendar, Mail, Radio, Share2, type LucideIcon } from 'lucide-react'
+import { useMemo, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router-dom'
 import type { DataColumn } from '@dominevo/ui-library'
 
 import { AdminSectionedPage } from '../../components/AdminSectionedPage'
-import { type ConnectivitySectionId } from '../../lib/integration-hub-url'
-import { navChromeForPath } from '../../lib/nav-items'
+import { SECTION_PARAM, type ConnectivitySectionId } from '../../lib/integration-hub-url'
 import { InstancesTable } from '../../components/instances/InstancesTable'
 import type { InstanceRow, PanelRow } from '../../components/instances/instances-model'
 import {
@@ -59,22 +58,6 @@ interface InstancesDescriptor {
   readonly rowActions?: (row: InstanceRow) => ReactElement | null
   /** Controls the kind adds to the page header beside Add. */
   readonly pageActions?: (rows: readonly InstanceRow[]) => ReactElement | null
-}
-
-/**
- * Pre-SectionedPage Connectivity used `?tab=<ProviderKind>` as a group link.
- * Map those (and a few aliases) onto the new section ids.
- */
-const LEGACY_TAB_TO_SECTION: Readonly<Record<string, ConnectivitySectionId>> = {
-  'device-export': 'exporters',
-  exporters: 'exporters',
-  email: 'email',
-  broker: 'brokers',
-  brokers: 'brokers',
-  'message-brokers': 'brokers',
-  calendar: 'calendars',
-  calendars: 'calendars',
-  'calendar-source': 'calendars',
 }
 
 const KINDS: readonly KindDescriptor[] = [
@@ -154,32 +137,8 @@ const KINDS: readonly KindDescriptor[] = [
   },
 ]
 
-export function IntegrationsPage(): ReactElement {
+export function ServicesPage(): ReactElement {
   const { t } = useTranslation()
-  const [searchParams, setSearchParams] = useSearchParams()
-  const chrome = navChromeForPath('/system/integrations', {
-    t,
-    isAdmin: true,
-  }) ?? {
-    icon: Plug,
-    title: t('admin.system.integrations.connectivity', 'Connectivity'),
-  }
-
-  // Pre-SectionedPage Connectivity used `?tab=<ProviderKind>` as a group link.
-  useEffect(() => {
-    const raw = searchParams.get('tab')
-    if (raw === null) return
-    const mapped = LEGACY_TAB_TO_SECTION[raw]
-    if (mapped === undefined || mapped === raw) return
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev)
-        next.set('tab', mapped)
-        return next
-      },
-      { replace: true },
-    )
-  }, [searchParams, setSearchParams])
 
   const sections = useMemo(
     () =>
@@ -214,14 +173,10 @@ export function IntegrationsPage(): ReactElement {
 
   return (
     <AdminSectionedPage
-      icon={chrome.icon}
-      title={chrome.title}
-      subtitle={t(
-        'admin.system.integrations.externalSystemsThisHubTalks',
-        'External systems this hub talks to — exporters, email, brokers and calendar sources.',
-      )}
+      sectionsOnly
+      paramName={SECTION_PARAM}
       defaultSection="exporters"
-      sectionsLabel="Connectivity sections"
+      sectionsLabel={t('admin.system.integrations.servicesSections', 'Services sections')}
       sections={sections}
     />
   )

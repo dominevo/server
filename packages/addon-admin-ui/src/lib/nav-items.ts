@@ -40,6 +40,7 @@ import {
   ScrollText,
   Settings as SettingsIcon,
   Sparkles,
+  Stethoscope,
   Terminal,
   Wrench,
 } from 'lucide-react'
@@ -106,6 +107,7 @@ const NAV_ICONS: Readonly<Record<string, LucideIcon>> = {
   calendar: Calendar,
   settings: SettingsIcon,
   'scroll-text': ScrollText,
+  stethoscope: Stethoscope,
   terminal: Terminal,
 }
 

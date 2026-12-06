@@ -1,11 +1,11 @@
 /**
- * A former standalone System page's route: lands on its tab of the System
+ * A former standalone System page's route: lands on its tab of the Diagnostics
  * page, keeping the query the old link carried.
  */
 import { Navigate, useLocation } from 'react-router-dom'
-import { type SystemTab, systemTabHref } from '../../lib/system-page-url'
+import { type DiagnosticsTab, diagnosticsTabHref } from '../../lib/system-page-url'
 
-export function SystemTabRedirect({ tab }: { readonly tab: SystemTab }) {
+export function SystemTabRedirect({ tab }: { readonly tab: DiagnosticsTab }) {
   const { search, hash } = useLocation()
-  return <Navigate to={`${systemTabHref(tab, search)}${hash}`} replace />
+  return <Navigate to={`${diagnosticsTabHref(tab, search)}${hash}`} replace />
 }

@@ -1,12 +1,9 @@
 /**
- * The System page's address — the ONE builder for a link into one of its tabs.
+ * The System and Diagnostics pages' addresses — the ONE builder for a link into a Diagnostics tab.
  *
- * System (`/system/settings`, the path the sidebar's "System" entry and every
- * existing link already used) hosts the hub-level pages that have no tab strip
- * of their own: Settings, Capabilities and the API explorer (Terminal stays its own
- * sidebar entry by operator decision). Pages that
- * already own `?tab=` (Network, Identity, Data, Logs) stay their own sidebar
- * entries — nesting them would make two strips fight over one parameter.
+ * System (`/system/settings`, the path the sidebar's "System" entry and every existing link
+ * already used) keeps only Settings. Logs, Jobs, Terminal, Capabilities and the API explorer
+ * are the tabs of Diagnostics (`/system/diagnostics`, `?tab=`).
  *
  * Secrets moved to Data (`/system/storage?tab=secrets`). Data's Records tab owns
  * `?view=`, so the Secrets sub-view is `?secretsView=`; the former System
@@ -15,22 +12,33 @@
 
 export const SYSTEM_PAGE_PATH = '/system/settings'
 
-export const SYSTEM_TABS = ['settings', 'capabilities', 'api-explorer'] as const
-export type SystemTab = (typeof SYSTEM_TABS)[number]
+export const DIAGNOSTICS_PAGE_PATH = '/system/diagnostics'
 
-/** Former standalone routes, each now a tab of the System page. */
-export const SYSTEM_LEGACY_ROUTES: readonly { readonly path: string; readonly tab: SystemTab }[] = [
+export const DIAGNOSTICS_TABS = [
+  'logs',
+  'jobs',
+  'terminal',
+  'capabilities',
+  'api-explorer',
+] as const
+export type DiagnosticsTab = (typeof DIAGNOSTICS_TABS)[number]
+
+/** Former standalone routes, each now a tab of Diagnostics. */
+export const SYSTEM_LEGACY_ROUTES: readonly {
+  readonly path: string
+  readonly tab: DiagnosticsTab
+}[] = [
   { path: '/system/capabilities', tab: 'capabilities' },
   // The API explorer's public address (planning#595): the docs link here with `?method=`.
   { path: '/system/api-explorer', tab: 'api-explorer' },
 ]
 
-/** `/system/settings?…&tab=<tab>`, keeping every other parameter of `search`. */
-export function systemTabHref(tab: SystemTab, search = ''): string {
+/** `/system/diagnostics?…&tab=<tab>`, keeping every other parameter of `search`. */
+export function diagnosticsTabHref(tab: DiagnosticsTab, search = ''): string {
   const params = new URLSearchParams(search)
   params.delete('tab')
   params.set('tab', tab)
-  return `${SYSTEM_PAGE_PATH}?${params.toString()}`
+  return `${DIAGNOSTICS_PAGE_PATH}?${params.toString()}`
 }
 
 export const DATA_PAGE_PATH = '/system/storage'

@@ -590,7 +590,7 @@ and puts the last tabs somewhere unreachable.
 
 Every page about the integrations of a kind is ONE `InstancesTable` over the
 kind's function cap (see "A collection of connections is one
-`InstancesTable`"). Connectivity (`/system/integrations`) is an
+`InstancesTable`"). Services (`/integrations?tab=services`) is an
 `AdminSectionedPage` with one section per kind (Exporters, Email, Brokers,
 Calendars), each declared in `KINDS` (`pages/system/Integrations.tsx`); Network
 → Remote Access / Mesh Networks / TURN Servers and Logs → Destinations are the
@@ -677,17 +677,17 @@ breakdown ("3 active, 137 expired") and a field that must hold the count.
 | `tab` | NOT the hub's — the hosting `AdminTabs` id (`remote-access`, `mesh`, `turn`, `authentication`, `destinations`) |
 
 `integrationHubHref('connectivity', { integration: 'export-alexa', section:
-'settings' })` → `/system/integrations?integration=export-alexa&section=settings`.
+'settings' })` → `/integrations?tab=services&integration=export-alexa&section=settings`.
 
 - **Choosing a pill pushes history** (unlike `?node=` / `?tab=`, which replace):
   back/forward walks the integrations opened. Every other param survives.
 - **A stale id falls back to the first integration AND says so**
   (`StaleIntegrationNotice`), but only once the list has answered — before
   that, "not installed" would be the D315 lie.
-- **Connectivity section tabs** use `?tab=exporters|email|brokers|calendars`
-  (SectionedPage). Legacy `?tab=device-export|email|broker` is remapped to the
-  matching section; within a section the hub still owns `integration` /
-  `section` via `INTEGRATION_HUB_OWNED_PARAMS`.
+- **Services kind sections** (Integrations -> Services, `?tab=services`) use
+  `?section=exporters|email|brokers|calendars` (SectionedPage). The old
+  `?tab=device-export|email|broker` addresses are gone, not remapped; the hub's
+  `integration` param is owned via `INTEGRATION_HUB_OWNED_PARAMS`.
 - **Leaving a hosting tab drops `integration` / `section`** — the tab's
   `ownedParams` is `INTEGRATION_HUB_OWNED_PARAMS`, and its id comes from
   `INTEGRATION_HUB_PAGES`, both checked by the guard.

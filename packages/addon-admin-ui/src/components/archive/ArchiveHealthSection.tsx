@@ -75,7 +75,7 @@ export function ArchiveHealthSection({
           </h3>
           <Link
             className="text-xs text-primary hover:underline"
-            to={`/system/logs?deviceId=${String(deviceId)}`}
+            to={`/system/diagnostics?tab=logs&deviceId=${String(deviceId)}`}
           >
             {t('archive.health.openLogs', 'Open in Logs')}
           </Link>

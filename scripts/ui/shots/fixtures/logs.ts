@@ -1,5 +1,5 @@
 /**
- * The log viewer (`/system/logs`, a device's Logs panel, the node Logs tabs):
+ * The log viewer (`/system/diagnostics?tab=logs`, a device's Logs panel, the node Logs tabs):
  * one page of invented history and the source list (`logs.query` is paged and
  * newest-first, D898). A request with a `before` cursor answers the end of the
  * logs so the "Beginning of logs" row renders after a scroll to the top.

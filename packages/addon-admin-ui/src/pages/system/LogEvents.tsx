@@ -1,5 +1,5 @@
 /**
- * `/system/logs?tab=events` — the cluster-wide system event stream.
+ * `/system/diagnostics?tab=logs&view=events` — the cluster-wide system event stream.
  *
  * The categories the stream follows live in the URL (`?categories=a,b.*`,
  * exact ids and `prefix.*` patterns) so a view survives a reload and can be

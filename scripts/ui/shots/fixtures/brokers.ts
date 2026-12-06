@@ -1,6 +1,6 @@
 /**
  * Connectivity -> Brokers for a record-backed broker addon, with a critical
- * "sign in again" alert (`/system/integrations?integration=google-services`).
+ * "sign in again" alert (`/integrations?tab=services&integration=google-services`).
  */
 import { defineFixtures } from './_define'
 import { NOW } from './_time'

@@ -1,5 +1,5 @@
 /**
- * System → Terminal (`/system/terminal`). Terminal devices: instances across
+ * System → Terminal (`/system/diagnostics?tab=terminal`). Terminal devices: instances across
  * three nodes in ONE table. Node shells (`?tab=shells`): the hub has opted in
  * to its shell, garage-nuc has not. `old-mac.localdomain` left the cluster (its instance is kept and
  * flagged); `edge-proxmox` runs no terminal provider (the registry lists

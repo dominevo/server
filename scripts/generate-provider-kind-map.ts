@@ -4,7 +4,7 @@
  * capability whose definition carries `providerKind: <ProviderKind>`.
  *
  * This map powers the unified admin UI "Integrations" page
- * (`/system/integrations`): the page enumerates the entries, groups
+ * (`/integrations?tab=services`): the page enumerates the entries, groups
  * them by `ProviderKind`, and renders one section per kind. A future
  * addon that ships a new external-system cap (e.g. HomeKit) only
  * needs to tag its cap with `providerKind: 'device-export'` — the

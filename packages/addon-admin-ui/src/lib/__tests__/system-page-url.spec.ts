@@ -1,31 +1,34 @@
 /**
- * The System page (`/system/settings`) hosts Settings and Capabilities
- * as `?tab=` tabs (Terminal stays standalone). The pages that used to stand alone redirect
- * to their tab, carrying their own query. Secrets moved to Data, and its sub-view
+ * Diagnostics (`/system/diagnostics`) hosts Logs, Jobs, Terminal, Capabilities and the API
+ * explorer as `?tab=` tabs; System (`/system/settings`) keeps only Settings. The pages that used
+ * to stand alone redirect to their tab, carrying their own query. Secrets moved to Data, and its sub-view
  * param is `secretsView` because Records owns `view`.
  */
 import { describe, expect, it } from 'vitest'
 import {
+  DIAGNOSTICS_PAGE_PATH,
+  DIAGNOSTICS_TABS,
   SYSTEM_LEGACY_ROUTES,
   SYSTEM_PAGE_PATH,
-  SYSTEM_TABS,
+  diagnosticsTabHref,
   secretsTabHref,
-  systemTabHref,
 } from '../system-page-url'
 
-describe('systemTabHref', () => {
-  it('names the tab on the System page', () => {
-    expect(systemTabHref('capabilities')).toBe(`${SYSTEM_PAGE_PATH}?tab=capabilities`)
+describe('diagnosticsTabHref', () => {
+  it('names the tab on the Diagnostics page', () => {
+    expect(diagnosticsTabHref('capabilities')).toBe(`${DIAGNOSTICS_PAGE_PATH}?tab=capabilities`)
   })
 
   it('keeps the query a legacy link carried', () => {
-    expect(systemTabHref('capabilities', '?node=hub')).toBe(
-      `${SYSTEM_PAGE_PATH}?node=hub&tab=capabilities`,
+    expect(diagnosticsTabHref('capabilities', '?node=hub')).toBe(
+      `${DIAGNOSTICS_PAGE_PATH}?node=hub&tab=capabilities`,
     )
   })
 
   it('a stale ?tab= in the carried query never wins over the target tab', () => {
-    expect(systemTabHref('capabilities', '?tab=bogus')).toBe(`${SYSTEM_PAGE_PATH}?tab=capabilities`)
+    expect(diagnosticsTabHref('capabilities', '?tab=bogus')).toBe(
+      `${DIAGNOSTICS_PAGE_PATH}?tab=capabilities`,
+    )
   })
 })
 
@@ -38,7 +41,7 @@ describe('SYSTEM_LEGACY_ROUTES', () => {
   })
 
   it('every redirect lands on a tab the page declares', () => {
-    for (const r of SYSTEM_LEGACY_ROUTES) expect(SYSTEM_TABS).toContain(r.tab)
+    for (const r of SYSTEM_LEGACY_ROUTES) expect(DIAGNOSTICS_TABS).toContain(r.tab)
   })
 
   it('the System page itself stays at the path every old link and the sidebar use', () => {

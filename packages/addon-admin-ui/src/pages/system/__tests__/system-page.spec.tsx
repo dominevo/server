@@ -1,21 +1,22 @@
 // @vitest-environment jsdom
 /**
- * System → one page with tabs (Settings, Secrets, Capabilities; Terminal stays standalone),
- * `?tab=` deep links, legacy standalone routes redirecting to their tab, and a
- * sidebar that lists System once instead of four entries.
+ * System keeps only Settings; the pages it used to host are tabs of Diagnostics, the legacy
+ * standalone routes redirect there, and the sidebar lists System and Diagnostics once each.
  */
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('../Settings', () => ({ SettingsPage: () => <p>settings-content</p> }))
-vi.mock('../Secrets', () => ({ SecretsPage: () => <p>secrets-content</p> }))
-vi.mock('../Capabilities', () => ({ CapabilitiesPage: () => <p>capabilities-content</p> }))
-vi.mock('../ApiExplorer', () => ({ ApiExplorerPage: () => <p>api-explorer-content</p> }))
+vi.mock('../Diagnostics', () => ({ DiagnosticsPage: () => <p>diagnostics-content</p> }))
 
 import { SystemTabRedirect } from '../../../components/system/SystemTabRedirect'
 import { buildNavSections } from '../../../lib/nav-items'
-import { SYSTEM_LEGACY_ROUTES, SYSTEM_PAGE_PATH } from '../../../lib/system-page-url'
+import {
+  DIAGNOSTICS_PAGE_PATH,
+  SYSTEM_LEGACY_ROUTES,
+  SYSTEM_PAGE_PATH,
+} from '../../../lib/system-page-url'
 import { SystemPage } from '../System'
 
 function Where() {
@@ -29,6 +30,7 @@ function renderAt(path: string) {
       <Routes>
         <Route path={SYSTEM_PAGE_PATH} element={<SystemPage />} />
         <Route path="/system/storage" element={<div>data-page</div>} />
+        <Route path={DIAGNOSTICS_PAGE_PATH} element={<div>diagnostics-page</div>} />
         {SYSTEM_LEGACY_ROUTES.map((r) => (
           <Route key={r.path} path={r.path} element={<SystemTabRedirect tab={r.tab} />} />
         ))}
@@ -39,36 +41,30 @@ function renderAt(path: string) {
 }
 
 describe('SystemPage', () => {
-  it('opens on Settings by default', () => {
+  it('shows Settings, with no tab strip of its own', () => {
     renderAt('/system/settings')
     expect(screen.getByText('settings-content')).toBeTruthy()
-    expect(screen.getByRole('tablist', { name: 'Settings sections' })).toBeTruthy()
-    for (const label of ['Settings', 'Capabilities', 'API explorer']) {
-      expect(screen.getByRole('tab', { name: label })).toBeTruthy()
-    }
+    expect(screen.queryByRole('tab')).toBeNull()
   })
 
-  it.each([
-    ['capabilities', 'capabilities-content'],
-    ['api-explorer', 'api-explorer-content'],
-  ])('?tab=%s deep-links to its tab', (tab, content) => {
-    renderAt(`/system/settings?tab=${tab}`)
-    expect(screen.getByText(content)).toBeTruthy()
+  it('the pages it used to host are not tabs of it any more', () => {
+    renderAt('/system/settings?tab=capabilities')
+    expect(screen.getByText('settings-content')).toBeTruthy()
+    expect(screen.queryByText('capabilities-content')).toBeNull()
   })
 })
 
 describe('legacy standalone routes', () => {
   it.each([
-    ['/system/capabilities', '/system/settings?tab=capabilities', 'capabilities-content'],
+    ['/system/capabilities', '/system/diagnostics?tab=capabilities'],
     [
       '/system/api-explorer?method=addons.list',
-      '/system/settings?method=addons.list&tab=api-explorer',
-      'api-explorer-content',
+      '/system/diagnostics?method=addons.list&tab=api-explorer',
     ],
-  ])('%s redirects to its tab', (from, to, content) => {
+  ])('%s redirects to its Diagnostics tab', (from, to) => {
     renderAt(from)
     expect(screen.getByTestId('where').textContent).toBe(to)
-    expect(screen.getByText(content)).toBeTruthy()
+    expect(screen.getByText('diagnostics-page')).toBeTruthy()
   })
 
   it('the old /system/settings?tab=secrets deep link follows to Data', () => {
@@ -83,8 +79,18 @@ describe('sidebar', () => {
   const t = ((key: string, fallback?: string) => fallback ?? key) as never
   const paths = buildNavSections({ t, isAdmin: true }).flatMap((s) => s.items.map((i) => i.path))
 
-  it('lists System once, and none of the pages it now hosts', () => {
+  it('lists System and Diagnostics once, and none of the pages Diagnostics now hosts', () => {
     expect(paths.filter((p) => p === SYSTEM_PAGE_PATH)).toHaveLength(1)
+    expect(paths.filter((p) => p === DIAGNOSTICS_PAGE_PATH)).toHaveLength(1)
     for (const r of SYSTEM_LEGACY_ROUTES) expect(paths).not.toContain(r.path)
+    for (const gone of [
+      '/system/logs',
+      '/system/jobs',
+      '/system/terminal',
+      '/system/addon-settings',
+      '/system/integrations',
+    ]) {
+      expect(paths).not.toContain(gone)
+    }
   })
 })

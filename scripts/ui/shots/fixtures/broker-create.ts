@@ -6,7 +6,7 @@
  * Invented data only.
  *
  *   --route /integrations --fixtures broker-create
- *   --route "/system/integrations?tab=brokers&integration=import-alexa" --fixtures broker-create
+ *   --route "/integrations?tab=services&section=brokers&integration=import-alexa" --fixtures broker-create
  *   (also integration=provider-homeassistant and integration=matter-broker)
  *
  * The same page answers the old broker cap and `integration-instances`, so one fixture shoots

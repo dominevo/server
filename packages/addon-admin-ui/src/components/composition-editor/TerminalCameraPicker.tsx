@@ -11,7 +11,7 @@ import { Link } from 'react-router-dom'
 import { terminalCameraIndex, terminalChoices } from './camera-block-model'
 
 const TERMINAL_CAP = 'terminal-session'
-const TERMINAL_PAGE = '/system/terminal'
+const TERMINAL_PAGE = '/system/diagnostics?tab=terminal'
 
 export interface TerminalCameraPickerProps {
   readonly value: string | null

@@ -2,13 +2,13 @@
  * integration-hub-url — the address of an integration page, and the ONE
  * builder for a link into one.
  *
- * An integration page (Connectivity, Network → Remote Access / Mesh Networks /
- * TURN Servers, Identity → Authentication and Tokens & sessions, Logs →
+ * An integration page (Integrations → Services, Network → Remote Access / Mesh Networks /
+ * TURN Servers, Identity → Authentication and Tokens & sessions, Diagnostics → Logs →
  * Destinations) shows one integration at a time, chosen from a row of pills.
  * The choice lives in the URL so it survives a reload, walks with back/forward
  * and can be targeted from anywhere — a notification, the docs, another page:
  *
- *   /system/integrations?integration=export-alexa&section=settings
+ *   /integrations?tab=services&section=exporters&integration=export-alexa
  *   /system/network?tab=remote-access&integration=cloudflare-tunnel
  *
  * - `integration` is the addon id (stable, unique, already what every cap call
@@ -53,22 +53,32 @@ export const INTEGRATION_HUB_OWNED_PARAMS: readonly string[] = [
 
 /** Where each integration page lives. `tab` = the `AdminTabs` id hosting it. */
 export const INTEGRATION_HUB_PAGES = {
-  connectivity: { path: '/system/integrations', tab: null },
+  /** Integrations → Services; the kind (`exporters`, `brokers`…) is `?section=` (`kindSection`). */
+  connectivity: { path: '/integrations', tab: 'services' },
   remoteAccess: { path: '/system/network', tab: 'remote-access' },
   mesh: { path: '/system/network', tab: 'mesh' },
   turn: { path: '/system/network', tab: 'turn' },
   authentication: { path: '/system/access', tab: 'authentication' },
   /** Identity → Tokens & sessions: one pill per credential kind (D819). */
   access: { path: '/system/access', tab: 'access' },
-  logging: { path: '/system/logs', tab: 'destinations' },
-} as const satisfies Record<string, { readonly path: string; readonly tab: string | null }>
+  /** Diagnostics → Logs, whose views are a segmented control on `?view=`. */
+  logging: { path: '/system/diagnostics', tab: 'logs', view: 'destinations' },
+} as const satisfies Record<
+  string,
+  { readonly path: string; readonly tab: string | null; readonly view?: string }
+>
 
 export type IntegrationHubPage = keyof typeof INTEGRATION_HUB_PAGES
 
+interface HubPageEntry {
+  readonly path: string
+  readonly tab: string | null
+  readonly view?: string
+}
+
 /**
- * Connectivity's kind sections (`SectionedPage`, its `?tab=`): a page whose
- * registry `tab` is null picks its section per link, so an integration that
- * lives under Brokers is linked with `kindSection: 'brokers'`.
+ * The kind sections of Integrations → Services (`SectionedPage`, its `?section=`): an
+ * integration that lives under Brokers is linked with `kindSection: 'brokers'`.
  */
 export type ConnectivitySectionId = 'exporters' | 'email' | 'brokers' | 'calendars'
 
@@ -81,7 +91,7 @@ export interface IntegrationTarget {
   readonly integration?: string
   /** The section of its body to bring into view. */
   readonly section?: string
-  /** On a page with no fixed tab (Connectivity): the kind section to open. */
+  /** On Integrations → Services: the kind section to open. */
   readonly kindSection?: ConnectivitySectionId
 }
 
@@ -90,14 +100,18 @@ export function integrationHubHref(
   page: IntegrationHubPage,
   target: IntegrationTarget = {},
 ): string {
-  const { path, tab } = INTEGRATION_HUB_PAGES[page]
+  const entry: HubPageEntry = INTEGRATION_HUB_PAGES[page]
   const params = new URLSearchParams()
-  if (tab !== null) params.set('tab', tab)
-  else if (target.kindSection !== undefined) params.set('tab', target.kindSection)
+  if (entry.tab !== null) params.set('tab', entry.tab)
+  if (entry.view !== undefined) params.set('view', entry.view)
   if (target.integration !== undefined) params.set(INTEGRATION_PARAM, target.integration)
-  if (target.section !== undefined) params.set(SECTION_PARAM, target.section)
+  if (page === 'connectivity' && target.kindSection !== undefined) {
+    params.set(SECTION_PARAM, target.kindSection)
+  } else if (target.section !== undefined) {
+    params.set(SECTION_PARAM, target.section)
+  }
   const query = params.toString()
-  return query.length > 0 ? `${path}?${query}` : path
+  return query.length > 0 ? `${entry.path}?${query}` : entry.path
 }
 
 /**

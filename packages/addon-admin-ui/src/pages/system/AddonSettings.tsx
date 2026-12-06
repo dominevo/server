@@ -38,7 +38,12 @@ const FILTER_CONFIG: DataTableFilterConfig<AddonSettingsRow> = {
   searchText: (row) => [row.name, row.id],
 }
 
-export function AddonSettingsPage() {
+export interface AddonSettingsPageProps {
+  /** Body only: the Addons page above owns the header and the tab strip. */
+  readonly embedded?: boolean
+}
+
+export function AddonSettingsPage({ embedded = false }: AddonSettingsPageProps = {}) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
@@ -65,7 +70,17 @@ export function AddonSettingsPage() {
   const select = useCallback(
     (id: string) => {
       if (id === selected) return
-      setParams({ [ADDON_SETTINGS_PARAM]: id }, { replace: true })
+      // The Addons page's own `?tab=` stays: this page is its Settings tab.
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams()
+          const tab = prev.get('tab')
+          if (tab !== null) next.set('tab', tab)
+          next.set(ADDON_SETTINGS_PARAM, id)
+          return next
+        },
+        { replace: true },
+      )
     },
     [setParams, selected],
   )
@@ -156,6 +171,7 @@ export function AddonSettingsPage() {
 
   return (
     <AdminPage
+      embedded={embedded}
       icon={SlidersHorizontal}
       title={t('system.addonSettings.title', 'Addon settings')}
       subtitle={t(

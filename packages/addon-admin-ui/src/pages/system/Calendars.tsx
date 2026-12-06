@@ -42,6 +42,7 @@ import {
 } from '../../components/calendars/calendar-rows'
 import { useInstancesData } from '../../components/instances/use-instances-data'
 import i18n from '../../i18n/index'
+import { integrationHubHref } from '../../lib/integration-hub-url'
 
 type ViewMode = 'month' | 'week' | 'day'
 
@@ -436,7 +437,7 @@ function CalendarLegend({
         saving={busy}
       />
       <Link
-        to="/system/integrations?tab=calendars"
+        to={integrationHubHref('connectivity', { kindSection: 'calendars' })}
         className="block text-[11px] text-primary underline-offset-2 hover:underline"
         data-testid="calendars-manage-sources"
       >
@@ -816,7 +817,7 @@ export function CalendarsPage() {
           components={{
             link: (
               <Link
-                to="/system/integrations?tab=calendars"
+                to={integrationHubHref('connectivity', { kindSection: 'calendars' })}
                 className="text-accent underline-offset-2 hover:underline"
               />
             ),

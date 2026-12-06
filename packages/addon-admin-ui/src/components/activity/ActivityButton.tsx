@@ -104,7 +104,10 @@ function ActivityPanel({ isAdmin }: { readonly isAdmin: boolean }): ReactNode {
       <div className="flex shrink-0 items-center justify-between border-b border-border px-3 py-2">
         <span className="text-[12px] font-semibold text-foreground">{t('activity.title')}</span>
         {isAdmin && (
-          <Link to="/system/jobs" className="text-[10px] text-primary hover:underline">
+          <Link
+            to="/system/diagnostics?tab=jobs"
+            className="text-[10px] text-primary hover:underline"
+          >
             {t('activity.viewAll')}
           </Link>
         )}

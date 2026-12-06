@@ -206,7 +206,7 @@ vi.mock('@dominevo/ui-library', async () => {
 import { MemoryRouter } from 'react-router-dom'
 import { TerminalPage } from '../Terminal'
 
-function renderPage(path = '/system/terminal') {
+function renderPage(path = '/system/diagnostics?tab=terminal') {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={[path]}>
@@ -318,12 +318,12 @@ describe('TerminalPage', () => {
 
   it('splits terminal devices and node shells into two sub-sections, devices first', () => {
     renderPage()
-    expect(screen.getByRole('tab', { name: /terminal devices/i })).toHaveAttribute(
-      'aria-selected',
+    expect(screen.getByRole('radio', { name: /terminal devices/i })).toHaveAttribute(
+      'aria-checked',
       'true',
     )
-    expect(screen.getByRole('tab', { name: /node shells/i })).toBeInTheDocument()
-    // The node list belongs to the other tab and is not mounted here.
+    expect(screen.getByRole('radio', { name: /node shells/i })).toBeInTheDocument()
+    // The node list belongs to the other view and is not mounted here.
     expect(screen.queryByRole('button', { name: /open shell/i })).not.toBeInTheDocument()
   })
 
@@ -344,8 +344,8 @@ describe('TerminalPage', () => {
     expect(screen.queryByText(/sh-1/)).not.toBeInTheDocument()
   })
 
-  it('opens no session when the Node shells tab shows the node list', () => {
-    renderPage('/system/terminal?tab=shells')
+  it('opens no session when the Node shells view shows the node list', () => {
+    renderPage('/system/diagnostics?tab=terminal&view=shells')
     expect(screen.getByRole('button', { name: /open shell/i })).toBeInTheDocument()
     expect(mocks.openSession).not.toHaveBeenCalled()
   })

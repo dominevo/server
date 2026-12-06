@@ -1,15 +1,14 @@
 /**
- * System — Settings / Capabilities / API explorer under SectionedPage (OSD template).
+ * System — Settings. Capabilities, the API explorer, Logs, Jobs and Terminal are the tabs of
+ * Diagnostics (`pages/system/Diagnostics.tsx`).
  */
 import { Settings as SettingsIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useLocation } from 'react-router-dom'
-import { AdminSectionedPage } from '../../components/AdminSectionedPage'
+import { AdminPage } from '../../components/AdminPage'
 
 import { navChromeForPath } from '../../lib/nav-items'
-import { SYSTEM_PAGE_PATH, secretsTabHref, type SystemTab } from '../../lib/system-page-url'
-import { ApiExplorerPage } from './ApiExplorer'
-import { CapabilitiesPage } from './Capabilities'
+import { SYSTEM_PAGE_PATH, secretsTabHref } from '../../lib/system-page-url'
 import { SettingsPage } from './Settings'
 
 export function SystemPage() {
@@ -26,29 +25,8 @@ export function SystemPage() {
   }
 
   return (
-    <AdminSectionedPage
-      icon={chrome.icon}
-      title={chrome.title}
-      defaultSection={'settings' satisfies SystemTab}
-      sectionsLabel={`${chrome.title} sections`}
-      sections={[
-        {
-          id: 'settings',
-          label: t('system.system.settings', 'Settings'),
-          content: <SettingsPage />,
-        },
-        {
-          id: 'capabilities',
-          label: t('system.system.capabilities', 'Capabilities'),
-          content: <CapabilitiesPage />,
-        },
-        {
-          id: 'api-explorer',
-          label: t('system.system.apiExplorer'),
-          content: <ApiExplorerPage />,
-          ownedParams: ['method'],
-        },
-      ]}
-    />
+    <AdminPage icon={chrome.icon} title={chrome.title}>
+      <SettingsPage />
+    </AdminPage>
   )
 }
