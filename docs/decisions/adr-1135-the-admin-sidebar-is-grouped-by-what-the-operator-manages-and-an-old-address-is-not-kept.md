@@ -7,7 +7,7 @@ supersedes:
 applies-to:
   - packages/addon-admin-ui/src/lib/nav-data.ts
   - packages/addon-admin-ui/src/lib/addon-page-sections.ts
-  - packages/addon-admin-ui/src/components/AppLayout.tsx
+  - packages/addon-admin-ui/src/layouts/AppLayout.tsx
   - packages/addon-admin-ui/src/App.tsx
 ---
 
