@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.23] - 2026-12-06
+
 ### Changed
 
 - An admin can block a single series or movie for chosen users; it disappears from every list for them.
