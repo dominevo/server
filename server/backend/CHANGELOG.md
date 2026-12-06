@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Rooms, zones and device location labels are migrated once into the recursive area tree, and newly registered devices inherit their container's area
 - Device history keeps location latitude/longitude raw for 365 days and never rolls them up into means
 - Core-blocks serves the climate-window capability: per-climate window contacts and alert minutes, cleaned on device removal.
+- A climate that runs for its alert minutes with a linked window or door contact open raises a device event once per open episode (climate window watch).
 
 ## [0.1.91] - 2026-12-06
 

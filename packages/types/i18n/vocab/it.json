@@ -142,6 +142,7 @@
   "eventCategory.broker.status-changed": "Stato del broker cambiato",
   "eventCategory.camera-streams.onProfileSlotsChanged": "Slot dei profili stream cambiati",
   "eventCategory.capability.binding-changed": "Collegamento di capability cambiato",
+  "eventCategory.climate.window-open-while-running": "Finestra aperta con il clima acceso",
   "eventCategory.cluster.topology-snapshot": "Topologia del cluster",
   "eventCategory.daylight.phase-changed": "Inizio del giorno o della notte",
   "eventCategory.detection.camera-native": "Rilevamento nativo della camera",

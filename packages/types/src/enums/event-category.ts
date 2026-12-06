@@ -539,6 +539,14 @@ export enum EventCategory {
    */
   DeviceCommandSettled = 'device.command-settled',
   /**
+   * A climate has run with a linked window contact open for its alert minutes
+   * (`climate-window`): raised ONCE per open episode, by the hub's
+   * `climate-window-watch`. Payload `{ deviceId, openContactIds, openSinceMs,
+   * minutes }`. Telemetry (D8): the alert is a notification, never state, and
+   * the hold start is persisted so a restart neither loses nor repeats it.
+   */
+  ClimateWindowOpenWhileRunning = 'climate.window-open-while-running',
+  /**
    * The NATIVE shadow of a cap a composition has claimed fields of moved
    * (D663). Payload: `{ deviceId, capName, native }` — what the provider
    * wrote, BEFORE the owned fields are overlaid. Owner-only (D224): it is for

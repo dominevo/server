@@ -526,5 +526,7 @@
   "system.places-invalid": "The place is not valid: {reason}",
   "system.area-not-found": "Area not found",
   "system.area-name-taken": "An area with this name already exists",
-  "system.area-cycle": "An area cannot be moved under itself or one of its own areas"
+  "system.area-cycle": "An area cannot be moved under itself or one of its own areas",
+  "manifest.climate-window-watch.name": "Climate Window Watch",
+  "manifest.climate-window-watch.description": "Raises a device event when a climate has run for its alert minutes with a linked window or door contact open. Read-only: it never changes a climate; a notification rule turns the event into buttons. Hub-only."
 }

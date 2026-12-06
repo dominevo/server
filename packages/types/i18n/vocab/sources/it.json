@@ -142,6 +142,7 @@
   "eventCategory.broker.status-changed": "2839a146",
   "eventCategory.camera-streams.onProfileSlotsChanged": "d3ae0145",
   "eventCategory.capability.binding-changed": "0a1f0ee2",
+  "eventCategory.climate.window-open-while-running": "72873618",
   "eventCategory.cluster.topology-snapshot": "21defe6e",
   "eventCategory.daylight.phase-changed": "88364681",
   "eventCategory.detection.camera-native": "1e6c7a8e",

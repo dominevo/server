@@ -525,6 +525,11 @@ export const EVENT_CATEGORY_CATALOG: Readonly<Record<EventCategory, EventCategor
     'devices',
     'Device command settled',
   ),
+  [EventCategory.ClimateWindowOpenWhileRunning]: e(
+    EventCategory.ClimateWindowOpenWhileRunning,
+    'devices',
+    'Window open while the climate runs',
+  ),
   [EventCategory.DeviceNativeShadowChanged]: e(
     EventCategory.DeviceNativeShadowChanged,
     'devices',

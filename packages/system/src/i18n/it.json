@@ -526,5 +526,7 @@
   "system.places-invalid": "Il luogo non è valido: {reason}",
   "system.area-not-found": "Ambiente non trovato",
   "system.area-name-taken": "Esiste già un ambiente con questo nome",
-  "system.area-cycle": "Un ambiente non può essere spostato dentro se stesso o dentro un suo ambiente"
+  "system.area-cycle": "Un ambiente non può essere spostato dentro se stesso o dentro un suo ambiente",
+  "manifest.climate-window-watch.name": "Controllo finestre del clima",
+  "manifest.climate-window-watch.description": "Genera un evento del dispositivo quando un clima è rimasto acceso per i minuti di allerta con un contatto di finestra o porta collegato aperto. Sola lettura: non modifica mai un clima; una regola di notifica trasforma l'evento in pulsanti. Solo hub."
 }

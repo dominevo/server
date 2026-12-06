@@ -4,7 +4,7 @@
 
 # Addons
 
-100 addon manifests across 55 packages.
+101 addon manifests across 55 packages.
 
 One addon = one `addon-runner` process by default. A shared `execution.group`
 collapses its members into ONE process so their cap calls resolve in-process
@@ -36,6 +36,7 @@ this column exists to stop.
 | `bosch-shc` | `@dominevo/addon-provider-bosch` | providers | own runner | `hub-only` | — | multiple | `device-adoption` `device-provider` `integration-instances` |
 | `calendars` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `calendar-source` `calendars` `integration-instances` |
 | `camera-grid` | `@dominevo/server-framework` | system | own runner | `any-node` | — | unique | `camera-grid-layout` `motion` |
+| `climate-window-watch` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | — |
 | `cloudflare-tunnel` | `@dominevo/addon-cloudflare` | networking | own runner | `hub-only` | `net-access` | — | `integration-instances` `network-access` |
 | `cloudflare-turn` | `@dominevo/addon-cloudflare` | networking | own runner | `hub-only` | `net-access` | — | `integration-instances` `turn-provider` |
 | `composer` | `@dominevo/server-framework` | system | own runner | `hub-only` | `composer` | — | `composer` |
@@ -127,4 +128,4 @@ this column exists to stop.
 - `networking` — 5
 - `pipeline` — 8
 - `providers` — 28
-- `system` — 45
+- `system` — 46

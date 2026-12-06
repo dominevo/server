@@ -51,6 +51,9 @@ const base = buildLibPreset({
     'builtins/liveness-monitor/index': 'src/builtins/liveness-monitor/index.ts',
     'builtins/liveness-monitor/liveness-monitor.addon':
       'src/builtins/liveness-monitor/liveness-monitor.addon.ts',
+    'builtins/climate-window-watch/index': 'src/builtins/climate-window-watch/index.ts',
+    'builtins/climate-window-watch/climate-window-watch.addon':
+      'src/builtins/climate-window-watch/climate-window-watch.addon.ts',
     'builtins/system-config/index': 'src/builtins/system-config/index.ts',
     'builtins/system-config/system-config.addon':
       'src/builtins/system-config/system-config.addon.ts',
