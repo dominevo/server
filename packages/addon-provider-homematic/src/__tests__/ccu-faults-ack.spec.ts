@@ -105,6 +105,20 @@ describe('resetWatchdogFault', () => {
     expect(logger.lines.some((l) => l.tags['deviceId'] === 77)).toBe(true)
   })
 
+  it('fails, logging it with the device id, when the alarm is still active after the acknowledgement', async () => {
+    const { handlers, logger, ccuChanged } = setup({
+      systemVariables: () => [sysVar('WatchDog: low-voltage', true)],
+      acknowledgeAlarm: vi
+        .fn()
+        .mockResolvedValue({ name: 'WatchDog: low-voltage', alState: 'true', value: true }),
+    })
+    await expect(
+      handlers.resetWatchdogFault({ integrationId: 'hm_1', key: 'low-voltage', confirmed: true }),
+    ).rejects.toThrow(/still active/)
+    expect(ccuChanged).not.toHaveBeenCalled()
+    expect(logger.lines.some((l) => l.level === 'warn' && l.tags['deviceId'] === 77)).toBe(true)
+  })
+
   it('refuses a key that is not a WatchDog alarm and one the CCU has no variable for', async () => {
     const acknowledgeAlarm = vi.fn()
     const { handlers } = setup({ systemVariables: () => [], acknowledgeAlarm })

@@ -228,7 +228,7 @@ export function PairingTab({
                 device={device}
                 onSaved={(saved) => {
                   if (saved.confirmed) setConfirmed((prev) => new Set(prev).add(saved.address))
-                  setSavedName(saved.name)
+                  if (saved.complete) setSavedName(saved.name)
                   devices.reload()
                 }}
               />

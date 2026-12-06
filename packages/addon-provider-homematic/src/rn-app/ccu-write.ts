@@ -57,6 +57,8 @@ export interface CcuWriteStep {
   readonly action: string
   /** The action input WITHOUT the confirmation flag. */
   readonly input: Readonly<Record<string, unknown>>
+  /** Validates the answer; one that does not parse fails the step. */
+  readonly schema?: z.ZodType
 }
 
 export interface CcuWriteSequence {
@@ -84,7 +86,8 @@ export async function runConfirmedSequence(
   let done = 0
   for (const step of request.steps) {
     try {
-      await env.call(step.action, { ...step.input, confirmed: true })
+      const answer = await env.call(step.action, { ...step.input, confirmed: true })
+      if (step.schema !== undefined) step.schema.parse(answer)
       done += 1
     } catch (err) {
       env.onFailure(errorText(err))

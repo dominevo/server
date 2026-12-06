@@ -15,7 +15,9 @@ export function buildCcuInboxHandlers(deps: CcuActionDeps) {
       if (!confirmed.readyConfig) {
         throw new Error(`The CCU still lists ${input.address} in its inbox after the confirmation`)
       }
+      const deviceId = (await deps.adoptedAddresses(input.integrationId)).get(input.address)
       deps.logger.info('Homematic: device taken out of the CCU inbox', {
+        ...(deviceId === undefined ? {} : { tags: { deviceId } }),
         meta: { integrationId: input.integrationId, address: input.address },
       })
       deps.ccuChanged(input.integrationId)

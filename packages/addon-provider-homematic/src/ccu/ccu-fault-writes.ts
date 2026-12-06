@@ -37,13 +37,18 @@ export async function clearWatchdogVariable(
   facade: Pick<Homematic, 'acknowledgeAlarm'>,
   variable: string,
 ): Promise<void> {
+  let after: Awaited<ReturnType<Homematic['acknowledgeAlarm']>>
   try {
-    await facade.acknowledgeAlarm(variable)
+    after = await facade.acknowledgeAlarm(variable)
   } catch (error: unknown) {
     const reason = error instanceof Error ? error.message : String(error)
     throw new Error(`The CCU did not acknowledge the alarm "${variable}": ${reason}`, {
       cause: error,
     })
+  }
+  // The read-back is the proof: an acknowledgement that left the alarm on is a failure.
+  if (after.value === true) {
+    throw new Error(`The CCU acknowledged but the WatchDog alarm "${variable}" is still active`)
   }
 }
 

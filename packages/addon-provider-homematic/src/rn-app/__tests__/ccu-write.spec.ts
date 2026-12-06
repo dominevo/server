@@ -103,4 +103,22 @@ describe('a confirmed sequence of CCU writes', () => {
     expect(done).toBe(1)
     expect(failures).toEqual(['inbox'])
   })
+
+  it('fails a step whose answer does not match its schema, and stops there', async () => {
+    const call = vi.fn().mockResolvedValue({ unexpected: true })
+    const failures: string[] = []
+    const done = await runConfirmedSequence(
+      { confirm: async () => true, call, onFailure: (m) => failures.push(m) },
+      {
+        ...sequence,
+        steps: [
+          { ...sequence.steps[0]!, schema: z.object({ device: z.string() }) },
+          sequence.steps[1]!,
+        ],
+      },
+    )
+    expect(done).toBe(0)
+    expect(call).toHaveBeenCalledTimes(1)
+    expect(failures).toHaveLength(1)
+  })
 })

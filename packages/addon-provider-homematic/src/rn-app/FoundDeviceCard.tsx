@@ -7,7 +7,11 @@
 import React, { useState } from 'react'
 import { StyleSheet, TextInput, View } from 'react-native'
 import { DataListRow, useKitTheme } from '@dominevo/viewer-kit'
-import type { CcuDeviceRow } from '../ccu/ccu-schemas.js'
+import {
+  ConfirmInboxResultSchema,
+  DeviceRenameResultSchema,
+  type CcuDeviceRow,
+} from '../ccu/ccu-schemas.js'
 import type { CcuTrpc } from '../ui/ccu-client.js'
 import { useCcuWriteSequence } from './ccu-api.js'
 import { confirmInboxInput, foundSaveAction, pairingRenameInput } from './ccu-model.js'
@@ -22,11 +26,13 @@ export interface FoundDeviceCardProps {
   readonly trpc: CcuTrpc
   readonly integrationId: string
   readonly device: CcuDeviceRow
-  /** A save went through; `confirmed` says the device left the CCU inbox. */
+  /** A save ran at least one step; `confirmed` says the device left the CCU inbox. */
   readonly onSaved: (result: {
     readonly address: string
     readonly name: string
     readonly confirmed: boolean
+    /** Every step ran; a partial save (renamed, confirm failed) is not announced as done. */
+    readonly complete: boolean
   }) => void
 }
 
@@ -58,6 +64,7 @@ export function FoundDeviceCard({
             {
               action: 'renameCcuDevice',
               input: pairingRenameInput(integrationId, device.address, name),
+              schema: DeviceRenameResultSchema,
             },
           ]
         : []),
@@ -66,6 +73,7 @@ export function FoundDeviceCard({
             {
               action: 'confirmCcuInboxDevice',
               input: confirmInboxInput(integrationId, device.address),
+              schema: ConfirmInboxResultSchema,
             },
           ]
         : []),
@@ -88,6 +96,7 @@ export function FoundDeviceCard({
           address: device.address,
           name: renames ? name.trim() : label,
           confirmed: confirms && done === steps.length,
+          complete: done === steps.length,
         })
       }
     } finally {

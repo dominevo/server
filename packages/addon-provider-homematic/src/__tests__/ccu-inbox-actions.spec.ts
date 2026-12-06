@@ -35,6 +35,18 @@ describe('confirmCcuInboxDevice', () => {
     ).toBe(true)
   })
 
+  it('tags the log line with the Dominevo device id when the CCU device is adopted', async () => {
+    const { deps, logger } = fakeDeps({
+      confirmInboxDevice: async () => ({ address: ADDRESS, readyConfig: true }),
+    })
+    const handlers = buildCcuInboxHandlers({
+      ...deps,
+      adoptedAddresses: async () => new Map([[ADDRESS, 42]]),
+    })
+    await handlers.confirmCcuInboxDevice({ ...input, confirmed: true })
+    expect(logger.lines.some((l) => l.tags['deviceId'] === 42)).toBe(true)
+  })
+
   it('fails when the CCU still lists the device in the inbox, and announces no change', async () => {
     const changed = vi.fn()
     const { deps } = fakeDeps({
@@ -59,6 +71,27 @@ describe('listCcuDevices inbox flag', () => {
       [ADDRESS, true],
       ['OTHER000000001', false],
     ])
+  })
+
+  it('logs an unreadable inbox once per change of state, not on every poll', async () => {
+    let failing = true
+    const { deps, logger } = fakeDeps({
+      devices: () => [plain(ADDRESS)],
+      inboxAddresses: async () => {
+        if (failing) throw new Error('no WebUI credentials')
+        return []
+      },
+    })
+    const handlers = buildCcuDevicesHandlers(deps)
+    await handlers.listCcuDevices({ integrationId: 'hm_1' })
+    await handlers.listCcuDevices({ integrationId: 'hm_1' })
+    expect(logger.lines.filter((l) => l.level === 'warn')).toHaveLength(1)
+    failing = false
+    await handlers.listCcuDevices({ integrationId: 'hm_1' })
+    expect(logger.lines.filter((l) => /read again/.test(l.message))).toHaveLength(1)
+    failing = true
+    await handlers.listCcuDevices({ integrationId: 'hm_1' })
+    expect(logger.lines.filter((l) => l.level === 'warn')).toHaveLength(2)
   })
 
   it('says unknown (null), never "not in the inbox", when the CCU cannot be asked', async () => {
