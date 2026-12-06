@@ -200,32 +200,58 @@ describe('an areas grant on a parent area, through the real lookup builder (plan
     expect(await admits(registry)).toBe(true) // ...and the background re-read landed
   })
 
-  it('never starts a second area read while one is in flight', async () => {
-    const world: World = { deviceArea: null, tree: [HOUSE] }
+  it('an areaTree event DURING a slow read is not absorbed: a second read follows it', async () => {
+    const world: World = { deviceArea: 'lounge', tree: [HOUSE, FLOOR, LOUNGE_DETACHED] }
     const t = timed()
+    const releases: Array<() => void> = []
     let reads = 0
-    let release: () => void = () => undefined
-    const gate = new Promise<void>((r) => {
-      release = r
-    })
     const mirror = new DeviceMetaMirror(
-      async () => [],
+      async () => [
+        { id: DEVICE, type: 'camera', location: null, parentDeviceId: null, areaId: 'lounge' },
+      ],
       { parentDeviceId: () => null, type: () => null, location: () => null },
       logger(),
       async () => [],
       t.timings,
       async () => {
         reads += 1
-        await gate
-        return world.tree
+        const snapshot = world.tree // the read sees the tree as it was when it STARTED
+        if (reads <= 2) await new Promise<void>((r) => releases.push(r))
+        return reads <= 2 ? snapshot : world.tree
       },
     )
-    const first = mirror.refreshAreas()
-    void mirror.refreshAreas()
+    const registry = {
+      getPersistedAncestors: () => [],
+      getPersistedType: (id: number) => mirror.typeOf(id),
+      getPersistedLocation: () => null,
+      getPersistedOwner: () => undefined,
+      getPersistedGrantees: () => [],
+      getPersistedAreaId: (id: number) => mirror.areaIdOf(id),
+      getPersistedAreas: () => mirror.areas(),
+    } as unknown as AddonRegistryService
+    const boot = mirror.refreshAreas() // slow first read, started on the detached tree
+    world.tree = [HOUSE, FLOOR, LOUNGE_UNDER_FLOOR] // the operator re-parents meanwhile
+    mirror.onDeviceEvent({ field: 'areaTree' }) // ...and the event lands DURING the read
+    releases[0]?.()
+    await vi.waitFor(() => expect(releases).toHaveLength(2)) // the dirty re-read started
+    releases[1]?.()
+    await boot
+    expect(reads).toBe(2)
+    expect(mirror.areas().find((a) => a.id === 'lounge')?.parentId).toBe('floor')
+    await mirror.refreshAll() // device meta (areaId) only; the tree is already current
+    expect(await admits(registry)).toBe(true)
+  })
+
+  it('never starts a second CONCURRENT area read, and never a stale-triggered one under a pending retry', async () => {
+    const world: World = { deviceArea: null, tree: [HOUSE], failTree: true }
+    const t = timed()
+    const { mirror } = build(world, t.timings)
+    await mirror.refreshAreas() // fails: one retry timer pending
+    expect(t.scheduled).toHaveLength(1)
+    t.advance(AREAS_STALE_MS + 1)
+    mirror.areas() // stale, but the retry owns the next read
     mirror.areas()
-    expect(reads).toBe(1)
-    release()
-    await first
+    expect(t.scheduled).toHaveLength(1)
   })
 })
 

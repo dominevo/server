@@ -204,6 +204,10 @@ export class DeviceMetaMirror {
   private areasInFlight: Promise<void> | null = null
   /** Failed area reads awaiting a retry. */
   private areasRetries = 0
+  /** A change was requested while a read ran: read once more when it ends. */
+  private areasDirty = false
+  /** A retry timer is pending: the stale trigger leaves the retry to it. */
+  private areasRetryPending = false
 
   constructor(
     private readonly read: FleetSlimReader,
@@ -235,20 +239,28 @@ export class DeviceMetaMirror {
   }
 
   /**
-   * Re-read the area tree (single flight: a request while one is in flight joins nothing and
-   * starts nothing). A read that throws changes nothing (D49): the previous tree stays, the
+   * Re-read the area tree, ONE read at a time. A request that arrives while a read runs marks
+   * the tree dirty instead of joining it (that read may have started before the change), and
+   * when the read ends it reads once more. A read that throws changes nothing (D49): the previous tree stays, the
    * failure is logged, and the read is retried on the same bounded backoff the device refresh
    * uses, so a boot read that failed does not leave every area grant admitting nothing.
    */
   refreshAreas(): Promise<void> {
-    if (this.areasInFlight !== null) return this.areasInFlight
-    this.areasAttemptAt = this.timings.now()
+    if (this.areasInFlight !== null) {
+      this.areasDirty = true
+      return this.areasInFlight
+    }
     const run = async (): Promise<void> => {
       try {
-        this.areaTree = await this.readAreas()
-        this.areasReadAt = this.timings.now()
-        this.areasRetries = 0
+        do {
+          this.areasDirty = false
+          this.areasAttemptAt = this.timings.now()
+          this.areaTree = await this.readAreas()
+          this.areasReadAt = this.timings.now()
+          this.areasRetries = 0
+        } while (this.areasDirty)
       } catch (err) {
+        this.areasDirty = false
         this.retryAreasAfterFailure(err)
       } finally {
         this.areasInFlight = null
@@ -271,7 +283,9 @@ export class DeviceMetaMirror {
     this.logger.warn('area tree could not be read — keeping the previous tree, retrying', {
       meta: { error: errMsg(err), attempt: this.areasRetries, retryInMs: delay },
     })
+    this.areasRetryPending = true
     this.timings.schedule(() => {
+      this.areasRetryPending = false
       void this.refreshAreas()
     }, delay)
   }
@@ -284,7 +298,11 @@ export class DeviceMetaMirror {
    */
   areas(): readonly Area[] {
     const last = Math.max(this.areasReadAt ?? 0, this.areasAttemptAt ?? 0)
-    if (this.areasInFlight === null && this.timings.now() - last >= this.timings.areasStaleMs) {
+    if (
+      this.areasInFlight === null &&
+      !this.areasRetryPending &&
+      this.timings.now() - last >= this.timings.areasStaleMs
+    ) {
       void this.refreshAreas()
     }
     return this.areaTree
