@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A new device event, climate.window-open-while-running, is raised when a climate runs too long with a linked window contact open.
+
 ## [0.1.53] - 2026-12-06
 
 ### Changed
@@ -15,7 +19,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A cap history field can keep its raw points longer and skip rollups (location latitude/longitude: raw for a year, never averaged; wind bearing, dishwasher and consumables remaining: never averaged)
 - A climate can keep window contacts and an alert threshold per device (new climate-window capability).
 - MediaItemDetail carries intro and credits markers for episodes
-- A new device event, climate.window-open-while-running, is raised when a climate runs too long with a linked window contact open.
 
 ## [0.1.52] - 2026-12-06
 
