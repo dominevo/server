@@ -12345,6 +12345,27 @@
       "summary": "The instances of one holder whose kind serves `functionCap` (configured for it, or declaring it in `alsoServes`), optionally of one kind. A holder without `kinds` declares none, so it holds none."
     },
     {
+      "name": "INTERFACE_SCALE",
+      "kind": "constant",
+      "area": "lib",
+      "file": "packages/ui-library/src/lib/interface-size.ts",
+      "summary": "Multiplier on the root font size. Default is exactly 1: nobody who never opens the page sees a change."
+    },
+    {
+      "name": "INTERFACE_SIZES",
+      "kind": "constant",
+      "area": "lib",
+      "file": "packages/ui-library/src/lib/interface-size.ts",
+      "summary": "The signed-in user's \"Interface size\" (account preference, namespace `admin.interface`): Compact, Default or Large. It scales the root font size, and with it everything set in rem — the type scale, and the spacing tha…"
+    },
+    {
+      "name": "InterfaceSizeFromServer",
+      "kind": "component",
+      "area": "contexts",
+      "file": "packages/ui-library/src/contexts/interface-size-from-server.tsx",
+      "summary": "Reads the user's interface size ONCE, at the top, and applies it to the document root as `--interface-scale`. While the read is pending or failed the default (1) applies — the page never waits for the preference."
+    },
+    {
       "name": "IR_PROBE_IDLE",
       "kind": "constant",
       "area": "composites",
@@ -12488,6 +12509,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-history/history-window.ts",
       "summary": "The time windows a history view offers, and the \"previous period\" a comparison reads. Pure: the caller supplies `now`."
+    },
+    {
+      "name": "isInterfaceSize",
+      "kind": "function",
+      "area": "lib",
+      "file": "packages/ui-library/src/lib/interface-size.ts",
+      "summary": "The signed-in user's \"Interface size\" (account preference, namespace `admin.interface`): Compact, Default or Large. It scales the root font size, and with it everything set in rem — the type scale, and the spacing tha…"
     },
     {
       "name": "isKeychainFieldValue",
@@ -22315,6 +22343,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-card/scenes/update/model.ts",
       "summary": ""
+    },
+    {
+      "name": "useAccountInterfaceSize",
+      "kind": "hook",
+      "area": "hooks",
+      "file": "packages/ui-library/src/hooks/use-account-interface-size.ts",
+      "summary": "\"Interface size\" in the signed-in user's ACCOUNT preferences (D894): one row, namespace `admin.interface`, synced to every device signed in as that user."
     },
     {
       "name": "useAccountUnitPreferences",

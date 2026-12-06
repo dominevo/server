@@ -141,6 +141,39 @@ ui-library / admin-ui runtime code is refused by
 `scripts/check-no-adhoc-number-format.ts`; its allowlist names the non-readings
 (byte sizes, geometry, whole-number ms/fps/percent, coordinates) with a reason each.
 
+## Type scale
+
+Text sizes are seven named tokens (`--text-*` in `dominevo-theme.css`), in rem,
+so they follow the root font size: the fluid root (16 px up to ~1600 px wide,
+19 px at 3000 px) and the user's "Interface size" (Compact / Default / Large,
+account preference `admin.interface`, Settings → Your settings).
+
+| Class | Size | Use |
+| --- | --- | --- |
+| `text-caption` | 11 | badges, axis labels, dense meta |
+| `text-label` | 12 | field labels, hints, table meta |
+| `text-body` | 13 | the default reading size (`text-xs` is also 13) |
+| `text-body-lg` | 14 | emphasised body, row titles |
+| `text-title` | 16 | card and dialog titles |
+| `text-heading` | 20 | page headings |
+| `text-display` | 28 | a hero number or page title on a wide screen |
+
+- Never `text-[Npx]`: `ui:check` reports it as `raw-font-size`. Existing code was
+  moved by `tsx scripts/ui/codemod-font-size.ts --write` (<=11 caption, 12 label,
+  13 body, 14 body-lg, 15-17 title, 18-23 heading, >=24 display); run it, dry,
+  on a package that still has the old classes.
+- Never an opacity modifier on a foreground token (`text-foreground-subtle/60`):
+  `ui:check` reports it as `faded-text`. The four tokens are the whole
+  contrast ladder; a fainter text is `text-foreground-disabled`, or not shown.
+- A token sets the size only, never the line-height (use `leading-*`).
+- Rem-based means a fixed `h-[28px]` next to `text-body` does not grow with
+  it: size controls with the spacing scale (`h-7`), not pixels.
+- `PageShell` is centred and capped at `max-w-page` (100rem); a hint or
+  description paragraph carries `max-w-prose`. A page that must be narrower
+  passes its own `max-w-*` in `className`.
+- `cn()` knows the size tokens and `max-w-page` (`lib/cn.ts`); a new token must
+  be added there too, or tailwind-merge reads `text-<name>` as a colour.
+
 ## Narrow viewports
 
 [D43](../decisions/adr-0043.md): a concession that only holds at desktop width is

@@ -31,6 +31,11 @@ dialogs, status tokens, daily paths) is planned in
 | `shadows-library` | 0 | — | 0 | the library export, or a prop on it |
 | `undeclared-token` (added 2026-11-03; first run: 253 hits in 76 files) | most | most | `addon-pipeline`, `osd-manager` | a declared token: `bg-muted` → `bg-surface-hover`, `text-muted-foreground` → `text-foreground-muted`, `text-destructive` → `text-danger`, `bg-surface-subtle/-elevated/-raised/-alt` → `bg-surface` / `bg-background-elevated`, `accent` → `primary`. Tailwind emits nothing for an undeclared name, and `cn()` still lets it evict a primitive's real `bg-*` (the invisible dropdown options). |
 
+Added 2026-12-06 (#959): `raw-font-size` (any `text-[Npx]` -> a type-scale token,
+`conventions.md` -> "Type scale"; the codemod cleared admin-ui and ui-library) and
+`faded-text` (an opacity modifier on a foreground text token -> the quieter token;
+59 findings in 36 files at introduction, to be paid on touch).
+
 Added 2026-11-24 (#662, #675), baseline in admin-ui at introduction: 19 / 5 / 3 findings: `duration-number-input`
 (→ `DurationInput`), `commit-on-blur` (→ a draft + `FormSaveBar`),
 `device-select-lookalike` (→ `SourceSelector` / `DeviceValuePicker`).
