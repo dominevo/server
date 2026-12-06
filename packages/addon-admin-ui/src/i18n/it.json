@@ -7968,6 +7968,16 @@
         "system": "Altre misure",
         "metric": "Metrico (km/h, hPa, mm)",
         "imperial": "Imperiale (mph, inHg, in)"
+      },
+      "interface": {
+        "title": "Dimensione dell'interfaccia",
+        "description": "Quanto sono grandi testo e controlli per te, su ogni dispositivo con cui accedi. Gli schermi grandi si ingrandiscono già da soli; questa impostazione si somma.",
+        "size": "Dimensione",
+        "compact": "Compatta",
+        "default": "Predefinita",
+        "large": "Grande",
+        "loadError": "Non è stato possibile leggere la dimensione dell'interfaccia.",
+        "unreadable": "La dimensione salvata è in un formato che questa versione non sa leggere, quindi resta com'è."
       }
     },
     "identity": {

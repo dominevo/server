@@ -7893,6 +7893,16 @@
         "system": "Other measurements",
         "metric": "Metric (km/h, hPa, mm)",
         "imperial": "Imperial (mph, inHg, in)"
+      },
+      "interface": {
+        "title": "Interface size",
+        "description": "How large text and controls are drawn for you, on every device you sign in on. Large screens already scale up by themselves; this adds to that.",
+        "size": "Size",
+        "compact": "Compact",
+        "default": "Default",
+        "large": "Large",
+        "loadError": "Your interface size could not be read.",
+        "unreadable": "The saved interface size is in a format this version cannot read, so it is left untouched."
       }
     },
     "identity": {

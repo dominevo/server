@@ -8,6 +8,7 @@ import {
   DeviceFleetFromServer,
   HotkeyProvider,
   RoleDisplayDefaultsFromServer,
+  InterfaceSizeFromServer,
   UnitPreferencesFromServer,
   SystemProvider,
   ThemeProvider,
@@ -287,11 +288,13 @@ function AppShell({ children }: AppShellProps) {
               {/* The signed-in user's units (°C/°F, metric/imperial), read once
                   and published by context: every reading formats through them. */}
               <UnitPreferencesFromServer>
-                {/* One slim fleet for every device name. A row reads its parent
+                <InterfaceSizeFromServer>
+                  {/* One slim fleet for every device name. A row reads its parent
                     from this cache; it does not call getDevice. */}
-                <DeviceFleetFromServer>
-                  {bootReady ? children : <BootSplash />}
-                </DeviceFleetFromServer>
+                  <DeviceFleetFromServer>
+                    {bootReady ? children : <BootSplash />}
+                  </DeviceFleetFromServer>
+                </InterfaceSizeFromServer>
               </UnitPreferencesFromServer>
             </RoleDisplayDefaultsFromServer>
             {bootReady && <ReconnectOverlay />}

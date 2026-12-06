@@ -49,6 +49,11 @@ html, body, #root {
    amber shows only in the bands the app does not cover. */
 html {
   background-color: var(--color-primary);
+  /* A fluid root (planning#959): 16px up to ~1600 px wide, growing to 19px at
+     3000 px, so rem-based type and spacing follow the screen. The user's
+     "Interface size" multiplies it (`--interface-scale`, set by
+     InterfaceSizeFromServer; 1 until set). */
+  font-size: calc(clamp(100%, 76.1% + 0.227vw, 118.75%) * var(--interface-scale, 1));
 }
 
 #root {

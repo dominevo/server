@@ -16,6 +16,15 @@ export {
   useUnitPreferences,
 } from './contexts/unit-preferences'
 export { UnitPreferencesFromServer } from './contexts/unit-preferences-from-server'
+export { InterfaceSizeFromServer } from './contexts/interface-size-from-server'
+export { useAccountInterfaceSize } from './hooks/use-account-interface-size'
+export type { AccountInterfaceSizeState } from './hooks/use-account-interface-size'
+export {
+  INTERFACE_SCALE,
+  INTERFACE_SIZES,
+  isInterfaceSize,
+  type InterfaceSize,
+} from './lib/interface-size'
 export { useAccountUnitPreferences } from './hooks/use-account-unit-preferences'
 export type { AccountUnitPreferencesState } from './hooks/use-account-unit-preferences'
 export {

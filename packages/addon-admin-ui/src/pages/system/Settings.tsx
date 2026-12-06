@@ -32,6 +32,7 @@ import { DaylightPhaseCard } from '../../components/settings/DaylightPhaseCard'
 import { HotkeysCard } from '../../components/settings/HotkeysCard'
 import { SiteLocationCard } from '../../components/settings/SiteLocationCard'
 import { UnitsSection } from '../../components/settings/UnitsSection'
+import { InterfaceSizeSection } from '../../components/settings/InterfaceSizeSection'
 import { useTranslation } from 'react-i18next'
 
 export function SettingsPage() {
@@ -75,6 +76,7 @@ export function SettingsPage() {
             {t('systemPage.settings.perUser', 'Your settings')}
           </h2>
           <UnitsSection />
+          <InterfaceSizeSection />
           <HotkeysCard />
         </section>
       </div>
