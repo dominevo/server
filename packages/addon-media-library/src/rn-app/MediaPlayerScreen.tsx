@@ -53,6 +53,7 @@ import {
 import { MediaTrackSheet } from './MediaTrackSheet.js'
 import { PlayerSeekBar, PlayerTopBar } from './MediaPlayerBars.js'
 import { MediaNextCard } from './MediaNextCard.js'
+import { MediaSkipIntro } from './MediaSkipIntro.js'
 import { PlayerActions, SeekHint, UnlockLayer, VolumeHint } from './MediaPlayerControls.js'
 import { MediaChaptersSheet, MediaSpeedSheet, MediaSubtitleSheet } from './MediaPlayerSheets.js'
 import { MediaOnlineSubtitleSheet } from './MediaOnlineSubtitleSheet.js'
@@ -67,7 +68,9 @@ import {
 } from './media-subtitles.js'
 import { useTrickplay } from './use-trickplay.js'
 import {
+  autoplayDue,
   countdownSeconds,
+  introSkipVisible,
   enterPlayer,
   nextCardVisible,
   noteAutoplayHandoff,
@@ -239,6 +242,8 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
   const url = urls.resolve(detail?.playPath ?? null)
   const nextEpisode = next.data ?? null
   const chapters = detail?.chapters ?? NO_CHAPTERS
+  const intro = detail?.markers.intro ?? null
+  const credits = detail?.markers.credits ?? null
   const externalSubtitles = detail?.externalSubtitles ?? NO_EXTERNAL
   const trickplay = useTrickplay(detail?.trickplay, urls)
   const externalSub = externalSubtitles.find((sub) => sub.id === externalId) ?? null
@@ -264,8 +269,8 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
 
   // The end of the file opens the next episode, unless the person closed the card or "Still watching?" asks first.
   useEffect(() => {
-    if (!ended || nextEpisode === null || !autoplayNext || nextDismissed || endHandled.current)
-      return
+    const due = ended || autoplayDue(positionMs, durationMs, credits)
+    if (!due || nextEpisode === null || !autoplayNext || nextDismissed || endHandled.current) return
     endHandled.current = true
     if (
       shouldAskStillWatching({
@@ -289,6 +294,9 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
     goNext(true)
   }, [
     ended,
+    positionMs,
+    durationMs,
+    credits,
     nextEpisode,
     autoplayNext,
     nextDismissed,
@@ -631,16 +639,25 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
         ended,
         hasNext: true,
         dismissed: nextDismissed,
+        credits,
       }) ? (
         <MediaNextCard
           label={`${episodeCode(nextEpisode)} · ${nextEpisode.title}`}
           thumb={urls.resolve(episodeThumbPath(nextEpisode, parent.data ?? null))}
           headersFor={urls.headersFor}
-          seconds={autoplayNext ? countdownSeconds(positionMs, durationMs) : null}
+          seconds={autoplayNext ? countdownSeconds(positionMs, durationMs, credits) : null}
           bottom={insets.bottom + (controls ? 128 : SPACING.xl)}
           right={Math.max(insets.right, SPACING.xl)}
           onPlay={() => goNext(false)}
           onDismiss={() => setNextDismissed(true)}
+        />
+      ) : null}
+
+      {intro !== null && !locked && introSkipVisible(positionMs, intro) ? (
+        <MediaSkipIntro
+          bottom={insets.bottom + (controls ? 128 : SPACING.xl)}
+          right={Math.max(insets.right, SPACING.xl)}
+          onSkip={() => seekTo(intro.endSec * 1000)}
         />
       ) : null}
 

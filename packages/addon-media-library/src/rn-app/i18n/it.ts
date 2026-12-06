@@ -154,6 +154,7 @@ export const IT: MediaCatalog = {
     'media.player.onlineErr.upstream': 'Il servizio sottotitoli non ha risposto. Riprova.',
     'media.player.playNextNow': 'Riproduci subito il prossimo episodio',
     'media.player.dismissNext': 'Chiudi',
+    'media.player.skipIntro': 'Salta intro',
     'media.player.stillWatching': 'Stai ancora guardando?',
     'media.player.stillWatchingBody': 'Riproduzione in pausa dopo diversi episodi di fila.',
     'media.player.stillWatchingContinue': 'Continua a guardare',

@@ -154,6 +154,7 @@ export const EN: MediaCatalog = {
     'media.player.onlineErr.upstream': 'The subtitle service did not answer. Try again.',
     'media.player.playNextNow': 'Play the next episode now',
     'media.player.dismissNext': 'Close',
+    'media.player.skipIntro': 'Skip intro',
     'media.player.stillWatching': 'Still watching?',
     'media.player.stillWatchingBody': 'Playback paused after several episodes in a row.',
     'media.player.stillWatchingContinue': 'Keep watching',

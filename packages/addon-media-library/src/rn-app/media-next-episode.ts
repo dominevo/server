@@ -5,17 +5,40 @@
  * `selectNextEpisode` (media-progress) behind `useNextEpisode`.
  */
 
-/** The next card appears this long before the end, until credit markers exist. */
+/** Without a credits marker the next card appears this long before the end. */
 export const NEXT_CARD_LEAD_MS = 30_000
 /** The countdown reads from this many seconds before the end. */
 export const NEXT_COUNTDOWN_SECONDS = 10
 
+/** With a credits marker, the autoplay countdown starts this long after the card appeared. */
+export const CREDITS_COUNTDOWN_DELAY_MS = 10_000
+
+export interface CreditsMarker {
+  readonly startSec: number
+}
+
+export interface IntroMarker {
+  readonly startSec: number
+  readonly endSec: number
+}
+
 /**
- * The single trigger of the next card: true from the start of the credits.
- * Credit markers will replace the fixed lead here and nowhere else.
+ * The single trigger of the next card: true from the credits marker when the
+ * item has one, else from the fixed lead before the end.
  */
-export function creditsStarted(positionMs: number, durationMs: number): boolean {
+export function creditsStarted(
+  positionMs: number,
+  durationMs: number,
+  credits: CreditsMarker | null = null,
+): boolean {
+  if (credits !== null) return positionMs >= credits.startSec * 1000
   return durationMs > NEXT_CARD_LEAD_MS && positionMs >= durationMs - NEXT_CARD_LEAD_MS
+}
+
+/** True while the position is inside [startSec, endSec) of the intro. */
+export function introSkipVisible(positionMs: number, intro: IntroMarker | null): boolean {
+  if (intro === null) return false
+  return positionMs >= intro.startSec * 1000 && positionMs < intro.endSec * 1000
 }
 
 export interface NextCardInput {
@@ -25,6 +48,7 @@ export interface NextCardInput {
   readonly hasNext: boolean
   /** The person closed the card for this episode. */
   readonly dismissed: boolean
+  readonly credits?: CreditsMarker | null
 }
 
 export function nextCardVisible({
@@ -33,17 +57,41 @@ export function nextCardVisible({
   ended,
   hasNext,
   dismissed,
+  credits = null,
 }: NextCardInput): boolean {
   if (!hasNext || dismissed) return false
-  return ended || creditsStarted(positionMs, durationMs)
+  return ended || creditsStarted(positionMs, durationMs, credits)
 }
 
-/** Whole seconds to the end while 10 or fewer remain, else `null`. */
-export function countdownSeconds(positionMs: number, durationMs: number): number | null {
+/**
+ * Whole seconds to the automatic start, else `null`. Without a credits marker
+ * it counts the last 10 s of the file; with one, 10 s starting
+ * CREDITS_COUNTDOWN_DELAY_MS after the card appeared.
+ */
+export function countdownSeconds(
+  positionMs: number,
+  durationMs: number,
+  credits: CreditsMarker | null = null,
+): number | null {
+  if (credits !== null) {
+    const startsAt = credits.startSec * 1000 + CREDITS_COUNTDOWN_DELAY_MS
+    if (positionMs < startsAt) return null
+    const left = Math.max(0, startsAt + NEXT_COUNTDOWN_SECONDS * 1000 - positionMs)
+    return Math.ceil(left / 1000)
+  }
   if (durationMs <= 0) return null
   const left = Math.max(0, durationMs - positionMs)
   if (left > NEXT_COUNTDOWN_SECONDS * 1000) return null
   return Math.ceil(left / 1000)
+}
+
+/** With a credits marker the countdown, not the end of the file, starts the next episode. */
+export function autoplayDue(
+  positionMs: number,
+  durationMs: number,
+  credits: CreditsMarker | null,
+): boolean {
+  return credits !== null && countdownSeconds(positionMs, durationMs, credits) === 0
 }
 
 /** The choices of "ask after N autoplayed episodes". */
