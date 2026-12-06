@@ -48,9 +48,9 @@ function integration(
 }
 
 const LABELS: PageSearchItemLabels = {
-  detection: 'Detection',
-  cluster: 'Cluster',
-  administration: 'Administration',
+  cameras: 'Cameras',
+  connections: 'Connections',
+  system: 'System',
   ungrouped: 'Addon Pages',
 }
 
@@ -282,13 +282,20 @@ describe('buildPageSearchItems', () => {
     )
   })
 
-  it('maps addon pages docked into a well-known section to the matching built-in label', () => {
-    const [item] = buildPageSearchItems(
+  it('labels an addon page with the sidebar group it docks into, legacy ids included', () => {
+    const subtitles = buildPageSearchItems(
       [],
-      [addonPage({ id: 'benchmark', section: 'cluster' })],
+      [
+        addonPage({ id: 'a', section: 'cameras' }),
+        addonPage({ id: 'b', section: 'detection' }),
+        addonPage({ id: 'c', section: 'connections' }),
+        addonPage({ id: 'd', section: 'cluster' }),
+        addonPage({ id: 'e', section: 'administration' }),
+        addonPage({ id: 'f', section: 'system' }),
+      ],
       LABELS,
-    )
-    expect(item?.subtitle).toBe('Cluster')
+    ).map((i) => i.subtitle)
+    expect(subtitles).toEqual(['Cameras', 'Cameras', 'Connections', 'System', 'System', 'System'])
   })
 
   it('maps an addon page in a custom section to its sectionLabel', () => {

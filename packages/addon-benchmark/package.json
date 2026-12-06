@@ -58,7 +58,8 @@
             "icon": "gauge",
             "path": "/addon/benchmark",
             "remoteName": "addon_benchmark_page",
-            "bundle": "remoteEntry.js"
+            "bundle": "remoteEntry.js",
+            "section": "cameras"
           }
         ],
         "icon": "assets/icon.svg",

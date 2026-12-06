@@ -245,7 +245,7 @@ export class ModelStudioAddon extends BaseAddon<ModelStudioConfig> {
       remoteName: 'addon_model_studio_page',
       bundle: 'remoteEntry.js',
       // Dock into the sidebar's Detection group.
-      section: 'detection',
+      section: 'cameras',
     },
   ] as const
 

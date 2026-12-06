@@ -1167,8 +1167,10 @@ export interface AddonPageDeclaration {
    */
   readonly bundle: string
   /**
-   * Sidebar section this page docks into. Well-known ids: `'detection'`,
-   * `'cluster'`, `'administration'` — the page renders inside that group.
+   * Sidebar section this page docks into. Well-known ids: `'cameras'`,
+   * `'connections'`, `'system'` — the page renders inside that sidebar group
+   * (the older `'detection'` means `'cameras'`, and `'cluster'` and
+   * `'administration'` mean `'system'`).
    * Any OTHER string creates (or joins) a custom section rendered after
    * the built-in groups; label from `sectionLabel` (first declaration
    * wins), falling back to the id. Absent → the "Addon Pages" group.

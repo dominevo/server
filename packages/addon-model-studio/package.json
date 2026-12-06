@@ -67,7 +67,8 @@
             "icon": "boxes",
             "path": "/addon/model-studio",
             "remoteName": "addon_model_studio_page",
-            "bundle": "remoteEntry.js"
+            "bundle": "remoteEntry.js",
+            "section": "cameras"
           }
         ],
         "python": {

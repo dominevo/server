@@ -18,6 +18,7 @@ import {
 import type { AddonPageInfo } from '../layouts/AddonPageLoader'
 import { integrationDetailUrl } from './integration-instance-selection'
 import type { SearchItem } from './global-search'
+import { type WellKnownPageSection, resolveWellKnownSection } from './addon-page-sections'
 import { type NavSection, resolveAddonPageIcon } from './nav-items'
 import i18n from '../i18n/index'
 
@@ -157,18 +158,20 @@ export function buildIntegrationSearchItems(
  *  the same as the sidebar section it came from. */
 function sectionLabelFor(
   page: AddonPageInfo,
-  builtInLabels: Readonly<Record<string, string>>,
+  builtInLabels: Readonly<Record<WellKnownPageSection, string>>,
   fallback: string,
 ): string {
   const section = page.section?.trim()
   if (!section) return fallback
-  return builtInLabels[section] ?? page.sectionLabel?.trim() ?? section
+  const group = resolveWellKnownSection(section)
+  if (group !== undefined) return builtInLabels[group] ?? fallback
+  return page.sectionLabel?.trim() ?? section
 }
 
 export interface PageSearchItemLabels {
-  readonly detection: string
-  readonly cluster: string
-  readonly administration: string
+  readonly cameras: string
+  readonly connections: string
+  readonly system: string
   readonly ungrouped: string
 }
 
@@ -195,10 +198,10 @@ export function buildPageSearchItems(
     })),
   )
 
-  const builtInLabels: Readonly<Record<string, string>> = {
-    detection: labels.detection,
-    cluster: labels.cluster,
-    administration: labels.administration,
+  const builtInLabels: Readonly<Record<WellKnownPageSection, string>> = {
+    cameras: labels.cameras,
+    connections: labels.connections,
+    system: labels.system,
   }
 
   const addon: SearchItem[] = addonPages.map((page) => ({

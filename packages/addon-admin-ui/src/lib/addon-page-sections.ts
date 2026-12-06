@@ -2,9 +2,9 @@
  * Sidebar docking for addon pages (pure).
  *
  * An addon page declaration may carry `section`: a well-known section id
- * (`'detection' | 'cluster' | 'administration'`, a legacy set that
- * `LEGACY_DOCK` maps onto the cameras and system sections until Task 2 adds
- * the `cameras | connections | system` ids) to render inside that
+ * (`'cameras' | 'connections' | 'system'`, the built-in sidebar groups; the
+ * older `detection`, `cluster` and `administration` ids are aliases of
+ * `cameras` and `system`) to render inside that
  * built-in sidebar group, or any other string to create/join a CUSTOM
  * section (labelled by `sectionLabel`, first declaration wins, falling
  * back to the id). Pages without `section` land in the legacy
@@ -13,8 +13,15 @@
 import type { AppNavSection } from '@dominevo/types'
 import type { AddonPageInfo } from './addon-pages-flatten'
 
-export const WELL_KNOWN_PAGE_SECTIONS = ['detection', 'cluster', 'administration'] as const
+export const WELL_KNOWN_PAGE_SECTIONS = ['cameras', 'connections', 'system'] as const
 export type WellKnownPageSection = (typeof WELL_KNOWN_PAGE_SECTIONS)[number]
+
+/** Older section ids an addon manifest may still declare, and the group each one means. */
+export const LEGACY_SECTION_ALIAS: Readonly<Record<string, WellKnownPageSection>> = {
+  detection: 'cameras',
+  cluster: 'system',
+  administration: 'system',
+}
 
 export interface CustomPageSection {
   readonly id: string
@@ -35,6 +42,12 @@ function isWellKnown(section: string): section is WellKnownPageSection {
   return (WELL_KNOWN_PAGE_SECTIONS as readonly string[]).includes(section)
 }
 
+/** The built-in sidebar group a declared `section` id means (an alias resolved), or `undefined` for a custom id. */
+export function resolveWellKnownSection(section: string): WellKnownPageSection | undefined {
+  if (isWellKnown(section)) return section
+  return Object.hasOwn(LEGACY_SECTION_ALIAS, section) ? LEGACY_SECTION_ALIAS[section] : undefined
+}
+
 export function partitionAddonPages(pages: readonly AddonPageInfo[]): PartitionedAddonPages {
   const known = new Map<WellKnownPageSection, AddonPageInfo[]>()
   const custom = new Map<string, { label: string; pages: AddonPageInfo[] }>()
@@ -46,10 +59,11 @@ export function partitionAddonPages(pages: readonly AddonPageInfo[]): Partitione
       ungrouped.push(page)
       continue
     }
-    if (isWellKnown(section)) {
-      const bucket = known.get(section) ?? []
+    const group = resolveWellKnownSection(section)
+    if (group !== undefined) {
+      const bucket = known.get(group) ?? []
       bucket.push(page)
-      known.set(section, bucket)
+      known.set(group, bucket)
       continue
     }
     const existing = custom.get(section)
@@ -74,20 +88,9 @@ export function partitionAddonPages(pages: readonly AddonPageInfo[]): Partitione
   }
 }
 
-/**
- * The built-in sidebar sections an addon page's legacy well-known `section` id
- * docks into. A bridge until Task 2 of planning#959 adds the
- * `cameras | connections | system` ids to the page declaration.
- */
-const LEGACY_DOCK: Readonly<Record<string, readonly WellKnownPageSection[]>> = {
-  cameras: ['detection'],
-  system: ['cluster', 'administration'],
-}
-
 /** The addon pages that dock into the built-in section `key`. */
 export function dockedPages(parts: PartitionedAddonPages, key: string): readonly AddonPageInfo[] {
-  const ids = LEGACY_DOCK[key] ?? []
-  return ids.flatMap((id) => parts.known.get(id) ?? [])
+  return isWellKnown(key) ? (parts.known.get(key) ?? []) : []
 }
 
 /** The id of the nav section a custom addon section becomes. */

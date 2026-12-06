@@ -14,6 +14,6 @@ export const HOMEMATIC_PAGES: readonly AddonPageDeclaration[] = [
     path: '/addon/homematic-ccu',
     remoteName: 'addon_provider_homematic_page',
     bundle: 'remoteEntry.js',
-    section: 'administration',
+    section: 'connections',
   },
 ]

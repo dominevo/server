@@ -28,7 +28,7 @@ describe('addon manifest — pages wiring', () => {
   })
 
   it('docks its page under Detection', () => {
-    expect(manifest.dominevo.addons[0]?.pages?.[0]?.section).toBe('detection')
+    expect(manifest.dominevo.addons[0]?.pages?.[0]?.section).toBe('cameras')
   })
 
   it('declares exactly one page for the OSD manager route', () => {

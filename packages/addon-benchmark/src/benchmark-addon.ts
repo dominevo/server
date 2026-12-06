@@ -67,7 +67,7 @@ export class BenchmarkAddon extends BaseAddon {
       remoteName: 'addon_benchmark_page',
       bundle: 'remoteEntry.js',
       // Dock into the sidebar's Detection group.
-      section: 'detection',
+      section: 'cameras',
     },
   ] as const
 
@@ -91,9 +91,7 @@ export class BenchmarkAddon extends BaseAddon {
     }
 
     return {
-      providers: [
-        { capability: addonPagesSourceCapability, provider },
-      ],
+      providers: [{ capability: addonPagesSourceCapability, provider }],
       customActions: benchmarkActions,
       actionHandlers: {
         runPipelineTest: async (input) => this.runPipelineTest(input),

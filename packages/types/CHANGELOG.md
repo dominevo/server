@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The addon page section doc comments name the Cameras, Connections and System groups
+
 ## [0.1.50] - 2026-12-05
 
 ### Changed

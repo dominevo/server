@@ -14,6 +14,6 @@ export const Z2M_PAGES: readonly AddonPageDeclaration[] = [
     path: '/addon/zigbee-network',
     remoteName: 'addon_provider_zigbee_z2m_page',
     bundle: 'remoteEntry.js',
-    section: 'administration',
+    section: 'connections',
   },
 ]

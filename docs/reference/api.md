@@ -1726,7 +1726,7 @@
 
 ### `addon-pages-source` → `addonPagesSource.*`
 
-- **Source:** `packages/types/src/capabilities/addon-pages-source.cap.ts:55`
+- **Source:** `packages/types/src/capabilities/addon-pages-source.cap.ts:57`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection`
 - **Archetypes:** internal
 - **Provider interface:** `IAddonPagesSourceProvider`

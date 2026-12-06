@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The addon page now sits in the Cameras sidebar group
+
 ## [0.1.4] - 2026-12-04
 
 ### Removed

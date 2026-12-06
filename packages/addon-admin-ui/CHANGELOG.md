@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The sidebar is grouped into Cameras, Connections and System; Rooms, Recordings, Detection, Users & access and Storage & backup have new addresses (the old ones are gone), and the account menu holds My access, Language, Theme and Sign out
+- Addon pages now sit in the Cameras, Connections and System sidebar groups, and the old Detection, Cluster and Administration section ids still work as aliases
 
 ## [0.1.68] - 2026-12-05
 

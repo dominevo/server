@@ -27,7 +27,7 @@ describe('Admin app declaration with addon pages', () => {
 
   it('lists every addon page under the sidebar grouping, at the sidebar route', () => {
     const app = buildAdminApp([
-      entry('benchmark', { section: 'detection' }),
+      entry('benchmark', { section: 'cameras' }),
       entry('model-studio', { section: 'studio', sectionLabel: 'Studio' }),
       entry('loose'),
     ])

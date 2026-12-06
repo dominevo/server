@@ -39,7 +39,7 @@ export class TrainingAddon extends BaseAddon<Record<string, never>> {
       path: '/addon/training',
       remoteName: 'addon_training_page',
       bundle: 'remoteEntry.js',
-      section: 'detection',
+      section: 'cameras',
     },
   ] as const
 

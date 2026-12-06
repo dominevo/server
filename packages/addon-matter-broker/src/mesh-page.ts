@@ -13,6 +13,6 @@ export const MATTER_PAGES: readonly AddonPageDeclaration[] = [
     path: '/addon/matter-network',
     remoteName: 'addon_matter_broker_page',
     bundle: 'remoteEntry.js',
-    section: 'administration',
+    section: 'connections',
   },
 ]

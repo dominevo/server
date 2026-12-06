@@ -69,7 +69,7 @@ export class OsdManagerAddon extends BaseAddon<OsdManagerConfig> {
       path: '/addon/osd-manager',
       remoteName: 'addon_osd_manager_page',
       bundle: 'remoteEntry.js',
-      section: 'detection',
+      section: 'cameras',
     },
   ] as const
 

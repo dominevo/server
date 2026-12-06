@@ -144,9 +144,9 @@ export function GlobalSearch({
 
   const items = useMemo<readonly SearchItem[]>(() => {
     const pageLabels = {
-      detection: t('nav.detectionSection', 'Detection'),
-      cluster: t('nav.clusterSection', 'Cluster'),
-      administration: t('system.title', 'Administration'),
+      cameras: t('nav.camerasSection', 'Cameras'),
+      connections: t('nav.connectionsSection', 'Connections'),
+      system: t('nav.systemSection', 'System'),
       ungrouped: t('nav.addonPages', 'Addon Pages'),
     }
     return [
