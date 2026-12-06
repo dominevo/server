@@ -32,6 +32,34 @@ export const ZoneBodySchema = z.object({
 })
 export type ZoneBody = z.infer<typeof ZoneBodySchema>
 
+/**
+ * An area (planning#961): one recursive record kind replacing the room and the site zone.
+ * `parentId` is the area it sits in, `null` for a root. A name is unique across ALL areas.
+ */
+export const AreaBodySchema = z.object({
+  name: RoomNameSchema,
+  icon: IconKeySchema.optional(),
+  description: z.string().optional(),
+  colour: TagColorIdSchema.optional(),
+  order: z.number().optional(),
+  parentId: z.string().min(1).nullable(),
+})
+export type AreaBody = z.infer<typeof AreaBodySchema>
+
+export const AreaSchema = AreaBodySchema.extend({ id: z.string().min(1) })
+export type Area = z.infer<typeof AreaSchema>
+
+/** The partial `updateArea` carries: a field left out is kept, `null` clears an optional one. */
+export const AreaPatchSchema = z.object({
+  name: RoomNameSchema.optional(),
+  icon: IconKeySchema.nullable().optional(),
+  description: z.string().nullable().optional(),
+  colour: TagColorIdSchema.nullable().optional(),
+  order: z.number().nullable().optional(),
+  parentId: z.string().min(1).nullable().optional(),
+})
+export type AreaPatch = z.infer<typeof AreaPatchSchema>
+
 export const TagBodySchema = z.object({
   name: TagNameSchema,
   colour: TagColorIdSchema.optional(),

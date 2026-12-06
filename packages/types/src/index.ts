@@ -3249,6 +3249,7 @@ export {
 // D1089 - rooms, tags and zones are records with an id.
 export * from './entities/entity-id.js'
 export * from './entities/entities.js'
+export * from './entities/area-tree.js'
 export {
   SWITCH_RUN_DEFAULT_LIMIT,
   SWITCH_RUN_HEATER_LIMIT,

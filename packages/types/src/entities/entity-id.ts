@@ -15,7 +15,7 @@
  * spelled in hex, so the function is the same in Node, Electron and a browser.
  */
 
-export type EntityKind = 'room' | 'tag' | 'zone'
+export type EntityKind = 'room' | 'tag' | 'zone' | 'area'
 
 /** The fold every entity name compares by: trimmed, lower-cased. */
 export function entityNameKey(name: string): string {

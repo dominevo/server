@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Areas: a recursive area model and one inclusion function (an area includes everything inside it)
+
 ## [0.1.51] - 2026-12-06
 
 ### Changed
