@@ -174,23 +174,22 @@ export function episodeCode(
   return `S${s}E${e}`
 }
 
-/**
- * The episodes the next-episode shelf follows: the episodes in progress, one per
- * series (the most recent first, as the hub lists them), at most `limit`.
- */
-export function nextUpHeads(
-  entries: readonly MediaContinueEntry[],
-  limit: number,
-): readonly MediaItemSummary[] {
-  const seen = new Set<string>()
-  const out: MediaItemSummary[] = []
-  for (const { item } of entries) {
-    if (item.kind !== 'episode' || item.seriesId === null || seen.has(item.seriesId)) continue
-    seen.add(item.seriesId)
-    out.push(item)
-    if (out.length >= limit) break
+/** What a Continue card shows: the next episode of a finished one, or the bar of one in progress. */
+export type ContinueCard =
+  | { readonly kind: 'upNext' }
+  | {
+      readonly kind: 'resume'
+      readonly fraction: number
+      readonly remainingMs: number
+    }
+
+export function continueCard(entry: MediaContinueEntry): ContinueCard {
+  if (entry.upNext) return { kind: 'upNext' }
+  return {
+    kind: 'resume',
+    fraction: progressFraction(entry.progress, entry.item.durationMs),
+    remainingMs: remainingMs(entry.progress, entry.item.durationMs),
   }
-  return out
 }
 
 /** A write as the hub wants it: the caller's clock decides which writer wins. */

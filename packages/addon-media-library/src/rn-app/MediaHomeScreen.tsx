@@ -1,6 +1,6 @@
 /**
- * MediaHomeScreen — the media home: Continue watching, Next episode and Recently
- * added. A shelf with nothing to say is not drawn; a failed read says so and
+ * MediaHomeScreen — the media home: Continue watching (an episode in progress or
+ * the next one after a finished episode), My list and Recently added. A shelf with nothing to say is not drawn; a failed read says so and
  * offers a retry, and an unanswered one shows shadows — never an empty home.
  */
 import { MediaErrorState } from './MediaErrorState.js'
@@ -10,7 +10,7 @@ import { RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './media-tokens.js'
 import { MediaPoster } from './components/MediaPoster.js'
 import { MediaRail } from './components/MediaRail.js'
 import { MEDIA_CAPSULE_FOOTPRINT } from './components/MediaCapsule.js'
-import { episodeCode, formatDuration, progressFraction, remainingMs } from './media-progress.js'
+import { continueCard, episodeCode, formatDuration } from './media-progress.js'
 import { openPath, playPath } from './media-routes.js'
 import { dedupeContinue, singleOutcome, watchActions } from './media-watched.js'
 import { episodeSeriesIds, watchlistRefFor } from './media-watchlist.js'
@@ -19,7 +19,6 @@ import type { MediaItemSummary } from './media-model.js'
 import {
   useContinue,
   useMediaUrls,
-  useNextUp,
   useRecentlyAdded,
   useSeriesMap,
   useWatchlist,
@@ -40,16 +39,14 @@ export function MediaHomeScreen(): React.JSX.Element {
   const urls = useMediaUrls()
   const cont = useContinue()
   const recent = useRecentlyAdded()
-  const nextUp = useNextUp(cont.data)
   const watchlist = useWatchlist()
   const seriesIds = React.useMemo(
     () => [
       ...(cont.data ?? []).map((e) => e.item.seriesId),
-      ...nextUp.items.map((i) => i.seriesId),
       ...episodeSeriesIds(recent.data ?? []),
       ...episodeSeriesIds(watchlist.data?.items ?? []),
     ],
-    [cont.data, nextUp.items, recent.data, watchlist.data],
+    [cont.data, recent.data, watchlist.data],
   )
   const series = useSeriesMap(seriesIds)
 
@@ -127,37 +124,55 @@ export function MediaHomeScreen(): React.JSX.Element {
 
       {continues.length > 0 ? (
         <MediaRail title={t('media.home.continue')} testID="media-rail-continue">
-          {continues.map(({ item, progress }) => (
-            <Pressable
-              key={item.id}
-              style={styles.continueTile}
-              accessibilityRole="button"
-              accessibilityLabel={`${seriesTitle(item)}, ${t('media.home.continueLeft', { time: formatDuration(remainingMs(progress, item.durationMs)) })}`}
-              onPress={() => open(item)}
-              onLongPress={() => openWatchMenu(item, progress.watched)}
-            >
-              <MediaPoster
-                uri={posterOf(item)}
-                headersFor={urls.headersFor}
-                onPlay={() => play(item)}
-                playLabel={t('media.home.resume', { title: seriesTitle(item) })}
-                width={CONTINUE_TILE.width}
-                height={CONTINUE_TILE.height}
-                progress={progressFraction(progress, item.durationMs)}
-                caption={`-${formatDuration(remainingMs(progress, item.durationMs))}`}
-              />
-              <Text style={[styles.name, { color: colors.foreground }]} numberOfLines={1}>
-                {seriesTitle(item)}
-              </Text>
-              <Text style={[styles.sub, { color: colors.foregroundMuted }]} numberOfLines={1}>
-                {item.kind === 'episode'
-                  ? `${episodeCode(item)} · ${item.title}`
-                  : [item.year, item.durationMs !== null ? formatDuration(item.durationMs) : null]
-                      .filter((p) => p !== null)
-                      .join(' · ')}
-              </Text>
-            </Pressable>
-          ))}
+          {continues.map((entry) => {
+            const { item, progress } = entry
+            const card = continueCard(entry)
+            return (
+              <Pressable
+                key={item.id}
+                style={styles.continueTile}
+                accessibilityRole="button"
+                accessibilityLabel={`${seriesTitle(item)}, ${
+                  card.kind === 'upNext'
+                    ? t('media.home.upNext')
+                    : t('media.home.continueLeft', {
+                        time: formatDuration(card.remainingMs),
+                      })
+                }`}
+                onPress={() => open(item)}
+                onLongPress={() => openWatchMenu(item, progress.watched)}
+              >
+                <MediaPoster
+                  uri={posterOf(item)}
+                  headersFor={urls.headersFor}
+                  onPlay={() => play(item)}
+                  playLabel={
+                    card.kind === 'upNext'
+                      ? t('media.home.play', { title: seriesTitle(item) })
+                      : t('media.home.resume', { title: seriesTitle(item) })
+                  }
+                  width={CONTINUE_TILE.width}
+                  height={CONTINUE_TILE.height}
+                  {...(card.kind === 'upNext'
+                    ? { badge: t('media.home.upNext') }
+                    : {
+                        progress: card.fraction,
+                        caption: `-${formatDuration(card.remainingMs)}`,
+                      })}
+                />
+                <Text style={[styles.name, { color: colors.foreground }]} numberOfLines={1}>
+                  {seriesTitle(item)}
+                </Text>
+                <Text style={[styles.sub, { color: colors.foregroundMuted }]} numberOfLines={1}>
+                  {item.kind === 'episode'
+                    ? `${episodeCode(item)} · ${item.title}`
+                    : [item.year, item.durationMs !== null ? formatDuration(item.durationMs) : null]
+                        .filter((p) => p !== null)
+                        .join(' · ')}
+                </Text>
+              </Pressable>
+            )
+          })}
         </MediaRail>
       ) : null}
 
@@ -180,33 +195,6 @@ export function MediaHomeScreen(): React.JSX.Element {
               />
               <Text style={[styles.nameSmall, { color: colors.foreground }]} numberOfLines={1}>
                 {item.title}
-              </Text>
-            </Pressable>
-          ))}
-        </MediaRail>
-      ) : null}
-
-      {nextUp.items.length > 0 ? (
-        <MediaRail title={t('media.home.nextUp')} testID="media-rail-next">
-          {nextUp.items.map((item) => (
-            <Pressable
-              key={item.id}
-              style={styles.posterTile}
-              accessibilityRole="button"
-              accessibilityLabel={`${seriesTitle(item)} ${episodeCode(item)}`}
-              onPress={() => open(item)}
-            >
-              <MediaPoster
-                uri={posterOf(item)}
-                headersFor={urls.headersFor}
-                width={POSTER_TILE.width}
-                height={POSTER_TILE.height}
-              />
-              <Text style={[styles.nameSmall, { color: colors.foreground }]} numberOfLines={1}>
-                {seriesTitle(item)}
-              </Text>
-              <Text style={[styles.sub, { color: colors.foregroundMuted }]}>
-                {episodeCode(item)}
               </Text>
             </Pressable>
           ))}
@@ -253,7 +241,11 @@ const styles = StyleSheet.create({
     height: CONTINUE_TILE.height,
     borderRadius: RADIUS.xl,
   },
-  skeletonTall: { width: POSTER_TILE.width, height: POSTER_TILE.height, borderRadius: RADIUS.xl },
+  skeletonTall: {
+    width: POSTER_TILE.width,
+    height: POSTER_TILE.height,
+    borderRadius: RADIUS.xl,
+  },
   continueTile: { width: CONTINUE_TILE.width, gap: SPACING.md },
   posterTile: { width: POSTER_TILE.width, gap: SPACING.md },
   name: { fontSize: TYPOGRAPHY.size.md, fontWeight: TYPOGRAPHY.weight.medium },

@@ -11,7 +11,7 @@ import {
   formatDuration,
   isFinished,
   movieEntry,
-  nextUpHeads,
+  continueCard,
   progressFraction,
   resumePositionMs,
   seekTarget,
@@ -61,31 +61,57 @@ describe('shouldWriteProgress', () => {
 
   it('writes nothing before the person got somewhere worth keeping', () => {
     expect(
-      shouldWriteProgress({ ...base, lastWriteAt: null, lastPositionMs: 0, positionMs: 2_000 }),
+      shouldWriteProgress({
+        ...base,
+        lastWriteAt: null,
+        lastPositionMs: 0,
+        positionMs: 2_000,
+      }),
     ).toBe(false)
     expect(
-      shouldWriteProgress({ ...base, lastWriteAt: null, lastPositionMs: 0, positionMs: 6_000 }),
+      shouldWriteProgress({
+        ...base,
+        lastWriteAt: null,
+        lastPositionMs: 0,
+        positionMs: 6_000,
+      }),
     ).toBe(true)
   })
 
   it('writes at most once per interval while playing', () => {
     const moved = { ...base, positionMs: 130_000 }
-    expect(shouldWriteProgress({ ...moved, now: 1_000 + PROGRESS_WRITE_INTERVAL_MS - 1 })).toBe(
-      false,
-    )
-    expect(shouldWriteProgress({ ...moved, now: 1_000 + PROGRESS_WRITE_INTERVAL_MS })).toBe(true)
+    expect(
+      shouldWriteProgress({
+        ...moved,
+        now: 1_000 + PROGRESS_WRITE_INTERVAL_MS - 1,
+      }),
+    ).toBe(false)
+    expect(
+      shouldWriteProgress({
+        ...moved,
+        now: 1_000 + PROGRESS_WRITE_INTERVAL_MS,
+      }),
+    ).toBe(true)
   })
 
   it('skips a write when the position did not move since the last one', () => {
-    expect(shouldWriteProgress({ ...base, now: 1_000 + PROGRESS_WRITE_INTERVAL_MS * 2 })).toBe(
-      false,
-    )
+    expect(
+      shouldWriteProgress({
+        ...base,
+        now: 1_000 + PROGRESS_WRITE_INTERVAL_MS * 2,
+      }),
+    ).toBe(false)
   })
 
   it('a forced write (pause, exit, end) ignores the interval but not an unmoved position', () => {
-    expect(shouldWriteProgress({ ...base, positionMs: 130_000, now: 1_001, force: true })).toBe(
-      true,
-    )
+    expect(
+      shouldWriteProgress({
+        ...base,
+        positionMs: 130_000,
+        now: 1_001,
+        force: true,
+      }),
+    ).toBe(true)
     expect(shouldWriteProgress({ ...base, now: 1_001, force: true })).toBe(false)
   })
 })
@@ -161,12 +187,18 @@ describe('selectPlayEntry', () => {
       episode('b', 1, 2, { progress: progress() }),
       episode('c', 1, 3),
     ]
-    expect(selectPlayEntry(eps)).toMatchObject({ item: { id: 'b' }, resume: true })
+    expect(selectPlayEntry(eps)).toMatchObject({
+      item: { id: 'b' },
+      resume: true,
+    })
   })
 
   it('with nothing in progress, plays the first episode not watched', () => {
     const eps = [episode('a', 1, 1, { progress: progress({ watched: true }) }), episode('b', 1, 2)]
-    expect(selectPlayEntry(eps)).toMatchObject({ item: { id: 'b' }, resume: false })
+    expect(selectPlayEntry(eps)).toMatchObject({
+      item: { id: 'b' },
+      resume: false,
+    })
   })
 
   it('is null when no episode can be played', () => {
@@ -174,29 +206,22 @@ describe('selectPlayEntry', () => {
   })
 })
 
-describe('nextUpHeads', () => {
-  const entry = (item: MediaItemSummary): MediaContinueEntry => ({
-    item,
-    progress: progress(),
-    upNext: false,
+describe('continueCard', () => {
+  const entry = (upNext: boolean, over: Partial<MediaProgress> = {}): MediaContinueEntry => ({
+    item: episode('e', 1, 2),
+    progress: progress({ positionMs: 0, ...over }),
+    upNext,
   })
-  it('keeps one episode per series, newest first, and never a movie', () => {
-    const movie: MediaItemSummary = { ...episode('m', 0, 0), kind: 'movie', seriesId: null }
-    const heads = nextUpHeads(
-      [
-        entry(episode('a1', 1, 1)),
-        entry(movie),
-        entry(episode('a2', 1, 2)),
-        entry(episode('b1', 1, 1, { seriesId: 's2' })),
-      ],
-      8,
-    )
-    expect(heads.map((h) => h.id)).toEqual(['a1', 'b1'])
+  it('an up-next entry shows the label, never a bar', () => {
+    expect(continueCard(entry(true))).toEqual({ kind: 'upNext' })
   })
-
-  it('stops at the limit', () => {
-    const many = ['s1', 's2', 's3'].map((s) => entry(episode(`e-${s}`, 1, 1, { seriesId: s })))
-    expect(nextUpHeads(many, 2)).toHaveLength(2)
+  it('an entry in progress shows its bar and what is left', () => {
+    const card = continueCard(entry(false, { positionMs: 600_000 }))
+    expect(card).toEqual({
+      kind: 'resume',
+      fraction: 0.25,
+      remainingMs: 1_800_000,
+    })
   })
 })
 
@@ -218,7 +243,10 @@ describe('movieEntry', () => {
     updatedAt: 1,
   })
   it('plays from the top with no progress, a watched movie or a barely started one', () => {
-    expect(movieEntry(null, 6_000_000)).toEqual({ resume: false, positionMs: 0 })
+    expect(movieEntry(null, 6_000_000)).toEqual({
+      resume: false,
+      positionMs: 0,
+    })
     expect(movieEntry(progress(3_000_000, true), 6_000_000).resume).toBe(false)
     expect(movieEntry(progress(2_000), 6_000_000).resume).toBe(false)
   })
