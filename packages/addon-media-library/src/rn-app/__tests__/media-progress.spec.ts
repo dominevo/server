@@ -175,7 +175,11 @@ describe('selectPlayEntry', () => {
 })
 
 describe('nextUpHeads', () => {
-  const entry = (item: MediaItemSummary): MediaContinueEntry => ({ item, progress: progress() })
+  const entry = (item: MediaItemSummary): MediaContinueEntry => ({
+    item,
+    progress: progress(),
+    upNext: false,
+  })
   it('keeps one episode per series, newest first, and never a movie', () => {
     const movie: MediaItemSummary = { ...episode('m', 0, 0), kind: 'movie', seriesId: null }
     const heads = nextUpHeads(

@@ -45,7 +45,10 @@ describe('wire parsers', () => {
 
   it('reads seasons and continue entries, skipping unreadable ones', () => {
     expect(
-      parseSeasons([{ seasonNumber: 1, episodeCount: 22, watchedCount: 3 }, { nope: true }]),
+      parseSeasons([
+        { seasonNumber: 1, episodeCount: 22, watchedCount: 3, posterUrl: null },
+        { nope: true },
+      ]),
     ).toHaveLength(1)
     const progress = { itemId: 'e1', positionMs: 1, durationMs: 2, updatedAt: 3, watched: false }
     expect(
@@ -98,8 +101,8 @@ describe('routes and series choices', () => {
 
   it('the series page opens on the season in progress, else the first one with something left', () => {
     const seasons = [
-      { seasonNumber: 1, episodeCount: 22, watchedCount: 22 },
-      { seasonNumber: 2, episodeCount: 22, watchedCount: 3 },
+      { seasonNumber: 1, episodeCount: 22, watchedCount: 22, posterUrl: null },
+      { seasonNumber: 2, episodeCount: 22, watchedCount: 3, posterUrl: null },
     ]
     expect(initialSeason(seasons, { seasonNumber: 1 })).toBe(1)
     expect(initialSeason(seasons, null)).toBe(2)

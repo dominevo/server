@@ -44,16 +44,32 @@ export const EMPTY_DETAILS: ItemDetails = {
 }
 
 /** What the image plane serves for an item: its two artworks, and a person of its credits (`person-<id>`). */
-export type ImageKind = 'poster' | 'fanart' | `person-${number}`
+export type ImageKind = 'poster' | 'fanart' | `person-${number}` | `season-${number}`
 
 const PERSON_KEY = /^person-(\d{1,12})$/
+const SEASON_KEY = /^season-(\d{1,3})$/
 
 export function personImageKey(personId: number): ImageKind {
   return `person-${personId}`
 }
 
 export function isImageKind(value: string | undefined): value is ImageKind {
-  return value === 'poster' || value === 'fanart' || (value !== undefined && PERSON_KEY.test(value))
+  return (
+    value === 'poster' ||
+    value === 'fanart' ||
+    (value !== undefined && (PERSON_KEY.test(value) || SEASON_KEY.test(value)))
+  )
+}
+
+/** The image key of one season's poster. */
+export function seasonImageKey(season: number): ImageKind {
+  return `season-${season}`
+}
+
+/** The season number an image key names, or `null` for any other key. */
+export function seasonOfImageKey(kind: ImageKind): number | null {
+  const found = SEASON_KEY.exec(kind)
+  return found?.[1] === undefined ? null : Number(found[1])
 }
 
 /** The only host a person's photo is fetched from; a stored URL on any other host is never served. */

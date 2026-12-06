@@ -4433,6 +4433,7 @@ Enum: `"rect" \| "polygon" \| "grid" \| "line"`
 
 - `item`: `MediaItemSummarySchema`
 - `progress`: `MediaProgressSchema`
+- `upNext`: `boolean`
 
 ### `MediaEpisodeSummarySchema`
 
@@ -4604,6 +4605,7 @@ Enum: `"reported" \| "assumed"`
 - `seasonNumber`: `number`
 - `episodeCount`: `number`
 - `watchedCount`: `number`
+- `posterUrl`: `string \| null`
 
 ### `MediaTrickplaySchema`
 

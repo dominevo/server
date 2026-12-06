@@ -320,6 +320,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
         ...fields,
         // A source that failed to answer this scan is not "no details": the last stored ones stay.
         details: fields.details ?? previous?.details ?? null,
+        seasonPosters: fields.seasonPosters ?? previous?.seasonPosters ?? null,
         addedAt: previous?.addedAt ?? addedHint ?? startedAt,
         seenAt: startedAt,
       })

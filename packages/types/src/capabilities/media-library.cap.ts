@@ -257,12 +257,16 @@ export const MediaSeasonSchema = z.object({
   episodeCount: z.number().int().nonnegative(),
   /** How many of them the CALLER has watched. */
   watchedCount: z.number().int().nonnegative(),
+  /** The season's own poster on the image plane, or `null`: the series poster stands in for it. */
+  posterUrl: z.string().nullable(),
 })
 export type MediaSeason = z.infer<typeof MediaSeasonSchema>
 
 export const MediaContinueEntrySchema = z.object({
   item: MediaItemSummarySchema,
   progress: MediaProgressSchema,
+  /** True for the episode that follows a finished one: nothing was started, `progress.positionMs` is 0. */
+  upNext: z.boolean(),
 })
 export type MediaContinueEntry = z.infer<typeof MediaContinueEntrySchema>
 

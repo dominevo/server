@@ -87,6 +87,8 @@ export interface LocalFields {
   readonly imdbId: string | null
   readonly poster: string | null
   readonly fanart: string | null
+  /** Series only: a poster source per season number. */
+  readonly seasonPosters: Readonly<Record<string, string>> | null
   readonly season: number | null
   readonly episode: number | null
 }
@@ -102,6 +104,7 @@ export const NO_LOCAL: LocalFields = {
   imdbId: null,
   poster: null,
   fanart: null,
+  seasonPosters: null,
   season: null,
   episode: null,
 }
@@ -149,6 +152,7 @@ function merge(first: LocalFields, second: LocalFields): LocalFields {
     imdbId: pick(first.imdbId, second.imdbId),
     poster: pick(first.poster, second.poster),
     fanart: pick(first.fanart, second.fanart),
+    seasonPosters: pick(first.seasonPosters, second.seasonPosters),
     season: pick(first.season, second.season),
     episode: pick(first.episode, second.episode),
   }
@@ -160,7 +164,30 @@ function videoCount(listing: DirListing): number {
   return count
 }
 
-/** `tvshow.nfo`, `poster.*`, `folder.*`, `fanart.*` of a series folder. */
+/** The spellings of a season's poster next to the series: `season01-poster`, `season01`; season 0 is also `season-specials-poster`. */
+function seasonPosterNames(season: number): string[] {
+  const two = String(season).padStart(2, '0')
+  return [
+    ...(season === 0 ? ['season-specials-poster', 'season-specials'] : []),
+    `season${two}-poster`,
+    `season${two}`,
+  ]
+}
+
+/** The season numbers a listing holds a poster for, as `season01-poster.jpg` / `season01.png` / `season-specials-poster.jpg`. */
+function localSeasonPosters(
+  dir: string,
+  listing: DirListing,
+): Readonly<Record<string, string>> | null {
+  const found: Record<string, string> = {}
+  for (let season = 0; season <= 99; season += 1) {
+    const poster = firstImage(dir, listing, seasonPosterNames(season))
+    if (poster !== null) found[String(season)] = poster
+  }
+  return Object.keys(found).length === 0 ? null : found
+}
+
+/** `tvshow.nfo`, `poster.*`, `folder.*`, `fanart.*` and the season posters of a series folder. */
 export async function localSeries(reader: LocalReader, seriesDir: string): Promise<LocalFields> {
   const listing = await reader.list(seriesDir)
   const nfoName = listing.get('tvshow.nfo')
@@ -169,6 +196,7 @@ export async function localSeries(reader: LocalReader, seriesDir: string): Promi
     ...fromNfo(nfo?.root === 'tvshow' ? nfo : null),
     poster: firstImage(seriesDir, listing, ['poster', 'folder']),
     fanart: firstImage(seriesDir, listing, ['fanart']),
+    seasonPosters: localSeasonPosters(seriesDir, listing),
   }
 }
 

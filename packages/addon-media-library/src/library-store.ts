@@ -45,6 +45,8 @@ import {
   type ImageKind,
   type ItemDetails,
   personIdOf,
+  seasonImageKey,
+  seasonOfImageKey,
   personImageKey,
   personPhotoOf,
   type StoredCast,
@@ -421,6 +423,8 @@ export class LibraryStore {
   async listSeasons(userId: string, seriesId: string): Promise<MediaSeason[]> {
     const episodes = await this.visible(userId, await this.episodesOf(seriesId))
     if (episodes.length === 0) return []
+    const [series] = await this.queryItems({ where: { id: seriesId }, limit: 1 })
+    const posters = series?.seasonPosters ?? {}
     const watched = new Set(
       (
         await this.queryProgress({
@@ -443,6 +447,10 @@ export class LibraryStore {
         seasonNumber,
         episodeCount: entry.count,
         watchedCount: entry.watched,
+        posterUrl:
+          posters[String(seasonNumber)] === undefined
+            ? null
+            : imagePathOf(seriesId, seasonImageKey(seasonNumber)),
       }))
   }
 
@@ -633,7 +641,13 @@ export class LibraryStore {
       return photo !== null && isPersonPhotoUrl(photo) ? [{ kind: 'remote', url: photo }] : []
     }
     const out: ImageSource[] = []
-    const cover = which === 'poster' ? item.posterSource : item.fanartSource
+    const season = seasonOfImageKey(which)
+    const cover =
+      season !== null
+        ? (item.seasonPosters?.[String(season)] ?? null)
+        : which === 'poster'
+          ? item.posterSource
+          : item.fanartSource
     if (cover !== null) {
       const local = localCoverPath(cover)
       if (local !== null) out.push({ kind: 'local', path: local })
@@ -898,6 +912,11 @@ export class LibraryStore {
     )
   }
 
+  /**
+   * What to watch next, latest first: every episode or movie started and not finished, and, for a series
+   * whose latest progress row is a FINISHED episode, the episode after it (`upNext`, position 0) when it
+   * exists, is visible and is not watched. A series with any started episode shows only that one.
+   */
   async listContinue(
     userId: string,
     limit?: number,
@@ -906,32 +925,121 @@ export class LibraryStore {
     const wanted = limit ?? CONTINUE_DEFAULT_LIMIT
     const window = wanted * CONTINUE_OVERFETCH
     const entries: MediaContinueEntry[] = []
-    // A window of rows may hold only rewound or blocked ones: read the next until `wanted` are found or none is left.
-    for (let offset = 0; entries.length < wanted; offset += window) {
-      const page = await this.queryProgress({
-        where: { userId, watched: false },
+    /** Series whose latest row was already seen: only that row decides whether the series offers an up-next. */
+    const decided = new Set<string>()
+    // Two reads of the continue index (started, finished), merged latest first and paged until `wanted` are found.
+    const started = this.progressStream(userId, false, window, language)
+    const finished = this.progressStream(userId, true, window, language)
+    let nextStarted = await started.next()
+    let nextFinished = await finished.next()
+    while (entries.length < wanted && (!nextStarted.done || !nextFinished.done)) {
+      const takeStarted =
+        !nextStarted.done &&
+        (nextFinished.done || nextStarted.value.row.updatedAt >= nextFinished.value.row.updatedAt)
+      const current = takeStarted ? nextStarted : nextFinished
+      if (current.done) break
+      if (takeStarted) nextStarted = await started.next()
+      else nextFinished = await finished.next()
+      const { row, item, summary } = current.value
+      // A finished special neither offers an up-next nor hides the one a regular episode earned.
+      if (row.watched && item.seasonNumber === 0) continue
+      const seriesId = item.kind === 'episode' ? item.parentId : null
+      const first = seriesId !== null && !decided.has(seriesId)
+      if (seriesId !== null) decided.add(seriesId)
+      if (!row.watched) {
+        if (row.positionMs > 0) {
+          entries.push({ item: summary, progress: toProgress(row), upNext: false })
+        }
+      } else if (first && seriesId !== null) {
+        const next = await this.upNextAfter(userId, seriesId, item)
+        const [nextSummary] = next === null ? [] : await this.summaries([next], userId, language)
+        if (next !== null && nextSummary !== undefined) {
+          entries.push({
+            item: nextSummary,
+            progress: {
+              itemId: next.id,
+              positionMs: 0,
+              durationMs: 0,
+              updatedAt: row.updatedAt,
+              watched: false,
+            },
+            upNext: true,
+          })
+        }
+      }
+    }
+    return entries
+  }
+
+  /** One user's progress rows of one kind (started or finished), latest first, as rows whose item the caller can see. */
+  private async *progressStream(
+    userId: string,
+    watched: boolean,
+    window: number,
+    language: string | undefined,
+  ): AsyncGenerator<{ row: ProgressRow; item: ItemRow; summary: MediaItemSummary }> {
+    for (let offset = 0; ; offset += window) {
+      const rows = await this.queryProgress({
+        where: { userId, watched },
         orderBy: { field: 'updatedAt', direction: 'desc' },
         limit: window,
         offset,
       })
-      const rows = page.filter((row) => row.positionMs > 0)
-      if (rows.length > 0) {
-        const items = await this.visible(
-          userId,
-          await this.queryItems({ whereIn: { id: rows.map((row) => row.itemId) } }),
-        )
-        const summaries = new Map(
-          (await this.summaries(items, userId, language)).map((summary) => [summary.id, summary]),
-        )
-        for (const row of rows) {
-          const item = summaries.get(row.itemId)
-          if (item !== undefined) entries.push({ item, progress: toProgress(row) })
-          if (entries.length === wanted) break
-        }
+      if (rows.length === 0) return
+      const items = new Map(
+        (
+          await this.visible(
+            userId,
+            await this.queryItems({ whereIn: { id: rows.map((row) => row.itemId) } }),
+          )
+        ).map((item) => [item.id, item]),
+      )
+      const summaries = new Map(
+        (await this.summaries([...items.values()], userId, language)).map((summary) => [
+          summary.id,
+          summary,
+        ]),
+      )
+      for (const row of rows) {
+        const item = items.get(row.itemId)
+        const summary = summaries.get(row.itemId)
+        if (item !== undefined && summary !== undefined) yield { row, item, summary }
       }
-      if (page.length < window) break
+      if (rows.length < window) return
     }
-    return entries
+  }
+
+  /**
+   * The episode after `finished` in its series (the same season, else the first of the next season with
+   * episodes; season 0 never), when the caller can see it and has not watched it, and has no started
+   * episode in the series: otherwise `null`.
+   */
+  private async upNextAfter(
+    userId: string,
+    seriesId: string,
+    finished: ItemRow,
+  ): Promise<ItemRow | null> {
+    const season = finished.seasonNumber ?? 0
+    const episodes = (await this.visible(userId, await this.episodesOf(seriesId))).filter(
+      (episode) => (episode.seasonNumber ?? 0) > 0,
+    )
+    const mine = await this.queryProgress({
+      where: { userId },
+      whereIn: { itemId: idList(episodes) },
+    })
+    if (mine.some((row) => !row.watched && row.positionMs > 0)) return null
+    const order = (episode: ItemRow): readonly [number, number] => [
+      episode.seasonNumber ?? 0,
+      episode.episodeNumber ?? 0,
+    ]
+    const after = episodes
+      .filter((episode) => {
+        const [s, e] = order(episode)
+        return s > season || (s === season && e > (finished.episodeNumber ?? 0))
+      })
+      .toSorted((a, b) => order(a)[0] - order(b)[0] || order(a)[1] - order(b)[1])[0]
+    if (after === undefined) return null
+    return mine.some((row) => row.itemId === after.id && row.watched) ? null : after
   }
 }
 
