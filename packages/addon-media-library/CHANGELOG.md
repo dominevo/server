@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Player: a Skip intro button during the intro, and the next-episode card at the credits marker when the item has one
+- Series seasons get their own poster (a season01-poster sidecar, else TMDB), and Continue shows the next episode after one is finished.
 
 ## [0.1.24] - 2026-12-06
 
@@ -20,7 +21,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Episodes get skip-intro and credits markers, found in the background from the audio a season shares (setting: Skip intro and credits)
 - Episode credits are also found from the picture (rolling text on a dark screen) when the audio finds none; a season whose files cannot be read is retried instead of stored empty
 - A video-credits read that fails on one episode no longer discards the season's intro markers: that episode is tried again alone
-- Series seasons get their own poster (a season01-poster sidecar, else TMDB), and Continue shows the next episode after one is finished.
 
 ## [0.1.23] - 2026-12-06
 
