@@ -45,12 +45,6 @@ export interface NcSection {
 
 export const NC_SECTIONS: readonly NcSection[] = [
   {
-    id: 'history',
-    labelKey: 'app.sections.history',
-    icon: 'scroll-text',
-    minRole: 'user',
-  },
-  {
     id: 'rules',
     labelKey: 'app.sections.rules',
     icon: 'bell',
@@ -66,6 +60,12 @@ export const NC_SECTIONS: readonly NcSection[] = [
     id: 'snooze',
     labelKey: 'app.sections.snooze',
     icon: 'calendar',
+    minRole: 'user',
+  },
+  {
+    id: 'history',
+    labelKey: 'app.sections.history',
+    icon: 'scroll-text',
     minRole: 'user',
   },
 ]
@@ -90,34 +90,6 @@ export const NcRuleAnswerSchema = z.object({ rule: NcRuleSchema })
 /** A write whose answer the app does not read (the rule it changed is re-read). */
 export const NcAnySchema = z.unknown()
 export const NcSuccessSchema = z.object({ success: z.literal(true) })
-
-export type NcRuleFilter = 'all' | 'mine' | 'shared'
-
-/** `mine` = editable by this person; `shared` = the global rules the server serves read-only. */
-export function filterRules(
-  rules: readonly NcViewerRule[],
-  filter: NcRuleFilter,
-  query: string,
-): readonly NcViewerRule[] {
-  const needle = query.trim().toLowerCase()
-  return rules.filter((rule) => {
-    if (filter === 'mine' && rule.readOnly) return false
-    if (filter === 'shared' && !rule.readOnly) return false
-    return needle === '' || rule.name.toLowerCase().includes(needle)
-  })
-}
-
-/**
- * By name (locale-aware, case-insensitive), then id as a stable tie-break; a copy, the caller's array
- * stays untouched. `enabled` is deliberately not part of the order: a row must not move when its
- * switch is toggled (the list reloads and re-sorts).
- */
-export function sortRules(rules: readonly NcViewerRule[]): readonly NcViewerRule[] {
-  return [...rules].sort(
-    (a, b) =>
-      a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.id.localeCompare(b.id),
-  )
-}
 
 /** Whether this person's own notifier is switched OFF for the rule (per-target opt-out). */
 export function isOptedOut(rule: NcViewerRule, targetId: string): boolean {

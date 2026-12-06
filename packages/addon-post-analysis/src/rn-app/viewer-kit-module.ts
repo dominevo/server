@@ -227,6 +227,103 @@ declare module '@dominevo/viewer-kit' {
   }
   /** The section selector of an addon app (API 4): bottom bar under 720 px, side list above. */
   export function AppSections(props: AppSectionsProps): ReactElement
+  export type KitTableSort = { readonly columnKey: string; readonly dir: 'asc' | 'desc' }
+  export interface KitTableFilterOption {
+    readonly value: string
+    readonly count: number
+    readonly selected: boolean
+  }
+  export interface KitTableFilter {
+    readonly id: string
+    readonly label: string
+    readonly options: readonly KitTableFilterOption[]
+  }
+  export interface KitTableSortColumn {
+    readonly id: string
+    readonly label: string
+  }
+  /** What `useDataTable(definition, rows)` returns, as far as `DataList` reads it. */
+  export interface KitTableController<Row> {
+    readonly rows: readonly Row[]
+    readonly totalCount: number
+    readonly filteredCount: number
+    readonly filters: readonly KitTableFilter[]
+    readonly filtersActive: boolean
+    readonly search: string
+    readonly sort: KitTableSort | null
+    readonly setSearch: (text: string) => void
+    readonly toggleFilter: (filterId: string, value: string) => void
+    readonly clearFilters: () => void
+    readonly setSort: (sort: KitTableSort | null) => void
+  }
+  export interface KitColumn<Row> {
+    readonly id: string
+    readonly label: string
+    readonly mobile: 'primary' | 'keep' | 'detail' | 'sheet' | 'hidden'
+    readonly width?: number | 'flex'
+    readonly align?: 'start' | 'end'
+    readonly headerIcon?: KitIconName
+    readonly value?: (row: Row) => unknown
+    readonly text?: (row: Row) => string | null
+    readonly cell?: (row: Row) => ReactElement
+  }
+  export interface DataListProps<Row> {
+    readonly table: KitTableController<Row>
+    readonly sortColumns: readonly KitTableSortColumn[]
+    readonly renderRow: (row: Row, fold: { readonly detail: string }) => ReactElement
+    readonly keyExtractor: (row: Row) => string
+    readonly searchPlaceholder?: string
+    readonly optionLabel?: (filterId: string, value: string) => string | undefined
+    readonly emptyText?: string
+    readonly testID?: string
+    readonly mode?: 'auto' | 'rows' | 'columns'
+    readonly columns?: readonly KitColumn<Row>[]
+    readonly state?: 'loading' | 'error' | 'ready'
+    readonly error?: { readonly message: string; readonly onRetry?: () => void }
+    readonly empty?: {
+      readonly icon: KitIconName
+      readonly title: string
+      readonly body?: string
+      readonly action?: { readonly label: string; readonly onPress: () => void }
+    }
+    readonly defaultOrder?: (row: Row) => string
+    readonly onRowPress?: (row: Row) => void
+  }
+  /** Host API 4: header row, modes, states. */
+  export function DataList<Row>(props: DataListProps<Row>): ReactElement
+  export type DataListStatusTone = 'success' | 'warning' | 'danger' | 'info' | 'neutral'
+  export interface DataListRowProps {
+    readonly title: string
+    readonly subtitle?: string
+    readonly thumbnail?: { readonly glyph?: string; readonly uri?: string }
+    readonly status?: DataListStatusTone
+    readonly onPress?: () => void
+    readonly testID?: string
+    readonly titleLines?: 1 | 2
+    readonly control?: {
+      readonly kind: 'switch'
+      readonly value: boolean
+      readonly label: string
+      readonly disabled?: boolean
+      readonly onChange: (next: boolean) => void
+    }
+    readonly badges?: readonly {
+      readonly label: string
+      readonly tone?: DataListStatusTone
+      readonly icon?: KitIconName
+      readonly muted?: boolean
+    }[]
+    readonly menu?: readonly {
+      readonly id: string
+      readonly label: string
+      readonly icon?: KitIconName
+      readonly destructive?: boolean
+      readonly onPress: () => void
+    }[]
+    readonly dimmed?: boolean
+  }
+  export function DataListRow(props: DataListRowProps): ReactElement
+
   /** The viewer's language setting; re-renders on change. */
   export function useKitLanguage(): { readonly preference: string; readonly resolved: string }
 

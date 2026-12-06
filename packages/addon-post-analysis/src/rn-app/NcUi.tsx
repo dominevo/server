@@ -358,6 +358,8 @@ export interface SectionRootProps {
   readonly subtitle?: string
   /** The section's own actions (a create `+`); the refresh action is added here. */
   readonly actions?: readonly KitHeaderAction[]
+  /** `false`: the content is a list that scrolls itself (the kit's `DataList`), so no page scroll wraps it. */
+  readonly scroll?: boolean
   readonly children: React.ReactNode
 }
 
@@ -366,6 +368,7 @@ export function SectionRoot({
   title,
   subtitle,
   actions = [],
+  scroll = true,
   children,
 }: SectionRootProps): React.JSX.Element {
   const t = useNcT()
@@ -386,7 +389,11 @@ export function SectionRoot({
   return (
     <View style={sectionStyles.root}>
       <ScreenToolbar title={title} subtitle={subtitle} actions={all} />
-      <ScrollView contentContainerStyle={sectionStyles.content}>{children}</ScrollView>
+      {scroll ? (
+        <ScrollView contentContainerStyle={sectionStyles.content}>{children}</ScrollView>
+      ) : (
+        <View style={sectionStyles.list}>{children}</View>
+      )}
     </View>
   )
 }
@@ -394,4 +401,5 @@ export function SectionRoot({
 const sectionStyles = StyleSheet.create({
   root: { flex: 1 },
   content: { padding: SCREEN_GUTTER, gap: SPACING.xl },
+  list: { flex: 1 },
 })

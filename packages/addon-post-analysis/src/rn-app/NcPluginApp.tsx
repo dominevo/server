@@ -1,7 +1,7 @@
 /**
  * NcPluginApp — the root of the Notifications app. It asks the hub who is signed in, derives the role,
- * and offers the sections that role sees (`sectionsFor`) through the kit's `AppSections`: History, Rules,
- * Targets, Snooze. Each section draws its own `ScreenToolbar` (`SectionRoot`). The admin part of
+ * and offers the sections that role sees (`sectionsFor`) through the kit's `AppSections`: Rules, Targets,
+ * Snooze, History (it opens on Rules). Each section draws its own `ScreenToolbar` (`SectionRoot`). The admin part of
  * planning#927 slots in as further `NC_SECTIONS` rows with `minRole: 'admin'`.
  */
 import React, { useMemo } from 'react'
@@ -60,7 +60,9 @@ export function NcPluginApp(): React.JSX.Element {
       case 'history':
         return <HistoryTab />
       case 'rules':
-        return <RulesTab notifiers={notifiers} />
+        return (
+          <RulesTab notifiers={notifiers} cameras={cameras} isAdmin={roleOf(meData) === 'admin'} />
+        )
       case 'targets':
         return <TargetsTab notifiers={notifiers} userId={meData.id} />
       case 'snooze':
@@ -76,7 +78,7 @@ export function NcPluginApp(): React.JSX.Element {
 
   return (
     <NcRefreshContext.Provider value={refresh}>
-      <AppSections sections={sections} initial="history" stateKey="notifications" />
+      <AppSections sections={sections} initial="rules" stateKey="notifications" />
     </NcRefreshContext.Provider>
   )
 }

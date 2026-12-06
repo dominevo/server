@@ -379,7 +379,7 @@ describe('nc.upsertTimelapseRule', () => {
 })
 
 describe('nc.listTimelapseRules', () => {
-  it('scopes a user to his own plus the global rules and stamps readOnly', async () => {
+  it('serves a user ONLY his own rules — never a global row — and an admin everything', async () => {
     const ctx = await makeCtx()
     await ctx.handlers['nc.upsertTimelapseRule']({ rule: input({ deviceIds: [101] }) }, USER)
     await ctx.handlers['nc.upsertTimelapseRule'](
@@ -387,12 +387,14 @@ describe('nc.listTimelapseRules', () => {
       ADMIN,
     )
     const mine = await ctx.handlers['nc.listTimelapseRules']({}, USER)
-    expect(mine.rules).toHaveLength(2)
-    expect(mine.rules.find((r) => r.name === 'globale')?.readOnly).toBe(true)
-    expect(mine.rules.find((r) => r.name === 'Notte retro')?.readOnly).toBe(false)
+    expect(mine.rules.map((r) => r.name)).toEqual(['Notte retro'])
+    expect(mine.rules[0]?.readOnly).toBe(false)
 
     const other = await ctx.handlers['nc.listTimelapseRules']({}, { userId: 'u2', isAdmin: false })
-    expect(other.rules.map((r) => r.name)).toEqual(['globale'])
+    expect(other.rules).toEqual([])
+
+    const all = await ctx.handlers['nc.listTimelapseRules']({}, ADMIN)
+    expect(all.rules.map((r) => r.name).toSorted()).toEqual(['Notte retro', 'globale'])
   })
 
   it('is FAIL-CLOSED on an absent caller', async () => {

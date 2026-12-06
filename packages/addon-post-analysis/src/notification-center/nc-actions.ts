@@ -252,10 +252,16 @@ export type NcAlarmBypassInputResult = z.infer<typeof NcAlarmBypassInputResultSc
  * the server-derived `{ userId, isAdmin }` as the handler's second argument.
  */
 export const ncActions = defineCustomActions({
-  'nc.listRules': customAction(z.object({}), z.object({ rules: z.array(NcViewerRuleSchema) }), {
-    auth: 'viewer',
-    caller: 'required',
-  }),
+  'nc.listRules': customAction(
+    // `scope: 'manage'` is the Rules table: a non-admin receives ONLY the rules they own, never a global row.
+    // Absent keeps the old answer (own + global, the latter read-only) for the pickers that need a global rule.
+    z.object({ scope: z.literal('manage').optional() }),
+    z.object({ rules: z.array(NcViewerRuleSchema) }),
+    {
+      auth: 'viewer',
+      caller: 'required',
+    },
+  ),
   'nc.getConditionCatalog': customAction(
     z.object({}),
     // ADDITIVE `taxonomy`: the fixed class/label vocabulary the rule editor
@@ -1496,12 +1502,17 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
       }
       return { entries: [...page.entries], ...(page.truncated ? { truncated: true } : {}) }
     },
-    'nc.listRules': async (_input, caller) => {
+    'nc.listRules': async (input, caller) => {
       const c = requireCaller(caller)
       // An admin administers the whole rule set (global + every user's), and
       // nothing is read-only to him. A user sees his own plus the global ones,
-      // the latter read-only.
-      const rules = c.isAdmin ? deps.ruleStore.list() : deps.ruleStore.listForOwner(c.userId)
+      // the latter read-only — except in the Rules table (`scope: 'manage'`),
+      // which serves a user only the rules they own.
+      const rules = c.isAdmin
+        ? deps.ruleStore.list()
+        : input.scope === 'manage'
+          ? deps.ruleStore.list().filter((r) => r.ownerUserId === c.userId)
+          : deps.ruleStore.listForOwner(c.userId)
       return {
         rules: rules.map((r) => ({ ...r, readOnly: !c.isAdmin && r.ownerUserId !== c.userId })),
       }
@@ -1879,7 +1890,9 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
     'nc.listTimelapseRules': async (_input, caller) => {
       const c = requireCaller(caller)
       const tl = requireTimelapse()
-      const rules = c.isAdmin ? tl.store.list() : tl.store.listForOwner(c.userId)
+      const rules = c.isAdmin
+        ? tl.store.list()
+        : tl.store.list().filter((r) => r.ownerUserId === c.userId)
       return {
         rules: rules.map((r) => ({ ...r, readOnly: !c.isAdmin && r.ownerUserId !== c.userId })),
       }
@@ -2009,7 +2022,9 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
     'nc.listSummaryRules': async (_input, caller) => {
       const c = requireCaller(caller)
       const sum = requireSummary()
-      const rules = c.isAdmin ? sum.store.list() : sum.store.listForOwner(c.userId)
+      const rules = c.isAdmin
+        ? sum.store.list()
+        : sum.store.list().filter((r) => r.ownerUserId === c.userId)
       return {
         // Identical to `nc.listRules` and `nc.listTimelapseRules`: the caller's
         // OWN rule is editable, a global/admin one is not, and nothing is

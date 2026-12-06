@@ -24,15 +24,15 @@ describe('the Notifications app declaration', () => {
 })
 
 describe('the Notifications sections', () => {
-  it('are History, Rules, Targets, Snooze, in that order, each with a bar icon', () => {
+  it('are Rules, Targets, Snooze, History, in that order, each with a bar icon', () => {
     const sections = sectionsFor('user')
-    expect(sections.map((s) => s.id)).toEqual(['history', 'rules', 'targets', 'snooze'])
+    expect(sections.map((s) => s.id)).toEqual(['rules', 'targets', 'snooze', 'history'])
     expect(sections.every((s) => s.icon.length > 0)).toBe(true)
     expect(sections.map((s) => translatorFor('en')(s.labelKey))).toEqual([
-      'History',
       'Rules',
       'Targets',
       'Snooze',
+      'History',
     ])
   })
 })

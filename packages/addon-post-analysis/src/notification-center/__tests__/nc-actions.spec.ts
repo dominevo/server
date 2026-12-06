@@ -189,6 +189,13 @@ describe('nc rule actions — listRules', () => {
     expect(byName.get('global')!.readOnly).toBe(true)
   })
 
+  it("scope 'manage' (the Rules table) never serves a non-admin a global row", async () => {
+    await ctx.store.create(input({ name: 'mine', ownerUserId: 'u1' }), 'u1')
+    await ctx.store.create(input({ name: 'global', targets: [{ targetId: 't2' }] }), 'admin1')
+    const res = await ctx.handlers['nc.listRules']({ scope: 'manage' }, U1)
+    expect(res.rules.map((r) => r.name)).toEqual(['mine'])
+  })
+
   it('FAIL-CLOSED: rejects when the caller is absent', async () => {
     await expect(ctx.handlers['nc.listRules']({}, undefined)).rejects.toThrow(/forbidden|caller/i)
   })

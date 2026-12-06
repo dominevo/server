@@ -239,6 +239,13 @@ declare module 'react-native' {
   export const View: ComponentType<ViewProps>
   export const Text: ComponentType<TextProps>
   export const Pressable: ComponentType<PressableProps>
+  export interface SwitchProps extends AccessibilityProps {
+    readonly value: boolean
+    readonly disabled?: boolean
+    readonly onValueChange?: (value: boolean) => void
+    readonly trackColor?: { readonly true?: string; readonly false?: string }
+  }
+  export const Switch: ComponentType<SwitchProps>
   export const ScrollView: ForwardRefExoticComponent<
     ScrollViewProps & RefAttributes<ScrollViewHandle>
   >

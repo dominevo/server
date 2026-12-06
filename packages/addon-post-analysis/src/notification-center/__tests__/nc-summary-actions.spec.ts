@@ -219,24 +219,16 @@ describe('nc.listSummaryRules', () => {
     ctx = await makeCtx()
   })
 
-  it('scopes a user to their OWN rules plus the global ones', async () => {
+  it('serves a user ONLY their own rules — never a global row', async () => {
     await ctx.handlers['nc.upsertSummaryRule']({ rule: input({ name: 'mine' }) }, USER)
     await ctx.handlers['nc.upsertSummaryRule']({ rule: input({ name: 'global' }) }, ADMIN)
     const mine = await ctx.handlers['nc.listSummaryRules']({}, USER)
-    expect(mine.rules.map((r) => r.name).toSorted()).toEqual(['global', 'mine'])
+    expect(mine.rules.map((r) => r.name)).toEqual(['mine'])
+    expect(mine.rules[0]?.readOnly).toBe(false)
     const other = await ctx.handlers['nc.listSummaryRules']({}, OTHER)
-    expect(other.rules.map((r) => r.name)).toEqual(['global'])
-  })
-
-  it('marks a caller’s OWN rule editable and the global one read-only', async () => {
-    await ctx.handlers['nc.upsertSummaryRule']({ rule: input({ name: 'mine' }) }, USER)
-    await ctx.handlers['nc.upsertSummaryRule']({ rule: input({ name: 'global' }) }, ADMIN)
-    const { rules } = await ctx.handlers['nc.listSummaryRules']({}, USER)
-    const byName = new Map(rules.map((r) => [r.name, r.readOnly]))
-    // This is the whole relaxation, seen from the list: before it, `readOnly`
-    // was `!isAdmin` and a user's own rule came back locked.
-    expect(byName.get('mine')).toBe(false)
-    expect(byName.get('global')).toBe(true)
+    expect(other.rules).toEqual([])
+    const admin = await ctx.handlers['nc.listSummaryRules']({}, ADMIN)
+    expect(admin.rules.map((r) => r.name).toSorted()).toEqual(['global', 'mine'])
   })
 
   it('nothing is read-only to an admin', async () => {

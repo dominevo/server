@@ -11,7 +11,6 @@ import {
   buildSnoozeInput,
   cameraOptions,
   classOptions,
-  filterRules,
   isOptedOut,
   isSnoozeActive,
   isSnoozeComplete,
@@ -20,7 +19,6 @@ import {
   remainingLabel,
   roleOf,
   sectionsFor,
-  sortRules,
   sortSnoozes,
   type NcSnooze,
   type NcViewerRule,
@@ -55,7 +53,7 @@ function snooze(over: Partial<NcSnooze> & { id: string }): NcSnooze {
 
 describe('sections by role', () => {
   it('shows a user the user sections and keeps the order', () => {
-    expect(sectionsFor('user').map((s) => s.id)).toEqual(['history', 'rules', 'targets', 'snooze'])
+    expect(sectionsFor('user').map((s) => s.id)).toEqual(['rules', 'targets', 'snooze', 'history'])
   })
   it('lets an admin see at least what a user sees', () => {
     const admin = sectionsFor('admin').map((s) => s.id)
@@ -68,32 +66,6 @@ describe('sections by role', () => {
 })
 
 describe('the rule list', () => {
-  const rules = [
-    rule({ id: 'b', name: 'Backyard' }),
-    rule({ id: 'a', name: 'Alpha', enabled: false }),
-    rule({ id: 'g', name: 'Global', readOnly: true }),
-  ]
-  it('filters by ownership and by name', () => {
-    expect(filterRules(rules, 'mine', '').map((r) => r.id)).toEqual(['b', 'a'])
-    expect(filterRules(rules, 'shared', '').map((r) => r.id)).toEqual(['g'])
-    expect(filterRules(rules, 'all', 'yard').map((r) => r.id)).toEqual(['b'])
-  })
-  it('sorts by name without touching the input, and toggling enabled does not move a row', () => {
-    expect(sortRules(rules).map((r) => r.id)).toEqual(['a', 'b', 'g'])
-    expect(rules.map((r) => r.id)).toEqual(['b', 'a', 'g'])
-    const toggled = rules.map((r) =>
-      r.id === 'a' ? { ...r, enabled: true } : { ...r, enabled: !r.enabled },
-    )
-    expect(sortRules(toggled).map((r) => r.id)).toEqual(['a', 'b', 'g'])
-  })
-  it('orders names case-insensitively and breaks a tie on id', () => {
-    const tied = [
-      rule({ id: '2', name: 'beta' }),
-      rule({ id: '3', name: 'Alpha' }),
-      rule({ id: '1', name: 'beta' }),
-    ]
-    expect(sortRules(tied).map((r) => r.id)).toEqual(['3', '1', '2'])
-  })
   it('reads the per-target opt-out', () => {
     const r = rule({ id: 'x', disabledTargetIds: ['t1'] })
     expect(isOptedOut(r, 't1')).toBe(true)
