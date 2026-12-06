@@ -11,7 +11,6 @@ import { StyleSheet, View } from 'react-native'
 import { DataList, DataListRow, SelectRow, type KitColumn } from '@dominevo/viewer-kit'
 import { useDataTable } from '@dominevo/ui-library/headless'
 import {
-  buildSnoozeInput,
   canOfferGlobal,
   cameraOptions,
   classOptions,
@@ -33,6 +32,7 @@ import {
 } from './nc-model.js'
 import { useNcAction, useNcSend, type NcData } from './nc-api.js'
 import { ActionButton, Block, Chip, Muted, SectionRoot } from './NcUi.js'
+import { endSnooze, openSnooze } from './snooze-actions.js'
 import { RowMenuButton, RowMenuSheet, type RowMenuItem } from './RowMenu.js'
 import { SheetFrame } from './SheetFrame.js'
 import {
@@ -113,10 +113,11 @@ export function SnoozeTab({
   }
 
   // One explicit tap ends a window: a one-shot action, not a settings edit.
-  const end = async (row: SnoozeRow): Promise<void> => {
-    if ((await send('nc.cancelSnooze', { snoozeId: row.id }, NcSuccessSchema)) !== null)
-      snoozes.reload()
-  }
+  const end = (row: SnoozeRow): Promise<void> =>
+    endSnooze(row.id, {
+      send: (action, input) => send(action, input, NcSuccessSchema),
+      reload: snoozes.reload,
+    })
   const menuOf = (row: SnoozeRow): readonly RowMenuItem[] =>
     row.active
       ? [
@@ -183,7 +184,10 @@ export function SnoozeTab({
           optionLabel={optionLabel}
           emptyText={t('app.snooze.noMatch')}
           state={loading ? 'loading' : snoozes.error !== null ? 'error' : 'ready'}
-          error={{ message: snoozes.error ?? '', onRetry: snoozes.reload }}
+          error={{
+            message: `${t('app.snooze.loadFailed')}\n${snoozes.error ?? ''}`,
+            onRetry: snoozes.reload,
+          }}
           empty={{
             icon: 'bell',
             title: t('app.snooze.activeNone'),
@@ -270,20 +274,21 @@ function SnoozeComposer({
 
   // One explicit tap opens a window: a one-shot action, not a settings edit.
   const open = async (durationMinutes: number): Promise<void> => {
-    setBusy(true)
-    try {
-      const input = buildSnoozeInput({
+    await openSnooze(
+      {
         scope,
         ruleId: draftRuleId,
         deviceId: draftDeviceId,
-        durationMinutes,
         global: offerGlobal && global,
         classes,
-      })
-      if ((await send('nc.createSnooze', input, NcSnoozeAnswerSchema)) !== null) onOpened()
-    } finally {
-      setBusy(false)
-    }
+      },
+      durationMinutes,
+      {
+        send: (action, input) => send(action, input, NcSnoozeAnswerSchema),
+        setBusy,
+        onOpened,
+      },
+    )
   }
   const canOpen =
     !busy &&

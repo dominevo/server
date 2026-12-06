@@ -18,6 +18,9 @@ import {
 } from '@dominevo/viewer-kit'
 import { useDataTable } from '@dominevo/ui-library/headless'
 import { errorText, type NcTargetInstance } from './nc-model.js'
+import { switchShown, toggleSwitch } from './optimistic-switch.js'
+import { useSwitchOverlay } from './use-switch-overlay.js'
+import { createBusyGuard, targetMenuItems, type TargetActionDeps } from './targets-actions.js'
 import { useNcTargetKinds, useNcTargetWrites, type NcData } from './nc-api.js'
 import { Muted, SectionRoot } from './NcUi.js'
 import { RowMenuButton, RowMenuSheet, type RowMenuItem } from './RowMenu.js'
@@ -27,7 +30,6 @@ import {
   buildTargetTable,
   TARGET_FILTER_KIND,
   TARGET_FILTER_STATE,
-  testOutcomeText,
   type TargetRow,
   type TargetTableLabels,
 } from './targets-table.js'
@@ -49,17 +51,27 @@ export function TargetsTab({
   const kinds = useNcTargetKinds()
   const writes = useNcTargetWrites(userId)
   const [editing, setEditing] = useState<Editing>(null)
-  // The switch the person flipped, shown at once; put back when the hub refuses. Keyed by target id.
-  const [optimistic, setOptimistic] = useState<Readonly<Record<string, boolean>>>({})
+  const busy = useMemo(() => createBusyGuard(), [])
   const [menuFor, setMenuFor] = useState<TargetRow | null>(null)
 
   const instances = notifiers.data
+  const baseRows = useMemo(
+    () => buildTargetRows(instances ?? [], kinds.data ?? []),
+    [instances, kinds.data],
+  )
+  // The switch the person flipped, shown at once and settled when the re-read agrees (`optimistic-switch`).
+  const serverState = useMemo(
+    () => Object.fromEntries(baseRows.map((r) => [r.id, r.enabled])),
+    [baseRows],
+  )
+  const { overlay, update } = useSwitchOverlay(serverState)
   const rows = useMemo(
     (): readonly TargetRow[] =>
-      buildTargetRows(instances ?? [], kinds.data ?? []).map((row) =>
-        row.id in optimistic ? { ...row, enabled: optimistic[row.id] === true } : row,
-      ),
-    [instances, kinds.data, optimistic],
+      baseRows.map((row) => ({
+        ...row,
+        enabled: switchShown(overlay, row.id, row.enabled),
+      })),
+    [baseRows, overlay],
   )
 
   const labels = useMemo(
@@ -92,87 +104,47 @@ export function TargetsTab({
     return undefined
   }
 
-  const instanceOf = (row: TargetRow): NcTargetInstance | undefined =>
-    instances?.find((n) => n.id === row.id)
-
-  const withoutKey = (held: Readonly<Record<string, boolean>>, id: string) =>
-    Object.fromEntries(Object.entries(held).filter(([k]) => k !== id))
-
   // save-discard: instant on/off of one own notifier, parity with the viewer screen it replaces (planning#675)
   const setEnabled = (row: TargetRow, enabled: boolean): void => {
-    setOptimistic((held) => ({ ...held, [row.id]: enabled }))
-    writes.setEnabled(row.id, enabled).then(
-      () => {
-        reload()
-        setOptimistic((held) => withoutKey(held, row.id))
-      },
-      (err: unknown) => {
-        setOptimistic((held) => withoutKey(held, row.id))
-        notice({ title: t('app.write.failedTitle'), message: errorText(err) })
-      },
-    )
-  }
-  const test = async (row: TargetRow): Promise<void> => {
-    try {
-      const result = await writes.test(row.id)
-      notice({
-        title: row.name,
-        message: testOutcomeText(result, {
-          ok: t('app.targets.testOk'),
-          unavailable: t('app.targets.testUnavailable'),
-          failed: t('app.targets.testFail'),
-        }),
-      })
-    } catch (err) {
-      notice({ title: t('app.write.failedTitle'), message: errorText(err) })
-    }
-  }
-  const remove = async (row: TargetRow): Promise<void> => {
-    const agreed = await confirm({
-      title: t('app.targets.deleteTitle'),
-      message: t('app.targets.deleteMessage', { name: row.name }),
-      confirmLabel: t('app.rules.delete'),
-      destructive: true,
+    void toggleSwitch(row.id, enabled, {
+      update,
+      apply: () => writes.setEnabled(row.id, enabled),
+      reload,
+      refused: (err) => notice({ title: t('app.write.failedTitle'), message: errorText(err) }),
     })
-    if (!agreed) return
-    try {
-      await writes.remove(row.id)
-      reload()
-    } catch (err) {
-      notice({ title: t('app.write.failedTitle'), message: errorText(err) })
-    }
   }
 
-  const menuOf = (row: TargetRow): readonly RowMenuItem[] => [
-    ...(kinds.data === undefined
-      ? []
-      : [
-          {
-            id: 'edit',
-            label: t('app.edit'),
-            icon: 'pencil',
-            destructive: false,
-            onPress: () => {
-              const target = instanceOf(row)
-              if (target !== undefined) setEditing({ target })
-            },
-          },
-        ]),
-    {
-      id: 'test',
-      label: t('app.targets.test'),
-      icon: 'bell',
-      destructive: false,
-      onPress: () => void test(row),
+  const actionDeps: TargetActionDeps = {
+    kindsLoaded: kinds.data !== undefined,
+    instanceOf: (id) => instances?.find((n) => n.id === id),
+    busy,
+    openEditor: (target) => setEditing({ target }),
+    test: (id) => writes.test(id),
+    remove: (id) => writes.remove(id),
+    confirmDelete: (row) =>
+      confirm({
+        title: t('app.targets.deleteTitle'),
+        message: t('app.targets.deleteMessage', { name: row.name }),
+        confirmLabel: t('app.rules.delete'),
+        destructive: true,
+      }),
+    reload,
+    notice: (title, message) => notice({ title, message }),
+    failedTitle: t('app.write.failedTitle'),
+    missingText: t('app.targets.editMissing'),
+    testTexts: {
+      ok: t('app.targets.testOk'),
+      unavailable: t('app.targets.testUnavailable'),
+      failed: t('app.targets.testFail'),
     },
-    {
-      id: 'delete',
-      label: t('app.rules.delete'),
-      icon: 'trash',
-      destructive: true,
-      onPress: () => void remove(row),
+    errorText,
+    labels: {
+      edit: t('app.edit'),
+      test: t('app.targets.test'),
+      remove: t('app.rules.delete'),
     },
-  ]
+  }
+  const menuOf = (row: TargetRow): readonly RowMenuItem[] => targetMenuItems(row, actionDeps)
 
   const columns: readonly KitColumn<TargetRow>[] = [
     { id: 'name', label: labels.name, mobile: 'primary', width: 'flex' },
@@ -241,7 +213,10 @@ export function TargetsTab({
           optionLabel={optionLabel}
           emptyText={t('app.targets.noMatch')}
           state={loading ? 'loading' : notifiers.error !== null ? 'error' : 'ready'}
-          error={{ message: notifiers.error ?? '', onRetry: reload }}
+          error={{
+            message: `${t('app.targets.loadFailed')}\n${notifiers.error ?? ''}`,
+            onRetry: reload,
+          }}
           empty={{
             icon: 'bell',
             title: t('app.targets.none'),

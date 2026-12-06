@@ -11,24 +11,21 @@ import { StyleSheet, View } from 'react-native'
 import { DataList, DataListRow, useCapClient, useKitLanguage } from '@dominevo/viewer-kit'
 import { useDataTable } from '@dominevo/ui-library/headless'
 import {
-  appendHistory,
   errorText,
-  historyHasMore,
   historyTone,
-  HISTORY_PAGE_SIZE,
   NcHistoryAnswerSchema,
-  nextHistoryCursor,
   type NcCamera,
-  type NcHistoryCursor,
   type NcHistoryEntry,
   type NcTargetInstance,
 } from './nc-model.js'
 import { callNcAction, type NcData } from './nc-api.js'
 import { ActionButton, CardRow, Muted, Primary, SectionRoot } from './NcUi.js'
+import { applyHistoryPage, historyRequest } from './history-paging.js'
 import { SheetFrame } from './SheetFrame.js'
 import {
   buildHistoryRows,
   buildHistoryTable,
+  historyRowLine,
   HISTORY_FILTER_CAMERA,
   HISTORY_FILTER_KIND,
   HISTORY_FILTER_RULE,
@@ -62,19 +59,18 @@ export function HistoryTab({
   const [opened, setOpened] = useState<HistoryRow | null>(null)
 
   const load = useCallback(
-    async (cursor: NcHistoryCursor | undefined): Promise<void> => {
+    async (held: readonly NcHistoryEntry[] | undefined): Promise<void> => {
       setBusy(true)
       try {
         const answer = await callNcAction(
           client,
           'nc.listHistory',
-          { limit: HISTORY_PAGE_SIZE, ...(cursor !== undefined ? cursor : {}) },
+          historyRequest(held),
           NcHistoryAnswerSchema,
         )
-        setEntries((held) =>
-          cursor === undefined ? answer.entries : appendHistory(held ?? [], answer.entries),
-        )
-        setMore(historyHasMore(answer.entries, answer.truncated === true))
+        const page = applyHistoryPage(held, answer)
+        setEntries(page.entries)
+        setMore(page.more)
         setError(null)
       } catch (err) {
         setError(errorText(err))
@@ -159,14 +155,17 @@ export function HistoryTab({
           optionLabel={optionLabel}
           emptyText={t('app.history.noMatch')}
           state={loading ? 'loading' : error !== null && entries === undefined ? 'error' : 'ready'}
-          error={{ message: error ?? '', onRetry: reload }}
+          error={{
+            message: `${t('app.history.loadFailed')}\n${error ?? ''}`,
+            onRetry: reload,
+          }}
           empty={{ icon: 'bell', title: t('app.history.none') }}
           onRowPress={setOpened}
           renderRow={(row: HistoryRow, fold) => (
             <DataListRow
               title={row.title}
               titleLines={2}
-              subtitle={fold.detail}
+              subtitle={historyRowLine(row, fold.detail)}
               thumbnail={{ glyph: 'bell' }}
               status={historyTone(row.status)}
               onPress={() => setOpened(row)}
@@ -186,7 +185,7 @@ export function HistoryTab({
             <ActionButton
               label={t('app.history.more')}
               disabled={busy}
-              onPress={() => void load(nextHistoryCursor(entries))}
+              onPress={() => void load(entries)}
             />
           </View>
         ) : null}

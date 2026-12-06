@@ -13,6 +13,7 @@ import {
   HISTORY_FILTER_TARGET,
   HISTORY_FILTER_WHEN,
   historyAge,
+  historyRowLine,
   type HistoryTableLabels,
 } from '../history-table.js'
 
@@ -169,5 +170,19 @@ describe('the History table', () => {
       'd',
     ])
     expect(idsOf(deriveTableModel(definition, rows, { ...base, search: 'garage' }))).toEqual(['b'])
+  })
+})
+
+describe('historyRowLine', () => {
+  const row = (body: string | undefined) => ({
+    ...buildHistoryRows([entry('a', {})], NOW)[0]!,
+    body,
+  })
+  it('shows the sent text on one line', () => {
+    expect(historyRowLine(row('Person at\nthe door'), 'fold')).toBe('Person at the door')
+  })
+  it('falls back to the folded detail when there is no text', () => {
+    expect(historyRowLine(row(undefined), 'fold')).toBe('fold')
+    expect(historyRowLine(row('  \n '), 'fold')).toBe('fold')
   })
 })

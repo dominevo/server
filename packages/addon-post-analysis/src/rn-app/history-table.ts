@@ -187,3 +187,10 @@ export function buildHistoryTable(labels: HistoryTableLabels): TableDefinition<H
     ],
   }
 }
+
+/** The line under a row's title: the text that was sent, on one line; the folded detail when there is none. */
+export function historyRowLine(row: HistoryRow, foldDetail: string): string {
+  if (row.body === undefined) return foldDetail
+  const line = row.body.replace(/\s+/g, ' ').trim()
+  return line === '' ? foldDetail : line
+}

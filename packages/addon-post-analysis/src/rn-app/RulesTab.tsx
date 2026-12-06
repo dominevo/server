@@ -9,7 +9,7 @@
  * The hub decides what the caller receives: a non-admin is served only their own rules, never a global row.
  */
 import React, { useCallback, useMemo, useState } from 'react'
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native'
+import { StyleSheet, Switch, Text, View } from 'react-native'
 import {
   DataList,
   DataListRow,
@@ -32,6 +32,7 @@ import {
 import { callNcAction, useNcAction, type NcData } from './nc-api.js'
 import { Muted, SectionRoot } from './NcUi.js'
 import { PickerSheet } from './ui/PickerSheet.js'
+import { RowMenuButton, RowMenuSheet } from './RowMenu.js'
 import { RuleEditorHost, type EditingRule } from './RuleEditorHost.js'
 import { useRuleRowActions } from './use-rule-row-actions.js'
 import { useFamilyWrites, useNcSummaryRules, useNcTimelapseRules } from './editor/family-data.js'
@@ -437,14 +438,7 @@ function RulesTable({
         menuOf(row) === undefined ? (
           <View />
         ) : (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('app.rules.menu')}
-            hitSlop={8}
-            onPress={() => setMenuFor(row)}
-          >
-            <Icon name="more" size={20} color={colors.foregroundMuted} />
-          </Pressable>
+          <RowMenuButton label={t('app.rules.menu')} onPress={() => setMenuFor(row)} />
         ),
     },
   ]
@@ -492,24 +486,11 @@ function RulesTable({
         )}
       />
       {menuFor === null ? null : (
-        <PickerSheet
+        <RowMenuSheet
           title={menuFor.name}
-          doneLabel={t('app.close')}
+          items={menuOf(menuFor) ?? []}
           onClose={() => setMenuFor(null)}
-        >
-          {(menuOf(menuFor) ?? []).map((item) => (
-            <MenuRow
-              key={item.id}
-              label={item.label}
-              icon={item.icon}
-              destructive={item.id === 'delete'}
-              onPress={() => {
-                setMenuFor(null)
-                item.onPress()
-              }}
-            />
-          ))}
-        </PickerSheet>
+        />
       )}
     </View>
   )
