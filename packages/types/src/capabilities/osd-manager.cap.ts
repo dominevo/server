@@ -91,6 +91,52 @@ export const OsdSlotBindingSchema = z.object({
 
 export type OsdSlotBinding = z.infer<typeof OsdSlotBindingSchema>
 
+/**
+ * Where a virtual layer sits on the live picture: the viewer's nine anchors,
+ * by the same names as its `OverlayAnchor`.
+ */
+export const OsdVirtualAnchorEnum = z.enum([
+  'top-left',
+  'top-center',
+  'top-right',
+  'middle-left',
+  'middle-center',
+  'middle-right',
+  'bottom-left',
+  'bottom-center',
+  'bottom-right',
+])
+export type OsdVirtualAnchor = z.infer<typeof OsdVirtualAnchorEnum>
+
+/**
+ * A virtual layer: text the hub renders for one camera and viewers draw over
+ * the live picture. Configured like a slot (source, schedule, conditions) plus
+ * an anchor. It is never written to the camera, so no firmware character limit
+ * applies.
+ */
+export const OsdVirtualLayerSchema = z.object({
+  id: z.string().min(1).max(64),
+  /** Off = no line is shown. */
+  enabled: z.boolean().default(true),
+  source: OsdSourceSchema,
+  position: OsdVirtualAnchorEnum,
+  /** Time windows in which the line is shown. Absent = always. */
+  schedule: NcScheduleSchema.optional(),
+  /** Display gate, same vocabulary and support as a slot's. */
+  conditions: NcConditionsSchema.optional(),
+})
+
+export type OsdVirtualLayer = z.infer<typeof OsdVirtualLayerSchema>
+
+/** One rendered virtual line, as a viewer draws it. */
+export const OsdVirtualLineSchema = z.object({
+  id: z.string().min(1).max(64),
+  text: z.string(),
+  position: OsdVirtualAnchorEnum,
+})
+
+export type OsdVirtualLine = z.infer<typeof OsdVirtualLineSchema>
+
 /** One camera slot, as the operator sees it: firmware truth + our binding. */
 export const OsdSlotViewSchema = z.object({
   slotId: z.string(),
@@ -161,6 +207,8 @@ export const osdManagerCapability = {
       z.object({
         supported: z.boolean(),
         slots: z.array(OsdSlotViewSchema),
+        /** Virtual layers of this camera; present even when `supported` is false. */
+        virtualLayers: z.array(OsdVirtualLayerSchema),
       }),
       { auth: 'admin' },
     ),
@@ -260,6 +308,35 @@ export const osdManagerCapability = {
       z.object({ deviceId: z.number().int() }),
       z.object({ results: z.array(OsdRenderResultSchema) }),
       { kind: 'mutation', auth: 'admin' },
+    ),
+    /**
+     * Create or replace one virtual layer of a camera, by `id`, and render it
+     * at once. `line` is what it now shows, `null` while it shows nothing.
+     * Refuses a condition an overlay gate cannot answer.
+     */
+    setVirtualLayer: method(
+      z.object({ deviceId: z.number().int(), layer: OsdVirtualLayerSchema }),
+      z.object({ layer: OsdVirtualLayerSchema, line: OsdVirtualLineSchema.nullable() }),
+      { kind: 'mutation', auth: 'admin' },
+    ),
+    /** Drop one virtual layer; its line disappears at once. */
+    removeVirtualLayer: method(
+      z.object({ deviceId: z.number().int(), id: z.string().min(1).max(64) }),
+      z.object({ success: z.literal(true) }),
+      { kind: 'mutation', auth: 'admin' },
+    ),
+    /**
+     * The rendered virtual lines of a camera: what a viewer draws over the live
+     * picture. `auth: 'protected'` (the viewer tier, `access: 'view'`) and
+     * `role: 'device'` (a read of ONE camera, which a system cap would otherwise
+     * label admin): the hub's scope matcher reads `input.deviceId`, so a person
+     * sees only the lines of a camera their grant covers. Viewers refetch on the `osd.virtual-changed`
+     * event and on a slow timer, because an event may be dropped (D8).
+     */
+    getVirtualOsd: method(
+      z.object({ deviceId: z.number().int() }),
+      z.object({ lines: z.array(OsdVirtualLineSchema) }),
+      { auth: 'protected', access: 'view', role: 'device' },
     ),
     /** Every named multi-device template. */
     listTemplates: method(z.object({}), z.object({ templates: z.array(OsdNamedTemplateSchema) }), {

@@ -203,6 +203,7 @@
   "eventCategory.notification.rule-broken": "f7e48c99",
   "eventCategory.notification.rule-repaired": "f4e62110",
   "eventCategory.orchestration.settings-updated": "8d0f4c64",
+  "eventCategory.osd.virtual-changed": "7dcff876",
   "eventCategory.pipeline-analytics.detection-event": "6c3653f8",
   "eventCategory.pipeline-analytics.face-gallery-changed": "9725099a",
   "eventCategory.pipeline-analytics.frame-tracked": "1db9b6b8",

@@ -203,6 +203,7 @@
   "eventCategory.notification.rule-broken": "Notification rule broken",
   "eventCategory.notification.rule-repaired": "Notification rule repaired",
   "eventCategory.orchestration.settings-updated": "Orchestration settings updated",
+  "eventCategory.osd.virtual-changed": "Virtual OSD changed",
   "eventCategory.pipeline-analytics.detection-event": "Analytics detection",
   "eventCategory.pipeline-analytics.face-gallery-changed": "Face gallery changed",
   "eventCategory.pipeline-analytics.frame-tracked": "Frame tracked",

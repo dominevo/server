@@ -386,7 +386,7 @@ export interface DeviceProxy {
   readonly faceGallery: Pick<InferDeviceProxyCap<typeof faceGalleryCapability>, 'listRecentFaces' | 'getFaceByTrack'>
   readonly networkQuality: Pick<InferDeviceProxyCap<typeof networkQualityCapability>, 'getDeviceStats' | 'reportClientStats'>
   readonly notificationRules: Pick<InferDeviceProxyCap<typeof notificationRulesCapability>, 'setDeviceMuted'>
-  readonly osdManager: Pick<InferDeviceProxyCap<typeof osdManagerCapability>, 'getDeviceOsd' | 'setSlotBinding' | 'clearSlotBinding' | 'setSlotCameraEnabled' | 'previewSlot' | 'previewTemplate' | 'renderDevice'>
+  readonly osdManager: Pick<InferDeviceProxyCap<typeof osdManagerCapability>, 'getDeviceOsd' | 'setSlotBinding' | 'clearSlotBinding' | 'setSlotCameraEnabled' | 'previewSlot' | 'previewTemplate' | 'renderDevice' | 'setVirtualLayer' | 'removeVirtualLayer' | 'getVirtualOsd'>
   readonly pipelineExecutor: Pick<InferDeviceProxyCap<typeof pipelineExecutorCapability>, 'runPipeline' | 'runPipelineBatch'>
   readonly pipelineOrchestrator: Pick<InferDeviceProxyCap<typeof pipelineOrchestratorCapability>, 'assignPipeline' | 'unassignPipeline' | 'setPipelineDevicePin' | 'getPipelineDevicePin' | 'getPipelineAssignment' | 'getCameraMetrics' | 'assignAudio' | 'unassignAudio' | 'getAudioAssignment' | 'getCameraSettings' | 'setCameraStepToggle' | 'getCameraDetectionSource' | 'setCameraDetectionSource' | 'setCameraStepSettings' | 'resolvePipeline' | 'getCameraSwitches' | 'setCameraSwitch' | 'getCameraStatus' | 'getDeviceSettingsContribution' | 'getDeviceLiveContribution' | 'applyDeviceSettingsPatch'>
   readonly pipelineRunner: Pick<InferDeviceProxyCap<typeof pipelineRunnerCapability>, 'detachCamera' | 'getCameraMetrics' | 'requestOccupancyBurst' | 'runDetailSubtree' | 'parkTrackFrame' | 'getParkedTrackFrame' | 'releaseParkedTrackFrames'>
@@ -1427,6 +1427,9 @@ export function createDeviceProxy(
     previewSlot: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('osdManager', 'previewSlot', 'mutation', input, undefined, options),
     previewTemplate: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('osdManager', 'previewTemplate', 'mutation', input, undefined, options),
     renderDevice: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('osdManager', 'renderDevice', 'mutation', input, undefined, options),
+    setVirtualLayer: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('osdManager', 'setVirtualLayer', 'mutation', input, undefined, options),
+    removeVirtualLayer: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('osdManager', 'removeVirtualLayer', 'mutation', input, undefined, options),
+    getVirtualOsd: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('osdManager', 'getVirtualOsd', 'query', input, undefined, options),
   }
 
   const pipelineExecutorInterface = {

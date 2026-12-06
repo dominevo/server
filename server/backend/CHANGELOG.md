@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Input helpers: a Toggle, Number, Select, Text or Date helper whose value you set yourself, kept across restarts (composer side)
 
+### Changed
+
+- OSD manager virtual layers: new capability methods and the osd.virtual-changed event.
+
 ## [0.1.94] - 2026-12-06
 
 ### Changed

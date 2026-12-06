@@ -326,6 +326,15 @@ export interface PipelineAnalyticsPlateGalleryChangedPayload {
 }
 
 /**
+ * Emitted by `addon-osd-manager` when a camera's rendered virtual OSD lines
+ * change. Telemetry (D8): viewers also refetch on a slow timer.
+ */
+export interface OsdVirtualChangedPayload {
+  readonly deviceId: number
+  readonly [key: string]: unknown
+}
+
+/**
  * Emitted by `addon-post-analysis` when a package-drop is confirmed — a
  * newly-appeared stationary object of a package class that cleared the
  * class / zone / dwell / size gates inside a package zone. Telemetry (D8):
@@ -1251,6 +1260,7 @@ export interface EventCatalog {
   'pipeline-analytics.stationary-changed': PipelineAnalyticsStationaryChangedPayload
   'pipeline-analytics.face-gallery-changed': PipelineAnalyticsFaceGalleryChangedPayload
   'pipeline-analytics.plate-gallery-changed': PipelineAnalyticsPlateGalleryChangedPayload
+  'osd.virtual-changed': OsdVirtualChangedPayload
   'pipeline-analytics.package-delivered': PipelineAnalyticsPackageDeliveredPayload
   'pipeline-analytics.package-picked-up': PipelineAnalyticsPackagePickedUpPayload
   /**

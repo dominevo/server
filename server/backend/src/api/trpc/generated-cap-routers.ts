@@ -10739,6 +10739,33 @@ export function createCapRouter_osdManager(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.renderDevice(methodInput as any)
       }),
+    setVirtualLayer: adminProcedure
+      .input(osdManagerCapability.methods.setVirtualLayer.input.loose())
+      .output(osdManagerCapability.methods.setVirtualLayer.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('osd-manager', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.setVirtualLayer(methodInput as any)
+      }),
+    removeVirtualLayer: adminProcedure
+      .input(osdManagerCapability.methods.removeVirtualLayer.input.loose())
+      .output(osdManagerCapability.methods.removeVirtualLayer.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('osd-manager', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.removeVirtualLayer(methodInput as any)
+      }),
+    getVirtualOsd: protectedProcedure
+      .input(osdManagerCapability.methods.getVirtualOsd.input.loose())
+      .output(osdManagerCapability.methods.getVirtualOsd.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('osd-manager', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getVirtualOsd(methodInput as any)
+      }),
     listTemplates: adminProcedure
       .input(osdManagerCapability.methods.listTemplates.input.loose())
       .output(osdManagerCapability.methods.listTemplates.output)

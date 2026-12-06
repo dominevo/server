@@ -782,6 +782,11 @@ export const EVENT_CATEGORY_CATALOG: Readonly<Record<EventCategory, EventCategor
     'enrichment',
     'Plate gallery changed',
   ),
+  [EventCategory.OsdVirtualChanged]: e(
+    EventCategory.OsdVirtualChanged,
+    'devices',
+    'Virtual OSD changed',
+  ),
   [EventCategory.CameraStreamsProfileSlotsChanged]: e(
     EventCategory.CameraStreamsProfileSlotsChanged,
     'streams',

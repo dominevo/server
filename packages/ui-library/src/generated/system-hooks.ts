@@ -2483,6 +2483,15 @@ export const useOsdManagerPreviewTemplate: typeof trpc.osdManager.previewTemplat
 /** Generated alias around `trpc.osdManager.renderDevice.useMutation`. */
 export const useOsdManagerRenderDevice: typeof trpc.osdManager.renderDevice.useMutation = /*#__PURE__*/ alias(() => trpc.osdManager.renderDevice.useMutation)
 
+/** Generated alias around `trpc.osdManager.setVirtualLayer.useMutation`. */
+export const useOsdManagerSetVirtualLayer: typeof trpc.osdManager.setVirtualLayer.useMutation = /*#__PURE__*/ alias(() => trpc.osdManager.setVirtualLayer.useMutation)
+
+/** Generated alias around `trpc.osdManager.removeVirtualLayer.useMutation`. */
+export const useOsdManagerRemoveVirtualLayer: typeof trpc.osdManager.removeVirtualLayer.useMutation = /*#__PURE__*/ alias(() => trpc.osdManager.removeVirtualLayer.useMutation)
+
+/** Generated alias around `trpc.osdManager.getVirtualOsd.useQuery`. */
+export const useOsdManagerGetVirtualOsd: typeof trpc.osdManager.getVirtualOsd.useQuery = /*#__PURE__*/ alias(() => trpc.osdManager.getVirtualOsd.useQuery)
+
 /** Generated alias around `trpc.osdManager.listTemplates.useQuery`. */
 export const useOsdManagerListTemplates: typeof trpc.osdManager.listTemplates.useQuery = /*#__PURE__*/ alias(() => trpc.osdManager.listTemplates.useQuery)
 

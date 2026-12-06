@@ -813,6 +813,14 @@ export enum EventCategory {
    * issue. Payload `PipelineAnalyticsPlateGalleryChangedPayload`.
    */
   PipelineAnalyticsPlateGalleryChanged = 'pipeline-analytics.plate-gallery-changed',
+  /**
+   * Fired by `addon-osd-manager` when the rendered virtual OSD lines of a
+   * camera change (a layer saved or removed, a text that moved, a gate that
+   * opened or closed). Telemetry semantics (D8): viewers also refetch on a
+   * slow timer, so a lost event only delays a line. Payload
+   * `OsdVirtualChangedPayload`.
+   */
+  OsdVirtualChanged = 'osd.virtual-changed',
 
   // Camera streams
   CameraStreamsProfileSlotsChanged = 'camera-streams.onProfileSlotsChanged',

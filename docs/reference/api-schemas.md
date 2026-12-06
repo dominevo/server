@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1236 shared schemas.**
+**1239 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -5962,6 +5962,25 @@ Enum: `"written" \| "unchanged" \| "gated" \| "unreadable" \| "disabled" \| "unb
 - `ok`: `boolean`
 - `text`: `string`
 - `notes`: `string[]`
+
+### `OsdVirtualAnchorEnum`
+
+Enum: `"top-left" \| "top-center" \| "top-right" \| "middle-left" \| "middle-center" \| "middle-right" \| "bottom-left" \| "bottom-center" \| "bottom-right"`
+
+### `OsdVirtualLayerSchema`
+
+- `id`: `string`
+- `enabled?`: `boolean = true`
+- `source`: `OsdSourceSchema`
+- `position`: `OsdVirtualAnchorEnum`
+- `schedule?`: `NcScheduleSchema`
+- `conditions?`: `NcConditionsSchema`
+
+### `OsdVirtualLineSchema`
+
+- `id`: `string`
+- `text`: `string`
+- `position`: `OsdVirtualAnchorEnum`
 
 ### `PackageInstallationSchema`
 

@@ -6,8 +6,8 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 668 methods carry a device reference, of which
- * 213 are on SYSTEM-scope caps.
+ * Coverage: 671 methods carry a device reference, of which
+ * 216 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
  * a numeric device field (targets[].deviceId) are all mapped; the matcher
@@ -374,11 +374,14 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'osdManager.clearSlotBinding': [{ name: "deviceId", form: "single", optional: false }] as const,
   'osdManager.copyDeviceConfiguration': [{ name: "sourceDeviceId", form: "single", optional: false }, { name: "targetDeviceId", form: "single", optional: false }] as const,
   'osdManager.getDeviceOsd': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'osdManager.getVirtualOsd': [{ name: "deviceId", form: "single", optional: false }] as const,
   'osdManager.previewSlot': [{ name: "deviceId", form: "single", optional: false }] as const,
   'osdManager.previewTemplate': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'osdManager.removeVirtualLayer': [{ name: "deviceId", form: "single", optional: false }] as const,
   'osdManager.renderDevice': [{ name: "deviceId", form: "single", optional: false }] as const,
   'osdManager.setSlotBinding': [{ name: "deviceId", form: "single", optional: false }] as const,
   'osdManager.setSlotCameraEnabled': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'osdManager.setVirtualLayer': [{ name: "deviceId", form: "single", optional: false }] as const,
   'petFeeder.callPet': [{ name: "deviceId", form: "single", optional: false }] as const,
   'petFeeder.cancelFeed': [{ name: "deviceId", form: "single", optional: false }] as const,
   'petFeeder.feed': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -815,11 +818,14 @@ export const SYSTEM_SCOPE_DEVICE_METHODS: readonly string[] = [
   "osdManager.clearSlotBinding",
   "osdManager.copyDeviceConfiguration",
   "osdManager.getDeviceOsd",
+  "osdManager.getVirtualOsd",
   "osdManager.previewSlot",
   "osdManager.previewTemplate",
+  "osdManager.removeVirtualLayer",
   "osdManager.renderDevice",
   "osdManager.setSlotBinding",
   "osdManager.setSlotCameraEnabled",
+  "osdManager.setVirtualLayer",
   "pipelineExecutor.runPipeline",
   "pipelineExecutor.runPipelineBatch",
   "pipelineOrchestrator.applyDeviceSettingsPatch",

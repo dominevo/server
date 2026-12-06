@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1644 of 1656 methods.
+ * Coverage: 1647 of 1659 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -915,12 +915,15 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "osdManager.deleteTemplate": "Drop a named template. Slots that still point at it render unreadable and keep their last text.",
   "osdManager.getConditionSupport": "The condition ids this gate can answer, alongside the FULL notification condition catalog. Both, in one call, on purpose: an editor that showed the catalog without the supported set would offer conditions that setSlotBinding then rejects.",
   "osdManager.getDeviceOsd": "The camera's slots, each with its binding. supported: false when the camera publishes no osd cap — the page then says so instead of rendering an empty list that reads as \"no overlays configured\".",
+  "osdManager.getVirtualOsd": "The rendered virtual lines of a camera: what a viewer draws over the live picture. auth: 'protected' (the viewer tier, access: 'view') and role: 'device' (a read of ONE camera, which a system cap would otherwise label admin): the hub's scope matcher reads input.deviceId, so a person sees only the lines of a camera their grant covers. Viewers refetch on the osd.virtual-changed event and on a slow timer, because an event may be dropped (D8).",
   "osdManager.listTemplates": "Every named multi-device template.",
   "osdManager.previewSlot": "Render without writing. binding overrides the stored one so an editor can preview an unsaved change. Mutation kind only to carry the binding object safely; no side effects.",
   "osdManager.previewTemplate": "Render a template text for a camera without saving it, with the same context a slot gets (camera, now, the recognitions). The editor's preview; no side effects.",
+  "osdManager.removeVirtualLayer": "Drop one virtual layer; its line disappears at once.",
   "osdManager.renderDevice": "Force a render pass over one camera now, instead of at the next tick.",
   "osdManager.setSlotBinding": "Persist a binding and render it immediately, returning the slot as it now stands. Throws when the binding names an unsupported condition, an unknown cap, or a value path that cap does not have.",
   "osdManager.setSlotCameraEnabled": "Toggle the camera firmware overlay on/off (osd.setOverlay enabled). Distinct from the binding's own enabled flag — this is what the operator sees on the live picture (e.g. Reolink camera name layer).",
+  "osdManager.setVirtualLayer": "Create or replace one virtual layer of a camera, by id, and render it at once. line is what it now shows, null while it shows nothing. Refuses a condition an overlay gate cannot answer.",
   "osdManager.upsertTemplate": "Create or replace a named template by id. Returns the stored record after Zod normalisation.",
   "permissions.getCatalog": "Every declared feature and app root of the installed addons.",
   "permissions.getRoleOverrides": "The viewer role's stored overrides.",

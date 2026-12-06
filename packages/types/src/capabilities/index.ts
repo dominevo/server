@@ -3412,6 +3412,12 @@ export {
   OSD_TEMPLATE_TEXT_MAX,
   type OsdTemplatePreview,
   OsdTemplatePreviewSchema,
+  type OsdVirtualAnchor,
+  OsdVirtualAnchorEnum,
+  type OsdVirtualLayer,
+  OsdVirtualLayerSchema,
+  type OsdVirtualLine,
+  OsdVirtualLineSchema,
   osdManagerCapability,
 } from './osd-manager.cap.js'
 export {

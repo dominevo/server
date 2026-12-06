@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1656 method paths across 230 capabilities.
+ * Coverage: 1659 method paths across 230 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -942,12 +942,15 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'osdManager.deleteTemplate': { capName: "osd-manager", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null } as const,
   'osdManager.getConditionSupport': { capName: "osd-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'osdManager.getDeviceOsd': { capName: "osd-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'osdManager.getVirtualOsd': { capName: "osd-manager", capScope: "system", addonId: null, access: "view", role: "device", featureId: null } as const,
   'osdManager.listTemplates': { capName: "osd-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'osdManager.previewSlot': { capName: "osd-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'osdManager.previewTemplate': { capName: "osd-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'osdManager.removeVirtualLayer': { capName: "osd-manager", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null } as const,
   'osdManager.renderDevice': { capName: "osd-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'osdManager.setSlotBinding': { capName: "osd-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'osdManager.setSlotCameraEnabled': { capName: "osd-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'osdManager.setVirtualLayer': { capName: "osd-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'osdManager.upsertTemplate': { capName: "osd-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'permissions.getCatalog': { capName: "permissions", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'permissions.getRoleOverrides': { capName: "permissions", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
