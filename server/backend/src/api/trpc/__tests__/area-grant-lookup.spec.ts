@@ -16,7 +16,11 @@ import type { Area, IScopedLogger, TokenScope } from '@dominevo/types'
 import { checkScopeAccess } from '@dominevo/server/system'
 import { describe, expect, it, vi } from 'vitest'
 import type { AddonRegistryService } from '../../../core/addon/addon-registry.service.js'
-import { DeviceMetaMirror } from '../../../core/addon/device-meta-mirror.js'
+import {
+  AREAS_STALE_MS,
+  DeviceMetaMirror,
+  type MirrorTimings,
+} from '../../../core/addon/device-meta-mirror.js'
 import type { AuthService } from '../../../core/auth/auth.service.js'
 import { createTrpcContext } from '../trpc.context.js'
 import type { TrpcRequest } from '../trpc.context.js'
@@ -44,9 +48,32 @@ const LOUNGE_DETACHED: Area = { id: 'lounge', name: 'Lounge', parentId: null }
 interface World {
   deviceArea: string | null
   tree: readonly Area[]
+  failTree?: boolean
 }
 
-function build(world: World) {
+/** Controllable clock and scheduler for the mirror's retry / revalidate timing. */
+function timed() {
+  let nowMs = 1_000_000
+  const scheduled: Array<() => void> = []
+  const timings: Partial<MirrorTimings> = {
+    now: () => nowMs,
+    schedule: (fn) => {
+      scheduled.push(fn)
+    },
+  }
+  return {
+    timings,
+    scheduled,
+    advance: (ms: number) => {
+      nowMs += ms
+    },
+    runScheduled: () => {
+      for (const fn of scheduled.splice(0)) fn()
+    },
+  }
+}
+
+function build(world: World, timings: Partial<MirrorTimings> = {}) {
   const mirror = new DeviceMetaMirror(
     async () => [
       {
@@ -60,8 +87,11 @@ function build(world: World) {
     { parentDeviceId: () => null, type: () => null, location: () => null },
     logger(),
     async () => [],
-    {},
-    async () => world.tree,
+    timings,
+    async () => {
+      if (world.failTree === true) throw new Error('hub busy')
+      return world.tree
+    },
   )
   // The hub's AddonRegistryService delegates its `getPersisted*` reads to this mirror.
   const registry = {
@@ -122,22 +152,102 @@ describe('an areas grant on a parent area, through the real lookup builder (plan
     expect(await admits(registry)).toBe(true)
   })
 
-  it('a failed area read keeps the previous tree, so a grant never widens or vanishes on a failure', async () => {
-    let calls = 0
+  it('a failed area read keeps the previous tree: the grant never vanishes, never widens', async () => {
+    const world: World = { deviceArea: 'lounge', tree: [HOUSE, FLOOR, LOUNGE_UNDER_FLOOR] }
+    const t = timed()
+    const { mirror, registry } = build(world, t.timings)
+    await mirror.refreshAll()
+    expect(await admits(registry)).toBe(true)
+
+    world.failTree = true
+    await mirror.refreshAreas() // throws: nothing changes
+    expect(mirror.areas()).toHaveLength(3)
+    expect(await admits(registry)).toBe(true) // still admitted after the failed read
+  })
+
+  it('a failed BOOT read is retried on the bounded backoff, and the grant then admits', async () => {
+    const world: World = {
+      deviceArea: 'lounge',
+      tree: [HOUSE, FLOOR, LOUNGE_UNDER_FLOOR],
+      failTree: true,
+    }
+    const t = timed()
+    const { mirror, registry } = build(world, t.timings)
+    await mirror.refreshAll()
+    expect(await admits(registry)).toBe(false) // no tree yet: fail closed
+    expect(t.scheduled).toHaveLength(1) // the retry is queued
+
+    world.failTree = false
+    t.runScheduled()
+    await vi.waitFor(() => expect(mirror.areas()).toHaveLength(3))
+    expect(await admits(registry)).toBe(true)
+  })
+
+  it('a DROPPED areaTree event is repaired once the cached tree is stale (serve-and-revalidate)', async () => {
+    const world: World = { deviceArea: 'lounge', tree: [HOUSE, FLOOR, LOUNGE_DETACHED] }
+    const t = timed()
+    const { mirror, registry } = build(world, t.timings)
+    await mirror.refreshAll()
+    expect(await admits(registry)).toBe(false)
+
+    world.tree = [HOUSE, FLOOR, LOUNGE_UNDER_FLOOR] // re-parented; the event never arrives
+    expect(await admits(registry)).toBe(false) // inside the window: the cache answers
+    t.advance(AREAS_STALE_MS + 1)
+    expect(await admits(registry)).toBe(false) // stale: still SERVES the cache...
+    await vi.waitFor(() =>
+      expect(mirror.areas().find((a) => a.id === 'lounge')?.parentId).toBe('floor'),
+    )
+    expect(await admits(registry)).toBe(true) // ...and the background re-read landed
+  })
+
+  it('never starts a second area read while one is in flight', async () => {
+    const world: World = { deviceArea: null, tree: [HOUSE] }
+    const t = timed()
+    let reads = 0
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((r) => {
+      release = r
+    })
     const mirror = new DeviceMetaMirror(
       async () => [],
       { parentDeviceId: () => null, type: () => null, location: () => null },
       logger(),
       async () => [],
-      {},
+      t.timings,
       async () => {
-        calls += 1
-        if (calls > 1) throw new Error('hub busy')
-        return [HOUSE, FLOOR, LOUNGE_UNDER_FLOOR]
+        reads += 1
+        await gate
+        return world.tree
       },
     )
-    await mirror.refreshAreas()
-    await mirror.refreshAreas() // throws: nothing changes
-    expect(mirror.areas()).toHaveLength(3)
+    const first = mirror.refreshAreas()
+    void mirror.refreshAreas()
+    mirror.areas()
+    expect(reads).toBe(1)
+    release()
+    await first
+  })
+})
+
+describe('a legacy locations grant (planning#961)', () => {
+  it('admits nothing and is reported ONCE per selector, not per call', async () => {
+    const world: World = { deviceArea: 'lounge', tree: [HOUSE, FLOOR, LOUNGE_UNDER_FLOOR] }
+    const { mirror, registry } = build(world)
+    await mirror.refreshAll()
+    const warn = vi.fn()
+    const ctx = await createTrpcContext(emptyReq, fakeAuth, registry, { warn })
+    const legacy: readonly TokenScope[] = [
+      {
+        type: 'device',
+        selector: { kind: 'locations', locations: ['Kitchen-legacy'] },
+        access: ['view'],
+      },
+    ]
+    for (let i = 0; i < 5; i += 1) {
+      expect(checkScopeAccess(legacy, PATH, { deviceId: DEVICE }, ctx.deviceScopeLookup).ok).toBe(
+        false,
+      )
+    }
+    expect(warn).toHaveBeenCalledTimes(1)
   })
 })

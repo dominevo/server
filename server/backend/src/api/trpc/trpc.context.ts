@@ -300,8 +300,29 @@ export type ContextAddonRegistry = Pick<
  * is empty for every forked provider and the inheritance this function exists to
  * provide silently did nothing (0/6 providers inherited).
  */
-function makeDeviceScopeLookup(addonRegistry: ContextAddonRegistry): DeviceScopeLookup {
+/** Legacy `locations` selectors already reported, so a per-request evaluation logs once each. */
+const REPORTED_LEGACY_SELECTORS = new Set<string>()
+const MAX_REPORTED_LEGACY_SELECTORS = 256
+
+function makeDeviceScopeLookup(
+  addonRegistry: ContextAddonRegistry,
+  logger: TrpcContextLogger | null = null,
+): DeviceScopeLookup {
   return {
+    onLegacySelector: (selector) => {
+      const key = [...selector.locations].sort().join('|')
+      if (REPORTED_LEGACY_SELECTORS.has(key)) return
+      if (REPORTED_LEGACY_SELECTORS.size >= MAX_REPORTED_LEGACY_SELECTORS) {
+        REPORTED_LEGACY_SELECTORS.clear()
+      }
+      REPORTED_LEGACY_SELECTORS.add(key)
+      logger?.warn(
+        'a grant names rooms by label (legacy); it admits nothing until migrated to areas',
+        {
+          meta: { locations: selector.locations },
+        },
+      )
+    },
     getAncestors: (deviceId: number) => addonRegistry.getPersistedAncestors(deviceId),
     getType: (deviceId: number) => addonRegistry.getPersistedType(deviceId),
     getLocation: (deviceId: number) => addonRegistry.getPersistedLocation(deviceId),
@@ -347,7 +368,7 @@ export async function createTrpcContext(
   logger: TrpcContextLogger | null = null,
   tokenRows: VerifierTokenRows | null = null,
 ): Promise<TrpcContext> {
-  const deviceScopeLookup = makeDeviceScopeLookup(addonRegistry)
+  const deviceScopeLookup = makeDeviceScopeLookup(addonRegistry, logger)
   const verifier = hubCredentialVerifier({
     authService,
     addonRegistry,
@@ -391,7 +412,7 @@ export async function createWsTrpcContext(
   const token =
     (typeof paramToken === 'string' ? paramToken : null) ?? extractTokenFromRequest(opts.req)
 
-  const deviceScopeLookup = makeDeviceScopeLookup(addonRegistry)
+  const deviceScopeLookup = makeDeviceScopeLookup(addonRegistry, logger)
   const verifier = hubCredentialVerifier({
     authService,
     addonRegistry,

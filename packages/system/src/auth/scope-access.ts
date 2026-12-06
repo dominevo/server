@@ -66,11 +66,18 @@ export interface DeviceScopeLookup {
   /** The area a device sits in; absent = unknown (an `areas` grant then admits nothing). */
   getAreaId?: (deviceId: number) => string | null
   /**
-   * The area tree, read per request from the one area source (never copied
-   * here): a grant on a parent area reaches a device moved into a grandchild
-   * with no re-save. Absent = no tree known, so an `areas` grant admits nothing.
+   * The area tree, CACHED in the device-meta mirror, refreshed by the `areaTree`
+   * event and revalidated in the background once it is older than a minute: a grant
+   * on a parent area reaches a device moved into a grandchild with no re-save.
+   * Absent or never read = no tree known, so an `areas` grant admits nothing.
    */
   getAreas?: () => readonly Area[]
+  /**
+   * Told when a grant on a LEGACY `locations` selector is evaluated (it selects nothing now,
+   * and the migration rewrites it to areas). The implementer logs it ONCE per selector —
+   * this runs per request, so it must never log per call.
+   */
+  onLegacySelector?: (selector: { readonly locations: readonly string[] }) => void
   /**
    * The owning user of a device (planning#946), tri-state: a user id = owned,
    * `null` = known unowned, `undefined` = NOT KNOWN YET (a mirror not warmed).
@@ -163,6 +170,11 @@ function deviceScopeCovers(
     if (index > 0 && !inherit) return false
     return deviceSelectorMatches(scope.selector, cand, areas)
   })
+}
+
+/** Tell the lookup a legacy `locations` grant was evaluated (see `onLegacySelector`). */
+function noteLegacySelector(scope: DeviceTokenScope, lookup: DeviceScopeLookup | undefined): void {
+  if (scope.selector.kind === 'locations') lookup?.onLegacySelector?.(scope.selector)
 }
 
 /** Render a device selector for the human-readable denial reason. */
@@ -278,6 +290,7 @@ function deviceRefsSatisfied(
     (s): s is DeviceTokenScope => s.type === 'device' && s.access.includes(access),
   )
   const areas = lookup?.getAreas?.() ?? []
+  for (const g of grants) noteLegacySelector(g, lookup)
   for (const deviceId of refs) {
     const candidates = candidateMetas(deviceId, lookup)
     const covered = grants.some((g) => deviceScopeCovers(g, access, candidates, areas))
@@ -381,6 +394,7 @@ export function checkScopeAccess(
         //    `DEVICE_ENUMERATION_METHODS`); without that projection this
         //    branch would hand the whole fleet to a one-camera token.
         const refs = meta.capScope === 'device' ? referencedDeviceIds(path, input) : []
+        noteLegacySelector(s, lookup)
         targetMatches =
           refs.length > 0
             ? refs.every((id) =>

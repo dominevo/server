@@ -156,7 +156,12 @@ export interface MirrorTimings {
   readonly now: () => number
   /** An unknown device is asked for at most once per this window, "no such device" included. */
   readonly probeIntervalMs: number
+  /** The cached area tree is served as is for this long; an older one is re-read in the background. */
+  readonly areasStaleMs: number
 }
+
+/** How long a cached area tree is trusted before a read triggers one background re-read. */
+export const AREAS_STALE_MS = 60_000
 
 const DEFAULT_TIMINGS: MirrorTimings = {
   retryDelaysMs: [1_000, 2_000, 5_000, 10_000, 30_000, 60_000],
@@ -165,6 +170,7 @@ const DEFAULT_TIMINGS: MirrorTimings = {
   },
   now: () => Date.now(),
   probeIntervalMs: 30_000,
+  areasStaleMs: AREAS_STALE_MS,
 }
 
 /** The probe ledger never grows past this: ids are request-driven. */
@@ -191,6 +197,13 @@ export class DeviceMetaMirror {
   private readonly timings: MirrorTimings
   /** The area tree as last read from the one area source; empty until the first read. */
   private areaTree: readonly Area[] = []
+  /** When the last area read SUCCEEDED / was ATTEMPTED (ms); null = never. */
+  private areasReadAt: number | null = null
+  private areasAttemptAt: number | null = null
+  /** The one area read in flight: a second request never starts another. */
+  private areasInFlight: Promise<void> | null = null
+  /** Failed area reads awaiting a retry. */
+  private areasRetries = 0
 
   constructor(
     private readonly read: FleetSlimReader,
@@ -222,21 +235,58 @@ export class DeviceMetaMirror {
   }
 
   /**
-   * Re-read the area tree. A read that throws changes nothing (D49): the previous
-   * tree stays and the failure is logged, so a grant never widens on a failed read.
+   * Re-read the area tree (single flight: a request while one is in flight joins nothing and
+   * starts nothing). A read that throws changes nothing (D49): the previous tree stays, the
+   * failure is logged, and the read is retried on the same bounded backoff the device refresh
+   * uses, so a boot read that failed does not leave every area grant admitting nothing.
    */
-  async refreshAreas(): Promise<void> {
-    try {
-      this.areaTree = await this.readAreas()
-    } catch (err) {
-      this.logger.warn('area tree could not be read — keeping the previous tree', {
-        meta: { error: errMsg(err) },
-      })
+  refreshAreas(): Promise<void> {
+    if (this.areasInFlight !== null) return this.areasInFlight
+    this.areasAttemptAt = this.timings.now()
+    const run = async (): Promise<void> => {
+      try {
+        this.areaTree = await this.readAreas()
+        this.areasReadAt = this.timings.now()
+        this.areasRetries = 0
+      } catch (err) {
+        this.retryAreasAfterFailure(err)
+      } finally {
+        this.areasInFlight = null
+      }
     }
+    this.areasInFlight = run()
+    return this.areasInFlight
   }
 
-  /** The area tree an `areas` grant is resolved against (the one inclusion function runs over it). */
+  private retryAreasAfterFailure(err: unknown): void {
+    const delay = this.timings.retryDelaysMs[this.areasRetries]
+    if (delay === undefined) {
+      this.areasRetries = 0
+      this.logger.error('area tree read failed — retries exhausted, keeping the previous tree', {
+        meta: { error: errMsg(err) },
+      })
+      return
+    }
+    this.areasRetries += 1
+    this.logger.warn('area tree could not be read — keeping the previous tree, retrying', {
+      meta: { error: errMsg(err), attempt: this.areasRetries, retryInMs: delay },
+    })
+    this.timings.schedule(() => {
+      void this.refreshAreas()
+    }, delay)
+  }
+
+  /**
+   * The area tree an `areas` grant is resolved against, CACHED here (the one inclusion
+   * function runs over it). Serve-and-revalidate (D224): older than `areasStaleMs` since the
+   * last read or attempt, it still answers from the cache and starts ONE background re-read,
+   * so a dropped `areaTree` event is repaired within the window. The call never waits.
+   */
   areas(): readonly Area[] {
+    const last = Math.max(this.areasReadAt ?? 0, this.areasAttemptAt ?? 0)
+    if (this.areasInFlight === null && this.timings.now() - last >= this.timings.areasStaleMs) {
+      void this.refreshAreas()
+    }
     return this.areaTree
   }
 

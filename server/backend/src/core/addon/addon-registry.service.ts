@@ -1801,7 +1801,7 @@ export class AddonRegistryService {
   /** The area a device sits in (mirror), or null when none / unknown. */
   getPersistedAreaId = (deviceId: number): string | null => this.deviceMirror.areaIdOf(deviceId)
 
-  /** The area tree, as the mirror last read it from `deviceManager.listAreas`. */
+  /** The area tree, cached in the device-meta mirror: refreshed by the `areaTree` event and revalidated after `AREAS_STALE_MS`. */
   getPersistedAreas = (): readonly Area[] => this.deviceMirror.areas()
 
   /**
