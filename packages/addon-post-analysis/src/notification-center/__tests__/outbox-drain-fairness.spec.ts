@@ -2,7 +2,7 @@
  * planning#986 — the drain is fair across (target, rule) lanes, parallel across targets,
  * reports a backlogged lane once, and a folded member follows its summary's outcome.
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
 import { type NcDeliverResult, NcOutbox, type NcOutboxEnqueueInput } from '../outbox.js'
 import { makeNcRecords } from './support/nc-test-deps.js'
@@ -29,6 +29,39 @@ function input(ruleId: string, targetId: string, n: number): NcOutboxEnqueueInpu
         timestamp: 1_000 + n,
       },
     },
+  }
+}
+
+/** The same records, whose `putMany` waits until `open()` is called. */
+function holdingPutMany<R extends object>(records: R): { records: R; open: () => void } {
+  let open: () => void = () => undefined
+  const gate = new Promise<void>((resolve) => {
+    open = resolve
+  })
+  const wrapHandle = <H extends object>(handle: H): H =>
+    new Proxy(handle, {
+      get(target, prop) {
+        const value = Reflect.get(target, prop)
+        if (prop === 'putMany' && typeof value === 'function') {
+          return async (...args: unknown[]) => {
+            await gate
+            return value.apply(target, args)
+          }
+        }
+        return typeof value === 'function' ? value.bind(target) : value
+      },
+    })
+  return {
+    open,
+    records: new Proxy(records, {
+      get(target, prop) {
+        const value = Reflect.get(target, prop)
+        if (prop === 'kind' && typeof value === 'function') {
+          return (...args: unknown[]) => wrapHandle(value.apply(target, args))
+        }
+        return typeof value === 'function' ? value.bind(target) : value
+      },
+    }),
   }
 }
 
@@ -68,6 +101,8 @@ function make(
     failReads?: () => boolean
     limit?: (targetId: string) => number | null
     immediate?: boolean
+    deadlineMs?: number
+    holdPutMany?: boolean
   } = {},
 ) {
   const world = makeNcRecords()
@@ -80,19 +115,26 @@ function make(
       warns.push({ message, meta: ctx?.meta })
     },
   }
+  const held = opts.holdPutMany === true ? holdingPutMany(world.records) : null
   const outbox = new NcOutbox({
     records:
-      opts.failReads === undefined ? world.records : failingReads(world.records, opts.failReads),
+      held !== null
+        ? held.records
+        : opts.failReads === undefined
+          ? world.records
+          : failingReads(world.records, opts.failReads),
     logger,
     deliver: (entry) => deliver(entry.recordId, entry.targetId),
     now: () => now,
     ...(opts.limit !== undefined ? { targetConcurrencyLimit: opts.limit } : {}),
     ...(opts.immediate === true ? { dispatchOnEnqueue: true } : {}),
+    ...(opts.deadlineMs !== undefined ? { deliveryDeadlineMs: opts.deadlineMs } : {}),
   })
   return {
     outbox,
     warns,
     world,
+    openWrites: () => held?.open(),
     advance: (ms: number) => {
       now += ms
     },
@@ -138,8 +180,9 @@ describe('drain fairness (planning#986)', () => {
     await h.outbox.enqueue([input('fault', 'ops', 0)])
     await h.outbox.drainOnce()
     expect(attempted).toContain('ev-fault-ops-0')
-    // one tick takes every due row, flood included
-    expect(attempted.length).toBe(501)
+    // one tick starts rows up to the in-flight safety bound (256), the fault lane first among them
+    expect(attempted.length).toBe(256)
+    expect(h.warns.some((w) => w.message.includes('in-flight bound'))).toBe(true)
   })
 
   it('with no limit every due row of one target starts in the same tick', async () => {
@@ -314,26 +357,89 @@ describe('fair pick inside one target and the lane cap (planning#986)', () => {
     expect(h.warns.filter((w) => w.message.includes('backlogged'))).toHaveLength(0)
   })
 
-  it('past 500 pending rows a lane drops its OLDEST row, dead, and says so once', async () => {
+  it('a flood is never dropped by the outbox: 600 pending rows of one lane all stay pending', async () => {
     const h = make(async () => ({ ok: true }))
-    await h.outbox.enqueue(Array.from({ length: 500 }, (_, i) => input('bulk', 'scraper', i)))
-    h.advance(1)
-    await h.outbox.enqueue([input('bulk', 'scraper', 500), input('bulk', 'scraper', 501)])
-    expect(h.outbox.pendingCount()).toBe(500)
-    const left = h.outbox.pendingEntries().map((e) => e.recordId)
-    expect(left).not.toContain('ev-bulk-scraper-0')
-    expect(left).not.toContain('ev-bulk-scraper-1')
-    expect(left).toContain('ev-bulk-scraper-501')
-    const dead = await h.outbox.queryHistory({ status: 'dead', limit: 10 })
-    expect(dead.map((e) => e.lastError)).toEqual(['lane backlog cap', 'lane backlog cap'])
-    expect(h.warns.filter((w) => w.message.includes('pending cap'))).toHaveLength(1)
+    await h.outbox.enqueue(Array.from({ length: 600 }, (_, i) => input('bulk', 'scraper', i)))
+    expect(h.outbox.pendingCount()).toBe(600)
+    expect(await h.outbox.queryHistory({ status: 'dead', limit: 10 })).toHaveLength(0)
+  })
+})
+
+describe('delivery deadline and the discard window (planning#986)', () => {
+  it('a hanging deliver frees its slot after the deadline and the row is retried', async () => {
+    vi.useFakeTimers()
+    try {
+      let calls = 0
+      const h = make(
+        () => {
+          calls += 1
+          return calls === 1
+            ? new Promise<NcDeliverResult>(() => undefined)
+            : Promise.resolve<NcDeliverResult>({ ok: true })
+        },
+        { deadlineMs: 5_000, limit: () => 1 },
+      )
+      await h.outbox.enqueue([input('A', 'phone', 0)])
+      const first = h.outbox.drainOnce()
+      await vi.advanceTimersByTimeAsync(5_000)
+      await first
+      await h.outbox.idle()
+      expect(calls).toBe(1)
+      const [failed] = h.outbox.pendingEntries()
+      expect(failed?.attempts).toBe(1)
+      expect(failed?.lastError).toMatch(/did not settle/)
+      h.advance(10 * 60_000)
+      await h.outbox.drainOnce()
+      expect(calls).toBe(2)
+      expect(h.outbox.pendingCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
-  it('another lane is not touched by a full lane', async () => {
-    const h = make(async () => ({ ok: true }))
-    await h.outbox.enqueue(Array.from({ length: 500 }, (_, i) => input('bulk', 'scraper', i)))
-    await h.outbox.enqueue([input('fault', 'ops', 0)])
-    expect(h.outbox.pendingCount()).toBe(501)
+  it('a late settle after the deadline is ignored', async () => {
+    vi.useFakeTimers()
+    try {
+      let late: (r: NcDeliverResult) => void = () => undefined
+      const h = make(
+        () =>
+          new Promise<NcDeliverResult>((resolve) => {
+            late = resolve
+          }),
+        { deadlineMs: 5_000 },
+      )
+      await h.outbox.enqueue([input('A', 'phone', 0)])
+      const run = h.outbox.drainOnce()
+      await vi.advanceTimersByTimeAsync(5_000)
+      await run
+      late({ ok: true })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(h.outbox.pendingCount()).toBe(1)
+      expect(h.outbox.pendingEntries()[0]?.attempts).toBe(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('an attempt finishing while a discard is writing cannot write over it', async () => {
+    const g = gated()
+    const h = make(g.deliver, { holdPutMany: true })
+    await h.outbox.enqueue([input('A', 'phone', 0)])
+    const drain = h.outbox.drainOnce()
+    await Promise.resolve()
+    await Promise.resolve()
+    // Hold the discard's write open, and let the delivery finish inside that window.
+    const discard = h.outbox.discardPending('A', 'discarded by operator')
+    await Promise.resolve()
+    g.releaseAll()
+    await drain
+    // The delivery finished inside the window and wrote nothing: no row says `sent`.
+    expect(await h.outbox.queryHistory({ status: 'sent', limit: 10 })).toHaveLength(0)
+    h.openWrites()
+    await discard
+    const [row] = await h.outbox.queryHistory({ limit: 10 })
+    expect(row?.status).toBe('dead')
+    expect(row?.lastError).toBe('discarded by operator')
   })
 })
 

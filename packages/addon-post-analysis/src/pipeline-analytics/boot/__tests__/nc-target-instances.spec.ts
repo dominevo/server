@@ -53,7 +53,7 @@ const TELEGRAM: TargetKind = {
 }
 
 /** The cluster as the hub answers: `notifiers` serves a Telegram target; `import-alexa` can be down. */
-async function api(alexaDown = false) {
+async function api(alexaDown = false, extraConfig: Record<string, unknown> = {}) {
   const memory = makeInMemoryRecords('notifiers')
   const kinds = notificationTargetKinds([TELEGRAM])
   await memory.records.declare(kinds)
@@ -64,7 +64,7 @@ async function api(alexaDown = false) {
     kind: 'telegram',
     addonId: 'notifiers',
     enabled: false,
-    config: { botToken: 'tok', chatId: '42', ownerUserId: 'u-7' },
+    config: { botToken: 'tok', chatId: '42', ownerUserId: 'u-7', ...extraConfig },
   })
   const provider = buildNotificationTargetInstances(
     memory.records,
@@ -253,5 +253,43 @@ describe('the dispatcher over a catalog with one unreadable holder', () => {
     const h = await dispatcherOver(false)
     const result = await h.dispatcher.deliver(entry('alexa-echo-1'))
     expect(result.ok).toBe(false)
+  })
+})
+
+describe('the per-target concurrency limit reaches the dispatcher (planning#986)', () => {
+  async function limited() {
+    const fake = await api(false, { maxConcurrent: 3 })
+    let now = 1_753_000_001_000
+    const dispatcher = new NcDispatcher({
+      logger: makeSilentLogger(),
+      listTargets: async () =>
+        (await readNcTargets(instanceSourceOverApi(fake), [TELEGRAM])).targets,
+      send: async () => ({ success: true }),
+      getMediaForOwner: async () => [],
+      getDeviceName: async () => 'Parking',
+      now: () => now,
+      sleep: async () => undefined,
+    })
+    return { dispatcher, advance: (ms: number) => void (now += ms) }
+  }
+
+  it('a maxConcurrent set on the target instance is the limit the outbox reads', async () => {
+    const h = await limited()
+    expect(h.dispatcher.deliveryConcurrencyLimit('tg-1')).toBeNull()
+    await h.dispatcher.deliver({ ...entry('tg-1') })
+    expect(h.dispatcher.deliveryConcurrencyLimit('tg-1')).toBe(3)
+  })
+
+  it('the last known limit stands after the target cache expires', async () => {
+    const h = await limited()
+    await h.dispatcher.deliver({ ...entry('tg-1') })
+    h.advance(24 * 60 * 60_000)
+    expect(h.dispatcher.deliveryConcurrencyLimit('tg-1')).toBe(3)
+  })
+
+  it('a target with no maxConcurrent has no limit', async () => {
+    const fake = await api()
+    const read = await readNcTargets(instanceSourceOverApi(fake), [TELEGRAM])
+    expect(read.targets[0]?.maxConcurrent).toBeUndefined()
   })
 })

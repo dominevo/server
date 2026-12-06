@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- A new admin action nc.discardPending throws away every notification of one rule that is still waiting to be delivered; a rule's waiting notifications are also capped at 500 per target, dropping the oldest.
+- A new admin action nc.discardPending marks every notification of one rule that is still waiting to be delivered as dead; nothing is dropped automatically.
 
 ## [0.1.29] - 2026-12-06
 
@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Notifications app: removed code and strings left over from the old section screens.
 - Notifications app: the History filters (kind, rule, notifier, camera, status, age) now search the whole delivery history on the hub instead of only the pages already loaded, and a target without an on/off state no longer shows a switch.
-- Notification delivery no longer runs one row at a time: every due row is sent concurrently, a target can set maxConcurrent to bound its in-flight sends, and discarding a rule's pending notifications now also stops a send that was already running from reviving them.
+- Notification delivery no longer runs one row at a time: every due row is sent concurrently, a target can set maxConcurrent to bound its in-flight sends, a send gets 120 s to settle before it counts as a failed attempt and is retried, at most 256 sends run at once, and a send already in flight when a rule's pending notifications are discarded still goes out, but its late result is ignored and cannot revive the row.
 
 ### Fixed
 

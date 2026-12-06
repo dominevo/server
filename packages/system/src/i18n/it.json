@@ -528,5 +528,8 @@
   "system.area-name-taken": "Esiste già un ambiente con questo nome",
   "system.area-cycle": "Un ambiente non può essere spostato dentro se stesso o dentro un suo ambiente",
   "manifest.climate-window-watch.name": "Controllo finestre del clima",
-  "manifest.climate-window-watch.description": "Genera un evento del dispositivo quando un clima è rimasto acceso per i minuti di allerta con un contatto di finestra o porta collegato aperto. Sola lettura: non modifica mai un clima; una regola di notifica trasforma l'evento in pulsanti. Solo hub."
+  "manifest.climate-window-watch.description": "Genera un evento del dispositivo quando un clima è rimasto acceso per i minuti di allerta con un contatto di finestra o porta collegato aperto. Sola lettura: non modifica mai un clima; una regola di notifica trasforma l'evento in pulsanti. Solo hub.",
+  "instances.s_delivery-limit.title": "Consegna",
+  "instances.maxConcurrent.label": "Consegne simultanee massime",
+  "instances.maxConcurrent.description": "Quante consegne verso questo destinatario possono essere in corso insieme. Vuoto = nessun limite: la maggior parte dei servizi si limita da sola."
 }

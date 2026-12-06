@@ -17,8 +17,6 @@
  *  - {@link moveTargetRows}: the D987 procedure that flattens the old `config` blobs into the bodies.
  */
 import { z } from 'zod'
-import { isInstanceOn, recordInstanceSwitch } from './instance-switches.js'
-import { forbiddenError } from '../i18n/dominevo-error.js'
 import type { CapCaller } from '../capabilities/capability-definition.js'
 import type {
   IIntegrationInstancesProvider,
@@ -32,6 +30,7 @@ import {
   type TargetKind,
   TargetSchema,
 } from '../capabilities/notification-output.cap.js'
+import { forbiddenError } from '../i18n/dominevo-error.js'
 import type { ConfigField, ConfigUISchema } from '../interfaces/config-ui.js'
 import type { IScopedLogger } from '../interfaces/logging.js'
 import type { MigrationProcedureResult } from '../migrations/migration.js'
@@ -39,8 +38,9 @@ import { defineEntryKind } from '../records/entry-kind.js'
 import type { DefinedRecordKind } from '../records/record-kind.js'
 import type { RecordKindHandle, RecordsAccess } from '../records/records-access.js'
 import { composeInstanceKinds, type InstanceKindPart } from './compose-instance-kinds.js'
-import { type InstanceApi, instanceSourceOverApi, instancesOfCap } from './instances-of-cap.js'
 import { optionalLinkField } from './instance-link-meta.js'
+import { isInstanceOn, recordInstanceSwitch } from './instance-switches.js'
+import { type InstanceApi, instanceSourceOverApi, instancesOfCap } from './instances-of-cap.js'
 import { type InstanceBody, RecordIntegrationInstances } from './record-integration-instances.js'
 
 /** The function cap every notification target is an instance of. */
@@ -140,7 +140,10 @@ export function defineNotificationTargetKind(descriptor: TargetKind): Notificati
   const { shape, secretArrayKeys } = fieldsOf(descriptor)
   return defineEntryKind(notificationTargetKindName(descriptor.kind), {
     title: `${descriptor.label} notification targets`,
-    schema: TargetBodyBaseSchema.extend(shape),
+    schema: TargetBodyBaseSchema.extend({
+      [TARGET_MAX_CONCURRENT_KEY]: z.number().int().min(1).nullish(),
+      ...shape,
+    }),
     writeTrigger: `an operator adds, edits, switches or removes a ${descriptor.label} notification target`,
     ...(Object.keys(secretArrayKeys).length > 0 ? { secretArrayKeys } : {}),
   })
@@ -379,9 +382,35 @@ export function probeToTestResult(
   }
 }
 
-/** The form of a kind: the adapter's own sections. */
+/** The body key of the in-flight bound an operator may set on any notification target. */
+export const TARGET_MAX_CONCURRENT_KEY = 'maxConcurrent'
+
+/** The delivery-limit section every notification target form carries, whatever its kind. */
+const DELIVERY_LIMIT_SECTION: ConfigUISchema['sections'][number] = {
+  id: 'delivery-limit',
+  title: 'Delivery',
+  titleKey: 'server:instances.s_delivery-limit.title',
+  fields: [
+    {
+      type: 'number',
+      key: TARGET_MAX_CONCURRENT_KEY,
+      label: 'Max concurrent deliveries',
+      labelKey: 'server:instances.maxConcurrent.label',
+      description:
+        'How many deliveries to this target may be in flight at once. Empty = unlimited: most services limit themselves.',
+      descriptionKey: 'server:instances.maxConcurrent.description',
+      min: 1,
+      step: 1,
+    },
+  ],
+}
+
+/** The form of a kind: the adapter's own sections, then the delivery limit every target shares. */
 function formOf(descriptor: TargetKind): ConfigUISchema {
-  return descriptor.configSchema
+  return {
+    ...descriptor.configSchema,
+    sections: [...descriptor.configSchema.sections, DELIVERY_LIMIT_SECTION],
+  }
 }
 
 /**

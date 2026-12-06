@@ -39,15 +39,11 @@ import type {
   RecordKindHandle,
 } from '@dominevo/types'
 import type { DurableLedgerBody } from '../durable/durable-record-body.js'
-import type { BboxRect } from '../pipeline-analytics/pipeline/zones/geometry.js'
 import type { DurableKindDeps } from '../durable/durable-wiring.js'
 import { collectRecordPages, RANGE_FLOOR } from '../durable/query-pages.js'
-import { ncDurableRecordKinds } from './nc-durable-record-kinds.js'
-import type { NcRuleAiLanguage, NcRuleAiShape } from './rule-ai.js'
-import type { NcPackagePhase, NcRuleFireRef } from './rule-engine.js'
+import type { BboxRect } from '../pipeline-analytics/pipeline/zones/geometry.js'
 import type { NcOutboxGroup } from './grouped/grouped-payload.js'
-import type { NcLastRunRead, NcLastRunRow } from './rule-last-runs.js'
-import type { NcOutboxTargetSettings } from './target-settings.js'
+import { ncDurableRecordKinds } from './nc-durable-record-kinds.js'
 import {
   hasRecordTimestamp,
   isSameOutboxRecord,
@@ -57,6 +53,10 @@ import {
   outboxRecordIdentity,
   translatedLegacyEntryId,
 } from './outbox-key.js'
+import type { NcRuleAiLanguage, NcRuleAiShape } from './rule-ai.js'
+import type { NcPackagePhase, NcRuleFireRef } from './rule-engine.js'
+import type { NcLastRunRead, NcLastRunRow } from './rule-last-runs.js'
+import type { NcOutboxTargetSettings } from './target-settings.js'
 
 /**
  * @durable class=ledger owner=notification-center database=events
@@ -831,23 +831,28 @@ export interface NcOutboxDeps extends DurableKindDeps {
    * and targets that set a limit. Off by default so a unit harness can drive the drain itself.
    */
   readonly dispatchOnEnqueue?: boolean
+  /** Per-attempt delivery deadline; default {@link DELIVERY_DEADLINE_MS}. */
+  readonly deliveryDeadlineMs?: number
 }
 
 const DEFAULT_BACKOFF_BASE_MS = 5_000
 const DEFAULT_BACKOFF_CAP_MS = 300_000
 const DEFAULT_MAX_ATTEMPTS = 8
 /**
- * Deliveries in flight at once, at most — a memory bound far above normal traffic, not a
- * throttle. Hitting it is logged; the rows left over are picked up by the next tick.
+ * Deliveries in flight at once, at most — a memory and socket safety bound, not a policy. Hitting it is logged; the rows left over are picked up by the next tick.
  */
-const MAX_IN_FLIGHT = 2_000
+const MAX_IN_FLIGHT = 256
 const DEFAULT_DRAIN_BATCH = MAX_IN_FLIGHT
 /** A lane whose oldest due row is older than this is reported as a backlog. */
 const BACKLOG_WARN_AGE_MS = 10 * 60_000
 /** A backlogged lane is reported at most once per this window. */
 const BACKLOG_WARN_EVERY_MS = 15 * 60_000
-/** Pending rows one (target, rule) lane may hold; the oldest is dropped past it. */
-const LANE_PENDING_CAP = 500
+/**
+ * One delivery attempt may not hold its in-flight slot longer than this. A deliver that has
+ * not settled by then counts as a failed attempt (retry with the normal backoff); its late
+ * settle is ignored.
+ */
+const DELIVERY_DEADLINE_MS = 120_000
 /** Where a folded member's summary stands. */
 type SummaryState =
   | { readonly kind: 'sent' }
@@ -895,6 +900,7 @@ export class NcOutbox {
   private readonly drainBatchSize: number
   private readonly targetConcurrencyLimit: (targetId: string) => number | null
   private readonly dispatchOnEnqueue: boolean
+  private readonly deliveryDeadlineMs: number
   /** Attempts started and not yet finished, awaited by {@link idle}. */
   private readonly running = new Set<Promise<void>>()
   private inFlightCapWarnedAt: number | null = null
@@ -902,8 +908,6 @@ export class NcOutbox {
   private readonly backlogWarnedAt = new Map<string, number>()
   /** Rows being attempted right now: the lane cap never drops one. */
   private readonly inFlight = new Set<string>()
-  /** Cap drops per lane not yet reported, and when the lane was last reported. */
-  private readonly capDrops = new Map<string, { dropped: number; warnedAt: number | null }>()
   /** A summary that just went terminal, for the members resolved in the same breath. */
   private readonly justSettled = new Map<string, SummaryState>()
   /**
@@ -931,6 +935,7 @@ export class NcOutbox {
     this.drainBatchSize = deps.drainBatchSize ?? DEFAULT_DRAIN_BATCH
     this.targetConcurrencyLimit = deps.targetConcurrencyLimit ?? ((): null => null)
     this.dispatchOnEnqueue = deps.dispatchOnEnqueue ?? false
+    this.deliveryDeadlineMs = deps.deliveryDeadlineMs ?? DELIVERY_DEADLINE_MS
   }
 
   /**
@@ -1196,8 +1201,21 @@ export class NcOutbox {
       dead.push({ ...entry, status: 'dead', updatedAt: now, lastError: reason })
     }
     if (dead.length === 0) return 0
-    await this.rows.putMany(dead.map((entry) => outboxPut(entry)))
+    // Out of `pending` BEFORE the write: an attempt finishing during it sees a settled row and
+    // writes nothing over the discard.
+    const originals = dead.map((entry) => this.pending.get(entry.id))
     for (const entry of dead) this.pending.delete(entry.id)
+    try {
+      await this.rows.putMany(dead.map((entry) => outboxPut(entry)))
+    } catch (err) {
+      // Nothing was written: the rows are still pending, as they were.
+      for (const original of originals) {
+        if (original !== undefined && !this.pending.has(original.id)) {
+          this.pending.set(original.id, original)
+        }
+      }
+      throw err
+    }
     return dead.length
   }
 
@@ -1241,7 +1259,6 @@ export class NcOutbox {
         continue
       }
       const entry = pendingFrom(input, now)
-      this.enforceLaneCap(input)
       try {
         await this.persist(entry)
         this.knownIds.add(id)
@@ -1344,6 +1361,8 @@ export class NcOutbox {
         ? Number.POSITIVE_INFINITY
         : limit - (inFlightByTarget.get(targetId) ?? 0)
     })
+    // The bound, not the work, ended this pick: say so (rate-limited).
+    if (batch.length >= room) this.warnInFlightBound()
     const started: Promise<void>[] = []
     for (const entry of batch) {
       const run = this.startAttempt(entry)
@@ -1430,55 +1449,6 @@ export class NcOutbox {
         },
       })
     }
-  }
-
-  /**
-   * A lane that would pass {@link LANE_PENDING_CAP} loses its OLDEST pending row (dead,
-   * `lane backlog cap`): for a bulk informational rule the newest delivery is the one worth
-   * sending. Group-held rows, folded members and a row being attempted are never dropped.
-   */
-  private enforceLaneCap(incoming: NcOutboxEnqueueInput): void {
-    const key = `${incoming.targetId}\u0000${incoming.ruleId}`
-    const lane: NcOutboxEntry[] = []
-    for (const entry of this.pending.values()) {
-      if (isLaneRow(entry) && laneKey(entry) === key) lane.push(entry)
-    }
-    let excess = lane.length - LANE_PENDING_CAP + 1
-    if (excess <= 0) return
-    lane.sort((a, b) => a.createdAt - b.createdAt)
-    let dropped = 0
-    for (const victim of lane) {
-      if (excess <= 0) break
-      if (this.inFlight.has(victim.id)) continue
-      const dead: NcOutboxEntry = {
-        ...victim,
-        status: 'dead',
-        updatedAt: this.now(),
-        lastError: 'lane backlog cap',
-      }
-      this.pending.delete(victim.id)
-      void this.mutate(dead)
-      dropped += 1
-      excess -= 1
-    }
-    if (dropped === 0) return
-    const now = this.now()
-    const state = this.capDrops.get(key) ?? { dropped: 0, warnedAt: null }
-    state.dropped += dropped
-    if (state.warnedAt === null || now - state.warnedAt >= BACKLOG_WARN_EVERY_MS) {
-      this.logger.warn('outbox lane hit its pending cap — its oldest deliveries were dropped', {
-        tags: { deviceId: incoming.deviceId },
-        meta: {
-          ruleId: incoming.ruleId,
-          targetId: incoming.targetId,
-          dropped: state.dropped,
-          cap: LANE_PENDING_CAP,
-        },
-      })
-      state.dropped = 0
-      state.warnedAt = now
-    }
-    this.capDrops.set(key, state)
   }
 
   /** Rows updated in the last `sinceMs` window — cooldown seeding at boot. */
@@ -1764,10 +1734,47 @@ export class NcOutbox {
     return Math.min(this.backoffBaseMs * 2 ** Math.max(0, attempts - 1), this.backoffCapMs)
   }
 
+  /**
+   * `deliver`, bounded by the attempt deadline. When the deadline wins the attempt is a
+   * failed one and the deliver's own late settle is dropped (nothing awaits it any more).
+   */
+  private deliverWithin(entry: NcOutboxEntry): Promise<NcDeliverResult> {
+    return new Promise<NcDeliverResult>((resolve) => {
+      const timer = setTimeout(() => {
+        this.logger.warn('outbox delivery missed its deadline — the attempt counts as failed', {
+          tags: { deviceId: entry.deviceId },
+          meta: {
+            id: entry.id,
+            ruleId: entry.ruleId,
+            targetId: entry.targetId,
+            deadlineMs: this.deliveryDeadlineMs,
+          },
+        })
+        resolve({
+          ok: false,
+          error: `delivery did not settle within ${this.deliveryDeadlineMs} ms`,
+          permanent: false,
+        })
+      }, this.deliveryDeadlineMs)
+      Promise.resolve()
+        .then(() => this.deliver(entry))
+        .then(
+          (result) => {
+            clearTimeout(timer)
+            resolve(result)
+          },
+          (err: unknown) => {
+            clearTimeout(timer)
+            resolve({ ok: false, error: String(err), permanent: false })
+          },
+        )
+    })
+  }
+
   private async attempt(entry: NcOutboxEntry): Promise<void> {
     let result: NcDeliverResult
     try {
-      result = await this.deliver(entry)
+      result = await this.deliverWithin(entry)
     } catch (err) {
       result = { ok: false, error: String(err), permanent: false }
     }

@@ -41,15 +41,15 @@ import {
   vocabTextFor,
 } from '@dominevo/types'
 import { frameworkCatalogLookup } from '@dominevo/types/node'
+import type { BboxRect } from '../pipeline-analytics/pipeline/zones/geometry.js'
+import type { NcVerdictSourceMedia } from './action-token.js'
+import { deliverableNotification } from './deliverable-fields.js'
+import { isVerdictAction, verdictLinkLines } from './detection-verdict-buttons.js'
 import {
   KEYED_LABEL_RESERVED_PARAMS,
   localizedFaultParams,
   localizedItemParam,
 } from './keyed-label-params.js'
-import type { BboxRect } from '../pipeline-analytics/pipeline/zones/geometry.js'
-import type { NcVerdictSourceMedia } from './action-token.js'
-import { deliverableNotification } from './deliverable-fields.js'
-import { isVerdictAction, verdictLinkLines } from './detection-verdict-buttons.js'
 import { isStateSummaryData } from './state-summary/state-summary-delivery.js'
 
 // The gate's OWN input shape, defined where the gate is. Two copies of a shape
@@ -1110,6 +1110,8 @@ const CYCLE_SUMMARY_VARS = ['duration', 'energy', 'afterDuration', 'usedEnergy']
 export class NcDispatcher {
   private targetCache: ReadonlyMap<string, NcTargetRef> | null = null
   private targetCacheAt = 0
+  /** The last `maxConcurrent` seen per target; survives a cache expiry. */
+  private readonly lastKnownLimits = new Map<string, number>()
   private targetCacheGeneration = 0
   private readonly now: () => number
   private readonly sleep: (ms: number) => Promise<void>
@@ -1504,9 +1506,9 @@ export class NcDispatcher {
    * tile the budget never reached under the default policy — is not a rejection: the
    * message goes out, with a failed-open verdict that carries the counts.
    *
-   * ONE `confirm.timeoutMs` bounds the WHOLE pass, not each tile (review T13 H-1): the outbox
-   * drains serially, so six tiles at a full timeout each would hold every row behind this
-   * one for six times the bound. Each tile is given what is left of the budget as its own
+   * ONE `confirm.timeoutMs` bounds the WHOLE pass, not each tile (review T13 H-1): a delivery
+   * holds its in-flight slot (and its target's concurrency slot) until it settles, so six
+   * tiles at a full timeout each would hold that slot for six times the bound. Each tile is given what is left of the budget as its own
    * timeout, and no tile starts once it is spent. Tiles run one after another, so one row
    * never exceeds the gate's per-device pending bound. Each tile is asked about ITS member's
    * class (review T13 H-2).
@@ -2022,6 +2024,10 @@ export class NcDispatcher {
       throw new Error(`target catalog empty (transient) while resolving ${targetId}`)
     }
     this.targetCache = new Map(targets.map((t) => [t.id, t]))
+    this.lastKnownLimits.clear()
+    for (const t of targets) {
+      if (t.maxConcurrent !== undefined) this.lastKnownLimits.set(t.id, t.maxConcurrent)
+    }
     this.targetCacheAt = this.now()
     this.targetCacheGeneration += 1
     const found = this.targetCache.get(targetId) ?? null
@@ -2060,7 +2066,9 @@ export class NcDispatcher {
 
   /** The in-flight bound of a target from the cached catalog; `null` = unlimited or unknown. */
   deliveryConcurrencyLimit(targetId: string): number | null {
-    return this.cachedTarget(targetId)?.maxConcurrent ?? null
+    // The last catalog read stands even after the cache expires, so a limit never lapses to
+    // "unlimited" just because the catalog is being refreshed.
+    return this.lastKnownLimits.get(targetId) ?? null
   }
 
   private cachedTarget(targetId: string): NcTargetRef | null {
