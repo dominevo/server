@@ -129,51 +129,6 @@ export function Chip({
   )
 }
 
-export interface TabBarProps<T extends string> {
-  readonly tabs: readonly { readonly id: T; readonly label: string }[]
-  readonly active: T
-  readonly onChange: (id: T) => void
-}
-
-export function TabBar<T extends string>({
-  tabs,
-  active,
-  onChange,
-}: TabBarProps<T>): React.JSX.Element {
-  const { colors } = useKitTheme()
-  return (
-    <View style={[styles.tabBar, { borderBottomColor: colors.border }]}>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.tabs}
-      >
-        {tabs.map((tab) => {
-          const selected = tab.id === active
-          return (
-            <Pressable
-              key={tab.id}
-              onPress={() => onChange(tab.id)}
-              accessibilityRole="button"
-              accessibilityState={{ selected }}
-              style={[styles.tab, { borderBottomColor: selected ? colors.primary : 'transparent' }]}
-            >
-              <Text
-                style={[
-                  styles.tabText,
-                  { color: selected ? colors.foreground : colors.foregroundMuted },
-                ]}
-              >
-                {tab.label}
-              </Text>
-            </Pressable>
-          )
-        })}
-      </ScrollView>
-    </View>
-  )
-}
-
 export function SearchField({
   value,
   onChangeText,
@@ -348,10 +303,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   chipText: { fontSize: TYPOGRAPHY.size.sm, fontWeight: TYPOGRAPHY.weight.medium },
-  tabBar: { borderBottomWidth: StyleSheet.hairlineWidth },
-  tabs: { paddingHorizontal: SCREEN_GUTTER, gap: SPACING.xl },
-  tab: { paddingVertical: SPACING.lg, borderBottomWidth: 2 },
-  tabText: { fontSize: TYPOGRAPHY.size.md, fontWeight: TYPOGRAPHY.weight.medium },
   search: {
     minHeight: 40,
     flexDirection: 'row',
