@@ -49,7 +49,8 @@ export async function ensureBuilderEnv(deps: BuilderEnvDeps, version: string): P
   if (deps.exists(bin)) return bin
 
   const python = await deps.ensurePython()
-  if (python === null) throw new Error('ESPHome Builder needs the managed Python, which is unavailable')
+  if (python === null)
+    throw new Error('ESPHome Builder needs the managed Python, which is unavailable')
   try {
     await deps.run(python, ['-m', 'venv', venv])
     await deps.run(pythonPath(venv), [

@@ -37,7 +37,9 @@ describe('builder settings', () => {
   })
 
   it('keeps an operator-chosen version, and falls back from one that is not a version', () => {
-    expect(espBuilderSettingsSchema.parse({ builderVersion: ' 1.30.0 ' }).builderVersion).toBe('1.30.0')
+    expect(espBuilderSettingsSchema.parse({ builderVersion: ' 1.30.0 ' }).builderVersion).toBe(
+      '1.30.0',
+    )
     expect(espBuilderSettingsSchema.parse({ builderVersion: 'latest' }).builderVersion).toBe(
       DEFAULT_BUILDER_VERSION,
     )
