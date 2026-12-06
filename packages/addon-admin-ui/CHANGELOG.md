@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.72] - 2026-12-06
+
 ### Changed
 
 - New Places page (Settings, admins) to draw named circles on the map, and an Owner card on the device page (admins); once a device has an owner, a Share button lets you share it with other users
