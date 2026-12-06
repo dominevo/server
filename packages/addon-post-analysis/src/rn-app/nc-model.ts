@@ -183,7 +183,7 @@ export interface RemainingLabel {
 }
 
 /** How long is left, in the coarsest honest unit; a closed window says so, never a negative count. */
-export function remainingLabel(snooze: NcSnooze, nowMs: number): RemainingLabel {
+export function remainingLabel(snooze: Pick<NcSnooze, 'expiresAt'>, nowMs: number): RemainingLabel {
   const total = Math.max(0, Math.ceil((snooze.expiresAt - nowMs) / 60_000))
   if (total === 0) return { key: 'app.snooze.ended', vars: {} }
   if (total < 60) return { key: 'app.snooze.minutes', vars: { minutes: total } }

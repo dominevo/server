@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notifications app: Rules is one table for every rule kind with Kind, State, Target, Camera and Source filters, search, sortable headers, a stable order, an instant on/off switch and a row menu (Duplicate, Delete with a named confirm); non-admins only receive their own rules; the app opens on Rules and History is last.
 - The Notifications rule editor opens as a full screen with Back instead of a sheet, with Duplicate and Delete in its menu and a Notify me switch per own notifier; a shared rule is read-only except those switches
 - A climate window notification offers a Spegni button that turns the climate off
+- Notifications app: Targets, Snooze and History are filterable tables like Rules, with search, filters and sort, a row menu for edit, test, delete and end now, and a detail for each delivery
 
 ## [0.1.27] - 2026-12-06
 

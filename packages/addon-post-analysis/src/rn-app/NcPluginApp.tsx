@@ -58,7 +58,7 @@ export function NcPluginApp(): React.JSX.Element {
   const render = (id: NcSectionId): React.ReactElement => {
     switch (id) {
       case 'history':
-        return <HistoryTab />
+        return <HistoryTab notifiers={notifiers} cameras={cameras} />
       case 'rules':
         return (
           <RulesTab notifiers={notifiers} cameras={cameras} isAdmin={roleOf(meData) === 'admin'} />
