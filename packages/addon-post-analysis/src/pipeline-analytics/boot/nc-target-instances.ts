@@ -43,6 +43,7 @@ export async function readNcTargets(
     const declared = byKind.get(kind.id)
     const owner = instance.formValues['ownerUserId']
     const deliveryParams = declared?.deliveryParams
+    const limit = instance.formValues['maxConcurrent']
     return {
       id: instance.id,
       addonId,
@@ -55,6 +56,10 @@ export async function readNcTargets(
       // #483: what this target delivers, from its kind's ONE declaration.
       ...(declared !== undefined ? { fields: deliverableFields(declared.caps) } : {}),
       ...(deliveryParams !== undefined && deliveryParams.length > 0 ? { deliveryParams } : {}),
+      // An in-flight bound the operator set on the target; absent or not a positive whole number = none.
+      ...(typeof limit === 'number' && Number.isInteger(limit) && limit > 0
+        ? { maxConcurrent: limit }
+        : {}),
     }
   })
   return { targets, unreadable: unreadable.map((u) => ({ addonId: u.addonId, error: u.error })) }

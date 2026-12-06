@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Notifications app: removed code and strings left over from the old section screens.
 - Notifications app: the History filters (kind, rule, notifier, camera, status, age) now search the whole delivery history on the hub instead of only the pages already loaded, and a target without an on/off state no longer shows a switch.
+- Notification delivery no longer runs one row at a time: every due row is sent concurrently, a target can set maxConcurrent to bound its in-flight sends, and discarding a rule's pending notifications now also stops a send that was already running from reviving them.
 
 ### Fixed
 

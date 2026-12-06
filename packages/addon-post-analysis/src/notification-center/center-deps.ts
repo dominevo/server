@@ -100,6 +100,12 @@ export type NcVerdictCopyOutcome =
 
 export interface NotificationCenterDeps {
   /**
+   * Send a delivery the moment it is durable when its target sets no concurrency limit, instead of
+   * on the next drain tick. Off by default: the alarm's combined delivery (`NcOutbox.supersede`)
+   * replaces still-PENDING detection rows, so a row that leaves at once cannot be replaced.
+   */
+  readonly dispatchOnEnqueue?: boolean
+  /**
    * `ctx.records` — every NC config and ledger kind lives on it, on every node.
    */
   readonly records: RecordsAccess

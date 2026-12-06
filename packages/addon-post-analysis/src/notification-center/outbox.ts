@@ -818,22 +818,34 @@ export interface NcOutboxDeps extends DurableKindDeps {
   readonly backoffBaseMs?: number
   readonly backoffCapMs?: number
   readonly maxAttempts?: number
-  /** Max deliveries attempted per drain tick (fairness bound). */
+  /** Max deliveries started per tick, and in flight at once (memory bound). */
   readonly drainBatchSize?: number
+  /**
+   * How many deliveries of a target may be in flight at once; `null` (the default for a target
+   * that sets none) is unlimited. Rows over the limit wait for the next tick: not a failure.
+   */
+  readonly targetConcurrencyLimit?: (targetId: string) => number | null
+  /**
+   * Dispatch a row the moment it is durable, when its target has no limit (the default), instead
+   * of leaving it to the drain tick. The tick then only serves retries, group-window releases
+   * and targets that set a limit. Off by default so a unit harness can drive the drain itself.
+   */
+  readonly dispatchOnEnqueue?: boolean
 }
 
 const DEFAULT_BACKOFF_BASE_MS = 5_000
 const DEFAULT_BACKOFF_CAP_MS = 300_000
 const DEFAULT_MAX_ATTEMPTS = 8
-const DEFAULT_DRAIN_BATCH = 20
-/** Targets drained at the same time; rows of one target stay serial and in order. */
-const DRAIN_TARGET_CONCURRENCY = 4
+/**
+ * Deliveries in flight at once, at most — a memory bound far above normal traffic, not a
+ * throttle. Hitting it is logged; the rows left over are picked up by the next tick.
+ */
+const MAX_IN_FLIGHT = 2_000
+const DEFAULT_DRAIN_BATCH = MAX_IN_FLIGHT
 /** A lane whose oldest due row is older than this is reported as a backlog. */
 const BACKLOG_WARN_AGE_MS = 10 * 60_000
 /** A backlogged lane is reported at most once per this window. */
 const BACKLOG_WARN_EVERY_MS = 15 * 60_000
-/** Rows one target takes from a single batch, so a slow target cannot hold the drain for long. */
-const DRAIN_PER_TARGET_CAP = 5
 /** Pending rows one (target, rule) lane may hold; the oldest is dropped past it. */
 const LANE_PENDING_CAP = 500
 /** Where a folded member's summary stands. */
@@ -881,7 +893,11 @@ export class NcOutbox {
   private readonly backoffCapMs: number
   private readonly maxAttempts: number
   private readonly drainBatchSize: number
-  private drainInFlight = false
+  private readonly targetConcurrencyLimit: (targetId: string) => number | null
+  private readonly dispatchOnEnqueue: boolean
+  /** Attempts started and not yet finished, awaited by {@link idle}. */
+  private readonly running = new Set<Promise<void>>()
+  private inFlightCapWarnedAt: number | null = null
   /** When each lane was last reported as backlogged (rate limit). */
   private readonly backlogWarnedAt = new Map<string, number>()
   /** Rows being attempted right now: the lane cap never drops one. */
@@ -913,6 +929,8 @@ export class NcOutbox {
     this.backoffCapMs = deps.backoffCapMs ?? DEFAULT_BACKOFF_CAP_MS
     this.maxAttempts = deps.maxAttempts ?? DEFAULT_MAX_ATTEMPTS
     this.drainBatchSize = deps.drainBatchSize ?? DEFAULT_DRAIN_BATCH
+    this.targetConcurrencyLimit = deps.targetConcurrencyLimit ?? ((): null => null)
+    this.dispatchOnEnqueue = deps.dispatchOnEnqueue ?? false
   }
 
   /**
@@ -1038,6 +1056,8 @@ export class NcOutbox {
       if (entry === undefined) continue
       settled.push(foldedInto(entry, summaryIds, now, rendered.get(id)))
     }
+    // Every held row was settled meanwhile (an operator discard): no summary for nothing.
+    if (heldIds.length > 0 && settled.length === 0 && toInsert.length > 0) return null
     const writes = [...toInsert, ...settled]
     if (writes.length > 0) await this.rows.putMany(writes.map((entry) => outboxPut(entry)))
     for (const entry of toInsert) {
@@ -1207,6 +1227,7 @@ export class NcOutbox {
   async enqueue(inputs: readonly NcOutboxEnqueueInput[]): Promise<number> {
     const now = this.now()
     let inserted = 0
+    const fresh: NcOutboxEntry[] = []
     for (const input of inputs) {
       const id = outboxEntryId(input)
       if (this.knownIds.has(id)) continue
@@ -1226,6 +1247,7 @@ export class NcOutbox {
         this.knownIds.add(id)
         this.pending.set(id, entry)
         inserted += 1
+        fresh.push(entry)
       } catch (err) {
         // A duplicate-PK race (another enqueue of the same intent) is a
         // dedup hit, not a loss; other errors are logged and the intent
@@ -1236,32 +1258,99 @@ export class NcOutbox {
         })
       }
     }
+    // The rows are durable now (a crash mid-send is retried by the next boot). A target with no
+    // limit is not queued: its row goes out at once, not on the next tick.
+    if (this.dispatchOnEnqueue) {
+      for (const entry of fresh) {
+        if (
+          entry.payload.groupHold === undefined &&
+          this.targetConcurrencyLimit(entry.targetId) === null
+        ) {
+          this.startAttempt(entry)
+        }
+      }
+    }
     return inserted
   }
 
+  /** Resolves when every attempt started so far has finished (tests, shutdown). */
+  async idle(): Promise<void> {
+    while (this.running.size > 0) await Promise.all([...this.running])
+  }
+
+  private warnInFlightBound(): void {
+    const now = this.now()
+    if (
+      this.inFlightCapWarnedAt !== null &&
+      now - this.inFlightCapWarnedAt < BACKLOG_WARN_EVERY_MS
+    ) {
+      return
+    }
+    this.inFlightCapWarnedAt = now
+    this.logger.warn('outbox in-flight bound reached — deliveries wait for a free slot', {
+      meta: { inFlight: this.inFlight.size, bound: MAX_IN_FLIGHT },
+    })
+  }
+
+  /** Start one attempt now; `null` when the row already runs or the in-flight bound is hit. */
+  private startAttempt(entry: NcOutboxEntry): Promise<void> | null {
+    if (this.inFlight.has(entry.id)) return null
+    if (this.inFlight.size >= MAX_IN_FLIGHT) {
+      this.warnInFlightBound()
+      return null
+    }
+    this.inFlight.add(entry.id)
+    const run: Promise<void> = this.attempt(entry)
+      .catch((err: unknown) => {
+        this.logger.warn('outbox attempt failed unexpectedly', {
+          tags: { deviceId: entry.deviceId },
+          meta: { id: entry.id, error: String(err) },
+        })
+      })
+      .finally(() => {
+        this.inFlight.delete(entry.id)
+        this.running.delete(run)
+      })
+    this.running.add(run)
+    return run
+  }
+
   /**
-   * One drain pass: attempt every due pending row (bounded batch,
-   * oldest-first). Single-flight — a call while a drain is running
-   * returns immediately (the interval picks the rows up next tick).
+   * One drain pass: start EVERY due row that is not already in flight (at most
+   * {@link drainBatchSize} in flight overall) and wait for those attempts. Nothing is
+   * serialised. A target with a concurrency limit starts only as many rows as it has free
+   * slots; the rest wait for a later tick. There is no single-flight: a tick never waits for
+   * a slow delivery of an earlier one, and the in-flight set keeps a row from being started
+   * twice. The lane round-robin decides the START ORDER, so a bound never favours a flood.
    */
   async drainOnce(): Promise<void> {
-    if (this.drainInFlight) return
-    this.drainInFlight = true
-    try {
-      const now = this.now()
-      this.reportBacklog(now)
-      const batch = pickFairBatch(this.dueLanes(now), this.drainBatchSize, DRAIN_PER_TARGET_CAP)
-      await runPerTarget(batch, DRAIN_TARGET_CONCURRENCY, async (entry) => {
-        this.inFlight.add(entry.id)
-        try {
-          await this.attempt(entry)
-        } finally {
-          this.inFlight.delete(entry.id)
-        }
-      })
-    } finally {
-      this.drainInFlight = false
+    const now = this.now()
+    this.reportBacklog(now)
+    const room = this.drainBatchSize - this.inFlight.size
+    if (room <= 0) {
+      this.warnInFlightBound()
+      return
     }
+    const inFlightByTarget = new Map<string, number>()
+    for (const id of this.inFlight) {
+      const row = this.pending.get(id)
+      if (row !== undefined) {
+        inFlightByTarget.set(row.targetId, (inFlightByTarget.get(row.targetId) ?? 0) + 1)
+      }
+    }
+    const batch = pickFairBatch(this.dueLanes(now), room, (targetId) => {
+      const limit = this.targetConcurrencyLimit(targetId)
+      return limit === null
+        ? Number.POSITIVE_INFINITY
+        : limit - (inFlightByTarget.get(targetId) ?? 0)
+    })
+    const started: Promise<void>[] = []
+    for (const entry of batch) {
+      const run = this.startAttempt(entry)
+      if (run === null) break
+      started.push(run)
+    }
+    await Promise.all(started)
   }
 
   /**
@@ -1306,7 +1395,7 @@ export class NcOutbox {
   private dueLanes(now: number): readonly (readonly NcOutboxEntry[])[] {
     const lanes = new Map<string, NcOutboxEntry[]>()
     for (const entry of this.pending.values()) {
-      if (entry.nextAttemptAt > now || !isLaneRow(entry)) continue
+      if (entry.nextAttemptAt > now || !isLaneRow(entry) || this.inFlight.has(entry.id)) continue
       const key = laneKey(entry)
       const lane = lanes.get(key)
       if (lane === undefined) lanes.set(key, [entry])
@@ -1682,6 +1771,15 @@ export class NcOutbox {
     } catch (err) {
       result = { ok: false, error: String(err), permanent: false }
     }
+    // A row discarded (or otherwise settled) while its delivery was in flight stays as it is:
+    // a late result must not write it back to `pending`/`sent`.
+    if (!this.pending.has(entry.id)) {
+      this.logger.info('outbox: a delivery finished after its row was settled elsewhere', {
+        tags: { deviceId: entry.deviceId },
+        meta: { id: entry.id, ruleId: entry.ruleId, targetId: entry.targetId, ok: result.ok },
+      })
+      return
+    }
     const now = this.now()
     if (result.ok) {
       const payloadPatch = {
@@ -1947,48 +2045,23 @@ function laneKey(entry: NcOutboxEntry): string {
 function pickFairBatch(
   lanes: readonly (readonly NcOutboxEntry[])[],
   size: number,
-  perTargetCap: number,
+  freeSlots: (targetId: string) => number,
 ): readonly NcOutboxEntry[] {
   const out: NcOutboxEntry[] = []
-  const perTarget = new Map<string, number>()
+  const taken = new Map<string, number>()
   const deepest = Math.max(0, ...lanes.map((lane) => lane.length))
   for (let depth = 0; depth < deepest && out.length < size; depth += 1) {
     for (const lane of lanes) {
       const entry = lane[depth]
       if (entry === undefined) continue
-      const taken = perTarget.get(entry.targetId) ?? 0
-      if (taken >= perTargetCap) continue
-      perTarget.set(entry.targetId, taken + 1)
+      const used = taken.get(entry.targetId) ?? 0
+      if (used >= freeSlots(entry.targetId)) continue
+      taken.set(entry.targetId, used + 1)
       out.push(entry)
       if (out.length >= size) break
     }
   }
   return out
-}
-
-/** Targets run concurrently up to `limit`; one target's rows run serially in the fair pick order. */
-async function runPerTarget(
-  batch: readonly NcOutboxEntry[],
-  limit: number,
-  run: (entry: NcOutboxEntry) => Promise<void>,
-): Promise<void> {
-  const byTarget = new Map<string, NcOutboxEntry[]>()
-  for (const entry of batch) {
-    const rows = byTarget.get(entry.targetId)
-    if (rows === undefined) byTarget.set(entry.targetId, [entry])
-    else rows.push(entry)
-  }
-  const queues = [...byTarget.values()]
-  let next = 0
-  const worker = async (): Promise<void> => {
-    for (;;) {
-      const rows = queues[next]
-      next += 1
-      if (rows === undefined) return
-      for (const entry of rows) await run(entry)
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(limit, queues.length) }, () => worker()))
 }
 
 /** One entry as a records write: the row body plus the camera on the envelope (D865 removal). */

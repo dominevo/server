@@ -239,6 +239,11 @@ export interface NcTargetRef {
    */
   readonly deliveryParams?: readonly DeliveryParam[]
   /**
+   * How many deliveries to this target may be in flight at once (the target instance's
+   * `maxConcurrent` value). Absent = unlimited: most notifiers limit themselves.
+   */
+  readonly maxConcurrent?: number
+  /**
    * The message fields the KIND delivers (#483, `deliverableFields`). Absent =
    * the kind catalog did not answer: UNKNOWN, so nothing is dropped.
    */
@@ -2051,6 +2056,11 @@ export class NcDispatcher {
       at: this.targetCacheAt,
       targets: [...this.targetCache.values()],
     }
+  }
+
+  /** The in-flight bound of a target from the cached catalog; `null` = unlimited or unknown. */
+  deliveryConcurrencyLimit(targetId: string): number | null {
+    return this.cachedTarget(targetId)?.maxConcurrent ?? null
   }
 
   private cachedTarget(targetId: string): NcTargetRef | null {

@@ -1377,6 +1377,8 @@ export class NotificationCenter implements NcEventConsumer {
       ...durableStore,
       logger: this.logger.child('outbox'),
       deliver: (entry) => this.deliverUnlessSuperseded(entry),
+      targetConcurrencyLimit: (targetId) => this.dispatcher.deliveryConcurrencyLimit(targetId),
+      ...(deps.dispatchOnEnqueue === true ? { dispatchOnEnqueue: true } : {}),
       ...(deps.now !== undefined ? { now: deps.now } : {}),
     })
     this.groupWindow = new NcDeliveryGroupWindow({
