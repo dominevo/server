@@ -22,6 +22,7 @@ import {
   ExpressionInput,
   Input,
   Select,
+  Textarea,
 } from '@dominevo/ui-library'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
@@ -42,9 +43,13 @@ import {
   type HelperFormDraft,
   type HelperSaveIntent,
   type HelperSaveResult,
+  type InputFormDraft,
+  inputDraftProblems,
   type HelperTemplatePick,
   type IntegralFormDraft,
+  datetimeModes,
   isCameraDraft,
+  isMemberlessDraft,
   memberRequest,
   type RefusalLine,
   type StatisticFormDraft,
@@ -165,7 +170,7 @@ export function HelperWizard({
   const template = draft !== null && draft.kind === 'group' ? groupTemplate(draft.templateId) : null
   const members = draft === null ? [] : draftMembers(draft)
   // A camera block has no members: it saves from its parameters step.
-  const saveStep: WizardStep = draft !== null && isCameraDraft(draft) ? 'parameters' : 'members'
+  const saveStep: WizardStep = draft !== null && isMemberlessDraft(draft) ? 'parameters' : 'members'
 
   if (layingOut !== null) {
     return (
@@ -285,6 +290,9 @@ export function HelperWizard({
             />
           )}
         </div>
+      )}
+      {step === 'parameters' && draft?.kind === 'input' && (
+        <InputParameters draft={draft} onChange={setDraft} />
       )}
       {step === 'parameters' && draft?.kind === 'expression' && (
         <ExpressionParameters draft={draft} onChange={setDraft} />
@@ -806,6 +814,129 @@ function ExpressionEditor({
   )
 }
 
+function InputParameters({
+  draft,
+  onChange,
+}: {
+  readonly draft: InputFormDraft
+  readonly onChange: (draft: InputFormDraft) => void
+}): ReactNode {
+  const { t } = useTranslation()
+  const reading = inputDraftProblems(draft)
+  const text = (
+    key:
+      | 'min'
+      | 'max'
+      | 'step'
+      | 'unit'
+      | 'numberInitial'
+      | 'maxLength'
+      | 'textInitial'
+      | 'datetimeInitial',
+    label: string,
+    type?: 'number',
+  ): ReactNode => (
+    <Field label={label}>
+      <Input
+        type={type}
+        step={type === 'number' ? 'any' : undefined}
+        aria-label={label}
+        data-testid={`helper-input-${key}`}
+        value={draft[key]}
+        onChange={(event) => onChange({ ...draft, [key]: event.target.value })}
+      />
+    </Field>
+  )
+  const options = draft.options
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '')
+  return (
+    <div className="flex flex-col gap-2" data-testid="helper-input-parameters">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <NameField name={draft.name} onChange={(name) => onChange({ ...draft, name })} />
+        {draft.variant === 'toggle' && (
+          <Field label={t('helper.input.initial')}>
+            <Select
+              aria-label={t('helper.input.initial')}
+              data-testid="helper-input-on"
+              value={draft.on ? 'on' : 'off'}
+              onChange={(event) => onChange({ ...draft, on: event.target.value === 'on' })}
+              options={[
+                { value: 'off', label: t('helper.off') },
+                { value: 'on', label: t('helper.on') },
+              ]}
+            />
+          </Field>
+        )}
+        {draft.variant === 'number' && (
+          <>
+            {text('min', t('helper.input.min'), 'number')}
+            {text('max', t('helper.input.max'), 'number')}
+            {text('step', t('helper.input.stepSize'), 'number')}
+            {text('unit', t('helper.input.unit'))}
+            {text('numberInitial', t('helper.input.initialOptional'), 'number')}
+          </>
+        )}
+        {draft.variant === 'select' && (
+          <>
+            <Field label={t('helper.input.options')}>
+              <Textarea
+                aria-label={t('helper.input.options')}
+                data-testid="helper-input-options"
+                rows={4}
+                value={draft.options}
+                onChange={(event) => onChange({ ...draft, options: event.target.value })}
+              />
+            </Field>
+            <Field label={t('helper.input.initial')}>
+              <Select
+                aria-label={t('helper.input.initial')}
+                data-testid="helper-input-select-initial"
+                value={
+                  options.includes(draft.selectInitial) ? draft.selectInitial : (options[0] ?? '')
+                }
+                onChange={(event) => onChange({ ...draft, selectInitial: event.target.value })}
+                options={options.map((option) => ({
+                  value: option,
+                  label: option,
+                }))}
+              />
+            </Field>
+          </>
+        )}
+        {draft.variant === 'text' && (
+          <>
+            {text('maxLength', t('helper.input.maxLength'), 'number')}
+            {text('textInitial', t('helper.input.initialOptional'))}
+          </>
+        )}
+        {draft.variant === 'datetime' && (
+          <>
+            <Field label={t('helper.input.mode')}>
+              <Select
+                aria-label={t('helper.input.mode')}
+                data-testid="helper-input-mode"
+                value={draft.mode}
+                onChange={(event) => {
+                  const mode = datetimeModes().find((item) => item === event.target.value)
+                  if (mode !== undefined) onChange({ ...draft, mode, datetimeInitial: '' })
+                }}
+                options={datetimeModes().map((mode) => ({
+                  value: mode,
+                  label: t(`helper.input.modes.${mode}`),
+                }))}
+              />
+            </Field>
+            {text('datetimeInitial', t(`helper.input.initialFormat.${draft.mode}`))}
+          </>
+        )}
+      </div>
+      {!reading.ok && <RefusalList lines={reading.lines} />}
+    </div>
+  )
+}
+
 function NameField({
   name,
   onChange,
@@ -832,6 +963,7 @@ function mathMembersHint(draft: HelperDraft): string {
 }
 
 function stepCopy(step: WizardStep, draft: HelperDraft | null): string {
+  if (draft?.kind === 'input' && step === 'parameters') return `helper.input.step.${draft.variant}`
   if (draft !== null && isCameraDraft(draft) && step === 'parameters') {
     return `helper.step.camera.${draft.kind}`
   }

@@ -13598,7 +13598,8 @@
       "advanced": "Advanced",
       "presets": "Presets",
       "device": "Device",
-      "cameras": "Cameras"
+      "cameras": "Cameras",
+      "inputs": "Inputs"
     },
     "badge": {
       "group": "Group: {{kind}}",
@@ -13635,6 +13636,55 @@
       "hint": "Drag the rectangle to move it, drag a corner to resize it.",
       "save": "Save crop",
       "saveFailed": "Could not change the crop"
+    },
+    "input": {
+      "template": {
+        "toggle": "Toggle",
+        "number": "Number",
+        "select": "Select",
+        "text": "Text",
+        "datetime": "Date/time"
+      },
+      "detail": {
+        "toggle": "An on/off switch you or an automation set; it keeps its value across restarts.",
+        "number": "A number within a range that you or an automation set; it keeps its value across restarts.",
+        "select": "One choice from a list you define, set by you or an automation; it keeps its value across restarts.",
+        "text": "A piece of text that you or an automation set; it keeps its value across restarts.",
+        "datetime": "A date, a time or both that you or an automation set; it keeps its value across restarts."
+      },
+      "newTitle": {
+        "toggle": "New toggle",
+        "number": "New number",
+        "select": "New select",
+        "text": "New text",
+        "datetime": "New date/time"
+      },
+      "step": {
+        "toggle": "Name it and pick whether it starts on or off.",
+        "number": "Name it and set the range, the step and the unit.",
+        "select": "Name it and list its options, one per line.",
+        "text": "Name it and optionally limit its length.",
+        "datetime": "Name it and choose whether it holds a date, a time or both."
+      },
+      "initial": "Starts as",
+      "initialOptional": "Starts as (optional)",
+      "min": "Minimum",
+      "max": "Maximum",
+      "unit": "Unit (optional)",
+      "options": "Options, one per line",
+      "maxLength": "Longest text (optional)",
+      "mode": "Holds",
+      "modes": {
+        "date": "A date",
+        "time": "A time",
+        "datetime": "A date and time"
+      },
+      "initialFormat": {
+        "date": "Starts as, YYYY-MM-DD (optional)",
+        "time": "Starts as, HH:MM (optional)",
+        "datetime": "Starts as, YYYY-MM-DDTHH:MM (optional)"
+      },
+      "stepSize": "Step"
     }
   },
   "pageRequires": {

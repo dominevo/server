@@ -21,6 +21,8 @@ import {
   type ExpressionHelperSpec,
   type ExpressionInput,
   type ExpressionOutput,
+  DATETIME_MODES,
+  type DatetimeMode,
   GroupCommandsSchema,
   type GroupHelperSpec,
   type GroupTemplate,
@@ -29,6 +31,11 @@ import {
   type HelperCompileResult,
   type HelperMember,
   type HelperSpec,
+  type InputHelperSpec,
+  InputHelperSpecSchema,
+  type InputVariant,
+  INPUT_VARIANTS,
+  inputSpecProblems,
   type IntegralHelperSpec,
   MAX_HELPER_MEMBERS,
   newCropHelperSpec,
@@ -164,6 +171,33 @@ export interface CropFormDraft {
   readonly aspect: CropAspect
 }
 
+/**
+ * An input helper (planning#982): a device whose value a person or an
+ * automation writes. No members. Every field is the text the operator typed,
+ * so a half-typed number never loses a keystroke; `inputSpecFromDraft` is the
+ * only reader.
+ */
+export interface InputFormDraft {
+  readonly kind: 'input'
+  readonly variant: InputVariant
+  readonly name: string
+  readonly room: string
+  readonly on: boolean
+  readonly min: string
+  readonly max: string
+  readonly step: string
+  readonly unit: string
+  readonly numberInitial: string
+  /** One option per line. */
+  readonly options: string
+  /** Empty: the first option. */
+  readonly selectInitial: string
+  readonly maxLength: string
+  readonly textInitial: string
+  readonly mode: DatetimeMode
+  readonly datetimeInitial: string
+}
+
 /** The camera blocks an engine hosts: no members, no parameters step. */
 export type CameraFormDraft = GridFormDraft | TerminalCameraFormDraft | CropFormDraft
 
@@ -173,9 +207,15 @@ export type HelperDraft =
   | IntegralFormDraft
   | MathFormDraft
   | CameraFormDraft
+  | InputFormDraft
 
 export function isCameraDraft(draft: HelperDraft): draft is CameraFormDraft {
   return draft.kind === 'grid' || draft.kind === 'terminal' || draft.kind === 'crop'
+}
+
+/** A draft that reads no member: a camera block, or an input helper. It saves from its parameters step. */
+export function isMemberlessDraft(draft: HelperDraft): draft is CameraFormDraft | InputFormDraft {
+  return isCameraDraft(draft) || draft.kind === 'input'
 }
 
 export type HelperTemplatePick =
@@ -189,6 +229,7 @@ export type HelperTemplatePick =
   | { readonly kind: 'grid' }
   | { readonly kind: 'terminal' }
   | { readonly kind: 'crop' }
+  | { readonly kind: 'input'; readonly variant: InputVariant }
 
 /** The math tiles, in the order the picker shows them. A sum is one tile per operation. */
 export type MathTileId = 'threshold' | ArithmeticOp | 'expression' | 'derivative'
@@ -393,7 +434,29 @@ export function newCropDraft(): CropFormDraft {
   }
 }
 
+export function newInputDraft(variant: InputVariant): InputFormDraft {
+  return {
+    kind: 'input',
+    variant,
+    name: '',
+    room: '',
+    on: false,
+    min: '0',
+    max: '100',
+    step: '1',
+    unit: '',
+    numberInitial: '',
+    options: '',
+    selectInitial: '',
+    maxLength: '',
+    textInitial: '',
+    mode: 'datetime',
+    datetimeInitial: '',
+  }
+}
+
 export function draftForPick(pick: HelperTemplatePick): HelperDraft | null {
+  if (pick.kind === 'input') return newInputDraft(pick.variant)
   if (pick.kind === 'group') return draftForTemplate(pick.templateId)
   if (pick.kind === 'grid') return { kind: 'grid', name: '', room: '' }
   if (pick.kind === 'terminal') return { kind: 'terminal', name: '', room: '', terminalId: null }
@@ -455,6 +518,7 @@ export function draftForPick(pick: HelperTemplatePick): HelperDraft | null {
 /** A camera block an engine hosts is edited on its block, never through the helper wizard. */
 export function draftFromHelper(spec: HelperSpec, name: string, room: string): HelperDraft | null {
   if (spec.kind === 'grid' || spec.kind === 'terminal' || spec.kind === 'crop') return null
+  if (spec.kind === 'input') return draftFromInputSpec(spec, name, room)
   if (spec.kind === 'statistic') {
     return {
       kind: 'statistic',
@@ -578,7 +642,7 @@ export type HelperSaveResult =
   | { readonly kind: 'refused'; readonly lines: readonly RefusalLine[] }
 
 export function memberRequest(draft: HelperDraft): SourcePickRequest | null {
-  if (isCameraDraft(draft)) return null
+  if (isMemberlessDraft(draft)) return null
   if (draft.kind === 'statistic' || draft.kind === 'integral')
     return sourcePickForHistory(draft.kind)
   if (draft.kind === 'threshold') return sourcePickForMath('threshold')
@@ -591,6 +655,7 @@ export function memberRequest(draft: HelperDraft): SourcePickRequest | null {
 }
 
 export function specFromDraft(draft: HelperDraft): HelperSpec | null {
+  if (draft.kind === 'input') return inputSpecFromDraft(draft)
   if (draft.kind === 'statistic') return statisticSpec(draft)
   if (draft.kind === 'integral') return integralSpec(draft)
   if (draft.kind === 'threshold') return thresholdSpec(draft)
@@ -649,7 +714,14 @@ const MISSING_CROP_SOURCE: CompositionProblem = {
   message: 'pick the camera this crop shows a section of', // i18n-ignore: refusal line in the engine's own vocabulary
 }
 
+const MISSING_INPUT_FIELDS: CompositionProblem = {
+  code: 'member-constraint',
+  path: 'helper',
+  message: 'fill in the fields of this input', // i18n-ignore: refusal line in the engine's own vocabulary
+}
+
 function missingFor(draft: HelperDraft): CompositionProblem {
+  if (draft.kind === 'input') return MISSING_INPUT_FIELDS
   if (draft.kind === 'crop') return MISSING_CROP_SOURCE
   if (draft.kind === 'terminal') return MISSING_TERMINAL
   if (draft.kind === 'group') return MISSING_INPUTS
@@ -681,6 +753,7 @@ export async function writeHelper(
 }
 
 export function canSaveDraft(draft: HelperDraft): boolean {
+  if (draft.kind === 'input') return draft.name.trim() !== '' && inputDraftProblems(draft).ok
   if (draft.kind === 'grid') return draft.name.trim() !== ''
   if (draft.kind === 'crop') return draft.name.trim() !== '' && draft.source !== null
   if (draft.kind === 'terminal') return draft.name.trim() !== '' && draft.terminalId !== null
@@ -950,7 +1023,7 @@ export function draftMembers(draft: HelperDraft): readonly HelperMember[] {
   if (draft.kind === 'group') return draft.members
   if (draft.kind === 'arithmetic') return draft.inputs
   if (draft.kind === 'expression') return draft.inputs.map((input) => input.member)
-  if (isCameraDraft(draft)) return []
+  if (isMemberlessDraft(draft)) return []
   return draft.source === null ? [] : [draft.source]
 }
 
@@ -965,7 +1038,7 @@ export function withDraftMembers(
 ): HelperDraft {
   if (draft.kind === 'group') return { ...draft, members }
   if (draft.kind === 'arithmetic') return { ...draft, inputs: members }
-  if (isCameraDraft(draft)) return draft
+  if (isMemberlessDraft(draft)) return draft
   if (draft.kind === 'expression') {
     const kept = new Map(draft.inputs.map((input) => [memberKeyOf(input.member), input.name]))
     const taken = new Set<string>()
@@ -1023,4 +1096,137 @@ function parseRefusalPart(part: string): readonly RefusalLine[] {
   const message = match[3]
   if (path === undefined || code === undefined || message === undefined) return []
   return [{ path, code, message }]
+}
+
+// ── Input helpers (planning#982) ───────────────────────────────────
+
+function parsedNumber(text: string): number | null {
+  if (text.trim() === '') return null
+  const value = Number(text)
+  return Number.isFinite(value) ? value : null
+}
+
+function optionLines(text: string): readonly string[] {
+  return text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '')
+}
+
+/** The spec a draft stands for, or null while a field cannot be read yet (an empty option list, a half-typed number). */
+function inputSpecFromDraft(draft: InputFormDraft): InputHelperSpec | null {
+  const raw = rawInputSpec(draft)
+  if (raw === null) return null
+  const parsed = InputHelperSpecSchema.safeParse(raw)
+  return parsed.success ? parsed.data : null
+}
+
+function rawInputSpec(draft: InputFormDraft): unknown {
+  if (draft.variant === 'toggle') return { kind: 'input', variant: 'toggle', initial: draft.on }
+  if (draft.variant === 'number') {
+    const min = parsedNumber(draft.min)
+    const max = parsedNumber(draft.max)
+    const step = parsedNumber(draft.step)
+    if (min === null || max === null || step === null) return null
+    const initial = parsedNumber(draft.numberInitial)
+    if (draft.numberInitial.trim() !== '' && initial === null) return null
+    const unit = draft.unit.trim()
+    return {
+      kind: 'input',
+      variant: 'number',
+      min,
+      max,
+      step,
+      ...(unit === '' ? {} : { unit }),
+      ...(initial === null ? {} : { initial }),
+    }
+  }
+  if (draft.variant === 'select') {
+    const options = optionLines(draft.options)
+    const first = options[0]
+    if (first === undefined) return null
+    const initial = options.includes(draft.selectInitial) ? draft.selectInitial : first
+    return { kind: 'input', variant: 'select', options, initial }
+  }
+  if (draft.variant === 'text') {
+    const limit = parsedNumber(draft.maxLength)
+    if (draft.maxLength.trim() !== '' && limit === null) return null
+    return {
+      kind: 'input',
+      variant: 'text',
+      ...(limit === null ? {} : { maxLength: limit }),
+      ...(draft.textInitial === '' ? {} : { initial: draft.textInitial }),
+    }
+  }
+  const initial = draft.datetimeInitial.trim()
+  return {
+    kind: 'input',
+    variant: 'datetime',
+    mode: draft.mode,
+    ...(initial === '' ? {} : { initial }),
+  }
+}
+
+export type InputDraftReading =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly lines: readonly RefusalLine[] }
+
+/**
+ * Whether the draft's fields make a legal input. An unreadable field is not
+ * ok but names nothing (the operator is still typing); a readable spec the
+ * engine would refuse names why, with `inputSpecProblems`.
+ */
+export function inputDraftProblems(draft: InputFormDraft): InputDraftReading {
+  const spec = inputSpecFromDraft(draft)
+  if (spec === null) return { ok: false, lines: [] }
+  const problems = inputSpecProblems(spec)
+  return problems.length === 0 ? { ok: true } : { ok: false, lines: refusalLines(problems) }
+}
+
+function draftFromInputSpec(spec: InputHelperSpec, name: string, room: string): InputFormDraft {
+  const base = { ...newInputDraft(spec.variant), name, room }
+  if (spec.variant === 'toggle') return { ...base, on: spec.initial }
+  if (spec.variant === 'number') {
+    return {
+      ...base,
+      min: String(spec.min),
+      max: String(spec.max),
+      step: String(spec.step),
+      unit: spec.unit ?? '',
+      numberInitial: spec.initial === undefined ? '' : String(spec.initial),
+    }
+  }
+  if (spec.variant === 'select') {
+    return {
+      ...base,
+      options: spec.options.join('\n'),
+      selectInitial: spec.initial,
+    }
+  }
+  if (spec.variant === 'text') {
+    return {
+      ...base,
+      maxLength: spec.maxLength === undefined ? '' : String(spec.maxLength),
+      textInitial: spec.initial ?? '',
+    }
+  }
+  return { ...base, mode: spec.mode, datetimeInitial: spec.initial ?? '' }
+}
+
+export function inputVariantIds(): readonly InputVariant[] {
+  return INPUT_VARIANTS
+}
+
+export function datetimeModes(): readonly DatetimeMode[] {
+  return DATETIME_MODES
+}
+
+const INPUT_TILE_PREFIX = 'input-'
+
+export function inputTileKey(variant: InputVariant): string {
+  return `${INPUT_TILE_PREFIX}${variant}`
+}
+
+export function inputVariantOfTile(key: string): InputVariant | null {
+  return INPUT_VARIANTS.find((variant) => inputTileKey(variant) === key) ?? null
 }

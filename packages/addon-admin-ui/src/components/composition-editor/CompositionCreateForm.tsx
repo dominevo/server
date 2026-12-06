@@ -84,7 +84,10 @@ function HelperCreate({ onTitle }: TitleSink): ReactNode {
         return refreshed.data ?? fleet.data
       })
       if (id === null)
-        return { kind: 'refused', lines: refusalFromMessage(t('helper.devicePending')) }
+        return {
+          kind: 'refused',
+          lines: refusalFromMessage(t('helper.devicePending')),
+        }
       if (name !== '') await setName.mutateAsync({ deviceId: id, name })
       navigate(customizePath(id), { replace: true })
       return { kind: 'saved', deviceId: id }
@@ -98,9 +101,10 @@ function HelperCreate({ onTitle }: TitleSink): ReactNode {
 
   // The block a draft already created, so a retry after a failed lookup
   // resolves the same device instead of creating a second one.
-  const createdBlock = useRef<{ readonly draft: HelperDraft; readonly blockId: string } | null>(
-    null,
-  )
+  const createdBlock = useRef<{
+    readonly draft: HelperDraft
+    readonly blockId: string
+  } | null>(null)
 
   const save = async (next: HelperDraft, intent: HelperSaveIntent): Promise<HelperSaveResult> => {
     let deviceId: number | null = null
@@ -176,6 +180,7 @@ function titleForDraft(draft: HelperDraft | null, t: TFunction): string {
   if (draft.kind === 'threshold' || draft.kind === 'expression' || draft.kind === 'derivative') {
     return t(`helper.newTitle.${draft.kind}`)
   }
+  if (draft.kind === 'input') return t(`helper.input.newTitle.${draft.variant}`)
   if (draft.kind === 'grid' || draft.kind === 'crop' || draft.kind === 'terminal') {
     return t(`helper.newTitle.${draft.kind}`)
   }

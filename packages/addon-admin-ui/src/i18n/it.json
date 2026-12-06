@@ -13620,7 +13620,8 @@
       "advanced": "Avanzato",
       "presets": "Preset",
       "device": "Dispositivo",
-      "cameras": "Telecamere"
+      "cameras": "Telecamere",
+      "inputs": "Ingressi"
     },
     "badge": {
       "group": "Gruppo: {{kind}}",
@@ -13657,6 +13658,55 @@
       "hint": "Trascina il rettangolo per spostarlo, trascina un angolo per ridimensionarlo.",
       "save": "Salva ritaglio",
       "saveFailed": "Impossibile modificare il ritaglio"
+    },
+    "input": {
+      "template": {
+        "toggle": "Interruttore",
+        "number": "Numero",
+        "select": "Selezione",
+        "text": "Testo",
+        "datetime": "Data/ora"
+      },
+      "detail": {
+        "toggle": "Un interruttore on/off impostato da te o da un'automazione; mantiene il valore al riavvio.",
+        "number": "Un numero entro un intervallo, impostato da te o da un'automazione; mantiene il valore al riavvio.",
+        "select": "Una scelta da un elenco che definisci, impostata da te o da un'automazione; mantiene il valore al riavvio.",
+        "text": "Un testo impostato da te o da un'automazione; mantiene il valore al riavvio.",
+        "datetime": "Una data, un'ora o entrambe, impostate da te o da un'automazione; mantiene il valore al riavvio."
+      },
+      "newTitle": {
+        "toggle": "Nuovo interruttore",
+        "number": "Nuovo numero",
+        "select": "Nuova selezione",
+        "text": "Nuovo testo",
+        "datetime": "Nuova data/ora"
+      },
+      "step": {
+        "toggle": "Dai un nome e scegli se parte acceso o spento.",
+        "number": "Dai un nome e imposta intervallo, passo e unità.",
+        "select": "Dai un nome e scrivi le opzioni, una per riga.",
+        "text": "Dai un nome e, se vuoi, limita la lunghezza.",
+        "datetime": "Dai un nome e scegli se contiene una data, un'ora o entrambe."
+      },
+      "initial": "Valore iniziale",
+      "initialOptional": "Valore iniziale (facoltativo)",
+      "min": "Minimo",
+      "max": "Massimo",
+      "unit": "Unità (facoltativa)",
+      "options": "Opzioni, una per riga",
+      "maxLength": "Lunghezza massima (facoltativa)",
+      "mode": "Contiene",
+      "modes": {
+        "date": "Una data",
+        "time": "Un'ora",
+        "datetime": "Data e ora"
+      },
+      "initialFormat": {
+        "date": "Valore iniziale, AAAA-MM-GG (facoltativo)",
+        "time": "Valore iniziale, HH:MM (facoltativo)",
+        "datetime": "Valore iniziale, AAAA-MM-GGTHH:MM (facoltativo)"
+      },
+      "stepSize": "Passo"
     }
   },
   "pageRequires": {

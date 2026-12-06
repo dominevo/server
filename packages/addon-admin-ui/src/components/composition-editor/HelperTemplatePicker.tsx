@@ -7,21 +7,27 @@ import {
   GROUP_TEMPLATE_IDS,
   type GroupTemplateId,
   groupTemplate,
+  type InputVariant,
 } from '@dominevo/types'
 import { deviceIconGlyph, GroupedTilePicker } from '@dominevo/ui-library'
 import type { TFunction } from 'i18next'
 import {
   BarChart3,
   Blocks,
+  CalendarClock,
   Crop,
   Divide,
   Gauge,
+  Hash,
   LayoutGrid,
+  ListChecks,
   Minus,
   MonitorPlay,
   Plus,
   Sigma,
+  ToggleLeft,
   TrendingUp,
+  Type,
   Zap,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -30,8 +36,11 @@ import { COMPOSITION_PRESETS, type CompositionPreset } from './composition-prese
 import {
   calculationTileIds,
   helperTemplateGroups,
+  inputVariantIds,
   type HelperPickerId,
   type HelperTemplatePick,
+  inputTileKey,
+  inputVariantOfTile,
   isMathTileId,
   type MathTileId,
   pickForMathTile,
@@ -82,6 +91,11 @@ export function HelperTemplatePicker({
             onPick({ kind: key })
             return
           }
+          const variant = inputVariantOfTile(key)
+          if (variant !== null) {
+            onPick({ kind: 'input', variant })
+            return
+          }
           if (isMathTileId(key)) {
             onPick(pickForMathTile(key))
             return
@@ -92,7 +106,13 @@ export function HelperTemplatePicker({
         groups={[
           ...(onDevice === undefined
             ? []
-            : [{ id: 'device', label: t('helper.section.device'), tiles: [deviceTile(t)] }]),
+            : [
+                {
+                  id: 'device',
+                  label: t('helper.section.device'),
+                  tiles: [deviceTile(t)],
+                },
+              ]),
           ...pickerGroups(t),
           ...(onPreset === undefined || COMPOSITION_PRESETS.length === 0
             ? []
@@ -120,6 +140,11 @@ export function HelperTemplatePicker({
               cameraTile('crop', Crop, t),
               cameraTile('terminal', MonitorPlay, t),
             ],
+          },
+          {
+            id: 'inputs',
+            label: t('helper.section.inputs'),
+            tiles: inputVariantIds().map((variant) => inputTile(variant, t)),
           },
           {
             id: 'advanced',
@@ -203,6 +228,32 @@ function cameraTile(
     detail: (
       <div className="max-w-xs text-xs">
         <p className="text-foreground-muted">{t(`helper.detail.${id}`)}</p>
+      </div>
+    ),
+  }
+}
+
+const INPUT_ICONS: Readonly<Record<InputVariant, typeof Gauge>> = {
+  toggle: ToggleLeft,
+  number: Hash,
+  select: ListChecks,
+  text: Type,
+  datetime: CalendarClock,
+}
+
+/** An input helper: a device whose value a person or an automation writes (planning#982). */
+function inputTile(variant: InputVariant, t: TFunction): PickerTile {
+  const label = t(`helper.input.template.${variant}`)
+  const Icon = INPUT_ICONS[variant]
+  return {
+    key: inputTileKey(variant),
+    label,
+    testId: `helper-template-${inputTileKey(variant)}`,
+    icon: <Icon className="h-5 w-5 text-foreground-muted" aria-hidden />,
+    detailLabel: t('helper.detailsOf', { name: label }),
+    detail: (
+      <div className="max-w-xs text-xs">
+        <p className="text-foreground-muted">{t(`helper.input.detail.${variant}`)}</p>
       </div>
     ),
   }

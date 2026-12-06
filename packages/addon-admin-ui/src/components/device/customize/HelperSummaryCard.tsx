@@ -39,6 +39,8 @@ function functionLabel(draft: HelperDraft, t: Translate): string {
     case 'crop':
     case 'terminal':
       return t(`helper.template.${draft.kind}`)
+    case 'input':
+      return t(`helper.input.template.${draft.variant}`)
     case 'arithmetic':
       return t(`helper.template.${draft.op}`)
     case 'expression':

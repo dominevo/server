@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The climate window event can be picked in a device notification rule
+### Changed
+
+- New composed device offers an Inputs section (toggle, number, select, text, date/time): a helper whose value you or an automation set, and an existing input helper reopens and edits.
 
 ## [0.1.73] - 2026-12-06
 

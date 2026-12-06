@@ -8,7 +8,12 @@ import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import '../../../i18n'
-import type { HelperDraft, HelperSaveResult } from '../helper-form-model'
+import {
+  compileDraft,
+  draftFromHelper,
+  type HelperDraft,
+  type HelperSaveResult,
+} from '../helper-form-model'
 import { HelperWizard } from '../HelperWizard'
 
 vi.mock('../../device/customize/source-selector/SourceSelector', () => ({
@@ -272,6 +277,118 @@ describe('HelperWizard', () => {
     expect(onSave.mock.calls[0]?.[0]).toMatchObject({
       kind: 'terminal',
       terminalId: 'term-1',
+    })
+  })
+
+  describe('input helpers', () => {
+    const saved = (): ReturnType<
+      typeof vi.fn<(d: HelperDraft, i: 'open' | 'again') => Promise<HelperSaveResult>>
+    > => vi.fn(async (): Promise<HelperSaveResult> => ({ kind: 'saved', deviceId: 1 }))
+
+    it('offers one tile per variant in an Inputs section', () => {
+      renderWizard(saved())
+      for (const variant of ['toggle', 'number', 'select', 'text', 'datetime']) {
+        expect(screen.getByTestId(`helper-template-input-${variant}`)).toBeTruthy()
+      }
+    })
+
+    it('a toggle saves with only a name and its starting state: no members step', async () => {
+      const onSave = saved()
+      renderWizard(onSave)
+      pick('input-toggle')
+      expect(screen.queryByTestId('helper-to-members')).toBeNull()
+      const create = screen.getByTestId('helper-save-open') as HTMLButtonElement
+      expect(create.disabled).toBe(true)
+      fireEvent.change(screen.getByTestId('helper-name'), { target: { value: 'Estate' } })
+      selectOption(screen.getByTestId('helper-input-on'), 'on')
+      expect(create.disabled).toBe(false)
+      fireEvent.click(create)
+      await vi.waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+      const draft = onSave.mock.calls[0]?.[0]
+      expect(draft).toMatchObject({ kind: 'input', variant: 'toggle', name: 'Estate', on: true })
+      const compiled = draft === undefined ? null : compileDraft(draft)
+      expect(compiled?.ok).toBe(true)
+    })
+
+    it('a select saves once it has options, and its starting value is one of them', async () => {
+      const onSave = saved()
+      renderWizard(onSave)
+      pick('input-select')
+      fireEvent.change(screen.getByTestId('helper-name'), { target: { value: 'Mode' } })
+      const create = screen.getByTestId('helper-save-open') as HTMLButtonElement
+      expect(create.disabled).toBe(true)
+      fireEvent.change(screen.getByTestId('helper-input-options'), {
+        target: { value: 'Fan\nStove' },
+      })
+      selectOption(screen.getByTestId('helper-input-select-initial'), 'Stove')
+      expect(create.disabled).toBe(false)
+      fireEvent.click(create)
+      await vi.waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+      const draft = onSave.mock.calls[0]?.[0]
+      const compiled = draft === undefined ? null : compileDraft(draft)
+      expect(compiled?.ok && compiled.composition.helper).toMatchObject({
+        kind: 'input',
+        variant: 'select',
+        options: ['Fan', 'Stove'],
+        initial: 'Stove',
+      })
+    })
+
+    it('duplicate select options keep Create disabled and say why', () => {
+      renderWizard(saved())
+      pick('input-select')
+      fireEvent.change(screen.getByTestId('helper-name'), { target: { value: 'Mode' } })
+      fireEvent.change(screen.getByTestId('helper-input-options'), {
+        target: { value: 'Fan\nFan' },
+      })
+      expect((screen.getByTestId('helper-save-open') as HTMLButtonElement).disabled).toBe(true)
+      expect(screen.getByText(/options must be distinct/)).toBeTruthy()
+    })
+
+    it('a number with its range inverted keeps Create disabled', () => {
+      renderWizard(saved())
+      pick('input-number')
+      fireEvent.change(screen.getByTestId('helper-name'), { target: { value: 'Level' } })
+      const create = screen.getByTestId('helper-save-open') as HTMLButtonElement
+      expect(create.disabled).toBe(false)
+      fireEvent.change(screen.getByTestId('helper-input-min'), { target: { value: '200' } })
+      expect(create.disabled).toBe(true)
+    })
+
+    it('an existing input block reopens with its values', () => {
+      const initial = draftFromHelper(
+        {
+          kind: 'input',
+          variant: 'number',
+          min: 5,
+          max: 50,
+          step: 5,
+          unit: 'min',
+          initial: 10,
+        },
+        'Timer',
+        '',
+      )
+      render(
+        <MemoryRouter>
+          <HelperWizard
+            purpose="edit"
+            initial={initial}
+            start="parameters"
+            saving={false}
+            onSave={async () => ({ kind: 'saved', deviceId: 1 })}
+          />
+        </MemoryRouter>,
+      )
+      expect((screen.getByTestId('helper-name') as HTMLInputElement).value).toBe('Timer')
+      expect((screen.getByTestId('helper-input-min') as HTMLInputElement).value).toBe('5')
+      expect((screen.getByTestId('helper-input-max') as HTMLInputElement).value).toBe('50')
+      expect((screen.getByTestId('helper-input-step') as HTMLInputElement).value).toBe('5')
+      expect((screen.getByTestId('helper-input-unit') as HTMLInputElement).value).toBe('min')
+      expect((screen.getByTestId('helper-input-numberInitial') as HTMLInputElement).value).toBe(
+        '10',
+      )
+      expect((screen.getByTestId('helper-save') as HTMLButtonElement).disabled).toBe(false)
     })
   })
 })
