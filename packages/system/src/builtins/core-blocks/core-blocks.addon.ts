@@ -787,6 +787,10 @@ export class CoreBlocksAddon extends BaseAddon {
         const counts = await climateWindow.onDeviceRemoved(input.deviceId)
         return { counts: { ...result.counts, ...counts } }
       },
+      listDeviceData: async () => [
+        ...(await hook.listDeviceData()),
+        ...(await climateWindow.listDeviceData()),
+      ],
     }
   }
 

@@ -93,3 +93,21 @@ describe('ClimateWindowService', () => {
     expect(await svc.getWindowAlertMinutes({ deviceId: CLIMATE })).toEqual({ minutes: 7 })
   })
 })
+
+describe('ClimateWindowService.listDeviceData', () => {
+  it('lists a climate entry and each contact still referenced, counted per list', async () => {
+    const svc = service(memoryStore())
+    await svc.setWindowContacts({ deviceId: CLIMATE, contactIds: [CONTACT_A, CONTACT_B] })
+    await svc.setWindowContacts({ deviceId: OTHER_CLIMATE, contactIds: [CONTACT_A] })
+    const entries = await svc.listDeviceData()
+    expect(entries).toEqual(
+      expect.arrayContaining([
+        { store: 'climateWindow', deviceId: CLIMATE, count: 1 },
+        { store: 'climateWindow', deviceId: OTHER_CLIMATE, count: 1 },
+        { store: 'climateWindowContacts', deviceId: CONTACT_A, count: 2 },
+        { store: 'climateWindowContacts', deviceId: CONTACT_B, count: 1 },
+      ]),
+    )
+    expect(entries).toHaveLength(4)
+  })
+})

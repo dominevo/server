@@ -527,6 +527,18 @@ export const useClimateControlSetSwingHorizontal: typeof trpc.climateControl.set
 /** Generated alias around `trpc.climateControl.getStatus.useQuery`. */
 export const useClimateControlGetStatus: typeof trpc.climateControl.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.climateControl.getStatus.useQuery)
 
+/** Generated alias around `trpc.climateWindow.getWindowAlertMinutes.useQuery`. */
+export const useClimateWindowGetWindowAlertMinutes: typeof trpc.climateWindow.getWindowAlertMinutes.useQuery = /*#__PURE__*/ alias(() => trpc.climateWindow.getWindowAlertMinutes.useQuery)
+
+/** Generated alias around `trpc.climateWindow.setWindowAlertMinutes.useMutation`. */
+export const useClimateWindowSetWindowAlertMinutes: typeof trpc.climateWindow.setWindowAlertMinutes.useMutation = /*#__PURE__*/ alias(() => trpc.climateWindow.setWindowAlertMinutes.useMutation)
+
+/** Generated alias around `trpc.climateWindow.getWindowContacts.useQuery`. */
+export const useClimateWindowGetWindowContacts: typeof trpc.climateWindow.getWindowContacts.useQuery = /*#__PURE__*/ alias(() => trpc.climateWindow.getWindowContacts.useQuery)
+
+/** Generated alias around `trpc.climateWindow.setWindowContacts.useMutation`. */
+export const useClimateWindowSetWindowContacts: typeof trpc.climateWindow.setWindowContacts.useMutation = /*#__PURE__*/ alias(() => trpc.climateWindow.setWindowContacts.useMutation)
+
 /** Generated alias around `trpc.clusterUpdate.previewClusterUpdate.useQuery`. */
 export const useClusterUpdatePreviewClusterUpdate: typeof trpc.clusterUpdate.previewClusterUpdate.useQuery = /*#__PURE__*/ alias(() => trpc.clusterUpdate.previewClusterUpdate.useQuery)
 

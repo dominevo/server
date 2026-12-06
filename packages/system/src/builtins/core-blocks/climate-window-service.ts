@@ -13,6 +13,7 @@ import {
   CLIMATE_WINDOW_ALERT_MINUTES_DEFAULT,
   type ClimateWindowContactsResult,
   type ClimateWindowMinutesResult,
+  type DeviceDataEntry,
   type IClimateWindowProvider,
   type IScopedLogger,
   WindowAlertMinutesSchema,
@@ -119,5 +120,25 @@ export class ClimateWindowService
     }
     if (touched > 0) counts['climateWindowContacts'] = touched
     return counts
+  }
+
+  /**
+   * What the admin "Clean data of deleted devices" action reads: a climate's own
+   * entry, and a contact id still named in some climate's list (count = lists).
+   * Reads only; the cleanup runs through `onDeviceRemoved`.
+   */
+  async listDeviceData(): Promise<readonly DeviceDataEntry[]> {
+    const out: DeviceDataEntry[] = []
+    const referenced = new Map<number, number>()
+    for (const [climateId, row] of await this.deps.store.listAll()) {
+      if (climateId > 0) out.push({ store: 'climateWindow', deviceId: climateId, count: 1 })
+      for (const id of this.contactsOf(row, climateId)) {
+        referenced.set(id, (referenced.get(id) ?? 0) + 1)
+      }
+    }
+    for (const [deviceId, count] of referenced) {
+      if (deviceId > 0) out.push({ store: 'climateWindowContacts', deviceId, count })
+    }
+    return out
   }
 }
