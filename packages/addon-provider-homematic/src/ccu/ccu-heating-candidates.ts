@@ -1,5 +1,6 @@
 import type { HmDevice, HmGroup } from 'nodehomematic'
 import type { CcuFacade } from './ccu-facade.js'
+import { refusalCode } from './heating-refusal.js'
 import { HEATING_GROUP_TYPES, type CandidateRefusal, type GroupCandidate } from './ccu-schemas.js'
 
 type HeatingGroupType = (typeof HEATING_GROUP_TYPES)[number]
@@ -27,7 +28,7 @@ export class HeatingMemberRefusedError extends Error {
   readonly address: string
   readonly refusal: CandidateRefusal
   constructor(address: string, refusal: CandidateRefusal) {
-    super(`Heating group member ${address} refused: ${refusal.kind}`)
+    super(refusalCode(address, refusal))
     this.name = 'HeatingMemberRefusedError'
     this.address = address
     this.refusal = refusal
@@ -87,6 +88,8 @@ function entriesOf(devices: readonly HmDevice[], groups: readonly HmGroup[]): En
 /**
  * The channels offered to ONE group of `groupType`. `current` is the group being edited (`null` for one
  * about to be created); `groups` is every group on the CCU. The group's own members stay assignable.
+ * Only the static refusals (other group, interface) are decided here; the one-wall-thermostat rule
+ * depends on what is selected, so each candidate carries `wallThermostat` and the editor applies it.
  */
 export function candidatesFor(
   devices: readonly HmDevice[],
@@ -101,20 +104,16 @@ export function candidatesFor(
     if (group.id === current?.id) continue
     for (const member of group.members) owner.set(member.address, group)
   }
-  const wallByAddress = new Map(entries.map((e) => [e.address, e.wall]))
-  const groupHasWall =
-    current?.members.some(
-      (m) => m.type === WALL_THERMOSTAT_MEMBER_TYPE || wallByAddress.get(m.address) === true,
-    ) ?? false
   const want = interfaceOfGroup(groupType)
   return entries.map((entry): GroupCandidate => {
     const base = {
       address: entry.address,
       type: entry.type,
       deviceName: entry.deviceName,
+      wallThermostat: want === 'hmip' && entry.wall,
     }
     if (own.has(entry.address)) return { ...base, assignable: true }
-    const refusal = refusalOf(entry, want, owner.get(entry.address), groupHasWall)
+    const refusal = refusalOf(entry, want, owner.get(entry.address))
     return refusal === null
       ? { ...base, assignable: true }
       : { ...base, assignable: false, reason: refusal }
@@ -125,7 +124,6 @@ function refusalOf(
   entry: Entry,
   want: Interface,
   owner: HmGroup | undefined,
-  groupHasWall: boolean,
 ): CandidateRefusal | null {
   if (entry.interface !== want) return { kind: 'interface-mismatch' }
   if (owner !== undefined) {
@@ -135,13 +133,14 @@ function refusalOf(
       groupName: owner.name,
     }
   }
-  if (want === 'hmip' && entry.wall && groupHasWall) return { kind: 'group-has-wall-thermostat' }
   return null
 }
 
 /**
- * Refuse a member list the CCU would refuse, before any write. The members already in the group
- * pass (rule: an edit never strands what is there); two wall thermostats within the NEW list are refused.
+ * Refuse a member list the CCU would refuse, before any write. A member already in the group passes
+ * the static checks (an edit never strands what is there). The wall-thermostat rule is judged on the
+ * FINAL list, own members included: more than one wall thermostat in an HmIP group is refused,
+ * whatever the order, so a swap (remove A, add B) is accepted and A + B together is not.
  */
 export async function assertMembersAssignable(
   facade: CcuFacade,
@@ -153,25 +152,24 @@ export async function assertMembersAssignable(
   const groups = await facade.groups()
   const candidates = candidatesFor(devices, groups, groupType, current)
   const own = new Set(current?.members.map((m) => m.address) ?? [])
-  let walls = 0
-  const wallAddresses = new Set(
-    devices.flatMap((d) => (isWallThermostat(d) ? d.channels.map((c) => c.address) : [])),
-  )
   for (const address of members) {
-    if (own.has(address)) {
-      if (wallAddresses.has(address)) walls += 1
-      continue
-    }
+    if (own.has(address)) continue
     const candidate = candidates.find((c) => c.address === address)
     if (candidate === undefined) {
       throw new Error(`${address} is not a channel a heating group can take`)
     }
     if (!candidate.assignable) throw new HeatingMemberRefusedError(address, candidate.reason)
-    if (wallAddresses.has(address)) walls += 1
-    if (interfaceOfGroup(groupType) === 'hmip' && walls > 1) {
-      throw new HeatingMemberRefusedError(address, {
-        kind: 'group-has-wall-thermostat',
-      })
-    }
+  }
+  if (interfaceOfGroup(groupType) !== 'hmip') return
+  const wallAddresses = new Set(
+    devices.flatMap((d) => (isWallThermostat(d) ? d.channels.map((c) => c.address) : [])),
+  )
+  for (const m of current?.members ?? []) {
+    if (m.type === WALL_THERMOSTAT_MEMBER_TYPE) wallAddresses.add(m.address)
+  }
+  const walls = [...new Set(members)].filter((address) => wallAddresses.has(address)).sort()
+  const offender = walls[walls.length - 1]
+  if (walls.length > 1 && offender !== undefined) {
+    throw new HeatingMemberRefusedError(offender, { kind: 'group-has-wall-thermostat' })
   }
 }

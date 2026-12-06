@@ -7,7 +7,7 @@ import {
   type HeatingGroup,
   type HeatingOverview,
 } from '../ccu/ccu-schemas.js'
-import { candidatesForEditor, refusalText } from '../ccu/heating-refusal.js'
+import { candidateRefusal, candidatesForEditor, refusalText } from '../ccu/heating-refusal.js'
 import { useT } from '../i18n/index.js'
 
 export interface GroupDraft {
@@ -92,24 +92,27 @@ export function GroupFormDialog(props: {
             <p className="text-xs text-foreground-subtle">{t('heating.noCandidates')}</p>
           ) : (
             <ul className="flex flex-col gap-1">
-              {candidates.map((candidate) => (
-                <li key={candidate.address}>
-                  <label className="flex items-center gap-2 text-sm text-foreground">
-                    <Checkbox
-                      checked={members.includes(candidate.address)}
-                      disabled={!candidate.assignable}
-                      onChange={() => toggle(candidate.address)}
-                    />
-                    <span>{candidate.deviceName ?? candidate.address}</span>
-                    <span className="text-xs text-foreground-subtle">{candidate.address}</span>
-                    {!candidate.assignable && (
-                      <span className="text-xs text-foreground-subtle">
-                        {reasonText(candidate.reason)}
-                      </span>
-                    )}
-                  </label>
-                </li>
-              ))}
+              {candidates.map((candidate) => {
+                const refusal = candidateRefusal(candidates, members, candidate)
+                return (
+                  <li key={candidate.address}>
+                    <label className="flex items-center gap-2 text-sm text-foreground">
+                      <Checkbox
+                        checked={members.includes(candidate.address)}
+                        disabled={refusal !== null}
+                        onChange={() => toggle(candidate.address)}
+                      />
+                      <span>{candidate.deviceName ?? candidate.address}</span>
+                      <span className="text-xs text-foreground-subtle">{candidate.address}</span>
+                      {refusal !== null && (
+                        <span className="text-xs text-foreground-subtle">
+                          {reasonText(refusal)}
+                        </span>
+                      )}
+                    </label>
+                  </li>
+                )
+              })}
             </ul>
           )}
         </FormField>

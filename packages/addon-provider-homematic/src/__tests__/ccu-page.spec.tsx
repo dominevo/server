@@ -293,18 +293,21 @@ describe('HomematicCcuPage heating', () => {
         candidates: [
           {
             assignable: true,
+            wallThermostat: false,
             address: 'TRV1:1',
             type: 'HEATING_CLIMATECONTROL_TRANSCEIVER',
             deviceName: 'Radiator',
           },
           {
             assignable: true,
+            wallThermostat: false,
             address: 'TRV2:1',
             type: 'HEATING_CLIMATECONTROL_TRANSCEIVER',
             deviceName: 'Study radiator',
           },
           {
             assignable: false,
+            wallThermostat: false,
             reason: { kind: 'member-of-other-group', groupId: 9, groupName: 'Hall' },
             address: 'TRV3:1',
             type: 'HEATING_CLIMATECONTROL_TRANSCEIVER',
@@ -378,6 +381,66 @@ describe('HomematicCcuPage heating', () => {
     expect((within(form).getByLabelText(/Hall radiator/) as HTMLInputElement).disabled).toBe(true)
     expect(within(form).getByText('In group Hall')).toBeTruthy()
     expect((within(form).getByLabelText(/Study radiator/) as HTMLInputElement).disabled).toBe(false)
+  })
+
+  const wall = (address: string, deviceName: string) => ({
+    assignable: true,
+    wallThermostat: true,
+    address,
+    type: 'HEATING_CLIMATECONTROL_TRANSCEIVER',
+    deviceName,
+  })
+  const WALL_OVERVIEW = {
+    ...OVERVIEW_H,
+    newGroupCandidates: [
+      {
+        type: 'hmip.heating.group',
+        candidates: [wall('W1:1', 'Wall one'), wall('W2:1', 'Wall two')],
+      },
+      {
+        type: 'HomeMatic.heating',
+        candidates: [
+          {
+            assignable: true,
+            wallThermostat: false,
+            address: 'RT1:1',
+            type: 'CLIMATECONTROL_RT_TRANSCEIVER',
+            deviceName: 'Old radiator',
+          },
+        ],
+      },
+    ],
+  }
+
+  async function openNewGroupForm() {
+    const newGroup = await screen.findByRole('button', { name: /New group/ })
+    await waitFor(() => expect((newGroup as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(newGroup)
+    return screen.findByTestId('hm-group-dialog')
+  }
+
+  it('selecting a wall thermostat disables the other wall thermostats, and unselecting frees them', async () => {
+    mountHeating({}, WALL_OVERVIEW)
+    const form = await openNewGroupForm()
+    const second = () => within(form).getByLabelText(/Wall two/) as HTMLInputElement
+    expect(second().disabled).toBe(false)
+    fireEvent.click(within(form).getByLabelText(/Wall one/))
+    expect(second().disabled).toBe(true)
+    expect(within(form).getByText('Group already has a wall thermostat')).toBeTruthy()
+    fireEvent.click(within(form).getByLabelText(/Wall one/))
+    expect(second().disabled).toBe(false)
+  })
+
+  it('switching the group type clears the ticked members', async () => {
+    mountHeating({}, WALL_OVERVIEW)
+    const form = await openNewGroupForm()
+    fireEvent.click(within(form).getByLabelText(/Wall one/))
+    expect((within(form).getByLabelText(/Wall one/) as HTMLInputElement).checked).toBe(true)
+    selectOption(within(form).getByRole('combobox'), 'HomeMatic.heating')
+    expect(within(form).queryByLabelText(/Wall one/)).toBeNull()
+    expect((within(form).getByLabelText(/Old radiator/) as HTMLInputElement).checked).toBe(false)
+    selectOption(within(form).getByRole('combobox'), 'hmip.heating.group')
+    expect((within(form).getByLabelText(/Wall one/) as HTMLInputElement).checked).toBe(false)
   })
 
   it('deletes a group only after the operator confirms', async () => {

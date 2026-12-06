@@ -13,6 +13,7 @@ import {
   runConfirmedSequence,
   runConfirmedWrite,
 } from './ccu-write.js'
+import { failureText } from '../ccu/heating-refusal.js'
 import { useCcuT } from './use-ccu-t.js'
 
 /** The page's structural client (`addons.custom.mutate`) over the kit's cap client. */
@@ -49,7 +50,8 @@ export function useCcuWrite(trpc: CcuTrpc) {
         {
           confirm,
           call: (action, input) => callCcuAction(trpc, action, input, z.unknown()),
-          onFailure: (message) => notice({ title: t('write.failedTitle'), message }),
+          onFailure: (message) =>
+            notice({ title: t('write.failedTitle'), message: failureText(message, t) }),
         },
         request,
       ),
@@ -68,7 +70,8 @@ export function useCcuWriteSequence(trpc: CcuTrpc) {
         {
           confirm,
           call: (action, input) => callCcuAction(trpc, action, input, z.unknown()),
-          onFailure: (message) => notice({ title: t('write.failedTitle'), message }),
+          onFailure: (message) =>
+            notice({ title: t('write.failedTitle'), message: failureText(message, t) }),
         },
         request,
       ),

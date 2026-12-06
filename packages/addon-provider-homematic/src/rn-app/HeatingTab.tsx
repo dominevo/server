@@ -13,7 +13,7 @@ import {
   type HeatingOverview,
   type HeatingGroup,
 } from '../ccu/ccu-schemas.js'
-import { candidatesForEditor, refusalText } from '../ccu/heating-refusal.js'
+import { candidateRefusal, candidatesForEditor, refusalText } from '../ccu/heating-refusal.js'
 import type { CcuTrpc } from '../ui/ccu-client.js'
 import { useCcuData } from '../ui/use-ccu-data.js'
 import { useCcuWrite } from './ccu-api.js'
@@ -111,14 +111,16 @@ function GroupSheet({
           </CardRow>
         ) : (
           <CheckList
-            items={candidates.map((c) => ({
-              id: c.address,
-              label: c.deviceName ?? c.address,
-              detail: c.assignable
-                ? c.address
-                : `${c.address} · ${t(refusalText(c.reason).key, refusalText(c.reason).params)}`,
-              disabled: !c.assignable,
-            }))}
+            items={candidates.map((c) => {
+              const refusal = candidateRefusal(candidates, members, c)
+              const text = refusal === null ? null : refusalText(refusal)
+              return {
+                id: c.address,
+                label: c.deviceName ?? c.address,
+                detail: text === null ? c.address : `${c.address} · ${t(text.key, text.params)}`,
+                disabled: refusal !== null,
+              }
+            })}
             selected={members}
             onToggle={(id) => setMembers((prev) => toggleIn(prev, id))}
           />

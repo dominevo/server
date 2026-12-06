@@ -3,6 +3,7 @@ import type { HmChannel, HmDevice, HmGroup } from 'nodehomematic'
 import { buildCcuHeatingHandlers } from '../ccu/ccu-heating-actions.js'
 import type { CcuFacade } from '../ccu/ccu-facade.js'
 import type { GroupCandidate, HeatingOverview } from '../ccu/ccu-schemas.js'
+import { candidateRefusal, candidatesForEditor, parseRefusalCode } from '../ccu/heating-refusal.js'
 import { fakeDeps } from './ccu-fake.js'
 
 const HMIP_CLIMATE = 'HEATING_CLIMATECONTROL_TRANSCEIVER'
@@ -73,14 +74,36 @@ function forGroup(overview: HeatingOverview, id: number) {
 }
 
 describe('heating group candidates', () => {
-  it('a second wall thermostat is not assignable to a group that already has one', async () => {
+  it('wall thermostats are flagged, and a second one is refused only while one is selected', async () => {
     const { overview } = await overviewOf([GROUP], [BWTH, STHD, ETRV])
-    const candidates = forGroup(overview, 7)
-    expect(byAddress(candidates, '000A0000000002:1')).toMatchObject({
-      assignable: false,
-      reason: { kind: 'group-has-wall-thermostat' },
+    const candidates = forGroup(overview, 7) ?? []
+    const second = byAddress(candidates, '000A0000000002:1')
+    const valve = byAddress(candidates, '000A0000000003:1')
+    expect(second?.wallThermostat).toBe(true)
+    expect(valve?.wallThermostat).toBe(false)
+    if (second === undefined || valve === undefined) throw new Error('candidates missing')
+    // the group's own wall thermostat is selected: the second is blocked, a valve is not
+    expect(candidateRefusal(candidates, ['000A0000000001:1'], second)).toEqual({
+      kind: 'group-has-wall-thermostat',
     })
-    expect(byAddress(candidates, '000A0000000003:1')?.assignable).toBe(true)
+    expect(candidateRefusal(candidates, ['000A0000000001:1'], valve)).toBeNull()
+    // swap: with the first one unselected the second is offered again
+    expect(candidateRefusal(candidates, [], second)).toBeNull()
+    expect(candidateRefusal(candidates, ['000A0000000002:1'], second)).toBeNull()
+  })
+
+  it('candidatesForEditor answers [] for a group id the overview does not know', async () => {
+    const { overview } = await overviewOf([GROUP], [BWTH])
+    const unknown = {
+      id: 99,
+      name: 'x',
+      type: 'hmip.heating.group',
+      typeLabel: null,
+      deviceAddress: null,
+      forbidSingleOperation: false,
+      members: [],
+    }
+    expect(candidatesForEditor(overview, unknown, 'hmip.heating.group')).toEqual([])
   })
 
   it('the group own members stay assignable', async () => {
@@ -173,6 +196,103 @@ describe('group writes refuse a non-assignable member before the CCU', () => {
       }),
     ).rejects.toMatchObject({ refusal: { kind: 'group-has-wall-thermostat' } })
     expect(createGroup).not.toHaveBeenCalled()
+  })
+
+  it('create refuses a BidCos channel in an HmIP group, before the CCU', async () => {
+    const createGroup = vi.fn()
+    const { handlers } = await overviewOf([], [BIDCOS_RT], { createGroup })
+    await expect(
+      handlers.createHeatingGroup({
+        integrationId: 'hm_1',
+        name: 'New',
+        type: 'hmip.heating.group',
+        members: ['NEQ0000005:1'],
+        confirmed: true,
+      }),
+    ).rejects.toMatchObject({ refusal: { kind: 'interface-mismatch' } })
+    expect(createGroup).not.toHaveBeenCalled()
+  })
+
+  it('create refuses an address that is not a heating channel', async () => {
+    const createGroup = vi.fn()
+    const { handlers } = await overviewOf([], [BWTH], { createGroup })
+    await expect(
+      handlers.createHeatingGroup({
+        integrationId: 'hm_1',
+        name: 'New',
+        type: 'hmip.heating.group',
+        members: ['NOPE:9'],
+        confirmed: true,
+      }),
+    ).rejects.toThrow(/not a channel a heating group can take/)
+    expect(createGroup).not.toHaveBeenCalled()
+  })
+
+  it('a refusal is logged once with the integration id and travels as a code the UI can parse', async () => {
+    const { deps, logger } = fakeDeps({
+      devices: () => [ETRV_OTHER],
+      customEntities: () => [],
+      groups: vi.fn().mockResolvedValue([OTHER_GROUP]),
+      createGroup: vi.fn(),
+    })
+    const handlers = buildCcuHeatingHandlers(deps)
+    const err = await handlers
+      .createHeatingGroup({
+        integrationId: 'hm_1',
+        name: 'New',
+        type: 'hmip.heating.group',
+        members: ['000A0000000004:1'],
+        confirmed: true,
+      })
+      .catch((e: unknown) => e)
+    expect(parseRefusalCode(err instanceof Error ? err.message : '')).toEqual({
+      address: '000A0000000004:1',
+      refusal: { kind: 'member-of-other-group', groupId: 8, groupName: 'Hall' },
+    })
+    const warns = logger.lines.filter((l) => /member refused/.test(l.message))
+    expect(warns).toHaveLength(1)
+    expect(warns[0]?.extras?.meta).toMatchObject({ integrationId: 'hm_1' })
+  })
+
+  it('a legacy group whose members are no longer candidates saves unchanged', async () => {
+    const legacy: HmGroup = {
+      ...GROUP,
+      members: [
+        { address: '000A0000000001:1', type: 'WALLMOUNTED_THERMOSTAT' },
+        { address: '000A0000000001:2', type: 'HEATING_CLIMATECONTROL_RECEIVER' },
+        { address: 'NEQ0000005:1', type: 'CLIMATECONTROL_RT_TRANSCEIVER' },
+      ],
+    }
+    const updateGroup = vi.fn().mockResolvedValue(legacy)
+    const { handlers } = await overviewOf([legacy], [BWTH, BIDCOS_RT], { updateGroup })
+    await handlers.updateHeatingGroup({
+      integrationId: 'hm_1',
+      id: 7,
+      members: legacy.members.map((m) => m.address),
+      confirmed: true,
+    })
+    expect(updateGroup).toHaveBeenCalledOnce()
+  })
+
+  it('a wall-thermostat swap is accepted, in any order, and both together are refused', async () => {
+    const updateGroup = vi.fn().mockResolvedValue(GROUP)
+    const { handlers } = await overviewOf([GROUP], [BWTH, STHD], { updateGroup })
+    await handlers.updateHeatingGroup({
+      integrationId: 'hm_1',
+      id: 7,
+      members: ['000A0000000002:1'],
+      confirmed: true,
+    })
+    expect(updateGroup).toHaveBeenCalledOnce()
+    for (const members of [
+      ['000A0000000001:1', '000A0000000002:1'],
+      ['000A0000000002:1', '000A0000000001:1'],
+    ]) {
+      await expect(
+        handlers.updateHeatingGroup({ integrationId: 'hm_1', id: 7, members, confirmed: true }),
+      ).rejects.toMatchObject({ refusal: { kind: 'group-has-wall-thermostat' } })
+    }
+    expect(updateGroup).toHaveBeenCalledOnce()
   })
 
   it('update refuses a second wall thermostat but keeps the existing members', async () => {

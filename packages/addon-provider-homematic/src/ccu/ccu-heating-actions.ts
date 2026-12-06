@@ -6,6 +6,7 @@ import {
   assertMembersAssignable,
   candidatesFor,
   deviceAddressOf,
+  HeatingMemberRefusedError,
   isGroupType,
 } from './ccu-heating-candidates.js'
 import { HEATING_GROUP_TYPES, type HeatingGroup, type HeatingOverview } from './ccu-schemas.js'
@@ -32,6 +33,25 @@ export function buildCcuHeatingHandlers(deps: CcuActionDeps) {
     deps.logger.info(`Homematic: heating group ${what}`, {
       meta: { integrationId, ...extra },
     })
+  }
+
+  const assertAssignable = async (
+    integrationId: string,
+    facade: Parameters<typeof assertMembersAssignable>[0],
+    type: string,
+    current: HmGroup | null,
+    members: readonly string[],
+  ): Promise<void> => {
+    try {
+      await assertMembersAssignable(facade, type, current, members)
+    } catch (err) {
+      if (err instanceof HeatingMemberRefusedError) {
+        deps.logger.warn('Homematic: heating group member refused', {
+          meta: { integrationId, address: err.address, reason: err.refusal.kind },
+        })
+      }
+      throw err
+    }
   }
 
   return {
@@ -95,7 +115,7 @@ export function buildCcuHeatingHandlers(deps: CcuActionDeps) {
       if (input.members.length === 0) throw new Error('A heating group needs at least one member')
       if (!isGroupType(input.type)) throw new Error(`Unknown heating group type ${input.type}`)
       const facade = requireFacade(deps, input.integrationId)
-      await assertMembersAssignable(facade, input.type, null, input.members)
+      await assertAssignable(input.integrationId, facade, input.type, null, input.members)
       const created = await facade.createGroup({
         name,
         type: input.type,
@@ -127,7 +147,7 @@ export function buildCcuHeatingHandlers(deps: CcuActionDeps) {
       if (input.members !== undefined) {
         const current = (await facade.groups()).find((group) => group.id === input.id)
         if (current === undefined) throw new Error(`Heating group ${input.id} not found`)
-        await assertMembersAssignable(facade, current.type, current, input.members)
+        await assertAssignable(input.integrationId, facade, current.type, current, input.members)
       }
       const updated = await facade.updateGroup(input.id, {
         ...(name === undefined ? {} : { name }),

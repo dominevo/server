@@ -3,6 +3,7 @@ import { useAlert, useConfirm } from '@dominevo/ui-library'
 import type { z } from 'zod'
 import { callCcuAction, type CcuTrpc } from './ccu-client.js'
 import { useT } from '../i18n/index.js'
+import { failureText } from '../ccu/heating-refusal.js'
 
 export interface CcuWriteRequest<S extends z.ZodType> {
   readonly action: string
@@ -43,7 +44,7 @@ export function useCcuWrite(trpc: CcuTrpc) {
       } catch (err) {
         await alert({
           title: t('write.failedTitle'),
-          message: err instanceof Error ? err.message : String(err),
+          message: failureText(err instanceof Error ? err.message : String(err), t),
           variant: 'danger',
         })
         return null

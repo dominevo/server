@@ -256,6 +256,8 @@ const GroupCandidateBaseSchema = z.object({
   address: z.string(),
   type: z.string(),
   deviceName: z.string().nullable(),
+  /** An HmIP wall thermostat: a group takes at most one, judged against the selection, not statically. */
+  wallThermostat: z.boolean(),
 })
 
 /** A channel offered to ONE group (or to a group about to be created): assignable, or refused with the reason. */
