@@ -78,9 +78,21 @@ describe('the rule list', () => {
     expect(filterRules(rules, 'shared', '').map((r) => r.id)).toEqual(['g'])
     expect(filterRules(rules, 'all', 'yard').map((r) => r.id)).toEqual(['b'])
   })
-  it('sorts enabled first then by name, without touching the input', () => {
-    expect(sortRules(rules).map((r) => r.id)).toEqual(['b', 'g', 'a'])
+  it('sorts by name without touching the input, and toggling enabled does not move a row', () => {
+    expect(sortRules(rules).map((r) => r.id)).toEqual(['a', 'b', 'g'])
     expect(rules.map((r) => r.id)).toEqual(['b', 'a', 'g'])
+    const toggled = rules.map((r) =>
+      r.id === 'a' ? { ...r, enabled: true } : { ...r, enabled: !r.enabled },
+    )
+    expect(sortRules(toggled).map((r) => r.id)).toEqual(['a', 'b', 'g'])
+  })
+  it('orders names case-insensitively and breaks a tie on id', () => {
+    const tied = [
+      rule({ id: '2', name: 'beta' }),
+      rule({ id: '3', name: 'Alpha' }),
+      rule({ id: '1', name: 'beta' }),
+    ]
+    expect(sortRules(tied).map((r) => r.id)).toEqual(['3', '1', '2'])
   })
   it('reads the per-target opt-out', () => {
     const r = rule({ id: 'x', disabledTargetIds: ['t1'] })
@@ -92,7 +104,11 @@ describe('the rule list', () => {
 describe('choices', () => {
   it('lists detection classes once, from the served taxonomy only', () => {
     expect(classOptions(undefined)).toEqual([])
-    const entry = (kind: string) => ({ kind, label: kind.toUpperCase(), parentKind: null })
+    const entry = (kind: string) => ({
+      kind,
+      label: kind.toUpperCase(),
+      parentKind: null,
+    })
     expect(
       classOptions({
         videoClasses: [entry('person'), entry('person'), entry('car')],
@@ -140,30 +156,61 @@ describe('snoozes', () => {
       key: 'app.snooze.hoursMinutes',
       vars: { hours: 1, minutes: 40 },
     })
-    expect(remainingLabel(s, 40 * 60_000)).toEqual({ key: 'app.snooze.hours', vars: { hours: 1 } })
+    expect(remainingLabel(s, 40 * 60_000)).toEqual({
+      key: 'app.snooze.hours',
+      vars: { hours: 1 },
+    })
     expect(remainingLabel(s, 96 * 60_000)).toEqual({
       key: 'app.snooze.minutes',
       vars: { minutes: 4 },
     })
-    expect(remainingLabel(s, 200 * 60_000)).toEqual({ key: 'app.snooze.ended', vars: {} })
+    expect(remainingLabel(s, 200 * 60_000)).toEqual({
+      key: 'app.snooze.ended',
+      vars: {},
+    })
   })
   it('refuses a scoped window with nothing to scope to, and drops the id of another scope', () => {
     expect(
-      isSnoozeComplete({ scope: 'rule', ruleId: null, deviceId: 3, durationMinutes: 10 }),
+      isSnoozeComplete({
+        scope: 'rule',
+        ruleId: null,
+        deviceId: 3,
+        durationMinutes: 10,
+      }),
     ).toBe(false)
     expect(
-      isSnoozeComplete({ scope: 'device', ruleId: 'r', deviceId: null, durationMinutes: 10 }),
+      isSnoozeComplete({
+        scope: 'device',
+        ruleId: 'r',
+        deviceId: null,
+        durationMinutes: 10,
+      }),
     ).toBe(false)
     expect(
-      isSnoozeComplete({ scope: 'all', ruleId: null, deviceId: null, durationMinutes: 10 }),
+      isSnoozeComplete({
+        scope: 'all',
+        ruleId: null,
+        deviceId: null,
+        durationMinutes: 10,
+      }),
     ).toBe(true)
     expect(
-      buildSnoozeInput({ scope: 'all', ruleId: 'r', deviceId: 3, durationMinutes: 30 }),
+      buildSnoozeInput({
+        scope: 'all',
+        ruleId: 'r',
+        deviceId: 3,
+        durationMinutes: 30,
+      }),
     ).toEqual({
       snooze: { scope: 'all', durationMinutes: 30 },
     })
     expect(
-      buildSnoozeInput({ scope: 'device', ruleId: 'r', deviceId: 3, durationMinutes: 10 }).snooze,
+      buildSnoozeInput({
+        scope: 'device',
+        ruleId: 'r',
+        deviceId: 3,
+        durationMinutes: 10,
+      }).snooze,
     ).toEqual({
       scope: 'device',
       deviceId: 3,
@@ -207,7 +254,10 @@ describe('history paging', () => {
       until: 20,
       untilId: 'b',
     })
-    expect(nextHistoryCursor([row('b', 20), row('a', 20)])).toEqual({ until: 20, untilId: 'a' })
+    expect(nextHistoryCursor([row('b', 20), row('a', 20)])).toEqual({
+      until: 20,
+      untilId: 'a',
+    })
     expect(nextHistoryCursor([])).toBeUndefined()
   })
   it('a truncated scan keeps "more" on even for a short page', () => {
@@ -234,14 +284,34 @@ describe('history paging', () => {
 
 describe('snooze global and classes', () => {
   it('offers global to an admin, or on a rule that allows it', () => {
-    expect(canOfferGlobal({ scope: 'device', ruleAllowsGlobal: false, isAdmin: true })).toBe(true)
+    expect(
+      canOfferGlobal({
+        scope: 'device',
+        ruleAllowsGlobal: false,
+        isAdmin: true,
+      }),
+    ).toBe(true)
     expect(canOfferGlobal({ scope: 'rule', ruleAllowsGlobal: true, isAdmin: false })).toBe(true)
-    expect(canOfferGlobal({ scope: 'rule', ruleAllowsGlobal: false, isAdmin: false })).toBe(false)
+    expect(
+      canOfferGlobal({
+        scope: 'rule',
+        ruleAllowsGlobal: false,
+        isAdmin: false,
+      }),
+    ).toBe(false)
     expect(canOfferGlobal({ scope: 'all', ruleAllowsGlobal: true, isAdmin: false })).toBe(false)
   })
   it('sends global and classes only when chosen', () => {
-    const base = { scope: 'all' as const, ruleId: null, deviceId: null, durationMinutes: 10 }
-    expect(buildSnoozeInput(base).snooze).toEqual({ scope: 'all', durationMinutes: 10 })
+    const base = {
+      scope: 'all' as const,
+      ruleId: null,
+      deviceId: null,
+      durationMinutes: 10,
+    }
+    expect(buildSnoozeInput(base).snooze).toEqual({
+      scope: 'all',
+      durationMinutes: 10,
+    })
     expect(buildSnoozeInput({ ...base, global: true, classes: ['cat'] }).snooze).toEqual({
       scope: 'all',
       durationMinutes: 10,

@@ -84,12 +84,16 @@ export function filterRules(
   })
 }
 
-/** Enabled first, then by name; a copy, the caller's array stays untouched. */
+/**
+ * By name (locale-aware, case-insensitive), then id as a stable tie-break; a copy, the caller's array
+ * stays untouched. `enabled` is deliberately not part of the order: a row must not move when its
+ * switch is toggled (the list reloads and re-sorts).
+ */
 export function sortRules(rules: readonly NcViewerRule[]): readonly NcViewerRule[] {
-  return [...rules].sort((a, b) => {
-    const enabledDiff = Number(b.enabled) - Number(a.enabled)
-    return enabledDiff !== 0 ? enabledDiff : a.name.localeCompare(b.name)
-  })
+  return [...rules].sort(
+    (a, b) =>
+      a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.id.localeCompare(b.id),
+  )
 }
 
 /** Whether this person's own notifier is switched OFF for the rule (per-target opt-out). */
