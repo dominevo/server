@@ -152,7 +152,7 @@ describe('configure_remote_access_set', () => {
     )
     const body = JSON.stringify(out)
     expect(body).toMatch(/secret-required/)
-    expect(body).toContain('http://192.168.1.9:4443/system/remote-access')
+    expect(body).toContain('http://192.168.1.9:4443/system/network?tab=remote-access')
     expect(body).not.toContain('hunter2')
     expect(calls.some((c) => c.path === 'addonSettings.updateScopedSettings')).toBe(false)
   })
@@ -173,7 +173,7 @@ describe('configure_remote_access_set scope', () => {
     for (const id of ['cloudflare-turn', 'static-turn']) {
       const r = SettableRemoteAddonSchema.safeParse(id)
       expect(r.success).toBe(false)
-      expect(JSON.stringify(r.error?.issues)).toContain('/system/turn')
+      expect(JSON.stringify(r.error?.issues)).toContain('/system/network?tab=turn')
       expect(JSON.stringify(r.error?.issues)).toContain('integration-instance')
     }
   })
@@ -186,7 +186,7 @@ describe('configure_remote_access_set scope', () => {
       { addonId: 'cloudflare-tunnel', patch: { customHostname: 'x.example.test' } },
       undefined,
     )
-    expect(JSON.stringify(bad)).toContain('/system/remote-access')
+    expect(JSON.stringify(bad)).toContain('/system/network?tab=remote-access')
     const ok = await remoteAccessSet(
       w,
       { addonId: 'cloudflare-tunnel', patch: { localPort: 8443 } },
@@ -203,6 +203,6 @@ describe('configure_remote_access_set scope', () => {
     const all = described.join('\n')
     expect(all).not.toMatch(/account id|mode, host, port/)
     expect(all).toContain('localPortMode')
-    expect(all).toContain('/system/remote-access')
+    expect(all).toContain('/system/network?tab=remote-access')
   })
 })

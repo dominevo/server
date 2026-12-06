@@ -2,25 +2,20 @@
  * Identity & Access — Users / Permissions / Tokens & sessions / Certificates / Authentication.
  *
  * Shell is library `SectionedPage` (OSD template): sidebar title/icon + section
- * Tabs. Retired `?tab=api-keys|linked-sessions` redirect into Tokens & sessions.
+ * Tabs.
  * Create for Tokens lives on the page header (Notifications pattern).
  */
 import { Button } from '@dominevo/ui-library'
 import { Lock, Smartphone } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Navigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { AdminSectionedPage } from '../../components/AdminSectionedPage'
 
-import {
-  INTEGRATION_HUB_OWNED_PARAMS,
-  INTEGRATION_HUB_PAGES,
-  integrationHubHref,
-} from '../../lib/integration-hub-url'
+import { INTEGRATION_HUB_OWNED_PARAMS, INTEGRATION_HUB_PAGES } from '../../lib/integration-hub-url'
 import { navChromeForPath } from '../../lib/nav-items'
 import {
   ACCESS_CREATE_URL_KEYS,
-  ACCESS_KINDS,
   AccessPage,
   accessHeaderActions,
   useAccessHeaderCreate,
@@ -30,12 +25,6 @@ import { CertificatesPage } from './Certificates'
 import { PermissionsPage } from './Permissions'
 import { UsersPage } from './Users'
 import i18n from '../../i18n/index'
-
-/** Retired tab id → the Tokens & sessions kind it now opens. */
-export const RETIRED_IDENTITY_TABS: Readonly<Record<string, string>> = {
-  'api-keys': ACCESS_KINDS.tokens,
-  'linked-sessions': ACCESS_KINDS.linkedApps,
-}
 
 /** The `?tab=` value of the Certificates section. */
 export const CERTIFICATES_TAB = 'certificates'
@@ -54,11 +43,6 @@ export function IdentityPage() {
   const [searchParams] = useSearchParams()
   const create = useAccessHeaderCreate()
   const [pairOpen, setPairOpen] = useState(false)
-  const retired = RETIRED_IDENTITY_TABS[searchParams.get('tab') ?? '']
-  if (retired !== undefined) {
-    return <Navigate to={integrationHubHref('access', { integration: retired })} replace />
-  }
-
   const chrome = navChromeForPath('/system/access', { t, isAdmin: true }) ?? {
     icon: Lock,
     title: t('system.identity', 'Identity & Access'),

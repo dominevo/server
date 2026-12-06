@@ -86,8 +86,8 @@ describe('the CCU device type pictures', () => {
 
   it('falls through the candidate paths until one is a PNG', async () => {
     const { cache } = setup(async (url) => {
-      if (url.endsWith('/devices/250/HmIP-PSM.png')) return ok(new Uint8Array([1, 2, 3]))
-      return url.endsWith('/devices/50/HmIP-PSM_thumb.png') ? ok(PNG) : notFound
+      if (url.endsWith('/devices/250/HmIP-PSM.png')) return ok(new Uint8Array([1, 2, 3])) // admin-path-ok: CCU image path
+      return url.endsWith('/devices/50/HmIP-PSM_thumb.png') ? ok(PNG) : notFound // admin-path-ok: CCU image path
     })
     cache.refFor('hm', 'HmIP-PSM', BASE)
     await cache.idle()

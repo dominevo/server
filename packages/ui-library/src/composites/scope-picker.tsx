@@ -1,9 +1,9 @@
 /**
  * <ScopePicker> — operator-facing editor for a `TokenScope[]` value.
  *
- * Two consumers: the user-scope editor on `/system/users` (admin grants
+ * Two consumers: the user-scope editor on `/system/access` (admin grants
  * a baseline scope set to a non-admin user) and the scoped-token create
- * modal on `/system/api-keys` (a caller carves out a subset of THEIR
+ * modal on `/system/access?tab=access` (a caller carves out a subset of THEIR
  * scopes for a token).
  *
  * Row shapes per scope `type`:

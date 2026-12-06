@@ -8,7 +8,7 @@
  *     Mesh endpoint reporting goes through `getStatus().endpoints`.
  *
  * No custom admin page — the operator-facing UI is the generic
- * `/system/mesh-networks` page driven entirely by the cap + addon
+ * Network page (`/system/network`) driven entirely by the cap + addon
  * settings schema. Serve / Funnel ingresses are owned by a SEPARATE
  * addon (`@dominevo/addon-tailscale-ingress`) which depends on this
  * one being installed + the host being joined.

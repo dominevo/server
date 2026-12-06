@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Logs, Jobs, Terminal, Capabilities and API explorer are tabs of one Diagnostics page; addon settings are a tab of Addons; Connectivity is the Services tab of Integrations. The old addresses are removed.
 - Added a Home page, the system's health at a glance: nodes, cameras, brokers and integrations, alerts, updates, storage and running jobs, each linking to its page; the app opens on Home
 - The device page opens on the device at the full width; Logs, REPL, Events and State moved from the side column into a last Diagnostics tab, and the breadcrumb reads Devices, room, device
+- An address nothing declares now opens a Page not found screen with a link to Home, and the old redirects (/system, /cameras, /dashboard, /admin, /retrain and the retired System tab links) are removed.
 
 ## [0.1.68] - 2026-12-05
 

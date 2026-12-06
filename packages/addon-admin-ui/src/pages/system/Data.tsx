@@ -4,7 +4,6 @@
 import { Database } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { AdminSectionedPage } from '../../components/AdminSectionedPage'
-import { Navigate, useSearchParams } from 'react-router-dom'
 
 import { navChromeForPath } from '../../lib/nav-items'
 import { DATA_PAGE_PATH } from '../../lib/system-page-url'
@@ -15,26 +14,11 @@ import { DataRecordsSection } from './DataRecordsSection'
 import { RetentionSection } from '../../components/retention/RetentionSection'
 import { MigrationsSection } from '../../components/system/migrations/MigrationsSection'
 
-/** Tabs that were merged into Records: `null` = the kinds view, else the `view` value. */
-const LEGACY_TABS: Readonly<Record<string, string | null>> = {
-  entries: null,
-  'deleted-devices': 'deleted-devices',
-}
-
 export function DataPage() {
   const { t } = useTranslation()
   const chrome = navChromeForPath(DATA_PAGE_PATH, { t, isAdmin: true }) ?? {
     icon: Database,
     title: t('system.data', 'Data'),
-  }
-
-  const [params] = useSearchParams()
-  const legacy = LEGACY_TABS[params.get('tab') ?? '']
-  if (legacy !== undefined) {
-    const next = new URLSearchParams(params)
-    next.set('tab', 'records')
-    if (legacy !== null) next.set('view', legacy)
-    return <Navigate replace to={{ search: next.toString() }} />
   }
 
   return (

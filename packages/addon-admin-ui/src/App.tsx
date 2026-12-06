@@ -17,7 +17,7 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { InstancePicker } from './components/instances/InstancePicker'
 import { DeviceQuickDetailHost } from './components/device/DeviceQuickDetail'
 import { ModelSelector } from './components/form-builder/ModelSelector'
@@ -36,13 +36,11 @@ import { ProtectedRoute } from './layouts/ProtectedRoute'
 import { onSessionRotated, reconnectWithFreshSession, recoverSession } from './lib/admin-session'
 import { getSystem, resetSystem } from './lib/backend'
 import { COMPOSITION_EDITOR_ROUTE, NEW_COMPOSITION_PATH } from './lib/customization-routes'
-import { integrationHubHref } from './lib/integration-hub-url'
 import { HOME_ROUTES } from './pages/home-routes'
-import { stripLegacyAdminPrefix } from './lib/legacy-admin-path'
 import { watchThemeColor } from './lib/theme-color'
 import { routerBasename } from './lib/mount'
-import { SYSTEM_PAGE_PATH } from './lib/system-page-url'
 import { AccessDeniedPage } from './pages/AccessDenied'
+import { NotFoundPage } from './pages/NotFound'
 import { ApprovePage } from './pages/Approve'
 import { ChangePasswordPage } from './pages/ChangePassword'
 // Critical first-paint pages — kept eager so they render without a Suspense flash
@@ -50,12 +48,6 @@ import { LoginPage } from './pages/Login'
 import { trpc } from './trpc'
 import type { ConfigModelSelectorField } from './types/config-ui'
 import { useTranslation } from 'react-i18next'
-
-/** `/admin/<route>` (old SSO returns, mailed links) → `<route>`, query and fragment kept. */
-function LegacyAdminRedirect() {
-  const { pathname, search, hash } = useLocation()
-  return <Navigate to={`${stripLegacyAdminPrefix(pathname)}${search}${hash}`} replace />
-}
 
 // Route-level pages — code-split so they are only loaded when visited
 const DevicesPage = lazy(() => import('./pages/Devices').then((m) => ({ default: m.DevicesPage })))
@@ -359,8 +351,6 @@ export function App() {
                           <Suspense fallback={<PageSuspenseFallback />}>
                             <Routes>
                               <Route path="/login" element={<LoginPage />} />
-                              <Route path="/admin/*" element={<LegacyAdminRedirect />} />
-                              <Route path="/admin" element={<LegacyAdminRedirect />} />
                               <Route
                                 path="/change-password"
                                 element={
@@ -412,17 +402,7 @@ export function App() {
                           deep-link can still reach pages they DO have
                           access to without a fresh login. */}
                                 <Route path="/access-denied" element={<AccessDeniedPage />} />
-                                <Route
-                                  path="/dashboard"
-                                  element={<Navigate to="/devices" replace />}
-                                />
                                 <Route path="/devices" element={<DevicesPage />} />
-                                {/* /cameras was the legacy entry — keep a redirect so
-                          bookmarks + linked references resolve. */}
-                                <Route
-                                  path="/cameras"
-                                  element={<Navigate to="/devices" replace />}
-                                />
                                 <Route path="/integrations" element={<IntegrationsPage />} />
                                 <Route
                                   path="/integrations/:addonId"
@@ -544,30 +524,6 @@ export function App() {
                                   }
                                 />
 
-                                {/* `/system` alone lands on System → Settings. */}
-                                <Route
-                                  path="/system"
-                                  element={<Navigate to={SYSTEM_PAGE_PATH} replace />}
-                                />
-                                {/* Legacy single-cap routes — redirect to combined page with the
-                          matching tab pre-selected. Operators with bookmarks land on the
-                          right tab. */}
-                                <Route
-                                  path="/system/authentication"
-                                  element={
-                                    <Navigate to={integrationHubHref('authentication')} replace />
-                                  }
-                                />
-                                <Route
-                                  path="/system/remote-access"
-                                  element={
-                                    <Navigate to={integrationHubHref('remoteAccess')} replace />
-                                  }
-                                />
-                                <Route
-                                  path="/system/turn"
-                                  element={<Navigate to={integrationHubHref('turn')} replace />}
-                                />
                                 <Route
                                   path="/library"
                                   element={
@@ -575,11 +531,6 @@ export function App() {
                                       <LibraryPage />
                                     </ProtectedRoute>
                                   }
-                                />
-                                {/* Legacy standalone Retrain route → Training addon page */}
-                                <Route
-                                  path="/retrain"
-                                  element={<Navigate to="/addon/training" replace />} // hub-path-ok: react-router redirect, not a URL
                                 />
                                 <Route
                                   path="/recordings"
@@ -621,9 +572,6 @@ export function App() {
                                     </ProtectedRoute>
                                   }
                                 />
-                                {/* `/automation` became Build-your-self at `/automations`. The
-                          tab ids did NOT change, so the query string is carried
-                          across rather than dropped. */}
                                 <Route
                                   path="/addon/:pagePath" // hub-path-ok: router pattern, not a URL
                                   element={
@@ -632,8 +580,8 @@ export function App() {
                                     </ProtectedRoute>
                                   }
                                 />
-                                {/* Unknown in-app paths → Devices (not a blank "no routes" screen). */}
-                                <Route path="*" element={<Navigate to="/devices" replace />} />
+                                {/* An address nothing declares is not found, never silently redirected. */}
+                                <Route path="*" element={<NotFoundPage />} />
                               </Route>
                             </Routes>
                           </Suspense>

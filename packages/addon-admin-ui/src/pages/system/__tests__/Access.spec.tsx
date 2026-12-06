@@ -1,9 +1,7 @@
 // @vitest-environment jsdom
 /**
  * Identity → Tokens & sessions (D819): one page, one pills strip per credential
- * kind (same pattern as Notification Center → Rules), the kind in the URL —
- * and the two tabs it replaced (`?tab=api-keys`, `?tab=linked-sessions`) land
- * on it, on the matching kind.
+ * kind (same pattern as Notification Center → Rules), the kind in the URL.
  */
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
@@ -74,12 +72,6 @@ describe('Identity → Tokens & sessions', () => {
     expect(screen.getByTestId('kind-body').textContent).toBe('audit body')
   })
 
-  it('an old share-links link lands on tokens, where share links now live', () => {
-    renderAt('/system/access?tab=access&integration=share-links')
-    expect(screen.getByTestId('where').textContent).toContain('integration=tokens')
-    expect(screen.getByTestId('kind-body').textContent).toBe('tokens body')
-  })
-
   it('switching a kind writes ?integration= (history walk)', () => {
     renderAt('/system/access?tab=access')
     fireEvent.click(screen.getByRole('tab', { name: /^Tokens$/ }))
@@ -91,28 +83,6 @@ describe('Identity → Tokens & sessions', () => {
     renderAt('/system/access?tab=access&integration=tokens')
     expect(screen.getByTestId('access-new-token')).toBeTruthy()
     expect(screen.getByTestId('kind-body').textContent).toBe('tokens body')
-  })
-
-  it('the old Tokens tab redirects to the merged tokens kind', () => {
-    renderAt('/system/access?tab=api-keys')
-    expect(screen.getByTestId('where').textContent).toBe(
-      '/system/access?tab=access&integration=tokens',
-    )
-    expect(screen.getByTestId('kind-body').textContent).toBe('tokens body')
-  })
-
-  it('retired scoped-tokens / admin-tokens integrations redirect to tokens', () => {
-    renderAt('/system/access?tab=access&integration=scoped-tokens')
-    expect(screen.getByTestId('where').textContent).toContain('integration=tokens')
-    expect(screen.getByTestId('kind-body').textContent).toBe('tokens body')
-  })
-
-  it('the old Linked Sessions tab redirects to linked apps', () => {
-    renderAt('/system/access?tab=linked-sessions')
-    expect(screen.getByTestId('where').textContent).toBe(
-      '/system/access?tab=access&integration=linked-apps',
-    )
-    expect(screen.getByTestId('kind-body').textContent).toBe('linked apps body')
   })
 
   it('the Identity strip names the merged tab once', () => {

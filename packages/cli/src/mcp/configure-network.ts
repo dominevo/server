@@ -34,20 +34,20 @@ export type RemoteAddon = z.infer<typeof RemoteAddonSchema>
 
 /** Where the tunnel's mode, hostname and API token live now: its integration-instance record. */
 export const TUNNEL_INSTANCE_NOTE =
-  'the tunnel mode, custom hostname and API token live on the tunnel integration instance: edit them in the admin UI under /system/remote-access (no tool sets them)'
+  'the tunnel mode, custom hostname and API token live on the tunnel integration instance: edit them in the admin UI under /system/network?tab=remote-access (no tool sets them)'
 
 /** Only the tunnel has scoped settings to set; the TURN addons keep their servers as instance records. */
 export const SETTABLE_REMOTE_ADDON_ERROR =
-  'only cloudflare-tunnel has settings to set; cloudflare-turn and static-turn keep their servers as integration-instance records, edited in the admin UI under /system/turn'
+  'only cloudflare-tunnel has settings to set; cloudflare-turn and static-turn keep their servers as integration-instance records, edited in the admin UI under /system/network?tab=turn'
 export const SettableRemoteAddonSchema = z.enum(['cloudflare-tunnel'], {
   error: SETTABLE_REMOTE_ADDON_ERROR,
 })
 export type SettableRemoteAddon = z.infer<typeof SettableRemoteAddonSchema>
 
 const ADDON_PAGE: Readonly<Record<RemoteAddon, string>> = {
-  'cloudflare-tunnel': '/system/remote-access',
-  'cloudflare-turn': '/system/turn',
-  'static-turn': '/system/turn',
+  'cloudflare-tunnel': '/system/network?tab=remote-access',
+  'cloudflare-turn': '/system/network?tab=turn',
+  'static-turn': '/system/network?tab=turn',
 }
 
 /** The scoped form an addon declares for its own settings; absent when it declares none. */
@@ -325,7 +325,7 @@ export function registerNetworkTools(server: McpServer, ctx: McpContext): void {
   )
   server.tool(
     REMOTE_ACCESS_SET_TOOL,
-    'Change the cloudflare-tunnel local-origin node form (localHost, localPortMode, localPort). The tunnel mode, custom hostname and API token live on the tunnel integration instance (admin UI, /system/remote-access) and cannot be set here; the TURN addons keep their servers as integration instances (admin UI, /system/turn) and are not accepted. A secret is refused with secret-required and the admin-UI page to enter it. Two steps: call without confirm_token for a preview and a one-shot token, then call again with the SAME arguments and that token. Needs an admin `dominevo login` session.',
+    'Change the cloudflare-tunnel local-origin node form (localHost, localPortMode, localPort). The tunnel mode, custom hostname and API token live on the tunnel integration instance (admin UI, /system/network?tab=remote-access) and cannot be set here; the TURN addons keep their servers as integration instances (admin UI, /system/network?tab=turn) and are not accepted. A secret is refused with secret-required and the admin-UI page to enter it. Two steps: call without confirm_token for a preview and a one-shot token, then call again with the SAME arguments and that token. Needs an admin `dominevo login` session.',
     {
       addonId: SettableRemoteAddonSchema,
       patch: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),

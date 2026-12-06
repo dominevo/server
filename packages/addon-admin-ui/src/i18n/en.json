@@ -2,12 +2,10 @@
   "nav": {
     "integrations": "Integrations",
     "metrics": "Metrics",
-    "detectionSection": "Detection",
     "detectionIntelligence": "People",
     "vehicles": "Vehicles",
     "events": "Library",
     "library": "Library",
-    "clusterSection": "Cluster",
     "nodes": "Nodes",
     "pipeline": "Detection",
     "addonPages": "Addon Pages",
@@ -15096,5 +15094,10 @@
     "jobs": {
       "count": "{{n}} running"
     }
+  },
+  "notFound": {
+    "title": "Page not found",
+    "description": "This address does not match any page.",
+    "goHome": "Go to Home"
   }
 }

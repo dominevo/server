@@ -4,8 +4,7 @@
  *
  * Kind picker is the same pills strip as Notification Center → Rules
  * (`Tabs appearance="pills"` + `?integration=<kind>`), not the IntegrationHub
- * group rows (Sessions / Tokens / Identity). The old `?tab=api-keys` and
- * `?tab=linked-sessions` links still land here (see `Identity.tsx`).
+ * group rows (Sessions / Tokens / Identity).
  *
  * Every body is the same `CredentialTable`. Bulk revoke exists only where the
  * hub has an audited bulk call and only as selection → typed count → exact ids.
@@ -23,7 +22,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react'
-import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import { ExternalIdentitiesSection } from '../../components/access/ExternalIdentitiesSection'
 import { LinkedAppsSection } from '../../components/access/LinkedAppsSection'
@@ -38,27 +37,14 @@ import i18n from '../../i18n/index'
 /** Re-export for Identity tab `ownedParams` (clear create keys on leave). */
 export { ACCESS_CREATE_URL_KEYS } from '../../components/access/access-create-url'
 
-/** The `?integration=` value of each kind — also what old links redirect to. */
+/** The `?integration=` value of each kind. */
 export const ACCESS_KINDS = {
   loginSessions: 'login-sessions',
   linkedApps: 'linked-apps',
   tokens: 'tokens',
-  /** Retired — redirect to `tokens`. */
-  scopedTokens: 'scoped-tokens',
-  /** Retired — redirect to `tokens`. */
-  adminTokens: 'admin-tokens',
-  /** Retired — a share link is a token (a view of a few cameras): redirect to `tokens`. */
-  shareLinks: 'share-links',
   externalIdentities: 'external-identities',
   audit: 'auth-audit',
 } as const
-
-/** Old pill ids that now open the merged Tokens kind. */
-export const RETIRED_ACCESS_INTEGRATIONS: Readonly<Record<string, string>> = {
-  [ACCESS_KINDS.scopedTokens]: ACCESS_KINDS.tokens,
-  [ACCESS_KINDS.adminTokens]: ACCESS_KINDS.tokens,
-  [ACCESS_KINDS.shareLinks]: ACCESS_KINDS.tokens,
-}
 
 interface AccessKind {
   readonly id: string
@@ -131,14 +117,6 @@ export function AccessPage({
   })
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-
-  const integration = searchParams.get('integration')
-  const retiredTarget = integration !== null ? RETIRED_ACCESS_INTEGRATIONS[integration] : undefined
-  if (retiredTarget !== undefined) {
-    const next = new URLSearchParams(searchParams)
-    next.set('integration', retiredTarget)
-    return <Navigate to={`?${next.toString()}`} replace />
-  }
 
   const selected = kinds.find((k) => k.id === selection.selectedId) ?? kinds[0]
   const activeId = selected?.id ?? ACCESS_KINDS.loginSessions

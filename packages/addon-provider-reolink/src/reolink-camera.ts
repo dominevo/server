@@ -12375,7 +12375,7 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
   private getBaichuanDebugOptions(): Record<string, boolean> | undefined {
     // Two arming paths, ORed, answering different questions: the per-camera
     // SETTING is durable and operator-owned, the `provider-reolink.baichuan`
-    // CHANNEL is a window with a deadline armed from `/system/logs`. Neither
+    // CHANNEL is a window with a deadline armed from the Logs tab (`/system/diagnostics?tab=logs`). Neither
     // can switch the other off, so this is a hierarchy and not a second
     // authority. `CH_BAICHUAN.on` is a plain boolean field — disarmed it costs
     // one load and a branch, and `wants()` is never reached.

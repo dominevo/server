@@ -45,24 +45,6 @@ describe('DataRecordsSection', () => {
   })
 })
 
-describe('DataPage legacy tabs', () => {
-  it.each([
-    ['entries', 'tab=records', null],
-    ['deleted-devices', 'tab=records', 'view=deleted-devices'],
-  ])('?tab=%s lands in Records', (legacy, tab, view) => {
-    render(
-      <MemoryRouter initialEntries={[`/system/storage?tab=${legacy}`]}>
-        <DataPage />
-        <Where />
-      </MemoryRouter>,
-    )
-    const search = screen.getByTestId('where').textContent ?? ''
-    expect(search).toContain(tab)
-    if (view !== null) expect(search).toContain(view)
-    else expect(search).not.toContain('view=')
-  })
-})
-
 describe('DataPage Secrets tab', () => {
   it('is a tab and deep-links by ?tab=secrets', () => {
     render(
