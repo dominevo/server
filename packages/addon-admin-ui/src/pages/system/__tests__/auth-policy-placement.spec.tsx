@@ -70,6 +70,9 @@ vi.mock('@dominevo/ui-library', async () => {
 vi.mock('../../../components/settings/UnitsSection', () => ({
   UnitsSection: () => <div data-testid="units" />,
 }))
+vi.mock('../../../components/settings/InterfaceSizeSection', () => ({
+  InterfaceSizeSection: () => null,
+}))
 vi.mock('../../../components/settings/HotkeysCard', () => ({
   HotkeysCard: () => <div data-testid="hotkeys" />,
 }))

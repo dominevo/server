@@ -28,6 +28,9 @@ vi.mock('../../../components/AdminPage', () => ({
 vi.mock('../../../components/settings/SiteLocationCard', () => ({ SiteLocationCard: () => null }))
 vi.mock('../../../components/settings/DaylightPhaseCard', () => ({ DaylightPhaseCard: () => null }))
 vi.mock('../../../components/settings/UnitsSection', () => ({ UnitsSection: () => null }))
+vi.mock('../../../components/settings/InterfaceSizeSection', () => ({
+  InterfaceSizeSection: () => null,
+}))
 vi.mock('../../../components/settings/HotkeysCard', () => ({ HotkeysCard: () => null }))
 vi.mock('../../../components/settings/NodeAddonsSettingsPanel', () => ({
   NodeAddonsSettingsPanel: () => <div data-testid="addon-panel" />,
