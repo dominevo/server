@@ -155,6 +155,8 @@ export class ProducerIngest {
       ingest: input.ingest,
       declaredAt: this.deps.clock(),
       values: null,
+      rawRetentionDays: null,
+      rollup: 'default',
     }
     await this.deps.registry.declareMetric(metric)
     return { key }

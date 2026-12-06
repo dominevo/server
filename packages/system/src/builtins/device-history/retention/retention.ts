@@ -62,12 +62,14 @@ function isDiscrete(kind: DeviceHistoryKind | undefined): boolean {
   return kind === 'boolean' || kind === 'enum'
 }
 
-/** Days one series keeps its raw points: its device's override, else the cluster value for its kind. */
+/** Days one series keeps its raw points: the series' own declared window, else its device's override, else the cluster value for its kind. */
 export function rawDaysFor(
   kind: DeviceHistoryKind | undefined,
   policy: RetentionPolicy,
   override: RawDeviceOverride | undefined,
+  seriesRawDays: number | null = null,
 ): number {
+  if (seriesRawDays !== null) return seriesRawDays
   if (isDiscrete(kind)) return override?.rawDiscreteDays ?? policy.rawDiscreteDays
   return override?.rawDays ?? policy.rawDays
 }
@@ -174,6 +176,7 @@ export class RetentionJob {
                   metric?.kind,
                   policy,
                   series.deviceId === null ? undefined : overrides?.get(series.deviceId),
+                  metric?.rawRetentionDays ?? null,
                 ) *
                   DAY_MS
               : cutoffs[tier]

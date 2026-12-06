@@ -139,7 +139,8 @@ export const locationCapability = {
   /**
    * History (D850): latitude, longitude and speed are change-only series; a reader
    * rebuilding a track step-holds each. 0.0002 degrees is about 22 m of latitude,
-   * so a parked car's GPS jitter records nothing. `accuracy`, `heading` and
+   * so a parked car's GPS jitter records nothing. Latitude and longitude are kept
+   * RAW for a year and never rolled up (a mean of coordinates is not a place). `accuracy`, `heading` and
    * `fixAt` are not recorded, and there is no `primary` (a latitude trend on a
    * card means nothing). Recording follows the device-history default, with the
    * per-device opt-out.
@@ -151,6 +152,8 @@ export const locationCapability = {
         kind: 'gauge',
         unit: '°',
         deadband: 0.0002,
+        rollup: 'none',
+        rawRetentionDays: 365,
         displayName: 'Latitude',
       },
       longitude: {
@@ -158,6 +161,8 @@ export const locationCapability = {
         kind: 'gauge',
         unit: '°',
         deadband: 0.0002,
+        rollup: 'none',
+        rawRetentionDays: 365,
         displayName: 'Longitude',
       },
       speed: { kind: 'gauge', unit: 'm/s', deadband: 0.5, displayName: 'Speed' },

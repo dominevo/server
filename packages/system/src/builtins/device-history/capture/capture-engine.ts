@@ -91,6 +91,8 @@ function metricOf(
     ingest: 'points',
     declaredAt: now,
     values: spec.kind === 'enum' ? (spec.values ?? []) : null,
+    rawRetentionDays: spec.rawRetentionDays ?? null,
+    rollup: spec.rollup === 'none' ? 'none' : 'default',
   }
 }
 

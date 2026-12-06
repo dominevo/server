@@ -78,6 +78,9 @@ export const HISTORY_DECLARATIONS: readonly DeclareCollectionInput[] = [
       { name: 'declared_at', type: 'INTEGER', notNull: true },
       // `enum` metrics only: JSON array, index = ordinal. Append-only.
       { name: 'enum_values', type: 'TEXT' },
+      // Per-series overrides, NULL = the cluster default. Added in place by the engine's additive migration.
+      { name: 'raw_retention_days', type: 'INTEGER' },
+      { name: 'rollup', type: 'TEXT' },
     ],
   },
   {

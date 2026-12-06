@@ -138,8 +138,8 @@ export const HISTORY_CATALOG: Readonly<Record<string, Readonly<Record<string, Ca
     'batteryLevel': { kind: 'gauge', unit: '%', deadband: 2 },
   },
   'location': {
-    'latitude': { group: 'position', kind: 'gauge', unit: '°', deadband: 0.0002, displayName: 'Latitude' },
-    'longitude': { group: 'position', kind: 'gauge', unit: '°', deadband: 0.0002, displayName: 'Longitude' },
+    'latitude': { group: 'position', kind: 'gauge', unit: '°', deadband: 0.0002, rollup: 'none', rawRetentionDays: 365, displayName: 'Latitude' },
+    'longitude': { group: 'position', kind: 'gauge', unit: '°', deadband: 0.0002, rollup: 'none', rawRetentionDays: 365, displayName: 'Longitude' },
     'speed': { kind: 'gauge', unit: 'm/s', deadband: 0.5, displayName: 'Speed' },
   },
   'lock-control': {

@@ -674,6 +674,19 @@ export interface CapabilityHistoryField {
    */
   readonly minIntervalMs?: number
   /**
+   * Days this series keeps its RAW points, replacing the cluster-wide raw window
+   * (and the per-device override) for this series only. Absent keeps the global
+   * window of the kind. A series whose value is a position, not a level, keeps
+   * its raw points for as long as its track is wanted.
+   */
+  readonly rawRetentionDays?: number
+  /**
+   * `none` — no 5m / 1h / 1d row is ever written for this series, and a query at
+   * any resolution answers from raw. For a series a mean is meaningless (a
+   * latitude). Absent or `default` rolls up as every other series does.
+   */
+  readonly rollup?: 'default' | 'none'
+  /**
    * Device types for which this field is NOT captured. `motion.detected` is a
    * series for a PIR sensor and not for a camera, whose motion is already an
    * addon series and a ledger.

@@ -112,6 +112,7 @@ export class RollupEngine {
   markPoints(written: readonly WrittenPoints[]): void {
     const now = this.deps.clock()
     for (const { seriesId, timestamps } of written) {
+      if (!this.rollsUp(seriesId)) continue
       for (const ts of timestamps) {
         const bucket = floorTo(ts, FIVE_MINUTES_MS)
         mark(this.dirty5m, seriesId, bucket)
@@ -125,6 +126,7 @@ export class RollupEngine {
 
   /** A 5m row landed (computed, or a producer bucket): its hour is dirty. */
   markFiveMinuteRow(seriesId: number, bucketStart: number): void {
+    if (!this.rollsUp(seriesId)) return
     mark(this.dirty1h, seriesId, bucketStartOf('1h', bucketStart))
   }
 
@@ -191,6 +193,13 @@ export class RollupEngine {
       .filter(([start]) => bucketEndOf(tier, start) + ROLLUP_GRACE_MS[tier] <= now)
       .map(([bucket, version]) => ({ bucket, version }))
       .toSorted((a, b) => a.bucket - b.bucket)
+  }
+
+  /** `false` for a series declared `rollup: 'none'`: its raw points are the only tier. */
+  private rollsUp(seriesId: number): boolean {
+    const series = this.deps.registry.byIdOf(seriesId)
+    if (series === undefined) return true
+    return this.deps.registry.metric(series.key)?.rollup !== 'none'
   }
 
   /** Forget everything held for a series that was purged. */
@@ -353,6 +362,7 @@ export class RollupEngine {
     for (const s of this.deps.registry.all()) {
       if (s.lastTs < windowStart) continue
       const metric = this.deps.registry.metric(s.key)
+      if (metric?.rollup === 'none') continue
       series += 1
       if (metric?.ingest === 'points') {
         await this.recomputeFiveMinute(s.id, windowStart, openBucket + FIVE_MINUTES_MS, now)

@@ -197,7 +197,12 @@ export class HistoryQuery {
       kind: metric?.kind ?? 'gauge',
       values: metric?.values ?? null,
     }
-    const { chosen, reads } = await this.choose(input, wanted, metric?.ingest === 'buckets')
+    const { chosen, reads } = await this.choose(
+      input,
+      wanted,
+      metric?.ingest === 'buckets',
+      metric?.rollup === 'none',
+    )
     const series: QuerySeries[] = []
     for (const [s, read] of reads) {
       const before = await this.before(chosen, s, input.from, meaning)
@@ -255,11 +260,17 @@ export class HistoryQuery {
     input: QueryInput,
     wanted: readonly SeriesRecord[],
     noRaw: boolean,
+    rawOnly: boolean,
   ): Promise<TierChoice> {
     const covering = this.coveringTiers(input.from)
     const candidates = noRaw ? withoutRaw(covering) : covering
     const forced = input.resolution === 'auto' ? null : input.resolution
-    const order = forced === null ? candidates : [noRaw && forced === 'raw' ? '5m' : forced]
+    // `rollup: 'none'` has no other tier: any resolution asked is answered from raw.
+    const order: readonly Tier[] = rawOnly
+      ? ['raw']
+      : forced === null
+        ? candidates
+        : [noRaw && forced === 'raw' ? '5m' : forced]
     let chosen: Tier = order[order.length - 1] ?? '1d'
     let reads: readonly (readonly [SeriesRecord, TierRead])[] = []
     for (const [index, tier] of order.entries()) {
@@ -344,7 +355,7 @@ export class HistoryQuery {
       return { resolution: '5m', series: [], truncated: false }
     }
     // Energy is a per-bucket quantity: it is never answered from raw points.
-    const { chosen, reads } = await this.choose(input, [source.series], true)
+    const { chosen, reads } = await this.choose(input, [source.series], true, false)
     const read = reads[0]?.[1]
     if (read === undefined || read.tier === 'raw') {
       return { resolution: chosen, series: [], truncated: false }

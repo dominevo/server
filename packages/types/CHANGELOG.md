@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Device selectors, grants, action targets and device search can name an area; a parent area includes its sub-areas.
+- A cap history field can keep its raw points longer and skip rollups (location latitude/longitude: raw for a year, never averaged)
 
 ## [0.1.52] - 2026-12-06
 

@@ -223,6 +223,8 @@ function sameMetric(a: MetricRecord, b: MetricRecord): boolean {
     a.unit === b.unit &&
     a.displayName === b.displayName &&
     a.ingest === b.ingest &&
+    a.rawRetentionDays === b.rawRetentionDays &&
+    a.rollup === b.rollup &&
     JSON.stringify(a.values) === JSON.stringify(b.values)
   )
 }

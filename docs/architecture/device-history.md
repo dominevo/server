@@ -137,6 +137,25 @@ retention, or a bucket not aligned to 5 minutes).
 BEFORE the call returns, so a store failure reaches the producer, which
 re-queues (`BucketAccumulator` in `@dominevo/types/history`, D58).
 
+## Per-series knobs: `rawRetentionDays` and `rollup`
+
+A `history` field may carry two optional knobs, on the FIELD (a series is one field;
+`group` only decides which fields share a chart):
+
+- `rawRetentionDays` replaces the cluster raw window, and the per-device override,
+  for that series only. Absent keeps the global window of its kind.
+- `rollup: 'none'` means no 5m, 1h or 1d row is ever written for the series (the
+  engine skips its marks and the boot rebuild), and a query at any resolution,
+  `auto` included, answers from raw (`resolution: 'raw'`; past `maxPoints` the
+  newest are kept and `truncated` is set, as for any raw read). For a value whose
+  mean is meaningless: `location` latitude and longitude declare `rollup: 'none'`
+  and `rawRetentionDays: 365`.
+
+Both are stored on the metric row (`metrics.raw_retention_days`, `metrics.rollup`,
+nullable columns added in place by the engine's additive migration) and refreshed
+from the catalog at every boot, so changing a cap changes existing series. Rollup
+rows written before a series became `none` are left to age out by the global tiers.
+
 ## Rollups
 
 `rollup/rollup-engine.ts` (marks, ticks, recomputes) over `rollup/rollup-math.ts`
@@ -176,6 +195,9 @@ cutoff has advanced by an hour (raw, 5m) or a day (1h, 1d). Every delete is
 SLICED by time (a day for raw and 5m, 30 days for 1h and 1d) with a yield to the
 event loop between slices, so one statement never holds the history thread for a
 backlog; a purge deletes tier by tier in the same slices before the series row.
+
+The raw cutoff of a series is its own `rawRetentionDays` when the catalog declares one,
+else its device's override, else the global window of its kind (see Per-series knobs).
 
 **Purging a departed device (D49).** A device listing that answered is not a
 complete one: after a hub restart a provider that is still booting leaves its

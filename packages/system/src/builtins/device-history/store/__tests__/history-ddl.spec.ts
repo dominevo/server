@@ -14,7 +14,7 @@ describe('a history.db written before the enum columns existed', () => {
   it('gains them IN PLACE: every metric and rollup row survives the new declaration', async () => {
     const old = await openRealDoor()
     try {
-      const NEW_COLUMNS = new Set(['enum_values', 'state_ms'])
+      const NEW_COLUMNS = new Set(['enum_values', 'state_ms', 'raw_retention_days', 'rollup'])
       for (const d of HISTORY_DECLARATIONS) {
         await old.door.declareCollection.mutate({
           ...d,
@@ -94,7 +94,9 @@ const PLAN_DDL: Record<string, string> = {
     display_name  TEXT NOT NULL,
     ingest        TEXT NOT NULL,
     declared_at   INTEGER NOT NULL,
-    enum_values   TEXT
+    enum_values   TEXT,
+    raw_retention_days INTEGER,
+    rollup        TEXT
   )`,
   'device-history:series': `CREATE TABLE "device-history:series" (
     id            INTEGER PRIMARY KEY,

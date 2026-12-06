@@ -39,6 +39,10 @@ export interface MetricRecord {
   readonly declaredAt: number
   /** `enum`: the value of each ordinal (index = ordinal), append-only; `null` for every other kind. */
   readonly values: readonly string[] | null
+  /** Days the series keeps raw points instead of the cluster window; `null` = the cluster window. */
+  readonly rawRetentionDays: number | null
+  /** `none`: no 5m / 1h / 1d row is ever written, queries answer from raw. */
+  readonly rollup: 'default' | 'none'
 }
 
 export interface SeriesRecord {
@@ -144,6 +148,8 @@ function parseMetric(data: RowData): MetricRecord {
     ingest,
     declaredAt: readNumber(data, 'declared_at'),
     values: parseValues(data),
+    rawRetentionDays: readNumberOrNull(data, 'raw_retention_days'),
+    rollup: readTextOrNull(data, 'rollup') === 'none' ? 'none' : 'default',
   }
 }
 
@@ -254,6 +260,8 @@ export class HistoryStore {
             ingest: metric.ingest,
             declared_at: metric.declaredAt,
             enum_values: metric.values === null ? null : JSON.stringify(metric.values),
+            raw_retention_days: metric.rawRetentionDays,
+            rollup: metric.rollup === 'none' ? 'none' : null,
           },
         },
       ],
