@@ -56,6 +56,8 @@ async function setup() {
     getPersistedAncestors: () => [],
     getPersistedType: () => null,
     getPersistedLocation: () => null,
+    getPersistedAreaId: () => null,
+    getPersistedAreas: () => [],
     getPersistedOwner: () => null,
     getPersistedGrantees: () => [],
     getPersistedDeviceList: () => [],

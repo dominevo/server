@@ -170,6 +170,8 @@ export function sessionHarness(users: HarnessUser[], settings: Record<string, un
     getPersistedAncestors: (): readonly number[] => [],
     getPersistedType: (): string | null => null,
     getPersistedLocation: (): string | null => null,
+    getPersistedAreaId: () => null,
+    getPersistedAreas: () => [],
     getPersistedOwner: () => null,
     getPersistedGrantees: () => [],
   }

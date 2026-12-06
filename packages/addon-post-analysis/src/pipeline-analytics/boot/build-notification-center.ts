@@ -28,7 +28,10 @@ import type {
   NcUnreadableHolder,
 } from '../../notification-center/dispatcher.js'
 import { NotificationCenter } from '../../notification-center/index.js'
-import { deviceNamesWithParents } from '../../notification-center/device-directory.js'
+import {
+  deviceLocationLabel,
+  deviceNamesWithParents,
+} from '../../notification-center/device-directory.js'
 import { batteryCapCensusOver } from '../../notification-center/alerts/battery-cap-census.js'
 import { type NcKindBudgets, readNcTargets } from './nc-target-instances.js'
 import { buildRecordedGifPorts, deriveRecordedGif } from '../../notification-center/recorded-gif.js'
@@ -281,6 +284,14 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
         const all = await api.deviceManager.listAll.query({
           projection: 'slim',
         })
+        // Where a device IS reads as its area path; a failed area read only costs the
+        // path (the legacy label stays), never the directory.
+        const areas = await api.deviceManager.listAreas.query().catch((err: unknown) => {
+          logger.warn('areas could not be read for the intrusion locations; using labels', {
+            meta: { error: err instanceof Error ? err.message : String(err) },
+          })
+          return []
+        })
         // WHICH devices still have detection running — the authority is the
         // presence of a WRAPPED `detection-pipeline` binding, never a flag
         // (D62: absence IS how a deactivated wrapper is represented). This USED
@@ -303,7 +314,7 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
           // children of a device that was itself online.
           parentDeviceId: d.parentDeviceId ?? null,
           // D706: the alarm's intrusion title names WHERE — the device's location label.
-          location: d.location ?? null,
+          location: deviceLocationLabel(areas, d.areaId, d.location ?? null),
           // A device the operator SWITCHED OFF reads as offline to the alarm's
           // coverage answer, because it is: nothing about it is running. D62
           // governs how it is WORDED, and no alarm sentence calls it broken.

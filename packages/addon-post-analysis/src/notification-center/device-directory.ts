@@ -31,7 +31,7 @@
  * was sixteen notifications about a smart plug.
  */
 
-import { DeviceType, type IScopedLogger } from '@dominevo/types'
+import { areaPath, DeviceType, type Area, type IScopedLogger } from '@dominevo/types'
 import { deviceTypePhrase, type DeviceLabelLanguage } from './device-type-label.js'
 import { shippedNcTextCatalog } from './text-catalog.js'
 
@@ -82,6 +82,21 @@ export interface NcDeviceIdentity {
    * device name — never to an empty word.
    */
   readonly location?: string | null
+}
+
+/**
+ * The words that say WHERE a device is: its area PATH ("House / Floor 1 / Lounge", root first)
+ * when it sits in a known area, else the legacy label (`null` when there is none either).
+ * `{{locations}}` renders this, so the variable keeps its name and gains the full path.
+ */
+export function deviceLocationLabel(
+  areas: readonly Area[],
+  areaId: string | null | undefined,
+  legacyLocation: string | null,
+): string | null {
+  if (areaId === null || areaId === undefined) return legacyLocation
+  const path = areaPath(areas, areaId)
+  return path.length === 0 ? legacyLocation : path.map((area) => area.name).join(' / ')
 }
 
 /**

@@ -33,6 +33,11 @@ interface FakeDevice {
 let fleet: readonly FakeDevice[] = []
 
 vi.mock('../../generated/system-hooks', () => ({
+  useDeviceManagerListAreas: () => ({
+    data: [{ id: 'lounge', name: 'Lounge', parentId: null }],
+    isLoading: false,
+    error: null,
+  }),
   useDeviceManagerListAll: () => ({ data: fleet, isLoading: false, error: null }),
   useAddonsList: () => ({ data: [], isLoading: false, error: null }),
 }))
@@ -93,6 +98,16 @@ describe('DeviceSelectorPicker — tabs', () => {
     const { onChange } = renderPicker({ kind: 'all' })
     fireEvent.click(screen.getByRole('button', { name: 'By type' }))
     expect(onChange).toHaveBeenCalledWith({ kind: 'types', types: [] })
+  })
+})
+
+describe('DeviceSelectorPicker — an existing area rule', () => {
+  it('is shown by area name, offers no switch that would drop it, and emits nothing', () => {
+    fleet = [CAMERA_FRONT]
+    const { onChange } = renderPicker({ kind: 'areas', areas: ['lounge', 'gone'] })
+    expect(screen.getByText('Lounge, gone')).toBeDefined() // an unknown id stays readable
+    expect(screen.getByRole('button', { name: 'By area' })).toBeDefined()
+    expect(onChange).not.toHaveBeenCalled()
   })
 })
 

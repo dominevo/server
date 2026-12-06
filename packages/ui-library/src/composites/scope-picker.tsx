@@ -505,5 +505,9 @@ function validateSelector(selector: DeviceSelector, t: UiTextFn): string | null 
       return selector.locations.length === 0
         ? t('uiLibrary.scopePicker.pickRoom', 'Scope device: pick at least one room')
         : null
+    case 'areas':
+      return selector.areas.length === 0
+        ? t('uiLibrary.scopePicker.pickArea', 'Scope device: pick at least one area')
+        : null
   }
 }

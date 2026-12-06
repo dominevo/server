@@ -59,7 +59,7 @@
  * read that THROWS is not that: it changes nothing at all (D49).
  */
 
-import type { DeviceMetaLike, IScopedLogger } from '@dominevo/types'
+import type { Area, DeviceMetaLike, IScopedLogger } from '@dominevo/types'
 import { errMsg } from '@dominevo/types'
 import type { RefreshScope, SingleFlightRefresh } from './single-flight-refresh.js'
 import { createSingleFlightRefresh } from './single-flight-refresh.js'
@@ -83,9 +83,16 @@ export const MIRROR_IRRELEVANT_META_FIELDS: ReadonlySet<string> = new Set([
   'primaryChildPreference',
 ])
 
+/** The `DeviceMetaChanged.field` the device manager names when the area TREE changed. */
+export const AREA_TREE_FIELD = 'areaTree'
+
+/** The one area source (`deviceManager.listAreas`), read — never written — by the mirror. */
+export type AreaTreeReader = () => Promise<readonly Area[]>
+
 /** How much of the fleet one device event obliges the mirror to re-read. */
 export type MirrorRefreshScope =
   | { readonly kind: 'device'; readonly deviceId: number }
+  | { readonly kind: 'areas' }
   | { readonly kind: 'fleet' }
   | { readonly kind: 'none' }
 
@@ -104,6 +111,9 @@ export function classifyDeviceEvent(data: unknown): MirrorRefreshScope {
   if (typeof field === 'string' && MIRROR_IRRELEVANT_META_FIELDS.has(field)) {
     return { kind: 'none' }
   }
+  // An area was created, renamed, moved under another parent or deleted: the TREE changed,
+  // not one device, so a grant on a parent area must see the new shape on the next call.
+  if (field === AREA_TREE_FIELD) return { kind: 'areas' }
   const deviceId: unknown = Reflect.get(data, 'deviceId')
   if (typeof deviceId !== 'number' || !Number.isFinite(deviceId)) return { kind: 'fleet' }
   return { kind: 'device', deviceId }
@@ -113,6 +123,8 @@ export function classifyDeviceEvent(data: unknown): MirrorRefreshScope {
 interface MirroredMeta {
   readonly type: string
   readonly location: string | null
+  /** The area the device sits in (`null` = none). */
+  readonly areaId: string | null
   /** The owning user (planning#946); `null` = unowned. */
   readonly ownerUserId: string | null
 }
@@ -177,6 +189,8 @@ export class DeviceMetaMirror {
   /** Failed refreshes awaiting a retry → attempts made so far. */
   private readonly retries = new Map<string, number>()
   private readonly timings: MirrorTimings
+  /** The area tree as last read from the one area source; empty until the first read. */
+  private areaTree: readonly Area[] = []
 
   constructor(
     private readonly read: FleetSlimReader,
@@ -184,6 +198,7 @@ export class DeviceMetaMirror {
     private readonly logger: IScopedLogger,
     private readonly readGrantees: GranteeReader = async () => [],
     timings: Partial<MirrorTimings> = {},
+    private readonly readAreas: AreaTreeReader = async () => [],
   ) {
     this.timings = { ...DEFAULT_TIMINGS, ...timings }
     this.gate = createSingleFlightRefresh((scope) => this.refresh(scope))
@@ -193,13 +208,41 @@ export class DeviceMetaMirror {
   onDeviceEvent(data: unknown): void {
     const scope = classifyDeviceEvent(data)
     if (scope.kind === 'none') return
+    if (scope.kind === 'areas') {
+      void this.refreshAreas()
+      return
+    }
     void this.gate.request(scope.kind === 'fleet' ? null : new Set([scope.deviceId]))
   }
 
   /** Warm (or re-warm) the whole fleet — the boot sweep, and the D8 reconcile
    *  that repairs anything a dropped event would have left behind. */
   async refreshAll(): Promise<void> {
-    await this.gate.request(null)
+    await Promise.all([this.gate.request(null), this.refreshAreas()])
+  }
+
+  /**
+   * Re-read the area tree. A read that throws changes nothing (D49): the previous
+   * tree stays and the failure is logged, so a grant never widens on a failed read.
+   */
+  async refreshAreas(): Promise<void> {
+    try {
+      this.areaTree = await this.readAreas()
+    } catch (err) {
+      this.logger.warn('area tree could not be read — keeping the previous tree', {
+        meta: { error: errMsg(err) },
+      })
+    }
+  }
+
+  /** The area tree an `areas` grant is resolved against (the one inclusion function runs over it). */
+  areas(): readonly Area[] {
+    return this.areaTree
+  }
+
+  /** The area a device sits in, or null when none / unknown (an `areas` grant then admits nothing). */
+  areaIdOf(deviceId: number): string | null {
+    return this.meta.get(deviceId)?.areaId ?? null
   }
 
   /** Parent of a device: mirror first (covers forked devices), then the live
@@ -261,6 +304,7 @@ export class DeviceMetaMirror {
         id,
         type: m.type,
         location: m.location,
+        areaId: m.areaId,
         parentDeviceId: this.parents.get(id) ?? null,
       })
     }
@@ -318,9 +362,11 @@ export class DeviceMetaMirror {
         const type: unknown = Reflect.get(row, 'type')
         const location: unknown = Reflect.get(row, 'location')
         const owner: unknown = Reflect.get(row, 'ownerUserId')
+        const areaId: unknown = Reflect.get(row, 'areaId')
         nextMeta.set(id, {
           type: typeof type === 'string' ? type : '',
           location: typeof location === 'string' ? location : null,
+          areaId: typeof areaId === 'string' ? areaId : null,
           ownerUserId: typeof owner === 'string' ? owner : null,
         })
       }

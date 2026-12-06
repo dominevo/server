@@ -19,6 +19,7 @@ import { DeviceValueRail } from '../device-value-rail'
 afterEach(cleanup)
 
 const WIDE: DeviceSearchFacets = {
+  areas: [],
   locations: [
     { value: 'Kitchen', count: 2 },
     { value: 'Hall', count: 3 },
@@ -34,6 +35,7 @@ const WIDE: DeviceSearchFacets = {
 }
 
 const NARROW: DeviceSearchFacets = {
+  areas: [],
   locations: [{ value: 'Hall', count: 1 }],
   integrations: [{ id: 'b', label: 'B', count: 1 }],
   types: [{ value: 'camera', count: 1 }],

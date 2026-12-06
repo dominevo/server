@@ -86,7 +86,7 @@ export function searchAnswer(
     compatibleTotal: items.length,
     fleetTotal: fleet.length,
     hiddenIncompatible: 0,
-    facets: { locations: [], integrations: [], types: [] },
+    facets: { areas: [], locations: [], integrations: [], types: [] },
     suggested: [],
     missingIds: ids === undefined ? [] : ids.filter((id) => !fleet.some((d) => d.id === id)),
   }

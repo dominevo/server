@@ -1,0 +1,143 @@
+/* eslint-disable @typescript-eslint/consistent-type-assertions -- test mocks cross typed service boundaries */
+/**
+ * planning#961 — an `areas` grant on a PARENT area admits a device that sits in a
+ * grandchild, on a RUNNING hub: through the real device-meta mirror, the real
+ * `createTrpcContext` lookup builder and the real `checkScopeAccess`. No grant is
+ * re-saved between the moves below; only the device row / the area tree change.
+ *
+ * The matcher alone is proved elsewhere (`scope-access.spec`, with an injected
+ * lookup). This spec proves the WIRING: `makeDeviceScopeLookup` must supply
+ * `getAreaId` / `getAreas` from the mirror, and the mirror must follow both a device
+ * moving (`areaId` event) and the tree changing (`areaTree` event).
+ * Neutralisation: drop `getAreaId` / `getAreas` from `makeDeviceScopeLookup` and every
+ * "admits" expectation flips to a denial (an absent area source admits nothing).
+ */
+import type { Area, IScopedLogger, TokenScope } from '@dominevo/types'
+import { checkScopeAccess } from '@dominevo/server/system'
+import { describe, expect, it, vi } from 'vitest'
+import type { AddonRegistryService } from '../../../core/addon/addon-registry.service.js'
+import { DeviceMetaMirror } from '../../../core/addon/device-meta-mirror.js'
+import type { AuthService } from '../../../core/auth/auth.service.js'
+import { createTrpcContext } from '../trpc.context.js'
+import type { TrpcRequest } from '../trpc.context.js'
+
+const DEVICE = 77
+const PATH = 'cameraStreams.getCameraStreams'
+
+function logger(): IScopedLogger {
+  const l: IScopedLogger = {
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    debug: vi.fn(),
+    child: vi.fn(() => l),
+    withTags: vi.fn(() => l),
+  }
+  return l
+}
+
+const HOUSE: Area = { id: 'house', name: 'House', parentId: null }
+const FLOOR: Area = { id: 'floor', name: 'Floor 1', parentId: 'house' }
+const LOUNGE_UNDER_FLOOR: Area = { id: 'lounge', name: 'Lounge', parentId: 'floor' }
+const LOUNGE_DETACHED: Area = { id: 'lounge', name: 'Lounge', parentId: null }
+
+interface World {
+  deviceArea: string | null
+  tree: readonly Area[]
+}
+
+function build(world: World) {
+  const mirror = new DeviceMetaMirror(
+    async () => [
+      {
+        id: DEVICE,
+        type: 'camera',
+        location: null,
+        parentDeviceId: null,
+        areaId: world.deviceArea,
+      },
+    ],
+    { parentDeviceId: () => null, type: () => null, location: () => null },
+    logger(),
+    async () => [],
+    {},
+    async () => world.tree,
+  )
+  // The hub's AddonRegistryService delegates its `getPersisted*` reads to this mirror.
+  const registry = {
+    getPersistedAncestors: (id: number) => mirror.ancestorsOf(id),
+    getPersistedType: (id: number) => mirror.typeOf(id),
+    getPersistedLocation: (id: number) => mirror.locationOf(id),
+    getPersistedOwner: (id: number) => mirror.ownerOf(id),
+    getPersistedGrantees: (id: number) => mirror.granteesOf(id),
+    getPersistedAreaId: (id: number) => mirror.areaIdOf(id),
+    getPersistedAreas: () => mirror.areas(),
+  } as unknown as AddonRegistryService
+  return { mirror, registry }
+}
+
+const emptyReq = { headers: {} } as unknown as TrpcRequest
+const fakeAuth = {
+  verifyToken: () => {
+    throw new Error('this test drives a token-less request')
+  },
+} as unknown as AuthService
+
+const GRANT_ON_HOUSE: readonly TokenScope[] = [
+  { type: 'device', selector: { kind: 'areas', areas: ['house'] }, access: ['view'] },
+]
+
+async function admits(registry: AddonRegistryService): Promise<boolean> {
+  const ctx = await createTrpcContext(emptyReq, fakeAuth, registry)
+  return checkScopeAccess(GRANT_ON_HOUSE, PATH, { deviceId: DEVICE }, ctx.deviceScopeLookup).ok
+}
+
+describe('an areas grant on a parent area, through the real lookup builder (planning#961)', () => {
+  it('admits a device put into a grandchild area, with no grant re-save', async () => {
+    const world: World = { deviceArea: null, tree: [HOUSE, FLOOR, LOUNGE_UNDER_FLOOR] }
+    const { mirror, registry } = build(world)
+    await mirror.refreshAll()
+    expect(await admits(registry)).toBe(false) // in no area yet
+
+    world.deviceArea = 'lounge' // the operator moves the camera; the grant is untouched
+    mirror.onDeviceEvent({ deviceId: DEVICE, field: 'areaId', value: 'lounge' })
+    await vi.waitFor(() => expect(mirror.areaIdOf(DEVICE)).toBe('lounge'))
+
+    expect(await admits(registry)).toBe(true)
+  })
+
+  it('follows the TREE: an area moved under the granted parent admits its devices', async () => {
+    const world: World = { deviceArea: 'lounge', tree: [HOUSE, FLOOR, LOUNGE_DETACHED] }
+    const { mirror, registry } = build(world)
+    await mirror.refreshAll()
+    expect(await admits(registry)).toBe(false) // the lounge is outside the house
+
+    world.tree = [HOUSE, FLOOR, LOUNGE_UNDER_FLOOR]
+    mirror.onDeviceEvent({ field: 'areaTree' })
+    await vi.waitFor(() => expect(mirror.areas()).toHaveLength(3))
+    await vi.waitFor(() =>
+      expect(mirror.areas().find((a) => a.id === 'lounge')?.parentId).toBe('floor'),
+    )
+
+    expect(await admits(registry)).toBe(true)
+  })
+
+  it('a failed area read keeps the previous tree, so a grant never widens or vanishes on a failure', async () => {
+    let calls = 0
+    const mirror = new DeviceMetaMirror(
+      async () => [],
+      { parentDeviceId: () => null, type: () => null, location: () => null },
+      logger(),
+      async () => [],
+      {},
+      async () => {
+        calls += 1
+        if (calls > 1) throw new Error('hub busy')
+        return [HOUSE, FLOOR, LOUNGE_UNDER_FLOOR]
+      },
+    )
+    await mirror.refreshAreas()
+    await mirror.refreshAreas() // throws: nothing changes
+    expect(mirror.areas()).toHaveLength(3)
+  })
+})

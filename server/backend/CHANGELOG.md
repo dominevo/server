@@ -7,12 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Device selectors, grants, action targets and device search can name an area; a parent area includes its sub-areas.
+- An area grant follows area and device moves live: the hub mirrors each device's area and the area tree.
+
 ## [0.1.91] - 2026-12-06
 
 ### Changed
 
 - Areas: the device manager gains recursive areas (listAreas, ensureArea, updateArea, deleteArea, setDeviceArea); deleting an area moves its areas and devices to its parent
-- Device selectors, grants, action targets and device search can name an area; a parent area includes its sub-areas.
 
 ## [0.1.90] - 2026-12-06
 

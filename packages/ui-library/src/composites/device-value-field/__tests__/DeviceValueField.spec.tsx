@@ -27,7 +27,7 @@ function answer(items: readonly DeviceSearchItem[]): DeviceSearchResult {
     compatibleTotal: items.length,
     fleetTotal: 40,
     hiddenIncompatible: 0,
-    facets: { locations: [], integrations: [], types: [] },
+    facets: { areas: [], locations: [], integrations: [], types: [] },
     suggested: [],
     missingIds: [],
   }

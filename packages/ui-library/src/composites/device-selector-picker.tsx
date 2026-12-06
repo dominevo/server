@@ -29,7 +29,7 @@ import { Link2, Search } from 'lucide-react'
 import { DeviceType, type DeviceSelector } from '@dominevo/types'
 import { deviceTypeLabel } from './device-meta'
 
-import { useDeviceManagerListAll } from '../generated/system-hooks'
+import { useDeviceManagerListAll, useDeviceManagerListAreas } from '../generated/system-hooks'
 
 /** The device fields this picker reads. */
 export interface SelectorDevice {
@@ -40,7 +40,7 @@ export interface SelectorDevice {
   readonly parentDeviceId: number | null
 }
 
-export type DeviceSelectorTab = 'all' | 'types' | 'locations' | 'ids'
+export type DeviceSelectorTab = 'all' | 'types' | 'locations' | 'areas' | 'ids'
 
 interface DeviceSelectorPickerProps {
   readonly value: DeviceSelector
@@ -80,6 +80,10 @@ function emptySelectorFor(tab: DeviceSelectorTab): DeviceSelector {
       return { kind: 'types', types: [] }
     case 'locations':
       return { kind: 'locations', locations: [] }
+    case 'areas':
+      // An area rule cannot be empty, and this tab is never offered to switch TO (it only
+      // shows an existing rule): the nearest valid selector is the one that selects nothing new.
+      return { kind: 'all' }
     case 'ids':
       return { kind: 'ids', ids: [] }
   }
@@ -101,6 +105,11 @@ export function DeviceSelectorPicker({
 }: DeviceSelectorPickerProps): React.ReactElement {
   const t = useUiText()
   const { data: rawDevices } = useDeviceManagerListAll({})
+  const { data: rawAreas } = useDeviceManagerListAreas()
+  const areaNames = useMemo(
+    () => new Map((rawAreas ?? []).map((a) => [a.id, a.name] as const)),
+    [rawAreas],
+  )
   const [search, setSearch] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
   useSearchFieldHotkey(searchRef)
@@ -174,6 +183,14 @@ export function DeviceSelectorPicker({
           {
             id: 'locations' as const,
             label: t('uiLibrary.deviceSelectorPicker.tabRooms', 'By room'),
+          },
+        ]
+      : []),
+    ...(activeTab === 'areas'
+      ? [
+          {
+            id: 'areas' as const,
+            label: t('uiLibrary.deviceSelectorPicker.tabAreas', 'By area'),
           },
         ]
       : []),
@@ -274,6 +291,20 @@ export function DeviceSelectorPicker({
           )}
           pad={pad}
         />
+      )}
+
+      {value.kind === 'areas' && (
+        <div className={`rounded border border-border bg-surface ${pad} space-y-1`}>
+          <p className="text-[11px] text-foreground">
+            {value.areas.map((id) => areaNames.get(id) ?? id).join(', ')}
+          </p>
+          <p className="text-[10px] italic text-foreground-subtle">
+            {t(
+              'uiLibrary.deviceSelectorPicker.areasFootnote',
+              'An area rule covers its sub-areas too. It is shown as saved; areas are picked elsewhere.',
+            )}
+          </p>
+        </div>
       )}
 
       {activeTab === 'ids' && (
@@ -447,6 +478,7 @@ function IncludeLinkedToggle({
 export function describeDeviceSelector(
   selector: DeviceSelector,
   t: UiTextFn = defaultUiText,
+  areaNames: ReadonlyMap<string, string> = new Map(),
 ): string {
   switch (selector.kind) {
     case 'all':
@@ -467,5 +499,7 @@ export function describeDeviceSelector(
       return selector.locations.length === 0
         ? t('uiLibrary.deviceSelectorPicker.noRoom', 'No room chosen')
         : selector.locations.join(', ')
+    case 'areas':
+      return selector.areas.map((id) => areaNames.get(id) ?? id).join(', ')
   }
 }

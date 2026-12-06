@@ -281,6 +281,8 @@ export type ContextAddonRegistry = Pick<
   | 'getPersistedAncestors'
   | 'getPersistedType'
   | 'getPersistedLocation'
+  | 'getPersistedAreaId'
+  | 'getPersistedAreas'
   | 'getPersistedDeviceList'
   | 'getPersistedOwner'
   | 'getPersistedGrantees'
@@ -303,6 +305,8 @@ function makeDeviceScopeLookup(addonRegistry: ContextAddonRegistry): DeviceScope
     getAncestors: (deviceId: number) => addonRegistry.getPersistedAncestors(deviceId),
     getType: (deviceId: number) => addonRegistry.getPersistedType(deviceId),
     getLocation: (deviceId: number) => addonRegistry.getPersistedLocation(deviceId),
+    getAreaId: (deviceId: number) => addonRegistry.getPersistedAreaId(deviceId),
+    getAreas: () => addonRegistry.getPersistedAreas(),
     getOwner: (deviceId: number) => addonRegistry.getPersistedOwner(deviceId),
     getGrantees: (deviceId: number) => addonRegistry.getPersistedGrantees(deviceId),
   }

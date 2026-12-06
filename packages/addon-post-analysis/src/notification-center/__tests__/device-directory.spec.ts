@@ -16,7 +16,11 @@
 import { DeviceType } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
-import { type NcDeviceIdentity, NcDeviceDirectory } from '../device-directory.js'
+import {
+  type NcDeviceIdentity,
+  NcDeviceDirectory,
+  deviceLocationLabel,
+} from '../device-directory.js'
 
 function camera(deviceId: number, name: string): NcDeviceIdentity {
   return { deviceId, type: DeviceType.Camera, name, isCamera: true }
@@ -131,5 +135,23 @@ describe('NcDeviceDirectory — answered refreshes', () => {
     expect(directory.absentFromLastTwoAnswers(102)).toBe(false)
     await directory.refresh()
     expect(directory.absentFromLastTwoAnswers(102)).toBe(false)
+  })
+})
+
+describe('deviceLocationLabel — {{locations}} renders the area path (planning#961)', () => {
+  const AREAS = [
+    { id: 'house', name: 'House', parentId: null },
+    { id: 'floor', name: 'Floor 1', parentId: 'house' },
+    { id: 'lounge', name: 'Lounge', parentId: 'floor' },
+  ]
+
+  it('names the whole path, root first, for a device in a grandchild area', () => {
+    expect(deviceLocationLabel(AREAS, 'lounge', 'Old label')).toBe('House / Floor 1 / Lounge')
+  })
+
+  it('falls back to the legacy label for a device with no area, or an area the tree lacks', () => {
+    expect(deviceLocationLabel(AREAS, null, 'Old label')).toBe('Old label')
+    expect(deviceLocationLabel(AREAS, undefined, null)).toBeNull()
+    expect(deviceLocationLabel(AREAS, 'gone', 'Old label')).toBe('Old label')
   })
 })

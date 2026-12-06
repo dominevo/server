@@ -51,6 +51,17 @@ function emitAreaChanged(pctx: ProviderContext, deviceId: number, value: string 
   })
 }
 
+/** The tree changed (an area made, renamed, moved or deleted): tell the hub's grant mirror. */
+function emitAreaTreeChanged(pctx: ProviderContext): void {
+  pctx.host.ctx.eventBus.emit({
+    id: randomUUID(),
+    timestamp: new Date(),
+    source: { type: 'system', id: 'device-manager' },
+    category: EventCategory.DeviceMetaChanged,
+    data: { field: 'areaTree' },
+  })
+}
+
 export async function listAreas(
   pctx: ProviderContext,
 ): ReturnType<IDeviceManagerProvider['listAreas']> {
@@ -61,7 +72,9 @@ export async function ensureArea(
   pctx: ProviderContext,
   input: Parameters<IDeviceManagerProvider['ensureArea']>[0],
 ): ReturnType<IDeviceManagerProvider['ensureArea']> {
-  return pctx.areas.withAreaWriteLock(() => ensureAreaLocked(pctx, input))
+  return pctx.areas
+    .withAreaWriteLock(() => ensureAreaLocked(pctx, input))
+    .finally(() => emitAreaTreeChanged(pctx))
 }
 
 async function ensureAreaLocked(
@@ -92,7 +105,9 @@ export async function updateArea(
   pctx: ProviderContext,
   input: Parameters<IDeviceManagerProvider['updateArea']>[0],
 ): ReturnType<IDeviceManagerProvider['updateArea']> {
-  return pctx.areas.withAreaWriteLock(() => updateAreaLocked(pctx, input))
+  return pctx.areas
+    .withAreaWriteLock(() => updateAreaLocked(pctx, input))
+    .finally(() => emitAreaTreeChanged(pctx))
 }
 
 async function updateAreaLocked(
@@ -139,7 +154,9 @@ export async function deleteArea(
   pctx: ProviderContext,
   input: Parameters<IDeviceManagerProvider['deleteArea']>[0],
 ): ReturnType<IDeviceManagerProvider['deleteArea']> {
-  return pctx.areas.withAreaWriteLock(() => deleteAreaLocked(pctx, input))
+  return pctx.areas
+    .withAreaWriteLock(() => deleteAreaLocked(pctx, input))
+    .finally(() => emitAreaTreeChanged(pctx))
 }
 
 async function deleteAreaLocked(

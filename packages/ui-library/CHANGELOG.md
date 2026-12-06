@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - New ShareDialog: share a device or other resource with chosen users and stop sharing
+- Device selector and scope pickers show an existing area rule (by area name) instead of failing on it.
 
 ## [0.1.39] - 2026-12-06
 

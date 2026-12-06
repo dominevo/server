@@ -61,6 +61,7 @@ import type {
   AddonDeclaration,
   CapabilityDeclaration,
   CapabilityDefinition,
+  Area,
   DeviceMetaLike,
   IDominevoAddon,
   IStorageProvider as INewStorageProvider,
@@ -691,6 +692,8 @@ export class AddonRegistryService {
         })
         return grants.map((g) => g.userId)
       },
+      {},
+      async () => this.getBrokerApi().deviceManager.listAreas.query(),
     )
 
     // Kernel-level addon health monitor — drives the 5-min boot grace
@@ -1794,6 +1797,12 @@ export class AddonRegistryService {
 
   /** Persisted operator `location` label of a device, or null when unset/unknown. */
   getPersistedLocation = (deviceId: number): string | null => this.deviceMirror.locationOf(deviceId)
+
+  /** The area a device sits in (mirror), or null when none / unknown. */
+  getPersistedAreaId = (deviceId: number): string | null => this.deviceMirror.areaIdOf(deviceId)
+
+  /** The area tree, as the mirror last read it from `deviceManager.listAreas`. */
+  getPersistedAreas = (): readonly Area[] => this.deviceMirror.areas()
 
   /**
    * The whole persisted fleet, slim — id + type + location + parentDeviceId.
