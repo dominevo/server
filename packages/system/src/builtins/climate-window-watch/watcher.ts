@@ -27,7 +27,7 @@
  * until a load succeeds, so a restart can never fire twice.
  */
 import { type HvacMode, type IScopedLogger, errMsg } from '@dominevo/types'
-import { ResumeModeSchema, type ResumeEntry } from './resume-ledger.js'
+import { resumeModeOf, type ResumeEntry } from './resume-ledger.js'
 import { ClimateWindowWatch, type HoldState } from './watch.js'
 
 export const CLIMATE_CAP = 'climate-control'
@@ -226,11 +226,11 @@ export class ClimateWindowWatcher {
   private noteMode(climateId: number, mode: string | null): void {
     const before = this.modes.get(climateId) ?? null
     this.modes.set(climateId, mode)
-    const active = ResumeModeSchema.safeParse(mode)
-    if (active.success) {
-      this.activeModes.set(climateId, active.data)
+    const active = resumeModeOf(mode)
+    if (active !== null) {
+      this.activeModes.set(climateId, active)
       // The echo of our own resume is not a manual change; the resume deletes the entry itself.
-      if (this.resuming.has(climateId) && this.ledger.get(climateId)?.mode === active.data) return
+      if (this.resuming.has(climateId) && this.ledger.get(climateId)?.mode === active) return
       if (this.ledger.delete(climateId)) this.persistLedger(climateId)
       return
     }
