@@ -190,6 +190,9 @@ export class InputComposedDevice extends ComposedDevice {
     }
     const value = storedInputValue(this.spec, stored) ?? initialInputValue(this.spec)
     this.seeded = true
+    // A held value needs no source, so no runtime ever answers this device's
+    // status: the first successful read is the answer, or it stays unknown.
+    this.setAvailable(true)
     if (this.current() === value) return
     this.publish(value)
   }

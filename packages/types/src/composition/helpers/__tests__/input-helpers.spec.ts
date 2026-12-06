@@ -1,6 +1,7 @@
 /** Input helpers (planning#982): every variant compiles with no members and refuses a bad write by name. */
 import { describe, expect, it } from 'vitest'
 import { controlCapability } from '../../../capabilities/control.cap.js'
+import { lockControlCapability } from '../../../capabilities/lock-control.cap.js'
 import { switchCapability } from '../../../capabilities/switch.cap.js'
 import type { CapabilityDefinition } from '../../../capabilities/capability-definition.js'
 import { DeviceRole, DeviceType } from '../../../device/device-type.js'
@@ -32,7 +33,8 @@ const SPECS: readonly InputHelperSpec[] = [
 ]
 
 const lookup = (name: string): CapabilityDefinition | null =>
-  [switchCapability, controlCapability].find((cap) => cap.name === name) ?? null
+  [switchCapability, controlCapability, lockControlCapability].find((cap) => cap.name === name) ??
+  null
 
 describe('input helper spec', () => {
   it.each(SPECS)('parses $variant and has no members', (spec) => {
@@ -135,5 +137,27 @@ describe('checkInputValue refuses by name', () => {
     expect(selectStep(spec, 'stove', 'next', true)).toBe('fan')
     expect(selectStep(spec, 'stove', 'next', false)).toBeNull()
     expect(selectStep(spec, 'fan', 'previous', false)).toBeNull()
+  })
+})
+
+describe('the input exemption covers only the own cap of the helper', () => {
+  it('still runs the normal checks on any other feature of the block', () => {
+    const compiled = compileHelper({ kind: 'input', variant: 'toggle', initial: false })
+    if (!compiled.ok) throw new Error('refused')
+    const extra = {
+      ...compiled.composition,
+      features: [
+        ...compiled.composition.features,
+        { kind: 'fields' as const, cap: 'lock-control', fields: {} },
+      ],
+    }
+    const problems = planComposition(extra, lookup).problems
+    expect(problems.filter((p) => p.path.startsWith('features[0]'))).toEqual([])
+    expect(problems).toContainEqual(
+      expect.objectContaining({ code: 'missing-field', path: 'features[1].fields.state' }),
+    )
+    expect(problems).toContainEqual(
+      expect.objectContaining({ code: 'has-commands', path: 'features[1].cap' }),
+    )
   })
 })

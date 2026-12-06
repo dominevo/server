@@ -171,6 +171,25 @@ describe('an input helper keeps its value', () => {
     expect(toggle.slice('switch')).toMatchObject({ on: false })
   })
 
+  it('is online once seeded, and stays unknown while its store cannot be read', async () => {
+    const store = new MemoryStore()
+    let broken = true
+    const flaky: InputValuePort = {
+      read: async (id) => {
+        if (broken) throw new Error('locked')
+        return store.read(id)
+      },
+      write: (id, value) => store.write(id, value),
+    }
+    const select = build(SELECT, flaky)
+    await select.device.seedHeld()
+    expect(select.slice('device-status')).toMatchObject({ online: false, unknown: true })
+    broken = false
+    await select.device.seedHeld()
+    expect(select.slice('device-status')).toMatchObject({ online: true })
+    expect(select.slice('device-status')).not.toHaveProperty('unknown', true)
+  })
+
   it('an unreadable store leaves the slice as it is and retries on the next seed', async () => {
     const store = new MemoryStore()
     store.rows.set(9, 'stove')

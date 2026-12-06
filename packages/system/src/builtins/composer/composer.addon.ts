@@ -73,9 +73,7 @@ export class ComposerAddon extends BaseAddon<Record<string, never>> {
     /** ONE `getBindings`: the tracker's binding check and the target description share it. */
     const readBoundCaps = async (deviceId: number): Promise<BoundCapsRead> => {
       try {
-        const bindings = await api.deviceManager.getBindings.query({
-          deviceId,
-        })
+        const bindings = await api.deviceManager.getBindings.query({ deviceId })
         return {
           kind: 'caps',
           caps: new Map(
@@ -93,17 +91,10 @@ export class ComposerAddon extends BaseAddon<Record<string, never>> {
       logger: logger.child('sources'),
       listDevicesOf: async (addonId) => {
         try {
-          const rows = await api.deviceManager.listAll.query({
-            addonId,
-            projection: 'slim',
-          })
+          const rows = await api.deviceManager.listAll.query({ addonId, projection: 'slim' })
           return {
             kind: 'rows',
-            rows: rows.map((r) => ({
-              id: r.id,
-              stableId: r.stableId,
-              type: r.type,
-            })),
+            rows: rows.map((r) => ({ id: r.id, stableId: r.stableId, type: r.type })),
           }
         } catch (err: unknown) {
           return { kind: 'unreadable', error: errMsg(err) }
@@ -113,15 +104,8 @@ export class ComposerAddon extends BaseAddon<Record<string, never>> {
         try {
           const slice =
             view === 'native'
-              ? await api.deviceState.getNativeCapSlice.query({
-                  deviceId,
-                  capName,
-                })
-              : await api.deviceState.getCapSlice.query({
-                  deviceId,
-                  capName,
-                  confirmed: true,
-                })
+              ? await api.deviceState.getNativeCapSlice.query({ deviceId, capName })
+              : await api.deviceState.getCapSlice.query({ deviceId, capName, confirmed: true })
           return slice === null || slice === undefined ? { kind: 'none' } : { kind: 'slice', slice }
         } catch (err: unknown) {
           return { kind: 'unreadable', error: errMsg(err) }
@@ -165,11 +149,7 @@ export class ComposerAddon extends BaseAddon<Record<string, never>> {
       },
       lookupCap,
       async (deviceId, capName) =>
-        (await api.deviceState.getCapSlice.query({
-          deviceId,
-          capName,
-          confirmed: true,
-        })) ?? null,
+        (await api.deviceState.getCapSlice.query({ deviceId, capName, confirmed: true })) ?? null,
     )
     const settings = this.ctx.settings
     const inputValues: InputValuePort | undefined =
@@ -179,9 +159,7 @@ export class ComposerAddon extends BaseAddon<Record<string, never>> {
             read: async (deviceId) =>
               (await settings.readDeviceStore(deviceId))[INPUT_VALUE_STORE_KEY],
             write: (deviceId, value) =>
-              settings.writeDeviceStore(deviceId, {
-                [INPUT_VALUE_STORE_KEY]: value,
-              }),
+              settings.writeDeviceStore(deviceId, { [INPUT_VALUE_STORE_KEY]: value }),
           }
     this.composer = new Composer({
       ...(inputValues === undefined ? {} : { inputValues }),
@@ -189,10 +167,7 @@ export class ComposerAddon extends BaseAddon<Record<string, never>> {
       tracker,
       lookupCap,
       readPersisted: async () =>
-        (await listOwnDevices()).map((r) => ({
-          id: r.id,
-          stableId: r.stableId,
-        })),
+        (await listOwnDevices()).map((r) => ({ id: r.id, stableId: r.stableId })),
       declare: async (integrationId, declarations) => {
         const result = await declared.reconcile({
           integrationName: DECLARED_INTEGRATION_NAME_UNUSED,
@@ -215,9 +190,7 @@ export class ComposerAddon extends BaseAddon<Record<string, never>> {
       },
       devices: {
         setName: (deviceId, name, write) =>
-          devices.setName(deviceId, name, {
-            stampUserNamed: write?.stampUserNamed === true,
-          }),
+          devices.setName(deviceId, name, { stampUserNamed: write?.stampUserNamed === true }),
         decommission: (deviceId) => devices.decommission(deviceId),
         applyDerivedSpec: (deviceId, derived) => devices.applyDerivedSpec(deviceId, derived),
       },
@@ -229,11 +202,7 @@ export class ComposerAddon extends BaseAddon<Record<string, never>> {
       },
       events: this.ctx.eventBus,
       readExistingTargetCap: async (deviceId, capName) =>
-        (await api.deviceState.getCapSlice.query({
-          deviceId,
-          capName,
-          confirmed: true,
-        })) ?? null,
+        (await api.deviceState.getCapSlice.query({ deviceId, capName, confirmed: true })) ?? null,
       readPulseHistory: async (deviceId, cap, fieldPath, fromMs, toMs) => {
         try {
           const result = await api.deviceHistory.query.query({
@@ -244,10 +213,7 @@ export class ComposerAddon extends BaseAddon<Record<string, never>> {
             resolution: 'raw',
             maxPoints: PULSE_HISTORY_MAX_POINTS,
           })
-          return {
-            kind: 'series',
-            series: pulseHistoryFromQuery(result.series),
-          }
+          return { kind: 'series', series: pulseHistoryFromQuery(result.series) }
         } catch (err: unknown) {
           return { kind: 'unread', error: errMsg(err) }
         }
@@ -262,9 +228,7 @@ export class ComposerAddon extends BaseAddon<Record<string, never>> {
           maxPoints: input.maxPoints,
         }),
       readHistoryRetention: async () => {
-        const raw = await api.addonSettingsRaw.getGlobal.query({
-          addonId: 'device-history',
-        })
+        const raw = await api.addonSettingsRaw.getGlobal.query({ addonId: 'device-history' })
         return historyRetentionFromSettings(raw)
       },
       readSourceQuantity: async (deviceId) => {
@@ -279,9 +243,7 @@ export class ComposerAddon extends BaseAddon<Record<string, never>> {
       newTimer: () => new NodeDeadlineTimer(() => Date.now()),
       readActuatorMember: async (deviceId) => {
         try {
-          const bindings = await api.deviceManager.getBindings.query({
-            deviceId,
-          })
+          const bindings = await api.deviceManager.getBindings.query({ deviceId })
           const found = await api.deviceManager.getDevice.query({ deviceId })
           return {
             kind: 'ready',
@@ -315,9 +277,7 @@ export class ComposerAddon extends BaseAddon<Record<string, never>> {
       },
       boundCapNames: async (deviceId) => {
         try {
-          const bindings = await api.deviceManager.getBindings.query({
-            deviceId,
-          })
+          const bindings = await api.deviceManager.getBindings.query({ deviceId })
           return bindings.entries.map((entry) => entry.capName)
         } catch (err: unknown) {
           this.ctx.logger.warn('composer: the bindings of a composed device could not be read', {
@@ -364,10 +324,7 @@ export class ComposerAddon extends BaseAddon<Record<string, never>> {
               await api.fanControl.setDirection.mutate({ deviceId, direction })
             },
             fanSetOscillating: async (deviceId, oscillating) => {
-              await api.fanControl.setOscillating.mutate({
-                deviceId,
-                oscillating,
-              })
+              await api.fanControl.setOscillating.mutate({ deviceId, oscillating })
             },
             coverOpen: async (deviceId) => {
               await api.cover.open.mutate({ deviceId })
@@ -382,10 +339,7 @@ export class ComposerAddon extends BaseAddon<Record<string, never>> {
               await api.cover.setPosition.mutate({ deviceId, position })
             },
             coverSetTiltPosition: async (deviceId, tiltPosition) => {
-              await api.cover.setTiltPosition.mutate({
-                deviceId,
-                tiltPosition,
-              })
+              await api.cover.setTiltPosition.mutate({ deviceId, tiltPosition })
             },
             valveOpen: async (deviceId) => {
               await api.valve.open.mutate({ deviceId })

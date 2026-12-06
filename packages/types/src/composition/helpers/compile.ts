@@ -237,11 +237,7 @@ export function compileHelper(
  * compose.
  */
 function engineHostedDraft(spec: EngineHostedHelperSpec): unknown {
-  return {
-    target: { kind: 'new', type: DeviceType.Camera },
-    helper: spec,
-    features: [],
-  }
+  return { target: { kind: 'new', type: DeviceType.Camera }, helper: spec, features: [] }
 }
 
 function compileMath(built: {

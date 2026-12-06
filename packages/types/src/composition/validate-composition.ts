@@ -50,6 +50,7 @@ import {
   unavailableFor,
 } from './field-kinds.js'
 import { groupTemplate } from './helpers/catalog.js'
+import { inputDeviceShape } from './helpers/input.js'
 import { helperSaveProblems, type HelperMemberFact } from './helpers/save.js'
 import { type CompositionPlanResult, compositionFieldAt, problem, refused } from './plan-result.js'
 import {
@@ -438,11 +439,7 @@ function planFeature(
       : [planItems(cap.def, feature, featureIndex, lookupCap, target.mode)]
   const all = [...perField, ...items]
   const fields = all.flatMap((result) => result.fields)
-  const featurePlan = {
-    featureIndex,
-    cap: cap.def.name,
-    mode: target.mode,
-  } as const
+  const featurePlan = { featureIndex, cap: cap.def.name, mode: target.mode } as const
   const eventPlan = planCompositionEvents(cap.def, featurePlan, fields)
   return {
     problems: [...capProblems, ...all.flatMap((r) => r.problems), ...eventPlan.problems],
@@ -685,10 +682,12 @@ export function planComposition(
       return nativeReplaceOrBlock(featureTarget, probed)
     }
     const planned = planFeature(feature, index, featureTarget, lookupCap, servedCommands)
-    // An input helper's cap has no source and no forward: the composer serves
-    // its commands and seeds its slice from the held value (planning#982).
+    // An input helper's own cap has no source and no forward: the composer
+    // serves its commands and seeds its slice from the held value
+    // (planning#982). Any other feature on the block is checked as usual.
     const result =
-      composition.helper?.kind === 'input'
+      composition.helper?.kind === 'input' &&
+      feature.cap === inputDeviceShape(composition.helper).cap
         ? {
             ...planned,
             problems: planned.problems.filter(
@@ -1074,11 +1073,7 @@ export function validateComposition(
         ? [
             [
               key,
-              {
-                deviceType: source.deviceType,
-                role: source.role,
-                quantity: source.quantity,
-              },
+              { deviceType: source.deviceType, role: source.role, quantity: source.quantity },
             ] as const,
           ]
         : [],
