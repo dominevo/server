@@ -25,6 +25,8 @@ export function createWatchRemovalHook(store: WatchDeviceStore): IDeviceRemovalH
     return [HOLD_KEY, RESUME_KEY].filter((key) => row[key] !== undefined && row[key] !== null)
       .length
   }
+  // `clearDeviceStore` wipes the whole row; this addon's row holds only
+  // `windowHold` and `windowResume`, so nothing else is lost.
   return {
     onDeviceRemoved: async (input) => {
       const count = await keysOf(input.deviceId)

@@ -2,11 +2,14 @@
  * climate-window-watch — raises `ClimateWindowOpenWhileRunning` when a climate
  * has run for its alert minutes with a linked window contact open.
  *
- * Hub-only and read-only: it reads the links through the `climate-window` cap
- * and the state of the climate and its contacts from `device.state-changed`; it
- * emits one device event per open episode and actuates nothing. A notification
- * rule turns that event into buttons (a later piece). The hold start is kept in
- * this addon's per-device store, so a restart neither loses nor repeats it.
+ * Hub-only. It reads the links through the `climate-window` cap and the state
+ * of the climate and its contacts from `device.state-changed`, and emits one
+ * device event per open episode. It never switches a climate off: that is the
+ * operator's, from the alert button. Its only actuation is to restore the mode
+ * a climate had when it was switched off after the alert fired, once every
+ * linked contact is closed. The hold start and that resume entry are kept in
+ * this addon's per-device store, so a restart neither loses nor repeats them.
+ * A notification rule turns the event into buttons (a later piece).
  */
 import {
   BaseAddon,

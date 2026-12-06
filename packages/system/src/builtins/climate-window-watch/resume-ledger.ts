@@ -15,13 +15,11 @@ export const ResumeModeSchema = HvacModeSchema.exclude(['off'])
 
 export interface ResumeEntry {
   readonly mode: HvacMode
-  readonly createdAt: number
 }
 
 /** The persisted shape of an entry; anything else reads as no entry. */
 export function resumeFromStore(raw: unknown): ResumeEntry | null {
   if (typeof raw !== 'object' || raw === null) return null
   const mode = ResumeModeSchema.safeParse(Reflect.get(raw, 'mode'))
-  const createdAt = Reflect.get(raw, 'createdAt')
-  return mode.success && typeof createdAt === 'number' ? { mode: mode.data, createdAt } : null
+  return mode.success ? { mode: mode.data } : null
 }

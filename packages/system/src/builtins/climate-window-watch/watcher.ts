@@ -156,10 +156,7 @@ export class ClimateWindowWatcher {
       if (!this.ledgerLoaded.has(climateId)) {
         const entry = await this.deps.loadResume(climateId)
         this.ledgerLoaded.add(climateId)
-        this.ledgerPersisted.set(
-          climateId,
-          entry === null ? 'none' : `${entry.mode}:${entry.createdAt}`,
-        )
+        this.ledgerPersisted.set(climateId, entry === null ? 'none' : entry.mode)
         if (entry !== null) this.ledger.set(climateId, entry)
       }
       this.holdUnknown.delete(climateId)
@@ -224,7 +221,7 @@ export class ClimateWindowWatcher {
   /**
    * The one place a climate's mode is recorded. It sees the change before the
    * hold is re-evaluated, so it can tell an off made while the hold was active
-   * (arm) from any other, and a manual change away from off (drop).
+   * (arm, once the alert fired) from any other, and a manual change away from off (drop).
    */
   private noteMode(climateId: number, mode: string | null): void {
     const before = this.modes.get(climateId) ?? null
@@ -232,14 +229,16 @@ export class ClimateWindowWatcher {
     const active = ResumeModeSchema.safeParse(mode)
     if (active.success) {
       this.activeModes.set(climateId, active.data)
-      // Not caused by our resume: that deletes the entry before the device answers.
+      // The echo of our own resume is not a manual change; the resume deletes the entry itself.
+      if (this.resuming.has(climateId) && this.ledger.get(climateId)?.mode === active.data) return
       if (this.ledger.delete(climateId)) this.persistLedger(climateId)
       return
     }
     if (mode !== 'off' || before === null || before === 'off' || this.holdUnknown.has(climateId)) {
       return
     }
-    if (this.core.stateOf(climateId) === null || this.ledger.has(climateId)) return
+    // Only an off that answers the alert: the hold must have fired.
+    if (this.core.stateOf(climateId)?.fired !== true || this.ledger.has(climateId)) return
     const resumeMode = this.activeModes.get(climateId)
     if (resumeMode === undefined) {
       this.deps.logger.info(
@@ -250,10 +249,7 @@ export class ClimateWindowWatcher {
       )
       return
     }
-    this.ledger.set(climateId, {
-      mode: resumeMode,
-      createdAt: this.deps.now(),
-    })
+    this.ledger.set(climateId, { mode: resumeMode })
     this.persistLedger(climateId)
   }
 
@@ -343,7 +339,17 @@ export class ClimateWindowWatcher {
   private maybeResume(climateId: number, contactIds: readonly number[]): void {
     const entry = this.ledger.get(climateId)
     if (entry === undefined || this.resuming.has(climateId)) return
-    if (this.modes.get(climateId) !== 'off' || contactIds.length === 0) return
+    if (contactIds.length === 0) {
+      // Nothing left to wait for: an entry that can never resume is dropped.
+      this.ledger.delete(climateId)
+      this.persistLedger(climateId)
+      this.deps.logger.info('climate window: no linked contacts any more, resume entry dropped', {
+        tags: { deviceId: climateId },
+        meta: { mode: entry.mode },
+      })
+      return
+    }
+    if (this.modes.get(climateId) !== 'off') return
     if (!contactIds.every((id) => this.contacts.get(id) === false)) return
     this.resuming.add(climateId)
     void this.resume(climateId, entry)
@@ -363,7 +369,7 @@ export class ClimateWindowWatcher {
       if (!this.resumeFailedSaid.has(climateId)) {
         this.resumeFailedSaid.add(climateId)
         this.deps.logger.warn(
-          'climate window: cannot resume the mode, keeping it for the next close',
+          'climate window: cannot resume the mode, will retry on the next refresh',
           {
             tags: { deviceId: climateId },
             meta: { mode: entry.mode, error: errMsg(err) },
@@ -378,7 +384,7 @@ export class ClimateWindowWatcher {
   /** Writes the ledger entry only when it changed; a failed write is logged, the next change retries. */
   private persistLedger(climateId: number): void {
     const entry = this.ledger.get(climateId) ?? null
-    const key = entry === null ? 'none' : `${entry.mode}:${entry.createdAt}`
+    const key = entry === null ? 'none' : entry.mode
     if (this.ledgerPersisted.get(climateId) === key) return
     this.ledgerPersisted.set(climateId, key)
     void this.deps.saveResume(climateId, entry).catch((err: unknown) => {

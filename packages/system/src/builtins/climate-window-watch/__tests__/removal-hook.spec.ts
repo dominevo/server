@@ -21,9 +21,9 @@ describe('climate window watch removal hook', () => {
     const store = memoryStore()
     store.rows.set(1, {
       [HOLD_KEY]: { since: 5, fired: true },
-      [RESUME_KEY]: { mode: 'heat', createdAt: 9 },
+      [RESUME_KEY]: { mode: 'heat' },
     })
-    store.rows.set(2, { [RESUME_KEY]: { mode: 'cool', createdAt: 9 } })
+    store.rows.set(2, { [RESUME_KEY]: { mode: 'cool' } })
     const hook = createWatchRemovalHook(store)
     expect(await hook.listDeviceData()).toEqual([
       { store: 'climateWindowWatch', deviceId: 1, count: 2 },
@@ -31,7 +31,7 @@ describe('climate window watch removal hook', () => {
     ])
     expect(await hook.onDeviceRemoved(TOMBSTONE)).toEqual({ counts: { climateWindowWatch: 2 } })
     expect(store.rows.has(1)).toBe(false)
-    expect(store.rows.get(2)).toEqual({ [RESUME_KEY]: { mode: 'cool', createdAt: 9 } })
+    expect(store.rows.get(2)).toEqual({ [RESUME_KEY]: { mode: 'cool' } })
     // Idempotent.
     expect(await hook.onDeviceRemoved(TOMBSTONE)).toEqual({ counts: {} })
   })

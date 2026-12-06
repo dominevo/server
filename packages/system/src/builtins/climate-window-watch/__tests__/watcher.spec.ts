@@ -11,12 +11,21 @@ import type { ResumeEntry } from '../resume-ledger.js'
 
 const MIN = 60_000
 
-function logger(): IScopedLogger & { warns: { msg: string; tags: unknown }[] } {
-  const warns: { msg: string; tags: unknown }[] = []
-  const self: IScopedLogger & { warns: { msg: string; tags: unknown }[] } = {
+interface LogLine {
+  msg: string
+  tags: unknown
+}
+
+function logger(): IScopedLogger & { warns: LogLine[]; infos: LogLine[] } {
+  const warns: LogLine[] = []
+  const infos: LogLine[] = []
+  const self: IScopedLogger & { warns: LogLine[]; infos: LogLine[] } = {
     warns,
+    infos,
     debug: () => undefined,
-    info: () => undefined,
+    info: (msg, extras) => {
+      infos.push({ msg, tags: extras?.tags })
+    },
     warn: (msg, extras) => {
       warns.push({ msg, tags: extras?.tags })
     },
@@ -44,6 +53,7 @@ interface Rig {
   readonly ledger: Map<number, ResumeEntry | null>
   readonly modeCalls: { id: number; mode: string }[]
   setModeFails: boolean
+  setModeGate: Promise<void> | null
 }
 
 function rig(opts: { held?: HoldState; entry?: ResumeEntry } = {}): Rig {
@@ -57,6 +67,7 @@ function rig(opts: { held?: HoldState; entry?: ResumeEntry } = {}): Rig {
     loadFails: false,
     saveFails: false,
     setModeFails: false,
+    setModeGate: null as Promise<void> | null,
     gate: null as Promise<void> | null,
     loadGate: null as Promise<void> | null,
   }
@@ -89,6 +100,7 @@ function rig(opts: { held?: HoldState; entry?: ResumeEntry } = {}): Rig {
       ledger.set(id, entry)
     },
     setMode: async (id, mode) => {
+      if (state.setModeGate !== null) await state.setModeGate
       if (state.setModeFails) throw new Error('climate offline')
       modeCalls.push({ id, mode })
     },
@@ -144,6 +156,12 @@ function rig(opts: { held?: HoldState; entry?: ResumeEntry } = {}): Rig {
     },
     set setModeFails(v: boolean) {
       state.setModeFails = v
+    },
+    get setModeGate() {
+      return state.setModeGate
+    },
+    set setModeGate(v: Promise<void> | null) {
+      state.setModeGate = v
     },
   }
   return r
@@ -394,7 +412,7 @@ describe('ClimateWindowWatcher', () => {
       r.slices.set('1:climate-control', { mode: 'heat' })
       r.slices.set('10:contact', { entryOpen: true })
       await r.watcher.refresh()
-      await vi.advanceTimersByTimeAsync(10 * MIN)
+      await vi.advanceTimersByTimeAsync(46 * MIN)
     }
 
     it('restores the previous mode when all contacts close', async () => {
@@ -402,10 +420,7 @@ describe('ClimateWindowWatcher', () => {
       await holding(r)
       r.watcher.onState(1, 'climate-control', { mode: 'off' })
       await vi.advanceTimersByTimeAsync(0)
-      expect(r.ledger.get(1)).toEqual({
-        mode: 'heat',
-        createdAt: 1_000_000 + 10 * MIN,
-      })
+      expect(r.ledger.get(1)).toEqual({ mode: 'heat' })
       expect(r.modeCalls).toEqual([])
       r.watcher.onState(10, 'contact', { entryOpen: false })
       await vi.advanceTimersByTimeAsync(0)
@@ -477,6 +492,58 @@ describe('ClimateWindowWatcher', () => {
       await vi.advanceTimersByTimeAsync(0)
       expect(r.modeCalls).toEqual([{ id: 1, mode: 'heat' }])
       expect(r.ledger.get(1)).toBeNull()
+    })
+
+    it('an off during an open window before the alert fired never restores', async () => {
+      const r = rig()
+      r.slices.set('1:climate-control', { mode: 'heat' })
+      r.slices.set('10:contact', { entryOpen: true })
+      await r.watcher.refresh()
+      await vi.advanceTimersByTimeAsync(10 * MIN)
+      r.watcher.onState(1, 'climate-control', { mode: 'off' })
+      r.watcher.onState(10, 'contact', { entryOpen: false })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(r.ledger.get(1) ?? null).toBeNull()
+      expect(r.modeCalls).toEqual([])
+    })
+
+    it('an entry whose climate has no linked contacts any more is dropped and logged', async () => {
+      const r = rig()
+      await holding(r)
+      r.watcher.onState(1, 'climate-control', { mode: 'off' })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(r.ledger.get(1)).toEqual({ mode: 'heat' })
+      r.slices.set('1:climate-control', { mode: 'off' })
+      r.links = { contactIds: [], minutes: 45 }
+      await r.watcher.refresh()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(r.ledger.get(1)).toBeNull()
+      expect(r.modeCalls).toEqual([])
+      expect(r.log.infos.filter((l) => l.msg.includes('no linked contacts'))).toEqual([
+        { msg: expect.any(String), tags: { deviceId: 1 } },
+      ])
+    })
+
+    it('the bus echo of the restored mode while setMode is in flight drops and re-arms nothing', async () => {
+      const r = rig()
+      await holding(r)
+      r.watcher.onState(1, 'climate-control', { mode: 'off' })
+      let release: () => void = () => undefined
+      r.setModeGate = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      r.setModeFails = true
+      r.watcher.onState(10, 'contact', { entryOpen: false })
+      await vi.advanceTimersByTimeAsync(0)
+      // The device answers with the restored mode before the call returns.
+      r.watcher.onState(1, 'climate-control', { mode: 'heat' })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(r.ledger.get(1)).toEqual({ mode: 'heat' })
+      release()
+      await vi.advanceTimersByTimeAsync(0)
+      // The call failed after the echo: the entry is still there for the next refresh.
+      expect(r.ledger.get(1)).toEqual({ mode: 'heat' })
+      expect(r.log.warns.filter((w) => w.msg.includes('cannot resume'))).toHaveLength(1)
     })
 
     it('an unknown contact does not resume', async () => {
