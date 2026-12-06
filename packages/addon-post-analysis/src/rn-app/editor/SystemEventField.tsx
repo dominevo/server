@@ -19,7 +19,7 @@
  * {@link MixedSystemEventSummary} as a plain line of its kinds.
  */
 import { useKitTheme } from '@dominevo/viewer-kit'
-import React, { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Pressable, Text, TextInput, View } from 'react-native'
 import { useNcT } from '../use-nc-t.js'
 import { NC_CONSUMABLE_LOW_PERCENT_DEFAULT } from '@dominevo/types/client'

@@ -16,7 +16,7 @@
  * instant and a `mixed` rule has no summary.
  */
 import { Section, ToggleRow, useKitTheme } from '@dominevo/viewer-kit'
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { Pressable, Text, TextInput, View } from 'react-native'
 import { useNcT } from '../../use-nc-t.js'
 import { Plus, Trash2 } from '../../ui/glyphs.js'

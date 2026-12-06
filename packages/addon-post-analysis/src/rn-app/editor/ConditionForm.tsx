@@ -35,7 +35,6 @@
  * ({@link QUIET_DESCRIPTIONS}) — the scopes, the zone crossing (its own short
  * line) and the scene gate (its explanation lives in the scenes docs).
  */
-import React from 'react'
 import { useKitTheme } from '@dominevo/viewer-kit'
 import { Text, View } from 'react-native'
 import { useNcT } from '../use-nc-t.js'

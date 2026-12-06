@@ -7,7 +7,7 @@
  * runtime can resolve — a typo'd zone is not saved, and says so.
  */
 import { Section, SelectOption, SelectRow } from '@dominevo/viewer-kit'
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { useNcT } from '../../use-nc-t.js'
 
 import { LabeledInput } from '../RuleFormFields.js'

@@ -15,7 +15,7 @@
  */
 
 import { haptics, useKitTheme } from '@dominevo/viewer-kit'
-import React, { useMemo } from 'react'
+import { useMemo } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { useNcT } from '../use-nc-t.js'
 

@@ -12,7 +12,6 @@
  * "Notify users" is ADMIN-ONLY (the hub refuses a non-admin's change of
  * `targetUsers`), so it is drawn only once `auth.me` has CONFIRMED an admin.
  */
-import React from 'react'
 import { Section, ToggleRow, useKitTheme } from '@dominevo/viewer-kit'
 import { Text, View } from 'react-native'
 import { useNcT } from '../../use-nc-t.js'

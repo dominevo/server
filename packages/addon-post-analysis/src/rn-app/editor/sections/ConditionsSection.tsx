@@ -8,7 +8,7 @@
  * A confirmed admin also gets the dry-run of the unsaved draft, at the bottom.
  */
 import { useKitTheme } from '@dominevo/viewer-kit'
-import React, { useMemo } from 'react'
+import { useMemo } from 'react'
 import { Text, View } from 'react-native'
 import { useNcT } from '../../use-nc-t.js'
 import { systemFamilyOfKind } from '@dominevo/types/client'

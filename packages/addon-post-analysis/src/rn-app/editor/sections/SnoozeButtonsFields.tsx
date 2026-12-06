@@ -8,7 +8,7 @@
  * `isRuleSnoozeExempt`, see `isSnoozeExempt`).
  */
 import { Section, ToggleRow, useKitTheme } from '@dominevo/viewer-kit'
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { useNcT } from '../../use-nc-t.js'
 

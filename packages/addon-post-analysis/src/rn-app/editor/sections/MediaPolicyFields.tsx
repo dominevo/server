@@ -3,7 +3,6 @@
  * picture mode (D897), the trigger-zone outline, the linked cameras of a
  * sensor, and the gif / clip cut around the moment.
  */
-import React from 'react'
 import { SelectOption, SelectRow, ToggleRow, useKitTheme } from '@dominevo/viewer-kit'
 import { Text, View } from 'react-native'
 import { useNcT } from '../../use-nc-t.js'

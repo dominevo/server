@@ -9,7 +9,6 @@
  * (`advancedConditionsFor`) — a sound rule has neither — with the same widget
  * the conditions use, writing the same `conditions` keys.
  */
-import React from 'react'
 import { Section, useKitTheme } from '@dominevo/viewer-kit'
 import { Text, View } from 'react-native'
 import { useNcT } from '../../use-nc-t.js'

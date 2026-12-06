@@ -1,5 +1,4 @@
 /** The muted explanatory line under a control, inside a rule-editor `Section`. */
-import React from 'react'
 import { useKitTheme } from '@dominevo/viewer-kit'
 import { Text } from 'react-native'
 

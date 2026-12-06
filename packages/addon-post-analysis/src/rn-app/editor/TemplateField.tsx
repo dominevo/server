@@ -14,7 +14,7 @@
  * Reused by the timelapse/digest editors (Plan D) — keep the props stable.
  */
 import { useKitTheme } from '@dominevo/viewer-kit'
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { Pressable, Text, TextInput, View, type TextInputSelectionChangeEvent } from 'react-native'
 import { useNcT } from '../use-nc-t.js'
 

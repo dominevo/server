@@ -8,7 +8,7 @@
  * bound to the form's `deviceScope` — `devices` and `devicesExclude` are never
  * two rows. "All except these" only where the hub serves the exclusion.
  */
-import React, { useMemo } from 'react'
+import { useMemo } from 'react'
 import { systemFamilyOfKind } from '@dominevo/types/client'
 import { useNcConditionTaxonomy } from '../editor-data.js'
 import { ConditionForm } from '../ConditionForm.js'

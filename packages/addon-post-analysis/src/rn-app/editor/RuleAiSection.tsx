@@ -25,7 +25,6 @@
  *    somebody typing "answer in one sentence of prose" and reporting that the
  *    feature stopped working.
  */
-import React from 'react'
 import { Section, SelectOption, SelectRow, ToggleRow, useKitTheme } from '@dominevo/viewer-kit'
 import { Text, View } from 'react-native'
 import { useNcT } from '../use-nc-t.js'

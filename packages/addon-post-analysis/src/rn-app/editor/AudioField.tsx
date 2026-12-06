@@ -30,7 +30,6 @@
  * label neither the hub nor this build knows renders as an explicitly-unknown,
  * removable chip rather than disappearing.
  */
-import React from 'react'
 import { haptics, useKitTheme } from '@dominevo/viewer-kit'
 import { Pressable, Text, View } from 'react-native'
 import { useNcT } from '../use-nc-t.js'
