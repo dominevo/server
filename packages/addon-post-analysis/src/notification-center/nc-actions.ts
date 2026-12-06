@@ -315,6 +315,16 @@ export const ncActions = defineCustomActions({
     z.object({ success: z.literal(true) }),
     { auth: 'viewer', kind: 'mutation', caller: 'required' },
   ),
+  /**
+   * Throw away every notification of ONE rule that is still waiting to be delivered
+   * (pending rows, group-window summaries and the members folded into them). The rule
+   * itself is untouched. Admin-only: it destroys deliveries across users' targets.
+   */
+  'nc.discardPending': customAction(
+    z.object({ ruleId: z.string() }),
+    z.object({ discarded: z.number().int().nonnegative() }),
+    { auth: 'admin', kind: 'mutation', caller: 'required' },
+  ),
   'nc.setRuleTargetEnabled': customAction(
     z.object({ ruleId: z.string(), targetId: z.string(), enabled: z.boolean() }),
     z.object({ success: z.literal(true) }),
@@ -1067,6 +1077,8 @@ export interface NcActionDeps {
    * as "nothing was ever pruned" (D315).
    */
   readonly listPrunes?: () => Promise<readonly NcPruneRecord[]>
+  /** Mark every pending delivery of a rule dead (`nc.discardPending`); resolves to the count. */
+  readonly discardPending?: (ruleId: string) => Promise<number>
   /**
    * Which device ids carry ANY of the given capability names
    * (`deviceManager.listDeviceIdsByCaps`) — the save-time device-compatibility
@@ -1731,6 +1743,18 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
       })
       deps.logger.info('nc rule deleted', { meta: { ruleId: input.ruleId, owner: c.userId } })
       return { success: true }
+    },
+
+    'nc.discardPending': async (input, caller) => {
+      const c = requireAdmin(caller)
+      const discard = deps.discardPending
+      if (discard === undefined)
+        throw new Error('nc.discardPending: the outbox is not wired on this node')
+      const discarded = await discard(input.ruleId)
+      deps.logger.info('nc pending deliveries discarded', {
+        meta: { ruleId: input.ruleId, discarded, by: c.userId },
+      })
+      return { discarded }
     },
 
     'nc.getRuleAi': async (input, caller) => {

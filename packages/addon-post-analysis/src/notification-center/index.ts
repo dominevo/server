@@ -3750,6 +3750,11 @@ export class NotificationCenter implements NcEventConsumer {
     return this.pruner.listPrunes()
   }
 
+  /** `nc.discardPending` — every pending delivery of the rule becomes dead. */
+  discardPending(ruleId: string): Promise<number> {
+    return this.outbox.discardPending(ruleId, 'discarded by operator')
+  }
+
   private reloadTexts(): Promise<void> {
     return runReloadTexts(this.bootHydrationHost())
   }

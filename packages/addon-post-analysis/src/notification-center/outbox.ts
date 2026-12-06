@@ -1163,6 +1163,24 @@ export class NcOutbox {
     await this.reconcileMembers(ids)
   }
 
+  /**
+   * Every row of `ruleId` still pending becomes `dead` (`lastError: reason`) in ONE write:
+   * deliveries, group-window summaries and the members folded into them alike. Rows of other
+   * rules and rows already `sent` / `dead` are not touched. Returns how many were discarded.
+   */
+  async discardPending(ruleId: string, reason: string): Promise<number> {
+    const now = this.now()
+    const dead: NcOutboxEntry[] = []
+    for (const entry of this.pending.values()) {
+      if (entry.ruleId !== ruleId) continue
+      dead.push({ ...entry, status: 'dead', updatedAt: now, lastError: reason })
+    }
+    if (dead.length === 0) return 0
+    await this.rows.putMany(dead.map((entry) => outboxPut(entry)))
+    for (const entry of dead) this.pending.delete(entry.id)
+    return dead.length
+  }
+
   /** A muted device is not in the summary. The row is finished and was not sent. */
   async dropHeld(id: string, reason: string): Promise<void> {
     const entry = this.pending.get(id)

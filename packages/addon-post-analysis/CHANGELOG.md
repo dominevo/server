@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A new admin action nc.discardPending throws away every notification of one rule that is still waiting to be delivered; a rule's waiting notifications are also capped at 500 per target, dropping the oldest.
+
 ## [0.1.29] - 2026-12-06
 
 ### Changed
