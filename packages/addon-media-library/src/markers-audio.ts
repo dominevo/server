@@ -18,6 +18,13 @@ export const MAX_GAP_SEC = 0.6
 export const MIN_DENSITY = 0.55
 /** An aligned run shorter than this is noise, whatever the acceptance rule later asks for. */
 export const MIN_ALIGNED_SEC = 8
+/**
+ * The two copies of a tune are never further apart than this (a cold open is minutes, not a quarter hour),
+ * so shifts beyond it are not scanned. Measured on random noise at the 45 min worst case (25% head = 675 s,
+ * 10.5k frames): a pair took ~750 ms over every shift (tail window, 405 s: ~280 ms); with this cap ~500 ms and
+ * ~215 ms. The scan yields to the event loop every few milliseconds either way.
+ */
+export const MAX_SHIFT_SEC = 300
 /** Diagonals scanned between two yields to the event loop. */
 const YIELD_EVERY_DIAGONALS = 256
 
@@ -158,8 +165,9 @@ export async function alignFingerprints(
   const lenA = a.hashes.length
   const lenB = b.hashes.length
   const top: { best: BestRun | null } = { best: null }
-  for (let shift = -lenA; shift <= lenB; shift += 1) {
-    if ((shift + lenA) % YIELD_EVERY_DIAGONALS === 0) await yieldToLoop()
+  const maxShift = Math.round(MAX_SHIFT_SEC * FRAMES_PER_SEC)
+  for (let shift = -Math.min(lenA, maxShift); shift <= Math.min(lenB, maxShift); shift += 1) {
+    if (shift % YIELD_EVERY_DIAGONALS === 0) await yieldToLoop()
     const from = Math.max(0, -shift)
     const to = Math.min(lenA, lenB - shift)
     if (to - from < minFrames) continue

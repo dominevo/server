@@ -49,7 +49,15 @@ export const NO_MARKERS: MarkerFinding = { intro: null, credits: null }
  */
 export interface MarkerDetector {
   readonly id: string
-  detect(input: SeasonMarkerInput): Promise<ReadonlyMap<string, MarkerFinding>>
+  /**
+   * `prior` is what the detectors before this one decided (by item id); a detector may skip the work for a
+   * field that is already filled. A file that cannot be read THROWS: the season is then not stored, so it is
+   * tried again, instead of being recorded as "no marker".
+   */
+  detect(
+    input: SeasonMarkerInput,
+    prior: ReadonlyMap<string, MarkerFinding>,
+  ): Promise<ReadonlyMap<string, MarkerFinding>>
 }
 
 /** The first detector to decide a field wins it; nothing is invented when none does. */
@@ -141,36 +149,27 @@ export function createAudioMarkerDetector(deps: {
 }): MarkerDetector {
   const { read, logger } = deps
 
-  async function windowsOf(
-    episode: MarkerEpisode,
-    seasonTags: Record<string, string | number>,
-  ): Promise<EpisodeWindows | null> {
+  /** Both windows of one episode; throws when ffmpeg fails or answers no audio at all. */
+  async function windowsOf(episode: MarkerEpisode): Promise<EpisodeWindows> {
     const headSec = episode.durationSec * HEAD_FRACTION
     const tailStartSec = episode.durationSec * (1 - TAIL_FRACTION)
-    try {
-      const head = fingerprintOf(
-        await read({
-          inputPath: episode.path,
-          audioOrdinal: episode.audioOrdinal,
-          startSec: 0,
-          durationSec: headSec,
-        }),
-      )
-      const tail = fingerprintOf(
-        await read({
-          inputPath: episode.path,
-          audioOrdinal: episode.audioOrdinal,
-          startSec: tailStartSec,
-          durationSec: episode.durationSec - tailStartSec,
-        }),
-      )
-      return { episode, headSec, tailStartSec, head, tail }
-    } catch (error) {
-      logger.warn('markers: an episode could not be read, left out of the season', {
-        tags: { ...seasonTags, itemId: episode.itemId },
-        meta: { reason: error instanceof Error ? error.message : String(error) },
+    const windowOf = async (startSec: number, durationSec: number): Promise<Fingerprint> => {
+      const pcm = await read({
+        inputPath: episode.path,
+        audioOrdinal: episode.audioOrdinal,
+        startSec,
+        durationSec,
       })
-      return null
+      const fingerprint = fingerprintOf(pcm)
+      if (fingerprint.hashes.length === 0) throw new Error('ffmpeg answered no audio')
+      return fingerprint
+    }
+    return {
+      episode,
+      headSec,
+      tailStartSec,
+      head: await windowOf(0, headSec),
+      tail: await windowOf(tailStartSec, episode.durationSec - tailStartSec),
     }
   }
 
@@ -179,11 +178,23 @@ export function createAudioMarkerDetector(deps: {
     async detect(input) {
       const seasonTags = { seriesId: input.seriesId, season: input.seasonNumber }
       const usable: EpisodeWindows[] = []
+      const unreadable: string[] = []
       // One episode at a time: each read is an ffmpeg, and they share the machine with the streams.
       for (const episode of input.episodes) {
-        const windows = await windowsOf(episode, seasonTags)
-        if (windows !== null) usable.push(windows)
+        try {
+          usable.push(await windowsOf(episode))
+        } catch (error) {
+          unreadable.push(episode.itemId)
+          logger.warn('markers: an episode could not be read', {
+            tags: { ...seasonTags, itemId: episode.itemId },
+            meta: { reason: error instanceof Error ? error.message : String(error) },
+          })
+        }
       }
+      // A season judged on the episodes that happened to read would be stored as "no marker" for the rest and
+      // never looked at again: it fails instead, nothing is stored, and the next scan tries again (bounded).
+      if (unreadable.length > 0)
+        throw new Error(`${unreadable.length} of ${input.episodes.length} episodes unreadable`)
       const found = new Map<string, MarkerFinding>()
       const memo = new Map<string, AlignedRun | null>()
       const runOf = async (

@@ -28,7 +28,8 @@ import { createSubtitleService, OnlineSubtitleStore } from './online-subtitles.j
 import { createOpenSubtitlesClient, packageVersionOf } from './opensubtitles.js'
 import { MarkerStore } from './marker-store.js'
 import { createAudioMarkerDetector } from './markers.js'
-import { createFfmpegAudioReader } from './markers-ffmpeg.js'
+import { createFfmpegAudioReader, createFfmpegVideoReader } from './markers-ffmpeg.js'
+import { createVideoCreditsDetector } from './markers-video.js'
 import { MarkerService } from './markers-service.js'
 import { createTrickplayPlaneHandler } from './trickplay-plane.js'
 import { createFfmpegTrickplayGenerator, TrickplayService } from './trickplay.js'
@@ -140,7 +141,11 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     const markerStore = new MarkerStore(db, logger)
     const markers = new MarkerService({
       store: markerStore,
-      detectors: [createAudioMarkerDetector({ read: createFfmpegAudioReader(ffmpeg), logger })],
+      detectors: [
+        createAudioMarkerDetector({ read: createFfmpegAudioReader(ffmpeg), logger }),
+        // After the audio: fills the ending only where the audio found none.
+        createVideoCreditsDetector({ read: createFfmpegVideoReader(ffmpeg), logger }),
+      ],
       enabled: () => this.markersOn,
       inRoots: async (path) => (await resolveServable(path, await roots())) !== null,
       logger,
@@ -201,7 +206,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       async () => resolveSources(await this.readSettings()),
       logger,
       async () => {
-        if (this.markersOn) markers.sweep(await store.markerSeasons())
+        await markers.sweepFrom(() => store.markerSeasons())
         if (!this.trickplayOn) return
         for (const source of await store.trickplaySources())
           await trickplay.request(source, trickplayBaseOf(source.itemId))

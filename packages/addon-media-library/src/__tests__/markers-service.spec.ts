@@ -1,7 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { MarkerStore } from '../marker-store.js'
 import { LibraryStore } from '../library-store.js'
-import type { MarkerDetector, MarkerFinding, SeasonMarkerInput } from '../markers.js'
+import { ScanController } from '../scan-controller.js'
+import { ARR_SOURCES, scanRig } from './fixtures.js'
+import {
+  createAudioMarkerDetector,
+  type AudioWindowReader,
+  type MarkerDetector,
+  type MarkerFinding,
+  type SeasonMarkerInput,
+} from '../markers.js'
 import {
   MarkerService,
   MARKERS_MAX_ATTEMPTS,
@@ -313,5 +321,90 @@ describe('the markers job and their exposure on the item', () => {
       intro: { startSec: 3, endSec: 50 },
       credits: { startSec: 1350 },
     })
+  })
+
+  describe('an episode that cannot be read', () => {
+    const SILENCE = new Int16Array(8000 * 60)
+
+    it('stores nothing under the fingerprint, so the next sweep reads the season again', async () => {
+      await seed([1, 2, 3, 4].map((n) => episodeRow(n)))
+      let reads = 0
+      let broken = true
+      const read: AudioWindowReader = async () => {
+        reads += 1
+        if (broken) throw new Error('nas is gone')
+        return SILENCE
+      }
+      const jobs = service({ detectors: [createAudioMarkerDetector({ read, logger })] })
+      await run(jobs)
+      expect(await real.db.count(MARKERS)).toBe(0)
+      const firstReads = reads
+      expect(logger.lines.some((line) => line.message === 'markers failed')).toBe(true)
+      await run(jobs)
+      expect(reads).toBeGreaterThan(firstReads)
+      broken = false
+      await run(jobs)
+      expect(await real.db.count(MARKERS)).toBe(4)
+    })
+
+    it('one unreadable episode fails the whole season: the others are not stored as "no marker"', async () => {
+      const episodes = [1, 2, 3, 4].map((n) => episodeRow(n))
+      await seed(episodes)
+      const read: AudioWindowReader = async (job) => {
+        if (job.inputPath === episodes[2]?.filePath) throw new Error('corrupt file')
+        return SILENCE
+      }
+      await run(service({ detectors: [createAudioMarkerDetector({ read, logger })] }))
+      expect(await real.db.count(MARKERS)).toBe(0)
+      const warned = logger.lines.find((line) => line.message.includes('could not be read'))
+      expect(warned?.tags).toMatchObject({ seriesId: SERIES, season: 1, itemId: episodes[2]?.id })
+    })
+  })
+
+  it('turning the job on takes effect at the next scan, which the settings change triggers', async () => {
+    const rig = scanRig(real.db, logger)
+    let scanned: () => void = () => undefined
+    const afterScan = new Promise<void>((resolve) => {
+      scanned = resolve
+    })
+    const jobs = service()
+    const scans = new ScanController(
+      rig.deps,
+      async () => ARR_SOURCES,
+      logger,
+      async () => {
+        await jobs.sweepFrom(() => store.markerSeasons())
+        await jobs.settled()
+        scanned()
+      },
+    )
+    enabled = true
+    scans.start('settings')
+    await afterScan
+    // The scanned library has a season of one episode: judged "too few", which is stored as a null row.
+    expect(await real.db.count(MARKERS)).toBeGreaterThan(0)
+  })
+
+  it('a scan with the job off sweeps nothing', async () => {
+    const rig = scanRig(real.db, logger)
+    let scanned: () => void = () => undefined
+    const afterScan = new Promise<void>((resolve) => {
+      scanned = resolve
+    })
+    const jobs = service()
+    const scans = new ScanController(
+      rig.deps,
+      async () => ARR_SOURCES,
+      logger,
+      async () => {
+        await jobs.sweepFrom(() => store.markerSeasons())
+        await jobs.settled()
+        scanned()
+      },
+    )
+    enabled = false
+    scans.start('settings')
+    await afterScan
+    expect(await real.db.count(MARKERS)).toBe(0)
   })
 })

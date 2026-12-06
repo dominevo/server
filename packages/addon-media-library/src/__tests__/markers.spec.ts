@@ -229,7 +229,7 @@ describe('the audio detector over a season', () => {
 
   async function detect(rig: ReturnType<typeof season>) {
     const detector = createAudioMarkerDetector({ read: rig.read, logger: recordingLogger() })
-    return detector.detect({ seriesId: 's', seasonNumber: 1, episodes: rig.episodes })
+    return detector.detect({ seriesId: 's', seasonNumber: 1, episodes: rig.episodes }, new Map())
   }
 
   it('finds the opening and the ending of every episode where its tune is', async () => {
@@ -264,7 +264,7 @@ describe('the audio detector over a season', () => {
     for (const marker of found.values()) expect(marker).toEqual({ intro: null, credits: null })
   })
 
-  it('leaves an unreadable episode out, says why, and judges the rest', async () => {
+  it('fails the season, naming the episode, when one cannot be read: nothing is judged on the rest', async () => {
     const rig = season(themes)
     const logger = recordingLogger()
     const detector = createAudioMarkerDetector({
@@ -274,10 +274,21 @@ describe('the audio detector over a season', () => {
       },
       logger,
     })
-    const found = await detector.detect({ seriesId: 's', seasonNumber: 1, episodes: rig.episodes })
-    expect(found.has('s:e:4')).toBe(false)
-    expect(found.get('s:e:1')?.intro).not.toBeNull()
+    await expect(
+      detector.detect({ seriesId: 's', seasonNumber: 1, episodes: rig.episodes }, new Map()),
+    ).rejects.toThrow('1 of 5 episodes unreadable')
     const warned = logger.lines.find((line) => line.message.includes('could not be read'))
     expect(warned?.tags).toMatchObject({ seriesId: 's', season: 1, itemId: 's:e:4' })
+  })
+
+  it('treats ffmpeg answering no audio as unreadable too', async () => {
+    const rig = season(themes)
+    const detector = createAudioMarkerDetector({
+      read: async () => new Int16Array(0),
+      logger: recordingLogger(),
+    })
+    await expect(
+      detector.detect({ seriesId: 's', seasonNumber: 1, episodes: rig.episodes }, new Map()),
+    ).rejects.toThrow('unreadable')
   })
 })

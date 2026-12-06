@@ -118,6 +118,12 @@ export class MarkerService {
     for (const season of seasons) this.enqueue(season)
   }
 
+  /** The post-scan entry: reads the seasons only when the job is on, so turning it on takes effect at the next scan. */
+  async sweepFrom(seasons: () => Promise<readonly MarkerSeasonSource[]>): Promise<void> {
+    if (!this.deps.enabled()) return
+    this.sweep(await seasons())
+  }
+
   enqueue(season: MarkerSeasonSource): void {
     const key = `${season.seriesId}\u0000${season.seasonNumber}`
     if (this.queued.has(key)) return
@@ -249,22 +255,29 @@ export class MarkerService {
     if (usable.length < MARKERS_MIN_EPISODES)
       return none(`too-few-episodes (${usable.length} of ${MARKERS_MIN_EPISODES})`, language)
     const input = { seriesId: season.seriesId, seasonNumber: season.seasonNumber, episodes: usable }
-    const perDetector: ReadonlyMap<string, MarkerFinding>[] = []
+    // Each detector sees what the ones before it decided and only has to fill what is still null.
+    let findings: ReadonlyMap<string, MarkerFinding> = new Map(
+      usable.map((episode) => [episode.itemId, NO_MARKERS]),
+    )
     try {
-      for (const detector of this.deps.detectors) perDetector.push(await detector.detect(input))
+      for (const detector of this.deps.detectors) {
+        const found = await detector.detect(input, findings)
+        findings = new Map(
+          usable.map((episode) => [
+            episode.itemId,
+            mergeFindings([
+              findings.get(episode.itemId) ?? NO_MARKERS,
+              found.get(episode.itemId) ?? NO_MARKERS,
+            ]),
+          ]),
+        )
+      }
     } catch (error) {
       logger.warn('markers failed', {
         tags,
         meta: { reason: error instanceof Error ? error.message : String(error) },
       })
       return 'failed'
-    }
-    const findings = new Map<string, MarkerFinding>()
-    for (const episode of usable) {
-      findings.set(
-        episode.itemId,
-        mergeFindings(perDetector.map((found) => found.get(episode.itemId) ?? NO_MARKERS)),
-      )
     }
     return { findings, audioTrack: language }
   }
