@@ -323,3 +323,37 @@ describe('an icon-only control needs an accessible name', () => {
     )
   })
 })
+
+describe('type scale (planning#959)', () => {
+  it('flags a hard-coded pixel size and names the token', () => {
+    const [finding] = checkUiSource(ADMIN, '<p className="text-[12px] text-foreground" />\n')
+    expect(finding?.rule).toBe('raw-font-size')
+    expect(finding?.message).toContain('text-label')
+    expect(rules(ADMIN, '<p className="sm:text-[28px]" />\n')).toEqual(['raw-font-size'])
+  })
+
+  it('accepts the tokens and the named Tailwind sizes', () => {
+    expect(rules(ADMIN, '<p className="text-label text-body-lg text-xs text-sm" />\n')).toEqual([])
+  })
+
+  it('does not take a colour or a rem size for a pixel size', () => {
+    expect(rules(ADMIN, '<p className="text-[0.7rem] text-[var(--x)]" />\n')).toEqual([])
+  })
+
+  it('flags an opacity modifier on a foreground text token', () => {
+    expect(rules(ADMIN, '<p className="text-foreground-subtle/60" />\n')).toEqual(['faded-text'])
+    expect(rules(ADMIN, '<p className="hover:text-foreground/80" />\n')).toEqual(['faded-text'])
+  })
+
+  it('leaves opacity on a status colour and the plain tokens alone', () => {
+    expect(
+      rules(ADMIN, '<p className="text-danger/80 text-foreground-muted bg-foreground/10" />\n'),
+    ).toEqual([])
+  })
+
+  it('honours ui-check-ok', () => {
+    expect(
+      rules(ADMIN, '// ui-check-ok: scrim label\n<p className="text-foreground/50" />\n'),
+    ).toEqual([])
+  })
+})

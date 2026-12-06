@@ -16,6 +16,8 @@
  * that IS the raw element).
  */
 
+import { tokenForPx } from './font-size-codemod.js'
+
 export type UiRule =
   | 'raw-hex'
   | 'raw-color-fn'
@@ -35,6 +37,8 @@ export type UiRule =
   | 'duration-number-input'
   | 'commit-on-blur'
   | 'device-select-lookalike'
+  | 'raw-font-size'
+  | 'faded-text'
 
 export interface UiFinding {
   readonly file: string
@@ -447,6 +451,12 @@ export function semanticFindings(file: string, source: string): UiFinding[] {
   return findings
 }
 
+/** `text-[13px]` — a size no token owns (the type scale is `text-caption` … `text-display`). */
+const RAW_FONT_SIZE = /(?<![\w[-])text-\[(\d+(?:\.\d+)?)px\](?![\w-])/g
+/** `text-foreground-subtle/60`: an opacity modifier on a foreground text token. */
+const FADED_TEXT =
+  /(?<![\w-])(?:[a-z0-9-]+:)*text-foreground(?:-muted|-subtle|-disabled)?\/\d{1,3}(?![\w-])/g
+
 /**
  * `libraryComponents`: the names `@dominevo/ui-library` exports as components.
  * A file outside the library that EXPORTS a component of the same name is a
@@ -497,6 +507,23 @@ export function checkUiSource(
         'palette-class',
         whole,
         `palette class ${whole} → ${paletteReplacement(prefix, hue, opacity ?? '')}`,
+      )
+    }
+
+    for (const m of text.matchAll(RAW_FONT_SIZE)) {
+      push(
+        lineNo,
+        'raw-font-size',
+        m[0],
+        `${m[0]} → a type-scale token: \`text-${tokenForPx(Number(m[1]))}\` (caption 11 · label 12 · body 13 · body-lg 14 · title 16 · heading 20 · display 28; \`tsx scripts/ui/codemod-font-size.ts\`)`,
+      )
+    }
+    for (const m of text.matchAll(FADED_TEXT)) {
+      push(
+        lineNo,
+        'faded-text',
+        m[0],
+        `${m[0]} fades text below the contrast the tokens guarantee → the quieter token itself (\`text-foreground-muted\` → \`text-foreground-subtle\` → \`text-foreground-disabled\`)`,
       )
     }
 
