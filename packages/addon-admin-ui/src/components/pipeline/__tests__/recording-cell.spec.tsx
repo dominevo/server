@@ -29,7 +29,7 @@ describe('RecordingCell', () => {
     render(<RecordingCell recording={{ mode: 'continuous', active: true, storageBytes: 2048 }} />)
     const cell = screen.getByTestId('recording-cell-active')
     expect(cell).toHaveTextContent('Recording')
-    expect(cell).toHaveTextContent('continuous')
+    expect(cell).toHaveTextContent('Continuous')
     expect(cell).toHaveTextContent('2')
   })
 

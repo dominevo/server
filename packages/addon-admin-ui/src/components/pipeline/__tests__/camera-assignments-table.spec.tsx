@@ -266,6 +266,33 @@ describe('CameraAssignmentsTable (cluster)', () => {
   })
 })
 
+describe('CameraAssignmentsTable variants', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockCameraStatuses.mockReturnValue({ data: [] })
+    mockPipelineAssignments.mockReturnValue({
+      data: [{ deviceId: 101, agentNodeId: MAC, pinned: false, reason: 'capacity' }],
+    })
+  })
+
+  it('the default variant keeps the Placement column and its Save bar', () => {
+    renderWithRouter(<CameraAssignmentsTable />)
+    expect(screen.getByText('Placement')).toBeInTheDocument()
+    selectOption(within(rowOf('Garden')).getByLabelText('Node pin') as HTMLButtonElement, MAC)
+    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument()
+  })
+
+  it('the overview variant is read-only: no Placement column, no pin editors, no Save bar', () => {
+    renderWithRouter(<CameraAssignmentsTable variant="overview" />)
+    expect(screen.queryByText('Placement')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Node pin')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+    // The rows and the Recording column are still there.
+    expect(screen.getByText('Recording')).toBeInTheDocument()
+    expect(rowOf('Garden')).toBeInTheDocument()
+  })
+})
+
 describe('NodeCameraAssignmentsTable (node page)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
