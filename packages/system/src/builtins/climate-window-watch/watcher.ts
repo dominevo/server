@@ -11,6 +11,9 @@
  * "Running" is `mode !== 'off'`, on purpose: the operator means the climate is
  * switched on, even when its valve is idle at that moment.
  *
+ * A restored `since` can be stale: if the contact closed and reopened while the hub was
+ * down, the history is not available to know, and that is accepted.
+ *
  * A value from the bus always wins over a polled read made before it; a polled
  * read that fails or answers nothing keeps the previous value. A hold whose
  * persisted state could not be loaded makes the climate "unknown": no event
@@ -75,6 +78,7 @@ export class ClimateWindowWatcher {
   private readonly contactBusAt = new Map<number, number>()
   /** Climates whose persisted hold could not be loaded: they stay silent. */
   private readonly holdUnknown = new Set<number>()
+  private readonly loadFailedSaid = new Set<number>()
 
   constructor(private readonly deps: WatcherDeps) {}
 
@@ -97,6 +101,10 @@ export class ClimateWindowWatcher {
     // Every polled value is older than a bus value set after this moment.
     const startedAt = this.deps.now()
     const tags = { deviceId: climateId }
+    // Silent from here until the persisted hold is read: a bus event in that gap
+    // must not start a fresh hold that overwrites the stored one.
+    const needsRestore = this.core.stateOf(climateId) === null || this.holdUnknown.has(climateId)
+    if (needsRestore) this.holdUnknown.add(climateId)
     try {
       this.links.set(climateId, await this.deps.readLinks(climateId))
     } catch (err) {
@@ -108,9 +116,7 @@ export class ClimateWindowWatcher {
     }
     const links = this.links.get(climateId)
     if (links === undefined) return
-    if (this.core.stateOf(climateId) === null || this.holdUnknown.has(climateId)) {
-      await this.restoreHold(climateId)
-    }
+    if (needsRestore) await this.restoreHold(climateId)
     const mode = await this.readMode(climateId)
     if (mode !== undefined && (this.modeBusAt.get(climateId) ?? -1) <= startedAt) {
       this.modes.set(climateId, mode)
@@ -129,11 +135,13 @@ export class ClimateWindowWatcher {
     try {
       const held = await this.deps.loadHold(climateId)
       this.holdUnknown.delete(climateId)
+      this.loadFailedSaid.delete(climateId)
       // What is in the store is what a later "unchanged" write compares against.
       this.persisted.set(climateId, held === null ? 'none' : `${held.since}:${held.fired}`)
       if (held !== null) this.core.restore(climateId, held)
     } catch (err) {
-      if (!this.holdUnknown.has(climateId)) {
+      if (!this.loadFailedSaid.has(climateId)) {
+        this.loadFailedSaid.add(climateId)
         this.deps.logger.warn(
           'climate window: cannot read the persisted hold, no alert until it can be read',
           { tags: { deviceId: climateId }, meta: { error: errMsg(err) } },
@@ -206,8 +214,12 @@ export class ClimateWindowWatcher {
    * hold stays, so one short read does not lose or restart it.
    */
   private forget(climateId: number): void {
+    const links = this.links.get(climateId)
     this.links.delete(climateId)
     this.modes.delete(climateId)
+    this.persisted.delete(climateId)
+    this.modeBusAt.delete(climateId)
+    for (const id of links?.contactIds ?? []) this.contactBusAt.delete(id)
     this.clearTimer(climateId)
   }
 

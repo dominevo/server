@@ -37,6 +37,7 @@ interface Rig {
   loadFails: boolean
   saveFails: boolean
   gate: Promise<void> | null
+  loadGate: Promise<void> | null
   readonly saves: (HoldState | null)[]
 }
 
@@ -51,6 +52,7 @@ function rig(opts: { held?: HoldState } = {}): Rig {
     loadFails: false,
     saveFails: false,
     gate: null as Promise<void> | null,
+    loadGate: null as Promise<void> | null,
   }
   const saves: (HoldState | null)[] = []
   const deps: WatcherDeps = {
@@ -65,6 +67,7 @@ function rig(opts: { held?: HoldState } = {}): Rig {
       return v ?? null
     },
     loadHold: async () => {
+      if (state.loadGate !== null) await state.loadGate
       if (state.loadFails) throw new Error('store down')
       return opts.held ?? null
     },
@@ -110,6 +113,12 @@ function rig(opts: { held?: HoldState } = {}): Rig {
     },
     set gate(v: Promise<void> | null) {
       state.gate = v
+    },
+    get loadGate() {
+      return state.loadGate
+    },
+    set loadGate(v: Promise<void> | null) {
+      state.loadGate = v
     },
     saves,
   }
@@ -333,5 +342,23 @@ describe('ClimateWindowWatcher', () => {
     await vi.advanceTimersByTimeAsync(45 * MIN)
     expect(r.events).toHaveLength(1)
     r.watcher.stop()
+  })
+
+  it('a bus event while the persisted hold is still loading does not start a fresh hold', async () => {
+    const r = rig({ held: { since: 900_000, fired: true } })
+    heating(r, true)
+    let release: () => void = () => undefined
+    r.loadGate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const pending = r.watcher.refresh()
+    await vi.advanceTimersByTimeAsync(10)
+    r.watcher.onState(10, 'contact', { entryOpen: true })
+    r.watcher.onState(1, 'climate-control', { mode: 'heat' })
+    release()
+    await pending
+    expect(r.saves).not.toContainEqual({ since: expect.any(Number), fired: false })
+    await vi.advanceTimersByTimeAsync(120 * MIN)
+    expect(r.events).toHaveLength(0)
   })
 })
