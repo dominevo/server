@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New Places page (Settings, admins) to draw named circles on the map, and an Owner card on the device page (admins); once a device has an owner, a Share button lets you share it with other users
 - Device search test fixtures carry the new area facet.
 - Device cards with a location show a location button; its dialog texts are translated in English and Italian
+- Home shows each node's CPU and RAM split between Dominevo and the system, the message of every open alert, and one camera table with where each camera runs, its status and its recording
 
 ## [0.1.71] - 2026-12-06
 

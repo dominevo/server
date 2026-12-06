@@ -3876,7 +3876,8 @@
       "runningOn": "In esecuzione su",
       "status": "Stato",
       "filterByCameraActivity": "Filtra per attività della telecamera",
-      "search": "Cerca telecamere"
+      "search": "Cerca telecamere",
+      "recording": "Registrazione"
     },
     "cameraStatusStrip": {
       "cameras": "Telecamere",
@@ -4276,6 +4277,16 @@
       "noSteps": "Il catalogo non riporta passi della pipeline.",
       "label": "Passi della pipeline",
       "missingSteps": "Non sono in questo albero, quindi qui non si può impostare la loro modalità del cluster: {{steps}}."
+    },
+    "recording": {
+      "active": "In registrazione",
+      "inactive": "Non registra",
+      "mode": {
+        "off": "Disattivata",
+        "events": "Eventi",
+        "continuous": "Continua",
+        "on-device-decision": "Decide la telecamera"
+      }
     }
   },
   "assignments": {
@@ -15127,7 +15138,8 @@
       "alerts": "Avvisi",
       "updates": "Aggiornamenti hub",
       "storage": "Archiviazione",
-      "jobs": "Attività in corso"
+      "jobs": "Attività in corso",
+      "cameraPipeline": "Telecamere e pipeline"
     },
     "link": {
       "nodes": "Vedi i nodi",
@@ -15135,11 +15147,25 @@
       "integrations": "Vedi le integrazioni",
       "updates": "Vedi gli addon",
       "storage": "Vedi l'archiviazione",
-      "jobs": "Vedi le attività"
+      "jobs": "Vedi le attività",
+      "cameraPipeline": "Apri pipeline"
     },
     "nodes": {
       "versionDiffers": "Versione diversa dall'hub ({{version}})",
-      "offline": "Offline"
+      "offline": "Offline",
+      "dominevo": "Dominevo",
+      "system": "Sistema",
+      "cpu": "CPU",
+      "ram": "RAM",
+      "cores": "Core",
+      "memory": "Memoria",
+      "uptime": "Uptime",
+      "openNode": "Apri nodo",
+      "history": "Storico del carico",
+      "historyTitle": "Storico del carico: {{name}}",
+      "summary": "CPU {{cpu}} · RAM {{ram}}",
+      "online": "Online",
+      "offlineBody": "Il nodo è offline, quindi non fornisce misure."
     },
     "cameras": {
       "off": "{{n}} spente",

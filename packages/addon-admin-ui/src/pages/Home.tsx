@@ -35,6 +35,7 @@ import {
   Plug,
   RefreshCw,
   Server,
+  Video,
   type LucideIcon,
 } from 'lucide-react'
 import { type ComponentType, type ReactElement, type ReactNode } from 'react'
@@ -43,7 +44,9 @@ import { Link } from 'react-router-dom'
 import { AdminPage } from '../components/AdminPage'
 import { jobKindLabelKey } from '../components/activity/job-model'
 import { alertAction, type UsableAlertAction } from '../components/ui/critical-alerts'
+import { CameraAssignmentsTable } from '../components/pipeline/CameraAssignmentsTable'
 import i18n from '../i18n/index'
+import { NodeCards } from './home-nodes'
 import {
   type Answer,
   type CameraRow,
@@ -71,6 +74,8 @@ export interface HomeSection {
     readonly labelFallback: string
   }
   readonly Body: ComponentType
+  /** Spans every column of the grid (a table needs the width). */
+  readonly wide?: boolean
 }
 
 // ── Shared pieces ────────────────────────────────────────────────────
@@ -136,24 +141,27 @@ function NodesBody(): ReactElement {
                 total: summary.total,
               })}
             </Count>
-            <NamedList>
-              {summary.offline.map((n) => (
-                <li key={n.id} className={ROW}>
-                  <Link to={`/system/nodes?node=${encodeURIComponent(n.id)}`}>{n.name}</Link>
-                  <StatusBadge status="offline" label={t('home.nodes.offline', 'Offline')} />
-                </li>
-              ))}
-              {summary.mismatched.map(({ node, version }) => (
-                <li key={node.id} className={ROW}>
-                  <Link to={`/system/nodes?node=${encodeURIComponent(node.id)}`}>{node.name}</Link>
-                  <span className="text-xs text-warning">
-                    {t('home.nodes.versionDiffers', 'Version differs from the hub ({{version}})', {
-                      version,
-                    })}
-                  </span>
-                </li>
-              ))}
-            </NamedList>
+            {summary.mismatched.length > 0 && (
+              <NamedList>
+                {summary.mismatched.map(({ node, version }) => (
+                  <li key={node.id} className={ROW}>
+                    <Link to={`/system/nodes?node=${encodeURIComponent(node.id)}`}>
+                      {node.name}
+                    </Link>
+                    <span className="text-xs text-warning">
+                      {t(
+                        'home.nodes.versionDiffers',
+                        'Version differs from the hub ({{version}})',
+                        {
+                          version,
+                        },
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </NamedList>
+            )}
+            <NodeCards nodes={nodes} />
           </>
         )
       }}
@@ -268,11 +276,21 @@ function AlertsBody(): ReactElement {
         return (
           <NamedList>
             {open.map((a) => (
-              <li key={a.id} className={ROW}>
-                <AlertTitle alert={a} />
-                <span className={`text-xs ${SEVERITY_TEXT[a.severity]}`}>
-                  {t(`home.alerts.severity.${a.severity}`, a.severity)}
-                </span>
+              <li key={a.id} className="py-1.5" data-testid="home-alert-row">
+                <div className="flex items-center justify-between gap-2">
+                  <AlertTitle alert={a} />
+                  <span className={`text-xs ${SEVERITY_TEXT[a.severity]}`}>
+                    {t(`home.alerts.severity.${a.severity}`, a.severity)}
+                  </span>
+                </div>
+                {a.message.trim() !== '' && (
+                  <p
+                    className="mt-0.5 line-clamp-2 text-xs text-foreground-muted"
+                    data-testid="home-alert-message"
+                  >
+                    {a.message}
+                  </p>
+                )}
               </li>
             ))}
           </NamedList>
@@ -408,6 +426,17 @@ function JobsBody(): ReactElement {
   )
 }
 
+// ── Cameras and pipeline ─────────────────────────────────────────────
+
+/** Every camera: where it runs, its live status and its recording, in the Pipeline page's table. */
+function CameraPipelineBody(): ReactElement {
+  return (
+    <div className="p-3" data-testid="home-camera-pipeline">
+      <CameraAssignmentsTable variant="overview" />
+    </div>
+  )
+}
+
 // ── The section list ─────────────────────────────────────────────────
 
 /** The page's sections, in order. A later dashboard appends its widgets here. */
@@ -491,6 +520,19 @@ export const HOME_SECTIONS: readonly HomeSection[] = [
     },
     Body: JobsBody,
   },
+  {
+    id: 'camera-pipeline',
+    titleKey: 'home.section.cameraPipeline',
+    titleFallback: 'Cameras and pipeline',
+    icon: Video,
+    link: {
+      to: '/detection',
+      labelKey: 'home.link.cameraPipeline',
+      labelFallback: 'View pipeline',
+    },
+    Body: CameraPipelineBody,
+    wide: true,
+  },
 ]
 
 function HomeSectionCard({ section }: { readonly section: HomeSection }): ReactElement {
@@ -524,9 +566,15 @@ export function HomePage(): ReactElement {
       subtitle={t('home.subtitle', 'The state of the system at a glance')}
     >
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {HOME_SECTIONS.map((section) => (
-          <HomeSectionCard key={section.id} section={section} />
-        ))}
+        {HOME_SECTIONS.map((section) =>
+          section.wide === true ? (
+            <div key={section.id} className="min-w-0 md:col-span-2 xl:col-span-3">
+              <HomeSectionCard section={section} />
+            </div>
+          ) : (
+            <HomeSectionCard key={section.id} section={section} />
+          ),
+        )}
       </div>
     </AdminPage>
   )

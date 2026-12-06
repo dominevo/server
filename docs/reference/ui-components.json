@@ -16163,6 +16163,12 @@
           "type": "ProgressTone",
           "optional": true,
           "doc": ""
+        },
+        {
+          "name": "trail",
+          "type": "number | null",
+          "optional": true,
+          "doc": "A second, neutral segment stacked after the first (`value` + `trail`, 0..100 together): one total split in two parts, e.g. CPU held by Domin"
         }
       ]
     },

@@ -3801,7 +3801,8 @@
       "runningOn": "Running on",
       "status": "Status",
       "filterByCameraActivity": "Filter by camera activity",
-      "search": "Search cameras"
+      "search": "Search cameras",
+      "recording": "Recording"
     },
     "cameraStatusStrip": {
       "cameras": "Cameras",
@@ -4201,6 +4202,16 @@
       "noSteps": "The catalog reports no pipeline steps.",
       "label": "Pipeline steps",
       "missingSteps": "Not in this tree, so their cluster mode cannot be set here: {{steps}}."
+    },
+    "recording": {
+      "active": "Recording",
+      "inactive": "Not recording",
+      "mode": {
+        "off": "Off",
+        "events": "Events",
+        "continuous": "Continuous",
+        "on-device-decision": "On-device decision"
+      }
     }
   },
   "assignments": {
@@ -15105,7 +15116,8 @@
       "alerts": "Alerts",
       "updates": "Hub updates",
       "storage": "Storage",
-      "jobs": "Running jobs"
+      "jobs": "Running jobs",
+      "cameraPipeline": "Cameras and pipeline"
     },
     "link": {
       "nodes": "View nodes",
@@ -15113,11 +15125,25 @@
       "integrations": "View integrations",
       "updates": "View addons",
       "storage": "View storage",
-      "jobs": "View jobs"
+      "jobs": "View jobs",
+      "cameraPipeline": "View pipeline"
     },
     "nodes": {
       "versionDiffers": "Version differs from the hub ({{version}})",
-      "offline": "Offline"
+      "offline": "Offline",
+      "dominevo": "Dominevo",
+      "system": "System",
+      "cpu": "CPU",
+      "ram": "RAM",
+      "cores": "Cores",
+      "memory": "Memory",
+      "uptime": "Uptime",
+      "openNode": "Open node",
+      "history": "Load history",
+      "historyTitle": "Load history: {{name}}",
+      "summary": "CPU {{cpu}} · RAM {{ram}}",
+      "online": "Online",
+      "offlineBody": "This node is offline, so it reports no measurements."
     },
     "cameras": {
       "off": "{{n}} switched off",

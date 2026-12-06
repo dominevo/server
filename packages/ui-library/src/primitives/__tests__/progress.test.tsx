@@ -32,4 +32,17 @@ describe('Progress', () => {
     render(<Progress value={10} tone="danger" />)
     expect(screen.getByTestId('progress-fill').className).toContain('bg-danger')
   })
+
+  it('stacks a trail segment after the fill, never past 100 in total', () => {
+    render(<Progress value={30} trail={90} />)
+    expect(screen.getByTestId('progress-fill').style.width).toBe('30%')
+    expect(screen.getByTestId('progress-trail').style.width).toBe('70%')
+  })
+
+  it('draws no trail without one, or while the value is unknown', () => {
+    const { rerender } = render(<Progress value={30} />)
+    expect(screen.queryByTestId('progress-trail')).toBeNull()
+    rerender(<Progress value={null} trail={20} />)
+    expect(screen.queryByTestId('progress-trail')).toBeNull()
+  })
 })

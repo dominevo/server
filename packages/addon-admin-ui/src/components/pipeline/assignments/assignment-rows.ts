@@ -13,6 +13,7 @@
 import type { CameraAssignmentStatus } from '@dominevo/types'
 import type { DeviceTableRow } from '@dominevo/ui-library'
 import i18n from '../../../i18n/index'
+import type { RecordingFacts } from './recording-status'
 
 /** One placeable role of a camera. */
 export interface RoleState {
@@ -55,6 +56,8 @@ export interface ClusterAssignmentRow {
   readonly detection: RoleState
   readonly decoder: RoleState
   readonly audio: RoleState
+  /** Live recording block of `getCameraStatuses`; absent or null = unknown (D393). */
+  readonly recording?: RecordingFacts | null
 }
 
 /** Locale order by name, then id — a stable order the operator can scan. */
@@ -120,6 +123,7 @@ export interface NodeAssignmentRow {
 interface CameraStatusAssignment {
   readonly deviceId: number
   readonly assignment: CameraAssignmentStatus
+  readonly recording?: RecordingFacts | null
 }
 
 function roleFromAssignment(nodeId: string | null, pinned: boolean, reason?: string): RoleState {
@@ -136,12 +140,14 @@ export function enrichClusterRowsWithCameraStatuses(
   rows: readonly ClusterAssignmentRow[],
   statuses: readonly CameraStatusAssignment[],
 ): readonly ClusterAssignmentRow[] {
-  const byDevice = new Map(statuses.map((s) => [s.deviceId, s.assignment]))
+  const byDevice = new Map(statuses.map((s) => [s.deviceId, s]))
   return rows.map((row) => {
-    const assignment = byDevice.get(row.deviceId)
-    if (assignment === undefined) return row
+    const status = byDevice.get(row.deviceId)
+    if (status === undefined) return row
+    const assignment = status.assignment
     return {
       ...row,
+      recording: status.recording ?? null,
       detection: roleFromAssignment(
         assignment.detectionNodeId,
         assignment.pinned.detection,

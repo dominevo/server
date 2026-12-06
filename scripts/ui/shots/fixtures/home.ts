@@ -5,7 +5,94 @@
  * an unknown capacity) and two running jobs. Invented data only.
  */
 import { defineFixtures } from './_define'
-import { NOW } from './_time'
+import { iso, NOW } from './_time'
+
+const GB = 1024 * 1024 * 1024
+const MB = 1024 * 1024
+
+const proc = (cpuPercent: number, memoryRss: number) => ({
+  pid: 4200,
+  name: 'addon-runner',
+  state: 'running',
+  cpuPercent,
+  memoryRss,
+  uptimeSeconds: 86_400,
+  services: [],
+})
+
+const topologyNode = (
+  id: string,
+  name: string,
+  isHub: boolean,
+  isOnline: boolean,
+  over: Record<string, unknown> = {},
+) => ({
+  id,
+  name,
+  hostname: id,
+  platform: 'linux',
+  arch: 'x64',
+  cpuModel: 'Intel(R) N100',
+  cpuCores: 8,
+  memoryMB: 16_000,
+  engines: ['openvino'],
+  isHub,
+  isOnline,
+  cpuPercent: 42.5,
+  memoryPercent: 61.2,
+  uptime: 4 * 86_400_000 + 3 * 3_600_000,
+  lastSeen: iso(NOW),
+  localIps: ['192.0.2.2'],
+  addons: [],
+  processes: [proc(180, 4 * GB), proc(60, 1.5 * GB), proc(20, 512 * MB)],
+  categories: [],
+  rootPackage: { name: '@dominevo/server', version: '1.2.500' },
+  ...over,
+})
+
+/** The hub, a healthy agent and an agent that went offline. */
+export const HOME_TOPOLOGY = [
+  topologyNode('hub', 'Hub', true, true),
+  topologyNode('garage-nuc', 'Garage NUC', false, true, {
+    cpuPercent: 18.2,
+    memoryPercent: 33.4,
+    cpuModel: 'Intel(R) N100',
+    processes: [proc(40, 1 * GB)],
+    localIps: ['192.0.2.21'],
+  }),
+  topologyNode('attic-pi', 'Attic agent', false, false, {
+    cpuPercent: 0,
+    memoryPercent: 0,
+    uptime: 0,
+    processes: [],
+    localIps: ['192.0.2.22'],
+  }),
+]
+
+const assignment = (detectionNodeId: string) => ({
+  detectionNodeId,
+  decoderNodeId: detectionNodeId,
+  audioNodeId: null,
+  sourceNodeId: 'hub',
+  pinned: { detection: false, decoder: false, audio: false },
+  reasons: {},
+})
+
+const cameraStatus = (
+  deviceId: number,
+  nodeId: string,
+  recording: { mode: string; active: boolean; storageBytes: number } | null,
+) => ({
+  deviceId,
+  assignment: assignment(nodeId),
+  source: { state: 'ready' },
+  broker: null,
+  decoder: null,
+  motion: null,
+  detection: null,
+  audio: null,
+  recording,
+})
 
 const camera = (id: number, name: string, online: boolean, disabled: boolean) => ({
   id,
@@ -26,6 +113,21 @@ export default defineFixtures({
   area: 'home',
   description: 'Home: nodes, cameras, integrations, alerts, updates, storage and jobs',
   handlers: {
+    'nodes.topology': HOME_TOPOLOGY,
+    'pipelineOrchestrator.getPipelineAssignments': [
+      { deviceId: 1, agentNodeId: 'hub', pinned: false, reason: 'balanced' },
+      { deviceId: 3, agentNodeId: 'garage-nuc', pinned: true, reason: 'pinned' },
+    ],
+    'pipelineOrchestrator.getAudioAssignments': [],
+    'pipelineOrchestrator.listAgentSettings': ['hub', 'garage-nuc', 'attic-pi'].map((nodeId) => ({
+      nodeId,
+      settings: { detect: true, decode: true, detectWeight: 1 },
+    })),
+    'pipelineOrchestrator.getCameraStatuses': [
+      cameraStatus(1, 'hub', { mode: 'continuous', active: true, storageBytes: 42 * GB }),
+      cameraStatus(2, 'hub', { mode: 'events', active: false, storageBytes: 3 * GB }),
+      cameraStatus(3, 'garage-nuc', null),
+    ],
     'deviceManager.listAll': [
       camera(1, 'Front door', true, false),
       camera(2, 'Driveway', false, false),

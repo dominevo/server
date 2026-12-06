@@ -46,6 +46,8 @@ import {
 import { buildColorByNodeId } from './assignments/node-color-map'
 import { RolesHereCell } from './assignments/RolesHereCell'
 import { AssignmentStatusCell } from './assignments/AssignmentStatusCell'
+import { RecordingCell } from './assignments/RecordingCell'
+import { recordingView } from './assignments/recording-status'
 import type { PlacementDraft } from './assignments/PlacementControls'
 import {
   BrokerDrillDown,
@@ -75,7 +77,17 @@ export function invalidateAssignmentQueries(queryClient: ReturnType<typeof useQu
   }
 }
 
-export function CameraAssignmentsTable() {
+export interface CameraAssignmentsTableProps {
+  /**
+   * `assignments` (default): the Pipeline editor, with the placement pins and
+   * their Save bar. `overview`: the same rows read-only (Home) — where each
+   * camera runs, its live status and its recording; nothing to save.
+   */
+  readonly variant?: 'assignments' | 'overview'
+}
+
+export function CameraAssignmentsTable({ variant = 'assignments' }: CameraAssignmentsTableProps) {
+  const overview = variant === 'overview'
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
@@ -177,26 +189,41 @@ export function CameraAssignmentsTable() {
       .catch((err: unknown) => setSaveError(err instanceof Error ? err.message : String(err)))
   }
 
+  const placementColumn: DeviceTableColumnSpec<AssignmentTableRow<ClusterAssignmentRow>> = {
+    mobile: 'keep',
+    key: 'placement',
+    header: t('pipeline.cameraAssignmentsTable.placement', 'Placement'),
+    width: 'w-80',
+    notSortableReason: 'A pair of controls — editing one would move the row under the cursor.',
+    render: (row) => (
+      <PlacementCell
+        deviceId={row.deviceId}
+        state={row.pipeline}
+        onlineNodes={onlineNodes}
+        nameOf={nameOf}
+        pending={pending}
+        draft={draft[row.deviceId] ?? {}}
+        onDraft={(edit) => setDraft((prev) => ({ ...prev, [row.deviceId]: edit }))}
+      />
+    ),
+  }
+
+  const recordingColumn: DeviceTableColumnSpec<AssignmentTableRow<ClusterAssignmentRow>> = {
+    mobile: 'detail',
+    key: 'recording',
+    header: t('pipeline.cameraAssignmentsTable.recording', 'Recording'),
+    width: 'w-44',
+    // Unknown sorts last: null, not a made-up zero.
+    sortValue: (row) => {
+      const view = recordingView(row.recording)
+      return view.kind === 'unknown' ? null : view.storageBytes
+    },
+    render: (row) => <RecordingCell recording={row.recording} />,
+  }
+
   const columns: readonly DeviceTableColumnSpec<AssignmentTableRow<ClusterAssignmentRow>>[] = [
     'name',
-    {
-      mobile: 'keep',
-      key: 'placement',
-      header: t('pipeline.cameraAssignmentsTable.placement', 'Placement'),
-      width: 'w-80',
-      notSortableReason: 'A pair of controls — editing one would move the row under the cursor.',
-      render: (row) => (
-        <PlacementCell
-          deviceId={row.deviceId}
-          state={row.pipeline}
-          onlineNodes={onlineNodes}
-          nameOf={nameOf}
-          pending={pending}
-          draft={draft[row.deviceId] ?? {}}
-          onDraft={(edit) => setDraft((prev) => ({ ...prev, [row.deviceId]: edit }))}
-        />
-      ),
-    },
+    ...(overview ? [] : [placementColumn]),
     {
       mobile: 'hidden',
       key: 'roles',
@@ -228,6 +255,7 @@ export function CameraAssignmentsTable() {
       sortValue: (row) => snapshots.get(row.deviceId)?.metrics.actualFps ?? null,
       render: (row) => <AssignmentStatusCell snap={snapshots.get(row.deviceId)} />,
     },
+    recordingColumn,
     {
       mobile: 'hidden',
       key: 'brokers',
@@ -291,15 +319,17 @@ export function CameraAssignmentsTable() {
           {saveError}
         </p>
       )}
-      <FormSaveBar
-        pendingCount={pendingCount}
-        saving={pending}
-        onSave={saveDraft}
-        onDiscard={() => {
-          setDraft({})
-          setSaveError(null)
-        }}
-      />
+      {!overview && (
+        <FormSaveBar
+          pendingCount={pendingCount}
+          saving={pending}
+          onSave={saveDraft}
+          onDiscard={() => {
+            setDraft({})
+            setSaveError(null)
+          }}
+        />
+      )}
     </div>
   )
 }

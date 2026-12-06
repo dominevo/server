@@ -8,7 +8,7 @@
  */
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -74,11 +74,12 @@ const ALERTS = [
   {
     id: 'a1',
     title: 'Disk almost full',
+    message: 'Retention starts pruning soon.',
     severity: 'warning',
     read: false,
     action: { href: '/system/storage', label: 'Open' },
   },
-  { id: 'a2', title: 'Old news', severity: 'info', read: true },
+  { id: 'a2', title: 'Old news', message: 'Gone.', severity: 'info', read: true },
 ]
 const UPDATES = [{ name: '@dominevo/addon-ai', latestVersion: '2.0.0' }]
 const LOCATIONS = [
@@ -134,6 +135,12 @@ vi.mock('@dominevo/ui-library', async () => {
     useJobsList: () => state['jobs'],
   }
 })
+
+vi.mock('../../components/pipeline/CameraAssignmentsTable', () => ({
+  CameraAssignmentsTable: ({ variant }: { variant?: string }) => (
+    <div data-testid="camera-table-stub" data-variant={variant} />
+  ),
+}))
 
 import { HOME_ROUTES } from '../home-routes'
 
@@ -201,6 +208,13 @@ describe('Home sections from answered queries', () => {
     expect(within(alerts).queryByText('Old news')).not.toBeInTheDocument()
   })
 
+  it('alerts: the message sits under the title, clamped to two lines', async () => {
+    renderHome()
+    const message = within(await section('alerts')).getByTestId('home-alert-message')
+    expect(message).toHaveTextContent('Retention starts pruning soon.')
+    expect(message.className).toContain('line-clamp-2')
+  })
+
   it('updates, storage and jobs show their numbers and link to the owning page', async () => {
     renderHome()
     expect(
@@ -224,6 +238,54 @@ describe('Home sections from answered queries', () => {
     expect(usb).not.toBeNull()
     expect(within(usb as HTMLElement).getByText(/unknown/i)).toBeInTheDocument()
     expect(within(usb as HTMLElement).queryByText('0%')).not.toBeInTheDocument()
+  })
+})
+
+describe('Home nodes: one card per node', () => {
+  beforeEach(resetState)
+
+  it('a single node is expanded', async () => {
+    state['topology'] = ready([topologyNode('hub', 'Hub', true, true, '1.2.0')])
+    renderHome()
+    expect(await screen.findByTestId('home-node-hub-body')).toBeInTheDocument()
+  })
+
+  it('hub plus agents: only the hub is expanded, an agent opens on click', async () => {
+    renderHome()
+    await section('nodes')
+    expect(screen.getByTestId('home-node-hub-body')).toBeInTheDocument()
+    expect(screen.queryByTestId('home-node-agent-a-body')).not.toBeInTheDocument()
+    fireEvent.click(within(screen.getByTestId('home-node-cards')).getByText('Garage agent'))
+    expect(await screen.findByTestId('home-node-agent-a-body')).toBeInTheDocument()
+  })
+
+  it('a missing measurement reads a dash, never 0%', async () => {
+    renderHome()
+    await section('nodes')
+    const cpu = screen.getByTestId('home-node-hub-cpu')
+    expect(within(cpu).getByTestId('home-node-hub-cpu-total')).toHaveTextContent('—')
+    expect(within(cpu).queryByText('0%')).not.toBeInTheDocument()
+  })
+
+  it('an offline node is drawn offline, with no bars', async () => {
+    renderHome()
+    await section('nodes')
+    fireEvent.click(within(screen.getByTestId('home-node-cards')).getByText('Attic agent'))
+    expect(await screen.findByTestId('home-node-agent-b-offline')).toBeInTheDocument()
+    expect(screen.queryByTestId('home-node-agent-b-cpu')).not.toBeInTheDocument()
+  })
+})
+
+describe('Home cameras and pipeline', () => {
+  beforeEach(resetState)
+
+  it('is a full-width section hosting the shared overview table', async () => {
+    renderHome()
+    const section_ = await section('camera-pipeline')
+    expect(within(section_).getByTestId('camera-table-stub')).toHaveAttribute(
+      'data-variant',
+      'overview',
+    )
   })
 })
 
