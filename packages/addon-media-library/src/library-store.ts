@@ -79,6 +79,8 @@ const RECENT_DEFAULT_LIMIT = 20
 const CONTINUE_DEFAULT_LIMIT = 20
 /** A rewound row is not "continue", so the read asks for a few more than it will show. */
 const CONTINUE_OVERFETCH = 3
+/** The finished-episode stream of Continue reads at most this many rows: a long history is not scanned whole. */
+export const CONTINUE_FINISHED_MAX_ROWS = 200
 /** Item ids resolved per read when a watchlist is larger than one query takes. */
 const WATCHLIST_RESOLVE_CHUNK = 500
 
@@ -928,8 +930,8 @@ export class LibraryStore {
     /** Series whose latest row was already seen: only that row decides whether the series offers an up-next. */
     const decided = new Set<string>()
     // Two reads of the continue index (started, finished), merged latest first and paged until `wanted` are found.
-    const started = this.progressStream(userId, false, window, language)
-    const finished = this.progressStream(userId, true, window, language)
+    const started = this.progressStream(userId, false, window)
+    const finished = this.progressStream(userId, true, window)
     let nextStarted = await started.next()
     let nextFinished = await finished.next()
     while (entries.length < wanted && (!nextStarted.done || !nextFinished.done)) {
@@ -940,14 +942,15 @@ export class LibraryStore {
       if (current.done) break
       if (takeStarted) nextStarted = await started.next()
       else nextFinished = await finished.next()
-      const { row, item, summary } = current.value
+      const { row, item } = current.value
       // A finished special neither offers an up-next nor hides the one a regular episode earned.
       if (row.watched && item.seasonNumber === 0) continue
       const seriesId = item.kind === 'episode' ? item.parentId : null
       const first = seriesId !== null && !decided.has(seriesId)
       if (seriesId !== null) decided.add(seriesId)
       if (!row.watched) {
-        if (row.positionMs > 0) {
+        const [summary] = row.positionMs > 0 ? await this.summaries([item], userId, language) : []
+        if (summary !== undefined) {
           entries.push({ item: summary, progress: toProgress(row), upNext: false })
         }
       } else if (first && seriesId !== null) {
@@ -976,13 +979,13 @@ export class LibraryStore {
     userId: string,
     watched: boolean,
     window: number,
-    language: string | undefined,
-  ): AsyncGenerator<{ row: ProgressRow; item: ItemRow; summary: MediaItemSummary }> {
-    for (let offset = 0; ; offset += window) {
+  ): AsyncGenerator<{ row: ProgressRow; item: ItemRow }> {
+    const cap = watched ? CONTINUE_FINISHED_MAX_ROWS : Number.POSITIVE_INFINITY
+    for (let offset = 0; offset < cap; offset += window) {
       const rows = await this.queryProgress({
         where: { userId, watched },
         orderBy: { field: 'updatedAt', direction: 'desc' },
-        limit: window,
+        limit: Math.min(window, cap - offset),
         offset,
       })
       if (rows.length === 0) return
@@ -994,16 +997,9 @@ export class LibraryStore {
           )
         ).map((item) => [item.id, item]),
       )
-      const summaries = new Map(
-        (await this.summaries([...items.values()], userId, language)).map((summary) => [
-          summary.id,
-          summary,
-        ]),
-      )
       for (const row of rows) {
         const item = items.get(row.itemId)
-        const summary = summaries.get(row.itemId)
-        if (item !== undefined && summary !== undefined) yield { row, item, summary }
+        if (item !== undefined) yield { row, item }
       }
       if (rows.length < window) return
     }
@@ -1011,7 +1007,7 @@ export class LibraryStore {
 
   /**
    * The episode after `finished` in its series (the same season, else the first of the next season with
-   * episodes; season 0 never), when the caller can see it and has not watched it, and has no started
+   * episodes; season 0 never) that has a file, when the caller can see it and has not watched it, and has no started
    * episode in the series: otherwise `null`.
    */
   private async upNextAfter(
@@ -1023,6 +1019,7 @@ export class LibraryStore {
     const episodes = (await this.visible(userId, await this.episodesOf(seriesId))).filter(
       (episode) => (episode.seasonNumber ?? 0) > 0,
     )
+    const playable = episodes.filter((episode) => episode.filePath !== null)
     const mine = await this.queryProgress({
       where: { userId },
       whereIn: { itemId: idList(episodes) },
@@ -1032,7 +1029,7 @@ export class LibraryStore {
       episode.seasonNumber ?? 0,
       episode.episodeNumber ?? 0,
     ]
-    const after = episodes
+    const after = playable
       .filter((episode) => {
         const [s, e] = order(episode)
         return s > season || (s === season && e > (finished.episodeNumber ?? 0))
