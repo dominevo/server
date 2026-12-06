@@ -187,6 +187,7 @@ export function MediaSeriesScreen({
       actions: watchActions(ep.progress?.watched === true ? 1 : 0, 1),
       run: async (watched) => singleOutcome(await watchMenu.markItem(ep.id, watched)),
     })
+  // The pills are drawn before the episodes arrive (they come from the season row), so the header keeps its height when the list lands.
   const markSeasonNow = (watched: boolean): void => {
     if (seasonRow === undefined || episodes.data === undefined) return
     const list = episodes.data
@@ -383,7 +384,7 @@ export function MediaSeriesScreen({
                 })}
               </Text>
             </View>
-            {episodes.data !== undefined && seasonActions.length > 0 ? (
+            {seasonActions.length > 0 ? (
               <View style={styles.pills}>
                 {seasonActions.map((action) => (
                   <Pressable
