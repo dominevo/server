@@ -36,7 +36,9 @@ export function FormField({
           {label}
           {required && <span className="text-danger ml-0.5">*</span>}
         </Label>
-        {description && <p className="text-foreground-subtle text-xs mt-0.5">{description}</p>}
+        {description && (
+          <p className="text-foreground-subtle text-xs mt-0.5 max-w-prose">{description}</p>
+        )}
       </div>
       <div className={cn(isHorizontal ? 'shrink-0' : '')}>{children}</div>
       {error && <p className="text-danger text-xs">{error}</p>}

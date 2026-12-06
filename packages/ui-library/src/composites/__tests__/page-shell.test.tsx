@@ -5,6 +5,28 @@ import { Activity } from 'lucide-react'
 import { PageHeaderActions, PageShell } from '../page-shell'
 
 describe('PageShell', () => {
+  it('is a centred column capped at the page width, with a readable subtitle measure', () => {
+    const { container } = render(
+      <PageShell title="Cluster" subtitle="nodes">
+        <p>body</p>
+      </PageShell>,
+    )
+    const shell = container.firstElementChild
+    expect(shell?.className).toContain('mx-auto')
+    expect(shell?.className).toContain('max-w-page')
+    expect(screen.getByText('nodes').className).toContain('max-w-prose')
+  })
+
+  it('lets a page narrow itself with its own max-width', () => {
+    const { container } = render(
+      <PageShell className="max-w-3xl">
+        <p>body</p>
+      </PageShell>,
+    )
+    expect(container.firstElementChild?.className).toContain('max-w-3xl')
+    expect(container.firstElementChild?.className).not.toContain('max-w-page')
+  })
+
   it('renders title, icon, actions and nav', () => {
     render(
       <PageShell
