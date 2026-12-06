@@ -15052,7 +15052,7 @@
       "cameras": "Cameras",
       "integrations": "Brokers & integrations",
       "alerts": "Alerts",
-      "updates": "Updates",
+      "updates": "Hub updates",
       "storage": "Storage",
       "jobs": "Running jobs"
     },
@@ -15076,7 +15076,14 @@
       "none": "No integrations installed"
     },
     "alerts": {
-      "none": "No open alerts"
+      "none": "No open alerts",
+      "severity": {
+        "info": "Info",
+        "success": "Success",
+        "warning": "Warning",
+        "error": "Error",
+        "critical": "Critical"
+      }
     },
     "updates": {
       "available": "{{n}} available",

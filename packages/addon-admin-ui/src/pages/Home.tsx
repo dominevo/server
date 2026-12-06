@@ -191,7 +191,9 @@ function CamerasBody(): ReactElement {
             </NamedList>
             {summary.switchedOff > 0 && (
               <p className="px-3 pb-3 text-xs text-foreground-muted" data-testid="home-cameras-off">
-                {t('home.cameras.off', '{{n}} switched off', { n: summary.switchedOff })}
+                {t('home.cameras.off', '{{n}} switched off', {
+                  n: summary.switchedOff,
+                })}
               </p>
             )}
           </>
@@ -268,7 +270,9 @@ function AlertsBody(): ReactElement {
             {open.map((a) => (
               <li key={a.id} className={ROW}>
                 <AlertTitle alert={a} />
-                <span className={`text-xs ${SEVERITY_TEXT[a.severity]}`}>{a.severity}</span>
+                <span className={`text-xs ${SEVERITY_TEXT[a.severity]}`}>
+                  {t(`home.alerts.severity.${a.severity}`, a.severity)}
+                </span>
               </li>
             ))}
           </NamedList>
@@ -296,7 +300,9 @@ function UpdatesBody(): ReactElement {
             <Count testId="home-updates-count">
               {offers.length === 0
                 ? t('home.updates.upToDate', 'Up to date')
-                : t('home.updates.available', '{{n}} available', { n: offers.length })}
+                : t('home.updates.available', '{{n}} available', {
+                    n: offers.length,
+                  })}
             </Count>
             <NamedList>
               {offers.slice(0, UPDATES_TOP).map((u) => (
@@ -345,7 +351,9 @@ function StorageBody(): ReactElement {
                     </span>
                   ) : (
                     <span className="text-xs text-foreground-muted">
-                      {t('home.storage.used', '{{percent}}%', { percent: l.usedPercent })}
+                      {t('home.storage.used', '{{percent}}%', {
+                        percent: l.usedPercent,
+                      })}
                     </span>
                   )}
                 </div>
@@ -409,7 +417,11 @@ export const HOME_SECTIONS: readonly HomeSection[] = [
     titleKey: 'home.section.nodes',
     titleFallback: 'Nodes',
     icon: Server,
-    link: { to: '/system/nodes', labelKey: 'home.link.nodes', labelFallback: 'View nodes' },
+    link: {
+      to: '/system/nodes',
+      labelKey: 'home.link.nodes',
+      labelFallback: 'View nodes',
+    },
     Body: NodesBody,
   },
   {
@@ -417,7 +429,11 @@ export const HOME_SECTIONS: readonly HomeSection[] = [
     titleKey: 'home.section.cameras',
     titleFallback: 'Cameras',
     icon: Camera,
-    link: { to: '/devices', labelKey: 'home.link.cameras', labelFallback: 'View cameras' },
+    link: {
+      to: '/devices',
+      labelKey: 'home.link.cameras',
+      labelFallback: 'View cameras',
+    },
     Body: CamerasBody,
   },
   {
@@ -442,9 +458,13 @@ export const HOME_SECTIONS: readonly HomeSection[] = [
   {
     id: 'updates',
     titleKey: 'home.section.updates',
-    titleFallback: 'Updates',
+    titleFallback: 'Hub updates',
     icon: RefreshCw,
-    link: { to: '/system/addons', labelKey: 'home.link.updates', labelFallback: 'View addons' },
+    link: {
+      to: '/system/addons',
+      labelKey: 'home.link.updates',
+      labelFallback: 'View addons',
+    },
     Body: UpdatesBody,
   },
   {
@@ -452,7 +472,11 @@ export const HOME_SECTIONS: readonly HomeSection[] = [
     titleKey: 'home.section.storage',
     titleFallback: 'Storage',
     icon: HardDrive,
-    link: { to: '/system/storage', labelKey: 'home.link.storage', labelFallback: 'View storage' },
+    link: {
+      to: '/system/storage',
+      labelKey: 'home.link.storage',
+      labelFallback: 'View storage',
+    },
     Body: StorageBody,
   },
   {

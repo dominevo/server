@@ -284,7 +284,7 @@ describe('LoginPage native handoff', () => {
     await submitCredentials()
 
     await waitFor(() => {
-      expect(navigateMock).toHaveBeenCalledWith('/devices', { replace: true })
+      expect(navigateMock).toHaveBeenCalledWith('/home', { replace: true })
     })
 
     // Auth context flips afterwards — still exactly one navigation.
@@ -403,7 +403,7 @@ describe('LoginPage ?next= round trip', () => {
     await submitCredentials()
 
     await waitFor(() => {
-      expect(navigateMock).toHaveBeenCalledWith('/devices', { replace: true })
+      expect(navigateMock).toHaveBeenCalledWith('/home', { replace: true })
     })
     expect(assignMock).not.toHaveBeenCalled()
   })
@@ -422,7 +422,7 @@ describe('LoginPage — a session that ended on the change-password page', () =>
     await submitCredentials()
 
     await waitFor(() => {
-      expect(navigateMock).toHaveBeenCalledWith('/devices', { replace: true })
+      expect(navigateMock).toHaveBeenCalledWith('/home', { replace: true })
     })
     expect(navigateMock).not.toHaveBeenCalledWith('/change-password', expect.anything())
   })
@@ -518,7 +518,7 @@ describe('LoginPage — SSO in a popup window (D791)', () => {
         expect.objectContaining({ token: 'abc.def.ghi' }),
       ),
     )
-    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/devices', { replace: true }))
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/home', { replace: true }))
     expect(popup.postMessage).toHaveBeenCalledWith(
       { type: 'dominevo:sso-ack' },
       window.location.origin,
@@ -544,7 +544,7 @@ describe('LoginPage — SSO in a popup window (D791)', () => {
         expect.objectContaining({ token: 'kept.by.popup' }),
       ),
     )
-    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/devices', { replace: true }))
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/home', { replace: true }))
     await waitFor(() => expect(acks).toContainEqual({ type: 'dominevo:sso-done-ack' }))
     popupSide.close()
     localStorage.removeItem('dominevo_admin_token')

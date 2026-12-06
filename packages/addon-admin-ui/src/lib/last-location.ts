@@ -44,7 +44,7 @@ export function readLastLocation(): string | null {
   }
 }
 
-const DEFAULT_LANDING = '/devices'
+const DEFAULT_LANDING = '/home'
 
 /**
  * Where a sign-in lands: the page ProtectedRoute interrupted (`state.from`)

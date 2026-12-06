@@ -15,19 +15,19 @@ describe('resolveLoginRestorePath', () => {
     expect(resolveLoginRestorePath('/cameras/12?tab=events')).toBe('/cameras/12?tab=events')
   })
 
-  it('never restores the change-password page — the last visit, else devices', () => {
-    expect(resolveLoginRestorePath('/change-password')).toBe('/devices')
+  it('never restores the change-password page — the last visit, else home', () => {
+    expect(resolveLoginRestorePath('/change-password')).toBe('/home')
     saveLastLocation('/storage')
     expect(resolveLoginRestorePath('/change-password')).toBe('/storage')
   })
 
   it('never restores the login page itself nor a scheme-relative url', () => {
-    expect(resolveLoginRestorePath('/login')).toBe('/devices')
-    expect(resolveLoginRestorePath('//evil.example.com')).toBe('/devices')
+    expect(resolveLoginRestorePath('/login')).toBe('/home')
+    expect(resolveLoginRestorePath('//evil.example.com')).toBe('/home')
   })
 
-  it('no interrupted page: the last visit, else devices', () => {
-    expect(resolveLoginRestorePath(undefined)).toBe('/devices')
+  it('no interrupted page: the last visit, else home', () => {
+    expect(resolveLoginRestorePath(undefined)).toBe('/home')
     saveLastLocation('/storage')
     expect(resolveLoginRestorePath(undefined)).toBe('/storage')
   })

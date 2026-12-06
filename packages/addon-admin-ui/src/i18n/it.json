@@ -15074,7 +15074,7 @@
       "cameras": "Telecamere",
       "integrations": "Broker e integrazioni",
       "alerts": "Avvisi",
-      "updates": "Aggiornamenti",
+      "updates": "Aggiornamenti hub",
       "storage": "Archiviazione",
       "jobs": "Attività in corso"
     },
@@ -15098,7 +15098,14 @@
       "none": "Nessuna integrazione installata"
     },
     "alerts": {
-      "none": "Nessun avviso aperto"
+      "none": "Nessun avviso aperto",
+      "severity": {
+        "info": "Info",
+        "success": "Riuscito",
+        "warning": "Avviso",
+        "error": "Errore",
+        "critical": "Critico"
+      }
     },
     "updates": {
       "available": "{{n}} disponibili",
