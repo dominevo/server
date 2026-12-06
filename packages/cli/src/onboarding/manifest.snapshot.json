@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 5,
-  "contentHash": "7bb4353f7245ccc4",
+  "revision": 6,
+  "contentHash": "53ca402055a7c00d",
   "docsBaseUrl": "https://dominevo.app",
   "steps": [
     {
@@ -163,7 +163,7 @@
             "ui": {
               "route": "/system/nodes",
               "nav": [
-                "Cluster",
+                "System",
                 "Nodes"
               ]
             },
@@ -261,7 +261,7 @@
             "ui": {
               "route": "/system/addons",
               "nav": [
-                "Cluster",
+                "System",
                 "Addons"
               ]
             },
@@ -283,7 +283,7 @@
             "ui": {
               "route": "/system/addons",
               "nav": [
-                "Cluster",
+                "System",
                 "Addons"
               ]
             },
@@ -534,7 +534,7 @@
             "ui": {
               "route": "/system/nodes",
               "nav": [
-                "Cluster",
+                "System",
                 "Nodes"
               ]
             },
