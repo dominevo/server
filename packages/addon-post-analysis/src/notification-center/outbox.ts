@@ -821,6 +821,24 @@ const DEFAULT_BACKOFF_BASE_MS = 5_000
 const DEFAULT_BACKOFF_CAP_MS = 300_000
 const DEFAULT_MAX_ATTEMPTS = 8
 const DEFAULT_DRAIN_BATCH = 20
+/** Targets drained at the same time; rows of one target stay serial and in order. */
+const DRAIN_TARGET_CONCURRENCY = 4
+/** A lane whose oldest due row is older than this is reported as a backlog. */
+const BACKLOG_WARN_AGE_MS = 10 * 60_000
+/** A backlogged lane is reported at most once per this window. */
+const BACKLOG_WARN_EVERY_MS = 15 * 60_000
+/** One delivery lane: the rows one rule sends to one target. */
+export interface NcOutboxLaneBacklog {
+  readonly targetId: string
+  readonly ruleId: string
+  /** Rows of the lane still pending (waiting, backing off, or due). */
+  readonly pending: number
+  /** Rows of the lane due now. */
+  readonly due: number
+  /** Age of the oldest due row in ms; `null` when nothing is due. */
+  readonly oldestDueAgeMs: number | null
+}
+
 /** Dedup ids remembered at boot — bounded to recent rows (dedup horizon). */
 const DEDUP_HYDRATE_WINDOW_MS = 7 * 24 * 3600_000
 
@@ -840,6 +858,8 @@ export class NcOutbox {
   private readonly maxAttempts: number
   private readonly drainBatchSize: number
   private drainInFlight = false
+  /** When each lane was last reported as backlogged (rate limit). */
+  private readonly backlogWarnedAt = new Map<string, number>()
   /**
    * Has {@link load} landed?
    *
@@ -915,6 +935,7 @@ export class NcOutbox {
         if (entry !== null && entry.status === 'pending') this.pending.set(entry.id, entry)
       }
       this.horizonLoaded = true
+      await this.reconcileFolded()
       this.logger.info('notification outbox loaded', {
         meta: { pending: this.pending.size, known: this.knownIds.size, superseded, translated },
       })
@@ -989,7 +1010,7 @@ export class NcOutbox {
       this.knownIds.add(entry.id)
       this.pending.set(entry.id, entry)
     }
-    for (const entry of settled) this.pending.delete(entry.id)
+    for (const entry of settled) this.pending.set(entry.id, entry)
     return summaryId
   }
 
@@ -1019,9 +1040,60 @@ export class NcOutbox {
   ): Promise<void> {
     const entry = this.pending.get(id)
     if (entry === undefined) return
-    const sent = foldedInto(entry, summaryId, this.now(), rendered)
-    this.pending.delete(id)
-    await this.mutate(sent)
+    const folded = foldedInto(entry, summaryId, this.now(), rendered)
+    this.pending.set(id, folded)
+    await this.mutate(folded)
+    // The summary may already be terminal (a restart finishing a window it had written).
+    const outcome = await this.summaryOutcome(summaryId)
+    if (outcome !== null) await this.resolveFolded(summaryId, outcome.status, outcome.error)
+  }
+
+  /** The terminal state of a summary row, or `null` while it is still pending or unknown. */
+  private async summaryOutcome(
+    summaryId: string,
+  ): Promise<{ status: 'sent' | 'dead'; error?: string } | null> {
+    if (this.pending.has(summaryId)) return null
+    const row = await this.readRow(summaryId)
+    if (row === null || (row.status !== 'sent' && row.status !== 'dead')) return null
+    return row.lastError !== undefined
+      ? { status: row.status, error: row.lastError }
+      : { status: row.status }
+  }
+
+  /** The summary resolved: every member folded into it follows its outcome. */
+  private async resolveFolded(
+    summaryId: string,
+    status: 'sent' | 'dead',
+    error?: string,
+  ): Promise<void> {
+    const members = [...this.pending.values()].filter(
+      (e) => e.payload.groupedInto === summaryId && e.payload.groupHold === undefined,
+    )
+    for (const member of members) {
+      const done: NcOutboxEntry = {
+        ...member,
+        status,
+        updatedAt: this.now(),
+        ...(status === 'dead'
+          ? { lastError: error ?? 'the summary it was folded into was not delivered' }
+          : {}),
+      }
+      this.pending.delete(member.id)
+      await this.mutate(done)
+    }
+  }
+
+  /** Boot: members whose summary already went terminal while this process was down. */
+  private async reconcileFolded(): Promise<void> {
+    const summaryIds = new Set<string>()
+    for (const e of this.pending.values()) {
+      const into = e.payload.groupedInto
+      if (into !== undefined && !this.pending.has(into)) summaryIds.add(into)
+    }
+    for (const id of summaryIds) {
+      const outcome = await this.summaryOutcome(id)
+      if (outcome !== null) await this.resolveFolded(id, outcome.status, outcome.error)
+    }
   }
 
   /** A muted device is not in the summary. The row is finished and was not sent. */
@@ -1091,15 +1163,73 @@ export class NcOutbox {
     this.drainInFlight = true
     try {
       const now = this.now()
-      const due = [...this.pending.values()]
-        .filter((e) => e.nextAttemptAt <= now && e.payload.groupHold === undefined)
-        .sort((a, b) => a.createdAt - b.createdAt)
-        .slice(0, this.drainBatchSize)
-      for (const entry of due) {
-        await this.attempt(entry)
-      }
+      const lanes = this.dueLanes(now)
+      this.reportBacklog(lanes, now)
+      const batch = pickFairBatch(lanes, this.drainBatchSize)
+      await runPerTarget(batch, DRAIN_TARGET_CONCURRENCY, (entry) => this.attempt(entry))
     } finally {
       this.drainInFlight = false
+    }
+  }
+
+  /** The backlog of every lane that still has a pending row, for diagnostics. */
+  backlog(): readonly NcOutboxLaneBacklog[] {
+    const now = this.now()
+    const out = new Map<string, { entry: NcOutboxEntry; pending: number; due: NcOutboxEntry[] }>()
+    for (const entry of this.pending.values()) {
+      if (entry.payload.groupHold !== undefined || entry.payload.groupedInto !== undefined) continue
+      const key = laneKey(entry)
+      const lane = out.get(key) ?? { entry, pending: 0, due: [] }
+      lane.pending += 1
+      if (entry.nextAttemptAt <= now) lane.due.push(entry)
+      out.set(key, lane)
+    }
+    return [...out.values()].map((lane) => ({
+      targetId: lane.entry.targetId,
+      ruleId: lane.entry.ruleId,
+      pending: lane.pending,
+      due: lane.due.length,
+      oldestDueAgeMs:
+        lane.due.length === 0 ? null : now - Math.min(...lane.due.map((e) => e.createdAt)),
+    }))
+  }
+
+  /** Due rows grouped into (target, rule) lanes, each oldest-first; lanes ordered by their oldest row. */
+  private dueLanes(now: number): readonly (readonly NcOutboxEntry[])[] {
+    const lanes = new Map<string, NcOutboxEntry[]>()
+    for (const entry of this.pending.values()) {
+      if (entry.nextAttemptAt > now) continue
+      if (entry.payload.groupHold !== undefined || entry.payload.groupedInto !== undefined) continue
+      const key = laneKey(entry)
+      const lane = lanes.get(key)
+      if (lane === undefined) lanes.set(key, [entry])
+      else lane.push(entry)
+    }
+    const sorted = [...lanes.values()].map((lane) =>
+      [...lane].sort((a, b) => a.createdAt - b.createdAt),
+    )
+    return sorted.sort((a, b) => (a[0]?.createdAt ?? 0) - (b[0]?.createdAt ?? 0))
+  }
+
+  private reportBacklog(lanes: readonly (readonly NcOutboxEntry[])[], now: number): void {
+    for (const lane of lanes) {
+      const oldest = lane[0]
+      if (oldest === undefined) continue
+      const age = now - oldest.createdAt
+      if (age < BACKLOG_WARN_AGE_MS) continue
+      const key = laneKey(oldest)
+      const last = this.backlogWarnedAt.get(key)
+      if (last !== undefined && now - last < BACKLOG_WARN_EVERY_MS) continue
+      this.backlogWarnedAt.set(key, now)
+      this.logger.warn('outbox lane is backlogged — its oldest due delivery is waiting', {
+        tags: { deviceId: oldest.deviceId },
+        meta: {
+          ruleId: oldest.ruleId,
+          targetId: oldest.targetId,
+          due: lane.length,
+          oldestDueAgeMs: age,
+        },
+      })
     }
   }
 
@@ -1422,6 +1552,7 @@ export class NcOutbox {
       }
       this.pending.delete(entry.id)
       await this.mutate(sent)
+      await this.resolveFolded(entry.id, 'sent')
       return
     }
     const attempts = entry.attempts + 1
@@ -1436,6 +1567,7 @@ export class NcOutbox {
       }
       this.pending.delete(entry.id)
       await this.mutate(dead)
+      await this.resolveFolded(entry.id, 'dead', result.error)
       this.logger.warn('outbox entry dead-lettered', {
         tags: { deviceId: entry.deviceId },
         meta: {
@@ -1598,7 +1730,10 @@ export interface NcRenderedMemberText {
   readonly body: string
 }
 
-/** A held row marked sent, pointing at the summary. The hold is gone. */
+/**
+ * A held row folded into a summary. It stays `pending` (and out of the drain) until the
+ * summary resolves: it reads `sent` only when the summary was delivered.
+ */
 function foldedInto(
   entry: NcOutboxEntry,
   summaryId: string,
@@ -1609,7 +1744,7 @@ function foldedInto(
   const systemEvent = payload.subject.systemEvent
   return {
     ...entry,
-    status: 'sent',
+    status: 'pending',
     updatedAt: now,
     payload: {
       ...payload,
@@ -1633,6 +1768,60 @@ function foldedInto(
       },
     },
   }
+}
+
+function laneKey(entry: NcOutboxEntry): string {
+  return `${entry.targetId}\u0000${entry.ruleId}`
+}
+
+/**
+ * Round-robin across lanes, oldest-first inside each: one lane never takes more than
+ * its share of a batch while another lane has due rows. Result keeps pick order.
+ */
+function pickFairBatch(
+  lanes: readonly (readonly NcOutboxEntry[])[],
+  size: number,
+): readonly NcOutboxEntry[] {
+  const out: NcOutboxEntry[] = []
+  for (let depth = 0; out.length < size; depth += 1) {
+    let any = false
+    for (const lane of lanes) {
+      const entry = lane[depth]
+      if (entry === undefined) continue
+      any = true
+      out.push(entry)
+      if (out.length >= size) break
+    }
+    if (!any) break
+  }
+  return out
+}
+
+/** Targets run concurrently up to `limit`; the rows of one target run serially, oldest first. */
+async function runPerTarget(
+  batch: readonly NcOutboxEntry[],
+  limit: number,
+  run: (entry: NcOutboxEntry) => Promise<void>,
+): Promise<void> {
+  const byTarget = new Map<string, NcOutboxEntry[]>()
+  for (const entry of batch) {
+    const rows = byTarget.get(entry.targetId)
+    if (rows === undefined) byTarget.set(entry.targetId, [entry])
+    else rows.push(entry)
+  }
+  const queues = [...byTarget.values()].map((rows) =>
+    [...rows].sort((a, b) => a.createdAt - b.createdAt),
+  )
+  let next = 0
+  const worker = async (): Promise<void> => {
+    for (;;) {
+      const rows = queues[next]
+      next += 1
+      if (rows === undefined) return
+      for (const entry of rows) await run(entry)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, queues.length) }, () => worker()))
 }
 
 /** One entry as a records write: the row body plus the camera on the envelope (D865 removal). */
