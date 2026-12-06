@@ -91,8 +91,13 @@ export class HmUpdateDevice extends HmChildDevice<typeof hmUpdateSchema> {
 
   /** Write the live firmware descriptor into the `update` runtime-state slice. */
   private seedFirmwareSlice(): void {
-    this.runtimeState.setCapState('update', readUpdateStatus(this.resolveHmDevice()))
-    this.syncFirmwarePoll()
+    this.applyDescriptor(this.resolveHmDevice())
+  }
+
+  /** Write a descriptor into the slice and start or stop the poll to match its state. */
+  private applyDescriptor(device: HmDevice | null): void {
+    this.runtimeState.setCapState('update', readUpdateStatus(device))
+    this.syncFirmwarePoll(device)
   }
 
   /**
@@ -108,8 +113,7 @@ export class HmUpdateDevice extends HmChildDevice<typeof hmUpdateSchema> {
       })
       return
     }
-    this.runtimeState.setCapState('update', readUpdateStatus(device))
-    this.syncFirmwarePoll()
+    this.applyDescriptor(device)
   }
 
   /**
@@ -117,8 +121,7 @@ export class HmUpdateDevice extends HmChildDevice<typeof hmUpdateSchema> {
    * bounded interval; stop on a settled state, after FIRMWARE_POLL_MAX_MS, or on
    * dispose. The CCU pushes no event for these transitions.
    */
-  private syncFirmwarePoll(): void {
-    const device = this.resolveHmDevice()
+  private syncFirmwarePoll(device: HmDevice | null): void {
     if (device === null) return
     if (!isFirmwareMoving(device.firmwareUpdateState)) {
       this.stopFirmwarePoll('settled')
@@ -161,6 +164,12 @@ export class HmUpdateDevice extends HmChildDevice<typeof hmUpdateSchema> {
     this.firmwareTriggerUnsubs = [
       facade.on('ready', () => this.seedFirmwareSlice()),
       facade.on('connection', () => this.seedFirmwareSlice()),
+      // A CCU `updateDevice` re-discovery: the old HmDevice object is stale, the
+      // snapshot is the new descriptor. The poll below stays as a bounded fallback.
+      facade.on('deviceUpdated', (event) => {
+        if (event.device !== this.address) return
+        this.applyDescriptor(event.snapshot)
+      }),
     ]
   }
 

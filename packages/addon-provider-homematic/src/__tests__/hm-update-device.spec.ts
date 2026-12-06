@@ -4,7 +4,7 @@
  * installed without asking whether the CCU could take it.
  */
 import { type DeviceContext, DeviceType, type IDeviceRuntimeState } from '@dominevo/types'
-import type { HmDevice, HmInterfaceInfo, Homematic } from 'nodehomematic'
+import type { DeviceUpdatedEvent, HmDevice, HmInterfaceInfo, Homematic } from 'nodehomematic'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HmUpdateDevice } from '../devices/hm-update-device.js'
 import {
@@ -61,14 +61,23 @@ interface Rig {
   readonly setInterfaces: (read: () => Promise<HmInterfaceInfo[]>) => void
   readonly slice: () => unknown
   readonly installUpdate: () => Promise<void>
+  readonly emitUpdated: (address: string, snapshot: HmDevice) => void
+  readonly subscribers: () => number
 }
 
 function build(devices: readonly HmDevice[], interfaces: () => Promise<HmInterfaceInfo[]>): Rig {
   let current = devices
   let readInterfaces = interfaces
   const installs: string[] = []
+  const updatedHandlers = new Set<(event: DeviceUpdatedEvent) => void>()
   const facade = {
-    on: () => () => undefined,
+    on: (name: string, handler: (event: DeviceUpdatedEvent) => void) => {
+      if (name !== 'deviceUpdated') return () => undefined
+      updatedHandlers.add(handler)
+      return () => {
+        updatedHandlers.delete(handler)
+      }
+    },
     devices: () => [...current],
     listInterfaces: () => readInterfaces(),
     installFirmware: async (address: string) => {
@@ -142,6 +151,12 @@ function build(devices: readonly HmDevice[], interfaces: () => Promise<HmInterfa
       if (rs === null) throw new Error('runtime state not bound')
       return rs.getCapState('update')
     },
+    emitUpdated: (address, snapshot) => {
+      for (const handler of [...updatedHandlers]) {
+        handler({ device: address, snapshot, replaced: true })
+      }
+    },
+    subscribers: () => updatedHandlers.size,
     installUpdate: async () => {
       if (native === null) throw new Error('update cap not registered')
       await native.installUpdate()
@@ -283,5 +298,35 @@ describe('HmUpdateDevice install guard', () => {
     await rig.installUpdate()
     expect(rig.installs).toEqual([ADDRESS])
     expect(rig.logs.some((l) => l.message.includes('unreadable'))).toBe(true)
+  })
+})
+
+describe('HmUpdateDevice deviceUpdated', () => {
+  it('reseeds the slice from the snapshot of its own address', () => {
+    const rig = build([fwDevice({ availableFirmware: '0.0.0', state: 'UP_TO_DATE' })], quiet)
+    rig.emitUpdated(
+      ADDRESS,
+      fwDevice({ availableFirmware: '1.9.0', state: 'NEW_FIRMWARE_AVAILABLE' }),
+    )
+    expect(rig.slice()).toMatchObject({
+      availableVersion: '1.9.0',
+      state: 'NEW_FIRMWARE_AVAILABLE',
+    })
+  })
+
+  it('ignores another address', () => {
+    const rig = build([fwDevice({ availableFirmware: '0.0.0', state: 'UP_TO_DATE' })], quiet)
+    rig.emitUpdated(
+      OTHER_ADDRESS,
+      fwDevice({ address: OTHER_ADDRESS, availableFirmware: '1.9.0', state: 'PERFORMING_UPDATE' }),
+    )
+    expect(rig.slice()).toMatchObject({ availableVersion: null, state: 'UP_TO_DATE' })
+  })
+
+  it('unsubscribes on dispose', async () => {
+    const rig = build([fwDevice({ availableFirmware: '0.0.0', state: 'UP_TO_DATE' })], quiet)
+    expect(rig.subscribers()).toBe(1)
+    await rig.device.removeDevice()
+    expect(rig.subscribers()).toBe(0)
   })
 })
