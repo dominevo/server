@@ -198,6 +198,9 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     useDeviceManagerSetDisplay: () => ({ mutate: vi.fn(), isPending: false }),
     useDeviceManagerSetName: () => ({ mutateAsync: vi.fn(), isPending: false }),
     useDeviceManagerSetTags: () => ({ mutateAsync: vi.fn(), isPending: false }),
+    useDeviceManagerListAreas: () => ({ data: [] }),
+    useDeviceManagerSetDeviceArea: () => ({ mutateAsync: vi.fn(), isPending: false }),
+    useDeviceManagerEnsureArea: () => ({ mutateAsync: vi.fn(), isPending: false }),
     useDeviceManagerSetLocation: () => ({
       mutateAsync: vi.fn(),
       isPending: false,
@@ -654,7 +657,7 @@ describe('CustomizeTab — layout (spec §5)', () => {
   it('the order is identity, status, then cards — no footer Advanced link', () => {
     customization.current = PRESENT
     renderTab()
-    const identity = screen.getAllByText('Room')[0] as HTMLElement
+    const identity = screen.getAllByText('Area')[0] as HTMLElement
     const status = screen.getByText('Customization active')
     const table = screen.getByRole('heading', { name: 'Customizations' })
     const order = [identity, status, table].map(top)

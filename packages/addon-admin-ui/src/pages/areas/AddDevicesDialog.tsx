@@ -26,12 +26,12 @@ import {
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-export interface QuickAddSuggestions {
+export interface AddDevicesSuggestions {
   readonly heading: string
   readonly ids: readonly number[]
 }
 
-export interface QuickAddDevicesDialogProps {
+export interface AddDevicesDialogProps {
   readonly open: boolean
   readonly title: string
   readonly items: readonly PickerItem<number>[]
@@ -39,13 +39,13 @@ export interface QuickAddDevicesDialogProps {
   /** Already in: shown checked and disabled. */
   readonly lockedIds: readonly number[]
   readonly lockedNote: string
-  readonly suggestions?: QuickAddSuggestions | null
+  readonly suggestions?: AddDevicesSuggestions | null
   readonly busy?: boolean
   readonly onConfirm: (ids: readonly number[]) => void
   readonly onClose: () => void
 }
 
-export function QuickAddDevicesDialog({
+export function AddDevicesDialog({
   open,
   title,
   items,
@@ -56,7 +56,7 @@ export function QuickAddDevicesDialog({
   busy = false,
   onConfirm,
   onClose,
-}: QuickAddDevicesDialogProps) {
+}: AddDevicesDialogProps) {
   const { t } = useTranslation()
   const [picked, setPicked] = useState<readonly number[]>([])
 

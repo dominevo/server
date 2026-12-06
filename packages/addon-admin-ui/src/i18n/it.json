@@ -2777,7 +2777,7 @@
       "role": "Ruolo",
       "noRole": "— nessuno —",
       "name": "Nome",
-      "room": "Stanza",
+      "room": "Ambiente",
       "hidden": "Nascosto",
       "type": "Tipo"
     },
@@ -5484,6 +5484,9 @@
     },
     "staleNodeNotice": {
       "notice": "Questo link indicava il nodo <b>{{id}}</b>, che non è in questo cluster. Viene mostrato <b>{{name}}</b> al suo posto."
+    },
+    "areaRow": {
+      "unassigned": "Non assegnato"
     }
   },
   "formBuilder": {
@@ -15265,5 +15268,66 @@
     "title": "Pagina non trovata",
     "description": "Questo indirizzo non corrisponde a nessuna pagina.",
     "goHome": "Vai alla Home"
+  },
+  "areas": {
+    "title": "Ambienti",
+    "subtitle": "I luoghi del sito, in un unico albero. Assegna qui qualsiasi dispositivo — i dischi di archiviazione sono in Dati → Archiviazione.",
+    "add": "Aggiungi ambiente",
+    "unassignedEntry": "Dispositivi non assegnati · {{count}}",
+    "pickOne": "Scegli un ambiente per vederne i dispositivi.",
+    "addDialogTitle": "Aggiungi dispositivi a {{name}}",
+    "parent": {
+      "label": "Dentro",
+      "topLevel": "Primo livello (nessun genitore)"
+    },
+    "edit": {
+      "createTitle": "Nuovo ambiente",
+      "editTitle": "Modifica ambiente",
+      "name": "Nome",
+      "nameHint": "Un nome si usa una sola volta in tutti gli ambienti.",
+      "icon": "Icona",
+      "newArea": "il nuovo ambiente",
+      "description": "Cosa c'è",
+      "descriptionHint": "Passato all'IA insieme alle immagini. Descrivi il luogo, non ciò che vi accade.",
+      "failed": "Impossibile salvare l'ambiente."
+    },
+    "tree": {
+      "name": "Ambiente",
+      "orderNotSortable": "Gli ambienti sono elencati nell'ordine dell'albero.",
+      "actionsNotSortable": "Le azioni non sono dati.",
+      "devices": "Dispositivi",
+      "expand": "Espandi {{name}}",
+      "collapse": "Comprimi {{name}}",
+      "actionsFor": "Azioni per {{name}}",
+      "addInside": "Aggiungi ambiente dentro",
+      "edit": "Modifica",
+      "empty": "Nessun ambiente. Aggiungi Casa, poi i piani e le stanze al suo interno."
+    },
+    "delete": {
+      "title": "Elimina ambiente",
+      "areaCount_one": "{{count}} ambiente",
+      "areaCount_other": "{{count}} ambienti",
+      "deviceCount_one": "{{count}} dispositivo",
+      "deviceCount_other": "{{count}} dispositivi",
+      "counts": "I suoi {{areas}} e {{devices}}",
+      "toParent": "Eliminare “{{name}}”? {{counts}} passano a “{{parent}}”.",
+      "toTop": "Eliminare “{{name}}”? {{counts}} passano al primo livello: i suoi ambienti diventano di primo livello e i suoi dispositivi non assegnati."
+    },
+    "devices": {
+      "unassigned": "Dispositivi non assegnati",
+      "inArea": "Dispositivi in {{name}}",
+      "add": "Aggiungi dispositivi",
+      "hint": "Solo dispositivi di primo livello: gli accessori seguono il genitore. Un ambiente genitore include i dispositivi di ogni ambiente al suo interno.",
+      "bulk": "Dispositivi selezionati",
+      "selected": "{{count}} selezionati",
+      "assignTo": "Assegna i dispositivi selezionati a",
+      "assignPlaceholder": "Assegna a…",
+      "assign": "Assegna",
+      "remove": "Rimuovi dall'ambiente",
+      "clear": "Deseleziona",
+      "select": "Seleziona {{name}}",
+      "everyDeviceHasArea": "Ogni dispositivo di primo livello ha un ambiente.",
+      "none": "Nessun dispositivo assegnato a questo ambiente."
+    }
   }
 }

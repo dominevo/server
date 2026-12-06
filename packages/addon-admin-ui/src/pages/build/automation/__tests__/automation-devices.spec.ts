@@ -88,6 +88,7 @@ describe('useAutomationDevices', () => {
         type: 'camera',
         location: 'Atrio',
         parentName: 'Atrio hub',
+        areaId: null,
       },
       {
         id: 42,
@@ -96,6 +97,7 @@ describe('useAutomationDevices', () => {
         type: 'lock',
         location: null,
         parentName: null,
+        areaId: null,
       },
     ])
   })

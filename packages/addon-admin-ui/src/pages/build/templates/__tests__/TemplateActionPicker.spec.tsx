@@ -9,6 +9,11 @@ import { describe, expect, it, vi } from 'vitest'
 import '../../../../i18n'
 import { TemplateActionPicker } from '../TemplateActionPicker'
 
+vi.mock('@dominevo/ui-library', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@dominevo/ui-library')>()
+  return { ...actual, useDeviceManagerListAreas: () => ({ data: [] }) }
+})
+
 vi.mock('../../../../components/device-do-action/use-device-bound-caps', () => ({
   useDevicesBoundCaps: () => ({ data: new Map([[7, ['switch']]]) }),
 }))

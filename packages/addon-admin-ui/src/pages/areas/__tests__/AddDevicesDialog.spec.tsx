@@ -7,12 +7,10 @@ import type { System } from '@dominevo/sdk'
 import { type PickerItem, SystemProvider } from '@dominevo/ui-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import '../../../i18n'
 import { installDialogPolyfill } from '../../../components/device/customize/assignments/__tests__/dialog-polyfill'
-import { LocationCard } from '../LocationCard'
-import { QuickAddDevicesDialog } from '../QuickAddDevicesDialog'
+import { AddDevicesDialog } from '../AddDevicesDialog'
 
 const SYSTEM = {
   trpcClient: { deviceManager: { listSiteZones: { query: () => Promise.resolve([]) } } },
@@ -34,7 +32,7 @@ function mount(onConfirm = vi.fn()) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <SystemProvider system={SYSTEM}>
-        <QuickAddDevicesDialog
+        <AddDevicesDialog
           open
           title="Add devices to Kitchen"
           items={ITEMS}
@@ -53,7 +51,7 @@ function mount(onConfirm = vi.fn()) {
 
 beforeAll(installDialogPolyfill)
 
-describe('QuickAddDevicesDialog', () => {
+describe('AddDevicesDialog', () => {
   it('shows members checked and disabled; suggestions are offered but nothing is pre-selected', () => {
     mount()
     expect(box(1).checked).toBe(true)
@@ -74,34 +72,5 @@ describe('QuickAddDevicesDialog', () => {
     fireEvent.click(box(3))
     fireEvent.click(screen.getByRole('button', { name: 'Add 2' }))
     expect(onConfirm).toHaveBeenCalledWith([2, 3])
-  })
-})
-
-describe('LocationCard Add', () => {
-  it('opens the multi-add through onAddDevices', () => {
-    const onAddDevices = vi.fn()
-    render(
-      <MemoryRouter>
-        <LocationCard
-          name="Kitchen"
-          members={[]}
-          devices={[]}
-          busy={false}
-          icon={null}
-          description={null}
-          onRename={vi.fn()}
-          onDelete={vi.fn()}
-          onRebuildLinks={vi.fn()}
-          onAddDevices={onAddDevices}
-          onPickIcon={vi.fn()}
-          onSaveDescription={vi.fn()}
-          zones={[]}
-          zoneKey={null}
-          onChangeZone={vi.fn()}
-        />
-      </MemoryRouter>,
-    )
-    fireEvent.click(screen.getByRole('button', { name: 'Add devices to Kitchen' }))
-    expect(onAddDevices).toHaveBeenCalledTimes(1)
   })
 })

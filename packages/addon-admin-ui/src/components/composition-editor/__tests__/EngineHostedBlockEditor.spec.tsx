@@ -61,6 +61,9 @@ vi.mock('@dominevo/ui-library', async () => {
       mutateAsync: h.update,
       isPending: false,
     }),
+    useDeviceManagerListAreas: () => ({ data: [] }),
+    useDeviceManagerSetDeviceArea: () => ({ mutateAsync: vi.fn(), isPending: false }),
+    useDeviceManagerEnsureArea: () => ({ mutateAsync: vi.fn(), isPending: false }),
     useDeviceManagerSetLocation: () => ({ mutateAsync: vi.fn() }),
   }
 })

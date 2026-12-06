@@ -74,7 +74,7 @@ export function overrideFromForm(
 
 export interface IdentitySeed {
   readonly name: string
-  readonly location: string
+  readonly areaId: string
   readonly role: string | null
   readonly display: DeviceDisplayOverride | undefined
   /** Operator tags (D1054) on the device meta; absent = none. */
@@ -83,12 +83,12 @@ export interface IdentitySeed {
 
 export interface IdentityDraft {
   readonly name: string
-  readonly location: string
+  readonly areaId: string
   readonly role: string | null
   readonly display: DisplayForm
   readonly tags: readonly string[]
   readonly baseName: string
-  readonly baseLocation: string
+  readonly baseAreaId: string
   readonly baseRole: string | null
   readonly baseDisplay: DisplayForm
   readonly baseTags: readonly string[]
@@ -101,12 +101,12 @@ function draftFromSeed(seed: IdentitySeed): IdentityDraft {
   const tags = seed.tags ?? []
   return {
     name: seed.name,
-    location: seed.location,
+    areaId: seed.areaId,
     role: seed.role,
     display,
     tags,
     baseName: seed.name,
-    baseLocation: seed.location,
+    baseAreaId: seed.areaId,
     baseRole: seed.role,
     baseDisplay: display,
     baseTags: tags,
@@ -120,7 +120,7 @@ export function seedIdentityDraft(prev: IdentityDraft | null, seed: IdentitySeed
   const incoming = formFromOverride(seed.display)
   const serverMatchesDraft =
     prev.name === seed.name &&
-    prev.location === seed.location &&
+    prev.areaId === seed.areaId &&
     prev.role === seed.role &&
     tagListsEqual(prev.tags, seed.tags ?? []) &&
     displayFormsEqual(prev.display, incoming)
@@ -132,7 +132,7 @@ export function identityDirty(draft: IdentityDraft | null): boolean {
   if (draft === null) return false
   return (
     draft.name !== draft.baseName ||
-    draft.location !== draft.baseLocation ||
+    draft.areaId !== draft.baseAreaId ||
     draft.role !== draft.baseRole ||
     !tagListsEqual(draft.tags, draft.baseTags) ||
     !displayFormsEqual(draft.display, draft.baseDisplay)
@@ -153,7 +153,7 @@ export function identitySaveRefusal(draft: IdentityDraft): 'name' | null {
 /** The writes one Save must perform. Absent keys are left untouched. */
 export interface IdentityWrites {
   readonly name?: string
-  readonly location?: string | null
+  readonly areaId?: string | null
   readonly role?: string | null
   readonly display?: DeviceDisplayOverride | null
   readonly tags?: string[]
@@ -161,10 +161,10 @@ export interface IdentityWrites {
 
 export function identityWrites(draft: IdentityDraft): IdentityWrites {
   const name = draft.name.trim()
-  const location = draft.location.trim()
+  const areaId = draft.areaId.trim()
   return {
     ...(name !== draft.baseName ? { name } : {}),
-    ...(location !== draft.baseLocation ? { location: location === '' ? null : location } : {}),
+    ...(areaId !== draft.baseAreaId ? { areaId: areaId === '' ? null : areaId } : {}),
     ...(draft.role !== draft.baseRole ? { role: draft.role } : {}),
     ...(!tagListsEqual(draft.tags, draft.baseTags) ? { tags: [...draft.tags] } : {}),
     ...(!displayFormsEqual(draft.display, draft.baseDisplay)

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The Areas page replaces Locations: one tree of areas to any depth, with devices assigned per area and an Unassigned list; a device's room field is now its area.
+
 ## [0.1.75] - 2026-12-06
 
 ### Added

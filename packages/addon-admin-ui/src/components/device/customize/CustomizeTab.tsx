@@ -105,7 +105,7 @@ export function CustomizeTab({ deviceId }: CustomizeTabProps): ReactNode {
       deviceId={device.id}
       seed={{
         name: device.name,
-        location: device.location ?? '',
+        areaId: device.areaId ?? '',
         role: device.role ?? null,
         display: device.display,
         tags: device.tags,

@@ -7,15 +7,20 @@
  * What the devices offer is unknown until their bindings answer: the select
  * then offers nothing rather than claiming the devices can do nothing (D315).
  */
-import type { ActionTarget, AutomationCommandStep } from '@dominevo/types'
-import { vocabTextFor } from '@dominevo/types'
+import {
+  type Area,
+  type ActionTarget,
+  type AutomationCommandStep,
+  areaIncludes,
+  vocabTextFor,
+} from '@dominevo/types'
 import {
   type DeviceActionEditorProps,
   type DeviceActionEntryLabel,
   DeviceActionPicker,
   Select,
   useActionTargetLabel,
-  useDeviceNameIndex,
+  useDeviceManagerListAreas,
 } from '@dominevo/ui-library'
 import { useTranslation } from 'react-i18next'
 import {
@@ -37,18 +42,24 @@ import {
 
 const NONE = ''
 
-/** The ids of the fleet devices a domain target covers: its type and its room, each optional. */
+/**
+ * The ids of the devices a domain target covers: its type and its area (descendant
+ * areas included, through `areaIncludes`), each optional. An unread area list is
+ * `null`; an area id that is no area covers nothing.
+ */
 function domainDeviceIds(
-  index: ReturnType<typeof useDeviceNameIndex>,
+  devices: readonly AutomationDevice[],
+  areas: readonly Area[] | undefined,
   target: Extract<ActionTarget, { kind: 'domain' }>,
 ): readonly number[] | null {
-  if (index === null) return null
-  const room = target.roomId?.trim().toLowerCase()
-  return [...index.byId.values()]
+  if (areas === undefined) return null
+  const inArea = target.areaId === undefined ? null : areaIncludes(areas, target.areaId)
+  return devices
     .filter(
       (device) =>
         (target.deviceType === undefined || device.type === target.deviceType) &&
-        (room === undefined || device.location?.trim().toLowerCase() === room),
+        (inArea === null ||
+          (device.areaId !== undefined && device.areaId !== null && inArea.has(device.areaId))),
     )
     .map((device) => device.id)
 }
@@ -56,18 +67,18 @@ function domainDeviceIds(
 const NO_IDS: readonly number[] = []
 
 function useOfferedActions(target: ActionTarget, devices: readonly AutomationDevice[]) {
-  const index = useDeviceNameIndex()
+  const { data: areas } = useDeviceManagerListAreas()
   const ids =
     target.kind === 'devices'
       ? target.ids
       : target.kind === 'domain'
-        ? (domainDeviceIds(index, target) ?? NO_IDS)
+        ? (domainDeviceIds(devices, areas, target) ?? NO_IDS)
         : NO_IDS
   const caps = useDevicesBoundCaps(ids)
   // A domain that covers no device is an answer (it offers nothing); an unread fleet is not.
   const answered =
     target.kind === 'domain'
-      ? index !== null && (ids.length === 0 || caps.data !== undefined)
+      ? areas !== undefined && (ids.length === 0 || caps.data !== undefined)
       : caps.data !== undefined
   const fleet: readonly ActionFleetDevice[] = ids.map((id) => {
     const type = devices.find((d) => d.id === id)?.type

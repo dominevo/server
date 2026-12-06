@@ -129,7 +129,7 @@ function DeviceQuickDetailModal({
     'full',
     deviceName.length > 0 ? deviceName : `#${String(deviceId)}`,
   )
-  const deviceLocation = typeof device?.location === 'string' ? device.location : ''
+  const deviceAreaId = typeof device?.areaId === 'string' ? device.areaId : ''
   const tabs: readonly (readonly [QuickTabId, string])[] = [
     ['info', t('deviceQuickDetail.tabInfo', { defaultValue: 'Device info' })],
     ...(hasHistory
@@ -151,7 +151,7 @@ function DeviceQuickDetailModal({
             device != null
               ? {
                   name: deviceName,
-                  location: deviceLocation,
+                  areaId: deviceAreaId,
                   role: typeof device.role === 'string' ? device.role : null,
                   display: device.display,
                   tags: device.tags,

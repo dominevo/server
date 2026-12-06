@@ -90,9 +90,7 @@ const CompositionEditorPage = lazy(() =>
     default: m.CompositionEditorPage,
   })),
 )
-const LocationsPage = lazy(() =>
-  import('./pages/Locations').then((m) => ({ default: m.LocationsPage })),
-)
+const AreasPage = lazy(() => import('./pages/Areas').then((m) => ({ default: m.AreasPage })))
 // System pages
 const AddonsPage = lazy(() =>
   import('./pages/system/Addons').then((m) => ({ default: m.AddonsPage })),
@@ -574,7 +572,7 @@ export function App() {
                                   path="/system/areas"
                                   element={
                                     <ProtectedRoute requireAdmin>
-                                      <LocationsPage />
+                                      <AreasPage />
                                     </ProtectedRoute>
                                   }
                                 />

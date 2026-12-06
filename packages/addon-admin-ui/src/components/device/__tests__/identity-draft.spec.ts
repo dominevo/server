@@ -11,7 +11,7 @@ import {
 
 const SEED: IdentitySeed = {
   name: 'Kitchen',
-  location: 'Hall',
+  areaId: 'Hall',
   role: null,
   display: undefined,
 }
@@ -27,11 +27,11 @@ describe('quick-detail identity draft', () => {
 
   it('follows a server refresh that matches the draft', () => {
     const dirty = seedIdentityDraft(null, SEED)
-    const edited = { ...dirty, location: 'Utility' }
-    expect(seedIdentityDraft(edited, { ...SEED, location: 'Utility' })).toEqual({
+    const edited = { ...dirty, areaId: 'Utility' }
+    expect(seedIdentityDraft(edited, { ...SEED, areaId: 'Utility' })).toEqual({
       ...dirty,
-      location: 'Utility',
-      baseLocation: 'Utility',
+      areaId: 'Utility',
+      baseAreaId: 'Utility',
     })
   })
 
@@ -49,7 +49,7 @@ describe('quick-detail identity draft', () => {
   })
 
   it('refuses a blank name and joins section errors', () => {
-    const draft = seedIdentityDraft(null, { ...SEED, location: '' })
+    const draft = seedIdentityDraft(null, { ...SEED, areaId: '' })
     expect(identitySaveRefusal({ ...draft, name: '  ' })).toBe('name')
     expect(identitySaveRefusal(draft)).toBeNull()
     expect(
@@ -68,7 +68,7 @@ describe('quick-detail identity draft', () => {
   it('one save writes only the fields that changed, and an empty display is null', () => {
     const seeded = seedIdentityDraft(null, {
       name: 'Kitchen',
-      location: 'Hall',
+      areaId: 'Hall',
       role: 'temperature-sensor',
       display: { icon: 'thermometer', perCap: { 'numeric-sensor': { precision: 1 } } },
     })
@@ -100,9 +100,9 @@ describe('quick-detail identity draft', () => {
   it('a role change is its own write and does not touch the display override', () => {
     const seeded = seedIdentityDraft(null, SEED)
     expect(identityWrites({ ...seeded, role: 'siren' })).toEqual({ role: 'siren' })
-    expect(identityWrites({ ...seeded, role: 'siren', location: '' })).toEqual({
+    expect(identityWrites({ ...seeded, role: 'siren', areaId: '' })).toEqual({
       role: 'siren',
-      location: null,
+      areaId: null,
     })
   })
 })

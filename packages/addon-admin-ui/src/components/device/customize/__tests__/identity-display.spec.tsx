@@ -36,6 +36,9 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
       isPending: false,
     }),
     useDeviceManagerSetTags: () => ({ mutateAsync: vi.fn(), isPending: false }),
+    useDeviceManagerListAreas: () => ({ data: [] }),
+    useDeviceManagerSetDeviceArea: () => ({ mutateAsync: vi.fn(), isPending: false }),
+    useDeviceManagerEnsureArea: () => ({ mutateAsync: vi.fn(), isPending: false }),
     useDeviceManagerSetLocation: () => ({
       mutateAsync: vi.fn(async () => undefined),
       isPending: false,
@@ -99,7 +102,7 @@ function renderRow(row: DeviceInfo): ReturnType<typeof render> {
             deviceId={row.id}
             seed={{
               name: row.name,
-              location: row.location ?? '',
+              areaId: row.areaId ?? '',
               role: row.role ?? null,
               display: row.display,
             }}

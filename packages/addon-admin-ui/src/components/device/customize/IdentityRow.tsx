@@ -5,7 +5,7 @@
  * editable like the name, spawned accessory children included: the provider's
  * role is only the first value. Type is read-only.
  */
-import type { DeviceInfo } from '@dominevo/types'
+import { type DeviceInfo, areaPath } from '@dominevo/types'
 import {
   Checkbox,
   deviceRoleMetaOf,
@@ -14,6 +14,7 @@ import {
   Select,
   TagChipList,
   TagInput,
+  useDeviceManagerListAreas,
   useTagRegistry,
   useUiText,
 } from '@dominevo/ui-library'
@@ -22,7 +23,7 @@ import { type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuickDetailSave } from '../quick-detail-save'
 import { EditableNameRow } from '../overview-adapters/shared/EditableNameRow'
-import { LocationRow } from '../overview-adapters/shared/LocationRow'
+import { AreaRow } from '../overview-adapters/shared/AreaRow'
 import { InfoRow } from '../overview-adapters/shared/overview-primitives'
 import { IdentityDisplayFields } from './IdentityDisplayFields'
 import { isKnownRole, roleOptions } from './identity-model'
@@ -46,7 +47,11 @@ export function IdentityRow({
   const tagRegistry = useTagRegistry()
   const draft = save?.identity ?? null
   const name = draft?.name ?? device.name
-  const location = draft?.location ?? device.location ?? ''
+  const areaId = draft?.areaId ?? device.areaId ?? ''
+  const { data: areaList } = useDeviceManagerListAreas()
+  const areaLabel = areaPath(areaList ?? [], areaId)
+    .map((a) => a.name)
+    .join(' / ')
   const role = draft?.role ?? device.role ?? null
   const tags = draft?.tags ?? device.tags ?? []
   const hidden = draft?.display.hidden ?? device.display?.hidden === true
@@ -76,18 +81,16 @@ export function IdentityRow({
           <InfoRow label={t('customize.identity.name')} layout="stacked" value={name} />
         )}
         {bound ? (
-          <LocationRow
-            deviceId={device.id}
-            initialLocation={location}
+          <AreaRow
             label={t('customize.identity.room')}
             layout="stacked"
-            bound={{ value: location, onChange: save.setIdentityLocation }}
+            bound={{ value: areaId, onChange: save.setIdentityArea }}
           />
         ) : (
           <InfoRow
             label={t('customize.identity.room')}
             layout="stacked"
-            value={location === '' ? t('common.unset') : location}
+            value={areaLabel === '' ? t('common.unset') : areaLabel}
           />
         )}
         {basic ? null : (

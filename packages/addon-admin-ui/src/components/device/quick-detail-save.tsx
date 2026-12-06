@@ -5,7 +5,7 @@
  */
 import {
   useDeviceManagerSetDisplay,
-  useDeviceManagerSetLocation,
+  useDeviceManagerSetDeviceArea,
   useDeviceManagerSetName,
   useDeviceManagerSetRole,
   useDeviceManagerSetTags,
@@ -48,7 +48,7 @@ export interface QuickDetailContribution extends QuickDetailSlice {
 interface QuickDetailSaveApi {
   readonly identity: IdentityDraft | null
   readonly setIdentityName: (name: string) => void
-  readonly setIdentityLocation: (location: string) => void
+  readonly setIdentityArea: (areaId: string) => void
   readonly setIdentityRole: (role: string | null) => void
   readonly setIdentityTags: (tags: readonly string[]) => void
   readonly setIdentityDisplay: (patch: Partial<DisplayForm>) => void
@@ -91,13 +91,13 @@ export function QuickDetailSaveProvider({
     const changed =
       identity === null ||
       next.name !== identity.name ||
-      next.location !== identity.location ||
+      next.areaId !== identity.areaId ||
       next.role !== identity.role ||
       !tagListsEqual(next.tags, identity.tags) ||
       !tagListsEqual(next.baseTags, identity.baseTags) ||
       !displayFormsEqual(next.display, identity.display) ||
       next.baseName !== identity.baseName ||
-      next.baseLocation !== identity.baseLocation ||
+      next.baseAreaId !== identity.baseAreaId ||
       next.baseRole !== identity.baseRole ||
       !displayFormsEqual(next.baseDisplay, identity.baseDisplay) ||
       next.persistedDisplay !== identity.persistedDisplay
@@ -170,8 +170,8 @@ export function QuickDetailSaveProvider({
       setIdentityName: (name: string) => {
         setIdentity((prev) => (prev === null ? prev : { ...prev, name }))
       },
-      setIdentityLocation: (location: string) => {
-        setIdentity((prev) => (prev === null ? prev : { ...prev, location }))
+      setIdentityArea: (areaId: string) => {
+        setIdentity((prev) => (prev === null ? prev : { ...prev, areaId }))
       },
       setIdentityRole: (role: string | null) => {
         setIdentity((prev) => (prev === null ? prev : { ...prev, role }))
@@ -251,7 +251,7 @@ function QuickDetailSaveFooter({
   const [localError, setLocalError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const setName = useDeviceManagerSetName()
-  const setLocation = useDeviceManagerSetLocation()
+  const setArea = useDeviceManagerSetDeviceArea()
   const setRole = useDeviceManagerSetRole()
   const setDisplay = useDeviceManagerSetDisplay()
   const setTags = useDeviceManagerSetTags()
@@ -272,7 +272,7 @@ function QuickDetailSaveFooter({
       onIdentitySaved({
         ...identity,
         name: identity.baseName,
-        location: identity.baseLocation,
+        areaId: identity.baseAreaId,
         role: identity.baseRole,
         display: identity.baseDisplay,
         tags: identity.baseTags,
@@ -298,8 +298,8 @@ function QuickDetailSaveFooter({
         if (identity !== null && writes.name !== undefined) {
           await setName.mutateAsync({ deviceId, name: writes.name })
         }
-        if (identity !== null && writes.location !== undefined) {
-          await setLocation.mutateAsync({ deviceId, location: writes.location })
+        if (identity !== null && writes.areaId !== undefined) {
+          await setArea.mutateAsync({ deviceId, areaId: writes.areaId })
         }
         if (identity !== null && writes.role !== undefined) {
           await setRole.mutateAsync({ deviceId, role: writes.role })
@@ -312,13 +312,13 @@ function QuickDetailSaveFooter({
         }
         if (identity !== null) {
           const name = identity.name.trim()
-          const location = identity.location.trim()
+          const areaId = identity.areaId.trim()
           onIdentitySaved({
             ...identity,
             name,
-            location,
+            areaId,
             baseName: name,
-            baseLocation: location,
+            baseAreaId: areaId,
             baseRole: identity.role,
             baseDisplay: identity.display,
             baseTags: identity.tags,

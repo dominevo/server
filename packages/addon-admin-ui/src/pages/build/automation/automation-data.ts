@@ -34,6 +34,8 @@ export interface AutomationDevice {
   readonly addonId?: string
   readonly type?: string
   readonly location?: string | null
+  /** The area the device sits in (planning#961), `null` when unassigned. */
+  readonly areaId?: string | null
   /** The device's parent (a board, a hub), by name, when it has one. */
   readonly parentName?: string | null
 }
@@ -67,6 +69,7 @@ export function useAutomationDevices(): readonly AutomationDevice[] {
           addonId: d.addonId,
           type: String(d.type),
           location: d.location ?? null,
+          areaId: d.areaId ?? null,
           parentName: d.parentDeviceId === null ? null : (names.get(d.parentDeviceId) ?? null),
         }))
         .toSorted((a, b) => a.name.localeCompare(b.name))

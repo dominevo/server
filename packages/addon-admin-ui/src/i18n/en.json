@@ -2702,7 +2702,7 @@
       "role": "Role",
       "noRole": "— none —",
       "name": "Name",
-      "room": "Room",
+      "room": "Area",
       "hidden": "Hidden",
       "type": "Type"
     },
@@ -5409,6 +5409,9 @@
     },
     "staleNodeNotice": {
       "notice": "This link named node <b>{{id}}</b>, which is not in this cluster. Showing <b>{{name}}</b> instead."
+    },
+    "areaRow": {
+      "unassigned": "Unassigned"
     }
   },
   "formBuilder": {
@@ -15243,5 +15246,66 @@
     "title": "Page not found",
     "description": "This address does not match any page.",
     "goHome": "Go to Home"
+  },
+  "areas": {
+    "title": "Areas",
+    "subtitle": "The places of the site, as one tree. Assign any device here — storage disks are under Data → Storage.",
+    "add": "Add area",
+    "unassignedEntry": "Unassigned devices · {{count}}",
+    "pickOne": "Pick an area to see its devices.",
+    "addDialogTitle": "Add devices to {{name}}",
+    "parent": {
+      "label": "Inside",
+      "topLevel": "Top level (no parent)"
+    },
+    "edit": {
+      "createTitle": "New area",
+      "editTitle": "Edit area",
+      "name": "Name",
+      "nameHint": "A name is used once across all areas.",
+      "icon": "Icon",
+      "newArea": "the new area",
+      "description": "What is there",
+      "descriptionHint": "Given to the AI with the pictures. Describe the place, not what happens in it.",
+      "failed": "Could not save the area."
+    },
+    "tree": {
+      "name": "Area",
+      "orderNotSortable": "Areas are listed in tree order.",
+      "actionsNotSortable": "Actions are not data.",
+      "devices": "Devices",
+      "expand": "Expand {{name}}",
+      "collapse": "Collapse {{name}}",
+      "actionsFor": "Actions for {{name}}",
+      "addInside": "Add area inside",
+      "edit": "Edit",
+      "empty": "No areas yet. Add Home, then the floors and rooms inside it."
+    },
+    "delete": {
+      "title": "Delete area",
+      "areaCount_one": "{{count}} area",
+      "areaCount_other": "{{count}} areas",
+      "deviceCount_one": "{{count}} device",
+      "deviceCount_other": "{{count}} devices",
+      "counts": "Its {{areas}} and {{devices}}",
+      "toParent": "Delete “{{name}}”? {{counts}} move to “{{parent}}”.",
+      "toTop": "Delete “{{name}}”? {{counts}} move to the top level: its areas become top-level areas and its devices become unassigned."
+    },
+    "devices": {
+      "unassigned": "Unassigned devices",
+      "inArea": "Devices in {{name}}",
+      "add": "Add devices",
+      "hint": "Top-level devices only: accessories follow their parent. A parent area includes the devices of every area inside it.",
+      "bulk": "Selected devices",
+      "selected": "{{count}} selected",
+      "assignTo": "Assign selected devices to",
+      "assignPlaceholder": "Assign to…",
+      "assign": "Assign",
+      "remove": "Remove from area",
+      "clear": "Clear",
+      "select": "Select {{name}}",
+      "everyDeviceHasArea": "Every top-level device has an area.",
+      "none": "No device is assigned to this area."
+    }
   }
 }

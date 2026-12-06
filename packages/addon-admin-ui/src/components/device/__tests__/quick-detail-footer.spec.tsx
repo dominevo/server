@@ -19,6 +19,9 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     useDeviceManagerSetDisplay: () => mutation,
     useDeviceManagerSetName: () => mutation,
     useDeviceManagerSetTags: () => mutation,
+    useDeviceManagerListAreas: () => ({ data: [] }),
+    useDeviceManagerSetDeviceArea: () => ({ mutateAsync: vi.fn(), isPending: false }),
+    useDeviceManagerEnsureArea: () => ({ mutateAsync: vi.fn(), isPending: false }),
     useDeviceManagerSetLocation: () => mutation,
   }
 })
@@ -34,12 +37,12 @@ function NameEditor(): ReactNode {
 
 interface Seed {
   readonly name: string
-  readonly location: string
+  readonly areaId: string
   readonly role: string | null
   readonly display: DeviceDisplayOverride | undefined
 }
 
-const PRISTINE: Seed = { name: 'Pet feeder', location: '', role: null, display: undefined }
+const PRISTINE: Seed = { name: 'Pet feeder', areaId: '', role: null, display: undefined }
 
 function renderWith(seed: Seed): void {
   render(

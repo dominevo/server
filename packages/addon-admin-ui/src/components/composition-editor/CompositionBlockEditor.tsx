@@ -7,7 +7,9 @@ import {
   ErrorBox,
   useCoreBlocksGetComposition,
   useCoreBlocksUpdateComposition,
-  useDeviceManagerSetLocation,
+  useDeviceManagerEnsureArea,
+  useDeviceManagerListAreas,
+  useDeviceManagerSetDeviceArea,
 } from '@dominevo/ui-library'
 import { useQueryClient } from '@tanstack/react-query'
 import { type ReactNode, useMemo } from 'react'
@@ -36,7 +38,9 @@ export function CompositionBlockEditor({
   const read = useCoreBlocksGetComposition({ blockId })
   const update = useCoreBlocksUpdateComposition()
   const queryClient = useQueryClient()
-  const setLocation = useDeviceManagerSetLocation()
+  const setDeviceArea = useDeviceManagerSetDeviceArea()
+  const ensureArea = useDeviceManagerEnsureArea()
+  const { data: areas } = useDeviceManagerListAreas()
   const skipCaps = useMemo(() => {
     const s = new Set<string>()
     for (const { cap } of scalarCardTargets()) s.add(cap)
@@ -102,10 +106,14 @@ export function CompositionBlockEditor({
               },
             })
             if (deviceId !== null && draft.room.trim() !== '') {
-              await setLocation.mutateAsync({
-                deviceId,
-                location: draft.room.trim(),
-              })
+              // The wizard's room is a typed name: the area of that name (folded like the
+              // server does), created at the top level when no area has it yet.
+              const typed = draft.room.trim()
+              const known = (areas ?? []).find(
+                (a) => a.name.trim().toLowerCase() === typed.toLowerCase(),
+              )
+              const area = known ?? (await ensureArea.mutateAsync({ name: typed, parentId: null }))
+              await setDeviceArea.mutateAsync({ deviceId, areaId: area.id })
             }
             await read.refetch()
             // A rename writes the device's name: every list that shows it refreshes now, not on reload.

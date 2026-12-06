@@ -28,6 +28,9 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     }),
     useDeviceManagerSetName: () => ({ mutateAsync: setName, isPending: false }),
     useDeviceManagerSetTags: () => ({ mutateAsync: vi.fn(), isPending: false }),
+    useDeviceManagerListAreas: () => ({ data: [] }),
+    useDeviceManagerSetDeviceArea: () => ({ mutateAsync: vi.fn(), isPending: false }),
+    useDeviceManagerEnsureArea: () => ({ mutateAsync: vi.fn(), isPending: false }),
     useDeviceManagerSetLocation: () => ({ mutateAsync: setLocation, isPending: false }),
     useDeviceManagerListLocations: () => ({ data: ['Porch'] }),
     useDeviceManagerGetRoleDisplayDefaults: () => ({ data: { defaults: {} } }),
@@ -61,7 +64,7 @@ function wrap(node: ReactNode, device: DeviceInfo = DEVICE): ReactNode {
             deviceId={device.id}
             seed={{
               name: device.name,
-              location: device.location ?? '',
+              areaId: device.areaId ?? '',
               role: device.role ?? null,
               display: device.display,
             }}
@@ -77,7 +80,7 @@ function wrap(node: ReactNode, device: DeviceInfo = DEVICE): ReactNode {
 describe('IdentityRow (spec U9)', () => {
   it('name, room, type, hidden and role — no per-field save, no explanation', () => {
     render(wrap(<IdentityRow device={DEVICE} />))
-    for (const label of ['Name', 'Room', 'Type', 'Hidden', 'Role'])
+    for (const label of ['Name', 'Area', 'Type', 'Hidden', 'Role'])
       expect(screen.getAllByText(label).length).toBeGreaterThan(0)
     expect(screen.queryByRole('button', { name: 'Edit name' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Edit location' })).toBeNull()
@@ -131,7 +134,7 @@ describe('IdentityRow (spec U9)', () => {
 
   it('basic mode keeps name, room and role only', () => {
     render(wrap(<IdentityRow device={DEVICE} basic />))
-    for (const label of ['Name', 'Room', 'Role'])
+    for (const label of ['Name', 'Area', 'Role'])
       expect(screen.getAllByText(label).length).toBeGreaterThan(0)
     for (const label of ['Type', 'Hidden', 'Tags']) expect(screen.queryByText(label)).toBeNull()
   })
