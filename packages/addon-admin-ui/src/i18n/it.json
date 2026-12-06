@@ -7527,6 +7527,7 @@
     "isNotANumber": "non è un numero.",
     "backToIntegrations": "Torna alle Integrazioni",
     "deviceNotFound": "Dispositivo non trovato",
+    "devices": "Dispositivi",
     "integrations": "Integrazioni",
     "openParentDevice": "Apri il dispositivo padre {{name}}",
     "disable": "Disabilitare \"{{name}}\"?",
@@ -12702,7 +12703,8 @@
       "config": "Impostazioni dispositivo",
       "customize": "Personalizza",
       "detectionPipeline": "Pipeline di rilevamento",
-      "history": "Cronologia"
+      "history": "Cronologia",
+      "diagnostics": "Diagnostica"
     },
     "authAuditWording": {
       "prefix": "Prefisso {{prefix}}…",

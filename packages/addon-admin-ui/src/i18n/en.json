@@ -7452,6 +7452,7 @@
     "isNotANumber": "is not a number.",
     "backToIntegrations": "Back to Integrations",
     "deviceNotFound": "Device not found",
+    "devices": "Devices",
     "integrations": "Integrations",
     "openParentDevice": "Open parent device {{name}}",
     "disable": "Disable \"{{name}}\"?",
@@ -12680,7 +12681,8 @@
       "config": "Device settings",
       "customize": "Customize",
       "detectionPipeline": "Detection pipeline",
-      "history": "History"
+      "history": "History",
+      "diagnostics": "Diagnostics"
     },
     "authAuditWording": {
       "prefix": "Prefix {{prefix}}…",
