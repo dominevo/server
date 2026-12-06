@@ -373,14 +373,17 @@ export function createTmdbClient(deps: TmdbDeps): TmdbClient {
 }
 
 /** The season posters a series answer lists (no extra request); absent when it lists none. */
-function seasonPostersOf(details: Details): { readonly seasonPosters?: Record<string, string> } {
+function seasonPostersOf(
+  details: Details,
+  kind: IdentifyKind,
+): { readonly seasonPosters?: Record<string, string> } {
   const posters: Record<string, string> = {}
   for (const season of details.seasons ?? []) {
     const url = image('w500', season.poster_path)
     if (url !== null) posters[String(season.season_number)] = url
   }
   // A series answer always names the map, empty included: that is how a cached match says "asked already".
-  return details.seasons == null ? {} : { seasonPosters: posters }
+  return kind === 'movie' ? {} : { seasonPosters: posters }
 }
 
 /** TMDB: movies and series, with the installation's own read token. All calls go through the shared remote fetch. */
@@ -391,7 +394,7 @@ export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
   const region = tmdbRegionOf(language)
   const segment = (kind: IdentifyKind): 'movie' | 'tv' => (kind === 'movie' ? 'movie' : 'tv')
 
-  const matchOf = (details: Details): ProviderMatch => ({
+  const matchOf = (details: Details, kind: IdentifyKind): ProviderMatch => ({
     providerId: TMDB_ID,
     remoteId: String(details.id),
     title: details.title ?? details.name ?? '',
@@ -402,7 +405,7 @@ export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
     imdbId: text(details.external_ids?.imdb_id) ?? text(details.imdb_id),
     poster: image('w500', details.poster_path),
     fanart: image('w1280', details.backdrop_path),
-    ...seasonPostersOf(details),
+    ...seasonPostersOf(details, kind),
     translations: translationsOf(details),
     details: itemDetailsOf(details, language, region),
   })
@@ -417,7 +420,7 @@ export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
               : 'external_ids,translations,aggregate_credits,content_ratings',
         }),
       )
-      return matchOf(details)
+      return matchOf(details, kind)
     } catch (error) {
       // TMDB answers 404 for an id it does not know: that is "nothing", not a failure.
       if (error instanceof Error && /\b404\b/.test(error.message)) return null

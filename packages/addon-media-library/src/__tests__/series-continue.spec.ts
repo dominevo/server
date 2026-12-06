@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { LibraryStore } from '../library-store.js'
+import { vi } from 'vitest'
+import { CONTINUE_FINISHED_MAX_ROWS, LibraryStore } from '../library-store.js'
 import { newItem } from '../new-item.js'
-import { ITEMS } from '../rows.js'
+import { ITEMS, PROGRESS } from '../rows.js'
 import { openRealDb, recordingLogger, type RealDb } from './helpers.js'
 
 const A = 'folder:s:1'
@@ -25,6 +26,7 @@ describe('Up next in continue watching, over the real SQLite store', () => {
           parentId: series,
           seasonNumber: season,
           episodeNumber: n,
+          filePath: `/lib/${series}/S${season}E${n}.mkv`,
         }),
       ),
     ]
@@ -157,5 +159,59 @@ describe('Up next in continue watching, over the real SQLite store', () => {
     await finish(ep(B, 1, 1), 100)
     await finish(ep(A, 1, 1), 300)
     expect(await ids(1)).toEqual([[ep(B, 1, 2), true]])
+  })
+
+  it('only an episode with a file is offered: a missing-file one is skipped for the next with a file', async () => {
+    await seed(A, [
+      [1, 1],
+      [1, 2],
+      [1, 3],
+    ])
+    const [gap] = await store.queryItems({ where: { id: ep(A, 1, 2) } })
+    if (gap === undefined) throw new Error('fixture missing')
+    await real.db.upsertMany(ITEMS, ['id'], [{ ...gap, filePath: null }])
+    await finish(ep(A, 1, 1), 100)
+    expect(await ids()).toEqual([[ep(A, 1, 3), true]])
+    const [last] = await store.queryItems({ where: { id: ep(A, 1, 3) } })
+    if (last === undefined) throw new Error('fixture missing')
+    await real.db.upsertMany(ITEMS, ['id'], [{ ...last, filePath: null }])
+    expect(await ids()).toEqual([])
+  })
+
+  it('a deep watch history is read only up to the cap and still gives the right entries', async () => {
+    const total = CONTINUE_FINISHED_MAX_ROWS * 3
+    await seed(
+      A,
+      Array.from({ length: total + 1 }, (_, i) => [1, i + 1] as const),
+    )
+    await seed(B, [[1, 1]])
+    await real.db.upsertMany(
+      PROGRESS,
+      ['userId', 'itemId'],
+      Array.from({ length: total }, (_, i) => ({
+        userId: 'ann',
+        itemId: ep(A, 1, i + 1),
+        positionMs: 0,
+        durationMs: 1,
+        updatedAt: i + 1,
+        watched: true,
+      })),
+    )
+    await store.setProgress('ann', {
+      itemId: ep(B, 1, 1),
+      positionMs: 1_000,
+      durationMs: 60_000,
+      updatedAt: total + 10,
+    })
+    const read = vi.spyOn(store, 'queryProgress')
+    expect(await ids(5)).toEqual([
+      [ep(B, 1, 1), false],
+      [ep(A, 1, total + 1), true],
+    ])
+    const finishedOffsets = read.mock.calls
+      .map(([filter]) => filter)
+      .filter((filter) => filter?.where?.['watched'] === true)
+      .map((filter) => filter?.offset ?? 0)
+    expect(Math.max(...finishedOffsets)).toBeLessThan(CONTINUE_FINISHED_MAX_ROWS)
   })
 })

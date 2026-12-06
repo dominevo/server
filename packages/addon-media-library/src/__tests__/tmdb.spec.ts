@@ -97,6 +97,32 @@ describe('tmdb provider', () => {
     expect(calls[0]?.url).toContain('first_air_date_year=2011')
   })
 
+  it('a series answer that lists no seasons still carries an empty season-poster map; a movie carries none', async () => {
+    const { seasons: _seasons, ...bare } = SHOW
+    const show = fake({
+      '/3/search/tv': { results: [{ id: 1399, name: 'Beta', first_air_date: '2011-04-17' }] },
+      '/3/tv/1399': bare,
+    })
+    const series = await createTmdbProvider({ fetch: show.fetch, token: TOKEN }).identify(
+      'series',
+      'Beta',
+      2011,
+    )
+    expect(series?.seasonPosters).toEqual({})
+    const movie = fake({
+      '/3/search/movie': {
+        results: [{ id: 603, title: 'The Matrix', release_date: '1999-03-30' }],
+      },
+      '/3/movie/603': MOVIE,
+    })
+    const found = await createTmdbProvider({ fetch: movie.fetch, token: TOKEN }).identify(
+      'movie',
+      'The Matrix',
+      1999,
+    )
+    expect(found?.seasonPosters).toBeUndefined()
+  })
+
   it('answers null when no result is named like the title', async () => {
     const { fetch } = fake({
       '/3/search/tv': {
