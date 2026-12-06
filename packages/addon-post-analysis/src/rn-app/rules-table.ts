@@ -12,7 +12,7 @@
  */
 import type { TableDefinition, TableSortState } from '@dominevo/ui-library/headless'
 import { NC_RULE_KIND_SPECS, isSystemRuleKind, ruleKindOf } from '@dominevo/types/client'
-import type { NcViewerRule } from './nc-model.js'
+import { isOptedOut, ownTargetsOf, type NcViewerRule } from './nc-model.js'
 
 /** A rule kind the table lists: an event kind of the registry, or one of the two other families. */
 export type RuleKindId = string
@@ -44,10 +44,29 @@ export interface RuleRow {
   readonly sources: readonly RuleSource[]
   readonly classCount: number
   readonly targetIds: readonly string[]
+  /** The caller's OWN notifiers this event rule addresses (the per-target "Notify me" opt-out acts on these). */
+  readonly ownTargetIds: readonly string[]
+  /** The subset of `ownTargetIds` the caller has switched OFF for this rule. */
+  readonly ownOptedOut: readonly string[]
   /** Epoch-ms of the last delivery / generation; absent = never. */
   readonly lastFiredAt: number | undefined
   /** The rule as stored, for Duplicate: the hub re-parses it, so a server-stamped field is dropped there. */
   readonly stored: Readonly<Record<string, unknown>>
+}
+
+/** A global rule that reaches the caller: its switch is the caller's own opt-out ("Notify me"), never the rule's. */
+export function isNotifyMeRow(row: RuleRow): boolean {
+  return row.readOnly && row.ownTargetIds.length > 0
+}
+
+/** Whether the caller still receives this rule on at least one of their own notifiers. */
+export function isNotifying(row: RuleRow): boolean {
+  return row.ownTargetIds.some((id) => !row.ownOptedOut.includes(id))
+}
+
+/** The value the row's switch shows: "Notify me" on a global row, the rule's own state otherwise. */
+export function switchValue(row: RuleRow): boolean {
+  return isNotifyMeRow(row) ? isNotifying(row) : row.enabled
 }
 
 export const RULE_KIND_TIMELAPSE = 'timelapse'
@@ -132,7 +151,8 @@ export interface SummaryRuleLike extends OwnedTargets {
   readonly generatedAt?: number | undefined
 }
 
-function eventRow(rule: NcViewerRule): RuleRow {
+function eventRow(rule: NcViewerRule, ownIds: readonly string[]): RuleRow {
+  const own = ownTargetsOf(rule, ownIds)
   const kind = ruleKindOf(rule)
   const camera = CAMERA_KINDS.has(kind)
   return {
@@ -148,6 +168,8 @@ function eventRow(rule: NcViewerRule): RuleRow {
     sources: camera ? [] : sourcesOfEventRule(rule, kind),
     classCount: rule.conditions.classes?.length ?? 0,
     targetIds: rule.targets.map((t) => t.targetId),
+    ownTargetIds: own,
+    ownOptedOut: own.filter((id) => isOptedOut(rule, id)),
     lastFiredAt: undefined,
     stored: { ...rule },
   }
@@ -171,6 +193,8 @@ function timelapseRow(rule: TimelapseRuleLike): RuleRow {
     sources: [],
     classCount: 0,
     targetIds: targetIdsOf(rule),
+    ownTargetIds: [],
+    ownOptedOut: [],
     lastFiredAt: rule.lastGeneratedAt,
     stored: { ...rule },
   }
@@ -197,6 +221,8 @@ function summaryRow(rule: SummaryRuleLike): RuleRow {
     ],
     classCount: 0,
     targetIds: targetIdsOf(rule),
+    ownTargetIds: [],
+    ownOptedOut: [],
     lastFiredAt: rule.generatedAt,
     stored: { ...rule },
   }
@@ -209,9 +235,9 @@ export interface RuleSets {
 }
 
 /** One row per rule of every kind. */
-export function buildRuleRows(sets: RuleSets): readonly RuleRow[] {
+export function buildRuleRows(sets: RuleSets, ownIds: readonly string[] = []): readonly RuleRow[] {
   return [
-    ...sets.events.map(eventRow),
+    ...sets.events.map((rule) => eventRow(rule, ownIds)),
     ...sets.timelapse.map(timelapseRow),
     ...sets.summary.map(summaryRow),
   ]

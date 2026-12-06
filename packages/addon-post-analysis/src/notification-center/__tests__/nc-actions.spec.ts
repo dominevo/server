@@ -189,11 +189,17 @@ describe('nc rule actions — listRules', () => {
     expect(byName.get('global')!.readOnly).toBe(true)
   })
 
-  it("scope 'manage' (the Rules table) never serves a non-admin a global row", async () => {
+  it("scope 'manage' serves a non-admin a global rule that targets HIS notifier, read-only, and not one that does not", async () => {
     await ctx.store.create(input({ name: 'mine', ownerUserId: 'u1' }), 'u1')
-    await ctx.store.create(input({ name: 'global', targets: [{ targetId: 't2' }] }), 'admin1')
+    await ctx.store.create(
+      input({ name: 'reaches-me', targets: [{ targetId: 't-own' }] }),
+      'admin1',
+    )
+    await ctx.store.create(input({ name: 'not-me', targets: [{ targetId: 't2' }] }), 'admin1')
     const res = await ctx.handlers['nc.listRules']({ scope: 'manage' }, U1)
-    expect(res.rules.map((r) => r.name)).toEqual(['mine'])
+    expect(res.rules.map((r) => r.name).sort()).toEqual(['mine', 'reaches-me'])
+    expect(res.rules.find((r) => r.name === 'reaches-me')?.readOnly).toBe(true)
+    expect(res.rules.find((r) => r.name === 'mine')?.readOnly).toBe(false)
   })
 
   it('FAIL-CLOSED: rejects when the caller is absent', async () => {

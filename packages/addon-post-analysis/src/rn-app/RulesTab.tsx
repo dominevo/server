@@ -39,10 +39,18 @@ import { TimelapseEditorScreen } from './editor/TimelapseEditorScreen.js'
 import { useFamilyWrites, useNcSummaryRules, useNcTimelapseRules } from './editor/family-data.js'
 import { NEW_SUMMARY_ID } from './form/summary-source.js'
 import { NEW_TIMELAPSE_ID } from './form/timelapse-source.js'
-import { deleteCall, deleteConfirm, duplicateCall, enabledCall } from './rules-actions.js'
+import {
+  deleteCall,
+  deleteConfirm,
+  duplicateCall,
+  enabledCall,
+  notifyMeCall,
+  notifyMeCalls,
+} from './rules-actions.js'
 import {
   buildRuleRows,
   buildRuleTable,
+  isNotifyMeRow,
   kindIcon,
   kindLabelKey,
   kindOptions,
@@ -53,6 +61,7 @@ import {
   RULE_FILTER_STATE,
   RULE_FILTER_TARGET,
   RULE_OWNER_GLOBAL,
+  switchValue,
   type RuleRow,
   type RuleTableLabels,
 } from './rules-table.js'
@@ -91,12 +100,15 @@ export function RulesTab({
 
   const rows = useMemo(
     (): readonly RuleRow[] =>
-      buildRuleRows({
-        events: events.data?.rules ?? [],
-        timelapse: timelapse.data ?? [],
-        summary: summary.data?.rules ?? [],
-      }),
-    [events.data, timelapse.data, summary.data],
+      buildRuleRows(
+        {
+          events: events.data?.rules ?? [],
+          timelapse: timelapse.data ?? [],
+          summary: summary.data?.rules ?? [],
+        },
+        notifiers.data?.map((n) => n.id) ?? [],
+      ),
+    [events.data, timelapse.data, summary.data, notifiers.data],
   )
   const loading = events.data === undefined && events.error === null
   // Events are the section's core: their failure is the screen's. A family that failed is a notice, never a blank.
@@ -230,9 +242,14 @@ function RulesTable({
 
   const shown = useMemo(
     (): readonly RuleRow[] =>
-      rows.map((row) =>
-        row.key in optimistic ? { ...row, enabled: optimistic[row.key] === true } : row,
-      ),
+      rows.map((row) => {
+        if (!(row.key in optimistic)) return row
+        const value = optimistic[row.key] === true
+        // A global row's switch is the caller's own opt-out; any other row's switch is the rule itself.
+        return isNotifyMeRow(row)
+          ? { ...row, ownOptedOut: value ? [] : row.ownTargetIds }
+          : { ...row, enabled: value }
+      }),
     [rows, optimistic],
   )
 
@@ -307,8 +324,13 @@ function RulesTable({
   const setEnabled = (row: RuleRow, enabled: boolean): void => {
     setOptimistic((held) => ({ ...held, [row.key]: enabled }))
     const call = enabledCall(row, enabled)
-    const applied =
-      row.family === 'event'
+    const applied = isNotifyMeRow(row)
+      ? Promise.all(
+          notifyMeCalls(row, enabled).map((c) =>
+            callNcAction(client, c.action, c.input, NcAnySchema),
+          ),
+        ).then(() => undefined)
+      : row.family === 'event'
         ? callNcAction(client, call.action, call.input, NcAnySchema).then(() => undefined)
         : writes.setEnabled(row.family, row.ruleId, enabled)
     applied.then(
@@ -346,18 +368,43 @@ function RulesTable({
     )
   }
 
+  // The caller opting one of their own notifiers in or out of a rule they can edit (a global rule's own switch does it).
+  const toggleNotify = (row: RuleRow, targetId: string, enabled: boolean): void => {
+    const call = notifyMeCall(row, targetId, enabled)
+    callNcAction(client, call.action, call.input, NcAnySchema).then(
+      () => onChanged(),
+      (err: unknown) => notice({ title: t('app.write.failedTitle'), message: errorText(err) }),
+    )
+  }
+
   const menuProp = (row: RuleRow): { readonly menu?: NonNullable<ReturnType<typeof menuOf>> } => {
     const menu = menuOf(row)
     return menu === undefined ? {} : { menu }
   }
-  const menuOf = (row: RuleRow) =>
-    row.readOnly
-      ? undefined
+  const menuOf = (row: RuleRow) => {
+    // A global row that reaches the caller carries its "Notify me" on the switch, so the menu stays empty for it.
+    const notify = isNotifyMeRow(row)
+      ? []
+      : row.ownTargetIds.map((targetId) => {
+          const optedOut = row.ownOptedOut.includes(targetId)
+          const target =
+            notifiers.find((n) => n.id === targetId)?.name ?? t('app.rules.targetOther')
+          return {
+            id: `notify:${targetId}`,
+            label: t(optedOut ? 'app.rules.notifyMeOn' : 'app.rules.notifyMeOff', { target }),
+            icon: 'bell',
+            destructive: false,
+            onPress: () => toggleNotify(row, targetId, optedOut),
+          }
+        })
+    const manage = row.readOnly
+      ? []
       : [
           {
             id: 'duplicate',
             label: t('app.rules.duplicate'),
             icon: 'copy',
+            destructive: false,
             onPress: () => duplicate(row),
           },
           {
@@ -368,6 +415,9 @@ function RulesTable({
             onPress: () => void remove(row),
           },
         ]
+    const items = [...notify, ...manage]
+    return items.length === 0 ? undefined : items
+  }
 
   const columns: readonly KitColumn<RuleRow>[] = [
     { id: 'name', label: labels.name, mobile: 'primary', width: 'flex' },
@@ -379,9 +429,9 @@ function RulesTable({
       headerIcon: 'power',
       cell: (row) => (
         <Switch
-          value={row.enabled}
-          disabled={row.readOnly}
-          accessibilityLabel={t('app.rules.enabled')}
+          value={switchValue(row)}
+          disabled={row.readOnly && !isNotifyMeRow(row)}
+          accessibilityLabel={t(isNotifyMeRow(row) ? 'app.rules.notifyMe' : 'app.rules.enabled')}
           onValueChange={(next) => setEnabled(row, next)}
           trackColor={{ true: colors.primary, false: colors.border }}
         />
@@ -427,7 +477,7 @@ function RulesTable({
       align: 'end',
       headerIcon: 'more',
       cell: (row) =>
-        row.readOnly ? (
+        menuOf(row) === undefined ? (
           <View />
         ) : (
           <Pressable
@@ -467,15 +517,15 @@ function RulesTable({
             titleLines={2}
             subtitle={fold.detail}
             thumbnail={{ glyph: kindIcon(row.kind) }}
-            dimmed={!row.enabled}
+            dimmed={!switchValue(row)}
             onPress={() => onOpen(row)}
-            {...(row.readOnly
+            {...(row.readOnly && !isNotifyMeRow(row)
               ? {}
               : {
                   control: {
                     kind: 'switch' as const,
-                    value: row.enabled,
-                    label: t('app.rules.enabled'),
+                    value: switchValue(row),
+                    label: t(isNotifyMeRow(row) ? 'app.rules.notifyMe' : 'app.rules.enabled'),
                     onChange: (next: boolean) => setEnabled(row, next),
                   },
                 })}

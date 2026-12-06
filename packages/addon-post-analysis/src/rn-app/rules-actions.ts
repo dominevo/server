@@ -19,6 +19,16 @@ export function enabledCall(row: RuleRow, enabled: boolean): RuleCall {
   return familyEnabledCall(row.family, row.ruleId, enabled)
 }
 
+/** The caller opting ONE of their own notifiers in or out of an event rule. */
+export function notifyMeCall(row: RuleRow, targetId: string, enabled: boolean): RuleCall {
+  return { action: 'nc.setRuleTargetEnabled', input: { ruleId: row.ruleId, targetId, enabled } }
+}
+
+/** "Notify me" on a rule as a whole: one call per own notifier the rule addresses. */
+export function notifyMeCalls(row: RuleRow, enabled: boolean): readonly RuleCall[] {
+  return row.ownTargetIds.map((id) => notifyMeCall(row, id, enabled))
+}
+
 export function deleteCall(row: RuleRow): RuleCall {
   if (row.family === 'event') return { action: 'nc.deleteRule', input: { ruleId: row.ruleId } }
   return familyDeleteCall(row.family, row.ruleId)

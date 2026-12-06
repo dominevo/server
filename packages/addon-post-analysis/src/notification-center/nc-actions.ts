@@ -253,7 +253,7 @@ export type NcAlarmBypassInputResult = z.infer<typeof NcAlarmBypassInputResultSc
  */
 export const ncActions = defineCustomActions({
   'nc.listRules': customAction(
-    // `scope: 'manage'` is the Rules table: a non-admin receives ONLY the rules they own, never a global row.
+    // `scope: 'manage'` is the Rules table: a non-admin receives their own rules plus the global rules that deliver to one of THEIR notifiers (read-only), never any other global row.
     // Absent keeps the old answer (own + global, the latter read-only) for the pickers that need a global rule.
     z.object({ scope: z.literal('manage').optional() }),
     z.object({ rules: z.array(NcViewerRuleSchema) }),
@@ -1506,13 +1506,25 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
       const c = requireCaller(caller)
       // An admin administers the whole rule set (global + every user's), and
       // nothing is read-only to him. A user sees his own plus the global ones,
-      // the latter read-only — except in the Rules table (`scope: 'manage'`),
-      // which serves a user only the rules they own.
-      const rules = c.isAdmin
-        ? deps.ruleStore.list()
-        : input.scope === 'manage'
-          ? deps.ruleStore.list().filter((r) => r.ownerUserId === c.userId)
-          : deps.ruleStore.listForOwner(c.userId)
+      // the latter read-only. In the Rules table (`scope: 'manage'`) a user
+      // sees his own rules plus ONLY the global rules that deliver to one of
+      // his own notifiers (read-only; his switch there is the per-target
+      // opt-out). A global rule that does not reach him stays invisible.
+      let rules: readonly NcRule[]
+      if (c.isAdmin) {
+        rules = deps.ruleStore.list()
+      } else if (input.scope === 'manage') {
+        const own = new Set(await deps.listCallerTargetIds(c.userId))
+        rules = deps.ruleStore
+          .list()
+          .filter(
+            (r) =>
+              r.ownerUserId === c.userId ||
+              (r.ownerUserId === undefined && r.targets.some((t) => own.has(t.targetId))),
+          )
+      } else {
+        rules = deps.ruleStore.listForOwner(c.userId)
+      }
       return {
         rules: rules.map((r) => ({ ...r, readOnly: !c.isAdmin && r.ownerUserId !== c.userId })),
       }

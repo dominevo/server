@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { deriveTableModel, initialTableState } from '@dominevo/ui-library/headless'
 import { NC_RULE_KIND_SPECS } from '@dominevo/types/client'
@@ -9,16 +10,25 @@ import {
   duplicateInput,
   humaniseAddonId,
   kindLabelKey,
+  isNotifyMeRow,
   kindOptions,
   RULE_FILTER_CAMERA,
   RULE_FILTER_KIND,
   RULE_FILTER_SOURCE,
   RULE_KIND_SUMMARY,
   RULE_KIND_TIMELAPSE,
+  switchValue,
   type RuleRow,
   type RuleTableLabels,
 } from '../rules-table.js'
-import { deleteCall, deleteConfirm, duplicateCall, enabledCall } from '../rules-actions.js'
+import {
+  deleteCall,
+  deleteConfirm,
+  duplicateCall,
+  enabledCall,
+  notifyMeCall,
+  notifyMeCalls,
+} from '../rules-actions.js'
 
 function rule(over: Record<string, unknown> & { id: string }): NcViewerRule {
   return NcViewerRuleSchema.parse({
@@ -231,5 +241,59 @@ describe('a row action', () => {
       expect(copy).not.toHaveProperty(key)
     }
     expect(copy['targets']).toEqual(detection.targets)
+  })
+})
+
+describe('Notify me: the caller opting their own notifier out of a rule', () => {
+  const global = rule({
+    id: 'g',
+    name: 'Everyone',
+    ownerUserId: undefined,
+    readOnly: true,
+    targets: [{ targetId: 't-own' }, { targetId: 't-other' }],
+    disabledTargetIds: ['t-own'],
+  })
+  const rowOf = (ownIds: readonly string[]): RuleRow =>
+    pick(buildRuleRows({ events: [global], timelapse: [], summary: [] }, ownIds), 'g')
+
+  it("a global row that reaches the caller's notifier is a Notify-me row; its switch is the caller's opt-out", () => {
+    const row = rowOf(['t-own'])
+    expect(row.ownTargetIds).toEqual(['t-own'])
+    expect(isNotifyMeRow(row)).toBe(true)
+    expect(row.enabled).toBe(true)
+    expect(switchValue(row)).toBe(false)
+  })
+
+  it("the Notify-me toggle calls setRuleTargetEnabled with the caller's target only", () => {
+    const row = rowOf(['t-own'])
+    expect(notifyMeCalls(row, true)).toEqual([
+      {
+        action: 'nc.setRuleTargetEnabled',
+        input: { ruleId: 'g', targetId: 't-own', enabled: true },
+      },
+    ])
+    expect(notifyMeCall(row, 't-own', false).input).toEqual({
+      ruleId: 'g',
+      targetId: 't-own',
+      enabled: false,
+    })
+  })
+
+  it("an editable rule keeps its own enabled switch; Notify me is then on the row's menu", () => {
+    const row = pick(
+      buildRuleRows({ events: [detection], timelapse: [], summary: [] }, ['t1']),
+      'd',
+    )
+    expect(isNotifyMeRow(row)).toBe(false)
+    expect(switchValue(row)).toBe(true)
+    expect(row.ownTargetIds).toEqual(['t1'])
+  })
+})
+
+describe('the Rules tab asks the hub for its own scope', () => {
+  it("lists events with scope 'manage'", () => {
+    const source = readFileSync(new URL('../RulesTab.tsx', import.meta.url), 'utf8')
+    expect(source).toContain("SCOPE_MANAGE = { scope: 'manage' }")
+    expect(source).toContain("useNcAction('nc.listRules', SCOPE_MANAGE")
   })
 })
