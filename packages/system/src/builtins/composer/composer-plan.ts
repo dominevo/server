@@ -42,6 +42,7 @@ import {
   planComposition,
   withDefaultRunning,
 } from '@dominevo/types'
+import { NO_INPUT_STORE, type InputValuePort } from './input-device.js'
 import { declarationFor, placeholderDeclaration, shapeOf } from './composition-declarations.js'
 import type { TargetDescriptions } from './existing-target.js'
 import type { SourceResolution } from './source-tracker.js'
@@ -134,6 +135,7 @@ export function planNew(
   target: CompositionNewTarget,
   lookupCap: CapabilityLookup,
   rows: ReadonlySet<string>,
+  inputValues: InputValuePort = NO_INPUT_STORE,
 ): PlannedBlock {
   // The stored composition is never rewritten: a device whose actuator switch
   // drives it runs from that switch unless the operator authored a rule (D933).
@@ -161,12 +163,16 @@ export function planNew(
     return def === null ? [] : [def]
   })
   const hosted = composition.helper !== undefined && isEngineHostedHelper(composition.helper)
+  const helper = composition.helper
   const declarationInput = {
     blockId: block.id,
     name: block.name,
     target,
     caps,
     hosted,
+    ...(helper !== undefined && helper.kind === 'input'
+      ? { input: { spec: helper, store: inputValues } }
+      : {}),
   }
   return {
     block,

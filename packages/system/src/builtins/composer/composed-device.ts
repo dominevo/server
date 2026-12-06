@@ -122,6 +122,8 @@ export interface ComposedDeviceHandle extends ComposedWriteTarget {
   adoptQuantity?(quantity: ReadingQuantity): Promise<void>
   /** Publishes the features the device's bound caps stand for (`featuresOfBoundCaps`). Optional so test doubles stay small. */
   syncBoundFeatures?(features: readonly DeviceFeature[]): void
+  /** Seeds the slice of an input helper from its held value. Optional so test doubles stay small. */
+  seedHeld?(): Promise<void>
 }
 
 export class ComposedDevice
@@ -164,6 +166,7 @@ export class ComposedDevice
     caps: readonly CapabilityDefinition[],
     deviceStatus: DeviceStatusOwnership = 'own',
     startStatus: 'unknown' | 'offline' = 'unknown',
+    serveGroupCommands: boolean = true,
   ) {
     super(ctx, COMPOSED_DEVICE_CONFIG_SCHEMA, { type, deviceStatus })
     this.ownsStatus = deviceStatus === 'own'
@@ -189,7 +192,9 @@ export class ComposedDevice
       }
       ctx.registerNativeCap(cap, this.commandProvider(cap))
     }
-    if (GROUP_COMMAND_TYPES.has(type)) ctx.registerNativeCap(groupCommandsCapability, {})
+    if (serveGroupCommands && GROUP_COMMAND_TYPES.has(type)) {
+      ctx.registerNativeCap(groupCommandsCapability, {})
+    }
     // The tank is a consumable of every fountain, even one built without a
     // maintenance entity: the cap exists so the derived item has somewhere to live.
     if (this.derivesWater && !caps.some((cap) => cap.name === consumablesCapability.name)) {
@@ -204,7 +209,11 @@ export class ComposedDevice
     // (A no-op on an engine-hosted row: the engine writes its status.)
     if (startStatus === 'offline') this.markOnline(false)
     else if (this.ownsStatus) {
-      const held: DeviceStatus = { online: false, lastChangedAt: Date.now(), unknown: true }
+      const held: DeviceStatus = {
+        online: false,
+        lastChangedAt: Date.now(),
+        unknown: true,
+      }
       this.runtimeState.setCapState('device-status', held)
     }
   }
@@ -240,7 +249,9 @@ export class ComposedDevice
     this.ensureExtra(brightnessCapability.name, caps.includes(brightnessCapability.name), () => {
       this.ctx.registerNativeCap(brightnessCapability, {
         setBrightness: async (input) => {
-          await this.dispatch('brightness', 'setBrightness', { level: input.level })
+          await this.dispatch('brightness', 'setBrightness', {
+            level: input.level,
+          })
         },
       })
     })
@@ -272,7 +283,9 @@ export class ComposedDevice
         setDirection: (input) =>
           call('fan-control', 'setDirection', { direction: input.direction }),
         setOscillating: (input) =>
-          call('fan-control', 'setOscillating', { oscillating: input.oscillating }),
+          call('fan-control', 'setOscillating', {
+            oscillating: input.oscillating,
+          }),
       })
     })
     this.ensureExtra(coverCapability.name, caps.includes(coverCapability.name), () => {
@@ -282,7 +295,9 @@ export class ComposedDevice
         stop: () => call('cover', 'stop', {}),
         setPosition: (input) => call('cover', 'setPosition', { position: input.position }),
         setTiltPosition: (input) =>
-          call('cover', 'setTiltPosition', { tiltPosition: input.tiltPosition }),
+          call('cover', 'setTiltPosition', {
+            tiltPosition: input.tiltPosition,
+          }),
       })
     })
     // `setPosition` is served only while every member's valve positions: the kernel derives
@@ -309,7 +324,10 @@ export class ComposedDevice
       this.ctx.registerNativeCap(lockControlCapability, {
         lock: (input) => call('lock-control', 'lock', { code: input.code }),
         unlock: (input) =>
-          call('lock-control', 'unlock', { code: input.code, confirm: input.confirm }),
+          call('lock-control', 'unlock', {
+            code: input.code,
+            confirm: input.confirm,
+          }),
         open: () => call('lock-control', 'open', {}),
       })
     })
@@ -317,7 +335,10 @@ export class ComposedDevice
       this.ctx.registerNativeCap(mediaPlayerCapability, {
         play: () => call('media-player', 'play', {}),
         pause: () => call('media-player', 'pause', {}),
-        setVolume: (input) => call('media-player', 'setVolume', { volumeLevel: input.volumeLevel }),
+        setVolume: (input) =>
+          call('media-player', 'setVolume', {
+            volumeLevel: input.volumeLevel,
+          }),
         // Not in the group's method table: the group refuses them by name.
         turnOn: () => call('media-player', 'turnOn', {}),
         turnOff: () => call('media-player', 'turnOff', {}),
@@ -334,7 +355,10 @@ export class ComposedDevice
         setRepeat: (input) => call('media-player', 'setRepeat', { repeat: input.repeat }),
         selectSource: (input) => call('media-player', 'selectSource', { source: input.source }),
         playMedia: (input) =>
-          call('media-player', 'playMedia', { mediaId: input.mediaId, mediaType: input.mediaType }),
+          call('media-player', 'playMedia', {
+            mediaId: input.mediaId,
+            mediaType: input.mediaType,
+          }),
       })
     })
     this.ensureExtra(
@@ -353,7 +377,9 @@ export class ComposedDevice
               targetHigh: input.targetHigh,
             }),
           setTargetHumidity: (input) =>
-            call('climate-control', 'setTargetHumidity', { targetHumidity: input.targetHumidity }),
+            call('climate-control', 'setTargetHumidity', {
+              targetHumidity: input.targetHumidity,
+            }),
           setSwingVertical: (input) =>
             call('climate-control', 'setSwingVertical', { on: input.on }),
           setSwingHorizontal: (input) =>
@@ -408,6 +434,9 @@ export class ComposedDevice
     }
     await run({ groupDeviceId: this.id, cap, method, args })
   }
+
+  /** Held-value devices (planning#982) seed their slice from their store; every other composed device has nothing to seed. */
+  async seedHeld(): Promise<void> {}
 
   seed(capName: string, slice: SlicePatch): WriteOutcome {
     return this.writeSlice('seed', capName, slice)
@@ -482,7 +511,10 @@ export class ComposedDevice
     // The first verdict answers an unknown status even when it equals the placeholder.
     const current = this.runtimeState.getCapState<DeviceStatus>('device-status')
     if (this.ownsStatus && current?.unknown === true) {
-      const answered: DeviceStatus = { online: available, lastChangedAt: Date.now() }
+      const answered: DeviceStatus = {
+        online: available,
+        lastChangedAt: Date.now(),
+      }
       this.runtimeState.setCapState('device-status', answered)
       return
     }

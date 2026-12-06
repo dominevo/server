@@ -83,6 +83,7 @@ import {
   isActuatorGroupDevice,
 } from './actuator-groups.js'
 import type { ComposedDeviceHandle } from './composed-device.js'
+import type { InputValuePort } from './input-device.js'
 import { composedNameAuthority, type RememberedCompositionName } from './composed-name.js'
 import {
   type ComposerDeclare,
@@ -236,6 +237,12 @@ export interface ComposerDeps {
    * and the block is reconciled on the next apply that has the port.
    */
   readonly syncBlockName?: (deviceId: number, blockId: string, name: string) => Promise<void>
+  /**
+   * Where an input helper's value is kept (planning#982): the composer's
+   * per-device settings store. Absent in tests that predate input helpers:
+   * such a device finds no stored value and refuses its writes.
+   */
+  readonly inputValues?: InputValuePort
 }
 
 interface RuntimeRebuild {
@@ -588,6 +595,7 @@ export class Composer {
     await Promise.all(rebuilt.stopped.map((runtime) => runtime.quiesce()))
     const unreleasedClaims = await this.releaseConfirmed(releasing)
     await this.syncSources(rebuilt)
+    await this.seedHeldValues()
     this.forwards?.sync(forwardBlocksOf(input.blocks))
     await this.syncExtensionFeatures(forwardBlocksOf(input.blocks))
     await this.syncBoundFeatures(input.blocks.map((block) => block.id))
@@ -636,7 +644,9 @@ export class Composer {
   ): Promise<PlannedBlock> {
     const target = block.composition.target
     if (target.kind === 'new')
-      return Promise.resolve(planNew(block, target, this.deps.lookupCap, this.composed.rows))
+      return Promise.resolve(
+        planNew(block, target, this.deps.lookupCap, this.composed.rows, this.deps.inputValues),
+      )
     const previous = this.live.get(block.id)?.planned
     return planExisting({
       block,
@@ -980,6 +990,15 @@ export class Composer {
         'composed device kept its name but the block was not updated — retried on the next apply',
         { tags: { deviceId }, meta: { blockId, name, error: errMsg(err) } },
       )
+    }
+  }
+
+  /** An input helper's slice is its held value, from the store, whenever its device is new (planning#982). */
+  private async seedHeldValues(): Promise<void> {
+    for (const entry of this.live.values()) {
+      if (entry.device === null || entry.planned.problems.length > 0) continue
+      if (!entry.planned.block.enabled) continue
+      await entry.device.seedHeld?.()
     }
   }
 

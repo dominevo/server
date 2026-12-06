@@ -15,9 +15,11 @@ import {
   composedDeviceStableId,
   type DeviceDeclaration,
   DeviceType,
+  type InputHelperSpec,
   type IScopedLogger,
   type LogTags,
 } from '@dominevo/types'
+import { inputDeviceClass, type InputValuePort } from './input-device.js'
 import {
   ComposedPlaceholderDevice,
   composedDeviceClass,
@@ -31,6 +33,11 @@ export interface ComposerDeclarationInput {
   readonly caps: readonly CapabilityDefinition[]
   /** An engine serves this row's caps and status (a grid or terminal helper, planning#580). */
   readonly hosted: boolean
+  /** An input helper (planning#982): the device holds its own value in `store`. */
+  readonly input?: {
+    readonly spec: InputHelperSpec
+    readonly store: InputValuePort
+  }
 }
 
 export function declarationFor(input: ComposerDeclarationInput): DeviceDeclaration {
@@ -38,11 +45,16 @@ export function declarationFor(input: ComposerDeclarationInput): DeviceDeclarati
     stableId: composedDeviceStableId(input.blockId),
     name: input.name,
     type: input.target.type,
-    DeviceClass: input.hosted
-      ? EngineHostedComposedDevice
-      : composedDeviceClass(input.target.type, input.caps),
+    DeviceClass: deviceClassOf(input),
     ...(input.target.role === undefined ? {} : { role: input.target.role }),
   }
+}
+
+function deviceClassOf(input: ComposerDeclarationInput): DeviceDeclaration['DeviceClass'] {
+  if (input.input !== undefined) return inputDeviceClass(input.input.spec, input.input.store)
+  return input.hosted
+    ? EngineHostedComposedDevice
+    : composedDeviceClass(input.target.type, input.caps)
 }
 
 /** What forces a rebuild of the live device: type, role, cap set, who hosts it. Never the name. */
@@ -52,6 +64,7 @@ export function shapeOf(input: ComposerDeclarationInput): string {
     input.target.role ?? null,
     input.caps.map((c) => c.name).toSorted(),
     ...(input.hosted ? ['hosted'] : []),
+    ...(input.input === undefined ? [] : [JSON.stringify(input.input.spec)]),
   ])
 }
 
