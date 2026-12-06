@@ -292,6 +292,7 @@ describe('customize declaration guard', () => {
     expect(caps.map((cap) => cap.capName).toSorted()).toEqual([
       'battery',
       'climate-control',
+      'climate-window',
       'consumables',
       'doorbell',
       'energy-system',
