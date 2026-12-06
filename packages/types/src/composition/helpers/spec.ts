@@ -12,6 +12,7 @@ import {
   type StatisticWindow,
   StatisticWindowSchema,
 } from './history-window.js'
+import { type InputHelperSpec, InputHelperSpecSchema } from './input.js'
 import { type CompositionSourceRef, CompositionSourceRefSchema } from '../source-ref.js'
 
 /** A group may name more members than an expression call (the 16-arg cap). */
@@ -359,8 +360,10 @@ export type HelperSpec =
   | GridHelperSpec
   | CropHelperSpec
   | TerminalHelperSpec
+  | InputHelperSpec
 
 export const HelperSpecSchema: z.ZodType<HelperSpec> = z.discriminatedUnion('kind', [
+  InputHelperSpecSchema,
   gridHelperObject,
   cropHelperObject,
   terminalHelperObject,
@@ -397,6 +400,7 @@ export function helperMembers(spec: HelperSpec): readonly HelperMember[] {
     case 'grid':
     case 'crop':
     case 'terminal':
+    case 'input':
       return []
   }
 }

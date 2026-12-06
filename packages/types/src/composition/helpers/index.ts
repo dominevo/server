@@ -1,4 +1,33 @@
 export {
+  DATETIME_MODES,
+  INPUT_REFUSAL_CODES,
+  INPUT_VARIANTS,
+  InputHelperSpecSchema,
+  MAX_INPUT_OPTIONS,
+  MAX_INPUT_TEXT_LENGTH,
+  type DatetimeInputSpec,
+  type DatetimeMode,
+  type InputDeviceShape,
+  type InputHelperSpec,
+  type InputRefusal,
+  type InputRefusalCode,
+  type InputValue,
+  type InputVariant,
+  type NumberInputSpec,
+  type SelectInputSpec,
+  type TextInputSpec,
+  type ToggleInputSpec,
+  checkInputValue,
+  initialInputValue,
+  inputDeviceShape,
+  inputSlice,
+  inputSpecProblems,
+  isInputHelper,
+  isWellFormedDatetime,
+  selectStep,
+  storedInputValue,
+} from './input.js'
+export {
   type CropHandle,
   type CropPoint,
   type ResizeCropInput,
@@ -71,7 +100,11 @@ export {
   integralDraft,
   statisticDraft,
 } from './compile-history.js'
-export { arithmeticDraft, expressionDraft, thresholdDraft } from './compile-math.js'
+export {
+  arithmeticDraft,
+  expressionDraft,
+  thresholdDraft,
+} from './compile-math.js'
 export { KWH_PER_WATT_MS, wattMillisecondsToKwh } from './energy.js'
 export {
   type HistoryValue,
@@ -122,10 +155,7 @@ export {
   rollingDurationMs,
   statisticCadenceMs,
 } from './history-window.js'
-export {
-  type HelperMemberFact,
-  helperSaveProblems,
-} from './save.js'
+export { type HelperMemberFact, helperSaveProblems } from './save.js'
 export {
   type SourcePick,
   type SourcePickAccept,

@@ -2,6 +2,7 @@
  * Project a helper spec onto the composition the composer already runs (D944).
  * Pure: it stores nothing. A group does not compile to `avg(...)` / `any(...)`.
  */
+import { inputDraft, inputSpecProblems } from './input.js'
 import { DeviceType } from '../../device/device-type.js'
 import {
   type Composition,
@@ -222,6 +223,11 @@ export function compileHelper(
     case 'crop':
     case 'terminal':
       return parseDraft(engineHostedDraft(spec))
+    case 'input': {
+      const invalid = inputSpecProblems(spec)
+      if (invalid.length > 0) return { ok: false, problems: invalid }
+      return parseDraft(inputDraft(spec))
+    }
   }
 }
 
@@ -231,7 +237,11 @@ export function compileHelper(
  * compose.
  */
 function engineHostedDraft(spec: EngineHostedHelperSpec): unknown {
-  return { target: { kind: 'new', type: DeviceType.Camera }, helper: spec, features: [] }
+  return {
+    target: { kind: 'new', type: DeviceType.Camera },
+    helper: spec,
+    features: [],
+  }
 }
 
 function compileMath(built: {

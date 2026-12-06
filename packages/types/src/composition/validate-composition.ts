@@ -438,7 +438,11 @@ function planFeature(
       : [planItems(cap.def, feature, featureIndex, lookupCap, target.mode)]
   const all = [...perField, ...items]
   const fields = all.flatMap((result) => result.fields)
-  const featurePlan = { featureIndex, cap: cap.def.name, mode: target.mode } as const
+  const featurePlan = {
+    featureIndex,
+    cap: cap.def.name,
+    mode: target.mode,
+  } as const
   const eventPlan = planCompositionEvents(cap.def, featurePlan, fields)
   return {
     problems: [...capProblems, ...all.flatMap((r) => r.problems), ...eventPlan.problems],
@@ -680,7 +684,21 @@ export function planComposition(
       )
       return nativeReplaceOrBlock(featureTarget, probed)
     }
-    const result = planFeature(feature, index, featureTarget, lookupCap, servedCommands)
+    const planned = planFeature(feature, index, featureTarget, lookupCap, servedCommands)
+    // An input helper's cap has no source and no forward: the composer serves
+    // its commands and seeds its slice from the held value (planning#982).
+    const result =
+      composition.helper?.kind === 'input'
+        ? {
+            ...planned,
+            problems: planned.problems.filter(
+              (p) =>
+                p.code !== 'missing-field' &&
+                p.code !== 'has-commands' &&
+                !(p.code === 'not-composable' && p.path.endsWith('.fields')),
+            ),
+          }
+        : planned
     if (compositionFeatureEnabled(feature)) return result
     // A disabled feature with no field at all is a marker (the running opt-out),
     // not a half-written cap: it owes no required field. Anything else stays checked.
@@ -1056,7 +1074,11 @@ export function validateComposition(
         ? [
             [
               key,
-              { deviceType: source.deviceType, role: source.role, quantity: source.quantity },
+              {
+                deviceType: source.deviceType,
+                role: source.role,
+                quantity: source.quantity,
+              },
             ] as const,
           ]
         : [],
