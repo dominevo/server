@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Zigbee2MQTT knobs and buttons whose action list is split across several entries now offer every press and rotation as an event
+- A Zigbee2MQTT device with a writable option setting (a rotary knob's operation mode) now shows it as a select element inside the device, and existing devices pick it up without being adopted again
 
 ## [0.1.19] - 2026-12-06
 

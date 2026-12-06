@@ -1,5 +1,6 @@
 import {
   type DeviceContext,
+  DeviceRole,
   DeviceType,
   EventCategory,
   type IDeviceRuntimeState,
@@ -13,6 +14,7 @@ import {
   bulbExposes,
   buttonExposes,
   contactSensorExposes,
+  knobExposes,
   lockExposes,
   shutterExposes,
   weatherSensorExposes,
@@ -44,6 +46,7 @@ interface Harness {
   readonly setRole: ReturnType<typeof vi.fn>
   readonly warn: ReturnType<typeof vi.fn>
   readonly debug: ReturnType<typeof vi.fn>
+  readonly reprobe: ReturnType<typeof vi.fn>
 }
 
 /**
@@ -56,8 +59,9 @@ async function setup(
   name: string,
   exposes: readonly Z2mExpose[],
   role: string | null = null,
+  storedPlan?: unknown,
 ): Promise<Harness> {
-  const plan = planZ2mDevice(exposes)
+  const plan = storedPlan !== undefined ? storedPlan : planZ2mDevice(exposes)
   let runtime: IDeviceRuntimeState | null = null
   const emitted: unknown[] = []
   const providers: Harness['providers'] = new Map()
@@ -129,6 +133,8 @@ async function setup(
   net.last.push('bridge/state', { state: 'online' })
   net.last.push('bridge/devices', [listing(ieee, name, exposes)])
   const device = new ZigbeeDevice(ctx)
+  const reprobe = vi.fn(async () => {})
+  device._kernelReprobe = reprobe
   await device.onActivate()
   return {
     device,
@@ -138,6 +144,7 @@ async function setup(
     setRole,
     warn,
     debug,
+    reprobe,
     slice: (cap) => {
       if (runtime === null) throw new Error('runtime state not bound')
       return runtime.getCapState(cap)
@@ -202,6 +209,46 @@ describe('ZigbeeDevice readings', () => {
     const h = await setup(DeviceType.Cover, '0x4', 'shutter', shutterExposes)
     h.net.last.push('shutter', { state: 'OPEN', position: 100 })
     expect(h.slice('cover')).toMatchObject({ state: 'open', position: 100 })
+  })
+})
+
+describe('ZigbeeDevice select children', () => {
+  const OLD_PLAN = (() => {
+    const { selects: _selects, ...rest } = planZ2mDevice(knobExposes) ?? { selects: [] }
+    return rest
+  })()
+
+  it('declares one Control select child per writable enum, linked to the device', async () => {
+    const h = await setup(DeviceType.EventEmitter, '0x6', 'knob', knobExposes)
+    const [child, ...rest] = h.device.getAccessoryChildren()
+    expect(rest).toEqual([])
+    expect(child?.stableIdSuffix).toBe('select-operation_mode')
+    expect(child?.meta).toMatchObject({
+      type: DeviceType.Control,
+      role: DeviceRole.SelectControl,
+      linkDeviceId: 9,
+    })
+    expect(child?.config).toMatchObject({
+      ieee: '0x6',
+      property: 'operation_mode',
+      options: ['command', 'event'],
+    })
+  })
+
+  it('a device stored before selects existed is re-planned from its live exposes, and reconciles its children', async () => {
+    const h = await setup(DeviceType.EventEmitter, '0x6', 'knob', knobExposes, null, OLD_PLAN)
+    expect(h.device.getAccessoryChildren()).toHaveLength(1)
+    expect(h.reprobe).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not reconcile again when the plan already carries its selects', async () => {
+    const h = await setup(DeviceType.EventEmitter, '0x6', 'knob', knobExposes)
+    expect(h.reprobe).not.toHaveBeenCalled()
+  })
+
+  it('a device with no writable enum has no child', async () => {
+    const h = await setup(DeviceType.Sensor, '0x1', 'weather', weatherSensorExposes)
+    expect(h.device.getAccessoryChildren()).toEqual([])
   })
 })
 

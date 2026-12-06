@@ -23,6 +23,37 @@ describe('planZ2mDevice', () => {
     )
   })
 
+  it('plans a writable, non-diagnostic enum as a select, and keeps it out of the skipped list', () => {
+    const plan = planZ2mDevice(knobExposes)
+    expect(plan?.selects).toEqual([{ property: 'operation_mode', options: ['command', 'event'] }])
+    expect(plan?.skipped.map((s) => s.property)).not.toContain('operation_mode')
+  })
+
+  it('skips a read-only enum and a diagnostic enum: only a writable one becomes a select', () => {
+    const plan = planZ2mDevice([
+      ...knobExposes,
+      {
+        type: 'enum',
+        name: 'power_source',
+        property: 'power_source',
+        access: 1,
+        values: ['a', 'b'],
+      },
+      {
+        type: 'enum',
+        name: 'sensitivity',
+        property: 'sensitivity',
+        access: 7,
+        category: 'diagnostic',
+        values: ['low', 'high'],
+      },
+    ])
+    expect(plan?.selects.map((s) => s.property)).toEqual(['operation_mode'])
+    expect(plan?.skipped.map((s) => s.property)).toEqual(
+      expect.arrayContaining(['power_source', 'sensitivity']),
+    )
+  })
+
   it('maps a contact sensor to contact + battery, with the inverted Zigbee2MQTT polarity kept', () => {
     const plan = planZ2mDevice(contactSensorExposes)
     expect(plan?.deviceType).toBe(DeviceType.Sensor)

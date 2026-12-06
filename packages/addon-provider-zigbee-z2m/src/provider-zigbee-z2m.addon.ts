@@ -50,6 +50,7 @@ import { ZigbeeDevice } from './z2m-device.js'
 import { planZ2mDevice, roleForPrimaryCap, type Z2mPlan } from './z2m-exposes.js'
 import { ZigbeeGatewayDevice } from './z2m-gateway-device.js'
 import { Z2mManagement, zigbeeZ2mActions } from './z2m-actions.js'
+import { ZigbeeSelectDevice } from './z2m-select-device.js'
 import { ZigbeeUpdateDevice } from './z2m-update-device.js'
 import { z2mHub } from './z2m-hub.js'
 import { buildZ2mMeshPageHandlers } from './z2m-mesh-page-actions.js'
@@ -95,6 +96,7 @@ export class ProviderZigbeeZ2mAddon extends BaseDeviceProvider {
   protected readonly deviceClasses: Partial<Record<DeviceType, DeviceConstructor<IDevice>>> = {
     [DeviceType.Gateway]: ZigbeeGatewayDevice,
     [DeviceType.Update]: ZigbeeUpdateDevice,
+    [DeviceType.Control]: ZigbeeSelectDevice,
     ...Object.fromEntries(ZIGBEE_TYPES.map((type) => [type, ZigbeeDevice])),
   }
 

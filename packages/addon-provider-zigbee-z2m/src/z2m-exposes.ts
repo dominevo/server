@@ -47,6 +47,13 @@ export type Z2mAirField = z.infer<typeof Z2mAirFieldSchema>
 const ScalarSchema = z.union([z.boolean(), z.string(), z.number()])
 const OnOffSchema = z.object({ on: ScalarSchema, off: ScalarSchema })
 
+export const Z2mSelectSchema = z.object({
+  /** The state property the select reads and `<friendly>/set` writes. */
+  property: z.string().min(1),
+  options: z.array(z.string()).min(1),
+})
+export type Z2mSelect = z.infer<typeof Z2mSelectSchema>
+
 export const Z2mPlanSchema = z.object({
   deviceType: z.enum(DeviceType),
   capabilities: z.array(Z2mCapSchema),
@@ -74,6 +81,11 @@ export const Z2mPlanSchema = z.object({
   cover: z.object({ positionable: z.boolean(), tilt: z.boolean() }),
   /** What the `action` property of a button can announce. */
   actions: z.array(z.string()),
+  /**
+   * Writable, non-diagnostic enums: each becomes a child `Control` device (a select) of the
+   * device. A plan stored before this field existed reads as no selects.
+   */
+  selects: z.array(Z2mSelectSchema).default([]),
   /** Exposes that feed nothing, with the reason (for the raw-state view). */
   skipped: z.array(z.object({ property: z.string(), reason: z.string() })),
 })
@@ -159,6 +171,7 @@ interface Draft {
   climate: Z2mPlan['climate']
   cover: Z2mPlan['cover']
   actions: string[]
+  readonly selects: Z2mSelect[]
   readonly skipped: { property: string; reason: string }[]
 }
 
@@ -175,6 +188,7 @@ function newDraft(): Draft {
     climate: { modes: [], min: null, max: null, step: null },
     cover: { positionable: false, tilt: false },
     actions: [],
+    selects: [],
     skipped: [],
   }
 }
@@ -307,6 +321,13 @@ function planGeneric(draft: Draft, expose: Z2mExpose): void {
       return
     }
   }
+  if (expose.type === 'enum' && settable(expose) && expose.category !== 'diagnostic') {
+    const options = expose.values ?? []
+    if (options.length > 0 && !draft.selects.some((s) => s.property === property)) {
+      draft.selects.push({ property, options: [...options] })
+      return
+    }
+  }
   if (expose.type === 'binary') {
     if (expose.category !== undefined) {
       draft.skipped.push({ property, reason: `${expose.category} expose` })
@@ -405,6 +426,7 @@ export function planZ2mDevice(exposes: readonly Z2mExpose[]): Z2mPlan | null {
     climate: draft.climate,
     cover: draft.cover,
     actions: draft.actions,
+    selects: draft.selects,
     skipped: draft.skipped,
   })
 }

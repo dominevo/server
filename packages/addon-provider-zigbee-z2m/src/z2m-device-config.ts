@@ -43,3 +43,25 @@ export const zigbeeUpdateSchema = z.object({
   integrationId: z.string().min(1).describe('Owning integration'),
   system: z.literal(Z2M_SYSTEM).optional(),
 })
+
+/** The infix of the equipment id of a device's select child: `<ieee>#select:<property>`. */
+export const Z2M_SELECT_INFIX = '#select:'
+
+export function selectEquipmentOf(ieee: string, property: string): string {
+  return ieee + Z2M_SELECT_INFIX + property
+}
+
+export const zigbeeSelectSchema = z.object({
+  /** `<ieee>#select:<property>`: never the parent's bare ieee, which the adoption list keys on. */
+  equipment: z
+    .string()
+    .min(1)
+    .describe('IEEE address of the device, then #select: and the property'),
+  integrationId: z.string().min(1).describe('Owning integration'),
+  system: z.literal(Z2M_SYSTEM).optional(),
+  ieee: z.string().min(1).describe('IEEE address of the device the select belongs to'),
+  property: z.string().min(1).describe('State property the select reads and writes'),
+  /** The values the expose listed when the child was spawned; the live listing replaces them. */
+  options: z.array(z.string()).default([]),
+})
+export type ZigbeeSelectConfig = z.infer<typeof zigbeeSelectSchema>

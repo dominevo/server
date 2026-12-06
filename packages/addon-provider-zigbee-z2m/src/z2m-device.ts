@@ -6,6 +6,7 @@
  * the server's table at the moment of the call, so a rename is followed.
  */
 import {
+  type AccessoryChildSpec,
   airQualitySensorCapability,
   ambientLightSensorCapability,
   BaseDevice,
@@ -19,6 +20,8 @@ import {
   coverCapability,
   createEvent,
   type DeviceContext,
+  DeviceRole,
+  DeviceType,
   type DeviceFeature,
   errMsg,
   EventCategory,
@@ -52,7 +55,13 @@ import {
   NETWORK_LINK_UNKNOWN,
 } from '@dominevo/types'
 import { networkLinkOfZigbee } from './z2m-network-link.js'
-import { zigbeeDeviceSchema, type ZigbeeDeviceConfig } from './z2m-device-config.js'
+import {
+  selectEquipmentOf,
+  zigbeeDeviceSchema,
+  type ZigbeeDeviceConfig,
+  Z2M_SYSTEM,
+} from './z2m-device-config.js'
+import { ZigbeeSelectDevice } from './z2m-select-device.js'
 import { type Z2mCap, type Z2mPlan, planZ2mDevice, roleForPrimaryCap } from './z2m-exposes.js'
 import { type Z2mConnection } from './z2m-client.js'
 import { z2mHub } from './z2m-hub.js'
@@ -124,6 +133,12 @@ function isHvacMode(value: string): value is HvacMode {
 
 function asNumber(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+/** `operation_mode` → `Operation mode`. */
+function humanize(property: string): string {
+  const spaced = property.replace(/_/g, ' ')
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1)
 }
 
 function asString(value: unknown): string | null {
@@ -260,18 +275,58 @@ export class ZigbeeDevice extends BaseDevice<typeof zigbeeDeviceSchema> {
     const next = planZ2mDevice(exposes)
     if (next === null || JSON.stringify(next) === JSON.stringify(this.plan)) return
     const added = next.capabilities.filter((c) => !this.registered.has(c))
+    const selectsChanged = JSON.stringify(next.selects) !== JSON.stringify(this.plan?.selects ?? [])
     this.plan = next
     this.registerPlanCaps()
     this.refresh()
     this.ctx.logger.info('zigbee2mqtt: device re-planned from its exposes', {
       tags: { deviceId: this.id },
-      meta: { added: added.join(',') },
+      meta: { added: added.join(','), selects: next.selects.map((x) => x.property).join(',') },
     })
+    // The kernel spawns a select child on a reconcile: ask for one when the set of selects moved.
+    if (selectsChanged) void this.reprobe().catch((err: unknown) => this.warnReprobe(err))
     void this.config.set('plan', next).catch((err: unknown) => {
       this.ctx.logger.warn('zigbee2mqtt: re-planned layout was not persisted', {
         tags: { deviceId: this.id },
         meta: { error: errMsg(err) },
       })
+    })
+  }
+
+  private warnReprobe(err: unknown): void {
+    this.ctx.logger.warn('zigbee2mqtt: select children were not reconciled', {
+      tags: { deviceId: this.id },
+      meta: { error: errMsg(err) },
+    })
+  }
+
+  /**
+   * One child `Control` (select) device per writable enum of the plan. An old plan carries none, so
+   * a device adopted before selects existed gets them on the re-plan from its live exposes.
+   */
+  override getAccessoryChildren(): readonly AccessoryChildSpec[] {
+    const { integrationId, equipment } = this.persisted
+    return (this.plan?.selects ?? []).map((select) => {
+      const config: Record<string, unknown> = {
+        equipment: selectEquipmentOf(equipment, select.property),
+        integrationId,
+        system: Z2M_SYSTEM,
+        ieee: equipment,
+        property: select.property,
+        options: select.options,
+      }
+      return {
+        stableIdSuffix: `select-${select.property}`,
+        meta: {
+          type: DeviceType.Control,
+          name: humanize(select.property),
+          role: DeviceRole.SelectControl,
+          linkDeviceId: this.id,
+          integrationId,
+        },
+        config,
+        factory: (childCtx: DeviceContext) => new ZigbeeSelectDevice(childCtx),
+      } satisfies AccessoryChildSpec
     })
   }
 
