@@ -13,10 +13,12 @@ import { BREAK_GLASS_ADMIN_MIGRATION } from './2026-12-05-break-glass-admin.js'
 import { FEATURE_GRANTS_MIGRATION } from './2026-12-05-feature-grants.js'
 import { NOTIFICATION_TARGET_OWNER_MIGRATION } from './2026-12-05-notification-target-owner.js'
 import { PERSON_ACCESS_GRANTS_MIGRATION } from './2026-12-04-person-access-grants.js'
+import { RECURSIVE_AREAS_MIGRATION } from './2026-12-06-recursive-areas.js'
 
 export const HUB_MIGRATIONS: readonly HubMigration[] = [
   PERSON_ACCESS_GRANTS_MIGRATION,
   FEATURE_GRANTS_MIGRATION,
   BREAK_GLASS_ADMIN_MIGRATION,
   NOTIFICATION_TARGET_OWNER_MIGRATION,
+  RECURSIVE_AREAS_MIGRATION,
 ]

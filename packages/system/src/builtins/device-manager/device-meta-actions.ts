@@ -58,7 +58,7 @@ import type { PersistedDeviceMeta } from './device-meta-types.js'
 import type { ProviderContext } from './device-provider-context.js'
 import { removalHookStep } from './device-removal-hooks.js'
 import { splitRuntimeBlob } from './field-ownership.js'
-import { resolveInheritedLocation } from './location-alignment.js'
+import { resolveInheritedAreaId, resolveInheritedLocation } from './location-alignment.js'
 import { migrateDevice as runMigrateDevice } from './migrate-device.js'
 import {
   assertNoClaimLandedDuringMigration,
@@ -480,6 +480,8 @@ export async function registerDevice(
     inheritedLocation,
     inheritedDescendantIds,
     inheritFailed,
+    inheritedAreaId,
+    areaFilledIds,
     filledRole,
   } = await pctx.metaStore.withMetaWriteLock(async () => {
     // Persist the full meta record. The kernel's `create()`
@@ -555,6 +557,13 @@ export async function registerDevice(
     const inherited = shouldInherit
       ? await resolveInheritedLocation(pctx.metaStore.rows, resolvedParentId)
       : null
+    // The area (planning#961) follows the same rule on its own column: a registration of a
+    // located-container child seeds it, fill-null-only, so a device registered AFTER the areas
+    // migration is not left without one.
+    const inheritedAreaId =
+      shouldInherit && (existingMeta?.areaId ?? null) === null
+        ? await resolveInheritedAreaId(pctx.metaStore.rows, resolvedParentId)
+        : null
     // ONE row write. Every operator-edited field the blob shape had to
     // re-state to avoid clobbering it (`integrationId`, `linkDeviceId`,
     // `primaryChildEntityId`, `childLayout`, `role`, `display`, `metadata`)
@@ -572,6 +581,7 @@ export async function registerDevice(
       name: resolvedName,
       userNamed: wasUserNamed,
       locationId: priorLocationId ?? inherited?.locationId ?? null,
+      ...(inheritedAreaId === null ? {} : { areaId: inheritedAreaId }),
       disabled: existingMeta?.disabled ?? false,
       parentDeviceId: resolvedParentId,
       registered: true,
@@ -614,6 +624,21 @@ export async function registerDevice(
         }
       }
     }
+    const areaFilledIds: number[] = []
+    if (inheritedAreaId !== null) {
+      for (const descendant of await collectDescendants(pctx.metaStore, id)) {
+        if ((descendant.areaId ?? null) !== null) continue
+        try {
+          await pctx.metaStore.rows.patch(descendant.id, { areaId: inheritedAreaId })
+          areaFilledIds.push(descendant.id)
+        } catch (err) {
+          pctx.host.ctx.logger.error('registerDevice: inherited-area fill failed for a descendant', {
+            tags: { deviceId: descendant.id },
+            meta: { areaId: inheritedAreaId, error: err instanceof Error ? err.message : String(err) },
+          })
+        }
+      }
+    }
     return {
       isFirstRegistration: isFirst,
       storedFeatures: settledFeatures,
@@ -622,6 +647,8 @@ export async function registerDevice(
       inheritedLocation: inherited?.location ?? null,
       inheritedDescendantIds: descendantsFilled,
       inheritFailed: descendantsFailed,
+      inheritedAreaId,
+      areaFilledIds,
       filledRole: roleToFill,
     }
   })
@@ -651,6 +678,22 @@ export async function registerDevice(
   }
 
   pctx.metaStore.idToAddonId.set(id, addonId)
+
+  if (inheritedAreaId !== null) {
+    for (const changedId of [id, ...areaFilledIds]) {
+      pctx.host.ctx.eventBus.emit({
+        id: randomUUID(),
+        timestamp: new Date(),
+        source: { type: 'device', id: changedId },
+        category: EventCategory.DeviceMetaChanged,
+        data: { deviceId: changedId, field: 'areaId', value: inheritedAreaId },
+      })
+    }
+    pctx.host.ctx.logger.info('registerDevice: inherited container area', {
+      tags: { deviceId: id },
+      meta: { areaId: inheritedAreaId, descendantsFilled: areaFilledIds.length },
+    })
+  }
 
   // Inherited-location fallout (D352): same contract as `setLocation`'s
   // cascade — one `DeviceMetaChanged` per row actually written (the device

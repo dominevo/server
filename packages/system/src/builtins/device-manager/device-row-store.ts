@@ -333,6 +333,11 @@ export interface DeviceRegistrationRow {
   readonly name: string
   readonly userNamed: boolean
   readonly locationId: string | null
+  /**
+   * The area an INHERITED registration seeds (planning#961). Absent = the write names no
+   * `areaId` column, so an area the operator set is never touched by a re-registration.
+   */
+  readonly areaId?: string
   readonly disabled: boolean
   readonly parentDeviceId: number | null
   readonly registered: boolean
@@ -1111,6 +1116,7 @@ export class DeviceRowStore {
           name: row.name,
           userNamed: row.userNamed,
           locationId: row.locationId,
+          ...(row.areaId === undefined ? {} : { areaId: row.areaId }),
           disabled: row.disabled,
           parentDeviceId: row.parentDeviceId,
           registered: row.registered,

@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Device selectors, grants, action targets and device search can name an area; a parent area includes its sub-areas.
 - An area grant follows area and device moves live: the hub mirrors each device's area and the area tree.
+- Rooms, zones and device location labels are migrated once into the recursive area tree, and newly registered devices inherit their container's area
 
 ## [0.1.91] - 2026-12-06
 

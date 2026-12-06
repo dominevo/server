@@ -171,6 +171,29 @@ export async function resolveInheritedLocation(
   return null
 }
 
+/**
+ * The area id of the nearest ancestor that has one, when that ancestor is a CONTAINER
+ * (planning#961); the same container-only rule and cycle guard as
+ * {@link resolveInheritedLocation}. `null` when none, or when the nearest area-bearing
+ * ancestor is not a container (a camera's accessories are linked structurally).
+ */
+export async function resolveInheritedAreaId(
+  rows: RowReader,
+  parentDeviceId: number | null,
+): Promise<string | null> {
+  const visited = new Set<number>()
+  let cursor = parentDeviceId
+  while (cursor !== null && !visited.has(cursor)) {
+    visited.add(cursor)
+    const ancestor = await rows.get(cursor)
+    if (ancestor === null) return null
+    const areaId = ancestor.meta.areaId ?? null
+    if (areaId !== null) return ancestor.meta.type === DeviceType.Container ? areaId : null
+    cursor = ancestor.meta.parentDeviceId
+  }
+  return null
+}
+
 /** `fills` grouped by the ancestor whose location they inherit — the unit the
  *  logs speak in, because the ancestor is the device an operator would act on. */
 function groupByAncestor(
