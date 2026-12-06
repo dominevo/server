@@ -153,7 +153,7 @@ export function packageJsonParts(options: {
               path: `/addon/${fileName}`,
               remoteName: remoteNameOf(fileName),
               bundle: 'remoteEntry.js',
-              section: 'administration',
+              section: 'system',
               ...(standalone ? { utilitiesCss: 'dist/page.utilities.css' } : {}),
             },
           ],

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Addon validation no longer reports a package still on the previous manifest key.
+- A scaffolded addon page now joins the System sidebar group.
 
 ## [0.1.5] - 2026-12-01
 

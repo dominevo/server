@@ -36,7 +36,7 @@ export const PAGES: readonly AddonPageDeclaration[] = [
     path: '/addon/<%= fileName %>',
     remoteName: '<%= remoteName %>',
     bundle: 'remoteEntry.js',
-    section: 'administration',<%= utilitiesCssField %>
+    section: 'system',<%= utilitiesCssField %>
   },
 ]
 
