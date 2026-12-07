@@ -5,7 +5,7 @@
  * this host's hardware:
  *
  *  openvino — `gpu` only on Intel GPU, `npu` only on Intel NPU; `auto`/`cpu`
- *             always present (probe null → AUTO only).
+ *             `auto` beside a dispatchable device, `cpu` only where the CPU target runs; probe null → none).
  *  onnx    — `cuda` only for a usable `nvidia` slot, `coreml` EP only on Apple ANE; `cpu` always
  *             present (probe null → CPU only).
  *  coreml  — `ane` only when Apple ANE present.
@@ -17,21 +17,28 @@ import { describeNvidia, type NvidiaInfo } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { runtimeDevices } from '../runtimes.js'
 
+const LINUX_X64 = { platform: 'linux', arch: 'x64' } as const
+const MAC_ARM = { platform: 'darwin', arch: 'arm64' } as const
+
 describe('runtimeDevices — openvino', () => {
-  it('shows AUTO,CPU,GPU when Intel iGPU present, no NPU', () => {
+  it('shows AUTO,GPU when Intel iGPU present, no NPU (its CPU runs no pool of its own)', () => {
     expect(
-      runtimeDevices('openvino', { npu: null, gpu: { type: 'intel' } }).map((o) => o.value),
-    ).toEqual(['auto', 'cpu', 'gpu'])
+      runtimeDevices('openvino', { npu: null, gpu: { type: 'intel' } }, LINUX_X64).map(
+        (o) => o.value,
+      ),
+    ).toEqual(['auto', 'gpu'])
   })
   it('adds NPU when Intel NPU present', () => {
     expect(
-      runtimeDevices('openvino', { npu: { type: 'intel-npu' }, gpu: { type: 'intel' } }).map(
-        (o) => o.value,
-      ),
-    ).toEqual(['auto', 'cpu', 'gpu', 'npu'])
+      runtimeDevices(
+        'openvino',
+        { npu: { type: 'intel-npu' }, gpu: { type: 'intel' } },
+        LINUX_X64,
+      ).map((o) => o.value),
+    ).toEqual(['auto', 'gpu', 'npu'])
   })
-  it('probe null → AUTO only', () => {
-    expect(runtimeDevices('openvino', null).map((o) => o.value)).toEqual(['auto'])
+  it('probe null → no openvino device (nothing proved)', () => {
+    expect(runtimeDevices('openvino', null).map((o) => o.value)).toEqual([])
   })
 })
 
@@ -58,7 +65,7 @@ describe('runtimeDevices — onnx', () => {
 describe('runtimeDevices — coreml', () => {
   it('adds ANE only when apple-ane present', () => {
     expect(
-      runtimeDevices('coreml', { npu: { type: 'apple-ane' }, gpu: { type: 'apple' } }).map(
+      runtimeDevices('coreml', { npu: { type: 'apple-ane' }, gpu: { type: 'apple' } }, MAC_ARM).map(
         (o) => o.value,
       ),
     ).toContain('ane')

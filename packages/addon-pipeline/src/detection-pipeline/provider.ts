@@ -23,6 +23,7 @@ import type {
   BackendInfo,
   ConfigUISchema,
   ConfigUISchemaWithValues,
+  AcceleratorCompute,
   CoralInfo,
   NvidiaInfo,
   DeviceProxy,
@@ -173,7 +174,10 @@ import {
 import { applyZoneRuleGate } from './zone-gate.js'
 
 /** Event source of the inference-timeout guard's liveness findings. */
-const TIMEOUT_GUARD_SOURCE = { type: 'addon', id: 'detection-pipeline' } as const
+const TIMEOUT_GUARD_SOURCE = {
+  type: 'addon',
+  id: 'detection-pipeline',
+} as const
 
 // ---------------------------------------------------------------------------
 // Python module name per inference backend (informational; surfaced via
@@ -515,6 +519,8 @@ function toProbedHardware(
   hw: {
     npu?: { type: string } | null
     gpu?: { type: string } | null
+    gpus?: readonly { type: string }[]
+    accelerators?: readonly AcceleratorCompute[]
     coral?: CoralInfo | null
     nvidia?: NvidiaInfo | null
   } | null,
@@ -523,6 +529,8 @@ function toProbedHardware(
   return {
     npu: hw.npu ? { type: hw.npu.type } : null,
     gpu: hw.gpu ? { type: hw.gpu.type } : null,
+    ...(hw.gpus === undefined ? {} : { gpus: hw.gpus.map((g) => ({ type: g.type })) }),
+    ...(hw.accelerators === undefined ? {} : { accelerators: hw.accelerators }),
     coral: hw.coral ?? null,
     nvidia: hw.nvidia ?? null,
   }
@@ -635,7 +643,10 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
     create: (deviceKey, engine) => this.createBenchmarkFactory(deviceKey, engine),
     onDisposeError: (deviceKey, err) =>
       this.log.warn('Idle benchmark pool dispose failed', {
-        meta: { deviceKey, error: err instanceof Error ? err.message : String(err) },
+        meta: {
+          deviceKey,
+          error: err instanceof Error ? err.message : String(err),
+        },
       }),
   })
 
@@ -1707,7 +1718,7 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
         format: modelFormatFor(id),
         device: defaultDeviceFor(id),
       },
-      devices: runtimeDevices(id, env.hardware).map((d) => ({
+      devices: runtimeDevices(id, env.hardware, env).map((d) => ({
         id: d.value,
         label: d.label,
       })),
@@ -2676,7 +2687,11 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
       if (verdict.kind === 'refused') {
         this.log.warn('replay refused — the node cannot run exactly what was pinned', {
           ...(input.deviceId !== undefined ? { tags: { deviceId: input.deviceId } } : {}),
-          meta: { reason: verdict.reason, detail: verdict.detail, deviceKey: input.deviceKey },
+          meta: {
+            reason: verdict.reason,
+            detail: verdict.detail,
+            deviceKey: input.deviceKey,
+          },
         })
         throw new Error(`${verdict.reason}: ${verdict.detail}`)
       }
@@ -2839,7 +2854,12 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
     const stampRoot = (r: FrameResult): FrameResult =>
       treeRoot === undefined
         ? { ...r, rootDeviceKey }
-        : { ...r, rootModelId: treeRoot.modelId, rootStepId: treeRoot.stepId, rootDeviceKey }
+        : {
+            ...r,
+            rootModelId: treeRoot.modelId,
+            rootStepId: treeRoot.stepId,
+            rootDeviceKey,
+          }
     // A replay runs a pinned model on purpose; it is not the camera switching.
     if (input.replay !== true) this.clusterModelSwitchLog.note(input.deviceId ?? 0, tree)
     // Setup phase ends at tree-build (last sync work before inference).
@@ -3232,7 +3252,11 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
       const resolved = this.inputStepsToPipelineSteps(args.steps, nodeFormat, nodeEngine, refusals)
       const runnable = this.dropUnrunnableSteps(resolved, nodeFormat, deviceId, [nodeEngineLabel])
       this.logClusterRefusals(refusals, deviceId, nodeEngineLabel)
-      return { deviceKey: undefined, steps: runnable.steps, droppedSteps: runnable.dropped }
+      return {
+        deviceKey: undefined,
+        steps: runnable.steps,
+        droppedSteps: runnable.dropped,
+      }
     }
 
     const deviceFormat = deviceEngine.format
@@ -3326,7 +3350,11 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
       nodeEngineLabel,
     ])
     this.logClusterRefusals(fallbackRefusals, deviceId, nodeEngineLabel)
-    return { deviceKey: undefined, steps: runnable.steps, droppedSteps: runnable.dropped }
+    return {
+      deviceKey: undefined,
+      steps: runnable.steps,
+      droppedSteps: runnable.dropped,
+    }
   }
 
   /**
@@ -3345,7 +3373,10 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
     format: ModelFormat,
     deviceId: number | undefined,
     enginesTried: readonly string[],
-  ): { readonly steps: PipelineDefaultStep[]; readonly dropped: readonly string[] } {
+  ): {
+    readonly steps: PipelineDefaultStep[]
+    readonly dropped: readonly string[]
+  } {
     const flat = flattenSteps(steps)
     const zeroBuild = collectZeroBuildIssues(flat, format, this.mergedStepDefOrThrow)
     if (zeroBuild.length === 0) return { steps, dropped: [] }
@@ -3501,7 +3532,10 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
       if (reloaded.length > 0) {
         this.log.info('Coral pool reloaded its resident models from the new set', {
           ...tags,
-          meta: { deviceKey, reloaded: reloaded.map((r) => `${r.stepId}/${r.modelId}`) },
+          meta: {
+            deviceKey,
+            reloaded: reloaded.map((r) => `${r.stepId}/${r.modelId}`),
+          },
         })
       }
     })()
@@ -3635,7 +3669,12 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
       return
     }
     this.log.warn('late compile failed — the model stays backed off', {
-      meta: { deviceKey, model: event.model, backoffExtended: models, error: event.error ?? null },
+      meta: {
+        deviceKey,
+        model: event.model,
+        backoffExtended: models,
+        error: event.error ?? null,
+      },
     })
   }
 
@@ -4556,7 +4595,9 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
       // default (bounded — a re-derivation walks a finite candidate list).
       this.log.warn(
         `node-default pool for ${defaultDeviceKey} superseded while starting — the default was re-derived, starting the new default`,
-        { meta: { from: defaultDeviceKey, to: deviceKeyOf(this.currentEngine) } },
+        {
+          meta: { from: defaultDeviceKey, to: deviceKeyOf(this.currentEngine) },
+        },
       )
       await this.retrySupersededStart(supersededAttempts, defaultDeviceKey)
     }

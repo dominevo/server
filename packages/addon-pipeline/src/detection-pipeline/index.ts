@@ -695,6 +695,8 @@ export default class DetectionPipelineAddon extends BaseAddon<DetectionPipelineC
       return {
         npu: hw.npu ? { type: hw.npu.type } : null,
         gpu: hw.gpu ? { type: hw.gpu.type } : null,
+        ...(hw.gpus === undefined ? {} : { gpus: hw.gpus.map((g) => ({ type: g.type })) }),
+        ...(hw.accelerators === undefined ? {} : { accelerators: hw.accelerators }),
         coral: hw.coral ?? null,
         nvidia: hw.nvidia ?? null,
         // The probed node's OWN platform/arch — NOT this process's. Used by

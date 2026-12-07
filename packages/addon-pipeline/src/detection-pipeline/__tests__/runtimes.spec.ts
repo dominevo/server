@@ -55,29 +55,27 @@ describe('supportedRuntimes — hardware-driven, never install-gated', () => {
 })
 
 describe('runtimeDevices — probe-driven, default-only on probe failure', () => {
-  it('openvino on N100 (iGPU, no NPU) → AUTO,CPU,GPU (no NPU)', () => {
-    expect(runtimeDevices('openvino', N100.hardware).map((d) => d.value)).toEqual([
+  it('openvino on N100 (iGPU, no NPU) → AUTO,GPU (no NPU)', () => {
+    expect(runtimeDevices('openvino', N100.hardware, N100).map((d) => d.value)).toEqual([
       'auto',
-      'cpu',
       'gpu',
     ])
   })
-  it('openvino on N100+NPU → AUTO,CPU,GPU,NPU', () => {
-    expect(runtimeDevices('openvino', N100_NPU.hardware).map((d) => d.value)).toEqual([
+  it('openvino on N100+NPU → AUTO,GPU,NPU', () => {
+    expect(runtimeDevices('openvino', N100_NPU.hardware, N100_NPU).map((d) => d.value)).toEqual([
       'auto',
-      'cpu',
       'gpu',
       'npu',
     ])
   })
-  it('openvino with probe=null → only the default device (AUTO)', () => {
-    expect(runtimeDevices('openvino', null).map((d) => d.value)).toEqual(['auto'])
+  it('openvino with probe=null → no device (nothing is proved to run)', () => {
+    expect(runtimeDevices('openvino', null).map((d) => d.value)).toEqual([])
   })
   it('onnx with probe=null → only CPU (its default)', () => {
     expect(runtimeDevices('onnx', null).map((d) => d.value)).toEqual(['cpu'])
   })
   it('coreml on Apple → ALL,ANE,GPU,CPU', () => {
-    expect(runtimeDevices('coreml', MAC.hardware).map((d) => d.value)).toEqual([
+    expect(runtimeDevices('coreml', MAC.hardware, MAC).map((d) => d.value)).toEqual([
       'all',
       'ane',
       'gpu',
@@ -105,7 +103,10 @@ describe('defaults / format / requirements', () => {
       reason: 'no-cuda-execution-provider' as const,
     }
     expect(
-      pythonRequirementsFor('onnx', { nvidia, ortWheelhouse: '/opt/dominevo/wheelhouse' }),
+      pythonRequirementsFor('onnx', {
+        nvidia,
+        ortWheelhouse: '/opt/dominevo/wheelhouse',
+      }),
     ).toEqual(['requirements.txt', 'requirements-onnxruntime-gpu.txt'])
     // no wheelhouse (not an nvidia image) or no card: the CPU wheel
     expect(pythonRequirementsFor('onnx', { nvidia, ortWheelhouse: null })).toContain(

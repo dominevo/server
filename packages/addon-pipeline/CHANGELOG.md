@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Recorder: a fresh install on a network media root no longer reports the recordings volume as 'capacity unavailable' before the first segment exists; free space is read from the nearest existing folder on the same volume (planning#998)
+- Device lists for another node are computed for that node's platform and architecture, and carry its GPU list and WebGPU adapter
 
 ## [0.1.11] - 2026-12-07
 

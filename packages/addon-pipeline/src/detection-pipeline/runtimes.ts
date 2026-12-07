@@ -17,7 +17,14 @@ import {
   type RuntimeId,
   type DeviceOption,
 } from '@dominevo/types'
-import type { HardwareInfo, GpuInfo, NpuInfo, CoralInfo, NvidiaInfo } from '@dominevo/types'
+import type {
+  AcceleratorCompute,
+  HardwareInfo,
+  GpuInfo,
+  NpuInfo,
+  CoralInfo,
+  NvidiaInfo,
+} from '@dominevo/types'
 import type { PoolBatchMode, PoolTuning } from './engine/shared-inference-pool.js'
 
 // ---------------------------------------------------------------------------
@@ -56,6 +63,13 @@ export interface RuntimePoolProfile extends PoolTuning {
 export interface ProbedHardware {
   readonly npu: { readonly type: string } | null
   readonly gpu: { readonly type: string } | null
+  /** Every GPU a host with more than one carries (`gpu` is the first); absent ⇒ `gpu` is the only one. */
+  readonly gpus?: readonly { readonly type: string }[]
+  /**
+   * The accelerator facts the probe read. `availableDevices` takes the WebGPU
+   * plugin's opened adapter from them (D1137): without them no WebGPU device.
+   */
+  readonly accelerators?: readonly AcceleratorCompute[]
   /**
    * Coral Edge TPU hardware (USB and/or PCIe), WHOLE — its usable `units` are
    * what the enumerator turns into `edgetpu:<bus>[:N]` devices.
@@ -112,6 +126,19 @@ function gpuInfoFrom(hw: ProbedHardware): GpuInfo | null {
   return { type, name: '' }
 }
 
+/** The GPU list a multi-GPU host reports, as `HardwareInfo` carries it (empty when there is one). */
+function gpusFrom(hw: ProbedHardware): Pick<HardwareInfo, 'gpus' | 'accelerators'> {
+  const gpus: GpuInfo[] = []
+  for (const g of hw.gpus ?? []) {
+    const type = KNOWN_GPU_TYPES.find((v) => v === g.type)
+    if (type) gpus.push({ type, name: '' })
+  }
+  return {
+    ...(gpus.length > 1 ? { gpus } : {}),
+    ...(hw.accelerators === undefined ? {} : { accelerators: hw.accelerators }),
+  }
+}
+
 function npuInfoFrom(hw: ProbedHardware): NpuInfo | null {
   if (!hw.npu) return null
   const type = KNOWN_NPU_TYPES.find((v) => v === hw.npu?.type)
@@ -146,14 +173,22 @@ export function envToHardwareInfo(env: RuntimeEnv): HardwareInfo {
     npu: env.hardware ? npuInfoFrom(env.hardware) : null,
     coral: env.hardware ? coralInfoFrom(env.hardware) : null,
     nvidia: env.hardware ? nvidiaInfoFrom(env.hardware) : null,
+    // Probe not answered: the units were never looked at, so nothing is proved absent (D1137).
+    ...(env.hardware ? gpusFrom(env.hardware) : { unprobed: true as const }),
   }
 }
 
-function probedToHardwareInfo(hw: ProbedHardware | null): HardwareInfo | null {
+/** The host a hardware report belongs to; absent = the running process. */
+export interface HostIdentity {
+  readonly platform: string
+  readonly arch: string
+}
+
+function probedToHardwareInfo(hw: ProbedHardware | null, host?: HostIdentity): HardwareInfo | null {
   if (!hw) return null
   return {
-    platform: toKnownPlatform(process.platform),
-    arch: toKnownArch(process.arch),
+    platform: toKnownPlatform(host?.platform ?? process.platform),
+    arch: toKnownArch(host?.arch ?? process.arch),
     cpuModel: '',
     cpuCores: 0,
     totalRAM_MB: 0,
@@ -162,6 +197,7 @@ function probedToHardwareInfo(hw: ProbedHardware | null): HardwareInfo | null {
     npu: npuInfoFrom(hw),
     coral: coralInfoFrom(hw),
     nvidia: nvidiaInfoFrom(hw),
+    ...gpusFrom(hw),
   }
 }
 
@@ -277,8 +313,9 @@ export function supportedRuntimes(env: RuntimeEnv): readonly RuntimeId[] {
 export function runtimeDevices(
   id: RuntimeId,
   hardware: ProbedHardware | null,
+  host?: HostIdentity,
 ): readonly DeviceOption[] {
-  return sharedRuntimeDevices(id, probedToHardwareInfo(hardware))
+  return sharedRuntimeDevices(id, probedToHardwareInfo(hardware, host))
 }
 
 /**
