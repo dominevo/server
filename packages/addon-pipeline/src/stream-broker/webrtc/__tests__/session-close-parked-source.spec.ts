@@ -33,6 +33,7 @@ describe('AdaptiveSession.close with a parked push source', () => {
     const push = createPushFrameSource(undefined, () => false)
     // Start the feed loop: the generator is now parked awaiting a frame.
     const parked = push.source.next()
+    // Documented test-harness boundary: a bare prototype instance carrying only the fields close() reads.
     const session = Object.create(AdaptiveSession.prototype) as CloseHarness
     const pcClose = vi.fn(async () => {})
     const onClosed = vi.fn(() => push.close())

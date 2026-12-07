@@ -2343,7 +2343,10 @@ export class AdaptiveSession {
     this.closed = true
     this.recordedPliFollowUp.dispose()
     this.state = 'closed'
-    this.logger.info('Closing', { meta: { phase: 'session', sessionId: this.sessionId } })
+    this.logger.info('Closing', {
+      tags: { deviceId: this.deviceId },
+      meta: { phase: 'session', sessionId: this.sessionId },
+    })
     if (this.inboundStun !== null) {
       this.logger.info('ICE inbound STUN summary at close', {
         tags: { deviceId: this.deviceId },
