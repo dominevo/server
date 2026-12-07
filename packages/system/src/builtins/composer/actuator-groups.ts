@@ -133,6 +133,12 @@ export class ActuatorGroups {
       if (remembered !== null) next.set(block.id, remembered)
     }
     this.groups = next
+    this.pruneWarned(new Set([...next.values()].map((group) => group.groupDeviceId)))
+  }
+
+  /** A removed or disabled group forgets its warnings, so a return warns again. */
+  private pruneWarned(live: ReadonlySet<number>): void {
+    this.warned = new Map([...this.warned].filter(([deviceId]) => live.has(deviceId)))
   }
 
   async onMemberBindings(deviceId: number): Promise<void> {

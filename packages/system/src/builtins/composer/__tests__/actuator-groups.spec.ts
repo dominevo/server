@@ -413,6 +413,15 @@ describe('actuator groups — forwards of a built cap (D967)', () => {
       world.groups.shutdown()
     })
 
+    it('a disabled then re-enabled group warns again about the same member', async () => {
+      const world = harness(() => ({ kind: 'ready', caps: ['switch'], features: [] }))
+      await world.groups.sync(actuatorBlocksOf([groupBlock(true)]))
+      await world.groups.sync(actuatorBlocksOf([groupBlock(false)]))
+      await world.groups.sync(actuatorBlocksOf([groupBlock(true)]))
+      expect(unresolved(world.lines)).toHaveLength(2)
+      world.groups.shutdown()
+    })
+
     it('warns again when the problem comes back after the member resolved', async () => {
       const world = harness(() => ({ kind: 'ready', caps: ['switch'], features: [] }))
       await world.groups.sync([{ id: 'porch', helper: spec('switch', ['a', 'ghost']) }])
