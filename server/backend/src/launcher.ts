@@ -34,6 +34,7 @@ import {
   inventoryHostProvided,
   seedNodeModulesRoots,
 } from './package-inventory.js'
+import { resolveBundledAddonsDir } from './bundled-addons-dir.js'
 import { applyPendingRestore } from './pending-restore.js'
 import { applyPendingPreMigrationRestore } from './pre-migration-restore.js'
 
@@ -187,11 +188,14 @@ async function launch(): Promise<void> {
   // — seeds first launch from that closure (D45). Otherwise addons come from
   // npm; a workspace build reaches a node only through `dominevo deploy`.
   console.log('[launcher] Checking required packages...')
-  const bundledDir = process.env['DOMINEVO_BUNDLED_ADDONS_DIR']
-  let bundledAddonsDir: string | undefined
-  if (bundledDir && fs.existsSync(bundledDir)) {
-    bundledAddonsDir = bundledDir
-    console.log(`[launcher] Using bundled addons from ${bundledDir}`)
+  // Honoured ONLY by the desktop runtime (`resolveBundledAddonsDir`): in a container it
+  // would seed addons from the image's closure and skip the version check.
+  const bundledAddonsDir = resolveBundledAddonsDir({
+    env: process.env,
+    warn: (line) => console.warn(`[launcher] ${line}`),
+  })
+  if (bundledAddonsDir !== undefined) {
+    console.log(`[launcher] Using bundled addons from ${bundledAddonsDir}`)
   }
   // The running server's own version judges a registry install at boot: an addon
   // that needs a newer server is held back instead of installed to crash (D989).

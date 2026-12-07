@@ -163,6 +163,7 @@ import { LogManager, systemHostFacts } from '@dominevo/server/system'
 import { createForwardToHub } from './forward-to-hub.js'
 import { buildAgentChildUdsManifest } from './agent-child-manifest.js'
 import { startAgentHeapWatch } from './agent-heap-watch.js'
+import { resolveBundledAddonsDir } from '../bundled-addons-dir.js'
 
 /** A reconnect (stop + rebuild + start) that takes longer than this is abandoned. */
 const RECONNECT_DEADLINE_MS = 90_000
@@ -261,10 +262,14 @@ async function startAgent(configPath?: string): Promise<void> {
   //      2026-08-25 — see `packages/desktop/src/process-manager.ts`.
   //   2. Otherwise npm from registry. A workspace build reaches a node via
   //      `dominevo deploy` (CLI tarball upload), bypassing this path.
-  const bundledDir = process.env['DOMINEVO_BUNDLED_ADDONS_DIR']
+  // Desktop runtime only — see `resolveBundledAddonsDir`.
+  const bundledDir = resolveBundledAddonsDir({
+    env: process.env,
+    warn: (line) => console.warn(`[Agent] ${line}`),
+  })
   const installer = new AddonInstaller({
     addonsDir: config.addonsDir,
-    ...(bundledDir && fs.existsSync(bundledDir) ? { bundledAddonsDir: bundledDir } : {}),
+    ...(bundledDir !== undefined ? { bundledAddonsDir: bundledDir } : {}),
     // A registry install at boot is judged against the server this agent runs (D989).
     serverVersion: readRunningServerVersion(),
   })

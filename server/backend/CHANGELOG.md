@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - OSD manager virtual layers: new capability methods and the osd.virtual-changed event.
 - Network page: a hub with no addon declaring address roles no longer logs an 'address role declarations unreadable' warning on every poll
+- A node in a container now ignores DOMINEVO_BUNDLED_ADDONS_DIR (with a warning): only the desktop app may seed addons from a bundled tree, so the registry version check can no longer be skipped.
 
 ## [0.1.95] - 2026-12-06
 
