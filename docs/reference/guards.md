@@ -4,12 +4,12 @@
 
 # Guards
 
-283 repository guards: 278 in `scripts/`,
+284 repository guards: 279 in `scripts/`,
 5 as tests inside the package they judge. A guard is the only
 durable form of a convention: a rule nothing checks is a rule that has already
 been broken somewhere. Prefer adding one over adding a paragraph.
 
-## Enforced by CI checks (270)
+## Enforced by CI checks (271)
 
 Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.yml`.
 
@@ -163,6 +163,7 @@ Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.ym
 | `scripts/check-no-devices-in-integration-form.ts` | an integration's settings form never edits its devices. |
 | `scripts/check-no-dts-in-src.sh` | — |
 | `scripts/check-no-dynamic-eval.ts` | Stage X security guard — fail the build if ANY production source file uses a dynamic code-execution primitive. This is the enforce-by-construction backstop for the safe expression engine (spec §4 rule 1): the engine exists precisely so n… |
+| `scripts/check-no-faded-text.ts` | No faded text (planning#959, phase 3). |
 | `scripts/check-no-glyph-chevrons.ts` | No text-glyph disclosure markers (▸ ▾ ▶ ▼) in UI source. |
 | `scripts/check-no-hand-rolled-modal.ts` | No hand-rolled `fixed inset-0` overlay outside the UI library. |
 | `scripts/check-no-hand-set-features.ts` | No new hand-set device features (#459). |
