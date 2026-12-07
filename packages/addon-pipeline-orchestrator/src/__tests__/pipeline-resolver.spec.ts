@@ -644,3 +644,53 @@ describe('resolvePipelineWithSkips — same-node detail-step delegation (D650)',
     expect(skipped.some((s) => s.addonId === 'segmentation')).toBe(false)
   })
 })
+
+describe('an OpenVINO/CoreML-only cluster model (siglip2) — no node can run any format of it', () => {
+  const clipOnly: PipelineSchema = {
+    availableEngines: [],
+    selectedEngine: ENGINE_CPU,
+    slots: [
+      {
+        id: 'detector',
+        label: 'Detector',
+        priority: 0,
+        parentSlot: null,
+        addons: [
+          addon({
+            id: 'object-detection',
+            slot: 'detector',
+            outputClasses: ['person'],
+            defaultModelId: 'yolov9s',
+          }),
+        ],
+      },
+      {
+        id: 'classifier',
+        label: 'Classifier',
+        priority: 1,
+        parentSlot: 'detector',
+        addons: [
+          addon({
+            id: 'clip-embedding',
+            slot: 'classifier',
+            inputClasses: ['person'],
+            outputClasses: ['embedding'],
+            defaultModelId: 'siglip2-b16-224',
+            models: [model('siglip2-b16-224', ['openvino', 'coreml'])],
+          }),
+        ],
+      },
+    ],
+  }
+
+  it('onnx cpu only → the step is skipped as no-compatible-model, the camera keeps detecting', () => {
+    const { config, skipped } = resolvePipelineWithSkips(null, 'onnx', clipOnly, ['onnx'])
+    expect(skipped).toEqual([{ addonId: 'clip-embedding', reason: 'no-compatible-model' }])
+    expect(config.steps.map((s) => s.addonId)).toEqual(['object-detection'])
+  })
+
+  it('an openvino:cpu device in the roster → the step runs there (jump), not skipped', () => {
+    const { skipped } = resolvePipelineWithSkips(null, 'onnx', clipOnly, ['onnx', 'openvino'])
+    expect(skipped).toEqual([])
+  })
+})
