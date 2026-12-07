@@ -1,10 +1,16 @@
 import { MiotError, MiotState, SuctionLevel } from '@apocaliss92/nodedreame'
 import type { ConsumableReading, MiotProp, VacuumCapabilities } from '@apocaliss92/nodedreame'
-import { ERROR_STATUS_COLD, keyedLabel, PROVIDER_LABELS } from '@dominevo/types'
+import {
+  DREAME_VACUUM_FAULT_PHRASES,
+  ERROR_STATUS_COLD,
+  keyedLabel,
+  PROVIDER_LABELS,
+} from '@dominevo/types'
 import type {
   ConsumableForm,
   ConsumableItem,
   ConsumableKind,
+  DeviceFault,
   ErrorStatus,
   Phrase,
   VacuumControlStatus,
@@ -154,15 +160,20 @@ export function vacuumErrorReading(code: number | null, now: number): ErrorStatu
   if (!code || BENIGN_ERROR_CODES.has(code)) {
     return { ...ERROR_STATUS_COLD, active: false, lastFetchedAt: now }
   }
+  const phrase = DREAME_VACUUM_FAULT_PHRASES[code]
   const name = MiotError[code]
-  const label =
+  const vendorLabel =
     typeof name === 'string' ? name.replace(/([a-z0-9])([A-Z])/g, '$1 $2') : `Error ${code}`
+  // A code the catalog knows is worded from it; any other keeps the vendor's own words.
+  const words = phrase === undefined ? { label: vendorLabel } : keyedLabel(phrase)
+  const fault: DeviceFault = { code: String(code), ...words, severity: 'error' }
   return {
     active: true,
-    code: String(code),
-    label,
-    severity: 'error',
+    code: fault.code,
+    label: fault.label,
+    severity: fault.severity,
     since: null,
+    faults: [fault],
     lastFetchedAt: now,
   }
 }

@@ -35,9 +35,24 @@ describe('vacuumErrorReading (the `error` cap)', () => {
     expect(vacuumErrorReading(MiotError.DirtyWaterTankFull, 10)).toMatchObject({
       active: true,
       code: String(MiotError.DirtyWaterTankFull),
-      label: 'Dirty Water Tank Full',
+      label: 'Dirty water tank full',
+      faults: [{ labelKey: 'vocab:fault.dreame.vacuum.86' }],
       severity: 'error',
       lastFetchedAt: 10,
     })
+  })
+
+  it('names the catalog text of a code the catalog knows, so a notification words it in the recipient language', () => {
+    expect(vacuumErrorReading(MiotError.WashboardFilterNeedsCleaning, 10)).toMatchObject({
+      code: '114',
+      label: 'Washboard filter needs cleaning',
+      faults: [{ code: '114', labelKey: 'vocab:fault.dreame.vacuum.114' }],
+    })
+  })
+
+  it('keeps the vendor words, with no catalog key, for a code the catalog does not know', () => {
+    const reading = vacuumErrorReading(9999, 10)
+    expect(reading).toMatchObject({ active: true })
+    expect(reading.faults?.[0]?.labelKey).toBeUndefined()
   })
 })

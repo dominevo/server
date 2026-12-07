@@ -4,7 +4,7 @@
  * device over a stub device context and facade.
  */
 import { type DeviceContext, DeviceType, type IDeviceRuntimeState } from '@dominevo/types'
-import type { HmSysVar, Homematic } from 'nodehomematic'
+import type { HmDevice, HmSysVar, Homematic } from 'nodehomematic'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ServiceMessage } from '../ccu/ccu-schemas.js'
 import { HomematicGatewayDevice } from '../devices/homematic-gateway-device.js'
@@ -72,6 +72,7 @@ interface Hub {
   messages: ServiceMessage[]
   failMessages: boolean
   vars?: HmSysVar[]
+  devices?: HmDevice[]
 }
 
 /** A system variable as the library lists it. */
@@ -87,7 +88,7 @@ function publishHub(hub: Hub): void {
       if (hub.failMessages) throw new Error('rega busy')
       return hub.messages
     },
-    devices: () => [],
+    devices: () => hub.devices ?? [],
   }
   homematicFacades.set(INT, stub as unknown as Homematic)
 }
@@ -182,6 +183,66 @@ describe('CCU messages as gateway faults', () => {
         { code: 'OTHER01:UNREACH', severity: 'error', label: 'Garden valve: Device unreachable' },
         { code: 'OTHER02:LOWBAT', severity: 'warning', label: 'Door sensor: Battery low' },
       ],
+    })
+  })
+
+  it('names an unadopted device by its CCU name, never by the raw alarm datapoint', async () => {
+    const r = rig()
+    const device = new HomematicGatewayDevice(r.ctx)
+    publishHub({
+      messages: [
+        message({
+          id: 'a',
+          name: 'AL-002C1BE9997991:0.UNREACH',
+          address: '002C1BE9997991:0',
+          type: 'UNREACH',
+        }),
+        message({
+          id: 'b',
+          name: 'AL-003FA0C9B1C7EA:0.UNREACH',
+          address: '003FA0C9B1C7EA:0',
+          type: 'UNREACH',
+        }),
+      ],
+      failMessages: false,
+      devices: [
+        { address: '002C1BE9997991', name: 'Pulsante bagno', type: 'HmIP-BSL', channels: [] },
+      ],
+    })
+    await tick(device, 0)
+    await tick(device, MESSAGE_FAULT_HOLD_MS)
+    const faults = homematicFacades.gatewayFaults(INT) ?? []
+    // the CCU knows the first device by name; the second is named by its address
+    expect(faults.map((f) => f.label)).toEqual([
+      'Pulsante bagno: Device unreachable',
+      '003FA0C9B1C7EA: Device unreachable',
+    ])
+    for (const fault of faults) {
+      expect(fault.label).not.toMatch(/AL-/)
+      expect(fault.labelKey).toBe('vocab:fault.homematic.named.unreach')
+      expect(fault.labelParams?.['device']).toBeTruthy()
+    }
+  })
+
+  it('a CCU-level message and an alarm variable carry catalog keys too', async () => {
+    const r = rig()
+    const device = new HomematicGatewayDevice(r.ctx)
+    publishHub({
+      messages: [message({ id: 'c1', name: 'CCU', address: null, type: 'CONFIG_PENDING' })],
+      failMessages: false,
+      vars: [sysvar('Smoke alarm', 'ALARM', true)],
+    })
+    await tick(device, 0)
+    await tick(device, MESSAGE_FAULT_HOLD_MS)
+    const byCode = new Map((homematicFacades.gatewayFaults(INT) ?? []).map((f) => [f.code, f]))
+    expect(byCode.get('ccu:CONFIG_PENDING')).toMatchObject({
+      label: 'CCU: Configuration pending',
+      labelKey: 'vocab:fault.homematic.ccu.configPending',
+    })
+    expect(byCode.get('alarm:Smoke alarm')).toMatchObject({
+      label: 'CCU alarm: Smoke alarm',
+      labelKey: 'vocab:fault.homematic.ccuAlarm',
+      labelParams: { name: 'Smoke alarm' },
     })
   })
 

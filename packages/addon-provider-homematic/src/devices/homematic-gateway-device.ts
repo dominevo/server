@@ -26,6 +26,8 @@ import {
 } from '../homematic-fault-mapping.js'
 import {
   alarmFaultCandidates,
+  type DeviceNames,
+  deviceNames,
   type MessageFaultChange,
   MessageFaultTracker,
   messageFaultCandidates,
@@ -199,7 +201,7 @@ export class HomematicGatewayDevice extends BaseDevice<typeof homematicGatewayDe
     const messages = await this.readMessages(facade)
     const unreachable = this.readRadioUnreachable(facade, messages, now)
     const silent = this.readRadioSilent(facade, now)
-    const held = await this.readMessageFaults(messages, now)
+    const held = await this.readMessageFaults(messages, () => deviceNames(facade.devices()), now)
     const alarms = this.readAlarmFaults(facade.systemVariables(), now)
     const reading = mergeFaultReadings([watchdog, unreachable, silent, held, alarms], now)
     if (reading.active === null) {
@@ -267,6 +269,7 @@ export class HomematicGatewayDevice extends BaseDevice<typeof homematicGatewayDe
    */
   private async readMessageFaults(
     messages: readonly ServiceMessage[] | null,
+    names: () => DeviceNames,
     now: number,
   ): Promise<ErrorStatus> {
     let adopted: ReadonlySet<string> | null = null
@@ -278,7 +281,9 @@ export class HomematicGatewayDevice extends BaseDevice<typeof homematicGatewayDe
       }
     }
     if (messages !== null && adopted !== null) {
-      this.logChange(this.messageFaults.observe(messageFaultCandidates(messages, adopted), now))
+      this.logChange(
+        this.messageFaults.observe(messageFaultCandidates(messages, adopted, names()), now),
+      )
     }
     if (!this.messageFaults.answered) return unknownReading(now)
     return faultListReading(this.messageFaults.open(), now)

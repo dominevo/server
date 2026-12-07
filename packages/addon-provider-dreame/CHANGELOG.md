@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A vacuum error code the catalog knows is worded in the operator's language in notifications
+
 ## [0.1.5] - 2026-12-04
 
 ### Removed

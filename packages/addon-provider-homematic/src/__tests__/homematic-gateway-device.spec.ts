@@ -252,6 +252,7 @@ describe('HomematicGatewayDevice error cap', () => {
         {
           code: 'hb-rf-eth-connection',
           label: 'HB-RF-ETH connection lost',
+          labelKey: 'vocab:fault.homematic.hbRfEthConnection',
           severity: 'error',
           acknowledgeable: true,
         },
@@ -579,12 +580,14 @@ describe('HomematicGatewayDevice radio sources', () => {
         {
           code: 'radio-unreachable',
           label: 'Several radio devices became unreachable',
+          labelKey: 'vocab:fault.homematic.radioUnreachable',
           severity: 'error',
           acknowledgeable: false,
         },
         {
           code: 'radio-silent',
           label: 'No radio events received',
+          labelKey: 'vocab:fault.homematic.radioSilent',
           severity: 'error',
           acknowledgeable: false,
         },

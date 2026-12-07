@@ -146,6 +146,7 @@ describe('the declared fault catalogs', () => {
     expect(types.find((t) => t.code === 'hb-rf-eth-connection')).toEqual({
       code: 'hb-rf-eth-connection',
       label: 'HB-RF-ETH connection lost',
+      labelKey: 'vocab:fault.homematic.hbRfEthConnection',
       severity: 'error',
       acknowledgeable: true,
     })
@@ -158,31 +159,57 @@ describe('the declared fault catalogs', () => {
   })
 })
 
-describe('fault wording through the addon catalog', () => {
-  const catalog = (lang: 'en' | 'it'): Readonly<Record<string, string>> =>
+describe('fault wording through the vocab catalog (what a notification is worded from)', () => {
+  const vocab = (lang: 'en' | 'it'): Readonly<Record<string, string>> =>
     JSON.parse(
-      readFileSync(fileURLToPath(new URL(`../../i18n/${lang}.json`, import.meta.url)), 'utf8'),
+      readFileSync(
+        fileURLToPath(new URL(`../../../types/i18n/vocab/${lang}.json`, import.meta.url)),
+        'utf8',
+      ),
     )
-  const italian = catalog('it')
+  const italian = vocab('it')
   const lookup =
     (texts: Readonly<Record<string, string>>) =>
     (ns: string, key: string): string | undefined =>
-      ns === 'provider-homematic' ? texts[key] : undefined
+      ns === 'vocab' ? texts[key] : undefined
 
-  it('keeps the English on the cap label and the Italian in the catalog', () => {
-    for (const rule of [...WATCHDOG_FAULTS, RADIO_SILENT_FAULT, RADIO_UNREACHABLE_FAULT]) {
-      const key = rule.words.key.slice('provider-homematic:'.length)
+  it('every rule states a vocab key whose English and Italian are in the catalog', () => {
+    for (const rule of [
+      ...WATCHDOG_FAULTS,
+      ...maintenanceFaultTypes().map((type) => ({
+        words: { key: type.labelKey ?? '', en: type.label },
+      })),
+      RADIO_SILENT_FAULT,
+      RADIO_UNREACHABLE_FAULT,
+    ]) {
+      expect(rule.words.key.startsWith('vocab:fault.homematic.'), rule.words.key).toBe(true)
+      const key = rule.words.key.slice('vocab:'.length)
       expect(italian[key], key).toBeTruthy()
-      expect(catalog('en')[key], key).toBe(rule.words.en)
+      expect(vocab('en')[key], key).toBe(rule.words.en)
     }
     expect(phraseText(RADIO_SILENT_FAULT.words, lookup(italian))).toBe(
       'Nessun evento radio ricevuto',
     )
   })
 
-  it('fills the flag name into the device-error phrase', () => {
+  it('a fault carries its catalog key beside the English, so a delivery can word it', () => {
+    const reading = maintenanceFaultReading(new Map([['UNREACH', true]]), NOW)
+    expect(reading.faults?.[0]).toMatchObject({
+      code: 'UNREACH',
+      label: 'Device unreachable',
+      labelKey: 'vocab:fault.homematic.unreach',
+    })
+    const gateway = watchdogFaultReading([sysvar('WatchDog: no-internet', true)], NOW)
+    expect(gateway.faults?.[0]).toMatchObject({ labelKey: 'vocab:fault.homematic.noInternet' })
+  })
+
+  it('fills the flag name into the device-error phrase and keeps it as a param', () => {
     const reading = maintenanceFaultReading(new Map([['ERROR_OVERHEAT', true]]), NOW)
     expect(reading.label).toBe('Device error: overheat')
-    expect(italian['fault.deviceError']).toBe('Errore del dispositivo: {name}')
+    expect(reading.faults?.[0]).toMatchObject({
+      labelKey: 'vocab:fault.homematic.deviceError',
+      labelParams: { name: 'overheat' },
+    })
+    expect(italian['fault.homematic.deviceError']).toBe('Errore del dispositivo: {name}')
   })
 })

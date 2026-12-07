@@ -1,7 +1,13 @@
-import type { DeviceFault } from '@dominevo/types'
-import type { HmSysVar } from 'nodehomematic'
+import { type DeviceFault, keyedLabel, PROVIDER_LABELS } from '@dominevo/types'
+import type { HmDevice, HmSysVar } from 'nodehomematic'
 import type { ServiceMessage } from './ccu/ccu-schemas.js'
-import { maintenanceRuleOf, toFault, watchdogRuleOf } from './homematic-fault-mapping.js'
+import {
+  type FaultRule,
+  maintenanceRuleOf,
+  plainParams,
+  toFault,
+  watchdogRuleOf,
+} from './homematic-fault-mapping.js'
 
 /**
  * A gateway fault from a CCU message opens only after it has been present this
@@ -19,11 +25,86 @@ function humanFlag(type: string): string {
   return type.toLowerCase().replace(/_/g, ' ')
 }
 
+/** CCU device names by address, for the messages of devices this hub does not adopt. */
+export type DeviceNames = ReadonlyMap<string, string>
+
+/** The CCU's names for its devices, by address; a device the CCU did not name is absent. */
+export function deviceNames(devices: readonly HmDevice[]): DeviceNames {
+  const out = new Map<string, string>()
+  for (const device of devices) {
+    if (device.name !== null && device.name.trim().length > 0) out.set(device.address, device.name)
+  }
+  return out
+}
+
+/**
+ * The raw alarm datapoint a CCU message is named after (`AL-<address>:0.UNREACH`):
+ * not a name an operator ever gave a device.
+ */
+const ALARM_DATAPOINT_NAME = /^AL-/i
+
+/**
+ * What a message's device is called: the CCU's own name for the address, else the
+ * message's name unless it is the raw alarm datapoint, else the address.
+ */
+function deviceLabelOf(message: ServiceMessage, address: string, names: DeviceNames): string {
+  const known = names.get(address)
+  if (known !== undefined && known.trim().length > 0) return known
+  const named = message.name?.trim() ?? ''
+  if (named.length > 0 && !ALARM_DATAPOINT_NAME.test(named)) return named
+  return address
+}
+
+/** A fault worded as `{device}: <flag>`; a flag with no catalog text keeps the vendor's own. */
+function namedFault(
+  code: string,
+  rule: FaultRule | null,
+  flag: string,
+  device: string,
+): {
+  readonly code: string
+  readonly label: string
+  readonly severity: DeviceFault['severity']
+} & Pick<DeviceFault, 'labelKey' | 'labelParams'> {
+  if (rule?.named === undefined) {
+    return {
+      code,
+      label: `${device}: ${rule === null ? humanFlag(flag) : toFault(rule).label}`,
+      severity: rule === null ? 'warning' : rule.severity,
+    }
+  }
+  return {
+    code,
+    ...keyedLabel(rule.named, { ...plainParams(rule.named), device }),
+    severity: rule.severity,
+  }
+}
+
+/** A fault worded as `CCU: <flag>`, the same way. */
+function ccuFault(
+  code: string,
+  rule: FaultRule | null,
+  flag: string,
+): {
+  readonly code: string
+  readonly label: string
+  readonly severity: DeviceFault['severity']
+} & Pick<DeviceFault, 'labelKey' | 'labelParams'> {
+  if (rule?.ccu === undefined) {
+    return {
+      code,
+      label: `CCU: ${rule === null ? humanFlag(flag) : toFault(rule).label}`,
+      severity: rule === null ? 'warning' : rule.severity,
+    }
+  }
+  return { code, ...keyedLabel(rule.ccu, plainParams(rule.ccu)), severity: rule.severity }
+}
+
 /**
  * The faults the CCU's service messages stand for, on the GATEWAY:
  * - a service message of a device that is not adopted is `<address>:<flag>`, the
  *   severity of the table an adopted device's MAINTENANCE flags use (anything
- *   not in it is a warning);
+ *   not in it is a warning), worded with the device's CCU name;
  * - a service message with no device (a CCU-level one) is `ccu:<flag or name>`.
  * A service message of an adopted device stays on that device.
  *
@@ -33,6 +114,7 @@ function humanFlag(type: string): string {
 export function messageFaultCandidates(
   messages: readonly ServiceMessage[],
   adopted: ReadonlySet<string>,
+  names: DeviceNames = new Map(),
 ): Map<string, DeviceFault> {
   const out = new Map<string, DeviceFault>()
   for (const message of messages) {
@@ -41,23 +123,14 @@ export function messageFaultCandidates(
       if (subject === null) continue
       const rule = message.type === null ? null : maintenanceRuleOf(message.type, true)
       const code = `ccu:${message.type === null ? subject : message.type.toUpperCase()}`
-      out.set(code, {
-        code,
-        label: `CCU: ${rule === null ? humanFlag(subject) : toFault(rule).label}`,
-        severity: rule === null ? 'warning' : rule.severity,
-      })
+      out.set(code, ccuFault(code, rule, subject))
       continue
     }
     const address = baseAddress(message.address)
     if (adopted.has(address) || message.type === null) continue
     const rule = maintenanceRuleOf(message.type, true)
     const code = `${address}:${message.type.toUpperCase()}`
-    const flag = rule === null ? humanFlag(message.type) : toFault(rule).label
-    out.set(code, {
-      code,
-      label: `${message.name ?? address}: ${flag}`,
-      severity: rule === null ? 'warning' : rule.severity,
-    })
+    out.set(code, namedFault(code, rule, message.type, deviceLabelOf(message, address, names)))
   }
   return out
 }
@@ -72,7 +145,11 @@ export function alarmFaultCandidates(vars: readonly HmSysVar[]): Map<string, Dev
     if (variable.type !== 'ALARM' || variable.value !== true) continue
     if (watchdogRuleOf(variable.name) !== null) continue
     const code = `alarm:${variable.name}`
-    out.set(code, { code, label: `CCU alarm: ${variable.name}`, severity: 'error' })
+    out.set(code, {
+      code,
+      ...keyedLabel(PROVIDER_LABELS.hmCcuAlarm, { name: variable.name }),
+      severity: 'error',
+    })
   }
   return out
 }

@@ -72,34 +72,37 @@ function render(
 }
 
 describe('device-attention default text names the fault', () => {
-  it('one fault: code and label in title and body (en)', () => {
+  it('one fault: the label alone in title and body, no raw code (en)', () => {
     const r = render([UNREACH], 'raised', 'en')
-    expect(r.title).toBe('Clima cameretta 2 — Device unreachable (UNREACH)')
-    expect(r.body).toContain('Device unreachable (UNREACH)')
+    expect(r.title).toBe('Clima cameretta 2 — Device unreachable')
+    expect(r.body).toContain('Device unreachable')
   })
 
-  it('three faults: every code and label is listed', () => {
+  it('three faults: every label is listed, none with a raw code', () => {
     const r = render([UNREACH, LOWBAT, STICKY], 'raised', 'en')
     for (const text of [r.title, r.body]) {
-      expect(text).toContain('Device unreachable (UNREACH)')
-      expect(text).toContain('Battery low (LOWBAT)')
-      expect(text).toContain('Radio flaky (STICKY_UNREACH)')
+      expect(text).toContain('Device unreachable')
+      expect(text).toContain('Battery low')
+      expect(text).toContain('Radio flaky')
+      expect(text).not.toMatch(/UNREACH\)|LOWBAT\)/)
     }
   })
 
   it('italian default carries the same facts', () => {
     const r = render([UNREACH, LOWBAT], 'raised', 'it')
-    expect(r.title).toBe('Clima cameretta 2 — Device unreachable (UNREACH), Battery low (LOWBAT)')
-    expect(r.body).toContain('UNREACH')
+    expect(r.title).toBe('Clima cameretta 2 — Device unreachable, Battery low')
+    expect(r.body).toContain('Device unreachable')
+    expect(r.body).not.toContain('(UNREACH)')
   })
 
   it('resolved names the fault that cleared (en + it)', () => {
     const en = render([UNREACH], 'resolved', 'en')
-    expect(en.title).toBe('Resolved: Clima cameretta 2 — Device unreachable (UNREACH)')
-    expect(en.body).toContain('Device unreachable (UNREACH)')
+    expect(en.title).toBe('Resolved: Clima cameretta 2 — Device unreachable')
+    expect(en.body).toContain('Device unreachable')
     const it = render([UNREACH], 'resolved', 'it')
-    expect(it.title).toBe('Risolto: Clima cameretta 2 — Device unreachable (UNREACH)')
-    expect(it.body).toContain('UNREACH')
+    expect(it.title).toBe('Risolto: Clima cameretta 2 — Device unreachable')
+    expect(it.body).toContain('Device unreachable')
+    expect(it.body).not.toContain('(UNREACH)')
   })
 
   it('an alert with no faults keeps the alert title and message', () => {

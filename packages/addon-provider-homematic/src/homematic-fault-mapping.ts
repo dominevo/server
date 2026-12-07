@@ -2,11 +2,11 @@ import {
   type DeviceErrorSeverity,
   type DeviceFault,
   type DeviceFaultType,
-  englishLookup,
   ERROR_STATUS_COLD,
   type ErrorStatus,
+  keyedLabel,
   type Phrase,
-  phraseText,
+  PROVIDER_LABELS,
 } from '@dominevo/types'
 import type { HmSysVar, HmValue } from 'nodehomematic'
 
@@ -20,9 +20,9 @@ import type { HmSysVar, HmValue } from 'nodehomematic'
  * was read (D315, D393).
  *
  * The cap's `label` is a plain string and the server has no per-operator
- * language: the label carries the English words. A rule's `words` is a phrase
- * under `provider-homematic:fault.<code>`, so the Italian is the addon catalog's
- * entry for the surface that can pick one.
+ * language: the label carries the English words, and `labelKey` names the
+ * `vocab` catalog text a notification words it from in the recipient's language
+ * (`PROVIDER_LABELS.hm*`).
  */
 
 /** One fault the mapping can raise. */
@@ -31,12 +31,30 @@ export interface FaultRule {
   readonly key: string
   readonly severity: DeviceErrorSeverity
   readonly words: Phrase
+  /** The same words naming a device (`{device}: ...`), for a message about a device that is not adopted. */
+  readonly named?: Phrase
+  /** The same words for a CCU-level message (`CCU: ...`). */
+  readonly ccu?: Phrase
 }
 
 const SEVERITY_ORDER: Readonly<Record<DeviceErrorSeverity, number>> = { error: 0, warning: 1 }
 
+/** The text parameters of a phrase: every Homematic phrase takes plain strings only. */
+export function plainParams(phrase: Phrase): Readonly<Record<string, string>> | undefined {
+  if (phrase.params === undefined) return undefined
+  const out: Record<string, string> = {}
+  for (const [name, value] of Object.entries(phrase.params)) {
+    if (typeof value === 'string') out[name] = value
+  }
+  return out
+}
+
 export function toFault(rule: FaultRule): DeviceFault {
-  return { code: rule.key, label: phraseText(rule.words, englishLookup), severity: rule.severity }
+  return {
+    code: rule.key,
+    ...keyedLabel(rule.words, plainParams(rule.words)),
+    severity: rule.severity,
+  }
 }
 
 /** Errors first, then warnings; the order inside a tier is the rule order. */
@@ -99,35 +117,32 @@ export const WATCHDOG_FAULTS: readonly FaultRule[] = [
   {
     key: 'hb-rf-eth-connection',
     severity: 'error',
-    words: {
-      key: 'provider-homematic:fault.hb-rf-eth-connection',
-      en: 'HB-RF-ETH connection lost',
-    },
+    words: PROVIDER_LABELS.hmEthConnection,
   },
   {
     key: 'low-voltage',
     severity: 'error',
-    words: { key: 'provider-homematic:fault.low-voltage', en: 'CCU supply voltage low' },
+    words: PROVIDER_LABELS.hmLowVoltage,
   },
   {
     key: 'rfd-restart',
     severity: 'warning',
-    words: { key: 'provider-homematic:fault.rfd-restart', en: 'The radio service restarted' },
+    words: PROVIDER_LABELS.hmRfdRestart,
   },
   {
     key: 'regahss-restart',
     severity: 'warning',
-    words: { key: 'provider-homematic:fault.regahss-restart', en: 'The ReGa service restarted' },
+    words: PROVIDER_LABELS.hmRegaRestart,
   },
   {
     key: 'no-internet',
     severity: 'warning',
-    words: { key: 'provider-homematic:fault.no-internet', en: 'The CCU has no internet' },
+    words: PROVIDER_LABELS.hmNoInternet,
   },
   {
     key: 'unclean-shutdown',
     severity: 'warning',
-    words: { key: 'provider-homematic:fault.unclean-shutdown', en: 'The CCU shut down uncleanly' },
+    words: PROVIDER_LABELS.hmUncleanShutdown,
   },
 ]
 
@@ -183,17 +198,14 @@ export function watchdogFaultReading(
 export const RADIO_UNREACHABLE_FAULT: FaultRule = {
   key: 'radio-unreachable',
   severity: 'error',
-  words: {
-    key: 'provider-homematic:fault.radio-unreachable',
-    en: 'Several radio devices became unreachable',
-  },
+  words: PROVIDER_LABELS.hmRadioUnreachable,
 }
 
 /** No radio device event for too long (`homematic-radio-silent.ts`). */
 export const RADIO_SILENT_FAULT: FaultRule = {
   key: 'radio-silent',
   severity: 'error',
-  words: { key: 'provider-homematic:fault.radio-silent', en: 'No radio events received' },
+  words: PROVIDER_LABELS.hmRadioSilent,
 }
 
 /** A reading for one rule: raised, fine, or unknown (`null`). */
@@ -225,35 +237,44 @@ const MAINTENANCE_FAULTS: readonly FaultRule[] = [
   {
     key: 'UNREACH',
     severity: 'error',
-    words: { key: 'provider-homematic:fault.UNREACH', en: 'Device unreachable' },
+    words: PROVIDER_LABELS.hmUnreach,
+    named: PROVIDER_LABELS.hmUnreachNamed,
+    ccu: PROVIDER_LABELS.hmUnreachCcu,
   },
   {
     key: 'STICKY_UNREACH',
     severity: 'warning',
-    words: {
-      key: 'provider-homematic:fault.STICKY_UNREACH',
-      en: 'Device was unreachable (not acknowledged)',
-    },
+    words: PROVIDER_LABELS.hmStickyUnreach,
+    named: PROVIDER_LABELS.hmStickyUnreachNamed,
+    ccu: PROVIDER_LABELS.hmStickyUnreachCcu,
   },
   {
     key: 'LOW_BAT',
     severity: 'warning',
-    words: { key: 'provider-homematic:fault.LOW_BAT', en: 'Battery low' },
+    words: PROVIDER_LABELS.hmLowBat,
+    named: PROVIDER_LABELS.hmLowBatNamed,
+    ccu: PROVIDER_LABELS.hmLowBatCcu,
   },
   {
     key: 'LOWBAT',
     severity: 'warning',
-    words: { key: 'provider-homematic:fault.LOWBAT', en: 'Battery low' },
+    words: PROVIDER_LABELS.hmLowBat,
+    named: PROVIDER_LABELS.hmLowBatNamed,
+    ccu: PROVIDER_LABELS.hmLowBatCcu,
   },
   {
     key: 'CONFIG_PENDING',
     severity: 'warning',
-    words: { key: 'provider-homematic:fault.CONFIG_PENDING', en: 'Configuration pending' },
+    words: PROVIDER_LABELS.hmConfigPending,
+    named: PROVIDER_LABELS.hmConfigPendingNamed,
+    ccu: PROVIDER_LABELS.hmConfigPendingCcu,
   },
   {
     key: 'DUTY_CYCLE',
     severity: 'warning',
-    words: { key: 'provider-homematic:fault.DUTY_CYCLE', en: 'Radio duty cycle exhausted' },
+    words: PROVIDER_LABELS.hmDutyCycle,
+    named: PROVIDER_LABELS.hmDutyCycleNamed,
+    ccu: PROVIDER_LABELS.hmDutyCycleCcu,
   },
 ]
 
@@ -274,11 +295,9 @@ function errorFlagRule(param: string): FaultRule {
   return {
     key: param,
     severity: 'error',
-    words: {
-      key: 'provider-homematic:fault.deviceError',
-      en: 'Device error: {name}',
-      params: { name },
-    },
+    words: { ...PROVIDER_LABELS.hmDeviceError, params: { name } },
+    named: { ...PROVIDER_LABELS.hmDeviceErrorNamed, params: { name } },
+    ccu: { ...PROVIDER_LABELS.hmDeviceErrorCcu, params: { name } },
   }
 }
 

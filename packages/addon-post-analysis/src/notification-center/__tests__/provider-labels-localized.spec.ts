@@ -46,6 +46,18 @@ const HOMECOM: DeviceFault = {
   labelParams: { code: '4711' },
   severity: 'warning',
 }
+const HM_UNREACH: DeviceFault = {
+  code: 'UNREACH',
+  label: 'Device unreachable',
+  labelKey: 'vocab:fault.homematic.unreach',
+  severity: 'error',
+}
+const DREAME_FILTER: DeviceFault = {
+  code: '114',
+  label: 'Washboard filter needs cleaning',
+  labelKey: 'vocab:fault.dreame.vacuum.114',
+  severity: 'error',
+}
 const UNKEYED: DeviceFault = { code: 'odd', label: 'Odd thing', severity: 'warning' }
 
 function faultSubject(faults: readonly DeviceFault[]): NcRuleSubject {
@@ -142,6 +154,16 @@ describe('a provider fault label in the recipient language', () => {
     const subject = faultSubject([HOMECOM])
     expect(vars(subject, 'it')['faultLabel']).toBe('Guasto HomeCom 4711')
     expect(vars(subject, 'en')['faultLabel']).toBe('HomeCom fault 4711')
+  })
+
+  it('words a Homematic and a Dreame fault in Italian, in the title text the notification uses', () => {
+    expect(vars(faultSubject([HM_UNREACH]), 'it')['faults']).toBe('Dispositivo non raggiungibile')
+    expect(vars(faultSubject([DREAME_FILTER]), 'it')['faults']).toBe(
+      'Il filtro della base di lavaggio va pulito',
+    )
+    expect(vars(faultSubject([DREAME_FILTER]), 'en')['faults']).toBe(
+      'Washboard filter needs cleaning',
+    )
   })
 
   it('a fault with no key stays English in every language, beside a keyed one', () => {

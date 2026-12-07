@@ -2657,7 +2657,11 @@ export {
   keyedLabelText,
   type KeyedLabel,
 } from './i18n/keyed-label.js'
-export { MOWER_CONSUMABLE_PHRASES, PROVIDER_LABELS } from './i18n/provider-labels.js'
+export {
+  DREAME_VACUUM_FAULT_PHRASES,
+  MOWER_CONSUMABLE_PHRASES,
+  PROVIDER_LABELS,
+} from './i18n/provider-labels.js'
 export { sourceHash } from './i18n/source-hash.js'
 export {
   clearFrameworkStore,
