@@ -5,7 +5,8 @@
  * a curated tool already owns the operation — that tool.
  *
  * Order matters and is part of the contract: unknown path, subscription,
- * destructive denylist, secret-bearing method, secret field in the input, tier.
+ * mutation class (default deny, see api-call-policy.ts), secret-bearing
+ * method, secret field or value in the input, tier.
  *
  * What it cannot know: the catalogue carries no per-field "secret" marker for a
  * cap method's input (secret fields are declared on ADDON SETTINGS schemas, not
@@ -15,84 +16,58 @@
  */
 import type { CredentialTier } from '../hub/credentials.js'
 import type { ApiIndex, ApiMethod } from './api-index.js'
+import { DESTRUCTIVE_NAME, classifyMutation } from './api-call-policy.js'
 import { isSecretBearing } from './query-gate.js'
+import { findSecretField } from './secret-heuristics.js'
 
 export type ApiCallDecision =
   | { readonly allowed: true; readonly method: ApiMethod }
-  | { readonly allowed: false; readonly reason: string; readonly owner?: string | null }
-
-/** Key names that mean a credential travels in the value. Lower-cased match. */
-const SECRET_KEY =
-  /password|passwd|passphrase|secret|token|apikey|api_key|privatekey|private_key|credential|accesskey|authkey|psk|cookie|bearer|pincode/i
-
-/** Path of the first key at any depth whose name looks like a credential, or null. */
-export function findSecretField(value: unknown, prefix = ''): string | null {
-  if (Array.isArray(value)) {
-    for (const [i, item] of value.entries()) {
-      const hit = findSecretField(item, `${prefix}[${String(i)}]`)
-      if (hit !== null) return hit
+  | {
+      readonly allowed: false
+      readonly reason: string
+      readonly owner?: string | null
     }
-    return null
+
+export { CURATED_OWNERS } from './api-call-policy.js'
+export { findSecretField } from './secret-heuristics.js'
+
+function classRefusal(path: string): ApiCallDecision | null {
+  const cls = classifyMutation(path)
+  const [, ...rest] = path.split('.')
+  switch (cls.kind) {
+    case 'curated':
+      return {
+        allowed: false,
+        owner: cls.tool,
+        reason: `${path} has a curated tool: use ${cls.tool}, which previews it and asks for a confirmation.`,
+      }
+    case 'blocked':
+      return {
+        allowed: false,
+        owner: null,
+        reason: `${path} is blocked: ${cls.reason}. It is not callable through api_call.`,
+      }
+    case 'operator-only':
+      return {
+        allowed: false,
+        owner: null,
+        reason: `${path} is operator-only (admin UI or CLI) and no curated tool owns it: it is not callable through api_call.`,
+      }
+    case 'unclassified':
+      return {
+        allowed: false,
+        owner: null,
+        reason: `${path} is not classified for api_call (default deny): it is not callable through api_call until it is reviewed.`,
+      }
+    case 'callable':
+      return DESTRUCTIVE_NAME.test(rest.join('.'))
+        ? {
+            allowed: false,
+            owner: null,
+            reason: `${path} reads as destructive and is refused even though it is listed as callable.`,
+          }
+        : null
   }
-  if (value === null || typeof value !== 'object') return null
-  for (const [key, inner] of Object.entries(value)) {
-    const here = prefix === '' ? key : `${prefix}.${key}`
-    if (SECRET_KEY.test(key)) return here
-    const hit = findSecretField(inner, here)
-    if (hit !== null) return hit
-  }
-  return null
-}
-
-/**
- * Mutations a curated tool owns: the refusal sends the assistant there. A
- * path absent from this table that still matches {@link DESTRUCTIVE_NAME} or
- * {@link OPERATOR_ONLY_PATHS} is operator-only (done in the admin UI or the CLI).
- */
-export const CURATED_OWNERS: ReadonlyMap<string, string> = new Map([
-  ['addons.uninstallPackage', 'configure_addon_uninstall'],
-  ['serverManagement.applyServerUpdate', 'ops_update_apply'],
-])
-
-/** Verbs that delete data, remove software or put an older state back. */
-const DESTRUCTIVE_NAME =
-  /^(delete|remove|purge|wipe|erase|destroy|uninstall|restore|installUpdate|applyServerUpdate|factoryReset|truncate|drop)/
-
-/** Disruptive and irreversible-by-the-assistant operations that do not start with a destructive verb. */
-const OPERATOR_ONLY_PATHS: ReadonlySet<string> = new Set([
-  'nodes.restartNode',
-  'nodes.restartProcess',
-  'nodes.shutdownNode',
-  'serverManagement.restartServer',
-  'addons.restartServer',
-  'powerSource.forceRestart',
-])
-
-const OPERATOR_ONLY_ROUTERS: ReadonlySet<string> = new Set(['keychainAdmin'])
-
-function destructiveRefusal(path: string): ApiCallDecision | null {
-  const [router = '', ...rest] = path.split('.')
-  const name = rest.join('.')
-  const owner = CURATED_OWNERS.get(path)
-  if (owner !== undefined) {
-    return {
-      allowed: false,
-      owner,
-      reason: `${path} is destructive and has a curated tool: use ${owner}, which previews it and asks for a confirmation.`,
-    }
-  }
-  if (
-    DESTRUCTIVE_NAME.test(name) ||
-    OPERATOR_ONLY_PATHS.has(path) ||
-    OPERATOR_ONLY_ROUTERS.has(router)
-  ) {
-    return {
-      allowed: false,
-      owner: null,
-      reason: `${path} deletes data, removes or replaces software, or restarts a node, and no curated tool owns it: it is operator-only (admin UI or CLI), not callable through api_call.`,
-    }
-  }
-  return null
 }
 
 export function checkApiCall(
@@ -115,8 +90,8 @@ export function checkApiCall(
     }
   }
   if (method.kind === 'mutation') {
-    const destructive = destructiveRefusal(path)
-    if (destructive) return destructive
+    const refusal = classRefusal(path)
+    if (refusal) return refusal
   }
   if (isSecretBearing(path)) {
     return {
@@ -124,7 +99,7 @@ export function checkApiCall(
       reason: `${path} returns or handles secret material; api_call never touches it.`,
     }
   }
-  const secret = findSecretField(input)
+  const secret = findSecretField(input, path)
   if (secret !== null) {
     return {
       allowed: false,

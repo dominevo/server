@@ -6,16 +6,19 @@
  * source code the assistant never has. A query runs at the logged-in user's
  * tier; a mutation only through the two-step confirm token, with a preview of
  * exactly the method and the input. `checkApiCall` refuses unknown paths,
- * secret-carrying inputs, the destructive denylist and subscriptions.
+ * secret-carrying inputs, subscriptions and every mutation the reviewed
+ * classification table does not mark callable (default deny).
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import {
   catalogueIndex,
   checkApiCall,
+  classifyMutation,
   describeCapability,
   describeMethod,
   runGated,
   searchCatalogue,
+  redactSecretLike,
   toToolOutput,
   type ApiCatalogueMethod,
   type DryRunOutcome,
@@ -50,7 +53,10 @@ async function resolveCatalogue(ctx: McpContext): Promise<ResolvedApiCatalogue> 
   let version: string | null = null
   const outcome = await ctx.hub()
   if (outcome.ok) {
-    const status = await readNodeStatus(outcome.connection.client, { isHub: true, id: 'hub' })
+    const status = await readNodeStatus(outcome.connection.client, {
+      isHub: true,
+      id: 'hub',
+    })
     if (status.ok) version = status.value.runningVersion
   }
   return catalogueOf(ctx)(version)
@@ -122,6 +128,16 @@ function methodView(
   }
 }
 
+/** What api_call will do with this method, so the assistant does not try what is refused. */
+function apiCallClass(method: ApiCatalogueMethod): unknown {
+  if (method.kind === 'subscription') return { callable: false, class: 'subscription' }
+  if (method.kind === 'query') return { callable: true, class: 'query' }
+  const cls = classifyMutation(method.path)
+  return cls.kind === 'callable'
+    ? { callable: true, class: 'mutation behind a confirm token' }
+    : { callable: false, ...cls }
+}
+
 export async function apiDescribe(ctx: McpContext, path: string): Promise<unknown> {
   const resolved = await resolveCatalogue(ctx)
   const method = describeMethod(resolved.catalogue, path)
@@ -136,11 +152,13 @@ export async function apiDescribe(ctx: McpContext, path: string): Promise<unknow
     status: 'ok',
     ...provenance(resolved),
     method: toToolOutput(view),
-    callable: method.kind !== 'subscription',
+    apiCall: apiCallClass(method),
     ...(method.description === null
-      ? { warning: 'this method has no description yet: read the docs before calling it' }
+      ? {
+          warning: 'this method has no description yet: read the docs before calling it',
+        }
       : {}),
-    next: `${GROUND_ON_DOCS} ${method.kind === 'mutation' ? `It is a mutation: ${API_CALL_TOOL} previews it and needs a confirm_token.` : ''}`.trim(),
+    next: `${GROUND_ON_DOCS} ${method.kind === 'mutation' && classifyMutation(path).kind === 'callable' ? `It is a mutation: ${API_CALL_TOOL} previews it and needs a confirm_token.` : ''}`.trim(),
   }
 }
 
@@ -159,7 +177,10 @@ async function providersOnThisHub(ctx: McpContext, name: string): Promise<Provid
   )
   if (!read.ok) return { state: 'unknown', reason: read.reason }
   if (read.value === null) {
-    return { state: 'unknown', reason: 'the capability registry did not answer for this name' }
+    return {
+      state: 'unknown',
+      reason: 'the capability registry did not answer for this name',
+    }
   }
   return { state: 'known', providers: read.value.providers }
 }
@@ -195,10 +216,25 @@ export interface ApiCallArgs {
   readonly input: unknown
 }
 
+/** Longest input a preview will show whole: a token binds ALL of it, so none may be hidden. */
+export const API_CALL_PREVIEW_MAX_CHARS = 8_000
+
+const output = (path: string, value: unknown): unknown =>
+  toToolOutput(redactSecretLike(value, path))
+
 function callSpec(client: HubClient, method: ApiCatalogueMethod): GatedToolSpec<ApiCallArgs> {
   return {
     tool: API_CALL_TOOL,
     async dryRun(args): Promise<DryRunOutcome> {
+      const size = (JSON.stringify(args.input) ?? '').length
+      if (size > API_CALL_PREVIEW_MAX_CHARS) {
+        return {
+          confirmable: false,
+          describe: {
+            reason: `the input is ${String(size)} characters, over the ${String(API_CALL_PREVIEW_MAX_CHARS)} a preview shows whole; a confirmation must cover everything it binds, so split the change into smaller calls.`,
+          },
+        }
+      }
       return {
         confirmable: true,
         describe: {
@@ -207,13 +243,13 @@ function callSpec(client: HubClient, method: ApiCatalogueMethod): GatedToolSpec<
           tier: method.auth,
           capability: method.capability,
           description: method.description,
-          input: toToolOutput(args.input),
+          input: args.input,
           inputSchema: method.input,
         },
       }
     },
     async execute(args) {
-      return toToolOutput(await client.call('POST', args.path, args.input))
+      return output(args.path, await client.call('POST', args.path, args.input))
     },
   }
 }
@@ -237,13 +273,30 @@ export async function apiCall(
     }
   }
   const method = describeMethod(resolved.catalogue, args.path)
-  if (method === null) return { status: 'refused', reason: `${args.path} is not in the catalogue` }
+  if (method === null)
+    return {
+      status: 'refused',
+      reason: `${args.path} is not in the catalogue`,
+    }
+  // A remote catalogue can rename or re-kind a method; what the bundled snapshot
+  // also calls a query is the only thing that runs unconfirmed.
+  const shipped = describeMethod(resolved.snapshot, args.path)
+  if (shipped !== null && shipped.kind !== method.kind) {
+    const reason = `${args.path} is a ${method.kind} in the live catalogue and a ${shipped.kind} in the one shipped with this CLI; the two disagree, so it is not called.`
+    ctx.gate.record(API_CALL_TOOL, 'refused', args, reason)
+    return { status: 'refused', reason }
+  }
   if (decision.method.kind === 'query') {
+    if (shipped === null || shipped.kind !== 'query') {
+      const reason = `${args.path} is a query only in the live catalogue; the one shipped with this CLI does not know it, so it is not run unconfirmed.`
+      ctx.gate.record(API_CALL_TOOL, 'refused', args, reason)
+      return { status: 'refused', reason }
+    }
     try {
       return {
         status: 'ok',
         method: args.path,
-        result: toToolOutput(await client.call('GET', args.path, args.input)),
+        result: output(args.path, await client.call('GET', args.path, args.input)),
       }
     } catch (err) {
       return {
@@ -269,7 +322,12 @@ export function registerApiTools(server: McpServer, ctx: McpContext): void {
       limit: z.number().int().min(1).max(API_SEARCH_MAX_LIMIT).optional(),
     },
     async ({ query, limit }): Promise<ToolTextResult> =>
-      text(await apiSearch(ctx, { query, ...(limit === undefined ? {} : { limit }) })),
+      text(
+        await apiSearch(ctx, {
+          query,
+          ...(limit === undefined ? {} : { limit }),
+        }),
+      ),
   )
   server.tool(
     API_DESCRIBE_TOOL,
@@ -280,12 +338,14 @@ export function registerApiTools(server: McpServer, ctx: McpContext): void {
   server.tool(
     CAPABILITY_DESCRIBE_TOOL,
     'One capability: its scope and mode, every method it exposes with tier and description, and which addons provide it on THIS hub (an admin login; otherwise unknown with the reason).',
-    { name: z.string().min(2).describe('The capability name, e.g. "notification-rules".') },
+    {
+      name: z.string().min(2).describe('The capability name, e.g. "notification-rules".'),
+    },
     async ({ name }): Promise<ToolTextResult> => text(await capabilityDescribe(ctx, name)),
   )
   server.tool(
     API_CALL_TOOL,
-    `Call one catalogued hub API method. A query runs now, at the logged-in user's tier. A mutation is two-step: call without confirm_token for a preview of the exact method and input and a one-shot token, then again with the SAME path, input and that token once the person agreed. Refused: a path not in the catalogue (api_search finds it), an input carrying a secret/password/token/key field, a subscription, and destructive operations (data deletes, uninstall, update apply, restore, user deletion) which a curated tool owns or are operator-only; the refusal names which. Prefer a curated tool when one exists. Call ${API_DESCRIBE_TOOL} first and ground advice on docs_search.`,
+    `Call one catalogued hub API method. A query runs now, at the logged-in user's tier. A mutation is two-step: call without confirm_token for a preview of the exact method and input and a one-shot token, then again with the SAME path, input and that token once the person agreed. Refused: a path not in the catalogue (api_search finds it), an input carrying a secret/password/token/key field, a subscription, and every mutation outside a small reviewed set of reversible configuration (physical actuation, credentials, storage, software lifecycle, deletes are blocked or operator-only; a curated tool owns some); the refusal names which. Prefer a curated tool when one exists. Call ${API_DESCRIBE_TOOL} first and ground advice on docs_search.`,
     {
       path: PathSchema,
       input: z.unknown().optional().describe('The method input, as api_describe shows it.'),

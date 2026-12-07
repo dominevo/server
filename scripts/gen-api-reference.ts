@@ -24,7 +24,7 @@
  *       MCP bundles: every method with tier, kind, description and INPUT JSON Schema
  *       (output schemas are left out of the snapshot for size). The FULL catalogue
  *       (output schemas too, ~5 MB) is written only on request, for the docs site:
- *       `--full-out <file>` (see docs/architecture/mcp-api-catalogue.md).
+ *       `--full-out <file>` (see docs/architecture/assisted-setup-mcp.md).
  *
  *   The hand-written CORE (non-cap) routers in `trpc.router.ts` are NOT codegen
  *   output and are not described here.

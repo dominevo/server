@@ -16,7 +16,8 @@ export type GateDecision =
  * (D783: a tool, like a log line, is not a place a secret may land).
  */
 const SECRET_BEARING_ROUTERS: ReadonlySet<string> = new Set(['keychain', 'keychainAdmin'])
-const SECRET_BEARING_NAME = /secret|password|passphrase|recoverykey|reveal|getcredentials|jwt/i
+const SECRET_BEARING_NAME =
+  /secret|password|passphrase|recoverykey|reveal|get\w*credential|jwt|regenerate\w*token|totp|export\w*key|download\w*key/i
 
 export function isSecretBearing(methodPath: string): boolean {
   const [router = '', ...rest] = methodPath.split('.')

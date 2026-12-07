@@ -189,12 +189,21 @@ export {
   type CapabilityDescription,
   type CatalogueHit,
 } from './mcp/api-catalogue.js'
+export { checkApiCall, type ApiCallDecision } from './mcp/api-call-gate.js'
 export {
+  CALLABLE_PATHS,
   CURATED_OWNERS,
-  checkApiCall,
+  DESTRUCTIVE_NAME,
+  callableThatLookDestructive,
+  classifyMutation,
+  type ApiCallClass,
+} from './mcp/api-call-policy.js'
+export {
   findSecretField,
-  type ApiCallDecision,
-} from './mcp/api-call-gate.js'
+  isSecretKey,
+  isSecretValue,
+  redactSecretLike,
+} from './mcp/secret-heuristics.js'
 export {
   gateQuery,
   isSecretBearing,

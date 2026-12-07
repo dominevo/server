@@ -21,6 +21,8 @@ covers:
   - packages/cli/src/api-catalogue/**
   - packages/develop/src/mcp/api-catalogue.ts
   - packages/develop/src/mcp/api-call-gate.ts
+  - packages/develop/src/mcp/api-call-policy.ts
+  - packages/develop/src/mcp/secret-heuristics.ts
 ---
 
 # Assisted setup and troubleshooting with the public MCP
@@ -69,12 +71,30 @@ description and input schema): `api_search` (free text), `api_describe` (one met
 `capability_describe` (what a capability exposes and who provides it on THIS hub),
 then `api_call`. A query runs at once at the logged-in user's tier; a mutation is
 two-step like every other write (preview of the method and the input, then the token).
-`api_call` refuses a path that is not in the catalogue, an input carrying a
-secret-looking field (judged by key names: the catalogue has no per-field secret
-marker for cap inputs), a subscription, and the destructive operations (data deletes,
-uninstall, update apply, restore, user deletion, node restarts): the refusal names the
-curated tool that owns it (`configure_addon_uninstall`, `ops_update_apply`) or says it
-is operator-only.
+`api_call` refuses a path that is not in the catalogue, a subscription, an input
+carrying a credential (a secret-looking KEY at any depth — password, pass, pin, otp,
+auth, jwt, cert, key, session, ssh, a bare `code` on an auth-like method — or a secret
+looking VALUE: `scheme://user:pass@`, a JWT, `Bearer …`; the catalogue has no per-field
+secret marker for cap inputs, so this is a deliberately wide heuristic), and a method
+that mints or reveals credentials. Query results are redacted by the same keys and
+values. A query runs unconfirmed only when the live catalogue AND the snapshot shipped
+in the CLI both say `query`; any disagreement is a refusal.
+
+Every catalogue MUTATION is classified in `packages/develop/src/mcp/api-call-policy.ts`,
+a reviewed source file (the live catalogue is a remote document and can never make a
+method callable). The classes:
+
+- `callable`: a small set of reversible configuration (notification rule toggles,
+  snoozes and mutes, automation enable/disable, tags, places, device aliases, UI layout
+  state), runs through the confirm token. The preview shows the WHOLE input the token
+  binds; an input too long to show whole is refused.
+- `curated:<tool>`: a public tool already owns it; the refusal names it.
+- `operator-only`: the admin UI or CLI.
+- `blocked`: never, whatever the token: physical actuation, credentials and accounts,
+  remote code, certificates and the mesh, storage and footage, software lifecycle.
+
+A mutation in none of them is refused (default deny), and the guard
+`check-api-catalogue-classified` fails the day a new one lands unclassified.
 
 The catalogue comes from `scripts/gen-api-reference.ts`. The CLI bundles a snapshot
 with input schemas (`packages/cli/src/api-catalogue/`, no output schemas, for size) and

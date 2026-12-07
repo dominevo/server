@@ -1,10 +1,31 @@
 import { describe, expect, it } from 'vitest'
-import { checkApiCall, findSecretField } from '../api-call-gate.js'
+import { checkApiCall } from '../api-call-gate.js'
+import { callableThatLookDestructive, classifyMutation } from '../api-call-policy.js'
 import { catalogueIndex, parseApiCatalogue } from '../api-catalogue.js'
+import { isSecretBearing } from '../query-gate.js'
+import { findSecretField, isSecretKey, redactSecretLike } from '../secret-heuristics.js'
 
 function method(path: string, kind: string, auth: string): Record<string, unknown> {
   return { path, kind, auth, capability: 'c', description: 'd', input: null }
 }
+
+const MUTATIONS: readonly string[] = [
+  'tags.ensureTag',
+  'notificationRules.setRuleEnabled',
+  'addons.uninstallPackage',
+  'serverManagement.applyServerUpdate',
+  'update.installUpdate',
+  'backup.restore',
+  'userManagement.deleteUser',
+  'pipelineAnalytics.wipeAllAnalytics',
+  'nodes.restartNode',
+  'lockControl.unlock',
+  'cover.open',
+  'deviceManager.runDeviceAction',
+  'nodes.executeQuery',
+  'aiActions.runAction',
+  'brandNewRouter.doThing',
+]
 
 const INDEX = catalogueIndex(
   parseApiCatalogue({
@@ -13,27 +34,82 @@ const INDEX = catalogueIndex(
     capabilities: [],
     methods: [
       method('nodes.topology', 'query', 'admin'),
-      method('devices.rename', 'mutation', 'admin'),
       method('devices.list', 'query', 'protected'),
       method('events.watch', 'subscription', 'protected'),
       method('keychain.resolve', 'query', 'admin'),
-      method('addons.uninstallPackage', 'mutation', 'admin'),
-      method('serverManagement.applyServerUpdate', 'mutation', 'admin'),
-      method('update.installUpdate', 'mutation', 'admin'),
-      method('backup.restore', 'mutation', 'admin'),
-      method('userManagement.deleteUser', 'mutation', 'admin'),
-      method('pipelineAnalytics.wipeAllAnalytics', 'mutation', 'admin'),
-      method('nodes.restartNode', 'mutation', 'admin'),
+      method('userManagement.getTotpSecretQr', 'query', 'admin'),
+      method('streamBroker.regenerateRtspToken', 'query', 'admin'),
+      ...MUTATIONS.map((p) => method(p, 'mutation', 'admin')),
     ],
   }),
 )
 
+describe('isSecretKey', () => {
+  it.each([
+    'password',
+    'passwd',
+    'pass',
+    'pin',
+    'userPin',
+    'otp',
+    'totp',
+    'authToken',
+    'auth',
+    'authorization',
+    'jwt',
+    'pwd',
+    'cert',
+    'certificate',
+    'pem',
+    'key',
+    'apiKey',
+    'privateKey',
+    'recoveryPhrase',
+    'sessionId',
+    'ssh',
+    'sshKey',
+    'client_secret',
+  ])('flags %s', (key) => {
+    expect(isSecretKey(key)).toBe(true)
+  })
+
+  it.each([
+    'deviceId',
+    'name',
+    'mapping',
+    'shipping',
+    'pinned',
+    'keyboard',
+    'enabled',
+    'monkey',
+  ])('lets %s through', (key) => {
+    expect(isSecretKey(key)).toBe(false)
+  })
+
+  it('counts a bare code only on an auth-like method', () => {
+    expect(isSecretKey('code')).toBe(false)
+    expect(isSecretKey('code', 'userManagement.confirmTotp')).toBe(true)
+    expect(isSecretKey('verifyCode', 'userPasskeys.finish')).toBe(true)
+    expect(isSecretKey('countryCode', 'places.upsert')).toBe(false)
+  })
+
+  it('never treats the gate handle as a secret', () => {
+    expect(isSecretKey('confirm_token')).toBe(false)
+  })
+})
+
 describe('findSecretField', () => {
   it('finds a secret-looking key at any depth and names its path', () => {
-    expect(findSecretField({ name: 'x', auth: { password: 'p' } })).toBe('auth.password')
+    expect(findSecretField({ name: 'x', cfg: { password: 'p' } })).toBe('cfg.password')
     expect(findSecretField({ items: [{ apiKey: 'k' }] })).toBe('items[0].apiKey')
-    expect(findSecretField({ accessToken: 't' })).toBe('accessToken')
     expect(findSecretField({ client_secret: 's' })).toBe('client_secret')
+  })
+
+  it('finds a credential in a VALUE under an innocent key', () => {
+    expect(findSecretField({ url: 'rtsp://admin:hunter2@10.0.0.5/stream' })).toBe('url (value)')
+    expect(findSecretField({ note: 'eyJhbGciOi.eyJzdWIiOiIx.SflKxwRJSM' })).toBe('note (value)')
+    expect(findSecretField({ h: 'Bearer abc.def' })).toBe('h (value)')
+    expect(findSecretField({ url: 'https://example.org/path' })).toBeNull()
   })
 
   it('lets an input without one through', () => {
@@ -42,13 +118,58 @@ describe('findSecretField', () => {
   })
 })
 
+describe('redactSecretLike', () => {
+  it('redacts credential keys and credential-looking values, recursively, and keeps the rest', () => {
+    const out = redactSecretLike({
+      id: 3,
+      rows: [{ pin: '1234', label: 'a', link: 'rtsp://u:p@h/x' }],
+      confirm_token: 'keep',
+    })
+    expect(out).toEqual({
+      id: 3,
+      rows: [{ pin: '[SECRET]', label: 'a', link: '[SECRET]' }],
+      confirm_token: 'keep',
+    })
+  })
+})
+
+describe('isSecretBearing', () => {
+  it.each([
+    'userManagement.setupTotp',
+    'streamBroker.regenerateRtspToken',
+    'cameras.getCredentials',
+    'keychainAdmin.downloadRecoveryKey',
+    'x.exportPrivateKey',
+  ])('refuses %s', (p) => {
+    expect(isSecretBearing(p)).toBe(true)
+  })
+})
+
+describe('classifyMutation', () => {
+  it('classifies each class', () => {
+    expect(classifyMutation('tags.ensureTag').kind).toBe('callable')
+    expect(classifyMutation('addons.uninstallPackage')).toEqual({
+      kind: 'curated',
+      tool: 'configure_addon_uninstall',
+    })
+    expect(classifyMutation('aiActions.runAction').kind).toBe('operator-only')
+    expect(classifyMutation('lockControl.unlock').kind).toBe('blocked')
+    expect(classifyMutation('deviceManager.runDeviceAction').kind).toBe('blocked')
+    expect(classifyMutation('somethingNew.run').kind).toBe('unclassified')
+  })
+
+  it('has no callable entry that reads as destructive', () => {
+    expect(callableThatLookDestructive()).toEqual([])
+  })
+})
+
 describe('checkApiCall', () => {
-  it('allows a query at the credential tier and a mutation as a mutation', () => {
+  it('allows a query at the credential tier and a callable mutation', () => {
     expect(checkApiCall(INDEX, 'nodes.topology', {}, 'admin')).toMatchObject({
       allowed: true,
       method: { kind: 'query' },
     })
-    expect(checkApiCall(INDEX, 'devices.rename', { id: 1 }, 'admin')).toMatchObject({
+    expect(checkApiCall(INDEX, 'tags.ensureTag', { name: 'x' }, 'admin')).toMatchObject({
       allowed: true,
       method: { kind: 'mutation' },
     })
@@ -71,37 +192,74 @@ describe('checkApiCall', () => {
     expect(checkApiCall(INDEX, 'nodes.topology', {}, 'protected')).toMatchObject({
       allowed: false,
     })
-    expect(checkApiCall(INDEX, 'devices.list', {}, 'protected')).toMatchObject({ allowed: true })
+    expect(checkApiCall(INDEX, 'devices.list', {}, 'protected')).toMatchObject({
+      allowed: true,
+    })
   })
 
-  it('refuses a method that returns secret material', () => {
-    expect(checkApiCall(INDEX, 'keychain.resolve', {}, 'admin')).toMatchObject({ allowed: false })
+  it('refuses methods that return or mint secret material', () => {
+    expect(checkApiCall(INDEX, 'keychain.resolve', {}, 'admin')).toMatchObject({
+      allowed: false,
+    })
+    expect(checkApiCall(INDEX, 'userManagement.getTotpSecretQr', {}, 'admin')).toMatchObject({
+      allowed: false,
+    })
+    expect(checkApiCall(INDEX, 'streamBroker.regenerateRtspToken', {}, 'admin')).toMatchObject({
+      allowed: false,
+    })
   })
 
   it('refuses an input that carries a secret field, naming the field and not the value', () => {
-    const d = checkApiCall(INDEX, 'devices.rename', { cfg: { password: 'hunter2' } }, 'admin')
+    const d = checkApiCall(INDEX, 'tags.ensureTag', { cfg: { password: 'hunter2' } }, 'admin')
     expect(d).toMatchObject({ allowed: false })
     expect(JSON.stringify(d)).toContain('cfg.password')
     expect(JSON.stringify(d)).not.toContain('hunter2')
   })
 
-  it('refuses the destructive denylist, naming the curated tool or saying operator-only', () => {
-    const uninstall = checkApiCall(INDEX, 'addons.uninstallPackage', {}, 'admin')
-    expect(uninstall).toMatchObject({ allowed: false, owner: 'configure_addon_uninstall' })
+  it('refuses a credential hidden in a value under an innocent key', () => {
+    const d = checkApiCall(INDEX, 'tags.ensureTag', { name: 'rtsp://u:hunter2@h/x' }, 'admin')
+    expect(d).toMatchObject({ allowed: false })
+    expect(JSON.stringify(d)).not.toContain('hunter2')
+  })
+
+  it('names the curated tool, or says operator-only', () => {
+    expect(checkApiCall(INDEX, 'addons.uninstallPackage', {}, 'admin')).toMatchObject({
+      allowed: false,
+      owner: 'configure_addon_uninstall',
+    })
     expect(checkApiCall(INDEX, 'serverManagement.applyServerUpdate', {}, 'admin')).toMatchObject({
       allowed: false,
       owner: 'ops_update_apply',
     })
+    const d = checkApiCall(INDEX, 'aiActions.runAction', {}, 'admin')
+    expect(d).toMatchObject({ allowed: false, owner: null })
+    expect(JSON.stringify(d)).toContain('operator')
+  })
+
+  it('refuses a blocked method even when the input looks harmless or carries a pin', () => {
+    for (const input of [{}, { deviceId: 5 }, { deviceId: 5, pin: '1234' }]) {
+      const d = checkApiCall(INDEX, 'lockControl.unlock', input, 'admin')
+      expect(d).toMatchObject({ allowed: false, owner: null })
+      expect(JSON.stringify(d)).toContain('blocked')
+    }
     for (const p of [
+      'cover.open',
+      'deviceManager.runDeviceAction',
+      'nodes.executeQuery',
       'update.installUpdate',
       'backup.restore',
       'userManagement.deleteUser',
       'pipelineAnalytics.wipeAllAnalytics',
-      'nodes.restartNode',
     ]) {
-      const d = checkApiCall(INDEX, p, {}, 'admin')
-      expect(d, p).toMatchObject({ allowed: false, owner: null })
-      expect(JSON.stringify(d), p).toContain('operator')
+      expect(checkApiCall(INDEX, p, {}, 'admin'), p).toMatchObject({
+        allowed: false,
+      })
     }
+  })
+
+  it('refuses an unclassified mutation (default deny)', () => {
+    const d = checkApiCall(INDEX, 'brandNewRouter.doThing', {}, 'admin')
+    expect(d).toMatchObject({ allowed: false })
+    expect(JSON.stringify(d)).toContain('not classified')
   })
 })

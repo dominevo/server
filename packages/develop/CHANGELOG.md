@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Shared API catalogue parsing and the api_call gate (catalogue search, secret-field and destructive-operation refusal)
 
+### Changed
+
+- The API call policy is one reviewed classification table (callable, curated, operator-only, blocked) with a wider credential heuristic
+
 ## [0.1.6] - 2026-12-06
 
 ### Changed

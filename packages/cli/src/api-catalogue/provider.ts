@@ -24,6 +24,8 @@ export type ApiCatalogueSource = 'live' | 'bundled'
 
 export interface ResolvedApiCatalogue {
   readonly catalogue: ApiCatalogue
+  /** The snapshot shipped in this CLI: the second opinion a query must agree with. */
+  readonly snapshot: ApiCatalogue
   readonly source: ApiCatalogueSource
   /** Why the bundled copy answered, when a live read was attempted or turned off. */
   readonly note: string | null
@@ -52,6 +54,7 @@ export function bundledApiCatalogue(): ApiCatalogue {
 
 export const bundledCatalogueOnly: ApiCatalogueProvider = async () => ({
   catalogue: bundledApiCatalogue(),
+  snapshot: bundledApiCatalogue(),
   source: 'bundled',
   note: null,
 })
@@ -99,6 +102,7 @@ export function createApiCatalogueProvider(
   if (!options.live) {
     return async () => ({
       catalogue: bundled(),
+      snapshot: bundled(),
       source: 'bundled',
       note: 'live docs read is turned off (--no-docs-fetch)',
     })
@@ -119,8 +123,18 @@ export function createApiCatalogueProvider(
       attempts.set(key, attempt)
     }
     if (attempt.catalogue === null) {
-      return { catalogue: bundled(), source: 'bundled', note: attempt.failure }
+      return {
+        catalogue: bundled(),
+        snapshot: bundled(),
+        source: 'bundled',
+        note: attempt.failure,
+      }
     }
-    return { catalogue: attempt.catalogue, source: 'live', note: null }
+    return {
+      catalogue: attempt.catalogue,
+      snapshot: bundled(),
+      source: 'live',
+      note: null,
+    }
   }
 }

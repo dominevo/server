@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The configure-automations MCP tool targets devices by area (areaId, sub-areas included) instead of room
 - The MCP gains docs_search and docs_read: the assistant reads the official public docs (live from dominevo.app, with a bundled outline offline) and cites the page url instead of improvising
 - The MCP reads and edits the Network page address palette (configure_network, configure_network_set, with the passkey impact counted before a public endpoint changes) and support_network_doctor proposes the compose change for a bridge-only hub, as a diff you apply
+- api_call now calls only a small reviewed set of reversible changes; actuation, credentials, storage and software lifecycle are refused by name, and query results are redacted by credential-looking keys and values
 
 ## [0.1.13] - 2026-12-06
 
