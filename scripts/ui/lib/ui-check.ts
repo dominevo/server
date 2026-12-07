@@ -475,6 +475,9 @@ export function checkUiSource(
   const lines = source.split('\n')
   const isTsx = file.endsWith('.tsx')
   const isCss = file.endsWith('.css')
+  // React Native styles through `style` (no Tailwind utilities exist there), so the
+  // inline-style rule is a web rule only.
+  const isReactNative = isTsx && /from ['"]react-native['"]/.test(source)
   const elementsApply = isTsx && !implementsPrimitive(file)
   const push = (line: number, rule: UiRule, match: string, message: string): void => {
     findings.push({ file, line, rule, match, message })
@@ -544,7 +547,7 @@ export function checkUiSource(
       }
     }
 
-    if (isTsx && /\bstyle=\{/.test(text)) {
+    if (isTsx && !isReactNative && /\bstyle=\{/.test(text)) {
       const tokenish = STYLE_TOKEN_KEYS.test(text)
       push(
         lineNo,

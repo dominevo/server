@@ -138,6 +138,11 @@ describe('inline styles', () => {
     expect(colour?.message).toContain('colour/spacing')
     expect(geometry?.message).toContain('ONLY for computed geometry')
   })
+
+  it('leaves a React Native file alone: `style` is how RN styles, there are no utilities', () => {
+    const rn = "import { View } from 'react-native'\n<View style={{ padding: SPACING.md }} />\n"
+    expect(rules('packages/addon-x/src/rn-app/Screen.tsx', rn)).not.toContain('inline-style')
+  })
 })
 
 describe('local look-alikes', () => {
