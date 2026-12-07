@@ -1356,7 +1356,8 @@
       "addAccount": "Aggiungi account"
     },
     "bootstrapForm": {
-      "saveFailed": "Impossibile salvare"
+      "saveFailed": "Impossibile salvare",
+      "section": "Impostazioni del server"
     },
     "apiExplorer": {
       "title": "Esplora API",
@@ -6476,7 +6477,10 @@
       "detectFromIp": "Rileva dall'IP",
       "clear": "Cancella",
       "wgs84DecimalDegreesDetectAsks": "Gradi decimali WGS84. Rileva interroga una sola volta un servizio pubblico di geo-IP e non sovrascrive un valore che hai digitato — cancellalo prima.",
-      "detectedNear": "Rilevato vicino a {{place}}."
+      "detectedNear": "Rilevato vicino a {{place}}.",
+      "enterBoth": "Inserisci latitudine e longitudine, oppure premi Cancella.",
+      "latitudeRange": "La latitudine deve essere tra -90 e 90 gradi decimali.",
+      "longitudeRange": "La longitudine deve essere tra -180 e 180 gradi decimali."
     },
     "daylight": {
       "title": "Giorno e notte",
@@ -6498,7 +6502,20 @@
       "hysteresis": "Il giorno torna oltre",
       "minDwell": "Una fase dura almeno",
       "pickSensor": "Scegli il sensore di luce per salvare.",
-      "noLuxUnit": "L'unità di illuminamento non è disponibile."
+      "noLuxUnit": "L'unità di illuminamento non è disponibile.",
+      "estimate": {
+        "loading": "Lettura dello storico del sensore…",
+        "noHistoryAddon": "Su questo sistema lo storico non viene registrato, quindi gli orari di cambio non si possono stimare.",
+        "presenceUnknown": "Non si riesce a sapere se lo storico è disponibile, quindi gli orari di cambio non si possono stimare.",
+        "readFailed": "Lo storico del sensore non si è potuto leggere ({{error}}), quindi non c'è una stima.",
+        "noReadings": "Questo sensore non ha letture registrate negli ultimi 7 giorni, quindi non c'è una stima.",
+        "noCompleteDay": "Il sensore ha {{samples}} letture su {{days}} giorni di calendario, ma con questi valori nessun giorno passa sia a giorno sia a notte, quindi non c'è una stima.",
+        "ok": "Con questi valori passerebbe a giorno verso le {{day}} e a notte verso le {{night}} (mediana dei {{days}} giorni con entrambi i cambi, sugli ultimi 7)."
+      }
+    },
+    "pageSave": {
+      "failed": "Queste sezioni non sono state salvate:",
+      "failure": "{{section}}: {{message}}"
     }
   },
   "secrets": {

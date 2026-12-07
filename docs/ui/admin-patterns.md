@@ -221,6 +221,13 @@ pending changes and sticks to the scroll parent.
 - A row that owns a write it cannot lift (an exporter row with its own
   mutation) reports a write function to its parent, which holds ONE
   `FormSaveBar` and runs them together.
+- A page made of several cards that each save their own record (System →
+  Settings) holds ONE bar for the page: `PageSaveProvider` /
+  `usePageSaveSection` (`components/settings/page-save.tsx`). Each card hands
+  over its pending count, its `problem` (blocks the whole save), `save` and
+  `discard`; Save runs every dirty card, names the ones that failed and leaves
+  the saved ones saved; Discard resets all drafts. A card outside a provider
+  draws its own bar. Per-user preferences that apply at once stay out of it.
 
 Operator rule, 2026-11-23 (the Customize trigger tables committed every edit
 on blur). Enforcement and the sweep: board #675.

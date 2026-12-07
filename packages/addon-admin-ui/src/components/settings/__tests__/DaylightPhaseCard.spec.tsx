@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 const state = vi.hoisted(() => ({
   query: { data: undefined, isError: false } as { data: unknown; isError: boolean },
+  setSettings: vi.fn(),
 }))
 
 vi.mock('@dominevo/ui-library', async (importOriginal) => {
@@ -10,7 +11,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
   return {
     ...actual,
     useDaylightPhaseGetPhase: () => state.query,
-    useDaylightPhaseSetSettings: () => ({ mutateAsync: vi.fn(), isPending: false }),
+    useDaylightPhaseSetSettings: () => ({ mutateAsync: state.setSettings, isPending: false }),
     DeviceValuePicker: () => <div data-testid="picker" />,
   }
 })
@@ -20,7 +21,12 @@ vi.mock('@tanstack/react-query', async () => {
   return { ...actual, useQueryClient: () => ({ invalidateQueries: vi.fn() }) }
 })
 
+vi.mock('../DaylightSwitchEstimate', () => ({
+  DaylightSwitchEstimate: () => <div data-testid="estimate" />,
+}))
+
 import { DaylightPhaseCard } from '../DaylightPhaseCard'
+import { PageSaveProvider } from '../page-save'
 
 const SENSOR = {
   source: 'sensor',
@@ -95,5 +101,27 @@ describe('DaylightPhaseCard', () => {
     answer(make())
     rerender(<DaylightPhaseCard />)
     expect(saveBar()).not.toBeNull()
+  })
+
+  it('inside a page it draws no bar of its own: the page bar saves its draft', async () => {
+    state.setSettings.mockReset()
+    state.setSettings.mockResolvedValue(undefined)
+    answer({
+      phase: { phase: 'day', since: 1, source: 'sensor' },
+      configured: { ...SENSOR },
+      fallbackReason: null,
+      checkedAt: 1,
+    })
+    render(
+      <PageSaveProvider>
+        <DaylightPhaseCard />
+      </PageSaveProvider>,
+    )
+    fireEvent.change(screen.getByLabelText('Night below'), { target: { value: '55' } })
+    const saves = screen.getAllByRole('button', { name: /^save$/i })
+    expect(saves).toHaveLength(1)
+    fireEvent.click(saves[0] as HTMLElement)
+    await waitFor(() => expect(state.setSettings).toHaveBeenCalledTimes(1))
+    expect(state.setSettings.mock.calls[0]?.[0]).toMatchObject({ source: 'sensor', darkBelow: 55 })
   })
 })

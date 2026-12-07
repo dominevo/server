@@ -17,6 +17,10 @@
  * `DaylightPhaseCard` follows it: day or night, from the sun at that
  * location or from a light sensor.
  *
+ * The three editable cards — site location, day and night, the server form —
+ * save together: ONE Save / Discard bar at the foot of the page (`page-save`).
+ * The per-user group applies each change at once and is not part of it.
+ *
  * `SiteLocationCard` sits ABOVE that panel and is the one hand-written
  * section here: the site coordinates are a fact of the installation, not
  * of any addon, so they are not an addon setting to aggregate. It renders
@@ -33,6 +37,7 @@ import { HotkeysCard } from '../../components/settings/HotkeysCard'
 import { SiteLocationCard } from '../../components/settings/SiteLocationCard'
 import { UnitsSection } from '../../components/settings/UnitsSection'
 import { InterfaceSizeSection } from '../../components/settings/InterfaceSizeSection'
+import { PageSaveProvider } from '../../components/settings/page-save'
 import { useTranslation } from 'react-i18next'
 
 export function SettingsPage() {
@@ -42,44 +47,46 @@ export function SettingsPage() {
 
   return (
     <AdminPage embedded>
-      <div className="space-y-3 sm:space-y-4">
-        <SiteLocationCard />
-        <DaylightPhaseCard />
-        {isLoading ? (
-          <div className="text-foreground-subtle text-sm py-12 text-center">
-            {t('admin.system.settings.loadingHubTopology', 'Loading hub topology…')}
-          </div>
-        ) : !hub ? (
-          <div className="flex flex-col items-center justify-center text-foreground-subtle text-sm gap-2 py-12">
-            <SettingsIcon className="h-8 w-8 opacity-30" />
-            <p>{t('admin.system.settings.noOnlineHubNodeFound', 'No online hub node found.')}</p>
-            <p className="text-xs">
-              {t(
-                'admin.system.settings.settingsWillAppearOnceThe',
-                'Settings will appear once the hub is reachable.',
+      <PageSaveProvider>
+        <div className="space-y-3 sm:space-y-4">
+          <SiteLocationCard />
+          <DaylightPhaseCard />
+          {isLoading ? (
+            <div className="text-foreground-subtle text-sm py-12 text-center">
+              {t('admin.system.settings.loadingHubTopology', 'Loading hub topology…')}
+            </div>
+          ) : !hub ? (
+            <div className="flex flex-col items-center justify-center text-foreground-subtle text-sm gap-2 py-12">
+              <SettingsIcon className="h-8 w-8 opacity-30" />
+              <p>{t('admin.system.settings.noOnlineHubNodeFound', 'No online hub node found.')}</p>
+              <p className="text-xs">
+                {t(
+                  'admin.system.settings.settingsWillAppearOnceThe',
+                  'Settings will appear once the hub is reachable.',
+                )}
+              </p>
+            </div>
+          ) : (
+            <BootstrapSettingsForm
+              emptyMessage={t(
+                'admin.system.settings.bootstrapUnavailable',
+                'Not available — the addon that owns the server settings did not answer.',
               )}
-            </p>
-          </div>
-        ) : (
-          <BootstrapSettingsForm
-            emptyMessage={t(
-              'admin.system.settings.bootstrapUnavailable',
-              'Not available — the addon that owns the server settings did not answer.',
-            )}
-          />
-        )}
-        <section aria-labelledby="settings-per-user" className="space-y-3 sm:space-y-4">
-          <h2
-            id="settings-per-user"
-            className="text-xs font-semibold uppercase tracking-wide text-foreground-subtle"
-          >
-            {t('systemPage.settings.perUser', 'Your settings')}
-          </h2>
-          <UnitsSection />
-          <InterfaceSizeSection />
-          <HotkeysCard />
-        </section>
-      </div>
+            />
+          )}
+          <section aria-labelledby="settings-per-user" className="space-y-3 sm:space-y-4">
+            <h2
+              id="settings-per-user"
+              className="text-xs font-semibold uppercase tracking-wide text-foreground-subtle"
+            >
+              {t('systemPage.settings.perUser', 'Your settings')}
+            </h2>
+            <UnitsSection />
+            <InterfaceSizeSection />
+            <HotkeysCard />
+          </section>
+        </div>
+      </PageSaveProvider>
     </AdminPage>
   )
 }

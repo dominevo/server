@@ -9,13 +9,14 @@
  * stays here. Edits are held until Save; a refused save (a bad CIDR or origin)
  * writes nothing and says why.
  */
-import { useCallback, useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ConfigUISchemaWithValues } from '@dominevo/types'
 import { FormBuilder } from '../form-builder/FormBuilder'
 import { FormSaveBar } from '../form-builder/FormSaveBar'
 import { useBootstrapForm, useSaveBootstrapForm } from '../../hooks/use-bootstrap-form'
 import { useFormSaveController } from '../../hooks/useFormSaveController'
+import { usePageSaveSection } from '../settings/page-save'
 import { flatFormValues } from '../../lib/config-schema-values'
 import { shapeSections } from '../../lib/settings-section-shape'
 import { SIGN_IN_POLICY_SECTION_ID } from '../../lib/sign-in-policy-section'
@@ -77,27 +78,40 @@ function BootstrapFormBody({
   const [error, setError] = useState<string | null>(null)
   const serverValues = useMemo(() => flatFormValues(schema), [schema])
 
-  const onDeferredSave = useCallback(
-    async (patch: Record<string, unknown>): Promise<void> => {
-      setError(null)
-      try {
-        await save.mutateAsync({ patch })
-      } catch (err: unknown) {
-        setError(
-          err instanceof Error && err.message.length > 0
-            ? err.message
-            : t('system.bootstrapForm.saveFailed', 'Could not save'),
-        )
-        throw err
-      }
-    },
-    [save, t],
-  )
+  /** The write `handleSave` last started, so a page-level Save can wait for its outcome. */
+  const lastSave = useRef<Promise<void>>(Promise.resolve())
+  const writePatch = async (patch: Record<string, unknown>): Promise<void> => {
+    setError(null)
+    try {
+      await save.mutateAsync({ patch })
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error && err.message.length > 0
+          ? err.message
+          : t('system.bootstrapForm.saveFailed', 'Could not save'),
+      )
+      throw err
+    }
+  }
+  const onDeferredSave = (patch: Record<string, unknown>): Promise<void> => {
+    lastSave.current = writePatch(patch)
+    return lastSave.current
+  }
   const controller = useFormSaveController({
     schema,
     serverValues,
     onImmediateSave: (patch) => void onDeferredSave(patch).catch(() => undefined),
     onDeferredSave,
+  })
+
+  const hosted = usePageSaveSection('bootstrap', {
+    label: t('system.bootstrapForm.section', 'Server settings'),
+    pendingCount: controller.pendingKeys.length,
+    save: async () => {
+      controller.handleSave(controller.pendingKeys)
+      await lastSave.current
+    },
+    discard: () => controller.handleDiscard(controller.pendingKeys),
   })
 
   return (
@@ -116,12 +130,14 @@ function BootstrapFormBody({
         onChange={controller.handleChange}
         disabled={save.isPending}
       />
-      <FormSaveBar
-        pendingCount={controller.pendingKeys.length}
-        onSave={() => controller.handleSave(controller.pendingKeys)}
-        onDiscard={() => controller.handleDiscard(controller.pendingKeys)}
-        saving={save.isPending}
-      />
+      {hosted ? null : (
+        <FormSaveBar
+          pendingCount={controller.pendingKeys.length}
+          onSave={() => controller.handleSave(controller.pendingKeys)}
+          onDiscard={() => controller.handleDiscard(controller.pendingKeys)}
+          saving={save.isPending}
+        />
+      )}
     </div>
   )
 }

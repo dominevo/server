@@ -1356,7 +1356,8 @@
       "addAccount": "Add account"
     },
     "bootstrapForm": {
-      "saveFailed": "Could not save"
+      "saveFailed": "Could not save",
+      "section": "Server settings"
     },
     "apiExplorer": {
       "title": "API explorer",
@@ -6401,7 +6402,10 @@
       "detectFromIp": "Detect from IP",
       "clear": "Clear",
       "wgs84DecimalDegreesDetectAsks": "WGS84 decimal degrees. Detect asks a public geo-IP service once and will not overwrite a value you typed — clear it first.",
-      "detectedNear": "Detected near {{place}}."
+      "detectedNear": "Detected near {{place}}.",
+      "enterBoth": "Enter both a latitude and a longitude, or press Clear.",
+      "latitudeRange": "Latitude must be between -90 and 90 decimal degrees.",
+      "longitudeRange": "Longitude must be between -180 and 180 decimal degrees."
     },
     "daylight": {
       "title": "Day and night",
@@ -6423,7 +6427,20 @@
       "hysteresis": "Day returns this far above",
       "minDwell": "A phase lasts at least",
       "pickSensor": "Pick the light sensor to save.",
-      "noLuxUnit": "The illuminance unit is not available."
+      "noLuxUnit": "The illuminance unit is not available.",
+      "estimate": {
+        "loading": "Reading the sensor's history…",
+        "noHistoryAddon": "History is not recorded on this system, so the switch times cannot be estimated.",
+        "presenceUnknown": "Could not tell whether history is available, so the switch times cannot be estimated.",
+        "readFailed": "The sensor's history could not be read ({{error}}), so there is no estimate.",
+        "noReadings": "This sensor has no recorded readings in the last 7 days, so there is no estimate.",
+        "noCompleteDay": "The sensor has {{samples}} readings over {{days}} calendar days, but with these values no day switches both to day and to night, so there is no estimate.",
+        "ok": "With these values it would switch to day around {{day}} and to night around {{night}} (median of the {{days}} days with both switches, out of the last 7)."
+      }
+    },
+    "pageSave": {
+      "failed": "These sections were not saved:",
+      "failure": "{{section}}: {{message}}"
     }
   },
   "secrets": {

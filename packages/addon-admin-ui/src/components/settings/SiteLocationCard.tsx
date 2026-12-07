@@ -11,12 +11,16 @@
  * So: a provenance badge, a Detect button (the ONLY retry path — nothing
  * re-derives on a timer), and a Clear that leaves the derivation spent rather
  * than re-arming it.
+ *
+ * The coordinates are a draft saved with the rest of the page (`page-save`):
+ * typing writes nothing. Detect and Clear are one-shot actions and act at once.
  */
 
 import {
   Badge,
   Button,
   Card,
+  FormSaveBar,
   Input,
   useSystemDetectSiteLocation,
   useSystemGetSiteLocation,
@@ -24,8 +28,9 @@ import {
 } from '@dominevo/ui-library'
 import { useQueryClient } from '@tanstack/react-query'
 import { MapPin, RefreshCw } from 'lucide-react'
-import { type FormEvent, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { usePageSaveSection } from './page-save'
 
 /** tRPC cache key for the `system` router. The double array is not a typo. */
 const SYSTEM_KEY = [['system']]
@@ -49,37 +54,71 @@ export function SiteLocationCard() {
 
   // Re-seed the inputs whenever the stored value changes — including after a
   // detect, so the operator sees what landed rather than an empty box next to a
-  // "derived" badge.
+  // "derived" badge. Keyed on the coordinates, not the object: a refetch of the
+  // same value must not wipe what the operator is typing.
+  const storedLatitude = location?.latitude
+  const storedLongitude = location?.longitude
   useEffect(() => {
-    setLatitude(location === null ? '' : formatCoordinate(location.latitude))
-    setLongitude(location === null ? '' : formatCoordinate(location.longitude))
-  }, [location])
+    setLatitude(storedLatitude === undefined ? '' : formatCoordinate(storedLatitude))
+    setLongitude(storedLongitude === undefined ? '' : formatCoordinate(storedLongitude))
+  }, [storedLatitude, storedLongitude])
 
   const invalidate = async () => {
     await queryClient.invalidateQueries({ queryKey: SYSTEM_KEY })
   }
 
-  const onSubmit = async (event: FormEvent) => {
-    event.preventDefault()
+  const seededLatitude = location === null ? '' : formatCoordinate(location.latitude)
+  const seededLongitude = location === null ? '' : formatCoordinate(location.longitude)
+  const dirty = latitude !== seededLatitude || longitude !== seededLongitude
+
+  /** Why the typed coordinates cannot be saved, or null when they can. */
+  const validate = (): string | null => {
     const lat = Number(latitude)
     const lng = Number(longitude)
     if (latitude.trim() === '' || longitude.trim() === '') {
-      setError('Enter both a latitude and a longitude, or press Clear.')
-      return
+      return t(
+        'settings.siteLocationCard.enterBoth',
+        'Enter both a latitude and a longitude, or press Clear.',
+      )
     }
     if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
-      setError('Latitude must be between -90 and 90 decimal degrees.')
-      return
+      return t(
+        'settings.siteLocationCard.latitudeRange',
+        'Latitude must be between -90 and 90 decimal degrees.',
+      )
     }
     if (!Number.isFinite(lng) || lng < -180 || lng > 180) {
-      setError('Longitude must be between -180 and 180 decimal degrees.')
-      return
+      return t(
+        'settings.siteLocationCard.longitudeRange',
+        'Longitude must be between -180 and 180 decimal degrees.',
+      )
     }
-    setError(null)
-    await setLocation.mutateAsync({ latitude: lat, longitude: lng })
+    return null
+  }
+  const problem = dirty ? (validate() ?? undefined) : undefined
+
+  /** Writes the typed coordinates; rejects with the reason. */
+  const save = async (): Promise<void> => {
+    await setLocation.mutateAsync({
+      latitude: Number(latitude),
+      longitude: Number(longitude),
+    })
     await invalidate()
   }
+  const discard = (): void => {
+    setError(null)
+    setLatitude(seededLatitude)
+    setLongitude(seededLongitude)
+  }
+  const hosted = usePageSaveSection('site-location', {
+    label: t('settings.siteLocationCard.siteLocation', 'Site location'),
+    pendingCount: dirty ? 1 : 0,
+    problem,
+    save,
+    discard,
+  })
 
+  // save-discard: one-shot action buttons (Clear, Detect) — the draft above is what waits for Save.
   const onClear = async () => {
     setError(null)
     await setLocation.mutateAsync(null)
@@ -98,7 +137,7 @@ export function SiteLocationCard() {
     <Card className="space-y-3">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-2">
-          <MapPin className="h-4 w-4 mt-0.5 text-muted-foreground shrink-0" />
+          <MapPin className="h-4 w-4 mt-0.5 text-foreground-muted shrink-0" />
           <div>
             {/* Heading only. The paragraph that used to explain what the
                 coordinates are FOR (sunrise/sunset for scene monitoring, the
@@ -125,8 +164,10 @@ export function SiteLocationCard() {
       </div>
 
       {location?.label !== undefined && location.label !== '' ? (
-        <p className="text-xs text-muted-foreground">
-          {t('settings.siteLocationCard.detectedNear', { place: location.label })}
+        <p className="text-xs text-foreground-muted">
+          {t('settings.siteLocationCard.detectedNear', {
+            place: location.label,
+          })}
         </p>
       ) : null}
 
@@ -146,9 +187,9 @@ export function SiteLocationCard() {
         </p>
       ) : null}
 
-      <form className="flex flex-wrap items-end gap-3" onSubmit={onSubmit}>
+      <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-xs">
-          <span className="text-muted-foreground">
+          <span className="text-foreground-muted">
             {t('settings.siteLocationCard.latitude', 'Latitude')}
           </span>
           <Input
@@ -161,7 +202,7 @@ export function SiteLocationCard() {
           />
         </label>
         <label className="flex flex-col gap-1 text-xs">
-          <span className="text-muted-foreground">
+          <span className="text-foreground-muted">
             {t('settings.siteLocationCard.longitude', 'Longitude')}
           </span>
           <Input
@@ -173,9 +214,6 @@ export function SiteLocationCard() {
             aria-label={t('settings.siteLocationCard.longitude', 'Longitude')}
           />
         </label>
-        <Button type="submit" disabled={busy}>
-          {t('common.save', 'Save')}
-        </Button>
         <Button type="button" variant="ghost" disabled={busy} onClick={onDetect}>
           <RefreshCw className="h-3.5 w-3.5 mr-1" />
           {t('settings.siteLocationCard.detectFromIp', 'Detect from IP')}
@@ -185,10 +223,23 @@ export function SiteLocationCard() {
             {t('settings.siteLocationCard.clear', 'Clear')}
           </Button>
         ) : null}
-      </form>
+      </div>
 
       {error !== null ? <p className="text-xs text-danger">{error}</p> : null}
-      <p className="text-xs text-muted-foreground">
+      {hosted ? null : (
+        <FormSaveBar
+          pendingCount={dirty ? 1 : 0}
+          saving={setLocation.isPending}
+          problem={problem}
+          onSave={() =>
+            void save().catch((err: unknown) =>
+              setError(err instanceof Error ? err.message : String(err)),
+            )
+          }
+          onDiscard={discard}
+        />
+      )}
+      <p className="text-xs text-foreground-muted">
         {t(
           'settings.siteLocationCard.wgs84DecimalDegreesDetectAsks',
           'WGS84 decimal degrees. Detect asks a public geo-IP service once and will not overwrite a value you typed — clear it first.',

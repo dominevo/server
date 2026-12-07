@@ -34,6 +34,8 @@ import {
   pendingChanges,
   settingsOfDraft,
 } from './daylight-draft'
+import { DaylightSwitchEstimate } from './DaylightSwitchEstimate'
+import { usePageSaveSection } from './page-save'
 
 const DAYLIGHT_KEY = [['daylightPhase']]
 const LUX_BASE = baseUnitForQuantity('illuminance')
@@ -59,18 +61,31 @@ export function DaylightPhaseCard() {
   const patch = (change: Partial<DaylightDraft>): void =>
     setDraft((prev) => (prev === null ? prev : { ...prev, ...change }))
 
+  /** Writes the draft; rejects with the reason (the page bar, or this card's own bar, reports it). */
   const save = async (): Promise<void> => {
     if (draft === null) return
     const next = settingsOfDraft(draft)
     if (next === null) return
-    setFailure(null)
-    try {
-      await setSettings.mutateAsync(next)
-      await queryClient.invalidateQueries({ queryKey: DAYLIGHT_KEY })
-    } catch (err: unknown) {
-      setFailure(err instanceof Error ? err.message : String(err))
-    }
+    await setSettings.mutateAsync(next)
+    await queryClient.invalidateQueries({ queryKey: DAYLIGHT_KEY })
   }
+  const discard = (): void => {
+    setFailure(null)
+    setDraft(saved === null ? null : draftOfSettings(saved))
+  }
+
+  const pendingCount = saved === null || draft === null ? 0 : pendingChanges(saved, draft)
+  const problem =
+    draft !== null && draft.source === 'sensor' && draft.sensor === null
+      ? t('settings.daylight.pickSensor', 'Pick the light sensor to save.')
+      : undefined
+  const hosted = usePageSaveSection('daylight', {
+    label: t('settings.daylight.title', 'Day and night'),
+    pendingCount,
+    problem,
+    save,
+    discard,
+  })
 
   const phase = status.data?.phase ?? null
 
@@ -134,13 +149,20 @@ export function DaylightPhaseCard() {
                 aria-label={t('settings.daylight.source', 'Source')}
                 value={draft.source}
                 options={[
-                  { value: 'sun', label: t('settings.daylight.sourceSun', 'Sun at the site') },
+                  {
+                    value: 'sun',
+                    label: t('settings.daylight.sourceSun', 'Sun at the site'),
+                  },
                   {
                     value: 'sensor',
                     label: t('settings.daylight.sourceSensor', 'Light sensor'),
                   },
                 ]}
-                onChange={(e) => patch({ source: e.target.value === 'sensor' ? 'sensor' : 'sun' })}
+                onChange={(e) =>
+                  patch({
+                    source: e.target.value === 'sensor' ? 'sensor' : 'sun',
+                  })
+                }
               />
             </SettingRow>
 
@@ -210,6 +232,14 @@ export function DaylightPhaseCard() {
                     onChange={(minutes) => patch({ minDwellMin: minutes })}
                   />
                 </SettingRow>
+                <DaylightSwitchEstimate
+                  sensor={draft.sensor}
+                  rule={{
+                    darkBelow: draft.darkBelow,
+                    hysteresis: Math.max(0, draft.hysteresis),
+                    minDwellMin: Math.max(0, Math.min(1440, Math.round(draft.minDwellMin))),
+                  }}
+                />
               </>
             ) : null}
 
@@ -218,20 +248,19 @@ export function DaylightPhaseCard() {
                 {failure}
               </p>
             ) : null}
-            <FormSaveBar
-              pendingCount={saved === null ? 0 : pendingChanges(saved, draft)}
-              saving={setSettings.isPending}
-              problem={
-                draft.source === 'sensor' && draft.sensor === null
-                  ? t('settings.daylight.pickSensor', 'Pick the light sensor to save.')
-                  : undefined
-              }
-              onSave={() => void save()}
-              onDiscard={() => {
-                setFailure(null)
-                setDraft(saved === null ? null : draftOfSettings(saved))
-              }}
-            />
+            {hosted ? null : (
+              <FormSaveBar
+                pendingCount={pendingCount}
+                saving={setSettings.isPending}
+                problem={problem}
+                onSave={() =>
+                  void save().catch((err: unknown) =>
+                    setFailure(err instanceof Error ? err.message : String(err)),
+                  )
+                }
+                onDiscard={discard}
+              />
+            )}
           </>
         ) : null}
       </div>
