@@ -1,12 +1,13 @@
 /**
- * DeviceDetailPage layout (planning#959): the page opens on the device
- * (Overview, full width), the console panels are one Diagnostics tab on
- * `?tab=diagnostics&sub=<panel>`, and the breadcrumb is Devices > Room > Device.
+ * DeviceDetailPage layout (planning#1009): two columns (hero and the Logs / REPL /
+ * Events / State shortcuts on the left, tabs on the right), no Diagnostics tab, and
+ * the breadcrumb is Integrations > Integration > Device, which also carries the
+ * loading / missing integration state (D315).
  */
 
 import { ConfirmDialogProvider } from '@dominevo/ui-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -170,7 +171,7 @@ function renderPage(entry = '/devices/4603'): ReactElement {
   )
 }
 
-describe('DeviceDetailPage — the page opens on the device', () => {
+describe('DeviceDetailPage — two columns: hero and console panels beside the tabs', () => {
   beforeEach(() => {
     state.location = 'Kitchen'
     state.integrationId = 'int_0024'
@@ -178,65 +179,47 @@ describe('DeviceDetailPage — the page opens on the device', () => {
     localStorage.clear()
   })
 
-  it('opens on Overview and shows no console panel nor resize divider', () => {
+  it('opens on Overview with the Logs panel and the resize divider beside it', () => {
     render(renderPage())
     expect(screen.getByText('overview-body')).toBeTruthy()
-    expect(screen.queryByText('logs-body')).toBeNull()
-    expect(screen.queryByRole('separator')).toBeNull()
-  })
-
-  it('Diagnostics is the last tab of the strip', () => {
-    render(renderPage())
-    const labels = screen
-      .getAllByRole('button')
-      .map((b) => b.textContent)
-      .filter((t) => ['Overview', 'Device settings', 'Customize', 'Diagnostics'].includes(t ?? ''))
-    expect(labels[0]).toBe('Overview')
-    expect(labels[labels.length - 1]).toBe('Diagnostics')
-  })
-
-  it('?tab=diagnostics defaults to Logs', () => {
-    render(renderPage('/devices/4603?tab=diagnostics'))
     expect(screen.getByText('logs-body')).toBeTruthy()
-    expect(screen.queryByText('overview-body')).toBeNull()
+    expect(screen.getByRole('separator')).toBeTruthy()
   })
 
-  it('?tab=diagnostics&sub=repl shows the REPL', () => {
-    render(renderPage('/devices/4603?tab=diagnostics&sub=repl'))
+  it('has no Diagnostics tab; the console shortcuts switch the panel', () => {
+    render(renderPage())
+    expect(screen.queryByRole('button', { name: 'Diagnostics' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'REPL' }))
     expect(screen.getByText('repl-body')).toBeTruthy()
     expect(screen.queryByText('logs-body')).toBeNull()
   })
 
-  it('a stale ?sub= of another tab falls back to Logs', () => {
-    render(renderPage('/devices/4603?tab=diagnostics&sub=zones'))
+  it('an old ?tab=diagnostics&sub=repl link still lands on the REPL, over Overview', () => {
+    render(renderPage('/devices/4603?tab=diagnostics&sub=repl'))
+    expect(screen.getByText('repl-body')).toBeTruthy()
+    expect(screen.getByText('overview-body')).toBeTruthy()
+  })
+
+  it('an old ?tab=diagnostics link opens Logs', () => {
+    render(renderPage('/devices/4603?tab=diagnostics'))
     expect(screen.getByText('logs-body')).toBeTruthy()
   })
 })
 
-describe('DeviceDetailPage — breadcrumb Devices > Room > Device', () => {
+describe('DeviceDetailPage — breadcrumb Integrations > Integration > Device', () => {
   beforeEach(() => {
-    state.location = 'Kitchen'
     state.integrationId = 'int_0024'
+    integrationState.answered = true
     localStorage.clear()
   })
 
-  it('names the room when the device has one', () => {
+  it('names the integration, then the device', () => {
     render(renderPage())
-    const nav = screen.getByRole('navigation')
-    const text = nav.textContent ?? ''
-    expect(text.indexOf('Devices')).toBeGreaterThanOrEqual(0)
-    expect(text.indexOf('Kitchen')).toBeGreaterThan(text.indexOf('Devices'))
-    expect(text.indexOf('Porch light')).toBeGreaterThan(text.indexOf('Kitchen'))
-    expect(text).not.toContain('Integrations')
-  })
-
-  it('is Devices > Device when there is no room', () => {
-    state.location = null
-    render(renderPage())
-    const nav = screen.getByRole('navigation')
-    expect(nav.textContent).toContain('Devices')
-    expect(nav.textContent).toContain('Porch light')
-    expect(nav.textContent).not.toContain('Kitchen')
+    const text = screen.getByRole('navigation').textContent ?? ''
+    expect(text.indexOf('Integrations')).toBeGreaterThanOrEqual(0)
+    expect(text.indexOf('Blocks')).toBeGreaterThan(text.indexOf('Integrations'))
+    expect(text.indexOf('Porch light')).toBeGreaterThan(text.indexOf('Blocks'))
+    expect(text).not.toContain('Devices')
   })
 })
 

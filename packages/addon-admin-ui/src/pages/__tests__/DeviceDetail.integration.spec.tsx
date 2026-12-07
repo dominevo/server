@@ -169,6 +169,7 @@ describe('DeviceDetailPage — integration identity', () => {
 
   it('shows and links Blocks for a device served by composer', () => {
     render(renderPage())
+    expect(screen.getByText('Blocks')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Open integration Blocks' })).toBeTruthy()
     expect(screen.queryByText('composer')).toBeNull()
   })
@@ -176,6 +177,7 @@ describe('DeviceDetailPage — integration identity', () => {
   it('while integrations.list is unanswered it renders unknown, not composer', () => {
     integrationState.answered = false
     render(renderPage())
+    expect(screen.getByText('Loading integration…')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /open integration/i })).toBeNull()
     expect(screen.queryByText('composer')).toBeNull()
   })

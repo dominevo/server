@@ -24,7 +24,9 @@ export interface StructuralTab {
 // render time from sections marked `location: 'top-tab'` in the device
 // aggregate — Recording is provisioned by the recorder addon as the
 // `host/recording-panel` widget, no longer a structural tab.
-// Logs, REPL, events and state live in the last tab, Diagnostics.
+// REPL is no longer a fixed tab — use the floating REPL panel (Terminal
+// icon in the device header) which exposes the new SystemMirror-backed
+// `device` proxy + examples.
 // Structural tabs are filtered per device type at render time. Camera
 // devices see the full set; non-camera devices (Switch / Sensor /
 // Light / Button / Hub / Generic) only see Overview + Config because
@@ -42,9 +44,6 @@ export interface StructuralTab {
 // content not driven by the settings schema. It exists on EVERY device type and
 // only for admins — every `coreBlocks.*` method it calls is admin-only. It sits
 // right after Config.
-/** The device page's Diagnostics tab id (`?tab=diagnostics&sub=<panel>`). */
-export const DIAGNOSTICS_TAB_ID = 'diagnostics'
-
 /** The device page's History tab id (`?tab=history`). */
 export const HISTORY_TAB_ID = 'history'
 
@@ -62,12 +61,7 @@ const STRUCTURAL_TABS_ALL = [
     cameraOnly: false,
     adminOnly: false,
   },
-  {
-    id: 'config',
-    labelKey: 'helpers.structuralTabs.config',
-    cameraOnly: false,
-    adminOnly: false,
-  },
+  { id: 'config', labelKey: 'helpers.structuralTabs.config', cameraOnly: false, adminOnly: false },
   {
     id: CUSTOMIZE_TAB_ID,
     labelKey: 'helpers.structuralTabs.customize',
@@ -84,14 +78,6 @@ const STRUCTURAL_TABS_ALL = [
     id: 'detection-pipeline',
     labelKey: 'helpers.structuralTabs.detectionPipeline',
     cameraOnly: true,
-    adminOnly: false,
-  },
-  // The console panels (logs, REPL, events, state) are ONE tab, last: its body is a
-  // segmented control on `?sub=` (`DiagnosticsTab`). They used to be a column beside every tab.
-  {
-    id: DIAGNOSTICS_TAB_ID,
-    labelKey: 'helpers.structuralTabs.diagnostics',
-    cameraOnly: false,
     adminOnly: false,
   },
   // `bindings` is gone too (planning#815): the provider of each capability is a row of

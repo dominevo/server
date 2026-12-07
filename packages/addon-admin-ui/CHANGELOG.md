@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The group member picker is the same list with a Selected tray: each member carries its own reading select and a remove button
 - The area and customize add-devices dialogs offer Group by, Type and Area filters behind one Filters button and All / None per group; the composite member picker fills its host again.
 - The admin UI sets its session cookie before it reports ready, so pages opened from the app right after sign-in are signed in.
+- The device page is back to two columns (hero and Logs, REPL, Events, State beside the tabs, no Diagnostics tab, breadcrumb Integrations > integration > device); Owner and Migrate to are now in the Customize tab
 
 ## [0.1.76] - 2026-12-07
 
@@ -82,7 +83,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Addon pages now sit in the Cameras, Connections and System sidebar groups, and the old Detection, Cluster and Administration section ids still work as aliases
 - Logs, Jobs, Terminal, Capabilities and API explorer are tabs of one Diagnostics page; addon settings are a tab of Addons; Connectivity is the Services tab of Integrations. The old addresses are removed.
 - Added a Home page, the system's health at a glance: nodes, cameras, brokers and integrations, alerts, updates, storage and running jobs, each linking to its page; the app opens on Home
-- The device page opens on the device at the full width; Logs, REPL, Events and State moved from the side column into a last Diagnostics tab, and the breadcrumb reads Devices, room, device
 - An address nothing declares now opens a Page not found screen with a link to Home, and the old redirects (/system, /cameras, /dashboard, /admin, /retrain and the retired System tab links) are removed.
 
 ## [0.1.68] - 2026-12-05

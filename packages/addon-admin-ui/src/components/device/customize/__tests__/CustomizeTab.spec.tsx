@@ -173,6 +173,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
   })
   return {
     ...actual,
+    useDeviceLabelById: (_id: number, _mode: string, fallback: string) => fallback,
     // The link row's "Source device" picker searches the hub; a stand-in keeps its place in the table.
     CapLinkCell: (props: { readonly testId?: string }) => <span data-testid={props.testId} />,
     DeviceValuePicker: (props: { readonly testId?: string }) => <span data-testid={props.testId} />,
@@ -325,6 +326,18 @@ vi.mock('../kinds/UsedByRows', async (importOriginal) => {
     }),
   }
 })
+
+// Their own specs cover them; here they are only proved to sit in this tab.
+vi.mock('../../DeviceOwnerCard', () => ({
+  DeviceOwnerCard: (props: { readonly deviceId: number }) => (
+    <div data-testid="owner-card">{props.deviceId}</div>
+  ),
+}))
+vi.mock('../../MigrateDeviceCard', () => ({
+  MigrateDeviceCard: (props: { readonly deviceId: number }) => (
+    <div data-testid="migrate-card">{props.deviceId}</div>
+  ),
+}))
 
 vi.mock('../../../remote/RemoteConfigDialog', () => ({
   RemoteConfigDialog: () => <div data-testid="remote-editor" />,
@@ -752,6 +765,28 @@ describe('CustomizeTab — layout (spec §5)', () => {
     expect(screen.getByTestId('formula-dialog')).toBeTruthy()
     expect(screen.queryByText('1 · Target')).toBeNull()
     expect(screen.getAllByText(heading).length).toBeGreaterThan(0)
+  })
+})
+
+describe('CustomizeTab — Owner and Migrate to (planning#1009)', () => {
+  const NONE: Query = {
+    status: 'success',
+    data: { state: 'loaded', view: null },
+    refetch: vi.fn(async () => undefined),
+  }
+  it('a camera shows Owner and Migrate to inside Customize', () => {
+    device.current = CAMERA
+    customization.current = NONE
+    renderTab()
+    expect(screen.getByTestId('owner-card').textContent).toBe('103')
+    expect(screen.getByTestId('migrate-card').textContent).toBe('103')
+  })
+  it('a device that is not a camera has Owner and no Migrate to', () => {
+    device.current = FEEDER
+    customization.current = NONE
+    renderTab()
+    expect(screen.getByTestId('owner-card')).toBeTruthy()
+    expect(screen.queryByTestId('migrate-card')).toBeNull()
   })
 })
 

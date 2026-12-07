@@ -15,10 +15,13 @@ import {
   Badge,
   ErrorBox,
   useCapabilityPresence,
+  useDeviceLabelById,
   useDeviceManagerGetDevice,
 } from '@dominevo/ui-library'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { DeviceOwnerCard } from '../DeviceOwnerCard'
+import { MigrateDeviceCard } from '../MigrateDeviceCard'
 import type { AssignmentFacts } from './assignment-availability'
 import { type CustomizationState, currentComposition } from './customization-read'
 import { IdentityRow } from './IdentityRow'
@@ -112,7 +115,29 @@ export function CustomizeTab({ deviceId }: CustomizeTabProps): ReactNode {
       }}
     >
       {body}
+      <DeviceIdentityActions device={device} />
     </QuickDetailSaveProvider>
+  )
+}
+
+/**
+ * The one-shot per-device actions that live in Customize, under the table:
+ * who owns the device (admin only; the card renders nothing for anyone else)
+ * and, for a camera, replacing it with different hardware.
+ */
+function DeviceIdentityActions({ device }: { readonly device: DeviceInfo }): ReactNode {
+  const label = useDeviceLabelById(device.id, 'full', device.name)
+  return (
+    <div className="mt-5 space-y-5">
+      {device.type === DeviceType.Camera && (
+        <MigrateDeviceCard deviceId={device.id} deviceName={label} />
+      )}
+      <DeviceOwnerCard
+        deviceId={device.id}
+        deviceName={label}
+        ownerUserId={typeof device.ownerUserId === 'string' ? device.ownerUserId : null}
+      />
+    </div>
   )
 }
 

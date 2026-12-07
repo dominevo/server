@@ -7488,7 +7488,7 @@
     "isNotANumber": "non è un numero.",
     "backToIntegrations": "Torna alle Integrazioni",
     "deviceNotFound": "Dispositivo non trovato",
-    "devices": "Dispositivi",
+    "integrations": "Integrazioni",
     "openParentDevice": "Apri il dispositivo padre {{name}}",
     "disable": "Disabilitare \"{{name}}\"?",
     "theDeviceWillStopProcessing": "Il dispositivo smetterà di elaborare stream ed eventi. Potrai riabilitarlo in seguito.",
@@ -7531,7 +7531,9 @@
     "forceRestartPowerDescription": "Toglie l'alimentazione a {{switchName}} per {{seconds}} secondi, poi la riaccende.",
     "forceRestartTitle": "Riavvio forzato di \"{{name}}\"?",
     "forceRestartMessage": "{{switchName}} verrà spento per {{seconds}} secondi e poi riacceso. \"{{name}}\" resta senza alimentazione nel frattempo.",
-    "forceRestartConfirm": "Riavvia"
+    "forceRestartConfirm": "Riavvia",
+    "dragToResize": "Trascina per ridimensionare",
+    "noIntegration": "Nessuna integrazione"
   },
   "devices": {
     "orphanDevices": "Dispositivi orfani",
@@ -12736,8 +12738,7 @@
       "config": "Impostazioni dispositivo",
       "customize": "Personalizza",
       "detectionPipeline": "Pipeline di rilevamento",
-      "history": "Cronologia",
-      "diagnostics": "Diagnostica"
+      "history": "Cronologia"
     },
     "authAuditWording": {
       "prefix": "Prefisso {{prefix}}…",

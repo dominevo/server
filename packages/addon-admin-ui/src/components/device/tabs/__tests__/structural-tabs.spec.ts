@@ -8,14 +8,12 @@ describe('structural tabs — Customize (D676 ruling 1)', () => {
       'config',
       'customize',
       'history',
-      'diagnostics',
     ])
     expect(structuralTabsFor('camera', true, true).map((t) => t.id)).toEqual([
       'overview',
       'config',
       'customize',
       'detection-pipeline',
-      'diagnostics',
     ])
   })
   it('a non-admin never sees it — every coreBlocks method is admin', () => {
@@ -23,13 +21,11 @@ describe('structural tabs — Customize (D676 ruling 1)', () => {
       'overview',
       'config',
       'history',
-      'diagnostics',
     ])
     expect(structuralTabsFor('camera', false, true).map((t) => t.id)).toEqual([
       'overview',
       'config',
       'detection-pipeline',
-      'diagnostics',
     ])
   })
 })
@@ -51,23 +47,6 @@ describe('structural tabs — History (D899)', () => {
     expect(structuralTabsFor('sensor', false, false).map((t) => t.id)).toEqual([
       'overview',
       'config',
-      'diagnostics',
     ])
-  })
-})
-
-describe('structural tabs — Diagnostics (planning#959)', () => {
-  it('is the LAST tab of every device type, for admins and viewers alike', () => {
-    for (const type of ['camera', 'sensor', 'container', 'gateway']) {
-      for (const isAdmin of [true, false]) {
-        for (const hasHistory of [true, false]) {
-          const ids = structuralTabsFor(type, isAdmin, hasHistory).map((t) => t.id)
-          expect(ids[ids.length - 1]).toBe('diagnostics')
-        }
-      }
-    }
-  })
-  it('the default tab stays Overview, the first one', () => {
-    expect(structuralTabsFor('camera', true, true)[0]?.id).toBe('overview')
   })
 })

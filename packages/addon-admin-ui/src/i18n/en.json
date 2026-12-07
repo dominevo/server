@@ -7413,7 +7413,7 @@
     "isNotANumber": "is not a number.",
     "backToIntegrations": "Back to Integrations",
     "deviceNotFound": "Device not found",
-    "devices": "Devices",
+    "integrations": "Integrations",
     "openParentDevice": "Open parent device {{name}}",
     "disable": "Disable \"{{name}}\"?",
     "theDeviceWillStopProcessing": "The device will stop processing streams and events. You can re-enable it later.",
@@ -7456,7 +7456,9 @@
     "forceRestartPowerDescription": "Cut the power of {{switchName}} for {{seconds}} seconds, then switch it back on.",
     "forceRestartTitle": "Force restart \"{{name}}\"?",
     "forceRestartMessage": "{{switchName}} will be switched off for {{seconds}} seconds and then back on. \"{{name}}\" loses power meanwhile.",
-    "forceRestartConfirm": "Restart"
+    "forceRestartConfirm": "Restart",
+    "dragToResize": "Drag to resize",
+    "noIntegration": "No integration"
   },
   "devices": {
     "orphanDevices": "Orphan devices",
@@ -12714,8 +12716,7 @@
       "config": "Device settings",
       "customize": "Customize",
       "detectionPipeline": "Detection pipeline",
-      "history": "History",
-      "diagnostics": "Diagnostics"
+      "history": "History"
     },
     "authAuditWording": {
       "prefix": "Prefix {{prefix}}…",
