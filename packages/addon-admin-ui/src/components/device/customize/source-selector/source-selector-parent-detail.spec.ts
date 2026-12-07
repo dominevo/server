@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { DeviceNameFields } from '@dominevo/ui-library'
 import type { SourceCandidateDevice } from './source-selector-model'
-import { compatiblePickerItems, sourceRowLabel } from './source-selector-parent-detail'
+import { sourceRowLabel } from './source-selector-parent-detail'
 
 function candidate(
   id: number,
@@ -36,18 +36,6 @@ function named(
     ...(role !== undefined ? { role } : {}),
   }
 }
-
-describe('compatiblePickerItems', () => {
-  it('keeps the stored name so the picker can label the row itself', () => {
-    const compatible = [
-      candidate(301, { name: 'Porch motion sensor', parentDeviceId: 399, caps: ['binary'] }),
-    ]
-    const items = compatiblePickerItems(compatible)
-    expect(items).toHaveLength(1)
-    expect(items[0]?.name).toBe('Porch motion sensor')
-    expect(items[0]?.detail).toBeUndefined()
-  })
-})
 
 describe('sourceRowLabel', () => {
   it('names the only motion child as its container', () => {

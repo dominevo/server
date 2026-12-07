@@ -13624,7 +13624,10 @@
         "datetime": "Starts as, YYYY-MM-DDTHH:MM (optional)"
       },
       "stepSize": "Step"
-    }
+    },
+    "memberField": "Reading used by the group",
+    "memberFieldPlaceholder": "Choose a reading",
+    "memberSearch": "Search by name or area"
   },
   "pageRequires": {
     "unknownTitle": "Could not check whether this page is available",

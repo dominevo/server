@@ -2,9 +2,9 @@ import { groupTemplate, sourcePickForTemplate } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import {
   applyMemberSelection,
+  compatibleMemberDevices,
   directAcceptFields,
   type MemberDevice,
-  partitionMemberDevices,
 } from '../source-selector-members-model'
 
 function device(
@@ -33,10 +33,10 @@ function requestFor(id: 'temperature' | 'occupancy' | 'light') {
   return sourcePickForTemplate(template)
 }
 
-describe('partitionMemberDevices', () => {
+describe('compatibleMemberDevices', () => {
   it('offers a switch-light relay to a light group, and no other switch (#509)', () => {
     const request = requestFor('light')
-    const { compatible, incompatible } = partitionMemberDevices(
+    const compatible = compatibleMemberDevices(
       [
         device(1, 'light', ['switch', 'brightness'], 'Ceiling'),
         device(2, 'switch', ['switch'], 'Porch lamp relay', 'switch-light'),
@@ -46,12 +46,11 @@ describe('partitionMemberDevices', () => {
       request,
     )
     expect(compatible.map((row) => row.id)).toEqual([1, 2])
-    expect(incompatible.map((row) => row.id)).toEqual([3, 4])
   })
 
   it('keeps sensors that bind the template cap and drops other types', () => {
     const request = requestFor('temperature')
-    const { compatible, incompatible } = partitionMemberDevices(
+    const compatible = compatibleMemberDevices(
       [
         device(1, 'sensor', ['temperature-sensor'], 'Porch'),
         device(2, 'camera', ['temperature-sensor'], 'Driveway'),
@@ -60,16 +59,13 @@ describe('partitionMemberDevices', () => {
       request,
     )
     expect(compatible.map((row) => row.id)).toEqual([1])
-    expect(incompatible.map((row) => row.id)).toEqual([2, 3])
   })
 
   it('offers a climate device to a temperature group and reads it from its current temperature', () => {
     const request = requestFor('temperature')
     const climate = device(5, 'climate', ['climate-control'], 'Climate veranda')
     const both = device(6, 'climate', ['climate-control', 'temperature-sensor'], 'Hall')
-    expect(
-      partitionMemberDevices([climate, both], request).compatible.map((row) => row.id),
-    ).toEqual([5, 6])
+    expect(compatibleMemberDevices([climate, both], request).map((row) => row.id)).toEqual([5, 6])
     const picked = applyMemberSelection({
       request,
       devices: [climate, both],
@@ -85,17 +81,16 @@ describe('partitionMemberDevices', () => {
     ])
   })
 
-  it('hides an excluded ref instead of listing it as incompatible', () => {
+  it('hides an excluded ref', () => {
     const request = {
       ...requestFor('temperature'),
       exclude: [{ addonId: 'provider-homeassistant', stableId: 'sensor.1' }],
     }
-    const { compatible, incompatible } = partitionMemberDevices(
+    const compatible = compatibleMemberDevices(
       [device(1, 'sensor', ['temperature-sensor'])],
       request,
     )
     expect(compatible).toEqual([])
-    expect(incompatible).toEqual([])
   })
 })
 

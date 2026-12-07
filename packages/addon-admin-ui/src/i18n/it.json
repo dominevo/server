@@ -13646,7 +13646,10 @@
         "datetime": "Valore iniziale, AAAA-MM-GGTHH:MM (facoltativo)"
       },
       "stepSize": "Passo"
-    }
+    },
+    "memberField": "Lettura usata dal gruppo",
+    "memberFieldPlaceholder": "Scegli una lettura",
+    "memberSearch": "Cerca per nome o area"
   },
   "pageRequires": {
     "unknownTitle": "Impossibile verificare se questa pagina è disponibile",

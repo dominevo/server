@@ -3,13 +3,15 @@
  * catalog's `memberDeviceTypes` and `accept` caps. An incompatible device is
  * not rendered at all (not greyed out, not folded into a "not compatible" list).
  */
-import { groupTemplate, sourcePickForTemplate } from '@dominevo/types'
+
 import type { HelperMember } from '@dominevo/types'
+import { groupTemplate, sourcePickForTemplate } from '@dominevo/types'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
 import '../../../../../i18n'
+import { selectOption } from '../../../../../../../ui-library/src/testing/select-option'
 import { SourceSelectorMembers } from '../SourceSelectorMembers'
 
 vi.mock('../../../../../../../ui-library/src/contexts/system-context.js', () => ({
@@ -100,25 +102,16 @@ describe('SourceSelectorMembers', () => {
     expect(screen.getByRole('checkbox', { name: /Porch sensor/ })).toBeTruthy()
     expect(screen.queryByText(/Porch light/)).toBeNull()
     expect(screen.queryByText(/Porch camera/)).toBeNull()
-    expect(screen.queryByTestId('helper-incompatible-devices')).toBeNull()
   })
 
-  it('lists the fields of every selected device and scopes each radio group to its device', () => {
+  it('puts every picked member in the tray with its own field select, and changing one leaves the others', () => {
     const [first, second] = pickRequest.accept
     if (first === undefined || second === undefined) throw new Error('template needs two accepts')
     const catalogFor = (extra: boolean) => ({
       caps: [
-        {
-          cap: first.cap,
-          fields: [{ path: first.fieldPath, kind: first.valueKind }],
-        },
+        { cap: first.cap, fields: [{ path: first.fieldPath, kind: first.valueKind }] },
         ...(extra
-          ? [
-              {
-                cap: second.cap,
-                fields: [{ path: second.fieldPath, kind: second.valueKind }],
-              },
-            ]
+          ? [{ cap: second.cap, fields: [{ path: second.fieldPath, kind: second.valueKind }] }]
           : []),
       ],
     })
@@ -144,20 +137,60 @@ describe('SourceSelectorMembers', () => {
     render(<Harness />)
     fireEvent.click(screen.getByRole('checkbox', { name: /Porch sensor/ }))
     fireEvent.click(screen.getByRole('checkbox', { name: /Garden sensor/ }))
-    const one = within(screen.getByTestId('helper-member-section-1'))
-    const four = within(screen.getByTestId('helper-member-section-4'))
-    expect(one.getAllByRole('radio')).toHaveLength(1)
-    expect(four.getAllByRole('radio')).toHaveLength(2)
-    expect(
-      four.getAllByRole('radio').every((r) => r.getAttribute('name') === 'helper-member-value-4'),
-    ).toBe(true)
-    expect(one.getByRole('radio').getAttribute('name')).toBe('helper-member-value-1')
+    const tray = within(screen.getByTestId('selection-shell-tray'))
+    expect(tray.getByTestId('helper-member-field-1')).toBeTruthy()
+    expect(tray.getByTestId('helper-member-field-4')).toBeTruthy()
     const before = seen.current.find((m) => m.source.stableId === 'sensor.1')
-    fireEvent.click(four.getByTestId(`helper-value-4-${second.cap}.${second.fieldPath}`))
+    selectOption(tray.getByTestId('helper-member-field-4'), `${second.cap}.${second.fieldPath}`)
     const afterOne = seen.current.find((m) => m.source.stableId === 'sensor.1')
     const afterFour = seen.current.find((m) => m.source.stableId === 'sensor.4')
     expect(afterOne).toEqual(before)
     expect(afterOne?.cap).toBe(first.cap)
     expect(afterFour?.cap).toBe(second.cap)
+  })
+
+  it('removes a member from the tray with its X, and from the list check', () => {
+    wireableByDevice.set(1, {
+      caps: [
+        {
+          cap: pickRequest.accept[0]?.cap ?? '',
+          fields: [
+            {
+              path: pickRequest.accept[0]?.fieldPath ?? '',
+              kind: pickRequest.accept[0]?.valueKind ?? 'number',
+            },
+          ],
+        },
+      ],
+    })
+    const seen: { current: readonly HelperMember[] } = { current: [] }
+    function Harness(): React.ReactNode {
+      const [members, setMembers] = useState<readonly HelperMember[]>([])
+      seen.current = members
+      return (
+        <QueryClientProvider client={new QueryClient()}>
+          <SourceSelectorMembers
+            kind="members"
+            request={pickRequest}
+            enabled
+            members={members}
+            onMembersChange={setMembers}
+            onRefuse={() => undefined}
+          />
+        </QueryClientProvider>
+      )
+    }
+    render(<Harness />)
+    fireEvent.click(screen.getByRole('checkbox', { name: /Porch sensor/ }))
+    expect(seen.current).toHaveLength(1)
+    fireEvent.click(
+      within(screen.getByTestId('selection-shell-tray')).getByRole('button', {
+        name: /Porch sensor/,
+      }),
+    )
+    expect(seen.current).toHaveLength(0)
+    expect(
+      (screen.getByRole('checkbox', { name: /Porch sensor/ }) as HTMLInputElement).checked,
+    ).toBe(false)
   })
 })

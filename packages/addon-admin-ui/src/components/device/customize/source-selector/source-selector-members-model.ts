@@ -4,10 +4,10 @@
  * only. Incompatible values stay out — a group does not opt into them.
  */
 import {
-  historyFieldsFor,
-  sourcePickAcceptsDevice,
   type HelperMember,
+  historyFieldsFor,
   type SourcePickRequest,
+  sourcePickAcceptsDevice,
 } from '@dominevo/types'
 
 export interface MemberDevice {
@@ -39,29 +39,19 @@ export function acceptCaps(request: SourcePickRequest): readonly string[] {
   return [...new Set(request.accept.map((field) => field.cap))]
 }
 
-export function partitionMemberDevices(
+/** The devices the template accepts; everything else is left out entirely (never listed, never counted). */
+export function compatibleMemberDevices(
   devices: readonly MemberDevice[],
   request: SourcePickRequest,
-): {
-  readonly compatible: readonly MemberDevice[]
-  readonly incompatible: readonly MemberDevice[]
-} {
+): readonly MemberDevice[] {
   const caps = new Set(acceptCaps(request))
   const hidden = new Set(request.exclude.map((ref) => `${ref.addonId}/${ref.stableId}`))
-  const compatible: MemberDevice[] = []
-  const incompatible: MemberDevice[] = []
-  for (const device of devices) {
-    if (hidden.has(`${device.addonId}/${device.stableId}`)) continue
-    if (
+  return devices.filter(
+    (device) =>
+      !hidden.has(`${device.addonId}/${device.stableId}`) &&
       sourcePickAcceptsDevice(request, device.type, device.role) &&
-      device.caps.some((cap) => caps.has(cap))
-    ) {
-      compatible.push(device)
-    } else {
-      incompatible.push(device)
-    }
-  }
-  return { compatible, incompatible }
+      device.caps.some((cap) => caps.has(cap)),
+  )
 }
 
 /** Fields that match the request exactly. A historised ask drops a field with no history declaration. */

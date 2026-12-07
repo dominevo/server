@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Automation and command steps show the unit of a number (60 %) and set device names and values apart from the sentence words
 - System > Settings now has one Save / Discard bar for the site location, day and night, and server settings, and the day and night card estimates when a light sensor would have switched, from its last 7 days of history
 - Adding devices to an area, a device's links or its linked actions is one dialog: a scrolling list with search, and a Selected tray you can remove from
+- The group member picker is the same list with a Selected tray: each member carries its own reading select and a remove button
 
 ## [0.1.76] - 2026-12-07
 

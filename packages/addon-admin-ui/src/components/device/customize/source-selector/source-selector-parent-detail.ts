@@ -9,9 +9,7 @@ import {
   resolveDeviceLabel,
   type DeviceNameFields,
   type DeviceNameNouns,
-  type PickerItem,
 } from '@dominevo/ui-library'
-import type { SourceCandidateDevice } from './source-selector-model'
 
 export interface DeviceNameSource {
   readonly id: number
@@ -51,17 +49,4 @@ export function sourceRowLabel(
   nouns: DeviceNameNouns = deviceNameNouns('en'),
 ): string {
   return resolveDeviceLabel(device, 'compact', indexDeviceNames(fleet), nouns)
-}
-
-/** Compatible rows. The picker paints the label; `name` stays the stored string so search still finds it. */
-export function compatiblePickerItems(
-  compatible: readonly SourceCandidateDevice[],
-): readonly PickerItem<number>[] {
-  return compatible.map((row) => ({
-    id: row.id,
-    name: row.name,
-    type: row.type,
-    parentDeviceId: row.parentDeviceId,
-    ...(row.location !== null ? { location: row.location } : {}),
-  }))
 }
