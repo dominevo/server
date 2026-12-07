@@ -15,6 +15,7 @@ import {
   supportBenchmarkRun,
   supportBenchmarkStatus,
 } from './support-benchmark.js'
+import { registerNetworkDoctor } from './network-doctor.js'
 import { supportDiagnoseCamera } from './support-camera.js'
 import { mediaStorageCheck } from './support-media-storage.js'
 import { migrationsStatus } from './support-migrations.js'
@@ -72,6 +73,7 @@ export function registerSupportTools(
   ctx: McpContext,
   deps: SupportDeps = defaultSupportDeps,
 ): void {
+  registerNetworkDoctor(server, ctx)
   server.tool(
     'support_benchmark_status',
     "The hub's own node-benchmark state: the active or last run and the per-device latency cells it stored. Read-only. The Auto-tune latency table is filled with support_benchmark_run. Needs an admin `dominevo login`.",

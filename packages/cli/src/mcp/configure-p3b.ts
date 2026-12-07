@@ -7,6 +7,7 @@ import { registerAutomationTools } from './configure-automations.js'
 import { registerCalibrateTools } from './configure-calibrate.js'
 import { registerZonesAlarmTools } from './configure-zones-alarm.js'
 import { registerNetworkTools } from './configure-network.js'
+import { registerNetworkAddressTools } from './network-addresses.js'
 import { registerExportTools } from './configure-exports.js'
 import { registerOidcTools } from './configure-oidc.js'
 import { registerNcRuleTools } from './configure-nc-rules.js'
@@ -18,6 +19,7 @@ export function registerConfigureP3bTools(server: McpServer, ctx: McpContext): v
   registerCalibrateTools(server, ctx)
   registerExportTools(server, ctx)
   registerNetworkTools(server, ctx)
+  registerNetworkAddressTools(server, ctx)
   registerOidcTools(server, ctx)
   registerZonesAlarmTools(server, ctx)
 }
