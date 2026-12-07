@@ -416,6 +416,17 @@ export default class EmbeddingEncoderAddon
           `(formats: ${Object.keys(entry.formats).join(', ') || 'none'}) — no download can supply it`,
       )
     }
+    // A LAST-RESORT build (the fp32 ONNX of a model whose other builds are
+    // OpenVINO/CoreML) is for the pipeline's device jump only. This leg writes
+    // the live vector index (`object-clip-<model>`): running it here would mix
+    // fp32 ONNX vectors into an index the OpenVINO/CoreML nodes fill. Refused as
+    // permanent by structure — the gate latches it and logs once (planning#996).
+    if (entry.formats.onnx.lastResort === true) {
+      throw new PermanentRequirementsFailure(
+        `EmbeddingEncoder: ${entry.id} has only a last-resort onnx build — the encode leg never ` +
+          'uses one (it would mix builds into the vector index)',
+      )
+    }
     // A server that ANSWERS "not there"
     // (404/410) is a requirement no retry meets — marked permanent for the
     // gate by STATUS, never by the message; an unreachable server is not.

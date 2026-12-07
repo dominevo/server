@@ -31,20 +31,6 @@ vi.mock('@dominevo/server/system/addon-utils', async (importOriginal) => {
   return { ...actual, ModelDownloadService: FakeModelDownloadService }
 })
 
-// A user CLIP model that ships openvino/coreml only (no onnx build): the shipped
-// SigLIP2 entry now carries a verified fp32 onnx, so the STRUCTURE case needs its
-// own entry without one.
-vi.mock('../../catalogs/embedding-models.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../catalogs/embedding-models.js')>()
-  return {
-    ...actual,
-    CLIP_IMAGE_MODELS: actual.CLIP_IMAGE_MODELS.map((entry) => {
-      const { onnx: _onnx, ...formats } = entry.formats
-      return { ...entry, formats }
-    }),
-  }
-})
-
 const { ModelDownloadHttpError } = await import('@dominevo/server/system/addon-utils')
 const { default: EmbeddingEncoderAddon } = await import('../index.js')
 const { REQUIREMENTS_COOLDOWN_MAX_MS } = await import('../model-requirements.js')
@@ -106,7 +92,7 @@ async function refusalOf(addon: InstanceType<typeof EmbeddingEncoderAddon>): Pro
   )
 }
 
-/** The IMAGE tower — its (mocked) catalog entry has NO onnx build. */
+/** The IMAGE tower — its REAL catalog entry (siglip2) has only a last-resort onnx build. */
 async function imageRefusalOf(addon: InstanceType<typeof EmbeddingEncoderAddon>): Promise<unknown> {
   return addon.encode(CROP).then(
     () => null,
@@ -168,7 +154,7 @@ describe('EmbeddingEncoderAddon — a model URL that does not exist', () => {
     expect(ensureMock).toHaveBeenCalledTimes(4)
   })
 
-  it('a catalog entry with NO onnx build is permanent by STRUCTURE: terminal after three attempts, the downloader never asked', async () => {
+  it('an image entry whose only onnx build is LAST-RESORT (real siglip2 entry) is permanent by STRUCTURE: terminal after three attempts, the downloader never asked', async () => {
     vi.useFakeTimers()
     addon = await boot()
     const codes: (string | undefined)[] = []
@@ -187,7 +173,7 @@ describe('EmbeddingEncoderAddon — a model URL that does not exist', () => {
         modelId: 'siglip2-b16-224',
         tower: 'image',
         nodeId: 'agent-b',
-        lastReason: expect.stringContaining('no onnx build'),
+        lastReason: expect.stringContaining('last-resort'),
       }),
     ])
   })

@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An unreachable target catalog is logged once per interval with a failure count, not on every outbox tick.
 - The SigLIP2 CLIP image model lists its verified fp32 ONNX build
 - The CLIP encoder honours a model's input normalization, so siglip2 vectors are no longer mis-scaled
+- The embedding encode leg refuses a last-resort model build, so it never writes mixed-build vectors into the index
 
 ### Fixed
 
