@@ -7,7 +7,7 @@
  * load) is re-run periodically and on demand, and the node's inference device
  * list is rebuilt from the new answer. Pure: the scorer owns the cache.
  */
-import { enumerateInferenceDevices, scoreRuntimes } from '@dominevo/types'
+import { coralInfoFromUnits, enumerateInferenceDevices, scoreRuntimes } from '@dominevo/types'
 import type { CoralInfo, InferenceDeviceDescriptor, PlatformCapabilities } from '@dominevo/types'
 import type { CoralDetection } from './coral-accelerators.js'
 import { coralUnitsFromInfo } from './compute-inventory-probe.js'
@@ -58,7 +58,6 @@ export function withCoral(
   coral: CoralInfo | null,
   decidedBy: CoralDetection['decidedBy'] = 'none',
 ): PlatformCapabilities {
-  const hardware = { ...caps.hardware, coral }
   const inventory =
     caps.inventory === undefined
       ? undefined
@@ -69,6 +68,11 @@ export function withCoral(
             ...coralUnitsFromInfo(coral, decidedBy),
           ],
         }
+  // One source: with an inventory the slot is derived from its units, so the two cannot disagree.
+  const hardware = {
+    ...caps.hardware,
+    coral: inventory === undefined ? coral : coralInfoFromUnits(inventory.units),
+  }
   const { scores, best } = scoreRuntimes(hardware)
   return {
     ...caps,

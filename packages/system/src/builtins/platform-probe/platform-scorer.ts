@@ -232,20 +232,25 @@ export class PlatformScorer {
     const availableRAM_MB = await getAvailableRAM_MB()
     this.logger.debug('RAM probed', { meta: { totalRAM_MB, availableRAM_MB } })
 
-    const { inventory, coral } = await probeComputeInventory(this.computeHost)
+    const { inventory, coral, refused } = await probeComputeInventory(this.computeHost)
     this.lastInventory = inventory
-    this.logCompute(inventory, coral)
     const hardware = hardwareInfoFromInventory(inventory, {
       cpuCores: os.cpus().length,
       totalRAM_MB,
       availableRAM_MB,
     })
+    this.logCompute(inventory, coral, refused, hardware)
     const accelerators = await this.readAcceleratorCompute()
     return accelerators === null ? hardware : { ...hardware, accelerators }
   }
 
   /** One line per unit the inventory holds, so a node says what it found and why. */
-  private logCompute(inventory: ComputeInventory, coral: CoralDetection): void {
+  private logCompute(
+    inventory: ComputeInventory,
+    coral: CoralDetection,
+    refused: readonly string[],
+    hardware: HardwareInfo,
+  ): void {
     for (const unit of inventory.units) {
       if (unit.kind === 'cpu' || unit.kind === 'tpu') continue
       this.logger.info('Compute unit detected', {
@@ -257,10 +262,20 @@ export class PlatformScorer {
           evidence: unit.evidence,
         },
       })
-      if (unit.vendor === 'nvidia')
-        this.logger.warn('NVIDIA GPU present but not usable', {
-          meta: { name: unit.model, memoryMB: unit.memoryMB, reason: 'no-cuda-execution-provider' },
-        })
+    }
+    // A node that exists but does not open is named: silence would read as "no such device".
+    for (const path of refused)
+      this.logger.warn('Compute device node present but not openable by this process', {
+        meta: { path },
+      })
+    const nvidia = hardware.nvidia
+    if (nvidia?.usable === true) {
+      this.logger.info('NVIDIA GPU detected', { meta: { name: nvidia.name } })
+    } else if (nvidia !== undefined && nvidia !== null) {
+      // Present but unusable: say WHY on every probe, like an unusable Coral.
+      this.logger.warn('NVIDIA GPU present but not usable', {
+        meta: { name: nvidia.name, memoryMB: nvidia.memoryMB, reason: nvidia.reason },
+      })
     }
     this.logCoral(coral)
   }
@@ -339,7 +354,7 @@ export class PlatformScorer {
   reprobeAccelerators(): AcceleratorReprobe | null {
     const cached = this.cached
     if (cached === null) return null
-    const detection = detectCoralAccelerator(this.coralFs)
+    const detection = detectCoralAccelerator(this.computeHost.coral, this.computeHost.delegateHost)
     if (coralSignature(detection.info) === coralSignature(cached.hardware.coral)) {
       return {
         caps: cached,

@@ -1,3 +1,4 @@
+import type { ComputeInventory } from '../inference/compute-inventory.js'
 import type { InferenceDeviceDescriptor } from '../inference/runtime-capabilities.js'
 import type { AcceleratorCompute } from '../pipeline/auto-tune/accelerator-compute.js'
 
@@ -168,7 +169,7 @@ export interface PlatformCapabilities {
    * The compute inventory (D1137) `hardware`'s gpu / npu / coral / nvidia slots
    * are derived from. Absent on a report from an older node.
    */
-  readonly inventory?: import('../inference/compute-inventory.js').ComputeInventory
+  readonly inventory?: ComputeInventory
 }
 
 /** Model requirement declared by an addon */

@@ -371,6 +371,97 @@ describe('compute inventory — fixture hosts', () => {
     })
   })
 
+  describe('NVIDIA beside an Intel iGPU, and a node the process user cannot open', () => {
+    const SMI: NvidiaProbe = { name: 'NVIDIA GeForce GTX 1650', memoryMB: 4096 }
+
+    it('an NVIDIA render node and an Intel one are both units; the iGPU fills gpu, the card its own slot', async () => {
+      const inv = await inventoryOf({
+        platform: 'linux',
+        arch: 'x64',
+        cpu: INTEL_CORE_ULTRA,
+        smi: SMI,
+        nodes: { '/dev/dri/renderD128': 'open', '/dev/dri/renderD129': 'open' },
+        sysfs: {
+          '/sys/class/drm/renderD128/device/vendor': '0x8086',
+          '/sys/class/drm/renderD129/device/vendor': '0x10de',
+        },
+      })
+      expect(view(inv).filter((u) => u.kind === 'gpu')).toEqual([
+        {
+          id: 'gpu:renderD128',
+          kind: 'gpu',
+          vendor: 'intel',
+          model: 'Intel iGPU (renderD128)',
+          openable: true,
+        },
+        {
+          id: 'gpu:renderD129',
+          kind: 'gpu',
+          vendor: 'nvidia',
+          model: 'NVIDIA GeForce GTX 1650',
+          openable: true,
+        },
+      ])
+      const hw = hardwareOf(inv)
+      expect(hw.gpu?.type).toBe('intel')
+      expect(hw.nvidia?.name).toBe('NVIDIA GeForce GTX 1650')
+    })
+
+    it('a render node refused to the process user is not a unit, and the probe names it', async () => {
+      const result = await probeComputeInventory(
+        hostOf({
+          platform: 'linux',
+          arch: 'x64',
+          cpu: 'Intel(R) N100',
+          nodes: { '/dev/dri/renderD128': 'locked', '/dev/accel/accel0': 'locked' },
+          sysfs: RENDER_INTEL.sysfs,
+        }),
+      )
+      expect(result.inventory.units.map((u) => u.id)).toEqual(['cpu'])
+      expect(result.refused).toEqual(['/dev/dri/renderD128', '/dev/accel/accel0'])
+    })
+
+    it('a node that is simply absent is not reported as refused', async () => {
+      const result = await probeComputeInventory(
+        hostOf({ platform: 'linux', arch: 'x64', cpu: 'Intel(R) N100', sysfs: RENDER_INTEL.sysfs }),
+      )
+      expect(result.refused).toEqual([])
+    })
+  })
+
+  describe('WSL2', () => {
+    const base = { platform: 'linux', arch: 'x64', cpu: 'AMD Ryzen 9 5900X' } as const
+    const SMI: NvidiaProbe = { name: 'NVIDIA GeForce RTX 3080', memoryMB: 10240 }
+
+    it('/dev/dxg opens and nvidia-smi answers: an NVIDIA unit with that evidence', async () => {
+      const inv = await inventoryOf({ ...base, smi: SMI, nodes: { '/dev/dxg': 'open' } })
+      expect(inv.units.find((u) => u.id === 'gpu:dxg')).toMatchObject({
+        kind: 'gpu',
+        vendor: 'nvidia',
+        model: 'NVIDIA GeForce RTX 3080',
+        memoryMB: 10240,
+        openable: true,
+        evidence: 'wsl2 /dev/dxg + nvidia-smi',
+      })
+      expect(hardwareOf(inv).nvidia?.name).toBe('NVIDIA GeForce RTX 3080')
+    })
+
+    it('/dev/dxg without nvidia-smi names no vendor: no unit', async () => {
+      const inv = await inventoryOf({ ...base, nodes: { '/dev/dxg': 'open' } })
+      expect(inv.units.map((u) => u.id)).toEqual(['cpu'])
+    })
+
+    it('nvidia-smi without /dev/dxg: no unit', async () => {
+      const inv = await inventoryOf({ ...base, smi: SMI })
+      expect(inv.units.map((u) => u.id)).toEqual(['cpu'])
+    })
+
+    it('/dev/dxg present but not openable: no unit', async () => {
+      const inv = await inventoryOf({ ...base, smi: SMI, nodes: { '/dev/dxg': 'locked' } })
+      expect(inv.units.map((u) => u.id)).toEqual(['cpu'])
+    })
+  })
+
   describe('Coral', () => {
     const base = { platform: 'linux', arch: 'x64', cpu: 'Intel(R) N100' } as const
     const stick: UsbStick = { name: '2-4', vendor: '1a6e', product: '089a', bus: 2, dev: 5 }

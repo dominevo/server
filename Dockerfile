@@ -381,7 +381,12 @@ fi
 # container's /dev is its own tmpfs, so the chown never touches the host node.
 # `/dev/apex_*` is a PCIe/M.2 Coral: an LXC `gid=993,mode=0660` or a host
 # `apex` group reaches only root here, exactly like `render` above.
-for dev in /dev/accel/accel* /dev/dri/renderD* /dev/dri/card* /dev/apex_*; do
+# `/dev/nvidia[0-9]*`, `/dev/nvidiactl` and `/dev/nvidia-uvm*` are an NVIDIA
+# card passed through the container runtime: the compute inventory counts a card
+# only when its `/dev/nvidiaN` OPENS for this user (D1137), so a root-only node
+# would read as "no NVIDIA GPU" while nvidia-smi still answers.
+for dev in /dev/accel/accel* /dev/dri/renderD* /dev/dri/card* /dev/apex_* \
+  /dev/nvidia[0-9]* /dev/nvidiactl /dev/nvidia-uvm*; do
   [ -e "$dev" ] && chown dominevo:dominevo "$dev" 2>/dev/null || true
 done
 # Coral EdgeTPU plug-and-play: the server runs as non-root `dominevo`, but USB

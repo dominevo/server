@@ -63,6 +63,8 @@ export interface ComputeProbeHost {
 }
 
 export interface ComputeProbeResult {
+  /** Device nodes that exist in this view but do not open: named, never silently dropped. */
+  readonly refused: readonly string[]
   readonly inventory: ComputeInventory
   /** The Coral evidence, for the boot log and the re-probe. */
   readonly coral: CoralDetection
@@ -70,6 +72,7 @@ export interface ComputeProbeResult {
 
 const RENDER_NODE_NAME = /^renderD\d+$/
 const ACCEL_NODE_NAME = /^accel\d+$/
+const WSL_GPU_NODE = '/dev/dxg'
 const NVIDIA_NODE_NAME = /^nvidia\d+$/
 
 const PCI_VENDOR_NVIDIA = '0x10de'
@@ -133,12 +136,19 @@ export function coralUnitsFromInfo(
   return units
 }
 
+/** Whether a node opens; one that exists but does not is recorded in `refused`. */
+function opens(fsx: ComputeFsView, path: string, refused: string[]): boolean {
+  if (fsx.canOpen(path)) return true
+  if (fsx.exists(path)) refused.push(path)
+  return false
+}
+
 /** Openable `/dev/dri/renderD*` nodes, each described by its sysfs vendor / device id. */
-function renderNodeUnits(fsx: ComputeFsView): ComputeUnit[] {
+function renderNodeUnits(fsx: ComputeFsView, refused: string[]): ComputeUnit[] {
   const units: ComputeUnit[] = []
   for (const name of fsx.list('/dev/dri')) {
     const devicePath = `/dev/dri/${name}`
-    if (!RENDER_NODE_NAME.test(name) || !fsx.canOpen(devicePath)) continue
+    if (!RENDER_NODE_NAME.test(name) || !opens(fsx, devicePath, refused)) continue
     const sysfs = `/sys/class/drm/${name}/device`
     const vendor = fsx.read(`${sysfs}/vendor`).toLowerCase()
     const one = {
@@ -190,12 +200,32 @@ function renderNodeUnits(fsx: ComputeFsView): ComputeUnit[] {
 async function nvidiaNodeUnits(
   host: ComputeProbeHost,
   renderNvidia: readonly ComputeUnit[],
+  refused: string[],
 ): Promise<ComputeUnit[]> {
   const nodes = host.fs
     .list('/dev')
-    .filter((n) => NVIDIA_NODE_NAME.test(n) && host.fs.canOpen(`/dev/${n}`))
-  if (nodes.length === 0 && renderNvidia.length === 0) return []
+    .filter((n) => NVIDIA_NODE_NAME.test(n) && opens(host.fs, `/dev/${n}`, refused))
+  const wsl =
+    nodes.length === 0 && renderNvidia.length === 0 && opens(host.fs, WSL_GPU_NODE, refused)
+  if (nodes.length === 0 && renderNvidia.length === 0 && !wsl) return []
   const smi = await host.nvidiaSmi()
+  // WSL2 has no /dev/nvidiaN: the paravirtual /dev/dxg is the node, and only
+  // nvidia-smi answering says the card behind it is NVIDIA.
+  if (wsl)
+    return smi === null
+      ? []
+      : [
+          {
+            id: 'gpu:dxg',
+            kind: 'gpu',
+            vendor: 'nvidia',
+            model: smi.name,
+            ...(smi.memoryMB === undefined ? {} : { memoryMB: smi.memoryMB }),
+            devicePath: WSL_GPU_NODE,
+            openable: true,
+            evidence: 'wsl2 /dev/dxg + nvidia-smi',
+          },
+        ]
   const describe = (index: number): { model: string; memoryMB?: number } => ({
     model: index === 0 ? (smi?.name ?? 'NVIDIA GPU') : 'NVIDIA GPU',
     ...(index === 0 && smi?.memoryMB !== undefined ? { memoryMB: smi.memoryMB } : {}),
@@ -215,12 +245,16 @@ async function nvidiaNodeUnits(
 }
 
 /** The accel nodes this process can open, as the NPU classifiers' filesystem seam. */
-function accelNpuUnits(host: ComputeProbeHost, intelPresent: boolean): ComputeUnit[] {
+function accelNpuUnits(
+  host: ComputeProbeHost,
+  intelPresent: boolean,
+  refused: string[],
+): ComputeUnit[] {
   const { fs: fsx } = host
   const units: ComputeUnit[] = []
   for (const name of fsx.list('/dev/accel')) {
     const devicePath = `/dev/accel/${name}`
-    if (!ACCEL_NODE_NAME.test(name) || !fsx.canOpen(devicePath)) continue
+    if (!ACCEL_NODE_NAME.test(name) || !opens(fsx, devicePath, refused)) continue
     const vendor = fsx.read(`/sys/class/accel/${name}/device/vendor`).toLowerCase()
     const seam = {
       listDir: (dir: string): readonly string[] =>
@@ -264,15 +298,20 @@ function accelNpuUnits(host: ComputeProbeHost, intelPresent: boolean): ComputeUn
   return units
 }
 
-async function linuxUnits(host: ComputeProbeHost, cpu: ComputeUnit): Promise<ComputeUnit[]> {
-  const render = renderNodeUnits(host.fs)
+async function linuxUnits(
+  host: ComputeProbeHost,
+  cpu: ComputeUnit,
+  refused: string[],
+): Promise<ComputeUnit[]> {
+  const render = renderNodeUnits(host.fs, refused)
   const nvidia = await nvidiaNodeUnits(
     host,
     render.filter((u) => u.vendor === 'nvidia'),
+    refused,
   )
   const gpus = [...render.filter((u) => u.vendor !== 'nvidia'), ...nvidia]
   const intelPresent = cpu.vendor === 'intel' || gpus.some((u) => u.vendor === 'intel')
-  return [...gpus, ...accelNpuUnits(host, intelPresent)]
+  return [...gpus, ...accelNpuUnits(host, intelPresent, refused)]
 }
 
 function darwinUnits(host: ComputeProbeHost): ComputeUnit[] {
@@ -339,12 +378,14 @@ async function windowsUnits(host: ComputeProbeHost): Promise<ComputeUnit[]> {
 export async function probeComputeInventory(host: ComputeProbeHost): Promise<ComputeProbeResult> {
   const platform = host.os.platform()
   const cpu = cpuUnit(host)
+  const refused: string[] = []
   let hostUnits: ComputeUnit[] = []
-  if (platform === 'linux') hostUnits = await linuxUnits(host, cpu)
+  if (platform === 'linux') hostUnits = await linuxUnits(host, cpu, refused)
   else if (platform === 'darwin') hostUnits = darwinUnits(host)
   else if (platform === 'win32') hostUnits = await windowsUnits(host)
   const coral = detectCoralAccelerator(host.coral, host.delegateHost)
   return {
+    refused,
     inventory: {
       platform,
       arch: host.os.arch(),

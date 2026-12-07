@@ -3089,6 +3089,7 @@ export type { NvidiaProbe } from './inference/runtime-capabilities.js'
 export {
   computeInventorySchema,
   computeUnitSchema,
+  coralInfoFromUnits,
   hardwareInfoFromInventory,
 } from './inference/compute-inventory.js'
 export type {

@@ -114,7 +114,7 @@ function countBus(units: readonly ComputeUnit[], bus: ComputeUnitBus): number {
 }
 
 /** Coral Edge TPU units, grouped the way the classifier reports them. */
-function coralSlot(units: readonly ComputeUnit[]): CoralInfo | null {
+export function coralInfoFromUnits(units: readonly ComputeUnit[]): CoralInfo | null {
   const tpus = units.filter((u) => u.kind === 'tpu' && u.bus !== undefined)
   if (tpus.length === 0) return null
   const usable = tpus.filter((u) => u.openable)
@@ -174,7 +174,7 @@ export function hardwareInfoFromInventory(
     availableRAM_MB: memory.availableRAM_MB,
     gpu: gpuSlot(inventory.units),
     npu: npuSlot(inventory.units),
-    coral: coralSlot(inventory.units),
+    coral: coralInfoFromUnits(inventory.units),
     ...(nvidia === null ? {} : { nvidia }),
   }
 }

@@ -6,7 +6,7 @@
  */
 import { promisify } from 'node:util'
 import { describe, expect, it, vi } from 'vitest'
-import type { IScopedLogger } from '@dominevo/types'
+import type { IScopedLogger, PlatformCapabilities } from '@dominevo/types'
 
 // The scorer reads the host from node:os. Pin a Linux arm64 host: on an x64
 // Linux CI runner a node with no accelerator also gets the OpenVINO CPU target
@@ -27,6 +27,7 @@ vi.mock('node:child_process', async (importOriginal) => {
   return { ...actual, execFile }
 })
 
+import type { ComputeProbeHost } from '../compute-inventory-probe.js'
 import type { CoralFs } from '../coral-accelerators.js'
 import { PlatformScorer } from '../platform-scorer.js'
 import { diffInferenceDevices } from '../accelerator-reprobe.js'
@@ -179,6 +180,52 @@ describe('PlatformScorer.reprobeAccelerators — a stick whose /dev/bus/usb mapp
       appeared: ['edgetpu:usb'],
       disappeared: [],
     })
+  })
+})
+
+describe('PlatformScorer.reprobeAccelerators — the inventory and the coral slot are one answer', () => {
+  const tpuUnits = (caps: PlatformCapabilities): number =>
+    (caps.inventory?.units ?? []).filter((u) => u.kind === 'tpu' && u.openable).length
+  const slotUnits = (caps: PlatformCapabilities): number =>
+    (caps.hardware.coral?.units ?? []).reduce((n, u) => n + u.count, 0)
+
+  it('agree after a Coral arrives and after it leaves, reading the host the scorer was given', async () => {
+    const host = usbHost()
+    host.plug(false)
+    const scorer = new PlatformScorer(recordingLogger([]), null, host.fs)
+    const first = await scorer.probe()
+    expect([tpuUnits(first), slotUnits(first)]).toEqual([0, 0])
+
+    host.plug(true)
+    const arrived = scorer.reprobeAccelerators()?.caps
+    expect(arrived).toBeDefined()
+    expect([tpuUnits(arrived!), slotUnits(arrived!)]).toEqual([1, 1])
+    expect(arrived!.inventory?.units.find((u) => u.kind === 'tpu')?.bus).toBe('usb')
+
+    host.plug(false)
+    const left = scorer.reprobeAccelerators()?.caps
+    expect([tpuUnits(left!), slotUnits(left!)]).toEqual([0, 0])
+    expect(left!.hardware.coral).toBeNull()
+  })
+})
+
+describe('PlatformScorer.reprobeAccelerators — one seam', () => {
+  it('re-reads the Coral through the injected compute host, not the constructor coralFs', async () => {
+    const stick = usbHost()
+    const empty = usbHost()
+    empty.plug(false)
+    const computeHost: ComputeProbeHost = {
+      os: { platform: () => 'linux', arch: () => 'arm64', cpuModel: () => 'Cortex-A76' },
+      fs: { list: () => [], read: () => '', exists: () => false, canOpen: () => false },
+      coral: stick.fs,
+      nvidiaSmi: async () => null,
+      windows: async () => ({ gpu: null, nvidia: null, npu: null, source: 'none' }),
+    }
+    const scorer = new PlatformScorer(recordingLogger([]), null, empty.fs, null, computeHost)
+    stick.plug(false)
+    expect(edgetpuKeys((await scorer.probe()).devices)).toEqual([])
+    stick.plug(true)
+    expect(scorer.reprobeAccelerators()?.change.appeared).toEqual(['edgetpu:usb'])
   })
 })
 
