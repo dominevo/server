@@ -79,6 +79,7 @@ import { ClaimGate, type ClaimKey } from './claim-gate.js'
 import { adoptMathQuantities } from './math-quantity.js'
 import {
   ActuatorGroups,
+  actuatorBlocksOf,
   type ActuatorMemberLookup,
   isActuatorGroupDevice,
 } from './actuator-groups.js'
@@ -599,13 +600,7 @@ export class Composer {
     this.forwards?.sync(forwardBlocksOf(input.blocks))
     await this.syncExtensionFeatures(forwardBlocksOf(input.blocks))
     await this.syncBoundFeatures(input.blocks.map((block) => block.id))
-    await this.actuators?.sync(
-      input.blocks.flatMap((block) => {
-        const helper = block.composition.helper
-        if (helper !== undefined && helper.kind !== 'group') return []
-        return [{ id: block.id, helper }]
-      }),
-    )
+    await this.actuators?.sync(actuatorBlocksOf(input.blocks))
     await adoptMathQuantities(
       input.blocks.map((block) => ({
         id: block.id,

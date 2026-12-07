@@ -170,6 +170,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Owned devices: the hub hides a device from everyone but its owner, admins and the users it is shared with, in access checks, device lists and live events
 - Delivery section strings for the notification target form.
 - Reolink: a typed refusal text for a camera added from the hub form when the default integration cannot be created
+- A disabled switch or light group no longer logs a 'not resolved' warning for every member on every apply; an enabled group logs a member problem once per change
 
 ### Removed
 

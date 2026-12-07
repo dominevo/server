@@ -8,6 +8,7 @@
  * Unlocking a group is refused unless the call carries `confirm: true`.
  */
 import {
+  type ComposerBlock,
   type CompositionSourceRef,
   type DeviceFeature,
   type FanOutCall,
@@ -57,6 +58,20 @@ export interface ActuatorBlock {
   readonly helper: HelperSpec | undefined
 }
 
+/**
+ * The blocks an actuator view is built for: ENABLED group helpers only. A
+ * disabled block has no runtime and its members are never tracked, so judging
+ * them would log "not resolved" for every member on every apply.
+ */
+export function actuatorBlocksOf(blocks: readonly ComposerBlock[]): readonly ActuatorBlock[] {
+  return blocks.flatMap((block) => {
+    if (!block.enabled) return []
+    const helper = block.composition.helper
+    if (helper !== undefined && helper.kind !== 'group') return []
+    return [{ id: block.id, helper }]
+  })
+}
+
 export interface ActuatorGroupsDeps {
   readonly logger: IScopedLogger
   readonly now: () => number
@@ -98,6 +113,8 @@ interface ViewedMembers {
 
 export class ActuatorGroups {
   private groups: ReadonlyMap<string, RememberedGroup> = new Map()
+  /** Per group device: the member problems already logged, so a repeat apply stays quiet. */
+  private warned: ReadonlyMap<number, ReadonlySet<string>> = new Map()
   private readonly bound: (input: ActuatorDispatchInput) => Promise<void>
 
   constructor(private readonly deps: ActuatorGroupsDeps) {
@@ -179,36 +196,50 @@ export class ActuatorGroups {
     const capLists: (readonly string[])[] = []
     const featureLists: (readonly string[])[] = []
     let complete = true
+    const before = this.warned.get(groupDeviceId) ?? new Set<string>()
+    const now = new Set<string>()
+    const firstTime = (key: string): boolean => {
+      now.add(key)
+      return !before.has(key)
+    }
+    const remember = (): void => {
+      const next = new Map(this.warned)
+      next.set(groupDeviceId, now)
+      this.warned = next
+    }
     for (const member of members) {
       const resolved = this.deps.resolve(member.source)
       if (resolved.kind !== 'found') {
         complete = false
-        this.deps.logger.warn(
-          'actuator group left a member out of shared commands — its device was not resolved',
-          {
-            tags: { deviceId: groupDeviceId },
-            meta: { source: `${member.source.addonId}/${member.source.stableId}` },
-          },
-        )
+        const source = `${member.source.addonId}/${member.source.stableId}`
+        if (firstTime(`unresolved:${source}`)) {
+          this.deps.logger.warn(
+            'actuator group left a member out of shared commands — its device was not resolved',
+            { tags: { deviceId: groupDeviceId }, meta: { source } },
+          )
+        }
         continue
       }
       const read = await this.deps.readMember(resolved.deviceId)
       if (read.kind !== 'ready') {
         complete = false
         fanOut.push({ deviceId: resolved.deviceId, caps: [], online: true })
-        this.deps.logger.warn(
-          'actuator group left a member out of shared commands — its capabilities could not be read',
-          {
-            tags: { deviceId: resolved.deviceId },
-            meta: { groupDeviceId, error: read.error },
-          },
-        )
+        if (firstTime(`unreadable:${resolved.deviceId}:${read.error}`)) {
+          this.deps.logger.warn(
+            'actuator group left a member out of shared commands — its capabilities could not be read',
+            {
+              tags: { deviceId: resolved.deviceId },
+              meta: { groupDeviceId, error: read.error },
+            },
+          )
+        }
         continue
       }
       capLists.push(read.caps)
       featureLists.push(read.features)
       fanOut.push({ deviceId: resolved.deviceId, caps: read.caps, online: true })
     }
+    remember()
     return { fanOut, capLists: complete ? capLists : null, featureLists }
   }
 

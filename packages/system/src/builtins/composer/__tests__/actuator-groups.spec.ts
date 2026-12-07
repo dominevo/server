@@ -1,4 +1,6 @@
 import {
+  type ComposerBlock,
+  CompositionSchema,
   DeviceFeature,
   type GroupCommandResult,
   type GroupHelperSpec,
@@ -8,6 +10,7 @@ import { describe, expect, it } from 'vitest'
 import { actuatorDispatcher, type ActuatorDispatchInput } from '../actuator-dispatch.js'
 import {
   ActuatorGroups,
+  actuatorBlocksOf,
   type ActuatorGroupDevice,
   type ActuatorMemberLookup,
 } from '../actuator-groups.js'
@@ -368,5 +371,55 @@ describe('actuator groups — forwards of a built cap (D967)', () => {
     ).rejects.toThrow('actuator group is not live')
     expect(handled).toEqual([])
     groups.shutdown()
+  })
+
+  describe('member-resolution warnings (planning#984)', () => {
+    const NOT_RESOLVED = 'its device was not resolved'
+    const unresolved = (lines: ReturnType<typeof harness>['lines']) =>
+      lines.filter((line) => line.level === 'warn' && line.message.includes(NOT_RESOLVED))
+
+    function groupBlock(enabled: boolean): ComposerBlock {
+      return {
+        id: 'porch',
+        name: 'Porch',
+        enabled,
+        updatedAt: 1,
+        composition: CompositionSchema.parse({
+          target: { kind: 'new', type: 'switch' },
+          features: [],
+          helper: spec('switch', ['a', 'ghost']),
+        }),
+      }
+    }
+
+    it('a disabled group is not judged: no warning and no actuator view', async () => {
+      const world = harness(() => ({ kind: 'ready', caps: ['switch'], features: [] }))
+      await world.groups.sync(actuatorBlocksOf([groupBlock(false)]))
+      await world.groups.sync(actuatorBlocksOf([groupBlock(false)]))
+      expect(unresolved(world.lines)).toEqual([])
+      expect(world.group.shared).toEqual([])
+      world.groups.shutdown()
+    })
+
+    it('an enabled group with an unresolvable member warns exactly once across applies', async () => {
+      const world = harness(() => ({ kind: 'ready', caps: ['switch'], features: [] }))
+      for (let apply = 0; apply < 3; apply += 1) {
+        await world.groups.sync(actuatorBlocksOf([groupBlock(true)]))
+      }
+      const warned = unresolved(world.lines)
+      expect(warned).toHaveLength(1)
+      expect(warned[0]?.extras?.tags?.deviceId).toBe(900)
+      expect(world.group.shared).toEqual(['switch'])
+      world.groups.shutdown()
+    })
+
+    it('warns again when the problem comes back after the member resolved', async () => {
+      const world = harness(() => ({ kind: 'ready', caps: ['switch'], features: [] }))
+      await world.groups.sync([{ id: 'porch', helper: spec('switch', ['a', 'ghost']) }])
+      await world.groups.sync([{ id: 'porch', helper: spec('switch', ['a']) }])
+      await world.groups.sync([{ id: 'porch', helper: spec('switch', ['a', 'ghost']) }])
+      expect(unresolved(world.lines)).toHaveLength(2)
+      world.groups.shutdown()
+    })
   })
 })
