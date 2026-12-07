@@ -36,6 +36,7 @@ import {
 } from './package-inventory.js'
 import { resolveBundledAddonsDir } from './bundled-addons-dir.js'
 import { ensureFirstBootClosure } from './first-boot-closure.js'
+import { createFileFirstBootClosureStore } from './first-boot-closure-store.js'
 import { createLauncherLogger } from './launcher-logger.js'
 import { applyPendingRestore } from './pending-restore.js'
 import { applyPendingPreMigrationRestore } from './pre-migration-restore.js'
@@ -122,11 +123,15 @@ function readInstalledAddonVersions(
  * framework dir is resolved.
  */
 async function runFirstBootClosureStep(input: {
+  readonly fresh: boolean
   readonly missingRequired: readonly string[]
+  readonly dataDir: string
   readonly role: string
   readonly ownVersion: string | null
 }): Promise<'restarting' | 'continue'> {
-  if (input.missingRequired.length === 0) return 'continue'
+  const store = createFileFirstBootClosureStore(input.dataDir)
+  // Nothing to do unless this is a fresh node or a first boot still pending.
+  if (!input.fresh && !store.read().pending) return 'continue'
   const logger = createLauncherLogger()
   try {
     const { ServerUpdateService } = await import('./core/server-update/server-update.service.js')
@@ -138,7 +143,9 @@ async function runFirstBootClosureStep(input: {
       nodeId: input.role === 'agent' ? (process.env['DOMINEVO_NODE_ID'] ?? 'agent') : 'hub',
     })
     return await ensureFirstBootClosure({
+      fresh: input.fresh,
       missingRequired: input.missingRequired,
+      store,
       updater,
       restart: () => scheduleSelfRestart({ delayMs: 0 }),
       log: (level, line) => logger[level](line, { meta: { ownVersion: input.ownVersion } }),
@@ -315,11 +322,17 @@ async function launch(): Promise<void> {
   // A bundled (desktop) seed ships its own matching closure and is left alone.
   if (bundledAddonsDir === undefined) {
     const installedNow = readInstalledAddonVersions(addonsDir, bootstrapRequired)
+    // `@dominevo/server` is provided by the closure itself, never copied under the addon root.
+    const expectedOnDisk = bootstrapRequired.filter((pkg) => pkg !== '@dominevo/server')
+    const missingRequired = expectedOnDisk.filter((pkg) => !(pkg in installedNow))
     const verdict = await runFirstBootClosureStep({
-      missingRequired: bootstrapRequired.filter(
-        // `@dominevo/server` is provided by the closure itself, never copied under the addon root.
-        (pkg) => pkg !== '@dominevo/server' && !(pkg in installedNow),
-      ),
+      // FRESH = nothing installed AND still on the baked seed (no active server-root).
+      fresh:
+        expectedOnDisk.length > 0 &&
+        missingRequired.length === expectedOnDisk.length &&
+        process.env['DOMINEVO_SERVER_ACTIVE_ROOT'] === undefined,
+      missingRequired,
+      dataDir,
       role,
       ownVersion: typeof ownVersion === 'string' ? ownVersion : null,
     })

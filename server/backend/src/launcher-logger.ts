@@ -9,6 +9,9 @@ import type { IScopedLogger, LogExtras } from '@dominevo/types'
 
 export type LauncherSink = (level: 'debug' | 'info' | 'warn' | 'error', line: string) => void
 
+// Console is the sanctioned sink HERE ONLY: the launcher runs before any logging
+// service exists, exactly like the `console.*` lines in `launcher.ts` (no-console
+// exemption: boot-phase, pre-logger).
 const consoleSink: LauncherSink = (level, line) => {
   if (level === 'error') console.error(line)
   else if (level === 'warn') console.warn(line)

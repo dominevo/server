@@ -31,4 +31,26 @@ describe('adminUiUnavailableBody', () => {
     expect(body.error).toContain('starting')
     expect(body.error).toContain('@dominevo/addon-post-analysis')
   })
+
+  it('pre-auth: never carries a registry URL or a filesystem path', () => {
+    const body = adminUiUnavailableBody([
+      {
+        ...held('@dominevo/addon-admin-ui'),
+        code: 'registry-unreadable',
+        reason:
+          'fetch https://user:tok@registry.example/@dominevo%2faddon failed (/data/addons/x/y)',
+      },
+      {
+        ...held('@dominevo/addon-pipeline'),
+        reason:
+          'latest needs >=0.1.95 (read from /data/addons/@dominevo/a/package.json via https://r.example/p)',
+      },
+    ])
+    const text = JSON.stringify(body)
+    expect(text).not.toContain('registry.example')
+    expect(text).not.toContain('tok@')
+    expect(text).not.toContain('/data/addons')
+    expect(text).not.toContain('https://')
+    expect(text).toContain('>=0.1.95')
+  })
 })

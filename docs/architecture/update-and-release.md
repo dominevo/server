@@ -524,12 +524,21 @@ root, the node asks `ServerUpdateService.applyServerUpdate` — the same stage-a
 mechanism the cluster page uses — for the registry release, then restarts; the
 starter swaps the closure in and the addons install against the release.
 
-- **Trigger:** "a required addon is not installed". It covers a fresh data dir
-  (everything missing) and a node whose previous boot held packages (they are still
-  missing) with one boot-time check — no timer, no retry loop (D3).
-- **Not gated by the auto-update setting.** That setting governs later updates of a
-  node that is already running; a node with nothing installed has nothing to protect
-  by staying on the seed.
+- **Trigger — first boot only.** A node is *fresh* when no bootstrap addon is installed
+  AND no server-root is active (it still runs the baked seed); both are read from disk.
+  A fresh node writes `<dataDir>/first-boot-closure.json` with `pending: true`, and the
+  step runs only while that is pending — so an offline first boot retries on the next
+  boot (a boot-time check, no timer, D3). `pending` is cleared when the closure is
+  already the release, or when the loop guard below stops a second try. A node that is
+  NOT fresh and has nothing pending (pinned, rolled back, one addon deleted) never
+  takes this path, whatever the auto-update setting says.
+- **Loop guard (D6).** The staged closure may be refused or never load, leaving the node
+  on the seed with addons missing. The target version is persisted as `attemptedTarget`
+  BEFORE the restart; a later boot that resolves the same target skips the step with one
+  warning ("the previous attempt did not take") instead of staging and restarting
+  forever. The marker is never cleared; a newer release is tried once.
+- **Not gated by the auto-update setting.** That setting governs later updates of a node
+  that is already running; a fresh node has nothing to protect by staying on the seed.
 - **Offline or refused:** the boot carries on installing what fits the seed, and
   logs one `warn` naming the reason and the missing packages. The next boot asks again.
 - **Desktop** (a bundled seed, `DOMINEVO_BUNDLED_ADDONS_DIR`) ships its own matching
@@ -539,7 +548,8 @@ starter swaps the closure in and the addons install against the release.
   because it also skips the version check.
 - **Visibility:** the launcher's installer gets a real logger (a hold logs
   `<pkg>@latest — held at boot (<code>): <reason>`), and the admin-UI 503 body names
-  the held packages and, when admin-ui itself is held, why.
+  the held packages and, when admin-ui itself is held, why (pre-auth, so no registry URL and
+  no path: a failed registry read says only that it failed).
 
 ### An agent follows its own closure (2026-10-28)
 
