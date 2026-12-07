@@ -10,7 +10,7 @@ set of globs — is the only hand-written input, in `docs/subsystems.yaml`.
 Everything else on this page is a join over the workspace and over document
 frontmatter, so it cannot disagree with the repository.
 
-**31 subsystems · 9983 source files · 1616 file(s) in no subsystem.**
+**31 subsystems · 9986 source files · 1616 file(s) in no subsystem.**
 
 Status: ✅ its own owner page claims it · ⚠️ described only by other documents
 (often decision records, which are normative and never re-verified) · ❌ no
@@ -29,7 +29,7 @@ commits. A generated page may not.
 | Device model and the provider contract | 197 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/device-model.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, +90 more, 6 ADRs | 2026-12-06 | ✅ |
 | Device providers (per vendor) | 1102 | `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `addons/addon-provider-reolink.md` _(covers)_, +100 more, 14 ADRs | 2026-11-26 | ✅ |
 | Decode and the data planes | 82 | `decisions/adr-1013-one-instance-model.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, `design/2026-08-28-faces-plates-frame-locality.md` _(covers)_, +31 more, 7 ADRs | 2026-10-13 | ⚠️ |
-| Detection execution and inference | 146 | `decisions/adr-1013-one-instance-model.md`, `architecture/detection-execution.md`, `architecture/data-planes.md` _(covers)_, +66 more, 5 ADRs | 2026-12-07 | ✅ |
+| Detection execution and inference | 147 | `decisions/adr-1013-one-instance-model.md`, `architecture/detection-execution.md`, `architecture/data-planes.md` _(covers)_, +66 more, 5 ADRs | 2026-12-07 | ✅ |
 | Pipeline orchestration and placement | 220 | `decisions/adr-1013-one-instance-model.md`, `architecture/detection-execution.md` _(covers)_, `architecture/data-planes.md`, +112 more, 27 ADRs | 2026-12-07 | ✅ |
 | Post-analysis — tracking, the confirmation gate and media | 512 | `decisions/adr-1013-one-instance-model.md`, `architecture/post-analysis.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, +178 more, 29 ADRs | 2026-12-02 | ✅ |
 | Face, plate and embedding recognition | 50 | `decisions/adr-1013-one-instance-model.md`, `architecture/post-analysis.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, +27 more, 4 ADRs | 2026-11-12 | ⚠️ |
@@ -47,7 +47,7 @@ commits. A generated page may not.
 | Ecosystem exports — HomeKit, Home Assistant, Alexa, Google Home, Matter, MQTT | 397 | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0968-an-exporter-may-expose-actions-and-notification-targets-as-list-entries-beside-devices.md`, `design/ecosystem-export-plan.md` _(covers)_, +60 more, 20 ADRs | 2026-11-26 | ⚠️ |
 | Remote access and networking | 79 | `architecture/network.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, +25 more | 2026-11-26 | ⚠️ |
 | Automations, blocks and declared devices | 243 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0659-a-composed-device-is-a-composition-block-run-by-the-shared-composer-and-every-field-owns-its-availability.md`, `decisions/adr-0954-actions-are-declared-list-entries-not-devices-one-actions-surface-over-action-source-providers.md`, +67 more, 1 ADR | 2026-12-02 | ⚠️ |
-| Alerts, liveness and system health | 62 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-0850-numeric-history-has-one-mechanism-device-history.md`, +47 more | 2026-10-13 | ⚠️ |
+| Alerts, liveness and system health | 64 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-0850-numeric-history-has-one-mechanism-device-history.md`, +47 more | 2026-10-13 | ⚠️ |
 | Logging and log shipping | 39 | `architecture/logging.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, +11 more, 1 ADR | 2026-11-26 | ⚠️ |
 | LLM runtimes and AI actions | 55 | `addons/addon-ai.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-28-tts-stt-capabilities.md` _(covers)_, +9 more, 1 ADR | 2026-10-18 | ⚠️ |
 | Admin UI and the shared component library | 2024 | `architecture/ui.md`, `ui/conventions.md`, `decisions/adr-1013-one-instance-model.md`, +185 more, 15 ADRs | 2026-12-06 | ✅ |
@@ -117,7 +117,7 @@ Runs a model on a frame — the detection pipeline, the Python inference pool an
 
 - **Owner doc**: `docs/architecture/detection-execution.md`
 - **Code**: `packages/addon-pipeline/src/detection-pipeline/**`, `packages/addon-pipeline/src/motion-wasm/**`, `packages/addon-pipeline/python/**`, `packages/addon-pipeline/wasm/**`, `packages/system/src/kernel/inference/**`, `packages/system/src/kernel/hwaccel/**`, `packages/system/src/python/**`, `packages/types/src/inference/**`
-- **Files**: 146 (91 claimed by some document)
+- **Files**: 147 (92 claimed by some document)
 - **Uncovered**: `packages/addon-pipeline/python/postprocessors` (28), `packages/addon-pipeline/python` (26), `packages/addon-pipeline/wasm/assembly` (1)
 
 ### ✅ Pipeline orchestration and placement
@@ -279,7 +279,7 @@ What the operator sees when something breaks — the alert centre, liveness prob
 
 - **Owner doc**: — none
 - **Code**: `packages/system/src/builtins/alerts/**`, `packages/system/src/builtins/liveness-monitor/**`, `packages/system/src/builtins/native-metrics/**`, `packages/system/src/builtins/platform-probe/**`, `packages/system/src/builtins/system-config/**`, `packages/system/src/kernel/addon-health-monitor.ts`, `packages/system/src/kernel/event-plane-report.ts`, `packages/system/src/kernel/heap-spaces.ts`, `packages/system/src/kernel/heap-watch.ts`, `packages/types/src/health/**`, `packages/types/src/metrics/**`, `packages/types/src/process/**`
-- **Files**: 62 (62 claimed by some document)
+- **Files**: 64 (64 claimed by some document)
 - **Uncovered**: —
 
 ### ⚠️ Logging and log shipping
