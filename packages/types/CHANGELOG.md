@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - media-library capability: follow, unfollow, listFollowed, wanted, calendar, destination and rescanPath (admin) for series the household follows
+- Added the ComputeInventory contract (units with kind, vendor, openable, evidence) and hardwareInfoFromInventory
 
 ## [0.1.57] - 2026-12-07
 
@@ -26,7 +27,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - media-library: albums and videos (new item kinds, listVideos, listAlbumVideos)
 - A create of an NVR / Home Hub integration can answer that the typed address was a standalone device added to another integration (integration-instances redirectInstance)
 - An OpenVINO CPU device is enumerated only on an x64 node with no accelerator, and a model build can be marked last-resort
-- Added the ComputeInventory contract (units with kind, vendor, openable, evidence) and hardwareInfoFromInventory
 
 ## [0.1.56] - 2026-12-06
 

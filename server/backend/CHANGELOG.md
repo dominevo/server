@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Generated media-library routes for the follow, unfollow, listFollowed, wanted, calendar, destination and rescanPath methods
+### Changed
+
+- Platform probe now builds one compute inventory of openable units; an accelerator is reported only when its device node opens in the node's process, so a GPU, NPU or NVIDIA card named by sysfs or nvidia-smi alone no longer appears
 
 ## [0.1.96] - 2026-12-07
 
@@ -24,7 +27,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A node with no GPU/NPU passed now offers OpenVINO on its CPU, so an OpenVINO-only model (the CLIP encoder) runs there instead of being sent to a format it has no build for
 - The SigLIP2 fp32 ONNX vision build is pinned in the hosted model revisions
 - Hardware presence: any openable /dev/nvidia device counts, an unobservable USB bus keeps the Coral delegate fallback, an unknown render-node vendor is no GPU, and openvino:cpu appears only on a node with no accelerator
-- Platform probe now builds one compute inventory of openable units; an accelerator is reported only when its device node opens in the node's process, so a GPU, NPU or NVIDIA card named by sysfs or nvidia-smi alone no longer appears
 
 ## [0.1.95] - 2026-12-06
 
