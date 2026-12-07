@@ -7,7 +7,7 @@ applies-to:
   - packages/addon-pipeline/python/postprocessors/yolo_split_dfl.py
   - packages/types/src/deps/edgetpu-delegate.ts
   - packages/types/src/deps/deb-extract.ts
-last-verified: 2026-10-24
+last-verified: 2026-12-07
 covers:
   - packages/addon-pipeline/src/pipeline-runner/**
   - packages/addon-pipeline-orchestrator/src/jump-roster.ts
@@ -1262,6 +1262,37 @@ The load-bearing rules, each of which replaced a silent failure:
 - **The jump moves no pixels anywhere new.** A detail dispatch is already a
   per-track JPEG crop through `pipelineExecutor.runPipeline`; the jump only
   changes which pool of that executor its `deviceKey` selects (D9, D18).
+
+### Hardware presence, format selection and a step nobody can run (planning#996)
+
+Three rules, one failure: a user's Intel hub picked `openvino:gpu` with no
+`/dev/dri` mapped and sent a CLIP encoder (OpenVINO and CoreML builds only) to
+`cpu/onnx`, failing every frame.
+
+- **Hardware presence is an OPENABLE device node in this process's view,
+  never sysfs, a vendor id or a CPU name.** `/sys` is the host's view and lists
+  a GPU or Coral a container was never given. `classifyLinuxGpuSignals`
+  (`hwaccel-resolver.ts`) counts a GPU only through an openable
+  `/dev/dri/renderD*` (vendor read from its sysfs entry), NVIDIA through
+  `/dev/nvidia0`, the Intel NPU through `/dev/accel/accel*`. A Coral unit whose
+  device node is missing from the view is ABSENT; `device-not-accessible` is
+  reserved for a node that exists and cannot be opened. An installed
+  libedgetpu delegate is a presence signal only off Linux.
+- **A step's model is dispatched only to an (engine, device) the node can run
+  AND for which the model has a build** — and never to a different model (D56).
+  An x86-64 node with no GPU/NPU enumerates `openvino:cpu` as a SECONDARY
+  device (score below the onnx floor, so never the node default), so an
+  OpenVINO-only model has a device to jump to.
+- **When no device of the node ships a build of the model, the step is
+  skipped with a typed reason.** `placeStepOnDevices` returns
+  `skip: no-compatible-model`; the step-switch matrix shows that cell, and the
+  orchestrator logs `pipeline steps gated on but not provisioned on this node`
+  with `tags: { deviceId }` at resolve time, not per frame.
+- **`siglip2-b16-224` ships a fp32 ONNX build** for nodes with neither
+  OpenVINO nor CoreML, only after `scripts/eval/siglip2-onnx-parity.py` showed
+  it embeds like the OpenVINO build (cosine floor 0.99 on real frames; smooth
+  synthetic gradients are not a valid set — fp16 drifts there). The int8
+  exports stay out (D209).
 
 ## The discard stack — model output to what a UI draws
 
