@@ -8,6 +8,15 @@ import { promisify } from 'node:util'
 import { describe, expect, it, vi } from 'vitest'
 import type { IScopedLogger } from '@dominevo/types'
 
+// The scorer reads the host from node:os. Pin a Linux arm64 host: on an x64
+// Linux CI runner a node with no accelerator also gets the OpenVINO CPU target
+// (planning#996), which would make these Coral-only diffs depend on the runner.
+const fakeHost: { arch: 'arm64' | 'x64' } = { arch: 'arm64' }
+vi.mock('node:os', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:os')>()
+  return { ...actual, platform: () => 'linux', arch: () => fakeHost.arch }
+})
+
 vi.mock('node:child_process', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:child_process')>()
   const execFile = Object.assign(() => undefined, {
@@ -84,6 +93,22 @@ const edgetpuKeys = (keys: readonly { key: string }[]): string[] =>
 describe('PlatformScorer.reprobeAccelerators', () => {
   it('is null before the first full probe', () => {
     expect(new PlatformScorer(undefined, null, usbHost().fs).reprobeAccelerators()).toBeNull()
+  })
+
+  it('on an x64 Linux host, the last accelerator leaving brings in the OpenVINO CPU target', async () => {
+    fakeHost.arch = 'x64'
+    try {
+      const host = usbHost()
+      const scorer = new PlatformScorer(recordingLogger([]), null, host.fs)
+      await scorer.probe()
+      host.plug(false)
+      expect(scorer.reprobeAccelerators()?.change).toEqual({
+        appeared: ['openvino:cpu'],
+        disappeared: ['edgetpu:usb'],
+      })
+    } finally {
+      fakeHost.arch = 'arm64'
+    }
   })
 
   it('a stick pulled out disappears from the device list; plugged back, it reappears', async () => {
