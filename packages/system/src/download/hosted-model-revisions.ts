@@ -30,6 +30,8 @@ export const HOSTED_MODEL_REVISIONS: Readonly<Record<string, string>> = {
     '6fdf1936f91d40a4b9b4fcaabe5b2dcadfc6d8c0e76ab1cc9e18c38e95d60787',
   'clip/siglip2/onnx/dominevo-siglip2-b16-224-text.onnx':
     'df6ffc0c44a49648f903fbf6c46722de416447d065e63db97bd3f8edd9bfc411',
+  'clip/siglip2/onnx/dominevo-siglip2-b16-224-vision.onnx':
+    'd2cf151a33b3aa43b3004040c8516c370834106287c8f7114c534bdd21de6baa',
   'clip/siglip2/openvino/dominevo-siglip2-b16-224-text.xml':
     'a85203c195eccea00c9d31af5f3594733353cc6b3a3c2802b4e32dc0136f8dae',
   'clip/siglip2/openvino/dominevo-siglip2-b16-224-vision.xml':

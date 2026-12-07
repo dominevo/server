@@ -68,6 +68,12 @@ export const CLIP_IMAGE_MODELS: readonly ModelCatalogEntry[] = [
     clip: SIGLIP2_META,
     formats: {
       openvino: ovFormat(hf('clip/siglip2/openvino/dominevo-siglip2-b16-224-vision.xml'), 186),
+      // fp32, verified against the OpenVINO build (scripts/eval/siglip2-onnx-parity.py).
+      onnx: {
+        url: hf('clip/siglip2/onnx/dominevo-siglip2-b16-224-vision.onnx'),
+        sizeMB: 355,
+        runtimes: ['python'],
+      },
       coreml: {
         url: hf('clip/siglip2/coreml/dominevo-siglip2-b16-224-vision.mlpackage'),
         sizeMB: 185,

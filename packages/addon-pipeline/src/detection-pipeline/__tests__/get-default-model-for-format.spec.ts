@@ -96,15 +96,10 @@ describe('getDefaultModelForFormat — declared-default resolution order', () =>
   it('clip-embedding coreml/openvino default is the DECLARED defaultModelId (siglip2-b16-224)', () => {
     const def = getStepDefinition('clip-embedding')
     expect(def.defaultModelId).toBe('siglip2-b16-224')
-    for (const format of ['coreml', 'openvino'] as const) {
+    for (const format of ['coreml', 'openvino', 'onnx'] as const) {
       expect(smallestByFormat('clip-embedding', format)).toBe('siglip2-b16-224')
       expect(getDefaultModelForFormat('clip-embedding', format)).toBe('siglip2-b16-224')
     }
-    // No clip model ships an onnx build (the int8 vision exports were
-    // misaligned — see model-catalogs-clip.spec). Format-default resolution
-    // falls back to defaultModelId (the unloadable case); serving is prevented
-    // by the format check itself, and the cluster rule forbids substitution.
-    expect(getDefaultModelForFormat('clip-embedding', 'onnx')).toBe('siglip2-b16-224')
   })
 
   it('zero models with a build for the format → unchanged fallback to defaultModelId (unloadable case, not this task’s concern)', () => {

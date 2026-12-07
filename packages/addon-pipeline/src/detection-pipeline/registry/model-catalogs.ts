@@ -1521,8 +1521,10 @@ export const CLIP_EMBEDDING_MODELS: readonly ModelCatalogEntry[] = [
   // from the model's `clip` metadata); the 512-d `object-clip` is untouched.
   // `2x - 1` is baked into every format (scripts/build-siglip2-model.py), which
   // is why this entry declares `inputNormalization: 'none'` like MobileCLIP did.
-  // No onnx here either: the fp32 ONNX on HF is the verification reference, and
-  // the pool serves this step through openvino/coreml (D209).
+  // The fp32 ONNX is catalogued too (nodes with neither OpenVINO nor CoreML run
+  // it on onnxruntime), only after `scripts/eval/siglip2-onnx-parity.py` showed
+  // it embeds like the OpenVINO build (min cosine 0.9937 on real frames, floor
+  // 0.99). The int8 exports stay out: measured misaligned (D209).
   {
     id: 'siglip2-b16-224',
     license: SIGLIP2_APACHE,
@@ -1535,6 +1537,12 @@ export const CLIP_EMBEDDING_MODELS: readonly ModelCatalogEntry[] = [
     inputNormalization: 'none',
     formats: {
       openvino: ovFormat(hf('clip/siglip2/openvino/dominevo-siglip2-b16-224-vision.xml'), 186),
+      // fp32, verified against the OpenVINO build (scripts/eval/siglip2-onnx-parity.py).
+      onnx: {
+        url: hf('clip/siglip2/onnx/dominevo-siglip2-b16-224-vision.onnx'),
+        sizeMB: 355,
+        runtimes: ['python'],
+      },
       coreml: {
         url: hf('clip/siglip2/coreml/dominevo-siglip2-b16-224-vision.mlpackage'),
         sizeMB: 185,

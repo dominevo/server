@@ -14,16 +14,19 @@ describe('CLIP_EMBEDDING_MODELS catalog', () => {
     expect(siglip?.formats.coreml?.url).toContain('/clip/siglip2/coreml/')
   })
 
-  it('ships openvino and coreml, and NO onnx vision build', () => {
+  it('ships openvino, coreml and the VERIFIED fp32 onnx vision build', () => {
     // The int8-quantized ONNX vision exports were measured misaligned with the
     // text encoders on 2026-08-21 (matched image↔text cosine ≈ 0.01 vs ≈ 0.22
     // for the fp16 openvino/coreml builds of the SAME checkpoints): the hub's
     // cpu/onnx engine was writing collapsed junk vectors into `object-clip`.
-    // No onnx entry ⇒ an onnx-format engine cannot serve the model and the
-    // node-local engine fallback rescues clip-embedding onto openvino/coreml
-    // (D199). Re-adding onnx requires a NEW, alignment-verified export.
+    // The onnx entry that exists now is the fp32 export, verified against the
+    // OpenVINO build on real frames (min cosine 0.9937, floor 0.99:
+    // `scripts/eval/siglip2-onnx-parity.py`, planning#996). An int8 export
+    // must never come back under this key.
     for (const m of CLIP_EMBEDDING_MODELS) {
-      expect(m.formats.onnx).toBeUndefined()
+      expect(m.formats.onnx?.url).toContain(
+        '/clip/siglip2/onnx/dominevo-siglip2-b16-224-vision.onnx',
+      )
       expect(m.formats.openvino).toBeDefined()
       expect(m.formats.coreml).toBeDefined()
     }

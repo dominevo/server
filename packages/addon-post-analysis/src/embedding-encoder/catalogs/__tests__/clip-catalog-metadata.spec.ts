@@ -14,13 +14,15 @@ describe('CLIP catalogs (embedding-models.ts)', () => {
     expect(DEFAULT_CLIP_MODEL).toBe('siglip2-b16-224')
   })
 
-  it('every vision entry ships openvino + coreml and NO onnx build (D209)', () => {
+  it('every vision entry ships openvino + coreml + the verified fp32 onnx build', () => {
     // The int8 ONNX vision exports were measured misaligned with the text
-    // encoders (2026-08-21). SigLIP2's fp32 ONNX is on HF as the verification
-    // reference only — the encode leg that would load it applies OpenAI
-    // mean/std on top of the baked 2x-1, so an onnx entry here would be junk.
+    // encoders (2026-08-21). The fp32 export is the one catalogued: it matches
+    // the OpenVINO build at cos >= 0.99 on real frames
+    // (`scripts/eval/siglip2-onnx-parity.py`, planning#996).
     for (const m of CLIP_IMAGE_MODELS) {
-      expect(m.formats.onnx).toBeUndefined()
+      expect(m.formats.onnx?.url).toContain(
+        '/clip/siglip2/onnx/dominevo-siglip2-b16-224-vision.onnx',
+      )
       expect(m.formats.openvino).toBeDefined()
       expect(m.formats.coreml?.isDirectory).toBe(true)
       expect(m.formats.coreml?.files?.length).toBeGreaterThan(0)

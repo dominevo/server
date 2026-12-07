@@ -602,36 +602,3 @@ describe('placeDetailStep honours a device step switch (D1065)', () => {
     expect(placement.decision).toEqual({ kind: 'no-jump', deviceKey: GPU })
   })
 })
-
-describe('placeDetailStep — an openvino-only model on a node with no accelerator', () => {
-  const CLIP: PipelineStepInputOutput = {
-    addonId: 'clip-embedding',
-    enabled: true,
-    modelId: 'siglip2-b16-224',
-  }
-  const place = (roster: readonly RunnerInferenceDevice[]) =>
-    placeDetailStep({
-      step: CLIP,
-      effectiveDeviceKey: 'cpu',
-      roster,
-      attachedByKey: new Map(),
-      getStepDef: catalogStepDef,
-    })
-
-  it('runs on openvino:cpu, never on the onnx cpu pool it has no build for', () => {
-    const placement = place([
-      { deviceKey: 'cpu', weight: 50, maxSessions: null },
-      { deviceKey: 'openvino:cpu', weight: 45, maxSessions: null },
-    ])
-    expect(placement.deviceKey).toBe('openvino:cpu')
-    expect(placement.decision).toMatchObject({ kind: 'jumped', deviceKey: 'openvino:cpu' })
-  })
-
-  it('with no openvino device at all there is no candidate (the caller refuses, D56)', () => {
-    const placement = place([
-      { deviceKey: 'cpu', weight: 50, maxSessions: null },
-      { deviceKey: 'cuda:gpu', weight: 50, maxSessions: null },
-    ])
-    expect(placement.decision).toMatchObject({ kind: 'no-candidate' })
-  })
-})

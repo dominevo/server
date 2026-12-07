@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The first-boot closure step is bounded: it runs only on a fresh node, and never stages the same release twice if the previous attempt did not take.
 - Hardware is detected from device nodes the container can actually open (render node, accel, Coral), not from the host's sysfs or the CPU name, so a node with no GPU/Coral passed no longer picks OpenVINO GPU, WebGPU or an unusable Coral
 - A node with no GPU/NPU passed now offers OpenVINO on its CPU, so an OpenVINO-only model (the CLIP encoder) runs there instead of being sent to a format it has no build for
+- The SigLIP2 fp32 ONNX vision build is pinned in the hosted model revisions
 
 ## [0.1.95] - 2026-12-06
 

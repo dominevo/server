@@ -38,12 +38,11 @@ describe('buildDefaultStepTree — clip-embedding', () => {
     }
   })
 
-  it('an onnx-format tree omits clip — no onnx vision build exists since the int8 exports were retired', () => {
-    // See model-catalogs-clip.spec: the int8 onnx vision encoders were
-    // misaligned and poisoned the index via the cpu/onnx fallback engine. A
-    // tree built for a pure-onnx engine must not carry a step it cannot serve.
+  it('an onnx-format tree carries clip — the fp32 onnx vision build is catalogued and parity-verified', () => {
+    // The int8 exports (misaligned, D209) stay out; the fp32 export matches the
+    // OpenVINO build (scripts/eval/siglip2-onnx-parity.py, planning#996).
     const tree = buildDefaultStepTree('onnx')
     const root = tree.find((s) => s.addonId === 'object-detection')
-    expect(root?.children.some((c) => c.addonId === 'clip-embedding')).toBe(false)
+    expect(root?.children.some((c) => c.addonId === 'clip-embedding')).toBe(true)
   })
 })

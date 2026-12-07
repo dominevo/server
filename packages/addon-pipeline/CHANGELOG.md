@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The SigLIP2 CLIP encoder now ships a verified fp32 ONNX build, so a node with neither OpenVINO nor CoreML can run it on CPU
+
 ### Fixed
 
 - A WebRTC viewer that disconnected while its source was idle no longer leaves the session, its peer connection and memory held until restart
