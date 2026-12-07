@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The break-glass role can be moved to another administrator (re-authenticated with your own password, counted against the same lock-out as sign-in, and refused when that lock-out is unavailable), and an account can be renamed; the forced first-sign-in password change may also pick a name, and no other password change can rename
+
+### Changed
+
+- New accounts' usernames are now trimmed and validated: 1-128 characters, no control characters
+
 ## [0.1.97] - 2026-12-07
 
 ### Added

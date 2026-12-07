@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Event detail opens the clip in a WebRTC player dialog instead of a new tab; the HLS playback paths and hls.js are removed
+- Users: the emergency administrator is an orange icon with a popover to move the role to another administrator; usernames can be renamed from the edit dialog and at the first sign-in
 
 ## [0.1.77] - 2026-12-07
 

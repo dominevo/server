@@ -9,6 +9,8 @@
  * installed (a spec, a process without the router): nothing is limited.
  */
 
+import { userError } from '@dominevo/types'
+
 export interface AccountFailureGuard {
   /** Throws when `account` already failed too often; call it BEFORE checking the secret. */
   assertNotLocked(account: string): void
@@ -37,4 +39,19 @@ export function setAccountFailureGuard(guard: AccountFailureGuard | null): void 
 export function getAccountFailureGuard(): AccountFailureGuard | null {
   const value: unknown = Reflect.get(globalThis, ACCOUNT_FAILURE_GUARD)
   return isGuard(value) ? value : null
+}
+
+/**
+ * The installed guard, or a refusal: a password re-check that cannot be limited must not run
+ * (fail closed). `onMissing` lets the caller log the refusal.
+ */
+export function requireAccountFailureGuard(onMissing: () => void): AccountFailureGuard {
+  const guard = getAccountFailureGuard()
+  if (guard !== null) return guard
+  onMissing()
+  throw userError(
+    'auth.reauth-limiter-unavailable',
+    undefined,
+    'Password re-checks are unavailable: the sign-in limiter is not installed',
+  )
 }

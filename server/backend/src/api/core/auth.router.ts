@@ -18,6 +18,7 @@ import type { CapabilityRegistry } from '@dominevo/server/system'
 import {
   effectiveFeaturesOfScopes,
   FIRST_BOOT_ADMIN_PASSWORD,
+  requireAccountFailureGuard,
   setAccountFailureGuard,
 } from '@dominevo/server/system'
 import type { ILoginMethodProvider, IScopedLogger } from '@dominevo/types'
@@ -1288,6 +1289,7 @@ export function createAuthRouter(
                 password: string
               }) => Promise<{ id: string } | null>
               resetPassword: (i: { id: string; newPassword: string }) => Promise<{ success: true }>
+              listUsers: () => Promise<{ id: string; username: string }[]>
               renameUser: (i: {
                 id: string
                 username: string
@@ -1307,6 +1309,8 @@ export function createAuthRouter(
         // confirm session identity → password ownership match. Stops a
         // stolen session-token from rotating credentials silently.
         // Same per-account failure bucket as sign-in: a stolen session cannot guess the password.
+        // Fail closed: a re-check that cannot be limited does not run.
+        requireAccountFailureGuard(() => {})
         assertAccountNotLocked(limiters, ctx.user.username)
         const ok = await userMgmt.validateCredentials({
           username: ctx.user.username,
@@ -1332,11 +1336,16 @@ export function createAuthRouter(
         }
         // A taken name refuses here, before the password moves. Sessions key on the user id.
         if (input.newUsername !== undefined) {
-          await userMgmt.renameUser({
-            id: ctx.user.id,
-            username: input.newUsername,
-            caller: { userId: ctx.user.id, isAdmin: ctx.user.isAdmin },
-          })
+          const taken = (await userMgmt.listUsers()).some(
+            (u) => u.username === input.newUsername && u.id !== ctx.user?.id,
+          )
+          if (taken) {
+            throw userError(
+              'system.user-exists',
+              { username: input.newUsername },
+              `User with username "${input.newUsername}" already exists`,
+            )
+          }
         }
         // Hub-internal: the password changes AND every other session of the
         // user ends (this one stays signed in).
@@ -1352,6 +1361,23 @@ export function createAuthRouter(
           newPassword: input.newPassword,
           ...(ctx.user.sessionId !== undefined ? { keepSessionId: ctx.user.sessionId } : {}),
         })
+        // The password is written first: a failed write leaves the name alone. A rename that
+        // still fails afterwards (a race for the name) leaves the new password in force.
+        if (input.newUsername !== undefined) {
+          try {
+            await userMgmt.renameUser({
+              id: ctx.user.id,
+              username: input.newUsername,
+              caller: { userId: ctx.user.id, isAdmin: ctx.user.isAdmin },
+            })
+          } catch {
+            throw userError(
+              'auth.password-changed-rename-failed',
+              undefined,
+              'The password was changed, but the name could not be set',
+            )
+          }
+        }
         return { success: true as const }
       }),
 

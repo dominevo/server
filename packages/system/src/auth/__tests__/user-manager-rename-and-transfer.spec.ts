@@ -15,7 +15,7 @@
  * second `admin`.
  */
 import { makeInMemoryRecords, readErrorI18n } from '@dominevo/types'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setAccountFailureGuard } from '../account-failure-guard.js'
 import { localAuthRecordKinds } from '../../builtins/local-auth/record-kinds.js'
 import { AuthManager } from '../auth-manager.js'
@@ -27,13 +27,14 @@ async function world() {
   await memory.records.declare(localAuthRecordKinds)
   const auth = new AuthManager({ get: () => undefined }, undefined, staticJwtSigningKey('secret'))
   const info = vi.fn()
+  const warn = vi.fn()
   const users = new UserManager(
     { usersKind: memory.records.kind(localAuthRecordKinds.users) },
     auth,
-    { warn: vi.fn(), info },
+    { warn, info },
   )
   const kind = memory.records.kind(localAuthRecordKinds.users)
-  return { users, info, kind, auth }
+  return { users, info, kind, auth, warn }
 }
 
 async function codeOf(p: Promise<unknown>): Promise<string | null> {
@@ -100,7 +101,20 @@ describe('transferBreakGlass', () => {
   })
 })
 
+beforeEach(() => setAccountFailureGuard({ assertNotLocked: () => {}, recordFailure: () => {} }))
 afterEach(() => setAccountFailureGuard(null))
+
+describe('transferBreakGlass: no guard installed', () => {
+  it('fails closed with a named code and warns once, even with the right password', async () => {
+    setAccountFailureGuard(null)
+    const { users, seeded, ann, warn } = await twoAdmins()
+    expect(await codeOf(users.transferBreakGlass(ann.id, seeded.id, 'changeme'))).toBe(
+      'auth.reauth-limiter-unavailable',
+    )
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(await holders(users)).toEqual([seeded.id])
+  })
+})
 
 describe('transferBreakGlass: re-authentication limiter', () => {
   it('N wrong passwords lock the caller out, and a correct one is then refused', async () => {

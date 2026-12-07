@@ -535,5 +535,7 @@
   "instances.s_delivery-limit.title": "Delivery",
   "instances.maxConcurrent.label": "Max concurrent deliveries",
   "instances.maxConcurrent.description": "How many deliveries to this target may be in flight at once. Empty = unlimited: most services limit themselves.",
-  "auth.rename-not-allowed": "Only an administrator can rename an account, apart from the first sign-in"
+  "auth.rename-not-allowed": "Only an administrator can rename an account, apart from the first sign-in",
+  "auth.reauth-limiter-unavailable": "Password re-checks are unavailable right now",
+  "auth.password-changed-rename-failed": "The password was changed, but the name could not be set"
 }

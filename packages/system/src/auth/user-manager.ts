@@ -9,7 +9,7 @@ import type {
   UserScope,
 } from '@dominevo/types'
 import { GrantItemSchema, UserRecordSchema, UsernameSchema } from '@dominevo/types'
-import { getAccountFailureGuard } from './account-failure-guard.js'
+import { requireAccountFailureGuard } from './account-failure-guard.js'
 import type { AuthManager } from './auth-manager.js'
 import { parseRecord } from './parse-record.js'
 import { bumpUserDirectoryEpoch } from './user-directory-epoch.js'
@@ -355,15 +355,19 @@ export class UserManager {
 
   private async moveBreakGlass(toUserId: string, actorId: string, password: string): Promise<void> {
     const actor = await this.requireUser(actorId)
-    const guard = getAccountFailureGuard()
-    guard?.assertNotLocked(actor.username)
+    const guard = requireAccountFailureGuard(() =>
+      this.log?.warn('break-glass move refused: the account-failure guard is not installed', {
+        meta: { actorId },
+      }),
+    )
+    guard.assertNotLocked(actor.username)
     const canProve = actor.isAdmin && !actor.disabled && actor.passwordHash !== null
     const proven =
       canProve &&
       actor.passwordHash !== null &&
       (await this.auth.comparePassword(password, actor.passwordHash))
     if (!proven) {
-      if (canProve) guard?.recordFailure(actor.username)
+      if (canProve) guard.recordFailure(actor.username)
       throw userError('auth.password-incorrect', undefined, 'Password is incorrect')
     }
     await this.requireBreakGlassTarget(toUserId)

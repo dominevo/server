@@ -535,5 +535,7 @@
   "instances.s_delivery-limit.title": "Consegna",
   "instances.maxConcurrent.label": "Consegne simultanee massime",
   "instances.maxConcurrent.description": "Quante consegne verso questo destinatario possono essere in corso insieme. Vuoto = nessun limite: la maggior parte dei servizi si limita da sola.",
-  "auth.rename-not-allowed": "Solo un amministratore può rinominare un account, tranne al primo accesso"
+  "auth.rename-not-allowed": "Solo un amministratore può rinominare un account, tranne al primo accesso",
+  "auth.reauth-limiter-unavailable": "I controlli della password non sono disponibili al momento",
+  "auth.password-changed-rename-failed": "La password è stata cambiata, ma non è stato possibile impostare il nome"
 }

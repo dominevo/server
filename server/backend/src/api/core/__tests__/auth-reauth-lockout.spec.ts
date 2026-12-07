@@ -10,13 +10,14 @@
  */
 import {
   AuthManager,
+  getUserManagementInternal,
   localAuthRecordKinds,
   setAccountFailureGuard,
   staticJwtSigningKey,
   UserManager,
 } from '@dominevo/server/system'
 import { makeInMemoryRecords, readErrorI18n } from '@dominevo/types'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { sessionHarness } from '../../../auth/__tests__/session-test-harness.js'
 import { HandoffCodeService } from '../../../core/auth/handoff-code.service.js'
 import type { AuthenticatedAgent, TrpcContext } from '../../trpc/trpc.context.js'
@@ -54,7 +55,7 @@ function routerOver(users: Parameters<typeof sessionHarness>[0]) {
     const ctx: TrpcContext = { user }
     return router.createCaller(ctx)
   }
-  return { anon, as, limiters }
+  return { anon, as, limiters, registry: h.registry }
 }
 
 async function refusalOf(p: Promise<unknown>): Promise<unknown> {
@@ -131,5 +132,59 @@ describe('break-glass move re-auth', () => {
     expect(locked).toMatchObject({ code: 'TOO_MANY_REQUESTS' })
     expect((await users.findById(boss.id))?.breakGlass).toBe(true)
     expect((await users.findById(ann.id))?.breakGlass).toBe(false)
+  })
+})
+
+describe('changeOwnPassword with newUsername: order of writes', () => {
+  const seed = [{ id: 'u-admin', username: 'admin', isAdmin: true, password: 'changeme' }]
+
+  it('a failed password write leaves the name unchanged', async () => {
+    const { anon, as, registry } = routerOver(seed)
+    const first = await anon.login({ username: 'admin', password: 'changeme' })
+    const internal = getUserManagementInternal(registry.getSingleton('user-management'))
+    if (internal === null) throw new Error('no internal')
+    vi.spyOn(internal, 'setPassword').mockRejectedValue(new Error('disk full'))
+    await expect(
+      as(first.token).changeOwnPassword({
+        currentPassword: 'changeme',
+        newPassword: 'new-secret-9',
+        newUsername: 'boss',
+      }),
+    ).rejects.toThrow('disk full')
+    await expect(anon.login({ username: 'admin', password: 'changeme' })).resolves.toBeTruthy()
+  })
+
+  it('a rename that fails after the password write keeps the password and names it', async () => {
+    const { anon, as, registry } = routerOver(seed)
+    const first = await anon.login({ username: 'admin', password: 'changeme' })
+    const provider = registry.getSingleton('user-management')
+    if (provider === null) throw new Error('no provider')
+    vi.spyOn(provider, 'renameUser').mockRejectedValue(new Error('raced'))
+    const refusal = await refusalOf(
+      as(first.token).changeOwnPassword({
+        currentPassword: 'changeme',
+        newPassword: 'new-secret-9',
+        newUsername: 'boss',
+      }),
+    )
+    expect(readErrorI18n(refusal)?.code).toBe('auth.password-changed-rename-failed')
+    await expect(anon.login({ username: 'admin', password: 'new-secret-9' })).resolves.toBeTruthy()
+  })
+})
+
+describe('guard absent fails closed', () => {
+  it('changeOwnPassword refuses with a named code', async () => {
+    const { anon, as } = routerOver([
+      { id: 'u-ann', username: 'ann', isAdmin: false, password: 'ann-secret-1' },
+    ])
+    const first = await anon.login({ username: 'ann', password: 'ann-secret-1' })
+    setAccountFailureGuard(null)
+    const refusal = await refusalOf(
+      as(first.token).changeOwnPassword({
+        currentPassword: 'ann-secret-1',
+        newPassword: 'new-secret-9',
+      }),
+    )
+    expect(readErrorI18n(refusal)?.code).toBe('auth.reauth-limiter-unavailable')
   })
 })
