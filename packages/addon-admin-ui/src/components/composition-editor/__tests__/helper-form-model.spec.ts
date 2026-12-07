@@ -392,8 +392,8 @@ describe('math drafts', () => {
     if (draft?.kind !== 'threshold') throw new Error('expected a threshold draft')
     expect(canSaveDraft(draft)).toBe(false)
     const picked = withDraftMembers({ ...draft, high: 25, low: 20 }, [reading(1)])
-    expect(canSaveDraft(picked)).toBe(true)
-    expect(canSaveDraft({ ...picked, low: 30 } as typeof picked)).toBe(false)
+    expect(canSaveDraft({ ...picked, name: 'Named' })).toBe(true)
+    expect(canSaveDraft({ ...picked, name: 'Named', low: 30 } as typeof picked)).toBe(false)
     const spec = specFromDraft(picked)
     expect(spec).toMatchObject({
       kind: 'threshold',
@@ -411,12 +411,19 @@ describe('math drafts', () => {
     const sum = draftForPick({ kind: 'arithmetic', op: 'sum' })
     if (difference?.kind !== 'arithmetic' || sum?.kind !== 'arithmetic') throw new Error('draft')
     expect(canSaveDraft(withDraftMembers(difference, [reading(1)]))).toBe(false)
-    expect(canSaveDraft(withDraftMembers(difference, [reading(1), reading(2)]))).toBe(true)
+    expect(
+      canSaveDraft({ ...withDraftMembers(difference, [reading(1), reading(2)]), name: 'Named' }),
+    ).toBe(true)
     expect(canSaveDraft(withDraftMembers(difference, [reading(1), reading(2), reading(3)]))).toBe(
       false,
     )
     expect(canSaveDraft(withDraftMembers(sum, [reading(1)]))).toBe(false)
-    expect(canSaveDraft(withDraftMembers(sum, [reading(1), reading(2), reading(3)]))).toBe(true)
+    expect(
+      canSaveDraft({
+        ...withDraftMembers(sum, [reading(1), reading(2), reading(3)]),
+        name: 'Named',
+      }),
+    ).toBe(true)
   })
 
   it('an expression names its inputs a, b, c and keeps a name when the list changes', () => {
@@ -439,7 +446,7 @@ describe('math drafts', () => {
       ['inlet', 'sensor.1'],
     ])
     expect(canSaveDraft({ ...two, expr: '   ' })).toBe(false)
-    expect(canSaveDraft(two)).toBe(true)
+    expect(canSaveDraft({ ...two, name: 'Named' })).toBe(true)
     expect(compileDraft(two).ok).toBe(true)
   })
 
@@ -450,7 +457,7 @@ describe('math drafts', () => {
     expect(draft.window).toEqual({ kind: 'rolling', span: '1h' })
     expect(canSaveDraft(draft)).toBe(false)
     const picked = withDraftMembers(draft, [reading(1)])
-    expect(canSaveDraft(picked)).toBe(true)
+    expect(canSaveDraft({ ...picked, name: 'Named' })).toBe(true)
     expect(specFromDraft(picked)).toMatchObject({
       kind: 'derivative',
       per: 'hour',

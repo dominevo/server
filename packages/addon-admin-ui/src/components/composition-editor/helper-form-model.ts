@@ -752,11 +752,16 @@ export async function writeHelper(
   }
 }
 
+/** Every helper kind needs a name; the rest of the rule is the kind's own. */
 export function canSaveDraft(draft: HelperDraft): boolean {
-  if (draft.kind === 'input') return draft.name.trim() !== '' && inputDraftProblems(draft).ok
-  if (draft.kind === 'grid') return draft.name.trim() !== ''
-  if (draft.kind === 'crop') return draft.name.trim() !== '' && draft.source !== null
-  if (draft.kind === 'terminal') return draft.name.trim() !== '' && draft.terminalId !== null
+  return draft.name.trim() !== '' && draftReadsComplete(draft)
+}
+
+function draftReadsComplete(draft: HelperDraft): boolean {
+  if (draft.kind === 'input') return inputDraftProblems(draft).ok
+  if (draft.kind === 'grid') return true
+  if (draft.kind === 'crop') return draft.source !== null
+  if (draft.kind === 'terminal') return draft.terminalId !== null
   if (draft.kind === 'statistic' || draft.kind === 'integral' || draft.kind === 'derivative') {
     return draft.source !== null
   }

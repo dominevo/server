@@ -306,7 +306,7 @@ export function HelperWizard({
               className={fillHeight ? 'flex min-h-80 flex-1 flex-col gap-3' : 'flex flex-col gap-3'}
               data-testid="helper-members"
             >
-              {draft !== null && request !== null && (
+              {request !== null && (
                 <SourceSelector
                   kind="members"
                   request={request}

@@ -9,8 +9,12 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import '../../../i18n'
 import {
+  canSaveDraft,
   compileDraft,
+  draftForPick,
   draftFromHelper,
+  type HelperTemplatePick,
+  withDraftMembers,
   type HelperDraft,
   type HelperSaveResult,
 } from '../helper-form-model'
@@ -136,14 +140,37 @@ describe('HelperWizard', () => {
     expect(screen.getByTestId('helper-save')).toBeTruthy()
   })
 
-  it('keeps the name and the operation while the members change on the same page', () => {
+  it('a group with members still cannot be saved until it has a name', () => {
     renderWizard(async () => ({ kind: 'saved', deviceId: 1 }))
     pick('temperature')
-    fireEvent.change(screen.getByTestId('helper-name'), { target: { value: 'Front door' } })
-    selectOption(screen.getByTestId('helper-reducer'), 'max')
     fireEvent.click(screen.getByTestId('source-selector'))
-    expect((screen.getByTestId('helper-name') as HTMLInputElement).value).toBe('Front door')
-    expect((screen.getByTestId('helper-reducer') as HTMLSelectElement).value).toBe('max')
+    expect((screen.getByTestId('helper-save-open') as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.change(screen.getByTestId('helper-name'), { target: { value: 'Front door' } })
+    expect((screen.getByTestId('helper-save-open') as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('canSaveDraft needs a name for every family that has members', () => {
+    const member = {
+      source: { addonId: 'provider-homeassistant', stableId: 'sensor.porch' },
+      cap: 'temperature-sensor',
+      fieldPath: 'temperature',
+    }
+    const complete = (pickKind: HelperTemplatePick): HelperDraft => {
+      const draft = draftForPick(pickKind)
+      if (draft === null) throw new Error('no draft')
+      const withMember = withDraftMembers(draft, [member])
+      return withMember.kind === 'expression' ? { ...withMember, expr: 'a * 2' } : withMember
+    }
+    for (const pickKind of [
+      { kind: 'group', templateId: 'temperature' },
+      { kind: 'statistic' },
+      { kind: 'expression' },
+    ] satisfies HelperTemplatePick[]) {
+      const draft = complete(pickKind)
+      expect(canSaveDraft({ ...draft, name: '' }), pickKind.kind).toBe(false)
+      expect(canSaveDraft({ ...draft, name: '  ' }), pickKind.kind).toBe(false)
+      expect(canSaveDraft({ ...draft, name: 'Named' }), pickKind.kind).toBe(true)
+    }
   })
 
   it('opens the device after save, and create-more returns to the type tiles with a link', async () => {
