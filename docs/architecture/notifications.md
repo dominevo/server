@@ -4844,9 +4844,10 @@ through two families. Template variables: `{{deviceName}}`, `{{title}}`,
 
 The DEFAULT text names the fault. An episode that carries faults (a device
 error, `metadata.faults`) renders `system.device-attention-*.title.faults` /
-`.body.faults`, built from `{{faultsDetail}}` (every active fault as
-`label (code)`, principal first): `Clima cameretta 2 — Device unreachable
-(UNREACH)`. The resolved edge names the fault(s) of the episode that cleared.
+`.body.faults`, built from `{{faults}}` (every active fault's label in the
+recipient's language, principal first, no raw vendor code): `Clima cameretta 2
+— Dispositivo non raggiungibile`. `{{faultsDetail}}` (`label (code)`) stays
+available to a custom text that wants the code. The resolved edge names the fault(s) of the episode that cleared.
 An alert with no faults keeps `{{title}}` / `{{message}}`. Also available:
 `{{faultCode}}`, `{{faultLabel}}`, `{{faults}}`.
 

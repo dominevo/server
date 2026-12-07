@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A vacuum error code the catalog knows is worded in the operator's language in notifications
+- The English label of a catalogued vacuum error now reads as a sentence ("Dirty water tank full") instead of the vendor's enum name ("Dirty Water Tank Full"); code and severity are unchanged.
 
 ## [0.1.5] - 2026-12-04
 
