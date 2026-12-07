@@ -52,7 +52,8 @@ import {
   removeAt,
   replaceAt,
 } from './recipe-parts'
-import { type StepSummaryContext, stepSummary } from './step-summary'
+import { SentenceText } from '../flow/SentenceText'
+import { type StepSummaryContext, stepSummary, stepSummaryTokens } from './step-summary'
 import { vocabLocale } from '../flow/command-vocab'
 import { ChooseFields } from './ChooseFields'
 import { isParallelMember, PARALLEL_KINDS } from './choose-model'
@@ -232,7 +233,7 @@ export function ActionList({
               title={stepSummary(action, summaryContext)}
               className="min-w-0 flex-1 break-words text-sm font-medium text-foreground"
             >
-              {stepSummary(action, summaryContext)}
+              <SentenceText tokens={stepSummaryTokens(action, summaryContext)} />
             </p>
           </div>
           <div className="flex flex-wrap items-end gap-2">

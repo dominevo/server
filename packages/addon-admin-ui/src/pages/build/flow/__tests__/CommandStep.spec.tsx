@@ -98,6 +98,21 @@ describe('CommandStep', () => {
     expect(screen.queryByTestId('dialog')).toBeNull()
   })
 
+  it('emphasises the device name and the value, with the unit after the number', () => {
+    mount({
+      kind: 'command',
+      target: { kind: 'devices', ids: [12] },
+      actionId: 'cover.position',
+      args: { position: 40 },
+    })
+    const phrase = screen.getByTestId('command-step-phrase')
+    expect(phrase.querySelector('[data-token="device"]')?.textContent).toBe('Kitchen blind')
+    expect(phrase.querySelector('[data-token="value"]')?.textContent).toBe('40 %')
+    expect(phrase.querySelector('[data-token="text"]')?.className).toContain(
+      'text-foreground-muted',
+    )
+  })
+
   it('names the device that triggered the run in the sentence', () => {
     mount({ kind: 'command', target: { kind: 'var', name: 'deviceId' }, actionId: 'switch.on' })
     expect(screen.getByTestId('command-step-phrase').textContent).not.toContain('{device}')

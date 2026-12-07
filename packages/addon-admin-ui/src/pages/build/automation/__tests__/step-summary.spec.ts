@@ -7,11 +7,12 @@ import { createInstance } from 'i18next'
 import { beforeAll, describe, expect, it } from 'vitest'
 import en from '../../../../i18n/en.json'
 import type { AutomationDevice } from '../automation-data'
-import { type StepSummaryContext, stepSummary } from '../step-summary'
+import { type StepSummaryContext, stepSummary, stepSummaryTokens } from '../step-summary'
 
 const devices: readonly AutomationDevice[] = [
   { id: 1, name: 'Kitchen light', stableId: 'a', type: 'light' },
   { id: 2, name: 'Summer', stableId: 'b', type: 'switch' },
+  { id: 3, name: 'Bedroom blind', stableId: 'c', type: 'cover' },
 ]
 
 let ctx: StepSummaryContext
@@ -62,6 +63,19 @@ describe('stepSummary', () => {
     const text = stepSummary(step, ctx)
     expect(text).toContain('Kitchen light')
     expect(text).not.toContain('{device}')
+  })
+
+  it('keeps the unit of a number in the sentence and marks device and value', () => {
+    const step: AutomationAction = {
+      kind: 'command',
+      target: { kind: 'devices', ids: [3] },
+      actionId: 'cover.position',
+      args: { position: 60 },
+    }
+    expect(stepSummary(step, ctx)).toBe('Move Bedroom blind to 60\u00a0% open')
+    const tokens = stepSummaryTokens(step, ctx)
+    expect(tokens.filter((t) => t.kind === 'device').map((t) => t.text)).toEqual(['Bedroom blind'])
+    expect(tokens.filter((t) => t.kind === 'value').map((t) => t.text)).toEqual(['60\u00a0%'])
   })
 
   it('leads with the condition of a guarded step', () => {

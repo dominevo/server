@@ -21,7 +21,8 @@ import {
 import type { AutomationDevice } from '../automation/automation-data'
 import { ArgField, type ScopeVariable } from './ArgField'
 import { BUILD_EXCLUDED_TYPES } from './build-device-filters'
-import { describeCommandStep, resolvedActionById, type TargetWords } from './command-phrase'
+import { describeCommandTokens, resolvedActionById, type TargetWords } from './command-phrase'
+import { SentenceText } from './SentenceText'
 import {
   buildCommandStep,
   type CommandStep as CommandStepValue,
@@ -77,12 +78,14 @@ export function CommandStep({
   const locale = vocabLocale(i18n.language)
   const words = useTargetWords(devices)
   const [open, setOpen] = useState(autoOpen && step.actionId === '')
-  const sentence = describeCommandStep(step, locale, words, deviceTypeOf(step.target, devices))
+  const sentence = describeCommandTokens(step, locale, words, deviceTypeOf(step.target, devices))
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid="command-step">
       <p className="min-w-0 flex-1 text-sm text-foreground" data-testid="command-step-phrase">
-        {sentence ?? (
+        {sentence === null ? (
           <span className="text-foreground-subtle">{t('flow.command.pickCommand')}</span>
+        ) : (
+          <SentenceText tokens={sentence} />
         )}
       </p>
       <Button

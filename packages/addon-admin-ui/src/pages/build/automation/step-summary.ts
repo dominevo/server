@@ -14,7 +14,7 @@ import type {
 } from '@dominevo/types'
 import type { TFunction } from 'i18next'
 import { type TargetWords } from '../flow/command-phrase'
-import { describeCommandStep } from '../flow/command-phrase'
+import { describeCommandTokens, type SentenceToken, sentenceText } from '../flow/command-phrase'
 import type { AutomationDevice } from './automation-data'
 import type { LeafKind } from './recipe-parts'
 
@@ -130,20 +130,28 @@ function repeatText(
     : t('automation.stepSummary.repeatUntil', 'Repeat until {{what}}', { what })
 }
 
+function commandTokens(
+  action: Extract<AutomationAction, { kind: 'command' }>,
+  ctx: StepSummaryContext,
+): readonly SentenceToken[] {
+  const target = action.target
+  const deviceType =
+    target.kind === 'devices' ? ctx.devices.find((d) => d.id === target.ids[0])?.type : undefined
+  return (
+    describeCommandTokens(action, ctx.locale, ctx.words, deviceType) ?? [
+      {
+        kind: 'text',
+        text: ctx.t('automation.stepSummary.pickCommand', 'Choose a device command'),
+      },
+    ]
+  )
+}
+
 function bodyOf(action: AutomationAction, ctx: StepSummaryContext): string {
   const { t } = ctx
   switch (action.kind) {
-    case 'command': {
-      const target = action.target
-      const deviceType =
-        target.kind === 'devices'
-          ? ctx.devices.find((d) => d.id === target.ids[0])?.type
-          : undefined
-      return (
-        describeCommandStep(action, ctx.locale, ctx.words, deviceType) ??
-        t('automation.stepSummary.pickCommand', 'Choose a device command')
-      )
-    }
+    case 'command':
+      return sentenceText(commandTokens(action, ctx))
     case 'wait':
       return t('automation.stepSummary.wait', 'Wait {{duration}}', {
         duration: durationText(action.seconds, t),
@@ -189,10 +197,26 @@ function bodyOf(action: AutomationAction, ctx: StepSummaryContext): string {
   }
 }
 
-/** The line itself: the step's effect, led by its condition when it has one. */
-export function stepSummary(action: AutomationAction, ctx: StepSummaryContext): string {
-  const body = bodyOf(action, ctx)
+/**
+ * The line as tokens: template words, device names and filled-in values are
+ * told apart so the card can emphasise the names. A command step spells its
+ * device and values out; every other step is plain text.
+ */
+export function stepSummaryTokens(
+  action: AutomationAction,
+  ctx: StepSummaryContext,
+): readonly SentenceToken[] {
+  const body: readonly SentenceToken[] =
+    action.kind === 'command'
+      ? commandTokens(action, ctx)
+      : [{ kind: 'text', text: bodyOf(action, ctx) }]
   const guard = guardOf(action)
   if (guard === undefined) return body
-  return `${ctx.t('automation.stepSummary.if', 'If {{what}}', { what: whenText(guard, ctx) })} · ${body}`
+  const lead = ctx.t('automation.stepSummary.if', 'If {{what}}', { what: whenText(guard, ctx) })
+  return [{ kind: 'text', text: `${lead} · ` }, ...body]
+}
+
+/** The line as plain text (title, search): the step's effect, led by its condition. */
+export function stepSummary(action: AutomationAction, ctx: StepSummaryContext): string {
+  return sentenceText(stepSummaryTokens(action, ctx))
 }
