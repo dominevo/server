@@ -157,6 +157,9 @@ async function completeSsoLoginNext(token: string, next: string): Promise<void> 
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
+/** How long restore waits for the session cookie before it signs in anyway. */
+const COOKIE_WAIT_MS = 5_000
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [loading, setLoading] = useState(true)
@@ -266,7 +269,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // `setUser`: the protected layout posts the bridge `ready` once the user is
     // set, and the native viewer may load a cookie-only page right after that
     // first `ready` — the cookie must already be in place.
-    const cookieReady = establishSessionCookie(token)
+    // Bounded: a cookie POST that never answers must not hold the boot spinner.
+    const cookieReady = Promise.race([
+      establishSessionCookie(token),
+      new Promise<void>((resolve) => setTimeout(resolve, COOKIE_WAIT_MS)),
+    ])
 
     const sys = getSystem()
     const client = sys.trpcClient as SystemInfoQuery
