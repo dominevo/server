@@ -829,7 +829,7 @@ function CapNode({ capName, slice, updatedAt, searchNeedle, isPathOpen, onToggle
             { count: entries.length },
           )}
         </span>
-        <span className="ml-auto text-caption text-foreground-subtle/70 font-sans tabular-nums">
+        <span className="ml-auto text-caption text-foreground-subtle font-sans tabular-nums">
           {t('uiLibrary.stateValuesStream.updated', 'updated {{age}}', {
             age: formatAge(updatedAt, t),
           })}
@@ -921,7 +921,7 @@ function TreeNode({
       >
         <Chevron open={open} hasChildren={branch.entries.length > 0} />
         <span className={highlightCls(nodeKey, searchNeedle, 'text-primary/70')}>{nodeKey}</span>
-        <span className="text-foreground-subtle/70 text-caption">{branch.summary}</span>
+        <span className="text-foreground-subtle text-caption">{branch.summary}</span>
       </div>
       {open &&
         (branch.entries.length === 0 ? (
@@ -955,7 +955,7 @@ function TreeNode({
 function LeafEmpty({ depth, label }: { readonly depth: number; readonly label: string }) {
   return (
     <div
-      className="px-3 py-0.5 text-foreground-subtle/60 italic"
+      className="px-3 py-0.5 text-foreground-subtle italic"
       style={{ paddingLeft: `${12 + depth * 14}px` }}
     >
       {label}
@@ -1003,7 +1003,7 @@ function asBranch(value: unknown): Branch | null {
 
 /** Tailwind colour for a leaf value by JS type. */
 function valueCls(v: unknown): string {
-  if (v === null || v === undefined) return 'text-foreground-subtle/60'
+  if (v === null || v === undefined) return 'text-foreground-subtle'
   if (typeof v === 'number') return 'text-amber-400'
   if (typeof v === 'boolean') return v ? 'text-emerald-400' : 'text-rose-400'
   return 'text-foreground'

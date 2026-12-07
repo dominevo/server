@@ -97,7 +97,7 @@ export function PipelineStep({
   const header = (
     <>
       <div className="flex-1 min-w-0">
-        <span className="text-caption uppercase tracking-wider font-medium text-foreground-subtle/60 block leading-none">
+        <span className="text-caption uppercase tracking-wider font-medium text-foreground-subtle block leading-none">
           {step.slot}
         </span>
         <span className="text-sm font-semibold text-foreground truncate block leading-tight">
@@ -113,7 +113,7 @@ export function PipelineStep({
             </span>
           ))}
           {step.inputClasses.length > 0 && step.outputClasses.length > 0 && (
-            <span className="text-foreground-subtle/40 text-caption">→</span>
+            <span className="text-foreground-subtle text-caption">→</span>
           )}
           {step.outputClasses.map((c) => (
             <span
@@ -256,9 +256,7 @@ function ConfigMultiSelect({
       <label className="block text-caption font-medium text-foreground-subtle uppercase tracking-wide mb-1">
         {label}
       </label>
-      {description && (
-        <p className="text-caption text-foreground-subtle/60 mb-1.5">{description}</p>
-      )}
+      {description && <p className="text-caption text-foreground-subtle mb-1.5">{description}</p>}
       <div className="flex flex-wrap gap-1.5">
         {options.map((o) => {
           const selected = value.includes(o.value)
@@ -462,7 +460,7 @@ function ConfigSchemaFieldControl({
           )}
         </div>
         {field.description && (
-          <p className="text-caption text-foreground-subtle/60 mb-1.5">{field.description}</p>
+          <p className="text-caption text-foreground-subtle mb-1.5">{field.description}</p>
         )}
         <Slider
           min={min}

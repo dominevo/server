@@ -257,7 +257,7 @@ export function NodeEnginesTab({ nodeId, refreshToken: _refreshToken }: NodeEngi
                   {formatIdle(e.idleMs, e.idleTtlMs)}
                 </span>
               ) : (
-                <span className="text-caption text-foreground-subtle/50">{t('common.never')}</span>
+                <span className="text-caption text-foreground-subtle">{t('common.never')}</span>
               ),
           },
           {

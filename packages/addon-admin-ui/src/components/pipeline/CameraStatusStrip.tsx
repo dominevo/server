@@ -103,7 +103,7 @@ export function CameraStatusStrip({ nodeId, title }: CameraStatusStripProps) {
               className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-caption ${phaseCfg.badgeClass}`}
             >
               <PhaseIcon phase={snap.metrics.phase} className="h-2.5 w-2.5" />
-              <span className="font-medium text-foreground/90 max-w-[220px] truncate">{name}</span>
+              <span className="font-medium text-foreground max-w-[220px] truncate">{name}</span>
               <span className="font-mono tabular-nums">
                 {formatNumeric(snap.metrics.actualFps, undefined)}
               </span>

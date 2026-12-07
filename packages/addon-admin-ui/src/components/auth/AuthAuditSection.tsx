@@ -76,7 +76,7 @@ function AuthAudit() {
                 'No authentication events recorded yet.',
               )}
             </div>
-            <div className="text-caption text-foreground-subtle/90">
+            <div className="text-caption text-foreground-subtle">
               {t(
                 'auth.authAuditSection.thisTrailRecordsAdminToken',
                 'This trail records admin-token create/use/revoke, trusted-network 2FA skips, and credential revokes (including single share-link revoke). Browser password logins are not listed here.',

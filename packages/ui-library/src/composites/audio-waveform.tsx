@@ -129,7 +129,7 @@ export function AudioWaveform({
     <div ref={containerRef} className={`relative ${className}`}>
       <canvas ref={canvasRef} className="w-full rounded-md" />
       {samples && samples.length > 0 && (
-        <div className="absolute bottom-1 right-2 text-caption text-foreground-subtle/60 font-mono">
+        <div className="absolute bottom-1 right-2 text-caption text-foreground-subtle font-mono">
           {t(
             'uiLibrary.audioWaveform.summary',
             '{{duration}}s · {{rate}}kHz · {{samples}} samples',

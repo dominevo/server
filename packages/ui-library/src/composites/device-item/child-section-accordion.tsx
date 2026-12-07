@@ -49,7 +49,7 @@ export function ChildSectionAccordion({
         <span className="text-caption font-semibold uppercase tracking-wide text-foreground-subtle flex-1 truncate">
           {title}
         </span>
-        <span className="text-caption font-medium text-foreground-subtle/70 tabular-nums">
+        <span className="text-caption font-medium text-foreground-subtle tabular-nums">
           {count}
         </span>
       </button>

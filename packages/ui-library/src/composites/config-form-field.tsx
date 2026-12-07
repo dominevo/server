@@ -1820,7 +1820,7 @@ function ObjectArrayCell({
   value: unknown
 }) {
   if (value === null || value === undefined || value === '') {
-    return <span className="text-foreground-subtle/60">—</span>
+    return <span className="text-foreground-subtle">—</span>
   }
   if (kind === 'monospace') {
     return <span className="font-mono text-caption">{String(value)}</span>

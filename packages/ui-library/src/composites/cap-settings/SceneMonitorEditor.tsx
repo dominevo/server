@@ -418,7 +418,7 @@ export function SceneMonitorEditor({ deviceId }: SceneMonitorEditorProps): JSX.E
                               variant: variantLabel(variant, t).toLowerCase(),
                             })}
                             {optional && (
-                              <span className="ml-1 text-foreground-subtle/70">
+                              <span className="ml-1 text-foreground-subtle">
                                 {t('uiLibrary.sceneMonitor.optional', '(optional)')}
                               </span>
                             )}

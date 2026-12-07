@@ -163,7 +163,7 @@ account preference `admin.interface`, Settings → Your settings).
   13 body, 14 body-lg, 15-17 title, 18-23 heading, >=24 display); run it, dry,
   on a package that still has the old classes.
 - Never an opacity modifier on a foreground token (`text-foreground-subtle/60`):
-  `ui:check` reports it as `faded-text`. The four tokens are the whole
+  `ui:check` reports it as `faded-text` and `check-no-faded-text` fails on it. The four tokens are the whole
   contrast ladder; a fainter text is `text-foreground-disabled`, or not shown.
 - A token sets the size only, never the line-height (use `leading-*`).
 - Rem-based means a fixed `h-[28px]` next to `text-body` does not grow with

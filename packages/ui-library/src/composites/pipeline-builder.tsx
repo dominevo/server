@@ -71,9 +71,9 @@ function PlaceholderStep({ addon, onClick }: { addon: PipelineAddonSchema; onCli
       className="w-full rounded-lg border border-dashed border-border/60 px-3 py-2.5 text-left transition-all hover:border-primary/30 hover:bg-surface/60 group"
     >
       <div className="flex items-center gap-3">
-        <PlusCircle className="h-[18px] w-[18px] text-foreground-subtle/30 group-hover:text-primary/60 shrink-0" />
+        <PlusCircle className="h-[18px] w-[18px] text-foreground-disabled group-hover:text-primary/60 shrink-0" />
         <div className="flex-1 min-w-0">
-          <span className="text-body font-medium text-foreground-subtle/50 group-hover:text-foreground-subtle block truncate">
+          <span className="text-body font-medium text-foreground-subtle group-hover:text-foreground-muted block truncate">
             {addon.name}
           </span>
           <div className="flex items-center gap-1 mt-0.5 flex-wrap">
@@ -86,7 +86,7 @@ function PlaceholderStep({ addon, onClick }: { addon: PipelineAddonSchema; onCli
               </span>
             ))}
             {addon.inputClasses.length > 0 && addon.outputClasses.length > 0 && (
-              <span className="text-foreground-subtle/25 text-caption">→</span>
+              <span className="text-foreground-subtle text-caption">→</span>
             )}
             {addon.outputClasses.map((c) => (
               <span
@@ -237,7 +237,7 @@ export function PipelineBuilder({
           <div className="ml-4 pl-3 border-l border-border/60 space-y-1.5">
             {/* Slot label for children */}
             {showSlotLabels && (
-              <span className="text-caption font-semibold uppercase tracking-widest text-foreground-subtle/40">
+              <span className="text-caption font-semibold uppercase tracking-widest text-foreground-subtle">
                 {t('uiLibrary.pipelineBuilder.slotCropper', 'Slot: Cropper / Classifier')}
               </span>
             )}
@@ -277,7 +277,7 @@ export function PipelineBuilder({
                   {(child.children.length > 0 || childChildPlaceholders.length > 0) && (
                     <div className="ml-4 pl-3 border-l border-border/40 space-y-1.5">
                       {showSlotLabels && (
-                        <span className="text-caption font-semibold uppercase tracking-widest text-foreground-subtle/30">
+                        <span className="text-caption font-semibold uppercase tracking-widest text-foreground-subtle">
                           {t('uiLibrary.pipelineBuilder.slotRecognizer', 'Slot: Recognizer')}
                         </span>
                       )}
@@ -398,7 +398,7 @@ export function PipelineBuilder({
         return (
           <div key={slot.id} className="space-y-2">
             {showSlotLabels && (
-              <span className="text-caption font-semibold uppercase tracking-widest text-foreground-subtle/50">
+              <span className="text-caption font-semibold uppercase tracking-widest text-foreground-subtle">
                 {t('uiLibrary.pipelineBuilder.slotLabel', 'Slot: {{label}}', { label: slot.label })}
               </span>
             )}
@@ -409,7 +409,7 @@ export function PipelineBuilder({
             {/* Grouped steps under shared heading */}
             {[...groups.entries()].map(([groupName, groupSteps]) => (
               <div key={groupName} className="space-y-2 rounded-lg border border-border/40 p-2">
-                <span className="text-caption font-semibold uppercase tracking-widest text-foreground-subtle/50 px-1">
+                <span className="text-caption font-semibold uppercase tracking-widest text-foreground-subtle px-1">
                   {groupName}
                 </span>
                 {groupSteps.map((step) => renderStep(step))}

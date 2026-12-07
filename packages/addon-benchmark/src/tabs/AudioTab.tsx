@@ -336,7 +336,7 @@ export function AudioTab({
             <span className="font-mono text-foreground">{current.toFixed(2)}</span>
           </label>
           {field.description && (
-            <p className="text-[10px] text-foreground-subtle/60 mb-1.5">{field.description}</p>
+            <p className="text-[10px] text-foreground-subtle mb-1.5">{field.description}</p>
           )}
           <Slider
             min={field.min}
@@ -364,7 +364,7 @@ export function AudioTab({
             <span className="font-mono text-foreground">{current.toFixed(2)}</span>
           </label>
           {field.description && (
-            <p className="text-[10px] text-foreground-subtle/60 mb-1.5">{field.description}</p>
+            <p className="text-[10px] text-foreground-subtle mb-1.5">{field.description}</p>
           )}
           <Slider
             min={min}
@@ -395,7 +395,7 @@ export function AudioTab({
             {field.label}
           </label>
           {field.description && (
-            <p className="text-[10px] text-foreground-subtle/60 mb-1.5">{field.description}</p>
+            <p className="text-[10px] text-foreground-subtle mb-1.5">{field.description}</p>
           )}
           <div className="flex flex-wrap gap-1.5">
             {field.options.map((o) => {

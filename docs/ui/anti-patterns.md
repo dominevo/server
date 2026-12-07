@@ -34,7 +34,7 @@ dialogs, status tokens, daily paths) is planned in
 Added 2026-12-06 (#959): `raw-font-size` (any `text-[Npx]` -> a type-scale token,
 `conventions.md` -> "Type scale"; the codemod cleared admin-ui and ui-library) and
 `faded-text` (an opacity modifier on a foreground text token -> the quieter token;
-59 findings in 36 files at introduction, to be paid on touch).
+59 findings in 36 files at introduction, all paid by phase 3; `scripts/check-no-faded-text.ts` fails on any new one, no baseline).
 
 Added 2026-11-24 (#662, #675), baseline in admin-ui at introduction: 19 / 5 / 3 findings: `duration-number-input`
 (→ `DurationInput`), `commit-on-blur` (→ a draft + `FormSaveBar`),

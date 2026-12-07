@@ -1115,7 +1115,7 @@ function RowCopyButton({
         'rounded p-0.5 transition-colors',
         copied
           ? 'text-emerald-400'
-          : 'text-foreground-subtle/60 hover:text-foreground hover:bg-surface-hover',
+          : 'text-foreground-subtle hover:text-foreground hover:bg-surface-hover',
       )}
     >
       {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}

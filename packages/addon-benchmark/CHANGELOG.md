@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Secondary and hint text is readable again: text that used an opacity modifier on a foreground token now uses the quieter token itself, so it meets contrast in both themes
+
 ## [0.1.4] - 2026-12-06
 
 ### Changed

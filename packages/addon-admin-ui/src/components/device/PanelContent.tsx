@@ -413,7 +413,7 @@ export function RestartPanelContent({ deviceId }: RestartPanelContentProps) {
             <Trans
               i18nKey="device.panelContent.bouncesAddon"
               values={{ addonId }}
-              components={{ code: <code className="text-foreground/70" /> }}
+              components={{ code: <code className="text-foreground-muted" /> }}
             />
           </div>
         </span>

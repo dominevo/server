@@ -116,7 +116,7 @@ export function ModelBoundSlider({
         </span>
       </div>
       {field.description && (
-        <p className="text-caption text-foreground-subtle/60 mb-1.5">{field.description}</p>
+        <p className="text-caption text-foreground-subtle mb-1.5">{field.description}</p>
       )}
       <Slider
         min={field.min ?? 0}

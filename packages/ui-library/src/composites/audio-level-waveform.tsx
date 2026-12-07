@@ -151,11 +151,11 @@ export function AudioLevelWaveform({
   return (
     <div ref={containerRef} className={`relative ${className}`}>
       <canvas ref={canvasRef} className="w-full rounded-md" />
-      <div className="absolute top-1 left-2 text-caption text-foreground-subtle/50 font-mono">
+      <div className="absolute top-1 left-2 text-caption text-foreground-subtle font-mono">
         {durationSec}s
       </div>
       {latestDbfs !== null && (
-        <div className="absolute bottom-1 right-2 text-caption text-foreground-subtle/50 font-mono">
+        <div className="absolute bottom-1 right-2 text-caption text-foreground-subtle font-mono">
           {t(
             'uiLibrary.audioLevelWaveform.readout',
             {

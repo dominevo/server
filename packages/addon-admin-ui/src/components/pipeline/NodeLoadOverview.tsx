@@ -388,7 +388,7 @@ function AcceleratorRow({ device }: AcceleratorRowProps) {
   return (
     <li className="flex items-baseline gap-1.5 text-caption min-w-0">
       <Cpu
-        className={`h-2.5 w-2.5 shrink-0 ${exclusion !== null ? 'text-foreground-subtle/50' : 'text-foreground-subtle'}`}
+        className={`h-2.5 w-2.5 shrink-0 ${exclusion !== null ? 'text-foreground-disabled' : 'text-foreground-subtle'}`}
       />
       <span
         className={`shrink-0 font-medium ${exclusion !== null ? 'text-foreground-subtle' : 'text-foreground'}`}
@@ -397,10 +397,7 @@ function AcceleratorRow({ device }: AcceleratorRowProps) {
         {device.label}
       </span>
       {exclusion !== null ? (
-        <span
-          className="truncate text-foreground-subtle/80"
-          title={t(EXCLUSION_TEXT_KEY[exclusion])}
-        >
+        <span className="truncate text-foreground-subtle" title={t(EXCLUSION_TEXT_KEY[exclusion])}>
           {t('pipeline.nodeLoadOverview.excludedWith', {
             reason: t(EXCLUSION_TEXT_KEY[exclusion]),
           })}

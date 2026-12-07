@@ -105,7 +105,7 @@ export function SingleDeviceSelector({
         ))}
       </div>
       {devices.length === 0 && (
-        <span className="text-xs text-foreground-subtle/60">{t('device.noAccelerators')}</span>
+        <span className="text-xs text-foreground-subtle">{t('device.noAccelerators')}</span>
       )}
     </div>
   )

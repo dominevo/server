@@ -24,7 +24,7 @@ export function HardwareCell({ device }: HardwareCellProps): ReactNode {
 
   // Nothing to show → em-dash, no tooltip (a tooltip with no content is noise).
   if (label === null && entries.length === 0) {
-    return <span className="text-xs text-foreground-subtle/60">—</span>
+    return <span className="text-xs text-foreground-subtle">—</span>
   }
 
   const text = label ?? '—'

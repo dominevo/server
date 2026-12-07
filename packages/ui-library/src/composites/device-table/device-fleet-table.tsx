@@ -446,7 +446,7 @@ function FleetChildren({ parent, children, cell }: FleetChildrenProps): JSX.Elem
           <span className="flex-1 truncate text-caption font-semibold uppercase tracking-wide text-foreground-subtle">
             {s.title}
           </span>
-          <span className="text-caption font-medium tabular-nums text-foreground-subtle/70">
+          <span className="text-caption font-medium tabular-nums text-foreground-subtle">
             {s.children.length}
           </span>
         </button>

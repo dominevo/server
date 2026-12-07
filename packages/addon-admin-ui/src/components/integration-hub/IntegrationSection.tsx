@@ -69,7 +69,7 @@ export function IntegrationSection({
         to={ctx.sectionHref(id)}
         aria-label={t('integrationHub.integrationSection.linkTo', 'Link to {{title}}', { title })}
         title={t('integrationHub.integrationSection.linkTo', 'Link to {{title}}', { title })}
-        className="rounded p-0.5 text-foreground-subtle/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+        className="rounded p-0.5 text-foreground-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
       >
         <Link2 className="h-3 w-3" aria-hidden />
       </Link>

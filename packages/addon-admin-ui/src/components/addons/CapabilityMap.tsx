@@ -234,7 +234,7 @@ function SingletonBody({ entry, actions, activeProvider, isPending }: SingletonB
 
             return (
               <div key={nv.nodeId} className="space-y-0.5">
-                <div className="text-caption font-semibold uppercase tracking-widest text-foreground-subtle/60 px-1.5">
+                <div className="text-caption font-semibold uppercase tracking-widest text-foreground-subtle px-1.5">
                   {nv.nodeId}
                   {nv.hasOverride && (
                     <span className="ml-1.5 rounded-full bg-primary/10 text-primary px-1 py-0.5 normal-case tracking-normal font-medium">

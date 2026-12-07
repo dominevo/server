@@ -257,7 +257,7 @@ function FunctionMenuRow({ row, failure, onToggle }: FunctionMenuRowProps) {
           failure !== null
             ? 'text-danger'
             : unknown
-              ? 'text-foreground-subtle/50'
+              ? 'text-foreground-subtle'
               : off
                 ? 'text-warning'
                 : 'text-success'
@@ -273,7 +273,7 @@ function FunctionMenuRow({ row, failure, onToggle }: FunctionMenuRowProps) {
       <span
         className={`shrink-0 rounded px-1 py-0.5 text-caption font-semibold uppercase tracking-wide ${
           unknown
-            ? 'bg-surface-hover text-foreground-subtle/60'
+            ? 'bg-surface-hover text-foreground-subtle'
             : off
               ? 'bg-warning/20 text-warning'
               : 'bg-success/20 text-success'

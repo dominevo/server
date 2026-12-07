@@ -96,13 +96,13 @@ export function IntercomPanel({ deviceId }: IntercomPanelProps) {
         <p className="text-caption text-foreground-subtle leading-relaxed">
           <Trans
             i18nKey="device.intercomPanel.micNote"
-            components={{ b: <strong className="font-semibold text-foreground/80" /> }}
+            components={{ b: <strong className="font-semibold text-foreground" /> }}
           />
         </p>
         <p className="text-caption text-foreground-subtle leading-relaxed">
           <Trans
             i18nKey="device.intercomPanel.audioPathNote"
-            components={{ b: <strong className="font-semibold text-foreground/80" /> }}
+            components={{ b: <strong className="font-semibold text-foreground" /> }}
           />
         </p>
       </div>

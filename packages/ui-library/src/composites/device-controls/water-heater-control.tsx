@@ -48,7 +48,7 @@ export function WaterHeaterInlineControl({ trpc, deviceId }: DeviceControlProps)
         {display.targetTemp !== null ? `${display.targetTemp}°` : '—'}
       </span>
       {display.operationMode !== null && (
-        <span className="capitalize text-foreground-subtle/80">
+        <span className="capitalize text-foreground-subtle">
           · {display.operationMode.replace(/_/g, ' ')}
         </span>
       )}

@@ -160,7 +160,7 @@ export function DeviceNotificationMute({ deviceId, isCamera }: DeviceNotificatio
             failure !== null
               ? 'border-danger/50 text-danger bg-danger/5'
               : unknown
-                ? 'border-dashed border-border text-foreground-subtle/50'
+                ? 'border-dashed border-border text-foreground-subtle'
                 : off
                   ? 'border-warning/40 text-warning hover:bg-warning/10'
                   : 'border-success/30 text-success hover:bg-success/10'

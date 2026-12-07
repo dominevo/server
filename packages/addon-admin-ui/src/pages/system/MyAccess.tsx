@@ -261,7 +261,7 @@ function GrantedScopes({ scopes }: GrantedScopesProps): ReactElement {
                   <span
                     key={a}
                     className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-caption font-medium ${
-                      granted ? cls : 'bg-transparent text-foreground-subtle/40 line-through'
+                      granted ? cls : 'bg-transparent text-foreground-disabled line-through'
                     }`}
                     title={
                       granted

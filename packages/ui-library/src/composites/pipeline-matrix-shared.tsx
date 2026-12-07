@@ -280,7 +280,7 @@ export function ClassChips({
         </span>
       ))}
       {inputs.length > 0 && outputs.length > 0 && (
-        <span className="text-foreground-subtle/60 text-caption">→</span>
+        <span className="text-foreground-subtle text-caption">→</span>
       )}
       {outputs.map((c) => (
         <span key={`out-${c}`} className={cn(CLASS_PILL, 'bg-emerald-500/10 text-emerald-500')}>
@@ -314,7 +314,7 @@ export function AgentColumnLines({ column }: { readonly column: AgentColumn }): 
       {(name !== undefined || column.disabled === true) && (
         <div className="flex min-w-0 items-center gap-1">
           {name !== undefined && (
-            <span className="truncate text-caption font-medium text-foreground/90">{name}</span>
+            <span className="truncate text-caption font-medium text-foreground">{name}</span>
           )}
           {column.disabled === true && (
             <span className="shrink-0 rounded bg-muted px-1 text-caption font-semibold uppercase text-foreground-subtle">
@@ -497,7 +497,7 @@ export function renderCellContent(t: UiTextFn, state: CellState): ReactNode {
     )
   }
   return (
-    <span className="flex min-w-0 items-center gap-1 text-foreground-subtle/70">
+    <span className="flex min-w-0 items-center gap-1 text-foreground-subtle">
       <span className="h-1.5 w-1.5 rounded-full bg-muted shrink-0" />
       <span className="truncate">—</span>
     </span>

@@ -112,7 +112,7 @@ export function SearchResultsList({
           const GroupIcon = meta.icon
           return (
             <div key={group.domain} className="px-1 py-1">
-              <div className="sticky top-0 z-10 flex items-center gap-1.5 bg-surface px-2 py-1 text-caption font-semibold uppercase tracking-widest text-foreground-subtle/60">
+              <div className="sticky top-0 z-10 flex items-center gap-1.5 bg-surface px-2 py-1 text-caption font-semibold uppercase tracking-widest text-foreground-subtle">
                 <GroupIcon className="h-3 w-3" />
                 {t(meta.labelKey)}
               </div>

@@ -784,7 +784,7 @@ export function LoginPage() {
           />
         )}
 
-        <p className="mt-6 text-center text-caption text-foreground-subtle/50">
+        <p className="mt-6 text-center text-caption text-foreground-subtle">
           <ReleaseIdentityFooter placement="login" />
         </p>
       </div>

@@ -311,7 +311,7 @@ export function CapabilitiesPage() {
         <div className="space-y-6">
           {singletonEntries.length > 0 && (
             <section className="space-y-2">
-              <h2 className="text-caption font-semibold uppercase tracking-widest text-foreground-subtle/70">
+              <h2 className="text-caption font-semibold uppercase tracking-widest text-foreground-subtle">
                 {t('system.capabilities.singletonPickOneProvider', 'Singleton — pick one provider')}
               </h2>
               <CapabilityMap capabilities={singletonEntries} actions={actions} />
@@ -319,7 +319,7 @@ export function CapabilitiesPage() {
           )}
           {collectionEntries.length > 0 && (
             <section className="space-y-2">
-              <h2 className="text-caption font-semibold uppercase tracking-widest text-foreground-subtle/70">
+              <h2 className="text-caption font-semibold uppercase tracking-widest text-foreground-subtle">
                 {t('system.capabilities.collectionEnableASet', 'Collection — enable a set')}
               </h2>
               <CapabilityMap capabilities={collectionEntries} actions={actions} />

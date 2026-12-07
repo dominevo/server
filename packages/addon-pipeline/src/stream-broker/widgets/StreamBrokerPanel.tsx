@@ -346,7 +346,7 @@ export function StreamBrokerPanelInner({
             audioFailure !== null
               ? 'border-danger/50 text-danger bg-danger/5'
               : brokerAudio.on === null
-                ? 'border-dashed border-border text-foreground-subtle/50'
+                ? 'border-dashed border-border text-foreground-subtle'
                 : brokerAudio.on === false
                   ? 'border-warning/40 text-warning hover:bg-warning/10'
                   : 'border-success/30 text-success hover:bg-success/10'
@@ -721,11 +721,11 @@ function BrokerRow({ slot, camStreams, compact }: BrokerRowProps) {
             <span className="inline-flex items-center whitespace-nowrap gap-1">
               <span className="text-foreground-subtle">{t('stats.clients')}</span>
               <span className="text-foreground font-semibold">{totalClients}</span>
-              <span className="text-foreground-subtle/70">(</span>
+              <span className="text-foreground-subtle">(</span>
               <SubsBadge count={stats.encodedSubscribers} clients={clients} onKill={onKill} />
-              <span className="text-foreground-subtle/70">·</span>
+              <span className="text-foreground-subtle">·</span>
               <RtspBadge count={stats.rtspClients ?? 0} clients={clients} onKill={onKill} />
-              <span className="text-foreground-subtle/70">
+              <span className="text-foreground-subtle">
                 {t('stats.pipeSuffix', { count: stats.pipeClients ?? 0 })}
               </span>
             </span>
@@ -1090,7 +1090,7 @@ function SubscriberRow({ kind, kindClass, tag, state, metrics, age, onKill }: Su
         )}
         {metrics.map((m, i) => (
           <span key={i} className="whitespace-nowrap">
-            {i > 0 && <span className="mr-1.5 text-foreground-subtle/50">·</span>}
+            {i > 0 && <span className="mr-1.5 text-foreground-subtle">·</span>}
             {typeof m === 'string' ? (
               m
             ) : (
@@ -1098,7 +1098,7 @@ function SubscriberRow({ kind, kindClass, tag, state, metrics, age, onKill }: Su
             )}
           </span>
         ))}
-        <span className="text-foreground-subtle/70 whitespace-nowrap">· {formatAge(age)}</span>
+        <span className="text-foreground-subtle whitespace-nowrap">· {formatAge(age)}</span>
       </div>
       {/* Kill button lives in its own fixed-width cell so every row
           lines the button up at the same horizontal position, regardless

@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The admin UI sets its session cookie before it reports ready, so pages opened from the app right after sign-in are signed in.
 - The device page is back to two columns (hero and Logs, REPL, Events, State beside the tabs, no Diagnostics tab, breadcrumb Integrations > integration > device); Owner and Migrate to are now in the Customize tab
 - In the device Customize table every device named as a source or link (linked devices, power switch, used-by, field sources) is a link to that device's page
+- Secondary and hint text is readable again: text that used an opacity modifier on a foreground token now uses the quieter token itself, so it meets contrast in both themes
 
 ## [0.1.76] - 2026-12-07
 

@@ -52,7 +52,7 @@ export function OfflineBadge({ lastChangedAt, className }: OfflineBadgeProps): R
       <WifiOff className="h-3 w-3 flex-shrink-0" aria-hidden="true" />
       <span>{unavailable}</span>
       {lastSeenText !== null ? (
-        <span className="text-foreground-subtle/70">{`· ${lastSeenText}`}</span>
+        <span className="text-foreground-subtle">{`· ${lastSeenText}`}</span>
       ) : null}
     </span>
   )

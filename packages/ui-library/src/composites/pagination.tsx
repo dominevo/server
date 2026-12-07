@@ -96,7 +96,7 @@ export function Pagination({
         {buttons.map((b, i) => {
           if (b.kind === 'ellipsis') {
             return (
-              <span key={`e-${i}`} className="px-1 text-foreground-subtle/60 select-none">
+              <span key={`e-${i}`} className="px-1 text-foreground-subtle select-none">
                 …
               </span>
             )

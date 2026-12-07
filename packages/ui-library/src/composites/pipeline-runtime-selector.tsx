@@ -38,7 +38,7 @@ export function PipelineRuntimeSelector({
                 ? 'border-primary/40 bg-primary/10 text-primary'
                 : opt.available
                   ? 'border-border bg-surface text-foreground-subtle hover:bg-surface-hover hover:text-foreground'
-                  : 'border-border/40 bg-surface/40 text-foreground-subtle/40 cursor-not-allowed'
+                  : 'border-border/40 bg-surface/40 text-foreground-disabled cursor-not-allowed'
             }`}
           >
             <Cpu className="h-3.5 w-3.5 shrink-0" />
@@ -50,7 +50,7 @@ export function PipelineRuntimeSelector({
               </span>
             )}
             {opt.platformScore != null && (
-              <span className="text-caption text-foreground-subtle/60">({opt.platformScore})</span>
+              <span className="text-caption text-foreground-subtle">({opt.platformScore})</span>
             )}
             <span
               className={`h-1.5 w-1.5 rounded-full ${opt.available ? 'bg-success' : 'bg-danger'}`}

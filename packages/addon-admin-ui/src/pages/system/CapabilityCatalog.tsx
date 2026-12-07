@@ -28,9 +28,7 @@ export function NpmAddonRow({
           </span>
           <span className="text-caption text-foreground-subtle shrink-0">v{addon.version}</span>
         </div>
-        <div className="font-mono text-caption text-foreground-subtle/80 truncate">
-          {addon.name}
-        </div>
+        <div className="font-mono text-caption text-foreground-subtle truncate">{addon.name}</div>
         {addon.description && (
           <div className="text-caption text-foreground-subtle truncate">{addon.description}</div>
         )}

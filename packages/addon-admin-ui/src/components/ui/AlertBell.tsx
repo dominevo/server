@@ -175,7 +175,7 @@ function AlertCard({
             </span>
           </div>
         )}
-        <div className="text-caption text-foreground-subtle/60 mt-1">
+        <div className="text-caption text-foreground-subtle mt-1">
           {formatTimeAgo(alert.updatedAt)}
         </div>
       </div>
@@ -480,7 +480,7 @@ export function AlertBell({ variant = 'icon', compact = false }: AlertBellProps 
               {inProgressAlerts.length > 0 && (
                 <div className="border-b border-border">
                   <div className="px-3 py-1.5 bg-surface-hover/50">
-                    <span className="text-caption font-semibold uppercase tracking-widest text-foreground-subtle/60">
+                    <span className="text-caption font-semibold uppercase tracking-widest text-foreground-subtle">
                       {t('ui.alertBell.inProgress', 'In Progress')}
                     </span>
                   </div>

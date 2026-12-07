@@ -618,11 +618,11 @@ function CopyableUrl({
         {isCopied ? (
           <Check className="h-3 w-3 text-success flex-shrink-0" />
         ) : (
-          <Copy className="h-3 w-3 text-foreground-subtle/30 flex-shrink-0" />
+          <Copy className="h-3 w-3 text-foreground-subtle flex-shrink-0" />
         )}
       </Button>
       {description && (
-        <span className="text-caption text-foreground-subtle/60 flex-shrink-0">{description}</span>
+        <span className="text-caption text-foreground-subtle flex-shrink-0">{description}</span>
       )}
     </div>
   )
@@ -730,7 +730,7 @@ function ProtocolRow({
       {isCopied ? (
         <Check className="h-3.5 w-3.5 text-success flex-shrink-0" />
       ) : (
-        <Copy className="h-3.5 w-3.5 text-foreground-subtle/30 group-hover:text-foreground-subtle flex-shrink-0 transition-colors" />
+        <Copy className="h-3.5 w-3.5 text-foreground-disabled group-hover:text-foreground-subtle flex-shrink-0 transition-colors" />
       )}
     </Button>
   )
