@@ -48,6 +48,10 @@ const usbNodeAccessible: Pick<CoralFs, 'exists' | 'canOpen'> = {
   canOpen: (p) => p.startsWith('/dev/bus/usb/'),
 }
 
+/** A desktop host: no `/dev` evidence exists there, so the delegate is the fallback signal. */
+const DESKTOP = { platform: 'darwin' as const, dataDir: '/data', override: undefined }
+const LINUX = { platform: 'linux' as const, dataDir: '/data', override: undefined }
+
 describe('classifyCoralAccelerator', () => {
   it('detects the pre-init Coral USB id (1a6e:089a) and counts it', () => {
     const fs = makeFs({
@@ -93,7 +97,7 @@ describe('classifyCoralAccelerator', () => {
 
   it('falls back to the installed libedgetpu delegate (count unknown) when no USB device matches', () => {
     const fs = makeFs({ exists: (p) => p.endsWith('libedgetpu.so.1') })
-    expect(classifyCoralAccelerator(fs)).toEqual({
+    expect(classifyCoralAccelerator(fs, DESKTOP)).toEqual({
       type: 'coral-edgetpu',
       units: [{ bus: 'usb', count: 1 }],
     })
@@ -114,6 +118,11 @@ describe('classifyCoralAccelerator', () => {
       units: [{ bus: 'usb', count: 1 }],
     })
     expect(classifyCoralAccelerator(makeFs(), host)).toBeNull()
+  })
+
+  it('on Linux an installed delegate is NOT presence: no device node, no Coral', () => {
+    const fs = makeFs({ listUsbDevices: () => null, exists: (p) => p.endsWith('libedgetpu.so.1') })
+    expect(classifyCoralAccelerator(fs, LINUX)).toBeNull()
   })
 
   it('returns null when neither a Coral USB device nor the delegate is present', () => {
@@ -212,12 +221,8 @@ describe('classifyCoralAccelerator — PCIe / M.2', () => {
     })
   })
 
-  it('driver bound but no /dev/apex_N in this view (not passed through) → device not accessible', () => {
-    expect(classifyCoralAccelerator(pciFs({ corals: 1, apex: 1, devNodes: [] }))).toEqual({
-      type: 'coral-edgetpu',
-      units: [],
-      unavailable: [{ bus: 'pci', count: 1, reason: 'device-not-accessible' }],
-    })
+  it('driver bound but no /dev/apex_N in this view (not passed through) → absent, not unusable', () => {
+    expect(classifyCoralAccelerator(pciFs({ corals: 1, apex: 1, devNodes: [] }))).toBeNull()
   })
 
   it('ignores a /sys/class/apex entry that is not apex_<N>', () => {
@@ -279,7 +284,7 @@ describe('detectCoralAccelerator — USB bus observability gates the delegate fa
 
   it('an unreadable bus (null) with the delegate installed → one USB unit, decided by the fallback', () => {
     const fs = makeFs({ listUsbDevices: () => null, exists: delegate })
-    expect(detectCoralAccelerator(fs)).toEqual({
+    expect(detectCoralAccelerator(fs, DESKTOP)).toEqual({
       info: { type: 'coral-edgetpu', units: [{ bus: 'usb', count: 1 }] },
       usbBus: 'unobservable',
       decidedBy: 'delegate-fallback',
@@ -289,7 +294,7 @@ describe('detectCoralAccelerator — USB bus observability gates the delegate fa
 
   it('an empty bus listing counts as unobservable → fallback', () => {
     const fs = makeFs({ listUsbDevices: () => [], exists: delegate })
-    expect(detectCoralAccelerator(fs).decidedBy).toBe('delegate-fallback')
+    expect(detectCoralAccelerator(fs, DESKTOP).decidedBy).toBe('delegate-fallback')
   })
 
   it('a stick that re-enumerated as 18d1:9302 on an observed bus is found by its id', () => {
@@ -362,7 +367,7 @@ describe('detectCoralAccelerator — a USB Coral counts only when its device nod
     })
   })
 
-  it('listed but its node is not in this view (mapping removed) → not accessible, with the path', () => {
+  it('listed but its node is not in this view (nothing passed) → ABSENT, never "present but unusable"', () => {
     const fs = makeFs({
       listUsbDevices: listed,
       readUsbAttr: sysfs,
@@ -370,10 +375,10 @@ describe('detectCoralAccelerator — a USB Coral counts only when its device nod
       canOpen: () => true,
     })
     expect(detectCoralAccelerator(fs)).toEqual({
-      info: notAccessible,
+      info: null,
       usbBus: 'observed',
-      decidedBy: 'usb-ids',
-      inaccessibleUsbNodes: [NODE],
+      decidedBy: 'none',
+      inaccessibleUsbNodes: [],
     })
   })
 
@@ -392,17 +397,17 @@ describe('detectCoralAccelerator — a USB Coral counts only when its device nod
     })
   })
 
-  it('a listed stick whose sysfs entry has no busnum/devnum has no node to open → not accessible', () => {
+  it('a listed stick whose sysfs entry has no busnum/devnum has no node at all → absent', () => {
     const fs = makeFs({
       listUsbDevices: listed,
       readUsbAttr: (d, attr) => (attr === 'busnum' || attr === 'devnum' ? '' : sysfs(d, attr)),
       exists: () => true,
       canOpen: () => true,
     })
-    expect(detectCoralAccelerator(fs).info).toEqual(notAccessible)
+    expect(detectCoralAccelerator(fs).info).toBeNull()
   })
 
-  it('one usable stick beside one whose node is missing → one unit each', () => {
+  it('one usable stick beside one whose node is missing → only the usable one', () => {
     const fs = makeFs({
       listUsbDevices: () => ['2-4', STICK],
       readUsbAttr: (d, attr) => (d === '2-4' ? usbIds('18d1', '9302')(d, attr) : sysfs(d, attr)),
@@ -410,11 +415,8 @@ describe('detectCoralAccelerator — a USB Coral counts only when its device nod
       canOpen: (p) => p === USB_NODE,
     })
     expect(detectCoralAccelerator(fs)).toMatchObject({
-      info: {
-        units: [{ bus: 'usb', count: 1 }],
-        unavailable: [{ bus: 'usb', count: 1, reason: 'device-not-accessible' }],
-      },
-      inaccessibleUsbNodes: [NODE],
+      info: { type: 'coral-edgetpu', units: [{ bus: 'usb', count: 1 }] },
+      inaccessibleUsbNodes: [],
     })
   })
 })

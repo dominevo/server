@@ -124,8 +124,11 @@ function classifyUsb(devices: readonly string[], fsx: CoralFs): UsbCoralView {
     const product = fsx.readUsbAttr(device, 'idProduct').toLowerCase()
     if (!CORAL_USB_IDS.some((id) => id.vendor === vendor && id.product === product)) continue
     const node = usbDeviceNode(device, fsx)
-    if (node !== null && fsx.exists(node) && fsx.canOpen(node)) usable++
-    else inaccessibleNodes.push(node ?? `/sys/bus/usb/devices/${device}`)
+    // No device node in this view = the stick was never passed through: the
+    // host's sysfs listing is not presence, so it is ABSENT, not unusable.
+    if (node === null || !fsx.exists(node)) continue
+    if (fsx.canOpen(node)) usable++
+    else inaccessibleNodes.push(node)
   }
   return { usable, inaccessibleNodes }
 }
@@ -154,14 +157,19 @@ interface PciCoralView {
 function classifyPci(fsx: CoralFs): PciCoralView {
   let usable = 0
   let notAccessible = 0
+  let absent = 0
   for (const entry of fsx.listApexClass()) {
     const match = APEX_ENTRY.exec(entry)
     if (match === null) continue
     const node = `/dev/apex_${match[1]}`
-    if (fsx.exists(node) && fsx.canOpen(node)) usable++
+    if (!fsx.exists(node)) {
+      absent++
+      continue
+    }
+    if (fsx.canOpen(node)) usable++
     else notAccessible++
   }
-  const driverMissing = Math.max(0, countPciCorals(fsx) - usable - notAccessible)
+  const driverMissing = Math.max(0, countPciCorals(fsx) - usable - notAccessible - absent)
   return { usable, notAccessible, driverMissing }
 }
 
@@ -244,8 +252,11 @@ export function detectCoralAccelerator(
       inaccessibleUsbNodes,
     }
   }
+  // On Linux the device node is the only evidence; an installed delegate is
+  // a presence signal only where nothing better exists (a macOS desktop).
   if (
     usbBus === 'unobservable' &&
+    delegateHost.platform !== 'linux' &&
     chooseEdgetpuDelegate({ ...delegateHost, exists: (p) => fsx.exists(p) }) !== null
   ) {
     return {

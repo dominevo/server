@@ -47,53 +47,88 @@ export interface PlatformSignals {
   readonly coral: CoralInfo | null
 }
 
-function safeExistsSync(path: string): boolean {
-  try {
-    return fs.existsSync(path)
-  } catch {
-    return false
-  }
+/**
+ * Filesystem seam for the Linux accelerator probe. Hardware PRESENCE is an
+ * OPENABLE device node in this process's view — `/sys` is the HOST's view and
+ * lists a GPU a container was never given, so a vendor id alone never counts.
+ */
+export interface GpuProbeFs {
+  /** Entry names of a directory; `[]` when it cannot be read. */
+  list(dir: string): readonly string[]
+  /** A trimmed text attribute (a sysfs `vendor` file); `''` when unreadable. */
+  read(path: string): string
+  /** Whether the node exists in this view AND opens read/write. */
+  canOpen(path: string): boolean
 }
 
-/** Probe Linux GPU vendors by parsing /proc/bus/pci/devices or /sys/class/drm. */
+const RENDER_NODE_NAME = /^renderD\d+$/
+const ACCEL_NODE_NAME = /^accel\d+$/
+
+/**
+ * Classify the Linux GPU / NPU signals from the device nodes this process can
+ * OPEN: `/dev/dri/renderD*` (vendor read from the matching sysfs entry),
+ * `/dev/nvidia0`, `/dev/accel/accel*`. PURE over the injected fs.
+ */
+export function classifyLinuxGpuSignals(
+  fsx: GpuProbeFs,
+): Pick<
+  PlatformSignals,
+  'hasNvidiaGpu' | 'hasAmdGpu' | 'hasIntelGpu' | 'hasRenderNode' | 'hasIntelNpu'
+> {
+  const signals = {
+    hasNvidiaGpu: fsx.canOpen('/dev/nvidia0'),
+    hasAmdGpu: false,
+    hasIntelGpu: false,
+    hasRenderNode: false,
+    hasIntelNpu: fsx
+      .list('/dev/accel')
+      .some((n) => ACCEL_NODE_NAME.test(n) && fsx.canOpen(`/dev/accel/${n}`)),
+  }
+  for (const name of fsx.list('/dev/dri')) {
+    if (!RENDER_NODE_NAME.test(name) || !fsx.canOpen(`/dev/dri/${name}`)) continue
+    signals.hasRenderNode = true
+    // PCI vendor ids — 0x10de NVIDIA, 0x1002 AMD, 0x8086 Intel
+    const vendor = fsx.read(`/sys/class/drm/${name}/device/vendor`).toLowerCase()
+    if (vendor === '0x10de') signals.hasNvidiaGpu = true
+    else if (vendor === '0x1002') signals.hasAmdGpu = true
+    else if (vendor === '0x8086') signals.hasIntelGpu = true
+  }
+  return signals
+}
+
+const nodeGpuProbeFs: GpuProbeFs = {
+  list: (dir) => {
+    try {
+      return fs.readdirSync(dir)
+    } catch {
+      return []
+    }
+  },
+  read: (path) => {
+    try {
+      return fs.readFileSync(path, 'utf8').trim()
+    } catch {
+      return ''
+    }
+  },
+  canOpen: (path) => {
+    try {
+      fs.accessSync(path, fs.constants.R_OK | fs.constants.W_OK)
+      return true
+    } catch {
+      return false
+    }
+  },
+}
+
 function probeLinuxGpus(): Pick<
   PlatformSignals,
   'hasNvidiaGpu' | 'hasAmdGpu' | 'hasIntelGpu' | 'hasRenderNode' | 'hasIntelNpu' | 'coral'
 > {
-  const signals = {
-    hasNvidiaGpu: false,
-    hasAmdGpu: false,
-    hasIntelGpu: false,
-    hasRenderNode: false,
-    // Intel NPU driver (intel_vpu) exposes an accel device node when loaded.
-    hasIntelNpu: safeExistsSync('/dev/accel/accel0'),
+  return {
+    ...classifyLinuxGpuSignals(nodeGpuProbeFs),
     coral: classifyCoralAccelerator(nodeCoralFs),
   }
-  // Render node presence is the baseline — without it, VAAPI can't open a device.
-  signals.hasRenderNode = safeExistsSync('/dev/dri/renderD128')
-  // NVIDIA driver exposes /dev/nvidia0 when loaded.
-  if (safeExistsSync('/dev/nvidia0') || safeExistsSync('/proc/driver/nvidia/version')) {
-    signals.hasNvidiaGpu = true
-  }
-  // Vendor id probe via /sys/class/drm — cheap and doesn't require root.
-  try {
-    const drmDir = '/sys/class/drm'
-    if (fs.existsSync(drmDir)) {
-      for (const entry of fs.readdirSync(drmDir)) {
-        if (!entry.startsWith('card')) continue
-        const vendorPath = `${drmDir}/${entry}/device/vendor`
-        if (!safeExistsSync(vendorPath)) continue
-        const vendor = fs.readFileSync(vendorPath, 'utf8').trim().toLowerCase()
-        // PCI vendor ids — 0x10de NVIDIA, 0x1002 AMD, 0x8086 Intel
-        if (vendor === '0x10de') signals.hasNvidiaGpu = true
-        else if (vendor === '0x1002') signals.hasAmdGpu = true
-        else if (vendor === '0x8086') signals.hasIntelGpu = true
-      }
-    }
-  } catch {
-    /* fall through — no extra signals */
-  }
-  return signals
 }
 
 export function probePlatform(): PlatformSignals {

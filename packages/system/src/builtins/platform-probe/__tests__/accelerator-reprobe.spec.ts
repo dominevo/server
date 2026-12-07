@@ -125,7 +125,7 @@ describe('PlatformScorer.reprobeAccelerators', () => {
 })
 
 describe('PlatformScorer.reprobeAccelerators — a stick whose /dev/bus/usb mapping was removed', () => {
-  it('leaves the device list although sysfs still lists it, and the change names the path once', async () => {
+  it('leaves the device list: sysfs alone is not presence, so it is absent, not unusable', async () => {
     const host = usbHost()
     const lines: LoggedLine[] = []
     const scorer = new PlatformScorer(recordingLogger(lines), null, host.fs)
@@ -139,14 +139,11 @@ describe('PlatformScorer.reprobeAccelerators — a stick whose /dev/bus/usb mapp
     })
     expect(unmapped?.detection).toMatchObject({
       usbBus: 'observed',
-      decidedBy: 'usb-ids',
-      inaccessibleUsbNodes: [STICK_NODE],
+      decidedBy: 'none',
+      inaccessibleUsbNodes: [],
     })
     const changed = lines.filter((l) => l.msg === 'Coral Edge TPU probe changed')
     expect(changed).toHaveLength(1)
-    expect(changed[0]!.meta).toMatchObject({
-      inaccessibleUsbNodes: [STICK_NODE],
-    })
 
     // Unchanged on the next tick: no second line.
     scorer.reprobeAccelerators()
