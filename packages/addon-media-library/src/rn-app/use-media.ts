@@ -163,7 +163,15 @@ export function useRecentlyAdded(): UseQueryResult<readonly MediaRecentEntry[]> 
   })
 }
 
-export function useBrowse(kind: 'series' | 'movie'): UseQueryResult<MediaItemPage> {
+export type BrowseKind = 'series' | 'movie' | 'video'
+
+const BROWSE_METHOD: Readonly<Record<BrowseKind, string>> = {
+  series: 'listSeries',
+  movie: 'listMovies',
+  video: 'listVideos',
+}
+
+export function useBrowse(kind: BrowseKind): UseQueryResult<MediaItemPage> {
   const { client, connected } = useClientRef()
   const language = useMediaLanguage()
   return useQuery({
@@ -173,7 +181,7 @@ export function useBrowse(kind: 'series' | 'movie'): UseQueryResult<MediaItemPag
       const page = parsePage(
         await read(
           client(),
-          kind === 'series' ? 'listSeries' : 'listMovies',
+          BROWSE_METHOD[kind],
           withMediaLanguage({ limit: BROWSE_PAGE_LIMIT }, language),
         ),
       )
@@ -266,6 +274,20 @@ export function useEpisodes(
           'listEpisodes',
           withMediaLanguage({ seriesId, seasonNumber }, language),
         ),
+      ),
+  })
+}
+
+/** The videos of one album, newest published first, each with the caller's progress. */
+export function useAlbumVideos(albumId: string): UseQueryResult<readonly MediaItemSummary[]> {
+  const { client, connected } = useClientRef()
+  const language = useMediaLanguage()
+  return useQuery({
+    queryKey: [...MEDIA_KEY, 'album-videos', albumId, language],
+    enabled: connected,
+    queryFn: async () =>
+      parseSummaryList(
+        await read(client(), 'listAlbumVideos', withMediaLanguage({ albumId }, language)),
       ),
   })
 }

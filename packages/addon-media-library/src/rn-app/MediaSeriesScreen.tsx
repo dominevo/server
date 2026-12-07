@@ -501,14 +501,17 @@ interface EpisodeRowProps {
   readonly episode: MediaSummaryRow
   readonly thumb: string | null
   readonly headersFor: MediaUrls['headersFor']
+  /** The publish date of an album video, shown first in the meta line; an episode has none. */
+  readonly date?: string | null
   readonly onPlay: (episode: MediaItemSummary) => void
   readonly onMenu: (episode: MediaItemSummary) => void
 }
 
-const EpisodeRow = React.memo(function EpisodeRow({
+export const EpisodeRow = React.memo(function EpisodeRow({
   episode,
   thumb,
   headersFor,
+  date = null,
   onPlay,
   onMenu,
 }: EpisodeRowProps): React.JSX.Element {
@@ -519,6 +522,7 @@ const EpisodeRow = React.memo(function EpisodeRow({
   const fraction = progressFraction(progress, episode.durationMs)
   const overlay = episodeOverlay(episode, fraction)
   const parts: string[] = []
+  if (date !== null) parts.push(date)
   if (episode.durationMs !== null) parts.push(formatDuration(episode.durationMs))
   if (!episode.playable) parts.push(t('media.series.unavailable'))
   else if (watched) parts.push(t('media.series.watched'))
@@ -549,7 +553,9 @@ const EpisodeRow = React.memo(function EpisodeRow({
           />
           <View style={styles.rowText}>
             <Text style={[styles.rowTitle, { color: colors.foreground }]} numberOfLines={1}>
-              {`${episode.episodeNumber ?? ''} · ${episode.title}`}
+              {episode.episodeNumber === null
+                ? episode.title
+                : `${episode.episodeNumber} · ${episode.title}`}
             </Text>
             <Text style={[styles.rowMeta, { color: colors.foregroundMuted }]} numberOfLines={1}>
               {parts.join(' · ')}

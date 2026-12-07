@@ -90,6 +90,8 @@ export function parseSummary(raw: unknown): MediaSummaryRow | null {
     title,
     year: int(raw.year),
     seriesId: str(raw.seriesId),
+    ...(str(raw.albumId) !== null ? { albumId: str(raw.albumId) } : {}),
+    ...(int(raw.publishedAt) !== null ? { publishedAt: int(raw.publishedAt) } : {}),
     seasonNumber: int(raw.seasonNumber),
     episodeNumber: int(raw.episodeNumber),
     posterPath: str(raw.posterPath),

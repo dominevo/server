@@ -1,6 +1,6 @@
 /**
  * MediaCapsule — the floating section nav of the media app (Home · Series ·
- * Movies), the shape of the shell's bottom bar: a glass capsule over the page.
+ * Movies · Videos), the shape of the shell's bottom bar: a glass capsule over the page.
  * Pages add `MEDIA_CAPSULE_FOOTPRINT` to their bottom padding.
  */
 import React from 'react'
@@ -21,6 +21,7 @@ const ICONS: Readonly<Record<MediaSection, string>> = {
   home: 'house',
   series: 'tv',
   movies: 'clapperboard',
+  videos: 'video',
 }
 
 export interface MediaCapsuleProps {

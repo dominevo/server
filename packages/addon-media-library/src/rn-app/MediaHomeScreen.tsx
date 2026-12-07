@@ -11,7 +11,8 @@ import { MediaPoster } from './components/MediaPoster.js'
 import { MediaRail } from './components/MediaRail.js'
 import { MEDIA_CAPSULE_FOOTPRINT } from './components/MediaCapsule.js'
 import { continueCard, episodeCode, formatDuration } from './media-progress.js'
-import { openPath, playPath, seriesPath } from './media-routes.js'
+import { albumPath, openPath, playPath, seriesPath } from './media-routes.js'
+import { recentBadgeKey } from './media-videos.js'
 import { dedupeContinue, singleOutcome, watchActions } from './media-watched.js'
 import { episodeSeriesIds, watchlistRefFor } from './media-watchlist.js'
 import { useWatchMenu } from './use-watch-menu.js'
@@ -59,6 +60,7 @@ export function MediaHomeScreen(): React.JSX.Element {
   const openRecent = (item: MediaRecentEntry): void => {
     if (item.reason !== 'newEpisodes') return open(item)
     haptics.tap()
+    if (item.kind === 'album') return nav.open(albumPath(item.id))
     nav.open(seriesPath(item.id, item.targetEpisode?.seasonNumber ?? null))
   }
   const play = (item: MediaItemSummary): void => {
@@ -224,8 +226,8 @@ export function MediaHomeScreen(): React.JSX.Element {
                 headersFor={urls.headersFor}
                 width={POSTER_TILE.width}
                 height={POSTER_TILE.height}
-                {...(item.reason === 'newEpisodes'
-                  ? { badge: t('media.home.newEpisodes') }
+                {...(recentBadgeKey(item) !== null
+                  ? { badge: t(recentBadgeKey(item) ?? 'media.home.new') }
                   : Date.now() - item.addedAt < NEW_WINDOW_MS
                     ? { badge: t('media.home.new') }
                     : {})}

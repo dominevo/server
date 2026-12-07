@@ -4,6 +4,7 @@ import {
   initialStateFor,
   itemPath,
   openPath,
+  albumPath,
   parseMediaPath,
   playPath,
 } from '../media-routes.js'
@@ -56,9 +57,17 @@ describe('initialStateFor — every path of the host contract', () => {
   })
 
   it('a Continue card of a Specials episode opens Specials', () => {
-    const path = openPath({ id: 'e1', kind: 'episode', seriesId: 's1', seasonNumber: 0 })
+    const path = openPath({
+      id: 'e1',
+      kind: 'episode',
+      seriesId: 's1',
+      seasonNumber: 0,
+    })
     expect(path).toBe('/series/s1?season=0')
-    expect(parseMediaPath(path)).toEqual({ name: 'Series', params: { id: 's1', season: 0 } })
+    expect(parseMediaPath(path)).toEqual({
+      name: 'Series',
+      params: { id: 's1', season: 0 },
+    })
   })
 })
 
@@ -78,5 +87,29 @@ describe('openPath', () => {
   })
   it('keeps the Movies section active on a movie page', () => {
     expect(activeMediaSection('/movie/m1')).toBe('movies')
+  })
+})
+
+describe('Videos routes', () => {
+  it('opens /videos as a section and /album/:id above Home', () => {
+    expect(initialStateFor('/videos')).toEqual({
+      index: 0,
+      routes: [{ name: 'Browse', params: { section: 'videos' } }],
+    })
+    expect(initialStateFor('/album/a%201')).toEqual({
+      index: 1,
+      routes: [HOME, { name: 'Album', params: { id: 'a 1' } }],
+    })
+    expect(parseMediaPath(albumPath('a 1'))).toEqual({
+      name: 'Album',
+      params: { id: 'a 1' },
+    })
+    expect(activeMediaSection('/album/a1')).toBe('videos')
+    expect(activeMediaSection('/videos')).toBe('videos')
+  })
+  it('sends an album to its own page, a video like a movie', () => {
+    expect(itemPath({ id: 'a1', kind: 'album' })).toBe('/album/a1')
+    expect(itemPath({ id: 'v1', kind: 'video' })).toBe('/movie/v1')
+    expect(openPath({ id: 'a1', kind: 'album' })).toBe('/album/a1')
   })
 })

@@ -3,13 +3,13 @@
  *
  * A screen has a path (the host's `initialPath` and the in-app links speak
  * paths) and a route (what the plugin's own stack navigates by). Home, Series
- * and Movies are one `Browse` route that shares a header and a floating capsule;
- * a series page, a movie page and the player are full screens above it.
+ * Movies and Videos are one `Browse` route that shares a header and a floating capsule;
+ * a series page, an album page, a movie page and the player are full screens above it.
  */
 import type { MediaItemKind } from '@dominevo/types'
 import { parseSeasonParam } from './media-series.js'
 
-export type MediaSection = 'home' | 'series' | 'movies'
+export type MediaSection = 'home' | 'series' | 'movies' | 'videos'
 
 export interface MediaSectionSpec {
   readonly id: MediaSection
@@ -22,6 +22,7 @@ export const MEDIA_SECTIONS: readonly MediaSectionSpec[] = [
   { id: 'home', path: '/', labelKey: 'media.nav.home' },
   { id: 'series', path: '/series', labelKey: 'media.nav.series' },
   { id: 'movies', path: '/movies', labelKey: 'media.nav.movies' },
+  { id: 'videos', path: '/videos', labelKey: 'media.nav.videos' },
 ]
 
 export const MEDIA_HOME = '/'
@@ -45,6 +46,7 @@ export type MediaRoute =
   | { readonly name: 'Browse'; readonly params: BrowseParams }
   | { readonly name: 'Series'; readonly params: SeriesParams }
   | { readonly name: 'Movie'; readonly params: ItemParams }
+  | { readonly name: 'Album'; readonly params: ItemParams }
   | { readonly name: 'Play'; readonly params: ItemParams }
   | { readonly name: 'Search'; readonly params: NoParams }
   | { readonly name: 'Settings'; readonly params: NoParams }
@@ -54,6 +56,8 @@ export function activeMediaSection(path: string): MediaSection {
   if (path === '/series' || path.startsWith('/series/')) return 'series'
   if (path === '/movies' || path.startsWith('/movies/') || path.startsWith('/movie/'))
     return 'movies'
+  if (path === '/videos' || path.startsWith('/videos/') || path.startsWith('/album/'))
+    return 'videos'
   return 'home'
 }
 
@@ -68,16 +72,23 @@ export function moviePath(movieId: string): string {
   return `/movie/${encodeURIComponent(movieId)}`
 }
 
+export function albumPath(albumId: string): string {
+  return `/album/${encodeURIComponent(albumId)}`
+}
+
 export function playPath(itemId: string): string {
   return `/play/${encodeURIComponent(itemId)}`
 }
 
-// Until the Videos screens exist an album routes like a series and a video like a movie.
-export type MediaItemRef = { readonly id: string; readonly kind: MediaItemKind }
+export type MediaItemRef = {
+  readonly id: string
+  readonly kind: MediaItemKind
+}
 
-/** Where a tapped item goes: an episode plays, a series and a movie open their page. */
+/** Where a tapped item goes: an episode plays; a series, an album and a movie (or a loose video) open their page. */
 export function itemPath(item: MediaItemRef): string {
-  if (item.kind === 'series' || item.kind === 'album') return seriesPath(item.id)
+  if (item.kind === 'series') return seriesPath(item.id)
+  if (item.kind === 'album') return albumPath(item.id)
   if (item.kind === 'movie' || item.kind === 'video') return moviePath(item.id)
   return playPath(item.id)
 }
@@ -88,7 +99,10 @@ export function itemPath(item: MediaItemRef): string {
  * (the cover's play button does).
  */
 export function openPath(
-  item: MediaItemRef & { readonly seriesId?: string | null; readonly seasonNumber?: number | null },
+  item: MediaItemRef & {
+    readonly seriesId?: string | null
+    readonly seasonNumber?: number | null
+  },
 ): string {
   if (item.kind === 'episode' && item.seriesId !== null && item.seriesId !== undefined) {
     return seriesPath(item.seriesId, item.seasonNumber)
@@ -112,16 +126,21 @@ export function parseMediaPath(path: string): MediaRoute | null {
   if (clean === '') return { name: 'Browse', params: { section: 'home' } }
   if (clean === '/series') return { name: 'Browse', params: { section: 'series' } }
   if (clean === '/movies') return { name: 'Browse', params: { section: 'movies' } }
+  if (clean === '/videos') return { name: 'Browse', params: { section: 'videos' } }
   if (clean === '/search') return { name: 'Search', params: {} }
   if (clean === '/settings') return { name: 'Settings', params: {} }
-  const m = /^\/(series|movie|play)\/([^/]+)$/.exec(clean)
+  const m = /^\/(series|movie|album|play)\/([^/]+)$/.exec(clean)
   if (m === null) return null
   const id = decodeId(m[2])
   if (id === null) return null
   if (m[1] === 'movie') return { name: 'Movie', params: { id } }
+  if (m[1] === 'album') return { name: 'Album', params: { id } }
   if (m[1] === 'play') return { name: 'Play', params: { id } }
   const season = /(?:^|&)season=([^&]*)(?:&|$)/.exec(query)
-  return { name: 'Series', params: { id, season: parseSeasonParam(season?.[1]) } }
+  return {
+    name: 'Series',
+    params: { id, season: parseSeasonParam(season?.[1]) },
+  }
 }
 
 export interface MediaStackState {

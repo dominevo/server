@@ -1,7 +1,7 @@
 /**
- * MediaBrowseRoot — the frame of the three media sections: the page under the shell's top bar (which
- * this DECLARES — title, Search, Settings) and the floating capsule over its foot. Home, Series and
- * Movies are one route; the capsule switches the section without growing the stack.
+ * MediaBrowseRoot — the frame of the media sections: the page under the shell's top bar (which
+ * this DECLARES — title, Search, Settings) and the floating capsule over its foot. Home, Series,
+ * Movies and Videos are one route; the capsule switches the section without growing the stack.
  */
 import React, { useMemo } from 'react'
 import { StyleSheet, View } from 'react-native'
@@ -12,6 +12,8 @@ import { MediaCapsule } from './components/MediaCapsule.js'
 import { MEDIA_SEARCH, MEDIA_SECTIONS, MEDIA_SETTINGS, type BrowseParams } from './media-routes.js'
 import { useMediaHeader, useMediaNav } from './use-media-nav.js'
 import { useMediaT } from './use-media-t.js'
+
+const BROWSE_KIND = { series: 'series', movies: 'movie', videos: 'video' } as const
 
 export interface MediaBrowseRootProps {
   readonly route: { readonly params: BrowseParams }
@@ -51,7 +53,7 @@ export function MediaBrowseRoot({ route }: MediaBrowseRootProps): React.JSX.Elem
         {section === 'home' ? (
           <MediaHomeScreen />
         ) : (
-          <MediaBrowseScreen kind={section === 'series' ? 'series' : 'movie'} />
+          <MediaBrowseScreen kind={BROWSE_KIND[section]} />
         )}
       </View>
       <MediaCapsule active={section} onSelect={nav.showSection} />

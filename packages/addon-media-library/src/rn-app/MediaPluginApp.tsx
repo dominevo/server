@@ -8,6 +8,7 @@ import { NavigationContainer, type NavigationContainerRefHandle } from '@react-n
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { useHostBack, useKitTheme } from '@dominevo/viewer-kit'
 import type { PluginRootProps } from '@dominevo/viewer-kit'
+import { MediaAlbumScreen } from './MediaAlbumScreen.js'
 import { MediaBrowseRoot } from './MediaBrowseRoot.js'
 import { MediaMovieScreen } from './MediaMovieScreen.js'
 import { MediaPlayerScreen } from './MediaPlayerScreen.js'
@@ -32,6 +33,10 @@ interface RouteProps<TParams> {
 function SeriesRoute({ route }: RouteProps<SeriesParams>): React.JSX.Element {
   const { id, season } = route.params
   return <MediaSeriesScreen seriesId={id} season={season} />
+}
+
+function AlbumRoute({ route }: RouteProps<ItemParams>): React.JSX.Element {
+  return <MediaAlbumScreen albumId={route.params.id} />
 }
 
 function MovieRoute({ route }: RouteProps<ItemParams>): React.JSX.Element {
@@ -70,6 +75,7 @@ export function MediaPluginApp({ initialPath }: PluginRootProps): React.JSX.Elem
       >
         <Stack.Screen name="Browse" component={MediaBrowseRoot} initialParams={HOME_PARAMS} />
         <Stack.Screen name="Series" component={SeriesRoute} />
+        <Stack.Screen name="Album" component={AlbumRoute} />
         <Stack.Screen name="Movie" component={MovieRoute} />
         <Stack.Screen name="Play" component={PlayRoute} options={{ animation: 'fade' }} />
         <Stack.Screen name="Search" component={SearchRoute} />

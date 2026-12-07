@@ -1,5 +1,5 @@
 /**
- * MediaBrowseScreen — the Series and Movies sections: the library's titles as a
+ * MediaBrowseScreen — the Series, Movies and Videos sections: the library's titles as a
  * poster grid, sorted by title as the hub lists them.
  */
 import React from 'react'
@@ -8,12 +8,18 @@ import { SCREEN_GUTTER, SPACING } from './media-tokens.js'
 import { MediaErrorState } from './MediaErrorState.js'
 import { MEDIA_CAPSULE_FOOTPRINT } from './components/MediaCapsule.js'
 import { MediaPosterGrid } from './MediaPosterGrid.js'
-import { useBrowse } from './use-media.js'
+import { useBrowse, type BrowseKind } from './use-media.js'
 import { EmptyState, SkeletonBox } from '@dominevo/viewer-kit'
 import { useMediaT } from './use-media-t.js'
 
 export interface MediaBrowseScreenProps {
-  readonly kind: 'series' | 'movie'
+  readonly kind: BrowseKind
+}
+
+const EMPTY_KEY: Readonly<Record<BrowseKind, string>> = {
+  series: 'media.browse.noSeries',
+  movie: 'media.browse.noMovies',
+  video: 'media.browse.noVideos',
 }
 
 export function MediaBrowseScreen({ kind }: MediaBrowseScreenProps): React.JSX.Element {
@@ -32,12 +38,7 @@ export function MediaBrowseScreen({ kind }: MediaBrowseScreenProps): React.JSX.E
     )
   }
   if (browse.data.items.length === 0) {
-    return (
-      <EmptyState
-        icon="clapperboard"
-        title={t(kind === 'series' ? 'media.browse.noSeries' : 'media.browse.noMovies')}
-      />
-    )
+    return <EmptyState icon="clapperboard" title={t(EMPTY_KEY[kind])} />
   }
   return (
     <MediaPosterGrid
