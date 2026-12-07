@@ -52,6 +52,7 @@ import {
   isAppLinkBase,
   isDefaultAppConnectionEndpoint,
   livePublicTunnelAddress,
+  addressRoleSourceCapability,
   egressRoutesCapability,
   localNetworkCapability,
   NetworkTunnelStartedDataSchema,
@@ -270,14 +271,10 @@ function isHubNode(localNodeId: string | undefined): boolean {
   return (localNodeId ?? 'hub') === 'hub'
 }
 
-/** The call found no routable provider (Moleculer `SERVICE_NOT_FOUND`, possibly serialised to a message). */
-function isServiceNotFound(err: unknown): boolean {
-  if (typeof err === 'object' && err !== null) {
-    const { type, code } = err as { type?: unknown; code?: unknown }
-    if (type === 'SERVICE_NOT_FOUND' || code === 'SERVICE_NOT_FOUND') return true
-  }
-  return err instanceof Error && /^Service .* is not found/.test(err.message)
-}
+type RoleSourceRead =
+  | { readonly kind: 'declared'; readonly decls: readonly AddressRoleDecl[] }
+  | { readonly kind: 'absent' }
+  | { readonly kind: 'unreadable' }
 
 export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
   private pollTimer: NodeJS.Timeout | null = null
@@ -456,46 +453,76 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
     return parsed.success ? parsed.data : {}
   }
 
-  /** What the last read of `address-role-source` found; the absent line is logged on transition only. */
-  private roleSourceState: 'unknown' | 'answered' | 'absent' | 'failed' = 'unknown'
+  /** What the last read of `address-role-source` found; a non-answer is logged on transition only. */
+  private roleSourceState: 'unknown' | 'answered' | 'absent' | 'unreadable' = 'unknown'
+
+  private noteRoleSource(state: 'answered' | 'absent' | 'unreadable', log: () => void): void {
+    if (this.roleSourceState === state) return
+    this.roleSourceState = state
+    if (state !== 'answered') log()
+  }
+
+  /**
+   * Does the capability registry list no provider of `address-role-source`? Only an
+   * ANSWER of "zero providers" is absence: a registry that does not answer, or a call that
+   * failed while a provider is registered (boot race, respawn), proves nothing (D49, D315).
+   */
+  private async roleSourceAbsent(): Promise<boolean> {
+    const registry = this.ctx.api?.capabilities
+    if (registry === undefined) return false
+    try {
+      const info = await registry.getCapability.query({ name: addressRoleSourceCapability.name })
+      return info !== null && info.providers.length === 0
+    } catch {
+      return false
+    }
+  }
 
   /**
    * Every role an addon declares now, through the `address-role-source` collection.
-   * `null` = the read did not answer: nothing may be concluded from it (D49) — a role is
-   * never dropped, nor orphaned, because the collection could not be read.
+   * `absent` = the registry says no addon provides it: nothing is declared (a stored flag
+   * is kept, listed orphaned). `unreadable` = the read did not answer: nothing may be
+   * concluded from it (D49) — no role is dropped or orphaned because of it.
    */
-  private async readAddressRoleDecls(): Promise<readonly AddressRoleDecl[] | null> {
+  private async readAddressRoleSource(): Promise<RoleSourceRead> {
     const source = this.ctx.api?.addressRoleSource
     if (source === undefined) {
-      this.ctx.logger.warn('local-network: address role declarations unreadable', {
-        meta: { error: 'address-role-source is not reachable through ctx.api' },
-      })
-      return null
+      this.noteRoleSource('unreadable', () =>
+        this.ctx.logger.warn('local-network: address role declarations unreadable', {
+          meta: { error: 'address-role-source is not reachable through ctx.api' },
+        }),
+      )
+      return { kind: 'unreadable' }
+    }
+    // Ask the registry first: the in-process link waits for a provider to appear, so
+    // asking an empty collection would stall every poll.
+    if (await this.roleSourceAbsent()) {
+      this.noteRoleSource('absent', () =>
+        this.ctx.logger.info('local-network: no addon declares address roles (none registered)'),
+      )
+      return { kind: 'absent' }
     }
     try {
       const listed = await source.listAddressRoles.query()
       const byId = new Map<string, AddressRoleDecl>()
       for (const decl of listed) if (!byId.has(decl.id)) byId.set(decl.id, decl)
-      this.roleSourceState = 'answered'
-      return [...byId.values()]
+      this.noteRoleSource('answered', () => undefined)
+      return { kind: 'declared', decls: [...byId.values()] }
     } catch (err: unknown) {
-      if (isServiceNotFound(err)) {
-        // No addon provides the collection (media-library is optional): nothing is declared.
-        // Flags already stored stay, listed orphaned; a failed CALL is the other branch (D49).
-        if (this.roleSourceState !== 'absent') {
-          this.roleSourceState = 'absent'
-          this.ctx.logger.info('local-network: no addon declares address roles (none registered)')
-        }
-        return []
-      }
-      if (this.roleSourceState !== 'failed') {
-        this.roleSourceState = 'failed'
+      this.noteRoleSource('unreadable', () =>
         this.ctx.logger.warn('local-network: address role declarations unreadable', {
           meta: { error: errMsg(err) },
-        })
-      }
-      return null
+        }),
+      )
+      return { kind: 'unreadable' }
     }
+  }
+
+  /** The declarations for the address book; `null` = unreadable (absent reads as none). */
+  private async readAddressRoleDecls(): Promise<readonly AddressRoleDecl[] | null> {
+    const read = await this.readAddressRoleSource()
+    if (read.kind === 'unreadable') return null
+    return read.kind === 'absent' ? [] : read.decls
   }
 
   /**
@@ -520,13 +547,13 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
       })
       return
     }
-    const decls = await this.readAddressRoleDecls()
-    if (decls === null) {
+    const read = await this.readAddressRoleSource()
+    if (read.kind === 'unreadable') {
       throw new Error(
         `address-role-unreadable: cannot confirm that ${roleId} is declared right now`,
       )
     }
-    const decl = decls.find((d) => d.id === roleId)
+    const decl = read.kind === 'declared' ? read.decls.find((d) => d.id === roleId) : undefined
     if (decl === undefined) {
       throw new Error(`address-role-undeclared: no addon declares the address role ${roleId}`)
     }
