@@ -2066,6 +2066,9 @@ export const useMediaLibraryListFollowed: typeof trpc.mediaLibrary.listFollowed.
 /** Generated alias around `trpc.mediaLibrary.wanted.useQuery`. */
 export const useMediaLibraryWanted: typeof trpc.mediaLibrary.wanted.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.wanted.useQuery)
 
+/** Generated alias around `trpc.mediaLibrary.followEpisodes.useQuery`. */
+export const useMediaLibraryFollowEpisodes: typeof trpc.mediaLibrary.followEpisodes.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.followEpisodes.useQuery)
+
 /** Generated alias around `trpc.mediaLibrary.calendar.useQuery`. */
 export const useMediaLibraryCalendar: typeof trpc.mediaLibrary.calendar.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.calendar.useQuery)
 

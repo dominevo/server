@@ -348,8 +348,27 @@ export const WantedEpisodeSchema = z.object({
   title: z.string().nullable(),
   /** `YYYY-MM-DD`. */
   airDate: z.string(),
+  /**
+   * 1-based position of the episode across seasons >= 1 of the follow's catalog, in (season, episode) order
+   * (TMDB's order, specials excluded, every catalog row counted).
+   */
+  absolute: z.number().int().positive().nullable(),
 })
 export type WantedEpisode = z.infer<typeof WantedEpisodeSchema>
+
+/** One catalog row of a followed series. */
+export const FollowEpisodeSchema = z.object({
+  season: z.number().int().min(1),
+  episode: z.number().int().nonnegative(),
+  /** See `WantedEpisode.absolute`. */
+  absolute: z.number().int().positive().nullable(),
+  title: z.string().nullable(),
+  /** `YYYY-MM-DD`, or null when TMDB has no date yet. */
+  airDate: z.string().nullable(),
+  /** The library holds a file for it (a multi-episode file covers its range), the rule `wanted` uses. */
+  hasFile: z.boolean(),
+})
+export type FollowEpisode = z.infer<typeof FollowEpisodeSchema>
 
 /** One episode of a followed series that airs after today. */
 export const FollowCalendarEntrySchema = z.object({
@@ -600,20 +619,24 @@ export const mediaLibraryCapability = {
     }),
     /**
      * Follow a series, household-wide (series only). Give the library `seriesId`, or a `tmdbId` for one
-     * not on disk. `fromSeason` (default 1, every season) is the first season wanted. Idempotent: following
+     * not on disk, or a `tvdbId` (resolved to TMDB; `tvdb-not-found` when TMDB has none). `fromSeason` (default 1, every season) is the first season wanted. Idempotent: following
      * again updates `fromSeason`. Fetches the aired-episode catalog at once. Refused with a code-prefixed
-     * message: `not-a-series`, `no-tmdb-id`, `tmdb-not-configured`, `tmdb-not-found`.
+     * message: `not-a-series`, `no-tmdb-id`, `tmdb-not-configured`, `tmdb-not-found`, `tvdb-not-found`.
      */
     follow: method(
       z
         .object({
           seriesId: z.string().min(1).optional(),
           tmdbId: z.number().int().positive().optional(),
+          tvdbId: z.number().int().positive().optional(),
           fromSeason: z.number().int().min(1).optional(),
         })
-        .refine((input) => (input.seriesId === undefined) !== (input.tmdbId === undefined), {
-          message: 'give exactly one of seriesId and tmdbId',
-        }),
+        .refine(
+          (input) =>
+            [input.seriesId, input.tmdbId, input.tvdbId].filter((key) => key !== undefined)
+              .length === 1,
+          { message: 'give exactly one of seriesId, tmdbId and tvdbId' },
+        ),
       FollowedSeriesSchema,
       { kind: 'mutation', auth: 'admin', role: 'admin' },
     ),
@@ -638,6 +661,12 @@ export const mediaLibraryCapability = {
     wanted: method(
       z.object({ limit: z.number().int().positive().max(1000).optional() }),
       z.array(WantedEpisodeSchema).readonly(),
+      { auth: 'admin', role: 'admin' },
+    ),
+    /** The whole catalog of one follow (aired or not, specials excluded). Refused with `unknown-follow`. */
+    followEpisodes: method(
+      z.object({ followId: z.string().min(1) }),
+      z.array(FollowEpisodeSchema).readonly(),
       { auth: 'admin', role: 'admin' },
     ),
     /** Episodes of followed series airing after today and within `days` days, soonest first. */

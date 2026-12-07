@@ -49,6 +49,7 @@ export function createMediaLibraryProvider(
     unfollow: ({ id }) => follows.unfollow(id),
     listFollowed: () => follows.listFollowed(),
     wanted: (input) => follows.wanted(input),
+    followEpisodes: ({ followId }) => follows.followEpisodes(followId),
     calendar: (input) => follows.calendar(input),
     destination: ({ followId, season }) => follows.destination(followId, season),
     rescanPath: ({ path }) => follows.rescanPath(path),

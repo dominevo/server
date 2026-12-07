@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The media library keeps the household's followed series with a daily catalog of aired episodes from TMDB, and answers which episodes are missing, what airs next, where a season belongs on disk, and can nudge a rescan
 
+### Changed
+
+- The media library numbers each wanted episode across seasons, lists a followed series' whole catalog (followEpisodes), and follows a series by TVDB id
+
 ## [0.1.27] - 2026-12-07
 
 ### Changed

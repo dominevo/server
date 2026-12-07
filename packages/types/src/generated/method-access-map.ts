@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1669 method paths across 230 capabilities.
+ * Coverage: 1670 method paths across 230 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -761,6 +761,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'mediaLibrary.destination': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'mediaLibrary.fetchSubtitle': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "media.library" } as const,
   'mediaLibrary.follow': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'mediaLibrary.followEpisodes': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'mediaLibrary.getItem': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library" } as const,
   'mediaLibrary.getItemDetails': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library" } as const,
   'mediaLibrary.getProgress': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library" } as const,

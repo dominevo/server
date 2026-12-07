@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1657 of 1669 methods.
+ * Coverage: 1658 of 1670 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -733,7 +733,8 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.calendar": "Episodes of followed series airing after today and within days days, soonest first.",
   "mediaLibrary.destination": "Where a file of one season belongs: the season folder the library already sees (named as it is on disk), else the series folder with a season folder named Season NN, else <first series library root>/<Title (Year)>/Season NN. Refused with unknown-follow or no-series-root (no series folder is configured to build a new path in).",
   "mediaLibrary.fetchSubtitle": "Download one search result and keep it as a sidecar of the item: the answer is the new track, served like any other (externalSubtitles). Spends one of the day's downloads; also refused with quota-exhausted. language names the track when the file does not.",
-  "mediaLibrary.follow": "Follow a series, household-wide (series only). Give the library seriesId, or a tmdbId for one not on disk. fromSeason (default 1, every season) is the first season wanted. Idempotent: following again updates fromSeason. Fetches the aired-episode catalog at once. Refused with a code-prefixed message: not-a-series, no-tmdb-id, tmdb-not-configured, tmdb-not-found.",
+  "mediaLibrary.follow": "Follow a series, household-wide (series only). Give the library seriesId, or a tmdbId for one not on disk, or a tvdbId (resolved to TMDB; tvdb-not-found when TMDB has none). fromSeason (default 1, every season) is the first season wanted. Idempotent: following again updates fromSeason. Fetches the aired-episode catalog at once. Refused with a code-prefixed message: not-a-series, no-tmdb-id, tmdb-not-configured, tmdb-not-found, tvdb-not-found.",
+  "mediaLibrary.followEpisodes": "The whole catalog of one follow (aired or not, specials excluded). Refused with unknown-follow.",
   "mediaLibrary.getItem": "One item with its streams and direct-play path; null when the id is unknown.",
   "mediaLibrary.getItemDetails": "Genres, runtime, rating, crew and cast of one item; null when the id is unknown.",
   "mediaLibrary.getProgress": "The caller's progress in one item; null when they have none.",

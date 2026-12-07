@@ -7,6 +7,7 @@ import type {
   IScopedLogger,
   RescanPathResult,
   WantedEpisode,
+  FollowEpisode,
 } from '@dominevo/types'
 import { LaneQueue, type BacklogGate } from './analysis-lanes.js'
 import { parseRows, queryAll, type LibraryDb } from './db.js'
@@ -35,6 +36,7 @@ export type FollowErrorCode =
   | 'no-tmdb-id'
   | 'tmdb-not-configured'
   | 'tmdb-not-found'
+  | 'tvdb-not-found'
   | 'unknown-follow'
   | 'no-series-root'
   | 'path-outside-library'
@@ -69,6 +71,7 @@ export interface FollowDeps {
 export interface FollowInput {
   readonly seriesId?: string
   readonly tmdbId?: number
+  readonly tvdbId?: number
   readonly fromSeason?: number
 }
 
@@ -291,8 +294,27 @@ export class FollowService {
         throw new FollowError('no-tmdb-id', `${series.title} has no TMDB id: match it first`)
       return { id: series.id, tmdbId: series.tmdbId, title: series.title, year: series.year }
     }
-    const tmdbId = input.tmdbId
-    if (tmdbId === undefined) throw new FollowError('not-a-series', 'give a seriesId or a tmdbId')
+    if (input.tvdbId !== undefined) {
+      const tmdb = await this.deps.tmdb()
+      if (tmdb === null) throw new FollowError('tmdb-not-configured', 'set the TMDB token first')
+      const found = await tmdb.lookup?.('series', {
+        tmdbId: null,
+        tvdbId: input.tvdbId,
+        imdbId: null,
+      })
+      const foundId = found?.tmdbId ?? null
+      if (foundId === null)
+        throw new FollowError('tvdb-not-found', `TMDB knows no series for TVDB ${input.tvdbId}`)
+      return this.targetOfTmdb(foundId)
+    }
+    if (input.tmdbId === undefined)
+      throw new FollowError('not-a-series', 'give a seriesId, a tmdbId or a tvdbId')
+    return this.targetOfTmdb(input.tmdbId)
+  }
+
+  private async targetOfTmdb(
+    tmdbId: number,
+  ): Promise<{ id: string; tmdbId: number; title: string; year: number | null }> {
     const onDisk = await this.seriesByTmdb(tmdbId)
     if (onDisk !== undefined)
       return { id: onDisk.id, tmdbId, title: onDisk.title, year: onDisk.year }
@@ -319,7 +341,9 @@ export class FollowService {
     const out: WantedEpisode[] = []
     for (const follow of await this.followRows()) {
       const onDisk = await this.filedEpisodes(await this.libraryOf(follow))
-      for (const row of await this.catalogRows(follow.id)) {
+      const catalog = await this.catalogRows(follow.id)
+      const absolutes = absoluteNumbers(catalog)
+      for (const row of catalog) {
         if (!isWantedSeason(row, follow) || row.airDate === null || row.airDate > today) continue
         if (onDisk.has(episodeKey(row.season, row.episode))) continue
         out.push({
@@ -330,11 +354,32 @@ export class FollowService {
           episode: row.episode,
           title: row.title,
           airDate: row.airDate,
+          absolute: absolutes.get(episodeKey(row.season, row.episode)) ?? null,
         })
       }
     }
     const ordered = out.toSorted(byAirDate)
     return input.limit === undefined ? ordered : ordered.slice(0, input.limit)
+  }
+
+  /** The whole catalog of one follow (aired or not), with absolute numbers and whether a file is on disk. */
+  async followEpisodes(followId: string): Promise<FollowEpisode[]> {
+    const follow = (await this.followRows()).find((row) => row.id === followId)
+    if (follow === undefined) throw new FollowError('unknown-follow', `${followId} is not followed`)
+    const onDisk = await this.filedEpisodes(await this.libraryOf(follow))
+    const catalog = await this.catalogRows(follow.id)
+    const absolutes = absoluteNumbers(catalog)
+    return catalog
+      .filter((row) => row.season >= 1)
+      .toSorted((a, b) => a.season - b.season || a.episode - b.episode)
+      .map((row) => ({
+        season: row.season,
+        episode: row.episode,
+        absolute: absolutes.get(episodeKey(row.season, row.episode)) ?? null,
+        title: row.title,
+        airDate: row.airDate,
+        hasFile: onDisk.has(episodeKey(row.season, row.episode)),
+      }))
   }
 
   /** What airs after today and up to `days` days ahead, soonest first. */
@@ -556,6 +601,19 @@ function byAirDate(
     a.season - b.season ||
     a.episode - b.episode
   )
+}
+
+/**
+ * The 1-based position of each episode across seasons >= 1 of the catalog in (season, episode) order:
+ * TMDB's numbering, specials excluded, every catalog row counted (an undated one too).
+ */
+function absoluteNumbers(rows: readonly FollowedEpisodeRow[]): ReadonlyMap<string, number> {
+  const out = new Map<string, number>()
+  const ordered = rows
+    .filter((row) => row.season >= 1)
+    .toSorted((a, b) => a.season - b.season || a.episode - b.episode)
+  ordered.forEach((row, index) => out.set(episodeKey(row.season, row.episode), index + 1))
+  return out
 }
 
 /** Season 0 (specials) is never wanted, and a season before `fromSeason` is not followed. */

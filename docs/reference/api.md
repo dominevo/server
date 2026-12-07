@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**230 capabilities · 1669 methods.**
+**230 capabilities · 1670 methods.**
 
 ## Method index
 
@@ -771,6 +771,7 @@
 | `mediaLibrary.unfollow` | mutation | admin | media-library |
 | `mediaLibrary.listFollowed` | query | admin | media-library |
 | `mediaLibrary.wanted` | query | admin | media-library |
+| `mediaLibrary.followEpisodes` | query | admin | media-library |
 | `mediaLibrary.calendar` | query | admin | media-library |
 | `mediaLibrary.destination` | query | admin | media-library |
 | `mediaLibrary.rescanPath` | mutation | admin | media-library |
@@ -3680,7 +3681,7 @@
 
 ### `media-library` → `mediaLibrary.*`
 
-- **Source:** `packages/types/src/capabilities/media-library.cap.ts:424`
+- **Source:** `packages/types/src/capabilities/media-library.cap.ts:443`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IMediaLibraryProvider`
@@ -3708,10 +3709,11 @@
 | fetchSubtitle | `mediaLibrary.fetchSubtitle` | mutation | protected | `{ itemId: string; fileId: number; language?: string }` | `ExternalSubtitleSchema` |
 | subtitleQuota | `mediaLibrary.subtitleQuota` | query | protected | `{}` | `{ configured: boolean; remaining: number \| null; resetAt: number \| null }` |
 | rescan | `mediaLibrary.rescan` | mutation | admin | `{}` | `{ started: boolean }` |
-| follow | `mediaLibrary.follow` | mutation | admin | `{ seriesId?: string; tmdbId?: number; fromSeason?: number }` | `FollowedSeriesSchema` |
+| follow | `mediaLibrary.follow` | mutation | admin | `{ seriesId?: string; tmdbId?: number; tvdbId?: number; fromSeason?: number }` | `FollowedSeriesSchema` |
 | unfollow | `mediaLibrary.unfollow` | mutation | admin | `{ id: string }` | `{ removed: boolean }` |
 | listFollowed | `mediaLibrary.listFollowed` | query | admin | `{}` | `FollowedSeriesSchema[]` |
 | wanted | `mediaLibrary.wanted` | query | admin | `{ limit?: number }` | `WantedEpisodeSchema[]` |
+| followEpisodes | `mediaLibrary.followEpisodes` | query | admin | `{ followId: string }` | `FollowEpisodeSchema[]` |
 | calendar | `mediaLibrary.calendar` | query | admin | `{ days: number }` | `FollowCalendarEntrySchema[]` |
 | destination | `mediaLibrary.destination` | query | admin | `{ followId: string; season: number }` | `FollowDestinationSchema` |
 | rescanPath | `mediaLibrary.rescanPath` | mutation | admin | `{ path: string }` | `RescanPathResultSchema` |

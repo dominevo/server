@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The assistant's API catalogue includes the integration redirect method.
 - The API catalogue lists the new media-library follow methods
+- The API catalogue lists the media-library followEpisodes method
 
 ## [0.1.14] - 2026-12-07
 

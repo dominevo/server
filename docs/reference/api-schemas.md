@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1247 shared schemas.**
+**1248 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -3048,6 +3048,15 @@ Enum: `"replace" \| "add"`
 - `missingCount`: `number`
 - `nextAirDate`: `string \| null`
 - `catalogRefreshedAt`: `number \| null`
+
+### `FollowEpisodeSchema`
+
+- `season`: `number`
+- `episode`: `number`
+- `absolute`: `number \| null`
+- `title`: `string \| null`
+- `airDate`: `string \| null`
+- `hasFile`: `boolean`
 
 ### `FrameHandleSchema`
 
@@ -9061,6 +9070,7 @@ Enum: `"not-supported" \| "budget-exhausted" \| "in-progress" \| "too-soon" \| "
 - `episode`: `number`
 - `title`: `string \| null`
 - `airDate`: `string`
+- `absolute`: `number \| null`
 
 ### `WaterHeaterStatusSchema`
 

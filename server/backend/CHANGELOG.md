@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Platform probe now builds one compute inventory of openable units; an accelerator is reported only when its device node opens in the node's process, so a GPU, NPU or NVIDIA card named by sysfs or nvidia-smi alone no longer appears
 
+### Changed
+
+- Generated media-library route for followEpisodes
+
 ## [0.1.96] - 2026-12-07
 
 ### Changed

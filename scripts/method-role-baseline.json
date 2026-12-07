@@ -736,6 +736,7 @@
   "mediaLibrary.destination": "admin",
   "mediaLibrary.fetchSubtitle": "feature:media.library",
   "mediaLibrary.follow": "admin",
+  "mediaLibrary.followEpisodes": "admin",
   "mediaLibrary.getItem": "feature:media.library",
   "mediaLibrary.getItemDetails": "feature:media.library",
   "mediaLibrary.getProgress": "feature:media.library",

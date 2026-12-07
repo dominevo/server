@@ -676,6 +676,7 @@
   "mediaLibrary.destination": "admin",
   "mediaLibrary.fetchSubtitle": "protected",
   "mediaLibrary.follow": "admin",
+  "mediaLibrary.followEpisodes": "admin",
   "mediaLibrary.getItem": "protected",
   "mediaLibrary.getItemDetails": "protected",
   "mediaLibrary.getProgress": "protected",

@@ -107,21 +107,25 @@ describe('followed series', () => {
       id: 'tmdb',
       kinds: ['series'],
       identify: async () => null,
-      lookup: async (_kind, ids) =>
-        ids.tmdbId === null || ids.tmdbId === 404
+      lookup: async (_kind, ids) => {
+        // A TVDB id resolves to the TMDB id 5000 + tvdb; TVDB 999 is unknown.
+        const tmdbId =
+          ids.tmdbId ?? (ids.tvdbId === null || ids.tvdbId === 999 ? null : 5000 + ids.tvdbId)
+        return tmdbId === null || tmdbId === 404
           ? null
           : ({
               providerId: 'tmdb',
-              remoteId: String(ids.tmdbId),
-              title: `Remote ${ids.tmdbId}`,
+              remoteId: String(tmdbId),
+              title: `Remote ${tmdbId}`,
               year: 2021,
               overview: null,
               tvdbId: null,
-              tmdbId: ids.tmdbId,
+              tmdbId,
               imdbId: null,
               poster: null,
               fanart: null,
-            } satisfies ProviderMatch),
+            } satisfies ProviderMatch)
+      },
       episodes: async (match) => {
         world.episodeCalls += 1
         const answer = world.tmdbEpisodes.get(Number(match.remoteId))
@@ -263,8 +267,53 @@ describe('followed series', () => {
       episode: 2,
       title: 'Title 1x2',
       airDate: day(-40),
+      // Specials excluded: 1x1..1x5 are 1..5, so 2x1 is 6 (undated rows count).
+      absolute: 2,
     })
+    expect(all.map((entry) => entry.absolute)).toEqual([2, 6, 7, 3])
     expect(await service.wanted({ limit: 2 })).toHaveLength(2)
+  })
+
+  it('follows by TVDB id through TMDB find, and refuses an unknown one', async () => {
+    world.tmdbEpisodes.set(5042, [ep(1, 1, day(-10))])
+    const followed = await service.follow({ tvdbId: 42 })
+    expect(followed).toMatchObject({ id: 'tmdb:5042', tmdbId: 5042 })
+    expect(await service.wanted({})).toHaveLength(1)
+    await expect(service.follow({ tvdbId: 999 })).rejects.toThrow(/tvdb-not-found/)
+    world.tmdbOn = false
+    await expect(service.follow({ tvdbId: 42 })).rejects.toThrow(/tmdb-not-configured/)
+    expect(await service.listFollowed()).toHaveLength(1)
+  })
+
+  it('followEpisodes lists the catalog with absolute numbers and the same has-a-file rule as wanted', async () => {
+    await library([
+      seriesRow(SERIES, 'Alpha', 1399, 2011),
+      episodeRow(SERIES, 1, 1, `${TV_ROOT}/Alpha/Season 01/Alpha S01E01E02.mkv`),
+    ])
+    world.tmdbEpisodes.set(1399, [
+      ep(0, 1, day(-100)),
+      ep(1, 1, day(-50)),
+      ep(1, 2, day(-40)),
+      ep(1, 3, undefined),
+      ep(2, 1, day(5)),
+    ])
+    await service.follow({ seriesId: SERIES })
+    const rows = await service.followEpisodes(SERIES)
+    expect(rows.map((row) => [row.season, row.episode, row.absolute, row.hasFile])).toEqual([
+      [1, 1, 1, true],
+      [1, 2, 2, true],
+      [1, 3, 3, false],
+      [2, 1, 4, false],
+    ])
+    expect(rows[3]).toEqual({
+      season: 2,
+      episode: 1,
+      absolute: 4,
+      title: 'Title 2x1',
+      airDate: day(5),
+      hasFile: false,
+    })
+    await expect(service.followEpisodes('nope')).rejects.toThrow(/unknown-follow/)
   })
 
   it('a multi-episode file covers its whole range, and a tag that is not a range covers one', async () => {
