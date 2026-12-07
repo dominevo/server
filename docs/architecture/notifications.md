@@ -4860,7 +4860,10 @@ package short name (`catalogNamespaceOf`), read from the addons directory
 (`DOMINEVO_ADDONS_DIR`, else `<DOMINEVO_DATA>/addons`) with the same file reader the
 hub registry uses (`readAddonCatalogFile`). Addon catalogs carry no source hashes, so
 nothing is hash-filtered. The scan is cached 60 s per language (no install event
-reaches the forked process). A missing key, file or addon reads as the English.
+reaches the forked process): a just-installed or updated addon reads in its old
+wording for up to a minute. A missing key, file or addon reads as the English, and
+so does an addon the hub loaded from outside that directory (the desktop app's
+bundled closure, a workspace dev path): the forked process does not see it.
 
 The alert's severity follows the fault's tier (`deviceErrorAlertSeverity`): an
 `error` fault is a critical alert, a `warning` fault is a warning alert. BOTH
