@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.58] - 2026-12-07
+
 ### Added
 
 - media-library capability: follow, unfollow, listFollowed, wanted, calendar, destination and rescanPath (admin) for series the household follows

@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-provider-reolink",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "Reolink camera device provider addon for Dominevo — native Baichuan protocol",
   "keywords": [
     "dominevo",
@@ -96,7 +96,7 @@
       "werift"
     ],
     "requires": {
-      "server": ">=0.1.96"
+      "server": ">=0.1.97"
     }
   },
   "files": [

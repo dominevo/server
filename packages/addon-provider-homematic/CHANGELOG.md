@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.17] - 2026-12-07
+
 ### Changed
 
 - A CCU service message names the device from its CCU name or address instead of the raw alarm datapoint, and fault texts are translated

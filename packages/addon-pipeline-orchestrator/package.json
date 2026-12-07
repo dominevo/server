@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-pipeline-orchestrator",
-  "version": "0.1.66",
+  "version": "0.1.67",
   "description": "Hub-side camera-to-agent load balancer — tracks runner capacity and dispatches attachCamera calls to the optimal pipeline-runner instance",
   "keywords": [
     "dominevo",
@@ -82,7 +82,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.96"
+      "server": ">=0.1.97"
     }
   },
   "files": [

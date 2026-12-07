@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/server",
-  "version": "0.1.96",
+  "version": "0.1.97",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -68,18 +68,16 @@
     ],
     "requires": {
       "addons": {
-        "@dominevo/addon-admin-ui": ">=0.1.76",
-        "@dominevo/addon-agent-ui": ">=0.1.38",
-        "@dominevo/addon-media-library": ">=0.1.27",
-        "@dominevo/addon-notifiers": ">=0.1.8",
-        "@dominevo/addon-osd-manager": ">=0.1.7",
-        "@dominevo/addon-pipeline": ">=0.1.11",
-        "@dominevo/addon-pipeline-orchestrator": ">=0.1.66",
-        "@dominevo/addon-post-analysis": ">=0.1.30",
-        "@dominevo/addon-provider-homeassistant": ">=0.1.7",
-        "@dominevo/addon-provider-homematic": ">=0.1.16",
-        "@dominevo/addon-provider-reolink": ">=0.1.7",
-        "@dominevo/addon-provider-zigbee-z2m": ">=0.1.22"
+        "@dominevo/addon-admin-ui": ">=0.1.77",
+        "@dominevo/addon-agent-ui": ">=0.1.39",
+        "@dominevo/addon-benchmark": ">=0.1.5",
+        "@dominevo/addon-media-library": ">=0.1.28",
+        "@dominevo/addon-pipeline": ">=0.1.12",
+        "@dominevo/addon-pipeline-orchestrator": ">=0.1.67",
+        "@dominevo/addon-post-analysis": ">=0.1.31",
+        "@dominevo/addon-provider-dreame": ">=0.1.6",
+        "@dominevo/addon-provider-homematic": ">=0.1.17",
+        "@dominevo/addon-provider-reolink": ">=0.1.8"
       },
       "wrapper": {
         "desktop": ">=0.1.0",
