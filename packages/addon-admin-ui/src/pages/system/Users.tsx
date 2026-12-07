@@ -13,6 +13,7 @@ import {
   ItemFormDialog,
   PasswordInput,
   Switch,
+  PageHeaderActions,
   TABLE_SCROLL_MAX_H,
   useConfirm,
   useItemFormUrl,
@@ -544,7 +545,8 @@ export function UsersPage() {
         'admin.system.users.hubAccountsAdminFlagAccess',
         'Hub accounts, admin flag, access scopes, sessions and sign-in links.',
       )}
-      actions={
+    >
+      <PageHeaderActions>
         <Button
           size="sm"
           type="button"
@@ -556,8 +558,7 @@ export function UsersPage() {
           <Plus className="h-3.5 w-3.5" />
           {t('admin.system.users.createUser', 'Create User')}
         </Button>
-      }
-    >
+      </PageHeaderActions>
       {isError && (
         <ErrorBox
           title={t('admin.system.users.couldNotLoadUsers', 'Could not load users')}

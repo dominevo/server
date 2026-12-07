@@ -4,6 +4,7 @@
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { PageShell } from '@dominevo/ui-library'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -87,7 +88,9 @@ function mount() {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <UsersPage />
+        <PageShell title="Users & access">
+          <UsersPage />
+        </PageShell>
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -105,6 +108,13 @@ beforeEach(() => {
     row('u-idp', { hasPassword: false }),
     row('u-off', { disabled: true }),
   ]
+})
+
+describe('Users header', () => {
+  it('offers Create User on a plain visit', () => {
+    mount()
+    expect(screen.getByRole('button', { name: 'Create User' })).toBeTruthy()
+  })
 })
 
 describe('Users row', () => {

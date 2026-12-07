@@ -12,7 +12,7 @@
  * Credential create dialogs use `useItemFormUrl` with kind-specific keys
  * (`ACCESS_CREATE_URL_KEYS`) so they never collide with Users' `?new=1`.
  */
-import { Button, Tabs, TabsList, TabsTrigger } from '@dominevo/ui-library'
+import { Button, PageHeaderActions, Tabs, TabsList, TabsTrigger } from '@dominevo/ui-library'
 import {
   Fingerprint,
   KeyRound,
@@ -21,7 +21,7 @@ import {
   ScrollText,
   type LucideIcon,
 } from 'lucide-react'
-import { useMemo, useState, type ReactElement, type ReactNode } from 'react'
+import { useMemo, useState, type ReactElement } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import { ExternalIdentitiesSection } from '../../components/access/ExternalIdentitiesSection'
@@ -97,19 +97,22 @@ function buildKinds(): readonly AccessKind[] {
   ]
 }
 
-export interface AccessPageProps {
-  /** Identity header: New token pulse while Tokens is selected. */
-  readonly createRequested?: boolean
-  readonly onCreateConsumed?: () => void
-}
+/**
+ * The kind a plain visit opens. It is the one with an add action (New token),
+ * so the header shows it without the operator having to pick a pill first.
+ * The selected kind is resolved here once; the header action and the body both
+ * read it.
+ */
+const DEFAULT_KIND = ACCESS_KINDS.tokens
 
-export function AccessPage({
-  createRequested = false,
-  onCreateConsumed,
-}: AccessPageProps): ReactElement {
+export function AccessPage(): ReactElement {
   const { t } = useTranslation()
   const kinds = useMemo(() => buildKinds(), [])
-  const ids = useMemo(() => kinds.map((k) => k.id), [kinds])
+  const ids = useMemo(
+    () => [DEFAULT_KIND, ...kinds.map((k) => k.id).filter((id) => id !== DEFAULT_KIND)],
+    [kinds],
+  )
+  const [createRequested, setCreateRequested] = useState(false)
 
   const selection = useIntegrationSelection({
     ids,
@@ -118,7 +121,8 @@ export function AccessPage({
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
 
-  const selected = kinds.find((k) => k.id === selection.selectedId) ?? kinds[0]
+  const selected =
+    kinds.find((k) => k.id === selection.selectedId) ?? kinds.find((k) => k.id === DEFAULT_KIND)
   const activeId = selected?.id ?? ACCESS_KINDS.loginSessions
 
   const setKind = (next: string): void => {
@@ -138,6 +142,20 @@ export function AccessPage({
         </TabsList>
       </Tabs>
 
+      {selected?.id === ACCESS_KINDS.tokens && (
+        <PageHeaderActions>
+          <Button
+            size="sm"
+            type="button"
+            data-testid="access-new-token"
+            onClick={() => setCreateRequested(true)}
+          >
+            <KeyRound className="h-3.5 w-3.5" aria-hidden />
+            {t('system.access.newToken', 'New token')}
+          </Button>
+        </PageHeaderActions>
+      )}
+
       {selected !== undefined ? (
         <div
           key={selected.id}
@@ -147,37 +165,10 @@ export function AccessPage({
         >
           {selected.render({
             createRequested: createRequested && selected.id === ACCESS_KINDS.tokens,
-            onCreateConsumed: onCreateConsumed ?? (() => undefined),
+            onCreateConsumed: () => setCreateRequested(false),
           })}
         </div>
       ) : null}
     </div>
   )
-}
-
-/** Header actions for Identity when Tokens & sessions is the active tab. */
-export function accessHeaderActions(integration: string | null, onNewToken: () => void): ReactNode {
-  if (integration === ACCESS_KINDS.tokens) {
-    return (
-      <Button size="sm" type="button" data-testid="access-new-token" onClick={onNewToken}>
-        <KeyRound className="h-3.5 w-3.5" aria-hidden />
-        {i18n.t('system.access.newToken', 'New token')}
-      </Button>
-    )
-  }
-  return undefined
-}
-
-/** Hook-friendly wrapper used by Identity.tsx. */
-export function useAccessHeaderCreate(): {
-  readonly createRequested: boolean
-  readonly requestCreate: () => void
-  readonly clearCreate: () => void
-} {
-  const [createRequested, setCreateRequested] = useState(false)
-  return {
-    createRequested,
-    requestCreate: () => setCreateRequested(true),
-    clearCreate: () => setCreateRequested(false),
-  }
 }

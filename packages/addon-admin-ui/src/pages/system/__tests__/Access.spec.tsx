@@ -63,8 +63,8 @@ describe('Identity → Tokens & sessions', () => {
     expect(within(strip).queryByRole('tab', { name: /admin tokens/i })).toBeNull()
     // A share link is a token (D895): no pill of its own.
     expect(within(strip).queryByRole('tab', { name: /share links/i })).toBeNull()
-    // The first kind is on screen by default.
-    expect(screen.getByTestId('kind-body').textContent).toBe('login sessions body')
+    // The kind with the add action (Tokens) is on screen by default.
+    expect(screen.getByTestId('kind-body').textContent).toBe('tokens body')
   })
 
   it('opens the kind the URL names', () => {
@@ -74,9 +74,21 @@ describe('Identity → Tokens & sessions', () => {
 
   it('switching a kind writes ?integration= (history walk)', () => {
     renderAt('/system/access?tab=access')
-    fireEvent.click(screen.getByRole('tab', { name: /^Tokens$/ }))
-    expect(screen.getByTestId('where').textContent).toContain('integration=tokens')
+    fireEvent.click(screen.getByRole('tab', { name: /^Audit$/ }))
+    expect(screen.getByTestId('where').textContent).toContain('integration=auth-audit')
+    expect(screen.getByTestId('kind-body').textContent).toBe('audit body')
+  })
+
+  it('shows New token on a plain visit: the default kind is the one with the add action', () => {
+    renderAt('/system/access?tab=access')
+    expect(screen.getByTestId('access-new-token')).toBeTruthy()
     expect(screen.getByTestId('kind-body').textContent).toBe('tokens body')
+    expect(screen.getByRole('tab', { name: /^Tokens$/ }).getAttribute('aria-selected')).toBe('true')
+  })
+
+  it('hides New token on a kind that has no add action, so header and body agree', () => {
+    renderAt('/system/access?tab=access&integration=auth-audit')
+    expect(screen.queryByTestId('access-new-token')).toBeNull()
   })
 
   it('shows New token on the Identity header when Tokens is selected', () => {

@@ -3,7 +3,8 @@
  *
  * Shell is library `SectionedPage` (OSD template): sidebar title/icon + section
  * Tabs.
- * Create for Tokens lives on the page header (Notifications pattern).
+ * Add actions live on the page header: Pair a device here; Create user, New token and
+ * Add connection are joined into it by their section (`PageHeaderActions`).
  */
 import { Button } from '@dominevo/ui-library'
 import { Lock, Smartphone } from 'lucide-react'
@@ -14,12 +15,7 @@ import { AdminSectionedPage } from '../../components/AdminSectionedPage'
 
 import { INTEGRATION_HUB_OWNED_PARAMS, INTEGRATION_HUB_PAGES } from '../../lib/integration-hub-url'
 import { navChromeForPath } from '../../lib/nav-items'
-import {
-  ACCESS_CREATE_URL_KEYS,
-  AccessPage,
-  accessHeaderActions,
-  useAccessHeaderCreate,
-} from './Access'
+import { ACCESS_CREATE_URL_KEYS, AccessPage } from './Access'
 import { AuthenticationPage } from './Authentication'
 import { CertificatesPage } from './Certificates'
 import { PermissionsPage } from './Permissions'
@@ -41,7 +37,6 @@ function pairDeviceAction(onPair: () => void) {
 export function IdentityPage() {
   const { t } = useTranslation()
   const [searchParams] = useSearchParams()
-  const create = useAccessHeaderCreate()
   const [pairOpen, setPairOpen] = useState(false)
   const chrome = navChromeForPath('/system/access', { t, isAdmin: true }) ?? {
     icon: Lock,
@@ -49,13 +44,8 @@ export function IdentityPage() {
   }
 
   const tab = searchParams.get('tab') ?? 'users'
-  const integration = searchParams.get('integration')
   const headerActions =
-    tab === INTEGRATION_HUB_PAGES.access.tab
-      ? accessHeaderActions(integration, create.requestCreate)
-      : tab === CERTIFICATES_TAB
-        ? pairDeviceAction(() => setPairOpen(true))
-        : undefined
+    tab === CERTIFICATES_TAB ? pairDeviceAction(() => setPairOpen(true)) : undefined
 
   return (
     <AdminSectionedPage
@@ -80,12 +70,7 @@ export function IdentityPage() {
             ACCESS_CREATE_URL_KEYS.scoped,
             ACCESS_CREATE_URL_KEYS.admin,
           ]),
-          content: (
-            <AccessPage
-              createRequested={create.createRequested}
-              onCreateConsumed={create.clearCreate}
-            />
-          ),
+          content: <AccessPage />,
         },
         {
           id: CERTIFICATES_TAB,

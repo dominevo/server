@@ -7,7 +7,7 @@
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
-import { ConfirmDialogProvider } from '@dominevo/ui-library'
+import { ConfirmDialogProvider, PageShell } from '@dominevo/ui-library'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -120,7 +120,9 @@ function renderPage() {
     <QueryClientProvider client={client}>
       <MemoryRouter>
         <ConfirmDialogProvider>
-          <AuthenticationPage />
+          <PageShell title="Users & access">
+            <AuthenticationPage />
+          </PageShell>
         </ConfirmDialogProvider>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -169,5 +171,12 @@ describe('AuthenticationPage', () => {
     expect(screen.getByText('Sign-in policy')).toBeTruthy()
     expect(screen.getByTestId('bootstrap-form').dataset.sections).toBe('system-config-auth')
     expect(screen.getByText(/Username and password sign-in is always on/)).toBeTruthy()
+  })
+
+  it('offers Add connection in the page header on a plain visit', async () => {
+    renderPage()
+    const add = await screen.findByRole('button', { name: 'Add connection' })
+    expect(add.closest('h1')).toBeNull()
+    expect((add as HTMLButtonElement).disabled).toBe(false)
   })
 })
