@@ -192,6 +192,34 @@ export function availableDevices(
   return { runtimes, devices }
 }
 
+/**
+ * Devices the table does not offer on this host but that an operator PINNED and
+ * that still open (`pinWhen`): dispatch keeps them, the list never offers them.
+ * A pin on anything else keeps its refusal. `pinnedKeys` are dispatch keys
+ * (`openvino:cpu`).
+ */
+export function pinnedDevices(
+  inventory: ComputeInventory | null,
+  installed: InstalledComponents,
+  pinnedKeys: readonly string[],
+): readonly AvailableDevice[] {
+  const offered = availableDevices(inventory, installed)
+  const installable = RUNTIME_HOSTS.filter((r) => holds(r.when, inventory, installed)).map(
+    (r) => r.runtime,
+  )
+  const out: AvailableDevice[] = []
+  for (const rule of DEVICE_RULES) {
+    if (rule.pinWhen === undefined || !('dispatch' in rule) || rule.dispatch === undefined) continue
+    if ('perCoralUnit' in rule || !installable.includes(rule.runtime)) continue
+    const key = `${rule.dispatch.backend}:${rule.dispatch.device}`
+    if (!pinnedKeys.includes(key) || offered.devices.some((d) => d.ruleId === rule.id)) continue
+    if (!holds(rule.pinWhen, inventory, installed)) continue
+    const dispatch = dispatchOf(rule.dispatch, rule.dispatch.device, inventory, installed)
+    if (dispatch !== null) out.push({ ruleId: rule.id, runtime: rule.runtime, ui: null, dispatch })
+  }
+  return out
+}
+
 // ---------------------------------------------------------------------------
 // The bridge from the legacy HardwareInfo slots
 // ---------------------------------------------------------------------------

@@ -94,6 +94,18 @@ unit → hwaccel backends); D926's libva init probe stays as the runtime check.
 - A new accelerator is one inventory detector plus table rows, not edits to
   three functions.
 - A device the UI shows is a device dispatch can use, by construction.
+- **Pins.** A pin the table no longer OFFERS but the host still opens (an
+  enabled `openvino:cpu` on an Intel iGPU node, `pinWhen` in the table) keeps
+  dispatching: the orchestrator adds it to the probed list from the stored
+  settings (`enumerateInferenceDevicesWithPins`), and it is never listed as a
+  choice. A pin the host cannot open stays ABSENT (D919) and keeps the logged
+  refusal (`inference device ABSENT`, once per failed load, tagged with the
+  camera). A select showing a stored value the list lacks renders it as
+  "pinned, not offered", never blank.
+- **One node, one answer.** The node-default resolver and
+  `platform-probe.getHardware` read the same accelerator facts file, merged by
+  `deviceKey`, so a WebGPU adapter the boot probe opened is never dropped by a
+  pool that published other facts first.
 - `hardware-class` (auto-tune) classifies from units, not a CPU-name regex.
 - Migration touches the pipeline, the orchestrator, model-studio, the CLI MCP
   and agent-service; it is phased so each step ships alone.

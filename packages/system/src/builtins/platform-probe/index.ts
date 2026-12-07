@@ -27,6 +27,8 @@ import { InferenceConfigResolver } from './inference-config-resolver.js'
 import { nodeCoralFs } from './coral-accelerators.js'
 import {
   findAcceleratorFactsScript,
+  overlayPublishedFacts,
+  publishAcceleratorFacts,
   readPublishedAcceleratorFacts,
   publishedAcceleratorFactsPath,
   runAcceleratorFactsProbe,
@@ -189,6 +191,10 @@ export class PlatformProbeNativeAddon extends BaseAddon {
         // EP scoring) is final, so consumers gating on readiness now see the
         // node's REAL accelerators. On failure this never fires (consumers
         // fall back via their finite awaitReady timeout).
+        // Publish the boot probe's facts beside the pool's: the node-default
+        // resolver reads the file, so it sees the same adapter this probe did (D1137).
+        if (caps.hardware.accelerators !== undefined)
+          publishAcceleratorFacts(publishedAcceleratorFactsPath(), caps.hardware.accelerators)
         this.emitProbeReadiness('ready')
         this.startAcceleratorReprobe()
         return caps
@@ -214,9 +220,11 @@ export class PlatformProbeNativeAddon extends BaseAddon {
         const caps = await getCaps()
         // The pool publishes this after it starts. A boot probe that ran
         // before OpenVINO was installed stays cached; the file is the update.
-        const published = readPublishedAcceleratorFacts(publishedAcceleratorFactsPath())
-        if (published === null) return caps.hardware
-        return { ...caps.hardware, accelerators: published }
+        // MERGED by deviceKey (`overlayPublishedFacts`), never replaced.
+        return overlayPublishedFacts(
+          caps.hardware,
+          readPublishedAcceleratorFacts(publishedAcceleratorFactsPath()),
+        )
       },
       resolveInferenceConfig: async (input: {
         readonly requirements: readonly ModelRequirement[]

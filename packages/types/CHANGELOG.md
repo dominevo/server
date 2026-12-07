@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - media-library capability: wanted episodes carry an absolute number, new followEpisodes (admin), follow accepts a tvdbId
 - The accelerator views (supported runtimes, UI device list, node default, dispatch enumeration) now read one availableDevices answer computed from the compute inventory and a runtime-to-unit rule table; their results are unchanged
 - A node's runtime and device lists now come from one rule: a Coral that does not open or an NVIDIA card without CUDA no longer hides the OpenVINO CPU target, CoreML is offered on Apple Silicon only, WebGPU needs an opened adapter, and an Intel NPU is used even without an iGPU
+- An Intel iGPU node no longer lists the OpenVINO CPU target as a choice; an operator pin on it keeps dispatching while the host opens it, and an unopenable pin stays absent
 
 ## [0.1.57] - 2026-12-07
 

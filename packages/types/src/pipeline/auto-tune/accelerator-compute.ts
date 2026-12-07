@@ -288,3 +288,19 @@ export function resolveLatencyColumn(input: ResolveLatencyInput): ResolvedLatenc
     estimatedFrom: nearest.hardwareClass,
   }
 }
+
+/**
+ * Merge two fact lists by `deviceKey`, the incoming row winning, sorted by key —
+ * the rule `publish_accelerator_facts` applies on disk, so a pool that wrote one
+ * runtime's facts never drops another's.
+ */
+export function mergeAcceleratorFacts(
+  base: readonly AcceleratorCompute[] | undefined,
+  incoming: readonly AcceleratorCompute[] | null,
+): readonly AcceleratorCompute[] | undefined {
+  if (incoming === null) return base
+  const byKey = new Map<string, AcceleratorCompute>()
+  for (const row of base ?? []) byKey.set(row.deviceKey, row)
+  for (const row of incoming) byKey.set(row.deviceKey, row)
+  return [...byKey.values()].toSorted((a, b) => (a.deviceKey < b.deviceKey ? -1 : 1))
+}

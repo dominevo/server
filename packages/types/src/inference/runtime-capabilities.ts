@@ -14,6 +14,7 @@ import { formatForRuntime } from '../utils/runtime-mapping.js'
 import {
   availableDevices,
   hostFactsOfHardware,
+  pinnedDevices,
   type AvailableDevices,
 } from './available-devices.js'
 import { ONNX_CUDA_EP } from './device-rules.js'
@@ -133,6 +134,35 @@ interface DispatchEntry {
   readonly reason: string
   readonly deviceMarker: PlatformScore['deviceMarker']
   readonly format: PlatformScore['format']
+}
+
+/**
+ * {@link enumerateInferenceDevices} plus the operator pins the table no longer
+ * offers on this host but that still open (D1137): a stored `openvino:cpu` on a
+ * node that gained an iGPU keeps dispatching, and is never listed as a choice.
+ */
+export function enumerateInferenceDevicesWithPins(
+  hw: HardwareInfo,
+  pinnedKeys: readonly string[],
+): readonly InferenceDeviceDescriptor[] {
+  const base = enumerateInferenceDevices(hw)
+  const { inventory, installed } = hostFactsOfHardware(hw)
+  const extra = pinnedDevices(inventory, installed, pinnedKeys).flatMap((d) =>
+    d.dispatch === null
+      ? []
+      : [
+          {
+            key: `${d.dispatch.backend}:${d.dispatch.device}`,
+            backend: d.dispatch.backend,
+            device: d.dispatch.device,
+            format: d.dispatch.format,
+            runtime: 'python' as const,
+            score: d.dispatch.score,
+            available: true,
+          },
+        ],
+  )
+  return [...base, ...extra].toSorted((a, b) => b.score - a.score)
 }
 
 /** Every dispatchable device, best first; equal scores keep the table's order. */

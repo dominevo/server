@@ -63,11 +63,7 @@ const MAC: RuntimeEnv = {
   arch: 'arm64',
   hardware: { npu: { type: 'apple-ane' }, gpu: { type: 'apple' } },
 }
-const PROBE_NULL: RuntimeEnv = {
-  platform: 'linux',
-  arch: 'x64',
-  hardware: null,
-}
+const PROBE_NULL: RuntimeEnv = { platform: 'linux', arch: 'x64', hardware: null }
 
 // ---------------------------------------------------------------------------
 // Suites

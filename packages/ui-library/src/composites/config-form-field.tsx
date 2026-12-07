@@ -490,6 +490,21 @@ export function selectOffersPlaceholder(field: ConfigSelectField): boolean {
   return !field.required && !hasUsableDefault(field) && !field.options.some((o) => o.value === '')
 }
 
+/**
+ * A stored value the options no longer offer (an operator pin on a device the node
+ * stopped listing) stays a visible, selectable entry — never a blank control.
+ */
+export function pinnedSelectOption(
+  field: ConfigSelectField,
+  value: unknown,
+  suffix: string,
+): readonly { readonly value: string; readonly label: string }[] {
+  if (value === undefined || value === null || value === '') return []
+  const stored = String(value)
+  if (field.options.some((o) => o.value === stored)) return []
+  return [{ value: stored, label: `${stored} (${suffix})` }]
+}
+
 function SelectField({
   field,
   values,
@@ -520,6 +535,11 @@ function SelectField({
         ]
       : []),
     ...field.options.map((opt) => ({ value: opt.value, label: opt.label })),
+    ...pinnedSelectOption(
+      field,
+      value,
+      t('uiLibrary.configFormField.notOffered', 'pinned, not offered'),
+    ),
   ]
   const controlId = `config-select-${field.key}`
   return (

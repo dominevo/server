@@ -91,6 +91,11 @@ interface RuleBase {
   readonly runtime: RuntimeId
   /** The device exists on this host. */
   readonly when: HostCondition
+  /**
+   * A device the table no longer OFFERS here but that still opens: an operator
+   * pin on it keeps dispatching while this holds (D1137). Never lists it.
+   */
+  readonly pinWhen?: HostCondition
 }
 
 /** One device with a fixed name. */
@@ -205,6 +210,9 @@ export const DEVICE_RULES: readonly DeviceRule[] = [
     id: 'openvino:cpu-x64',
     runtime: 'openvino',
     when: { arch: 'x64', notPlatform: ['darwin'], needsNo: OWN_POOL_UNITS },
+    // The plugin runs on any x64 CPU: a stored pin on it survives a host that
+    // gained an accelerator of its own (an Intel iGPU, an NPU).
+    pinWhen: { arch: 'x64', notPlatform: ['darwin'] },
     ui: { value: 'cpu', label: 'CPU' },
     dispatch: {
       backend: 'openvino',

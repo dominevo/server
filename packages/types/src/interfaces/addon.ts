@@ -16,6 +16,7 @@ import type { ConfigUISchema, ConfigUISchemaWithValues, FieldProbeResult } from 
 import type { IEventBus, ReadinessScope } from './event-bus.js'
 import type { ICapabilityRegistry } from './kernel-abstractions.js'
 import type { IScopedLogger } from './logging.js'
+import type { AcceleratorCompute } from '../pipeline/auto-tune/accelerator-compute.js'
 import type { CoralInfo, NvidiaInfo } from './platform.js'
 import type { ICapabilityHandle } from './readiness.js'
 import type {
@@ -463,7 +464,15 @@ export interface IKernelHwAccel {
 /** THIS node's inference accelerators (gpu/npu/coral), probed locally in-process. */
 export interface KernelInferenceHardware {
   readonly gpu: { readonly type: string } | null
+  /** Every GPU of a multi-GPU host (`gpu` is the first); absent ⇒ `gpu` is the only one. */
+  readonly gpus?: readonly { readonly type: string }[]
   readonly npu: { readonly type: string } | null
+  /**
+   * The accelerator facts this node published (the WebGPU plugin's opened
+   * adapter among them): the same list `platform-probe.getHardware` serves, so
+   * the node default and the Auto tune estimate read one answer (D1137).
+   */
+  readonly accelerators?: readonly AcceleratorCompute[]
   /** Coral Edge TPU hardware (USB and/or PCIe), when found — whole, units included. */
   readonly coral?: CoralInfo | null
   /** An NVIDIA GPU, when found — usable or not. Never in `gpu` (the iGPU slot). */

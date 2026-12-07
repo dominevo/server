@@ -1,5 +1,13 @@
 import { describeNvidia } from '@dominevo/types/addon'
-import type { IKernelInferenceEngine, KernelInferenceHardware } from '@dominevo/types'
+import type {
+  AcceleratorCompute,
+  IKernelInferenceEngine,
+  KernelInferenceHardware,
+} from '@dominevo/types'
+import {
+  publishedAcceleratorFactsPath,
+  readPublishedAcceleratorFacts,
+} from './accelerator-facts-file.js'
 import { type PlatformSignals, probePlatform } from '../hwaccel/hwaccel-resolver.js'
 
 /**
@@ -21,12 +29,9 @@ import { type PlatformSignals, probePlatform } from '../hwaccel/hwaccel-resolver
 export function mapSignalsToInferenceHardware(
   signals: PlatformSignals,
   onnxExecutionProviders: readonly string[] | null = null,
+  accelerators: readonly AcceleratorCompute[] | null = null,
 ): KernelInferenceHardware {
-  const gpu = signals.hasAmdGpu
-    ? { type: 'amd' }
-    : signals.hasIntelGpu
-      ? { type: 'intel' }
-      : null
+  const gpu = signals.hasAmdGpu ? { type: 'amd' } : signals.hasIntelGpu ? { type: 'intel' } : null
   // The ONNX Runtime provider list is not reported yet (planning#605), so a
   // found NVIDIA card is present-not-usable until it is.
   const nvidia = signals.hasNvidiaGpu
@@ -41,7 +46,19 @@ export function mapSignalsToInferenceHardware(
   // Coral Edge TPU (USB and/or PCIe) — passed through WHOLE so the
   // detection-pipeline enumerates one device per usable unit and a
   // present-but-unusable Coral keeps its reason (independent of gpu/npu).
-  return { gpu, npu, coral: signals.coral, ...(nvidia === null ? {} : { nvidia }) }
+  // A host with both an AMD and an Intel GPU keeps both (`gpu` is the first).
+  const gpus = [
+    ...(signals.hasAmdGpu ? [{ type: 'amd' }] : []),
+    ...(signals.hasIntelGpu ? [{ type: 'intel' }] : []),
+  ]
+  return {
+    gpu,
+    npu,
+    coral: signals.coral,
+    ...(gpus.length > 1 ? { gpus } : {}),
+    ...(nvidia === null ? {} : { nvidia }),
+    ...(accelerators === null ? {} : { accelerators }),
+  }
 }
 
 /**
@@ -49,8 +66,13 @@ export function mapSignalsToInferenceHardware(
  * `ctx.kernel.inferenceEngine`. The exact model as `createKernelHwAccel`:
  * deterministic per host, safe to call repeatedly, always the LOCAL node.
  */
-export function createKernelInferenceEngine(): IKernelInferenceEngine {
+export function createKernelInferenceEngine(
+  readFacts: () => readonly AcceleratorCompute[] | null = () =>
+    readPublishedAcceleratorFacts(publishedAcceleratorFactsPath()),
+): IKernelInferenceEngine {
   return {
-    resolveHardware: async () => mapSignalsToInferenceHardware(probePlatform()),
+    // The accelerator facts (the WebGPU adapter among them) ride with the
+    // signals, so the node default reads what platform-probe serves (D1137).
+    resolveHardware: async () => mapSignalsToInferenceHardware(probePlatform(), null, readFacts()),
   }
 }

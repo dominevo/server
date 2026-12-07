@@ -79,7 +79,7 @@ function gpuInfoOf(unit: ComputeUnit): GpuInfo | null {
   return { type: unit.vendor, name: unit.model ?? `${unit.vendor} GPU` }
 }
 
-/** The integrated GPU slot: Intel, then AMD, then Apple — an NVIDIA card never takes it. */
+/** Every openable GPU, integrated vendors in slot order: Intel, then AMD, then Apple. */
 function gpuList(units: readonly ComputeUnit[]): readonly GpuInfo[] {
   const gpus = units.filter((u) => u.kind === 'gpu' && u.openable)
   const out: GpuInfo[] = []
@@ -92,6 +92,7 @@ function gpuList(units: readonly ComputeUnit[]): readonly GpuInfo[] {
   return out
 }
 
+/** The integrated GPU slot: Intel, then AMD, then Apple — an NVIDIA card never takes it. */
 function gpuSlot(units: readonly ComputeUnit[]): GpuInfo | null {
   const gpus = units.filter((u) => u.kind === 'gpu' && u.openable)
   for (const vendor of OPENABLE_GPU_VENDORS) {

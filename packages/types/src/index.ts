@@ -3106,6 +3106,7 @@ export { coralUsableUnits, edgetpuDelegateDevice } from './inference/coral-units
 export {
   defaultDeviceFor,
   enumerateInferenceDevices,
+  enumerateInferenceDevicesWithPins,
   modelFormatForRuntime,
   runtimeDevices,
   scoreRuntimes,

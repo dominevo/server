@@ -8,44 +8,27 @@
  */
 import { execFile } from 'node:child_process'
 import * as fs from 'node:fs'
-import * as os from 'node:os'
 import * as path from 'node:path'
 import { promisify } from 'node:util'
 import { parseAcceleratorFactsJson, type AcceleratorCompute } from '@dominevo/types'
 
-/** Same name `accelerator_facts.FACTS_FILENAME` writes under the system temp dir. */
-export const ACCELERATOR_FACTS_FILENAME = 'dominevo-accelerator-facts.json'
+export {
+  ACCELERATOR_FACTS_FILENAME,
+  overlayPublishedFacts,
+  publishAcceleratorFacts,
+  publishedAcceleratorFactsPath,
+  readPublishedAcceleratorFacts,
+} from '../../kernel/inference/accelerator-facts-file.js'
 
 /** OpenVINO import is a few seconds; past this the estimate waits for the pool's file. */
 export const ACCELERATOR_FACTS_TIMEOUT_MS = 8_000
 
 const execFileAsync = promisify(execFile)
 
-export function publishedAcceleratorFactsPath(): string {
-  return path.join(os.tmpdir(), ACCELERATOR_FACTS_FILENAME)
-}
-
 function jsonValue(text: string): unknown {
   // JSON.parse is typed any. The assignment is the boundary; callers narrow.
   const value: unknown = JSON.parse(text)
   return value
-}
-
-/** `null` when the file is absent, unreadable, or not a facts payload. */
-export function readPublishedAcceleratorFacts(
-  filePath: string,
-): readonly AcceleratorCompute[] | null {
-  let text: string
-  try {
-    text = fs.readFileSync(filePath, 'utf8')
-  } catch {
-    return null
-  }
-  try {
-    return parseAcceleratorFactsJson(jsonValue(text))
-  } catch {
-    return null
-  }
 }
 
 /** Where `accelerator_facts.py` lives, or null when this process cannot see the addon. */

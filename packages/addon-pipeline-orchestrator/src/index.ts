@@ -87,6 +87,7 @@ import type {
   ConfigUISchemaWithValues,
   DeviceStepConfig,
   InferenceDeviceDescriptor,
+  HardwareInfo,
   PipelineSchema,
   IngestOwner,
   NodeInferenceDevices,
@@ -137,6 +138,7 @@ import {
   zoneRulesCapability,
   zonesCapability,
   isWrapperBinding,
+  enumerateInferenceDevicesWithPins,
 } from '@dominevo/types'
 import { z } from 'zod'
 import {
@@ -2571,7 +2573,7 @@ export default class PipelineOrchestratorAddon
       // Degrade to an empty device set (reachable, "no devices reported") rather
       // than crashing the whole board with `undefined.map`. The node still needs
       // its framework updated to actually enumerate its accelerators.
-      return { probed: caps.devices ?? [], reachable: true }
+      return { probed: await this.withStoredPins(nodeId, caps), reachable: true }
     } catch (err: unknown) {
       // `nodeId` goes in BOTH tags and meta on purpose: tags are the grouping
       // key, but the shipped/rendered line carries meta only — a WARN that
@@ -2584,6 +2586,36 @@ export default class PipelineOrchestratorAddon
       })
       return { probed: [], reachable: false }
     }
+  }
+
+  /**
+   * The node's probed devices PLUS the operator pins the rules no longer offer
+   * but the host still opens (D1137: an enabled `openvino:cpu` on a node that
+   * gained an iGPU keeps dispatching; it is never listed as a choice). The
+   * same `availableDevices` answer, recomputed from the node's own hardware.
+   * A pin the host cannot open stays absent and keeps its existing refusal.
+   */
+  private async withStoredPins(
+    nodeId: string,
+    caps: {
+      readonly devices?: readonly InferenceDeviceDescriptor[]
+      readonly hardware?: HardwareInfo
+    },
+  ): Promise<readonly InferenceDeviceDescriptor[]> {
+    const devices = caps.devices ?? []
+    if (caps.hardware === undefined) return devices
+    let pins: string[] = []
+    try {
+      const node = (await this.settingsStore?.readAgentSettingsMap())?.[nodeId]
+      pins = Object.entries(node?.inferenceDevices ?? {})
+        .filter(([, v]) => v.enabled)
+        .map(([key]) => key)
+    } catch {
+      return devices
+    }
+    const pinned = enumerateInferenceDevicesWithPins(caps.hardware, pins)
+    const known = new Set(devices.map((d) => d.key))
+    return [...devices, ...pinned.filter((d) => !known.has(d.key))]
   }
 
   /**

@@ -170,6 +170,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Owned devices: the hub hides a device from everyone but its owner, admins and the users it is shared with, in access checks, device lists and live events
 - Delivery section strings for the notification target form.
 - Reolink: a typed refusal text for a camera added from the hub form when the default integration cannot be created
+- The node default and the platform probe read the same accelerator facts, merged by device, so an AMD node with an opened WebGPU adapter defaults to WebGPU
 
 ### Removed
 
