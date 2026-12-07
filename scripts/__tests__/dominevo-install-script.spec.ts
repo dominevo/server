@@ -18,6 +18,9 @@ const ARCHIVE_NAMES: Record<string, string> = {
   'darwin-arm64': 'node-v24.9.0-darwin-arm64.tar.gz',
 }
 
+/** The host every case runs on unless it stubs another: what `uname` below reports. */
+const DEFAULT_HOST = 'linux-x64'
+
 let dir: string
 let home: string
 let bin: string
@@ -28,11 +31,10 @@ function write(file: string, body: string, mode = 0o755): void {
   fs.writeFileSync(file, body, { mode })
 }
 
-/** The platform archive the script will ask for, holding a fake `bin/node` and `bin/npm`. */
-function buildMirror(corruptSha: boolean): void {
-  const platform = `${os.platform()}-${os.arch() === 'arm64' ? 'arm64' : 'x64'}`
+/** The archive for `platform` (the stubbed host, never the machine running the spec), holding a fake `bin/node` and `bin/npm`. */
+function buildMirror(corruptSha: boolean, platform: string = DEFAULT_HOST): void {
   const name = ARCHIVE_NAMES[platform]
-  if (name === undefined) throw new Error(`unsupported test platform ${platform}`)
+  if (name === undefined) throw new Error(`no archive name for ${platform}`)
   const stage = path.join(dir, 'stage', name.replace('.tar.gz', ''))
   write(path.join(stage, 'bin', 'node'), '#!/bin/sh\necho "v24.9.0"\n')
   write(path.join(stage, 'bin', 'npm'), npmScript())
@@ -83,6 +85,16 @@ cp "$src" "$out"
   )
 }
 
+/** `uname -s` / `uname -m` answer the stubbed host, so the script never sees the real machine (Rosetta, arm64, CI). */
+function installFakeUname(system: string, machine: string): void {
+  write(
+    path.join(bin, 'uname'),
+    `#!/bin/sh
+case "$1" in -s) echo "${system}" ;; -m) echo "${machine}" ;; *) echo "${system}" ;; esac
+`,
+  )
+}
+
 function runInstaller(extraEnv: Record<string, string>): { status: number | null; out: string } {
   // Hide any real node/npm: PATH holds the fakes plus the system tools only.
   const r = spawnSync('sh', [SCRIPT], {
@@ -107,6 +119,7 @@ beforeEach(() => {
   fs.mkdirSync(home, { recursive: true })
   fs.mkdirSync(bin, { recursive: true })
   installFakeCurl()
+  installFakeUname('Linux', 'x86_64')
 })
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }))
 
@@ -125,6 +138,16 @@ describe('dominevo-install.sh', () => {
     const launcher = fs.readFileSync(path.join(home, '.local', 'bin', 'dominevo'), 'utf8')
     expect(launcher).toContain(`ROOT="${root}"`)
     expect(fs.statSync(path.join(home, '.local', 'bin', 'dominevo')).mode & 0o111).not.toBe(0)
+  })
+
+  it('picks the archive for the host uname reports: Darwin arm64 gets the darwin-arm64 runtime', () => {
+    installFakeUname('Darwin', 'arm64')
+    buildMirror(false, 'darwin-arm64')
+    const { status, out } = runInstaller({})
+    expect(out).toContain('installed')
+    expect(status).toBe(0)
+    const root = path.join(home, '.local', 'share', 'dominevo')
+    expect(fs.existsSync(path.join(root, 'runtime', 'bin', 'node'))).toBe(true)
   })
 
   it('warns and names another dominevo binary already on PATH', () => {
