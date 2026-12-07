@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A WebRTC viewer that disconnected while its source was idle no longer leaves the session, its peer connection and memory held until restart
+
 ## [0.1.10] - 2026-12-06
 
 ### Changed

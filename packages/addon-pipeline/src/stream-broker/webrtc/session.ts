@@ -2312,6 +2312,32 @@ export class AdaptiveSession {
     return { sessionId: this.sessionId, state: this.state, createdAt: this.createdAt }
   }
 
+  /** Upper bound for any await inside close(): teardown must always finish. */
+  private static readonly CLOSE_STEP_DEADLINE_MS = 5_000
+
+  private async withCloseDeadline(step: string, work: Promise<void>): Promise<void> {
+    let timer: NodeJS.Timeout | null = null
+    const deadline = new Promise<'deadline'>((resolve) => {
+      timer = setTimeout(() => resolve('deadline'), AdaptiveSession.CLOSE_STEP_DEADLINE_MS)
+    })
+    try {
+      const result = await Promise.race([work.then(() => 'done' as const), deadline])
+      if (result === 'deadline') {
+        this.logger.warn('Closing: a teardown step hit its deadline, continuing', {
+          tags: { deviceId: this.deviceId },
+          meta: { phase: 'session', sessionId: this.sessionId, step },
+        })
+      }
+    } catch (err: unknown) {
+      this.logger.warn('Closing: a teardown step failed, continuing', {
+        tags: { deviceId: this.deviceId },
+        meta: { phase: 'session', sessionId: this.sessionId, step, error: errMsg(err) },
+      })
+    } finally {
+      if (timer !== null) clearTimeout(timer)
+    }
+  }
+
   async close(): Promise<void> {
     if (this.closed) return
     this.closed = true
@@ -2351,19 +2377,20 @@ export class AdaptiveSession {
     // the only thing that stops a torn-down viewer leaving an ffmpeg child with
     // no holder. An acquire still in flight sees `this.closed` and releases its
     // own handle — see `startTranscodeFeed`.
-    await this.releaseTranscodeEgress()
-    try {
-      await this.source.return(undefined)
-    } catch {
-      /* */
-    }
+    await this.withCloseDeadline('transcode egress release', this.releaseTranscodeEgress())
+    // Never awaited: a push source parked on its pull only returns once
+    // `closeSource()` runs, and that runs from `onClosed` below. Waiting here
+    // left the pc open and the session leaked (planning#995).
+    void this.source.return(undefined).catch((err: unknown) => {
+      this.logger.warn('Closing: the frame source did not return cleanly', {
+        tags: { deviceId: this.deviceId },
+        meta: { phase: 'session', sessionId: this.sessionId, error: errMsg(err) },
+      })
+    })
     if (this.pc) {
-      try {
-        await this.pc.close()
-      } catch {
-        /* */
-      }
+      const pc = this.pc
       this.pc = null
+      await this.withCloseDeadline('peer connection close', pc.close())
     }
     this.controlChannel = null
     this.onControlMessageCb = null
