@@ -7,6 +7,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { MutationGate, tryConnectHub } from '@dominevo/develop'
+import { createApiCatalogueProvider } from '../api-catalogue/provider.js'
 import { createDocsIndexProvider } from '../docs-index/provider.js'
 import { createManifestProvider } from '../onboarding/manifest.js'
 import { SERVER_INSTRUCTIONS, registerGetStartedPrompt } from './get-started-prompt.js'
@@ -134,6 +135,10 @@ export async function runPublicMcp(options: CliMcpOptions): Promise<void> {
     gate,
     fetch: registryFetch,
     manifest: createManifestProvider({
+      fetch: registryFetch,
+      live: options.noDocsFetch !== true,
+    }),
+    apiCatalogue: createApiCatalogueProvider({
       fetch: registryFetch,
       live: options.noDocsFetch !== true,
     }),

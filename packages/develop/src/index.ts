@@ -177,6 +177,25 @@ export {
   type NoSessionOutcome,
 } from './mcp/hub-connection.js'
 export {
+  catalogueDescriptionGaps,
+  catalogueIndex,
+  describeCapability,
+  describeMethod,
+  parseApiCatalogue,
+  searchCatalogue,
+  type ApiCatalogue,
+  type ApiCatalogueCapability,
+  type ApiCatalogueMethod,
+  type CapabilityDescription,
+  type CatalogueHit,
+} from './mcp/api-catalogue.js'
+export {
+  CURATED_OWNERS,
+  checkApiCall,
+  findSecretField,
+  type ApiCallDecision,
+} from './mcp/api-call-gate.js'
+export {
   gateQuery,
   isSecretBearing,
   type GateDecision,

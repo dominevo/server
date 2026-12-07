@@ -14,6 +14,7 @@ import {
 import { text } from './tool-result.js'
 import type { McpContext, ToolTextResult } from './context.js'
 import { noSessionResult, type NoSessionResult } from './ops-hub.js'
+import { registerApiTools } from './api-tools.js'
 import { opsAccelerators } from './ops-accelerators.js'
 import { opsDevice, opsUnhealthyDevices } from './ops-device.js'
 import { opsEvents, opsTrack } from './ops-events.js'
@@ -104,6 +105,7 @@ export function registerOpsTools(
   refreshVersions: () => Promise<VersionProbe> = () => probeVersions(ctx),
 ): void {
   registerSetupReadTools(server, ctx)
+  registerApiTools(server, ctx)
   server.tool(
     'ops_whoami',
     'Which hub this MCP talks to and as whom, from the `dominevo login` session (no network call). If there is no session, says to run `dominevo login <host>` in a terminal.',
