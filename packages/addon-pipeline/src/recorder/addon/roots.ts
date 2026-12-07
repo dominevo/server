@@ -41,6 +41,13 @@ export interface RecordingsLocation {
   readonly type: string
   readonly root: string
   /**
+   * The directory the operator configured for this location (`config.basePath`
+   * of a filesystem location) — the highest directory a capacity read may fall
+   * back to when the class subtree under it does not exist yet. Absent for a
+   * provider without one: then `root` is measured as it is, with no climb.
+   */
+  readonly configuredRoot?: string
+  /**
    * THE state of this location (D385), resolved ONCE at `listLocations` time by
    * the policy module — which also folds the legacy `enabled` /
    * `config.readOnly` pair for a hub that predates the field. Nothing in the
@@ -260,6 +267,14 @@ function aliasesByRoot(
   return grouped
 }
 
+/** The operator-configured directory (`config.basePath`), when there is one. */
+function configuredRootOf(
+  config: Readonly<Record<string, unknown>>,
+): { readonly configuredRoot: string } | Record<string, never> {
+  const raw = config['basePath']
+  return typeof raw === 'string' && raw.length > 0 ? { configuredRoot: path.resolve(raw) } : {}
+}
+
 /** One numeric key lifted out of a location's untyped `config` record, or
  *  nothing at all when it is absent or not a finite number. Absent is a real
  *  answer here: the caller falls back to a documented default, and a garbage
@@ -297,6 +312,7 @@ export async function resolveRecordingsLocations(
             id: l.id,
             type: l.type,
             root: await api.storage.resolve.query({ location: l.id, relativePath: '' }),
+            ...configuredRootOf(l.config),
             ...numericConfig(l.config, 'minFreePercent', 'minFreePercent'),
             ...numericConfig(l.config, 'maxUsedGb', 'maxUsedGb'),
           },

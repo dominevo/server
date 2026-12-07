@@ -1378,7 +1378,7 @@ describe('buildRecordingProvider — getStorageUsage reports per-volume capacity
     })
     const provider = buildRecordingProvider({
       ...h.deps,
-      capacity: async (root: string) => ({
+      capacity: async ({ root }) => ({
         availableBytes: root === '/mnt/ssd' ? 100 : 200,
         totalBytes: 1_000,
       }),
@@ -1402,7 +1402,7 @@ describe('buildRecordingProvider — getStorageUsage reports per-volume capacity
     const provider = buildRecordingProvider({
       ...h.deps,
       logger,
-      capacity: async (root: string) =>
+      capacity: async ({ root }) =>
         root === '/mnt/nas'
           ? { availableBytes: null, totalBytes: null, error: 'EIO: i/o error, statfs' }
           : { availableBytes: 100, totalBytes: 1_000 },
@@ -1431,7 +1431,7 @@ describe('buildRecordingProvider — getStorageUsage reports per-volume capacity
     const provider = buildRecordingProvider({
       ...h.deps,
       logger,
-      capacity: async (root: string) =>
+      capacity: async ({ root }) =>
         root === '/mnt/nas'
           ? { availableBytes: null, totalBytes: null, error: 'ETIMEDOUT' }
           : { availableBytes: 100, totalBytes: 1_000 },
@@ -1461,7 +1461,7 @@ describe('buildRecordingProvider — getStorageUsage reports per-volume capacity
           'readonly',
         ),
       ],
-      capacity: async (root: string) =>
+      capacity: async ({ root }) =>
         root === '/mnt/retired'
           ? { availableBytes: 9_000, totalBytes: 10_000 }
           : { availableBytes: 100, totalBytes: 1_000 },

@@ -139,7 +139,7 @@ export interface RelocateEngineDeps {
    * the question could not be ANSWERED (unstattable root, exotic filesystem),
    * which is not the same as "no room": see {@link RelocateEngine.headroomRefusal}.
    */
-  readonly freePercentOf?: (root: string) => Promise<number | null>
+  readonly freePercentOf?: (root: string, floor?: string) => Promise<number | null>
   /**
    * Hard cap on ghost rows one job may forget. Absent ⇒ derived from the job's
    * own census (see {@link GHOST_FORGET_SHARE}); a job with NO census forgets
@@ -295,6 +295,17 @@ export class RelocateEngine {
   private draining = false
 
   constructor(private readonly deps: RelocateEngineDeps) {}
+
+  /** Locations whose free-space read already failed once (per process). */
+  private readonly unreadableWarned = new Set<string>()
+
+  private warnUnreadableOnce(locationId: string, root: string, err: unknown): void {
+    if (this.unreadableWarned.has(locationId)) return
+    this.unreadableWarned.add(locationId)
+    this.deps.logger.warn('relocate: statfs of the destination failed — free space is unknown', {
+      meta: { locationId, root, error: err instanceof Error ? err.message : String(err) },
+    })
+  }
 
   list(): readonly RelocateJob[] {
     return [...this.jobs.values()].sort((a, b) => b.startedAt - a.startedAt).map(snapshot)
@@ -651,8 +662,11 @@ export class RelocateEngine {
     samePhysicalRoot: boolean,
   ): Promise<string | null> {
     if (samePhysicalRoot) return null
-    const freePercentOf = this.deps.freePercentOf ?? volumeFreePercent
-    const free = await freePercentOf(to.root)
+    const freePercentOf =
+      this.deps.freePercentOf ??
+      ((root: string, floor?: string) =>
+        volumeFreePercent(root, floor, (err) => this.warnUnreadableOnce(to.id, root, err)))
+    const free = await freePercentOf(to.root, to.configuredRoot)
     if (free === null) {
       this.deps.logger.warn(
         'relocate: destination free space is UNREADABLE — draining anyway, a full disk will surface as ENOSPC',
@@ -1035,12 +1049,17 @@ function groupByHour(rows: readonly SegmentRow[]): ReadonlyMap<string, readonly 
 
 /** Free space on the volume behind `root`, as a percentage of total blocks.
  *  `null` when the volume cannot be described — never a number that guesses. */
-async function volumeFreePercent(root: string): Promise<number | null> {
+export async function volumeFreePercent(
+  root: string,
+  floor: string = root,
+  onFailure?: (err: unknown) => void,
+): Promise<number | null> {
   try {
-    const { result: st } = await statfsAtNearestExisting(root, (target) => fs.statfs(target))
+    const { result: st } = await statfsAtNearestExisting(root, (target) => fs.statfs(target), floor)
     if (st.blocks <= 0) return null
     return (st.bavail / st.blocks) * 100
-  } catch {
+  } catch (err: unknown) {
+    onFailure?.(err)
     return null
   }
 }

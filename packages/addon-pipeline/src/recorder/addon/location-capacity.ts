@@ -16,9 +16,12 @@
  * recorded, so nothing has created `<mediaRoot>/recordings`) is NOT a failed
  * volume. A directory can only be created on the filesystem of its parent, so
  * `statfs` of the nearest EXISTING ancestor answers for the subtree — and
- * `statfs` reports the filesystem, not the directory. Only ENOENT climbs; any
- * other failure (EIO, EACCES, an unreachable share) stays unknown with its
- * reason (D393).
+ * `statfs` reports the filesystem, not the directory. The climb stops at the
+ * FLOOR: the location's configured root (`config.basePath`). A floor that is
+ * itself missing is a mount that did not come up, and climbing past it would
+ * report the container's own disk as this location's — so it stays unknown
+ * with the original error. Only ENOENT climbs; any other failure (EIO, EACCES,
+ * an unreachable share) stays unknown with its reason (D393).
  */
 import path from 'node:path'
 
@@ -28,9 +31,6 @@ export interface LocationCapacity {
   readonly totalBytes: number | null
   /** Why capacity is unknown. Absent when the volume answered. */
   readonly error?: string
-  /** The existing ancestor that was measured when the location's own root
-   *  does not exist yet. Absent when the root itself was measured. */
-  readonly measuredAt?: string
 }
 
 /** The three `statfs` fields capacity is derived from (`node:fs` StatsFs). */
@@ -51,15 +51,25 @@ function isEnoent(err: unknown): boolean {
   return typeof err === 'object' && err !== null && 'code' in err && err.code === 'ENOENT'
 }
 
+/** Is `candidate` the floor or a directory under it? */
+function atOrUnder(floor: string, candidate: string): boolean {
+  const prefix = floor.endsWith(path.sep) ? floor : floor + path.sep
+  return candidate === floor || candidate.startsWith(prefix)
+}
+
 /**
  * `statfs` of `root`, or of its nearest existing ancestor when `root` itself is
- * missing. Returns where it measured. Throws the ORIGINAL error when nothing on
- * the path exists, and any non-ENOENT error as it came.
+ * missing — but NEVER above `floor` (default: `root`, i.e. no climb; a floor
+ * that does not contain `root` also means no climb). Returns where it measured.
+ * Throws the ORIGINAL error when nothing between `root` and `floor` exists, and
+ * any non-ENOENT error as it came.
  */
 export async function statfsAtNearestExisting(
   root: string,
   statfs: StatfsFn,
+  floor: string = root,
 ): Promise<{ readonly result: StatfsResult; readonly measuredAt: string }> {
+  const bound = atOrUnder(floor, root) ? floor : root
   let current = root
   let original: unknown = null
   for (;;) {
@@ -69,14 +79,16 @@ export async function statfsAtNearestExisting(
       if (!isEnoent(err)) throw err
       original ??= err
       const parent = path.dirname(current)
-      if (parent === current) throw original
+      if (current === bound || parent === current || !atOrUnder(bound, parent)) throw original
       current = parent
     }
   }
 }
 
 /**
- * Free + total bytes on the volume backing `root`.
+ * Free + total bytes on the volume backing `root`, climbing no higher than
+ * `floor`. `onAncestor` is told where it measured when `root` itself was
+ * missing, so the caller can say so once.
  *
  * Never throws: an unreachable volume is one degraded ROW, not a failed
  * `getStorageUsage` — a NAS that stops answering must not blank the capacity of
@@ -85,14 +97,13 @@ export async function statfsAtNearestExisting(
 export async function readLocationCapacity(
   root: string,
   statfs: StatfsFn,
+  floor: string = root,
+  onAncestor?: (measuredAt: string) => void,
 ): Promise<LocationCapacity> {
   try {
-    const { result: st, measuredAt } = await statfsAtNearestExisting(root, statfs)
-    return {
-      availableBytes: st.bavail * st.bsize,
-      totalBytes: st.blocks * st.bsize,
-      ...(measuredAt !== root ? { measuredAt } : {}),
-    }
+    const { result: st, measuredAt } = await statfsAtNearestExisting(root, statfs, floor)
+    if (measuredAt !== root) onAncestor?.(measuredAt)
+    return { availableBytes: st.bavail * st.bsize, totalBytes: st.blocks * st.bsize }
   } catch (err: unknown) {
     return { availableBytes: null, totalBytes: null, error: reasonOf(err) }
   }

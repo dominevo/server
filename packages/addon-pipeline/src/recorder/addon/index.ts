@@ -1057,7 +1057,7 @@ export default class RecorderV2Addon extends BaseAddon<RecorderV2Config> {
       opsLog,
       alert: (input) => this.emitPlacementAlert(input),
       recovered: (locationId) => this.resolvePlacementAlert(locationId),
-      capacityFor: (location) => this.locationCapacity(location.root),
+      capacityFor: (location) => this.locationCapacity(location),
       // One location's total, from the hour ledger's aggregate — the third
       // caller that used to answer it by walking every indexed row.
       usedOnLocation: async (locationId) =>
@@ -1301,7 +1301,7 @@ export default class RecorderV2Addon extends BaseAddon<RecorderV2Config> {
         ),
       locations: () => this.resolvedLocations,
       refreshLocations: () => this.refreshLocations(),
-      capacity: (root) => this.locationCapacity(root),
+      capacity: (location) => this.locationCapacity(location),
       archiveAccounting: (locationIds) =>
         this.segmentHours?.accountingForLocations(locationIds) ??
         Promise.resolve(EMPTY_ARCHIVE_ACCOUNTING),
@@ -3549,9 +3549,25 @@ export default class RecorderV2Addon extends BaseAddon<RecorderV2Config> {
    * (`getStorageUsage`) knows which location the root belongs to and logs it
    * against that location.
    */
-  private async locationCapacity(root: string): Promise<LocationCapacity> {
-    return readLocationCapacity(root, (target) => fs.statfs(target))
+  private async locationCapacity(location: RecordingsLocation): Promise<LocationCapacity> {
+    return readLocationCapacity(
+      location.root,
+      (target) => fs.statfs(target),
+      location.configuredRoot,
+      (measuredAt) => {
+        // Accepted, with a different answer than asked for: say so, once.
+        if (this.capacityOnAncestor.has(location.id)) return
+        this.capacityOnAncestor.add(location.id)
+        this.ctx.logger.debug(
+          'recorder: capacity measured on an ancestor — the class subtree does not exist yet',
+          { meta: { locationId: location.id, root: location.root, measuredAt } },
+        )
+      },
+    )
   }
+
+  /** Locations whose capacity was already reported as measured on an ancestor. */
+  private readonly capacityOnAncestor = new Set<string>()
 
   /**
    * Global settings surfaced in the admin UI (and persisted to the addon

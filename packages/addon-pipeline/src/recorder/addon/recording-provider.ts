@@ -191,7 +191,7 @@ export interface RecordingProviderDeps {
   /** Re-resolve + return locations (used by rescanStorage to pick up new disks). */
   readonly refreshLocations: () => Promise<readonly RecordingsLocation[]>
   /** Volume capacity for a location root, or null when unstattable. */
-  readonly capacity: (root: string) => Promise<LocationCapacity>
+  readonly capacity: (location: RecordingsLocation) => Promise<LocationCapacity>
   /**
    * Bytes / count / oldest / newest across a SET of location ids, as ONE
    * aggregation over the durable hour ledger. Absent (ledger unavailable) ⇒ the
@@ -1118,7 +1118,7 @@ export function buildRecordingProvider(deps: RecordingProviderDeps): IRecordingA
           const first = group[0]!
           const writable = group.some((l) => locationMayBeWritten(l))
           const cap = writable
-            ? await deps.capacity(first.root)
+            ? await deps.capacity(first)
             : { availableBytes: null, totalBytes: null }
           const ids = group.map((l) => l.id)
           // A volume that would not answer degrades to null capacity — and SAYS
