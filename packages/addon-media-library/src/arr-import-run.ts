@@ -16,6 +16,7 @@ import {
 import {
   copyState,
   deleteState,
+  hasState,
   type ItemState,
   loadStates,
   NO_COUNTS,
@@ -41,6 +42,8 @@ export interface ArrImportDeps {
   readonly onlineSubtitlesDir: string
 }
 
+type DirMove = 'renamed' | 'skipped' | 'none'
+
 const exists = (path: string): Promise<boolean> =>
   access(path).then(
     () => true,
@@ -60,19 +63,19 @@ async function moveDir(
   from: string,
   to: string,
   itemId: string,
-): Promise<boolean> {
+): Promise<DirMove> {
   const source = join(dir, from)
-  if (!(await exists(source))) return false
+  if (!(await exists(source))) return 'none'
   if (await exists(join(dir, to))) {
     deps.logger.info('arr import: cache dir left, the target already has one', {
       tags: { itemId },
       meta: { dir: source },
     })
-    return false
+    return 'skipped'
   }
   try {
     await rename(source, join(dir, to))
-    return true
+    return 'renamed'
   } catch (error) {
     deps.logger.warn('arr import: cache dir not renamed', {
       tags: { itemId },
@@ -81,7 +84,7 @@ async function moveDir(
         error: error instanceof Error ? error.message : String(error),
       },
     })
-    return false
+    return 'skipped'
   }
 }
 
@@ -120,18 +123,67 @@ interface Tally {
   stores: StateCounts
   trickplay: number
   subtitles: number
+  trickplaySkipped: number
+  subtitlesSkipped: number
+  emptyKept: number
+  emptyDeleted: number
+}
+
+interface PairOutcome {
+  readonly counts: StateCounts
+  readonly trickplay: DirMove
+  readonly subtitles: DirMove
+  readonly emptyKept: number
+  readonly emptyDeleted: number
+}
+
+/**
+ * An empty arr episode (no file) with any state row is KEPT: re-parented under the folder series, its
+ * `sourceId` left alone (an off source is never pruned). One with no state at all is deleted.
+ */
+async function settleEmptyEpisodes(
+  deps: ArrImportDeps,
+  pair: ArrPair,
+  states: ReadonlyMap<string, ItemState>,
+  dry: boolean,
+): Promise<{ kept: number; deleted: number }> {
+  const kept = pair.emptyEpisodes.filter((row) => hasState(states.get(row.id) ?? NO_STATE))
+  const dropped = pair.emptyEpisodes.filter((row) => !kept.includes(row))
+  if (!dry) {
+    if (kept.length > 0)
+      await deps.db.upsertMany(
+        ITEMS,
+        ['id'],
+        kept.map((row) => ({ ...row, parentId: pair.target.id })),
+      )
+    if (dropped.length > 0)
+      await deps.db.deleteWhere(ITEMS, { whereIn: { id: dropped.map((row) => row.id) } })
+  }
+  for (const row of kept)
+    deps.logger.info('arr import: episode without a file kept, it carries state', {
+      tags: { itemId: row.id },
+      meta: { parent: pair.target.id },
+    })
+  return { kept: kept.length, deleted: dropped.length }
 }
 
 async function movePair(
   deps: ArrImportDeps,
   pair: ArrPair,
-  arrState: ItemState,
-  targetState: ItemState,
+  states: ReadonlyMap<string, ItemState>,
   dry: boolean,
-): Promise<{ counts: StateCounts; trickplay: boolean; subtitles: boolean }> {
+): Promise<PairOutcome> {
   const { arr, target } = pair
-  const counts = await copyState(deps, target.id, arrState, targetState, dry)
-  if (dry) return { counts, trickplay: false, subtitles: false }
+  const counts = await copyState(
+    deps,
+    target.id,
+    states.get(arr.id) ?? NO_STATE,
+    states.get(target.id) ?? NO_STATE,
+    dry,
+  )
+  const empty = await settleEmptyEpisodes(deps, pair, states, dry)
+  const outcome = { counts, emptyKept: empty.kept, emptyDeleted: empty.deleted }
+  if (dry) return { ...outcome, trickplay: 'none', subtitles: 'none' }
   await deps.db.upsertMany(ITEMS, ['id'], [{ ...mergedItemRow(arr, target) }])
   const trickplay = await moveDir(
     deps,
@@ -148,12 +200,8 @@ async function movePair(
     arr.id,
   )
   await deleteState(deps.db, arr.id)
-  if (pair.emptyEpisodeIds.length > 0)
-    await deps.db.deleteWhere(ITEMS, {
-      whereIn: { id: [...pair.emptyEpisodeIds] },
-    })
   await deps.db.deleteWhere(ITEMS, { where: { id: arr.id } })
-  return { counts, trickplay, subtitles }
+  return { ...outcome, trickplay, subtitles }
 }
 
 /**
@@ -197,7 +245,15 @@ export async function runArrImport(
       meta: { title: skip.row.title, why: skip.why },
     })
 
-  const tally: Tally = { stores: NO_COUNTS, trickplay: 0, subtitles: 0 }
+  const tally: Tally = {
+    stores: NO_COUNTS,
+    trickplay: 0,
+    subtitles: 0,
+    trickplaySkipped: 0,
+    subtitlesSkipped: 0,
+    emptyKept: 0,
+    emptyDeleted: 0,
+  }
   let done = 0
   let stoppedAt: string | null = null
   let error: string | null = null
@@ -205,18 +261,16 @@ export async function runArrImport(
     const chunk = plan.pairs.slice(i, i + ARR_CHUNK)
     const states = await loadStates(
       db,
-      chunk.flatMap((pair) => [pair.arr.id, pair.target.id]),
+      chunk.flatMap((pair) => [
+        pair.arr.id,
+        pair.target.id,
+        ...pair.emptyEpisodes.map((row) => row.id),
+      ]),
       onInvalid,
     )
     for (const pair of chunk) {
       try {
-        const moved = await movePair(
-          deps,
-          pair,
-          states.get(pair.arr.id) ?? NO_STATE,
-          states.get(pair.target.id) ?? NO_STATE,
-          dry,
-        )
+        const moved = await movePair(deps, pair, states, dry)
         tally.stores = {
           progress: addCounts(tally.stores.progress, moved.counts.progress),
           watchlist: addCounts(tally.stores.watchlist, moved.counts.watchlist),
@@ -224,8 +278,12 @@ export async function runArrImport(
           pins: addCounts(tally.stores.pins, moved.counts.pins),
           markers: addCounts(tally.stores.markers, moved.counts.markers),
         }
-        if (moved.trickplay) tally.trickplay += 1
-        if (moved.subtitles) tally.subtitles += 1
+        if (moved.trickplay === 'renamed') tally.trickplay += 1
+        if (moved.trickplay === 'skipped') tally.trickplaySkipped += 1
+        if (moved.subtitles === 'renamed') tally.subtitles += 1
+        if (moved.subtitles === 'skipped') tally.subtitlesSkipped += 1
+        tally.emptyKept += moved.emptyKept
+        tally.emptyDeleted += moved.emptyDeleted
         done += 1
       } catch (cause) {
         error = cause instanceof Error ? cause.message : String(cause)
@@ -264,11 +322,15 @@ export async function runArrImport(
       count: plan.unmatched.length,
       listed: unmatchedTop.slice(0, ARR_LISTED).map(entryOf),
     },
-    emptyEpisodes: plan.pairs.reduce((sum, pair) => sum + pair.emptyEpisodeIds.length, 0),
+    emptyEpisodesKept: tally.emptyKept,
+    emptyEpisodesDeleted: tally.emptyDeleted,
     stores: tally.stores,
     dirsRenamed: dry
       ? { trickplay: null, onlineSubtitles: null }
       : { trickplay: tally.trickplay, onlineSubtitles: tally.subtitles },
+    dirsSkipped: dry
+      ? { trickplay: null, onlineSubtitles: null }
+      : { trickplay: tally.trickplaySkipped, onlineSubtitles: tally.subtitlesSkipped },
     progress: {
       total: plan.pairs.length,
       done: dry ? null : done,

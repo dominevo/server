@@ -1,3 +1,4 @@
+import type { IScopedLogger } from '@dominevo/types'
 import type { StoreCounts } from './arr-import.js'
 import { EMPTY_COUNTS } from './arr-import.js'
 import { parseRows, queryAll, type LibraryDb } from './db.js'
@@ -112,7 +113,11 @@ const bump = (counts: StoreCounts, key: keyof StoreCounts): StoreCounts => ({
  * are re-keyed unless the target has its own. Nothing is deleted here.
  */
 export async function copyState(
-  deps: { readonly db: LibraryDb; readonly store: LibraryStore },
+  deps: {
+    readonly db: LibraryDb
+    readonly store: LibraryStore
+    readonly logger: IScopedLogger
+  },
   targetId: string,
   arr: ItemState,
   target: ItemState,
@@ -132,6 +137,11 @@ export async function copyState(
       },
       dry,
     )
+    if (held && !written)
+      deps.logger.info('arr import: progress kept, the target holds a newer one', {
+        tags: { itemId: targetId },
+        meta: { userId: row.userId },
+      })
     progress = bump(progress, !held ? 'moved' : written ? 'merged' : 'collisions')
   }
 
@@ -151,7 +161,8 @@ export async function copyState(
   let blocks = EMPTY_COUNTS
   const blockWrites: BlockRow[] = []
   for (const row of arr.blocks) {
-    if (target.blocks.length > 0) blocks = bump(blocks, 'collisions')
+    if (target.blocks.some((entry) => entry.userId === row.userId))
+      blocks = bump(blocks, 'collisions')
     else {
       blocks = bump(blocks, 'moved')
       blockWrites.push({ ...row, itemId: targetId })
@@ -196,4 +207,15 @@ export async function deleteState(db: LibraryDb, arrId: string): Promise<void> {
   await db.deleteWhere(BLOCKS, { where })
   await db.deleteWhere(PINS, { where })
   await db.deleteWhere(MARKERS, { where })
+}
+
+/** True when anything is keyed by the item: such a row carries history that must not be orphaned. */
+export function hasState(state: ItemState): boolean {
+  return (
+    state.progress.length > 0 ||
+    state.watchlist.length > 0 ||
+    state.blocks.length > 0 ||
+    state.pins.length > 0 ||
+    state.markers.length > 0
+  )
 }

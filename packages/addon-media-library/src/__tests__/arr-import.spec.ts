@@ -83,6 +83,15 @@ const ROWS: readonly ItemRow[] = [
     filePath: null,
     topLevel: false,
   }),
+  // A watched episode that has no file any more: its history must survive the import.
+  arr({
+    id: 'arr-series:e:6',
+    kind: 'episode',
+    title: 'E6',
+    parentId: 'arr-series:s:1',
+    filePath: null,
+    topLevel: false,
+  }),
   folder({ id: 'folder:s:show', kind: 'series', title: 'Show', addedAt: 600, recentAt: 600 }),
   folder({
     id: 'folder:e:1',
@@ -204,6 +213,7 @@ describe('Sonarr/Radarr import', () => {
         progress('u2', 'arr-movies:m:1', 1000, 1000), // target newer
         progress('u2', 'folder:m:a', 2000, 8000),
         progress('u3', 'arr-series:e:1', 1500, 3000), // no target row
+        progress('u1', 'arr-series:e:6', 1200, 10_000), // the empty episode's history
       ],
     )
     await real.db.upsertMany(
@@ -223,6 +233,7 @@ describe('Sonarr/Radarr import', () => {
       [
         { userId: 'u1', itemId: 'arr-movies:m:1', blockedAt: 1 },
         { userId: 'u9', itemId: 'folder:m:a', blockedAt: 2 },
+        { userId: 'u9', itemId: 'arr-movies:m:1', blockedAt: 4 }, // u9 has one on the target: the target's wins
         { userId: 'u1', itemId: 'arr-series:s:1', blockedAt: 3 },
       ],
     )
@@ -294,7 +305,8 @@ describe('Sonarr/Radarr import', () => {
   it('links movies and episodes by filePath, a series through its episodes parent; the split series and the unmatched stay', async () => {
     const report = await runArrImport(deps(), 'run')
     expect(report.linked).toEqual({ movies: 1, episodes: 2, series: 1 })
-    expect(report.emptyEpisodes).toBe(1)
+    expect(report.emptyEpisodesKept).toBe(1)
+    expect(report.emptyEpisodesDeleted).toBe(1)
     expect(report.split).toMatchObject({ count: 1, listed: [{ id: 'arr-series:s:2' }] })
     const remaining = await ids(ITEMS, 'id')
     // Linked arr rows (and the file-less episode of the linked series) are gone, the rest is untouched.
@@ -303,9 +315,14 @@ describe('Sonarr/Radarr import', () => {
       'arr-series:s:1',
       'arr-series:e:1',
       'arr-series:e:2',
-      'arr-series:e:3',
+      'arr-series:e:3', // empty and without state: deleted
     ])
       expect(remaining).not.toContain(gone)
+    // Empty but carrying progress: kept, under the folder series, source untouched.
+    const [empty] = await real.db.query(ITEMS, { where: { id: 'arr-series:e:6' } })
+    expect(empty).toMatchObject({ parentId: 'folder:s:show', sourceId: 'arr-series' })
+    const [history] = await real.db.query(PROGRESS, { where: { itemId: 'arr-series:e:6' } })
+    expect(history).toMatchObject({ userId: 'u1', positionMs: 10_000 })
     for (const kept of [
       'arr-movies:m:2',
       'arr-movies:m:3',
@@ -329,7 +346,18 @@ describe('Sonarr/Radarr import', () => {
     const prog = (await real.db.query(PROGRESS))
       .map((r) => `${r['userId']}|${r['itemId']}|${r['positionMs']}`)
       .toSorted()
-    expect(prog).toEqual(['u1|folder:m:a|7000', 'u2|folder:m:a|8000', 'u3|folder:e:1|3000'])
+    expect(prog).toEqual([
+      'u1|arr-series:e:6|10000',
+      'u1|folder:m:a|7000',
+      'u2|folder:m:a|8000',
+      'u3|folder:e:1|3000',
+    ])
+    expect(report.stores.progress).toEqual({ moved: 1, merged: 1, collisions: 1 })
+    expect(
+      logger.lines.some(
+        (line) => line.tags['itemId'] === 'folder:m:a' && line.message.includes('progress kept'),
+      ),
+    ).toBe(true)
 
     const watch = (await real.db.query(WATCHLIST))
       .map((r) => `${r['userId']}|${r['itemId']}|${r['addedAt']}`)
@@ -344,9 +372,9 @@ describe('Sonarr/Radarr import', () => {
     const blocks = (await real.db.query(BLOCKS))
       .map((r) => `${r['userId']}|${r['itemId']}`)
       .toSorted()
-    // The movie's target already had a block row: it wins and the arr one is dropped. The series had none: copied.
-    expect(blocks).toEqual(['u1|folder:s:show', 'u9|folder:m:a'])
-    expect(report.stores.blocks).toEqual({ moved: 1, merged: 0, collisions: 1 })
+    // Per user: u9 already blocks the target (its row wins, the arr one is dropped); u1 had none there: copied.
+    expect(blocks).toEqual(['u1|folder:m:a', 'u1|folder:s:show', 'u9|folder:m:a'])
+    expect(report.stores.blocks).toEqual({ moved: 2, merged: 0, collisions: 1 })
 
     const pins = (await real.db.query(PINS))
       .map((r) => `${r['itemId']}|${r['source']}|${r['tmdbId']}`)
@@ -416,32 +444,71 @@ describe('Sonarr/Radarr import', () => {
     expect(existsSync(join(subs, onlineSubtitleFolderName('folder:m:a')))).toBe(true)
     expect(existsSync(join(tp, folderOf('arr-series:e:1')))).toBe(true)
     expect(report.dirsRenamed).toEqual({ trickplay: 1, onlineSubtitles: 1 })
+    expect(report.dirsSkipped).toEqual({ trickplay: 1, onlineSubtitles: 0 })
+    expect(
+      logger.lines.some(
+        (line) => line.tags['itemId'] === 'arr-series:e:1' && line.message.includes('dir left'),
+      ),
+    ).toBe(true)
   })
 
-  it('a failure stops the run and leaves the pairs not yet done untouched', async () => {
-    const failing: LibraryDb = {
-      ...real.db,
-      upsertMany: async (collection, conflict, rows) => {
-        if (collection === ITEMS && rows.some((row) => row['id'] === 'folder:e:1'))
-          throw new Error('disk full')
-        return real.db.upsertMany(collection, conflict, rows)
-      },
-    }
-    const report = await runArrImport(deps({ db: failing }), 'run')
+  const failingOn = (targetId: string): LibraryDb => ({
+    ...real.db,
+    upsertMany: async (collection, conflict, rows) => {
+      if (collection === ITEMS && rows.some((row) => row['id'] === targetId))
+        throw new Error('disk full')
+      return real.db.upsertMany(collection, conflict, rows)
+    },
+  })
+
+  it('a failure on an episode leaves the pairs not yet done untouched, and a rerun links the orphans by file', async () => {
+    const report = await runArrImport(deps({ db: failingOn('folder:e:1') }), 'run')
     expect(report.progress).toMatchObject({
       total: 4,
-      done: 1, // the movie, pairs run movies first
+      done: 2, // the movie, then the series pair (it runs before its episodes)
       stoppedAt: 'arr-series:e:1',
       error: 'disk full',
     })
     const remaining = await ids(ITEMS, 'id')
-    expect(remaining).not.toContain('arr-movies:m:1')
-    for (const kept of ['arr-series:e:1', 'arr-series:e:2', 'arr-series:s:1'])
-      expect(remaining).toContain(kept)
-    // The pair that was stopped still has its state; the next run (db healthy) finishes it.
+    expect(remaining).not.toContain('arr-series:s:1')
+    for (const kept of ['arr-series:e:1', 'arr-series:e:2']) expect(remaining).toContain(kept)
     expect(await ids(MARKERS, 'itemId')).toContain('arr-series:e:1')
     const rerun = await runArrImport(deps(), 'run')
-    expect(rerun.progress).toMatchObject({ total: 3, done: 3, error: null })
+    expect(rerun.progress).toMatchObject({ total: 2, done: 2, error: null })
     expect(await ids(MARKERS, 'itemId')).toContain('folder:e:1')
+    expect(await ids(ITEMS, 'id')).not.toContain('arr-series:e:2')
+  })
+
+  it('a failure right after the episodes would strand the series: the series pair runs first, so its state is safe', async () => {
+    const report = await runArrImport(deps({ db: failingOn('folder:s:show') }), 'run')
+    expect(report.progress).toMatchObject({ done: 1, stoppedAt: 'arr-series:s:1' })
+    const rerun = await runArrImport(deps(), 'run')
+    expect(rerun.progress).toMatchObject({ total: 3, done: 3, error: null })
+    expect(await ids(ITEMS, 'id')).not.toContain('arr-series:s:1')
+    const watch = (await real.db.query(WATCHLIST)).map((r) => `${r['userId']}|${r['itemId']}`)
+    expect(watch).toContain('u1|folder:s:show')
+    expect(watch).not.toContain('u1|arr-series:s:1')
+  })
+
+  it('refuses a second start while one is running, and logs it', async () => {
+    let release: () => void = () => {}
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const slow: LibraryDb = {
+      ...real.db,
+      query: async (collection, filter) => {
+        await gate
+        return real.db.query(collection, filter)
+      },
+    }
+    const controller = new ArrImportController(logger, () => 1)
+    expect(controller.start('preview', [], deps({ db: slow }))).toEqual({ started: true })
+    expect(controller.start('run', [], deps())).toMatchObject({
+      started: false,
+      reason: 'already-running',
+    })
+    expect(logger.lines.some((line) => line.message.includes('already running'))).toBe(true)
+    release()
   })
 })

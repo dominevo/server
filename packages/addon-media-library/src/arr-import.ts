@@ -58,7 +58,9 @@ export const ArrImportReportSchema = z.object({
     listed: z.array(ArrReportEntrySchema),
   }),
   /** Arr episodes that had no file, removed with their linked series. */
-  emptyEpisodes: z.number().int(),
+  /** Arr episodes without a file: kept (re-parented under the folder series) when they carry any state, else deleted. */
+  emptyEpisodesKept: z.number().int(),
+  emptyEpisodesDeleted: z.number().int(),
   stores: z.object({
     progress: StoreCountsSchema,
     watchlist: StoreCountsSchema,
@@ -68,6 +70,11 @@ export const ArrImportReportSchema = z.object({
   }),
   /** Directories renamed onto the target id; `null` for a preview, which touches no disk. */
   dirsRenamed: z.object({
+    trickplay: z.number().int().nullable(),
+    onlineSubtitles: z.number().int().nullable(),
+  }),
+  /** Directories left in place because the target already had one, or the rename failed; `null` for a preview. */
+  dirsSkipped: z.object({
     trickplay: z.number().int().nullable(),
     onlineSubtitles: z.number().int().nullable(),
   }),
@@ -85,7 +92,7 @@ export interface ArrPair {
   readonly arr: ItemRow
   readonly target: ItemRow
   /** A series pair only: its arr episodes that never had a file; they leave with the series. */
-  readonly emptyEpisodeIds: readonly string[]
+  readonly emptyEpisodes: readonly ItemRow[]
 }
 
 export interface ArrSkip {
@@ -138,7 +145,7 @@ export function planArrImport(input: PlanInput): ArrPlan {
         row: arr,
         why: arr.filePath === null ? 'no file' : 'file is under no folder root',
       })
-    } else pairs.push({ arr, target, emptyEpisodeIds: [] })
+    } else pairs.push({ arr, target, emptyEpisodes: [] })
   }
 
   const episodesOf = new Map<string, ItemRow[]>()
@@ -188,17 +195,31 @@ export function planArrImport(input: PlanInput): ArrPlan {
       holdBack(`${withFile.length - linked.length} episode file(s) are under no folder root`)
       continue
     }
-    for (const entry of linked) pairsOfEpisodes.push({ ...entry, emptyEpisodeIds: [] })
+    for (const entry of linked) pairsOfEpisodes.push({ ...entry, emptyEpisodes: [] })
     seriesPairs.push({
       arr: series,
       target: folderSeries,
-      emptyEpisodeIds: episodes.filter((e) => e.filePath === null).map((e) => e.id),
+      emptyEpisodes: episodes.filter((e) => e.filePath === null),
     })
   }
 
-  // Episodes whose parent series row is missing from the arr rows cannot be moved with a series.
+  // An episode whose series row is already gone (a run stopped after the series pair) links by file alone.
+  const seriesIds = new Set(arrRows.filter((row) => row.kind === 'series').map((row) => row.id))
+  for (const arr of arrRows) {
+    if (arr.kind !== 'episode') continue
+    if (arr.parentId !== null && seriesIds.has(arr.parentId)) continue
+    const target = folderTarget(arr, folderByPath)
+    if (target === undefined) {
+      unmatched.push({
+        row: arr,
+        why: arr.filePath === null ? 'no file' : 'file is under no folder root',
+      })
+    } else pairsOfEpisodes.push({ arr, target, emptyEpisodes: [] })
+  }
+
+  // A series pair runs BEFORE its episodes: a stop after it still leaves every episode linkable by file.
   return {
-    pairs: [...pairs, ...pairsOfEpisodes, ...seriesPairs],
+    pairs: [...pairs, ...seriesPairs, ...pairsOfEpisodes],
     split,
     unmatched,
   }

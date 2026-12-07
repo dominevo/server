@@ -56,7 +56,12 @@ export class ArrImportController {
       })
       return { started: false, reason: 'arr-source-on', sources: sourcesOn }
     }
-    if (this.running !== null) return { started: false, reason: 'already-running', sources: [] }
+    if (this.running !== null) {
+      this.logger.warn('arr import refused: one is already running', {
+        meta: { mode, running: this.running },
+      })
+      return { started: false, reason: 'already-running', sources: [] }
+    }
     this.running = mode
     this.last = { mode, startedAt: this.now(), error: null, report: null }
     void (async (): Promise<void> => {
