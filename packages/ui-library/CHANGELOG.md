@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Recordings and clips now play only over the live WebRTC session: a click on the timeline or a clip starts a stopped player and plays there, and HLS playback is gone
+
 ## [0.1.42] - 2026-12-07
 
 ### Added
@@ -28,7 +32,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - PageShell no longer caps and centres the page at 100rem: every admin page takes the full width again
 - Secondary and hint text is readable again: text that used an opacity modifier on a foreground token now uses the quieter token itself, so it meets contrast in both themes
 - Icon-only buttons show their label as a tooltip on hover
-- Recordings and clips now play only over the live WebRTC session: a click on the timeline or a clip starts a stopped player and plays there, and HLS playback is gone
 
 ## [0.1.41] - 2026-12-07
 
