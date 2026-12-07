@@ -17,6 +17,10 @@ export function createMediaLibraryProvider(
     listMovies: ({ limit, offset, language, caller }) =>
       store.listMovies(caller.userId, limit, offset, language),
     listSeasons: ({ seriesId, caller }) => store.listSeasons(caller.userId, seriesId),
+    listVideos: ({ limit, offset, language, caller }) =>
+      store.listVideos(caller.userId, limit, offset, language),
+    listAlbumVideos: ({ albumId, language, caller }) =>
+      store.listAlbumVideos(caller.userId, albumId, language),
     listEpisodes: ({ seriesId, seasonNumber, language, caller }) =>
       store.listEpisodes(caller.userId, seriesId, seasonNumber, language),
     getItem: ({ itemId, language, caller }) => store.getItem(caller.userId, itemId, language),

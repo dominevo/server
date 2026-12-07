@@ -8623,6 +8623,24 @@ export function createCapRouter_mediaLibrary(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.listMovies(methodInput as any)
       }),
+    listVideos: protectedProcedure
+      .input(mediaLibraryCapability.methods.listVideos.input.loose())
+      .output(mediaLibraryCapability.methods.listVideos.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listVideos(methodInput as any)
+      }),
+    listAlbumVideos: protectedProcedure
+      .input(mediaLibraryCapability.methods.listAlbumVideos.input.loose())
+      .output(mediaLibraryCapability.methods.listAlbumVideos.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listAlbumVideos(methodInput as any)
+      }),
     listSeasons: protectedProcedure
       .input(mediaLibraryCapability.methods.listSeasons.input.loose())
       .output(mediaLibraryCapability.methods.listSeasons.output)

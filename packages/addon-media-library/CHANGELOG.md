@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Media home 'Recently added' now shows the last 20 additions: new titles and series that received new episodes, each labelled (New / New episodes); a series with new episodes opens on the season of its first new episode
 - Scrub thumbnails and intro/credits markers of items already in the library now run only in a night window (default 01:00-07:00, optional pause window) and never while someone is playing; new items are analysed right away
+- A Videos section: folders listed under Video folders become albums (first-level folders) and loose videos, with no online lookup
 
 ## [0.1.26] - 2026-12-06
 

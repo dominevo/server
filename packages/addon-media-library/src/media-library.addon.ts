@@ -133,6 +133,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       const settings = await this.readSettings()
       return [
         ...resolveSources(settings).folderRoots,
+        ...(resolveSources(settings).videoRoots ?? []),
         settings.seriesPathTo || settings.seriesPathFrom,
         settings.moviesPathTo || settings.moviesPathFrom,
       ].filter((root) => root !== '')

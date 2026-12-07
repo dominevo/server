@@ -14,7 +14,7 @@ export const WATCHLIST = 'media-library:watchlist'
 export const BLOCKS = 'media-library:blocks'
 export const MARKERS = 'media-library:markers'
 
-/** Item row: one series, movie or episode of the catalogue. */
+/** Item row: one series, movie, episode, album or video of the catalogue. */
 export const ItemRowSchema = z.object({
   id: z.string(),
   kind: MediaItemKindSchema,
@@ -41,7 +41,9 @@ export const ItemRowSchema = z.object({
   /** Which source owns the item (`arr-series`, `arr-movies`, `folder`). */
   sourceId: z.string(),
   filePath: z.string().nullable(),
-  /** Series and movies are listed; an episode is reached through its series. */
+  /** Videos only: when it was published, ms since epoch. `null` on every other kind. */
+  publishedAt: z.number().int().nullish(),
+  /** Series, movies, albums and loose videos are listed; an episode or an album's video is reached through its parent. */
   topLevel: z.boolean(),
   addedAt: z.number().int(),
   /**
@@ -178,6 +180,7 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
       { name: 'topLevel', type: 'BOOLEAN', notNull: true },
       int('addedAt', true),
       int('recentAt'),
+      int('publishedAt'),
       int('seenAt', true),
     ],
     indexes: [

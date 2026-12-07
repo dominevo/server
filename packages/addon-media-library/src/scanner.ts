@@ -10,6 +10,7 @@ import { type DbData, type LibraryDb, queryAll } from './db.js'
 import type { FolderWalker } from './folder-walker.js'
 import { DEFAULT_STEPS, enrichItems } from './enrich.js'
 import { FOLDER, folderItems } from './folder-items.js'
+import { videoItems } from './video-items.js'
 import { MatchCache } from './match-cache.js'
 import { loadPins } from './pins.js'
 import type { ImageProvider, MetadataProvider } from './metadata.js'
@@ -181,8 +182,8 @@ function stampRecentAt(writes: DbData[], existing: ReadonlyMap<string, ItemRow>)
   for (const write of writes) {
     const parentId = write['parentId']
     const addedAt = write['addedAt']
-    if (write['kind'] !== 'episode' || typeof parentId !== 'string' || typeof addedAt !== 'number')
-      continue
+    const child = write['kind'] === 'episode' || write['kind'] === 'video'
+    if (!child || typeof parentId !== 'string' || typeof addedAt !== 'number') continue
     newestEpisode.set(parentId, Math.max(newestEpisode.get(parentId) ?? 0, addedAt))
   }
   writes.forEach((write, index) => {
@@ -277,11 +278,25 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
       entry.items.flatMap((item) => (item.filePath === null ? [] : [item.filePath])),
     ),
   )
-  if (sources.folderRoots.length > 0) {
+  // A path named in both lists is a videos folder: it is walked once, as one.
+  const videoList = sources.videoRoots ?? []
+  const videoRoots = new Set(videoList)
+  const mediaRoots = sources.folderRoots.filter((root) => {
+    if (!videoRoots.has(root)) return true
+    logger.warn('folder listed as both media and videos: it is walked as videos', {
+      meta: { root },
+    })
+    return false
+  })
+  const walkRoots = [
+    ...mediaRoots.map((root) => ({ root, videos: false })),
+    ...videoList.map((root) => ({ root, videos: true })),
+  ]
+  if (walkRoots.length > 0) {
     await harvest(FOLDER, async () => {
       const found: NewItem[] = []
       let allComplete = true
-      for (const root of sources.folderRoots) {
+      for (const { root, videos } of walkRoots) {
         const walked = await deps.walk(root)
         if (!walked.complete) {
           allComplete = false
@@ -291,12 +306,14 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
             })
           }
         }
+        const paths = walked.files.map((file) => file.path).filter((path) => !claimed.has(path))
         found.push(
-          ...(await folderItems(
-            root,
-            walked.files.map((file) => file.path).filter((path) => !claimed.has(path)),
-            reader,
-          )),
+          ...(videos
+            ? await videoItems(root, paths, reader, async (path) => {
+                const stat = await deps.stat(path)
+                return stat === null ? null : Math.round(stat.mtimeMs)
+              })
+            : await folderItems(root, paths, reader)),
         )
       }
       if (!allComplete) throw new Error('a folder root could not be read')

@@ -321,7 +321,7 @@ export class LibraryStore {
       for (const file of await this.queryFiles({ whereIn: { path: paths } }))
         files.set(file.path, file)
     }
-    const playableIds = rows.filter((row) => row.kind !== 'series').map((row) => row.id)
+    const playableIds = rows.filter(isPlayableKind).map((row) => row.id)
     const progress = new Map<string, ProgressRow>()
     if (playableIds.length > 0) {
       for (const entry of await this.queryProgress({
@@ -355,7 +355,7 @@ export class LibraryStore {
   }
 
   private pageOf = async (
-    kind: MediaItemKind,
+    kind: MediaItemKind | readonly MediaItemKind[],
     userId: string,
     limit?: number,
     offset?: number,
@@ -366,7 +366,11 @@ export class LibraryStore {
     // cut to the page. One read of the kind, sorted in memory, per page request.
     const all = await this.visible(
       userId,
-      await this.queryAllItems({ where: { kind, topLevel: true } }),
+      await this.queryAllItems(
+        typeof kind === 'string'
+          ? { where: { kind, topLevel: true } }
+          : { where: { topLevel: true }, whereIn: { kind: [...kind] } },
+      ),
     )
     const start = offset ?? 0
     const page = sortByShownTitle(all, language, this.serverLanguage()).slice(
@@ -386,6 +390,16 @@ export class LibraryStore {
     language?: string,
   ): Promise<MediaItemPage> {
     return this.pageOf('series', userId, limit, offset, language)
+  }
+
+  /** The Videos section: albums and loose videos, sorted by shown title. */
+  listVideos(
+    userId: string,
+    limit?: number,
+    offset?: number,
+    language?: string,
+  ): Promise<MediaItemPage> {
+    return this.pageOf(['album', 'video'], userId, limit, offset, language)
   }
 
   listMovies(
@@ -421,7 +435,7 @@ export class LibraryStore {
 
   /** The episodes a series gained in its latest batch; empty when the series is itself the newest thing. */
   private async latestBatch(row: ItemRow): Promise<ItemRow[]> {
-    if (row.kind !== 'series' || row.recentAt == null || row.recentAt <= row.addedAt) return []
+    if (!isParentKind(row) || row.recentAt == null || row.recentAt <= row.addedAt) return []
     const episodes = await this.episodesOf(row.id)
     const newest = Math.max(0, ...episodes.map((episode) => episode.addedAt))
     return episodes.filter((episode) => episode.addedAt >= newest - RECENT_EPISODE_BATCH_MS)
@@ -470,6 +484,26 @@ export class LibraryStore {
     return this.queryItems({
       where: { parentId: seriesId },
       orderBy: { field: 'seasonNumber', direction: 'asc' },
+    })
+  }
+
+  /** The videos of one album, newest published first (a video without a date last). */
+  async listAlbumVideos(
+    userId: string,
+    albumId: string,
+    language?: string,
+  ): Promise<MediaEpisodeSummary[]> {
+    const rows = (await this.visible(userId, await this.episodesOf(albumId))).toSorted(
+      (a, b) => (b.publishedAt ?? 0) - (a.publishedAt ?? 0) || a.id.localeCompare(b.id),
+    )
+    const summaries = await this.summaries(rows, userId, language)
+    const fallback = this.serverLanguage()
+    return summaries.map((summary, index) => {
+      const row = rows[index]
+      return {
+        ...summary,
+        overview: row === undefined ? null : resolveItemText(row, language, fallback).overview,
+      }
     })
   }
 
@@ -715,7 +749,7 @@ export class LibraryStore {
         })
       }
     }
-    if (which === 'poster' && item.kind !== 'series' && item.filePath !== null) {
+    if (which === 'poster' && isPlayableKind(item) && item.filePath !== null) {
       const [file] = await this.queryFiles({
         where: { path: item.filePath },
         limit: 1,
@@ -915,7 +949,7 @@ export class LibraryStore {
     },
   ): Promise<MediaProgress> {
     const item = await this.requirePlayable(userId, input.itemId)
-    if (item.kind === 'series') throw new Error('progress belongs to a movie or an episode')
+    if (!isPlayableKind(item)) throw new Error('progress belongs to a movie, an episode or a video')
     return this.writeIfNewer(userId, {
       userId,
       itemId: input.itemId,
@@ -932,8 +966,9 @@ export class LibraryStore {
   ): Promise<MediaProgress> {
     const item = await this.requirePlayable(userId, input.itemId)
     const watched = input.watched ?? true
-    const targets =
-      item.kind === 'series' ? await this.visible(userId, await this.episodesOf(item.id)) : [item]
+    const targets = isParentKind(item)
+      ? await this.visible(userId, await this.episodesOf(item.id))
+      : [item]
     let last: MediaProgress | null = null
     for (const target of targets) {
       const stored = await this.getProgress(userId, target.id)
@@ -1155,12 +1190,14 @@ function recentEntry(
   const [first] = [...batch].sort(
     (a, b) =>
       (a.seasonNumber ?? 0) - (b.seasonNumber ?? 0) ||
-      (a.episodeNumber ?? 0) - (b.episodeNumber ?? 0),
+      (a.episodeNumber ?? 0) - (b.episodeNumber ?? 0) ||
+      // An album's batch opens on its newest video.
+      (b.publishedAt ?? 0) - (a.publishedAt ?? 0),
   )
   // A series that moved up for its episodes keeps that reason even when those episodes are gone
   // from the library (a removed file, a source that answered short): no count, no episode to open.
   if (first === undefined) {
-    const moved = row.kind === 'series' && row.recentAt != null && row.recentAt > row.addedAt
+    const moved = isParentKind(row) && row.recentAt != null && row.recentAt > row.addedAt
     return {
       ...summary,
       reason: moved ? 'newEpisodes' : 'new',
@@ -1178,6 +1215,16 @@ function recentEntry(
       episodeNumber: first.episodeNumber,
     },
   }
+}
+
+/** A row that plays: a movie, an episode, a video. A series and an album only hold others. */
+function isPlayableKind(row: Pick<ItemRow, 'kind'>): boolean {
+  return row.kind === 'movie' || row.kind === 'episode' || row.kind === 'video'
+}
+
+/** A row whose children are its content: a series (episodes) and an album (videos). */
+function isParentKind(row: Pick<ItemRow, 'kind'>): boolean {
+  return row.kind === 'series' || row.kind === 'album'
 }
 
 function chunksOf<T>(items: readonly T[], size: number): T[][] {
@@ -1199,15 +1246,17 @@ function toSummary(
     title,
     year: row.year,
     seriesId: row.kind === 'episode' ? row.parentId : null,
+    albumId: row.kind === 'video' ? row.parentId : null,
+    publishedAt: row.publishedAt ?? null,
     seasonNumber: row.seasonNumber,
     episodeNumber: row.episodeNumber,
     posterPath:
-      row.posterSource === null && !(row.kind !== 'series' && file !== undefined)
+      row.posterSource === null && !(isPlayableKind(row) && file !== undefined)
         ? null
         : imagePathOf(row.id, 'poster'),
     addedAt: row.addedAt,
     durationMs: file?.durationMs ?? null,
-    playable: row.kind !== 'series' && file !== undefined,
+    playable: isPlayableKind(row) && file !== undefined,
     progress: progress === undefined ? null : toProgress(progress),
     ...(watchlisted === undefined ? {} : { watchlisted }),
   }

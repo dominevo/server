@@ -142,6 +142,8 @@ export const MediaLibrarySettingsSchema = z.object({
   moviesPathTo: z.string().default(''),
   /** Plain folders walked for files the arr apps do not know, one absolute path per line. */
   folderRoots: z.string().default(''),
+  /** Plain folders of arbitrary videos (the Videos section), one absolute path per line; a path in both lists is a videos folder. */
+  videoRoots: z.string().default(''),
   rescanMinutes: z.number().int().min(0).default(60),
   /** Scrub thumbnails, generated in the background with ffmpeg and cached under the addon's data dir. */
   trickplay: z.boolean().default(true),
@@ -185,6 +187,8 @@ export interface ResolvedSources {
   readonly series: ArrSourceSettings | null
   readonly movies: ArrSourceSettings | null
   readonly folderRoots: readonly string[]
+  /** Videos folders (the Videos section); absent means none. */
+  readonly videoRoots?: readonly string[]
   /** The metadata steps that are on, in order. Absent means the default order. */
   readonly metadataSteps?: readonly MetadataStep[]
   /** The installation's TMDB token; empty when TMDB is off. */
@@ -193,6 +197,13 @@ export interface ResolvedSources {
   readonly tvdbApiKey?: string
   readonly fanartApiKey?: string
   readonly omdbApiKey?: string
+}
+
+function rootLines(text: string): string[] {
+  return text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '')
 }
 
 /** A source is on only when both its URL and key are set; a half-filled one is off, not guessed. */
@@ -219,10 +230,8 @@ export function resolveSources(settings: MediaLibrarySettings): ResolvedSources 
       settings.moviesPathFrom,
       settings.moviesPathTo,
     ),
-    folderRoots: settings.folderRoots
-      .split('\n')
-      .map((line) => line.trim())
-      .filter((line) => line !== ''),
+    folderRoots: rootLines(settings.folderRoots),
+    videoRoots: rootLines(settings.videoRoots),
     metadataSteps: resolveMetadataSteps(settings),
     tmdbToken: keyOf(settings, 'tmdb'),
     tvdbApiKey: keyOf(settings, 'tvdb'),
@@ -394,6 +403,16 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
             'One absolute path per line. Files the arr apps do not know are added from here.',
           descriptionKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_folders.folderRoots.description',
+        },
+        {
+          type: 'textarea',
+          key: 'videoRoots',
+          label: 'Video folders',
+          labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_folders.videoRoots.label',
+          description:
+            'One absolute path per line. Everything here is a video: a first-level folder is an album, files directly inside are loose videos. No online lookup is made.',
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_folders.videoRoots.description',
         },
         {
           type: 'number',

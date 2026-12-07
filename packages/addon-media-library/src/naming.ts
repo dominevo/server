@@ -15,7 +15,7 @@ export function hashKey(text: string): string {
   return createHash('sha1').update(text).digest('hex').slice(0, 16)
 }
 
-export type ItemIdLetter = 's' | 'm' | 'e'
+export type ItemIdLetter = 's' | 'm' | 'e' | 'a' | 'v'
 
 export function itemId(sourceId: string, letter: ItemIdLetter, key: string | number): string {
   return `${sourceId}:${letter}:${key}`

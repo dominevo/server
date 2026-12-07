@@ -156,7 +156,7 @@ describe('LibraryStore progress and reads over the real SQLite store', () => {
         durationMs: 2,
         updatedAt: 1,
       }),
-    ).rejects.toThrow('movie or an episode')
+    ).rejects.toThrow('an episode or a video')
   })
 
   it('lists continue-watching latest first, with the item', async () => {

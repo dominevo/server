@@ -61,7 +61,7 @@ function str(v: unknown): string | null {
 }
 
 function isKind(v: unknown): v is MediaItemKind {
-  return v === 'series' || v === 'movie' || v === 'episode'
+  return v === 'series' || v === 'movie' || v === 'episode' || v === 'album' || v === 'video'
 }
 
 export function parseProgress(raw: unknown): MediaProgress | null {

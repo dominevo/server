@@ -21,6 +21,8 @@
   "mediaLibraryAddon.clusterSettings.s_folders.title": "Cartelle",
   "mediaLibraryAddon.clusterSettings.s_folders.folderRoots.label": "Cartelle da scansionare",
   "mediaLibraryAddon.clusterSettings.s_folders.folderRoots.description": "Un percorso assoluto per riga. I file che le app arr non conoscono vengono aggiunti da qui.",
+  "mediaLibraryAddon.clusterSettings.s_folders.videoRoots.label": "Cartelle video",
+  "mediaLibraryAddon.clusterSettings.s_folders.videoRoots.description": "Un percorso assoluto per riga. Qui tutto è un video: una cartella di primo livello è un album, i file direttamente dentro sono video singoli. Nessuna ricerca online.",
   "mediaLibraryAddon.clusterSettings.s_folders.rescanMinutes.label": "Riscansiona ogni (minuti)",
   "mediaLibraryAddon.clusterSettings.s_folders.rescanMinutes.description": "0 scansiona solo su richiesta.",
   "mediaLibraryAddon.clusterSettings.s_folders.trickplay.label": "Anteprime sulla barra",

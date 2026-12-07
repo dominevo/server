@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1647 of 1659 methods.
+ * Coverage: 1649 of 1661 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -734,12 +734,14 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.getItemDetails": "Genres, runtime, rating, crew and cast of one item; null when the id is unknown.",
   "mediaLibrary.getProgress": "The caller's progress in one item; null when they have none.",
   "mediaLibrary.getScanStatus": "Where the scan is and what the last one did.",
+  "mediaLibrary.listAlbumVideos": "The videos of one album, newest published first, each with the caller's progress.",
   "mediaLibrary.listContinue": "What the caller started and did not finish, the latest first.",
   "mediaLibrary.listEpisodes": "The episodes of one season in order, each with the caller's progress.",
   "mediaLibrary.listMovies": "Movies, sorted by title.",
   "mediaLibrary.listRecentlyAdded": "The series and movies added most recently.",
   "mediaLibrary.listSeasons": "The seasons of a series, with how many episodes the caller has watched.",
   "mediaLibrary.listSeries": "Series, sorted by title.",
+  "mediaLibrary.listVideos": "The Videos section: albums and the videos that sit alone at the top level, sorted by title.",
   "mediaLibrary.listWatchlist": "The caller's series and movies they watchlisted, the latest added first.",
   "mediaLibrary.markWatched": "Mark one item watched, or unwatched (watched: false also rewinds it).",
   "mediaLibrary.rescan": "Start a scan of every source now; answers at once, the scan runs in the background.",

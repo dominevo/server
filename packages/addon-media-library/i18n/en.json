@@ -21,6 +21,8 @@
   "mediaLibraryAddon.clusterSettings.s_folders.title": "Folders",
   "mediaLibraryAddon.clusterSettings.s_folders.folderRoots.label": "Folders to walk",
   "mediaLibraryAddon.clusterSettings.s_folders.folderRoots.description": "One absolute path per line. Files the arr apps do not know are added from here.",
+  "mediaLibraryAddon.clusterSettings.s_folders.videoRoots.label": "Video folders",
+  "mediaLibraryAddon.clusterSettings.s_folders.videoRoots.description": "One absolute path per line. Everything here is a video: a first-level folder is an album, files directly inside are loose videos. No online lookup is made.",
   "mediaLibraryAddon.clusterSettings.s_folders.rescanMinutes.label": "Rescan every (minutes)",
   "mediaLibraryAddon.clusterSettings.s_folders.rescanMinutes.description": "0 scans only when asked.",
   "mediaLibraryAddon.clusterSettings.s_folders.trickplay.label": "Scrub thumbnails",

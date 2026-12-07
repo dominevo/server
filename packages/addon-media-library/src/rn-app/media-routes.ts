@@ -6,6 +6,7 @@
  * and Movies are one `Browse` route that shares a header and a floating capsule;
  * a series page, a movie page and the player are full screens above it.
  */
+import type { MediaItemKind } from '@dominevo/types'
 import { parseSeasonParam } from './media-series.js'
 
 export type MediaSection = 'home' | 'series' | 'movies'
@@ -71,12 +72,13 @@ export function playPath(itemId: string): string {
   return `/play/${encodeURIComponent(itemId)}`
 }
 
-export type MediaItemRef = { readonly id: string; readonly kind: 'series' | 'movie' | 'episode' }
+// Until the Videos screens exist an album routes like a series and a video like a movie.
+export type MediaItemRef = { readonly id: string; readonly kind: MediaItemKind }
 
 /** Where a tapped item goes: an episode plays, a series and a movie open their page. */
 export function itemPath(item: MediaItemRef): string {
-  if (item.kind === 'series') return seriesPath(item.id)
-  if (item.kind === 'movie') return moviePath(item.id)
+  if (item.kind === 'series' || item.kind === 'album') return seriesPath(item.id)
+  if (item.kind === 'movie' || item.kind === 'video') return moviePath(item.id)
   return playPath(item.id)
 }
 

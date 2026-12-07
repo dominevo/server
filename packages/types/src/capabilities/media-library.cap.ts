@@ -22,8 +22,12 @@ import { method, type CapabilityDefinition, type InferProvider } from './capabil
  * a plane cannot tell a viewer without the feature (see ADR 1123, "Known gap").
  */
 
-/** What an item is. A series and a season are browsed; a movie and an episode are played. */
-export const MEDIA_ITEM_KINDS = ['series', 'movie', 'episode'] as const
+/**
+ * What an item is. A series, a season and an album are browsed; a movie, an episode and a video are
+ * played. An album (a channel, a folder of videos) is like a series without seasons: its videos are its
+ * children. A video sits in an album, or alone at the top level.
+ */
+export const MEDIA_ITEM_KINDS = ['series', 'movie', 'episode', 'album', 'video'] as const
 export const MediaItemKindSchema = z.enum(MEDIA_ITEM_KINDS)
 export type MediaItemKind = z.infer<typeof MediaItemKindSchema>
 
@@ -64,6 +68,10 @@ export const MediaItemSummarySchema = z.object({
   year: z.number().int().nullable(),
   /** Episodes only: the series they belong to. */
   seriesId: z.string().nullable(),
+  /** Videos in an album only: the album they belong to; `null` (or absent) otherwise. */
+  albumId: z.string().nullable().optional(),
+  /** Videos only: when the video was published, ms since epoch (its nfo, its file-name date, else its file's mtime). */
+  publishedAt: z.number().int().nullable().optional(),
   seasonNumber: z.number().int().nullable(),
   episodeNumber: z.number().int().nullable(),
   /** Relative hub path of the poster, or `null` when the source has none. */
@@ -375,6 +383,16 @@ export const mediaLibraryCapability = {
     listMovies: method(PageInputSchema, MediaItemPageSchema, {
       caller: 'required',
     }),
+    /** The Videos section: albums and the videos that sit alone at the top level, sorted by title. */
+    listVideos: method(PageInputSchema, MediaItemPageSchema, {
+      caller: 'required',
+    }),
+    /** The videos of one album, newest published first, each with the caller's progress. */
+    listAlbumVideos: method(
+      z.object({ albumId: z.string().min(1), language: LanguageInputSchema }),
+      z.array(MediaEpisodeSummarySchema).readonly(),
+      { caller: 'required' },
+    ),
     /** The seasons of a series, with how many episodes the caller has watched. */
     listSeasons: method(z.object({ seriesId: z.string().min(1) }), z.array(MediaSeasonSchema), {
       caller: 'required',

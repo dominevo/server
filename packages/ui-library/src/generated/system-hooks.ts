@@ -1994,6 +1994,12 @@ export const useMediaLibraryListSeries: typeof trpc.mediaLibrary.listSeries.useQ
 /** Generated alias around `trpc.mediaLibrary.listMovies.useQuery`. */
 export const useMediaLibraryListMovies: typeof trpc.mediaLibrary.listMovies.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.listMovies.useQuery)
 
+/** Generated alias around `trpc.mediaLibrary.listVideos.useQuery`. */
+export const useMediaLibraryListVideos: typeof trpc.mediaLibrary.listVideos.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.listVideos.useQuery)
+
+/** Generated alias around `trpc.mediaLibrary.listAlbumVideos.useQuery`. */
+export const useMediaLibraryListAlbumVideos: typeof trpc.mediaLibrary.listAlbumVideos.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.listAlbumVideos.useQuery)
+
 /** Generated alias around `trpc.mediaLibrary.listSeasons.useQuery`. */
 export const useMediaLibraryListSeasons: typeof trpc.mediaLibrary.listSeasons.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.listSeasons.useQuery)
 

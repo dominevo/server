@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**230 capabilities · 1659 methods.**
+**230 capabilities · 1661 methods.**
 
 ## Method index
 
@@ -747,6 +747,8 @@
 | `lowPowerSleep.wakeUp` | mutation | protected | low-power-sleep |
 | `mediaLibrary.listSeries` | query | protected | media-library |
 | `mediaLibrary.listMovies` | query | protected | media-library |
+| `mediaLibrary.listVideos` | query | protected | media-library |
+| `mediaLibrary.listAlbumVideos` | query | protected | media-library |
 | `mediaLibrary.listSeasons` | query | protected | media-library |
 | `mediaLibrary.listEpisodes` | query | protected | media-library |
 | `mediaLibrary.getItem` | query | protected | media-library |
@@ -3669,7 +3671,7 @@
 
 ### `media-library` → `mediaLibrary.*`
 
-- **Source:** `packages/types/src/capabilities/media-library.cap.ts:351`
+- **Source:** `packages/types/src/capabilities/media-library.cap.ts:359`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IMediaLibraryProvider`
@@ -3678,6 +3680,8 @@
 |---|---|---|---|---|---|
 | listSeries | `mediaLibrary.listSeries` | query | protected | `{ language?: string; limit?: number; offset?: number }` | `MediaItemPageSchema` |
 | listMovies | `mediaLibrary.listMovies` | query | protected | `{ language?: string; limit?: number; offset?: number }` | `MediaItemPageSchema` |
+| listVideos | `mediaLibrary.listVideos` | query | protected | `{ language?: string; limit?: number; offset?: number }` | `MediaItemPageSchema` |
+| listAlbumVideos | `mediaLibrary.listAlbumVideos` | query | protected | `{ albumId: string; language?: string }` | `MediaEpisodeSummarySchema[]` |
 | listSeasons | `mediaLibrary.listSeasons` | query | protected | `{ seriesId: string }` | `MediaSeasonSchema[]` |
 | listEpisodes | `mediaLibrary.listEpisodes` | query | protected | `{ seriesId: string; seasonNumber: number; language?: string }` | `MediaEpisodeSummarySchema[]` |
 | getItem | `mediaLibrary.getItem` | query | protected | `{ itemId: string; language?: string }` | `MediaItemDetailSchema \| null` |

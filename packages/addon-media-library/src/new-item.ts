@@ -29,6 +29,7 @@ export function newItem(
     fanartSource: null,
     seasonPosters: null,
     filePath: null,
+    publishedAt: null,
     addedHint: null,
     titlePlaceholder: false,
     ...base,

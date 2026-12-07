@@ -4442,6 +4442,8 @@ Enum: `"rect" \| "polygon" \| "grid" \| "line"`
 - `title`: `string`
 - `year`: `number \| null`
 - `seriesId`: `string \| null`
+- `albumId?`: `string \| null`
+- `publishedAt?`: `number \| null`
 - `seasonNumber`: `number \| null`
 - `episodeNumber`: `number \| null`
 - `posterPath`: `string \| null`
@@ -4480,6 +4482,8 @@ Enum: `"crop" \| "thumbnail" \| "snapshot" \| "firstFrame" \| "lastFrame" \| "fu
 - `title`: `string`
 - `year`: `number \| null`
 - `seriesId`: `string \| null`
+- `albumId?`: `string \| null`
+- `publishedAt?`: `number \| null`
 - `seasonNumber`: `number \| null`
 - `episodeNumber`: `number \| null`
 - `posterPath`: `string \| null`
@@ -4512,7 +4516,7 @@ Enum: `"crop" \| "thumbnail" \| "snapshot" \| "firstFrame" \| "lastFrame" \| "fu
 
 ### `MediaItemKindSchema`
 
-Enum: `"series" \| "movie" \| "episode"`
+Enum: `"series" \| "movie" \| "episode" \| "album" \| "video"`
 
 ### `MediaItemPageSchema`
 
@@ -4526,6 +4530,8 @@ Enum: `"series" \| "movie" \| "episode"`
 - `title`: `string`
 - `year`: `number \| null`
 - `seriesId`: `string \| null`
+- `albumId?`: `string \| null`
+- `publishedAt?`: `number \| null`
 - `seasonNumber`: `number \| null`
 - `episodeNumber`: `number \| null`
 - `posterPath`: `string \| null`
@@ -4596,6 +4602,8 @@ Enum: `"reported" \| "assumed"`
 - `title`: `string`
 - `year`: `number \| null`
 - `seriesId`: `string \| null`
+- `albumId?`: `string \| null`
+- `publishedAt?`: `number \| null`
 - `seasonNumber`: `number \| null`
 - `episodeNumber`: `number \| null`
 - `posterPath`: `string \| null`

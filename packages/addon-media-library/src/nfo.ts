@@ -14,6 +14,8 @@ export interface NfoData {
   readonly title: string | null
   readonly year: number | null
   readonly plot: string | null
+  /** `<premiered>`, else `<aired>`, as the file wrote it (a date such as `2024-05-01`). */
+  readonly premiered: string | null
   readonly tvdbId: number | null
   readonly tmdbId: number | null
   readonly imdbId: string | null
@@ -146,6 +148,7 @@ export function parseNfo(source: string): NfoData | null {
     title: textOf(xml, 'title'),
     year,
     plot: textOf(xml, 'plot'),
+    premiered,
     ...idsOf(xml),
     season: intOf(textOf(xml, 'season')),
     episode: intOf(textOf(xml, 'episode')),

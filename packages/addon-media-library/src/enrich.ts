@@ -541,8 +541,15 @@ export async function enrichItems(
   }
   const enricher = new Enricher(steps, deps)
   const resolved = new Map<string, NewItem>()
+  // An album and a video are described by their own folder and files: no sidecar step, no arr, no online lookup.
+  const unlooked = items.filter((item) => item.kind === 'album' || item.kind === 'video')
+  if (unlooked.length > 0) {
+    deps.logger.info('albums and videos skip online metadata lookups', {
+      meta: { items: unlooked.length },
+    })
+  }
   const ordered = [
-    ...items.filter((item) => item.kind !== 'episode'),
+    ...items.filter((item) => item.kind === 'series' || item.kind === 'movie'),
     ...items.filter((item) => item.kind === 'episode'),
   ]
   for (const item of ordered) {
