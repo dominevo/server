@@ -421,3 +421,34 @@ describe('finding a device by id — buildDeviceSearchItems + filterSearchItems'
     })
   })
 })
+
+describe('buildDeviceSearchItems — integration line and container flag', () => {
+  const house = integration({ id: 'int_1', name: 'Casa' })
+
+  it('carries the integration name as the detail line', () => {
+    const items = buildDeviceSearchItems([device({ id: 1, integrationId: 'int_1' })], [house])
+    expect(items[0]?.detail).toBe('Casa')
+  })
+
+  it('draws nothing while integrations have not answered', () => {
+    const items = buildDeviceSearchItems([device({ id: 1, integrationId: 'int_1' })], null)
+    expect(items[0]?.detail).toBeUndefined()
+  })
+
+  it('draws nothing when the integration is not in the answer', () => {
+    const items = buildDeviceSearchItems([device({ id: 1, integrationId: 'int_9' })], [house])
+    expect(items[0]?.detail).toBeUndefined()
+  })
+
+  it('ranks a container after its child of the same name', () => {
+    const items = buildDeviceSearchItems([
+      device({ id: 6169, name: 'tapparella-cucina', type: DeviceType.Container }),
+      device({ id: 6192, name: 'Tapparella cucina', parentDeviceId: 6169 }),
+    ])
+    expect(items.map((i) => i.isContainer)).toEqual([true, false])
+    const keys = flattenSearchResults(filterSearchItems(items, 'tapparella cucina').groups).map(
+      (i) => i.key,
+    )
+    expect(keys[0]).toBe('device:6192')
+  })
+})

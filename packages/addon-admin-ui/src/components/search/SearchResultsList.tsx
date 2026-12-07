@@ -140,6 +140,11 @@ export function SearchResultsList({
                     />
                     <span className="flex-1 min-w-0">
                       <span className="block truncate font-medium">{item.label}</span>
+                      {item.detail && (
+                        <span className="block truncate text-caption text-foreground-muted">
+                          {item.detail}
+                        </span>
+                      )}
                       {item.subtitle && (
                         <span className="block truncate text-caption text-foreground-subtle">
                           {item.subtitle}

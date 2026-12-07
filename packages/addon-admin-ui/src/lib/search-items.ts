@@ -6,7 +6,7 @@
  * where it already happens (the hooks the sidebar and the Devices /
  * Integrations pages already call) and this module only reshapes it.
  */
-import { devicePath, type DeviceInfo } from '@dominevo/types'
+import { DeviceType, devicePath, type DeviceInfo } from '@dominevo/types'
 import {
   deviceNameNouns,
   indexDeviceNames,
@@ -112,6 +112,8 @@ export function buildDeviceSearchItems(
       key: `device:${idText}`,
       domain: 'device' as const,
       label,
+      detail: integrationName.length > 0 ? integrationName : undefined,
+      isContainer: device.type === DeviceType.Container,
       subtitle: deviceSubtitle(device, idText, label, parentInTitle ? undefined : parentName),
       // Exact-only (see `SearchItem.identifiers`). `#102` is here as well as
       // `102` because `deviceSubtitle` PRINTS the `#` form — an operator who

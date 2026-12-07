@@ -287,3 +287,29 @@ describe('flattenSearchResults', () => {
     expect(flattenSearchResults([])).toEqual([])
   })
 })
+
+describe('filterSearchItems — a container never outranks its children', () => {
+  const container = item({
+    key: 'device:6169',
+    domain: 'device',
+    label: 'tapparella cucina',
+    isContainer: true,
+  })
+  const keysFor = (items: SearchItem[]) =>
+    flattenSearchResults(filterSearchItems(items, 'tapparella cucina').groups).map((i) => i.key)
+
+  it('puts the child first when container and child match equally', () => {
+    const cover = item({ key: 'device:6192', domain: 'device', label: 'Tapparella cucina' })
+    expect(keysFor([container, cover])).toEqual(['device:6192', 'device:6169'])
+  })
+
+  it('puts the child first when its match is one step worse than the container', () => {
+    const cover = item({ key: 'device:6192', domain: 'device', label: 'Tapparella cucina cover' })
+    expect(keysFor([container, cover])).toEqual(['device:6192', 'device:6169'])
+  })
+
+  it('keeps a container ahead of a child that matches much worse', () => {
+    const far = item({ key: 'device:1', domain: 'device', label: 'x tapparella cucina y' })
+    expect(keysFor([far, container])).toEqual(['device:6169', 'device:1'])
+  })
+})

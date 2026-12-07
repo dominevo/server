@@ -49,6 +49,12 @@ export interface SearchItem {
    *  ranked below every label hit: a setting found by what it says it does never outranks one
    *  found by its name. */
   readonly secondary?: readonly string[]
+  /** Line between the label and the subtitle — the integration a device belongs to. Absent
+   *  when unknown: nothing is drawn, never a placeholder. */
+  readonly detail?: string
+  /** A device that only groups its children (a board, a hub). It ranks one step below a
+   *  non-container with the same match, so the child the operator means comes first. */
+  readonly isContainer?: boolean
   readonly path: string
   /** Per-item icon override (built-in and addon pages carry one already).
    *  Falls back to a per-domain default icon in the results list. */
@@ -81,6 +87,11 @@ const DOMAIN_ORDER: readonly SearchDomain[] = [
 /** Worse than every `searchRank` value (0..7): a hit found only in `secondary` text. */
 const RANK_SECONDARY_ONLY = 20
 
+/** How many rank steps a container loses against a non-container: it never outranks a
+ *  non-container with an equal or better match, and a near-equal child (one step worse) still
+ *  comes first. Ties go to the non-container too (see the sort in `filterSearchItems`). */
+const CONTAINER_RANK_PENALTY = 1
+
 /** Rank of `item` for `rawQuery`: label / keyword / identifier first, `secondary` text last. */
 function rankItem(item: SearchItem, rawQuery: string, query: string): number | null {
   const rank = searchRank(rawQuery, {
@@ -93,6 +104,10 @@ function rankItem(item: SearchItem, rawQuery: string, query: string): number | n
     normalizeSearchText(text).includes(query),
   )
   return inSecondary ? RANK_SECONDARY_ONLY : null
+}
+
+function effectiveRank(item: SearchItem, rank: number): number {
+  return item.isContainer === true ? rank + CONTAINER_RANK_PENALTY : rank
 }
 
 /** Safety cap on the TOTAL result count across every domain — not a
@@ -134,7 +149,7 @@ export function filterSearchItems(
     const rank = rankItem(item, rawQuery, query)
     if (rank === null) continue
     const bucket = byDomain.get(item.domain) ?? []
-    bucket.push({ item, rank })
+    bucket.push({ item, rank: effectiveRank(item, rank) })
     byDomain.set(item.domain, bucket)
   }
 
@@ -146,7 +161,12 @@ export function filterSearchItems(
   for (const domain of DOMAIN_ORDER) {
     const bucket = byDomain.get(domain)
     if (!bucket || bucket.length === 0 || remaining <= 0) continue
-    bucket.sort((a, b) => a.rank - b.rank || a.item.label.localeCompare(b.item.label))
+    bucket.sort(
+      (a, b) =>
+        a.rank - b.rank ||
+        Number(a.item.isContainer === true) - Number(b.item.isContainer === true) ||
+        a.item.label.localeCompare(b.item.label),
+    )
     const taken = bucket.slice(0, remaining).map((entry) => entry.item)
     remaining -= taken.length
     groups.push({ domain, items: taken })
