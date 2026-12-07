@@ -16,8 +16,10 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import {
+  callableThatAreBlocked,
   callableThatLookDestructive,
   classifyMutation,
+  staleEntries,
 } from '../packages/develop/src/mcp/api-call-policy.js'
 
 const ROOT = path.resolve(import.meta.dirname ?? __dirname, '..')
@@ -32,22 +34,41 @@ export interface ClassificationReport {
   readonly counts: Readonly<Record<string, number>>
   readonly unclassified: readonly string[]
   readonly destructiveCallable: readonly string[]
+  /** Callable entries that a block rule refuses: the table contradicts itself. */
+  readonly blockedCallable: readonly string[]
+  /** Callable or curated entries missing from the catalogue (renamed or removed). */
+  readonly stale: readonly string[]
 }
 
-/** Count mutations per class and list the ones no class covers. */
+/** The table checks, overridable so a spec can feed a broken table. */
+export interface TableChecks {
+  readonly destructiveCallable?: readonly string[]
+  readonly blockedCallable?: readonly string[]
+  readonly stale?: readonly string[]
+}
+
+/** Count mutations per class and list everything the table gets wrong. */
 export function classificationReport(
   methods: readonly MutationRef[],
-  destructiveCallable: readonly string[] = callableThatLookDestructive(),
+  checks: TableChecks = {},
 ): ClassificationReport {
   const counts: Record<string, number> = {}
   const unclassified: string[] = []
+  const mutations = new Set<string>()
   for (const m of methods) {
     if (m.kind !== 'mutation') continue
+    mutations.add(m.path)
     const cls = classifyMutation(m.path).kind
     counts[cls] = (counts[cls] ?? 0) + 1
     if (cls === 'unclassified') unclassified.push(m.path)
   }
-  return { counts, unclassified: unclassified.toSorted(), destructiveCallable }
+  return {
+    counts,
+    unclassified: unclassified.toSorted(),
+    destructiveCallable: checks.destructiveCallable ?? callableThatLookDestructive(),
+    blockedCallable: checks.blockedCallable ?? callableThatAreBlocked(),
+    stale: checks.stale ?? staleEntries(mutations),
+  }
 }
 
 function readMethods(): readonly MutationRef[] {
@@ -81,6 +102,16 @@ function main(): void {
     failed = true
     console.error('\x1b[31m✘ callable entries that read as destructive:\x1b[0m')
     for (const p of report.destructiveCallable) console.error(`    ${p}`)
+  }
+  if (report.blockedCallable.length > 0) {
+    failed = true
+    console.error('\x1b[31m✘ callable entries inside a blocked router or rule:\x1b[0m')
+    for (const p of report.blockedCallable) console.error(`    ${p}`)
+  }
+  if (report.stale.length > 0) {
+    failed = true
+    console.error('\x1b[31m✘ table entries absent from the catalogue (renamed or removed?):\x1b[0m')
+    for (const p of report.stale) console.error(`    ${p}`)
   }
   if (failed) process.exit(1)
 }

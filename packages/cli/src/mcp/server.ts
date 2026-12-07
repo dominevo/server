@@ -6,13 +6,14 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
-import { MutationGate, tryConnectHub } from '@dominevo/develop'
+import { tryConnectHub } from '@dominevo/develop'
 import { createApiCatalogueProvider } from '../api-catalogue/provider.js'
 import { createDocsIndexProvider } from '../docs-index/provider.js'
 import { createManifestProvider } from '../onboarding/manifest.js'
 import { SERVER_INSTRUCTIONS, registerGetStartedPrompt } from './get-started-prompt.js'
 import type { FetchFn, HubProvider, McpContext } from './context.js'
 import { registerConfigureTools } from './configure-tools.js'
+import { createPublicGate } from './public-gate.js'
 import { registerOpsTools } from './ops-tools.js'
 import { registerSetupTools } from './setup-tools.js'
 import { registerSupportTools } from './support-tools.js'
@@ -128,7 +129,7 @@ const registryFetch: FetchFn = (url, init) => fetch(url, init)
 export async function runPublicMcp(options: CliMcpOptions): Promise<void> {
   // Public mode has no `--allow-mutations`: the gate is always armed, and every
   // `configure` tool still needs its dry run and confirm token.
-  const gate = new MutationGate({ allowMutations: true })
+  const gate = createPublicGate()
   const context: McpContext = {
     cliVersion: options.cliVersion,
     hub: sessionHub(options),

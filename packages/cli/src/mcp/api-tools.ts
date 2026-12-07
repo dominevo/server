@@ -19,6 +19,8 @@ import {
   runGated,
   searchCatalogue,
   redactSecretLike,
+  redactSecretText,
+  scrubSecrets,
   toToolOutput,
   type ApiCatalogueMethod,
   type DryRunOutcome,
@@ -29,6 +31,7 @@ import { z } from 'zod'
 import { bundledCatalogueOnly, type ResolvedApiCatalogue } from '../api-catalogue/provider.js'
 import type { McpContext, ToolTextResult } from './context.js'
 import { ConfirmTokenSchema } from './configure-common.js'
+import { describeEffect, type EffectContext } from './api-call-effect.js'
 import { noSessionResult, readQuery } from './ops-hub.js'
 import { readNodeStatus } from './ops-update-model.js'
 import { text } from './tool-result.js'
@@ -222,7 +225,16 @@ export const API_CALL_PREVIEW_MAX_CHARS = 8_000
 const output = (path: string, value: unknown): unknown =>
   toToolOutput(redactSecretLike(value, path))
 
-function callSpec(client: HubClient, method: ApiCatalogueMethod): GatedToolSpec<ApiCallArgs> {
+/** An error message with credential-looking spans removed: it may echo the input or a hub reply. */
+export function safeMessage(err: unknown): string {
+  return redactSecretText(scrubSecrets(err instanceof Error ? err.message : String(err)))
+}
+
+function callSpec(
+  ec: EffectContext,
+  gate: McpContext['gate'],
+  method: ApiCatalogueMethod,
+): GatedToolSpec<ApiCallArgs> {
   return {
     tool: API_CALL_TOOL,
     async dryRun(args): Promise<DryRunOutcome> {
@@ -235,10 +247,12 @@ function callSpec(client: HubClient, method: ApiCatalogueMethod): GatedToolSpec<
           },
         }
       }
+      const effect = await describeEffect(ec, args.path, args.input)
       return {
         confirmable: true,
         describe: {
           action: `call ${args.path} (a mutation)`,
+          ...(effect === null ? {} : { effect: effect.text }),
           method: args.path,
           tier: method.auth,
           capability: method.capability,
@@ -249,7 +263,15 @@ function callSpec(client: HubClient, method: ApiCatalogueMethod): GatedToolSpec<
       }
     },
     async execute(args) {
-      return output(args.path, await client.call('POST', args.path, args.input))
+      // A silencer or scope-shift leaves its plain-words effect in the audit sink,
+      // computed from the state as it is NOW, before the change lands.
+      const effect = await describeEffect(ec, args.path, args.input)
+      if (effect?.traced) gate.record(API_CALL_TOOL, 'execute', args, `effect: ${effect.text}`)
+      try {
+        return output(args.path, await ec.client.call('POST', args.path, args.input))
+      } catch (err) {
+        throw new Error(safeMessage(err))
+      }
     },
   }
 }
@@ -302,11 +324,16 @@ export async function apiCall(
       return {
         status: 'failed',
         method: args.path,
-        reason: err instanceof Error ? err.message : String(err),
+        reason: safeMessage(err),
       }
     }
   }
-  return runGated(ctx.gate, callSpec(client, method), args, confirmToken)
+  const ec: EffectContext = { client, now: ctx.now ?? Date.now }
+  try {
+    return await runGated(ctx.gate, callSpec(ec, ctx.gate, method), args, confirmToken)
+  } catch (err) {
+    return { status: 'failed', method: args.path, reason: safeMessage(err) }
+  }
 }
 
 const PathSchema = z

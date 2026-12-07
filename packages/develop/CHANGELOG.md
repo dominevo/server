@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The API call policy is one reviewed classification table (callable, curated, operator-only, blocked) with a wider credential heuristic
+- Wider credential detection (key words split on hyphen, underscore and camel case; PEM, provider token and signed-URL values) shared by the api_call gate and the audit redaction
 
 ## [0.1.6] - 2026-12-06
 

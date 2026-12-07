@@ -356,3 +356,22 @@ export function classifyMutation(path: string): ApiCallClass {
 export function callableThatLookDestructive(): readonly string[] {
   return [...CALLABLE_PATHS].filter((p) => DESTRUCTIVE_NAME.test(p.split('.').slice(1).join('.')))
 }
+
+/** `callable` entries that a block rule (router or method) would refuse: a contradiction the guard fails on. */
+export function callableThatAreBlocked(): readonly string[] {
+  return [...CALLABLE_PATHS].filter((p) => {
+    const [router = '', ...rest] = p.split('.')
+    const name = rest.join('.')
+    return (
+      BLOCKED_ROUTERS.has(router) ||
+      BLOCKED_METHOD_RULES.some((r) => r.router === router && r.name.test(name))
+    )
+  })
+}
+
+/** Table entries (callable and curated) whose path is not in the catalogue: a renamed or removed method. */
+export function staleEntries(cataloguePaths: ReadonlySet<string>): readonly string[] {
+  return [...CALLABLE_PATHS, ...CURATED_OWNERS.keys()]
+    .filter((p) => !cataloguePaths.has(p))
+    .toSorted()
+}

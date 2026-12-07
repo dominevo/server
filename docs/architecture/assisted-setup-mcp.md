@@ -94,7 +94,28 @@ method callable). The classes:
   remote code, certificates and the mesh, storage and footage, software lifecycle.
 
 A mutation in none of them is refused (default deny), and the guard
-`check-api-catalogue-classified` fails the day a new one lands unclassified.
+`check-api-catalogue-classified` fails the day a new one lands unclassified, when a
+`callable` or `curated` entry names a path the catalogue no longer has (a rename would
+otherwise quietly turn a tool off), and when a `callable` entry sits in a blocked router.
+
+**Silencers and scope-shifters stay callable, with a preview that says what they do.** A
+mute, a snooze, a disabled rule or automation, do-not-disturb, a device's tags or
+location, a rule's tags, a tag rename and the home place look harmless as `method +
+input` but change what the household hears or which rules apply. Their dry run carries an
+`effect` sentence computed from the input AND the state read from the hub: "camera
+<name> will send NO notifications until unmuted", "ALL notifications snoozed until
+<time>" (plus "for EVERYONE" when global), "rule <name> stops firing", "automation <name>
+stops running", "do-not-disturb ON: no notifications", "camera <name> loses tag X; rules
+that select on X: <names>", "home location changes to <lat,lon> (was ...)". When the
+current state cannot be read the sentence says so ("its current state could not be
+read: ..."); it never degrades to "will call X". Notification rules have no tag selector
+field, so "rules that select on X" is a mention match over each rule's definition. Each
+executed silencer or scope-shift writes its effect into the audit sink (`effect: ...`).
+There is no hub-visible trace of a change made by an MCP client: the Alert Center
+(`alerts.emit`) exists but nothing uses it for that, and building one is a separate
+decision. The alarm (`configure_alarm_set`, arm and disarm) is a curated tool and is
+unchanged. Errors and the audit line are redacted by the same value patterns as the
+input scan, because a hub error can echo what was sent.
 
 The catalogue comes from `scripts/gen-api-reference.ts`. The CLI bundles a snapshot
 with input schemas (`packages/cli/src/api-catalogue/`, no output schemas, for size) and

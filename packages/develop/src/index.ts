@@ -203,6 +203,8 @@ export {
   isSecretKey,
   isSecretValue,
   redactSecretLike,
+  redactSecretText,
+  VALUE_PATTERNS,
 } from './mcp/secret-heuristics.js'
 export {
   gateQuery,

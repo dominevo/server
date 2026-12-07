@@ -44,6 +44,8 @@ export interface McpContext {
   readonly docsIndex?: DocsIndexProvider
   /** The API catalogue; absent means the snapshot bundled in this CLI. */
   readonly apiCatalogue?: ApiCatalogueProvider
+  /** Clock for previews that state an end time; tests inject one. */
+  readonly now?: () => number
   /** Absent means the real machine. */
   readonly host?: HostProbe
   /** Absent means `~/.dominevo/onboarding.json`. */
