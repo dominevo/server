@@ -467,6 +467,8 @@ invented here). Types with no home are said so above rather than forced.
 
 ## 6. Playback — the same player recordings use, and what it needs
 
+> Superseded in part (2026-12-07, [D1139](../decisions/adr-1139-the-admin-ui-plays-recordings-and-clips-only-over-the-webrtc-session.md)): the admin UI no longer plays recordings or clips through `vod.play` / `HlsVideo`; it plays them over the WebRTC session with `playClip`. The sections below describe the removed HLS path.
+
 **The recordings path in admin UI, by symbol.** `RecordingTimeline.tsx`
 (`packages/ui-library/src/composites/cap-settings/`, line 317) asks
 `recording.getPlaybackManifest` and calls `vod.play({ url: manifest.playbackUrl, label })`

@@ -15962,6 +15962,13 @@
       "summary": "Where a popover goes so it stays inside the viewport: below the trigger unless it does not fit there and there is more room above, and never taller than the room on the chosen side."
     },
     {
+      "name": "PLAYER_GRACE_MS",
+      "kind": "constant",
+      "area": "contexts",
+      "file": "packages/ui-library/src/contexts/recorded-playback.tsx",
+      "summary": "How long a held intent waits for a player to register before \"no player\"."
+    },
+    {
       "name": "PlayerOverlaysProvider",
       "kind": "component",
       "area": "contexts",
@@ -19095,6 +19102,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-history/history-selection.ts",
       "summary": "Stable identity of a series ref (React key, dedup, colour slot)."
+    },
+    {
+      "name": "SESSION_OPEN_TIMEOUT_MS",
+      "kind": "constant",
+      "area": "contexts",
+      "file": "packages/ui-library/src/contexts/recorded-playback.tsx",
+      "summary": "How long a held intent waits for the session to open before it is reported."
     },
     {
       "name": "setButtonFace",

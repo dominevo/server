@@ -134,7 +134,7 @@ export function RecordingTimeline({
   toolbar,
 }: RecordingTimelineProps): JSX.Element {
   const t = useUiText()
-  const recordedCommand = useRecordedCommand()
+  const recordedCommand = useRecordedCommand(deviceId)
   const { submit: submitCommand } = recordedCommand
   const [selectedBucket, setSelectedBucket] = useState<number | null>(null)
   const [playheadMs, setPlayheadMs] = useState<number | null>(null)
@@ -497,11 +497,6 @@ export function RecordingTimeline({
     [scrubSeek, submitCommand],
   )
 
-  // The busy mark follows the held command: it clears when delivered or failed.
-  useEffect(() => {
-    if (!recordedCommand.pending) setBusyKey(null)
-  }, [recordedCommand.pending])
-
   const handleSelectBucket = useCallback((index: number): void => {
     setSelectedBucket((cur) => (cur === index ? null : index))
   }, [])
@@ -551,8 +546,8 @@ export function RecordingTimeline({
   const ticks = useMemo(() => axisTicks(view.fromMs, view.toMs, 5), [view.fromMs, view.toMs])
 
   // Playhead shown on the coverage track: in frame-push mode the drag target
-  // wins while scrubbing, else the server's ~1 Hz position; in HLS mode the
-  // locally tracked seek head (legacy behaviour).
+  // wins while scrubbing, else the server's ~1 Hz position; while no
+  // session is open, the locally tracked seek head.
   const displayPlayheadMs = framePush
     ? scrubState.scrubbing
       ? scrubState.scrubEpoch
@@ -767,7 +762,7 @@ export function RecordingTimeline({
         <EventBucketStrip
           clips={bucketClips}
           loading={drillLoading}
-          busyKey={busyKey}
+          busyKey={recordedCommand.pending ? busyKey : null}
           onPlay={handlePlayClip}
           enabledKinds={enabledKinds}
           onToggleKind={toggleKind}

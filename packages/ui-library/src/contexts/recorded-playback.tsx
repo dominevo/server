@@ -14,18 +14,30 @@
  * (srcV2 → embed → `dominevo-control`) and the ONLY recorded path: recordings
  * and clips play over the WebRTC session, never through HLS.
  *
- * A control asked while the player is stopped does not drop: the caller asks
- * for the session (`requestSession`), holds its command and sends it once the
- * channel opens (`useRecordedCommand`). A session that fails says why through
- * `sessionError`.
+ * A control asked while the player is stopped does not drop: a caller submits
+ * an INTENT (`submitIntent`, through `useRecordedCommand`); the provider holds
+ * it, asks the player to start its session, and sends it once the channel
+ * opens. The newest intent wins — a held clip and a held timeline seek never
+ * both play — and an intent that cannot be delivered says why (`intentFailure`)
+ * and logs the same reason.
  *
  * Built on `createSharedContext` (NOT a plain `createContext`) so it crosses
  * the Module-Federation boundary — the same mechanism every shared context uses.
  * Consumers outside a provider get the inert default: `bindControlChannel`
  * is null (StreamPanel then opens NO datachannel — plain live player) and
- * `channelOpen` is false, `requestSession` answers `unavailable`.
+ * `channelOpen` is false.
  */
-import { useCallback, useContext, useMemo, useRef, useState, type ReactNode, type JSX } from 'react'
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type JSX,
+} from 'react'
+import { useUiText } from './ui-text'
 import { createSharedContext } from '../lib/shared-context'
 import {
   parseRecordedServerMessage,
@@ -34,12 +46,23 @@ import {
   type RecordedPlaybackMode,
 } from '../lib/recorded-control-protocol'
 
-/**
- * What asking for the live session came to: `open` (channel already open),
- * `requested` (the player was told to start, or is already connecting) or
- * `unavailable` (no player is mounted to start).
- */
-export type SessionRequestResult = 'open' | 'requested' | 'unavailable'
+/** How long a held intent waits for the session to open before it is reported. */
+export const SESSION_OPEN_TIMEOUT_MS = 20_000
+/** How long a held intent waits for a player to register before "no player". */
+export const PLAYER_GRACE_MS = 1_500
+
+/** A command batch waiting for the control channel to open. */
+interface HeldIntent {
+  readonly id: number
+  readonly deviceId: number | undefined
+  readonly commands: readonly RecordedControlCommand[]
+}
+
+/** Why an intent could not be delivered, tied to the intent that asked. */
+export interface IntentFailure {
+  readonly id: number
+  readonly message: string
+}
 
 export interface RecordedPlaybackContextValue {
   /**
@@ -56,10 +79,24 @@ export interface RecordedPlaybackContextValue {
   readonly positionMs: number | null
   /** Send a control command. Returns false when the channel isn't open. */
   readonly send: (cmd: RecordedControlCommand) => boolean
-  /** Start the hero player's WebRTC session when it is stopped. */
-  readonly requestSession: () => SessionRequestResult
-  /** Why the last session attempt failed (the player's own words), else null. */
-  readonly sessionError: string | null
+  /**
+   * Submit an intent: send now when the channel is open, else hold it, start
+   * the player's session and send on open. Returns the intent's id; a newer
+   * intent replaces a held one. `deviceId` tags the log lines.
+   */
+  readonly submitIntent: (
+    commands: readonly RecordedControlCommand[],
+    deviceId: number | undefined,
+  ) => number
+  /** Drop a held intent (its owner unmounted); a no-op when it is not the held one. */
+  readonly cancelIntent: (id: number) => void
+  /** Id of the intent waiting for the channel, or null. */
+  readonly heldIntentId: number | null
+  /** Id of the last intent whose commands reached the channel, or null. */
+  readonly activeIntentId: number | null
+  /** The last intent that could not be delivered, with the reason. */
+  readonly intentFailure: IntentFailure | null
+  readonly clearIntentFailure: () => void
   /** Host side: the StreamPanel registers how to start its session. */
   readonly registerSessionStarter: (start: () => void) => () => void
   /** Host side: the StreamPanel reports a session failure (`null` clears it). */
@@ -72,8 +109,12 @@ const INERT: RecordedPlaybackContextValue = {
   mode: 'live',
   positionMs: null,
   send: () => false,
-  requestSession: () => 'unavailable',
-  sessionError: null,
+  submitIntent: () => 0,
+  cancelIntent: () => {},
+  heldIntentId: null,
+  activeIntentId: null,
+  intentFailure: null,
+  clearIntentFailure: () => {},
   registerSessionStarter: () => () => {},
   reportSessionError: () => {},
 }
@@ -93,9 +134,18 @@ export function RecordedPlaybackProvider({
   const [mode, setMode] = useState<RecordedPlaybackMode>('live')
   const [positionMs, setPositionMs] = useState<number | null>(null)
   const [sessionError, setSessionError] = useState<string | null>(null)
+  const t = useUiText()
   const starterRef = useRef<(() => void) | null>(null)
   const channelOpenRef = useRef(false)
   channelOpenRef.current = channelOpen
+  const [held, setHeld] = useState<HeldIntent | null>(null)
+  const heldRef = useRef(held)
+  heldRef.current = held
+  const [activeIntentId, setActiveIntentId] = useState<number | null>(null)
+  const [intentFailure, setIntentFailure] = useState<IntentFailure | null>(null)
+  const nextIntentIdRef = useRef(0)
+  const modeRef = useRef(mode)
+  modeRef.current = mode
 
   // Bind (or re-bind on player reconnect) the control channel. The player
   // creates a fresh channel per PeerConnection; the latest one wins. Handlers
@@ -150,21 +200,149 @@ export function RecordedPlaybackProvider({
     return true
   }, [])
 
+  const failIntent = useCallback(
+    (id: number, deviceId: number | undefined, message: string, detail: string): void => {
+      console.warn('[recorded-playback] intent dropped', { tags: { deviceId }, meta: { detail } })
+      setHeld((cur) => (cur?.id === id ? null : cur))
+      setIntentFailure({ id, message })
+    },
+    [],
+  )
+
+  const deliver = useCallback(
+    (
+      id: number,
+      deviceId: number | undefined,
+      commands: readonly RecordedControlCommand[],
+    ): void => {
+      for (const command of commands) {
+        if (!send(command)) {
+          failIntent(
+            id,
+            deviceId,
+            t(
+              'uiLibrary.recordedCommand.channelClosed',
+              'The live session closed before the recording could start.',
+            ),
+            `channel closed while sending ${command.t}`,
+          )
+          return
+        }
+      }
+      setActiveIntentId(id)
+      // A previous failure's mode must not read as this intent's outcome.
+      if (modeRef.current === 'error') setMode('loading')
+    },
+    [send, failIntent, t],
+  )
+
   const registerSessionStarter = useCallback((start: () => void): (() => void) => {
     starterRef.current = start
+    // An intent that arrived before the player mounted starts it now.
+    if (heldRef.current !== null && !channelOpenRef.current) {
+      setSessionError(null)
+      start()
+    }
     return () => {
       if (starterRef.current === start) starterRef.current = null
     }
   }, [])
 
-  const requestSession = useCallback((): SessionRequestResult => {
-    if (channelOpenRef.current) return 'open'
-    const start = starterRef.current
-    if (start === null) return 'unavailable'
-    setSessionError(null)
-    start()
-    return 'requested'
+  const submitIntent = useCallback(
+    (commands: readonly RecordedControlCommand[], deviceId: number | undefined): number => {
+      nextIntentIdRef.current += 1
+      const id = nextIntentIdRef.current
+      setIntentFailure(null)
+      const replaced = heldRef.current
+      if (replaced !== null) {
+        console.debug('[recorded-playback] held intent superseded', {
+          tags: { deviceId },
+          meta: { replacedId: replaced.id, byId: id },
+        })
+      }
+      if (channelOpenRef.current) {
+        setHeld(null)
+        deliver(id, deviceId, commands)
+        return id
+      }
+      setHeld({ id, deviceId, commands })
+      const start = starterRef.current
+      if (start !== null) {
+        setSessionError(null)
+        start()
+      }
+      return id
+    },
+    [deliver],
+  )
+
+  const cancelIntent = useCallback((id: number): void => {
+    setHeld((cur) => (cur?.id === id ? null : cur))
   }, [])
+
+  const clearIntentFailure = useCallback((): void => setIntentFailure(null), [])
+
+  // The open edge: deliver what was held.
+  useEffect(() => {
+    if (!channelOpen || held === null) return
+    setHeld(null)
+    deliver(held.id, held.deviceId, held.commands)
+  }, [channelOpen, held, deliver])
+
+  // The player's own words when the session fails to start.
+  useEffect(() => {
+    if (held === null || sessionError === null) return
+    failIntent(
+      held.id,
+      held.deviceId,
+      t(
+        'uiLibrary.recordedCommand.sessionFailed',
+        'The live session could not start — {{reason}}',
+        {
+          reason: sessionError,
+        },
+      ),
+      `session error: ${sessionError}`,
+    )
+  }, [held, sessionError, failIntent, t])
+
+  // No player ever registered, or a session that neither opens nor errors.
+  const heldId = held?.id ?? null
+  useEffect(() => {
+    if (heldId === null) return undefined
+    const stillHeld = (): HeldIntent | null =>
+      heldRef.current?.id === heldId ? heldRef.current : null
+    const grace = setTimeout(() => {
+      const cur = stillHeld()
+      if (cur === null || starterRef.current !== null) return
+      failIntent(
+        cur.id,
+        cur.deviceId,
+        t(
+          'uiLibrary.recordedCommand.noPlayer',
+          'There is no live player on this page to play the recording on.',
+        ),
+        'no player registered to start a session',
+      )
+    }, PLAYER_GRACE_MS)
+    const timeout = setTimeout(() => {
+      const cur = stillHeld()
+      if (cur === null) return
+      failIntent(
+        cur.id,
+        cur.deviceId,
+        t(
+          'uiLibrary.recordedCommand.sessionTimeout',
+          'The live session did not open in time. Try again.',
+        ),
+        `session did not open within ${String(SESSION_OPEN_TIMEOUT_MS)} ms`,
+      )
+    }, SESSION_OPEN_TIMEOUT_MS)
+    return () => {
+      clearTimeout(grace)
+      clearTimeout(timeout)
+    }
+  }, [heldId, failIntent, t])
 
   const value = useMemo<RecordedPlaybackContextValue>(
     () => ({
@@ -173,8 +351,12 @@ export function RecordedPlaybackProvider({
       mode,
       positionMs,
       send,
-      requestSession,
-      sessionError,
+      submitIntent,
+      cancelIntent,
+      heldIntentId: heldId,
+      activeIntentId,
+      intentFailure,
+      clearIntentFailure,
       registerSessionStarter,
       reportSessionError: setSessionError,
     }),
@@ -184,8 +366,12 @@ export function RecordedPlaybackProvider({
       mode,
       positionMs,
       send,
-      requestSession,
-      sessionError,
+      submitIntent,
+      cancelIntent,
+      heldId,
+      activeIntentId,
+      intentFailure,
+      clearIntentFailure,
       registerSessionStarter,
     ],
   )

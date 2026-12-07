@@ -8890,7 +8890,6 @@
       "noRecordings": "No recordings for this window.",
       "density": "Events · density",
       "helpFramePush": "Click or drag the coverage bar to play from any point (frames play in the main player above), or click a density bar to browse that window’s events.",
-      "helpHls": "Click the coverage bar to play from any point, or a density bar to browse that window’s events.",
       "eventClip": "Event",
       "notRead": "This window could not be read.",
       "noFootageLatest": "No footage here — latest: {{when}} ({{duration}})",
@@ -12160,7 +12159,8 @@
       "channelClosed": "The live session closed before the recording could start.",
       "noPlayer": "There is no live player on this page to play the recording on.",
       "sessionFailed": "The live session could not start — {{reason}}",
-      "sessionTimeout": "The live session did not open in time. Try again."
+      "sessionTimeout": "The live session did not open in time. Try again.",
+      "playbackError": "The player could not play this recording — the source has no playable file for it."
     }
   },
   "helpers": {

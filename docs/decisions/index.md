@@ -4,7 +4,7 @@
 
 # Decisions
 
-1104 architecture decision records. One file per decision, never
+1105 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1118,6 +1118,7 @@ that rots.
 | D1136 | [Shell apps follow one base standard, and the admin UI and the Shell build their common pages from the same primitives, not from one shared page](adr-1136-shell-app-standard.md) | ✅ accepted | 2026-12-06 |
 | D1137 | [A node's compute is one inventory of openable units, and every runtime/device answer is computed from it by one table](adr-1137-a-nodes-compute-is-one-inventory-of-openable-units-and-every-runtime-device-answer-is-computed-from-it-by-one-table.md) | ✅ accepted | 2026-12-07 |
 | D1138 | [Every device selector is content inside one of two shells, and it lists only what is compatible](adr-1138-selection-shells.md) | ✅ accepted | 2026-12-07 |
+| D1139 | [The admin UI plays recordings and clips only over the WebRTC session; HLS stays a server-side export format](adr-1139-the-admin-ui-plays-recordings-and-clips-only-over-the-webrtc-session.md) | ✅ accepted | 2026-12-07 |
 | DNNN | [A rule groups system events that arrive within a few seconds into one summary](adr-DNNN-a-rule-groups-system-events-arriving-together.md) | 💭 proposed | 2026-11-12 |
 
 Conventions, and why the numbering looks the way it does:

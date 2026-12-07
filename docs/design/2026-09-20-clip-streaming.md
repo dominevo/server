@@ -8,6 +8,8 @@ covers:
   - packages/types/src/capabilities/videoclips.cap.ts
 ---
 
+> Superseded in part (2026-12-07, [D1139](../decisions/adr-1139-the-admin-ui-plays-recordings-and-clips-only-over-the-webrtc-session.md)): the admin UI no longer plays recordings or clips through `vod.play` / `HlsVideo`; it plays them over the WebRTC session with `playClip`. The sections below describe the removed HLS path.
+
 > Status: **investigation, 2026-09-20. Nothing implemented, in either repo.**
 > **§ 8's recommendation is WITHDRAWN by [§ 9](#9-re-measured-2026-09-20-late-evening--8-is-withdrawn),
 > which re-measured the same clips against `0.7.10` and found the 5× to be an

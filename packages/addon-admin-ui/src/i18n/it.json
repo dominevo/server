@@ -8912,7 +8912,6 @@
       "noRecordings": "Nessuna registrazione in questo intervallo.",
       "density": "Eventi · densità",
       "helpFramePush": "Clicca o trascina la barra di copertura per riprodurre da qualsiasi punto (i fotogrammi vengono riprodotti nel player principale qui sopra), oppure clicca una barra di densità per sfogliare gli eventi di quell'intervallo.",
-      "helpHls": "Clicca la barra di copertura per riprodurre da qualsiasi punto, oppure una barra di densità per sfogliare gli eventi di quell'intervallo.",
       "eventClip": "Evento",
       "notRead": "Impossibile leggere questo intervallo.",
       "noFootageLatest": "Nessun filmato qui — ultimo: {{when}} ({{duration}})",
@@ -12182,7 +12181,8 @@
       "channelClosed": "La sessione live si è chiusa prima che la registrazione potesse partire.",
       "noPlayer": "In questa pagina non c’è un player live su cui riprodurre la registrazione.",
       "sessionFailed": "Impossibile avviare la sessione live — {{reason}}",
-      "sessionTimeout": "La sessione live non si è aperta in tempo. Riprova."
+      "sessionTimeout": "La sessione live non si è aperta in tempo. Riprova.",
+      "playbackError": "Il player non è riuscito a riprodurre questa registrazione: la sorgente non ha un file riproducibile."
     }
   },
   "helpers": {

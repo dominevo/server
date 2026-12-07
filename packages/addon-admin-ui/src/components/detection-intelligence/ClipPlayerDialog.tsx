@@ -43,13 +43,14 @@ function ClipDriver({
   clipId,
   provider,
 }: Pick<ClipPlayerDialogProps, 'deviceId' | 'clipId' | 'provider'>): ReactElement | null {
-  const command = useRecordedCommand()
+  const command = useRecordedCommand(deviceId)
   const submitRef = useRef(command.submit)
   submitRef.current = command.submit
   useEffect(() => {
     submitRef.current([{ t: 'playClip', deviceId, clipId, provider, offsetMs: 0 }])
   }, [deviceId, clipId, provider])
-  return command.failure === null ? null : <ErrorBox variant="warning" message={command.failure} />
+  const reason = command.failure ?? command.playbackError
+  return reason === null ? null : <ErrorBox variant="warning" message={reason} />
 }
 
 export function ClipPlayerDialog({

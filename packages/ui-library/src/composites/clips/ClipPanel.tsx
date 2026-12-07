@@ -55,7 +55,7 @@ export function ClipPanel({
   onProfileChange,
 }: ClipPanelProps): JSX.Element {
   const t = useUiText()
-  const recordedCommand = useRecordedCommand()
+  const recordedCommand = useRecordedCommand(deviceId)
   const submitRef = useRef(recordedCommand.submit)
   submitRef.current = recordedCommand.submit
   const playback = useVideoclipsGetClipPlayback({ deviceId, clipId: clip.id, profile })
@@ -109,6 +109,8 @@ export function ClipPanel({
         />
       ) : recordedCommand.failure !== null ? (
         <ErrorBox variant="warning" message={recordedCommand.failure} />
+      ) : recordedCommand.playbackError !== null ? (
+        <ErrorBox variant="warning" message={recordedCommand.playbackError} />
       ) : null}
       {playback.status === 'pending' ? (
         <div className="space-y-1">
