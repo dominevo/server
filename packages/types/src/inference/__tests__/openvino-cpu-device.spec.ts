@@ -2,8 +2,19 @@ import { describe, expect, it } from 'vitest'
 import { enumerateInferenceDevices, scoreRuntimes } from '../runtime-capabilities.js'
 import type { HardwareInfo } from '../../interfaces/platform.js'
 
-const base = { cpuModel: 'x', cpuCores: 4, totalRAM_MB: 8000, availableRAM_MB: 4000 }
-const x64NoGpu: HardwareInfo = { ...base, platform: 'linux', arch: 'x64', gpu: null, npu: null }
+const base = {
+  cpuModel: 'x',
+  cpuCores: 4,
+  totalRAM_MB: 8000,
+  availableRAM_MB: 4000,
+}
+const x64NoGpu: HardwareInfo = {
+  ...base,
+  platform: 'linux',
+  arch: 'x64',
+  gpu: null,
+  npu: null,
+}
 
 /**
  * An OpenVINO-only model (a CLIP encoder ships openvino + coreml, no onnx) must
@@ -28,20 +39,39 @@ describe('openvino:cpu on an x64 host with no accelerator', () => {
   })
 
   it('an Intel iGPU node keeps its single openvino device (no extra openvino:cpu)', () => {
-    const intel: HardwareInfo = { ...x64NoGpu, gpu: { type: 'intel', name: 'iGPU' } }
+    const intel: HardwareInfo = {
+      ...x64NoGpu,
+      gpu: { type: 'intel', name: 'iGPU' },
+    }
     expect(enumerateInferenceDevices(intel).map((d) => d.key)).toEqual(['openvino:gpu', 'cpu'])
   })
 
-  it('an NVIDIA x64 node does not get a second CPU pool', () => {
+  it('an NVIDIA x64 node with no CUDA EP still gets the OpenVINO CPU target (the card runs nothing)', () => {
     const nvidia: HardwareInfo = {
       ...x64NoGpu,
-      nvidia: { type: 'nvidia', name: 'RTX', usable: false, reason: 'no-cuda-execution-provider' },
+      nvidia: {
+        type: 'nvidia',
+        name: 'RTX',
+        usable: false,
+        reason: 'no-cuda-execution-provider',
+      },
     }
-    expect(enumerateInferenceDevices(nvidia).map((d) => d.key)).toEqual(['cpu'])
+    expect(enumerateInferenceDevices(nvidia).map((d) => d.key)).toEqual(['cpu', 'openvino:cpu'])
+  })
+
+  it('an NVIDIA x64 node whose CUDA EP is installed does not get a second CPU pool', () => {
+    const nvidia: HardwareInfo = {
+      ...x64NoGpu,
+      nvidia: { type: 'nvidia', name: 'RTX', usable: true },
+    }
+    expect(enumerateInferenceDevices(nvidia).map((d) => d.key)).toEqual(['cuda:gpu', 'cpu'])
   })
 
   it('a Coral x64 node does not get a second CPU pool', () => {
-    const coral: HardwareInfo = { ...x64NoGpu, coral: { type: 'coral-edgetpu', bus: 'usb', count: 1 } }
+    const coral: HardwareInfo = {
+      ...x64NoGpu,
+      coral: { type: 'coral-edgetpu', bus: 'usb', count: 1 },
+    }
     expect(enumerateInferenceDevices(coral).map((d) => d.key)).not.toContain('openvino:cpu')
   })
 

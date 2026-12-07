@@ -65,9 +65,13 @@ describe('supportedRuntimes', () => {
     expect(supportedRuntimes(intelIgpu)).toEqual(['onnx', 'openvino']))
   it('amd iGPU → onnx + openvino (CPU path)', () =>
     expect(supportedRuntimes(amdPhoenix)).toEqual(['onnx', 'openvino']))
-  it('nvidia → onnx only', () => expect(supportedRuntimes(nvidia)).toEqual(['onnx']))
+  it('nvidia without the CUDA EP → onnx + the openvino CPU target', () =>
+    expect(supportedRuntimes(nvidia)).toEqual(['onnx', 'openvino']))
+  it('nvidia with the CUDA EP → onnx only', () =>
+    expect(supportedRuntimes({ ...nvidia, nvidia: rtxCuda })).toEqual(['onnx']))
   it('apple → onnx + coreml', () => expect(supportedRuntimes(apple)).toEqual(['onnx', 'coreml']))
-  it('plain x86 → onnx floor', () => expect(supportedRuntimes(plainX86)).toEqual(['onnx']))
+  it('plain x86 → onnx + openvino (its CPU device is dispatched)', () =>
+    expect(supportedRuntimes(plainX86)).toEqual(['onnx', 'openvino']))
   it('null → onnx floor', () => expect(supportedRuntimes(null)).toEqual(['onnx']))
 })
 describe('scoreRuntimes', () => {
@@ -78,11 +82,32 @@ describe('scoreRuntimes', () => {
     expect(best.available).toBe(true)
   })
   it('intel iGPU + NPU → openvino 90', () => expect(scoreRuntimes(intelNpu).best.score).toBe(90))
-  it('amd iGPU → best onnx WebGPU 75', () => {
-    const { best } = scoreRuntimes(amdPhoenix)
+  it('amd iGPU with an opened WebGPU adapter → best onnx WebGPU 75', () => {
+    const { best } = scoreRuntimes({
+      ...amdPhoenix,
+      accelerators: [
+        {
+          deviceKey: 'onnx:webgpu',
+          fullDeviceName: null,
+          executionUnits: null,
+          clockMHz: null,
+          gops: null,
+          architecture: null,
+          npuName: null,
+          tops: null,
+          vendor: null,
+          webgpuArchitecture: null,
+          webgpuDevice: null,
+          computeUnits: null,
+        },
+      ],
+    })
     expect(best.backend).toBe('onnx')
     expect(best.score).toBe(75)
-    expect(best.reason).toBe('ONNX WebGPU (AMD iGPU)')
+    expect(best.reason).toBe('ONNX WebGPU')
+  })
+  it('amd iGPU with no adapter proven → no WebGPU, the OpenVINO CPU leads', () => {
+    expect(scoreRuntimes(amdPhoenix).best.backend).toBe('openvino')
   })
   it('nvidia without the CUDA execution provider → no cuda, cpu floor', () => {
     const { scores, best } = scoreRuntimes(nvidia)
@@ -93,16 +118,18 @@ describe('scoreRuntimes', () => {
     expect(scoreRuntimes({ ...nvidia, nvidia: rtxCuda }).best.backend).toBe('cuda'))
   it('a gpu.type nvidia from an older node is not a cuda device', () =>
     expect(
-      scoreRuntimes({ ...nvidia, nvidia: null, gpu: { type: 'nvidia', name: 'RTX' } }).scores.some(
-        (s) => s.backend === 'cuda',
-      ),
+      scoreRuntimes({
+        ...nvidia,
+        nvidia: null,
+        gpu: { type: 'nvidia', name: 'RTX' },
+      }).scores.some((s) => s.backend === 'cuda'),
     ).toBe(false))
   it('apple → best coreml 95', () => expect(scoreRuntimes(apple).best.backend).toBe('coreml'))
   it('plain x86 → best cpu 50', () => expect(scoreRuntimes(plainX86).best.backend).toBe('cpu'))
 })
 describe('cuda is offered only when the CUDA EP exists', () => {
-  it('an NVIDIA host without it enumerates no cuda device (just the cpu pool)', () =>
-    expect(enumerateInferenceDevices(nvidia).map((d) => d.key)).toEqual(['cpu']))
+  it('an NVIDIA host without it enumerates no cuda device (the cpu pool and the OpenVINO CPU target)', () =>
+    expect(enumerateInferenceDevices(nvidia).map((d) => d.key)).toEqual(['cpu', 'openvino:cpu']))
   it('an NVIDIA host without it offers no cuda device on the onnx runtime', () =>
     expect(runtimeDevices('onnx', nvidia).map((d) => d.value)).toEqual(['cpu']))
   it('i7-8700K + RTX 2060, no CUDA EP → openvino:gpu offered, no cuda', () => {
@@ -112,7 +139,10 @@ describe('cuda is offered only when the CUDA EP exists', () => {
     expect(supportedRuntimes(i7WithRtx)).toContain('openvino')
   })
   it('i7-8700K + RTX 2060 with the CUDA EP → openvino:gpu and cuda coexist', () => {
-    const keys = enumerateInferenceDevices({ ...i7WithRtx, nvidia: rtxCuda }).map((d) => d.key)
+    const keys = enumerateInferenceDevices({
+      ...i7WithRtx,
+      nvidia: rtxCuda,
+    }).map((d) => d.key)
     expect(keys).toContain('openvino:gpu')
     expect(keys).toContain('cuda:gpu')
   })

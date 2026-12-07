@@ -4,8 +4,8 @@
  * projections of it. No host is read from the machine running the spec.
  *
  * A device is written `runtime:<ui value>><dispatch key>`; `-` = not offered to
- * that surface. A `-` on one side only is today's UI/dispatch disagreement, kept
- * on purpose (marked `ADR:`) until P3 decides it.
+ * that surface. A `-` on one side only is a deliberate choice (D1137): an alias
+ * (`openvino:auto`) or a unit choice inside the one CoreML pool.
  */
 import { describe, expect, it } from 'vitest'
 import { availableDevices } from '../available-devices.js'
@@ -19,7 +19,10 @@ import {
 import { HOSTS, hardwareOfHost, type HostFixture } from './host-fixtures.js'
 
 function installedOf(host: HostFixture): InstalledComponents {
-  return { onnxExecutionProviders: host.onnxExecutionProviders ?? [] }
+  return {
+    onnxExecutionProviders: host.onnxExecutionProviders ?? [],
+    webgpuAdapter: host.webgpuAdapter,
+  }
 }
 
 function written(d: AvailableDevice): string {
@@ -32,138 +35,103 @@ function written(d: AvailableDevice): string {
   return `${d.runtime}:${d.ui?.value ?? '-'}>${key}`
 }
 
-const COREML_ON_NON_APPLE = ['coreml:all>-', 'coreml:gpu>-', 'coreml:cpu>-']
-const OPENVINO_BASE = ['openvino:auto>-', 'openvino:cpu>-']
+const CPU_ONLY_X64 = ['onnx:cpu>cpu', 'openvino:auto>-', 'openvino:cpu>openvino:cpu']
+const APPLE_COREML = ['coreml:all>coreml:all', 'coreml:ane>-', 'coreml:gpu>-', 'coreml:cpu>-']
 
 interface ExpectedAnswer {
   readonly runtimes: readonly RuntimeId[]
   readonly devices: readonly string[]
 }
 
+const INTEL_IGPU: ExpectedAnswer = {
+  runtimes: ['onnx', 'openvino'],
+  devices: ['onnx:cpu>cpu', 'openvino:auto>-', 'openvino:gpu>openvino:gpu'],
+}
+const CPU_ONLY: ExpectedAnswer = {
+  runtimes: ['onnx', 'openvino'],
+  devices: CPU_ONLY_X64,
+}
+const FLOOR: ExpectedAnswer = { runtimes: ['onnx'], devices: ['onnx:cpu>cpu'] }
+const CUDA_NODE: ExpectedAnswer = {
+  runtimes: ['onnx'],
+  devices: ['onnx:cpu>cpu', 'onnx:cuda>cuda:gpu'],
+}
+
 const EXPECTED: Readonly<Record<string, ExpectedAnswer>> = {
-  'intel-igpu-dri': {
-    runtimes: ['onnx', 'openvino'],
-    devices: [
-      'onnx:cpu>cpu',
-      ...OPENVINO_BASE,
-      'openvino:gpu>openvino:gpu',
-      ...COREML_ON_NON_APPLE,
-      'edgetpu:usb>-',
-    ],
-  },
-  'intel-no-dri': {
-    runtimes: ['onnx'],
-    devices: [
-      'onnx:cpu>cpu',
-      ...OPENVINO_BASE,
-      'openvino:->openvino:cpu', // ADR: dispatched, but the runtime is not "supported"
-      ...COREML_ON_NON_APPLE,
-      'edgetpu:usb>-',
-    ],
-  },
-  // ADR: no code tells a Gen8 iGPU from a newer one; the OpenVINO GPU plugin does.
-  'intel-gen8-legacy': {
-    runtimes: ['onnx', 'openvino'],
-    devices: [
-      'onnx:cpu>cpu',
-      ...OPENVINO_BASE,
-      'openvino:gpu>openvino:gpu',
-      ...COREML_ON_NON_APPLE,
-      'edgetpu:usb>-',
-    ],
-  },
+  'intel-igpu-dri': INTEL_IGPU,
+  'intel-no-dri': CPU_ONLY,
+  // D1137: no code tells a Gen8 iGPU from a newer one by its device node; the
+  // OpenVINO GPU plugin does, when the pool opens it, so the unit is offered.
+  'intel-gen8-legacy': INTEL_IGPU,
   'intel-igpu-npu': {
     runtimes: ['onnx', 'openvino'],
     devices: [
       'onnx:cpu>cpu',
-      ...OPENVINO_BASE,
+      'openvino:auto>-',
       'openvino:gpu>openvino:gpu',
       'openvino:npu>openvino:npu',
-      ...COREML_ON_NON_APPLE,
-      'edgetpu:usb>-',
     ],
   },
   'intel-npu-without-igpu': {
-    runtimes: ['onnx'],
-    devices: [
-      'onnx:cpu>cpu',
-      ...OPENVINO_BASE,
-      'openvino:npu>-', // ADR: an NPU with no iGPU is offered and never dispatched
-      ...COREML_ON_NON_APPLE,
-      'edgetpu:usb>-',
-    ],
+    runtimes: ['onnx', 'openvino'],
+    devices: ['onnx:cpu>cpu', 'openvino:auto>-', 'openvino:npu>openvino:npu'],
   },
-  'amd-apu-no-gpu-passed': {
-    runtimes: ['onnx'],
-    devices: [
-      'onnx:cpu>cpu',
-      ...OPENVINO_BASE,
-      'openvino:->openvino:cpu',
-      ...COREML_ON_NON_APPLE,
-      'edgetpu:usb>-',
-    ],
-  },
+  'amd-apu-no-gpu-passed': CPU_ONLY,
   'amd-render-node': {
+    runtimes: ['onnx', 'openvino'],
+    devices: ['onnx:cpu>cpu', 'openvino:auto>-', 'openvino:cpu>openvino:cpu'],
+  },
+  'amd-render-node-webgpu-adapter': {
     runtimes: ['onnx', 'openvino'],
     devices: [
       'onnx:cpu>cpu',
       'onnx:webgpu>onnx:webgpu',
+      'openvino:auto>-',
       'openvino:cpu>openvino:cpu',
-      ...COREML_ON_NON_APPLE,
-      'edgetpu:usb>-',
     ],
   },
-  'linux-arm64': {
-    runtimes: ['onnx'],
-    devices: ['onnx:cpu>cpu', ...OPENVINO_BASE, ...COREML_ON_NON_APPLE, 'edgetpu:usb>-'],
+  'intel-igpu-webgpu-adapter': {
+    runtimes: ['onnx', 'openvino'],
+    devices: [
+      'onnx:cpu>cpu',
+      'onnx:webgpu>onnx:webgpu',
+      'openvino:auto>-',
+      'openvino:gpu>openvino:gpu',
+    ],
   },
+  'intel-and-amd-gpu': {
+    runtimes: ['onnx', 'openvino'],
+    devices: [
+      'onnx:cpu>cpu',
+      'openvino:auto>-',
+      'openvino:cpu>openvino:cpu',
+      'openvino:gpu>openvino:gpu',
+    ],
+  },
+  'amd-dgpu-intel-npu': {
+    runtimes: ['onnx', 'openvino'],
+    devices: [
+      'onnx:cpu>cpu',
+      'openvino:auto>-',
+      'openvino:cpu>openvino:cpu',
+      'openvino:npu>openvino:npu',
+    ],
+  },
+  'linux-arm64': FLOOR,
   'macos-apple-silicon': {
     runtimes: ['onnx', 'coreml'],
-    devices: [
-      'onnx:cpu>cpu',
-      'onnx:coreml>-', // ADR: the ONNX CoreML EP is offered, never dispatched
-      ...OPENVINO_BASE,
-      'coreml:all>coreml:all',
-      'coreml:ane>-',
-      'coreml:gpu>-',
-      'coreml:cpu>-',
-      'edgetpu:usb>-',
-    ],
+    devices: ['onnx:cpu>cpu', ...APPLE_COREML],
   },
-  'macos-intel': {
-    runtimes: ['onnx', 'coreml'], // ADR: an Intel Mac is offered CoreML and dispatched nothing
-    devices: ['onnx:cpu>cpu', ...OPENVINO_BASE, ...COREML_ON_NON_APPLE, 'edgetpu:usb>-'],
-  },
-  // ADR: an NVIDIA card with no CUDA EP leaves the node with the ONNX CPU only —
-  // and, being an "accelerator", no OpenVINO CPU target for an OpenVINO-only model.
-  'nvidia-openable': {
-    runtimes: ['onnx'],
-    devices: ['onnx:cpu>cpu', ...OPENVINO_BASE, ...COREML_ON_NON_APPLE, 'edgetpu:usb>-'],
-  },
-  'nvidia-openable-cuda-ep': {
-    runtimes: ['onnx'],
-    devices: [
-      'onnx:cpu>cpu',
-      'onnx:cuda>cuda:gpu',
-      ...OPENVINO_BASE,
-      ...COREML_ON_NON_APPLE,
-      'edgetpu:usb>-',
-    ],
-  },
-  // ADR: a Coral that is present and not openable still counts as an accelerator
-  // for the OpenVINO CPU target, so this host gets none.
-  'coral-present-not-openable': {
-    runtimes: ['onnx'],
-    devices: ['onnx:cpu>cpu', ...OPENVINO_BASE, ...COREML_ON_NON_APPLE, 'edgetpu:usb>-'],
-  },
+  'macos-intel': FLOOR,
+  'nvidia-openable': CPU_ONLY,
+  'nvidia-openable-cuda-ep': CUDA_NODE,
+  'coral-present-not-openable': CPU_ONLY,
   'coral-usb-openable': {
     runtimes: ['onnx', 'edgetpu'],
-    devices: ['onnx:cpu>cpu', ...OPENVINO_BASE, ...COREML_ON_NON_APPLE, 'edgetpu:usb>edgetpu:usb'],
+    devices: ['onnx:cpu>cpu', 'edgetpu:usb>edgetpu:usb'],
   },
-  'wsl2-nvidia': {
-    runtimes: ['onnx'],
-    devices: ['onnx:cpu>cpu', ...OPENVINO_BASE, ...COREML_ON_NON_APPLE, 'edgetpu:usb>-'],
-  },
+  'wsl2-nvidia-cuda-ep': CUDA_NODE,
+  'wsl2-nvidia': CPU_ONLY,
 }
 
 describe('availableDevices — the one answer, per simulated host', () => {
@@ -201,15 +169,13 @@ describe('availableDevices — the one answer, per simulated host', () => {
     })
   })
 
-  it('no inventory yet: only the host-independent rows', () => {
-    const answer = availableDevices(null, { onnxExecutionProviders: [] })
+  it('no inventory yet: only the CPU floor', () => {
+    const answer = availableDevices(null, {
+      onnxExecutionProviders: [],
+      webgpuAdapter: false,
+    })
     expect(answer.runtimes).toEqual(['onnx'])
-    expect(answer.devices.map(written)).toEqual([
-      'onnx:cpu>cpu',
-      'openvino:auto>-',
-      'coreml:all>-',
-      'edgetpu:usb>-',
-    ])
+    expect(answer.devices.map(written)).toEqual(['onnx:cpu>cpu'])
   })
 
   it('a unit that is not openable never creates a device', () => {
@@ -219,7 +185,10 @@ describe('availableDevices — the one answer, per simulated host', () => {
       ...host.inventory,
       units: host.inventory.units.map((u) => (u.kind === 'tpu' ? { ...u, openable: false } : u)),
     }
-    expect(availableDevices(refused, installedOf(host)).runtimes).toEqual(['onnx'])
+    const answer = availableDevices(refused, installedOf(host))
+    // No edgetpu runtime, and — the Coral not being an accelerator that runs — the OpenVINO CPU target.
+    expect(answer.runtimes).toEqual(['onnx', 'openvino'])
+    expect(answer.devices.some((d) => d.runtime === 'edgetpu')).toBe(false)
   })
 
   it('two Corals are two pools, USB first', () => {

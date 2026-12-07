@@ -116,8 +116,21 @@ Exists now:
   it (`HardwareInfo` is bridged back to an inventory by `hostFactsOfHardware`
   until their callers hold the inventory). `accelerator-matrix.spec.ts` pins
   each view per simulated host and `available-devices.spec.ts` pins the answer
-  itself; where the UI list and the dispatch list still differ the table says
-  so (`ADR:`), to be decided in P3.
+  itself. P3 closed every place the old rules contradicted this record: a unit
+  exists only if it opens and the CPU always does; a runtime is offered only
+  when installable on the node AND it has a device; the UI list, the default
+  and dispatch all read that one answer. Consequences: a Coral that does not
+  open, or an NVIDIA card without its CUDA EP, no longer removes
+  `openvino:cpu`; `openvino` is a supported runtime wherever `openvino:cpu`
+  dispatches; CoreML is Apple Silicon only; an openable Intel NPU is dispatched
+  with or without an iGPU; the `edgetpu` and CoreML-EP placeholders are gone;
+  WebGPU needs the installed plugin EP and an opened adapter (read from the
+  accelerator facts), never a GPU vendor; `HardwareInfo.gpus` carries every GPU
+  of a multi-GPU host. Hardware that was never probed (`unprobed` / inventory
+  `partial`) cannot prove an absence, so no rule that needs one holds. The two
+  exceptions that stay are a deliberate alias (`openvino:auto`, UI-only, shown
+  only beside a dispatchable device) and the CoreML unit pins (UI-only choices
+  inside the one CoreML pool).
 
 Later phases add (none exists yet):
 

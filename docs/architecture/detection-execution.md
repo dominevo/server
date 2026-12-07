@@ -1293,10 +1293,13 @@ Three rules, one failure: a user's Intel hub picked `openvino:gpu` with no
   no GPU, never to Intel, so it is not scored for OpenVINO.
 - **A step's model is dispatched only to an (engine, device) the node can run
   AND for which the model has a build** — and never to a different model (D56).
-  An x86-64 non-darwin node with NO accelerator at all (no GPU, NPU, NVIDIA
-  or Coral) enumerates `openvino:cpu` as a SECONDARY device (score below the
-  onnx floor, so never the node default), so an OpenVINO-only model has a
-  device to jump to. NVIDIA, Coral and accelerated nodes get no second CPU pool.
+  An x86-64 non-darwin node with no unit that runs its own pool (an openable
+  Intel or AMD GPU, an openable Intel NPU, an openable Coral, an NVIDIA card
+  whose CUDA execution provider is installed) enumerates `openvino:cpu` as a
+  SECONDARY device (score below the onnx floor, so never the node default), so
+  an OpenVINO-only model has a device to jump to; `openvino` is then a
+  supported runtime too. A Coral that does not open, or an NVIDIA card without
+  its CUDA EP, does not remove it (D1137). Hardware not yet probed offers none.
 - **When no device of the node ships a build of the model, the step is
   skipped with a typed reason.** `placeStepOnDevices` returns
   `skip: no-compatible-model`; the step-switch matrix shows that cell, and the

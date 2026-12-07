@@ -148,6 +148,11 @@ const HardwareInfoSchema = z.object({
   totalRAM_MB: z.number(),
   availableRAM_MB: z.number(),
   gpu: GpuInfoSchema.nullable(),
+  /**
+   * Every openable GPU when the host has more than one (an Intel iGPU beside an
+   * AMD card); `gpu` is the first. Omitted ⇒ `gpu` is the only one (older nodes).
+   */
+  gpus: z.array(GpuInfoSchema).readonly().optional(),
   npu: NpuInfoSchema.nullable(),
   // Optional/nullable so a cross-node probe report from an older node (which
   // omits it) still validates on the receiving hub. Present ⇒ Coral hardware

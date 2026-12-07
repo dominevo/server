@@ -60,6 +60,8 @@ export const computeInventorySchema = z.object({
   platform: computePlatformSchema,
   arch: computeArchSchema,
   units: z.array(computeUnitSchema),
+  /** Only platform and arch are known: a rule that needs the ABSENCE of a unit cannot hold. */
+  partial: z.literal(true).optional(),
 })
 export type ComputeInventory = z.infer<typeof computeInventorySchema>
 
@@ -78,6 +80,18 @@ function gpuInfoOf(unit: ComputeUnit): GpuInfo | null {
 }
 
 /** The integrated GPU slot: Intel, then AMD, then Apple — an NVIDIA card never takes it. */
+function gpuList(units: readonly ComputeUnit[]): readonly GpuInfo[] {
+  const gpus = units.filter((u) => u.kind === 'gpu' && u.openable)
+  const out: GpuInfo[] = []
+  for (const vendor of OPENABLE_GPU_VENDORS) {
+    for (const hit of gpus.filter((u) => u.vendor === vendor)) {
+      const info = gpuInfoOf(hit)
+      if (info !== null) out.push(info)
+    }
+  }
+  return out
+}
+
 function gpuSlot(units: readonly ComputeUnit[]): GpuInfo | null {
   const gpus = units.filter((u) => u.kind === 'gpu' && u.openable)
   for (const vendor of OPENABLE_GPU_VENDORS) {
@@ -165,6 +179,7 @@ export function hardwareInfoFromInventory(
 ): HardwareInfo {
   const cpu = inventory.units.find((u) => u.kind === 'cpu')
   const nvidia = nvidiaSlot(inventory.units)
+  const gpus = gpuList(inventory.units)
   return {
     platform: inventory.platform,
     arch: inventory.arch,
@@ -173,6 +188,7 @@ export function hardwareInfoFromInventory(
     totalRAM_MB: memory.totalRAM_MB,
     availableRAM_MB: memory.availableRAM_MB,
     gpu: gpuSlot(inventory.units),
+    ...(gpus.length > 1 ? { gpus } : {}),
     npu: npuSlot(inventory.units),
     coral: coralInfoFromUnits(inventory.units),
     ...(nvidia === null ? {} : { nvidia }),

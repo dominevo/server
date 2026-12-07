@@ -11,7 +11,17 @@ export interface HardwareInfo {
   readonly totalRAM_MB: number
   readonly availableRAM_MB: number
   readonly gpu: GpuInfo | null
+  /**
+   * Every openable GPU, when the host has more than one (an Intel iGPU beside an
+   * AMD card). `gpu` is the first of them. Absent ⇒ `gpu` is the only one.
+   */
+  readonly gpus?: readonly GpuInfo[]
   readonly npu: NpuInfo | null
+  /**
+   * Only `platform` and `arch` are known — the hardware probe has not answered.
+   * Every unit slot then reads "not looked at", never "looked and found none".
+   */
+  readonly unprobed?: true
   /**
    * Per-accelerator compute the probe reported (D930). Absent when the probe
    * did not run; an empty list means it ran and found no accelerator. A

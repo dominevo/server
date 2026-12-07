@@ -1,6 +1,23 @@
 import { describe, it, expect } from 'vitest'
 import type { HardwareInfo } from '../interfaces/platform.js'
+import type { AcceleratorCompute } from '../pipeline/auto-tune/accelerator-compute.js'
 import { scoreRuntimes, enumerateInferenceDevices, runtimeDevices } from './runtime-capabilities.js'
+
+/** The accelerator facts the WebGPU plugin answered with: an installed EP and an opened adapter. */
+const webgpuFacts: AcceleratorCompute = {
+  deviceKey: 'onnx:webgpu',
+  fullDeviceName: null,
+  executionUnits: null,
+  clockMHz: null,
+  gops: null,
+  architecture: null,
+  npuName: null,
+  tops: null,
+  vendor: null,
+  webgpuArchitecture: 'rdna-3',
+  webgpuDevice: 'gfx1103',
+  computeUnits: null,
+}
 
 const intelHub: HardwareInfo = {
   platform: 'linux',
@@ -109,6 +126,7 @@ describe('enumerateInferenceDevices', () => {
       ...intelHub,
       gpu: { type: 'amd', name: 'AMD Radeon 760M' },
       npu: { type: 'amd-xdna', generation: 'xdna1' },
+      accelerators: [webgpuFacts],
     }
     const devices = enumerateInferenceDevices(amd)
     const keys = devices.map((d) => d.key)
@@ -125,7 +143,7 @@ describe('enumerateInferenceDevices', () => {
     expect(ovCpu.score).toBe(65)
   })
 
-  it('offers no WebGPU on a Windows AMD node: the plugin is not provisioned there', () => {
+  it('offers no WebGPU on an AMD node whose plugin never opened an adapter (Windows: not provisioned)', () => {
     const amdWindows: HardwareInfo = {
       ...intelHub,
       platform: 'win32',
@@ -139,9 +157,12 @@ describe('enumerateInferenceDevices', () => {
     expect(keys).toContain('cpu')
     expect(scoreRuntimes(amdWindows).best.backend).toBe('openvino')
     expect(runtimeDevices('onnx', amdWindows).map((d) => d.value)).not.toContain('webgpu')
-    // Linux still gets it.
+    // The same node with the adapter the plugin opened gets it.
     expect(
-      runtimeDevices('onnx', { ...amdWindows, platform: 'linux' }).map((d) => d.value),
+      runtimeDevices('onnx', {
+        ...amdWindows,
+        accelerators: [webgpuFacts],
+      }).map((d) => d.value),
     ).toContain('webgpu')
   })
 })
