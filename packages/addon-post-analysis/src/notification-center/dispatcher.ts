@@ -1316,6 +1316,13 @@ export class NcDispatcher {
           // What the kind does not deliver, named (D391): a title-only speaker
           // that never reads the body must say so on its own delivery line.
           ...(deliverable.dropped.length > 0 ? { fieldsDropped: deliverable.dropped } : {}),
+          // Whether a tap link LEFT the hub (D391, planning#1013): read off the
+          // notification handed to the notifier, never the one built earlier.
+          // Origin + path only — the query can carry signed params.
+          tap: tapTrace(notification.clickUrl),
+          ...(built.notification.clickUrl !== undefined && notification.clickUrl === undefined
+            ? { tapDropped: true }
+            : {}),
           ...(deliverable.titleFromBody ? { titleFromBody: true } : {}),
           // What this target's own settings (D1032) took out of the send.
           ...(deliverable.narrowed.length > 0 ? { narrowedByTarget: deliverable.narrowed } : {}),
@@ -2495,6 +2502,17 @@ export class NcDispatcher {
       : undefined
     const clickUrl =
       params.clickUrl === undefined && alertOpenUrl !== undefined ? alertOpenUrl : tapUrl
+    if (clickUrl === null && params.clickUrl === undefined) {
+      // A tap that came out empty says why (D391): it is the same blind spot
+      // as a branch that drops work silently.
+      this.deps.logger.debug('notification has no tap link', {
+        tags: { deviceId: subject.deviceId },
+        meta: {
+          ruleId: entry.ruleId,
+          reason: tapAbsenceReason(publicUrlBase !== undefined, systemEvent !== undefined),
+        },
+      })
+    }
     const withLinks = (text: string): string =>
       verdictLinks === '' ? text : `${text}\n\n${verdictLinks}`
     const notification: NcNotificationInput = {
@@ -4597,4 +4615,24 @@ function addonEventPayloadOf(entry: NcOutboxEntry): Readonly<Record<string, stri
     if (key.startsWith(ADDON_PAYLOAD_PREFIX)) out[key.slice(ADDON_PAYLOAD_PREFIX.length)] = value
   }
   return out
+}
+
+/**
+ * The tap link as it may be logged: `none`, or origin + path with the query and
+ * fragment removed (a signed query must never reach a log line).
+ */
+function tapTrace(clickUrl: string | undefined): string {
+  if (clickUrl === undefined || clickUrl === '') return 'none'
+  try {
+    const url = new URL(clickUrl)
+    return `${url.origin}${url.pathname}`
+  } catch {
+    return 'unparseable'
+  }
+}
+
+/** Why the default tap came out null: no source wired, or the ladder answered null. */
+function tapAbsenceReason(hasPublicUrlSource: boolean, isSystemEvent: boolean): string {
+  if (!hasPublicUrlSource) return 'no-public-url-source'
+  return isSystemEvent ? 'system-event-without-destination-or-base' : 'viewer-link-null'
 }
