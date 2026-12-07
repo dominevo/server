@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { LibraryDb } from '../db.js'
 import type { ArrFetch } from '../arr-client.js'
 import { LibraryStore, RECENT_EPISODE_BATCH_MS } from '../library-store.js'
 import { ITEMS } from '../rows.js'
@@ -176,5 +177,59 @@ describe('the scan maintains recentAt', () => {
     expect(after[0]?.reason).toBe('newEpisodes')
     expect(after[0]?.newEpisodeCount).toBe(1)
     expect(after[0]?.targetEpisode?.episodeNumber).toBe(2)
+  })
+
+  it('a rescan with an empty episode list keeps recentAt and the newEpisodes reason; an unchanged rescan leaves it as it was', async () => {
+    const store = new LibraryStore(real.db, logger)
+    await store.init()
+    await scanLibrary(scanRig(real.db, logger).deps, ARR_SOURCES)
+    const more: ArrFetch = async (url, apiKey) => {
+      const base = await arrAnswers()(url, apiKey)
+      if (url.includes('/api/v3/episode?seriesId=1') && Array.isArray(base))
+        return [
+          ...base,
+          { id: 102, title: 'Two', seasonNumber: 1, episodeNumber: 2, episodeFile: null, images: [] },
+        ]
+      return base
+    }
+    await scanLibrary({ ...scanRig(real.db, logger, more).deps, now: () => NOW }, ARR_SOURCES)
+    const recentOf = async (): Promise<Map<string, number | null | undefined>> =>
+      new Map((await store.queryItems({ where: { topLevel: true } })).map((r) => [r.id, r.recentAt]))
+    const afterNew = await recentOf()
+    expect([...afterNew.values()]).toContain(NOW)
+
+    // Unchanged rescan, later clock: nothing moves.
+    await scanLibrary({ ...scanRig(real.db, logger, more).deps, now: () => NOW + DAY }, ARR_SOURCES)
+    expect(await recentOf()).toEqual(afterNew)
+
+    // The episode list comes back empty: the series keeps its place and reason.
+    const none: ArrFetch = async (url, apiKey) => {
+      const base = await arrAnswers()(url, apiKey)
+      return url.includes('/api/v3/episode?seriesId=1') ? [] : base
+    }
+    await scanLibrary({ ...scanRig(real.db, logger, none).deps, now: () => NOW + 2 * DAY }, ARR_SOURCES)
+    expect(await recentOf()).toEqual(afterNew)
+    const [first] = await store.listRecentlyAdded('ann')
+    expect(first?.title).toBe('The Alpha Show')
+    expect(first?.reason).toBe('newEpisodes')
+  })
+
+  it('a backfilled database does no backfill work, and a large backfill is written in batches', async () => {
+    await new LibraryStore(real.db, logger).init()
+    const rows = Array.from({ length: 1200 }, (_, i) => itemRow(`m:${i}`, { addedAt: 10 + i }))
+    await real.db.upsertMany(ITEMS, ['id'], rows)
+    const upserts: number[] = []
+    const counting: LibraryDb = {
+      ...real.db,
+      upsertMany: async (c, k, r) => {
+        upserts.push(r.length)
+        await real.db.upsertMany(c, k, r)
+      },
+    }
+    await new LibraryStore(counting, logger).init()
+    expect(upserts).toEqual([500, 500, 200])
+    upserts.length = 0
+    await new LibraryStore(counting, logger).init()
+    expect(upserts).toEqual([])
   })
 })

@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1239 shared schemas.**
+**1242 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -4588,6 +4588,35 @@ Enum: `"reported" \| "assumed"`
 - `durationMs`: `number`
 - `updatedAt`: `number`
 - `watched`: `boolean`
+
+### `MediaRecentEntrySchema`
+
+- `id`: `string`
+- `kind`: `MediaItemKindSchema`
+- `title`: `string`
+- `year`: `number \| null`
+- `seriesId`: `string \| null`
+- `seasonNumber`: `number \| null`
+- `episodeNumber`: `number \| null`
+- `posterPath`: `string \| null`
+- `addedAt`: `number`
+- `durationMs`: `number \| null`
+- `playable`: `boolean`
+- `progress`: `MediaProgressSchema \| null`
+- `watchlisted?`: `boolean`
+- `reason`: `MediaRecentReasonSchema`
+- `newEpisodeCount`: `number \| null`
+- `targetEpisode`: `MediaRecentTargetSchema \| null`
+
+### `MediaRecentReasonSchema`
+
+Enum: `"new" \| "newEpisodes"`
+
+### `MediaRecentTargetSchema`
+
+- `itemId`: `string`
+- `seasonNumber`: `number \| null`
+- `episodeNumber`: `number \| null`
 
 ### `MediaScanStatusSchema`
 

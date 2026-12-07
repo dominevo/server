@@ -78,6 +78,8 @@ export const DEFAULT_PAGE_SIZE = 100
 const SEARCH_DEFAULT_LIMIT = 50
 const RECENT_DEFAULT_LIMIT = 20
 /** Episodes added within this long of a series' newest episode are one batch: "the new episodes". */
+/** Rows read or written per statement while `recentAt` is backfilled. */
+const RECENT_BACKFILL_BATCH = 500
 export const RECENT_EPISODE_BATCH_MS = 24 * 60 * 60 * 1000
 const CONTINUE_DEFAULT_LIMIT = 20
 /** A rewound row is not "continue", so the read asks for a few more than it will show. */
@@ -169,19 +171,29 @@ export class LibraryStore {
    * order is kept. Rows that already have one are never touched.
    */
   private async backfillRecentAt(): Promise<void> {
-    const top = await this.queryAllItems({ where: { topLevel: true } })
-    const missing = top.filter((row) => row.recentAt == null)
+    // Only the rows without one: an already-backfilled database reads nothing more than this.
+    const missing = await this.queryAllItems({ where: { topLevel: true, recentAt: null } })
     if (missing.length === 0) return
     const newest = new Map<string, number>()
-    for (const episode of await this.queryAllItems({ where: { topLevel: false, kind: 'episode' } })) {
-      if (episode.parentId === null) continue
-      newest.set(episode.parentId, Math.max(newest.get(episode.parentId) ?? 0, episode.addedAt))
+    for (const ids of chunksOf(
+      missing.map((row) => row.id),
+      RECENT_BACKFILL_BATCH,
+    )) {
+      for (const episode of await this.queryAllItems({
+        where: { topLevel: false },
+        whereIn: { parentId: ids },
+      })) {
+        if (episode.parentId === null) continue
+        newest.set(episode.parentId, Math.max(newest.get(episode.parentId) ?? 0, episode.addedAt))
+      }
     }
-    await this.db.upsertMany(
-      ITEMS,
-      ['id'],
-      missing.map((row) => ({ ...row, recentAt: Math.max(row.addedAt, newest.get(row.id) ?? 0) })),
-    )
+    for (const batch of chunksOf(missing, RECENT_BACKFILL_BATCH)) {
+      await this.db.upsertMany(
+        ITEMS,
+        ['id'],
+        batch.map((row) => ({ ...row, recentAt: Math.max(row.addedAt, newest.get(row.id) ?? 0) })),
+      )
+    }
     this.logger.info('backfilled recentAt on top-level items', { meta: { items: missing.length } })
   }
 
@@ -401,7 +413,9 @@ export class LibraryStore {
     const shown = rows.filter((row) => !LibraryStore.isHidden(row, blocked)).slice(0, wanted)
     const summaries = await this.summaries(shown, userId, language)
     return Promise.all(
-      shown.map(async (row, index) => recentEntry(row, summaries[index], await this.latestBatch(row))),
+      shown.map(async (row, index) =>
+        recentEntry(row, summaries[index], await this.latestBatch(row)),
+      ),
     )
   }
 
@@ -1143,7 +1157,17 @@ function recentEntry(
       (a.seasonNumber ?? 0) - (b.seasonNumber ?? 0) ||
       (a.episodeNumber ?? 0) - (b.episodeNumber ?? 0),
   )
-  if (first === undefined) return { ...summary, reason: 'new', newEpisodeCount: null, targetEpisode: null }
+  // A series that moved up for its episodes keeps that reason even when those episodes are gone
+  // from the library (a removed file, a source that answered short): no count, no episode to open.
+  if (first === undefined) {
+    const moved = row.kind === 'series' && row.recentAt != null && row.recentAt > row.addedAt
+    return {
+      ...summary,
+      reason: moved ? 'newEpisodes' : 'new',
+      newEpisodeCount: null,
+      targetEpisode: null,
+    }
+  }
   return {
     ...summary,
     reason: 'newEpisodes',
@@ -1154,6 +1178,12 @@ function recentEntry(
       episodeNumber: first.episodeNumber,
     },
   }
+}
+
+function chunksOf<T>(items: readonly T[], size: number): T[][] {
+  const out: T[][] = []
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size))
+  return out
 }
 
 function toSummary(

@@ -170,8 +170,11 @@ function addedAtOf(
   return addedHint ?? startedAt
 }
 
-/** Give every top-level row its `recentAt`: the later of its own `addedAt` and its newest episode's. */
-function stampRecentAt(writes: DbData[]): void {
+/**
+ * Give every top-level row its `recentAt`: the later of its own `addedAt`, its newest episode's in this
+ * scan, and the one it already had — a rescan whose episode list came back short never moves a row back.
+ */
+function stampRecentAt(writes: DbData[], existing: ReadonlyMap<string, ItemRow>): void {
   const newestEpisode = new Map<string, number>()
   for (const write of writes) {
     const parentId = write['parentId']
@@ -184,7 +187,7 @@ function stampRecentAt(writes: DbData[]): void {
     const id = write['id']
     const addedAt = write['addedAt']
     if (write['topLevel'] !== true || typeof id !== 'string' || typeof addedAt !== 'number') return
-    writes[index] = { ...write, recentAt: Math.max(addedAt, newestEpisode.get(id) ?? 0) }
+    writes[index] = { ...write, recentAt: Math.max(addedAt, newestEpisode.get(id) ?? 0, existing.get(id)?.recentAt ?? 0) }
   })
 }
 
@@ -361,7 +364,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
       })
     }
   }
-  stampRecentAt(writes)
+  stampRecentAt(writes, existingItems)
   if (writes.length > 0) await db.upsertMany(ITEMS, ['id'], writes)
 
   // Files: ONE probe per changed file, keyed by path + size + mtime.

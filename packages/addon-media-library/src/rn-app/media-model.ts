@@ -126,15 +126,15 @@ export function parseRecentList(raw: unknown): readonly MediaRecentEntry[] {
     const item = parseSummary(row)
     if (item === null || !isWire(row)) continue
     const target = isWire(row.targetEpisode) ? row.targetEpisode : null
-    const targetId = target === null ? null : str(target.itemId)
     const reason = parseRecentReason(row.reason)
-    const usable = reason === 'newEpisodes' && target !== null && targetId !== null
+    const targetId = target === null ? null : str(target.itemId)
+    const count = int(row.newEpisodeCount)
     out.push({
       ...item,
-      reason: usable ? 'newEpisodes' : 'new',
-      newEpisodeCount: usable ? int(row.newEpisodeCount) : null,
+      reason,
+      newEpisodeCount: reason === 'newEpisodes' && count !== null && count > 0 ? count : null,
       targetEpisode:
-        usable && targetId !== null
+        reason === 'newEpisodes' && target !== null && targetId !== null
           ? {
               itemId: targetId,
               seasonNumber: int(target.seasonNumber),

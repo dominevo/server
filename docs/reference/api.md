@@ -3669,7 +3669,7 @@
 
 ### `media-library` → `mediaLibrary.*`
 
-- **Source:** `packages/types/src/capabilities/media-library.cap.ts:328`
+- **Source:** `packages/types/src/capabilities/media-library.cap.ts:351`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IMediaLibraryProvider`
@@ -3683,7 +3683,7 @@
 | getItem | `mediaLibrary.getItem` | query | protected | `{ itemId: string; language?: string }` | `MediaItemDetailSchema \| null` |
 | search | `mediaLibrary.search` | query | protected | `{ query: string; limit?: number; language?: string }` | `MediaItemSummarySchema[]` |
 | searchElsewhere | `mediaLibrary.searchElsewhere` | query | protected | `{ query: string; limit?: number; language?: string }` | `StreamingTitleSchema[]` |
-| listRecentlyAdded | `mediaLibrary.listRecentlyAdded` | query | protected | `{ limit?: number; language?: string }` | `MediaItemSummarySchema[]` |
+| listRecentlyAdded | `mediaLibrary.listRecentlyAdded` | query | protected | `{ limit?: number; language?: string }` | `MediaRecentEntrySchema[]` |
 | listWatchlist | `mediaLibrary.listWatchlist` | query | protected | `{ language?: string; limit?: number; offset?: number }` | `MediaItemPageSchema` |
 | setWatchlisted | `mediaLibrary.setWatchlisted` | mutation | protected | `{ itemId: string; on: boolean }` | `{ on: boolean }` |
 | getItemDetails | `mediaLibrary.getItemDetails` | query | protected | `{ itemId: string; language?: string }` | `MediaItemDetailsSchema \| null` |
