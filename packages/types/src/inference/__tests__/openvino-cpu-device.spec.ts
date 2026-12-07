@@ -31,4 +31,22 @@ describe('openvino:cpu on an x64 host with no accelerator', () => {
     const intel: HardwareInfo = { ...x64NoGpu, gpu: { type: 'intel', name: 'iGPU' } }
     expect(enumerateInferenceDevices(intel).map((d) => d.key)).toEqual(['openvino:gpu', 'cpu'])
   })
+
+  it('an NVIDIA x64 node does not get a second CPU pool', () => {
+    const nvidia: HardwareInfo = {
+      ...x64NoGpu,
+      nvidia: { type: 'nvidia', name: 'RTX', usable: false, reason: 'no-cuda-execution-provider' },
+    }
+    expect(enumerateInferenceDevices(nvidia).map((d) => d.key)).toEqual(['cpu'])
+  })
+
+  it('a Coral x64 node does not get a second CPU pool', () => {
+    const coral: HardwareInfo = { ...x64NoGpu, coral: { type: 'coral-edgetpu', bus: 'usb', count: 1 } }
+    expect(enumerateInferenceDevices(coral).map((d) => d.key)).not.toContain('openvino:cpu')
+  })
+
+  it('an NPU-only x64 node does not get one either', () => {
+    const npu: HardwareInfo = { ...x64NoGpu, npu: { type: 'intel-npu' } }
+    expect(enumerateInferenceDevices(npu).map((d) => d.key)).not.toContain('openvino:cpu')
+  })
 })

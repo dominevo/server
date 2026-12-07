@@ -124,9 +124,15 @@ function classifyUsb(devices: readonly string[], fsx: CoralFs): UsbCoralView {
     const product = fsx.readUsbAttr(device, 'idProduct').toLowerCase()
     if (!CORAL_USB_IDS.some((id) => id.vendor === vendor && id.product === product)) continue
     const node = usbDeviceNode(device, fsx)
-    // No device node in this view = the stick was never passed through: the
-    // host's sysfs listing is not presence, so it is ABSENT, not unusable.
-    if (node === null || !fsx.exists(node)) continue
+    // A node that cannot even be NAMED (busnum/devnum unreadable) is reported
+    // as inaccessible. A named node that does not exist in this view is a stick
+    // that was never passed through: the host's sysfs listing is not presence,
+    // so it is ABSENT, not unusable.
+    if (node === null) {
+      inaccessibleNodes.push(`/sys/bus/usb/devices/${device}`)
+      continue
+    }
+    if (!fsx.exists(node)) continue
     if (fsx.canOpen(node)) usable++
     else inaccessibleNodes.push(node)
   }
@@ -252,11 +258,10 @@ export function detectCoralAccelerator(
       inaccessibleUsbNodes,
     }
   }
-  // On Linux the device node is the only evidence; an installed delegate is
-  // a presence signal only where nothing better exists (a macOS desktop).
+  // The USB bus cannot be listed (an unprivileged container with /dev/bus/usb
+  // passed but no sysfs bus): an installed delegate is then the only signal.
   if (
     usbBus === 'unobservable' &&
-    delegateHost.platform !== 'linux' &&
     chooseEdgetpuDelegate({ ...delegateHost, exists: (p) => fsx.exists(p) }) !== null
   ) {
     return {

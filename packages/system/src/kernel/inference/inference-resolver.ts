@@ -7,15 +7,16 @@ import { type PlatformSignals, probePlatform } from '../hwaccel/hwaccel-resolver
  * the runtime scorer understands. NVIDIA gets its OWN slot (like the Coral),
  * never `gpu`: it is `cuda` only when usable (the CUDA EP is listed), and an
  * idle NVIDIA card can never hide the iGPU OpenVINO runs on. AMD iGPU → WebGPU/OV-CPU;
- * Intel iGPU (or a bare unknown-vendor render node) → openvino; Apple Silicon
+ * Intel iGPU → openvino; Apple Silicon
  * → CoreML/ANE; Intel NPU ("AI Boost") → intel-npu. The NPU only bumps the
  * score, never changes the openvino winner, but surfacing it lets the TS
  * hint/UI reflect the accelerator the python pool actually compiles onto
  * (NPU>GPU>CPU). PURE — unit-tested.
  *
- * AMD must win over the `hasRenderNode` fallback: a Phoenix box has a render
- * node AND `hasAmdGpu`, and classifying it as Intel would offer
- * `openvino:gpu`/`npu` that do not exist on the host.
+ * A render node with an UNKNOWN vendor is no GPU the engines know: it is never
+ * mapped to Intel (that would offer `openvino:gpu`/`npu` that do not exist on
+ * the host — an NVIDIA-only box has a render node too). Only a vendor id the
+ * probe recognised makes a `gpu`.
  */
 export function mapSignalsToInferenceHardware(
   signals: PlatformSignals,
@@ -25,9 +26,7 @@ export function mapSignalsToInferenceHardware(
     ? { type: 'amd' }
     : signals.hasIntelGpu
       ? { type: 'intel' }
-      : signals.hasRenderNode
-        ? { type: 'intel' }
-        : null
+      : null
   // The ONNX Runtime provider list is not reported yet (planning#605), so a
   // found NVIDIA card is present-not-usable until it is.
   const nvidia = signals.hasNvidiaGpu

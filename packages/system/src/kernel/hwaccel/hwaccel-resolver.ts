@@ -63,11 +63,12 @@ export interface GpuProbeFs {
 
 const RENDER_NODE_NAME = /^renderD\d+$/
 const ACCEL_NODE_NAME = /^accel\d+$/
+const NVIDIA_NODE_NAME = /^nvidia\d+$/
 
 /**
  * Classify the Linux GPU / NPU signals from the device nodes this process can
  * OPEN: `/dev/dri/renderD*` (vendor read from the matching sysfs entry),
- * `/dev/nvidia0`, `/dev/accel/accel*`. PURE over the injected fs.
+ * `/dev/nvidia<N>`, `/dev/accel/accel*`. PURE over the injected fs.
  */
 export function classifyLinuxGpuSignals(
   fsx: GpuProbeFs,
@@ -76,7 +77,11 @@ export function classifyLinuxGpuSignals(
   'hasNvidiaGpu' | 'hasAmdGpu' | 'hasIntelGpu' | 'hasRenderNode' | 'hasIntelNpu'
 > {
   const signals = {
-    hasNvidiaGpu: fsx.canOpen('/dev/nvidia0'),
+    // Any openable /dev/nvidia<N>: a host that passed only the second card
+    // (`/dev/nvidia1`) has an NVIDIA GPU too.
+    hasNvidiaGpu: fsx
+      .list('/dev')
+      .some((n) => NVIDIA_NODE_NAME.test(n) && fsx.canOpen(`/dev/${n}`)),
     hasAmdGpu: false,
     hasIntelGpu: false,
     hasRenderNode: false,

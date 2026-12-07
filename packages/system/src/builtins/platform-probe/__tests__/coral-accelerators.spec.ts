@@ -120,8 +120,23 @@ describe('classifyCoralAccelerator', () => {
     expect(classifyCoralAccelerator(makeFs(), host)).toBeNull()
   })
 
-  it('on Linux an installed delegate is NOT presence: no device node, no Coral', () => {
-    const fs = makeFs({ listUsbDevices: () => null, exists: (p) => p.endsWith('libedgetpu.so.1') })
+  it('on Linux with the USB bus unobservable (null or empty listing) the installed delegate IS the signal', () => {
+    // An unprivileged container with /dev/bus/usb passed has no /sys/bus/usb.
+    const installed = (p: string): boolean => p.endsWith('libedgetpu.so.1')
+    for (const listUsbDevices of [() => null, () => []]) {
+      expect(classifyCoralAccelerator(makeFs({ listUsbDevices, exists: installed }), LINUX)).toEqual({
+        type: 'coral-edgetpu',
+        units: [{ bus: 'usb', count: 1 }],
+      })
+    }
+  })
+
+  it('on Linux with an OBSERVED bus and no Coral on it the delegate is not presence', () => {
+    const fs = makeFs({
+      listUsbDevices: () => ['1-1'],
+      readUsbAttr: (_d, attr) => (attr === 'idVendor' ? '8086' : '1234'),
+      exists: (p) => p.endsWith('libedgetpu.so.1'),
+    })
     expect(classifyCoralAccelerator(fs, LINUX)).toBeNull()
   })
 
@@ -397,14 +412,17 @@ describe('detectCoralAccelerator — a USB Coral counts only when its device nod
     })
   })
 
-  it('a listed stick whose sysfs entry has no busnum/devnum has no node at all → absent', () => {
+  it('a listed stick whose busnum/devnum cannot be read stays INACCESSIBLE, never silently absent', () => {
     const fs = makeFs({
       listUsbDevices: listed,
       readUsbAttr: (d, attr) => (attr === 'busnum' || attr === 'devnum' ? '' : sysfs(d, attr)),
       exists: () => true,
       canOpen: () => true,
     })
-    expect(detectCoralAccelerator(fs).info).toBeNull()
+    expect(detectCoralAccelerator(fs)).toMatchObject({
+      info: notAccessible,
+      inaccessibleUsbNodes: [`/sys/bus/usb/devices/${STICK}`],
+    })
   })
 
   it('one usable stick beside one whose node is missing → only the usable one', () => {

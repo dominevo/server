@@ -60,12 +60,15 @@ describe('mapSignalsToInferenceHardware', () => {
     ).toEqual({ type: 'amd' })
   })
 
-  it('intel gpu (or render node) → gpu.type intel', () => {
+  it('intel gpu → gpu.type intel', () => {
     expect(
       mapSignalsToInferenceHardware(signals({ hasIntelGpu: true, hasRenderNode: true })),
     ).toEqual({ gpu: { type: 'intel' }, npu: null, coral: null })
+  })
+
+  it('a render node of an UNKNOWN vendor is never mapped to intel (no openvino:gpu offered)', () => {
     expect(mapSignalsToInferenceHardware(signals({ hasRenderNode: true }))).toEqual({
-      gpu: { type: 'intel' },
+      gpu: null,
       npu: null,
       coral: null,
     })

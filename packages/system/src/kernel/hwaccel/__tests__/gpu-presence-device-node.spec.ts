@@ -52,7 +52,17 @@ describe('GPU / NPU presence is an openable device node, never a sysfs vendor id
     expect(hw).toMatchObject({ hasIntelGpu: false, hasRenderNode: false })
   })
 
-  it('NVIDIA needs /dev/nvidia0 to open; an Intel NPU needs an openable accel node', () => {
+  it('any openable /dev/nvidia<N> is an NVIDIA GPU, /dev/nvidia1 alone included', () => {
+    expect(classifyLinuxGpuSignals(fsOf({ dev: ['/dev/nvidia1'] })).hasNvidiaGpu).toBe(true)
+    expect(classifyLinuxGpuSignals(fsOf({ dev: ['/dev/nvidiactl', '/dev/nvidia-uvm'] })).hasNvidiaGpu).toBe(
+      false,
+    )
+    expect(
+      classifyLinuxGpuSignals(fsOf({ dev: ['/dev/nvidia1'], openable: [] })).hasNvidiaGpu,
+    ).toBe(false)
+  })
+
+  it('NVIDIA needs an openable /dev/nvidia<N>; an Intel NPU needs an openable accel node', () => {
     expect(classifyLinuxGpuSignals(fsOf({})).hasNvidiaGpu).toBe(false)
     expect(classifyLinuxGpuSignals(fsOf({ dev: ['/dev/nvidia0'] })).hasNvidiaGpu).toBe(true)
     expect(classifyLinuxGpuSignals(fsOf({})).hasIntelNpu).toBe(false)

@@ -305,16 +305,16 @@ export function scoreRuntimes(hw: HardwareInfo): ScoreRuntimesResult {
     })
   }
 
-  // OpenVINO CPU on an x86-64 host with no Intel/AMD GPU: the plugin runs on any
-  // x64 CPU, so a model that ships only an OpenVINO build (a CLIP encoder) has a
-  // device here. Below the onnx floor on purpose — a TARGET for such a model,
-  // never the node default. Presence comes from the architecture, never a CPU name.
-  if (
-    hw.arch === 'x64' &&
-    hw.platform !== 'darwin' &&
-    hw.gpu?.type !== 'intel' &&
-    hw.gpu?.type !== 'amd'
-  ) {
+  // OpenVINO CPU on an x86-64 host with NO accelerator at all (no GPU, NPU,
+  // NVIDIA card or Coral): the plugin runs on any x64 CPU, so a model that ships
+  // only an OpenVINO build (a CLIP encoder) has a device here. A node that has an
+  // accelerator already has its own pools — a second CPU pool beside them would
+  // oversubscribe the one CPU. Below the onnx floor on purpose: a TARGET for such
+  // a model, never the node default. Presence comes from the architecture, never
+  // a CPU name.
+  const hasAccelerator =
+    hw.gpu != null || hw.npu != null || hw.nvidia != null || hw.coral != null
+  if (hw.arch === 'x64' && hw.platform !== 'darwin' && !hasAccelerator) {
     scores.push({
       runtime: 'python',
       backend: 'openvino',
