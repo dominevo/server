@@ -85,15 +85,17 @@ function TrayRow({
   readonly onRemove: (id: string | number) => void
 }): ReactNode {
   return (
-    <li className="flex items-center gap-2 rounded-md border border-border-subtle bg-surface px-2 py-1.5">
-      <span className="flex min-w-0 flex-1 flex-col">
+    <li className="flex flex-wrap items-center gap-2 rounded-md border border-border-subtle bg-surface px-2 py-1.5">
+      <span className="flex min-w-32 flex-1 flex-col">
         <span className="truncate text-sm text-foreground">{item.label}</span>
         {item.detail !== undefined && (
           <span className="truncate text-xs text-foreground-muted">{item.detail}</span>
         )}
       </span>
-      {item.trailing}
       <RemoveButton item={item} onRemove={onRemove} />
+      {item.trailing !== undefined && (
+        <div className="order-last w-full min-w-0">{item.trailing}</div>
+      )}
     </li>
   )
 }
@@ -136,6 +138,8 @@ export function SelectionShell({
   const rootRef = useRef<HTMLDivElement>(null)
   const layout = useContainerLayout(rootRef, forcedLayout)
   const [expanded, setExpanded] = useState(false)
+  // A pill has no room for a per-item control: expanded, such items open as full rows.
+  const hasTrailing = selected.some((item) => item.trailing !== undefined)
   const [trayView, setTrayView] = useState(false)
   const count = selected.length
   const selectedTitle = t('uiLibrary.selectionShell.selected', 'Selected · {{count}}', { count })
@@ -235,13 +239,17 @@ export function SelectionShell({
           ) : (
             <ul
               className={cn(
-                'flex flex-wrap gap-1',
-                expanded ? 'max-h-32 overflow-y-auto' : 'max-h-7 overflow-hidden',
+                expanded && hasTrailing ? 'flex flex-col gap-1.5' : 'flex flex-wrap gap-1',
+                expanded ? 'max-h-48 overflow-y-auto' : 'max-h-7 overflow-hidden',
               )}
             >
-              {selected.map((item) => (
-                <Pill key={item.id} item={item} onRemove={onRemove} />
-              ))}
+              {selected.map((item) =>
+                expanded && hasTrailing ? (
+                  <TrayRow key={item.id} item={item} onRemove={onRemove} />
+                ) : (
+                  <Pill key={item.id} item={item} onRemove={onRemove} />
+                ),
+              )}
             </ul>
           )}
         </section>

@@ -179,6 +179,30 @@ describe('SelectionShell container breakpoints', () => {
   })
 })
 
+describe('SelectionShell per-item control', () => {
+  const picked = [{ id: 1, label: 'Luce salone', trailing: <select aria-label="Field" /> }]
+  it('draws the control in the wide tray row', () => {
+    render(
+      <SelectionShell layout="wide" search={<input />} selected={picked} onRemove={() => {}}>
+        <div />
+      </SelectionShell>,
+    )
+    expect(within(screen.getByTestId('selection-shell-tray')).getByLabelText('Field')).toBeTruthy()
+  })
+
+  it('narrow: pills have no room for it, so Show all opens full rows that carry it', () => {
+    render(
+      <SelectionShell layout="narrow" search={<input />} selected={picked} onRemove={() => {}}>
+        <div />
+      </SelectionShell>,
+    )
+    const strip = screen.getByTestId('selection-shell-strip')
+    expect(within(strip).queryByLabelText('Field')).toBeNull()
+    fireEvent.click(within(strip).getByRole('button', { name: /Show all/ }))
+    expect(within(strip).getByLabelText('Field')).toBeTruthy()
+  })
+})
+
 describe('ColumnsShell', () => {
   const columns = [
     { id: 'a', title: 'Device', content: <p>one</p> },

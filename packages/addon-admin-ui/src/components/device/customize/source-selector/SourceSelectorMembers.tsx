@@ -57,8 +57,6 @@ export interface SourceSelectorMembersProps {
   readonly members: readonly HelperMember[]
   readonly onMembersChange: (members: readonly HelperMember[]) => void
   readonly onRefuse: (reason: MemberRefuse | null) => void
-  /** Fill the height the host gives instead of capping the list. */
-  readonly fillHeight?: boolean
 }
 
 function listStateOf(
@@ -192,7 +190,6 @@ export function SourceSelectorMembers({
   members,
   onMembersChange,
   onRefuse,
-  fillHeight = false,
 }: SourceSelectorMembersProps): ReactNode {
   const { t } = useTranslation()
   const index = useDeviceNameIndex()
@@ -330,7 +327,6 @@ export function SourceSelectorMembers({
       onRemove={(id) => typeof id === 'number' && setSelection(selected.filter((x) => x !== id))}
       onClear={() => setSelection([])}
       emptyHint={t('helper.pickMembersHint')}
-      fill={fillHeight}
       listLabel={t('helper.pickMembers')}
     >
       {list}
