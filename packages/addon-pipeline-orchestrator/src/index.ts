@@ -2610,7 +2610,14 @@ export default class PipelineOrchestratorAddon
       pins = Object.entries(node?.inferenceDevices ?? {})
         .filter(([, v]) => v.enabled)
         .map(([key]) => key)
-    } catch {
+    } catch (err: unknown) {
+      this.ctx.logger.warn(
+        'stored device pins unreadable — the node keeps its probed device list',
+        {
+          tags: { nodeId },
+          meta: { nodeId, error: err instanceof Error ? err.message : String(err) },
+        },
+      )
       return devices
     }
     const pinned = enumerateInferenceDevicesWithPins(caps.hardware, pins)

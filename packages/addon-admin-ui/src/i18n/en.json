@@ -9580,7 +9580,8 @@
       "discoverEmptyPick": "Nothing was found.",
       "alreadyAdded": "{{label}} — already added as {{name}}",
       "moveUp": "Move up",
-      "moveDown": "Move down"
+      "moveDown": "Move down",
+      "notOffered": "pinned, not offered"
     },
     "confirmActionButton": {
       "cancel": "Cancel",

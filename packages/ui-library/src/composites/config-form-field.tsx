@@ -493,6 +493,10 @@ export function selectOffersPlaceholder(field: ConfigSelectField): boolean {
 /**
  * A stored value the options no longer offer (an operator pin on a device the node
  * stopped listing) stays a visible, selectable entry — never a blank control.
+ *
+ * "Not offered" is claimed only when the options ANSWERED with something: a static
+ * select has no loading signal, so an empty list may be a list not yet delivered
+ * (D315) and the stored value is shown plain, with no claim.
  */
 export function pinnedSelectOption(
   field: ConfigSelectField,
@@ -502,6 +506,7 @@ export function pinnedSelectOption(
   if (value === undefined || value === null || value === '') return []
   const stored = String(value)
   if (field.options.some((o) => o.value === stored)) return []
+  if (field.options.length === 0) return [{ value: stored, label: stored }]
   return [{ value: stored, label: `${stored} (${suffix})` }]
 }
 

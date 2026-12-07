@@ -864,7 +864,7 @@ async function buildAddonContext(
       // Local in-process inference-hardware resolver — same model as hwaccel.
       // Each node resolves its OWN accelerators, so the detection-pipeline never
       // adopts a remote node's runtime from the `platform-probe` singleton.
-      const inferenceEngine = createKernelInferenceEngine()
+      const inferenceEngine = createKernelInferenceEngine({ logger: scopedLogger })
       return {
         localNodeId: nodeId,
         storage: options?.storageProvider ?? undefined,

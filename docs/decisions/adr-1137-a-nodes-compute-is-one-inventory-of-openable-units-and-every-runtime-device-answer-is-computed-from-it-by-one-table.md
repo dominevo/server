@@ -106,6 +106,8 @@ unit → hwaccel backends); D926's libva init probe stays as the runtime check.
   `platform-probe.getHardware` read the same accelerator facts file, merged by
   `deviceKey`, so a WebGPU adapter the boot probe opened is never dropped by a
   pool that published other facts first.
+  The boot probe REPLACES the file (this boot's own truth, so a row from a
+  previous boot never survives a restart); pools publish into it by `deviceKey`.
 - `hardware-class` (auto-tune) classifies from units, not a CPU-name regex.
 - Migration touches the pipeline, the orchestrator, model-studio, the CLI MCP
   and agent-service; it is phased so each step ships alone.

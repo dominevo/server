@@ -7,17 +7,19 @@
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   enumerateInferenceDevices,
   type AcceleratorCompute,
   type HardwareInfo,
+  type IScopedLogger,
 } from '@dominevo/types'
 import type { PlatformSignals } from '../../hwaccel/hwaccel-resolver.js'
 import {
   overlayPublishedFacts,
   publishAcceleratorFacts,
   readPublishedAcceleratorFacts,
+  replaceAcceleratorFacts,
 } from '../accelerator-facts-file.js'
 import {
   createKernelInferenceEngine,
@@ -70,7 +72,7 @@ const BASE: HardwareInfo = {
 async function defaultKey(
   facts: readonly AcceleratorCompute[] | null,
 ): Promise<string | undefined> {
-  const engine = createKernelInferenceEngine(() => facts)
+  const engine = createKernelInferenceEngine({ readFacts: () => facts })
   const resolved = mapSignalsToInferenceHardware(signals({ hasAmdGpu: true }), null, facts)
   expect(await engine.resolveHardware()).toBeDefined()
   const hw: HardwareInfo = {
@@ -132,5 +134,37 @@ describe('publishAcceleratorFacts merges into the file by deviceKey', () => {
       'onnx:webgpu',
       'openvino:gpu',
     ])
+  })
+
+  it('the boot replace drops a stale row from a previous boot; pool publishes merge after it', () => {
+    const file = path.join(os.tmpdir(), `accel-facts-replace-${process.pid}.json`)
+    written.push(file)
+    publishAcceleratorFacts(file, [fact('onnx:webgpu'), fact('openvino:gpu')])
+    expect(replaceAcceleratorFacts(file, [fact('openvino:gpu')])).toBe(true)
+    expect(readPublishedAcceleratorFacts(file)?.map((a) => a.deviceKey)).toEqual(['openvino:gpu'])
+    publishAcceleratorFacts(file, [fact('onnx:webgpu')])
+    expect(readPublishedAcceleratorFacts(file)?.map((a) => a.deviceKey)).toEqual([
+      'onnx:webgpu',
+      'openvino:gpu',
+    ])
+  })
+})
+
+describe('a resolver with no facts says so once', () => {
+  it('warns once with the file path, then stays quiet', async () => {
+    const warn = vi.fn()
+    const logger: IScopedLogger = Object.assign(Object.create(null), { warn })
+    const engine = createKernelInferenceEngine({ readFacts: () => null, logger })
+    await engine.resolveHardware()
+    await engine.resolveHardware()
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(String(warn.mock.calls[0]?.[0])).toMatch(/without accelerator facts/)
+  })
+
+  it('does not warn when the facts exist', async () => {
+    const warn = vi.fn()
+    const logger: IScopedLogger = Object.assign(Object.create(null), { warn })
+    await createKernelInferenceEngine({ readFacts: () => [], logger }).resolveHardware()
+    expect(warn).not.toHaveBeenCalled()
   })
 })

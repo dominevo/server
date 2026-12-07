@@ -348,6 +348,8 @@ const EMPTY_RECOVERY_SKIPS = Object.freeze({
  * pass help on 101?" question is answered from.
  */
 const RECOVERY_LOG_INTERVAL_MS = 10_000
+/** A local hardware answer without accelerator facts is re-read after this long. */
+const LOCAL_HARDWARE_NO_FACTS_RETRY_MS = 30_000
 
 /**
  * How often a device's package zone-union geometry is re-read. An operator
@@ -1423,6 +1425,8 @@ export default class PipelineRunnerAddon
   private readonly lastMotionFrameAt = new Map<number, number>()
   /** Cached local accelerator probe — see {@link resolveLocalHardware}. */
   private localHardware: KernelInferenceHardware | null = null
+  /** When an answer WITHOUT accelerator facts stops being served from the cache. */
+  private localHardwareFactsRetryAt = 0
 
   constructor() {
     super({ ...DEFAULT_CONFIG })
@@ -4972,13 +4976,17 @@ export default class PipelineRunnerAddon
    * THIS node's accelerators, probed once from the local kernel resolver and
    * cached (the probe is deterministic per host, and `getLocalLoad` is polled).
    * A throwing/absent resolver caches nothing and reports "could not tell" so a
-   * later poll retries.
+   * later poll retries. An answer WITHOUT accelerator facts (the facts file was
+   * not published yet) is served for {@link LOCAL_HARDWARE_NO_FACTS_RETRY_MS}
+   * only, then read again — it never sticks for the life of the process.
    */
   private async resolveLocalHardware(): Promise<KernelInferenceHardware | null> {
-    if (this.localHardware) return this.localHardware
+    if (this.localHardware && Date.now() < this.localHardwareFactsRetryAt) return this.localHardware
     try {
       const hw = await this.ctx.kernel?.inferenceEngine?.resolveHardware()
       this.localHardware = hw ?? null
+      this.localHardwareFactsRetryAt =
+        hw?.accelerators === undefined ? Date.now() + LOCAL_HARDWARE_NO_FACTS_RETRY_MS : Infinity
       return this.localHardware
     } catch (err) {
       this.ctx.logger.warn('local hardware probe failed — reporting no accelerator', {

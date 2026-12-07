@@ -28,7 +28,7 @@ import { nodeCoralFs } from './coral-accelerators.js'
 import {
   findAcceleratorFactsScript,
   overlayPublishedFacts,
-  publishAcceleratorFacts,
+  replaceAcceleratorFacts,
   readPublishedAcceleratorFacts,
   publishedAcceleratorFactsPath,
   runAcceleratorFactsProbe,
@@ -193,8 +193,8 @@ export class PlatformProbeNativeAddon extends BaseAddon {
         // fall back via their finite awaitReady timeout).
         // Publish the boot probe's facts beside the pool's: the node-default
         // resolver reads the file, so it sees the same adapter this probe did (D1137).
-        if (caps.hardware.accelerators !== undefined)
-          publishAcceleratorFacts(publishedAcceleratorFactsPath(), caps.hardware.accelerators)
+        // REPLACE, not merge: this boot's own truth. Pools merge into it later.
+        replaceAcceleratorFacts(publishedAcceleratorFactsPath(), caps.hardware.accelerators ?? [])
         this.emitProbeReadiness('ready')
         this.startAcceleratorReprobe()
         return caps

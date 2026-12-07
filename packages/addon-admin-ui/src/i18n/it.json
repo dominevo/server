@@ -9602,7 +9602,8 @@
       "discoverEmptyPick": "Non è stato trovato nulla.",
       "alreadyAdded": "{{label}} — già aggiunto come {{name}}",
       "moveUp": "Sposta su",
-      "moveDown": "Sposta giù"
+      "moveDown": "Sposta giù",
+      "notOffered": "bloccato, non offerto"
     },
     "confirmActionButton": {
       "cancel": "Annulla",

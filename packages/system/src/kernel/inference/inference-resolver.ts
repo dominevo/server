@@ -2,6 +2,7 @@ import { describeNvidia } from '@dominevo/types/addon'
 import type {
   AcceleratorCompute,
   IKernelInferenceEngine,
+  IScopedLogger,
   KernelInferenceHardware,
 } from '@dominevo/types'
 import {
@@ -66,13 +67,32 @@ export function mapSignalsToInferenceHardware(
  * `ctx.kernel.inferenceEngine`. The exact model as `createKernelHwAccel`:
  * deterministic per host, safe to call repeatedly, always the LOCAL node.
  */
+export interface KernelInferenceEngineOptions {
+  readonly readFacts?: () => readonly AcceleratorCompute[] | null
+  readonly logger?: IScopedLogger
+}
+
 export function createKernelInferenceEngine(
-  readFacts: () => readonly AcceleratorCompute[] | null = () =>
-    readPublishedAcceleratorFacts(publishedAcceleratorFactsPath()),
+  options: KernelInferenceEngineOptions = {},
 ): IKernelInferenceEngine {
+  const readFacts =
+    options.readFacts ?? (() => readPublishedAcceleratorFacts(publishedAcceleratorFactsPath()))
+  let warned = false
   return {
     // The accelerator facts (the WebGPU adapter among them) ride with the
     // signals, so the node default reads what platform-probe serves (D1137).
-    resolveHardware: async () => mapSignalsToInferenceHardware(probePlatform(), null, readFacts()),
+    resolveHardware: async () => {
+      const facts = readFacts()
+      if (facts === null && !warned) {
+        warned = true
+        // Once: the answer below has NO accelerator facts, so an AMD node cannot
+        // default to WebGPU until the boot probe or a pool publishes the file.
+        options.logger?.warn(
+          'inference hardware resolved without accelerator facts — the facts file is missing or unreadable',
+          { meta: { path: publishedAcceleratorFactsPath() } },
+        )
+      }
+      return mapSignalsToInferenceHardware(probePlatform(), null, facts)
+    },
   }
 }

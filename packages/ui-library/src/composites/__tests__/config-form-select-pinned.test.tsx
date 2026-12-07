@@ -33,4 +33,16 @@ describe('FormField — select with a stored value the options do not offer', ()
     expect(screen.queryByText(/not offered/)).toBeNull()
     expect(screen.getByRole<HTMLSelectElement>('combobox').value).toBe('gpu')
   })
+
+  it('claims nothing while the options are still empty (not yet delivered)', () => {
+    render(
+      <FormField
+        field={{ ...DEVICE_FIELD, options: [] }}
+        values={{ device: 'cpu' }}
+        onChange={vi.fn()}
+      />,
+    )
+    expect(screen.queryByText(/not offered/)).toBeNull()
+    expect(screen.getByText('cpu')).toBeDefined()
+  })
 })

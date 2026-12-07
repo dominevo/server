@@ -84,4 +84,26 @@ describe('PipelineRunnerAddon.getLocalLoad — hardware block', () => {
     }
     expect(logger.warn).toHaveBeenCalled()
   })
+
+  it('re-reads an answer that had no accelerator facts, and keeps one that had them', async () => {
+    vi.useFakeTimers()
+    try {
+      const resolve = vi
+        .fn<() => Promise<KernelInferenceHardware>>()
+        .mockResolvedValueOnce({ gpu: { type: 'amd' }, npu: null })
+        .mockResolvedValue({ gpu: { type: 'amd' }, npu: null, accelerators: [] })
+      const addon = addonWithCtx(makeCtx(resolve))
+      await addon.getLocalLoad()
+      await addon.getLocalLoad()
+      expect(resolve).toHaveBeenCalledTimes(1)
+      vi.advanceTimersByTime(31_000)
+      await addon.getLocalLoad()
+      expect(resolve).toHaveBeenCalledTimes(2)
+      vi.advanceTimersByTime(3_600_000)
+      await addon.getLocalLoad()
+      expect(resolve).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

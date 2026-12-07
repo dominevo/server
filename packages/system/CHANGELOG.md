@@ -171,6 +171,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Delivery section strings for the notification target form.
 - Reolink: a typed refusal text for a camera added from the hub form when the default integration cannot be created
 - The node default and the platform probe read the same accelerator facts, merged by device, so an AMD node with an opened WebGPU adapter defaults to WebGPU
+- The boot probe replaces the published accelerator facts, so a WebGPU adapter from a previous boot or removed hardware does not survive a restart; a node resolving hardware without facts logs it once
 
 ### Removed
 

@@ -66,6 +66,26 @@ export function publishAcceleratorFacts(
 }
 
 /**
+ * The boot probe's own fresh truth for THIS boot: REPLACE the file, so a row from
+ * a previous boot (an adapter on removed hardware) never survives a restart. Pools
+ * that publish later merge into it by `deviceKey` (`publishAcceleratorFacts`).
+ */
+export function replaceAcceleratorFacts(
+  filePath: string,
+  facts: readonly AcceleratorCompute[],
+): boolean {
+  const merged = mergeAcceleratorFacts([], facts) ?? []
+  const tmp = `${filePath}.tmp-${process.pid}`
+  try {
+    fs.writeFileSync(tmp, JSON.stringify({ accelerators: merged }), 'utf8')
+    fs.renameSync(tmp, filePath)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
  * The cached boot-probe hardware with the published facts overlaid, MERGED by
  * `deviceKey`: a pool that published one runtime's facts first never drops the
  * adapter the boot probe found, and the reverse. No file ⇒ the hardware as is.

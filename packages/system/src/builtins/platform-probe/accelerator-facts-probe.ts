@@ -16,6 +16,7 @@ export {
   ACCELERATOR_FACTS_FILENAME,
   overlayPublishedFacts,
   publishAcceleratorFacts,
+  replaceAcceleratorFacts,
   publishedAcceleratorFactsPath,
   readPublishedAcceleratorFacts,
 } from '../../kernel/inference/accelerator-facts-file.js'
