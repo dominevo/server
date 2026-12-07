@@ -1,14 +1,15 @@
 import * as os from 'node:os'
-import * as fs from 'node:fs'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { describeNvidia, errMsg, scoreRuntimes, enumerateInferenceDevices } from '@dominevo/types'
+import {
+  errMsg,
+  scoreRuntimes,
+  enumerateInferenceDevices,
+  hardwareInfoFromInventory,
+} from '@dominevo/types'
 import type {
   HardwareInfo,
-  GpuInfo,
-  NpuInfo,
-  CoralInfo,
-  NvidiaInfo,
+  ComputeInventory,
   NvidiaProbe,
   PlatformCapabilities,
   IScopedLogger,
@@ -26,6 +27,8 @@ import {
   diffInferenceDevices,
   withCoral,
 } from './accelerator-reprobe.js'
+import { probeComputeInventory, type ComputeProbeHost } from './compute-inventory-probe.js'
+import { nodeComputeFs, nodeHostArch, nodeHostPlatform } from './compute-node-host.js'
 import type { WindowsHardware, WindowsProbeRunner } from './windows-hardware.js'
 import { probeWindowsHardware } from './windows-hardware.js'
 
@@ -111,6 +114,10 @@ export class PlatformScorer {
   private readonly embeddedPythonPath: string | null
   /** Where the Coral scan reads `/sys` and `/dev` (the host's, unless a spec fakes one). */
   private readonly coralFs: CoralFs
+  /** Every host access of the compute probe (D1137); a spec injects a fixture host. */
+  private readonly computeHost: ComputeProbeHost
+  /** The inventory the last `probeHardware` built. */
+  private lastInventory: ComputeInventory | null = null
   /**
    * Asks OpenVINO / WebGPU for compute (D930). Null in tests and when this
    * process has no embedded interpreter — the pool's published file is the
@@ -125,10 +132,12 @@ export class PlatformScorer {
     embeddedPythonPath: string | null = null,
     coralFs: CoralFs = nodeCoralFs,
     readAcceleratorFacts: (() => Promise<readonly AcceleratorCompute[] | null>) | null = null,
+    computeHost: ComputeProbeHost | null = null,
   ) {
     this.logger = logger
     this.embeddedPythonPath = embeddedPythonPath
     this.coralFs = coralFs
+    this.computeHost = computeHost ?? this.defaultComputeHost()
     this.readAcceleratorFacts = readAcceleratorFacts
   }
 
@@ -207,179 +216,68 @@ export class PlatformScorer {
       bestScore,
       pythonPath,
       devices: enumerateInferenceDevices(hardware),
+      ...(this.lastInventory === null ? {} : { inventory: this.lastInventory }),
     }
     onPhase?.('scored', { scores, bestScore, elapsedMs: elapsed })
     onPhase?.('done', { capabilities: this.cached })
     return this.cached
   }
 
+  /**
+   * The hardware answer: the compute inventory (D1137) is probed once, and the
+   * single gpu / npu / coral / nvidia slots are derived from it.
+   */
   async probeHardware(): Promise<HardwareInfo> {
-    const platform = os.platform() as HardwareInfo['platform']
-    const arch = os.arch() as HardwareInfo['arch']
-    const cpus = os.cpus()
-    const cpuModel = cpus[0]?.model ?? 'unknown'
-    const cpuCores = cpus.length
     const totalRAM_MB = Math.round(os.totalmem() / 1024 / 1024)
     const availableRAM_MB = await getAvailableRAM_MB()
     this.logger.debug('RAM probed', { meta: { totalRAM_MB, availableRAM_MB } })
 
-    let gpu: GpuInfo | null = null
-    let npu: NpuInfo | null = null
-    // NVIDIA has its own slot, like Coral — never `gpu`, which stays the iGPU.
-    let nvidiaProbe: NvidiaProbe | null = null
-
-    // Coral Edge TPU — USB and/or PCIe/M.2, independent of the host GPU/NPU.
-    // Scanned on every platform (the hub is Linux; `/sys` USB + PCI + the apex
-    // class, `/dev/apex_N`, or the installed libedgetpu delegate is the signal).
-    const coral: CoralInfo | null = this.probeCoral().info
-
-    // macOS Apple Silicon
-    if (platform === 'darwin' && arch === 'arm64') {
-      gpu = { type: 'apple', name: 'Apple Silicon GPU' }
-      npu = { type: 'apple-ane' }
-    }
-
-    // Windows: GPU vendor/model and the AMD NPU come from WMI, never from /sys.
-    // NVIDIA's own tool still gives the exact model and VRAM for its slot.
-    if (platform === 'win32') {
-      const smi = await this.probeNvidiaSmi()
-      const win = await this.probeWindowsHardwareSafely()
-      gpu = win.gpu
-      nvidiaProbe = smi ?? win.nvidia
-      npu = win.npu
-      if (gpu)
-        this.logger.info('Windows GPU detected', {
-          meta: { type: gpu.type, name: gpu.name },
-        })
-      if (npu && win.source !== 'none')
-        this.logger.info('AMD XDNA NPU detected (present only)', {
-          meta: {
-            type: npu.type,
-            name: npu.name,
-            generation: npu.generation,
-            source: win.source,
-          },
-        })
-    }
-
-    if (platform === 'linux') {
-      nvidiaProbe = await this.probeNvidiaSmi()
-
-      const listRenderNodes = (): readonly string[] => {
-        try {
-          return fs
-            .readdirSync('/dev/dri')
-            .filter((n) => n.startsWith('renderD'))
-            .map((n) => `/dev/dri/${n}`)
-        } catch {
-          return []
-        }
-      }
-      const readDrmAttr = (node: string, attr: 'vendor' | 'device'): string => {
-        try {
-          return fs.readFileSync(`/sys/class/drm/${node.split('/').pop()}/device/${attr}`, 'utf8')
-        } catch {
-          return ''
-        }
-      }
-
-      if (!gpu) {
-        const { classifyIntelAccelerators } = await import('./intel-accelerators.js')
-        const intel = classifyIntelAccelerators({
-          listRenderNodes,
-          readVendor: (node) => readDrmAttr(node, 'vendor'),
-        })
-        gpu = gpu ?? intel.gpu
-        if (intel.gpu)
-          this.logger.info('Intel iGPU detected', {
-            meta: { name: intel.gpu.name },
-          })
-      }
-
-      if (!gpu) {
-        const { classifyAmdAccelerators } = await import('./amd-accelerators.js')
-        const amd = classifyAmdAccelerators({
-          listRenderNodes,
-          readVendor: (node) => readDrmAttr(node, 'vendor'),
-          readDevice: (node) => readDrmAttr(node, 'device'),
-        })
-        gpu = gpu ?? amd.gpu
-        if (amd.gpu)
-          this.logger.info('AMD iGPU detected', {
-            meta: { name: amd.gpu.name },
-          })
-      }
-
-      const listDir = (p: string): readonly string[] => {
-        try {
-          return fs.readdirSync(p)
-        } catch {
-          return []
-        }
-      }
-      const exists = (p: string): boolean => fs.existsSync(p)
-
-      // Intel NPU ("AI Boost", `intel_vpu`) — a separate DRM accel char device
-      // (`/dev/accel/accel*`) from the iGPU. Never clobber an already-resolved
-      // NPU (e.g. `apple-ane`); only set intel-npu on linux + x64 + Intel host.
-      if (!npu) {
-        const { classifyIntelNpu } = await import('./intel-npu.js')
-        const intelPresent = gpu?.type === 'intel' || /intel/i.test(cpuModel)
-        npu = classifyIntelNpu({ platform, arch, intelPresent }, { listDir, exists })
-        if (npu)
-          this.logger.info('Intel NPU detected', {
-            meta: {
-              type: npu.type,
-              name: npu.name,
-              device: '/dev/accel/accel*',
-            },
-          })
-      }
-
-      // AMD XDNA NPU — present-only until P2; do not offer as an inference device.
-      if (!npu) {
-        const { classifyAmdNpu } = await import('./amd-npu.js')
-        const amdPresent = gpu?.type === 'amd' || /amd|ryzen/i.test(cpuModel)
-        npu = classifyAmdNpu(
-          { platform, arch, amdPresent },
-          {
-            listDir,
-            exists,
-            readFile: (p) => {
-              try {
-                return fs.readFileSync(p, 'utf8')
-              } catch {
-                return ''
-              }
-            },
-          },
-        )
-        if (npu)
-          this.logger.info('AMD XDNA NPU detected (present only)', {
-            meta: {
-              type: npu.type,
-              name: npu.name,
-              generation: npu.generation,
-            },
-          })
-      }
-    }
-
-    const nvidia = nvidiaProbe === null ? null : this.describeNvidiaSlot(nvidiaProbe)
-    const hardware: HardwareInfo = {
-      platform,
-      arch,
-      cpuModel,
-      cpuCores,
+    const { inventory, coral } = await probeComputeInventory(this.computeHost)
+    this.lastInventory = inventory
+    this.logCompute(inventory, coral)
+    const hardware = hardwareInfoFromInventory(inventory, {
+      cpuCores: os.cpus().length,
       totalRAM_MB,
       availableRAM_MB,
-      gpu,
-      npu,
-      coral,
-      ...(nvidia === null ? {} : { nvidia }),
-    }
+    })
     const accelerators = await this.readAcceleratorCompute()
     return accelerators === null ? hardware : { ...hardware, accelerators }
+  }
+
+  /** One line per unit the inventory holds, so a node says what it found and why. */
+  private logCompute(inventory: ComputeInventory, coral: CoralDetection): void {
+    for (const unit of inventory.units) {
+      if (unit.kind === 'cpu' || unit.kind === 'tpu') continue
+      this.logger.info('Compute unit detected', {
+        meta: {
+          id: unit.id,
+          kind: unit.kind,
+          vendor: unit.vendor,
+          model: unit.model,
+          evidence: unit.evidence,
+        },
+      })
+      if (unit.vendor === 'nvidia')
+        this.logger.warn('NVIDIA GPU present but not usable', {
+          meta: { name: unit.model, memoryMB: unit.memoryMB, reason: 'no-cuda-execution-provider' },
+        })
+    }
+    this.logCoral(coral)
+  }
+
+  /** The default host: this process's own os, filesystem, tools and Coral seam. */
+  private defaultComputeHost(): ComputeProbeHost {
+    return {
+      os: {
+        platform: nodeHostPlatform,
+        arch: nodeHostArch,
+        cpuModel: () => os.cpus()[0]?.model ?? 'unknown',
+      },
+      fs: nodeComputeFs,
+      coral: this.coralFs,
+      nvidiaSmi: () => this.probeNvidiaSmi(),
+      windows: () => this.probeWindowsHardwareSafely(),
+    }
   }
 
   /** Compute facts, or null when the probe did not run or could not ask. */
@@ -403,8 +301,7 @@ export class PlatformScorer {
    * The Coral part of the probe, with the evidence that decided it logged —
    * a node that reports a Coral, or stops reporting one, says WHY (D919).
    */
-  private probeCoral(): CoralDetection {
-    const detection = detectCoralAccelerator(this.coralFs)
+  private logCoral(detection: CoralDetection): void {
     const coral = detection.info
     this.logger.info('Coral Edge TPU probe', {
       meta: {
@@ -430,7 +327,6 @@ export class PlatformScorer {
           },
         })
     }
-    return detection
   }
 
   /**
@@ -460,31 +356,13 @@ export class PlatformScorer {
         inaccessibleUsbNodes: detection.inaccessibleUsbNodes,
       },
     })
-    const next = withCoral(cached, detection.info)
+    const next = withCoral(cached, detection.info, detection.decidedBy)
     this.cached = next
     return {
       caps: next,
       change: diffInferenceDevices(cached.devices, next.devices),
       detection,
     }
-  }
-
-  /**
-   * The NVIDIA slot. This process has no ONNX Runtime to ask, so the card is
-   * reported present and — until a node's runtime lists the CUDA execution
-   * provider (#605) — not usable, with the reason logged on every probe the
-   * way an unusable Coral is: silence would read as "no NVIDIA".
-   */
-  private describeNvidiaSlot(probe: NvidiaProbe): NvidiaInfo {
-    const nvidia = describeNvidia(probe, null)
-    if (nvidia.usable) {
-      this.logger.info('NVIDIA GPU detected', { meta: { name: nvidia.name } })
-    } else {
-      this.logger.warn('NVIDIA GPU present but not usable', {
-        meta: { name: nvidia.name, memoryMB: nvidia.memoryMB, reason: nvidia.reason },
-      })
-    }
-    return nvidia
   }
 
   /** NVIDIA's own tool: exact model and VRAM. Null when absent or failing. */

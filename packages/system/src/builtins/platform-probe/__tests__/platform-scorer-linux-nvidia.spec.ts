@@ -14,6 +14,8 @@ const fakes = vi.hoisted(() => ({
     stdout: '',
   }),
   renderNodes: ['renderD128'] as string[],
+  /** `/dev/nvidia0` exists AND opens — what proves the card to this process. */
+  nvidiaNode: true,
 }))
 
 vi.mock('node:child_process', async (importOriginal) => {
@@ -37,6 +39,7 @@ vi.mock('node:fs', async (importOriginal) => {
     ...actual,
     readdirSync: (p: string) => {
       if (p === '/dev/dri') return [...fakes.renderNodes]
+      if (p === '/dev') return fakes.nvidiaNode ? ['nvidia0', 'nvidiactl'] : []
       throw missing(p)
     },
     readFileSync: (p: string) => {
@@ -46,6 +49,12 @@ vi.mock('node:fs', async (importOriginal) => {
       throw missing(p)
     },
     existsSync: () => false,
+    // A node opens only when the host really passed it to this process.
+    accessSync: (p: string) => {
+      const dri = fakes.renderNodes.map((n) => `/dev/dri/${n}`)
+      if (dri.includes(p) || (fakes.nvidiaNode && p === '/dev/nvidia0')) return
+      throw missing(p)
+    },
   }
   return { ...patched, default: patched }
 })
@@ -71,6 +80,7 @@ function logger(): IScopedLogger {
 
 beforeEach(() => {
   fakes.renderNodes = ['renderD128']
+  fakes.nvidiaNode = true
   fakes.exec = async (file) => {
     if (/nvidia-smi/.test(file)) return { stdout: 'NVIDIA GeForce RTX 2060, 6144 MiB\n' }
     throw new Error(`${file}: not found`)
@@ -98,5 +108,12 @@ describe('probeHardware on linux with an Intel iGPU and an NVIDIA card', () => {
     const hw = await new PlatformScorer(logger(), null, NO_CORAL).probeHardware()
     expect(hw.gpu).toBeNull()
     expect(hw.nvidia?.usable).toBe(false)
+  })
+
+  it('nvidia-smi alone is a name: without an openable /dev/nvidia0 there is no NVIDIA slot', async () => {
+    fakes.nvidiaNode = false
+    const hw = await new PlatformScorer(logger(), null, NO_CORAL).probeHardware()
+    expect(hw.gpu?.type).toBe('intel')
+    expect(hw.nvidia ?? null).toBeNull()
   })
 })

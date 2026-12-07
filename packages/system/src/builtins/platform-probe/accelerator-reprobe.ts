@@ -10,6 +10,7 @@
 import { enumerateInferenceDevices, scoreRuntimes } from '@dominevo/types'
 import type { CoralInfo, InferenceDeviceDescriptor, PlatformCapabilities } from '@dominevo/types'
 import type { CoralDetection } from './coral-accelerators.js'
+import { coralUnitsFromInfo } from './compute-inventory-probe.js'
 
 /** Device keys that appeared and disappeared between two probes, sorted. */
 export interface InferenceDeviceSetChange {
@@ -55,8 +56,19 @@ export function diffInferenceDevices(
 export function withCoral(
   caps: PlatformCapabilities,
   coral: CoralInfo | null,
+  decidedBy: CoralDetection['decidedBy'] = 'none',
 ): PlatformCapabilities {
   const hardware = { ...caps.hardware, coral }
+  const inventory =
+    caps.inventory === undefined
+      ? undefined
+      : {
+          ...caps.inventory,
+          units: [
+            ...caps.inventory.units.filter((u) => u.kind !== 'tpu'),
+            ...coralUnitsFromInfo(coral, decidedBy),
+          ],
+        }
   const { scores, best } = scoreRuntimes(hardware)
   return {
     ...caps,
@@ -64,5 +76,6 @@ export function withCoral(
     scores: [...scores],
     bestScore: best,
     devices: enumerateInferenceDevices(hardware),
+    ...(inventory === undefined ? {} : { inventory }),
   }
 }

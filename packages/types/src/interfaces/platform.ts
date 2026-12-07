@@ -164,6 +164,11 @@ export interface PlatformCapabilities {
   readonly pythonPath: string | null
   /** Every usable inference device on this node (enumerate, don't elect). */
   readonly devices: readonly InferenceDeviceDescriptor[]
+  /**
+   * The compute inventory (D1137) `hardware`'s gpu / npu / coral / nvidia slots
+   * are derived from. Absent on a report from an older node.
+   */
+  readonly inventory?: import('../inference/compute-inventory.js').ComputeInventory
 }
 
 /** Model requirement declared by an addon */

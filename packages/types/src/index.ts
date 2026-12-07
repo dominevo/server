@@ -3086,6 +3086,19 @@ export type {
   RuntimeId,
 } from './inference/runtime-capabilities.js'
 export type { NvidiaProbe } from './inference/runtime-capabilities.js'
+export {
+  computeInventorySchema,
+  computeUnitSchema,
+  hardwareInfoFromInventory,
+} from './inference/compute-inventory.js'
+export type {
+  ComputeInventory,
+  ComputeUnit,
+  ComputeUnitBus,
+  ComputeUnitKind,
+  ComputeVendor,
+  HostMemory,
+} from './inference/compute-inventory.js'
 export type { CoralUnitAddress } from './inference/coral-units.js'
 export { coralUsableUnits, edgetpuDelegateDevice } from './inference/coral-units.js'
 // Inference — hardware-driven runtime capability rules (SSOT)
