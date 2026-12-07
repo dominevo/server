@@ -305,6 +305,26 @@ export function scoreRuntimes(hw: HardwareInfo): ScoreRuntimesResult {
     })
   }
 
+  // OpenVINO CPU on an x86-64 host with no Intel/AMD GPU: the plugin runs on any
+  // x64 CPU, so a model that ships only an OpenVINO build (a CLIP encoder) has a
+  // device here. Below the onnx floor on purpose — a TARGET for such a model,
+  // never the node default. Presence comes from the architecture, never a CPU name.
+  if (
+    hw.arch === 'x64' &&
+    hw.platform !== 'darwin' &&
+    hw.gpu?.type !== 'intel' &&
+    hw.gpu?.type !== 'amd'
+  ) {
+    scores.push({
+      runtime: 'python',
+      backend: 'openvino',
+      format: 'openvino',
+      score: 45,
+      reason: 'OpenVINO CPU (x64)',
+      available: true,
+    })
+  }
+
   // Universal CPU floor — always present
   scores.push({
     runtime: 'python',
@@ -367,6 +387,8 @@ export function enumerateInferenceDevices(hw: HardwareInfo): readonly InferenceD
       if (hw.npu?.type === 'intel-npu') out.push(device('openvino', 'npu', s.format, s.score + 2))
       if (hw.gpu?.type === 'intel') out.push(device('openvino', 'gpu', s.format, s.score))
       if (hw.gpu?.type === 'amd') out.push(device('openvino', 'cpu', s.format, s.score))
+      if (s.reason.startsWith('OpenVINO CPU (x64)'))
+        out.push(device('openvino', 'cpu', s.format, s.score))
       continue
     }
     if (s.backend === 'edgetpu') {

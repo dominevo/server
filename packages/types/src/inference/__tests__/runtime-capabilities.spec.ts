@@ -101,8 +101,8 @@ describe('scoreRuntimes', () => {
   it('plain x86 → best cpu 50', () => expect(scoreRuntimes(plainX86).best.backend).toBe('cpu'))
 })
 describe('cuda is offered only when the CUDA EP exists', () => {
-  it('an NVIDIA host without it enumerates no cuda device', () =>
-    expect(enumerateInferenceDevices(nvidia).map((d) => d.key)).toEqual(['cpu']))
+  it('an NVIDIA host without it enumerates no cuda device (cpu + the openvino cpu target)', () =>
+    expect(enumerateInferenceDevices(nvidia).map((d) => d.key)).toEqual(['cpu', 'openvino:cpu']))
   it('an NVIDIA host without it offers no cuda device on the onnx runtime', () =>
     expect(runtimeDevices('onnx', nvidia).map((d) => d.value)).toEqual(['cpu']))
   it('i7-8700K + RTX 2060, no CUDA EP → openvino:gpu offered, no cuda', () => {
