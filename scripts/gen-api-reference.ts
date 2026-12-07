@@ -20,6 +20,11 @@
  *   emits Markdown:
  *     - api.md          — per-cap sections + a global method index
  *     - api-schemas.md  — every named Zod schema referenced, once
+ *     - api-catalogue.snapshot.json (packages/cli) — the machine-readable catalogue the public
+ *       MCP bundles: every method with tier, kind, description and INPUT JSON Schema
+ *       (output schemas are left out of the snapshot for size). The FULL catalogue
+ *       (output schemas too, ~5 MB) is written only on request, for the docs site:
+ *       `--full-out <file>` (see docs/architecture/mcp-api-catalogue.md).
  *
  *   The hand-written CORE (non-cap) routers in `trpc.router.ts` are NOT codegen
  *   output and are not described here.
@@ -43,7 +48,19 @@
 
 import * as fs from 'node:fs'
 import * as path from 'node:path'
-import { expandCapMethods, resolveCapMount, resolveMethodAuth } from '@dominevo/types'
+import { z } from 'zod'
+import {
+  METHOD_DESCRIPTIONS,
+  expandCapMethods,
+  resolveCapMount,
+  resolveMethodAuth,
+} from '@dominevo/types'
+import {
+  buildCatalogue,
+  serialiseCatalogue,
+  type CatalogueCapSource,
+  type CatalogueDetail,
+} from './lib/api-catalogue-build.js'
 import type {
   CapabilityDefinition,
   CapabilityMethodSchema,
@@ -55,6 +72,7 @@ const BARREL = path.join(CAPS_DIR, 'index.ts')
 const OUT_DIR = process.env.DOMINEVO_API_REF_OUT ?? path.join(ROOT, 'docs/reference')
 const CAPS_FILE = 'api.md'
 const SCHEMAS_FILE = 'api-schemas.md'
+const SNAPSHOT_FILE = path.join(ROOT, 'packages/cli/src/api-catalogue/api-catalogue.snapshot.json')
 
 // ── Zod schema (runtime) minimal typing ─────────────────────────────
 interface ZDef {
@@ -294,6 +312,8 @@ interface MethodRow {
   readonly input: string
   readonly output: string
   readonly injected: boolean
+  readonly inputSchema: z.ZodType | undefined
+  readonly outputSchema: z.ZodType | undefined
 }
 interface CapRow {
   readonly capName: string
@@ -362,6 +382,8 @@ async function loadCaps(): Promise<CapRow[]> {
         input: renderTop(ms.input as unknown as ZSchema),
         output: renderTop(outSchema),
         injected,
+        inputSchema: ms.input,
+        outputSchema: name === 'getStatus' && def.status?.schema ? def.status.schema : ms.output,
       })
     }
     rows.push({
@@ -566,6 +588,36 @@ function emitSharedSchemas(): string {
   return out.join('\n')
 }
 
+function catalogueSources(rows: CapRow[]): CatalogueCapSource[] {
+  return rows.map((r) => ({
+    capName: r.capName,
+    camelName: r.camelName,
+    scope: r.def.scope,
+    mode: r.def.mode,
+    kind: r.def.kind,
+    providerKind: r.def.providerKind,
+    deviceTypes: r.def.deviceTypes ?? [],
+    internal: r.def.internal === true,
+    methods: r.methods.map((m) => ({
+      name: m.name,
+      kind: m.kind,
+      auth: m.auth,
+      input: m.inputSchema,
+      output: m.outputSchema,
+      injected: m.injected,
+    })),
+  }))
+}
+
+function catalogueText(rows: CapRow[], detail: CatalogueDetail): string {
+  return serialiseCatalogue(buildCatalogue(catalogueSources(rows), METHOD_DESCRIPTIONS, detail))
+}
+
+function flagValue(flag: string): string | undefined {
+  const at = process.argv.indexOf(flag)
+  return at >= 0 ? process.argv[at + 1] : undefined
+}
+
 async function main(): Promise<void> {
   await buildNamedRegistry()
   const rows = await loadCaps()
@@ -576,6 +628,7 @@ async function main(): Promise<void> {
   const written: readonly { file: string; content: string }[] = [
     { file: path.join(OUT_DIR, CAPS_FILE), content: `${capsMd.trimEnd()}\n` },
     { file: path.join(OUT_DIR, SCHEMAS_FILE), content: `${sharedMd.trimEnd()}\n` },
+    { file: SNAPSHOT_FILE, content: catalogueText(rows, 'inputs') },
   ]
 
   if (process.argv.includes('--check')) {
@@ -600,7 +653,10 @@ async function main(): Promise<void> {
   }
 
   fs.mkdirSync(OUT_DIR, { recursive: true })
+  fs.mkdirSync(path.dirname(SNAPSHOT_FILE), { recursive: true })
   for (const { file, content } of written) fs.writeFileSync(file, content)
+  const fullOut = flagValue('--full-out')
+  if (fullOut !== undefined) fs.writeFileSync(fullOut, catalogueText(rows, 'full'))
 
   const totalMethods = rows.reduce((n, r) => n + r.methods.length, 0)
   // eslint-disable-next-line no-console
