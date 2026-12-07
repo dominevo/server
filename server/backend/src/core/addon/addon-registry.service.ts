@@ -106,6 +106,7 @@ import { MoleculerService } from '../moleculer/moleculer.service'
 import { StorageService } from '../storage/storage.service'
 import { StreamProbeService } from '../streaming/stream-probe.service'
 import { AddonCallGateway } from './addon-call-gateway.js'
+import { loadPackageCatalogs } from './addon-catalog-load.js'
 import { manifestTextKeys, overlayDeclaration } from './addon-row-manifest'
 import { createAddonSettingsProvider } from './addon-settings-provider.js'
 import { isSettingsForm } from './settings-index.js'
@@ -2048,11 +2049,7 @@ export class AddonRegistryService {
    * catalog lives with the package. A broken file is logged and ignored.
    */
   private loadAddonCatalogs(packageName: string, addonDir: string | undefined): void {
-    if (addonDir === undefined) return
-    const ns = catalogNamespaceOf(packageName)
-    const catalogs = getCatalogRegistry()
-    catalogs.clear(ns)
-    catalogs.loadAddonDir(ns, addonDir)
+    loadPackageCatalogs(getCatalogRegistry(), packageName, addonDir)
   }
 
   registerAddon(

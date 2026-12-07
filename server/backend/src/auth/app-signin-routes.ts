@@ -135,6 +135,17 @@ const PasskeyVerifyBody = z.object({
   response: z.record(z.string(), z.unknown()),
 })
 
+/** `scheme://host` of a refused return address — never its path, query or any code. */
+function redirectOriginOf(raw: string | undefined): string {
+  if (raw === undefined) return 'none'
+  try {
+    const url = new URL(raw)
+    return `${url.protocol}//${url.host}`
+  } catch {
+    return 'unparseable'
+  }
+}
+
 function noStore(reply: FastifyReply): void {
   reply.header('Cache-Control', 'no-store')
   reply.header('Referrer-Policy', 'no-referrer')
@@ -221,7 +232,9 @@ export function registerAppSignInRoutes(fastify: FastifyInstance, deps: AppSignI
           ? 'bad-purpose'
           : null
       if (refusal !== null || !parsed.ok) {
-        deps.logger.warn('App sign-in page refused', { meta: { reason: refusal } })
+        deps.logger.warn('App sign-in page refused', {
+          meta: { reason: refusal, redirectOrigin: redirectOriginOf(request.query['redirect']) },
+        })
         reply.header('Content-Security-Policy', APP_PASSKEY_REFUSAL_CSP)
         return reply
           .status(400)

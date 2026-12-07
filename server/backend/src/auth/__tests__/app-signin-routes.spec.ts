@@ -120,6 +120,21 @@ describe('GET /auth/app/signin (redirect allow-list)', () => {
     expect(res.body).not.toContain('data-start="/addon')
   })
 
+  it('logs the refused redirect ORIGIN with the reason, never the full URL', async () => {
+    const { fastify, logs } = boot()
+    const query = new URLSearchParams({
+      ...FLOW,
+      redirect: 'dominevo-viewer://app/auth/callback?code=SECRET',
+    })
+    const res = await fastify.inject({ method: 'GET', url: `/auth/app/signin?${query.toString()}` })
+    expect(res.statusCode).toBe(400)
+    const line = logs.find((l) => l.startsWith('App sign-in page refused')) ?? ''
+    expect(line).toContain('"reason":"bad-redirect"')
+    expect(line).toContain('"redirectOrigin":"dominevo-viewer://app"')
+    expect(line).not.toContain('SECRET')
+    expect(line).not.toContain('/auth/callback')
+  })
+
   it('a web redirect shows no OIDC button (that leg refuses it today); the native one keeps it', async () => {
     const web = await page(WEB)
     expect(web.statusCode).toBe(200)
