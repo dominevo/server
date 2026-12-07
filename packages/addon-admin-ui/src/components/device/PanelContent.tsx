@@ -14,7 +14,6 @@ import {
   useRebootReboot,
   useSystem,
   toStationaryOverlayBox,
-  useVodPlayback,
   Button,
   ZonesReadOnlyLayer,
   useDeviceZonesPresence,
@@ -27,7 +26,6 @@ import { useDevice } from '../../hooks/useDevice'
 import { useDeviceIntercom } from '../../hooks/useDeviceIntercom'
 import { ReplTerminal } from '../shared/ReplTerminal'
 import { IntercomPanel } from './IntercomPanel'
-import { vodPanelProps } from './vod-panel-props'
 import { layersNode, splitOverlayLayers } from './overlay-layers'
 import { hubOrigin } from '../../lib/mount'
 import { Trans, useTranslation } from 'react-i18next'
@@ -133,17 +131,6 @@ export function StreamPanelContent({
   // 100; future addon-page extensions plug in similarly.
   const layers = usePlayerOverlayLayers()
 
-  // VOD playback request driven by the Recording tab. When set, the hero
-  // swaps the live stream for HLS playback of the recorded window/clip; the
-  // panel header shows the clip label and re-purposes the play/stop button
-  // to return to live (so nothing overlaps the video).
-  const vod = useVodPlayback()
-  const playbackToken =
-    typeof window !== 'undefined' ? window.localStorage.getItem('dominevo_admin_token') : null
-  // One mapping, unit-pinned — `format` reaches the player or a native clip's
-  // MP4 is handed to hls.js and parsed as a manifest (D549 decision 22).
-  const vodProps = vodPanelProps(vod.request, playbackToken)
-
   const { frame: frameLayers, image: imageLayers } = splitOverlayLayers(layers)
   const extraOverlay = layersNode(frameLayers)
   const imageExtraOverlay = layersNode(imageLayers)
@@ -159,7 +146,6 @@ export function StreamPanelContent({
       closeSession={closeSession}
       getSessionState={getSessionState}
       applyDownlinkProbe={applyDownlinkProbe}
-      {...(vodProps === null ? {} : { ...vodProps, onExitPlayback: () => vod.clear() })}
       streams={streams}
       pipelineMetrics={pipelineMetrics}
       phase={detections.phase}

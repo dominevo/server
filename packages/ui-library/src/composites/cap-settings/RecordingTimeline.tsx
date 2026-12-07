@@ -11,9 +11,7 @@ import {
   type WheelEvent,
 } from 'react'
 import { useRecordedPlayback } from '../../contexts/recorded-playback'
-import { useSystem } from '../../contexts/system-context'
 import { type UiTextFn, useUiText } from '../../contexts/ui-text'
-import { useVodPlayback } from '../../contexts/vod-playback'
 import {
   usePipelineAnalyticsGetAudioEvents,
   usePipelineAnalyticsGetEventDensity,
@@ -22,6 +20,7 @@ import {
   useRecordingGetAvailability,
   useRecordingGetDaysWithRecordings,
 } from '../../generated/system-hooks'
+import { useRecordedCommand } from '../../hooks/use-recorded-command'
 import { formatLocaleDateTime, formatLocaleTime } from '../../lib/format-locale'
 import type { RecordedPlaybackMode } from '../../lib/recorded-control-protocol'
 import { type PlaybackControlSink, useScrubController } from '../../lib/scrub-controller'
@@ -46,7 +45,6 @@ import {
   latestPastDay,
   panWindow,
   pickLatestFootage,
-  playbackFailureReason,
   seekTargetForSpans,
 } from './recording-timeline-model'
 import { TimelineControls } from './TimelineControls'
@@ -61,7 +59,6 @@ const INITIAL_PAGE = 60
 const PAN_MS_PER_PX = 18_000 / 100
 // Per-event playback padding around a point event.
 const EVENT_PRE_MS = 5_000
-const EVENT_POST_MS = 10_000
 const EMPTY_RANGES: readonly AvailabilityRange[] = []
 // How far back the "latest footage" lookup reads the recorder's calendar.
 const LATEST_LOOKBACK_MS = 90 * 24 * 60 * 60 * 1000
@@ -119,17 +116,14 @@ interface RecordingTimelineProps {
 // and a motion/object/audio event-density heatmap. Selecting a heatmap bucket
 // reveals that window's events as a thumbnail strip.
 //
-// Playback (R9 — two planes):
-// - FRAME-PUSH (default when available): when the hero player's
-//   `dominevo-control` datachannel is open (RecordedPlaybackProvider +
-//   StreamPanel on the same page), coverage clicks/drags and event clicks
-//   drive the broker's `TimelineSession`/`RecordedFeeder` directly — recorded
-//   frames arrive on the SAME live WebRTC `<video>`, with drag-scrub
-//   (throttled), commit-on-release, a ~1 Hz playhead, pause/resume, and a
-//   Go-Live return. This mirrors the shipped viewer's default recorded path.
-// - HLS VOD (fallback/option): resolve a playback manifest and drive the hero
-//   VOD context — used when no control channel exists (player stopped,
-//   server-offer mode, no provider) or when the operator forces it.
+// Playback (R9) is WebRTC only: coverage clicks/drags and event clicks drive
+// the broker's `TimelineSession`/`RecordedFeeder` over the hero player's
+// `dominevo-control` datachannel (RecordedPlaybackProvider + StreamPanel on the
+// same page) — recorded frames arrive on the SAME live WebRTC `<video>`, with
+// drag-scrub (throttled), commit-on-release, a ~1 Hz playhead, pause/resume,
+// and a Go-Live return. While the player is stopped a click starts its
+// session, holds the seek and sends it when the channel opens; a session that
+// cannot open is reported with its reason (`useRecordedCommand`).
 export function RecordingTimeline({
   deviceId,
   seekTo,
@@ -140,20 +134,16 @@ export function RecordingTimeline({
   toolbar,
 }: RecordingTimelineProps): JSX.Element {
   const t = useUiText()
-  const system = useSystem()
-  const vod = useVodPlayback()
+  const recordedCommand = useRecordedCommand()
+  const { submit: submitCommand } = recordedCommand
   const [selectedBucket, setSelectedBucket] = useState<number | null>(null)
   const [playheadMs, setPlayheadMs] = useState<number | null>(null)
   const [busyKey, setBusyKey] = useState<string | null>(null)
-  const [playbackError, setPlaybackError] = useState<string | null>(null)
 
   // ── R9: frame-push recorded playback over the dominevo-control channel ────
   const recorded = useRecordedPlayback()
   const { send: sendControl, mode: recordedMode, positionMs: recordedPositionMs } = recorded
-  // Operator override: force the legacy HLS VOD path even when the control
-  // channel is available (kept as an explicit fallback/option).
-  const [forceHls, setForceHls] = useState(false)
-  const framePush = recorded.channelOpen && !forceHls
+  const framePush = recorded.channelOpen
   const framePushRef = useRef(framePush)
   framePushRef.current = framePush
 
@@ -457,76 +447,21 @@ export function RecordingTimeline({
     return false
   }, [enabledKinds, objectDrill.data, motionDrill.data, audioDrill.data, pageLimit])
 
-  const playWindow = useCallback(
-    async (
-      key: string,
-      fromMs: number,
-      toMs: number,
-      label: string,
-      headMs: number,
-    ): Promise<void> => {
-      setBusyKey(key)
-      setPlaybackError(null)
-      try {
-        const playback = await system.trpcClient.recording.getPlayback.query({
-          deviceId,
-          provider: RECORDING_SOURCE_DOMINEVO_ADDON,
-          fromMs,
-          toMs,
-        })
-        // Ours answers `hls` and nothing else. Any other arm carries its own
-        // reason and is shown verbatim rather than flattened (D391).
-        if (playback.kind === 'hls' && playback.manifest.playbackUrl) {
-          setPlayheadMs(headMs)
-          vod.play({ url: playback.manifest.playbackUrl, label })
-        } else {
-          setPlaybackError(
-            playback.kind === 'none'
-              ? t(
-                  'uiLibrary.recordingTimeline.noPlayableWithReason',
-                  'No playable footage for this selection — {{reason}}',
-                  { reason: playback.reason },
-                )
-              : t(
-                  'uiLibrary.recordingTimeline.noPlayable',
-                  'No playable footage for this selection.',
-                ),
-          )
-        }
-      } catch (error) {
-        // The recorder's own words (offline node, refused range, ...) are the
-        // operator's only lead; a bare "could not load" threw them away.
-        const reason = playbackFailureReason(error)
-        setPlaybackError(
-          reason === null
-            ? t('uiLibrary.recordingTimeline.loadFailed', 'Could not load this recording.')
-            : t(
-                'uiLibrary.recordingTimeline.loadFailedWithReason',
-                'Could not load this recording — {{reason}}',
-                { reason },
-              ),
-        )
-      } finally {
-        setBusyKey(null)
-      }
-    },
-    [system, deviceId, vod, t],
-  )
-
   const handleSeek = useCallback(
     (clickMs: number): void => {
       const target = seekTargetForSpans(clickMs, spans)
       if (!target) return
       if (framePushRef.current) {
-        // Frame-push: one epoch-ms seek over the control channel — the server
-        // feeder locates the segment and frames resume on the live <video>.
+        // One epoch-ms seek over the control channel — the server feeder
+        // locates the segment and frames resume on the live <video>.
         scrubSeek(target.fromMs, 'timeline')
         return
       }
-      const label = `Recording · ${formatLocaleDateTime(target.fromMs, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}`
-      void playWindow(`seek:${target.fromMs}`, target.fromMs, target.toMs, label, target.fromMs)
+      // Player stopped: start its session and seek once the channel opens.
+      setPlayheadMs(target.fromMs)
+      submitCommand([{ t: 'seek', epoch: target.fromMs }])
     },
-    [spans, playWindow, scrubSeek],
+    [spans, scrubSeek, submitCommand],
   )
 
   // Drag-scrub bindings for the coverage track (frame-push only). Moves are
@@ -555,22 +490,17 @@ export function RecordingTimeline({
         scrubSeek(clip.timestamp - EVENT_PRE_MS, 'timeline')
         return
       }
-      const label = `${clip.label} · ${formatLocaleTime(clip.timestamp, { hour: '2-digit', minute: '2-digit' })}`
-      // `playWindow`'s first arg is a busy/UI key only, never a media-owner
-      // key — but D476 means a bare numeric id is no longer unique across
-      // motion/object/audio, so it is still prefixed with the clip's own
-      // kind (matches `EventBucketStrip`'s `busyKey`) rather than a guessed
-      // `event:` that could collide with a different kind's same-numbered id.
-      void playWindow(
-        `${clip.kind}:${clip.id}`,
-        clip.timestamp - EVENT_PRE_MS,
-        clip.timestamp + EVENT_POST_MS,
-        label,
-        clip.timestamp,
-      )
+      setBusyKey(`${clip.kind}:${clip.id}`)
+      setPlayheadMs(clip.timestamp)
+      submitCommand([{ t: 'seek', epoch: clip.timestamp - EVENT_PRE_MS }])
     },
-    [playWindow, scrubSeek],
+    [scrubSeek, submitCommand],
   )
+
+  // The busy mark follows the held command: it clears when delivered or failed.
+  useEffect(() => {
+    if (!recordedCommand.pending) setBusyKey(null)
+  }, [recordedCommand.pending])
 
   const handleSelectBucket = useCallback((index: number): void => {
     setSelectedBucket((cur) => (cur === index ? null : index))
@@ -650,7 +580,9 @@ export function RecordingTimeline({
           )}
         />
       ) : null}
-      {playbackError ? <ErrorBox variant="warning" message={playbackError} /> : null}
+      {recordedCommand.failure !== null ? (
+        <ErrorBox variant="warning" message={recordedCommand.failure} />
+      ) : null}
 
       {/* D2: one controls row — the surface's filters, the date and window
           controls, and the frame at the playhead into a training collection
@@ -672,10 +604,9 @@ export function RecordingTimeline({
         <SendFrameToTrainingButton deviceId={deviceId} epochMs={displayPlayheadMs} />
       </div>
 
-      {/* R9: frame-push playback status row — only when the hero player's
-          control channel is available. Mode chip + position, pause/resume,
-          Go-Live return, and the explicit HLS fallback toggle. */}
-      {recorded.channelOpen ? (
+      {/* R9: playback status row — the session is opening, or its control
+          channel is open: mode chip + position, pause/resume, Go-Live. */}
+      {recorded.channelOpen || recordedCommand.pending ? (
         <div
           data-testid="frame-push-status-row"
           className="flex flex-wrap items-center gap-2 text-caption"
@@ -685,14 +616,14 @@ export function RecordingTimeline({
             className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-semibold uppercase tracking-wider ${
               framePush && recordedMode !== 'live'
                 ? recordedMode === 'error'
-                  ? 'bg-rose-500/15 text-rose-400'
+                  ? 'bg-danger/15 text-danger'
                   : 'bg-primary/15 text-primary'
                 : 'bg-background/40 text-foreground-subtle'
             }`}
           >
             {framePush
               ? modeLabel(t, recordedMode)
-              : t('uiLibrary.recordingTimeline.hlsMode', 'HLS mode')}
+              : t('uiLibrary.recordingTimeline.startingSession', 'Starting live session…')}
           </span>
           {framePush && recordedPositionMs !== null && !scrubState.scrubbing ? (
             <span className="tabular-nums text-foreground-subtle">
@@ -733,22 +664,6 @@ export function RecordingTimeline({
               {t('uiLibrary.recordingTimeline.goLive', 'Go live')}
             </button>
           ) : null}
-          <button
-            type="button"
-            data-testid="frame-push-hls-toggle"
-            onClick={() => setForceHls((v) => !v)}
-            className={`ml-auto inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-medium transition-colors ${
-              forceHls
-                ? 'bg-primary/15 text-primary'
-                : 'text-foreground-subtle hover:bg-surface-hover hover:text-foreground'
-            }`}
-            title={t(
-              'uiLibrary.recordingTimeline.hlsTitle',
-              'Play recordings through the HLS player instead of the live WebRTC session',
-            )}
-          >
-            HLS
-          </button>
         </div>
       ) : null}
 
@@ -864,15 +779,10 @@ export function RecordingTimeline({
           {onExportRange === undefined
             ? null
             : `${t('uiLibrary.recordingTimeline.helpExportRange', 'Shift + drag on the coverage bar to export that range.')} `}
-          {framePush
-            ? t(
-                'uiLibrary.recordingTimeline.helpFramePush',
-                'Click or drag the coverage bar to play from any point (frames play in the main player above), or click a density bar to browse that window’s events.',
-              )
-            : t(
-                'uiLibrary.recordingTimeline.helpHls',
-                'Click the coverage bar to play from any point, or a density bar to browse that window’s events.',
-              )}
+          {t(
+            'uiLibrary.recordingTimeline.helpFramePush',
+            'Click or drag the coverage bar to play from any point (frames play in the main player above; a stopped player starts), or click a density bar to browse that window’s events.',
+          )}
         </p>
       )}
     </div>

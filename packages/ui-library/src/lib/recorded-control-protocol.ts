@@ -27,6 +27,20 @@ export type RecordedControlCommand =
   | { readonly t: 'setRate'; readonly rate: 0 | 1 }
   | { readonly t: 'goLive' }
   | { readonly t: 'setProfile'; readonly profile: string }
+  /**
+   * Play a stored clip on this session (D575). `offsetMs` is FILE-RELATIVE and
+   * required — "from the start" is `0`, never absent. `provider` is the
+   * `addonId` of the source row the clip was listed from. The feeder stops at
+   * the clip's last frame (state `ended`).
+   */
+  | {
+      readonly t: 'playClip'
+      readonly deviceId: number
+      readonly clipId: string
+      readonly provider: string
+      readonly offsetMs: number
+      readonly profile?: 'low' | 'mid' | 'high'
+    }
 
 /** Serialize a command for `RTCDataChannel.send` (matches the server schema). */
 export function serializeRecordedCommand(cmd: RecordedControlCommand): string {

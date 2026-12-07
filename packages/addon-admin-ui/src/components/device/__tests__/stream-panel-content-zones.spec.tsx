@@ -22,7 +22,6 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     useDeviceWebrtc: () => ({ streams: [], pipelineMetrics: null }),
     useDeviceSnapshotImage: () => ({ src: null, loading: false, refresh: vi.fn() }),
     usePlayerOverlayLayers: () => [],
-    useVodPlayback: () => ({ request: null }),
     ZonesReadOnlyLayer: () => null,
     StreamPanel: (props: Record<string, unknown>) => {
       state.panelProps = props

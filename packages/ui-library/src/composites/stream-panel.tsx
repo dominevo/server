@@ -11,7 +11,6 @@
 import { Select } from '../primitives/select'
 import { useState, useMemo, useRef, useEffect, useCallback, type ReactNode, type JSX } from 'react'
 import type { CamProfile, WebrtcSessionDebug } from '@dominevo/types'
-import type { QualityOption } from './hls-quality'
 import type { ApplyDownlinkProbe } from './adaptive-downlink'
 import {
   CameraStreamPlayer,
@@ -21,7 +20,6 @@ import {
   type SessionSignalingState,
   type PlayerWebrtcTarget,
 } from './camera-stream-player'
-import { HlsVideo } from './hls-video'
 import { DetectionOverlay } from './detection-overlay'
 import type { DeviceDetections } from '../hooks/use-device-detections'
 import type { StationaryOverlayBox } from '@dominevo/types'
@@ -68,9 +66,8 @@ export interface StreamStats {
 
 export interface StreamPanelProps {
   // --- WebRTC signaling (live mode) ---
-  // Optional so a VOD-only caller (recorded playback via `playbackUrl`) can
-  // omit them entirely. When `playbackUrl` is unset, live mode needs at
-  // least `serverUrl` + the offer/answer pair to connect.
+  // Live mode needs at least `serverUrl` + the offer/answer pair to connect.
+  // Recorded footage plays on this same session (RecordedPlaybackProvider).
   readonly serverUrl?: string
   readonly createSession?: (
     target: StreamChoiceTarget,
@@ -112,36 +109,6 @@ export interface StreamPanelProps {
   readonly getSessionDebug?: (sessionId: string) => Promise<WebrtcSessionDebug>
   /** Hand the downlink probe to the live session (D733) — one session per open. */
   readonly applyDownlinkProbe?: ApplyDownlinkProbe
-
-  // --- VOD playback (recorded footage) ---
-  /**
-   * When set, the panel switches to VOD mode: it renders an `HlsVideo`
-   * over this master `.m3u8` URL INSTEAD of the live WebRTC player, and
-   * the live signaling props are ignored. Lets the same hero player show
-   * recordings/clips (driven by the Recording tab) without a second
-   * player. Clearing it returns the panel to live mode.
-   */
-  readonly playbackUrl?: string
-  /**
-   * What {@link playbackUrl} is. Absent means `hls` — the recorder's manifest,
-   * which is what every caller passed before native clips existed. A vendor
-   * addon's own clip is `mp4` and the hero plays it as a plain media URL
-   * (D549 22); passing it as `hls` would hand an MP4 to a manifest parser.
-   */
-  readonly playbackFormat?: 'hls' | 'mp4'
-  /** Bearer token for the admin-gated data-plane playback route (optional). */
-  readonly playbackAuthToken?: string | null
-  /**
-   * Short label for the clip/window being played — shown in the header in
-   * place of the stream selector while in VOD mode.
-   */
-  readonly playbackLabel?: string
-  /**
-   * Invoked when the operator clicks the (re-purposed) play/stop button
-   * while in VOD mode. The caller clears its playback request to return
-   * the panel to the live stream.
-   */
-  readonly onExitPlayback?: () => void
 
   // --- Stream selection ---
   /** Available streams. If omitted or single entry, no dropdown shown. */
@@ -402,23 +369,6 @@ function MenuToggle({
   )
 }
 
-function LiveIcon({ className }: { readonly className?: string }) {
-  return (
-    <svg
-      className={className}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle cx="12" cy="12" r="2" fill="currentColor" />
-      <path d="M16.24 7.76a6 6 0 0 1 0 8.49M7.76 16.24a6 6 0 0 1 0-8.49M19.07 4.93a10 10 0 0 1 0 14.14M4.93 19.07a10 10 0 0 1 0-14.14" />
-    </svg>
-  )
-}
-
 function DownloadIcon({ className }: { readonly className?: string }) {
   return (
     <svg
@@ -490,10 +440,6 @@ export function StreamPanel({
   getSessionState,
   getSessionDebug,
   applyDownlinkProbe,
-  playbackUrl,
-  playbackFormat,
-  playbackAuthToken,
-  onExitPlayback,
   posterUrl,
   streams,
   activeStreamId: controlledStreamId,
@@ -577,12 +523,6 @@ export function StreamPanel({
   }, [])
   const [internalStreamId, setInternalStreamId] = useState<string | null>(null)
 
-  // VOD quality selector — lifted from HlsVideo so the selector renders in
-  // the header at the same position and with the same styling as the live
-  // stream selector. Reset when the playback URL changes.
-  const [vodQuality, setVodQuality] = useState<readonly QualityOption[]>([])
-  const [vodLevel, setVodLevel] = useState(-1)
-
   // Sub-menu (kebab) for the secondary controls — Detect/Motion/PTZ
   // toggles + stream stats + adaptive picker. Only Intercom and
   // Play/Stop stay always-visible in the toolbar.
@@ -598,16 +538,6 @@ export function StreamPanel({
     document.addEventListener('mousedown', onClick)
     return () => document.removeEventListener('mousedown', onClick)
   }, [menuOpen])
-
-  // Reset VOD level selection when the clip changes so Auto is restored.
-  useEffect(() => {
-    setVodLevel(-1)
-  }, [playbackUrl])
-
-  // Stable callback for HlsVideo — avoids re-mounting on every render.
-  const handleVodQualityOptions = useCallback((options: readonly QualityOption[]) => {
-    setVodQuality(options)
-  }, [])
 
   // Resolve effective stream by StreamChoice id.
   const effectiveStreamId = controlledStreamId ?? internalStreamId ?? streams?.[0]?.id ?? ''
@@ -675,6 +605,32 @@ export function StreamPanel({
   const handlePlay = () => setIsPlaying(true)
   const handleStop = () => setIsPlaying(false)
 
+  // The Recording timeline / clip player start THIS session when it is stopped
+  // (recorded footage plays only over it). After a failed attempt the player
+  // is torn down and brought back so the retry is a real reconnect.
+  const sessionFailedRef = useRef(false)
+  const startSessionForRecording = useCallback((): void => {
+    if (sessionFailedRef.current) {
+      sessionFailedRef.current = false
+      setIsPlaying(false)
+      setTimeout(() => setIsPlaying(true), 50)
+      return
+    }
+    setIsPlaying(true)
+  }, [])
+  const { registerSessionStarter, reportSessionError } = recordedPlayback
+  useEffect(
+    () => registerSessionStarter(startSessionForRecording),
+    [registerSessionStarter, startSessionForRecording],
+  )
+  const handleSessionError = useCallback(
+    (message: string): void => {
+      sessionFailedRef.current = true
+      reportSessionError(message)
+    },
+    [reportSessionError],
+  )
+
   const effectivePhase = pipelineMetrics?.phase ?? phase
   const isPhaseActive = effectivePhase === 'active'
   const hasDetections = !!detections
@@ -685,11 +641,7 @@ export function StreamPanel({
   // PTZ panel) and the in-header toggle can OR cleanly without
   // mirroring state.
   const ptzOverlayVisible = ptzAvailable && ptzShown && Boolean(ptzOverlay)
-  // VOD mode wins over live: a `playbackUrl` swaps the live WebRTC player
-  // for an HLS player and forces the video box visible (the play/stop
-  // toggle governs live only).
-  const isVod = Boolean(playbackUrl)
-  const showingVideo = isVod || (showPlayStop ? isPlaying : true)
+  const showingVideo = showPlayStop ? isPlaying : true
   const snapshotBoxes = detectionsOnSnapshot && hasDetections && (showDetections || showMotion)
   const zonesShown = Boolean(zonesOverlay) && showZones
   const liveBoxes = anyOverlay || zonesShown || Boolean(imageExtraOverlay)
@@ -719,12 +671,9 @@ export function StreamPanel({
           {deviceName && (
             <span className="text-xs font-medium text-foreground truncate">{deviceName}</span>
           )}
-          {/* Stream/quality selector — same position and styling for both
-              live and VOD modes. In live mode shows the available stream
-              profiles (Adaptive + high/mid/low). In VOD mode shows the
-              HLS manifest levels reported by HlsVideo. Hidden when there
-              is only one option (or none) in either mode. */}
-          {!isVod && visibleStreams && visibleStreams.length > 1 && (
+          {/* Stream selector — the available stream profiles (Adaptive +
+              high/mid/low). Hidden when there is only one option. */}
+          {visibleStreams && visibleStreams.length > 1 && (
             <div className="relative">
               <Select
                 data-testid="stream-profile-select"
@@ -735,22 +684,6 @@ export function StreamPanel({
                 {visibleStreams.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.label}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          )}
-          {isVod && vodQuality.length > 1 && (
-            <div className="relative">
-              <Select
-                data-testid="vod-quality-select"
-                value={vodLevel}
-                onChange={(e) => setVodLevel(Number(e.target.value))}
-                className="h-auto cursor-pointer bg-surface-hover hover:bg-surface text-caption font-medium py-1"
-              >
-                {vodQuality.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
                   </option>
                 ))}
               </Select>
@@ -768,7 +701,7 @@ export function StreamPanel({
           {/* Intercom toggle — when device advertises two-way audio.
               Always visible (label hides on narrow widths so the icon
               alone fits when the row gets cramped). */}
-          {intercomAvailable && !isVod && (
+          {intercomAvailable && (
             <button
               data-testid="stream-intercom-toggle"
               data-intercom-shown={intercomShown ? 'true' : 'false'}
@@ -814,43 +747,28 @@ export function StreamPanel({
             )
           })}
 
-          {/* Play/Stop — always visible when showPlayStop is on. In VOD
-              mode this same button returns to the live stream (the clip
-              keeps playing until then). */}
+          {/* Play/Stop — always visible when showPlayStop is on. */}
           {showPlayStop && (
             <button
               data-testid="stream-play-toggle"
               data-stream-playing={showingVideo ? 'true' : 'false'}
-              data-vod={isVod ? 'true' : 'false'}
-              onClick={isVod ? onExitPlayback : showingVideo ? handleStop : handlePlay}
+              onClick={showingVideo ? handleStop : handlePlay}
               className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors ${
-                isVod
-                  ? 'bg-primary/10 text-primary hover:bg-primary/20'
-                  : showingVideo
-                    ? 'bg-danger/10 text-danger hover:bg-danger/20'
-                    : 'bg-primary/10 text-primary hover:bg-primary/20'
+                showingVideo
+                  ? 'bg-danger/10 text-danger hover:bg-danger/20'
+                  : 'bg-primary/10 text-primary hover:bg-primary/20'
               }`}
               title={
-                isVod
-                  ? t('uiLibrary.streamPanel.returnToLive', 'Return to live')
-                  : showingVideo
-                    ? t('uiLibrary.streamPanel.stopStream', 'Stop stream')
-                    : t('uiLibrary.streamPanel.startStream', 'Start stream')
+                showingVideo
+                  ? t('uiLibrary.streamPanel.stopStream', 'Stop stream')
+                  : t('uiLibrary.streamPanel.startStream', 'Start stream')
               }
             >
-              {isVod ? (
-                <LiveIcon className="h-3 w-3" />
-              ) : showingVideo ? (
-                <StopIcon className="h-3 w-3" />
-              ) : (
-                <PlayIcon className="h-3 w-3" />
-              )}
+              {showingVideo ? <StopIcon className="h-3 w-3" /> : <PlayIcon className="h-3 w-3" />}
               <span className="hidden xl:inline">
-                {isVod
-                  ? t('uiLibrary.streamPanel.live', 'Live')
-                  : showingVideo
-                    ? t('uiLibrary.streamPanel.stop', 'Stop')
-                    : t('uiLibrary.streamPanel.play', 'Play')}
+                {showingVideo
+                  ? t('uiLibrary.streamPanel.stop', 'Stop')
+                  : t('uiLibrary.streamPanel.play', 'Play')}
               </span>
             </button>
           )}
@@ -859,7 +777,7 @@ export function StreamPanel({
               wired. Independent of play state so the operator can warm
               the cached snapshot (used by the camera grid + zones tab)
               while still watching live video. */}
-          {onRefreshSnapshot && !isVod && (
+          {onRefreshSnapshot && (
             <button
               data-testid="stream-snapshot-refresh"
               onClick={onRefreshSnapshot}
@@ -1041,25 +959,7 @@ export function StreamPanel({
       </div>
 
       {/* ── Video area ─────────────────────────────────────────────────── */}
-      {playbackUrl ? (
-        <div className="aspect-video relative">
-          <HlsVideo
-            url={playbackUrl}
-            {...(playbackFormat ? { format: playbackFormat } : {})}
-            authToken={playbackAuthToken ?? null}
-            onQualityOptions={handleVodQualityOptions}
-            selectedLevel={vodLevel}
-            {...(posterUrl ? { posterUrl } : {})}
-          />
-          {imageExtraOverlay ? <div className="absolute inset-0">{imageExtraOverlay}</div> : null}
-          {extraOverlay || ptzOverlayVisible ? (
-            <>
-              {extraOverlay}
-              {ptzOverlayVisible && ptzOverlay}
-            </>
-          ) : null}
-        </div>
-      ) : showingVideo && serverUrl ? (
+      {showingVideo && serverUrl ? (
         <div className="aspect-video relative">
           {/* Deliberately NOT keyed on the stream id: a `streamKey` change drives
               the player's SEAMLESS in-place switch (make-before-break); a remount
@@ -1068,6 +968,7 @@ export function StreamPanel({
             serverUrl={serverUrl}
             streamKey={effectiveStreamId}
             autoPlay
+            onError={handleSessionError}
             className="w-full h-full"
             createSession={playerCreateSession}
             sendAnswer={sendAnswer}

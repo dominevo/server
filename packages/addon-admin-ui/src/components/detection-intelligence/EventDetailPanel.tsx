@@ -51,8 +51,9 @@
  * - Clip link: `videoclips.listClips`, for the provider the camera's own
  *   `listSources` names first (required since D554 amended), padded around the event
  *   window; a "View
- *   clip" button resolves `getClipPlayback` and opens the HLS URL in a new tab
- *   (inline player is a v2 non-goal). Hidden when no clip covers the window.
+ *   clip" button opens `ClipPlayerDialog`: a modal WebRTC player that plays
+ *   that clip (`playClip`) and stops at its end. Hidden when no clip covers the
+ *   window.
  * - Metadata rows + whole-track Delete (confirm → `deleteTracks` → `onDeleted`).
  */
 
@@ -65,7 +66,6 @@ import {
   usePipelineAnalyticsGetTrack,
   usePipelineAnalyticsListEventMedia,
   usePipelineAnalyticsListTrackMedia,
-  useSystem,
   useVideoclipsListClips,
   useVideoclipsListSources,
 } from '@dominevo/ui-library'
@@ -73,6 +73,7 @@ import { Film, ImageOff, Loader2, Trash2 } from 'lucide-react'
 import { type JSX, useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuthedImage } from '../../lib/authed-media.js'
 import { formatClockTime, formatFaceTimestampFull } from '../../lib/face-gallery-filters.js'
+import { ClipPlayerDialog } from './ClipPlayerDialog.js'
 import { CopyUrlChips } from './CopyUrlChips.js'
 import { buildMediaUrl, mediaKindLabel } from './event-media-labels.js'
 import { rowDisplayLabel } from './key-events-merge.js'
@@ -389,7 +390,6 @@ export function EventDetailPanel({
   onFlagsChanged,
 }: EventDetailPanelProps): JSX.Element | null {
   const { t } = useTranslation()
-  const system = useSystem()
   const showAlert = useAlert()
   const confirm = useConfirm()
   const del = useDeleteTracksMutation()
@@ -446,7 +446,7 @@ export function EventDetailPanel({
   // The filmstrip frame the operator picked (carries its `kind` so the
   // trajectory gating knows whether the shown image is a full frame or a crop).
   const [heroOverride, setHeroOverride] = useState<MediaFileLite | null>(null)
-  const [clipPending, setClipPending] = useState(false)
+  const [clipOpen, setClipOpen] = useState(false)
 
   // Public tunnel origin (if a network-access tunnel is up) for shareable
   // event-media URLs. `probes` are invisible query drivers rendered below.
@@ -547,31 +547,6 @@ export function EventDetailPanel({
     (track?.positions.length ?? 0) >= 2
 
   const clip = clips && clips.length > 0 ? clips[0] : null
-
-  const openClip = () => {
-    if (!clip) return
-    setClipPending(true)
-    void (async () => {
-      try {
-        const playback = await system.trpcClient.videoclips.getClipPlayback.query({
-          deviceId: row.deviceId,
-          clipId: clip.id,
-        })
-        window.open(playback.playbackUrl, '_blank', 'noopener')
-      } catch {
-        void showAlert({
-          title: t('detectionIntelligence.eventDetailPanel.clipUnavailable', 'Clip unavailable'),
-          message: t(
-            'detectionIntelligence.eventDetailPanel.couldNotResolveClipPlayback',
-            'Could not resolve clip playback. Check the server logs.',
-          ),
-          variant: 'warning',
-        })
-      } finally {
-        setClipPending(false)
-      }
-    })()
-  }
 
   const runDelete = () => {
     if (!deleteAvailable || del.isPending) return
@@ -764,12 +739,12 @@ export function EventDetailPanel({
 
           {/* Clip link */}
           {clip && (
-            <Button variant="secondary" onClick={openClip} disabled={clipPending}>
-              {clipPending ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Film className="h-3.5 w-3.5" />
-              )}{' '}
+            <Button
+              variant="secondary"
+              onClick={() => setClipOpen(true)}
+              disabled={clipProvider === undefined}
+            >
+              <Film className="h-3.5 w-3.5" />{' '}
               {t('detectionIntelligence.eventDetailPanel.viewClip', 'View clip')}
             </Button>
           )}
@@ -882,6 +857,15 @@ export function EventDetailPanel({
             </Button>
           </span>
         </footer>
+        {clipOpen && clip && clipProvider !== undefined ? (
+          <ClipPlayerDialog
+            deviceId={row.deviceId}
+            clipId={clip.id}
+            provider={clipProvider}
+            title={`${cameraName} · ${formatClockTime(clip.timeRange.startMs)}`}
+            onClose={() => setClipOpen(false)}
+          />
+        ) : null}
       </DialogContent>
     </Dialog>
   )

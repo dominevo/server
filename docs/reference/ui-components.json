@@ -3713,6 +3713,12 @@
           "doc": ""
         },
         {
+          "name": "provider",
+          "type": "string | undefined",
+          "optional": false,
+          "doc": "The `addonId` of the source row this clip was listed from."
+        },
+        {
           "name": "onProfileChange",
           "type": "(profile: CamProfile) => void",
           "optional": false,
@@ -11607,63 +11613,6 @@
           "type": "(on: boolean) => void",
           "optional": true,
           "doc": ""
-        }
-      ]
-    },
-    {
-      "name": "HlsVideo",
-      "kind": "component",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/hls-video.tsx",
-      "summary": "HlsVideo — reusable HLS (VOD) `<video>` for recorded playback.",
-      "props": [
-        {
-          "name": "url",
-          "type": "string",
-          "optional": false,
-          "doc": "Media URL (typically relative, through the hub data-plane) — an HLS master `.m3u8`, or a progressive `.mp4` when says so."
-        },
-        {
-          "name": "format",
-          "type": "'hls' | 'mp4'",
-          "optional": true,
-          "doc": "What is. Absent means `hls` — every existing caller is unchanged by construction."
-        },
-        {
-          "name": "authToken",
-          "type": "string | null",
-          "optional": true,
-          "doc": "Bearer token for the admin-gated data-plane route (optional)."
-        },
-        {
-          "name": "posterUrl",
-          "type": "string",
-          "optional": true,
-          "doc": "Poster painted until the first frame decodes (optional)."
-        },
-        {
-          "name": "autoPlay",
-          "type": "boolean",
-          "optional": true,
-          "doc": "Auto-play once the manifest is parsed (default: true)."
-        },
-        {
-          "name": "className",
-          "type": "string",
-          "optional": true,
-          "doc": ""
-        },
-        {
-          "name": "onQualityOptions",
-          "type": "(options: readonly QualityOption[]) => void",
-          "optional": true,
-          "doc": "Called on MANIFEST_PARSED (and reset to `[]` on a new URL) with the full list of quality options (`qualityOptions(hls.levels)`). The caller "
-        },
-        {
-          "name": "selectedLevel",
-          "type": "number",
-          "optional": true,
-          "doc": "The level index to apply to `hls.currentLevel`. `-1` = Auto/ABR (default). When this prop changes, the component sets `hls.currentLevel` imm"
         }
       ]
     },
@@ -20923,36 +20872,6 @@
           "doc": "Hand the downlink probe to the live session (D733) — one session per open."
         },
         {
-          "name": "playbackUrl",
-          "type": "string",
-          "optional": true,
-          "doc": "When set, the panel switches to VOD mode: it renders an `HlsVideo` over this master `.m3u8` URL INSTEAD of the live WebRTC player, and the l"
-        },
-        {
-          "name": "playbackFormat",
-          "type": "'hls' | 'mp4'",
-          "optional": true,
-          "doc": "What is. Absent means `hls` — the recorder's manifest, which is what every caller passed before native clips existed. A vendor addon's own c"
-        },
-        {
-          "name": "playbackAuthToken",
-          "type": "string | null",
-          "optional": true,
-          "doc": "Bearer token for the admin-gated data-plane playback route (optional)."
-        },
-        {
-          "name": "playbackLabel",
-          "type": "string",
-          "optional": true,
-          "doc": "Short label for the clip/window being played — shown in the header in place of the stream selector while in VOD mode."
-        },
-        {
-          "name": "onExitPlayback",
-          "type": "() => void",
-          "optional": true,
-          "doc": "Invoked when the operator clicks the (re-purposed) play/stop button while in VOD mode. The caller clears its playback request to return the "
-        },
-        {
           "name": "streams",
           "type": "readonly StreamChoice[]",
           "optional": true,
@@ -23493,6 +23412,13 @@
       "summary": ""
     },
     {
+      "name": "useRecordedCommand",
+      "kind": "hook",
+      "area": "hooks",
+      "file": "packages/ui-library/src/hooks/use-recorded-command.ts",
+      "summary": "Send recorded-playback commands over the hero player's WebRTC session, and start that session when the player is stopped."
+    },
+    {
       "name": "useRecordedPlayback",
       "kind": "hook",
       "area": "contexts",
@@ -23666,13 +23592,6 @@
       "area": "hooks",
       "file": "packages/ui-library/src/hooks/use-url-query.ts",
       "summary": "One query param as React state. `null` means absent. Changing it replaces the URL without a navigation."
-    },
-    {
-      "name": "useVodPlayback",
-      "kind": "hook",
-      "area": "contexts",
-      "file": "packages/ui-library/src/contexts/vod-playback.tsx",
-      "summary": "VodPlayback — shared context coordinating recorded (VOD) playback between a widget/section (the Recording panel) and the hero StreamPanel."
     },
     {
       "name": "useWidget",
@@ -24105,13 +24024,6 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/remote/role-vocabulary.ts",
       "summary": "`it`, `it-IT` → `it`; everything else → `en`."
-    },
-    {
-      "name": "VodPlaybackProvider",
-      "kind": "component",
-      "area": "contexts",
-      "file": "packages/ui-library/src/contexts/vod-playback.tsx",
-      "summary": "VodPlayback — shared context coordinating recorded (VOD) playback between a widget/section (the Recording panel) and the hero StreamPanel."
     },
     {
       "name": "WATER_HEATER_OFF_MODE",

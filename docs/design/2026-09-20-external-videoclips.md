@@ -470,13 +470,13 @@ invented here). Types with no home are said so above rather than forced.
 **The recordings path in admin UI, by symbol.** `RecordingTimeline.tsx`
 (`packages/ui-library/src/composites/cap-settings/`, line 317) asks
 `recording.getPlaybackManifest` and calls `vod.play({ url: manifest.playbackUrl, label })`
-on `VodPlaybackProvider` (`packages/ui-library/src/contexts/vod-playback.tsx`,
+on `VodPlaybackProvider` (`packages/ui-library/src/contexts/vod-playback.tsx`, <!-- drift-ok: removed in planning#1016, admin UI plays over WebRTC only -->
 `VodPlaybackRequest { url, label? }` — "master `.m3u8` URL through the hub
 data-plane"). `PanelContent.tsx` (`packages/addon-admin-ui/src/components/device/`,
 line 128–160) consumes the request and hands `StreamPanel`
 (`packages/ui-library/src/composites/stream-panel.tsx`) `playbackUrl` +
 `playbackAuthToken`; `StreamPanel` (line 935) swaps the live WebRTC player for
-`HlsVideo` (`packages/ui-library/src/composites/hls-video.tsx`): **hls.js**
+`HlsVideo` (`packages/ui-library/src/composites/hls-video.tsx`): **hls.js** <!-- drift-ok: removed in planning#1016, admin UI plays over WebRTC only -->
 `loadSource(url)` + `attachMedia(video)` with `xhrSetup` adding
 `Authorization: Bearer` and `withCredentials`; the only non-hls.js branch is
 Safari's native `video.src = url` when `canPlayType('application/vnd.apple.mpegurl')`.

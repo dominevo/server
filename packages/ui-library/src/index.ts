@@ -10,6 +10,8 @@ export * from './contexts/device-context'
 export * from './contexts/device-quick-detail'
 export * from './contexts/player-overlays'
 export * from './contexts/recorded-playback'
+export { useRecordedCommand } from './hooks/use-recorded-command'
+export type { RecordedCommandHandle } from './hooks/use-recorded-command'
 export * from './contexts/ui-text'
 export {
   UnitPreferencesProvider,
@@ -38,7 +40,6 @@ export {
   useSystem,
   useTrpcClient,
 } from './contexts/system-context'
-export * from './contexts/vod-playback'
 export {
   loadRemoteBundle,
   useAllWidgets,

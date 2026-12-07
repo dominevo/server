@@ -13,7 +13,6 @@ import {
   pickLatestFootage,
   latestPastDay,
   formatFootageDuration,
-  playbackFailureReason,
 } from '../recording-timeline-model'
 import type { EventDensityRow, DayWindow } from '../recording-timeline-model'
 
@@ -344,19 +343,6 @@ describe('formatFootageDuration', () => {
     expect(formatFootageDuration(7 * 60_000)).toBe('7 min')
     expect(formatFootageDuration(3 * 3_600_000 + 5 * 60_000)).toBe('3 h 05 min')
     expect(formatFootageDuration(2 * 3_600_000)).toBe('2 h')
-  })
-})
-
-describe('playbackFailureReason', () => {
-  it('keeps the real reason of a thrown error', () => {
-    expect(playbackFailureReason(new Error('recorder offline on node b'))).toBe(
-      'recorder offline on node b',
-    )
-  })
-
-  it('has no reason for an empty throw', () => {
-    expect(playbackFailureReason(new Error('  '))).toBeNull()
-    expect(playbackFailureReason(undefined)).toBeNull()
   })
 })
 

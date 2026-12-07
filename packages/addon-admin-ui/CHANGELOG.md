@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Secondary and hint text is readable again: text that used an opacity modifier on a foreground token now uses the quieter token itself, so it meets contrast in both themes
 - Global search lists a device container after its children, and shows the integration name on its own line under each device result
 - A device's Customize tab now lists, under Used by, the automations that use the device in a trigger, a condition or an action, each linking to its editor.
+- Event detail opens the clip in a WebRTC player dialog instead of a new tab; the HLS playback paths and hls.js are removed
 
 ## [0.1.76] - 2026-12-07
 

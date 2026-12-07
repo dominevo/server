@@ -58,7 +58,6 @@ import {
   useRebootReboot,
   useSystem,
   useUiText,
-  VodPlaybackProvider,
   ZoneEditingProvider,
 } from '@dominevo/ui-library'
 import { useQueryClient } from '@tanstack/react-query'
@@ -1314,18 +1313,17 @@ export function DeviceDetailPage() {
           tab content). On mobile the constraint relaxes — `min-h-0`
           stays but the parent allows scroll via overflow-y-auto. */}
       <DeviceContextProvider deviceId={deviceId} device={device ?? undefined}>
-        <VodPlaybackProvider>
-          <RecordedPlaybackProvider>
-            <PlayerOverlaysProvider>
-              <ZoneEditingProvider>
-                <main
-                  className={
-                    isMobile
-                      ? 'flex-1 overflow-y-auto flex flex-col'
-                      : 'flex-1 min-h-0 overflow-hidden flex flex-row'
-                  }
-                >
-                  {/* ── LEFT COLUMN ──
+        <RecordedPlaybackProvider>
+          <PlayerOverlaysProvider>
+            <ZoneEditingProvider>
+              <main
+                className={
+                  isMobile
+                    ? 'flex-1 overflow-y-auto flex flex-col'
+                    : 'flex-1 min-h-0 overflow-hidden flex flex-row'
+                }
+              >
+                {/* ── LEFT COLUMN ──
               One unified card: stream + tab strip + content share a
               single border-and-rounded chrome so the inner dividers
               are the only visible separation. The right column is
@@ -1336,20 +1334,20 @@ export function DeviceDetailPage() {
               drags the divider, then `leftColWidthPx` takes over via
               inline style (overrides the Tailwind width). Mobile is
               stacked so width is irrelevant. */}
-                  <div
-                    className={
-                      isMobile
-                        ? 'flex flex-col bg-surface'
-                        : `${leftColWidthPx === null ? 'w-1/2 lg:w-1/3' : ''} flex-shrink-0 flex flex-col bg-surface min-h-0 overflow-y-auto`
-                    }
-                    // ui-check-ok: the dragged column width is computed geometry
-                    style={
-                      !isMobile && leftColWidthPx !== null
-                        ? { width: `${String(leftColWidthPx)}px` }
-                        : undefined
-                    }
-                  >
-                    {/* Stream / device-specific hero (row 1) — the camera slot
+                <div
+                  className={
+                    isMobile
+                      ? 'flex flex-col bg-surface'
+                      : `${leftColWidthPx === null ? 'w-1/2 lg:w-1/3' : ''} flex-shrink-0 flex flex-col bg-surface min-h-0 overflow-y-auto`
+                  }
+                  // ui-check-ok: the dragged column width is computed geometry
+                  style={
+                    !isMobile && leftColWidthPx !== null
+                      ? { width: `${String(leftColWidthPx)}px` }
+                      : undefined
+                  }
+                >
+                  {/* Stream / device-specific hero (row 1) — the camera slot
                 sizes to content (NOT a fixed `aspect-video`). `StreamPanel`
                 already renders its OWN `aspect-video` video box, ABOVE a
                 header bar; pinning this outer slot to 16:9 too made the
@@ -1361,214 +1359,211 @@ export function DeviceDetailPage() {
                 (StreamPanel's inner constraint) while the toolbar stays
                 visible. Camera keeps `bg-black` (off-pixels during startup);
                 other types use `bg-surface` to match the app chrome. */}
-                    <div
-                      className={
-                        isCamera
-                          ? 'flex-shrink-0 border-b border-border-subtle bg-surface'
-                          : isMobile
-                            ? // Mobile stacks the columns; the whole <main> scrolls,
-                              // so the hero keeps its natural height here.
-                              'flex-shrink-0 border-b border-border-subtle bg-surface'
-                            : // Desktop: the slot GROWS to fit the hero and the
-                              // widgets under it (e.g. the power meter) —
-                              // a cap clipped them behind the tab block. The tab
-                              // block below keeps a minimum height; when the two do
-                              // not fit, the column itself scrolls.
-                              'shrink-0 border-b border-border-subtle bg-surface'
-                      }
-                    >
-                      {isCamera ? (
-                        // The page header already names the camera: the card is
-                        // bare, and embeds the stream panel as its scene.
-                        <div data-card-frame="bare" className="p-2 sm:p-4">
-                          <DeviceCardFrameProvider frame="bare">
-                            <ConnectedCameraCard
-                              deviceId={deviceId}
-                              showName={false}
-                              onNavigate={(path) => navigate(path)}
-                              scene={
-                                <StreamPanelContent
-                                  deviceId={deviceId}
-                                  intercomAvailable={capabilities.includes(
-                                    DeviceFeature.TwoWayAudio,
-                                  )}
-                                />
-                              }
-                            />
-                          </DeviceCardFrameProvider>
-                        </div>
-                      ) : (
-                        // A plain wrapper: the hero's `h-full` must not resolve
-                        // against the slot, or it claims the widgets' height too.
-                        // The page header already names the device and its
-                        // integration, so the card drops its own frame (the
-                        // bordered box, the repeated name and the integration
-                        // chip). `bare` is the viewer's sheet too; lists and
-                        // the embed keep the card frame. Gutter is the page's
-                        // `p-2 sm:p-4`, not the card's own padding.
-                        <div data-card-frame="bare" className="p-2 sm:p-4">
-                          <DeviceCardFrameProvider frame="bare">
-                            <DeviceHeroCard
-                              deviceId={deviceId}
-                              device={device}
-                              deviceName={name}
-                              defaultHistoryOpen={searchParams.get('tab') === HISTORY_TAB_ID}
-                              onDrawn={setModelDrawn}
-                            />
-                            {/* What the dishwasher card does not draw (its options,
+                  <div
+                    className={
+                      isCamera
+                        ? 'flex-shrink-0 border-b border-border-subtle bg-surface'
+                        : isMobile
+                          ? // Mobile stacks the columns; the whole <main> scrolls,
+                            // so the hero keeps its natural height here.
+                            'flex-shrink-0 border-b border-border-subtle bg-surface'
+                          : // Desktop: the slot GROWS to fit the hero and the
+                            // widgets under it (e.g. the power meter) —
+                            // a cap clipped them behind the tab block. The tab
+                            // block below keeps a minimum height; when the two do
+                            // not fit, the column itself scrolls.
+                            'shrink-0 border-b border-border-subtle bg-surface'
+                    }
+                  >
+                    {isCamera ? (
+                      // The page header already names the camera: the card is
+                      // bare, and embeds the stream panel as its scene.
+                      <div data-card-frame="bare" className="p-2 sm:p-4">
+                        <DeviceCardFrameProvider frame="bare">
+                          <ConnectedCameraCard
+                            deviceId={deviceId}
+                            showName={false}
+                            onNavigate={(path) => navigate(path)}
+                            scene={
+                              <StreamPanelContent
+                                deviceId={deviceId}
+                                intercomAvailable={capabilities.includes(DeviceFeature.TwoWayAudio)}
+                              />
+                            }
+                          />
+                        </DeviceCardFrameProvider>
+                      </div>
+                    ) : (
+                      // A plain wrapper: the hero's `h-full` must not resolve
+                      // against the slot, or it claims the widgets' height too.
+                      // The page header already names the device and its
+                      // integration, so the card drops its own frame (the
+                      // bordered box, the repeated name and the integration
+                      // chip). `bare` is the viewer's sheet too; lists and
+                      // the embed keep the card frame. Gutter is the page's
+                      // `p-2 sm:p-4`, not the card's own padding.
+                      <div data-card-frame="bare" className="p-2 sm:p-4">
+                        <DeviceCardFrameProvider frame="bare">
+                          <DeviceHeroCard
+                            deviceId={deviceId}
+                            device={device}
+                            deviceName={name}
+                            defaultHistoryOpen={searchParams.get('tab') === HISTORY_TAB_ID}
+                            onDrawn={setModelDrawn}
+                          />
+                          {/* What the dishwasher card does not draw (its options,
                               delayed start, events, care reminders) sits under it.
                               Draws nothing for any other device. */}
-                            <DishwasherOptionsPanel
-                              trpc={system.trpcClient}
-                              deviceId={deviceId}
-                              features={capabilities}
-                              entries={dishwasherBindings.data?.entries}
-                            />
-                            {/* The hero block's own sections (D915): consumables
+                          <DishwasherOptionsPanel
+                            trpc={system.trpcClient}
+                            deviceId={deviceId}
+                            features={capabilities}
+                            entries={dishwasherBindings.data?.entries}
+                          />
+                          {/* The hero block's own sections (D915): consumables
                               sit right under the hero card, in the same slot, so
                               they are in view on every tab. */}
-                            {modelDrawn ? null : (
-                              <DeviceHeroWidgets deviceId={deviceId} widgets={heroSectionWidgets} />
-                            )}
-                          </DeviceCardFrameProvider>
-                        </div>
-                      )}
-                    </div>
-                    {/* A camera's slot is the black stream frame; its hero
-                        widgets follow it on the surface colour. */}
-                    {isCamera && heroSectionWidgets.length > 0 && (
-                      <div className="flex-shrink-0 border-b border-border-subtle bg-surface pt-3 sm:pt-4">
-                        <DeviceHeroWidgets deviceId={deviceId} widgets={heroSectionWidgets} />
+                          {modelDrawn ? null : (
+                            <DeviceHeroWidgets deviceId={deviceId} widgets={heroSectionWidgets} />
+                          )}
+                        </DeviceCardFrameProvider>
                       </div>
                     )}
-
-                    {/* Common-panels tab block (row 2). Tab strip is the
-                navigation, body is the active shortcut's content.
-                Default = logs. Right border partitions from settings
-                column on desktop. */}
-                    <div
-                      className={
-                        isMobile
-                          ? 'flex flex-col border-b border-border'
-                          : 'flex-1 min-h-64 flex flex-col overflow-hidden'
-                      }
-                    >
-                      <div className="flex-shrink-0 border-b border-border-subtle px-2 py-1.5">
-                        <div className="flex gap-1 overflow-x-auto -mx-1 px-1 pb-0.5">
-                          {visibleShortcuts.map(({ id, labelKey, icon: Icon }) => {
-                            const active = activeShortcut === id
-                            return (
-                              <Button
-                                variant="unstyled"
-                                key={id}
-                                onClick={() => setActiveShortcut(id)}
-                                title={t(labelKey)}
-                                className={`flex items-center gap-1 rounded px-2 py-1 text-caption font-medium transition-colors flex-shrink-0 ${
-                                  active
-                                    ? 'bg-primary/15 text-primary'
-                                    : 'text-foreground-subtle hover:text-foreground hover:bg-surface-hover'
-                                }`}
-                              >
-                                <Icon className="h-3 w-3" />
-                                {t(labelKey)}
-                              </Button>
-                            )
-                          })}
-                        </div>
-                      </div>
-                      <div
-                        className={
-                          isMobile ? 'h-72 overflow-hidden' : 'flex-1 min-h-0 overflow-hidden'
-                        }
-                      >
-                        {activeShortcut === 'logs' && (
-                          <LogsPanelContent
-                            deviceId={deviceId}
-                            containerDeviceId={deviceTypeStr === 'container' ? deviceId : undefined}
-                          />
-                        )}
-                        {activeShortcut === 'repl' && <ReplPanelContent deviceId={deviceId} />}
-                        {activeShortcut === 'events' && <EventsPanelContent deviceId={deviceId} />}
-                        {activeShortcut === 'state' && <StatePanelContent deviceId={deviceId} />}
-                      </div>
-                    </div>
                   </div>
-
-                  {/* ── DIVIDER — drag to resize the left column. Desktop /
-              tablet only; mobile stacks the two columns vertically
-              so a horizontal grip would have no meaning. */}
-                  {!isMobile && (
-                    <div
-                      role="separator"
-                      aria-orientation="vertical"
-                      title={t('deviceDetail.dragToResize', 'Drag to resize')}
-                      onMouseDown={startResizingLeftCol}
-                      className="flex-shrink-0 w-1 cursor-col-resize bg-border hover:bg-primary/40 transition-colors group relative z-10"
-                    >
-                      {/* Wider invisible hit-target so the grip is easier to
-                  catch — actual visual stays at 4px. */}
-                      <span className="absolute inset-y-0 -left-1 -right-1" />
+                  {/* A camera's slot is the black stream frame; its hero
+                        widgets follow it on the surface colour. */}
+                  {isCamera && heroSectionWidgets.length > 0 && (
+                    <div className="flex-shrink-0 border-b border-border-subtle bg-surface pt-3 sm:pt-4">
+                      <DeviceHeroWidgets deviceId={deviceId} widgets={heroSectionWidgets} />
                     </div>
                   )}
 
-                  {/* ── RIGHT COLUMN — settings tabs + content ── */}
+                  {/* Common-panels tab block (row 2). Tab strip is the
+                navigation, body is the active shortcut's content.
+                Default = logs. Right border partitions from settings
+                column on desktop. */}
                   <div
                     className={
                       isMobile
-                        ? // Grows to the bottom of <main>, so a short tab fills the
-                          // viewport and its Save footer rests on the last row.
-                          'flex flex-1 flex-col'
-                        : 'flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden'
+                        ? 'flex flex-col border-b border-border'
+                        : 'flex-1 min-h-64 flex flex-col overflow-hidden'
                     }
                   >
-                    {/* Tab bar */}
-                    <div className="flex-shrink-0 border-b border-border bg-surface px-2 sm:px-4">
-                      <div className="flex flex-nowrap overflow-x-auto md:flex-wrap md:overflow-x-visible items-center gap-0">
-                        {tabs.map((tab) => {
-                          const isActive = activeTab === tab.id
+                    <div className="flex-shrink-0 border-b border-border-subtle px-2 py-1.5">
+                      <div className="flex gap-1 overflow-x-auto -mx-1 px-1 pb-0.5">
+                        {visibleShortcuts.map(({ id, labelKey, icon: Icon }) => {
+                          const active = activeShortcut === id
                           return (
                             <Button
                               variant="unstyled"
-                              key={tab.id}
-                              onClick={() => handleTabClick(tab.id)}
-                              className={`relative flex-shrink-0 px-3 py-2 text-xs font-medium transition-colors ${
-                                isActive
-                                  ? 'text-primary'
-                                  : 'text-foreground-subtle hover:text-foreground'
+                              key={id}
+                              onClick={() => setActiveShortcut(id)}
+                              title={t(labelKey)}
+                              className={`flex items-center gap-1 rounded px-2 py-1 text-caption font-medium transition-colors flex-shrink-0 ${
+                                active
+                                  ? 'bg-primary/15 text-primary'
+                                  : 'text-foreground-subtle hover:text-foreground hover:bg-surface-hover'
                               }`}
                             >
-                              {tab.label}
-                              {isActive && (
-                                <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-primary" />
-                              )}
+                              <Icon className="h-3 w-3" />
+                              {t(labelKey)}
                             </Button>
                           )
                         })}
                       </div>
                     </div>
+                    <div
+                      className={
+                        isMobile ? 'h-72 overflow-hidden' : 'flex-1 min-h-0 overflow-hidden'
+                      }
+                    >
+                      {activeShortcut === 'logs' && (
+                        <LogsPanelContent
+                          deviceId={deviceId}
+                          containerDeviceId={deviceTypeStr === 'container' ? deviceId : undefined}
+                        />
+                      )}
+                      {activeShortcut === 'repl' && <ReplPanelContent deviceId={deviceId} />}
+                      {activeShortcut === 'events' && <EventsPanelContent deviceId={deviceId} />}
+                      {activeShortcut === 'state' && <StatePanelContent deviceId={deviceId} />}
+                    </div>
+                  </div>
+                </div>
 
-                    {/* Tab content area — scrolls independently on desktop;
+                {/* ── DIVIDER — drag to resize the left column. Desktop /
+              tablet only; mobile stacks the two columns vertically
+              so a horizontal grip would have no meaning. */}
+                {!isMobile && (
+                  <div
+                    role="separator"
+                    aria-orientation="vertical"
+                    title={t('deviceDetail.dragToResize', 'Drag to resize')}
+                    onMouseDown={startResizingLeftCol}
+                    className="flex-shrink-0 w-1 cursor-col-resize bg-border hover:bg-primary/40 transition-colors group relative z-10"
+                  >
+                    {/* Wider invisible hit-target so the grip is easier to
+                  catch — actual visual stays at 4px. */}
+                    <span className="absolute inset-y-0 -left-1 -right-1" />
+                  </div>
+                )}
+
+                {/* ── RIGHT COLUMN — settings tabs + content ── */}
+                <div
+                  className={
+                    isMobile
+                      ? // Grows to the bottom of <main>, so a short tab fills the
+                        // viewport and its Save footer rests on the last row.
+                        'flex flex-1 flex-col'
+                      : 'flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden'
+                  }
+                >
+                  {/* Tab bar */}
+                  <div className="flex-shrink-0 border-b border-border bg-surface px-2 sm:px-4">
+                    <div className="flex flex-nowrap overflow-x-auto md:flex-wrap md:overflow-x-visible items-center gap-0">
+                      {tabs.map((tab) => {
+                        const isActive = activeTab === tab.id
+                        return (
+                          <Button
+                            variant="unstyled"
+                            key={tab.id}
+                            onClick={() => handleTabClick(tab.id)}
+                            className={`relative flex-shrink-0 px-3 py-2 text-xs font-medium transition-colors ${
+                              isActive
+                                ? 'text-primary'
+                                : 'text-foreground-subtle hover:text-foreground'
+                            }`}
+                          >
+                            {tab.label}
+                            {isActive && (
+                              <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-primary" />
+                            )}
+                          </Button>
+                        )
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Tab content area — scrolls independently on desktop;
                 Children list (when applicable) is injected at the top
                 of the Overview tab so accessory parents have a single
                 discoverable surface for nav. */}
-                    <div
-                      className={
-                        isMobile
-                          ? 'p-2 sm:p-4 flex flex-1 flex-col gap-3'
-                          : 'flex-1 min-h-0 overflow-y-auto p-2 sm:p-4 flex flex-col gap-3'
-                      }
-                    >
-                      {activeTab === 'overview' && hasAnyChildren && (
-                        <ChildrenList parentDeviceId={deviceId} />
-                      )}
-                      {renderTabContent()}
-                    </div>
+                  <div
+                    className={
+                      isMobile
+                        ? 'p-2 sm:p-4 flex flex-1 flex-col gap-3'
+                        : 'flex-1 min-h-0 overflow-y-auto p-2 sm:p-4 flex flex-col gap-3'
+                    }
+                  >
+                    {activeTab === 'overview' && hasAnyChildren && (
+                      <ChildrenList parentDeviceId={deviceId} />
+                    )}
+                    {renderTabContent()}
                   </div>
-                </main>
-              </ZoneEditingProvider>
-            </PlayerOverlaysProvider>
-          </RecordedPlaybackProvider>
-        </VodPlaybackProvider>
+                </div>
+              </main>
+            </ZoneEditingProvider>
+          </PlayerOverlaysProvider>
+        </RecordedPlaybackProvider>
       </DeviceContextProvider>
     </div>
   )

@@ -1,21 +1,22 @@
 /**
  * The selected clip — what it is, how it plays, and how it is saved.
  *
- * **No second player.** `getClipPlayback` answers `{ playbackUrl, format,
- * served }` and the panel hands it to the SAME hero the recordings timeline
- * drives: `vod.play({ url, format })` → `StreamPanel playbackUrl/playbackFormat`
- * → `HlsVideo`'s `mp4` branch (`video.src`, no hls.js). Building a clip player
- * here is the thing D549 decision 22 exists to refuse.
+ * **No second player, no second transport.** A clip plays on the hero player's
+ * WebRTC session exactly like the viewer does: `playClip` over the
+ * `dominevo-control` channel (recorder and vendor clips alike), and the broker
+ * stops at the clip's last frame. A stopped player is started and the command
+ * is held until the channel opens (`useRecordedCommand`); a session that
+ * cannot open says why, here, in words.
  *
- * **`format` travels.** An MP4 handed to hls.js is parsed as a manifest and
- * fails, so the format the provider named is forwarded verbatim and never
- * defaulted here.
+ * **`provider` travels.** It is the `addonId` of the source row the clip was
+ * listed from — nobody downstream can work it out (D549). A clip whose source
+ * named no provider is refused here by name, never guessed.
  *
- * **`served` is shown.** A clip that holds only one twin answers with the one
- * it has, and the surface SAYS so — a missing main twin must never be served
- * silently as if it were the asked-for quality (D549 decision 15). Both ids
- * are already on the row, so changing quality re-asks the hub and never
- * re-searches the camera.
+ * **`getClipPlayback` is the DOWNLOAD and the `served` notice, not playback.**
+ * A clip that holds only one twin answers with the one it has, and the
+ * surface SAYS so — a missing main twin must never be served silently as if it
+ * were the asked-for quality (D549 decision 15). Both ids are already on the
+ * row, so changing quality re-asks the hub and never re-searches the camera.
  *
  * **Nothing is appended to the URL.** The route is `access:'viewer'`
  * and the session cookie authenticates it (D549 decision 22); the same URL is
@@ -24,10 +25,10 @@
 
 import type { CamProfile, Clip } from '@dominevo/types'
 import { Download } from 'lucide-react'
-import { type JSX, useEffect } from 'react'
+import { type JSX, useEffect, useRef } from 'react'
 import { UiTrans, useUiText } from '../../contexts/ui-text.js'
-import { useVodPlayback } from '../../contexts/vod-playback.js'
 import { useVideoclipsGetClipPlayback } from '../../generated/system-hooks.js'
+import { useRecordedCommand } from '../../hooks/use-recorded-command'
 import { formatLocaleDateTime } from '../../lib/format-locale'
 import { hubPath } from '../../lib/hub-mount.js'
 import { Button } from '../../primitives/button.js'
@@ -41,6 +42,8 @@ export interface ClipPanelProps {
   readonly deviceId: number
   readonly clip: Clip
   readonly profile: CamProfile
+  /** The `addonId` of the source row this clip was listed from. */
+  readonly provider: string | undefined
   readonly onProfileChange: (profile: CamProfile) => void
 }
 
@@ -48,25 +51,35 @@ export function ClipPanel({
   deviceId,
   clip,
   profile,
+  provider,
   onProfileChange,
 }: ClipPanelProps): JSX.Element {
   const t = useUiText()
-  const vod = useVodPlayback()
+  const recordedCommand = useRecordedCommand()
+  const submitRef = useRef(recordedCommand.submit)
+  submitRef.current = recordedCommand.submit
   const playback = useVideoclipsGetClipPlayback({ deviceId, clipId: clip.id, profile })
   const data = playback.data
   const label = `${formatLocaleDateTime(clip.timeRange.startMs)} · ${clip.source}`
 
+  // Selecting a clip (or another quality twin) plays it on the session. Keyed
+  // on the clip, never on the submit handle, so a re-render cannot restart it.
   useEffect(() => {
-    if (data === undefined) return
-    vod.play({
-      url: hubPath(data.playbackUrl),
-      ...(data.format === undefined ? {} : { format: data.format }),
-      label,
-    })
-    // `vod` is deliberately not a dependency: its identity changes on every
-    // request it holds, so keying the effect on it would re-play the clip
-    // forever. The effect fires on the ANSWER changing, which is the event.
-  }, [data, label])
+    if (provider === undefined) {
+      console.warn(`[recorded-playback] clip ${clip.id} not played: its source named no provider`)
+      return
+    }
+    submitRef.current([
+      {
+        t: 'playClip',
+        deviceId,
+        clipId: clip.id,
+        provider,
+        offsetMs: 0,
+        profile,
+      },
+    ])
+  }, [deviceId, clip.id, provider, profile])
 
   return (
     <Card className="space-y-2 text-sm">
@@ -86,6 +99,17 @@ export function ClipPanel({
           </Button>
         ))}
       </div>
+      {provider === undefined ? (
+        <ErrorBox
+          variant="warning"
+          message={t(
+            'uiLibrary.clipPanel.noProvider',
+            "This clip's source did not say which provider holds it, so it cannot be played.",
+          )}
+        />
+      ) : recordedCommand.failure !== null ? (
+        <ErrorBox variant="warning" message={recordedCommand.failure} />
+      ) : null}
       {playback.status === 'pending' ? (
         <div className="space-y-1">
           <div role="status" className="text-xs text-foreground-subtle">

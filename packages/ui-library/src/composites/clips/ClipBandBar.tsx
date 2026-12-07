@@ -14,8 +14,7 @@
  * ## What it does NOT take from the recording timeline
  *
  * `CoverageTrack` stays behind. There it is the seek surface — a click drives
- * the hero player through the `dominevo-control` channel or an HLS VOD
- * request. A copy here would either be a dead bar or a SECOND thing claiming
+ * the hero player through the `dominevo-control` channel. A copy here would either be a dead bar or a SECOND thing claiming
  * to move the playhead, and two components holding two ideas of the same
  * position is the defect this repo keeps paying for. The clips section plays a
  * clip through `ClipPanel`, which is its own, already-shipped path.

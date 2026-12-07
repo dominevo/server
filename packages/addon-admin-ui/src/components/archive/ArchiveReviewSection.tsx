@@ -12,7 +12,7 @@
  * - A click on the timeline or on an event drives the player. With the
  *   recorder selected the timeline plays it; with another source the clip of
  *   that source holding the instant plays IN THE SAME player (`ClipPanel`
- *   hands the clip to the hero through `vod.play`). The clip's quality and
+ *   plays on the hero's WebRTC session through `playClip`). The clip's quality and
  *   download card sits at the top of the events column, so the timeline never
  *   moves.
  * - Shift-drag on the coverage bar opens the export dialog on that range.
@@ -45,7 +45,6 @@ import {
   useClipLaneClips,
   usePipelineAnalyticsListTracks,
   useVideoclipsListSources,
-  VodPlaybackProvider,
   ZoneEditingProvider,
 } from '@dominevo/ui-library'
 import { type ReactElement, useCallback, useMemo, useState } from 'react'
@@ -97,15 +96,13 @@ const NO_TRACKS: readonly TrackFacts[] = []
 export function ArchiveReviewSection({ deviceId }: ArchiveReviewSectionProps): ReactElement {
   return (
     <DeviceContextProvider deviceId={deviceId}>
-      <VodPlaybackProvider>
-        <RecordedPlaybackProvider>
-          <PlayerOverlaysProvider>
-            <ZoneEditingProvider>
-              <ReviewBody key={deviceId} deviceId={deviceId} />
-            </ZoneEditingProvider>
-          </PlayerOverlaysProvider>
-        </RecordedPlaybackProvider>
-      </VodPlaybackProvider>
+      <RecordedPlaybackProvider>
+        <PlayerOverlaysProvider>
+          <ZoneEditingProvider>
+            <ReviewBody key={deviceId} deviceId={deviceId} />
+          </ZoneEditingProvider>
+        </PlayerOverlaysProvider>
+      </RecordedPlaybackProvider>
     </DeviceContextProvider>
   )
 }
@@ -271,6 +268,7 @@ function ReviewBody({ deviceId }: ArchiveReviewSectionProps): ReactElement {
             deviceId={deviceId}
             clip={activeClip}
             profile={profile}
+            provider={provider}
             onProfileChange={setProfile}
           />
         )}

@@ -365,13 +365,3 @@ export function formatFootageDuration(durationMs: number): string {
   const m = totalMin % 60
   return m === 0 ? `${String(h)} h` : `${String(h)} h ${String(m).padStart(2, '0')} min` // i18n-ignore: unit symbol
 }
-
-/**
- * The reason to show for a playback that did not start. A thrown error keeps
- * its own message; only a throw with none falls back to the generic line.
- */
-export function playbackFailureReason(error: unknown): string | null {
-  if (error instanceof Error && error.message.trim().length > 0) return error.message
-  if (typeof error === 'string' && error.trim().length > 0) return error
-  return null
-}

@@ -113,7 +113,6 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
   return {
     ...actual,
     DeviceContextProvider: Pass,
-    VodPlaybackProvider: Pass,
     RecordedPlaybackProvider: Pass,
     PlayerOverlaysProvider: Pass,
     ZoneEditingProvider: Pass,

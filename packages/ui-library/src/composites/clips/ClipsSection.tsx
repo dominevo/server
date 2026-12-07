@@ -531,6 +531,7 @@ export function ClipsSection({ deviceId }: ClipsSectionProps): JSX.Element | nul
           deviceId={deviceId}
           clip={selectedClip}
           profile={profile}
+          provider={sourceRows.find((row) => row.source === selectedClip.source)?.addonId}
           onProfileChange={setProfile}
         />
       )}

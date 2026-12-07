@@ -4492,8 +4492,6 @@
     },
     "eventDetailPanel": {
       "snapshotCheckpointClickToView": "Punto di controllo dello snapshot — clicca per vedere questo frame",
-      "clipUnavailable": "Clip non disponibile",
-      "couldNotResolveClipPlayback": "Impossibile risolvere la riproduzione della clip. Controlla i log del server.",
       "deleteTrack": "Elimina track",
       "deleteThisTrackAndEvery": "Eliminare questo track e ogni immagine e clip acquisita per esso? L'operazione non può essere annullata.",
       "deleteFailed": "Eliminazione fallita",
@@ -4781,6 +4779,9 @@
     "eventClassChips": {
       "all": "Tutte le classi",
       "label": "Classi"
+    },
+    "clipPlayer": {
+      "label": "Clip dell’evento"
     }
   },
   "recordings": {
@@ -8901,28 +8902,23 @@
       "audioClip": "Audio",
       "recorderUnavailable": "Registratore non disponibile: il servizio di registrazione potrebbe non essere in esecuzione su questo nodo.",
       "availabilityUnreadable": "Non è stato possibile interrogare Dominevo sulle registrazioni di questa telecamera: questa barra non mostra nulla, il che non equivale ad assenza di filmati.",
-      "hlsMode": "Modalità HLS",
       "resumeTitle": "Riprendi la riproduzione",
       "pauseTitle": "Metti in pausa la riproduzione",
       "resume": "Riprendi",
       "pause": "Pausa",
       "liveTitle": "Torna allo stream live",
       "goLive": "Vai al live",
-      "hlsTitle": "Riproduci le registrazioni con il player HLS invece che con la sessione WebRTC live",
       "recorded": "Registrato",
       "noRecordings": "Nessuna registrazione in questo intervallo.",
       "density": "Eventi · densità",
       "helpFramePush": "Clicca o trascina la barra di copertura per riprodurre da qualsiasi punto (i fotogrammi vengono riprodotti nel player principale qui sopra), oppure clicca una barra di densità per sfogliare gli eventi di quell'intervallo.",
       "helpHls": "Clicca la barra di copertura per riprodurre da qualsiasi punto, oppure una barra di densità per sfogliare gli eventi di quell'intervallo.",
-      "noPlayableWithReason": "Nessun filmato riproducibile per questa selezione — {{reason}}",
-      "noPlayable": "Nessun filmato riproducibile per questa selezione.",
-      "loadFailed": "Impossibile caricare questa registrazione.",
-      "loadFailedWithReason": "Impossibile caricare questa registrazione — {{reason}}",
       "eventClip": "Evento",
       "notRead": "Impossibile leggere questo intervallo.",
       "noFootageLatest": "Nessun filmato qui — ultimo: {{when}} ({{duration}})",
       "goToLatest": "Vai all'ultimo filmato",
-      "helpExportRange": "Maiusc + trascina sulla barra di copertura per esportare quell'intervallo."
+      "helpExportRange": "Maiusc + trascina sulla barra di copertura per esportare quell'intervallo.",
+      "startingSession": "Avvio della sessione live…"
     },
     "valveControl": {
       "open": "Apri",
@@ -9533,7 +9529,8 @@
       "prepareFailed": "Impossibile preparare questa clip",
       "download": "Scarica questa clip",
       "noReasonGiven": "nessun motivo indicato",
-      "servedFallback": "Servito lo stream <0>{{served}}</0>: questa clip non ha una versione {{profile}}."
+      "servedFallback": "Servito lo stream <0>{{served}}</0>: questa clip non ha una versione {{profile}}.",
+      "noProvider": "La sorgente di questa clip non indica quale provider la conserva, quindi non può essere riprodotta."
     },
     "clipTile": {
       "loadingStill": "Caricamento dell'anteprima",
@@ -10305,10 +10302,8 @@
       "playLive": "Riproduci live",
       "closeIntercom": "Chiudi interfono",
       "openIntercom": "Apri interfono",
-      "returnToLive": "Torna al live",
       "stopStream": "Ferma stream",
       "startStream": "Avvia stream",
-      "live": "Live",
       "stop": "Stop",
       "play": "Riproduci",
       "active": "Attiva",
@@ -10572,10 +10567,6 @@
       "symmetric": "un socket locale ha ottenuto {{count}} mappature pubbliche diverse — NAT simmetrico: solo un relay TURN raggiunge questo browser",
       "confirmedSame": "due destinazioni STUN hanno visto la stessa mappatura pubblica",
       "likelySame": "una sola mappatura pubblica sulle destinazioni STUN (il browser scarta un secondo candidato identico, quindi la seconda risposta non si distingue dall’assenza di risposta)"
-    },
-    "hlsQuality": {
-      "level": "Livello {{n}}",
-      "auto": "Auto"
     },
     "pipelineMirror": {
       "noSource": "nessuna voce di origine",
@@ -12186,6 +12177,12 @@
       "any": "Tutti",
       "show": "Mostra",
       "noMatch": "Nessun risultato per la ricerca e i filtri."
+    },
+    "recordedCommand": {
+      "channelClosed": "La sessione live si è chiusa prima che la registrazione potesse partire.",
+      "noPlayer": "In questa pagina non c’è un player live su cui riprodurre la registrazione.",
+      "sessionFailed": "Impossibile avviare la sessione live — {{reason}}",
+      "sessionTimeout": "La sessione live non si è aperta in tempo. Riprova."
     }
   },
   "helpers": {

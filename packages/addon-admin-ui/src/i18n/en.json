@@ -4417,8 +4417,6 @@
     },
     "eventDetailPanel": {
       "snapshotCheckpointClickToView": "Snapshot checkpoint — click to view this frame",
-      "clipUnavailable": "Clip unavailable",
-      "couldNotResolveClipPlayback": "Could not resolve clip playback. Check the server logs.",
       "deleteTrack": "Delete track",
       "deleteThisTrackAndEvery": "Delete this track and every image and clip captured for it? This cannot be undone.",
       "deleteFailed": "Delete failed",
@@ -4706,6 +4704,9 @@
     "eventClassChips": {
       "all": "All classes",
       "label": "Classes"
+    },
+    "clipPlayer": {
+      "label": "Event clip"
     }
   },
   "recordings": {
@@ -8879,28 +8880,23 @@
       "audioClip": "Audio",
       "recorderUnavailable": "Recorder unavailable — the recording service may not be running for this node.",
       "availabilityUnreadable": "Dominevo could not be asked about this camera's recordings — this bar shows nothing, which is not the same as no footage.",
-      "hlsMode": "HLS mode",
       "resumeTitle": "Resume playback",
       "pauseTitle": "Pause playback",
       "resume": "Resume",
       "pause": "Pause",
       "liveTitle": "Return to the live stream",
       "goLive": "Go live",
-      "hlsTitle": "Play recordings through the HLS player instead of the live WebRTC session",
       "recorded": "Recorded",
       "noRecordings": "No recordings for this window.",
       "density": "Events · density",
       "helpFramePush": "Click or drag the coverage bar to play from any point (frames play in the main player above), or click a density bar to browse that window’s events.",
       "helpHls": "Click the coverage bar to play from any point, or a density bar to browse that window’s events.",
-      "noPlayableWithReason": "No playable footage for this selection — {{reason}}",
-      "noPlayable": "No playable footage for this selection.",
-      "loadFailed": "Could not load this recording.",
-      "loadFailedWithReason": "Could not load this recording — {{reason}}",
       "eventClip": "Event",
       "notRead": "This window could not be read.",
       "noFootageLatest": "No footage here — latest: {{when}} ({{duration}})",
       "goToLatest": "Go to latest footage",
-      "helpExportRange": "Shift + drag on the coverage bar to export that range."
+      "helpExportRange": "Shift + drag on the coverage bar to export that range.",
+      "startingSession": "Starting live session…"
     },
     "valveControl": {
       "open": "Open",
@@ -9511,7 +9507,8 @@
       "prepareFailed": "This clip could not be prepared",
       "download": "Download this clip",
       "noReasonGiven": "no reason given",
-      "servedFallback": "Served the <0>{{served}}</0> stream — this clip has no {{profile}} twin."
+      "servedFallback": "Served the <0>{{served}}</0> stream — this clip has no {{profile}} twin.",
+      "noProvider": "This clip's source did not say which provider holds it, so it cannot be played."
     },
     "clipTile": {
       "loadingStill": "Loading the still",
@@ -10283,10 +10280,8 @@
       "playLive": "Play Live",
       "closeIntercom": "Close intercom",
       "openIntercom": "Open intercom",
-      "returnToLive": "Return to live",
       "stopStream": "Stop stream",
       "startStream": "Start stream",
-      "live": "Live",
       "stop": "Stop",
       "play": "Play",
       "active": "Active",
@@ -10550,10 +10545,6 @@
       "symmetric": "one local socket got {{count}} different public mappings — symmetric NAT: only a TURN relay reaches this browser",
       "confirmedSame": "two STUN destinations saw the same public mapping",
       "likelySame": "one public mapping across the STUN destinations (the browser drops an identical second candidate, so the second answer cannot be told from no answer)"
-    },
-    "hlsQuality": {
-      "level": "Level {{n}}",
-      "auto": "Auto"
     },
     "pipelineMirror": {
       "noSource": "no source entry",
@@ -12164,6 +12155,12 @@
       "any": "All",
       "show": "Show",
       "noMatch": "No match for the search and filters."
+    },
+    "recordedCommand": {
+      "channelClosed": "The live session closed before the recording could start.",
+      "noPlayer": "There is no live player on this page to play the recording on.",
+      "sessionFailed": "The live session could not start — {{reason}}",
+      "sessionTimeout": "The live session did not open in time. Try again."
     }
   },
   "helpers": {

@@ -1,20 +1,18 @@
 // @vitest-environment jsdom
 /**
- * Selecting a clip drives the SAME hero player recordings use — and the
- * `format` reaches it.
+ * Selecting a clip plays it over the hero player's WebRTC session — never HLS.
  *
- * `getClipPlayback` answers `{ playbackUrl, format:'mp4', served }` for a
- * native file. Handing that URL to hls.js parses an MP4 as a manifest and
- * fails, so `format` is not decoration: it is the one bit that makes "the same
- * player" true (D549 decision 22). This test watches the VOD request the panel
- * publishes, because that is the contract `StreamPanel`/`HlsVideo` consume —
- * asserting on a rendered `<video>` would pin the player, not the handoff.
+ * The panel sends `playClip` (deviceId, clipId, the source row's `addonId` as
+ * `provider`, `offsetMs: 0`, the chosen profile) down the `dominevo-control`
+ * channel; the broker's clip feeder stops at the clip's last frame. The test
+ * watches the frames written to a fake open channel, because that is the wire
+ * contract the broker consumes.
  *
- * It also pins the two things that are silently wrong when they are missing:
- * nothing is appended to the URL (the session cookie authenticates it, D549
- * decision 22), and a clip served as a different twin than the one asked for
- * SAYS so rather than pretending it was the asked-for quality (D549 15).
+ * It also pins the thing that is silently wrong when missing: a clip served as
+ * a different twin than the one asked for SAYS so rather than pretending it was
+ * the asked-for quality.
  */
+import { useEffect } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -64,50 +62,65 @@ vi.mock('../../../generated/system-hooks', () => ({
 }))
 
 const { ClipsSection } = await import('../ClipsSection.js')
-const { VodPlaybackProvider, useVodPlayback } = await import('../../../contexts/vod-playback.js')
+const { RecordedPlaybackProvider, useRecordedPlayback } = await import(
+  '../../../contexts/recorded-playback.js'
+)
 
-/** Renders whatever the panel published, so the handoff is observable. */
-function VodProbe() {
-  const vod = useVodPlayback()
-  return (
-    <div data-testid="vod">
-      {vod.request === null ? 'idle' : `${vod.request.format ?? 'hls'} ${vod.request.url}`}
-    </div>
+const sent: string[] = []
+
+/** Binds an already-open fake control channel, as the player does on connect. */
+function OpenChannel() {
+  const { bindControlChannel } = useRecordedPlayback()
+  useEffect(() => {
+    const channel = {
+      readyState: 'open',
+      send: (data: string) => {
+        sent.push(data)
+      },
+    }
+    // A structural stand-in for RTCDataChannel; only the used members exist.
+    bindControlChannel?.(channel as unknown as RTCDataChannel)
+  }, [bindControlChannel])
+  return null
+}
+
+function renderSection() {
+  return render(
+    <RecordedPlaybackProvider>
+      <OpenChannel />
+      <ClipsSection deviceId={107} />
+    </RecordedPlaybackProvider>,
   )
 }
 
 describe('ClipsSection — selecting a clip', () => {
-  it("publishes the provider's format and URL to the hero player, unchanged", () => {
-    render(
-      <VodPlaybackProvider>
-        <ClipsSection deviceId={107} />
-        <VodProbe />
-      </VodPlaybackProvider>,
-    )
+  it('sends playClip with the source addonId as provider over the control channel', () => {
+    sent.length = 0
+    renderSection()
     fireEvent.click(screen.getAllByRole('button', { name: /native:reolink:onboard/ })[0]!)
-    expect(screen.getByTestId('vod').textContent).toBe(
-      'mp4 /addon/provider-reolink/clip/107/abc.mp4',
-    )
+    const commands = sent.map((raw) => JSON.parse(raw))
+    expect(commands).toContainEqual({
+      t: 'playClip',
+      deviceId: 107,
+      clipId: 'native:reolink:onboard:592:abc',
+      provider: 'provider-reolink',
+      offsetMs: 0,
+      profile: 'low',
+    })
   })
 
   it('asks for a twin on the ONE quality scale, and says which one was served', () => {
-    render(
-      <VodPlaybackProvider>
-        <ClipsSection deviceId={107} />
-      </VodPlaybackProvider>,
-    )
+    renderSection()
     fireEvent.click(screen.getAllByRole('button', { name: /native:reolink:onboard/ })[0]!)
     expect(playbackInputs.at(-1)).toMatchObject({
       deviceId: 107,
       clipId: 'native:reolink:onboard:592:abc',
       profile: 'low',
     })
-    // Asked `low`, served `low` — no mismatch line.
     expect(screen.queryByText(/this clip has no/i)).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'high' }))
     expect(playbackInputs.at(-1)).toMatchObject({ profile: 'high' })
-    // Asked `high`, served `low`: the surface SAYS so.
     expect(screen.getByText(/this clip has no high twin/i)).toBeTruthy()
   })
 })
