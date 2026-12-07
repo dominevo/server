@@ -7,13 +7,16 @@
  *   - `rename` keeps the id, refuses a taken or invalid name, and a renamed first-boot admin is
  *     never reseeded at the next boot.
  *
- * Disarm (each run): drop the password check in `transferBreakGlass` -> the wrong-password case
+ * Disarm (each run): drop the guard calls in `transferBreakGlass` -> the lock-out case resolves;
+ * drop the serialisation -> the concurrent case ends with two holders; drop the fresh re-read of
+ * the target -> the disabled-in-between case flags a disabled account; drop the password check in `transferBreakGlass` -> the wrong-password case
  * resolves; drop the clearing loop -> two holders remain; drop the clash check in `rename` ->
  * the taken-name case resolves; make `seedAdmin` ignore other admins -> the reboot case seeds a
  * second `admin`.
  */
 import { makeInMemoryRecords, readErrorI18n } from '@dominevo/types'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { setAccountFailureGuard } from '../account-failure-guard.js'
 import { localAuthRecordKinds } from '../../builtins/local-auth/record-kinds.js'
 import { AuthManager } from '../auth-manager.js'
 import { staticJwtSigningKey } from '../jwt-signing-key.js'
@@ -29,7 +32,8 @@ async function world() {
     auth,
     { warn: vi.fn(), info },
   )
-  return { users, info }
+  const kind = memory.records.kind(localAuthRecordKinds.users)
+  return { users, info, kind, auth }
 }
 
 async function codeOf(p: Promise<unknown>): Promise<string | null> {
@@ -92,6 +96,80 @@ describe('transferBreakGlass', () => {
         'system.user-break-glass-target-ineligible',
       )
     }
+    expect(await holders(users)).toEqual([seeded.id])
+  })
+})
+
+afterEach(() => setAccountFailureGuard(null))
+
+describe('transferBreakGlass: re-authentication limiter', () => {
+  it('N wrong passwords lock the caller out, and a correct one is then refused', async () => {
+    const failures = new Map<string, number>()
+    setAccountFailureGuard({
+      assertNotLocked: (account) => {
+        if ((failures.get(account) ?? 0) >= 3) throw new Error('locked')
+      },
+      recordFailure: (account) => failures.set(account, (failures.get(account) ?? 0) + 1),
+    })
+    const { users, seeded, ann } = await twoAdmins()
+    for (let i = 0; i < 3; i += 1) {
+      expect(await codeOf(users.transferBreakGlass(ann.id, seeded.id, `bad-${i}`))).toBe(
+        'auth.password-incorrect',
+      )
+    }
+    const refused = users.transferBreakGlass(ann.id, seeded.id, 'changeme')
+    await expect(refused).rejects.toThrow('locked')
+    expect(await holders(users)).toEqual([seeded.id])
+  })
+})
+
+describe('transferBreakGlass: concurrency', () => {
+  it('two concurrent transfers (A->B, A->C) end with exactly one holder', async () => {
+    const { users, seeded, ann, auth, kind } = await twoAdmins()
+    const cat = await users.create({ username: 'cat', password: 'secret1', isAdmin: true })
+    // A real store takes a macrotask per write: both transfers' reads and writes interleave.
+    const realPut = kind.put.bind(kind)
+    vi.spyOn(kind, 'put').mockImplementation(async (...args) => {
+      await new Promise((resolve) => setTimeout(resolve, 2))
+      return realPut(...args)
+    })
+    const realCompare = auth.comparePassword.bind(auth)
+    vi.spyOn(auth, 'comparePassword').mockImplementation(async (...args) => {
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      return realCompare(...args)
+    })
+    const results = await Promise.allSettled([
+      users.transferBreakGlass(ann.id, seeded.id, 'changeme'),
+      users.transferBreakGlass(cat.id, seeded.id, 'changeme'),
+    ])
+    expect(results.map((r) => r.status)).toEqual(['fulfilled', 'fulfilled'])
+    const held = await holders(users)
+    expect(held).toHaveLength(1)
+    expect(held[0]).toBe(cat.id)
+  })
+
+  it('a target disabled between the check and the write is refused, and stays disabled', async () => {
+    const { users, seeded, ann, kind } = await twoAdmins()
+    const realQuery = kind.query.bind(kind)
+    const realGet = kind.get.bind(kind)
+    let listed = false
+    let tripped = false
+    vi.spyOn(kind, 'query').mockImplementation(async (...args) => {
+      listed = true
+      return realQuery(...args)
+    })
+    vi.spyOn(kind, 'get').mockImplementation(async (id) => {
+      if (listed && !tripped && id === ann.id) {
+        tripped = true
+        await kind.patch(ann.id, { disabled: true })
+      }
+      return realGet(id)
+    })
+    expect(await codeOf(users.transferBreakGlass(ann.id, seeded.id, 'changeme'))).toBe(
+      'system.user-break-glass-target-ineligible',
+    )
+    expect(tripped).toBe(true)
+    expect((await users.findById(ann.id))?.disabled).toBe(true)
     expect(await holders(users)).toEqual([seeded.id])
   })
 })

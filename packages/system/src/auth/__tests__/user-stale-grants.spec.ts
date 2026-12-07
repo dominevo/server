@@ -100,7 +100,7 @@ function fakeUsersKind(): {
 function manager(warn: (m: string) => void) {
   const { handle, rows } = fakeUsersKind()
   const auth = new AuthManager({ get: () => undefined }, undefined, staticJwtSigningKey('secret'))
-  return { users: new UserManager({ usersKind: handle }, auth, { warn }), rows }
+  return { users: new UserManager({ usersKind: handle }, auth, { warn, info: vi.fn() }), rows }
 }
 
 const KEPT = [

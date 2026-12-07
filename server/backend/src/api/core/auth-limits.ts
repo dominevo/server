@@ -20,6 +20,7 @@
  *
  * Mesh-internal calls (no originating request) are never limited.
  */
+import type { AccountFailureGuard } from '@dominevo/server/system'
 import { TRPCError } from '@trpc/server'
 import {
   type AuthNetworkPolicy,
@@ -78,6 +79,14 @@ export function assertAccountNotLocked(limiters: AuthLimiters, account: string):
 /** Count one failed secret against `account`. */
 export function recordAccountFailure(limiters: AuthLimiters, account: string): void {
   limiters.accountFailures.check(`account:${account.toLowerCase()}`)
+}
+
+/** The per-account failure bucket as the user manager's password re-checks see it. */
+export function accountFailureGuardOf(limiters: AuthLimiters): AccountFailureGuard {
+  return {
+    assertNotLocked: (account) => assertAccountNotLocked(limiters, account),
+    recordFailure: (account) => recordAccountFailure(limiters, account),
+  }
 }
 
 /** Count one call of an authenticated leg against the user; throws when over. */

@@ -15,7 +15,11 @@
  */
 
 import type { CapabilityRegistry } from '@dominevo/server/system'
-import { effectiveFeaturesOfScopes } from '@dominevo/server/system'
+import {
+  effectiveFeaturesOfScopes,
+  FIRST_BOOT_ADMIN_PASSWORD,
+  setAccountFailureGuard,
+} from '@dominevo/server/system'
 import type { ILoginMethodProvider, IScopedLogger } from '@dominevo/types'
 import {
   advertisedHubOrigins,
@@ -81,6 +85,7 @@ import {
 } from '../trpc/trpc.middleware.js'
 import {
   type AuthLimiters,
+  accountFailureGuardOf,
   assertAccountNotLocked,
   limitByClient,
   limitByUser,
@@ -395,6 +400,8 @@ export function createAuthRouter(
 ) {
   const network = options.network ?? DEFAULT_AUTH_NETWORK_POLICY
   const limiters = options.limiters ?? PROCESS_AUTH_LIMITERS
+  // The user manager's password re-checks (the break-glass move) spend this same account bucket.
+  setAccountFailureGuard(accountFailureGuardOf(limiters))
   /** Secret-verifying legs (password / TOTP / passkey assertion / codes). */
   const credentialProcedure = makeRateLimitedProcedure(limiters.credential, network)
   /** Challenge-minting begin-legs — looser, they verify nothing. */
@@ -1299,13 +1306,30 @@ export function createAuthRouter(
         // Re-validate the current password against the live store to
         // confirm session identity → password ownership match. Stops a
         // stolen session-token from rotating credentials silently.
+        // Same per-account failure bucket as sign-in: a stolen session cannot guess the password.
+        assertAccountNotLocked(limiters, ctx.user.username)
         const ok = await userMgmt.validateCredentials({
           username: ctx.user.username,
           password: input.currentPassword,
         })
         // A stable code (D863): the change-password page names this case
         // instead of showing whatever text arrived.
-        if (!ok) throw userError('auth.password-incorrect', undefined, 'Password is incorrect')
+        if (!ok) {
+          recordAccountFailure(limiters, ctx.user.username)
+          throw userError('auth.password-incorrect', undefined, 'Password is incorrect')
+        }
+        // A name may ride along only in the forced first change (the account still holds the
+        // seed password). Any other rename is an administrator's, through `renameUser`.
+        if (
+          input.newUsername !== undefined &&
+          input.currentPassword !== FIRST_BOOT_ADMIN_PASSWORD
+        ) {
+          throw userError(
+            'auth.rename-not-allowed',
+            undefined,
+            'Only an administrator can rename an account, apart from the first sign-in',
+          )
+        }
         // A taken name refuses here, before the password moves. Sessions key on the user id.
         if (input.newUsername !== undefined) {
           await userMgmt.renameUser({

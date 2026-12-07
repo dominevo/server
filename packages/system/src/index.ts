@@ -168,6 +168,8 @@ export {
   USER_MANAGEMENT_INTERNAL,
 } from './auth/user-management-internal.js'
 export { bumpUserDirectoryEpoch, userDirectoryEpoch } from './auth/user-directory-epoch.js'
+export type { AccountFailureGuard } from './auth/account-failure-guard.js'
+export { getAccountFailureGuard, setAccountFailureGuard } from './auth/account-failure-guard.js'
 export type { UserRecord, UserStorageAccess } from './auth/user-manager.js'
 export {
   FIRST_BOOT_ADMIN_PASSWORD,

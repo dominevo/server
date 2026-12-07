@@ -9,6 +9,7 @@ import type {
   UserScope,
 } from '@dominevo/types'
 import { GrantItemSchema, UserRecordSchema, UsernameSchema } from '@dominevo/types'
+import { getAccountFailureGuard } from './account-failure-guard.js'
 import type { AuthManager } from './auth-manager.js'
 import { parseRecord } from './parse-record.js'
 import { bumpUserDirectoryEpoch } from './user-directory-epoch.js'
@@ -71,7 +72,7 @@ export interface UserRecordsDeps {
 }
 
 /** The one log method the manager needs. */
-export type UserManagerLog = Pick<IScopedLogger, 'warn'> & Partial<Pick<IScopedLogger, 'info'>>
+export type UserManagerLog = Pick<IScopedLogger, 'warn' | 'info'>
 
 /**
  * A stored grants row may still hold an item kind the model retired (the
@@ -119,6 +120,8 @@ function rowToUser(id: string, body: UserBody, log: UserManagerLog | null): User
 export class UserManager {
   private readonly usersKind: RecordKindHandle<UserBody> | null
   private readonly legacyStore: SettingsStoreClient | null
+  /** Tail of the transfer queue: break-glass moves run one at a time. */
+  private transferTail: Promise<void> = Promise.resolve()
 
   constructor(
     private readonly storageAccess: UserStorageAccess | UserRecordsDeps,
@@ -327,24 +330,61 @@ export class UserManager {
       )
     }
     await this.persist({ ...existing, username, updatedAt: Date.now() })
-    this.log?.info?.('user renamed', { meta: { userId: id, actorId } })
+    this.log?.info('user renamed', { meta: { userId: id, actorId } })
   }
 
   /**
-   * Moves the break-glass role to `toUserId` (enabled admin with a password). The target is
-   * flagged first and every other holder cleared after, so a crash in between leaves two holders,
-   * never none.
+   * Moves the break-glass role to `toUserId` (enabled admin with a password), re-authenticated
+   * with the caller's own password through the same per-account failure limiter as sign-in.
+   * Transfers run one at a time, and every record is re-read right before it is written, so a
+   * concurrent disable or edit is never overwritten by a stale copy. The target is flagged first
+   * and every other holder cleared after, so a crash in between leaves two holders, never none.
    */
-  async transferBreakGlass(toUserId: string, actorId: string, password: string): Promise<void> {
+  transferBreakGlass(toUserId: string, actorId: string, password: string): Promise<void> {
+    return this.serialized(() => this.moveBreakGlass(toUserId, actorId, password))
+  }
+
+  private serialized<T>(run: () => Promise<T>): Promise<T> {
+    const next = this.transferTail.then(run, run)
+    this.transferTail = next.then(
+      () => undefined,
+      () => undefined,
+    )
+    return next
+  }
+
+  private async moveBreakGlass(toUserId: string, actorId: string, password: string): Promise<void> {
     const actor = await this.requireUser(actorId)
+    const guard = getAccountFailureGuard()
+    guard?.assertNotLocked(actor.username)
+    const canProve = actor.isAdmin && !actor.disabled && actor.passwordHash !== null
     const proven =
-      actor.isAdmin &&
-      !actor.disabled &&
+      canProve &&
       actor.passwordHash !== null &&
       (await this.auth.comparePassword(password, actor.passwordHash))
     if (!proven) {
+      if (canProve) guard?.recordFailure(actor.username)
       throw userError('auth.password-incorrect', undefined, 'Password is incorrect')
     }
+    await this.requireBreakGlassTarget(toUserId)
+    const holders = (await this.listWithHashes()).filter((u) => u.breakGlass && u.id !== toUserId)
+    const target = await this.requireBreakGlassTarget(toUserId)
+    if (!target.breakGlass)
+      await this.persist({ ...target, breakGlass: true, updatedAt: Date.now() })
+    const cleared: string[] = []
+    for (const held of holders) {
+      const fresh = await this.findById(held.id)
+      if (fresh === null || !fresh.breakGlass) continue
+      await this.persist({ ...fresh, breakGlass: false, updatedAt: Date.now() })
+      cleared.push(fresh.id)
+    }
+    this.log?.info('break-glass role moved', {
+      meta: { toUserId, fromUserIds: cleared, actorId },
+    })
+  }
+
+  /** The target, freshly read, still an enabled administrator with a password. */
+  private async requireBreakGlassTarget(toUserId: string): Promise<UserRecord> {
     const target = await this.requireUser(toUserId)
     if (target.disabled || !target.isAdmin || target.passwordHash === null) {
       throw userError(
@@ -353,15 +393,7 @@ export class UserManager {
         `"${target.username}" must be an enabled administrator with a password to hold the break-glass role`,
       )
     }
-    const holders = (await this.listWithHashes()).filter((u) => u.breakGlass && u.id !== toUserId)
-    if (!target.breakGlass)
-      await this.persist({ ...target, breakGlass: true, updatedAt: Date.now() })
-    for (const holder of holders) {
-      await this.persist({ ...holder, breakGlass: false, updatedAt: Date.now() })
-    }
-    this.log?.info?.('break-glass role moved', {
-      meta: { toUserId, fromUserIds: holders.map((h) => h.id), actorId },
-    })
+    return target
   }
 
   /**

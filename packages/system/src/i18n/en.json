@@ -534,5 +534,6 @@
   "manifest.climate-window-watch.description": "Raises a device event when a climate has run for its alert minutes with a linked window or door contact open. Read-only: it never changes a climate; a notification rule turns the event into buttons. Hub-only.",
   "instances.s_delivery-limit.title": "Delivery",
   "instances.maxConcurrent.label": "Max concurrent deliveries",
-  "instances.maxConcurrent.description": "How many deliveries to this target may be in flight at once. Empty = unlimited: most services limit themselves."
+  "instances.maxConcurrent.description": "How many deliveries to this target may be in flight at once. Empty = unlimited: most services limit themselves.",
+  "auth.rename-not-allowed": "Only an administrator can rename an account, apart from the first sign-in"
 }
