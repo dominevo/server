@@ -37,7 +37,6 @@ import {
   DataPlaneRegistry,
   DeviceRegistry,
   describeProviderKindDrift,
-  catalogNamespaceOf,
   deviceCapResolverLink,
   getCatalogRegistry,
   setCatalogWarnSink,
