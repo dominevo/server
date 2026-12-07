@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { LibraryStore } from '../library-store.js'
+import { LibraryStore, WatchlistKindError } from '../library-store.js'
 import type { MetadataProvider } from '../metadata.js'
 import { scanLibrary } from '../scanner.js'
 import type { ResolvedSources } from '../settings.js'
@@ -173,5 +173,85 @@ describe('scanning a videos root', () => {
     const [loose] = await store.queryItems({ where: { title: 'loose' } })
     const detail = await store.getItem('ann', loose?.id ?? '')
     expect(detail?.markers.intro).toBeNull()
+  })
+
+  it('refuses to watchlist an album or a video, and writes nothing', async () => {
+    const { logger, deps } = videoRig()
+    const store = new LibraryStore(real.db, logger)
+    await store.init()
+    await scanLibrary(deps, sources({ videoRoots: [ROOT] }))
+    for (const kind of ['album', 'video'] as const) {
+      const [row] = await store.queryItems({ where: { kind } })
+      await expect(store.setWatchlisted('ann', row?.id ?? '', true)).rejects.toBeInstanceOf(
+        WatchlistKindError,
+      )
+    }
+    expect((await store.listWatchlist('ann')).total).toBe(0)
+  })
+
+  it('does not search subtitles online for a video or an album, and logs the skip; a movie still does', async () => {
+    const { logger, deps } = videoRig()
+    const store = new LibraryStore(real.db, logger)
+    await store.init()
+    await scanLibrary(deps, sources({ folderRoots: ['/mnt/lib'], videoRoots: [ROOT] }))
+    for (const kind of ['album', 'video'] as const) {
+      const [row] = await store.queryItems({ where: { kind } })
+      expect(await store.subtitleLookup(row?.id ?? '')).toBeNull()
+    }
+    expect(
+      logger.lines.filter((line) => line.message.includes('subtitle lookup skipped')),
+    ).toHaveLength(2)
+    const [movie] = await store.queryItems({ where: { kind: 'movie' } })
+    expect((await store.subtitleLookup(movie?.id ?? ''))?.kind).toBe('movie')
+  })
+
+  it('a videos folder nested in a media folder yields each file once, as a video', async () => {
+    const { logger, rig, deps } = videoRig()
+    const store = new LibraryStore(real.db, logger)
+    await store.init()
+    const inside = '/mnt/lib/yt/Chan/a.mp4'
+    const sibling = '/mnt/lib/ytx/b.mkv'
+    const all = [inside, sibling, '/mnt/lib/Films/Zeta (2020)/zeta.mkv']
+    for (const path of all) rig.files.set(path, { size: 10, mtimeMs: 5_000 })
+    const walk = async (root: string) => ({
+      files: all.filter((path) => path.startsWith(`${root}/`)).map((path) => ({ path })),
+      complete: true,
+      unreadable: [],
+    })
+    await scanLibrary(
+      { ...deps, walk },
+      sources({ folderRoots: ['/mnt/lib'], videoRoots: ['/mnt/lib/yt'] }),
+    )
+    const items = await store.queryItems({})
+    const filed = items.filter((item) => item.filePath !== null).map((item) => item.filePath)
+    expect(filed.toSorted()).toEqual(all.toSorted())
+    expect(items.find((item) => item.filePath === inside)?.kind).toBe('video')
+    // A sibling that merely shares the prefix stays a media file.
+    expect(items.find((item) => item.filePath === sibling)?.id.startsWith('folder:m:')).toBe(true)
+    const left = logger.lines.filter((line) =>
+      line.message.includes('left out of the media folder'),
+    )
+    expect(left).toHaveLength(1)
+  })
+
+  it('an unreadable videos root prunes nothing', async () => {
+    const { logger, deps } = videoRig()
+    const store = new LibraryStore(real.db, logger)
+    await store.init()
+    await scanLibrary(deps, sources({ videoRoots: [ROOT] }))
+    const before = new Set((await store.queryItems({})).map((item) => item.id))
+    expect(before.size).toBe(5)
+    const partial = {
+      ...deps,
+      walk: async () => ({
+        files: [{ path: `${ROOT}/loose.mp4` }],
+        complete: false,
+        unreadable: [{ dir: `${ROOT}/Chan`, reason: 'EACCES' }],
+      }),
+    }
+    await scanLibrary(partial, sources({ videoRoots: [ROOT] }))
+    const after = new Set((await store.queryItems({})).map((item) => item.id))
+    for (const id of before) expect(after.has(id)).toBe(true)
+    expect(logger.lines.some((line) => line.message.includes('folder not readable'))).toBe(true)
   })
 })

@@ -197,6 +197,14 @@ function stampRecentAt(writes: DbData[], existing: ReadonlyMap<string, ItemRow>)
   })
 }
 
+/** True when `path` is `root` or lies below it, on a directory boundary (`/a/yt` is not under `/a/y`). */
+function isUnder(roots: readonly string[], path: string): boolean {
+  return roots.some((root) => {
+    const base = root.endsWith('/') ? root : `${root}/`
+    return path === root || path.startsWith(base)
+  })
+}
+
 function movieItems(movies: readonly ArrMovie[], source: ArrSourceSettings): NewItem[] {
   return movies.map((movie) =>
     row({
@@ -306,7 +314,14 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
             })
           }
         }
-        const paths = walked.files.map((file) => file.path).filter((path) => !claimed.has(path))
+        const unclaimed = walked.files.map((file) => file.path).filter((path) => !claimed.has(path))
+        // A videos folder nested in a media folder belongs to videos only: never both items for one file.
+        const paths = videos ? unclaimed : unclaimed.filter((path) => !isUnder(videoList, path))
+        if (paths.length < unclaimed.length) {
+          logger.warn('files under a videos folder are left out of the media folder walk', {
+            meta: { root, left: unclaimed.length - paths.length },
+          })
+        }
         found.push(
           ...(videos
             ? await videoItems(root, paths, reader, async (path) => {

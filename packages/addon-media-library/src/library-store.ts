@@ -110,11 +110,12 @@ export function isWatched(positionMs: number, durationMs: number): boolean {
   return durationMs > 0 && positionMs / durationMs >= WATCHED_FRACTION
 }
 
-/** An episode cannot be watchlisted: the series is what a person follows. */
+/** An episode cannot be watchlisted (the series is what a person follows), nor an album or a video. */
 export class WatchlistKindError extends Error {
   readonly code = 'watchlist-kind'
-  constructor(itemId: string) {
-    super(`watchlist-kind: ${itemId} is an episode; only a series or a movie can be watchlisted`)
+  constructor(itemId: string, kind: MediaItemKind = 'episode') {
+    const what = kind === 'video' ? 'a video' : `an ${kind}`
+    super(`watchlist-kind: ${itemId} is ${what}; only a series or a movie can be watchlisted`)
     this.name = 'WatchlistKindError'
   }
 }
@@ -686,6 +687,14 @@ export class LibraryStore {
   async subtitleLookup(itemId: string): Promise<SubtitleLookup | null> {
     const [item] = await this.queryItems({ where: { id: itemId }, limit: 1 })
     if (item === undefined) return null
+    if (item.kind === 'album' || item.kind === 'video') {
+      // A video has no online identity: an id-less search would only spend the quota.
+      this.logger.info('online subtitle lookup skipped: videos have no online ids', {
+        tags: { itemId },
+        meta: { kind: item.kind },
+      })
+      return null
+    }
     const parent =
       item.kind === 'episode' && item.parentId !== null
         ? (await this.queryItems({ where: { id: item.parentId }, limit: 1 }))[0]
@@ -802,7 +811,9 @@ export class LibraryStore {
   setWatchlisted(userId: string, itemId: string, on: boolean): Promise<{ readonly on: boolean }> {
     return this.locked(`watchlist\u0000${userId}\u0000${itemId}`, async () => {
       const item = await this.requirePlayable(userId, itemId)
-      if (item.kind === 'episode') throw new WatchlistKindError(itemId)
+      if (item.kind === 'episode' || item.kind === 'album' || item.kind === 'video') {
+        throw new WatchlistKindError(itemId, item.kind)
+      }
       if (!on) {
         await this.db.deleteWhere(WATCHLIST, { where: { userId, itemId } })
         return { on: false }

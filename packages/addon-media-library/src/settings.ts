@@ -410,7 +410,7 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
           label: 'Video folders',
           labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_folders.videoRoots.label',
           description:
-            'One absolute path per line. Everything here is a video: a first-level folder is an album, files directly inside are loose videos. No online lookup is made.',
+            'One absolute path per line. Everything here is a video: a first-level folder is an album, files directly inside are loose videos. No online lookup is made. Moving a folder between Folders and Video folders creates its items again; their watch progress does not carry over.',
           descriptionKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_folders.videoRoots.description',
         },
