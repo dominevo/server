@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Adding devices to an area, a device's links or its linked actions is one dialog: a scrolling list with search, and a Selected tray you can remove from
 - The group member picker is the same list with a Selected tray: each member carries its own reading select and a remove button
 - The area and customize add-devices dialogs offer Group by, Type and Area filters behind one Filters button and All / None per group; the composite member picker fills its host again.
+- The admin UI sets its session cookie before it reports ready, so pages opened from the app right after sign-in are signed in.
 
 ## [0.1.76] - 2026-12-07
 

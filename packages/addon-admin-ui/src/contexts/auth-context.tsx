@@ -259,14 +259,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // login legs used to set it, and its lifetime is independent of the token's:
     // a user whose cookie was cleared (or simply expired first) kept a perfectly
     // valid token in localStorage and got 401s on every image, with no path back
-    // that did not involve logging out. Non-fatal, and idempotent.
-    void establishSessionCookie(token)
+    // that did not involve logging out. Non-fatal (it swallows its own errors),
+    // and idempotent.
+    //
+    // Started now, in parallel with the `system.info` probe, but AWAITED before
+    // `setUser`: the protected layout posts the bridge `ready` once the user is
+    // set, and the native viewer may load a cookie-only page right after that
+    // first `ready` — the cookie must already be in place.
+    const cookieReady = establishSessionCookie(token)
 
     const sys = getSystem()
     const client = sys.trpcClient as SystemInfoQuery
     client.system.info
       .query()
-      .then(() => setUser(decoded))
+      .then(async () => {
+        await cookieReady
+        setUser(decoded)
+      })
       .catch(async (err: unknown) => {
         // Only invalidate token for explicit auth rejection from the server.
         // tRPC returns { data: { code: 'UNAUTHORIZED' } } when the token is invalid.
@@ -279,6 +288,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             try {
               await (getSystem().trpcClient as SystemInfoQuery).system.info.query()
               const refreshed = readStoredSession()
+              await cookieReady
               setUser((refreshed && decodeToken(refreshed.token)) || decoded)
               return
             } catch {
@@ -293,6 +303,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           resetSystem()
         } else {
           // Network error, server not ready, timeout, etc. — keep the token
+          await cookieReady
           setUser(decoded)
         }
       })
