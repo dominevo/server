@@ -37,6 +37,8 @@ import { createFfmpegTrickplayGenerator, TrickplayService } from './trickplay.js
 import { walkFolder } from './folder-walker.js'
 import { mediaLibraryActions } from './custom-actions.js'
 import { createItemBlockHandlers } from './item-blocks.js'
+import { arrSourcesOn } from './arr-import.js'
+import { ArrImportController } from './arr-import-controller.js'
 import { PlexClient } from './plex-client.js'
 import { PlexImportController, type PlexImportDeps } from './plex-import.js'
 import { createAnilistProvider } from './anilist.js'
@@ -307,6 +309,39 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       }
     }
 
+    const arrImports = new ArrImportController(logger, () => Date.now())
+    const startArr = async (
+      mode: 'preview' | 'run',
+    ): Promise<{
+      started: boolean
+      message: string
+      refused: 'arr-source-on' | 'already-running' | null
+    }> => {
+      const on = arrSourcesOn(resolveSources(await this.readSettings()))
+      const result = arrImports.start(mode, on, {
+        store,
+        db,
+        logger,
+        now: () => Date.now(),
+        trickplayDir: join(ctx.dataDir, TRICKPLAY_CACHE_DIR),
+        onlineSubtitlesDir: join(ctx.dataDir, ONLINE_SUBTITLES_DIR),
+      })
+      if (result.started)
+        return {
+          started: true,
+          message: `Sonarr/Radarr ${mode === 'run' ? 'import' : 'preview'} started: read the report with arrImportStatus`,
+          refused: null,
+        }
+      return {
+        started: false,
+        refused: result.reason,
+        message:
+          result.reason === 'arr-source-on'
+            ? `Clear the ${result.sources.join(' and ')} source (URL and key) and rescan first: the import only runs once the source is off`
+            : 'A Sonarr/Radarr import is already running',
+      }
+    }
+
     await ctx.dataPlane?.serve({
       prefix: FILE_PLANE_PREFIX,
       access: 'viewer',
@@ -398,6 +433,9 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         plexImportPreview: async () => startPlex('preview'),
         plexImportRun: async () => startPlex('run'),
         plexImportStatus: async () => plexImports.status(),
+        arrImportPreview: async () => startArr('preview'),
+        arrImportRun: async () => startArr('run'),
+        arrImportStatus: async () => arrImports.status(),
       },
     }
   }

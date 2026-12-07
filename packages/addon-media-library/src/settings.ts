@@ -736,5 +736,45 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
         },
       ],
     },
+    {
+      id: 'arrimport',
+      title: 'Import from Sonarr/Radarr',
+      titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_arrimport.title',
+      fields: [
+        {
+          type: 'addon-action-button',
+          addonId: 'media-library',
+          key: '__arr-import-preview',
+          label: 'Preview the Sonarr/Radarr import',
+          labelKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_arrimport.__arr-import-preview.label',
+          description:
+            'First add the arr library folders (as this hub sees them) to Folders, clear the Sonarr and Radarr URL and key, and rescan. Preview links each Sonarr/Radarr item to the folder item with the same file and counts what would move: watch state, watchlist, blocks, pins, markers. Writes nothing.',
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_arrimport.__arr-import-preview.description',
+          buttonLabel: 'Preview',
+          action: 'arrImportPreview',
+          successMessage: '{message}',
+        },
+        {
+          type: 'addon-action-button',
+          addonId: 'media-library',
+          key: '__arr-import-run',
+          label: 'Import from Sonarr/Radarr',
+          labelKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_arrimport.__arr-import-run.label',
+          description:
+            'Moves the state of every linked item onto its folder item, then removes the Sonarr/Radarr item. Items with no matching file are kept. Safe to run again: a second run moves nothing. Run the preview first.',
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_arrimport.__arr-import-run.description',
+          buttonLabel: 'Import',
+          action: 'arrImportRun',
+          variant: 'primary',
+          confirmMessage:
+            'Move watch state and the other per-item state from Sonarr/Radarr items onto the folder items now?',
+          successMessage: '{message}',
+        },
+      ],
+    },
   ],
 }

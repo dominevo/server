@@ -7,6 +7,9 @@ describe('media-library custom actions', () => {
     'plexImportPreview',
     'plexImportRun',
     'plexImportStatus',
+    'arrImportPreview',
+    'arrImportRun',
+    'arrImportStatus',
   ] as const)('%s accepts the {} a settings button sends', (name) => {
     expect(mediaLibraryActions[name].input.safeParse({}).success).toBe(true)
   })

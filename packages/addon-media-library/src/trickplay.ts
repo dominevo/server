@@ -150,7 +150,7 @@ function fingerprintOf(source: TrickplaySource): string {
 }
 
 /** An item id is `source:kind:key`; the colons become underscores so the folder name is portable. */
-function folderOf(itemId: string): string {
+export function folderOf(itemId: string): string {
   return itemId.replaceAll(':', '_')
 }
 

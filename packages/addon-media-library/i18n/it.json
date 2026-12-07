@@ -77,5 +77,10 @@
   "mediaLibraryAddon.clusterSettings.s_folders.analysisPauseStart.label": "Nessuna analisi da (HH:MM)",
   "mediaLibraryAddon.clusterSettings.s_folders.analysisPauseStart.description": "Facoltativo: da quest'ora non parte analisi arretrata, ad esempio durante il backup notturno. Lascia vuoto per nessuna pausa.",
   "mediaLibraryAddon.clusterSettings.s_folders.analysisPauseEnd.label": "Nessuna analisi fino a (HH:MM)",
-  "mediaLibraryAddon.clusterSettings.s_folders.analysisPauseEnd.description": "Facoltativo: la fine della pausa. Entrambi i campi vuoti significano nessuna pausa."
+  "mediaLibraryAddon.clusterSettings.s_folders.analysisPauseEnd.description": "Facoltativo: la fine della pausa. Entrambi i campi vuoti significano nessuna pausa.",
+  "mediaLibraryAddon.clusterSettings.s_arrimport.title": "Importa da Sonarr/Radarr",
+  "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-import-preview.label": "Anteprima dell'importazione da Sonarr/Radarr",
+  "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-import-preview.description": "Prima aggiungi le cartelle delle librerie arr (come le vede questo hub) a Cartelle, svuota URL e chiave di Sonarr e Radarr e riesegui la scansione. L'anteprima collega ogni elemento Sonarr/Radarr all'elemento cartella con lo stesso file e conta cosa verrebbe spostato: stato di visione, watchlist, blocchi, pin, marcatori. Non scrive nulla.",
+  "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-import-run.label": "Importa da Sonarr/Radarr",
+  "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-import-run.description": "Sposta lo stato di ogni elemento collegato sul suo elemento cartella, poi rimuove l'elemento Sonarr/Radarr. Gli elementi senza file corrispondente restano. Si può rieseguire: una seconda esecuzione non sposta nulla. Esegui prima l'anteprima."
 }

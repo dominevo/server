@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A Videos section: folders listed under Video folders become albums (first-level folders) and loose videos, with no online lookup
 - Media app: a Videos section beside Series and Movies, an album page listing its videos newest first, and NEW VIDEOS on albums in Recently added
 - Videos and albums play: their files, posters, subtitles and trickplay are no longer refused as unknown ids
+- Media library: an on-demand Import from Sonarr/Radarr (Settings, Import from Sonarr/Radarr) links each Sonarr/Radarr item to the folder item with the same file and carries over watch state, watchlist, blocks, pins and markers; run it after clearing the Sonarr/Radarr source and rescanning
 
 ## [0.1.26] - 2026-12-06
 

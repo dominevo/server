@@ -18,6 +18,11 @@ import { discoverSubtitles, type SubtitleSidecar } from './subtitle-sidecars.js'
 const BASE = 'item'
 const LANGUAGE_CODE = /^[a-z]{2,3}$/i
 
+/** The folder name one item's online subtitles live under, inside the store's dir. */
+export function onlineSubtitleFolderName(itemId: string): string {
+  return createHash('sha1').update(itemId).digest('hex').slice(0, 16)
+}
+
 /**
  * Subtitles fetched online, kept under the addon's data dir (the media folder may be read-only, and the
  * operator's library is not ours to write). The files are listed by `discoverSubtitles`, the same lister
@@ -27,7 +32,7 @@ export class OnlineSubtitleStore implements OnlineSubtitleSource {
   constructor(readonly dir: string) {}
 
   private folderOf(itemId: string): string {
-    return join(this.dir, createHash('sha1').update(itemId).digest('hex').slice(0, 16))
+    return join(this.dir, onlineSubtitleFolderName(itemId))
   }
 
   async list(itemId: string): Promise<readonly SubtitleSidecar[]> {

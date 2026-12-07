@@ -1,0 +1,199 @@
+import type { StoreCounts } from './arr-import.js'
+import { EMPTY_COUNTS } from './arr-import.js'
+import { parseRows, queryAll, type LibraryDb } from './db.js'
+import type { LibraryStore } from './library-store.js'
+import {
+  BLOCKS,
+  BlockRowSchema,
+  MARKERS,
+  MarkerRowSchema,
+  PINS,
+  PinRowSchema,
+  PROGRESS,
+  ProgressRowSchema,
+  WATCHLIST,
+  WatchlistRowSchema,
+  type BlockRow,
+  type MarkerRow,
+  type PinRow,
+  type ProgressRow,
+  type WatchlistRow,
+} from './rows.js'
+
+/** Everything keyed by one item id that an arr row can carry. */
+export interface ItemState {
+  readonly progress: readonly ProgressRow[]
+  readonly watchlist: readonly WatchlistRow[]
+  readonly blocks: readonly BlockRow[]
+  readonly pins: readonly PinRow[]
+  readonly markers: readonly MarkerRow[]
+}
+
+export const NO_STATE: ItemState = {
+  progress: [],
+  watchlist: [],
+  blocks: [],
+  pins: [],
+  markers: [],
+}
+
+function group<T extends { readonly itemId: string }>(rows: readonly T[]): Map<string, T[]> {
+  const out = new Map<string, T[]>()
+  for (const row of rows) {
+    const list = out.get(row.itemId)
+    if (list === undefined) out.set(row.itemId, [row])
+    else list.push(row)
+  }
+  return out
+}
+
+/** The state of `ids`, read in one pass per collection (a scan per item would not scale). */
+export async function loadStates(
+  db: LibraryDb,
+  ids: readonly string[],
+  onInvalid: (message: string) => void,
+): Promise<Map<string, ItemState>> {
+  if (ids.length === 0) return new Map()
+  const whereIn = { itemId: [...ids] }
+  const progress = group(
+    parseRows(ProgressRowSchema, await queryAll(db, PROGRESS, 'itemId', { whereIn }), onInvalid),
+  )
+  const watchlist = group(
+    parseRows(WatchlistRowSchema, await queryAll(db, WATCHLIST, 'itemId', { whereIn }), onInvalid),
+  )
+  const blocks = group(
+    parseRows(BlockRowSchema, await queryAll(db, BLOCKS, 'itemId', { whereIn }), onInvalid),
+  )
+  const pins = group(
+    parseRows(PinRowSchema, await queryAll(db, PINS, 'itemId', { whereIn }), onInvalid),
+  )
+  const markers = group(
+    parseRows(MarkerRowSchema, await queryAll(db, MARKERS, 'itemId', { whereIn }), onInvalid),
+  )
+  return new Map(
+    ids.map((id) => [
+      id,
+      {
+        progress: progress.get(id) ?? [],
+        watchlist: watchlist.get(id) ?? [],
+        blocks: blocks.get(id) ?? [],
+        pins: pins.get(id) ?? [],
+        markers: markers.get(id) ?? [],
+      },
+    ]),
+  )
+}
+
+export interface StateCounts {
+  readonly progress: StoreCounts
+  readonly watchlist: StoreCounts
+  readonly blocks: StoreCounts
+  readonly pins: StoreCounts
+  readonly markers: StoreCounts
+}
+
+export const NO_COUNTS: StateCounts = {
+  progress: EMPTY_COUNTS,
+  watchlist: EMPTY_COUNTS,
+  blocks: EMPTY_COUNTS,
+  pins: EMPTY_COUNTS,
+  markers: EMPTY_COUNTS,
+}
+
+const bump = (counts: StoreCounts, key: keyof StoreCounts): StoreCounts => ({
+  ...counts,
+  [key]: counts[key] + 1,
+})
+
+/**
+ * Copy what the arr item carried onto the target; with `dry` only count. The rules: progress newer
+ * wins (the store's import path), watchlist is a union (the older add date stays), blocks keep the
+ * target's when it has any, a pin is re-keyed unless the target holds one of that source, markers
+ * are re-keyed unless the target has its own. Nothing is deleted here.
+ */
+export async function copyState(
+  deps: { readonly db: LibraryDb; readonly store: LibraryStore },
+  targetId: string,
+  arr: ItemState,
+  target: ItemState,
+  dry: boolean,
+): Promise<StateCounts> {
+  let progress = EMPTY_COUNTS
+  for (const row of arr.progress) {
+    const held = target.progress.some((entry) => entry.userId === row.userId)
+    const written = await deps.store.importProgress(
+      row.userId,
+      {
+        itemId: targetId,
+        positionMs: row.positionMs,
+        durationMs: row.durationMs,
+        updatedAt: row.updatedAt,
+        watched: row.watched,
+      },
+      dry,
+    )
+    progress = bump(progress, !held ? 'moved' : written ? 'merged' : 'collisions')
+  }
+
+  let watchlist = EMPTY_COUNTS
+  const watchWrites: WatchlistRow[] = []
+  for (const row of arr.watchlist) {
+    const held = target.watchlist.find((entry) => entry.userId === row.userId)
+    if (held === undefined) {
+      watchlist = bump(watchlist, 'moved')
+      watchWrites.push({ ...row, itemId: targetId })
+    } else {
+      watchlist = bump(watchlist, 'merged')
+      if (row.addedAt < held.addedAt) watchWrites.push({ ...held, addedAt: row.addedAt })
+    }
+  }
+
+  let blocks = EMPTY_COUNTS
+  const blockWrites: BlockRow[] = []
+  for (const row of arr.blocks) {
+    if (target.blocks.length > 0) blocks = bump(blocks, 'collisions')
+    else {
+      blocks = bump(blocks, 'moved')
+      blockWrites.push({ ...row, itemId: targetId })
+    }
+  }
+
+  let pins = EMPTY_COUNTS
+  const pinWrites: PinRow[] = []
+  for (const row of arr.pins) {
+    if (target.pins.some((entry) => entry.source === row.source)) pins = bump(pins, 'collisions')
+    else {
+      pins = bump(pins, 'moved')
+      pinWrites.push({ ...row, itemId: targetId })
+    }
+  }
+
+  let markers = EMPTY_COUNTS
+  const markerWrites: MarkerRow[] = []
+  for (const row of arr.markers) {
+    if (target.markers.length > 0) markers = bump(markers, 'collisions')
+    else {
+      markers = bump(markers, 'moved')
+      markerWrites.push({ ...row, itemId: targetId })
+    }
+  }
+
+  if (!dry) {
+    const { db } = deps
+    if (watchWrites.length > 0) await db.upsertMany(WATCHLIST, ['userId', 'itemId'], watchWrites)
+    if (blockWrites.length > 0) await db.upsertMany(BLOCKS, ['userId', 'itemId'], blockWrites)
+    if (pinWrites.length > 0) await db.upsertMany(PINS, ['itemId', 'source'], pinWrites)
+    if (markerWrites.length > 0) await db.upsertMany(MARKERS, ['itemId'], markerWrites)
+  }
+  return { progress, watchlist, blocks, pins, markers }
+}
+
+/** Remove everything keyed by the arr id: the second half of copy-then-delete. */
+export async function deleteState(db: LibraryDb, arrId: string): Promise<void> {
+  const where = { itemId: arrId }
+  await db.deleteWhere(PROGRESS, { where })
+  await db.deleteWhere(WATCHLIST, { where })
+  await db.deleteWhere(BLOCKS, { where })
+  await db.deleteWhere(PINS, { where })
+  await db.deleteWhere(MARKERS, { where })
+}

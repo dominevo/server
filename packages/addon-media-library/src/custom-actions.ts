@@ -1,10 +1,17 @@
 import { customAction, defineCustomActions, MediaItemKindSchema } from '@dominevo/types'
 import { z } from 'zod'
+import { ArrImportReportSchema } from './arr-import.js'
 import { PlexImportReportSchema } from './plex-import.js'
 
 /** A settings button sends its resolved params object (`{}` here); a void input refused it. */
 const NoInput = z.object({})
 const Started = z.object({ started: z.boolean(), message: z.string() })
+/** The arr import refuses by name: a source still on, or one already running. */
+const ArrStarted = z.object({
+  started: z.boolean(),
+  message: z.string(),
+  refused: z.enum(['arr-source-on', 'already-running']).nullable(),
+})
 
 /**
  * The Plex import. Admin only: it reads every Plex user's history and writes other users' progress.
@@ -36,6 +43,20 @@ export const mediaLibraryActions = defineCustomActions({
       startedAt: z.number().int().nullable(),
       error: z.string().nullable(),
       report: PlexImportReportSchema.nullable(),
+    }),
+    { kind: 'query', auth: 'admin' },
+  ),
+  // The Sonarr/Radarr import: link the arr rows to the folder rows already in the library, carry the state over.
+  arrImportPreview: customAction(NoInput, ArrStarted, { kind: 'mutation', auth: 'admin' }),
+  arrImportRun: customAction(NoInput, ArrStarted, { kind: 'mutation', auth: 'admin' }),
+  arrImportStatus: customAction(
+    NoInput,
+    z.object({
+      running: z.boolean(),
+      mode: z.enum(['preview', 'run']).nullable(),
+      startedAt: z.number().int().nullable(),
+      error: z.string().nullable(),
+      report: ArrImportReportSchema.nullable(),
     }),
     { kind: 'query', auth: 'admin' },
   ),
