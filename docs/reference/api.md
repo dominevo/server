@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**230 capabilities · 1661 methods.**
+**230 capabilities · 1662 methods.**
 
 ## Method index
 
@@ -614,6 +614,7 @@
 | `integrationInstances.listInstances` | query | protected | integration-instances |
 | `integrationInstances.getInstance` | query | protected | integration-instances |
 | `integrationInstances.createInstance` | mutation | protected | integration-instances |
+| `integrationInstances.redirectInstance` | mutation | protected | integration-instances |
 | `integrationInstances.updateInstance` | mutation | protected | integration-instances |
 | `integrationInstances.setInstanceEnabled` | mutation | protected | integration-instances |
 | `integrationInstances.deleteInstance` | mutation | protected | integration-instances |
@@ -3338,7 +3339,7 @@
 
 ### `integration-instances` → `integrationInstances.*`
 
-- **Source:** `packages/types/src/capabilities/integration-instances.cap.ts:234`
+- **Source:** `packages/types/src/capabilities/integration-instances.cap.ts:249`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection`
 - **Archetypes:** —
 - **Provider interface:** `IIntegrationInstancesProvider`
@@ -3349,7 +3350,8 @@
 | instanceFormSchema | `integrationInstances.instanceFormSchema` | query | admin | `{ id: string \| null; kind?: string; mode?: "standalone" \| "account" \| "broker"; candidateStableId?: string }` | `<custom>` |
 | listInstances | `integrationInstances.listInstances` | query | protected | `{}` | `IntegrationInstanceSchema[]` |
 | getInstance | `integrationInstances.getInstance` | query | protected | `{ id: string }` | `IntegrationInstanceSchema \| null` |
-| createInstance | `integrationInstances.createInstance` | mutation | protected | `{ id?: string; name: string; kind?: string; values?: Record<string, unknown>; originStableId?: string; seed?: { info: Record<string, unknown> } }` | `{ id: string }` |
+| createInstance | `integrationInstances.createInstance` | mutation | protected | `{ id?: string; name: string; kind?: string; values?: Record<string, unknown>; originStableId?: string; seed?: { info: Record<string, unknown> } }` | `{ id: string; redirected?: { integrationId: string; deviceId: number; deviceName: string; model?: string } }` |
+| redirectInstance | `integrationInstances.redirectInstance` | mutation | protected | `{ values: Record<string, unknown>; kind?: string }` | `{ integrationId: string; deviceId: number; deviceName: string; model?: string } \| null` |
 | updateInstance | `integrationInstances.updateInstance` | mutation | protected | `IntegrationInstancePatchSchema` | `{ ok: true }` |
 | setInstanceEnabled | `integrationInstances.setInstanceEnabled` | mutation | protected | `{ id: string; enabled: boolean }` | `{ ok: true }` |
 | deleteInstance | `integrationInstances.deleteInstance` | mutation | protected | `{ id: string }` | `{ ok: true }` |
