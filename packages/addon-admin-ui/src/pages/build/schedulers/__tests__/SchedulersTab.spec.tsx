@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import '../../../../i18n'
 import { SchedulersTab } from '../SchedulersTab'
 
 interface ListState {
@@ -44,6 +45,7 @@ function renderTab() {
 describe('SchedulersTab list states', () => {
   beforeEach(() => {
     listState = { data: undefined, error: null }
+    window.history.replaceState(null, '', '/')
   })
 
   it('unanswered: neither the empty state nor an error', () => {
@@ -87,6 +89,29 @@ describe('SchedulersTab list states', () => {
     expect(screen.getByTestId('build-quick-modal')).toBeTruthy()
     expect(screen.queryByTestId('scheduler-editor')).toBeNull()
     fireEvent.click(screen.getByTestId('quick-modal-open'))
+    expect(screen.getByTestId('scheduler-editor')).toBeTruthy()
+  })
+
+  it('the row menu has an Edit entry that opens the scheduler in its editor, not the quick modal', () => {
+    listState = {
+      data: [
+        {
+          id: 'sch-garden',
+          name: 'Garden lights',
+          enabled: true,
+          priority: 10,
+          maxLateMs: 600_000,
+          createdAt: 1,
+          updatedAt: 1,
+          profiles: [],
+        },
+      ],
+      error: null,
+    }
+    renderTab()
+    fireEvent.click(screen.getByTitle('Actions for Garden lights'))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    expect(screen.queryByTestId('build-quick-modal')).toBeNull()
     expect(screen.getByTestId('scheduler-editor')).toBeTruthy()
   })
 })

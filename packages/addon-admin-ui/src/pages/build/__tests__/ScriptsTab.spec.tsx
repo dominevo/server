@@ -184,6 +184,15 @@ vi.mock('../BlockEditor', () => ({
 
 import { freshest, ScriptsTab } from '../ScriptsTab'
 
+/** Opens the row's trailing menu (the library KebabMenu) and returns its entry by name. */
+function menuItem(name: RegExp | string) {
+  fireEvent.click(screen.getByTitle(/^Actions for /))
+  return screen.getByRole('button', { name })
+}
+function openRowMenu() {
+  fireEvent.click(screen.getByTitle(/^Actions for /))
+}
+
 const block = (over: Partial<CoreBlock> = {}): CoreBlock => ({
   id: 'b1',
   name: 'Block',
@@ -283,8 +292,8 @@ describe('Scripts tab', () => {
   it('toggling calls setEnabled with the INVERTED value', async () => {
     mockBlocks = [block({ enabled: true })]
     renderTab()
-    await waitFor(() => expect(screen.getByText('Disable')).toBeTruthy())
-    fireEvent.click(screen.getByText('Disable'))
+    await waitFor(() => expect(screen.getByTitle(/^Actions for /)).toBeTruthy())
+    fireEvent.click(menuItem('Disable'))
     await waitFor(() =>
       expect(mockSetEnabled).toHaveBeenCalledWith({ blockId: 'b1', enabled: false }),
     )
@@ -293,8 +302,8 @@ describe('Scripts tab', () => {
   it('does NOT delete on the first click — deleting a script destroys its source', async () => {
     mockBlocks = [block()]
     renderTab()
-    await waitFor(() => expect(screen.getByTitle('Delete')).toBeTruthy())
-    fireEvent.click(screen.getByTitle('Delete'))
+    await waitFor(() => expect(screen.getByTitle(/^Actions for /)).toBeTruthy())
+    fireEvent.click(menuItem('Delete'))
     expect(mockDelete).not.toHaveBeenCalled()
     const modal = await screen.findByRole('dialog')
     expect(within(modal).getByText('Delete this script?')).toBeTruthy()
@@ -307,8 +316,8 @@ describe('Scripts tab', () => {
   it('cancelling the delete modal deletes nothing', async () => {
     mockBlocks = [block()]
     renderTab()
-    await waitFor(() => expect(screen.getByTitle('Delete')).toBeTruthy())
-    fireEvent.click(screen.getByTitle('Delete'))
+    await waitFor(() => expect(screen.getByTitle(/^Actions for /)).toBeTruthy())
+    fireEvent.click(menuItem('Delete'))
     const modal = await screen.findByRole('dialog')
     fireEvent.click(within(modal).getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -349,11 +358,20 @@ describe('Scripts tab', () => {
     expect(screen.queryByText('No scripts yet.')).toBeNull()
   })
 
+  it('the row menu has an Edit entry that opens the script in its editor', async () => {
+    mockBlocks = [block()]
+    renderTab()
+    await waitFor(() => expect(screen.getByTitle(/^Actions for /)).toBeTruthy())
+    expect(screen.queryByTestId('editor')).toBeNull()
+    fireEvent.click(menuItem('Edit'))
+    expect(screen.getByTestId('editor')).toBeTruthy()
+  })
+
   it('restart calls the ONE authority, with the block id', async () => {
     mockBlocks = [block()]
     renderTab()
-    await waitFor(() => expect(screen.getByTitle('Restart')).toBeTruthy())
-    fireEvent.click(screen.getByTitle('Restart'))
+    await waitFor(() => expect(screen.getByTitle(/^Actions for /)).toBeTruthy())
+    fireEvent.click(menuItem(/^Restart/))
     await waitFor(() => expect(mockRestart).toHaveBeenCalledWith({ blockId: 'b1' }))
   })
 
@@ -362,8 +380,10 @@ describe('Scripts tab', () => {
     // starts is the failure this gate exists to prevent.
     mockBlocks = [block({ enabled: false })]
     renderTab()
-    await waitFor(() => expect(screen.getByText('Enable')).toBeTruthy())
-    const restartButton = screen.getByTitle(/Enable it instead/)
+    await waitFor(() => expect(screen.getByTitle(/^Actions for /)).toBeTruthy())
+    openRowMenu()
+    expect(screen.getByRole('button', { name: 'Enable' })).toBeTruthy()
+    const restartButton = screen.getByRole('button', { name: /Restart.*Enable it instead/ })
     expect(restartButton.hasAttribute('disabled')).toBe(true)
     fireEvent.click(restartButton)
     expect(mockRestart).not.toHaveBeenCalled()
@@ -375,9 +395,9 @@ describe('Scripts tab', () => {
     // like a block that logged nothing.
     mockBlocks = [block({ id: 'b7f2' })]
     renderTab()
-    await waitFor(() => expect(screen.getByTitle('Logs')).toBeTruthy())
+    await waitFor(() => expect(screen.getByTitle(/^Actions for /)).toBeTruthy())
     expect(screen.queryByTestId('log-stream')).toBeNull()
-    fireEvent.click(screen.getByTitle('Logs'))
+    fireEvent.click(menuItem('Logs'))
     expect(screen.getByTestId('log-stream').textContent).toBe('core-block-b7f2')
   })
 
@@ -409,8 +429,8 @@ describe('Scripts tab', () => {
     mockBlocks = [block()]
     mockRestartError = new Error('core-blocks: no block supervisor runs on this node')
     renderTab()
-    await waitFor(() => expect(screen.getByTitle('Restart')).toBeTruthy())
-    fireEvent.click(screen.getByTitle('Restart'))
+    await waitFor(() => expect(screen.getByTitle(/^Actions for /)).toBeTruthy())
+    fireEvent.click(menuItem(/^Restart/))
     await waitFor(() => expect(screen.getByText(/no block supervisor/)).toBeTruthy())
   })
 })

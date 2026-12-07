@@ -33,7 +33,6 @@ import {
 } from '@dominevo/types'
 import {
   Badge,
-  Button,
   ErrorBox,
   formatLastSeen,
   LogStream,
@@ -47,7 +46,8 @@ import {
 } from '@dominevo/ui-library'
 import { blockSearchText, blockTags } from './tag-accessors'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { RotateCw, ScrollText, Trash2 } from 'lucide-react'
+import { Power, RotateCw, ScrollText, Trash2 } from 'lucide-react'
+import { RowActionsMenu, editMenuItem } from './shared/RowActionsMenu'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { BlockEditor, type BlockTypeLibs } from './BlockEditor'
 import { QuickEditDialog, type QuickEditValues } from './shared/QuickEditDialog'
@@ -332,86 +332,65 @@ export function ScriptsTab({
           const busy = setEnabled.isPending || remove.isPending
           const restarting = restart.isPending && restart.variables === block.id
           return (
-            <div className="flex justify-end gap-1">
-              <Button
-                variant="ghost"
-                onClick={(e) => {
-                  e.stopPropagation()
+            <RowActionsMenu
+              title={t('build.rowActions.actionsFor', 'Actions for {{name}}', {
+                name: block.name,
+              })}
+              items={[
+                editMenuItem(t, () => {
                   setSavedBlock(block)
                   openEdit(block.id)
                   onBlockIdChange?.(block.id)
-                }}
-                title={t('common.edit', 'Edit')}
-              >
-                {t('common.edit', 'Edit')}
-              </Button>
-              <Button
-                variant="ghost"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  restart.mutate(block.id)
-                }}
-                disabled={busy || restarting || !block.enabled}
-                title={
-                  block.enabled
-                    ? t('build.scriptsTab.restart', 'Restart')
+                }),
+                {
+                  id: 'restart',
+                  label: t('build.scriptsTab.restart', 'Restart'),
+                  icon: RotateCw,
+                  disabled: busy || restarting || !block.enabled,
+                  description: block.enabled
+                    ? undefined
                     : t(
                         'build.scriptsTab.enableItInsteadADisabled',
                         'Enable it instead — a disabled script has no process',
-                      )
-                }
-              >
-                <RotateCw className={`h-4 w-4${restarting ? ' animate-spin' : ''}`} />
-              </Button>
-              <Button
-                variant="ghost"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  setLogsFor(logsFor === block.id ? null : block.id)
-                }}
-                title={t('build.scriptsTab.logs', 'Logs')}
-              >
-                <ScrollText className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  setEnabled.mutate({
-                    blockId: block.id,
-                    enabled: !block.enabled,
-                  })
-                }}
-                disabled={busy}
-                title={
-                  block.enabled ? t('common.disable', 'Disable') : t('common.enable', 'Enable')
-                }
-              >
-                {block.enabled ? t('common.disable', 'Disable') : t('common.enable', 'Enable')}
-              </Button>
-              <Button
-                variant="ghost"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  void confirm({
-                    title: t('build.scriptsTab.deleteThisScript', 'Delete this script?'),
-                    message: t(
-                      'build.scriptsTab.deleteMessage',
-                      '{{name}} and its source will be deleted. This cannot be undone.',
-                      {
-                        name: block.name,
-                      },
-                    ),
-                    confirmLabel: t('common.delete', 'Delete'),
-                    variant: 'danger',
-                    action: () => remove.mutateAsync(block.id),
-                  })
-                }}
-                title={t('common.delete', 'Delete')}
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            </div>
+                      ),
+                  onClick: () => restart.mutate(block.id),
+                },
+                {
+                  id: 'logs',
+                  label: t('build.scriptsTab.logs', 'Logs'),
+                  icon: ScrollText,
+                  onClick: () => setLogsFor(logsFor === block.id ? null : block.id),
+                },
+                {
+                  id: 'toggle',
+                  label: block.enabled
+                    ? t('common.disable', 'Disable')
+                    : t('common.enable', 'Enable'),
+                  icon: Power,
+                  disabled: busy,
+                  onClick: () => setEnabled.mutate({ blockId: block.id, enabled: !block.enabled }),
+                },
+                {
+                  id: 'delete',
+                  label: t('common.delete', 'Delete'),
+                  icon: Trash2,
+                  danger: true,
+                  separatorBefore: true,
+                  onClick: () =>
+                    void confirm({
+                      title: t('build.scriptsTab.deleteThisScript', 'Delete this script?'),
+                      message: t(
+                        'build.scriptsTab.deleteMessage',
+                        '{{name}} and its source will be deleted. This cannot be undone.',
+                        { name: block.name },
+                      ),
+                      confirmLabel: t('common.delete', 'Delete'),
+                      variant: 'danger',
+                      action: () => remove.mutateAsync(block.id),
+                    }),
+                },
+              ]}
+            />
           )
         },
       },

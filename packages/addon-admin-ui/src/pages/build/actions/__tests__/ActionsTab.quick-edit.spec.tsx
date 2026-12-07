@@ -95,6 +95,14 @@ describe('ActionsTab Quick edit', () => {
     expect(call.action.steps).toEqual([{ kind: 'wait', seconds: 42 }])
   })
 
+  it('the row menu has an Edit entry that opens the action in its editor, not the quick modal', () => {
+    renderTab('/automations?tab=actions')
+    fireEvent.click(screen.getByTitle('Actions for Feed the dog'))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    expect(screen.queryByTestId('build-quick-modal')).toBeNull()
+    expect(screen.getByText('fake-save-new')).toBeTruthy()
+  })
+
   it('the Open button closes the modal and opens the editor', () => {
     renderTab('/automations?tab=actions')
     fireEvent.click(screen.getByText('Feed the dog'))

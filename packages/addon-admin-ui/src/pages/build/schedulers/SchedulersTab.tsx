@@ -3,6 +3,7 @@
  * day. The list is `schedulers.list` with where each hold stands
  * (`schedulers.getStatus`); selection lives in the URL (`?scheduler=`, `?new=1`).
  */
+import { RowActionsMenu, editMenuItem } from '../shared/RowActionsMenu'
 import type { Scheduler, SchedulerStatus } from '@dominevo/types'
 import {
   Badge,
@@ -172,9 +173,21 @@ export function SchedulersTab({ createRequested = false, onCreateConsumed }: Sch
         render: (entry) => formatRelativeTime(entry.updatedAt),
         sortValue: (entry) => entry.updatedAt,
       },
+      {
+        mobile: 'keep',
+        key: 'actions',
+        align: 'right',
+        notSortableReason: t('schedulers.list.actionsNotSortable', 'A control'),
+        render: (entry) => (
+          <RowActionsMenu
+            title={t('build.rowActions.actionsFor', 'Actions for {{name}}', { name: entry.name })}
+            items={[editMenuItem(t, () => openEdit(entry.id))]}
+          />
+        ),
+      },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [setEnabled, status.data, t],
+    [openEdit, setEnabled, status.data, t],
   )
 
   const quickEditing =

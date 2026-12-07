@@ -7,6 +7,7 @@
  * read-only there. Selection lives in the URL (`?action=`, `?new=1`).
  */
 
+import { RowActionsMenu, editMenuItem } from '../shared/RowActionsMenu'
 import type { ActionEntry } from '@dominevo/types'
 import {
   Badge,
@@ -180,12 +181,16 @@ export function ActionsTab({ createRequested = false, onCreateConsumed }: Action
             >
               <Play className="h-4 w-4" /> {t('actions.list.run', 'Run')}
             </Button>
+            <RowActionsMenu
+              title={t('build.rowActions.actionsFor', 'Actions for {{name}}', { name: entry.name })}
+              items={[editMenuItem(t, () => openEdit(entry.id))]}
+            />
           </span>
         ),
         notSortableReason: t('actions.list.runNotSortable', 'A control'),
       },
     ],
-    [run, statusView, t],
+    [openEdit, run, statusView, t],
   )
 
   const quickEditing =

@@ -161,6 +161,12 @@ vi.mock('../../../components/composition-editor/CompositionBlockEditor', () => (
 
 import { CustomDeviceTab } from '../CustomDeviceTab'
 
+/** Opens the trailing menu of the first row of a region and returns an entry by name. */
+function menuItemIn(region: string, name: string) {
+  fireEvent.click(within(screen.getByRole('region', { name: region })).getByTitle(/^Actions for /))
+  return screen.getByRole('button', { name })
+}
+
 const refetch = (): Promise<unknown> => Promise.resolve(undefined)
 
 function answered<T>(data: T): QueryState<T> {
@@ -408,7 +414,7 @@ describe('CustomDeviceTab', () => {
       opts?.onSuccess?.(),
     )
     renderTab()
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    fireEvent.click(menuItemIn('Composed devices', 'Delete'))
     // Asking is not deleting.
     expect(deleteMutate).not.toHaveBeenCalled()
     const modal = await screen.findByRole('dialog')
@@ -424,7 +430,7 @@ describe('CustomDeviceTab', () => {
   it('cancelling the delete modal calls nothing', async () => {
     deleteMutate.mockReset()
     renderTab()
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    fireEvent.click(menuItemIn('Composed devices', 'Delete'))
     const modal = await screen.findByRole('dialog')
     fireEvent.click(within(modal).getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -445,7 +451,8 @@ describe('CustomDeviceTab', () => {
     expect(screen.getByRole('link', { name: 'Porch (composto)' }).getAttribute('href')).toBe(
       '/devices/4603',
     )
-    expect(screen.getByRole('button', { name: 'Edit' })).toBeTruthy()
+    expect(menuItemIn('Composed devices', 'Edit')).toBeTruthy()
+    expect(within(customizations).getByTitle(/^Actions for /)).toBeTruthy()
 
     // A customization's name opens the device it changes, on the Customize tab.
     const camera = screen.getByRole('link', { name: 'Camera front door' })

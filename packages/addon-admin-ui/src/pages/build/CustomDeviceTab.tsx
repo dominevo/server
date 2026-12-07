@@ -9,7 +9,6 @@
 import { type CompositionListRead, LINKED_TRIGGER_TEMPLATE_ID } from '@dominevo/types'
 import {
   Badge,
-  Button,
   Card,
   type DataColumn,
   ErrorBox,
@@ -30,7 +29,7 @@ import { Boxes, Trash2 } from 'lucide-react'
 import { CompositionBlockEditor } from '../../components/composition-editor/CompositionBlockEditor'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   type CompositionCreateMode,
   CompositionCreateForm,
@@ -51,6 +50,7 @@ import {
 import { badgeVariantForTone } from './core-block-status'
 import i18n from '../../i18n/index'
 import { QuickEditDialog, type QuickEditValues } from './shared/QuickEditDialog'
+import { RowActionsMenu, editMenuItem } from './shared/RowActionsMenu'
 import { BuildQuickModal } from './shared/BuildQuickModal'
 import {
   CustomDeviceExporters,
@@ -105,6 +105,7 @@ export function CustomDeviceTab({
 }: CustomDeviceTabProps = {}) {
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
   const compositions = useCoreBlocksListCompositions({}, { refetchInterval: POLL_MS })
   const fleet = useFleetLookup()
   // Linked triggers are customizations of the device they command: they share its row.
@@ -152,6 +153,9 @@ export function CustomDeviceTab({
     linkedTriggers,
     {
       onEditComposed: (blockId) => formUrl.openEdit(blockId),
+      onEditCustomization: (row) => {
+        if (row.reportedDeviceId !== null) void navigate(customizePath(row.reportedDeviceId))
+      },
       onOpenQuick: (row) => setQuickModalBlock(row.blockId),
       deleting: remove.isPending,
       onDelete: (row) => {
@@ -317,6 +321,8 @@ function notLoadedNote(reason: string): ReactNode {
 
 interface CompositionBodyHandlers {
   readonly onEditComposed: (blockId: string) => void
+  /** A customization is edited on its device's Customize tab. */
+  readonly onEditCustomization: (row: CompositionRow) => void
   readonly onOpenQuick: (row: CompositionRow) => void
   readonly deleting: boolean
   readonly onDelete: (row: CompositionRow) => void
@@ -531,44 +537,41 @@ function columnsFor(
       render: (row) => <SourceList sources={row.sources} />,
     },
   ]
-  if (kind === 'composed') {
-    cols.push({
-      mobile: 'keep',
-      key: 'actions',
-      header: '',
-      align: 'right',
-      notSortableReason: 'Row actions',
-      nowrap: true,
-      render: (row) => {
-        return (
-          <div className="flex justify-end gap-1">
-            <Button
-              variant="ghost"
-              title={t('common.edit', 'Edit')}
-              onClick={(e) => {
-                e.stopPropagation()
-                handlers.onEditComposed(row.blockId)
-              }}
-            >
-              {t('common.edit', 'Edit')}
-            </Button>
-            <Button
-              variant="ghost"
-              title={t('common.delete', 'Delete')}
-              disabled={handlers.deleting}
-              aria-label={t('common.delete', 'Delete')}
-              onClick={(e) => {
-                e.stopPropagation()
-                handlers.onDelete(row)
-              }}
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
-          </div>
-        )
-      },
-    })
-  }
+  cols.push({
+    mobile: 'keep',
+    key: 'actions',
+    header: '',
+    align: 'right',
+    notSortableReason: 'Row actions',
+    nowrap: true,
+    render: (row) => (
+      <RowActionsMenu
+        title={t('build.rowActions.actionsFor', 'Actions for {{name}}', { name: row.name })}
+        items={
+          kind === 'composed'
+            ? [
+                editMenuItem(t, () => handlers.onEditComposed(row.blockId)),
+                {
+                  id: 'delete',
+                  label: t('common.delete', 'Delete'),
+                  icon: Trash2,
+                  danger: true,
+                  separatorBefore: true,
+                  disabled: handlers.deleting,
+                  onClick: () => handlers.onDelete(row),
+                },
+              ]
+            : [
+                editMenuItem(
+                  t,
+                  () => handlers.onEditCustomization(row),
+                  row.reportedDeviceId === null,
+                ),
+              ]
+        }
+      />
+    ),
+  })
   return cols
 }
 

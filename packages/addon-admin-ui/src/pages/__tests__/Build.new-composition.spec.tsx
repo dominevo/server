@@ -268,6 +268,7 @@ describe('Build New composition', () => {
     views = [view]
     editorView = view
     renderAt('/automations?tab=custom-device', <BuildPage />)
+    fireEvent.click(screen.getByTitle(/^Actions for /))
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
     expect(await screen.findByTestId('helper-wizard')).toBeTruthy()
     expect(screen.getByTestId('composed-device-editor')).toBeTruthy()
@@ -278,6 +279,7 @@ describe('Build New composition', () => {
     views = [view]
     editorView = view
     renderAt('/automations?tab=custom-device', <BuildPage />)
+    fireEvent.click(screen.getByTitle(/^Actions for /))
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
     const change = await screen.findByRole('button', { name: 'Change' })
     // The editor is in-page now; only the field editor is a dialog.
