@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The configure-automations MCP tool targets devices by area (areaId, sub-areas included) instead of room
+
 ## [0.1.13] - 2026-12-06
 
 ### Changed
