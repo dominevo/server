@@ -7,7 +7,7 @@ supersedes:
 applies-to:
   - packages/types/src/device/location-icon.ts
   - packages/system/src/builtins/device-manager/device-meta-actions.ts
-  - packages/addon-admin-ui/src/pages/locations/**
+  # pages/locations/** left with the Locations page (planning#961); the icon picker is now pages/areas/AreaIconPicker.tsx
 ---
 
 > **Amended by [D854](adr-0854-one-typed-icon-catalog-every-lucide-icon-both-surfaces-draw.md):** the CLOSED 20-icon vocabulary is gone — a location wears any key of the one icon catalog. The rest of this record (the folded-label key, the icon travelling with the room, the fallback pin) still holds.
@@ -79,11 +79,11 @@ either), and `removeLocation` drops it.
 
 ## Enforcement
 
-- `packages/addon-admin-ui/src/pages/locations/location-icons.tsx` is
-  `satisfies Record<LocationIconId, …>` — an id added to the vocabulary without
-  its lucide component fails `npm run typecheck`. The viewer has no equivalent
-  today; it is covered by the fallback instead, which is why the fallback is a
-  rule and not a nicety.
+- The page-level check that was here, `satisfies Record<LocationIconId, …>` in
+  `location-icons.tsx`, went with the Locations page (planning#961). No repository
+  check now fails an id added to the vocabulary without its lucide component;
+  the viewer has no equivalent either. The fallback covers the gap at runtime,
+  which is why the fallback is a rule and not a nicety.
 - `packages/system/src/builtins/device-manager/__tests__/location-registry.spec.ts`
   pins the folded key, the absent-not-pin rule, the unknown-id drop, and the
   rename/merge/remove carry-over. Each was verified by neutralising the

@@ -3,14 +3,13 @@ title: Locations page — per-room overview and a table of unassigned devices
 date: 2026-09-01
 status: implemented (2026-09-01) — decision recorded in D329
 covers:
-  - packages/addon-admin-ui/src/pages/Locations.tsx
-  - packages/addon-admin-ui/src/pages/locations/site-locations.ts
-  - packages/addon-admin-ui/src/pages/locations/LocationCard.tsx
-  - packages/addon-admin-ui/src/pages/locations/UnassignedTable.tsx
-  - packages/addon-admin-ui/src/pages/locations/NewLocationButton.tsx
-  - packages/addon-admin-ui/src/pages/locations/device-glyphs.tsx
-  - packages/addon-admin-ui/src/pages/locations/location-icons.tsx
-  - packages/addon-admin-ui/src/pages/locations/LocationIconPicker.tsx
+  # the Locations page was renamed to the Areas page in planning#961; these are its successors
+  - packages/addon-admin-ui/src/pages/Areas.tsx
+  - packages/addon-admin-ui/src/pages/areas/area-model.ts
+  - packages/addon-admin-ui/src/pages/areas/AreaTree.tsx
+  - packages/addon-admin-ui/src/pages/areas/AreaDevicesPanel.tsx
+  - packages/addon-admin-ui/src/pages/areas/AreaEditDialog.tsx
+  - packages/addon-admin-ui/src/pages/areas/AreaIconPicker.tsx
   - packages/system/src/builtins/device-manager/device-meta-actions.ts
 ---
 

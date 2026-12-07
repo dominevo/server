@@ -7,7 +7,7 @@ supersedes:
 applies-to:
   - packages/system/src/builtins/device-manager/device-extension-linked-slot.ts
   - packages/ui-library/src/composites/extensions/**
-  - packages/addon-admin-ui/src/pages/locations/rebuild-room-links.ts
+  # rebuild-room-links.ts was removed with the Locations page (planning#961); no successor
 ---
 
 ## Context

@@ -6,7 +6,7 @@ date: 2026-09-01
 supersedes:
 applies-to:
   - packages/system/src/builtins/device-manager/device-meta-actions.ts
-  - packages/addon-admin-ui/src/pages/Locations.tsx
+  - packages/addon-admin-ui/src/pages/Areas.tsx
 ---
 
 ## Context

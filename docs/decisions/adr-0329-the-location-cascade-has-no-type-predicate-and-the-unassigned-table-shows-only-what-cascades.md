@@ -6,8 +6,8 @@ date: 2026-09-01
 supersedes: D252
 applies-to:
   - packages/system/src/builtins/device-manager/device-meta-actions.ts
-  - packages/addon-admin-ui/src/pages/locations/site-locations.ts
-  - packages/addon-admin-ui/src/pages/locations/UnassignedTable.tsx
+  # site-locations.ts left with the Locations page (planning#961); its cascade follower count has no successor in pages/areas
+  - packages/addon-admin-ui/src/pages/areas/AreaDevicesPanel.tsx
 ---
 
 ## Context
@@ -77,7 +77,7 @@ that already had `kitchen`; a childless device still writes exactly one row.
 Re-introducing the `DeviceType.Container` predicate turns 2 of those red
 (verified 2026-09-01).
 
-`packages/addon-admin-ui/src/pages/locations/__tests__/site-locations.spec.ts`
+`packages/addon-admin-ui/src/pages/locations/__tests__/site-locations.spec.ts` <!-- drift-ok: removed with the Locations page (planning#961) -->
 and `.../__tests__/unassigned-table.spec.tsx`: the top-level row rule, the
 unregistered-room absorption, and the follower count. Verified by disarming
 each of `topLevelUnassigned`'s filter, `hasRegisteredRoom`'s registry lookup,
