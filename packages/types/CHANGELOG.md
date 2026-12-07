@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `update` status gains `updateAvailable`, set through `hasFirmwareUpdate` (both versions known, neither 0.0.0, and they differ); `updatable` now means only "supports firmware updates", so a rule or automation that wants "an update is available" must use `updateAvailable`
 - media-library listRecentlyAdded entries carry reason (new / newEpisodes), newEpisodeCount and targetEpisode
 - media-library: albums and videos (new item kinds, listVideos, listAlbumVideos)
+- A create of an NVR / Home Hub integration can answer that the typed address was a standalone device added to another integration (integration-instances redirectInstance)
 
 ## [0.1.56] - 2026-12-06
 

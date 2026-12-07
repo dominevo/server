@@ -185,6 +185,32 @@ describe('createInstance of a kind that brings devices', () => {
     expect(kit.stored.get(created.id)?.formValues).toMatchObject({ host: '192.0.2.10' })
   })
 
+  it('a redirect leaves no registry row and no record, and answers the integration the device went to', async () => {
+    const redirect = { integrationId: 'int_0001', deviceId: 42, deviceName: 'Porch', model: 'E1' }
+    kit.provider.redirectInstance = vi.fn(async () => redirect)
+    const created = await kit.wrapped.createInstance({
+      name: 'Home',
+      kind: 'connection',
+      values: { host: '192.0.2.77' },
+    })
+    expect(created).toEqual({ id: 'int_0001', redirected: redirect })
+    expect(await kit.registry.listIntegrations()).toHaveLength(0)
+    expect(kit.stored.size).toBe(0)
+    expect(kit.calls).not.toContain('createInstance')
+    expect(kit.testInstance).not.toHaveBeenCalled()
+  })
+
+  it('a provider that answers no redirect creates the integration as before', async () => {
+    kit.provider.redirectInstance = vi.fn(async () => null)
+    const created = await kit.wrapped.createInstance({
+      name: 'Home',
+      kind: 'connection',
+      values: { host: '192.0.2.10' },
+    })
+    expect(created.redirected).toBeUndefined()
+    expect(await kit.registry.listIntegrations()).toHaveLength(1)
+  })
+
   it('is refused when the connection test rejects, before any row exists', async () => {
     kit.testInstance.mockResolvedValueOnce({ success: false, status: 'rejected', error: 'bad key' })
     await expect(

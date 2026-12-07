@@ -122,7 +122,7 @@ export interface SystemProxy {
   readonly faceGallery: Pick<InferProvider<typeof faceGalleryCapability>, 'listIdentities' | 'createIdentity' | 'renameIdentity' | 'deleteIdentity' | 'listIdentitySamples' | 'auditIdentitySamples' | 'removeSample' | 'moveIdentitySample' | 'getFaceMedia' | 'assignFace' | 'unassignFace' | 'deleteFace' | 'assignFaces' | 'unassignFaces' | 'suggestFaceClusters'>
   readonly fanPresets: Pick<InferProvider<typeof fanPresetsCapability>, 'getPresets' | 'setPresets' | 'applyPreset' | 'capturePreset'>
   readonly heroLayout: Pick<InferProvider<typeof heroLayoutCapability>, 'getHeroModel' | 'getRowModels' | 'getLayout'>
-  readonly integrationInstances: Pick<InferProvider<typeof integrationInstancesCapability>, 'describe' | 'instanceFormSchema' | 'listInstances' | 'getInstance' | 'createInstance' | 'updateInstance' | 'setInstanceEnabled' | 'deleteInstance' | 'testInstance'>
+  readonly integrationInstances: Pick<InferProvider<typeof integrationInstancesCapability>, 'describe' | 'instanceFormSchema' | 'listInstances' | 'getInstance' | 'createInstance' | 'redirectInstance' | 'updateInstance' | 'setInstanceEnabled' | 'deleteInstance' | 'testInstance'>
   readonly integrations: Pick<InferProvider<typeof integrationsCapability>, 'list' | 'get' | 'getByAddonId' | 'listByAddon' | 'adoptInstanceRows' | 'update' | 'delete' | 'getAvailableTypes'>
   readonly jobs: Pick<InferProvider<typeof jobsCapability>, 'register' | 'update' | 'list' | 'get' | 'getSummary' | 'cancel' | 'dismiss' | 'collect'>
   readonly keychainAdmin: Pick<InferProvider<typeof keychainAdminCapability>, 'status' | 'listSecrets' | 'listAudit' | 'reveal' | 'setSystemSecret' | 'importSecret' | 'deleteOrphans' | 'rotateMasterKey' | 'purgeRetiredKeys' | 'downloadRecoveryKey' | 'resetKeychain' | 'resetReport' | 'acknowledgeReset'>
@@ -600,6 +600,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     listInstances: (input?: unknown) => dispatch('integrationInstances', 'listInstances', 'query', input),
     getInstance: (input?: unknown) => dispatch('integrationInstances', 'getInstance', 'query', input),
     createInstance: (input?: unknown) => dispatch('integrationInstances', 'createInstance', 'mutation', input),
+    redirectInstance: (input?: unknown) => dispatch('integrationInstances', 'redirectInstance', 'mutation', input),
     updateInstance: (input?: unknown) => dispatch('integrationInstances', 'updateInstance', 'mutation', input),
     setInstanceEnabled: (input?: unknown) => dispatch('integrationInstances', 'setInstanceEnabled', 'mutation', input),
     deleteInstance: (input?: unknown) => dispatch('integrationInstances', 'deleteInstance', 'mutation', input),

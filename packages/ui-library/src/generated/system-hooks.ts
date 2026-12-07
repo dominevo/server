@@ -1682,6 +1682,9 @@ export const useIntegrationInstancesGetInstance: typeof trpc.integrationInstance
 /** Generated alias around `trpc.integrationInstances.createInstance.useMutation`. */
 export const useIntegrationInstancesCreateInstance: typeof trpc.integrationInstances.createInstance.useMutation = /*#__PURE__*/ alias(() => trpc.integrationInstances.createInstance.useMutation)
 
+/** Generated alias around `trpc.integrationInstances.redirectInstance.useMutation`. */
+export const useIntegrationInstancesRedirectInstance: typeof trpc.integrationInstances.redirectInstance.useMutation = /*#__PURE__*/ alias(() => trpc.integrationInstances.redirectInstance.useMutation)
+
 /** Generated alias around `trpc.integrationInstances.updateInstance.useMutation`. */
 export const useIntegrationInstancesUpdateInstance: typeof trpc.integrationInstances.updateInstance.useMutation = /*#__PURE__*/ alias(() => trpc.integrationInstances.updateInstance.useMutation)
 

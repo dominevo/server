@@ -1488,6 +1488,7 @@ export {
   type IntegrationInstanceMode,
   IntegrationInstanceModeSchema,
   type IntegrationInstancePatch,
+  type IntegrationInstanceRedirect,
   IntegrationInstancePatchSchema,
   type IntegrationInstanceRole,
   IntegrationInstanceRoleSchema,

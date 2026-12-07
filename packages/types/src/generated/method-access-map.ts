@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1661 method paths across 230 capabilities.
+ * Coverage: 1662 method paths across 230 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -626,6 +626,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'integrationInstances.getInstance': { capName: "integration-instances", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'integrationInstances.instanceFormSchema': { capName: "integration-instances", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'integrationInstances.listInstances': { capName: "integration-instances", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'integrationInstances.redirectInstance': { capName: "integration-instances", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'integrationInstances.setInstanceEnabled': { capName: "integration-instances", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'integrationInstances.testInstance': { capName: "integration-instances", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'integrationInstances.updateInstance': { capName: "integration-instances", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,

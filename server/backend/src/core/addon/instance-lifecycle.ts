@@ -608,6 +608,21 @@ export function withInstanceLifecycle(
         message: `Instances of "${bare}" bring devices and take the id the hub mints; "${input.id}" names no integration`,
       })
     }
+    // The addon may say the values name a device of ANOTHER of its integrations (a single camera
+    // typed into the NVR form): it adds the device there, and NO row or record is made here.
+    if (provider.redirectInstance !== undefined && input.values !== undefined) {
+      const redirected = await provider.redirectInstance({
+        values: input.values,
+        ...(input.kind !== undefined ? { kind: input.kind } : {}),
+      })
+      if (redirected !== null) {
+        deps.logger.info('create redirected: the device was added to another integration', {
+          tags: { addonId: bare, deviceId: redirected.deviceId },
+          meta: { phase: 'create', integrationId: redirected.integrationId },
+        })
+        return { id: redirected.integrationId, redirected }
+      }
+    }
     const created = await createRegisteredInstance(deps, provider, {
       addonId: bare,
       name: input.name,

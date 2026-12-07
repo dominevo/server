@@ -601,6 +601,7 @@
   "integrationInstances.getInstance": "admin",
   "integrationInstances.instanceFormSchema": "admin",
   "integrationInstances.listInstances": "admin",
+  "integrationInstances.redirectInstance": "admin",
   "integrationInstances.setInstanceEnabled": "admin",
   "integrationInstances.testInstance": "admin",
   "integrationInstances.updateInstance": "admin",

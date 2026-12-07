@@ -231,6 +231,21 @@ export const IntegrationInstancePatchSchema = z.object({
 })
 export type IntegrationInstancePatch = z.infer<typeof IntegrationInstancePatchSchema>
 
+/**
+ * A create that did NOT make an integration: what the operator typed named a device that belongs
+ * to ANOTHER integration of the same addon (a single camera typed into a new NVR form), so the
+ * addon added it there. `integrationId` is that integration; `deviceId` the device it now owns.
+ */
+const IntegrationInstanceRedirectSchema = z.object({
+  integrationId: z.string(),
+  deviceId: z.number().int(),
+  /** The name the device was added under. */
+  deviceName: z.string(),
+  /** The device model, when the host reported one. */
+  model: z.string().optional(),
+})
+export type IntegrationInstanceRedirect = z.infer<typeof IntegrationInstanceRedirectSchema>
+
 export const integrationInstancesCapability = {
   name: 'integration-instances',
   scope: 'system',
@@ -297,7 +312,29 @@ export const integrationInstancesCapability = {
          */
         seed: z.object({ info: z.record(z.string(), z.unknown()) }).optional(),
       }),
-      z.object({ id: z.string() }),
+      z.object({
+        id: z.string(),
+        /**
+         * Set when no integration was made: the values named a device that was added to another
+         * integration of the addon instead (`redirectInstance`). `id` is then THAT integration.
+         */
+        redirected: IntegrationInstanceRedirectSchema.optional(),
+      }),
+      { kind: 'mutation', auth: 'protected', caller: 'scoped' },
+    ),
+    /**
+     * Before a create of a kind that brings devices, ask the addon whether the typed values name a
+     * device that belongs to ANOTHER of its integrations (a single camera typed into the NVR / hub
+     * form). Answers the redirect after performing the add, or null for "create the integration".
+     * The hub calls it ahead of the connection test and the registry row, so a redirect leaves
+     * neither behind. An addon that never redirects omits it.
+     */
+    redirectInstance: optionalMethod(
+      z.object({
+        values: z.record(z.string(), z.unknown()),
+        kind: z.string().min(1).optional(),
+      }),
+      IntegrationInstanceRedirectSchema.nullable(),
       { kind: 'mutation', auth: 'protected', caller: 'scoped' },
     ),
     /** Create or change an integration instance. */

@@ -546,6 +546,7 @@
   "integrationInstances.getInstance": "protected",
   "integrationInstances.instanceFormSchema": "admin",
   "integrationInstances.listInstances": "protected",
+  "integrationInstances.redirectInstance": "protected",
   "integrationInstances.setInstanceEnabled": "protected",
   "integrationInstances.testInstance": "protected",
   "integrationInstances.updateInstance": "protected",

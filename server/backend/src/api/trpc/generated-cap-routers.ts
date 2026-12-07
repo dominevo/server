@@ -7193,6 +7193,25 @@ export function createCapRouter_integrationInstances(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.createInstance(methodInput as any)
       }),
+    redirectInstance: protectedProcedure
+      .input(integrationInstancesCapability.methods.redirectInstance.input.loose())
+      .output(integrationInstancesCapability.methods.redirectInstance.output)
+      .mutation(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, addonId, ...methodInput } = parsedInput as { nodeId?: string; addonId?: string } & Record<string, unknown>
+        const p = resolveProvider('integration-instances', nodeId, () => getProvider(ctx, addonId), createRemoteProxy)
+        const fn = p.redirectInstance
+        if (typeof fn !== 'function') {
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'integration-instances', method: 'redirectInstance' },
+            'Capability "integration-instances" provider does not implement "redirectInstance"',
+          )
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return fn.call(p, methodInput as any)
+      }),
     updateInstance: protectedProcedure
       .input(integrationInstancesCapability.methods.updateInstance.input.loose())
       .output(integrationInstancesCapability.methods.updateInstance.output)

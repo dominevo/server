@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1649 of 1661 methods.
+ * Coverage: 1650 of 1662 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -607,6 +607,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "integrationInstances.getInstance": "Fetch one integration instance by id; null when absent.",
   "integrationInstances.instanceFormSchema": "The form; id: null is the create form.",
   "integrationInstances.listInstances": "List the integration's instances (accounts, relays, destinations).",
+  "integrationInstances.redirectInstance": "Before a create of a kind that brings devices, ask the addon whether the typed values name a device that belongs to ANOTHER of its integrations (a single camera typed into the NVR / hub form). Answers the redirect after performing the add, or null for \"create the integration\". The hub calls it ahead of the connection test and the registry row, so a redirect leaves neither behind. An addon that never redirects omits it.",
   "integrationInstances.setInstanceEnabled": "Switch ONE instance on or off, for every role; a missing record is created from the addon's initial body. A row control, not a form field: updateInstance.values is the form patch (D62, D996). An off instance keeps its record and secrets and does no work.",
   "integrationInstances.testInstance": "Test an instance's connection with the given values before saving.",
   "integrationInstances.updateInstance": "Create or change an integration instance.",
