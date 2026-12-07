@@ -5,9 +5,11 @@ status: accepted
 date: 2026-12-07
 supersedes:
 applies-to:
-  - packages/types/src/inference/**
+  - packages/types/src/inference/compute-inventory.ts
   - packages/types/src/interfaces/platform.ts
   - packages/system/src/builtins/platform-probe/**
+covers:
+  - packages/types/src/inference/**
   - packages/system/src/kernel/hwaccel/**
   - packages/system/src/kernel/inference/**
   - packages/addon-pipeline/src/detection-pipeline/runtimes.ts
@@ -51,6 +53,28 @@ The CPU is always a unit. A unit exists only if its device node is present AND
 openable in this process (D919, D845); a name, a sysfs vendor id or a CPU model
 string may describe a unit, never create one.
 
+Four stated exceptions, and no others:
+
+1. **Present but unopenable is kept, typed.** A unit whose hardware is there
+   but cannot run (a Coral whose usbfs node is refused, a PCIe function with no
+   driver) stays in the list with `openable: false` and an `unavailableReason`,
+   so it is never silently absent (D393, D919). Only `openable` units are
+   offered. A GPU or accel node that exists but does not open is not a unit; the
+   probe names it in `refused` and the node logs it.
+2. **Platform-guaranteed units.** Apple Silicon (darwin arm64) has a GPU and a
+   Neural Engine by construction and no device node to open; they come from
+   platform and arch.
+3. **Windows has no device nodes.** Its units come from WMI / PnP, matched on
+   PCI vendor ids where the source gives them; `openable` is the platform's
+   answer (the driver is installed and reports the adapter).
+4. **The Coral delegate fallback.** On a host whose USB bus cannot be observed,
+   an installed libedgetpu delegate yields one USB unit (D919). It is the only
+   unit created by something other than a node, and only where nothing better
+   exists.
+
+WSL2 has no `/dev/nvidiaN`; `/dev/dxg` opening together with an answering
+`nvidia-smi` is its node-and-vendor evidence.
+
 Which runtime can use which unit is DATA: one table of rows
 `{ runtime, device, unit match (kind + vendor + platform/arch), requires (an
 installed EP / package), score }`. `availableDevices(inventory, installed)` is
@@ -76,11 +100,21 @@ unit → hwaccel backends); D926's libva init probe stays as the runtime check.
 
 ## Enforcement
 
-- A host-fixture matrix spec (Apple Silicon, Intel Mac, Intel iGPU+NPU,
-  Intel iGPU without /dev/dri, AMD iGPU, N100, NVIDIA with/without the CUDA EP,
-  Coral USB/PCIe, bare x64, linux arm64, Windows) asserts the full device list
-  and that UI list == dispatch list for each.
-- A guard refusing `os.platform()`/`os.arch()`/`/dev` reads in accelerator
-  specs outside an injected fixture.
-- A guard refusing per-vendor `if` branches on `gpu.type`/`npu.type` outside the
-  inventory detectors and the table (baseline for the migrating consumers).
+Exists now:
+
+- A host-fixture matrix spec (`platform-probe/__tests__/compute-inventory.spec.ts`:
+  Apple Silicon, Intel Mac, Intel iGPU + NPU, an Intel iGPU in a container
+  without `/dev/dri`, AMD iGPU, N100, NVIDIA with and without an openable
+  `/dev/nvidiaN`, WSL2, Coral USB and PCIe present / absent / unopenable, bare
+  x64, linux arm64, Windows) asserts the full unit list and the derived
+  `HardwareInfo` per fixture. Every presence gate was removed once and its spec
+  failed.
+
+Later phases add (none exists yet):
+
+- P2 adds the table and `availableDevices(inventory, installed)`, and the
+  matrix then also asserts that the UI list equals the dispatch list per host.
+- P5 adds a guard refusing `os.platform()` / `os.arch()` / `/dev` reads in
+  accelerator specs outside an injected fixture, and a guard refusing per-vendor
+  `if` branches on `gpu.type` / `npu.type` outside the inventory detectors and
+  the table (baseline for the migrating consumers).
