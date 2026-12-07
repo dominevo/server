@@ -87,30 +87,63 @@ function pick(templateId: string): void {
 }
 
 describe('HelperWizard', () => {
-  it('keeps the name and the operation across Back and Next', () => {
+  it('create: the template opens ONE page with the parameters and the members, no Next', () => {
+    renderWizard(async () => ({ kind: 'saved', deviceId: 1 }))
+    expect(screen.getByTestId('helper-template-picker')).toBeTruthy()
+    pick('temperature')
+    expect(screen.queryByTestId('helper-template-picker')).toBeNull()
+    expect(screen.getByTestId('helper-name')).toBeTruthy()
+    expect(screen.getByTestId('helper-reducer')).toBeTruthy()
+    expect(screen.getByTestId('source-selector')).toBeTruthy()
+    expect(screen.queryByTestId('helper-to-members')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Next' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull()
+    expect(screen.getByTestId('helper-save-open')).toBeTruthy()
+  })
+
+  it('edit: a group renders its parameters and its members on first paint', () => {
+    const initial = draftFromHelper(
+      {
+        kind: 'group',
+        templateId: 'temperature',
+        aggregate: 'mean',
+        members: [
+          {
+            source: { addonId: 'provider-homeassistant', stableId: 'sensor.porch' },
+            cap: 'temperature-sensor',
+            fieldPath: 'temperature',
+          },
+        ],
+      },
+      'Porch',
+      '',
+    )
+    expect(initial).not.toBeNull()
+    render(
+      <MemoryRouter>
+        <HelperWizard
+          purpose="edit"
+          initial={initial}
+          start="form"
+          saving={false}
+          onSave={async () => ({ kind: 'saved', deviceId: 1 })}
+        />
+      </MemoryRouter>,
+    )
+    expect((screen.getByTestId('helper-name') as HTMLInputElement).value).toBe('Porch')
+    expect(screen.getByTestId('helper-reducer')).toBeTruthy()
+    expect(screen.getByTestId('source-selector')).toBeTruthy()
+    expect(screen.getByTestId('helper-save')).toBeTruthy()
+  })
+
+  it('keeps the name and the operation while the members change on the same page', () => {
     renderWizard(async () => ({ kind: 'saved', deviceId: 1 }))
     pick('temperature')
     fireEvent.change(screen.getByTestId('helper-name'), { target: { value: 'Front door' } })
     selectOption(screen.getByTestId('helper-reducer'), 'max')
-    fireEvent.click(screen.getByTestId('helper-to-members'))
-    expect(screen.getByTestId('source-selector')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    fireEvent.click(screen.getByTestId('source-selector'))
     expect((screen.getByTestId('helper-name') as HTMLInputElement).value).toBe('Front door')
     expect((screen.getByTestId('helper-reducer') as HTMLSelectElement).value).toBe('max')
-    expect(screen.queryByLabelText('Room')).toBeNull()
-  })
-
-  it('fixes the helper type once chosen: no Back to the type list from the first step', () => {
-    renderWizard(async () => ({ kind: 'saved', deviceId: 1 }))
-    pick('temperature')
-    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull()
-    expect(screen.queryByTestId('helper-template-picker')).toBeNull()
-    fireEvent.change(screen.getByTestId('helper-name'), { target: { value: 'Front door' } })
-    fireEvent.click(screen.getByTestId('helper-to-members'))
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
-    expect(screen.queryByTestId('helper-template-picker')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull()
-    expect((screen.getByTestId('helper-name') as HTMLInputElement).value).toBe('Front door')
   })
 
   it('opens the device after save, and create-more returns to the type tiles with a link', async () => {
@@ -123,7 +156,6 @@ describe('HelperWizard', () => {
     renderWizard(onSave)
     pick('temperature')
     fireEvent.change(screen.getByTestId('helper-name'), { target: { value: 'Front door' } })
-    fireEvent.click(screen.getByTestId('helper-to-members'))
     fireEvent.click(screen.getByTestId('source-selector'))
     expect(screen.getByTestId('helper-save-open').textContent).toContain('Save and open device')
     expect(screen.getByTestId('helper-save-more').textContent).toContain('Save and create more')
@@ -167,7 +199,6 @@ describe('HelperWizard', () => {
     renderWizard(async () => ({ kind: 'saved', deviceId: 1 }))
     pick('expression')
     fireEvent.change(screen.getByTestId('helper-name'), { target: { value: 'Delta' } })
-    fireEvent.click(screen.getByTestId('helper-to-members'))
     expect(screen.queryByTestId('helper-expression-editor')).toBeNull()
     fireEvent.click(screen.getByTestId('source-selector'))
     expect((screen.getByTestId('helper-input-name-0') as HTMLInputElement).value).toBe('a')
@@ -179,7 +210,6 @@ describe('HelperWizard', () => {
     renderWizard(async () => ({ kind: 'saved', deviceId: 1 }))
     pick('difference')
     fireEvent.change(screen.getByTestId('helper-name'), { target: { value: 'Gap' } })
-    fireEvent.click(screen.getByTestId('helper-to-members'))
     fireEvent.click(screen.getByTestId('source-selector'))
     expect((screen.getByTestId('helper-save-open') as HTMLButtonElement).disabled).toBe(true)
     expect(screen.getByTestId('helper-math-hint').textContent).toContain('Exactly two readings')
@@ -204,7 +234,6 @@ describe('HelperWizard', () => {
     renderWizard(onSave)
     pick('temperature')
     fireEvent.change(screen.getByTestId('helper-name'), { target: { value: 'Front door' } })
-    fireEvent.click(screen.getByTestId('helper-to-members'))
     fireEvent.click(screen.getByTestId('source-selector'))
     fireEvent.click(screen.getByTestId('helper-save-open'))
     fireEvent.click(screen.getByTestId('helper-save-open'))
@@ -228,7 +257,7 @@ describe('HelperWizard', () => {
     )
     renderWizard(onSave)
     pick('grid')
-    expect(screen.queryByTestId('helper-to-members')).toBeNull()
+    expect(screen.queryByTestId('source-selector')).toBeNull()
     const save = screen.getByTestId('helper-save-open') as HTMLButtonElement
     expect(save.disabled).toBe(true)
     fireEvent.change(screen.getByTestId('helper-name'), {
@@ -296,7 +325,7 @@ describe('HelperWizard', () => {
       const onSave = saved()
       renderWizard(onSave)
       pick('input-toggle')
-      expect(screen.queryByTestId('helper-to-members')).toBeNull()
+      expect(screen.queryByTestId('source-selector')).toBeNull()
       const create = screen.getByTestId('helper-save-open') as HTMLButtonElement
       expect(create.disabled).toBe(true)
       fireEvent.change(screen.getByTestId('helper-name'), { target: { value: 'Estate' } })
@@ -374,7 +403,7 @@ describe('HelperWizard', () => {
           <HelperWizard
             purpose="edit"
             initial={initial}
-            start="parameters"
+            start="form"
             saving={false}
             onSave={async () => ({ kind: 'saved', deviceId: 1 })}
           />

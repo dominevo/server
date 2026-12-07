@@ -13240,26 +13240,18 @@
     "save": "Salva",
     "step": {
       "template": "Crea un dispositivo, oppure aggrega altri in un gruppo o in un calcolo.",
-      "parameters": "Dagli un nome e scegli come combinare i membri.",
-      "members": "Scegli i membri.",
-      "historyParameters": "Scegli l'intervallo e dagli un nome.",
-      "historySource": "Scegli la lettura.",
       "math": {
         "threshold": {
-          "parameters": "Imposta i due limiti, i ritardi opzionali e un nome.",
-          "members": "Scegli la lettura da osservare."
+          "form": "Imposta i due limiti, i ritardi opzionali e un nome, poi scegli la lettura da osservare."
         },
         "arithmetic": {
-          "parameters": "Dagli un nome.",
-          "members": "Scegli le letture. Devono misurare la stessa grandezza."
+          "form": "Dagli un nome, poi scegli le letture. Devono misurare la stessa grandezza."
         },
         "expression": {
-          "parameters": "Scegli cosa pubblica e dagli un nome.",
-          "members": "Scegli le letture, dai loro un nome, poi scrivi la formula."
+          "form": "Scegli cosa pubblica e dagli un nome, poi scegli le letture, dai loro un nome e scrivi la formula."
         },
         "derivative": {
-          "parameters": "Scegli la finestra e l'unità di tempo e dagli un nome.",
-          "members": "Scegli la lettura, che deve avere uno storico."
+          "form": "Scegli la finestra e l'unità di tempo e dagli un nome, poi scegli la lettura, che deve avere uno storico."
         }
       },
       "camera": {
@@ -13267,7 +13259,9 @@
         "terminal": "Dai un nome alla telecamera e scegli il Terminale da mostrare.",
         "gridCells": "Disponi le camere sulla griglia, poi apri il dispositivo.",
         "crop": "Dai un nome al ritaglio, scegli la telecamera e trascina il rettangolo sulla parte da mostrare."
-      }
+      },
+      "form": "Dagli un nome, scegli come combinare i membri, poi scegli i membri.",
+      "historyForm": "Scegli l'intervallo e dagli un nome, poi scegli la lettura."
     },
     "reducer": "Combina con",
     "name": "Nome",

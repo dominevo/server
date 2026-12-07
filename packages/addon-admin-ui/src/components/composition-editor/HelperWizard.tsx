@@ -1,9 +1,10 @@
 /**
- * New or edit a group helper as its template (D944). Three steps: template,
- * reducer / name, members via the common source selector. Back keeps the
- * draft and never returns to the type list: the type is fixed once chosen.
- * A camera block (a grid, a Terminal camera) has no members and saves from
- * its second step (planning#580).
+ * New or edit a group helper as its template (D944). Two steps: the template,
+ * then ONE page with the parameters (reducer / name) and, below them, the
+ * members via the common source selector, in create and in edit alike
+ * (planning#984). The type is fixed once chosen: there is no way back to the
+ * type list. A camera block or an input helper has no members and shows only
+ * its parameters (planning#580).
  */
 import {
   ACTIVE_CRITERIA,
@@ -61,7 +62,7 @@ import {
   withTemplate,
 } from './helper-form-model'
 
-type WizardStep = 'template' | 'parameters' | 'members'
+type WizardStep = 'template' | 'form'
 
 export interface HelperWizardProps {
   readonly initial: HelperDraft | null
@@ -130,7 +131,7 @@ export function HelperWizard({
     })
     setRefusals([])
     setCreated(null)
-    setStep('parameters')
+    setStep('form')
   }
 
   const save = (intent: HelperSaveIntent): void => {
@@ -169,8 +170,7 @@ export function HelperWizard({
   const request = draft === null ? null : memberRequest(draft)
   const template = draft !== null && draft.kind === 'group' ? groupTemplate(draft.templateId) : null
   const members = draft === null ? [] : draftMembers(draft)
-  // A camera block has no members: it saves from its parameters step.
-  const saveStep: WizardStep = draft !== null && isMemberlessDraft(draft) ? 'parameters' : 'members'
+  const memberless = draft !== null && isMemberlessDraft(draft)
 
   if (layingOut !== null) {
     return (
@@ -210,146 +210,144 @@ export function HelperWizard({
       {step === 'template' && (
         <HelperTemplatePicker onPick={pick} onDevice={onDevice} onPreset={onPreset} />
       )}
-      {step === 'parameters' && draft?.kind === 'group' && template !== null && (
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {template.family === 'actuator' && draft.active !== null ? (
-            <label className="flex flex-col gap-1 text-caption">
-              {t('helper.criterion')}
-              <Select
-                aria-label={t('helper.criterion')}
-                data-testid="helper-criterion"
-                value={draft.active}
-                onChange={(event) => {
-                  const next = ACTIVE_CRITERIA.find((item) => item === event.target.value)
-                  if (next !== undefined) setDraft(withActive(draft, next))
-                }}
-                options={ACTIVE_CRITERIA.map((item) => ({
-                  value: item,
-                  label: t(`helper.active.${item}`),
-                }))}
-              />
-            </label>
-          ) : (
-            <label className="flex flex-col gap-1 text-caption">
-              {t('helper.reducer')}
-              <Select
-                aria-label={t('helper.reducer')}
-                data-testid="helper-reducer"
-                value={draft.aggregate}
-                onChange={(event) => {
-                  const next = template.aggregates.find((item) => item === event.target.value)
-                  if (next !== undefined) setDraft(withAggregate(draft, next))
-                }}
-                options={template.aggregates.map((item) => ({
-                  value: item,
-                  label: t(`helper.aggregate.${item}`),
-                }))}
-              />
-            </label>
-          )}
-          <label className="flex flex-col gap-1 text-caption">
-            {t('helper.name')}
-            <Input
-              aria-label={t('helper.name')}
-              data-testid="helper-name"
-              value={draft.name}
-              onChange={(event) => setDraft(withName(draft, event.target.value))}
-            />
-          </label>
-        </div>
-      )}
-      {step === 'parameters' && draft?.kind === 'statistic' && (
-        <StatisticParameters draft={draft} onChange={setDraft} />
-      )}
-      {step === 'parameters' && draft?.kind === 'integral' && (
-        <IntegralParameters draft={draft} onChange={setDraft} />
-      )}
-      {step === 'parameters' && draft?.kind === 'threshold' && (
-        <ThresholdParameters draft={draft} onChange={setDraft} />
-      )}
-      {step === 'parameters' && draft?.kind === 'derivative' && (
-        <DerivativeParameters draft={draft} onChange={setDraft} />
-      )}
-      {step === 'parameters' && draft?.kind === 'arithmetic' && (
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" data-testid="helper-math-parameters">
-          <NameField name={draft.name} onChange={(name) => setDraft({ ...draft, name })} />
-        </div>
-      )}
-      {step === 'parameters' && draft !== null && isCameraDraft(draft) && (
+      {step === 'form' && (
         <div
-          className="grid grid-cols-1 gap-2 sm:grid-cols-2"
-          data-testid="helper-camera-parameters"
+          className={
+            fillHeight
+              ? 'flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto'
+              : 'flex flex-col gap-3'
+          }
+          data-testid="helper-form"
         >
-          <NameField name={draft.name} onChange={(name) => setDraft({ ...draft, name })} />
-          {draft.kind === 'crop' && <CropCameraFields draft={draft} onChange={setDraft} />}
-          {draft.kind === 'terminal' && (
-            <TerminalCameraPicker
-              value={draft.terminalId}
-              ownBlockId={null}
-              onChange={(terminalId) => setDraft({ ...draft, terminalId })}
-            />
+          {draft?.kind === 'group' && template !== null && (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {template.family === 'actuator' && draft.active !== null ? (
+                <label className="flex flex-col gap-1 text-caption">
+                  {t('helper.criterion')}
+                  <Select
+                    aria-label={t('helper.criterion')}
+                    data-testid="helper-criterion"
+                    value={draft.active}
+                    onChange={(event) => {
+                      const next = ACTIVE_CRITERIA.find((item) => item === event.target.value)
+                      if (next !== undefined) setDraft(withActive(draft, next))
+                    }}
+                    options={ACTIVE_CRITERIA.map((item) => ({
+                      value: item,
+                      label: t(`helper.active.${item}`),
+                    }))}
+                  />
+                </label>
+              ) : (
+                <label className="flex flex-col gap-1 text-caption">
+                  {t('helper.reducer')}
+                  <Select
+                    aria-label={t('helper.reducer')}
+                    data-testid="helper-reducer"
+                    value={draft.aggregate}
+                    onChange={(event) => {
+                      const next = template.aggregates.find((item) => item === event.target.value)
+                      if (next !== undefined) setDraft(withAggregate(draft, next))
+                    }}
+                    options={template.aggregates.map((item) => ({
+                      value: item,
+                      label: t(`helper.aggregate.${item}`),
+                    }))}
+                  />
+                </label>
+              )}
+              <label className="flex flex-col gap-1 text-caption">
+                {t('helper.name')}
+                <Input
+                  aria-label={t('helper.name')}
+                  data-testid="helper-name"
+                  value={draft.name}
+                  onChange={(event) => setDraft(withName(draft, event.target.value))}
+                />
+              </label>
+            </div>
+          )}
+          {draft?.kind === 'statistic' && <StatisticParameters draft={draft} onChange={setDraft} />}
+          {draft?.kind === 'integral' && <IntegralParameters draft={draft} onChange={setDraft} />}
+          {draft?.kind === 'threshold' && <ThresholdParameters draft={draft} onChange={setDraft} />}
+          {draft?.kind === 'derivative' && (
+            <DerivativeParameters draft={draft} onChange={setDraft} />
+          )}
+          {draft?.kind === 'arithmetic' && (
+            <div
+              className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+              data-testid="helper-math-parameters"
+            >
+              <NameField name={draft.name} onChange={(name) => setDraft({ ...draft, name })} />
+            </div>
+          )}
+          {draft !== null && isCameraDraft(draft) && (
+            <div
+              className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+              data-testid="helper-camera-parameters"
+            >
+              <NameField name={draft.name} onChange={(name) => setDraft({ ...draft, name })} />
+              {draft.kind === 'crop' && <CropCameraFields draft={draft} onChange={setDraft} />}
+              {draft.kind === 'terminal' && (
+                <TerminalCameraPicker
+                  value={draft.terminalId}
+                  ownBlockId={null}
+                  onChange={(terminalId) => setDraft({ ...draft, terminalId })}
+                />
+              )}
+            </div>
+          )}
+          {draft?.kind === 'input' && <InputParameters draft={draft} onChange={setDraft} />}
+          {draft?.kind === 'expression' && (
+            <ExpressionParameters draft={draft} onChange={setDraft} />
+          )}
+          {draft !== null && !memberless && (
+            <div
+              className={fillHeight ? 'flex min-h-80 flex-1 flex-col gap-3' : 'flex flex-col gap-3'}
+              data-testid="helper-members"
+            >
+              {draft !== null && request !== null && (
+                <SourceSelector
+                  kind="members"
+                  request={request}
+                  enabled
+                  fillHeight={fillHeight}
+                  members={members}
+                  onMembersChange={(next) => setDraft(withDraftMembers(draft, next))}
+                  onRefuse={(reason) =>
+                    setRefusals(
+                      reason === null
+                        ? []
+                        : [
+                            {
+                              path: 'helper.members',
+                              code: 'member-constraint',
+                              message: t('helper.maxMembers', {
+                                max: reason.max,
+                              }),
+                            },
+                          ],
+                    )
+                  }
+                />
+              )}
+              {draft?.kind === 'expression' && (
+                <ExpressionEditor draft={draft} onChange={setDraft} />
+              )}
+              {(draft?.kind === 'arithmetic' || draft?.kind === 'threshold') && (
+                <p className="text-caption text-foreground-muted" data-testid="helper-math-hint">
+                  {t(mathMembersHint(draft))}
+                </p>
+              )}
+            </div>
           )}
         </div>
-      )}
-      {step === 'parameters' && draft?.kind === 'input' && (
-        <InputParameters draft={draft} onChange={setDraft} />
-      )}
-      {step === 'parameters' && draft?.kind === 'expression' && (
-        <ExpressionParameters draft={draft} onChange={setDraft} />
-      )}
-      {step === 'members' && draft !== null && request !== null && (
-        <SourceSelector
-          kind="members"
-          request={request}
-          enabled
-          fillHeight={fillHeight}
-          members={members}
-          onMembersChange={(next) => setDraft(withDraftMembers(draft, next))}
-          onRefuse={(reason) =>
-            setRefusals(
-              reason === null
-                ? []
-                : [
-                    {
-                      path: 'helper.members',
-                      code: 'member-constraint',
-                      message: t('helper.maxMembers', { max: reason.max }),
-                    },
-                  ],
-            )
-          }
-        />
-      )}
-      {step === 'members' && draft?.kind === 'expression' && (
-        <ExpressionEditor draft={draft} onChange={setDraft} />
-      )}
-      {step === 'members' && (draft?.kind === 'arithmetic' || draft?.kind === 'threshold') && (
-        <p className="text-caption text-foreground-muted" data-testid="helper-math-hint">
-          {t(mathMembersHint(draft))}
-        </p>
       )}
       <RefusalList lines={refusals} />
       <div
         className={fillHeight ? 'mt-auto flex shrink-0 flex-wrap gap-2' : 'flex flex-wrap gap-2'}
       >
-        {step === 'members' && (
-          <Button variant="ghost" onClick={() => setStep('parameters')}>
-            {t('helper.back')}
-          </Button>
-        )}
-        {step === 'parameters' && draft !== null && saveStep === 'members' && (
-          <Button
-            data-testid="helper-to-members"
-            disabled={draft.name.trim() === ''}
-            onClick={() => {
-              setRefusals([])
-              setStep('members')
-            }}
-          >
-            {t('helper.next')}
-          </Button>
-        )}
-        {step === saveStep && draft !== null && purpose === 'edit' && (
+        {step === 'form' && draft !== null && purpose === 'edit' && (
           <Button
             data-testid="helper-save"
             disabled={!canSaveDraft(draft) || busy}
@@ -358,7 +356,7 @@ export function HelperWizard({
             {pressed === 'open' ? t('helper.saving') : t('helper.save')}
           </Button>
         )}
-        {step === saveStep && draft !== null && purpose === 'create' && (
+        {step === 'form' && draft !== null && purpose === 'create' && (
           <>
             <Button
               data-testid="helper-save-open"
@@ -963,24 +961,19 @@ function mathMembersHint(draft: HelperDraft): string {
 }
 
 function stepCopy(step: WizardStep, draft: HelperDraft | null): string {
-  if (draft?.kind === 'input' && step === 'parameters') return `helper.input.step.${draft.variant}`
-  if (draft !== null && isCameraDraft(draft) && step === 'parameters') {
-    return `helper.step.camera.${draft.kind}`
-  }
+  if (step === 'template' || draft === null) return 'helper.step.template'
+  if (draft.kind === 'input') return `helper.input.step.${draft.variant}`
+  if (isCameraDraft(draft)) return `helper.step.camera.${draft.kind}`
   if (
-    draft?.kind === 'threshold' ||
-    draft?.kind === 'arithmetic' ||
-    draft?.kind === 'expression' ||
-    draft?.kind === 'derivative'
+    draft.kind === 'threshold' ||
+    draft.kind === 'arithmetic' ||
+    draft.kind === 'expression' ||
+    draft.kind === 'derivative'
   ) {
-    if (step === 'parameters') return `helper.step.math.${draft.kind}.parameters`
-    if (step === 'members') return `helper.step.math.${draft.kind}.members`
+    return `helper.step.math.${draft.kind}.form`
   }
-  if (draft?.kind === 'statistic' || draft?.kind === 'integral') {
-    if (step === 'parameters') return 'helper.step.historyParameters'
-    if (step === 'members') return 'helper.step.historySource'
-  }
-  return `helper.step.${step}`
+  if (draft.kind === 'statistic' || draft.kind === 'integral') return 'helper.step.historyForm'
+  return 'helper.step.form'
 }
 
 function Field({

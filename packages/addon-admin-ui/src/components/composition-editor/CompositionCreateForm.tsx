@@ -163,7 +163,7 @@ function HelperCreate({ onTitle }: TitleSink): ReactNode {
         onOpenDevice={(id) => navigate(devicePath(id), { replace: true })}
         purpose="create"
         initial={linked}
-        start={linked === null ? 'template' : 'parameters'}
+        start={linked === null ? 'template' : 'form'}
         saving={create.isPending}
         onDraftChange={setDraft}
         onSave={save}

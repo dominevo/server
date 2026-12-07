@@ -13218,26 +13218,18 @@
     "save": "Save",
     "step": {
       "template": "Create a device, or aggregate others into a group or a calculation.",
-      "parameters": "Name it and choose how members combine.",
-      "members": "Choose the members.",
-      "historyParameters": "Choose the range and name it.",
-      "historySource": "Choose the reading.",
       "math": {
         "threshold": {
-          "parameters": "Set the two edges, the optional delays and a name.",
-          "members": "Pick the one reading to watch."
+          "form": "Set the two edges, the optional delays and a name, then pick the one reading to watch."
         },
         "arithmetic": {
-          "parameters": "Give it a name.",
-          "members": "Pick the readings. They must measure the same quantity."
+          "form": "Give it a name, then pick the readings. They must measure the same quantity."
         },
         "expression": {
-          "parameters": "Choose what it publishes and name it.",
-          "members": "Pick the readings, name them, then write the formula."
+          "form": "Choose what it publishes and name it, then pick the readings, name them and write the formula."
         },
         "derivative": {
-          "parameters": "Choose the window and the unit of time, and name it.",
-          "members": "Pick the one reading, which must keep a history."
+          "form": "Choose the window and the unit of time and name it, then pick the one reading, which must keep a history."
         }
       },
       "camera": {
@@ -13245,7 +13237,9 @@
         "terminal": "Name the camera and pick the Terminal it shows.",
         "gridCells": "Place the cameras on the grid, then open the device.",
         "crop": "Name the crop, pick the camera and drag the rectangle over the part to show."
-      }
+      },
+      "form": "Name it, choose how members combine, then choose the members.",
+      "historyForm": "Choose the range and name it, then choose the reading."
     },
     "reducer": "Combine by",
     "name": "Name",

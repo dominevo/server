@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Automations page: every table has a row menu with Edit; each automation step says what it does; the Device command dialog reads in two columns with a Filters button and full device names.
+- The composite and helper editor shows the parameters and the members on one page, in create and in edit, so a group opened for editing lists its sources at once
 
 ## [0.1.76] - 2026-12-07
 

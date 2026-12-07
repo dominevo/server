@@ -93,7 +93,7 @@ export function CompositionBlockEditor({
         fillHeight={fillHeight}
         purpose="edit"
         initial={helperDraft}
-        start="parameters"
+        start="form"
         saving={update.isPending}
         onSave={async (draft) => {
           const lines = await writeHelper(draft, async (next, name) => {
