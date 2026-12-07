@@ -3254,12 +3254,18 @@
         "event": "Event",
         "cap-link": "Capability link",
         "triggered-by": "Trigger",
-        "config-extension": "Remote buttons"
+        "config-extension": "Remote buttons",
+        "automation": "Automation"
       },
       "unreadable": "Could not read what uses this device: {{reason}}",
       "removeFrom": "{{owner}} reading {{device}}",
       "someFailed": "Some changes were not saved: {{failures}}",
-      "gone": "{{owner}}: no longer stored, nothing to remove"
+      "gone": "{{owner}}: no longer stored, nothing to remove",
+      "automationRole": {
+        "trigger": "trigger",
+        "condition": "condition",
+        "action": "action"
+      }
     },
     "refusals": {
       "featureGone": "That feature is no longer there."

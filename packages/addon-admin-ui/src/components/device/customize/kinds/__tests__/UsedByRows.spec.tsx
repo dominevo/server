@@ -96,6 +96,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
       useQueries: () => [],
     },
     useCoreBlocksListCompositions: () => ({ data: shown.current, isError: false, refetch }),
+    useCoreBlocksList: () => ({ data: { blocks: [] }, isError: false, refetch }),
     useCoreBlocksListTemplateInstances: () => ({
       data: { instances: [] },
       isError: false,

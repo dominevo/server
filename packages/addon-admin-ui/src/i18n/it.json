@@ -3329,12 +3329,18 @@
         "event": "Evento",
         "cap-link": "Collegamento di capability",
         "triggered-by": "Trigger",
-        "config-extension": "Pulsanti del telecomando"
+        "config-extension": "Pulsanti del telecomando",
+        "automation": "Automazione"
       },
       "unreadable": "Impossibile leggere cosa usa questo dispositivo: {{reason}}",
       "removeFrom": "{{owner}} che legge {{device}}",
       "someFailed": "Alcune modifiche non sono state salvate: {{failures}}",
-      "gone": "{{owner}}: non più salvato, niente da rimuovere"
+      "gone": "{{owner}}: non più salvato, niente da rimuovere",
+      "automationRole": {
+        "trigger": "trigger",
+        "condition": "condizione",
+        "action": "azione"
+      }
     },
     "refusals": {
       "featureGone": "Questa funzione non c'è più."

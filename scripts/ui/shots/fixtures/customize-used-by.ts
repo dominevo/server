@@ -4,6 +4,7 @@
  * target of a remote's power button. `/devices/303?tab=customize`.
  * Load alone (`--fixtures customize-used-by`).
  */
+import { generateAutomationBlock } from '../../../../packages/types/src/automation/codegen.ts'
 import customizeArea from './customize'
 import { defineFixtures } from './_define'
 
@@ -37,6 +38,47 @@ const LAMP_BLOCK = {
   },
 }
 
+const AUTOMATION_NAME = 'Porch light on at dusk, off when the garage opens'
+
+/** An automation that reads the Porch light in its trigger, a condition and an action. */
+const AUTOMATION_BLOCK = {
+  id: 'blk-porch',
+  name: AUTOMATION_NAME,
+  code: generateAutomationBlock({
+    name: AUTOMATION_NAME,
+    recipe: {
+      when: {
+        kind: 'device-becomes',
+        deviceId: 303,
+        cap: 'motion',
+        fieldPath: 'detected',
+        becomes: true,
+      },
+      actions: [
+        {
+          kind: 'command',
+          target: { kind: 'devices', ids: [303] },
+          actionId: 'alarm.arm.away',
+          if: {
+            kind: 'device-is',
+            deviceId: 303,
+            cap: 'power-switch',
+            fieldPath: 'on',
+            operator: 'eq',
+            value: true,
+          },
+        },
+      ],
+    },
+  }),
+  enabled: true,
+  createdAt: 1,
+  updatedAt: 2,
+  createdBy: 'admin',
+  status: 'running',
+  lastChangedAt: 1,
+}
+
 export default defineFixtures({
   area: 'customize-used-by',
   description: 'Customize tab of a device a customization and a remote read',
@@ -48,6 +90,10 @@ export default defineFixtures({
     },
     'deviceManager.getLinkedDevicesBatch': (i: { deviceIds: readonly number[] }) =>
       i.deviceIds.map((deviceId) => ({ deviceId, mode: 'manual', devices: [] })),
+    'deviceManager.listAreas': [],
+    'deviceManager.listBindableCapsForDeviceType': [],
+    'userManagement.listUsers': [],
+    'coreBlocks.list': { blocks: [AUTOMATION_BLOCK] },
     'auth.listLoginMethods': [],
     'deviceHistory.listSeries': [],
     'coreBlocks.listTemplateInstances': { instances: [] },

@@ -38,7 +38,7 @@ export const USED_BY_KINDS: readonly UsedByKind[] = [
 export interface UsedByEntry {
   /** Stable across reads: what a draft removal names. */
   readonly key: string
-  readonly kind: UsedByKind
+  readonly kind: UsedByKind | 'automation'
   readonly blockId: string
   /** The owner's name: the customized device, or the block when it composes a new one. */
   readonly ownerName: string

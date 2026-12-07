@@ -22,6 +22,7 @@ import {
   IconButton,
   trpc,
   useCoreBlocksDelete,
+  useCoreBlocksList,
   useCoreBlocksListCompositions,
   useCoreBlocksListTemplateInstances,
   useCoreBlocksUpdate,
@@ -31,12 +32,15 @@ import {
 import { X } from 'lucide-react'
 import { type ReactNode, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
+import { buildEditorPath } from '../../../../lib/search-items-build'
 import { expandInstance } from '../../../../pages/build/templates/template-values'
 import { useCapIndex } from '../assignments/use-cap-index'
 import { useCandidateDevices } from '../assignments/use-source-candidates'
 import { useDraftSection } from '../customize-draft'
 import { useConfirmRemove } from '../use-confirm-remove'
 import { LinkedNameCell } from './LinkedNameCell'
+import { automationEntries, type AutomationRole } from './used-by-automation'
 import {
   compositionEntries,
   planCompositionRemoval,
@@ -112,6 +116,7 @@ export function useUsedBy(device: DeviceInfo): UsedByState {
   const instances = useCoreBlocksListTemplateInstances({
     templateId: LINKED_TRIGGER_TEMPLATE_ID,
   })
+  const automations = useCoreBlocksList({})
   const fleet = useCandidateDevices(true)
   const updateComposition = useCoreBlocksUpdateComposition()
   const updateBlock = useCoreBlocksUpdate()
@@ -143,18 +148,21 @@ export function useUsedBy(device: DeviceInfo): UsedByState {
   const failed =
     compositions.isError ||
     instances.isError ||
+    automations.isError ||
     remoteFailed !== undefined ||
     remoteIndex.kind === 'unknown' ||
     compositions.data?.state === 'not-loaded'
   const reason =
     compositions.error?.message ??
     instances.error?.message ??
+    automations.error?.message ??
     remoteFailed?.error?.message ??
     (remoteIndex.kind === 'unknown' ? remoteIndex.reason : undefined) ??
     (compositions.data?.state === 'not-loaded' ? compositions.data.reason : '')
   const answered =
     compositions.data?.state === 'loaded' &&
     instances.data !== undefined &&
+    automations.data !== undefined &&
     remoteIndex.kind === 'known' &&
     remoteQueries.every((q) => q.data !== undefined)
   const remotes: readonly StoredRemote[] = remoteIds.flatMap((id, i): readonly StoredRemote[] => {
@@ -186,6 +194,9 @@ export function useUsedBy(device: DeviceInfo): UsedByState {
           (id) => nameById.get(id) ?? `#${String(id)}`,
         ),
         ...remoteEntries(device.id, remotes),
+        ...automationEntries(device.id, automations.data?.blocks ?? [], (role: AutomationRole) =>
+          t(`customize.usedBy.automationRole.${role}`),
+        ),
       ]
     : []
   const shown = all.filter((e) => !removed.has(e.key))
@@ -277,6 +288,7 @@ export function useUsedBy(device: DeviceInfo): UsedByState {
       await Promise.all([
         compositions.refetch(),
         instances.refetch(),
+        automations.refetch(),
         ...remoteQueries.map((q) => q.refetch()),
       ])
     } catch (err: unknown) {
@@ -367,6 +379,24 @@ export function UsedByItem({ line }: { readonly line: UsedByTableLine }): ReactN
         </span>
       )
     case 'usedByEntry':
+      if (line.entry.kind === 'automation') {
+        return (
+          <div className="flex flex-col min-w-0">
+            <span className="truncate text-xs">
+              <Link
+                to={buildEditorPath('automations', 'block', line.entry.blockId)}
+                className="text-foreground hover:text-primary hover:underline"
+                data-testid={`automation-link-${line.entry.blockId}`}
+              >
+                {line.entry.ownerName}
+              </Link>
+            </span>
+            <span className="truncate text-caption text-foreground-subtle">
+              {t('customize.usedBy.kind.automation')}
+            </span>
+          </div>
+        )
+      }
       return (
         <LinkedNameCell
           name={line.entry.ownerName}
@@ -393,6 +423,8 @@ export function UsedByButtons({
   const confirmRemove = useConfirmRemove()
   if (line.kind !== 'usedByEntry') return null
   const { entry } = line
+  // An automation is edited in its own editor; nothing to remove from here.
+  if (entry.kind === 'automation') return null
   const run = async (): Promise<void> => {
     if (state.busy) return
     const accepted = await confirmRemove(
