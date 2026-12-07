@@ -206,6 +206,16 @@ function parsePath(path: string): { capName: string; method: string } | null {
  * makes `ctx.api.pipelineExecutor.runPipeline.mutate()` resolve locally
  * on a forked worker that has a co-located pipeline-executor.
  */
+/**
+ * Methods whose HUB half wraps the provider the hub registered (`withInstanceLifecycle`: the registry
+ * row, the connection-test gate, the device cascade, and the seed's caller check). The provider a
+ * forked runner co-hosts is the RAW one, so these never answer locally: they go to the hub, which
+ * stamps the caller and runs the wrapped provider (planning#993).
+ */
+const HUB_HALF_METHODS: Readonly<Record<string, ReadonlySet<string>>> = {
+  'integration-instances': new Set(['createInstance', 'deleteInstance', 'setInstanceEnabled']),
+}
+
 export function localProviderLink<TRouter extends AnyRouter>(
   resolver: LocalProviderResolver,
   observerOpts?: CapUsageObserverOptions,
@@ -230,6 +240,10 @@ export function localProviderLink<TRouter extends AnyRouter>(
         op.input === undefined
           ? op
           : { ...op, input: withCapInputDefaults(parsed.capName, parsed.method, op.input) }
+
+      if (HUB_HALF_METHODS[parsed.capName]?.has(parsed.method) === true) {
+        return next(opWithDefaults)
+      }
 
       // Honor an explicit per-call node pin: when the caller pinned this op to
       // a node OTHER than the one we run on, do NOT short-circuit to our own

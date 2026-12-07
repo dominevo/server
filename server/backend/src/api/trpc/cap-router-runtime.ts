@@ -320,6 +320,25 @@ export function addonPinOf(
 }
 
 /**
+ * Why a child's UNPINNED call is refused instead of routed (planning#993). `createInstance` of
+ * `integration-instances` names no existing instance, so no provider can be resolved from it: the
+ * tRPC mount refuses it without `addonId` ({@link inferInstancesAddonPin}); the child to parent path
+ * routed it to the first sibling or the first in-process provider, so another addon answered for the
+ * integration the caller meant. `null` = routable.
+ */
+export function unpinnedInstancesCreateRefusal(
+  reg: CapabilityRegistry | null,
+  capName: string,
+  method: string,
+  hints: { readonly addonId?: string },
+): string | null {
+  if (capName !== INSTANCES_CAP || method !== 'createInstance') return null
+  if (!reg || !isGlobalCollection(reg, capName)) return null
+  if (hints.addonId !== undefined) return null
+  return 'integrationInstances.createInstance: addonId required: the call names no provider, so none can be resolved.'
+}
+
+/**
  * The `{ addonId }` PIN for a cap call arriving OUTSIDE the tRPC router — a
  * forked addon's `ctx.api.<cap>.<method>` reaching the parent's
  * `onUnownedCall`. The scalar twin of {@link aggregateCollectionCall}, and it

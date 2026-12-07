@@ -31,7 +31,12 @@
 import type { CapCallInput } from './child-cap-protocol.js'
 import { CapRouteError, type CapRoute } from './cap-route.js'
 import type { CapRouteResolver, HubLocalChildDispatcher } from './cap-route-resolver.js'
-import { extractDeviceId, extractNodeId, stampCallerAddonId } from './cap-route-resolver.js'
+import {
+  extractDeviceId,
+  extractNodeId,
+  stampCallerAddonId,
+  stampCallerForCap,
+} from './cap-route-resolver.js'
 import { brokerCallForCap } from '../moleculer/trpc-links.js'
 import type { HubNodeRegistry } from '../moleculer/node-registry.js'
 import type { ClaimedStatusResolver } from '../status-overlay.js'
@@ -497,7 +502,13 @@ export function createParentUnownedCallHandler(
       // routing is exactly what discards the selector: `resolveCapRoute` takes
       // only `nodeId` / `deviceId`, so the pin would be dropped and the first
       // registered provider would answer for a resource it does not own.
-      const pinned = await deps.callPinnedCollection?.(input.capName, input.method, input.args)
+      // The caller stamp lives on `input`, never in the args: a pinned provider that owner-checks
+      // (the seed of `integration-instances`) must see the same caller the broker paths hand it.
+      const pinned = await deps.callPinnedCollection?.(
+        input.capName,
+        input.method,
+        stampCallerForCap(input.capName, input.args, input.callerAddonId),
+      )
       if (pinned !== null && pinned !== undefined) return pinned.value
     }
 

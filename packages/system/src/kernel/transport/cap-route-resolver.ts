@@ -270,6 +270,21 @@ export function stampCallerAddonId(args: unknown, callerAddonId: string | undefi
   return rest
 }
 
+/**
+ * {@link stampCallerAddonId} for a cap whose provider reads the stamp
+ * ({@link CALLER_STAMPED_CAPABILITIES}); any other cap's args pass through untouched. The one
+ * helper for a path that hands a provider the args directly (a pinned collection call).
+ */
+export function stampCallerForCap(
+  capName: string,
+  args: unknown,
+  callerAddonId: string | undefined,
+): unknown {
+  return CALLER_STAMPED_CAPABILITIES.includes(capName)
+    ? stampCallerAddonId(args, callerAddonId)
+    : args
+}
+
 /** Hub in-process transports state identity in args; lift it for the UDS wire field. */
 function wireCallerAddonId(
   capName: string,

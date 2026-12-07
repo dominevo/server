@@ -139,6 +139,11 @@ export const UDS_NO_ROUTE_PREFIX = 'UDS_NO_ROUTE'
  */
 export interface LocalChildRegistryLogger {
   info(msg: string, meta?: unknown): void
+  /** A refused child call (`unpinnedCallRefusal`). Optional: a logger without it drops the line. */
+  warn?(
+    msg: string,
+    extras: { readonly tags: { readonly addonId: string }; readonly meta: Record<string, unknown> },
+  ): void
 }
 
 /**
@@ -273,6 +278,18 @@ export interface LocalChildRegistryOptions {
    * performs the routing — a rule implemented twice is a rule that drifts.
    */
   readonly isAddonPinnedCall?: (capName: string, method: string, hints: CapRoutingHints) => boolean
+  /**
+   * The reason a child's call is REFUSED because it names no provider where it must (a stateful
+   * scalar method of a collection cap: routing it by "first provider" answers for an instance the
+   * answering addon does not own). `null` = routable. Asked only for a call with no node pin and
+   * no `{ addonId }` selector; the refusal is typed (the reason is the error message) and logged
+   * with the caller's `addonId` tag, never routed to a sibling or to `onUnownedCall`.
+   */
+  readonly unpinnedCallRefusal?: (
+    capName: string,
+    method: string,
+    hints: CapRoutingHints,
+  ) => string | null
   /**
    * The hub's claim authority for a device-scoped `getStatus` (D663, ruling
    * S3) — fifth member of the "an explicit intent must win over a co-located
@@ -421,6 +438,7 @@ export class LocalChildRegistry {
   private readonly ownNodeId?: string
   /** See {@link LocalChildRegistryOptions.isAggregatedCollectionMethod}. */
   private readonly isAggregatedCollectionMethod?: (capName: string, method: string) => boolean
+  private readonly unpinnedCallRefusal?: LocalChildRegistryOptions['unpinnedCallRefusal']
   private readonly isAddonPinnedCall?: (
     capName: string,
     method: string,
@@ -503,6 +521,7 @@ export class LocalChildRegistry {
       this.ownNodeId = opts.ownNodeId
       this.isAggregatedCollectionMethod = opts.isAggregatedCollectionMethod
       this.isAddonPinnedCall = opts.isAddonPinnedCall
+      this.unpinnedCallRefusal = opts.unpinnedCallRefusal
       this.capTimeoutMs = opts.capTimeoutMs
       this.claimedStatus = opts.claimedStatus
       this.deviceCallRedirect = opts.deviceCallRedirect
@@ -1431,6 +1450,16 @@ export class LocalChildRegistry {
         // through `onUnownedCall`. Fourth member of the "an explicit intent
         // must win over a co-located provider" family, alongside the node pin,
         // the collection union and the `{ addonId }` selector.
+        if (pinnedNodeId === undefined && !addonPinned) {
+          const refusal = this.unpinnedCallRefusal?.(out.capName, out.method, hints) ?? null
+          if (refusal !== null) {
+            this.logger?.warn?.('refused: an unpinned child call names no provider', {
+              tags: { addonId: callerStamp ?? 'unknown' },
+              meta: { capName: out.capName, method: out.method },
+            })
+            throw new Error(refusal)
+          }
+        }
         const nativeOnly = out.native === true
         const target =
           !nativeOnly &&

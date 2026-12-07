@@ -499,6 +499,9 @@ export class ReolinkProviderAddon extends BaseDeviceProvider {
     if (existing !== null) return existing
     try {
       const created = await this.ctx.api.integrationInstances.createInstance.mutate({
+        // The seed names the provider it belongs to: an unpinned create is refused, never answered
+        // by whichever provider registered first (planning#993).
+        addonId: this.ctx.id,
         name: 'Reolink',
         kind: REOLINK_DEFAULT_KIND,
         seed: { info: {} },

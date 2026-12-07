@@ -65,6 +65,7 @@ import {
   devicePinOf,
   pinnedCollectionCall,
   pinnedDeviceCollectionCall,
+  unpinnedInstancesCreateRefusal,
 } from '../../api/trpc/cap-router-runtime.js'
 import { isCoreServiceCapName } from '../../api/trpc/core-cap-bridge.js'
 import { CapabilityService } from '../capability/capability.service'
@@ -648,7 +649,18 @@ export class MoleculerService {
                 ? { meta: meta as Record<string, unknown> }
                 : undefined,
             ),
+          // A refused child call: the caller's addon is the tag the line is grouped by.
+          warn: (msg, extras) => logger.warn(msg, extras),
         },
+        // A child's UNPINNED `integrationInstances.createInstance` names no provider: refused, never
+        // handed to the first sibling or the first in-process provider (planning#993).
+        unpinnedCallRefusal: (capName, method, hints) =>
+          unpinnedInstancesCreateRefusal(
+            this.capabilityService.getRegistry(),
+            capName,
+            method,
+            hints,
+          ),
         // Hand the UDS-routing layer a view into the operator's
         // active-singleton preference. Without this, when two local
         // children own the same singleton cap (e.g. two `webrtc-session`

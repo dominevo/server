@@ -85,7 +85,12 @@ function harness(opts: {
       integrations: { list: { query: async () => rows } },
       integrationInstances: {
         createInstance: {
-          mutate: vi.fn(async (input: { name: string }) => {
+          mutate: vi.fn(async (input: { name: string; addonId?: string }) => {
+            // The transport refuses an unpinned create (planning#993): this fake used to accept
+            // one, which is how the missing pin shipped.
+            if (input.addonId !== 'provider-reolink') {
+              throw new Error('integrationInstances.createInstance: addonId required')
+            }
             await new Promise((r) => setTimeout(r, 5))
             if (opts.createFails) throw new Error('refused')
             const id = `int_${String(rows.length + 1).padStart(4, '0')}`

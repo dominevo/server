@@ -7,14 +7,25 @@ interface ListInstancesProcedure {
   query: (input: { addonId?: string }) => Promise<unknown>
 }
 interface CollectionClient {
-  integrationInstances: { listInstances: ListInstancesProcedure }
+  integrationInstances: {
+    listInstances: ListInstancesProcedure
+    createInstance: { mutate: (input: object) => Promise<unknown> }
+    deleteInstance: { mutate: (input: object) => Promise<unknown> }
+    setInstanceEnabled: { mutate: (input: object) => Promise<unknown> }
+  }
   addons: { getLogs: ListInstancesProcedure }
 }
 
 const OWN_ADDON = 'homeassistant-export'
 const OTHER_ADDON = 'provider-homeassistant'
 
-const own = { listInstances: async () => ['own-record'], getLogs: async () => ['own-logs'] }
+const own = {
+  listInstances: async () => ['own-record'],
+  getLogs: async () => ['own-logs'],
+  createInstance: async () => ['own-raw-create'],
+  deleteInstance: async () => ['own-raw-delete'],
+  setInstanceEnabled: async () => ['own-raw-switch'],
+}
 
 /** A runner that co-hosts its OWN provider of the collection cap. */
 const resolver: LocalProviderResolver = {
@@ -56,5 +67,19 @@ describe('localProviderLink — the addon pin of a collection cap', () => {
 
   it('leaves addonId as plain data on a non-collection cap', async () => {
     expect(await client().addons.getLogs.query({ addonId: OTHER_ADDON })).toEqual(['own-logs'])
+  })
+
+  // planning#993: the hub half of a create, a delete and a switch (the registry row, the test gate,
+  // the device cascade, the seed's caller check) wraps the provider the HUB registered. The
+  // co-hosted provider is the raw one: answering from it wrote a record no registry row named
+  // ("createInstance needs an id: this provider does not mint one").
+  it.each([
+    ['createInstance', { name: 'Reolink', seed: { info: {} } }],
+    ['deleteInstance', { id: 'int_1' }],
+    ['setInstanceEnabled', { id: 'int_1', enabled: false }],
+  ] as const)('routes %s to the hub half even when the pinned addon is the local one', async (method, input) => {
+    const api = client().integrationInstances[method]
+    expect(await api.mutate({ ...input, addonId: OWN_ADDON })).toEqual(['routed'])
+    expect(await api.mutate(input)).toEqual(['routed'])
   })
 })

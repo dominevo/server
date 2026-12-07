@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Saving a standalone camera typed into the NVR / Home Hub form on a fresh hub no longer fails with reolink.default-integration-unavailable.
+
 ## [0.1.7] - 2026-12-07
 
 ### Fixed
