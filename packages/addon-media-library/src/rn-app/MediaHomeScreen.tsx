@@ -61,12 +61,17 @@ export function MediaHomeScreen(): React.JSX.Element {
     haptics.tap()
     nav.open(openPath(item))
   }
-  /** A series with new episodes opens on the season of its first new episode (the series page has no episode param). */
+  /** A series with new episodes opens on its first new episode: the season, with that row scrolled into view. */
   const openRecent = (item: MediaRecentEntry): void => {
     if (item.reason !== 'newEpisodes') return open(item)
     haptics.tap()
     if (item.kind === 'album') return nav.open(albumPath(item.id))
-    nav.open(seriesPath(item.id, item.targetEpisode?.seasonNumber ?? null))
+    nav.open(seriesPath(
+        item.id,
+        item.targetEpisode?.seasonNumber ?? null,
+        item.targetEpisode?.itemId ?? null,
+      ),
+    )
   }
   const play = (item: MediaItemSummary): void => {
     haptics.tap()

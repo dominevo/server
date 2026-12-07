@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  seriesPath,
   activeMediaSection,
   initialStateFor,
   itemPath,
@@ -111,5 +112,16 @@ describe('Videos routes', () => {
     expect(itemPath({ id: 'a1', kind: 'album' })).toBe('/album/a1')
     expect(itemPath({ id: 'v1', kind: 'video' })).toBe('/movie/v1')
     expect(openPath({ id: 'a1', kind: 'album' })).toBe('/album/a1')
+  })
+
+  it('a NEW EPISODES card carries its first new episode through the path', () => {
+    const path = seriesPath('s1', 2, 'e 9')
+    expect(path).toBe('/series/s1?season=2&episode=e%209')
+    expect(parseMediaPath(path)).toEqual({
+      name: 'Series',
+      params: { id: 's1', season: 2, episode: 'e 9' },
+    })
+    expect(seriesPath('s1', null, 'e9')).toBe('/series/s1?episode=e9')
+    expect(seriesPath('s1', 2)).toBe('/series/s1?season=2')
   })
 })

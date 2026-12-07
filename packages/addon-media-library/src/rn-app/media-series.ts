@@ -84,6 +84,14 @@ export function firstUnwatchedIndex(
   return episodes.findIndex((e) => e.playable && e.progress?.watched !== true)
 }
 
+/** The index of the episode with this item id; -1 when it is not in the list (its file is gone). */
+export function episodeIndexById(
+  episodes: readonly Pick<MediaItemSummary, 'id'>[],
+  episodeId: string,
+): number {
+  return episodes.findIndex((e) => e.id === episodeId)
+}
+
 /** The i18n key of a season's name: season 0 holds the specials. */
 export function seasonLabelKey(
   seasonNumber: number,

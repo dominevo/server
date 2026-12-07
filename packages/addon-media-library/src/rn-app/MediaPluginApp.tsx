@@ -31,8 +31,8 @@ interface RouteProps<TParams> {
 }
 
 function SeriesRoute({ route }: RouteProps<SeriesParams>): React.JSX.Element {
-  const { id, season } = route.params
-  return <MediaSeriesScreen seriesId={id} season={season} />
+  const { id, season, episode } = route.params
+  return <MediaSeriesScreen seriesId={id} season={season} episodeId={episode ?? null} />
 }
 
 function AlbumRoute({ route }: RouteProps<ItemParams>): React.JSX.Element {

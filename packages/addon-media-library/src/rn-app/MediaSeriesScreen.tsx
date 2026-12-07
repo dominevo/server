@@ -36,6 +36,7 @@ import {
   EPISODE_ROW_HEIGHT,
   EPISODE_THUMB,
   episodeItemLayout,
+  episodeIndexById,
   firstUnwatchedIndex,
   jumpSeason,
   openingSeason,
@@ -81,11 +82,14 @@ export interface MediaSeriesScreenProps {
   readonly seriesId: string
   /** The season to open on (a Continue card of one of its episodes); else the usual choice. */
   readonly season?: number | null
+  /** An episode item id to scroll into view once its season has loaded (a NEW EPISODES card). */
+  readonly episodeId?: string | null
 }
 
 export function MediaSeriesScreen({
   seriesId,
   season: requestedSeason = null,
+  episodeId = null,
 }: MediaSeriesScreenProps): React.JSX.Element {
   const t = useMediaT()
   const { colors } = useKitTheme()
@@ -128,6 +132,15 @@ export function MediaSeriesScreen({
   // A season was chosen or jumped to: once its episodes are on screen, land on its first unwatched one.
   const landOnUnwatched = useRef(false)
   const episodeList = episodes.data
+  // A requested episode is scrolled to once, when its season's rows are on screen; an id not in the list is ignored.
+  const landOnEpisode = useRef(episodeId)
+  useEffect(() => {
+    if (landOnEpisode.current === null || episodeList === undefined || headerHeight === 0) return
+    if (season !== opening) return
+    const index = episodeIndexById(episodeList, landOnEpisode.current)
+    landOnEpisode.current = null
+    if (index >= 0) listRef.current?.scrollToIndex({ index, viewPosition: 0.5, animated: true })
+  }, [episodeList, season, opening, headerHeight])
   const getItemLayout = useCallback(
     (_data: readonly MediaSummaryRow[] | null | undefined, index: number) =>
       episodeItemLayout(index, headerHeight),

@@ -36,6 +36,8 @@ export interface SeriesParams {
   readonly id: string
   /** The season to open on (0 is Specials); `null` means "choose the usual one". */
   readonly season: number | null
+  /** The episode item id to scroll into view once the season has loaded; absent means none. */
+  readonly episode?: string
 }
 export interface ItemParams {
   readonly id: string
@@ -61,11 +63,18 @@ export function activeMediaSection(path: string): MediaSection {
   return 'home'
 }
 
-export function seriesPath(seriesId: string, seasonNumber?: number | null): string {
+export function seriesPath(
+  seriesId: string,
+  seasonNumber?: number | null,
+  episodeId?: string | null,
+): string {
   const base = `/series/${encodeURIComponent(seriesId)}`
-  return seasonNumber === undefined || seasonNumber === null
-    ? base
-    : `${base}?season=${seasonNumber}`
+  const query: string[] = []
+  if (seasonNumber !== undefined && seasonNumber !== null) query.push(`season=${seasonNumber}`)
+  if (episodeId !== undefined && episodeId !== null && episodeId !== '') {
+    query.push(`episode=${encodeURIComponent(episodeId)}`)
+  }
+  return query.length === 0 ? base : `${base}?${query.join('&')}`
 }
 
 export function moviePath(movieId: string): string {
@@ -137,9 +146,14 @@ export function parseMediaPath(path: string): MediaRoute | null {
   if (m[1] === 'album') return { name: 'Album', params: { id } }
   if (m[1] === 'play') return { name: 'Play', params: { id } }
   const season = /(?:^|&)season=([^&]*)(?:&|$)/.exec(query)
+  const episode = decodeId(/(?:^|&)episode=([^&]*)(?:&|$)/.exec(query)?.[1])
   return {
     name: 'Series',
-    params: { id, season: parseSeasonParam(season?.[1]) },
+    params: {
+      id,
+      season: parseSeasonParam(season?.[1]),
+      ...(episode === null ? {} : { episode }),
+    },
   }
 }
 

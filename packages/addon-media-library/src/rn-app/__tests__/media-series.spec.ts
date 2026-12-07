@@ -3,6 +3,7 @@ import {
   jumpSeason,
   episodeItemLayout,
   EPISODE_ROW_HEIGHT,
+  episodeIndexById,
   firstUnwatchedIndex,
   resumingEpisode,
   seasonCardPoster,
@@ -131,5 +132,13 @@ describe('resumingEpisode', () => {
     expect(resumingEpisode([entry(true)], 's1')).toBeNull()
     const inProgress = entry(false)
     expect(resumingEpisode([entry(true), inProgress], 's1')).toBe(inProgress)
+  })
+})
+
+describe('episodeIndexById', () => {
+  it('finds the episode row, -1 when its file is gone', () => {
+    const rows = [{ id: 'a' }, { id: 'b' }]
+    expect(episodeIndexById(rows, 'b')).toBe(1)
+    expect(episodeIndexById(rows, 'gone')).toBe(-1)
   })
 })
