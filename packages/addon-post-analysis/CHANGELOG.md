@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notification delivery no longer runs one row at a time: every due row is sent concurrently, a target can set maxConcurrent to bound its in-flight sends, a send still unsettled after 120 s is logged as slow but keeps its slot and is never repeated while it runs (it is abandoned and retried only after 10 minutes), a target's maxConcurrent applies from the very first delivery pass after a start, at most 256 sends run at once, and a send already in flight when a rule's pending notifications are discarded still goes out, but its late result is ignored and cannot revive the row.
 - An unreachable target catalog is logged once per interval with a failure count, not on every outbox tick.
 - The SigLIP2 CLIP image model lists its verified fp32 ONNX build
+- The CLIP encoder honours a model's input normalization, so siglip2 vectors are no longer mis-scaled
 
 ### Fixed
 

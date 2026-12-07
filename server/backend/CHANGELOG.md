@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Hardware is detected from device nodes the container can actually open (render node, accel, Coral), not from the host's sysfs or the CPU name, so a node with no GPU/Coral passed no longer picks OpenVINO GPU, WebGPU or an unusable Coral
 - A node with no GPU/NPU passed now offers OpenVINO on its CPU, so an OpenVINO-only model (the CLIP encoder) runs there instead of being sent to a format it has no build for
 - The SigLIP2 fp32 ONNX vision build is pinned in the hosted model revisions
+- Hardware presence: any openable /dev/nvidia device counts, an unobservable USB bus keeps the Coral delegate fallback, an unknown render-node vendor is no GPU, and openvino:cpu appears only on a node with no accelerator
 
 ## [0.1.95] - 2026-12-06
 

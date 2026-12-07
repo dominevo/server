@@ -1274,25 +1274,45 @@ Three rules, one failure: a user's Intel hub picked `openvino:gpu` with no
   a GPU or Coral a container was never given. `classifyLinuxGpuSignals`
   (`hwaccel-resolver.ts`) counts a GPU only through an openable
   `/dev/dri/renderD*` (vendor read from its sysfs entry), NVIDIA through
-  `/dev/nvidia0`, the Intel NPU through `/dev/accel/accel*`. A Coral unit whose
+  any openable `/dev/nvidia<N>` (not only `nvidia0`), the Intel NPU through `/dev/accel/accel*`. A Coral unit whose
   device node is missing from the view is ABSENT; `device-not-accessible` is
-  reserved for a node that exists and cannot be opened. An installed
-  libedgetpu delegate is a presence signal only off Linux.
+  reserved for a node that exists and cannot be opened. A Coral
+  whose busnum/devnum cannot be read stays `inaccessible`, not absent. The
+  installed-libedgetpu-delegate fallback applies everywhere, Linux included,
+  when the USB bus is unobservable (empty or missing `/sys/bus/usb/devices`,
+  e.g. an unprivileged LXC with `/dev/bus/usb` passed); an OBSERVED bus with
+  no Coral is a definite absence. A render node whose vendor is unknown maps to
+  no GPU, never to Intel, so it is not scored for OpenVINO.
 - **A step's model is dispatched only to an (engine, device) the node can run
   AND for which the model has a build** — and never to a different model (D56).
-  An x86-64 node with no GPU/NPU enumerates `openvino:cpu` as a SECONDARY
-  device (score below the onnx floor, so never the node default), so an
-  OpenVINO-only model has a device to jump to.
+  An x86-64 non-darwin node with NO accelerator at all (no GPU, NPU, NVIDIA
+  or Coral) enumerates `openvino:cpu` as a SECONDARY device (score below the
+  onnx floor, so never the node default), so an OpenVINO-only model has a
+  device to jump to. NVIDIA, Coral and accelerated nodes get no second CPU pool.
 - **When no device of the node ships a build of the model, the step is
   skipped with a typed reason.** `placeStepOnDevices` returns
   `skip: no-compatible-model`; the step-switch matrix shows that cell, and the
   orchestrator logs `pipeline steps gated on but not provisioned on this node`
   with `tags: { deviceId }` at resolve time, not per frame.
-- **`siglip2-b16-224` ships a fp32 ONNX build** for nodes with neither
-  OpenVINO nor CoreML, only after `scripts/eval/siglip2-onnx-parity.py` showed
+- **`siglip2-b16-224` ships a fp32 ONNX build as a LAST RESORT** (`lastResort`
+  on the format entry, carried into the pipeline schema). A node that reaches
+  the model through an OpenVINO or CoreML device (D199 jump: AMD `onnx:webgpu`,
+  NVIDIA `cuda`, CPU + Coral all jump when such a device exists) keeps doing
+  that — `placeStepOnDevices` and `resolveStepDevice` prefer an ordinary build;
+  the ONNX build runs only on a node with no such path. The one vector index
+  can therefore hold fp16 OpenVINO, CoreML and fp32 ONNX vectors, accepted at
+  the measured parity (min cosine 0.9937). The encoder honours the entry's
+  `inputNormalization: 'none'` (RGB/255, the graph bakes `2x-1`); the OpenAI
+  mean/std is applied only otherwise. It ships only after `scripts/eval/siglip2-onnx-parity.py` showed
   it embeds like the OpenVINO build (cosine floor 0.99 on real frames; smooth
   synthetic gradients are not a valid set — fp16 drifts there). The int8
   exports stay out (D209).
+- **The per-frame failure loop** came from the pipeline provider's dispatch
+  (`assertStepsRunnable` throws for an engine without a build, per dispatch;
+  only the log is once-per-signature). It is gone because the step no longer
+  reaches that dispatch with such an engine: it jumps to a device with a build,
+  or is skipped (`no-compatible-model`) and shown on the step-switch cell as
+  "No compatible device".
 
 ## The discard stack — model output to what a UI draws
 

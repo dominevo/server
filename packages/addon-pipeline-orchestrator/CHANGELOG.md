@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A last-resort model build is placed only when no ordinary build is reachable on the node
+
 ## [0.1.65] - 2026-12-06
 
 ### Changed

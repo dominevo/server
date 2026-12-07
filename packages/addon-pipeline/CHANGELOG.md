@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The SigLIP2 CLIP encoder now ships a verified fp32 ONNX build, so a node with neither OpenVINO nor CoreML can run it on CPU
+- A last-resort model build (siglip2 fp32 ONNX) is chosen only when the node has no OpenVINO or CoreML path
 
 ### Fixed
 
