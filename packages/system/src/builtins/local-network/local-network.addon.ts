@@ -270,6 +270,15 @@ function isHubNode(localNodeId: string | undefined): boolean {
   return (localNodeId ?? 'hub') === 'hub'
 }
 
+/** The call found no routable provider (Moleculer `SERVICE_NOT_FOUND`, possibly serialised to a message). */
+function isServiceNotFound(err: unknown): boolean {
+  if (typeof err === 'object' && err !== null) {
+    const { type, code } = err as { type?: unknown; code?: unknown }
+    if (type === 'SERVICE_NOT_FOUND' || code === 'SERVICE_NOT_FOUND') return true
+  }
+  return err instanceof Error && /^Service .* is not found/.test(err.message)
+}
+
 export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
   private pollTimer: NodeJS.Timeout | null = null
   private allowlistTimer: NodeJS.Timeout | null = null
@@ -447,6 +456,9 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
     return parsed.success ? parsed.data : {}
   }
 
+  /** What the last read of `address-role-source` found; the absent line is logged on transition only. */
+  private roleSourceState: 'unknown' | 'answered' | 'absent' | 'failed' = 'unknown'
+
   /**
    * Every role an addon declares now, through the `address-role-source` collection.
    * `null` = the read did not answer: nothing may be concluded from it (D49) — a role is
@@ -464,11 +476,24 @@ export class LocalNetworkAddon extends BaseAddon<LocalNetworkConfig> {
       const listed = await source.listAddressRoles.query()
       const byId = new Map<string, AddressRoleDecl>()
       for (const decl of listed) if (!byId.has(decl.id)) byId.set(decl.id, decl)
+      this.roleSourceState = 'answered'
       return [...byId.values()]
     } catch (err: unknown) {
-      this.ctx.logger.warn('local-network: address role declarations unreadable', {
-        meta: { error: errMsg(err) },
-      })
+      if (isServiceNotFound(err)) {
+        // No addon provides the collection (media-library is optional): nothing is declared.
+        // Flags already stored stay, listed orphaned; a failed CALL is the other branch (D49).
+        if (this.roleSourceState !== 'absent') {
+          this.roleSourceState = 'absent'
+          this.ctx.logger.info('local-network: no addon declares address roles (none registered)')
+        }
+        return []
+      }
+      if (this.roleSourceState !== 'failed') {
+        this.roleSourceState = 'failed'
+        this.ctx.logger.warn('local-network: address role declarations unreadable', {
+          meta: { error: errMsg(err) },
+        })
+      }
       return null
     }
   }

@@ -8,7 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+
 - OSD manager virtual layers: new capability methods and the osd.virtual-changed event.
+- Network page: a hub with no addon declaring address roles no longer logs an 'address role declarations unreadable' warning on every poll
 
 ## [0.1.95] - 2026-12-06
 
