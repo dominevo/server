@@ -14,7 +14,7 @@ import { LiveValueText, ValueText } from './LiveValueText'
 
 export interface AssignmentRowProps {
   readonly name: string
-  readonly detail: string | null
+  readonly detail: ReactNode
   /** Third column: a cap name, "Native", or the per-row options (a mode select). */
   readonly meta: ReactNode
   readonly value: LiveValueTarget | null
@@ -55,7 +55,7 @@ export function AssignmentRow({
     >
       <div className="min-w-0">
         <div className="text-xs text-foreground break-words">{name}</div>
-        {detail !== null && (
+        {detail !== null && detail !== undefined && (
           <div className="text-caption text-foreground-subtle break-words">{detail}</div>
         )}
         {problem !== undefined && (

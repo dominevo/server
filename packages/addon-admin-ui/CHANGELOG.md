@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The area and customize add-devices dialogs offer Group by, Type and Area filters behind one Filters button and All / None per group; the composite member picker fills its host again.
 - The admin UI sets its session cookie before it reports ready, so pages opened from the app right after sign-in are signed in.
 - The device page is back to two columns (hero and Logs, REPL, Events, State beside the tabs, no Diagnostics tab, breadcrumb Integrations > integration > device); Owner and Migrate to are now in the Customize tab
+- In the device Customize table every device named as a source or link (linked devices, power switch, used-by, field sources) is a link to that device's page
 
 ## [0.1.76] - 2026-12-07
 

@@ -3,6 +3,7 @@
  * read-only. Assigned items are added, changed and removed one at a time.
  * An item this compiler did not write links to Advanced and is left in place.
  */
+import { SourceOfName } from '../table/SourceOfName'
 import {
   CAP_CUSTOMIZE_CATALOG,
   COMPOSITION_ITEM_ARRAY_PATH,
@@ -147,7 +148,7 @@ export function KeyedArrayCard(props: KeyedArrayCardProps): ReactNode {
               cap={props.cap}
               item={item}
               language={i18n.language}
-              sourceName={sourceName(item, devices)}
+              source={sourceDevice(item, devices)}
               saving={props.handle.saving}
               onChange={() => setDialog(item.key)}
               onRemove={() => void removeItem(item)}
@@ -208,7 +209,7 @@ function AssignedRow(props: {
   readonly cap: string
   readonly item: KeyedArrayItemView
   readonly language: string
-  readonly sourceName: string | null
+  readonly source: { readonly id: number; readonly name: string } | null
   readonly saving: boolean
   readonly onChange: () => void
   readonly onRemove: () => void
@@ -225,9 +226,13 @@ function AssignedRow(props: {
           compile.draft.source.fieldPath,
           props.language,
         )
-  const detail = recognized
-    ? [props.sourceName ?? '', field].filter((part) => part.length > 0).join(' · ')
-    : t('customize.consumables.otherFormula')
+  const detail = !recognized ? (
+    t('customize.consumables.otherFormula')
+  ) : props.source === null ? (
+    field
+  ) : (
+    <SourceOfName deviceId={props.source.id} name={props.source.name} field={field} />
+  )
   const path =
     compile === null
       ? null
@@ -312,18 +317,18 @@ function sourcePresence(
   return found ? 'present' : 'absent'
 }
 
-function sourceName(
+function sourceDevice(
   item: KeyedArrayItemView,
   devices: ReturnType<typeof useCandidateDevices>,
-): string | null {
+): { readonly id: number; readonly name: string } | null {
   const source = item.compile?.draft.source
   if (source === undefined || devices.kind !== 'known') return null
   const key = compositionSourceKey(source)
-  return (
-    devices.value.find(
-      (row) => compositionSourceKey({ addonId: row.addonId, stableId: row.stableId }) === key,
-    )?.name ?? null
+  const row = devices.value.find(
+    (candidate) =>
+      compositionSourceKey({ addonId: candidate.addonId, stableId: candidate.stableId }) === key,
   )
+  return row === undefined ? null : { id: row.id, name: row.name }
 }
 
 function seedOf(read: ReturnType<typeof readKeyedArrayItems>, key: string): KeyedDialogSeed | null {

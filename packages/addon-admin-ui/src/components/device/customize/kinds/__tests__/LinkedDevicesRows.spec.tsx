@@ -2,6 +2,7 @@ import { DeviceType } from '@dominevo/types'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../../../../i18n'
 import { CustomizeDraftProvider } from '../../customize-draft'
@@ -169,9 +170,11 @@ function Harness({ device }: { readonly device: typeof CAMERA }): ReactNode {
 
 function wrap(node: ReactNode): ReactNode {
   return (
-    <QueryClientProvider client={new QueryClient()}>
-      <CustomizeDraftProvider order={['linked-devices']}>{node}</CustomizeDraftProvider>
-    </QueryClientProvider>
+    <MemoryRouter>
+      <QueryClientProvider client={new QueryClient()}>
+        <CustomizeDraftProvider order={['linked-devices']}>{node}</CustomizeDraftProvider>
+      </QueryClientProvider>
+    </MemoryRouter>
   )
 }
 
@@ -223,6 +226,11 @@ describe('Linked devices rows (spec U7)', () => {
     expect(screen.getAllByRole('switch')).toHaveLength(3)
     expect(screen.getByRole('button', { name: 'Remove Luce porch' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Remove Spotlight 1' })).toBeNull()
+  })
+  it('every linked device name is a link to that device', () => {
+    render(wrap(<Harness device={CAMERA} />))
+    const link = screen.getByRole('link', { name: 'Luce porch' })
+    expect(link.getAttribute('href')).toMatch(/^\/devices\/\d+/)
   })
   it('"Controls with the camera" is read-only and SAID in visible text, not only a header tooltip (task 8 L4)', () => {
     render(wrap(<Harness device={CAMERA} />))

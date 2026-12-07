@@ -22,6 +22,7 @@ import {
   withoutCapLink,
 } from './cap-link-edit'
 import { RowActiveSwitch } from './RowActiveSwitch'
+import { DeviceLink } from '../../DeviceLink'
 import { useCapLinkRow } from './use-cap-link-row'
 
 export interface CapLinkCellProps {
@@ -39,9 +40,13 @@ export function CapLinkSourceCell(props: CapLinkCellProps): ReactNode {
   return (
     <span className="flex flex-col gap-0.5" data-testid={testIdOf(props.offered)}>
       <span className="text-xs text-foreground">
-        {facts.stored === null
-          ? t('customize.table.capLink.none')
-          : (facts.source?.name ?? `#${facts.stored.source.stableId}`)}
+        {facts.stored === null ? (
+          t('customize.table.capLink.none')
+        ) : (
+          <DeviceLink deviceId={facts.source?.deviceId}>
+            {facts.source?.name ?? `#${facts.stored.source.stableId}`}
+          </DeviceLink>
+        )}
       </span>
     </span>
   )

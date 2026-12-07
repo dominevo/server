@@ -4,14 +4,12 @@
  * (an orphaned opt-in, a source health, a camera's unreadable slot).
  */
 import type { ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { DeviceLink } from '../../DeviceLink'
 
 export interface LinkedNameCellProps {
   readonly name: string | null
   readonly deviceId: number
   readonly detail: string | null
-  /** A route to the device: the name becomes a link to it. */
-  readonly to?: string
   readonly children?: ReactNode
 }
 
@@ -19,18 +17,13 @@ export function LinkedNameCell({
   name,
   deviceId,
   detail,
-  to,
   children,
 }: LinkedNameCellProps): ReactNode {
   return (
     <div className="flex flex-col min-w-0">
-      {to === undefined ? (
-        <span className="truncate text-xs text-foreground">{name ?? `#${deviceId}`}</span>
-      ) : (
-        <Link to={to} className="truncate text-xs text-foreground hover:underline">
-          {name ?? `#${deviceId}`}
-        </Link>
-      )}
+      <span className="truncate text-xs">
+        <DeviceLink deviceId={deviceId > 0 ? deviceId : null}>{name ?? `#${deviceId}`}</DeviceLink>
+      </span>
       {detail !== null && (
         <span className="truncate text-caption text-foreground-subtle">{detail}</span>
       )}

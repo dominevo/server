@@ -370,7 +370,7 @@ export function UsedByItem({ line }: { readonly line: UsedByTableLine }): ReactN
       return (
         <LinkedNameCell
           name={line.entry.ownerName}
-          deviceId={0}
+          deviceId={line.entry.ownerDeviceId ?? 0}
           detail={t(`customize.usedBy.kind.${line.entry.kind}`)}
         />
       )

@@ -14,7 +14,6 @@
  * failed stays in it with its reason.
  */
 import type { DeviceInfo } from '@dominevo/types'
-import { devicePath } from '@dominevo/types'
 import {
   deviceTypeMetaOf,
   IconButton,
@@ -353,14 +352,7 @@ export function LinkedCameraItem({ line }: { readonly line: LinkedCameraTableLin
         </span>
       )
     case 'cameraEntry':
-      return (
-        <LinkedNameCell
-          name={line.camera.name}
-          deviceId={line.camera.id}
-          detail={null}
-          to={devicePath(line.camera.id)}
-        />
-      )
+      return <LinkedNameCell name={line.camera.name} deviceId={line.camera.id} detail={null} />
   }
 }
 

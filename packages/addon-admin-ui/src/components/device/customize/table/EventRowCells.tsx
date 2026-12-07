@@ -28,6 +28,7 @@ import type { CustomizationHandle } from '../use-customization'
 import { vocabularyFieldLabel } from '../vocabulary-field-label'
 import type { CustomizeRowSpec } from './customize-rows'
 import { RowActiveSwitch } from './RowActiveSwitch'
+import { SourceOfName } from './SourceOfName'
 
 const PLACEHOLDER_DEVICE: DeviceNameFields = {
   id: 0,
@@ -145,10 +146,11 @@ function PulseSource({ cap, view, handle }: PulseSourceProps): ReactNode {
   if (found === null) return <Badge variant="warning">{t('customize.table.sourceMissing')}</Badge>
   return (
     <span className="text-xs text-foreground">
-      {t('customize.table.sourceOf', {
-        name: label,
-        field: vocabularyFieldLabel(source.cap, source.fieldPath, i18n.language),
-      })}
+      <SourceOfName
+        deviceId={found?.id}
+        name={label}
+        field={vocabularyFieldLabel(source.cap, source.fieldPath, i18n.language)}
+      />
     </span>
   )
 }

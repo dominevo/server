@@ -19,6 +19,7 @@ import { FormulaEntryButton } from '../formula/FormulaEntryButton'
 import { vocabularyFieldLabel } from '../vocabulary-field-label'
 import { LinkUnlinkButton } from './LinkUnlinkButton'
 import { RowActiveSwitch } from './RowActiveSwitch'
+import { SourceOfName } from './SourceOfName'
 import { useFieldSources } from './use-field-sources'
 import type { CustomizationHandle } from '../use-customization'
 import { FollowSwitchToggle } from '../scalar/FollowSwitchToggle'
@@ -69,10 +70,11 @@ function ScalarSource(props: ScalarRowProps): ReactNode {
     return (
       <span className="flex flex-col gap-0.5">
         <span className="text-xs text-foreground">
-          {t('customize.table.sourceOf', {
-            name: row.sourceName ?? '…',
-            field: row.sourceField,
-          })}
+          <SourceOfName
+            deviceId={row.sourceDeviceId}
+            name={row.sourceName ?? '…'}
+            field={row.sourceField}
+          />
         </span>
         {linkStampOf(featureOf(currentComposition(props.handle.state), props.cap)) !== null && (
           <span className="text-caption text-foreground-subtle">
@@ -121,24 +123,29 @@ function StoredFormulaText({ feature, path }: StoredFormulaTextProps): ReactNode
   if (field === undefined) return null
   const unknown = t('customize.fieldsCard.unknownDevice')
   const text =
-    field.kind === 'expression'
-      ? Object.keys(field.bindings).length === 0
-        ? t('customize.table.fixedValue', { value: field.expr })
-        : t('customize.table.formulaOf', {
-            formula: formulaOneLiner(
-              field.expr,
-              field.bindings,
-              sources.names,
-              i18n.language,
-              unknown,
-            ),
-          })
-      : field.kind === 'from'
-        ? t('customize.table.sourceOf', {
-            name: sources.names.get(compositionSourceKey(field.source)) ?? unknown,
-            field: vocabularyFieldLabel(field.cap, field.fieldPath, i18n.language),
-          })
-        : t('customize.table.otherFormula')
+    field.kind === 'expression' ? (
+      Object.keys(field.bindings).length === 0 ? (
+        t('customize.table.fixedValue', { value: field.expr })
+      ) : (
+        t('customize.table.formulaOf', {
+          formula: formulaOneLiner(
+            field.expr,
+            field.bindings,
+            sources.names,
+            i18n.language,
+            unknown,
+          ),
+        })
+      )
+    ) : field.kind === 'from' ? (
+      <SourceOfName
+        deviceId={sources.ids.get(compositionSourceKey(field.source))}
+        name={sources.names.get(compositionSourceKey(field.source)) ?? unknown}
+        field={vocabularyFieldLabel(field.cap, field.fieldPath, i18n.language)}
+      />
+    ) : (
+      t('customize.table.otherFormula')
+    )
   return (
     <span className="text-xs text-foreground" data-testid={`scalar-formula-${feature.cap}`}>
       {text}

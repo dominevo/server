@@ -12,9 +12,14 @@ import {
   DeviceType,
   compileKeyedArrayOverride,
 } from '@dominevo/types'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render as renderBare, screen } from '@testing-library/react'
+import type { ReactElement } from 'react'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../../../../i18n'
+
+/** A source name links to its device, so every render has a router. */
+const render = (ui: ReactElement) => renderBare(<MemoryRouter>{ui}</MemoryRouter>)
 
 vi.mock('../../../../composition-editor/LivePreview', () => ({ LivePreview: () => null }))
 import type { Known } from '../../known'

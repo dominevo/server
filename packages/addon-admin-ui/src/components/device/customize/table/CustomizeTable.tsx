@@ -654,6 +654,7 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
               row={line.row}
               state={fieldRowState(line.row, sources.presence)}
               names={sources.names}
+              ids={sources.ids}
             />
           )
         }

@@ -27,6 +27,7 @@ import { type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import i18n from '../../../../i18n/index'
 import { LiveValueText } from '../assignments/LiveValueText'
+import { SourceOfName } from './SourceOfName'
 import { formulaOneLiner } from '../cards/field-entry-copy'
 import { currentComposition } from '../customization-read'
 import { withoutFeature } from '../customization-save'
@@ -126,10 +127,16 @@ export interface FieldCellProps {
   readonly row: FieldRow
   readonly state: FieldRowState
   readonly names: ReadonlyMap<string, string>
+  /** Per source key, the device id its name links to. */
+  readonly ids: ReadonlyMap<string, number>
 }
 
 /** The live value of a bound field; an unbound one has none to show. */
-export function FieldValueCell({ device, row, state }: Omit<FieldCellProps, 'names'>): ReactNode {
+export function FieldValueCell({
+  device,
+  row,
+  state,
+}: Omit<FieldCellProps, 'names' | 'ids'>): ReactNode {
   if (state.kind === 'toFill') return <FieldStateBadge state={state} />
   if (row.item !== null)
     return <ItemFieldValue device={device} cap={row.cap} item={row.item.key} path={row.path} />
@@ -137,18 +144,78 @@ export function FieldValueCell({ device, row, state }: Omit<FieldCellProps, 'nam
 }
 
 /** What the field reads, with the row state next to it when it is not simply bound. */
-export function FieldSourceCell({ row, state, names }: Omit<FieldCellProps, 'device'>): ReactNode {
+export function FieldSourceCell({
+  row,
+  state,
+  names,
+  ids,
+}: Omit<FieldCellProps, 'device'>): ReactNode {
   const { t, i18n } = useTranslation()
+  const unknown = t('customize.fieldsCard.unknownDevice')
   const text =
-    row.entry === null
-      ? null
-      : entrySourceText(row.entry, names, i18n.language, t('customize.fieldsCard.unknownDevice'))
+    row.entry === null ? null : (
+      <EntrySource
+        entry={row.entry}
+        names={names}
+        ids={ids}
+        language={i18n.language}
+        unknown={unknown}
+      />
+    )
   return (
     <span className="flex flex-wrap items-center gap-1 text-xs text-foreground">
       {text ?? <span className="text-foreground-subtle">{t('customize.table.noSource')}</span>}
       {state.kind !== 'bound' && state.kind !== 'toFill' && <FieldStateBadge state={state} />}
     </span>
   )
+}
+
+interface EntrySourceProps {
+  readonly entry: CompositionCardFieldEntry
+  readonly names: ReadonlyMap<string, string>
+  readonly ids: ReadonlyMap<string, number>
+  readonly language: string
+  readonly unknown: string
+}
+
+function ReadSource({
+  read,
+  names,
+  ids,
+  language,
+  unknown,
+}: Omit<EntrySourceProps, 'entry'> & {
+  readonly read: CompositionFieldRead
+}): ReactNode {
+  const key = compositionSourceKey(read.source)
+  return (
+    <SourceOfName
+      deviceId={ids.get(key)}
+      name={names.get(key) ?? unknown}
+      field={vocabularyFieldLabel(read.cap, read.fieldPath, language)}
+    />
+  )
+}
+
+/** {@link entrySourceText} with each read's device name as a link to the device. */
+function EntrySource({ entry, ...rest }: EntrySourceProps): ReactNode {
+  if (entry.kind === 'from') {
+    return entry.sources.map((read, index) => (
+      <span key={compositionSourceKey(read.source) + read.cap + read.fieldPath}>
+        {index > 0 && ', '}
+        <ReadSource read={read} {...rest} />
+      </span>
+    ))
+  }
+  if (entry.kind === 'convert-unit') {
+    return (
+      <>
+        <ReadSource read={entry.source} {...rest} />
+        {` → ${entry.to}`}
+      </>
+    )
+  }
+  return entrySourceText(entry, rest.names, rest.language, rest.unknown)
 }
 
 export interface FieldActionsProps {

@@ -7,6 +7,7 @@ import type { Composition, CustomizeCapLink } from '@dominevo/types'
 import { DeviceType } from '@dominevo/types'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../../../../i18n'
 
@@ -100,7 +101,11 @@ function handleOf(composition: Composition | null) {
 }
 
 function wrap(node: React.ReactNode): React.ReactNode {
-  return <QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>
+  return (
+    <MemoryRouter>
+      <QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>
+    </MemoryRouter>
+  )
 }
 
 beforeEach(() => confirm.mockClear())
