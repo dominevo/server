@@ -13,6 +13,8 @@ export const PINS = 'media-library:pins'
 export const WATCHLIST = 'media-library:watchlist'
 export const BLOCKS = 'media-library:blocks'
 export const MARKERS = 'media-library:markers'
+export const FOLLOWED = 'media-library:followed'
+export const FOLLOWED_EPISODES = 'media-library:followed-episodes'
 
 /** Item row: one series, movie, episode, album or video of the catalogue. */
 export const ItemRowSchema = z.object({
@@ -140,6 +142,33 @@ export const MarkerRowSchema = z.object({
   computedAt: z.number().int(),
 })
 export type MarkerRow = z.infer<typeof MarkerRowSchema>
+
+/**
+ * One followed series, household-wide. The id is the library series id when the series was on disk at
+ * follow time, else `tmdb:<tmdbId>`; the library series is resolved at read time (by id, then by TMDB id).
+ */
+export const FollowedRowSchema = z.object({
+  id: z.string(),
+  tmdbId: z.number().int(),
+  title: z.string(),
+  year: z.number().int().nullable(),
+  /** The first season wanted; 1 is every season. */
+  fromSeason: z.number().int(),
+  createdAt: z.number().int(),
+})
+export type FollowedRow = z.infer<typeof FollowedRowSchema>
+
+/** One episode of a followed series as the last successful TMDB fetch listed it. */
+export const FollowedEpisodeRowSchema = z.object({
+  followId: z.string(),
+  season: z.number().int(),
+  episode: z.number().int(),
+  title: z.string().nullable(),
+  /** `YYYY-MM-DD`; `null` while TMDB lists the episode without a date. */
+  airDate: z.string().nullable(),
+  refreshedAt: z.number().int(),
+})
+export type FollowedEpisodeRow = z.infer<typeof FollowedEpisodeRowSchema>
 
 const text = (name: string, notNull = false) => ({
   name,
@@ -270,6 +299,37 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
       text('source'),
       { name: 'detectorsPending', type: 'BOOLEAN', notNull: true },
       int('computedAt', true),
+    ],
+  },
+  {
+    collection: FOLLOWED,
+    primaryKey: ['id'],
+    withoutRowid: true,
+    columns: [
+      text('id', true),
+      int('tmdbId', true),
+      text('title', true),
+      int('year'),
+      int('fromSeason', true),
+      int('createdAt', true),
+    ],
+    indexes: [
+      // One follow per TMDB series: tmdbId = ?.
+      { name: 'idx_media_followed_tmdb', columns: ['tmdbId'] },
+    ],
+  },
+  {
+    // The primary key leads with followId, so "every episode of one followed series" needs no extra index.
+    collection: FOLLOWED_EPISODES,
+    primaryKey: ['followId', 'season', 'episode'],
+    withoutRowid: true,
+    columns: [
+      text('followId', true),
+      int('season', true),
+      int('episode', true),
+      text('title'),
+      text('airDate'),
+      int('refreshedAt', true),
     ],
   },
   {

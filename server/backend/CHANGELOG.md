@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Generated media-library routes for the follow, unfollow, listFollowed, wanted, calendar, destination and rescanPath methods
+
 ## [0.1.96] - 2026-12-07
 
 ### Changed

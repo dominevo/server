@@ -1,0 +1,411 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { BacklogVerdict } from '../analysis-gate.js'
+import { BACKLOG_RECHECK_MS } from '../analysis-lanes.js'
+import { FOLLOW_REFRESH_MS, FollowService, type FollowDeps } from '../follow-service.js'
+import type { MetadataProvider, ProviderEpisode, ProviderMatch } from '../metadata.js'
+import { COLLECTIONS, FOLLOWED, FOLLOWED_EPISODES, ITEMS } from '../rows.js'
+import { openRealDb, recordingLogger, type RealDb } from './helpers.js'
+
+const NOW = new Date(2026, 5, 15, 12, 0).getTime()
+const DAY_MS = 86_400_000
+const SERIES = 'folder:s:aaa'
+const TV_ROOT = '/library/tv'
+
+const item = (fields: Record<string, unknown>): Record<string, unknown> => ({
+  parentId: null,
+  sortTitle: 'x',
+  titleFold: 'x',
+  year: null,
+  seasonNumber: null,
+  episodeNumber: null,
+  overview: null,
+  tvdbId: null,
+  tmdbId: null,
+  imdbId: null,
+  posterSource: null,
+  fanartSource: null,
+  sourceId: 'folder',
+  filePath: null,
+  topLevel: false,
+  addedAt: 1,
+  seenAt: 1,
+  ...fields,
+})
+
+const seriesRow = (id: string, title: string, tmdbId: number, year: number | null) =>
+  item({ id, kind: 'series', title, tmdbId, year, topLevel: true })
+
+const episodeRow = (
+  series: string,
+  season: number,
+  episode: number,
+  filePath: string | null,
+): Record<string, unknown> =>
+  item({
+    id: `${series}:e:${season}x${episode}`,
+    kind: 'episode',
+    parentId: series,
+    title: `E${season}x${episode}`,
+    seasonNumber: season,
+    episodeNumber: episode,
+    filePath,
+  })
+
+const day = (offset: number): string => {
+  const date = new Date(NOW + offset * DAY_MS)
+  const pad = (n: number): string => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+const ep = (season: number, episode: number, airDate: string | undefined): ProviderEpisode => ({
+  season,
+  episode,
+  title: `Title ${season}x${episode}`,
+  overview: null,
+  still: null,
+  ...(airDate === undefined ? {} : { airDate }),
+})
+
+/** What a spec turns: the clock, the gate, TMDB, the roots; and what it counts. */
+interface World {
+  verdict: BacklogVerdict
+  clock: number
+  tmdbOn: boolean
+  seriesRoots: string[]
+  rescans: number
+  episodeCalls: number
+  readonly tmdbEpisodes: Map<number, ProviderEpisode[] | Error>
+}
+
+describe('followed series', () => {
+  let real: RealDb
+  let service: FollowService
+  let logger: ReturnType<typeof recordingLogger>
+  let world: World
+
+  beforeEach(async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(NOW)
+    real = await openRealDb()
+    for (const declaration of COLLECTIONS) await real.db.declare(declaration)
+    logger = recordingLogger()
+    world = {
+      verdict: { open: true },
+      clock: NOW,
+      tmdbOn: true,
+      seriesRoots: [TV_ROOT],
+      rescans: 0,
+      episodeCalls: 0,
+      tmdbEpisodes: new Map(),
+    }
+    const provider: MetadataProvider = {
+      id: 'tmdb',
+      kinds: ['series'],
+      identify: async () => null,
+      lookup: async (_kind, ids) =>
+        ids.tmdbId === null || ids.tmdbId === 404
+          ? null
+          : ({
+              providerId: 'tmdb',
+              remoteId: String(ids.tmdbId),
+              title: `Remote ${ids.tmdbId}`,
+              year: 2021,
+              overview: null,
+              tvdbId: null,
+              tmdbId: ids.tmdbId,
+              imdbId: null,
+              poster: null,
+              fanart: null,
+            } satisfies ProviderMatch),
+      episodes: async (match) => {
+        world.episodeCalls += 1
+        const answer = world.tmdbEpisodes.get(Number(match.remoteId))
+        if (answer instanceof Error) throw answer
+        return answer ?? []
+      },
+    }
+    const deps: FollowDeps = {
+      db: real.db,
+      logger,
+      now: () => world.clock,
+      tmdb: async () => (world.tmdbOn ? provider : null),
+      seriesRoots: async () => world.seriesRoots,
+      libraryRoots: async () => [TV_ROOT, '/library/other'],
+      rescan: () => {
+        world.rescans += 1
+        return true
+      },
+      gate: { backlogVerdict: () => world.verdict },
+    }
+    service = new FollowService(deps)
+  })
+  afterEach(() => {
+    service.dispose()
+    real.close()
+    vi.useRealTimers()
+  })
+
+  const library = async (rows: readonly Record<string, unknown>[]): Promise<void> => {
+    await real.db.upsertMany(ITEMS, ['id'], rows)
+  }
+
+  it('follows a series on disk under its library id and fetches the aired-episode catalog', async () => {
+    await library([seriesRow(SERIES, 'Alpha', 1399, 2011)])
+    world.tmdbEpisodes.set(1399, [ep(1, 1, day(-30)), ep(1, 2, day(-23)), ep(1, 3, day(5))])
+    const followed = await service.follow({ seriesId: SERIES })
+    expect(followed).toMatchObject({
+      id: SERIES,
+      tmdbId: 1399,
+      title: 'Alpha',
+      year: 2011,
+      fromSeason: 1,
+      createdAt: NOW,
+      libraryItemId: SERIES,
+      missingCount: 2,
+      nextAirDate: day(5),
+      catalogRefreshedAt: NOW,
+    })
+    expect(await real.db.count(FOLLOWED)).toBe(1)
+    expect(await real.db.count(FOLLOWED_EPISODES, { where: { followId: SERIES } })).toBe(3)
+  })
+
+  it('refuses what is not a followable series, and writes nothing', async () => {
+    await library([
+      { ...seriesRow('folder:s:ccc', 'Untagged', 0, null), tmdbId: null },
+      episodeRow(SERIES, 1, 1, null),
+    ])
+    await expect(service.follow({ seriesId: 'folder:s:nope' })).rejects.toThrow(/not-a-series/)
+    await expect(
+      service.follow({ seriesId: episodeRow(SERIES, 1, 1, null).id as string }),
+    ).rejects.toThrow(/not-a-series/)
+    await expect(service.follow({ seriesId: 'folder:s:ccc' })).rejects.toThrow(/no-tmdb-id/)
+    world.tmdbOn = false
+    await expect(service.follow({ tmdbId: 77 })).rejects.toThrow(/tmdb-not-configured/)
+    world.tmdbOn = true
+    await expect(service.follow({ tmdbId: 404 })).rejects.toThrow(/tmdb-not-found/)
+    expect(await real.db.count(FOLLOWED)).toBe(0)
+  })
+
+  it('follows a series that is not on disk by TMDB id, and finds it in the library once it lands', async () => {
+    world.tmdbEpisodes.set(500, [ep(1, 1, day(-10)), ep(1, 2, day(-3))])
+    const followed = await service.follow({ tmdbId: 500 })
+    expect(followed).toMatchObject({
+      id: 'tmdb:500',
+      title: 'Remote 500',
+      year: 2021,
+      libraryItemId: null,
+      missingCount: 2,
+    })
+    // The series then arrives on disk with one of the two episodes.
+    await library([
+      seriesRow('folder:s:new', 'Remote 500', 500, 2021),
+      episodeRow('folder:s:new', 1, 1, `${TV_ROOT}/Remote 500 (2021)/Season 01/a.mkv`),
+    ])
+    const [now] = await service.listFollowed()
+    expect(now).toMatchObject({ id: 'tmdb:500', libraryItemId: 'folder:s:new', missingCount: 1 })
+    expect((await service.wanted({})).map((entry) => `${entry.season}x${entry.episode}`)).toEqual([
+      '1x2',
+    ])
+  })
+
+  it('follows once per TMDB series: a second follow updates fromSeason, and a library id re-keys it', async () => {
+    world.tmdbEpisodes.set(1399, [ep(1, 1, day(-9)), ep(2, 1, day(-8))])
+    await service.follow({ tmdbId: 1399 })
+    const again = await service.follow({ tmdbId: 1399, fromSeason: 2 })
+    expect(again).toMatchObject({ id: 'tmdb:1399', fromSeason: 2, createdAt: NOW })
+    expect(await real.db.count(FOLLOWED)).toBe(1)
+    await library([seriesRow(SERIES, 'Alpha', 1399, 2011)])
+    const moved = await service.follow({ seriesId: SERIES })
+    expect(moved).toMatchObject({ id: SERIES, fromSeason: 2 })
+    expect(await real.db.count(FOLLOWED)).toBe(1)
+    expect(await real.db.count(FOLLOWED_EPISODES, { where: { followId: 'tmdb:1399' } })).toBe(0)
+    expect(await real.db.count(FOLLOWED_EPISODES, { where: { followId: SERIES } })).toBe(2)
+  })
+
+  it('wanted is aired, from fromSeason, never season 0, and has no file in the library', async () => {
+    await library([
+      seriesRow(SERIES, 'Alpha', 1399, 2011),
+      episodeRow(SERIES, 1, 1, `${TV_ROOT}/Alpha/Season 01/e1.mkv`),
+      // An episode row the library lists without a file is still wanted.
+      episodeRow(SERIES, 1, 2, null),
+    ])
+    world.tmdbEpisodes.set(1399, [
+      ep(0, 1, day(-100)), // a special
+      ep(1, 1, day(-50)), // on disk
+      ep(1, 2, day(-40)), // listed, no file
+      ep(1, 3, day(0)), // airs today: aired
+      ep(1, 4, day(1)), // tomorrow: not yet
+      ep(1, 5, undefined), // no date: not aired
+      ep(2, 1, day(-30)),
+      ep(2, 2, day(-20)),
+    ])
+    await service.follow({ seriesId: SERIES, fromSeason: 2 })
+    expect((await service.wanted({})).map((entry) => `${entry.season}x${entry.episode}`)).toEqual([
+      '2x1',
+      '2x2',
+    ])
+    await service.follow({ seriesId: SERIES, fromSeason: 1 })
+    const all = await service.wanted({})
+    expect(all.map((entry) => `${entry.season}x${entry.episode}`)).toEqual([
+      '1x2',
+      '2x1',
+      '2x2',
+      '1x3',
+    ])
+    expect(all[0]).toEqual({
+      followId: SERIES,
+      tmdbId: 1399,
+      seriesTitle: 'Alpha',
+      season: 1,
+      episode: 2,
+      title: 'Title 1x2',
+      airDate: day(-40),
+    })
+    expect(await service.wanted({ limit: 2 })).toHaveLength(2)
+  })
+
+  it('calendar lists what airs after today and within the days asked, soonest first', async () => {
+    world.tmdbEpisodes.set(1399, [
+      ep(1, 1, day(0)),
+      ep(1, 2, day(3)),
+      ep(1, 3, day(9)),
+      ep(0, 1, day(2)),
+    ])
+    await service.follow({ tmdbId: 1399, fromSeason: 1 })
+    const entries = await service.calendar({ days: 7 })
+    expect(entries.map((entry) => entry.airDate)).toEqual([day(3)])
+    expect((await service.calendar({ days: 10 })).map((entry) => entry.episode)).toEqual([2, 3])
+  })
+
+  it('unfollow drops the follow and its catalog, and is idempotent', async () => {
+    world.tmdbEpisodes.set(1399, [ep(1, 1, day(-1))])
+    await service.follow({ tmdbId: 1399 })
+    expect(await service.unfollow('tmdb:1399')).toEqual({ removed: true })
+    expect(await real.db.count(FOLLOWED)).toBe(0)
+    expect(await real.db.count(FOLLOWED_EPISODES)).toBe(0)
+    expect(await service.unfollow('tmdb:1399')).toEqual({ removed: false })
+  })
+
+  describe('the catalog refresh', () => {
+    it('keeps the previous catalog when a fetch fails or answers nothing, and says so with the series id', async () => {
+      world.tmdbEpisodes.set(1399, [ep(1, 1, day(-9)), ep(1, 2, day(-8))])
+      await service.follow({ tmdbId: 1399 })
+      world.tmdbEpisodes.set(1399, new Error('upstream 503'))
+      await service.refresh('tmdb:1399')
+      expect(await real.db.count(FOLLOWED_EPISODES)).toBe(2)
+      const failed = logger.lines.find((line) => line.message.includes('catalog refresh failed'))
+      expect(failed?.level).toBe('warn')
+      expect(failed?.tags).toEqual({ seriesId: 'tmdb:1399' })
+      world.tmdbEpisodes.set(1399, [])
+      await service.refresh('tmdb:1399')
+      expect(await real.db.count(FOLLOWED_EPISODES)).toBe(2)
+      expect(logger.lines.some((line) => line.message.includes('empty catalog'))).toBe(true)
+    })
+
+    it('replaces the catalog on success: a dated episode, a moved date and a dropped one', async () => {
+      world.tmdbEpisodes.set(1399, [ep(1, 1, undefined), ep(1, 2, day(4)), ep(1, 3, day(5))])
+      await service.follow({ tmdbId: 1399 })
+      world.clock = NOW + 60_000
+      world.tmdbEpisodes.set(1399, [ep(1, 1, day(-1)), ep(1, 2, day(6))])
+      await service.refresh('tmdb:1399')
+      const rows = await real.db.query(FOLLOWED_EPISODES, {
+        orderBy: { field: 'episode', direction: 'asc' },
+      })
+      expect(rows.map((row) => [row['episode'], row['airDate'], row['refreshedAt']])).toEqual([
+        [1, day(-1), NOW + 60_000],
+        [2, day(6), NOW + 60_000],
+      ])
+    })
+
+    it('runs daily through the backlog lane: only the stale, only while the gate is open', async () => {
+      world.tmdbEpisodes.set(1, [ep(1, 1, day(-2))])
+      world.tmdbEpisodes.set(2, [ep(1, 1, day(-2))])
+      await service.follow({ tmdbId: 1 })
+      await service.follow({ tmdbId: 2 })
+      world.episodeCalls = 0
+      // Fresh catalogs: nothing is queued.
+      await service.sweep()
+      await service.settled()
+      expect(world.episodeCalls).toBe(0)
+      // A day later, with the gate closed (night window / pause / playing): parked, not run.
+      world.clock = NOW + FOLLOW_REFRESH_MS + 1
+      world.verdict = { open: false, reason: 'playing' }
+      await service.sweep()
+      await service.settled()
+      expect(world.episodeCalls).toBe(0)
+      // The gate opens: the parked backlog runs at its next look.
+      world.verdict = { open: true }
+      await vi.advanceTimersByTimeAsync(BACKLOG_RECHECK_MS + 1)
+      await service.settled()
+      expect(world.episodeCalls).toBe(2)
+    })
+  })
+
+  describe('destination', () => {
+    it('is the season folder the library already sees, named as it is on disk', async () => {
+      await library([
+        seriesRow(SERIES, 'Alpha', 1399, 2011),
+        episodeRow(SERIES, 2, 1, `${TV_ROOT}/Alpha (2011)/Stagione 2/e1.mkv`),
+        episodeRow(SERIES, 2, 2, `${TV_ROOT}/Alpha (2011)/Stagione 2/e2.mkv`),
+      ])
+      await service.follow({ seriesId: SERIES })
+      expect(await service.destination(SERIES, 2)).toEqual({
+        path: `${TV_ROOT}/Alpha (2011)/Stagione 2`,
+        seriesFolder: `${TV_ROOT}/Alpha (2011)`,
+        existing: true,
+      })
+    })
+
+    it('is a sibling season folder in the existing series folder, in the naming it uses', async () => {
+      await library([
+        seriesRow(SERIES, 'Alpha', 1399, 2011),
+        episodeRow(SERIES, 1, 1, `${TV_ROOT}/Alpha (2011)/S01/e1.mkv`),
+      ])
+      await service.follow({ seriesId: SERIES })
+      expect(await service.destination(SERIES, 3)).toEqual({
+        path: `${TV_ROOT}/Alpha (2011)/S03`,
+        seriesFolder: `${TV_ROOT}/Alpha (2011)`,
+        existing: false,
+      })
+    })
+
+    it('is Season NN in a series folder whose files sit loose, and Title (Year)/Season NN under the first root when nothing is on disk', async () => {
+      await library([
+        seriesRow(SERIES, 'Alpha', 1399, 2011),
+        episodeRow(SERIES, 1, 1, `${TV_ROOT}/Alpha (2011)/e1.mkv`),
+      ])
+      await service.follow({ seriesId: SERIES })
+      expect((await service.destination(SERIES, 4)).path).toBe(`${TV_ROOT}/Alpha (2011)/Season 04`)
+      world.tmdbEpisodes.set(500, [])
+      await service.follow({ tmdbId: 500 })
+      world.seriesRoots = ['/library/first', '/library/second']
+      expect(await service.destination('tmdb:500', 1)).toEqual({
+        path: '/library/first/Remote 500 (2021)/Season 01',
+        seriesFolder: '/library/first/Remote 500 (2021)',
+        existing: false,
+      })
+    })
+
+    it('strips what a folder name cannot hold, drops an unknown year, and refuses without a root', async () => {
+      await library([seriesRow(SERIES, 'Who/What: Next?', 9, null)])
+      await service.follow({ seriesId: SERIES })
+      expect((await service.destination(SERIES, 12)).path).toBe(`${TV_ROOT}/WhoWhat Next/Season 12`)
+      world.seriesRoots = []
+      await expect(service.destination(SERIES, 1)).rejects.toThrow(/no-series-root/)
+      await expect(service.destination('tmdb:1', 1)).rejects.toThrow(/unknown-follow/)
+    })
+  })
+
+  describe('rescanPath', () => {
+    it('starts the library scan for a path inside a library folder, and refuses one outside', async () => {
+      expect(await service.rescanPath(`${TV_ROOT}/Alpha/Season 01`)).toEqual({
+        started: true,
+        scope: 'library',
+      })
+      expect(world.rescans).toBe(1)
+      await expect(service.rescanPath('/etc')).rejects.toThrow(/path-outside-library/)
+      await expect(service.rescanPath(`${TV_ROOT}/../etc`)).rejects.toThrow(/path-outside-library/)
+      expect(world.rescans).toBe(1)
+    })
+  })
+})

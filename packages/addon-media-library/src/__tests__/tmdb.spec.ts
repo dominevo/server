@@ -188,6 +188,34 @@ describe('tmdb provider', () => {
     ).toBeNull()
   })
 
+  it('keeps the air date of an episode, and omits it when TMDB gives none', async () => {
+    const { fetch } = fake({
+      '/3/tv/1399': SHOW,
+      '/3/tv/1399/season/0': { episodes: [] },
+      '/3/tv/1399/season/1': {
+        episodes: [
+          { season_number: 1, episode_number: 1, name: 'One', air_date: '2011-04-17' },
+          { season_number: 1, episode_number: 2, name: 'Two', air_date: null },
+          { season_number: 1, episode_number: 3, name: 'Three', air_date: '' },
+        ],
+      },
+    })
+    const list = await createTmdbProvider({ fetch, token: TOKEN }).episodes({
+      providerId: 'tmdb',
+      remoteId: '1399',
+      title: 'Beta',
+      year: 2011,
+      overview: null,
+      tvdbId: null,
+      tmdbId: 1399,
+      imdbId: null,
+      poster: null,
+      fanart: null,
+    })
+    expect(list.map((entry) => entry.airDate)).toEqual(['2011-04-17', undefined, undefined])
+    expect('airDate' in (list[1] ?? {})).toBe(false)
+  })
+
   it('lists the episodes of every season', async () => {
     const { fetch } = fake({
       '/3/tv/1399': SHOW,

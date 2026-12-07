@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**230 capabilities · 1662 methods.**
+**230 capabilities · 1669 methods.**
 
 ## Method index
 
@@ -767,6 +767,13 @@
 | `mediaLibrary.fetchSubtitle` | mutation | protected | media-library |
 | `mediaLibrary.subtitleQuota` | query | protected | media-library |
 | `mediaLibrary.rescan` | mutation | admin | media-library |
+| `mediaLibrary.follow` | mutation | admin | media-library |
+| `mediaLibrary.unfollow` | mutation | admin | media-library |
+| `mediaLibrary.listFollowed` | query | admin | media-library |
+| `mediaLibrary.wanted` | query | admin | media-library |
+| `mediaLibrary.calendar` | query | admin | media-library |
+| `mediaLibrary.destination` | query | admin | media-library |
+| `mediaLibrary.rescanPath` | mutation | admin | media-library |
 | `mediaLibrary.getScanStatus` | query | admin | media-library |
 | `mediaPlayer.getStatus` | query | protected | media-player (auto) |
 | `mediaPlayer.turnOn` | mutation | protected | media-player |
@@ -3673,7 +3680,7 @@
 
 ### `media-library` → `mediaLibrary.*`
 
-- **Source:** `packages/types/src/capabilities/media-library.cap.ts:359`
+- **Source:** `packages/types/src/capabilities/media-library.cap.ts:424`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IMediaLibraryProvider`
@@ -3701,6 +3708,13 @@
 | fetchSubtitle | `mediaLibrary.fetchSubtitle` | mutation | protected | `{ itemId: string; fileId: number; language?: string }` | `ExternalSubtitleSchema` |
 | subtitleQuota | `mediaLibrary.subtitleQuota` | query | protected | `{}` | `{ configured: boolean; remaining: number \| null; resetAt: number \| null }` |
 | rescan | `mediaLibrary.rescan` | mutation | admin | `{}` | `{ started: boolean }` |
+| follow | `mediaLibrary.follow` | mutation | admin | `{ seriesId?: string; tmdbId?: number; fromSeason?: number }` | `FollowedSeriesSchema` |
+| unfollow | `mediaLibrary.unfollow` | mutation | admin | `{ id: string }` | `{ removed: boolean }` |
+| listFollowed | `mediaLibrary.listFollowed` | query | admin | `{}` | `FollowedSeriesSchema[]` |
+| wanted | `mediaLibrary.wanted` | query | admin | `{ limit?: number }` | `WantedEpisodeSchema[]` |
+| calendar | `mediaLibrary.calendar` | query | admin | `{ days: number }` | `FollowCalendarEntrySchema[]` |
+| destination | `mediaLibrary.destination` | query | admin | `{ followId: string; season: number }` | `FollowDestinationSchema` |
+| rescanPath | `mediaLibrary.rescanPath` | mutation | admin | `{ path: string }` | `RescanPathResultSchema` |
 | getScanStatus | `mediaLibrary.getScanStatus` | query | admin | `{}` | `MediaScanStatusSchema` |
 
 ### `media-player` → `mediaPlayer.*`

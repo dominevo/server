@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1650 of 1662 methods.
+ * Coverage: 1657 of 1669 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -730,7 +730,10 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "loginMethod.getLoginMethods": "List the sign-in methods this provider offers on the login page.",
   "lowPowerSleep.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "lowPowerSleep.wakeUp": "Explicitly wake the device from low-power sleep ahead of a streaming session start. Consumers that initiate a stream against a sleeping camera (wake-on-play, the recorder, HomeKit, Alexa, snapshot wrappers) call this with a short timeout before establishing the media pipeline — the broker's own passive wake-on-dial works but adds 5–7 seconds to first-frame. Pre-waking compresses that gap.",
+  "mediaLibrary.calendar": "Episodes of followed series airing after today and within days days, soonest first.",
+  "mediaLibrary.destination": "Where a file of one season belongs: the season folder the library already sees (named as it is on disk), else the series folder with a season folder named Season NN, else <first series library root>/<Title (Year)>/Season NN. Refused with unknown-follow or no-series-root (no series folder is configured to build a new path in).",
   "mediaLibrary.fetchSubtitle": "Download one search result and keep it as a sidecar of the item: the answer is the new track, served like any other (externalSubtitles). Spends one of the day's downloads; also refused with quota-exhausted. language names the track when the file does not.",
+  "mediaLibrary.follow": "Follow a series, household-wide (series only). Give the library seriesId, or a tmdbId for one not on disk. fromSeason (default 1, every season) is the first season wanted. Idempotent: following again updates fromSeason. Fetches the aired-episode catalog at once. Refused with a code-prefixed message: not-a-series, no-tmdb-id, tmdb-not-configured, tmdb-not-found.",
   "mediaLibrary.getItem": "One item with its streams and direct-play path; null when the id is unknown.",
   "mediaLibrary.getItemDetails": "Genres, runtime, rating, crew and cast of one item; null when the id is unknown.",
   "mediaLibrary.getProgress": "The caller's progress in one item; null when they have none.",
@@ -738,6 +741,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.listAlbumVideos": "The videos of one album, newest published first, each with the caller's progress.",
   "mediaLibrary.listContinue": "What the caller started and did not finish, the latest first.",
   "mediaLibrary.listEpisodes": "The episodes of one season in order, each with the caller's progress.",
+  "mediaLibrary.listFollowed": "The followed series, by title, each with how many aired episodes are missing and the next air date.",
   "mediaLibrary.listMovies": "Movies, sorted by title.",
   "mediaLibrary.listRecentlyAdded": "The series and movies added most recently.",
   "mediaLibrary.listSeasons": "The seasons of a series, with how many episodes the caller has watched.",
@@ -746,12 +750,15 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.listWatchlist": "The caller's series and movies they watchlisted, the latest added first.",
   "mediaLibrary.markWatched": "Mark one item watched, or unwatched (watched: false also rewinds it).",
   "mediaLibrary.rescan": "Start a scan of every source now; answers at once, the scan runs in the background.",
+  "mediaLibrary.rescanPath": "Pick up new files under a path: it must lie inside a configured library folder (path-outside-library otherwise). The scanner has no per-folder pass, so this starts the whole-library scan (like rescan).",
   "mediaLibrary.search": "Series and movies whose title contains the query, case and accents ignored.",
   "mediaLibrary.searchElsewhere": "Titles that are NOT in the library, found online, with the subscribed streaming services that offer them. Empty when no TMDB token or no service is configured.",
   "mediaLibrary.searchSubtitles": "Subtitles an online provider offers for the item, in the language asked (an ISO 639-1 code). Refused with a code-prefixed message: not-configured, rate-limited, not-found, rejected, upstream.",
   "mediaLibrary.setProgress": "Record the caller's position. The write with the later updatedAt wins, so an offline replay can arrive late and out of order; an older write is ignored and the stored row is answered.",
   "mediaLibrary.setWatchlisted": "Put a series or a movie on the caller's watchlist, or take it off. Idempotent: the answer is the state now. An episode is refused (watchlist-kind).",
   "mediaLibrary.subtitleQuota": "The online subtitle allowance left, from the last download answer; unknown fields are null.",
+  "mediaLibrary.unfollow": "Stop following a series and drop its catalog. Idempotent: removed is false when it was not followed.",
+  "mediaLibrary.wanted": "What a downloader should fetch: episodes aired (air date today or earlier, server date) of a followed series, from fromSeason on (never season 0), with no episode file in the library for that series, season and episode. Oldest air date first.",
   "mediaPlayer.channelDown": "Switch to the previous channel, or move down by the given number of steps.",
   "mediaPlayer.channelUp": "Switch to the next channel, or move up by the given number of steps.",
   "mediaPlayer.getStatus": "The device's current status as reported by this capability; null when unknown.",

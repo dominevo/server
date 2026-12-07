@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1242 shared schemas.**
+**1247 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -3020,6 +3020,34 @@ Enum: `"replace" \| "add"`
 
 - `flooded`: `boolean`
 - `lastChangedAt`: `number`
+
+### `FollowCalendarEntrySchema`
+
+- `followId`: `string`
+- `seriesTitle`: `string`
+- `season`: `number`
+- `episode`: `number`
+- `title`: `string \| null`
+- `airDate`: `string`
+
+### `FollowDestinationSchema`
+
+- `path`: `string`
+- `seriesFolder`: `string`
+- `existing`: `boolean`
+
+### `FollowedSeriesSchema`
+
+- `id`: `string`
+- `tmdbId`: `number`
+- `title`: `string`
+- `year`: `number \| null`
+- `fromSeason`: `number`
+- `createdAt`: `number`
+- `libraryItemId`: `string \| null`
+- `missingCount`: `number`
+- `nextAirDate`: `string \| null`
+- `catalogRefreshedAt`: `number \| null`
 
 ### `FrameHandleSchema`
 
@@ -6913,6 +6941,11 @@ Enum: `"no-remote" \| "unbound-role" \| "action-failed" \| "unknown-source" \| "
 - `groups`: `RequestCensusGroupSchema[]`
 - `persisted`: `boolean`
 
+### `RescanPathResultSchema`
+
+- `started`: `boolean`
+- `scope`: `"library"`
+
 ### `ResyncDeviceInputSchema`
 
 - `deviceId`: `number`
@@ -9018,6 +9051,16 @@ Enum: `"not-supported" \| "budget-exhausted" \| "in-progress" \| "too-soon" \| "
 
 - `detected`: `boolean`
 - `lastChangedAt`: `number`
+
+### `WantedEpisodeSchema`
+
+- `followId`: `string`
+- `tmdbId`: `number`
+- `seriesTitle`: `string`
+- `season`: `number`
+- `episode`: `number`
+- `title`: `string \| null`
+- `airDate`: `string`
 
 ### `WaterHeaterStatusSchema`
 

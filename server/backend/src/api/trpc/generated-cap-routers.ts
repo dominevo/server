@@ -8813,6 +8813,69 @@ export function createCapRouter_mediaLibrary(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.rescan(methodInput as any)
       }),
+    follow: adminProcedure
+      .input(mediaLibraryCapability.methods.follow.input.loose())
+      .output(mediaLibraryCapability.methods.follow.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.follow(methodInput as any)
+      }),
+    unfollow: adminProcedure
+      .input(mediaLibraryCapability.methods.unfollow.input.loose())
+      .output(mediaLibraryCapability.methods.unfollow.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.unfollow(methodInput as any)
+      }),
+    listFollowed: adminProcedure
+      .input(mediaLibraryCapability.methods.listFollowed.input.loose())
+      .output(mediaLibraryCapability.methods.listFollowed.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listFollowed(methodInput as any)
+      }),
+    wanted: adminProcedure
+      .input(mediaLibraryCapability.methods.wanted.input.loose())
+      .output(mediaLibraryCapability.methods.wanted.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.wanted(methodInput as any)
+      }),
+    calendar: adminProcedure
+      .input(mediaLibraryCapability.methods.calendar.input.loose())
+      .output(mediaLibraryCapability.methods.calendar.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.calendar(methodInput as any)
+      }),
+    destination: adminProcedure
+      .input(mediaLibraryCapability.methods.destination.input.loose())
+      .output(mediaLibraryCapability.methods.destination.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.destination(methodInput as any)
+      }),
+    rescanPath: adminProcedure
+      .input(mediaLibraryCapability.methods.rescanPath.input.loose())
+      .output(mediaLibraryCapability.methods.rescanPath.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.rescanPath(methodInput as any)
+      }),
     getScanStatus: adminProcedure
       .input(mediaLibraryCapability.methods.getScanStatus.input.loose())
       .output(mediaLibraryCapability.methods.getScanStatus.output)

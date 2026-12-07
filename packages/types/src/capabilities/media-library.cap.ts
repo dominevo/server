@@ -315,6 +315,71 @@ export const MediaScanStatusSchema = z.object({
 })
 export type MediaScanStatus = z.infer<typeof MediaScanStatusSchema>
 
+/**
+ * One series the household follows (series only for now). The id is the library series id when the
+ * series is on disk, else `tmdb:<tmdbId>`; `libraryItemId` is the library series NOW (a followed series
+ * that was not on disk when followed gets one once its first episode lands).
+ */
+export const FollowedSeriesSchema = z.object({
+  id: z.string(),
+  tmdbId: z.number().int().positive(),
+  title: z.string(),
+  year: z.number().int().nullable(),
+  /** The first season wanted; `1` is every season. Season 0 (specials) is never wanted. */
+  fromSeason: z.number().int().min(1),
+  createdAt: z.number().int().nonnegative(),
+  libraryItemId: z.string().nullable(),
+  /** Aired episodes (air date today or earlier) with no file in the library. */
+  missingCount: z.number().int().nonnegative(),
+  /** The earliest air date after today (`YYYY-MM-DD`), `null` when none is known. */
+  nextAirDate: z.string().nullable(),
+  /** When the aired-episode catalog was last fetched, ms since epoch; `null` before the first fetch. */
+  catalogRefreshedAt: z.number().int().nullable(),
+})
+export type FollowedSeries = z.infer<typeof FollowedSeriesSchema>
+
+/** One aired episode of a followed series that the library holds no file for. */
+export const WantedEpisodeSchema = z.object({
+  followId: z.string(),
+  tmdbId: z.number().int().positive(),
+  seriesTitle: z.string(),
+  season: z.number().int().min(1),
+  episode: z.number().int().nonnegative(),
+  title: z.string().nullable(),
+  /** `YYYY-MM-DD`. */
+  airDate: z.string(),
+})
+export type WantedEpisode = z.infer<typeof WantedEpisodeSchema>
+
+/** One episode of a followed series that airs after today. */
+export const FollowCalendarEntrySchema = z.object({
+  followId: z.string(),
+  seriesTitle: z.string(),
+  season: z.number().int().min(1),
+  episode: z.number().int().nonnegative(),
+  title: z.string().nullable(),
+  airDate: z.string(),
+})
+export type FollowCalendarEntry = z.infer<typeof FollowCalendarEntrySchema>
+
+/** Where a downloaded episode of one season of a followed series belongs on disk. */
+export const FollowDestinationSchema = z.object({
+  /** The season folder: where the file goes. */
+  path: z.string(),
+  /** The series folder, the parent of `path`. */
+  seriesFolder: z.string(),
+  /** True when the library already sees this season folder; false when `path` is a new folder by the naming rule. */
+  existing: z.boolean(),
+})
+export type FollowDestination = z.infer<typeof FollowDestinationSchema>
+
+/** What a path rescan did: the scanner only walks whole sources, so `scope` says what ran. */
+export const RescanPathResultSchema = z.object({
+  started: z.boolean(),
+  scope: z.literal('library'),
+})
+export type RescanPathResult = z.infer<typeof RescanPathResultSchema>
+
 /** One streaming service a title is offered on, in the operator's region. */
 export const StreamingProviderSchema = z.object({
   /** The TMDB watch-provider id. */
@@ -529,6 +594,72 @@ export const mediaLibraryCapability = {
     subtitleQuota: method(z.object({}), SubtitleQuotaSchema, { caller: 'required' }),
     /** Start a scan of every source now; answers at once, the scan runs in the background. */
     rescan: method(z.object({}), z.object({ started: z.boolean() }), {
+      kind: 'mutation',
+      auth: 'admin',
+      role: 'admin',
+    }),
+    /**
+     * Follow a series, household-wide (series only). Give the library `seriesId`, or a `tmdbId` for one
+     * not on disk. `fromSeason` (default 1, every season) is the first season wanted. Idempotent: following
+     * again updates `fromSeason`. Fetches the aired-episode catalog at once. Refused with a code-prefixed
+     * message: `not-a-series`, `no-tmdb-id`, `tmdb-not-configured`, `tmdb-not-found`.
+     */
+    follow: method(
+      z
+        .object({
+          seriesId: z.string().min(1).optional(),
+          tmdbId: z.number().int().positive().optional(),
+          fromSeason: z.number().int().min(1).optional(),
+        })
+        .refine((input) => (input.seriesId === undefined) !== (input.tmdbId === undefined), {
+          message: 'give exactly one of seriesId and tmdbId',
+        }),
+      FollowedSeriesSchema,
+      { kind: 'mutation', auth: 'admin', role: 'admin' },
+    ),
+    /** Stop following a series and drop its catalog. Idempotent: `removed` is false when it was not followed. */
+    unfollow: method(z.object({ id: z.string().min(1) }), z.object({ removed: z.boolean() }), {
+      kind: 'mutation',
+      auth: 'admin',
+      role: 'admin',
+    }),
+    /** The followed series, by title, each with how many aired episodes are missing and the next air date. */
+    listFollowed: method(z.object({}), z.array(FollowedSeriesSchema).readonly(), {
+      auth: 'admin',
+      role: 'admin',
+    }),
+    /**
+     * What a downloader should fetch: episodes aired (air date today or earlier, server date) of a followed
+     * series, from `fromSeason` on (never season 0), with no episode file in the library for that
+     * series, season and episode. Oldest air date first.
+     */
+    wanted: method(
+      z.object({ limit: z.number().int().positive().max(1000).optional() }),
+      z.array(WantedEpisodeSchema).readonly(),
+      { auth: 'admin', role: 'admin' },
+    ),
+    /** Episodes of followed series airing after today and within `days` days, soonest first. */
+    calendar: method(
+      z.object({ days: z.number().int().positive().max(366) }),
+      z.array(FollowCalendarEntrySchema).readonly(),
+      { auth: 'admin', role: 'admin' },
+    ),
+    /**
+     * Where a file of one season belongs: the season folder the library already sees (named as it is on
+     * disk), else the series folder with a season folder named `Season NN`, else
+     * `<first series library root>/<Title (Year)>/Season NN`. Refused with `unknown-follow` or
+     * `no-series-root` (no series folder is configured to build a new path in).
+     */
+    destination: method(
+      z.object({ followId: z.string().min(1), season: z.number().int().min(1) }),
+      FollowDestinationSchema,
+      { auth: 'admin', role: 'admin' },
+    ),
+    /**
+     * Pick up new files under a path: it must lie inside a configured library folder (`path-outside-library`
+     * otherwise). The scanner has no per-folder pass, so this starts the whole-library scan (like `rescan`).
+     */
+    rescanPath: method(z.object({ path: z.string().min(1) }), RescanPathResultSchema, {
       kind: 'mutation',
       auth: 'admin',
       role: 'admin',

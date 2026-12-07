@@ -45,6 +45,8 @@ export const ProviderEpisodeSchema = z.object({
   title: z.string().nullable(),
   overview: z.string().nullable(),
   still: z.string().nullable(),
+  /** `YYYY-MM-DD`; absent when the provider gives none (and from a list cached before it was kept). */
+  airDate: z.string().optional(),
   /** The episode's own runtime, crew and guest stars, read from the season answer. Absent from a list cached before they were kept. */
   details: ItemDetailsSchema.optional(),
 })

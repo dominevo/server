@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The media library keeps the household's followed series with a daily catalog of aired episodes from TMDB, and answers which episodes are missing, what airs next, where a season belongs on disk, and can nudge a rescan
+
 ## [0.1.27] - 2026-12-07
 
 ### Changed

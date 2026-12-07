@@ -62,6 +62,7 @@ import { createFfmpegProber } from './probe.js'
 import { createMediaLibraryProvider, withPlaybackSignal } from './provider.js'
 import { StreamingSearch } from './streaming.js'
 import { ScanController } from './scan-controller.js'
+import { FollowService } from './follow-service.js'
 import {
   MEDIA_LIBRARY_CLUSTER_SCHEMA,
   MediaLibrarySettingsSchema,
@@ -92,6 +93,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
   }
   private trickplayService: TrickplayService | null = null
   private markerService: MarkerService | null = null
+  private followService: FollowService | null = null
 
   constructor() {
     super({})
@@ -263,6 +265,38 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       now: () => Date.now(),
     })
 
+    // The household's followed series: a TMDB catalog of aired episodes, refreshed daily on the backlog lane.
+    const follows = new FollowService({
+      db,
+      logger,
+      now: () => Date.now(),
+      tmdb: async () => {
+        const token = resolveSources(await this.readSettings()).tmdbToken ?? ''
+        if (token === '') return null
+        await serverLanguage.refresh()
+        return createTmdbProvider({
+          fetch: httpRemoteFetch,
+          client: tmdbFor(token),
+          token,
+          language: tmdbLanguageOf(serverLanguage.current()),
+        })
+      },
+      seriesRoots: async () => {
+        const settings = await this.readSettings()
+        const sources = resolveSources(settings)
+        const videos = new Set(sources.videoRoots ?? [])
+        return [
+          settings.seriesPathTo || settings.seriesPathFrom,
+          ...sources.folderRoots.filter((root) => !videos.has(root)),
+        ].filter((root) => root !== '')
+      },
+      libraryRoots: roots,
+      rescan: () => scans.start('manual'),
+      gate,
+    })
+    this.followService = follows
+    follows.start()
+
     const subtitleStore = new OnlineSubtitleStore(join(ctx.dataDir, ONLINE_SUBTITLES_DIR))
     store.attachOnlineSubtitles(subtitleStore)
     const subtitles = createSubtitleService({
@@ -418,7 +452,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         {
           capability: mediaLibraryCapability,
           provider: withPlaybackSignal(
-            createMediaLibraryProvider(store, scans, streaming, subtitles),
+            createMediaLibraryProvider(store, scans, streaming, subtitles, follows),
             () => gate.notePlayback(),
           ),
         },
@@ -445,6 +479,8 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     this.scans = null
     this.trickplayService?.dispose()
     this.markerService?.dispose()
+    this.followService?.dispose()
+    this.followService = null
     this.trickplayService = null
     this.markerService = null
   }

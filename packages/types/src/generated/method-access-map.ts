@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1662 method paths across 230 capabilities.
+ * Coverage: 1669 method paths across 230 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -757,7 +757,10 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'loginMethod.getLoginMethods': { capName: "login-method", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'lowPowerSleep.getStatus': { capName: "low-power-sleep", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'lowPowerSleep.wakeUp': { capName: "low-power-sleep", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
+  'mediaLibrary.calendar': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'mediaLibrary.destination': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'mediaLibrary.fetchSubtitle': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "media.library" } as const,
+  'mediaLibrary.follow': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'mediaLibrary.getItem': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library" } as const,
   'mediaLibrary.getItemDetails': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library" } as const,
   'mediaLibrary.getProgress': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library" } as const,
@@ -765,6 +768,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'mediaLibrary.listAlbumVideos': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library" } as const,
   'mediaLibrary.listContinue': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library" } as const,
   'mediaLibrary.listEpisodes': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library" } as const,
+  'mediaLibrary.listFollowed': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'mediaLibrary.listMovies': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library" } as const,
   'mediaLibrary.listRecentlyAdded': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library" } as const,
   'mediaLibrary.listSeasons': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library" } as const,
@@ -773,12 +777,15 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'mediaLibrary.listWatchlist': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library" } as const,
   'mediaLibrary.markWatched': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "media.library" } as const,
   'mediaLibrary.rescan': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'mediaLibrary.rescanPath': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'mediaLibrary.search': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library" } as const,
   'mediaLibrary.searchElsewhere': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library" } as const,
   'mediaLibrary.searchSubtitles': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library" } as const,
   'mediaLibrary.setProgress': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "media.library" } as const,
   'mediaLibrary.setWatchlisted': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "media.library" } as const,
   'mediaLibrary.subtitleQuota': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library" } as const,
+  'mediaLibrary.unfollow': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'mediaLibrary.wanted': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'mediaPlayer.channelDown': { capName: "media-player", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'mediaPlayer.channelUp': { capName: "media-player", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'mediaPlayer.getStatus': { capName: "media-player", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,

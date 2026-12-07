@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Homematic and Dreame faults carry catalog keys, so a notification words them in the operator's language
 
+### Added
+
+- media-library capability: follow, unfollow, listFollowed, wanted, calendar, destination and rescanPath (admin) for series the household follows
+
 ## [0.1.57] - 2026-12-07
 
 ### Changed

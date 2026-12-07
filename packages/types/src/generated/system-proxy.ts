@@ -128,7 +128,7 @@ export interface SystemProxy {
   readonly keychainAdmin: Pick<InferProvider<typeof keychainAdminCapability>, 'status' | 'listSecrets' | 'listAudit' | 'reveal' | 'setSystemSecret' | 'importSecret' | 'deleteOrphans' | 'rotateMasterKey' | 'purgeRetiredKeys' | 'downloadRecoveryKey' | 'resetKeychain' | 'resetReport' | 'acknowledgeReset'>
   readonly llm: Pick<InferProvider<typeof llmCapability>, 'generate' | 'generateVision' | 'cancel' | 'listModels' | 'listProviderCatalog' | 'listProviders' | 'saveProvider' | 'deleteProvider' | 'testProvider' | 'getDefaults' | 'setDefault' | 'getUsage' | 'listModelCatalog' | 'listRuntimeNodes' | 'listNodeModels' | 'resolveModelRef' | 'installModel' | 'deleteModel' | 'getRuntimeStatus' | 'startRuntime' | 'stopRuntime'>
   readonly localNetwork: Pick<InferProvider<typeof localNetworkCapability>, 'list' | 'getPreferred' | 'getConnectionEndpoints' | 'getNotificationEndpoint' | 'setNotificationEndpoint' | 'getViewerEndpoints' | 'setViewerEndpoints' | 'getAddresses' | 'addCustomAddress' | 'removeCustomAddress' | 'setAddressRole' | 'setDeclaredAddressRole' | 'getRoleEndpoints' | 'getHubAddresses' | 'getAllowedAddresses' | 'setAllowedAddresses' | 'resetAllowlistToBestMatch' | 'getTlsStatus' | 'regenerateCertificate' | 'rotateLocalCa' | 'uploadCertificate' | 'downloadCa' | 'useStoredUploadedCertificate' | 'scanNetwork' | 'getScanSubnets' | 'setScanSubnets' | 'revertToGeneratedCertificate'>
-  readonly mediaLibrary: Pick<InferProvider<typeof mediaLibraryCapability>, 'listSeries' | 'listMovies' | 'listVideos' | 'listAlbumVideos' | 'listSeasons' | 'listEpisodes' | 'getItem' | 'search' | 'searchElsewhere' | 'listRecentlyAdded' | 'listWatchlist' | 'setWatchlisted' | 'getItemDetails' | 'getProgress' | 'setProgress' | 'markWatched' | 'listContinue' | 'searchSubtitles' | 'fetchSubtitle' | 'subtitleQuota' | 'rescan' | 'getScanStatus'>
+  readonly mediaLibrary: Pick<InferProvider<typeof mediaLibraryCapability>, 'listSeries' | 'listMovies' | 'listVideos' | 'listAlbumVideos' | 'listSeasons' | 'listEpisodes' | 'getItem' | 'search' | 'searchElsewhere' | 'listRecentlyAdded' | 'listWatchlist' | 'setWatchlisted' | 'getItemDetails' | 'getProgress' | 'setProgress' | 'markWatched' | 'listContinue' | 'searchSubtitles' | 'fetchSubtitle' | 'subtitleQuota' | 'rescan' | 'follow' | 'unfollow' | 'listFollowed' | 'wanted' | 'calendar' | 'destination' | 'rescanPath' | 'getScanStatus'>
   readonly meshNetwork: Pick<InferProvider<typeof meshNetworkCapability>, 'getStatus' | 'join' | 'startLogin' | 'leave' | 'logout' | 'listPeers'>
   readonly metricsProvider: Pick<InferProvider<typeof metricsProviderCapability>, 'collectSnapshot' | 'getCached' | 'getCurrent' | 'getDiskSpace' | 'getGpuInfo' | 'getCpuTemperature' | 'getProcessStats' | 'listAddonInstances' | 'getAddonStats' | 'listNodeProcesses' | 'getLoadSeries'>
   readonly mqttBroker: Pick<InferProvider<typeof mqttBrokerCapability>, 'listBrokers' | 'getBrokerConfig' | 'addBroker' | 'removeBroker' | 'startEmbeddedBroker' | 'stopEmbeddedBroker' | 'getStatus'>
@@ -721,6 +721,13 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     fetchSubtitle: (input?: unknown) => dispatch('mediaLibrary', 'fetchSubtitle', 'mutation', input),
     subtitleQuota: (input?: unknown) => dispatch('mediaLibrary', 'subtitleQuota', 'query', input),
     rescan: (input?: unknown) => dispatch('mediaLibrary', 'rescan', 'mutation', input),
+    follow: (input?: unknown) => dispatch('mediaLibrary', 'follow', 'mutation', input),
+    unfollow: (input?: unknown) => dispatch('mediaLibrary', 'unfollow', 'mutation', input),
+    listFollowed: (input?: unknown) => dispatch('mediaLibrary', 'listFollowed', 'query', input),
+    wanted: (input?: unknown) => dispatch('mediaLibrary', 'wanted', 'query', input),
+    calendar: (input?: unknown) => dispatch('mediaLibrary', 'calendar', 'query', input),
+    destination: (input?: unknown) => dispatch('mediaLibrary', 'destination', 'query', input),
+    rescanPath: (input?: unknown) => dispatch('mediaLibrary', 'rescanPath', 'mutation', input),
     getScanStatus: (input?: unknown) => dispatch('mediaLibrary', 'getScanStatus', 'query', input),
   }
 

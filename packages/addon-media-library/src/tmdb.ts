@@ -131,6 +131,7 @@ const SeasonSchema = z.object({
       name: z.string().nullish(),
       overview: z.string().nullish(),
       still_path: z.string().nullish(),
+      air_date: z.string().nullish(),
       runtime: z.number().nullish(),
       guest_stars: lenientArray(CastEntrySchema).nullish(),
       crew: lenientArray(CrewEntrySchema).nullish(),
@@ -372,6 +373,12 @@ export function createTmdbClient(deps: TmdbDeps): TmdbClient {
   return view(deps.language ?? DEFAULT_LANGUAGE)
 }
 
+/** The `YYYY-MM-DD` air date of an episode, left out (not `null`) when TMDB gives none, so a list read before the field existed is unchanged. */
+function airDateOf(raw: string | null | undefined): { readonly airDate?: string } {
+  const day = text(raw)
+  return day !== null && /^\d{4}-\d{2}-\d{2}$/.test(day) ? { airDate: day } : {}
+}
+
 /** The season posters a series answer lists (no extra request); absent when it lists none. */
 function seasonPostersOf(
   details: Details,
@@ -484,6 +491,7 @@ export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
             title: text(entry.name),
             overview: text(entry.overview),
             still: image('w300', entry.still_path),
+            ...airDateOf(entry.air_date),
             details: {
               genres: {},
               runtimeMinutes: positive(entry.runtime),

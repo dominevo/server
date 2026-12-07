@@ -3,6 +3,7 @@ import type { LibraryStore } from './library-store.js'
 import type { StreamingSearch } from './streaming.js'
 import type { ScanController } from './scan-controller.js'
 import type { SubtitleService } from './online-subtitles.js'
+import type { FollowService } from './follow-service.js'
 
 /** The `media-library` capability over the store. A caller reads and writes only their own progress. */
 export function createMediaLibraryProvider(
@@ -10,6 +11,7 @@ export function createMediaLibraryProvider(
   scans: ScanController,
   streaming: StreamingSearch,
   subtitles: SubtitleService,
+  follows: FollowService,
 ): IMediaLibraryProvider {
   return {
     listSeries: ({ limit, offset, language, caller }) =>
@@ -43,6 +45,13 @@ export function createMediaLibraryProvider(
     fetchSubtitle: ({ itemId, fileId, language }) => subtitles.fetch(itemId, fileId, language),
     subtitleQuota: () => subtitles.quota(),
     rescan: async () => ({ started: scans.start('manual') }),
+    follow: (input) => follows.follow(input),
+    unfollow: ({ id }) => follows.unfollow(id),
+    listFollowed: () => follows.listFollowed(),
+    wanted: (input) => follows.wanted(input),
+    calendar: (input) => follows.calendar(input),
+    destination: ({ followId, season }) => follows.destination(followId, season),
+    rescanPath: ({ path }) => follows.rescanPath(path),
     getScanStatus: async () => scans.status(),
   }
 }

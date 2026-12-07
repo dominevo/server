@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The device picker opens on the current choice, listed first as Selected; with the filters above the list it shows full device names with the area underneath and a clear "N devices support X" count.
 
+### Added
+
+- Generated media-library hooks for the follow, unfollow, listFollowed, wanted, calendar, destination and rescanPath methods
+
 ## [0.1.41] - 2026-12-07
 
 ### Changed

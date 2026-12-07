@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The assistant's API catalogue includes the integration redirect method.
+- The API catalogue lists the new media-library follow methods
 
 ## [0.1.14] - 2026-12-07
 

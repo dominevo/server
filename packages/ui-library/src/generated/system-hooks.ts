@@ -2054,6 +2054,27 @@ export const useMediaLibrarySubtitleQuota: typeof trpc.mediaLibrary.subtitleQuot
 /** Generated alias around `trpc.mediaLibrary.rescan.useMutation`. */
 export const useMediaLibraryRescan: typeof trpc.mediaLibrary.rescan.useMutation = /*#__PURE__*/ alias(() => trpc.mediaLibrary.rescan.useMutation)
 
+/** Generated alias around `trpc.mediaLibrary.follow.useMutation`. */
+export const useMediaLibraryFollow: typeof trpc.mediaLibrary.follow.useMutation = /*#__PURE__*/ alias(() => trpc.mediaLibrary.follow.useMutation)
+
+/** Generated alias around `trpc.mediaLibrary.unfollow.useMutation`. */
+export const useMediaLibraryUnfollow: typeof trpc.mediaLibrary.unfollow.useMutation = /*#__PURE__*/ alias(() => trpc.mediaLibrary.unfollow.useMutation)
+
+/** Generated alias around `trpc.mediaLibrary.listFollowed.useQuery`. */
+export const useMediaLibraryListFollowed: typeof trpc.mediaLibrary.listFollowed.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.listFollowed.useQuery)
+
+/** Generated alias around `trpc.mediaLibrary.wanted.useQuery`. */
+export const useMediaLibraryWanted: typeof trpc.mediaLibrary.wanted.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.wanted.useQuery)
+
+/** Generated alias around `trpc.mediaLibrary.calendar.useQuery`. */
+export const useMediaLibraryCalendar: typeof trpc.mediaLibrary.calendar.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.calendar.useQuery)
+
+/** Generated alias around `trpc.mediaLibrary.destination.useQuery`. */
+export const useMediaLibraryDestination: typeof trpc.mediaLibrary.destination.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.destination.useQuery)
+
+/** Generated alias around `trpc.mediaLibrary.rescanPath.useMutation`. */
+export const useMediaLibraryRescanPath: typeof trpc.mediaLibrary.rescanPath.useMutation = /*#__PURE__*/ alias(() => trpc.mediaLibrary.rescanPath.useMutation)
+
 /** Generated alias around `trpc.mediaLibrary.getScanStatus.useQuery`. */
 export const useMediaLibraryGetScanStatus: typeof trpc.mediaLibrary.getScanStatus.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.getScanStatus.useQuery)
 
