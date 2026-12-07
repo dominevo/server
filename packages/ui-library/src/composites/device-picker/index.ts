@@ -19,7 +19,7 @@ export {
   readStoredGroupBy,
   writeStoredGroupBy,
   useStoredGroupBy,
-  usePickerSiteZones,
+  usePickerAreas,
   type StoredGroupBy,
 } from './device-picker-grouping.js'
 export * from './device-picker-model.js'

@@ -15,6 +15,7 @@ export interface RuleDeviceOption {
   readonly name: string
   readonly type: string
   readonly location: string | null
+  readonly areaId?: string | null
   /**
    * The device this one is attached to, when it has one. Absent means
    * TOP-LEVEL, never "unknown" — `resolveParentNames` renders an unresolvable

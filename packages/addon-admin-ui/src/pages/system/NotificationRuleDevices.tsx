@@ -50,6 +50,7 @@ export function pickerDeviceOf(device: RuleDeviceOption): PickerDevice {
     name: device.name,
     type: device.type,
     location: device.location,
+    areaId: device.areaId ?? null,
     ...(device.parentName !== undefined ? { detail: device.parentName } : {}),
   }
 }

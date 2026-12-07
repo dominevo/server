@@ -14,7 +14,12 @@ export {
   type PickKind,
 } from './device-value-picker-model'
 export { deviceIdsOf, pickedFromDeviceIds } from './device-id-values'
-export { type DomainChoices, useActionTargetLabel, useDomainChoices } from './action-target-label'
+export {
+  type DomainChoices,
+  areaPathLabel,
+  useActionTargetLabel,
+  useDomainChoices,
+} from './action-target-label'
 export { DeviceEventPicker, type DeviceEventPickerProps } from './DeviceEventPicker'
 export {
   describeDeviceEvent,

@@ -20,7 +20,7 @@
  *    container and id — "sala temp" finds the living-room thermometer among
  *    nine "Temperatura";
  *  - the DEVICE picker groups by what the operator chose at the top of the
- *    list — site zone (default), location, or nothing
+ *    list — area (default), location, or nothing
  *    ({@link groupPickerDevicesBy}); the node and package pickers keep
  *    (type, liveness) groups;
  *  - (type, room) groups, where they are still used — and any group bigger than
@@ -30,7 +30,7 @@
  *  - the list is rendered in bounded pieces ({@link pageRows} for a capped
  *    render with "show N more"; a virtualised list sizes itself from
  *    {@link PICKER_WINDOW});
- *  - the list can be NARROWED by search plus Type / Zone / Location filters
+ *  - the list can be NARROWED by search plus Type / Area / Location filters
  *    ({@link applyPickerFilters}); "Reset filters" clears those and leaves
  *    "Group by" alone ({@link resetPickerFilters}, D697);
  *  - the chips show at most {@link PICKER_CHIP_LIMIT} and a "+N more".
@@ -68,17 +68,27 @@ export interface PickerItem<Id extends PickerId> {
    * resolves the name from the same `devices` list (see `device-parent.ts`).
    */
   readonly parentDeviceId?: number | null
+  /** The area the device sits in (planning#961); absent or null: in no area. */
+  readonly areaId?: string | null
 }
+
+/** One device as the picker lists it. */
+export type PickerDevice = PickerItem<number>
 
 /** Numbers numerically, anything else by its text — the name tie-break. */
 function compareIds(a: PickerId, b: PickerId): number {
   if (typeof a === 'number' && typeof b === 'number') return a - b
   return String(a).localeCompare(String(b))
 }
+
+/** How long the search waits after the last keystroke. */
+export const PICKER_SEARCH_DEBOUNCE_MS = 200
 /** A group with more devices than this starts collapsed (unless searching). */
 export const PICKER_GROUP_COLLAPSE_AT = 8
 /** How many selected chips are drawn before "+N more". */
 export const PICKER_CHIP_LIMIT = 6
+/** Rows a capped render draws per "show more". */
+export const PICKER_PAGE_SIZE = 60
 /** Rows a virtualised list renders per batch and initially. */
 export const PICKER_WINDOW = 30
 
@@ -115,19 +125,37 @@ export function filterPickerDevices<Id extends PickerId>(
  * the node and package pickers still use.
  */
 export type PickerGroupHeading =
-  | { readonly kind: 'zone'; readonly label: string }
+  | {
+      readonly kind: 'area'
+      readonly label: string
+      /** The ancestors, root first ("Casa › Piano terra"); null for a root area. */
+      readonly path: string | null
+    }
   | { readonly kind: 'location'; readonly label: string }
-  | { readonly kind: 'no-zone' }
+  | { readonly kind: 'no-area' }
   | { readonly kind: 'no-location' }
 
-/** One (type, room) group — or, under "Group by", one zone or location. */
+/** One (type, room) group — or, under "Group by", one area or location. */
 export interface PickerGroup<Id extends PickerId = number> {
   readonly key: string
   readonly type: string | null
   readonly location: string | null
   readonly devices: readonly PickerItem<Id>[]
+  /** Counts {@link groupMembers}: the whole subtree of an area group. */
   readonly selectedCount: number
   readonly heading?: PickerGroupHeading
+  /**
+   * An AREA group: every listed device in the area and its sub-areas (the group
+   * itself draws only `devices`, the ones directly in it). Absent: `devices`.
+   */
+  readonly members?: readonly PickerItem<Id>[]
+}
+
+/** What the group's All / Clear act on, and what its count says. */
+export function groupMembers<Id extends PickerId>(
+  group: PickerGroup<Id>,
+): readonly PickerItem<Id>[] {
+  return group.members ?? group.devices
 }
 
 function compareNullableLast(a: string | null, b: string | null): number {
@@ -256,7 +284,7 @@ export function selectPickerGroup<Id extends PickerId>(
 ): Id[] {
   const next = [...value]
   const have = new Set<Id>(value)
-  for (const device of group.devices) {
+  for (const device of groupMembers(group)) {
     if (!have.has(device.id)) next.push(device.id)
   }
   return next
@@ -267,7 +295,7 @@ export function clearPickerGroup<Id extends PickerId>(
   value: readonly Id[],
   group: PickerGroup<Id>,
 ): Id[] {
-  const drop = new Set<Id>(group.devices.map((device) => device.id))
+  const drop = new Set<Id>(groupMembers(group).map((device) => device.id))
   return value.filter((id) => !drop.has(id))
 }
 
@@ -296,44 +324,75 @@ export function pageRows<Id extends PickerId>(
   return { rows: rows.slice(0, count), remaining: rows.length - count }
 }
 
-// ── Group by: Zone (default) / Location / None — the DEVICE picker only ──────
+// ── Group by: Area (default) / Location / None — the DEVICE picker only ──────
 //
-// A site zone is a named set of locations ("Night zone" holds the bedrooms); a
-// device reaches one through its location's FOLDED key — the fold the zone's
-// `locationKeys` use (`siteZoneKey` / `locationIconKey`: trimmed, lower-cased).
-// The node and package pickers keep their own (type, liveness) groups and have
-// no "Group by" at all.
+// Areas form a tree (planning#961). A device sits under the heading of its OWN
+// area, with the ancestors as secondary text ("Casa › Piano terra"); every
+// ancestor of a listed device also gets a heading, whose All / Clear act on the
+// whole subtree. The tree itself (inclusion, the chain to the root) is
+// `areaIncludes` / `areaPath` in `@dominevo/types`: this file imports nothing so
+// the viewer can carry a byte-identical copy, and the caller hands the two walks
+// in with the read ({@link PickerAreasRead}). The node and package pickers keep
+// their own (type, liveness) groups and have no "Group by" at all.
 
 /** How the device picker groups its list. */
-export type PickerGroupBy = 'zone' | 'location' | 'none'
+export type PickerGroupBy = 'area' | 'location' | 'none'
 
-/** One site zone as the picker groups by it. */
-export interface PickerZone {
-  readonly zoneKey: string
-  readonly label: string
-  readonly locationKeys: readonly string[]
+/** The modes, in the order the control draws them. */
+export const PICKER_GROUP_BY_MODES: readonly PickerGroupBy[] = ['area', 'location', 'none']
+
+/** What an operator who never chose gets. */
+export const PICKER_DEFAULT_GROUP_BY: PickerGroupBy = 'area'
+
+/** A stored choice; anything unreadable (a retired `zone` included) is the default. */
+export function parsePickerGroupBy(raw: unknown): PickerGroupBy {
+  return raw === 'area' || raw === 'location' || raw === 'none' ? raw : PICKER_DEFAULT_GROUP_BY
 }
 
-/** The zone read, with whether it ANSWERED (D315). */
-export type PickerZonesRead =
-  | { readonly state: 'answered'; readonly zones: readonly PickerZone[] }
+/** One area as the picker names it. */
+export interface PickerArea {
+  readonly id: string
+  readonly name: string
+  readonly parentId: string | null
+}
+
+/** An answered area list and the two tree walks over it (`areaIncludes`, `areaPath`). */
+export interface PickerAreaTree {
+  readonly areas: readonly PickerArea[]
+  /** The area and every descendant; an unknown id includes nothing. */
+  readonly includes: (areaId: string) => ReadonlySet<string>
+  /** The chain from the root down to the area, root first; unknown id: `[]`. */
+  readonly path: (areaId: string) => readonly PickerArea[]
+}
+
+/** The area read, with whether it ANSWERED (D315). */
+export type PickerAreasRead =
+  | ({ readonly state: 'answered' } & PickerAreaTree)
   | { readonly state: 'pending' }
   | { readonly state: 'failed' }
 
-/** Why Zone mode is grouping by location instead. */
-export type PickerZonesFallback = 'pending' | 'failed'
+/** Why Area mode is grouping by location instead. */
+export type PickerAreasFallback = 'pending' | 'failed'
 
-/** The folded key a location label joins a zone by — `siteZoneKey`'s fold. */
+/** An answered read with no areas, for the pickers that have none. */
+export const PICKER_NO_AREAS: PickerAreasRead = {
+  state: 'answered',
+  areas: [],
+  includes: () => new Set<string>(),
+  path: () => [],
+}
+
+/** The folded key a location label groups and filters by. */
 export function pickerLocationKey(label: string): string {
   return label.trim().toLowerCase()
 }
 
 /** The picker's groups under one "Group by" mode. */
 export interface PickerGrouping<Id extends PickerId = number> {
-  /** The mode the groups ARE — `location` when Zone could not be honoured. */
+  /** The mode the groups ARE — `location` when Area could not be honoured. */
   readonly groupBy: PickerGroupBy
-  /** Set when Zone mode fell back to location: the zone read had not answered. */
-  readonly fallback: PickerZonesFallback | null
+  /** Set when Area mode fell back to location: the area read had not answered. */
+  readonly fallback: PickerAreasFallback | null
   /** One headerless list (None): no group to expand, select or clear. */
   readonly flat: boolean
   readonly groups: readonly PickerGroup<Id>[]
@@ -342,81 +401,109 @@ export interface PickerGrouping<Id extends PickerId = number> {
 /** A "Group by" group while it is being filled. */
 interface HeadedBucket<Id extends PickerId> {
   readonly heading: PickerGroupHeading
-  /** Where the group sorts: named groups by label, then the "no" groups. */
+  /** Where the group sorts: named groups first, then the "no" groups. */
   readonly rank: number
+  /** The area's names from the root: the tree order of the groups. */
+  readonly chain: readonly string[]
   readonly devices: PickerItem<Id>[]
+  readonly members: PickerItem<Id>[]
 }
 
-const NO_ZONE_RANK = 1
+const NO_AREA_RANK = 1
 const NO_LOCATION_RANK = 2
 
 function byName<Id extends PickerId>(a: PickerItem<Id>, b: PickerItem<Id>): number {
   return a.name.localeCompare(b.name) || compareIds(a.id, b.id)
 }
 
-function headingLabel(heading: PickerGroupHeading): string {
-  return heading.kind === 'zone' || heading.kind === 'location' ? heading.label : ''
-}
-
-/** The bucket a device falls in, and the key it is remembered by. */
-interface Placement {
-  readonly key: string
-  readonly heading: PickerGroupHeading
-  readonly rank: number
-}
-
-const NO_LOCATION: Placement = {
-  key: '-location',
-  heading: { kind: 'no-location' },
-  rank: NO_LOCATION_RANK,
-}
-const NO_ZONE: Placement = { key: '-zone', heading: { kind: 'no-zone' }, rank: NO_ZONE_RANK }
-
-/** Every zone by the folded location keys it holds; the first zone wins a key. */
-function zoneByLocation(zones: readonly PickerZone[]): ReadonlyMap<string, PickerZone> {
-  const out = new Map<string, PickerZone>()
-  for (const zone of zones) {
-    for (const key of zone.locationKeys) {
-      const folded = pickerLocationKey(key)
-      if (!out.has(folded)) out.set(folded, zone)
-    }
+/** Siblings by name, a parent before its children. */
+function compareChains(a: readonly string[], b: readonly string[]): number {
+  const shared = Math.min(a.length, b.length)
+  for (let i = 0; i < shared; i++) {
+    const order = (a[i] ?? '').localeCompare(b[i] ?? '')
+    if (order !== 0) return order
   }
-  return out
+  return a.length - b.length
 }
 
-function placeByLocation(location: string | null): Placement {
-  if (location === null) return NO_LOCATION
-  return {
-    key: `l:${pickerLocationKey(location)}`,
-    heading: { kind: 'location', label: location.trim() },
-    rank: 0,
+function newBucket<Id extends PickerId>(
+  heading: PickerGroupHeading,
+  rank: number,
+  chain: readonly string[],
+): HeadedBucket<Id> {
+  return { heading, rank, chain, devices: [], members: [] }
+}
+
+/** Put the device under its own area's group, and in the members of every ancestor's. */
+function placeInAreas<Id extends PickerId>(
+  device: PickerItem<Id>,
+  tree: PickerAreaTree,
+  buckets: Map<string, HeadedBucket<Id>>,
+): void {
+  const chain =
+    device.areaId === undefined || device.areaId === null ? [] : tree.path(device.areaId)
+  if (chain.length === 0) {
+    const none = buckets.get('-area') ?? newBucket<Id>({ kind: 'no-area' }, NO_AREA_RANK, [])
+    buckets.set('-area', none)
+    none.devices.push(device)
+    none.members.push(device)
+    return
   }
+  chain.forEach((area, depth) => {
+    const key = `a:${area.id}`
+    const names = chain.slice(0, depth + 1).map((link) => link.name)
+    const ancestors = names.slice(0, -1)
+    const bucket =
+      buckets.get(key) ??
+      newBucket<Id>(
+        {
+          kind: 'area',
+          label: area.name,
+          path: ancestors.length === 0 ? null : ancestors.join(' › '),
+        },
+        0,
+        names,
+      )
+    buckets.set(key, bucket)
+    bucket.members.push(device)
+    if (depth === chain.length - 1) bucket.devices.push(device)
+  })
 }
 
-function placeByZone(location: string | null, zones: ReadonlyMap<string, PickerZone>): Placement {
-  if (location === null) return NO_LOCATION
-  const zone = zones.get(pickerLocationKey(location))
-  if (zone === undefined) return NO_ZONE
-  return { key: `z:${zone.zoneKey}`, heading: { kind: 'zone', label: zone.label }, rank: 0 }
+function placeInLocations<Id extends PickerId>(
+  device: PickerItem<Id>,
+  buckets: Map<string, HeadedBucket<Id>>,
+): void {
+  const location = blankToNull(device.location)
+  const key = location === null ? '-location' : `l:${pickerLocationKey(location)}`
+  const bucket =
+    buckets.get(key) ??
+    (location === null
+      ? newBucket<Id>({ kind: 'no-location' }, NO_LOCATION_RANK, [])
+      : newBucket<Id>({ kind: 'location', label: location.trim() }, 0, [location.trim()]))
+  buckets.set(key, bucket)
+  bucket.devices.push(device)
+  bucket.members.push(device)
 }
 
 /**
- * Group the list by zone, location or nothing.
+ * Group the list by area, location or nothing.
  *
- * Zone: a group per site zone that holds a listed device (by label), then
- * "No zone" (a location no zone holds), then "No location". Location: a group
- * per location (folded; named after the first device's trimmed spelling), then "No
+ * Area: a group per area that holds a listed device or has a descendant that
+ * does (a device sits under its own area only; the ancestor's All / Clear take
+ * the subtree), in tree order, then "No area". Location: a group per location
+ * (folded; named after the first device's trimmed spelling), then "No
  * location". None: one flat list by name, then id.
  *
- * A zone read that is pending or failed can NOT say a location is in no zone
- * (D315), so Zone mode then groups by location and returns the reason as
+ * An area read that is pending or failed can NOT say a device is in no area
+ * (D315), so Area mode then groups by location and returns the reason as
  * {@link PickerGrouping.fallback} for the UI's one-line note.
  */
 export function groupPickerDevicesBy<Id extends PickerId>(
   devices: readonly PickerItem<Id>[],
   selected: readonly Id[],
   groupBy: PickerGroupBy,
-  zones: PickerZonesRead,
+  areas: PickerAreasRead,
 ): PickerGrouping<Id> {
   const picked = new Set<Id>(selected)
   const sorted = [...devices].sort(byName)
@@ -432,23 +519,16 @@ export function groupPickerDevicesBy<Id extends PickerId>(
     }
     return { groupBy, fallback: null, flat: true, groups: [group] }
   }
-  const fallback: PickerZonesFallback | null =
-    groupBy === 'zone' && zones.state !== 'answered' ? zones.state : null
+  const fallback: PickerAreasFallback | null =
+    groupBy === 'area' && areas.state !== 'answered' ? areas.state : null
   const effective: PickerGroupBy = fallback === null ? groupBy : 'location'
-  const zoneMap =
-    zones.state === 'answered' ? zoneByLocation(zones.zones) : new Map<string, PickerZone>()
   const buckets = new Map<string, HeadedBucket<Id>>()
   for (const device of sorted) {
-    const location = blankToNull(device.location)
-    const place = effective === 'zone' ? placeByZone(location, zoneMap) : placeByLocation(location)
-    const bucket = buckets.get(place.key)
-    if (bucket === undefined) {
-      buckets.set(place.key, { heading: place.heading, rank: place.rank, devices: [device] })
-    } else bucket.devices.push(device)
+    if (effective === 'area' && areas.state === 'answered') placeInAreas(device, areas, buckets)
+    else placeInLocations(device, buckets)
   }
   const ordered = [...buckets].sort(
-    ([, a], [, b]) =>
-      a.rank - b.rank || headingLabel(a.heading).localeCompare(headingLabel(b.heading)),
+    ([, a], [, b]) => a.rank - b.rank || compareChains(a.chain, b.chain),
   )
   const groups = ordered.map(
     ([key, bucket]): PickerGroup<Id> => ({
@@ -456,32 +536,77 @@ export function groupPickerDevicesBy<Id extends PickerId>(
       type: null,
       location: bucket.heading.kind === 'location' ? bucket.heading.label : null,
       devices: bucket.devices,
-      selectedCount: count(bucket.devices),
+      selectedCount: count(bucket.members),
       heading: bucket.heading,
+      ...(bucket.heading.kind === 'area' ? { members: bucket.members } : {}),
     }),
   )
   return { groupBy: effective, fallback, flat: false, groups }
 }
 
-// ── Filters: Type / Zone / Location + Reset (D697) ───────────────────────────
+/** The grouping as rows: a flat grouping draws no header and is always open. */
+export function flattenPickerGrouping<Id extends PickerId>(
+  grouping: PickerGrouping<Id>,
+  selected: readonly Id[],
+  toggles: ReadonlyMap<string, boolean>,
+  searching: boolean,
+): readonly PickerRow<Id>[] {
+  if (!grouping.flat) return flattenPickerRows(grouping.groups, selected, toggles, searching)
+  const picked = new Set<Id>(selected)
+  const rows: PickerRow<Id>[] = []
+  for (const group of grouping.groups) {
+    for (const device of group.devices) {
+      rows.push({
+        kind: 'device',
+        key: `d:${String(device.id)}`,
+        device,
+        groupKey: group.key,
+        selected: picked.has(device.id),
+      })
+    }
+  }
+  return rows
+}
+
+/**
+ * What a row's second line adds under "Group by": the device TYPE (it left the
+ * group key), and the room wherever the header does not already say it.
+ */
+export interface PickerRowFacts {
+  readonly location: string | null
+  readonly type: string | null
+}
+
+export function pickerRowFacts<Id extends PickerId>(
+  device: PickerItem<Id>,
+  groupBy: PickerGroupBy,
+): PickerRowFacts {
+  return {
+    location: groupBy === 'location' || groupBy === 'area' ? null : blankToNull(device.location),
+    type: blankToNull(device.type),
+  }
+}
+
+// ── Filters: Type / Area / Location + Reset (D697) ───────────────────────────
 //
 // Filters NARROW the list; "Group by" only arranges it, is remembered, and is not a filter —
-// Reset leaves it alone. A Zone filter needs the zones read: while that read has not
+// Reset leaves it alone. An Area filter needs the areas read: while that read has not
 // ANSWERED it is suspended (not applied) and the UI says so — an unanswered read cannot say
-// a device is in no zone (D315).
+// a device is in no area (D315). A chosen area keeps the devices of its sub-areas too
+// (`PickerAreaTree.includes`, the one inclusion walk).
 //
-// The Zone and Location facets are provisional (operator answer Q1): removing the
-// Zone/Location facets touches only this section.
+// The Area and Location facets are provisional (operator answer Q1): removing the
+// Area/Location facets touches only this section.
 
-/** The filter key of an item with no type / no location / no zone. */
+/** The filter key of an item with no type / no location / no area. */
 export const PICKER_NONE_KEY = '(none)'
 
-export type PickerFacet = 'type' | 'zone' | 'location'
+export type PickerFacet = 'type' | 'area' | 'location'
 
 /** One choosable value of a facet, with how many listed items carry it. */
 export interface PickerFacetOption {
   readonly key: string
-  /** The type, the location (first trimmed spelling seen), the zone label; null for "(none)". */
+  /** The type, the location (first trimmed spelling seen), the area name; null for "(none)". */
   readonly label: string | null
   readonly count: number
 }
@@ -490,11 +615,12 @@ export interface PickerFacetOption {
 export interface PickerFilters {
   readonly query: string
   readonly types: readonly string[]
-  readonly zones: readonly string[]
+  /** Area ids; each keeps its sub-areas' devices. */
+  readonly areas: readonly string[]
   readonly locations: readonly string[]
 }
 
-export const PICKER_NO_FILTERS: PickerFilters = { query: '', types: [], zones: [], locations: [] }
+export const PICKER_NO_FILTERS: PickerFilters = { query: '', types: [], areas: [], locations: [] }
 
 /** A facet value as an item carries it: its key, and the label to show (null: none). */
 interface FacetValue {
@@ -507,29 +633,32 @@ const NO_FACET_VALUE: FacetValue = { key: PICKER_NONE_KEY, label: null }
 function facetValue<Id extends PickerId>(
   item: PickerItem<Id>,
   facet: PickerFacet,
-  zones: PickerZonesRead,
+  areas: PickerAreasRead,
 ): FacetValue {
   if (facet === 'type') {
     const type = blankToNull(item.type)
     return type === null ? NO_FACET_VALUE : { key: type, label: type }
   }
-  const location = blankToNull(item.location)
-  if (location === null) return NO_FACET_VALUE
   if (facet === 'location') {
-    return { key: pickerLocationKey(location), label: location.trim() }
+    const location = blankToNull(item.location)
+    return location === null
+      ? NO_FACET_VALUE
+      : { key: pickerLocationKey(location), label: location.trim() }
   }
-  if (zones.state !== 'answered') return NO_FACET_VALUE
-  const zone = zoneByLocation(zones.zones).get(pickerLocationKey(location))
-  return zone === undefined ? NO_FACET_VALUE : { key: zone.zoneKey, label: zone.label }
+  if (areas.state !== 'answered' || item.areaId === undefined || item.areaId === null) {
+    return NO_FACET_VALUE
+  }
+  const own = areas.path(item.areaId).at(-1)
+  return own === undefined ? NO_FACET_VALUE : { key: own.id, label: own.name }
 }
 
 /** The key an item filters by under one facet; `(none)` when it has no such value. */
 export function pickerFacetKey<Id extends PickerId>(
   item: PickerItem<Id>,
   facet: PickerFacet,
-  zones: PickerZonesRead,
+  areas: PickerAreasRead,
 ): string {
-  return facetValue(item, facet, zones).key
+  return facetValue(item, facet, areas).key
 }
 
 function compareFacetOptions(a: PickerFacetOption, b: PickerFacetOption): number {
@@ -544,12 +673,12 @@ export function pickerFacetOptions<Id extends PickerId>(
   items: readonly PickerItem<Id>[],
   facet: PickerFacet,
   chosen: readonly string[],
-  zones: PickerZonesRead,
+  areas: PickerAreasRead,
 ): readonly PickerFacetOption[] {
-  if (facet === 'zone' && zones.state !== 'answered') return []
+  if (facet === 'area' && areas.state !== 'answered') return []
   const byKey = new Map<string, { label: string | null; count: number }>()
   for (const item of items) {
-    const value = facetValue(item, facet, zones)
+    const value = facetValue(item, facet, areas)
     const have = byKey.get(value.key)
     if (have === undefined) byKey.set(value.key, { label: value.label, count: 1 })
     else have.count++
@@ -562,26 +691,47 @@ export function pickerFacetOptions<Id extends PickerId>(
   return options.sort(compareFacetOptions)
 }
 
+/** An area filter is chosen but the areas read has not answered: it is paused, not applied. */
+export function pickerAreaFilterSuspended(filters: PickerFilters, areas: PickerAreasRead): boolean {
+  return filters.areas.length > 0 && areas.state !== 'answered'
+}
+
 function keepFacet<Id extends PickerId>(
   items: readonly PickerItem<Id>[],
   facet: PickerFacet,
   chosen: readonly string[],
-  zones: PickerZonesRead,
+  areas: PickerAreasRead,
 ): readonly PickerItem<Id>[] {
   if (chosen.length === 0) return items
-  return items.filter((item) => chosen.includes(pickerFacetKey(item, facet, zones)))
+  return items.filter((item) => chosen.includes(pickerFacetKey(item, facet, areas)))
 }
 
-/** Search, then Type, Zone (only from an answered read), Location. No filter: the list itself. */
+/** The chosen areas and everything under them; `(none)` keeps the unplaced devices. */
+function keepAreas<Id extends PickerId>(
+  items: readonly PickerItem<Id>[],
+  chosen: readonly string[],
+  areas: PickerAreaTree,
+): readonly PickerItem<Id>[] {
+  if (chosen.length === 0) return items
+  const covered = new Set<string>()
+  for (const id of chosen) for (const included of areas.includes(id)) covered.add(included)
+  const none = chosen.includes(PICKER_NONE_KEY)
+  return items.filter((item) => {
+    const own = pickerFacetKey(item, 'area', { state: 'answered', ...areas })
+    return own === PICKER_NONE_KEY ? none : covered.has(own)
+  })
+}
+
+/** Search, then Type, Area (only from an answered read), Location. No filter: the list itself. */
 export function applyPickerFilters<Id extends PickerId>(
   items: readonly PickerItem<Id>[],
   filters: PickerFilters,
-  zones: PickerZonesRead,
+  areas: PickerAreasRead,
 ): readonly PickerItem<Id>[] {
   const searched = filterPickerDevices(items, filters.query)
-  const typed = keepFacet(searched, 'type', filters.types, zones)
-  const zoned = zones.state === 'answered' ? keepFacet(typed, 'zone', filters.zones, zones) : typed
-  return keepFacet(zoned, 'location', filters.locations, zones)
+  const typed = keepFacet(searched, 'type', filters.types, areas)
+  const placed = areas.state === 'answered' ? keepAreas(typed, filters.areas, areas) : typed
+  return keepFacet(placed, 'location', filters.locations, areas)
 }
 
 /** Tick or untick one filter key. */
@@ -589,7 +739,16 @@ export function togglePickerKey(chosen: readonly string[], key: string): string[
   return chosen.includes(key) ? chosen.filter((k) => k !== key) : [...chosen, key]
 }
 
-/** Reset clears search, Type, Zone and Location — never "Group by". */
+export function pickerFiltersActive(filters: PickerFilters): boolean {
+  return (
+    filters.query.trim() !== '' ||
+    filters.types.length > 0 ||
+    filters.areas.length > 0 ||
+    filters.locations.length > 0
+  )
+}
+
+/** Reset clears search, Type, Area and Location — never "Group by". */
 export function resetPickerFilters(): PickerFilters {
   return PICKER_NO_FILTERS
 }
@@ -607,4 +766,12 @@ export function pickerHiddenSelectedCount<Id extends PickerId>(
   const listed = new Set<Id>(list.map((item) => item.id))
   const shown = new Set<Id>(matches.map((item) => item.id))
   return selected.filter((id) => listed.has(id) && !shown.has(id)).length
+}
+
+/** A dropdown is drawn when it can narrow (two values or more) or a key is chosen. */
+export function pickerFacetFilterShown(
+  options: readonly PickerFacetOption[],
+  chosen: readonly string[],
+): boolean {
+  return options.length >= 2 || chosen.length > 0
 }

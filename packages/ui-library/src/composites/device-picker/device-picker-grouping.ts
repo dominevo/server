@@ -1,37 +1,39 @@
 /**
- * The admin side of the device picker's "Group by" (Zone | Location | None):
- * the remembered choice, and the site-zone read. What each mode DRAWS is
+ * The admin side of the device picker's "Group by" (Area | Location | None):
+ * the remembered choice, and the area read. What each mode DRAWS is
  * `device-picker-model.ts` (shared with the viewer); this only supplies what
  * is side-specific.
  *
  *  - The choice lives in `localStorage`, one value for every device picker in
- *    this browser. Storage that throws or holds an unknown value is the
- *    default (`zone`), never an error.
- *  - The zones are read whenever the picker's panel is open (the Zone filter
+ *    this browser. Storage that throws or holds an unknown value (a retired
+ *    `zone` included) is the default (`area`), never an error.
+ *  - The areas are read whenever the picker's panel is open (the Area filter
  *    needs them even in Location or None mode) — the caller mounts this with
- *    the panel — and a failure stays a FAILURE: an
- *    empty list would put every device under "No zone", a claim of absence
- *    from a read that did not answer (D315). The model then groups by
- *    location and the panel says why.
+ *    the panel — and a failure stays a FAILURE: an empty list would put every
+ *    device under "No area", a claim of absence from a read that did not
+ *    answer (D315). The model then groups by location and the panel says why.
+ *  - The tree walks (`areaIncludes`, `areaPath`) are `@dominevo/types`'; they
+ *    ride in the answered read so the model stays free of imports.
  */
-import { useSystem } from '../../contexts/system-context.js'
+import { areaIncludes, areaPath } from '@dominevo/types'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
+import { useSystem } from '../../contexts/system-context.js'
 import {
   PICKER_DEFAULT_GROUP_BY,
+  type PickerAreasRead,
   type PickerGroupBy,
-  type PickerZonesRead,
   parsePickerGroupBy,
 } from './device-picker-model'
 
 export const DEVICE_PICKER_GROUP_STORAGE_KEY = 'dominevo.admin.device-picker.group-by'
 
 /**
- * Under `listSiteZones`'s own prefix, so the Locations page's invalidation of
- * `[['deviceManager', 'listSiteZones']]` refreshes it too.
+ * Under `listAreas`'s own prefix, so the Areas page's invalidation of
+ * `[['deviceManager', 'listAreas']]` refreshes it too.
  */
-const PICKER_ZONES_QUERY_KEY = [['deviceManager', 'listSiteZones'], 'device-picker'] as const
-const PICKER_ZONES_STALE_MS = 60_000
+const PICKER_AREAS_QUERY_KEY = [['deviceManager', 'listAreas'], 'device-picker'] as const
+const PICKER_AREAS_STALE_MS = 60_000
 
 /** The stored choice; the default when storage is absent, throws or is unreadable. */
 export function readStoredGroupBy(): PickerGroupBy {
@@ -67,20 +69,26 @@ export function useStoredGroupBy(): StoredGroupBy {
   return { groupBy, setGroupBy }
 }
 
-/** The site zones, with whether the read ANSWERED — read only while `enabled`. */
-export function usePickerSiteZones(enabled: boolean): PickerZonesRead {
+/** The areas, with whether the read ANSWERED — read only while `enabled`. */
+export function usePickerAreas(enabled: boolean): PickerAreasRead {
   const trpcClient = useSystem().trpcClient
-  const query = useQuery({
-    queryKey: PICKER_ZONES_QUERY_KEY,
+  const { data, isError } = useQuery({
+    queryKey: PICKER_AREAS_QUERY_KEY,
     enabled,
-    staleTime: PICKER_ZONES_STALE_MS,
-    queryFn: () => trpcClient.deviceManager.listSiteZones.query(),
+    staleTime: PICKER_AREAS_STALE_MS,
+    queryFn: () => trpcClient.deviceManager.listAreas.query(),
   })
   // One object per ANSWER, not per render: the panel regroups whenever this
   // changes, and a fresh object each keystroke would regroup on every one.
-  const { data, isError } = query
-  return useMemo((): PickerZonesRead => {
-    if (data !== undefined) return { state: 'answered', zones: data }
+  return useMemo((): PickerAreasRead => {
+    if (data !== undefined) {
+      return {
+        state: 'answered',
+        areas: data,
+        includes: (areaId) => areaIncludes(data, areaId),
+        path: (areaId) => areaPath(data, areaId),
+      }
+    }
     return isError ? { state: 'failed' } : { state: 'pending' }
   }, [data, isError])
 }

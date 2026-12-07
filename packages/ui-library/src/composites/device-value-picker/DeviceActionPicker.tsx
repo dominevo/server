@@ -51,7 +51,7 @@ interface Draft {
   readonly mode: TargetMode
   readonly deviceIds: readonly number[]
   readonly deviceType: DeviceType | undefined
-  readonly roomId: string | undefined
+  readonly areaId: string | undefined
   readonly step: AutomationCommandStep | undefined
   /** The entry being edited, or null for a new one. */
   readonly index: number | null
@@ -85,7 +85,7 @@ const EMPTY_DRAFT: Draft = {
   mode: 'devices',
   deviceIds: [],
   deviceType: undefined,
-  roomId: undefined,
+  areaId: undefined,
   step: undefined,
   index: null,
   page: 'target',
@@ -93,7 +93,7 @@ const EMPTY_DRAFT: Draft = {
 
 /** The target a draft names; undefined while nothing is chosen yet. */
 function draftTarget(
-  draft: Pick<Draft, 'mode' | 'deviceIds' | 'deviceType' | 'roomId'>,
+  draft: Pick<Draft, 'mode' | 'deviceIds' | 'deviceType' | 'areaId'>,
 ): ActionTarget | undefined {
   if (draft.mode === 'devices') {
     return draft.deviceIds.length === 0 ? undefined : { kind: 'devices', ids: [...draft.deviceIds] }
@@ -101,7 +101,7 @@ function draftTarget(
   return {
     kind: 'domain',
     ...(draft.deviceType === undefined ? {} : { deviceType: draft.deviceType }),
-    ...(draft.roomId === undefined ? {} : { roomId: draft.roomId }),
+    ...(draft.areaId === undefined ? {} : { areaId: draft.areaId }),
   }
 }
 
@@ -112,7 +112,7 @@ function draftOfStep(step: AutomationCommandStep, index: number): Draft {
       ...EMPTY_DRAFT,
       mode: 'domain',
       deviceType: target.deviceType,
-      roomId: target.roomId,
+      areaId: target.areaId,
       step,
       index,
       page: 'action',
@@ -127,7 +127,7 @@ function draftOfStep(step: AutomationCommandStep, index: number): Draft {
   }
 }
 
-/** The "By room/type" form: a type and a room, each optional. */
+/** The "By area/type" form: a type and an area, each optional. */
 function DomainForm({
   draft,
   onChange,
@@ -155,18 +155,18 @@ function DomainForm({
         ]}
       />
       <Select
-        aria-label={t('uiLibrary.deviceActionPicker.room', 'Room')}
-        value={draft.roomId ?? ANY}
+        aria-label={t('uiLibrary.deviceActionPicker.area', 'Area')}
+        value={draft.areaId ?? ANY}
         onChange={(e) =>
           onChange({
             ...draft,
             step: undefined,
-            roomId: e.target.value === ANY ? undefined : e.target.value,
+            areaId: e.target.value === ANY ? undefined : e.target.value,
           })
         }
         options={[
-          { value: ANY, label: t('uiLibrary.deviceActionPicker.anyRoom', 'Any room') },
-          ...choices.rooms.map((room) => ({ value: room, label: room })),
+          { value: ANY, label: t('uiLibrary.deviceActionPicker.anyArea', 'Any area') },
+          ...choices.areas.map((area) => ({ value: area.value, label: area.label })),
         ]}
       />
     </div>
@@ -177,7 +177,7 @@ function DomainForm({
  * The device picker's action mode: one field picks WHICH action goes to WHICH
  * target. The closed field lists the entries one per line ("action · target",
  * a × each); "Add action…" opens the shared device panel (or, beside it, the
- * By room/type form), then a second page for the action the target offers and
+ * By area/type form), then a second page for the action the target offers and
  * its args. A click on an entry reopens the picker on it.
  */
 export function DeviceActionPicker(props: DeviceActionPickerProps): JSX.Element {
@@ -277,7 +277,7 @@ export function DeviceActionPicker(props: DeviceActionPickerProps): JSX.Element 
                     {t('uiLibrary.deviceActionPicker.byDevice', 'Devices')}
                   </TabsTrigger>
                   <TabsTrigger value="domain">
-                    {t('uiLibrary.deviceActionPicker.byDomain', 'By room/type')}
+                    {t('uiLibrary.deviceActionPicker.byDomain', 'By area/type')}
                   </TabsTrigger>
                 </TabsList>
               </Tabs>
@@ -323,7 +323,7 @@ export function DeviceActionPicker(props: DeviceActionPickerProps): JSX.Element 
                     ? t('uiLibrary.deviceActionPicker.devices', '{{count}} device(s)', {
                         count: current.deviceIds.length,
                       })
-                    : t('uiLibrary.deviceActionPicker.byDomain', 'By room/type')}
+                    : t('uiLibrary.deviceActionPicker.byDomain', 'By area/type')}
                 </span>
               </Button>
               <div className="flex flex-col gap-2 p-3">

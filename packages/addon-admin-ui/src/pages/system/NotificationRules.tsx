@@ -405,6 +405,7 @@ export function NotificationRulesPage({
           name: d.name,
           type: String(d.type),
           location: d.location ?? null,
+          areaId: d.areaId ?? null,
           ...(parentName !== undefined ? { parentName } : {}),
         }
       })

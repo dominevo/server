@@ -28,12 +28,12 @@
  * list is always open: the rule editor's Devices tab exists to show every
  * device (R15, D690).
  *
- * "Group by" (Zone | Location | None) sits at the top of a DEVICE picker's
+ * "Group by" (Area | Location | None) sits at the top of a DEVICE picker's
  * list only — the node and package pickers keep their own groups, and so does
  * the CLASS picker (D641), whose groups are the taxonomy's categories. The choice
- * is remembered in `localStorage`, and the site zones are read whenever the
- * panel is open (the Zone filter needs them; `device-picker-grouping.ts`); a zone read that has
- * not answered groups by location with a one-line note, never "No zone"
+ * is remembered in `localStorage`, and the areas are read whenever the
+ * panel is open (the Area filter needs them; `device-picker-grouping.ts`); an area read that has
+ * not answered groups by location with a one-line note, never "No area"
  * (D315).
  */
 
@@ -46,16 +46,18 @@ import { withResolvedParentDetail } from './device-parent.js'
 import { useDeviceLabelById } from '../device-name'
 import { useDeviceProviderLabels } from './device-provider-label'
 import { DisclosureChevron } from '../../primitives/disclosure-chevron'
-import { usePickerSiteZones, useStoredGroupBy } from './device-picker-grouping'
+import { usePickerAreas, useStoredGroupBy } from './device-picker-grouping'
 import {
   applyPickerFilters,
   chipOverflow,
   clearPickerGroup,
+  groupMembers,
   flattenPickerGrouping,
   flattenPickerRows,
   groupPickerDevices,
   groupPickerDevicesBy,
   PICKER_CHIP_LIMIT,
+  PICKER_NO_AREAS,
   PICKER_NO_FILTERS,
   PICKER_PAGE_SIZE,
   type PickerFilters,
@@ -65,7 +67,7 @@ import {
   type PickerId,
   type PickerItem,
   type PickerRow,
-  type PickerZonesRead,
+  type PickerAreasRead,
   pageRows,
   pickerFacetOptions,
   pickerHiddenSelectedCount,
@@ -110,7 +112,7 @@ export interface DevicePickerProps<Id extends PickerId = number> {
    */
   readonly selection?: DevicePickerSelection
   /**
-   * Group this list by zone, location or none. Absent uses the remembered
+   * Group this list by area, location or none. Absent uses the remembered
    * choice. A value here does not change that choice.
    */
   readonly groupBy?: PickerGroupBy
@@ -157,14 +159,14 @@ export interface DevicePickerProps<Id extends PickerId = number> {
   readonly lockedNote?: string
 }
 
-/** A "Group by" group's title: the zone or room, or which one it lacks. */
+/** A "Group by" group's title: the area or room, or which one it lacks. */
 function headingTitle(heading: PickerGroupHeading, t: UiTextFn): string {
   switch (heading.kind) {
-    case 'zone':
+    case 'area':
     case 'location':
       return heading.label
-    case 'no-zone':
-      return t('uiLibrary.devicePicker.noZone', 'No zone')
+    case 'no-area':
+      return t('uiLibrary.devicePicker.noArea', 'No area')
     case 'no-location':
       return t('uiLibrary.devicePicker.noLocation', 'No location')
   }
@@ -178,11 +180,11 @@ function deviceGroupTitle<Id extends PickerId>(
   return `${typeLabel(group.type, t)} · ${group.location ?? t('uiLibrary.devicePicker.noRoom', 'No room')}`
 }
 
-/** The device picker's "Group by": the chosen mode, how to change it, and the zone read. */
+/** The device picker's "Group by": the chosen mode, how to change it, and the area read. */
 interface PickerGroupingControl {
   readonly groupBy: PickerGroupBy
   readonly onGroupByChange: (next: PickerGroupBy) => void
-  readonly zones: PickerZonesRead
+  readonly areas: PickerAreasRead
 }
 
 /** Whether a picker lists devices — the only kind with "Group by". */
@@ -486,8 +488,8 @@ interface PickerPanelProps<Id extends PickerId> {
 const NO_PROVIDERS: ReadonlyMap<number, string> = new Map()
 
 /**
- * The device picker's panel: mounted only while the list is open, so the zone
- * read below happens only then (for Zone grouping and the Zone filter).
+ * The device picker's panel: mounted only while the list is open, so the area
+ * read below happens only then (for Area grouping and the Area filter).
  */
 function GroupedPickerPanel<Id extends PickerId>(props: PickerPanelProps<Id>) {
   const stored = useStoredGroupBy()
@@ -501,12 +503,12 @@ function GroupedPickerPanel<Id extends PickerId>(props: PickerPanelProps<Id>) {
     }
     stored.setGroupBy(next)
   }
-  // Asked whenever the panel is open: the Zone filter needs the read as much as Zone grouping.
-  const zones = usePickerSiteZones(true)
+  // Asked whenever the panel is open: the Area filter needs the read as much as Area grouping.
+  const areas = usePickerAreas(true)
   // Only a DEVICE picker (the one with a "Group by") names who offers a row.
   const providers = useDeviceProviderLabels(true)
   return (
-    <PickerPanel {...props} providers={providers} grouping={{ groupBy, onGroupByChange, zones }} />
+    <PickerPanel {...props} providers={providers} grouping={{ groupBy, onGroupByChange, areas }} />
   )
 }
 
@@ -524,8 +526,8 @@ function searchPlaceholder(noun: PickerNoun, t: UiTextFn): string {
   return t('uiLibrary.devicePicker.searchDefault', 'Search by name or id…')
 }
 
-/** An answered read with no zones: what the pickers without "Group by" are judged against. */
-const NO_ZONES: PickerZonesRead = { state: 'answered', zones: [] }
+/** An answered read with no areas: what the pickers without "Group by" are judged against. */
+const NO_AREAS: PickerAreasRead = PICKER_NO_AREAS
 
 /** The searchable, grouped list — rendered one page at a time. */
 function PickerPanel<Id extends PickerId>({
@@ -555,17 +557,17 @@ function PickerPanel<Id extends PickerId>({
   // operator's own fold still wins (`isGroupExpanded`).
   const searching = showAll || pickerQueryTokens(filters.query).length > 0
   const groupBy = grouping?.groupBy
-  // The node and package pickers have no zones, and their `location` is a
+  // The node and package pickers have no areas, and their `location` is a
   // liveness, not a place: they are judged against an answered, empty read so
-  // Zone and Location draw nothing for them.
-  const zones: PickerZonesRead = grouping?.zones ?? NO_ZONES
+  // Area and Location draw nothing for them.
+  const areas: PickerAreasRead = grouping?.areas ?? NO_AREAS
   const matches = useMemo(
-    () => applyPickerFilters(devices, filters, zones),
-    [devices, filters, zones],
+    () => applyPickerFilters(devices, filters, areas),
+    [devices, filters, areas],
   )
   const grouped = useMemo(
-    () => (groupBy !== undefined ? groupPickerDevicesBy(matches, value, groupBy, zones) : null),
-    [matches, value, groupBy, zones],
+    () => (groupBy !== undefined ? groupPickerDevicesBy(matches, value, groupBy, areas) : null),
+    [matches, value, groupBy, areas],
   )
   const rows = useMemo(
     () =>
@@ -576,19 +578,19 @@ function PickerPanel<Id extends PickerId>({
   )
   const shownBy = grouped?.groupBy ?? null
   const typeOptions = useMemo(
-    () => pickerFacetOptions(devices, 'type', filters.types, zones),
-    [devices, filters.types, zones],
+    () => pickerFacetOptions(devices, 'type', filters.types, areas),
+    [devices, filters.types, areas],
   )
-  const zoneOptions = useMemo(
-    () => pickerFacetOptions(devices, 'zone', filters.zones, zones),
-    [devices, filters.zones, zones],
+  const areaOptions = useMemo(
+    () => pickerFacetOptions(devices, 'area', filters.areas, areas),
+    [devices, filters.areas, areas],
   )
   const locationOptions = useMemo(
     () =>
       grouping === undefined
         ? []
-        : pickerFacetOptions(devices, 'location', filters.locations, zones),
-    [devices, filters.locations, zones, grouping],
+        : pickerFacetOptions(devices, 'location', filters.locations, areas),
+    [devices, filters.locations, areas, grouping],
   )
   const hiddenSelected = useMemo(
     () => pickerHiddenSelectedCount(value, devices, matches),
@@ -614,9 +616,9 @@ function PickerPanel<Id extends PickerId>({
           setShown(PICKER_PAGE_SIZE)
         }}
         typeOptions={typeOptions}
-        zoneOptions={zoneOptions}
+        areaOptions={areaOptions}
         locationOptions={locationOptions}
-        zones={zones}
+        areas={areas}
         {...(grouping !== undefined
           ? {
               grouping: {
@@ -788,9 +790,17 @@ function PickerRowView<Id extends PickerId>({
         >
           <DisclosureChevron expanded={expanded} />
           <span className="truncate">{groupTitle(group)}</span>
+          {group.heading?.kind === 'area' && group.heading.path !== null && (
+            <span
+              className="truncate font-normal normal-case text-foreground-disabled"
+              data-testid="device-picker-group-path"
+            >
+              {group.heading.path}
+            </span>
+          )}
           {!single && (
             <span className="font-normal normal-case">
-              ({group.selectedCount}/{group.devices.length})
+              ({group.selectedCount}/{groupMembers(group).length})
             </span>
           )}
         </button>

@@ -9849,7 +9849,8 @@
       "shownOfSingle": "{{shown}} of {{total}} shown",
       "nounAction": "action",
       "pluralActions": "actions",
-      "actionNotFound": "{{id}} — action not found"
+      "actionNotFound": "{{id}} — action not found",
+      "noArea": "No area"
     },
     "deviceFilterBar": {
       "groupBy": "Group by",
@@ -9867,7 +9868,14 @@
       "loadingZones": "loading zones…",
       "zonesUnavailable": "zones unavailable",
       "zonesLoadingNote": "Loading zones — grouped by location for now",
-      "zonesUnavailableNote": "Zones unavailable — grouped by location"
+      "zonesUnavailableNote": "Zones unavailable — grouped by location",
+      "area": "Area",
+      "noArea": "No area",
+      "loadingAreas": "loading areas…",
+      "areasUnavailable": "areas unavailable",
+      "areasLoadingNote": "Loading areas — grouped by location for now",
+      "areasUnavailableNote": "Areas unavailable — grouped by location",
+      "areaFilterPaused": "Area filter paused — areas not loaded"
     },
     "doorbellRecentPanel": {
       "recentPresses": "Recent presses",
@@ -11562,14 +11570,17 @@
       "anyRoom": "Any room",
       "anyType": "Any type",
       "byDevice": "Devices",
-      "byDomain": "By room/type",
+      "byDomain": "By area/type",
       "confirmAdd": "Add",
       "confirmSave": "Save",
       "devices": "{{count}} device(s)",
       "inRoom": "{{what}} in {{room}}",
       "next": "Next",
       "room": "Room",
-      "type": "Device type"
+      "type": "Device type",
+      "area": "Area",
+      "anyArea": "Any area",
+      "inArea": "{{what}} in {{area}}"
     },
     "deviceTemplateCatalogue": {
       "unit": {

@@ -1475,7 +1475,7 @@
       "kind": "function",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-picker/device-picker-model.ts",
-      "summary": "Search, then Type, Zone (only from an answered read), Location. No filter: the list itself."
+      "summary": "Search, then Type, Area (only from an answered read), Location. No filter: the list itself."
     },
     {
       "name": "applyPreset",
@@ -1607,6 +1607,13 @@
           "doc": "When provided, the knob becomes interactive: dragging it reports the new arc fraction (0..1) to the parent, which owns the value and re-rend"
         }
       ]
+    },
+    {
+      "name": "areaPathLabel",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-value-picker/action-target-label.ts",
+      "summary": "\"Casa › Piano terra › Cucina\"; null when the area is not in the list."
     },
     {
       "name": "ariaSortForColumn",
@@ -6051,7 +6058,7 @@
       "kind": "constant",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-picker/device-picker-grouping.ts",
-      "summary": "The admin side of the device picker's \"Group by\" (Zone | Location | None): the remembered choice, and the site-zone read. What each mode DRAWS is `device-picker-model.ts` (shared with the viewer); this only supplies w…"
+      "summary": "The admin side of the device picker's \"Group by\" (Area | Location | None): the remembered choice, and the area read. What each mode DRAWS is `device-picker-model.ts` (shared with the viewer); this only supplies what i…"
     },
     {
       "name": "DEVICE_ROLE_META",
@@ -6574,7 +6581,7 @@
       "kind": "component",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-picker/device-filter-bar.tsx",
-      "summary": "The filter bar above a picker's list (D697): search, \"Group by\" (when the list offers it), the Type / Zone / Location dropdowns and \"Reset filters\".",
+      "summary": "The filter bar above a picker's list (D697): search, \"Group by\" (when the list offers it), the Type / Area / Location dropdowns and \"Reset filters\".",
       "props": [
         {
           "name": "filters",
@@ -6595,7 +6602,7 @@
           "doc": ""
         },
         {
-          "name": "zoneOptions",
+          "name": "areaOptions",
           "type": "readonly PickerFacetOption[]",
           "optional": false,
           "doc": ""
@@ -6607,10 +6614,10 @@
           "doc": ""
         },
         {
-          "name": "zones",
-          "type": "PickerZonesRead",
+          "name": "areas",
+          "type": "PickerAreasRead",
           "optional": false,
-          "doc": "The zones read — decides whether the Zone dropdown is enabled and what it says."
+          "doc": "The areas read — decides whether the Area dropdown is enabled and what it says."
         },
         {
           "name": "grouping",
@@ -7120,7 +7127,7 @@
           "name": "groupBy",
           "type": "PickerGroupBy",
           "optional": true,
-          "doc": "Group this list by zone, location or none. Absent uses the remembered choice. A value here does not change that choice."
+          "doc": "Group this list by area, location or none. Absent uses the remembered choice. A value here does not change that choice."
         },
         {
           "name": "emptyMeansAll",
@@ -10659,6 +10666,13 @@
       ]
     },
     {
+      "name": "groupMembers",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-picker/device-picker-model.ts",
+      "summary": "What the group's All / Clear act on, and what its count says."
+    },
+    {
       "name": "groupPickerDevices",
       "kind": "function",
       "area": "composites",
@@ -10670,7 +10684,7 @@
       "kind": "function",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-picker/device-picker-model.ts",
-      "summary": "Group the list by zone, location or nothing."
+      "summary": "Group the list by area, location or nothing."
     },
     {
       "name": "groupsOf",
@@ -15086,7 +15100,7 @@
       "kind": "function",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-picker/device-picker-model.ts",
-      "summary": "A stored choice; anything unreadable is the default."
+      "summary": "A stored choice; anything unreadable (a retired `zone` included) is the default."
     },
     {
       "name": "parseProducerKey",
@@ -15457,6 +15471,13 @@
       "summary": "A group with more devices than this starts collapsed (unless searching)."
     },
     {
+      "name": "PICKER_NO_AREAS",
+      "kind": "constant",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-picker/device-picker-model.ts",
+      "summary": "An answered read with no areas, for the pickers that have none."
+    },
+    {
       "name": "PICKER_NO_FILTERS",
       "kind": "constant",
       "area": "composites",
@@ -15468,7 +15489,7 @@
       "kind": "constant",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-picker/device-picker-model.ts",
-      "summary": "The filter key of an item with no type / no location / no zone."
+      "summary": "The filter key of an item with no type / no location / no area."
     },
     {
       "name": "PICKER_NOUN_PLURAL",
@@ -15497,6 +15518,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-picker/device-picker-model.ts",
       "summary": "Rows a virtualised list renders per batch and initially."
+    },
+    {
+      "name": "pickerAreaFilterSuspended",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-picker/device-picker-model.ts",
+      "summary": "An area filter is chosen but the areas read has not answered: it is paused, not applied."
     },
     {
       "name": "pickerFacetFilterShown",
@@ -15545,7 +15573,7 @@
       "kind": "function",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-picker/device-picker-model.ts",
-      "summary": "The folded key a location label joins a zone by — `siteZoneKey`'s fold."
+      "summary": "The folded key a location label groups and filters by."
     },
     {
       "name": "pickerQueryTokens",
@@ -15567,13 +15595,6 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-picker/device-picker-model.ts",
       "summary": "Everything a query can match on, lower-cased."
-    },
-    {
-      "name": "pickerZoneFilterSuspended",
-      "kind": "function",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-picker/device-picker-model.ts",
-      "summary": "A zone filter is chosen but the zones read has not answered: it is paused, not applied."
     },
     {
       "name": "pickText",
@@ -17072,7 +17093,7 @@
       "kind": "function",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-picker/device-picker-model.ts",
-      "summary": "Reset clears search, Type, Zone and Location — never \"Group by\"."
+      "summary": "Reset clears search, Type, Area and Location — never \"Group by\"."
     },
     {
       "name": "ResizableColumns",
@@ -22377,7 +22398,7 @@
       "kind": "hook",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-value-picker/action-target-label.ts",
-      "summary": "The name of an action target, through the shared device resolvers: the devices by their compact label, a domain as \"all <type> in <room>\"."
+      "summary": "The name of an action target, through the shared device resolvers: the devices by their compact label, a domain as \"all <type> in <area path>\". A legacy `roomId` target (it selects nothing, planning#961) keeps naming …"
     },
     {
       "name": "useAddonT",
@@ -22797,7 +22818,7 @@
       "kind": "hook",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-value-picker/action-target-label.ts",
-      "summary": "The types and rooms the fleet holds, for the \"By room/type\" form. Empty until the fleet answered."
+      "summary": "The types the fleet holds and the areas that exist, for the \"By area/type\" form. Empty until each answered."
     },
     {
       "name": "useDoorbellEvents",
@@ -23003,11 +23024,11 @@
       "summary": "usePersistedPageSize — a \"rows per page\" choice remembered per viewer."
     },
     {
-      "name": "usePickerSiteZones",
+      "name": "usePickerAreas",
       "kind": "hook",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-picker/device-picker-grouping.ts",
-      "summary": "The site zones, with whether the read ANSWERED — read only while `enabled`."
+      "summary": "The areas, with whether the read ANSWERED — read only while `enabled`."
     },
     {
       "name": "usePlayerOverlayLayer",
@@ -23126,7 +23147,7 @@
       "kind": "hook",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-picker/device-picker-grouping.ts",
-      "summary": "The admin side of the device picker's \"Group by\" (Zone | Location | None): the remembered choice, and the site-zone read. What each mode DRAWS is `device-picker-model.ts` (shared with the viewer); this only supplies w…"
+      "summary": "The admin side of the device picker's \"Group by\" (Area | Location | None): the remembered choice, and the area read. What each mode DRAWS is `device-picker-model.ts` (shared with the viewer); this only supplies what i…"
     },
     {
       "name": "useSwipeActions",

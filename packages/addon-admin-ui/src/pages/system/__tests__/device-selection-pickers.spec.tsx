@@ -104,12 +104,12 @@ function Harness({
   )
 }
 
-/** Minimal System for DevicePicker's site-zones query (D636 open list). */
+/** Minimal System for DevicePicker's areas query (D636 open list). */
 function mockSystem(): System {
   return {
     trpcClient: {
       deviceManager: {
-        listSiteZones: { query: () => Promise.resolve([]) },
+        listAreas: { query: () => Promise.resolve([]) },
         getBindings: { query: () => Promise.resolve({ entries: [] }) },
       },
     },
@@ -135,7 +135,7 @@ function mount(
 ) {
   const seen = vi.fn<(next: readonly number[]) => void>()
   // The Devices tab's list is always open (R15), and an open device list reads
-  // the site zones for its "Group by" — so the harness provides a client.
+  // the areas for its "Group by" — so the harness provides a client.
   render(
     withSystem(
       <Harness
@@ -284,7 +284,12 @@ describe('the alarm non-blocking picker', () => {
         sensorsRetry={null}
         inFlight={null}
         onSwitch={onSwitch}
-        zones={{ state: 'answered', zones: [] }}
+        areas={{
+          state: 'answered',
+          areas: [],
+          includes: (id: string) => new Set([id]),
+          path: () => [],
+        }}
         onDelayEdit={() => {}}
         onPostTriggeredEdit={() => {}}
         onScheduleEdit={() => {}}

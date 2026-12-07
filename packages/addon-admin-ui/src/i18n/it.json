@@ -9871,7 +9871,8 @@
       "shownOfSingle": "{{shown}} di {{total}} mostrati",
       "nounAction": "azione",
       "pluralActions": "azioni",
-      "actionNotFound": "{{id}} — azione non trovata"
+      "actionNotFound": "{{id}} — azione non trovata",
+      "noArea": "Nessuna area"
     },
     "deviceFilterBar": {
       "groupBy": "Raggruppa per",
@@ -9889,7 +9890,14 @@
       "loadingZones": "caricamento zone…",
       "zonesUnavailable": "zone non disponibili",
       "zonesLoadingNote": "Caricamento zone: per ora raggruppate per posizione",
-      "zonesUnavailableNote": "Zone non disponibili: raggruppate per posizione"
+      "zonesUnavailableNote": "Zone non disponibili: raggruppate per posizione",
+      "area": "Area",
+      "noArea": "Nessuna area",
+      "loadingAreas": "caricamento aree…",
+      "areasUnavailable": "aree non disponibili",
+      "areasLoadingNote": "Caricamento aree: per ora raggruppate per posizione",
+      "areasUnavailableNote": "Aree non disponibili: raggruppate per posizione",
+      "areaFilterPaused": "Filtro aree in pausa: aree non caricate"
     },
     "doorbellRecentPanel": {
       "recentPresses": "Pressioni recenti",
@@ -11584,14 +11592,17 @@
       "anyRoom": "Qualsiasi stanza",
       "anyType": "Qualsiasi tipo",
       "byDevice": "Dispositivi",
-      "byDomain": "Per stanza/tipo",
+      "byDomain": "Per area/tipo",
       "confirmAdd": "Aggiungi",
       "confirmSave": "Salva",
       "devices": "{{count}} dispositivo/i",
       "inRoom": "{{what}} in {{room}}",
       "next": "Avanti",
       "room": "Stanza",
-      "type": "Tipo di dispositivo"
+      "type": "Tipo di dispositivo",
+      "area": "Area",
+      "anyArea": "Qualsiasi area",
+      "inArea": "{{what}} in {{area}}"
     },
     "deviceTemplateCatalogue": {
       "unit": {

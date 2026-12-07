@@ -45,7 +45,7 @@ import {
   type AlarmSwitchWrite,
   alarmSensorTableState,
 } from './alarm-sensor-table-model'
-import type { PickerZonesRead } from './device-picker-model'
+import type { PickerAreasRead } from './device-picker-model'
 import {
   coverageIsEmpty,
   coverageSummary,
@@ -77,7 +77,7 @@ interface AlarmModeCardProps {
     kind: 'blocks' | 'secureOnArm',
     nextValue: boolean,
   ) => void
-  readonly zones: PickerZonesRead
+  readonly areas: PickerAreasRead
   /** A typed value, or "Use default", for ONE of this mode's delays (the page decides the edit). */
   readonly onDelayEdit: (field: NcAlarmDelayField, next: number | 'default') => void
   /** Post-siren action override, or "Use default". */
@@ -445,7 +445,7 @@ export function AlarmModeCard({
   sensorsRetry,
   inFlight,
   onSwitch,
-  zones,
+  areas,
   onDelayEdit,
   onPostTriggeredEdit,
   onScheduleEdit,
@@ -509,7 +509,7 @@ export function AlarmModeCard({
             sensorsRetry={sensorsRetry}
             inFlight={inFlight}
             onSwitch={onSwitch}
-            zones={zones}
+            areas={areas}
             disabled={disabled}
           />
         ) : null}

@@ -9,13 +9,13 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// The device picker's "Group by: Zone" reads the site zones once its list is
-// open. This suite is about size, not zones: the read never answers, so Zone
+// The device picker's "Group by: Area" reads the areas once its list is
+// open. This suite is about size, not areas: the read never answers, so Area
 // mode groups by location — the five rooms below.
 vi.mock('../../../contexts/system-context.js', () => ({
   useSystem: () => ({
     trpcClient: {
-      deviceManager: { listSiteZones: { query: () => new Promise(() => undefined) } },
+      deviceManager: { listAreas: { query: () => new Promise(() => undefined) } },
     },
   }),
 }))
@@ -331,12 +331,12 @@ describe('DevicePicker — type, zone and location filters and reset (D697)', ()
     expect(rowIds(panel)).toEqual(['1', '2', '3'])
   })
 
-  it('with the zones read pending the Zone trigger is disabled and says so', () => {
+  it('with the areas read pending the Area trigger is disabled and says so', () => {
     mountFiltered()
     const panel = openPanel()
-    const trigger = within(within(panel).getByTestId('picker-filter-zone')).getByRole('button')
+    const trigger = within(within(panel).getByTestId('picker-filter-area')).getByRole('button')
     expect(trigger.hasAttribute('disabled')).toBe(true)
-    expect(trigger.textContent).toMatch(/loading zones/)
+    expect(trigger.textContent).toMatch(/loading areas/)
   })
 
   it('a single type draws no Type dropdown', () => {

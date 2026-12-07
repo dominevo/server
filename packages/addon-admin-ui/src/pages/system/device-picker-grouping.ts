@@ -4,6 +4,6 @@ export {
   readStoredGroupBy,
   writeStoredGroupBy,
   useStoredGroupBy,
-  usePickerSiteZones,
+  usePickerAreas,
   type StoredGroupBy,
 } from '@dominevo/ui-library'

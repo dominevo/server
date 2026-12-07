@@ -1,21 +1,21 @@
 /**
  * The filter bar above a picker's list (D697): search, "Group by" (when the
- * list offers it), the Type / Zone / Location dropdowns and "Reset filters".
+ * list offers it), the Type / Area / Location dropdowns and "Reset filters".
  *
  * It owns no filter state — the caller holds `PickerFilters` and applies them
  * (`applyPickerFilters`); this only draws the controls and reports changes.
  * The search box keeps its own text so typing is instant, and tells the
  * caller `PICKER_SEARCH_DEBOUNCE_MS` after the last keystroke.
  *
- * The Zone and Location dropdowns are provisional (operator answer Q1): to
+ * The Area and Location dropdowns are provisional (operator answer Q1): to
  * drop them, delete the two `FacetDropdown` uses in {@link DeviceFilterBar}
  * and their option props — the model side is described in
  * `device-picker-model.ts`.
  *
- *  - D315: a zones read that has not answered draws the Zone dropdown
- *    DISABLED ("loading zones…" / "zones unavailable"), never empty, and a
- *    chosen zone is reported as paused, not as matching nothing.
- *  - "Reset filters" clears search, Type, Zone and Location and leaves the
+ *  - D315: an areas read that has not answered draws the Area dropdown
+ *    DISABLED ("loading areas…" / "areas unavailable"), never empty, and a
+ *    chosen area is reported as paused, not as matching nothing.
+ *  - "Reset filters" clears search, Type, Area and Location and leaves the
  *    Group-by choice alone.
  */
 
@@ -35,11 +35,11 @@ import {
   type PickerFacetOption,
   type PickerFilters,
   type PickerGroupBy,
-  type PickerZonesFallback,
-  type PickerZonesRead,
+  type PickerAreasFallback,
+  type PickerAreasRead,
   pickerFacetFilterShown,
   pickerFiltersActive,
-  pickerZoneFilterSuspended,
+  pickerAreaFilterSuspended,
   resetPickerFilters,
   togglePickerKey,
 } from './device-picker-model'
@@ -48,18 +48,18 @@ import {
 export interface DeviceFilterBarGrouping {
   readonly groupBy: PickerGroupBy
   readonly onGroupByChange: (next: PickerGroupBy) => void
-  /** Set when Zone mode is showing locations because the zones had not answered. */
-  readonly fallback: PickerZonesFallback | null
+  /** Set when Area mode is showing locations because the areas had not answered. */
+  readonly fallback: PickerAreasFallback | null
 }
 
 export interface DeviceFilterBarProps {
   readonly filters: PickerFilters
   readonly onFiltersChange: (next: PickerFilters) => void
   readonly typeOptions: readonly PickerFacetOption[]
-  readonly zoneOptions: readonly PickerFacetOption[]
+  readonly areaOptions: readonly PickerFacetOption[]
   readonly locationOptions: readonly PickerFacetOption[]
-  /** The zones read — decides whether the Zone dropdown is enabled and what it says. */
-  readonly zones: PickerZonesRead
+  /** The areas read — decides whether the Area dropdown is enabled and what it says. */
+  readonly areas: PickerAreasRead
   /** Group by, when the list offers it (the device picker and the alarm table do). */
   readonly grouping?: DeviceFilterBarGrouping
   readonly searchPlaceholder: string
@@ -75,8 +75,8 @@ export function typeLabel(type: string | null, t: UiTextFn = defaultUiText): str
 
 function groupByLabel(mode: PickerGroupBy, t: UiTextFn): string {
   switch (mode) {
-    case 'zone':
-      return t('uiLibrary.deviceFilterBar.zone', 'Zone')
+    case 'area':
+      return t('uiLibrary.deviceFilterBar.area', 'Area')
     case 'location':
       return t('uiLibrary.deviceFilterBar.location', 'Location')
     case 'none':
@@ -88,8 +88,8 @@ function facetTitle(facet: PickerFacet, t: UiTextFn): string {
   switch (facet) {
     case 'type':
       return t('uiLibrary.deviceFilterBar.type', 'Type')
-    case 'zone':
-      return t('uiLibrary.deviceFilterBar.zone', 'Zone')
+    case 'area':
+      return t('uiLibrary.deviceFilterBar.area', 'Area')
     case 'location':
       return t('uiLibrary.deviceFilterBar.location', 'Location')
   }
@@ -99,8 +99,8 @@ function noValueLabel(facet: PickerFacet, t: UiTextFn): string {
   switch (facet) {
     case 'type':
       return t('uiLibrary.deviceFilterBar.noType', 'No type')
-    case 'zone':
-      return t('uiLibrary.deviceFilterBar.noZone', 'No zone')
+    case 'area':
+      return t('uiLibrary.deviceFilterBar.noArea', 'No area')
     case 'location':
       return t('uiLibrary.deviceFilterBar.noLocation', 'No location')
   }
@@ -115,7 +115,7 @@ interface GroupByControlProps {
   readonly grouping: DeviceFilterBarGrouping
 }
 
-/** "Group by: Zone | Location | None", and why Zone is showing locations. */
+/** "Group by: Area | Location | None", and why Area is showing locations. */
 function GroupByControl({ grouping }: GroupByControlProps) {
   const t = useUiText()
   return (
@@ -149,15 +149,15 @@ function GroupByControl({ grouping }: GroupByControlProps) {
         })}
       </div>
       {grouping.fallback !== null && (
-        <p className="mt-0.5 text-caption text-foreground-subtle" data-testid="picker-zones-note">
+        <p className="mt-0.5 text-caption text-foreground-subtle" data-testid="picker-areas-note">
           {grouping.fallback === 'pending'
             ? t(
-                'uiLibrary.deviceFilterBar.zonesLoadingNote',
-                'Loading zones — grouped by location for now',
+                'uiLibrary.deviceFilterBar.areasLoadingNote',
+                'Loading areas — grouped by location for now',
               )
             : t(
-                'uiLibrary.deviceFilterBar.zonesUnavailableNote',
-                'Zones unavailable — grouped by location',
+                'uiLibrary.deviceFilterBar.areasUnavailableNote',
+                'Areas unavailable — grouped by location',
               )}
         </p>
       )}
@@ -170,7 +170,7 @@ interface FacetDropdownProps {
   readonly options: readonly PickerFacetOption[]
   readonly chosen: readonly string[]
   readonly onChange: (next: string[]) => void
-  /** Why the dropdown cannot be used (the zones read), shown as its trigger text. */
+  /** Why the dropdown cannot be used (the areas read), shown as its trigger text. */
   readonly unavailable?: string
   readonly disabled: boolean
 }
@@ -224,12 +224,12 @@ function FacetDropdown({
   )
 }
 
-/** Why the Zone dropdown cannot be used, or undefined when the read answered. */
-function zoneUnavailable(zones: PickerZonesRead, t: UiTextFn): string | undefined {
-  if (zones.state === 'pending')
-    return t('uiLibrary.deviceFilterBar.loadingZones', 'loading zones…')
-  if (zones.state === 'failed')
-    return t('uiLibrary.deviceFilterBar.zonesUnavailable', 'zones unavailable')
+/** Why the Area dropdown cannot be used, or undefined when the read answered. */
+function areaUnavailable(areas: PickerAreasRead, t: UiTextFn): string | undefined {
+  if (areas.state === 'pending')
+    return t('uiLibrary.deviceFilterBar.loadingAreas', 'loading areas…')
+  if (areas.state === 'failed')
+    return t('uiLibrary.deviceFilterBar.areasUnavailable', 'areas unavailable')
   return undefined
 }
 
@@ -237,9 +237,9 @@ export function DeviceFilterBar({
   filters,
   onFiltersChange,
   typeOptions,
-  zoneOptions,
+  areaOptions,
   locationOptions,
-  zones,
+  areas,
   grouping,
   searchPlaceholder,
   searchLabel,
@@ -262,8 +262,8 @@ export function DeviceFilterBar({
     return () => clearTimeout(timer)
   }, [text])
 
-  const unavailable = zoneUnavailable(zones, t)
-  const zoneShown = unavailable !== undefined || pickerFacetFilterShown(zoneOptions, filters.zones)
+  const unavailable = areaUnavailable(areas, t)
+  const areaShown = unavailable !== undefined || pickerFacetFilterShown(areaOptions, filters.areas)
   const active = pickerFiltersActive(filters) || text.trim() !== ''
 
   return (
@@ -291,12 +291,12 @@ export function DeviceFilterBar({
             disabled={disabled}
           />
         )}
-        {zoneShown && (
+        {areaShown && (
           <FacetDropdown
-            facet="zone"
-            options={zoneOptions}
-            chosen={filters.zones}
-            onChange={(next) => onFiltersChange({ ...filters, zones: next })}
+            facet="area"
+            options={areaOptions}
+            chosen={filters.areas}
+            onChange={(next) => onFiltersChange({ ...filters, areas: next })}
             {...(unavailable !== undefined ? { unavailable } : {})}
             disabled={disabled}
           />
@@ -323,9 +323,9 @@ export function DeviceFilterBar({
           </Button>
         )}
       </div>
-      {pickerZoneFilterSuspended(filters, zones) && (
-        <p className="text-caption text-foreground-subtle" data-testid="picker-zone-filter-paused">
-          {t('uiLibrary.deviceFilterBar.zoneFilterPaused', 'Zone filter paused — zones not loaded')}
+      {pickerAreaFilterSuspended(filters, areas) && (
+        <p className="text-caption text-foreground-subtle" data-testid="picker-area-filter-paused">
+          {t('uiLibrary.deviceFilterBar.areaFilterPaused', 'Area filter paused — areas not loaded')}
         </p>
       )}
     </div>

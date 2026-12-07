@@ -68,7 +68,7 @@ import {
   alarmSwitchPatch,
   beginAlarmSwitch,
 } from './alarm-sensor-table-model'
-import { usePickerSiteZones } from './device-picker-grouping'
+import { usePickerAreas } from './device-picker-grouping'
 import type { PickerDevice } from './device-picker-model'
 import { deviceListStateOf } from './device-selection'
 import {
@@ -243,6 +243,7 @@ export function NotificationAlarmPage() {
       name: d.name,
       type: String(d.type),
       location: d.location ?? null,
+      areaId: d.areaId ?? null,
     }))
   }, [devicesQuery.data])
   const fleetById = useMemo(() => new Map(pickable.map((d) => [d.id, d])), [pickable])
@@ -268,7 +269,7 @@ export function NotificationAlarmPage() {
     return alarmDeviceNames(deviceNames, deviceListStateOf(devicesQuery), openNames)
   }, [live, deviceNames, devicesQuery])
 
-  const zones = usePickerSiteZones(true)
+  const areas = usePickerAreas(true)
   // The selected mode tab; null until the operator picks one (then the first mode is shown).
   const [modeTab, setModeTab] = useState<AlarmArmMode | null>(null)
 
@@ -591,7 +592,7 @@ export function NotificationAlarmPage() {
             }
             inFlight={inFlight}
             onSwitch={(r, kind, next) => onSwitch(activeCoverage.mode, r, kind, next)}
-            zones={zones}
+            areas={areas}
             onDelayEdit={(field, next) => editModeDelay(activeCoverage.mode, field, next)}
             onPostTriggeredEdit={(next) => editModePostTriggered(activeCoverage.mode, next)}
             onScheduleEdit={(next) => editModeSchedule(activeCoverage.mode, next)}

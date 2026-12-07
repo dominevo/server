@@ -34,7 +34,7 @@ import {
 } from './fleet-read-spy'
 
 const FLEET_ROWS: readonly FleetRow[] = [
-  { id: 42, name: 'Serratura front door', type: 'lock', location: 'Sala' },
+  { id: 42, name: 'Serratura front door', type: 'lock', location: 'Sala', areaId: 'terra' },
   { id: 101, name: 'Camera atrio', type: 'camera', isCamera: true },
   // A contact only a HOME rule covers — an opening of the household all the
   // same, offered under away and marked "never blocks" (D636).
@@ -144,7 +144,7 @@ const SENSORS_ANSWER: NcAlarmSensors = {
 const mockGetAlarmSensors = vi.fn(
   (_i?: unknown): Promise<NcAlarmSensors> => Promise.resolve(SENSORS_ANSWER),
 )
-const mockListSiteZones = vi.fn(() => Promise.resolve([]))
+const mockListAreas = vi.fn(() => Promise.resolve([]))
 
 interface CapsInput {
   readonly capNames: readonly string[]
@@ -192,15 +192,22 @@ vi.mock('@dominevo/ui-library', async () => {
     ...real,
     useDeviceManagerListAll: (input?: FleetListInput, options?: FleetListOptions) =>
       listAllHook(input, options),
-    // Real hook closes over importActual's useSystem; drive zones off the same mock.
-    usePickerSiteZones: (enabled: boolean) => {
+    // Real hook closes over importActual's useSystem; drive areas off the same mock.
+    usePickerAreas: (enabled: boolean) => {
       const query = useQuery({
-        queryKey: ['deviceManager', 'listSiteZones', 'alarm-test'],
+        queryKey: ['deviceManager', 'listAreas', 'alarm-test'],
         enabled,
-        queryFn: () => mockListSiteZones(),
+        queryFn: () => mockListAreas(),
       })
       const { data, isError } = query
-      if (data !== undefined) return { state: 'answered' as const, zones: data }
+      if (data !== undefined) {
+        return {
+          state: 'answered' as const,
+          areas: data,
+          includes: (id: string) => new Set([id]),
+          path: (id: string) => data.filter((a: { id: string }) => a.id === id),
+        }
+      }
       return isError ? { state: 'failed' as const } : { state: 'pending' as const }
     },
     useSystem: () => ({
@@ -219,7 +226,7 @@ vi.mock('@dominevo/ui-library', async () => {
         deviceManager: {
           listAll: { query: mockListAllRaw },
           listDeviceIdsByCaps: { query: mockListDeviceIdsByCaps },
-          listSiteZones: { query: mockListSiteZones },
+          listAreas: { query: mockListAreas },
         },
       },
     }),
@@ -571,17 +578,17 @@ describe('NotificationAlarm — live panel', () => {
     expect(switchOf('away', '999').getAttribute('aria-checked')).toBe('false')
   })
 
-  it('Zone · Location names the zone only from an ANSWERED zones read', async () => {
+  it('Area · Location names the area only from an ANSWERED areas read', async () => {
     let answer: (z: readonly unknown[]) => void = () => {}
-    mockListSiteZones.mockImplementationOnce(
+    mockListAreas.mockImplementationOnce(
       () => new Promise<never[]>((resolve) => (answer = (z) => resolve(z as never[]))),
     )
     renderPage()
     await waitFor(() => expect(rowIds('away')).toEqual(['42', '50']))
-    expect(cell('away', '42', 'zone')).toBe('Sala')
-    expect(cell('away', '42', 'zone')).not.toMatch(/No zone/)
-    answer([{ zoneKey: 'giorno', label: 'Zona giorno', locationKeys: ['sala'] }])
-    await waitFor(() => expect(cell('away', '42', 'zone')).toBe('Zona giorno · Sala'))
+    expect(cell('away', '42', 'area')).toBe('Sala')
+    expect(cell('away', '42', 'area')).not.toMatch(/No area/)
+    answer([{ id: 'terra', name: 'Piano terra', parentId: null }])
+    await waitFor(() => expect(cell('away', '42', 'area')).toBe('Piano terra · Sala'))
   })
 
   it('a switch press sends exactly ONE membership edit — never a whole list', async () => {

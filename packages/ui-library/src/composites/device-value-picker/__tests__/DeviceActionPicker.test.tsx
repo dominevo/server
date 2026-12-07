@@ -18,6 +18,10 @@ vi.mock('../device-value-panel', () => ({
   ),
 }))
 
+vi.mock('../../../generated/system-hooks', () => ({
+  useDeviceManagerListAreas: () => ({ data: [] }),
+}))
+
 const { DeviceActionPicker } = await import('../DeviceActionPicker')
 
 const OFF: AutomationCommandStep = {
@@ -74,11 +78,11 @@ describe('DeviceActionPicker', () => {
     expect(screen.getByText('switch.toggle · {"kind":"devices","ids":[7]}')).toBeTruthy()
   })
 
-  it('adds a domain step from "By room/type": no device list, a domain target', () => {
+  it('adds a domain step from "By area/type": no device list, a domain target', () => {
     const onValue = vi.fn()
     render(<Harness start={[]} onValue={onValue} />)
     fireEvent.click(screen.getByRole('button', { name: /add action/i }))
-    fireEvent.click(screen.getByRole('tab', { name: 'By room/type' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'By area/type' }))
     expect(screen.queryByTestId('pick-device')).toBeNull()
     expect(screen.getByRole('button', { name: 'Next' })).toHaveProperty('disabled', false)
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))

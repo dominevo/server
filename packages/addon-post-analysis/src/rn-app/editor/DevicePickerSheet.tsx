@@ -9,7 +9,7 @@
  * a 500-device list never mounts 500 rows. Every decision is
  * `device-picker-model.ts`, shared byte-for-byte with the admin UI.
  *
- * The search, the Type / Zone / Location chips and "Reset filters" are
+ * The search, the Type / Area / Location chips and "Reset filters" are
  * `DeviceFilterBar` (D697); the sheet holds the `PickerFilters` (clean each
  * time it opens) and applies them. A selected device the filters hide is
  * counted in a line below the list, never dropped.
@@ -21,8 +21,8 @@
  * pickers (`ScopePickers.tsx`) open this same sheet over string ids, with
  * their own group titles (`groupTitle`).
  *
- * Groups are (type, room). The node and package pickers have no zones and no
- * places, so the Zone and Location chips draw nothing for them.
+ * Groups are (type, room). The node and package pickers have no areas and no
+ * places, so the Area and Location chips draw nothing for them.
  */
 import { useKitTheme } from '@dominevo/viewer-kit'
 import React, { useCallback, useMemo, useState } from 'react'
@@ -52,15 +52,13 @@ import {
   type PickerItem,
   type PickerRow,
   type PickerFacetOption,
-  type PickerZonesRead,
+  PICKER_NO_AREAS,
 } from '../form/device-picker-model.js'
 import { pickSingle } from '../form/single-pick.js'
 import type { DeviceListState } from '../form/device-selection.js'
 
 const UI = 'v2.nc.devicePicker'
 
-/** An answered read with no zones: what these pickers are judged against. */
-const NO_ZONES: PickerZonesRead = { state: 'answered', zones: [] }
 const NO_OPTIONS: readonly PickerFacetOption[] = []
 
 /** Every row — header or device — is this tall, so the list can skip measuring. */
@@ -124,19 +122,19 @@ export function DevicePickerSheet<Id extends PickerId = number>({
   const [filters, setFilters] = useState<PickerFilters>(PICKER_NO_FILTERS)
   const [toggles, setToggles] = useState<ReadonlyMap<string, boolean>>(new Map())
   const searching = pickerQueryTokens(filters.query).length > 0
-  // The node and package pickers have no zones, and their `location` is a
+  // The node and package pickers have no areas, and their `location` is a
   // liveness, not a place: they are judged against an answered, empty read so
-  // Zone and Location draw nothing for them.
-  const zones = NO_ZONES
+  // Area and Location draw nothing for them.
+  const areas = PICKER_NO_AREAS
   const list = useMemo((): readonly PickerItem<Id>[] => devices ?? [], [devices])
-  const matches = useMemo(() => applyPickerFilters(list, filters, zones), [list, filters, zones])
+  const matches = useMemo(() => applyPickerFilters(list, filters, areas), [list, filters, areas])
   const typeOptions = useMemo(
-    () => pickerFacetOptions(list, 'type', filters.types, zones),
-    [list, filters.types, zones],
+    () => pickerFacetOptions(list, 'type', filters.types, areas),
+    [list, filters.types, areas],
   )
-  const zoneOptions = useMemo(
-    () => pickerFacetOptions(list, 'zone', filters.zones, zones),
-    [list, filters.zones, zones],
+  const areaOptions = useMemo(
+    () => pickerFacetOptions(list, 'area', filters.areas, areas),
+    [list, filters.areas, areas],
   )
   const hiddenSelected = useMemo(
     () => pickerHiddenSelectedCount(value, list, matches),
@@ -203,9 +201,9 @@ export function DevicePickerSheet<Id extends PickerId = number>({
             filters={filters}
             onFiltersChange={setFilters}
             typeOptions={typeOptions}
-            zoneOptions={zoneOptions}
+            areaOptions={areaOptions}
             locationOptions={NO_OPTIONS}
-            zones={zones}
+            areas={areas}
             searchPlaceholder={searchLabel ?? t(`${UI}.search`)}
           />
           <Text style={[styles.hint, { color: colors.foregroundSubtle }]}>

@@ -7,7 +7,7 @@
  *
  *  - The list is the shared `DataTable` with `DataTableFilterBar` (the same
  *    chrome as the Devices page): a Type filter, the search, ONE
- *    table sorted by name. Zone and location are a muted line under the name,
+ *    table sorted by name. Area and location are a muted line under the name,
  *    never a grouping (operator, 2026-10-02). On a phone the Type and
  *    "Checked when arming" columns are hidden, so Name, State and the switch fit.
  *  - State and coverage are a SHORT word in a `Badge`; a note appears only when
@@ -17,7 +17,7 @@
  *    while one is in flight, so this table never builds a list.
  *  - D315: a state cell says "Checking…" until the sensors read ANSWERED; a
  *    failed read says so (once above the list, with Retry); "closed" is only
- *    ever a reading. The zone is named only from an answered zones read.
+ *    ever a reading. The area is named only from an answered areas read.
  *  - Q2 (operator, 2026-10-02): a sensor no rule of the mode covers is not a
  *    row (the model drops it). The exception is an uncovered sensor the mode's
  *    non-blocking list still holds: the row is muted and its coverage cell says
@@ -49,7 +49,7 @@ import {
   type AlarmSwitchWrite,
 } from './alarm-sensor-table-model'
 import { typeLabel } from './device-filter-bar'
-import { type PickerZonesRead, pickerLocationKey } from './device-picker-model'
+import type { PickerAreasRead } from './device-picker-model'
 import { useTranslation } from 'react-i18next'
 import i18n from '../../i18n/index'
 
@@ -65,21 +65,21 @@ export interface AlarmSensorTableProps {
     kind: 'blocks' | 'secureOnArm',
     nextValue: boolean,
   ) => void
-  readonly zones: PickerZonesRead
+  readonly areas: PickerAreasRead
   readonly disabled: boolean
 }
 
-/** "Zona giorno · Sala" — the zone only from an ANSWERED zones read (D315); "" for neither. */
-export function zoneLocationLabel(
-  location: string | null | undefined,
-  zones: PickerZonesRead,
+/** "Piano terra · Sala" — the area only from an ANSWERED areas read (D315); the room alone otherwise. */
+export function areaLocationLabel(
+  device: { readonly location?: string | null; readonly areaId?: string | null },
+  areas: PickerAreasRead,
 ): string {
-  const place = location?.trim() ?? ''
-  if (place === '') return ''
-  if (zones.state === 'answered') {
-    const key = pickerLocationKey(place)
-    const zone = zones.zones.find((z) => z.locationKeys.includes(key))
-    if (zone !== undefined) return `${zone.label} · ${place}`
+  const place = device.location?.trim() ?? ''
+  if (areas.state === 'answered' && device.areaId != null) {
+    const own = areas.path(device.areaId).at(-1)
+    if (own !== undefined && own.name !== place) {
+      return place === '' ? own.name : `${own.name} · ${place}`
+    }
   }
   return place
 }
@@ -265,7 +265,7 @@ function AlarmNamedSwitch(props: AlarmNamedSwitchProps): ReactElement {
 }
 
 function sensorColumns(props: AlarmSensorTableProps): readonly DataColumn<AlarmSensorRow>[] {
-  const { mode, inFlight, onSwitch, zones, disabled } = props
+  const { mode, inFlight, onSwitch, areas, disabled } = props
   return [
     {
       key: 'name',
@@ -273,7 +273,7 @@ function sensorColumns(props: AlarmSensorTableProps): readonly DataColumn<AlarmS
       mobile: 'primary',
       sortValue: (r) => r.device.name,
       render: (r) => {
-        const place = zoneLocationLabel(r.device.location, zones)
+        const place = areaLocationLabel(r.device, areas)
         return (
           <span
             className="flex min-w-0 flex-col"
@@ -284,7 +284,7 @@ function sensorColumns(props: AlarmSensorTableProps): readonly DataColumn<AlarmS
             {place === '' ? null : (
               <span
                 className="truncate text-caption text-foreground-subtle"
-                data-testid="alarm-cell-zone"
+                data-testid="alarm-cell-area"
               >
                 {place}
               </span>
@@ -448,11 +448,11 @@ const TYPE_GROUP = 'type'
 function SensorList(props: AlarmSensorTableProps): ReactElement {
   const { t } = useTranslation()
   const uiText = useUiText()
-  const { rows, zones } = props
+  const { rows, areas } = props
   const filter = useDataTableFilter<AlarmSensorRow>(rows, {
     searchText: (r) => [
       r.device.name,
-      zoneLocationLabel(r.device.location, zones),
+      areaLocationLabel(r.device, areas),
       typeLabel(r.device.type ?? null, uiText),
     ],
     facetGroups: [{ id: TYPE_GROUP, value: (r) => typeLabel(r.device.type ?? null, uiText) }],

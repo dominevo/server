@@ -1,6 +1,6 @@
 /**
- * DeviceFilterBar — the picker's search field and its type facet chips. The viewer's zone and
- * location facets need the zones read per camera; this build narrows by name and type only.
+ * DeviceFilterBar — the picker's search field and its type facet chips. The viewer's area and
+ * location facets need the areas read per camera; this build narrows by name and type only.
  */
 import React from 'react'
 import { useKitTheme } from '@dominevo/viewer-kit'
@@ -12,16 +12,16 @@ import {
   togglePickerKey,
   type PickerFacetOption,
   type PickerFilters,
-  type PickerZonesRead,
+  type PickerAreasRead,
 } from '../form/device-picker-model.js'
 
 export interface DeviceFilterBarProps {
   readonly filters: PickerFilters
   readonly onFiltersChange: (next: PickerFilters) => void
   readonly typeOptions: readonly PickerFacetOption[]
-  readonly zoneOptions: readonly PickerFacetOption[]
+  readonly areaOptions: readonly PickerFacetOption[]
   readonly locationOptions: readonly PickerFacetOption[]
-  readonly zones: PickerZonesRead
+  readonly areas: PickerAreasRead
   readonly searchPlaceholder: string
   readonly disabled?: boolean
 }

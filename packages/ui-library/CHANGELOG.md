@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Generated hooks for the OSD manager virtual layer methods.
+- Device pickers group devices by area (tree headings with the path; selecting a parent area selects every descendant), the Zone group mode is replaced by Area, and 'all X in <area>' action targets are named by area path
 
 ## [0.1.40] - 2026-12-06
 
