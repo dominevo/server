@@ -78,8 +78,6 @@
   "zentikConfig.s_defaults.defaultDeliveryType.o_NORMAL.label": "Normal",
   "zentikConfig.s_defaults.defaultDeliveryType.o_CRITICAL.label": "Critical",
   "zentikConfig.s_defaults.defaultDeliveryType.o_NO_PUSH.label": "No push (in-app only)",
-  "zentikConfig.s_defaults.unlockActions.label": "Ask for the phone unlock on confirm buttons (needs a Zentik app that supports it)",
-  "zentikConfig.s_defaults.unlockActions.description": "A confirm button runs in the background after the phone asks for Face ID or the passcode. Leave off until your Zentik server and app support it: an older one would run the button with no unlock.",
   "config.s_connection.title": "Connection",
   "config.s_connection.serverUrl.label": "Server URL",
   "config.s_connection.serverUrl.description": "Base URL of your Gotify server (no trailing /message).",

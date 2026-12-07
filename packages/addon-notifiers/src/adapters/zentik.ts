@@ -38,6 +38,9 @@
  *     (NOT `label`), and the payload/target is `value` (NOT `url`). A tap-through
  *     URL button ⇒ `{ type: 'NAVIGATE', value: <url>, title: <label> }`; a plain
  *     button (no url) ⇒ `{ type: 'OPEN_NOTIFICATION', title: <label> }`.
+ *     A confirm action (`unlock` set) is ALWAYS `{ type: 'BACKGROUND_CALL', value:
+ *     'POST::<unlock.url>', authenticationRequired: true }`: the app asks for Face
+ *     ID or the passcode, then POSTs in the background. No per-target switch.
  *   - `tapAction` (single `NotificationActionDto`) — not used (we prefer `tapUrl`).
  *
  * MARKDOWN: the spec documents NO markdown rendering for `body` → we advertise
@@ -102,16 +105,6 @@ function readString(config: TargetConfig, key: string): string | undefined {
 /** `'magicCode'` when explicitly selected, else the default `'accessToken'`. */
 function authModeFrom(config: TargetConfig): 'accessToken' | 'magicCode' {
   return readString(config, 'authMode') === 'magicCode' ? 'magicCode' : 'accessToken'
-}
-
-/**
- * Whether this target's Zentik server and app understand an action's
- * `authenticationRequired`. Off unless the operator says so: an older server
- * drops the field and would turn a `confirm` button into a ONE-TAP background
- * call, so the unlock form is opt-in per target.
- */
-function unlockActionsFrom(config: TargetConfig): boolean {
-  return config['unlockActions'] === true
 }
 
 function baseUrlFrom(config: TargetConfig): string {
@@ -262,10 +255,7 @@ interface ZentikAction {
  */
 const BACKGROUND_CALL_PREFIX = 'POST::'
 
-function actionsFor(
-  prepared: PreparedNotification,
-  unlockActions: boolean,
-): readonly ZentikAction[] {
+function actionsFor(prepared: PreparedNotification): readonly ZentikAction[] {
   const out: ZentikAction[] = []
   for (const action of prepared.actions.slice(0, MAX_ACTIONS)) {
     // `destructive` and `icon` are documented `NotificationActionDto` fields.
@@ -284,9 +274,11 @@ function actionsFor(
       })
       continue
     }
-    // A confirm button: the app asks the OS for an unlock and runs the direct
-    // URL in the background — no confirm page to open.
-    if (unlockActions && action.unlock !== undefined) {
+    // A confirm button is marked `unlock`; Zentik handles it natively: the app
+    // asks the OS for Face ID / the passcode (`authenticationRequired`) and then
+    // POSTs the direct URL in the background — no confirm page to open. There is
+    // no per-target switch; a stored `unlockActions` key is ignored.
+    if (action.unlock !== undefined) {
       out.push({
         type: 'BACKGROUND_CALL',
         title: action.label,
@@ -457,18 +449,6 @@ function zentikConfigSchema(): ConfigUISchema {
               },
             ],
           },
-          {
-            type: 'boolean',
-            key: 'unlockActions',
-            label:
-              'Ask for the phone unlock on confirm buttons (needs a Zentik app that supports it)',
-            labelKey: 'notifiers:zentikConfig.s_defaults.unlockActions.label',
-            description:
-              'A confirm button runs in the background after the phone asks for Face ID or the passcode. Leave off until your Zentik server and app support it: an older one would run the button with no unlock.',
-            descriptionKey: 'notifiers:zentikConfig.s_defaults.unlockActions.description',
-            default: false,
-            style: 'switch',
-          },
         ],
       },
     ],
@@ -600,7 +580,7 @@ export const zentikAdapter: HttpNotifierAdapter = {
     // TTL → ephemeral (fixed ~1h auto-cleanup).
     if (prepared.ttl !== null) body.ephemeral = true
 
-    const actions = actionsFor(prepared, unlockActionsFrom(config))
+    const actions = actionsFor(prepared)
     if (actions.length > 0) body.actions = actions
 
     return {

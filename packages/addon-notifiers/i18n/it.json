@@ -78,8 +78,6 @@
   "zentikConfig.s_defaults.defaultDeliveryType.o_NORMAL.label": "Normale",
   "zentikConfig.s_defaults.defaultDeliveryType.o_CRITICAL.label": "Critica",
   "zentikConfig.s_defaults.defaultDeliveryType.o_NO_PUSH.label": "Nessun push (solo nell'app)",
-  "zentikConfig.s_defaults.unlockActions.label": "Chiedi lo sblocco del telefono sui pulsanti di conferma (richiede un'app Zentik che lo supporti)",
-  "zentikConfig.s_defaults.unlockActions.description": "Un pulsante di conferma parte in background dopo che il telefono chiede Face ID o il codice. Lascialo spento finché il tuo server e la tua app Zentik non lo supportano: una versione più vecchia eseguirebbe il pulsante senza sblocco.",
   "config.s_connection.title": "Connessione",
   "config.s_connection.serverUrl.label": "URL del server",
   "config.s_connection.serverUrl.description": "URL base del tuo server Gotify (senza /message finale).",

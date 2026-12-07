@@ -3615,11 +3615,11 @@ actuator anywhere else:
 - **The unlock grant is `backgroundOnly`.** A GET on it serves the confirm page
   and claims nothing, so a link preview cannot spend it. Only a POST runs it.
 
-- **Zentik is opt-in per target** (`unlockActions`, off by default). An older
-  Zentik server drops `authenticationRequired` and would run the button in one
-  tap, so with the setting off the button stays the confirm-page link. The
-  minted unlock token is then simply never sent, which is harmless: it is
-  POST-only.
+- **Zentik always uses the unlock form.** A confirm action is a
+  `BACKGROUND_CALL` to `unlock.url` with `authenticationRequired`; there is no
+  per-target switch (a stored `unlockActions` key is ignored). Other notifiers
+  keep the confirm-page link and never see `unlock.url`; the minted unlock
+  token is then simply never sent, which is harmless: it is POST-only.
 
 Both tokens are one-shot and live the `run-action` window (15 min). A tap on
 each could run the action twice; that is accepted, because each one needs a

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Zentik confirm buttons (open door, open garage) always ask for Face ID or the passcode and run in the background; the per-target switch is gone
+
 ## [0.1.7] - 2026-12-05
 
 ### Changed

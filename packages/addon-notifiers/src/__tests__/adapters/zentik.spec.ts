@@ -61,40 +61,40 @@ describe('zentik confirm button', () => {
     mode: 'background' as const,
   }
 
-  it('with unlockActions ON becomes an authenticated background call to the direct URL', () => {
-    const plan = planFor(
-      { ...TOKEN_CONFIG, unlockActions: true },
-      notification({ actions: [confirmButton, plain] }),
-    )
+  const unlocked = {
+    type: 'BACKGROUND_CALL',
+    title: 'Unlock',
+    value: 'POST::https://hub.test/direct-run',
+    authenticationRequired: true,
+  }
+
+  it('is always an authenticated background call to the direct URL', () => {
+    const plan = planFor(TOKEN_CONFIG, notification({ actions: [confirmButton, plain] }))
     expect(jsonBody(plan).actions).toEqual([
-      {
-        type: 'BACKGROUND_CALL',
-        title: 'Unlock',
-        value: 'POST::https://hub.test/direct-run',
-        authenticationRequired: true,
-      },
-      {
-        type: 'BACKGROUND_CALL',
-        title: 'Plain',
-        value: 'POST::https://hub.test/p',
-      },
+      unlocked,
+      { type: 'BACKGROUND_CALL', title: 'Plain', value: 'POST::https://hub.test/p' },
     ])
   })
 
   it.each([
-    ['absent', TOKEN_CONFIG],
     ['false', { ...TOKEN_CONFIG, unlockActions: false }],
-  ])('with unlockActions %s stays the confirm page: no background call, no flag', (_n, config) => {
+    ['true', { ...TOKEN_CONFIG, unlockActions: true }],
+  ])('a legacy config with unlockActions %s is ignored: still authenticated', (_n, config) => {
     const plan = planFor(config, notification({ actions: [confirmButton] }))
+    expect(jsonBody(plan).actions).toEqual([unlocked])
+    expect(JSON.stringify(plan.body)).not.toContain('confirm-page')
+  })
+
+  it('a plain url action stays NAVIGATE, with no auth flag', () => {
+    const plan = planFor(
+      TOKEN_CONFIG,
+      notification({
+        actions: [{ id: 'n', label: 'Open', url: 'https://hub.test/n', mode: 'navigate' as const }],
+      }),
+    )
     expect(jsonBody(plan).actions).toEqual([
-      {
-        type: 'NAVIGATE',
-        title: 'Unlock',
-        value: 'https://hub.test/confirm-page',
-      },
+      { type: 'NAVIGATE', title: 'Open', value: 'https://hub.test/n' },
     ])
-    expect(JSON.stringify(plan.body)).not.toContain('direct-run')
-    expect(JSON.stringify(plan.body)).not.toContain('authenticationRequired')
   })
 })
 
