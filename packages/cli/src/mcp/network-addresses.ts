@@ -377,7 +377,7 @@ export function networkSetSpec(client: HubClient): GatedToolSpec<NetworkSetArgs>
             let rolledBack = false
             if (!existed) {
               try {
-                rolledBack = false
+                await client.call('POST', 'localNetwork.removeCustomAddress', { baseUrl: added })
                 rolledBack = true
               } catch {
                 rolledBack = false
