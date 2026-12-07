@@ -6933,6 +6933,9 @@
       "exposedAs": "Esportata come {{name}}",
       "noExporters": "Nessun exporter configurato.",
       "exportersNeedDevice": "Gli exporter sono disponibili quando il dispositivo viene riportato."
+    },
+    "rowActions": {
+      "actionsFor": "Azioni per {{name}}"
     }
   },
   "automation": {
@@ -7414,6 +7417,33 @@
       "compare": "È",
       "expectValue": "Valore",
       "httpHint": "Con un tempo di tentativi, la richiesta viene ripetuta ogni {{every}} s finché la risposta è quella attesa; se non lo diventa mai, il passo fallisce. Indirizzo, intestazioni e corpo possono usare {{slot}}."
+    },
+    "stepSummary": {
+      "durS": "{{n}} s",
+      "durMin": "{{n}} min",
+      "durH": "{{n}} h",
+      "isOn": "{{device}} è attivo",
+      "isOff": "{{device}} è spento",
+      "and": " e ",
+      "or": " oppure ",
+      "not": "non ({{what}})",
+      "pickCommand": "Scegli un comando dispositivo",
+      "wait": "Attendi {{duration}}",
+      "waitUntil": "Attendi finché {{what}}",
+      "set": "Imposta {{names}}",
+      "stop": "Ferma: {{reason}}",
+      "notify": "Notifica: {{text}}",
+      "probe": "Verifica {{host}}:{{port}}",
+      "http": "{{method}} {{url}}",
+      "runAction": "Esegui un'azione",
+      "choose": "Scegli tra {{count}} casi",
+      "parallel": "Esegui {{count}} passi insieme",
+      "code": "Esegui codice personalizzato",
+      "repeatCount": "Ripeti {{count}} volte",
+      "repeatEach": "Ripeti per {{count}} dispositivi",
+      "repeatWhile": "Ripeti finché {{what}}",
+      "repeatUntil": "Ripeti fino a quando {{what}}",
+      "if": "Se {{what}}"
     }
   },
   "accessDenied": {
@@ -10795,12 +10825,10 @@
       "or": "o",
       "search": "Cerca nome, stanza, tipo o id",
       "searchLabel": "Cerca dispositivi",
-      "matchesOf_one": "{{cap}} · {{count}} corrispondenza su {{total}}",
-      "matchesOf_other": "{{cap}} · {{count}} corrispondenze su {{total}}",
       "devicesCount_one": "{{count}} dispositivo",
       "devicesCount_other": "{{count}} dispositivi",
-      "hideIncompatible": "nascondi quelli che non lo fanno",
-      "showIncompatible": "mostra i {{count}} che non lo fanno",
+      "hideIncompatible": "nascondi quelli che non lo supportano",
+      "showIncompatible": "mostra i {{count}} che non lo supportano",
       "browseAll": "Sfoglia tutti…",
       "gone": "Dispositivo #{{id}} non trovato",
       "moreChips": "+{{count}}",
@@ -10810,7 +10838,10 @@
       "clear": "Cancella",
       "pickAnother": "Sceglierne un altro",
       "remove": "Rimuovi",
-      "and": "e"
+      "and": "e",
+      "supportCount_one": "{{count}} dispositivo supporta «{{cap}}»",
+      "supportCount_other": "{{count}} dispositivi supportano «{{cap}}»",
+      "selected": "Selezionati"
     },
     "conditionKindPicker": {
       "search": "Cerca condizioni…",
@@ -14305,7 +14336,8 @@
       "statusNotSortable": "Derivato dal mantenimento in corso",
       "updated": "Aggiornato",
       "search": "Cerca pianificazioni",
-      "actionNotSortable": "Un controllo"
+      "actionNotSortable": "Un controllo",
+      "actionsNotSortable": "Un controllo"
     },
     "point": {
       "addEdge": "Evento",

@@ -298,6 +298,10 @@ export function ActionPicker({
           picked={pickedDevices}
           onSelect={onSelectDevice}
           railFirst={false}
+          filterPlacement="above"
+          requiresLabel={
+            pickedAction === undefined ? undefined : vocabTextFor(locale).text(pickedAction.label)
+          }
           recentIds={recents.ids}
           autoFocus={mode === 'by-device'}
           fill={fillHeight}
@@ -421,6 +425,7 @@ export function ActionPicker({
           if (next !== null) setStep(next)
         }}
         fillHeight={fillHeight}
+        balanced
       />
       {args !== undefined && args !== null && value.actionId !== null && value.target !== null && (
         <div

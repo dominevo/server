@@ -8138,7 +8138,7 @@
       "kind": "component",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-value-picker/device-value-panel.tsx",
-      "summary": "The picker's dropdown body: search, the \"{Capability} · N match of M\" line, the optional filter rail, and the list. The inline variant starts without the rail and escalates to it with \"Browse all…\" keeping the query.",
+      "summary": "The picker's dropdown body: search, the \"N devices support {Capability}\" line, the optional filter rail, and the list. The inline variant starts without the rail and escalates to it with \"Browse all…\" keeping the query.",
       "props": [
         {
           "name": "requires",
@@ -8225,10 +8225,22 @@
           "doc": "Take the final height (the cap) from the first paint instead of growing as the list and the filter rail arrive, so a popover anchored to the"
         },
         {
+          "name": "filterPlacement",
+          "type": "'side' | 'above'",
+          "optional": true,
+          "doc": "Where the filter facets (Location, Integration, Type) sit. `side` (default): a rail beside the list, a third column in a split dialog. `abov"
+        },
+        {
+          "name": "requiresLabel",
+          "type": "string",
+          "optional": true,
+          "doc": "What the requirement is called in the count line (\"15 devices support “Open”\"), already in the reader's language. Defaults to the humanised "
+        },
+        {
           "name": "columns",
           "type": "(parts: { readonly rail: ReactNode; readonly list: ReactNode }) => ReactNode",
           "optional": true,
-          "doc": "Lay the filter rail and the device list out yourself (a resizable split). The rail is null while the facets are not known. The panel keeps i"
+          "doc": ""
         }
       ]
     },

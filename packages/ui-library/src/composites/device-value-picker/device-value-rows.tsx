@@ -61,11 +61,13 @@ export interface DeviceRowsProps {
 function SectionHeading({ section }: { readonly section: ListSection }): JSX.Element {
   const t = useUiText()
   const text =
-    section.kind === 'suggested'
-      ? t('uiLibrary.deviceValuePicker.suggested', 'Suggested')
-      : section.kind === 'recent'
-        ? t('uiLibrary.deviceValuePicker.recent', 'Recently used')
-        : humanizeIdentifier(section.heading ?? '')
+    section.kind === 'selected'
+      ? t('uiLibrary.deviceValuePicker.selected', 'Selected')
+      : section.kind === 'suggested'
+        ? t('uiLibrary.deviceValuePicker.suggested', 'Suggested')
+        : section.kind === 'recent'
+          ? t('uiLibrary.deviceValuePicker.recent', 'Recently used')
+          : humanizeIdentifier(section.heading ?? '')
   return (
     <div className="sticky top-0 z-10 border-b border-border-subtle bg-background-elevated px-3 py-1 text-caption font-medium uppercase tracking-wide text-foreground-subtle">
       {text}
@@ -136,10 +138,14 @@ function DeviceRow({
   const own = pickFromRow(item, kind)
   const isOn = mode === 'pick' && isPicked(picked, own)
   const reading = item.values.length === 1 ? item.values[0]?.reading : null
+  // The area first, then the kind: "Soggiorno · Cover" — the name above stays whole.
+  const subline = [item.location, showType ? humanizeIdentifier(item.type) : null]
+    .filter((part): part is string => part !== null && part !== '')
+    .join(' · ')
   const body: ReactNode = (
     <>
       <span className="min-w-0 flex-1">
-        <span className="block truncate">
+        <span className="line-clamp-2 break-words">
           {label}
           {ownName !== null && (
             <span className="text-foreground-muted" data-testid="dvp-own-name">
@@ -148,7 +154,11 @@ function DeviceRow({
             </span>
           )}
         </span>
-        {showType && <span className={SUB}>{humanizeIdentifier(item.type)}</span>}
+        {subline !== '' && (
+          <span className={SUB} data-testid="dvp-row-sub">
+            {subline}
+          </span>
+        )}
       </span>
       {item.online === false && <OfflineBadge />}
       {disabled && (

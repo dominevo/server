@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The device picker opens on the current choice, listed first as Selected; with the filters above the list it shows full device names with the area underneath and a clear "N devices support X" count.
+
 ## [0.1.41] - 2026-12-07
 
 ### Changed

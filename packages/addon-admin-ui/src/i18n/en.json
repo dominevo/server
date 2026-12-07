@@ -6858,6 +6858,9 @@
       "exposedAs": "Exported as {{name}}",
       "noExporters": "No exporter is set up.",
       "exportersNeedDevice": "Exporters are available once the device is reported."
+    },
+    "rowActions": {
+      "actionsFor": "Actions for {{name}}"
     }
   },
   "automation": {
@@ -7339,6 +7342,33 @@
       "compare": "Is",
       "expectValue": "Value",
       "httpHint": "With a time to keep trying, the request is repeated every {{every}} s until the answer is as expected; if it never is, the step fails. The address, headers and body may use {{slot}}."
+    },
+    "stepSummary": {
+      "durS": "{{n}} s",
+      "durMin": "{{n}} min",
+      "durH": "{{n}} h",
+      "isOn": "{{device}} is on",
+      "isOff": "{{device}} is off",
+      "and": " and ",
+      "or": " or ",
+      "not": "not ({{what}})",
+      "pickCommand": "Choose a device command",
+      "wait": "Wait {{duration}}",
+      "waitUntil": "Wait until {{what}}",
+      "set": "Set {{names}}",
+      "stop": "Stop: {{reason}}",
+      "notify": "Notify: {{text}}",
+      "probe": "Check {{host}}:{{port}}",
+      "http": "{{method}} {{url}}",
+      "runAction": "Run an action",
+      "choose": "Choose between {{count}} cases",
+      "parallel": "Run {{count}} steps together",
+      "code": "Run custom code",
+      "repeatCount": "Repeat {{count}} times",
+      "repeatEach": "Repeat for {{count}} devices",
+      "repeatWhile": "Repeat while {{what}}",
+      "repeatUntil": "Repeat until {{what}}",
+      "if": "If {{what}}"
     }
   },
   "accessDenied": {
@@ -10773,12 +10803,10 @@
       "or": "or",
       "search": "Search name, room, type or id",
       "searchLabel": "Search devices",
-      "matchesOf_one": "{{cap}} · {{count}} match of {{total}}",
-      "matchesOf_other": "{{cap}} · {{count}} matches of {{total}}",
       "devicesCount_one": "{{count}} device",
       "devicesCount_other": "{{count}} devices",
-      "hideIncompatible": "hide the ones that don’t",
-      "showIncompatible": "show the {{count}} that don’t",
+      "hideIncompatible": "hide the ones that don’t support it",
+      "showIncompatible": "show the {{count}} that don’t support it",
       "browseAll": "Browse all…",
       "gone": "Device #{{id}} not found",
       "moreChips": "+{{count}}",
@@ -10788,7 +10816,10 @@
       "clear": "Clear",
       "pickAnother": "Pick another",
       "remove": "Remove",
-      "and": "and"
+      "and": "and",
+      "supportCount_one": "{{count}} device supports “{{cap}}”",
+      "supportCount_other": "{{count}} devices support “{{cap}}”",
+      "selected": "Selected"
     },
     "conditionKindPicker": {
       "search": "Search conditions…",
@@ -14283,7 +14314,8 @@
       "statusNotSortable": "Derived from the live hold",
       "updated": "Updated",
       "search": "Search schedulers",
-      "actionNotSortable": "A control"
+      "actionNotSortable": "A control",
+      "actionsNotSortable": "A control"
     },
     "point": {
       "addEdge": "Edge",

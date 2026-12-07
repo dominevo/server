@@ -29,6 +29,8 @@ export interface SourceSelectorColumnsProps {
   readonly onDone: () => void
   /** Fill the height the host gives (a full-height dialog); columns scroll inside it. */
   readonly fillHeight?: boolean
+  /** Two equal columns (commands | devices) instead of the 3:2 split of a device-first list. */
+  readonly balanced?: boolean
 }
 
 /** `hidden sm:block` — absent from the phone step, present from 640px up. */
@@ -51,15 +53,19 @@ export function SourceSelectorColumns({
   done,
   onDone,
   fillHeight = false,
+  balanced = false,
 }: SourceSelectorColumnsProps): ReactNode {
+  const split = balanced
+    ? 'sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'
+    : 'sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]'
   return (
     <div
       data-testid="source-selector"
       data-step={step}
       className={
         fillHeight
-          ? 'flex min-h-0 flex-1 flex-col gap-3 sm:grid sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] sm:grid-rows-[minmax(0,1fr)] sm:gap-4'
-          : 'flex flex-col gap-3 sm:grid sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] sm:gap-4'
+          ? `flex min-h-0 flex-1 flex-col gap-3 sm:grid ${split} sm:grid-rows-[minmax(0,1fr)] sm:gap-4`
+          : `flex flex-col gap-3 sm:grid ${split} sm:gap-4`
       }
     >
       <div

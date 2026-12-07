@@ -242,7 +242,7 @@ export function topFacetOptions<T extends { readonly count: number }>(
 export interface ListSection {
   readonly id: string
   /** `suggested` / `recent` carry a fixed heading; `type` sections are headed by the raw type. */
-  readonly kind: 'suggested' | 'recent' | 'type'
+  readonly kind: 'selected' | 'suggested' | 'recent' | 'type'
   readonly heading: string | null
   readonly items: readonly DeviceSearchItem[]
 }
@@ -258,6 +258,8 @@ export function buildSections(input: {
   readonly items: readonly DeviceSearchItem[]
   readonly suggested: readonly DeviceSearchItem[]
   readonly recent: readonly DeviceSearchItem[]
+  /** The devices already picked: first in the shortlist, so a reopened picker shows the choice. */
+  readonly selected?: readonly DeviceSearchItem[]
   readonly shortlist: boolean
 }): readonly ListSection[] {
   const seen = new Set<number>()
@@ -269,6 +271,10 @@ export function buildSections(input: {
     })
   const sections: ListSection[] = []
   if (input.shortlist) {
+    const selected = take(input.selected ?? [])
+    if (selected.length > 0) {
+      sections.push({ id: 'selected', kind: 'selected', heading: null, items: selected })
+    }
     const suggested = take(input.suggested)
     if (suggested.length > 0) {
       sections.push({ id: 'suggested', kind: 'suggested', heading: null, items: suggested })

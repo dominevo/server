@@ -311,9 +311,9 @@ describe('ActionPicker — behaviours the command step relies on', () => {
 
   it('a command whose argument one device answers is not offered to several devices', async () => {
     mount()
-    await pickDevice('Fan')
+    await pickDevice(/^Fan(?! 2)/)
     expect(commands()).toContain('fan.preset')
-    await pickDevice('Fan 2')
+    await pickDevice(/^Fan 2/)
     expect(commands()).not.toContain('fan.preset')
   })
 
@@ -321,8 +321,8 @@ describe('ActionPicker — behaviours the command step relies on', () => {
     mount()
     fireEvent.click(screen.getByRole('radio', { name: /By action|byAction/ }))
     fireEvent.click(screen.getByTestId('action-row-fan.preset'))
-    await pickDevice('Fan')
-    await pickDevice('Fan 2')
+    await pickDevice(/^Fan(?! 2)/)
+    await pickDevice(/^Fan 2/)
     expect(draft()).toEqual({
       target: { kind: 'devices', ids: [6] },
       actionId: 'fan.preset',

@@ -169,7 +169,7 @@ describe('DeviceValuePicker', () => {
   it('shows the reading of a one-value device and picks that value with the row', () => {
     const onChange = openSingle()
     expect(screen.getByText('22.3 °C')).toBeTruthy()
-    expect(screen.getByText(/Temperature sensor · 2 matches of 64/)).toBeTruthy()
+    expect(screen.getByText(/2 devices support “Temperature sensor”/)).toBeTruthy()
     fireEvent.click(screen.getByRole('option', { name: /Cucina/ }))
     expect(onChange).toHaveBeenCalledWith({
       deviceId: 1,
@@ -345,7 +345,9 @@ describe('device-picker UX', () => {
     const row = screen.getByRole('option', { name: /Cucina/ })
     expect(closed).toContain('Living room hub')
     expect(
-      row.querySelector('span.truncate')?.textContent?.startsWith(closed.split(' · 22')[0] ?? ''),
+      row
+        .querySelector('span.line-clamp-2')
+        ?.textContent?.startsWith(closed.split(' · 22')[0] ?? ''),
     ).toBe(true)
   })
 
@@ -447,5 +449,53 @@ describe('device-select form field', () => {
     })
     fireEvent.click(screen.getByRole('option', { name: /Stazione meteo/ }))
     expect(onChange).toHaveBeenCalledWith('2')
+  })
+})
+
+describe('the panel reopened on a choice', () => {
+  it('lists the picked device first, as Selected, even when it is not on the first page', async () => {
+    const { DeviceValuePanel } = await import('../device-value-panel')
+    const garage = device(3, 'Garage', [temp])
+    state.resolved = { data: result([garage]) }
+    state.resolveByIds = true
+    render(
+      <DeviceValuePanel
+        kind="device"
+        multiple
+        picked={[{ deviceId: 3 }]}
+        onSelect={vi.fn()}
+        railFirst={false}
+        recentIds={[]}
+        requires={requires}
+      />,
+    )
+    const selected = screen.getByText('Selected')
+    expect(selected).toBeTruthy()
+    const rows = selected.parentElement?.querySelectorAll('[role=option]')
+    expect(rows).toHaveLength(1)
+    expect(rows?.[0]?.getAttribute('aria-selected')).toBe('true')
+    expect(rows?.[0]?.textContent).toMatch(/Garage/)
+  })
+
+  it('keeps the filters in a toggle above the list when asked, with the area under the name', async () => {
+    const { DeviceValuePanel } = await import('../device-value-panel')
+    render(
+      <DeviceValuePanel
+        kind="device"
+        multiple
+        picked={[]}
+        onSelect={vi.fn()}
+        railFirst={false}
+        recentIds={[]}
+        requires={requires}
+        filterPlacement="above"
+        requiresLabel="Open"
+      />,
+    )
+    expect(screen.queryByRole('navigation', { name: 'Filters' })).toBeNull()
+    expect(screen.getByText('2 devices support “Open”')).toBeTruthy()
+    expect(screen.getAllByTestId('dvp-row-sub')[0]?.textContent).toBe('Kitchen')
+    fireEvent.click(screen.getByTestId('dvp-filters-toggle'))
+    expect(screen.getByRole('navigation', { name: 'Filters' })).toBeTruthy()
   })
 })
