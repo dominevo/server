@@ -18,9 +18,3 @@ describe('cn with the type scale', () => {
     }
   })
 })
-
-describe('cn with the page container', () => {
-  it('lets a caller replace max-w-page with its own max-width', () => {
-    expect(cn('max-w-page', 'max-w-3xl')).toBe('max-w-3xl')
-  })
-})

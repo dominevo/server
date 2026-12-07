@@ -1,8 +1,8 @@
 /**
  * PageShell — the one page chrome for admin-ui and addon pages.
  *
- * Gutter `p-2 sm:p-4`, centred and capped at `max-w-page` (100rem, planning#959) so a
- * 2560 px screen does not stretch a page; `overflow-x-clip` (never `hidden` — that kills sticky
+ * Gutter `p-2 sm:p-4`, the full width of the area (no cap, no centring: planning#1009);
+ * `overflow-x-clip` (never `hidden` — that kills sticky
  * descendants). Optional title row (icon + title + subtitle | actions) and a
  * `nav` slot under it for hub pills / selectors.
  */
@@ -70,7 +70,7 @@ export function PageShell({
     <HeaderActionsSlot.Provider value={hasTitleRow ? slot : undefined}>
       <div
         className={cn(
-          'mx-auto w-full max-w-page overflow-x-clip p-2 sm:p-4',
+          'overflow-x-clip p-2 sm:p-4',
           fill ? 'flex h-full min-h-0 flex-col gap-4' : 'space-y-4',
           className,
         )}

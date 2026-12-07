@@ -17,9 +17,6 @@
   --text-heading: 1.25rem;
   --text-display: 1.75rem;
 
-  /* The page column: PageShell is centred and capped here (`max-w-page`). */
-  --container-page: 100rem;
-
   /* Register all color tokens so Tailwind v4 generates utility classes
      (bg-background, text-foreground, border-border, etc.)
      Default values are dark theme — overridden by .dark/.light classes below */

@@ -18,7 +18,6 @@ const twMerge = extendTailwindMerge({
   extend: {
     classGroups: {
       'font-size': [{ text: [...FONT_SIZE_TOKENS] }],
-      'max-w': [{ 'max-w': ['page'] }],
     },
   },
 })

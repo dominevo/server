@@ -168,10 +168,10 @@ account preference `admin.interface`, Settings → Your settings).
 - A token sets the size only, never the line-height (use `leading-*`).
 - Rem-based means a fixed `h-[28px]` next to `text-body` does not grow with
   it: size controls with the spacing scale (`h-7`), not pixels.
-- `PageShell` is centred and capped at `max-w-page` (100rem); a hint or
-  description paragraph carries `max-w-prose`. A page that must be narrower
-  passes its own `max-w-*` in `className`.
-- `cn()` knows the size tokens and `max-w-page` (`lib/cn.ts`); a new token must
+- `PageShell` takes the full width of its area (no page-wide cap, no centring);
+  a hint or description paragraph carries `max-w-prose`. A page that must be
+  narrower passes its own `max-w-*` in `className`.
+- `cn()` knows the size tokens (`lib/cn.ts`); a new token must
   be added there too, or tailwind-merge reads `text-<name>` as a colour.
 
 ## Narrow viewports

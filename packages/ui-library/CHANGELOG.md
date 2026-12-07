@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The device picker opens on the current choice, listed first as Selected; with the filters above the list it shows full device names with the area underneath and a clear "N devices support X" count.
 - Generated media-library hook for followEpisodes
 - A select whose stored value is no longer offered shows it as a selectable entry marked pinned, not offered, instead of a blank control
+- PageShell no longer caps and centres the page at 100rem: every admin page takes the full width again
 
 ## [0.1.41] - 2026-12-07
 
