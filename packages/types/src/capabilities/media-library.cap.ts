@@ -99,9 +99,9 @@ export type MediaRecentTarget = z.infer<typeof MediaRecentTargetSchema>
 /** One entry of the "recently added" row: the summary plus why it is there. */
 export const MediaRecentEntrySchema = MediaItemSummarySchema.extend({
   reason: MediaRecentReasonSchema,
-  /** `newEpisodes` only: how many episodes the latest batch added; `null` for `new`. */
+  /** `newEpisodes` only: how many episodes the latest batch added; `null` for `new`, and when the series' episodes are no longer on disk. */
   newEpisodeCount: z.number().int().positive().nullable(),
-  /** `newEpisodes` only: the lowest season/episode of the latest batch; `null` for `new`. */
+  /** `newEpisodes` only: the lowest season/episode of the latest batch; `null` for `new`, and when the series' episodes are no longer on disk. */
   targetEpisode: MediaRecentTargetSchema.nullable(),
 })
 export type MediaRecentEntry = z.infer<typeof MediaRecentEntrySchema>

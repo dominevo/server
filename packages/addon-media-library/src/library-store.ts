@@ -77,9 +77,9 @@ const HUB_PLANE_BASE = '/addon/media-library'
 export const DEFAULT_PAGE_SIZE = 100
 const SEARCH_DEFAULT_LIMIT = 50
 const RECENT_DEFAULT_LIMIT = 20
-/** Episodes added within this long of a series' newest episode are one batch: "the new episodes". */
 /** Rows read or written per statement while `recentAt` is backfilled. */
 const RECENT_BACKFILL_BATCH = 500
+/** Episodes added within this long of a series' newest episode are one batch: "the new episodes". */
 export const RECENT_EPISODE_BATCH_MS = 24 * 60 * 60 * 1000
 const CONTINUE_DEFAULT_LIMIT = 20
 /** A rewound row is not "continue", so the read asks for a few more than it will show. */
