@@ -135,7 +135,7 @@ describe('the markers job and their exposure on the item', () => {
   }
 
   const run = async (jobs: MarkerService = service()): Promise<void> => {
-    jobs.sweep(await store.markerSeasons())
+    jobs.sweep(await store.markerSeasons(), () => 'urgent')
     await jobs.settled()
   }
 
@@ -475,7 +475,10 @@ describe('the markers job and their exposure on the item', () => {
       async () => ARR_SOURCES,
       logger,
       async () => {
-        await jobs.sweepFrom(() => store.markerSeasons())
+        await jobs.sweepFrom(
+          () => store.markerSeasons(),
+          () => 'urgent',
+        )
         await jobs.settled()
         scanned()
       },
@@ -499,7 +502,10 @@ describe('the markers job and their exposure on the item', () => {
       async () => ARR_SOURCES,
       logger,
       async () => {
-        await jobs.sweepFrom(() => store.markerSeasons())
+        await jobs.sweepFrom(
+          () => store.markerSeasons(),
+          () => 'urgent',
+        )
         await jobs.settled()
         scanned()
       },

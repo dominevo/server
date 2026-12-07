@@ -147,6 +147,12 @@ export const MediaLibrarySettingsSchema = z.object({
   trickplay: z.boolean().default(true),
   /** Intro and ending markers per episode, found in the background from the audio a season shares. */
   markers: z.boolean().default(true),
+  /** When the backlog of analysis (scrub thumbnails, markers of items already known) may run: hub local time, HH:MM, may wrap midnight. */
+  analysisWindowStart: z.string().default('01:00'),
+  analysisWindowEnd: z.string().default('07:00'),
+  /** Optional hours with no backlog analysis at all (for example the nightly backup); both empty = none. */
+  analysisPauseStart: z.string().default(''),
+  analysisPauseEnd: z.string().default(''),
   /** The metadata chain, one row per step in the order they answer; the first answer to a field wins (D1125). */
   metadataProviders: z.array(MetadataProviderRowSchema).default(defaultProviderRows),
   /** The Plex import (a one-shot, re-runnable action): the server, a token, and how paths and users line up. */
@@ -418,6 +424,49 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
             "Find each episode's opening and ending from the audio the episodes of a season share, in the background, one ffmpeg at a time at low priority.",
           descriptionKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_folders.markers.description',
+        },
+        {
+          type: 'text',
+          key: 'analysisWindowStart',
+          label: 'Analysis window starts (HH:MM)',
+          labelKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_folders.analysisWindowStart.label',
+          description:
+            'Backlog analysis (scrub thumbnails and markers of items already known) runs only from this hour, hub local time. New items are analysed right away. Default 01:00.',
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_folders.analysisWindowStart.description',
+        },
+        {
+          type: 'text',
+          key: 'analysisWindowEnd',
+          label: 'Analysis window ends (HH:MM)',
+          labelKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_folders.analysisWindowEnd.label',
+          description:
+            'Backlog analysis stops starting new jobs at this hour; the window may wrap midnight. Default 07:00.',
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_folders.analysisWindowEnd.description',
+        },
+        {
+          type: 'text',
+          key: 'analysisPauseStart',
+          label: 'No analysis from (HH:MM)',
+          labelKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_folders.analysisPauseStart.label',
+          description:
+            'Optional: from this hour no backlog analysis starts, for example during the nightly backup. Leave empty for none.',
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_folders.analysisPauseStart.description',
+        },
+        {
+          type: 'text',
+          key: 'analysisPauseEnd',
+          label: 'No analysis until (HH:MM)',
+          labelKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_folders.analysisPauseEnd.label',
+          description: 'Optional: the end of the pause. Both fields empty means no pause.',
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_folders.analysisPauseEnd.description',
         },
       ],
     },

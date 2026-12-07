@@ -1,3 +1,4 @@
+import { LaneQueue, type AnalysisLane, type BacklogGate } from './analysis-lanes.js'
 import { createHash } from 'node:crypto'
 import type { IScopedLogger } from '@dominevo/types'
 import { fileFingerprintOf, markersOfRow, type MarkerStore } from './marker-store.js'
@@ -54,6 +55,8 @@ export interface MarkerServiceDeps {
   readonly inRoots: (path: string) => Promise<boolean>
   readonly logger: IScopedLogger
   readonly now: () => number
+  /** Decides when BACKLOG seasons may start; absent means always. */
+  readonly gate?: BacklogGate
 }
 
 function sourceOf(detectors: ReadonlySet<string> | undefined): string | null {
@@ -119,62 +122,59 @@ interface DetectorRun {
 /**
  * The markers job: per season, in the background, one season at a time. A season is read only when its
  * episode files changed since the markers were stored; a season that cannot be judged stores no marker and
+  private readonly queue: MarkerSeasonSource[] = []
+  private readonly queued = new Set<string>()
  * says why in the log.
  */
 export class MarkerService {
-  private readonly queue: MarkerSeasonSource[] = []
-  private readonly queued = new Set<string>()
   private readonly attempts = new Map<string, number>()
-  private running = false
-  private idle: Promise<void> = Promise.resolve()
+  private readonly lanes: LaneQueue<MarkerSeasonSource>
 
-  constructor(private readonly deps: MarkerServiceDeps) {}
+  constructor(private readonly deps: MarkerServiceDeps) {
+    this.lanes = new LaneQueue<MarkerSeasonSource>({
+      keyOf: (season) => `${season.seriesId}\u0000${season.seasonNumber}`,
+      run: (season) => this.runSeason(season),
+      onError: (season, error) =>
+        deps.logger.warn('markers run aborted', {
+          tags: { seriesId: season.seriesId, season: season.seasonNumber },
+          meta: {
+            reason: error instanceof Error ? error.message : String(error),
+          },
+        }),
+      gate: deps.gate,
+      logger: deps.logger,
+    })
+  }
 
-  /** Queue every season; each is skipped by the job itself when its stored markers are current. */
-  sweep(seasons: readonly MarkerSeasonSource[]): void {
+  /** Queue every season, each in the lane `laneOf` names; each is skipped by the job itself when its stored markers are current. */
+  sweep(
+    seasons: readonly MarkerSeasonSource[],
+    laneOf: (season: MarkerSeasonSource) => AnalysisLane,
+  ): void {
     if (!this.deps.enabled()) return
-    for (const season of seasons) this.enqueue(season)
+    for (const season of seasons) this.enqueue(season, laneOf(season))
   }
 
   /** The post-scan entry: reads the seasons only when the job is on, so turning it on takes effect at the next scan. */
-  async sweepFrom(seasons: () => Promise<readonly MarkerSeasonSource[]>): Promise<void> {
+  async sweepFrom(
+    seasons: () => Promise<readonly MarkerSeasonSource[]>,
+    laneOf: (season: MarkerSeasonSource) => AnalysisLane,
+  ): Promise<void> {
     if (!this.deps.enabled()) return
-    this.sweep(await seasons())
+    this.sweep(await seasons(), laneOf)
   }
 
-  enqueue(season: MarkerSeasonSource): void {
-    const key = `${season.seriesId}\u0000${season.seasonNumber}`
-    if (this.queued.has(key)) return
-    this.queued.add(key)
-    this.queue.push(season)
-    if (!this.running) {
-      this.running = true
-      this.idle = this.drain()
-    }
+  enqueue(season: MarkerSeasonSource, lane: AnalysisLane = 'urgent'): void {
+    this.lanes.add(season, lane)
   }
 
   /** Resolves when the queue is empty and nothing runs. */
   settled(): Promise<void> {
-    return this.idle
+    return this.lanes.settled()
   }
 
-  private async drain(): Promise<void> {
-    try {
-      for (let next = this.queue.shift(); next !== undefined; next = this.queue.shift()) {
-        try {
-          await this.runSeason(next)
-        } catch (error) {
-          this.deps.logger.warn('markers run aborted', {
-            tags: { seriesId: next.seriesId, season: next.seasonNumber },
-            meta: { reason: error instanceof Error ? error.message : String(error) },
-          })
-        } finally {
-          this.queued.delete(`${next.seriesId}\u0000${next.seasonNumber}`)
-        }
-      }
-    } finally {
-      this.running = false
-    }
+  dispose(): void {
+    this.lanes.dispose()
   }
 
   private async runSeason(season: MarkerSeasonSource): Promise<void> {
@@ -340,7 +340,11 @@ export class MarkerService {
     if (tried >= MARKERS_MAX_ATTEMPTS) {
       this.deps.logger.debug('markers skipped', {
         tags,
-        meta: { reason: 'failed-too-often', attempts: tried, pass: 'per-episode detectors' },
+        meta: {
+          reason: 'failed-too-often',
+          attempts: tried,
+          pass: 'per-episode detectors',
+        },
       })
       return
     }

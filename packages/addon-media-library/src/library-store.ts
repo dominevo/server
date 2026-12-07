@@ -574,6 +574,14 @@ export class LibraryStore {
     }
   }
 
+  /** The ids of the items added (or, for a top-level row, refreshed as recent) at or after `sinceMs`: new in the scan that started then. */
+  async addedSince(sinceMs: number): Promise<ReadonlySet<string>> {
+    const fresh = new Set<string>()
+    for (const item of await this.queryAllItems())
+      if (item.addedAt >= sinceMs || (item.recentAt ?? 0) >= sinceMs) fresh.add(item.id)
+    return fresh
+  }
+
   /** Every season with the files of its episodes, for the markers sweep after a scan. */
   async markerSeasons(): Promise<MarkerSeasonSource[]> {
     const episodes = await this.queryAllItems({ where: { kind: 'episode' } })

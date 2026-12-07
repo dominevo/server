@@ -67,5 +67,13 @@
   "mediaLibraryAddon.clusterSettings.s_subtitles.subtitleLanguages.label": "Lingue preferite per i sottotitoli",
   "mediaLibraryAddon.clusterSettings.s_subtitles.subtitleLanguages.description": "Codici di due lettere separati da virgole, per esempio en,it. Proposte per prime nella ricerca online. Facoltativo.",
   "mediaLibraryAddon.clusterSettings.s_folders.markers.label": "Salta sigla e titoli di coda",
-  "mediaLibraryAddon.clusterSettings.s_folders.markers.description": "Trova sigla e titoli di coda di ogni episodio dall'audio che gli episodi di una stagione hanno in comune, in background, un solo ffmpeg alla volta a bassa priorità."
+  "mediaLibraryAddon.clusterSettings.s_folders.markers.description": "Trova sigla e titoli di coda di ogni episodio dall'audio che gli episodi di una stagione hanno in comune, in background, un solo ffmpeg alla volta a bassa priorità.",
+  "mediaLibraryAddon.clusterSettings.s_folders.analysisWindowStart.label": "Inizio finestra di analisi (HH:MM)",
+  "mediaLibraryAddon.clusterSettings.s_folders.analysisWindowStart.description": "L'analisi arretrata (miniature di scorrimento e marcatori degli elementi già noti) parte solo da quest'ora, ora locale dell'hub. Gli elementi nuovi sono analizzati subito. Predefinito 01:00.",
+  "mediaLibraryAddon.clusterSettings.s_folders.analysisWindowEnd.label": "Fine finestra di analisi (HH:MM)",
+  "mediaLibraryAddon.clusterSettings.s_folders.analysisWindowEnd.description": "L'analisi arretrata non avvia nuovi lavori da quest'ora; la finestra può attraversare la mezzanotte. Predefinito 07:00.",
+  "mediaLibraryAddon.clusterSettings.s_folders.analysisPauseStart.label": "Nessuna analisi da (HH:MM)",
+  "mediaLibraryAddon.clusterSettings.s_folders.analysisPauseStart.description": "Facoltativo: da quest'ora non parte analisi arretrata, ad esempio durante il backup notturno. Lascia vuoto per nessuna pausa.",
+  "mediaLibraryAddon.clusterSettings.s_folders.analysisPauseEnd.label": "Nessuna analisi fino a (HH:MM)",
+  "mediaLibraryAddon.clusterSettings.s_folders.analysisPauseEnd.description": "Facoltativo: la fine della pausa. Entrambi i campi vuoti significano nessuna pausa."
 }

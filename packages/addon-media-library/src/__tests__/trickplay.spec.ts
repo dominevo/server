@@ -119,6 +119,28 @@ describe('the trickplay cache', () => {
   })
   afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
+  it('a backlog file waits for a closed gate while an urgent one is generated at once', async () => {
+    let open = false
+    const gate = {
+      backlogVerdict: () =>
+        open
+          ? { open: true as const }
+          : { open: false as const, reason: 'outside-window' as const },
+    }
+    const cache = new TrickplayService({ ...deps(), gate })
+    const old = source({ itemId: 'arr-movies:m:1', path: '/library/old.mkv' })
+    const fresh = source({ itemId: 'arr-movies:m:2', path: '/library/new.mkv' })
+    await cache.request(old, `${BASE}-old`, 'backlog')
+    await cache.request(fresh, `${BASE}-new`, 'urgent')
+    await cache.settled()
+    expect(calls.map((call) => call.inputPath)).toEqual(['/library/new.mkv'])
+    open = true
+    await cache.request(old, `${BASE}-old`, 'urgent')
+    await cache.settled()
+    expect(calls.map((call) => call.inputPath)).toEqual(['/library/new.mkv', '/library/old.mkv'])
+    cache.dispose()
+  })
+
   it('answers pending, generates in the background, then answers ready with the index path', async () => {
     const cache = new TrickplayService(deps())
     expect(await cache.request(source(), BASE)).toEqual({

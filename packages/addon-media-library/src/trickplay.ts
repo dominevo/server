@@ -1,3 +1,4 @@
+import { LaneQueue, type AnalysisLane, type BacklogGate } from './analysis-lanes.js'
 import { execFile } from 'node:child_process'
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -49,6 +50,8 @@ export interface TrickplayDeps {
   /** `false` when the file is no longer inside the library roots (checked right before ffmpeg reads it). */
   readonly inRoots: (path: string) => Promise<boolean>
   readonly logger: IScopedLogger
+  /** Decides when BACKLOG files may start; absent means always. */
+  readonly gate?: BacklogGate
   readonly now: () => number
 }
 
@@ -153,17 +156,31 @@ function folderOf(itemId: string): string {
 
 /**
  * The trickplay cache: sprite sheets and a WebVTT index per item, under the addon's data dir, keyed by the
- * file's size and mtime (a changed file generates anew). One ffmpeg at a time, in the background.
- */
-export class TrickplayService {
   private readonly queue: TrickplaySource[] = []
   private readonly queued = new Set<string>()
   private running = false
+ * file's size and mtime (a changed file generates anew). One ffmpeg at a time, in the background.
+ */
+export class TrickplayService {
   /** Files found outside the library roots: remembered (until restart) so they are not queued again. */
   private readonly outsideRoots = new Set<string>()
-  private idle: Promise<void> = Promise.resolve()
+  private readonly lanes: LaneQueue<TrickplaySource>
 
-  constructor(private readonly deps: TrickplayDeps) {}
+  constructor(private readonly deps: TrickplayDeps) {
+    this.lanes = new LaneQueue<TrickplaySource>({
+      keyOf: (source) => this.keyOf(source),
+      run: (source) => this.generateOne(source),
+      onError: (source, error) =>
+        deps.logger.warn('trickplay run aborted', {
+          tags: { itemId: source.itemId },
+          meta: {
+            reason: error instanceof Error ? error.message : String(error),
+          },
+        }),
+      gate: deps.gate,
+      logger: deps.logger,
+    })
+  }
 
   private keyOf(source: TrickplaySource): string {
     return `${source.itemId}\u0000${fingerprintOf(source)}`
@@ -210,7 +227,11 @@ export class TrickplayService {
    * What a client may be told about `source`, and (when nothing is ready) a request for the work: a run
    * is queued unless one is queued already, it failed for good, or it failed too recently to try again.
    */
-  async request(source: TrickplaySource, basePath: string): Promise<MediaTrickplay> {
+  async request(
+    source: TrickplaySource,
+    basePath: string,
+    lane: AnalysisLane = 'urgent',
+  ): Promise<MediaTrickplay> {
     const tags = { itemId: source.itemId }
     if (!this.deps.enabled()) return { status: 'disabled', path: null }
     if (await this.isReady(source)) return { status: 'ready', path: `${basePath}/${INDEX_NAME}` }
@@ -228,48 +249,26 @@ export class TrickplayService {
       if (failure.attempts >= TRICKPLAY_MAX_ATTEMPTS) return { status: 'failed', path: null }
       if (this.deps.now() - failure.at < TRICKPLAY_RETRY_MS) return { status: 'failed', path: null }
     }
-    this.enqueue(source)
+    this.enqueue(source, lane)
     return { status: 'pending', path: null }
   }
 
-  /** Queue one file; a second request for the same file while it waits or runs changes nothing. */
-  enqueue(source: TrickplaySource): void {
-    const key = `${source.itemId}\u0000${fingerprintOf(source)}`
-    if (this.queued.has(key)) return
-    this.queued.add(key)
-    this.queue.push(source)
+  /** Queue one file; a second request for the same file while it waits or runs changes nothing (a waiting backlog file asked for as urgent moves up). */
+  enqueue(source: TrickplaySource, lane: AnalysisLane = 'urgent'): void {
+    if (!this.lanes.add(source, lane)) return
     this.deps.logger.debug('trickplay queued', {
       tags: { itemId: source.itemId },
-      meta: { waiting: this.queue.length },
+      meta: { lane, waiting: this.lanes.waiting },
     })
-    if (!this.running) {
-      this.running = true
-      this.idle = this.drain()
-    }
   }
 
-  /** Resolves when the queue is empty and nothing runs. */
+  /** Resolves when nothing runs and nothing can start now. */
   settled(): Promise<void> {
-    return this.idle
+    return this.lanes.settled()
   }
 
-  private async drain(): Promise<void> {
-    try {
-      for (let next = this.queue.shift(); next !== undefined; next = this.queue.shift()) {
-        try {
-          await this.generateOne(next)
-        } catch (error) {
-          this.deps.logger.warn('trickplay run aborted', {
-            tags: { itemId: next.itemId },
-            meta: { reason: error instanceof Error ? error.message : String(error) },
-          })
-        } finally {
-          this.queued.delete(`${next.itemId}\u0000${fingerprintOf(next)}`)
-        }
-      }
-    } finally {
-      this.running = false
-    }
+  dispose(): void {
+    this.lanes.dispose()
   }
 
   private async generateOne(source: TrickplaySource): Promise<void> {

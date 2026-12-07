@@ -11,6 +11,7 @@ import {
   type ConfigUISchema,
   type IAddressRoleSourceProvider,
   type IAppSourceProvider,
+  type IMediaLibraryProvider,
   BaseAddon,
   appSourceCapability,
   mediaLibraryCapability,
@@ -22,6 +23,7 @@ import { readPluginVersion } from './rn-app/plugin-version.js'
 import { httpArrFetch } from './arr-client.js'
 import { settingsStoreDb } from './db-adapter.js'
 import { resolveServable } from './servable.js'
+import { AnalysisGate, type AnalysisSettings } from './analysis-gate.js'
 import { createFilePlaneHandler } from './file-plane.js'
 import { createSubtitlePlaneHandler } from './subtitle-plane.js'
 import { createSubtitleService, OnlineSubtitleStore } from './online-subtitles.js'
@@ -80,6 +82,15 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
   private trickplayOn = true
   /** The markers switch, held in memory like the trickplay one. */
   private markersOn = true
+  /** The analysis window and pause, held in memory: the gate reads them between jobs. */
+  private analysis: AnalysisSettings = {
+    analysisWindowStart: '01:00',
+    analysisWindowEnd: '07:00',
+    analysisPauseStart: '',
+    analysisPauseEnd: '',
+  }
+  private trickplayService: TrickplayService | null = null
+  private markerService: MarkerService | null = null
 
   constructor() {
     super({})
@@ -101,6 +112,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     const settings = await this.readSettings()
     this.trickplayOn = settings.trickplay
     this.markersOn = settings.markers
+    this.analysis = settings
     this.scans?.schedule(settings.rescanMinutes)
     this.scans?.start('settings')
   }
@@ -130,10 +142,17 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     const initial = await this.readSettings()
     this.trickplayOn = initial.trickplay
     this.markersOn = initial.markers
+    this.analysis = initial
+    const gate = new AnalysisGate({
+      now: () => Date.now(),
+      settings: () => this.analysis,
+      logger,
+    })
     const trickplay = new TrickplayService({
       cacheDir: join(ctx.dataDir, TRICKPLAY_CACHE_DIR),
       generate: createFfmpegTrickplayGenerator(ffmpeg),
       enabled: () => this.trickplayOn,
+      gate,
       inRoots: async (path) => (await resolveServable(path, await roots())) !== null,
       logger,
       now: () => Date.now(),
@@ -147,10 +166,13 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         createVideoCreditsDetector({ read: createFfmpegVideoReader(ffmpeg), logger }),
       ],
       enabled: () => this.markersOn,
+      gate,
       inRoots: async (path) => (await resolveServable(path, await roots())) !== null,
       logger,
       now: () => Date.now(),
     })
+    this.trickplayService = trickplay
+    this.markerService = markers
     const store = new LibraryStore(
       db,
       logger,
@@ -205,11 +227,21 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       },
       async () => resolveSources(await this.readSettings()),
       logger,
-      async () => {
-        await markers.sweepFrom(() => store.markerSeasons())
+      async (scanStartedAt) => {
+        // New in this scan = urgent; everything else the sweep finds waits for the night window.
+        const fresh = await store.addedSince(scanStartedAt)
+        await markers.sweepFrom(
+          () => store.markerSeasons(),
+          (season) =>
+            season.episodes.some((episode) => fresh.has(episode.itemId)) ? 'urgent' : 'backlog',
+        )
         if (!this.trickplayOn) return
         for (const source of await store.trickplaySources())
-          await trickplay.request(source, trickplayBaseOf(source.itemId))
+          await trickplay.request(
+            source,
+            trickplayBaseOf(source.itemId),
+            fresh.has(source.itemId) ? 'urgent' : 'backlog',
+          )
       },
     )
     this.scans = scans
@@ -282,6 +314,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         lookup: async (itemId) => (await store.playableFile(itemId))?.path ?? null,
         roots,
         logger,
+        onStream: () => gate.notePlayback(),
       }),
     })
     await ctx.dataPlane?.serve({
@@ -349,7 +382,10 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       providers: [
         {
           capability: mediaLibraryCapability,
-          provider: createMediaLibraryProvider(store, scans, streaming, subtitles),
+          provider: withPlaybackSignal(
+            createMediaLibraryProvider(store, scans, streaming, subtitles),
+            () => gate.notePlayback(),
+          ),
         },
         { capability: appSourceCapability, provider: apps },
         { capability: addressRoleSourceCapability, provider: addressRoles },
@@ -369,6 +405,24 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
   protected override async onShutdown(): Promise<void> {
     this.scans?.stop()
     this.scans = null
+    this.trickplayService?.dispose()
+    this.markerService?.dispose()
+    this.trickplayService = null
+    this.markerService = null
+  }
+}
+
+/** The provider, with every progress write also telling the analysis gate that someone is playing. */
+function withPlaybackSignal(
+  provider: IMediaLibraryProvider,
+  onPlayback: () => void,
+): IMediaLibraryProvider {
+  return {
+    ...provider,
+    setProgress: (input) => {
+      onPlayback()
+      return provider.setProgress(input)
+    },
   }
 }
 

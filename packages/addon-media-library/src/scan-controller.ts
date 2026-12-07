@@ -16,13 +16,14 @@ export class ScanController {
     skipped: 0,
   }
   private timer: NodeJS.Timeout | null = null
+  private startedAt = 0
 
   constructor(
     private readonly deps: ScanDeps,
     private readonly sources: () => Promise<ResolvedSources>,
     private readonly logger: IScopedLogger,
-    /** Runs after every scan that finished, in the background; a failure is logged and changes nothing. */
-    private readonly afterScan: () => Promise<void> = async () => {},
+    /** Runs after every scan that finished, in the background, told when that scan started; a failure is logged and changes nothing. */
+    private readonly afterScan: (scanStartedAt: number) => Promise<void> = async () => {},
   ) {}
 
   status(): MediaScanStatus {
@@ -33,6 +34,7 @@ export class ScanController {
   start(reason: 'timer' | 'manual' | 'boot' | 'settings'): boolean {
     if (this.running) return false
     this.running = true
+    this.startedAt = this.deps.now()
     this.logger.info('scan started', { meta: { reason } })
     void this.run()
     return true
@@ -53,7 +55,7 @@ export class ScanController {
       this.running = false
     }
     try {
-      await this.afterScan()
+      await this.afterScan(this.startedAt)
     } catch (error) {
       this.logger.warn('after-scan work failed', {
         meta: { error: String(error) },

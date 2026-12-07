@@ -52,6 +52,8 @@ export interface FilePlaneDeps {
   readonly roots: () => Promise<readonly string[]>
   readonly logger: IScopedLogger
   readonly stallMs?: number
+  /** A stream is about to be served: someone is playing. */
+  readonly onStream?: () => void
 }
 
 export type PumpExit = 'finished' | 'client-closed' | 'stalled' | 'read-error'
@@ -159,6 +161,7 @@ export function createFilePlaneHandler(
       })
       return reject(res, 404)
     }
+    deps.onStream?.()
     const range = parseRange(headerOf(req.headers.range), size)
     if (range.kind === 'unsatisfiable') {
       deps.logger.info('file request refused: range out of bounds', {
