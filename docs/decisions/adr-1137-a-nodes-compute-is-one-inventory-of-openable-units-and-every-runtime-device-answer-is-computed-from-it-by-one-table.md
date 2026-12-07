@@ -110,10 +110,17 @@ Exists now:
   `HardwareInfo` per fixture. Every presence gate was removed once and its spec
   failed.
 
+- `inference/device-rules.ts` is the table and `inference/available-devices.ts`
+  is `availableDevices(inventory, installed)`. `supportedRuntimes`,
+  `runtimeDevices`, `scoreRuntimes` and `enumerateInferenceDevices` are views of
+  it (`HardwareInfo` is bridged back to an inventory by `hostFactsOfHardware`
+  until their callers hold the inventory). `accelerator-matrix.spec.ts` pins
+  each view per simulated host and `available-devices.spec.ts` pins the answer
+  itself; where the UI list and the dispatch list still differ the table says
+  so (`ADR:`), to be decided in P3.
+
 Later phases add (none exists yet):
 
-- P2 adds the table and `availableDevices(inventory, installed)`, and the
-  matrix then also asserts that the UI list equals the dispatch list per host.
 - P5 adds a guard refusing `os.platform()` / `os.arch()` / `/dev` reads in
   accelerator specs outside an injected fixture, and a guard refusing per-vendor
   `if` branches on `gpu.type` / `npu.type` outside the inventory detectors and

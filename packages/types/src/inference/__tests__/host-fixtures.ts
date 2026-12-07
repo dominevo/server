@@ -54,7 +54,7 @@ function host(
   units: readonly ComputeUnit[],
   onnxExecutionProviders: readonly string[] | null = null,
 ): HostFixture {
-  return { name, inventory: { platform, arch, units }, onnxExecutionProviders }
+  return { name, inventory: { platform, arch, units: [...units] }, onnxExecutionProviders }
 }
 
 const INTEL_I7 = 'Intel(R) Core(TM) i7-1260P'

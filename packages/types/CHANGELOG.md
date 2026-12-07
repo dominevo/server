@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Homematic and Dreame faults carry catalog keys, so a notification words them in the operator's language
 - media-library capability: wanted episodes carry an absolute number, new followEpisodes (admin), follow accepts a tvdbId
+- The accelerator views (supported runtimes, UI device list, node default, dispatch enumeration) now read one availableDevices answer computed from the compute inventory and a runtime-to-unit rule table; their results are unchanged
 
 ## [0.1.57] - 2026-12-07
 

@@ -3332,3 +3332,11 @@ export {
   type UsageEntry,
   type UsageSection,
 } from './composition/used-by.js'
+export { availableDevices, hostFactsOfHardware } from './inference/available-devices.js'
+export type {
+  AvailableDevice,
+  AvailableDevices,
+  DispatchDevice,
+  HostFacts,
+  InstalledComponents,
+} from './inference/available-devices.js'
