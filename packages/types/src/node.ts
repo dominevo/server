@@ -209,3 +209,9 @@ export { WOL_REFUSAL_REASONS, sendWakeOnLan } from './network/wake-on-lan-node.j
 export { egressTranscodeSharingKey } from './ffmpeg/egress-sharing-key.js'
 // The node-local models directory (`<nodeDataDir>/models`), created on demand.
 export { resolveModelsDir } from './util/models-dir.js'
+// The accelerator facts merge and parse (D1137): read by the kernel's facts-file
+// seam inside the runner closure, so they stay off the schema barrel (D28).
+export {
+  mergeAcceleratorFacts,
+  parseAcceleratorFactsJson,
+} from './pipeline/auto-tune/accelerator-compute.js'

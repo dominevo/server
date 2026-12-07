@@ -8,12 +8,8 @@
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import {
-  mergeAcceleratorFacts,
-  parseAcceleratorFactsJson,
-  type AcceleratorCompute,
-  type HardwareInfo,
-} from '@dominevo/types'
+import type { AcceleratorCompute, HardwareInfo } from '@dominevo/types'
+import { mergeAcceleratorFacts, parseAcceleratorFactsJson } from '@dominevo/types/node'
 
 /** Same name `accelerator_facts.FACTS_FILENAME` writes under the system temp dir. */
 export const ACCELERATOR_FACTS_FILENAME = 'dominevo-accelerator-facts.json'
