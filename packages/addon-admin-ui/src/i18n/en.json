@@ -12130,6 +12130,18 @@
       "step": "Step {{current}} of {{total}}",
       "back": "Back",
       "next": "Next"
+    },
+    "addMany": {
+      "ungrouped": "Other",
+      "filters": "Filters",
+      "none": "Nothing to add.",
+      "alreadyIn": "Already added",
+      "loading": "Loading…",
+      "failed": "The hub did not return the list. Try again.",
+      "search": "Search by name, area or type",
+      "searchLabel": "Search",
+      "emptyTray": "Nothing picked yet. Tick items in the list: they stay here while you scroll.",
+      "cancel": "Cancel"
     }
   },
   "helpers": {

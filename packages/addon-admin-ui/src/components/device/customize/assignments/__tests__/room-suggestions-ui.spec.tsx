@@ -148,20 +148,17 @@ describe('the device picker', () => {
     expect(within(group).getByText(/in Porta hall/)).toBeTruthy()
     expect(within(group).queryByText('PIR kitchen')).toBeNull()
     // The rest of the list does not repeat a suggestion.
-    expect(screen.queryByRole('checkbox', { name: /PIR hall/ })).toBeNull()
+    expect(screen.getAllByRole('checkbox', { name: /PIR hall/ })).toHaveLength(1)
     expect(screen.getByRole('checkbox', { name: /PIR kitchen/ })).toBeTruthy()
     expect(onConfirm).not.toHaveBeenCalled()
   })
 
-  it('one click adds a suggestion through the same confirm as a pick', () => {
+  it('suggestions are ticked into the draft like any pick, and confirm hands back exactly those', () => {
     const onConfirm = open()
-    fireEvent.click(screen.getByRole('button', { name: 'Add PIR hall' }))
-    expect(onConfirm).toHaveBeenCalledWith([PIR])
-  })
-
-  it('adds every suggestion at once when several can be added', () => {
-    const onConfirm = open()
-    fireEvent.click(screen.getByRole('button', { name: /Add all/ }))
+    fireEvent.click(screen.getByRole('checkbox', { name: /PIR hall/ }))
+    fireEvent.click(screen.getByRole('checkbox', { name: /Contatto porta/ }))
+    expect(onConfirm).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Add 2' }))
     expect(onConfirm).toHaveBeenCalledWith([PIR, CONTACT])
   })
 

@@ -1,9 +1,13 @@
 /**
- * The dialog a Customize surface opens to link devices: the `SourceSelector`
- * device step, a draft the host confirms explicitly, Cancel and an
- * "Add N" button.
+ * The dialog a Customize surface opens to link devices. Adding many is the
+ * library's {@link AddManyDialog}: a draft the host confirms explicitly, over
+ * the candidates the owner's `requires` filter already narrowed (an unusable
+ * device is never listed). Choosing ONE device (a command row, a preset, a cap
+ * link) is still the `SourceSelector` device step in a dialog of its own.
  */
 import {
+  AddManyDialog,
+  type AddManyItem,
   Button,
   Dialog,
   DialogBody,
@@ -11,11 +15,18 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  resolveDeviceLabel,
+  useDeviceNameIndex,
+  useDeviceNameNouns,
 } from '@dominevo/ui-library'
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { AssignmentCandidate, AssignmentFilter } from '../assignments/assignment-candidates'
-import type { RoomSuggestions } from '../assignments/room-suggestions'
+import {
+  type AssignmentCandidate,
+  type AssignmentFilter,
+  filterCandidates,
+} from '../assignments/assignment-candidates'
+import { type RoomSuggestions, splitByRoom } from '../assignments/room-suggestions'
 import type { Known } from '../known'
 import { SourceSelector } from './SourceSelector'
 import type { SourceSelectorDevicesSelection } from './SourceSelectorDevices'
@@ -32,10 +43,121 @@ export interface SourceSelectorDevicesDialogProps {
   readonly onClose: () => void
 }
 
-export function SourceSelectorDevicesDialog({
+/** The area a candidate reads as: the last part of "Home Assistant · Porch". */
+function groupOf(candidate: AssignmentCandidate): string | undefined {
+  if (candidate.detail === null) return undefined
+  return candidate.detail.includes(' · ')
+    ? (candidate.detail.split(' · ').at(-1) ?? undefined)
+    : candidate.detail
+}
+
+export function SourceSelectorDevicesDialog(props: SourceSelectorDevicesDialogProps): ReactNode {
+  return props.selection === 'multi' ? (
+    <AddManyCandidates {...props} />
+  ) : (
+    <PickOneCandidate {...props} />
+  )
+}
+
+function AddManyCandidates({
   open,
   title,
-  selection,
+  candidates,
+  filters = [],
+  room = null,
+  confirmLabel,
+  onConfirm,
+  onClose,
+}: SourceSelectorDevicesDialogProps): ReactNode {
+  const { t } = useTranslation()
+  const index = useDeviceNameIndex()
+  const nouns = useDeviceNameNouns()
+  const [filterId, setFilterId] = useState<string | null>(null)
+  const filter = filters.find((f) => f.id === filterId) ?? filters[0] ?? null
+  const answered = useMemo(
+    () => (candidates.kind === 'known' ? candidates.value : []),
+    [candidates],
+  )
+  const labelOf = (c: AssignmentCandidate): string => {
+    const known = index?.byId.get(c.deviceId)
+    return known === undefined ? c.name : resolveDeviceLabel(known, 'compact', index, nouns)
+  }
+  // The room's candidates are suggested whatever the filter says; the filter narrows the rest.
+  const suggested = splitByRoom(answered, room, (c) => c.deviceId).suggested
+  const visible = filterCandidates(answered, '', filter)
+  const shown = [
+    ...suggested,
+    ...visible.filter((c) => !suggested.some((s) => s.deviceId === c.deviceId)),
+  ]
+  const items: readonly AddManyItem<number>[] = shown.map((c) => {
+    const group = groupOf(c)
+    const name = labelOf(c)
+    const container = room?.containers.get(c.deviceId)
+    const inContainer =
+      container === undefined || name.includes(container)
+        ? null
+        : t('customize.suggest.in', { container })
+    const detail = [inContainer, c.detail]
+      .filter((part): part is string => part !== null)
+      .join(' · ')
+    return {
+      id: c.deviceId,
+      name,
+      ...(detail !== '' ? { detail } : {}),
+      ...(group !== undefined ? { group } : {}),
+    }
+  })
+
+  useEffect(() => {
+    if (!open) setFilterId(null)
+  }, [open])
+
+  return (
+    <AddManyDialog
+      open={open}
+      title={title}
+      items={items}
+      listState={
+        candidates.kind === 'pending'
+          ? 'pending'
+          : candidates.kind === 'unknown'
+            ? 'failed'
+            : 'answered'
+      }
+      {...(candidates.kind === 'unknown'
+        ? {
+            failedMessage: t('customize.assign.unknown', {
+              reason: candidates.reason,
+            }),
+          }
+        : {})}
+      suggestions={
+        room === null
+          ? null
+          : {
+              heading: t('customize.suggest.heading', {
+                location: room.location,
+              }),
+              ids: suggested.map((c) => c.deviceId),
+            }
+      }
+      filters={filters.map((f) => ({ id: f.id, label: t(f.labelKey) }))}
+      {...(filter !== null ? { filterId: filter.id } : {})}
+      onFilterChange={setFilterId}
+      confirmLabel={confirmLabel}
+      onConfirm={(ids) => {
+        const chosen = answered.filter((c) => ids.includes(c.deviceId))
+        if (chosen.length > 0) onConfirm(chosen)
+      }}
+      onClose={onClose}
+      testId="customize-device-picker"
+    />
+  )
+}
+
+function PickOneCandidate({
+  open,
+  title,
   candidates,
   filters,
   room = null,
@@ -71,7 +193,6 @@ export function SourceSelectorDevicesDialog({
         <DialogBody className="flex flex-col gap-2 p-2 sm:p-4">
           <SourceSelector
             kind="devices"
-            selection={selection}
             candidates={candidates}
             {...(filters !== undefined ? { filters } : {})}
             room={room}

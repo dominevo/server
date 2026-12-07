@@ -27,7 +27,7 @@ import { LinkedDeviceItem, useLinkedDevices } from './kinds/LinkedDevicesRows'
 import { OverrideFieldRow } from './override-row/OverrideFieldRow'
 import { FollowSwitchToggle } from './scalar/FollowSwitchToggle'
 import { ScalarOverrideDialog } from './scalar/ScalarOverrideDialog'
-import { SourceSelectorActions } from './source-selector/SourceSelectorActions'
+import { SourceSelectorActionsDialog } from './source-selector/SourceSelectorActionsDialog'
 import { SourceSelectorDevicesDialog } from './source-selector/SourceSelectorDevicesDialog'
 import { CapLinkDialog, CapLinkSourceCell } from './table/CapLinkRow'
 import { ConfigValueCell } from './table/ConfigRowCells'
@@ -227,7 +227,7 @@ export const CUSTOMIZE_REGISTRY: CustomizeRegistry = {
     },
     owner: {
       row: { present: { component: LinkedActionItem } },
-      dialog: { present: { component: SourceSelectorActions } },
+      dialog: { present: { component: SourceSelectorActionsDialog } },
       remove: CONFIRM_REMOVE,
       enabled: { notTogglable: CUSTOMIZE_REASONS['linked-actions.enabled'] },
     },

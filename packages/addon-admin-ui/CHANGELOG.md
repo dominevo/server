@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The composite and helper editor shows the parameters and the members on one page, in create and in edit, so a group opened for editing lists its sources at once
 - Automation and command steps show the unit of a number (60 %) and set device names and values apart from the sentence words
 - System > Settings now has one Save / Discard bar for the site location, day and night, and server settings, and the day and night card estimates when a light sensor would have switched, from its last 7 days of history
+- Adding devices to an area, a device's links or its linked actions is one dialog: a scrolling list with search, and a Selected tray you can remove from
 
 ## [0.1.76] - 2026-12-07
 

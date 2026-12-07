@@ -841,6 +841,117 @@
       "summary": "A new 1×1 button on the first free cell; refused as `outside` when the grid is full."
     },
     {
+      "name": "AddManyDialog",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/add-many-dialog/AddManyDialog.tsx",
+      "summary": "Draft-then-confirm multi-select of devices on the {@link SelectionShell} (D1138): search, one Filters button, the list grouped (suggested first), the picked items always in view. Nothing is saved until Confirm.",
+      "props": [
+        {
+          "name": "open",
+          "type": "boolean",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "items",
+          "type": "readonly AddManyItem<Id>[]",
+          "optional": false,
+          "doc": "Compatible items only."
+        },
+        {
+          "name": "listState",
+          "type": "DeviceListState",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "lockedIds",
+          "type": "readonly Id[]",
+          "optional": true,
+          "doc": "Already in: shown checked and disabled."
+        },
+        {
+          "name": "lockedNote",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "suggestions",
+          "type": "AddManySuggestions<Id> | null",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "filters",
+          "type": "readonly AddManyFilter[]",
+          "optional": true,
+          "doc": "A filter the list can be narrowed by; one entry or none draws no Filters button."
+        },
+        {
+          "name": "filterId",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "onFilterChange",
+          "type": "(id: string) => void",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "optional": true,
+          "doc": "The line under the search (what the list is limited to)."
+        },
+        {
+          "name": "confirmLabel",
+          "type": "(count: number) => string",
+          "optional": false,
+          "doc": "The confirm button's words for a count of picked items."
+        },
+        {
+          "name": "failedMessage",
+          "type": "string",
+          "optional": true,
+          "doc": "Said instead of the generic line when the list FAILED (with the hub's reason)."
+        },
+        {
+          "name": "busy",
+          "type": "boolean",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "onConfirm",
+          "type": "(ids: readonly Id[]) => void",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "onClose",
+          "type": "() => void",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "testId",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        }
+      ]
+    },
+    {
       "name": "AddonMeshPage",
       "kind": "component",
       "area": "composites",
@@ -2396,6 +2507,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/remote/layout-model.ts",
       "summary": "A grid of `columns` × `rows` with `specs` placed on it, each through the same placement check an edit goes through. Meant for code-defined layouts (the built-in presets): a spec that overlaps or leaves the grid is a p…"
+    },
+    {
+      "name": "buildListing",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/add-many-dialog/add-many-model.ts",
+      "summary": "Suggested devices lead as their own group; everything else is grouped by `group` in first-seen order. A suggested device is listed once."
     },
     {
       "name": "buildPeerConnectionConfig",
@@ -13612,6 +13730,13 @@
       "area": "hotkeys",
       "file": "packages/ui-library/src/hotkeys/combo.ts",
       "summary": "Keys a combo may name. Extend this union to support a new key."
+    },
+    {
+      "name": "matchesSearch",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/add-many-dialog/add-many-model.ts",
+      "summary": "The list `AddManyDialog` draws: search, the suggested run first, the rest grouped. Pure, so the dialog and its spec agree on what is listed."
     },
     {
       "name": "MeasurementFx",

@@ -12152,6 +12152,18 @@
       "step": "Passo {{current}} di {{total}}",
       "back": "Indietro",
       "next": "Avanti"
+    },
+    "addMany": {
+      "ungrouped": "Altri",
+      "filters": "Filtri",
+      "none": "Niente da aggiungere.",
+      "alreadyIn": "Già aggiunto",
+      "loading": "Caricamento…",
+      "failed": "L'hub non ha restituito l'elenco. Riprova.",
+      "search": "Cerca per nome, area o tipo",
+      "searchLabel": "Cerca",
+      "emptyTray": "Nessuna scelta per ora. Spunta gli elementi nella lista: restano qui mentre scorri.",
+      "cancel": "Annulla"
     }
   },
   "helpers": {

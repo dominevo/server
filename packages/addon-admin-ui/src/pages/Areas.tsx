@@ -10,8 +10,9 @@
  */
 import type { Area } from '@dominevo/types'
 import {
+  AddManyDialog,
+  type AddManyItem,
   Button,
-  type PickerItem,
   useDeviceManagerDeleteArea,
   useDeviceManagerEnsureArea,
   useDeviceManagerListAll,
@@ -25,8 +26,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { AdminPage } from '../components/AdminPage'
-import { AddDevicesDialog } from './areas/AddDevicesDialog'
-import { AreaDevicesPanel, type AreaDevice } from './areas/AreaDevicesPanel'
+import { type AreaDevice, AreaDevicesPanel } from './areas/AreaDevicesPanel'
 import { type AreaDraft, AreaEditDialog } from './areas/AreaEditDialog'
 import { AreaTree } from './areas/AreaTree'
 
@@ -42,7 +42,9 @@ export function AreasPage() {
   const queryClient = useQueryClient()
   const [params, setParams] = useSearchParams()
   const { data: areaList, isLoading: areasLoading } = useDeviceManagerListAreas()
-  const { data: raw, isLoading: devicesLoading } = useDeviceManagerListAll({ projection: 'slim' })
+  const { data: raw, isLoading: devicesLoading } = useDeviceManagerListAll({
+    projection: 'slim',
+  })
   const areas = useMemo<readonly Area[]>(() => areaList ?? [], [areaList])
 
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set())
@@ -50,8 +52,12 @@ export function AreasPage() {
   const [adding, setAdding] = useState(false)
 
   const refresh = (): void => {
-    void queryClient.invalidateQueries({ queryKey: [['deviceManager', 'listAreas']] })
-    void queryClient.invalidateQueries({ queryKey: [['deviceManager', 'listAll']] })
+    void queryClient.invalidateQueries({
+      queryKey: [['deviceManager', 'listAreas']],
+    })
+    void queryClient.invalidateQueries({
+      queryKey: [['deviceManager', 'listAll']],
+    })
   }
   const ensureArea = useDeviceManagerEnsureArea({ onSuccess: refresh })
   const updateArea = useDeviceManagerUpdateArea({ onSuccess: refresh })
@@ -131,11 +137,18 @@ export function AreasPage() {
     for (const deviceId of deviceIds) setDeviceArea.mutate({ deviceId, areaId })
   }
 
-  const addItems = useMemo(
-    (): readonly PickerItem<number>[] =>
-      topLevel.map((d) => ({ id: d.id, name: d.name, type: d.type, location: null })),
-    [topLevel],
-  )
+  const addItems = useMemo((): readonly AddManyItem<number>[] => {
+    const areaName = new Map(areas.map((a) => [a.id, a.name]))
+    return topLevel.map((d) => {
+      const group = d.areaId === null ? undefined : areaName.get(d.areaId)
+      return {
+        id: d.id,
+        name: d.name,
+        detail: d.type,
+        ...(group !== undefined ? { group } : {}),
+      }
+    })
+  }, [topLevel, areas])
   const busy = setDeviceArea.isPending || ensureArea.isPending || updateArea.isPending
   const loading = areasLoading || devicesLoading
 
@@ -218,7 +231,7 @@ export function AreasPage() {
           onClose={() => setEditing(null)}
         />
       )}
-      <AddDevicesDialog
+      <AddManyDialog
         open={adding && selected !== null}
         title={t('areas.addDialogTitle', {
           name: selected?.name ?? '',
@@ -228,6 +241,7 @@ export function AreasPage() {
         listState={devicesLoading ? 'pending' : 'answered'}
         lockedIds={topLevel.filter((d) => d.areaId === selected?.id).map((d) => d.id)}
         lockedNote={t('areas.addDialog.alreadyHere')}
+        confirmLabel={(count) => t('areas.addDialog.confirm', { count })}
         suggestions={{
           heading: t('areas.addDialog.suggested'),
           ids: topLevel.filter((d) => d.areaId === null).map((d) => d.id),

@@ -124,7 +124,6 @@ export function TriggerDialog({
         <DialogBody className="flex flex-col gap-3 p-2 sm:p-4">
           <SourceSelector
             kind="devices"
-            selection="single"
             candidates={candidates}
             picked={picked}
             onPickedChange={pick}

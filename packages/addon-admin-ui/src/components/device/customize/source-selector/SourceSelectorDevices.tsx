@@ -32,18 +32,18 @@ import {
 import { SuggestedDevices } from '../assignments/SuggestedDevices'
 import type { Known } from '../known'
 
+/** How a dialog picks: `multi` is the add-many dialog, `single` the device step below. */
 export type SourceSelectorDevicesSelection = 'single' | 'multi'
 
 export interface SourceSelectorDevicesProps {
   readonly kind: 'devices'
-  readonly selection: SourceSelectorDevicesSelection
   readonly candidates: Known<readonly AssignmentCandidate[]>
   readonly filters?: readonly AssignmentFilter[]
   /** The host's room; null/absent = no suggestions group. */
   readonly room?: RoomSuggestions | null
   readonly picked: readonly number[]
   readonly onPickedChange: (ids: readonly number[]) => void
-  /** A suggestion's one-click add: the host confirms exactly these devices. */
+  /** A suggestion's one-click pick: the host confirms exactly this device. */
   readonly onChoose: (chosen: readonly AssignmentCandidate[]) => void
 }
 
@@ -71,7 +71,6 @@ function toPickerItems(
 }
 
 export function SourceSelectorDevices({
-  selection,
   candidates,
   filters,
   room = null,
@@ -130,7 +129,6 @@ export function SourceSelectorDevices({
           }))}
           action="add"
           onPick={(id) => onChoose(suggested.filter((c) => c.deviceId === id))}
-          {...(selection === 'multi' ? { onPickAll: () => onChoose(suggested) } : {})}
         />
       )}
       {candidates.kind === 'unknown' ? (
@@ -142,11 +140,7 @@ export function SourceSelectorDevices({
           devices={devices}
           listState={listStateOf(candidates)}
           value={picked}
-          onChange={(next) =>
-            onPickedChange(
-              selection === 'single' ? (next.length > 0 ? [next[next.length - 1]!] : []) : next,
-            )
-          }
+          onChange={(next) => onPickedChange(next.length > 0 ? [next[next.length - 1]!] : [])}
           noun="device"
           emptyLabel={t('customize.assign.none')}
           showAll

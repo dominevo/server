@@ -601,7 +601,6 @@ describe('Triggered by rows', () => {
     expect(screen.getByTestId('source-selector-stub')).toBeTruthy()
     expect(offeredToPicker.current).toMatchObject({
       kind: 'devices',
-      selection: 'single',
     })
     expect(screen.getByTestId('source-selector-stub').getAttribute('data-picked')).toBe('')
     fireEvent.click(
@@ -620,7 +619,6 @@ describe('Triggered by rows', () => {
     expect(screen.getByTestId('source-selector-stub')).toBeTruthy()
     expect(offeredToPicker.current).toMatchObject({
       kind: 'devices',
-      selection: 'single',
     })
     // The source being edited is offered and chosen, beside the devices that are not yet a source.
     expect(screen.getByTestId('source-selector-stub').getAttribute('data-picked')).toBe('12')

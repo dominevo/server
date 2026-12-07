@@ -1,0 +1,50 @@
+/**
+ * The dialog the Linked actions row opens: the actions that exist and are not
+ * linked yet, as a draft the host confirms (D356 — nothing is linked on its own).
+ * Grouped by where the action comes from; an addon's own actions read by the
+ * addon id, the operator's by "Internal".
+ */
+import type { ActionEntry } from '@dominevo/types'
+import { AddManyDialog, type AddManyItem } from '@dominevo/ui-library'
+import { type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+
+export interface SourceSelectorActionsDialogProps {
+  readonly open: boolean
+  readonly title: string
+  /** The actions on offer: every one that is not linked yet. */
+  readonly entries: readonly ActionEntry[]
+  readonly busy?: boolean
+  readonly onConfirm: (ids: readonly string[]) => void
+  readonly onClose: () => void
+}
+
+export function SourceSelectorActionsDialog({
+  open,
+  title,
+  entries,
+  busy = false,
+  onConfirm,
+  onClose,
+}: SourceSelectorActionsDialogProps): ReactNode {
+  const { t } = useTranslation()
+  const items: readonly AddManyItem<string>[] = entries.map((entry) => ({
+    id: entry.id,
+    name: entry.name,
+    group: entry.readOnly ? entry.addonId : t('actions.source.internal', 'Internal'),
+  }))
+  return (
+    <AddManyDialog<string>
+      open={open}
+      title={title}
+      items={items}
+      listState="answered"
+      note={t('customize.linkedActions.pickHint')}
+      confirmLabel={(count) => t('customize.linkedActions.addN', { count })}
+      busy={busy}
+      onConfirm={onConfirm}
+      onClose={onClose}
+      testId="customize-action-picker"
+    />
+  )
+}

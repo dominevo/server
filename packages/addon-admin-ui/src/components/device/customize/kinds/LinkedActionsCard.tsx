@@ -7,13 +7,6 @@ import type { ActionEntry, DeviceInfo } from '@dominevo/types'
 import {
   Badge,
   Button,
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
   IconButton,
   useActionsGetLinks,
   useActionsList,
@@ -23,10 +16,10 @@ import {
 import { useQueryClient } from '@tanstack/react-query'
 import { Play, X } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
-import { useDraftSection } from '../customize-draft'
-import { SourceSelector } from '../source-selector/SourceSelector'
-import { useConfirmRemove } from '../use-confirm-remove'
 import { useTranslation } from 'react-i18next'
+import { useDraftSection } from '../customize-draft'
+import { SourceSelectorActionsDialog } from '../source-selector/SourceSelectorActionsDialog'
+import { useConfirmRemove } from '../use-confirm-remove'
 
 export interface LinkedActionsState {
   readonly ready: boolean
@@ -85,7 +78,6 @@ export function useLinkedActions(device: DeviceInfo): LinkedActionsState {
   const actions = useActionsList({})
   const links = useActionsGetLinks({ deviceId: device.id })
   const [picking, setPicking] = useState(false)
-  const [picked, setPicked] = useState<readonly string[]>([])
   const refresh = (): void => void queryClient.invalidateQueries({ queryKey: [['actions']] })
   const save = useActionsSetLinks({ onSuccess: refresh })
   const run = useActionsRun({ onSuccess: refresh })
@@ -126,7 +118,6 @@ export function useLinkedActions(device: DeviceInfo): LinkedActionsState {
     discard: () => setPending(null),
   })
   const openPicker = (): void => {
-    setPicked([])
     setPicking(true)
   }
   const error = save.error === null || save.error === undefined ? null : save.error.message
@@ -147,38 +138,17 @@ export function useLinkedActions(device: DeviceInfo): LinkedActionsState {
     },
     run: (id) => run.mutate({ actionId: id, deviceId: device.id }),
     dialog: (
-      <Dialog open={picking} onOpenChange={setPicking}>
-        <DialogContent placement="sheet-on-mobile">
-          <DialogHeader>
-            <DialogTitle>
-              {t('customize.linkedActions.pickTitle', { name: device.name })}
-            </DialogTitle>
-            <DialogDescription>{t('customize.linkedActions.pickHint')}</DialogDescription>
-          </DialogHeader>
-          <DialogBody>
-            <SourceSelector
-              kind="actions"
-              entries={available}
-              picked={picked}
-              onPickedChange={setPicked}
-            />
-          </DialogBody>
-          <DialogFooter className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => setPicking(false)}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button
-              disabled={picked.length === 0 || save.isPending}
-              onClick={() => {
-                write([...linkedIds, ...picked])
-                setPicking(false)
-              }}
-            >
-              {t('customize.linkedActions.addN', { count: picked.length })}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <SourceSelectorActionsDialog
+        open={picking}
+        title={t('customize.linkedActions.pickTitle', { name: device.name })}
+        entries={available}
+        busy={save.isPending}
+        onConfirm={(ids) => {
+          write([...linkedIds, ...ids])
+          setPicking(false)
+        }}
+        onClose={() => setPicking(false)}
+      />
     ),
   }
 }
