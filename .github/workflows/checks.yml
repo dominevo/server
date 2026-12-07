@@ -332,6 +332,7 @@ jobs:
             scripts/check-seal-authority.ts \
             scripts/check-scope-preset-promises.ts \
             scripts/check-method-access-map-coverage.ts \
+            scripts/check-api-catalogue-descriptions.ts \
             scripts/check-notification-tap-targets.ts \
             scripts/check-admin-paths-declared.ts \
             scripts/check-viewer-link-builder-is-the-only-source.ts \

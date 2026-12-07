@@ -1,6 +1,6 @@
 ---
 title: Assisted setup and troubleshooting with the public MCP (user guide)
-last-verified: 2026-11-21
+last-verified: 2026-12-07
 applies-to:
   - packages/cli/src/mcp/setup-register.ts
   - packages/cli/src/mcp/debug-report.ts
@@ -8,6 +8,7 @@ applies-to:
   - packages/cli/src/mcp/report-scrub.ts
   - packages/cli/src/mcp/report-environment.ts
   - packages/cli/src/mcp/report-recipes.ts
+  - packages/cli/src/mcp/api-tools.ts
 covers:
   - packages/cli/src/mcp/setup-*.ts
   - packages/cli/src/mcp/get-started-prompt.ts
@@ -17,6 +18,9 @@ covers:
   - packages/cli/src/mcp/debug-*.ts
   - packages/cli/src/mcp/client-logs.ts
   - packages/cli/src/mcp/report-*.ts
+  - packages/cli/src/api-catalogue/**
+  - packages/develop/src/mcp/api-catalogue.ts
+  - packages/develop/src/mcp/api-call-gate.ts
 ---
 
 # Assisted setup and troubleshooting with the public MCP
@@ -56,6 +60,28 @@ never `0` or an empty list (D393).
 | `setup_feasibility` | Before any install: the host-check facts plus a PROVISIONAL sizing for a camera count, from the sizing constants of the docs. Says hub-only, hub plus agents, or not a hub; invents no figure for hardware nobody measured, and offers the hardware-report link there | "Can this machine run 8 cameras?" |
 | `setup_core_addons` | The core addon groups of the docs, each configured / installed / missing / failed / suggested / not-needed / unknown, with the exact next action. TURN and the tunnel are judged without reading a credential | "Which addons do I still need?" |
 | `setup_wizard` | START HERE. The steps of the get-started page, in its order, each done / missing / suggested / not-needed / unknown, and the next step with its actions (the tool to call, or the manual instruction when no tool is served). Works with no hub: the next step is then feasibility or install. Shows the measured capacity verdict once the node benchmark ran | "What is left to set up?" |
+
+### The API fallback (`ops`, a hub login)
+
+When no curated tool does the job, the assistant has the same freedom the developer
+session has, through the generated API catalogue (every hub method with tier, kind,
+description and input schema): `api_search` (free text), `api_describe` (one method),
+`capability_describe` (what a capability exposes and who provides it on THIS hub),
+then `api_call`. A query runs at once at the logged-in user's tier; a mutation is
+two-step like every other write (preview of the method and the input, then the token).
+`api_call` refuses a path that is not in the catalogue, an input carrying a
+secret-looking field (judged by key names: the catalogue has no per-field secret
+marker for cap inputs), a subscription, and the destructive operations (data deletes,
+uninstall, update apply, restore, user deletion, node restarts): the refusal names the
+curated tool that owns it (`configure_addon_uninstall`, `ops_update_apply`) or says it
+is operator-only.
+
+The catalogue comes from `scripts/gen-api-reference.ts`. The CLI bundles a snapshot
+with input schemas (`packages/cli/src/api-catalogue/`, no output schemas, for size) and
+prefers the full one served by the docs site for the hub's own server version
+(`https://dominevo.app/api-catalogue/v1/<version>.json`, `latest.json` when the version
+is unknown). `--full-out <file>` on the generator writes that full document. The guard
+`check-api-catalogue-descriptions` pins the methods that still have no description.
 
 ### Where the steps come from
 

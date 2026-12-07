@@ -1,0 +1,16 @@
+{
+  "missing": [
+    "appSource.listApps",
+    "apps.getNavBadges",
+    "apps.listApps",
+    "egressRoutes.deleteRoute",
+    "jobSource.cancelJob",
+    "jobSource.getJobs",
+    "jobSource.resolveResult",
+    "jobs.get",
+    "jobs.getSummary",
+    "jobs.list",
+    "jobs.register",
+    "jobs.update"
+  ]
+}

@@ -4,12 +4,12 @@
 
 # Guards
 
-281 repository guards: 276 in `scripts/`,
+282 repository guards: 277 in `scripts/`,
 5 as tests inside the package they judge. A guard is the only
 durable form of a convention: a rule nothing checks is a rule that has already
 been broken somewhere. Prefer adding one over adding a paragraph.
 
-## Enforced by CI checks (268)
+## Enforced by CI checks (269)
 
 Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.yml`.
 
@@ -36,6 +36,7 @@ Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.ym
 | `scripts/check-admin-link-builder-is-the-only-url-source.ts` | Admin-link URL guard — **`buildDeviceAdminUrl` is the only place a `device-admin-link` URL is assembled.** ## The failure this catches Every provider that can answer `device-admin-link` holds the device's host in the same object as its p… |
 | `scripts/check-admin-paths-declared.ts` | Every admin-UI address written outside the admin UI is a declared route (D1135). |
 | `scripts/check-age-keyed-retention.ts` | Retention guard — there is exactly ONE age-keyed sweep, and it is over TRACKS. |
+| `scripts/check-api-catalogue-descriptions.ts` | GUARD: every method in the API catalogue carries a description. |
 | `scripts/check-auth-single-verifier.ts` | Every authenticated call goes through the ONE verifier and the ONE matcher (D892, planning#857). |
 | `scripts/check-authored-fields-reachable.ts` | Authored-field guard — **a field an operator is meant to set has a control that sets it, or it does not exist.** ## The failure this catches `RecordingTriggers.sensorDeviceIds` shipped on 2026-08 with a schema, a recorder that listened o… |
 | `scripts/check-broker-cap-is-bus-only.ts` | The `broker` capability is the message bus only (D1013). |
