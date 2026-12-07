@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from 'vitest'
 import '../../../../i18n'
 import { TemplateActionPicker } from '../TemplateActionPicker'
 
-vi.mock('@dominevo/ui-library', async (importOriginal) => {
+vi.mock('../../../../../../ui-library/src/generated/system-hooks', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@dominevo/ui-library')>()
   return {
     ...actual,
