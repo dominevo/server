@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { TFunction } from 'i18next'
 import { useAuth } from '../contexts/auth-context'
+import { userErrorText } from '../lib/user-error-text'
 import { classifyChangePasswordError } from '../lib/change-password-error'
 import { hubPath } from '../lib/mount'
 import { SEED_ADMIN_PASSWORD } from '../lib/seed-admin'
@@ -32,7 +33,7 @@ function changePasswordErrorText(err: unknown, t: TFunction): string {
         'The connection to the hub dropped before it confirmed the change. Sign in again — try the new password first.',
       )
     case 'rejected':
-      return failure.message
+      return userErrorText(err, t)
   }
 }
 
@@ -42,6 +43,7 @@ export function ChangePasswordPage() {
   const system = useSystem()
   const theme = useThemeMode()
   const navigate = useNavigate()
+  const [username, setUsername] = useState(user?.username ?? '')
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -80,9 +82,19 @@ export function ChangePasswordPage() {
       setError('Choose a password different from the seed default')
       return
     }
+    // The first sign-in may rename the seed account; send the name only when it changed.
+    const trimmedName = username.trim()
+    const newUsername =
+      mustChangePassword && trimmedName !== '' && trimmedName !== user.username
+        ? trimmedName
+        : undefined
     setPending(true)
     try {
-      await system.changeOwnPassword({ currentPassword, newPassword: next })
+      await system.changeOwnPassword({
+        currentPassword,
+        newPassword: next,
+        ...(newUsername !== undefined ? { newUsername } : {}),
+      })
       clearMustChangePassword()
       navigate('/devices', { replace: true })
     } catch (err: unknown) {
@@ -134,6 +146,27 @@ export function ChangePasswordPage() {
               className="rounded-md bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger"
             >
               {error}
+            </div>
+          )}
+
+          {mustChangePassword && (
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-foreground-subtle">
+                {t('changePassword.username', 'Username')}
+              </label>
+              <Input
+                data-testid="change-password-username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                autoComplete="username"
+                className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm text-foreground placeholder:text-foreground-disabled focus:border-primary focus:ring-1 focus:ring-primary/30 outline-none transition-all"
+              />
+              <p className="text-xs text-foreground-subtle">
+                {t(
+                  'changePassword.usernameHint',
+                  'You can rename this account now; it is the name you sign in with.',
+                )}
+              </p>
             </div>
           )}
 

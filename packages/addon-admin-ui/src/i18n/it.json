@@ -7490,7 +7490,9 @@
     "enterCurrent": "Inserisci la password attuale",
     "errorWrongCurrent": "La password attuale non è corretta.",
     "errorSessionEnded": "La sessione è terminata prima che la modifica fosse confermata. Accedi di nuovo — prova prima con la nuova password.",
-    "errorConnectionLost": "La connessione con l'hub si è interrotta prima che la modifica fosse confermata. Accedi di nuovo — prova prima con la nuova password."
+    "errorConnectionLost": "La connessione con l'hub si è interrotta prima che la modifica fosse confermata. Accedi di nuovo — prova prima con la nuova password.",
+    "username": "Nome utente",
+    "usernameHint": "Puoi rinominare ora questo account; è il nome con cui accedi."
   },
   "deviceDetail": {
     "invalidDeviceId": "ID dispositivo non valido",
@@ -7801,7 +7803,7 @@
         "badgeNoPassword": "Senza password",
         "badgeNoPasswordHint": "Nessuna password: accede tramite un provider di identità",
         "badgeBreakGlass": "Amministratore di emergenza",
-        "badgeBreakGlassHint": "Amministratore di emergenza che può sempre accedere con una password",
+        "badgeBreakGlassHint": "Amministratore di emergenza: può sempre accedere con la password, anche se il provider di identità non funziona",
         "enableAccount": "Attiva l'account \"{{username}}\"",
         "disableAccount": "Disabilita l'account \"{{username}}\"",
         "switchSelfHint": "Non puoi disabilitare il tuo account",
@@ -7811,7 +7813,20 @@
         "adminNeedsPassword": "Un account senza password non può essere amministratore.",
         "couldNotUpdateUser": "Impossibile aggiornare l'utente",
         "switchLastAdminHint": "L'ultimo amministratore che può accedere con una password non può essere disabilitato",
-        "profileNotSaved": "La modifica dell'amministratore è stata salvata, ma email e nome visualizzato no: {{message}}"
+        "profileNotSaved": "La modifica dell'amministratore è stata salvata, ma email e nome visualizzato no: {{message}}",
+        "breakGlassMove": "Sposta su un altro utente",
+        "breakGlassMoveTitle": "Sposta il ruolo di emergenza",
+        "breakGlassNoTargets": "Nessun altro amministratore abilitato con una password può assumere il ruolo.",
+        "breakGlassNewHolder": "Nuovo amministratore di emergenza",
+        "breakGlassPick": "Scegli un utente",
+        "breakGlassYourPassword": "La tua password",
+        "breakGlassYourPasswordHint": "Inserisci la tua password per confermare.",
+        "breakGlassConfirm": "Sposta il ruolo",
+        "errPasswordIncorrect": "La tua password non è corretta.",
+        "errTargetIneligible": "Questo utente non può avere il ruolo di emergenza: deve essere un amministratore abilitato con una password.",
+        "errUsernameInvalid": "Questo nome utente non è valido.",
+        "errUsernameTaken": "Questo nome utente è già in uso.",
+        "profileNotSavedAfterRename": "Il nuovo nome utente è stato salvato, ma email e nome visualizzato no: {{message}}"
       },
       "addons": {
         "sort": "Ordina:",

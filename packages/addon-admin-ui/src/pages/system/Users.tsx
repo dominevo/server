@@ -21,6 +21,7 @@ import {
   useUserManagementCreateUser,
   useUserManagementDeleteUser,
   useUserManagementListUsers,
+  useUserManagementRenameUser,
   useUserManagementResetPassword,
   useUserManagementSetUserAccess,
   useUserManagementSetUserDisabled,
@@ -43,6 +44,8 @@ import {
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AdminPage } from '../../components/AdminPage'
+import { BreakGlassBadge } from '../../components/users/BreakGlassBadge'
+import { TransferBreakGlassDialog } from '../../components/users/TransferBreakGlassDialog'
 import { ExternalIdentitiesModal } from '../../components/users/ExternalIdentitiesModal'
 import { TotpModal } from '../../components/users/TotpModal'
 import { UserAccessModal } from '../../components/users/UserAccessModal'
@@ -58,6 +61,7 @@ import {
 } from '../../components/users/user-row-model'
 import { useAuth } from '../../contexts/auth-context'
 import i18n from '../../i18n/index'
+import { userErrorText } from '../../lib/user-error-text'
 
 interface UserDraft {
   readonly id?: string
@@ -124,6 +128,8 @@ export function UsersPage() {
   const setScopesMutation = useUserManagementSetUserAccess()
   const setDisabledMutation = useUserManagementSetUserDisabled({ onSuccess: invalidateUsers })
   const setProfileMutation = useUserManagementSetUserProfile()
+  const renameMutation = useUserManagementRenameUser()
+  const [transferOpen, setTransferOpen] = useState(false)
   const [rowError, setRowError] = useState<string | null>(null)
 
   // Active role modal (one user at a time). `null` = closed.
@@ -148,6 +154,7 @@ export function UsersPage() {
     setPasswordShown(false)
     createMutation.reset()
     updateMutation.reset()
+    renameMutation.reset()
     closeForm()
   }
 
@@ -261,6 +268,12 @@ export function UsersPage() {
       } else {
         const original = editingUser
         let adminSaved = false
+        let renamed = false
+        const newName = draft.username.trim()
+        if (original !== null && newName !== original.username) {
+          await renameMutation.mutateAsync({ id: draft.id, username: newName })
+          renamed = true
+        }
         if (original !== null && draft.isAdmin !== original.isAdmin) {
           await updateMutation.mutateAsync({ id: draft.id, isAdmin: draft.isAdmin })
           adminSaved = true
@@ -271,15 +284,21 @@ export function UsersPage() {
           try {
             await setProfileMutation.mutateAsync(patch)
           } catch (err: unknown) {
-            if (!adminSaved) throw err
+            if (!adminSaved && !renamed) throw err
             // The admin change is already on the server: say so, and keep the dialog open.
             void invalidateUsers()
             setFormError(
-              t(
-                'admin.system.users.profileNotSaved',
-                'The admin change was saved, but email and display name were not: {{message}}',
-                { message: errorMessage(err) },
-              ),
+              adminSaved
+                ? t(
+                    'admin.system.users.profileNotSaved',
+                    'The admin change was saved, but email and display name were not: {{message}}',
+                    { message: errorMessage(err) },
+                  )
+                : t(
+                    'admin.system.users.profileNotSavedAfterRename',
+                    'The new username was saved, but email and display name were not: {{message}}',
+                    { message: errorMessage(err) },
+                  ),
             )
             return
           }
@@ -289,7 +308,7 @@ export function UsersPage() {
       invalidateUsers()
       closeEditor()
     } catch (err: unknown) {
-      setFormError(errorMessage(err))
+      setFormError(userErrorText(err, t))
     }
   }
 
@@ -300,7 +319,10 @@ export function UsersPage() {
   }
 
   const saving =
-    createMutation.isPending || updateMutation.isPending || setProfileMutation.isPending
+    createMutation.isPending ||
+    updateMutation.isPending ||
+    setProfileMutation.isPending ||
+    renameMutation.isPending
   const createReady = draft !== null && draft.id === undefined && createDraftReady(draft)
   const adminLocked =
     draft !== null &&
@@ -351,18 +373,6 @@ export function UsersPage() {
                 {t('admin.system.users.badgeNoPassword', 'No password')}
               </Badge>
             )}
-            {u.breakGlass && (
-              <Badge
-                variant="warning"
-                title={t(
-                  'admin.system.users.badgeBreakGlassHint',
-                  'Emergency administrator that can always sign in with a password',
-                )}
-                data-testid={`user-badge-breakglass-${u.id}`}
-              >
-                {t('admin.system.users.badgeBreakGlass', 'Break-glass admin')}
-              </Badge>
-            )}
           </div>
           <div className="hidden truncate text-xs text-foreground-subtle sm:block">
             {u.displayName?.trim() ? `${u.username} · ` : ''}
@@ -377,7 +387,7 @@ export function UsersPage() {
       header: t('admin.system.users.access', 'Access'),
       sortValue: (u) => roleSortValue(u),
       render: (u) => (
-        <span onClick={(e) => e.stopPropagation()}>
+        <span className="inline-flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
           <Button
             size="sm"
             variant="ghost"
@@ -391,6 +401,7 @@ export function UsersPage() {
             <ShieldCheck className="h-3 w-3 shrink-0 text-foreground-subtle" />
             <AccessSummary user={u} />
           </Button>
+          {u.breakGlass && <BreakGlassBadge userId={u.id} onMove={() => setTransferOpen(true)} />}
         </span>
       ),
     },
@@ -640,7 +651,6 @@ export function UsersPage() {
                 onChange={(e) => setDraft({ ...draft, username: e.target.value })}
                 placeholder="john" // i18n-ignore: example username
                 autoFocus={draft.id === undefined}
-                disabled={draft.id !== undefined}
                 data-testid="user-form-username"
               />
             </FormField>
@@ -745,6 +755,14 @@ export function UsersPage() {
           </div>
         )}
       </ItemFormDialog>
+
+      {transferOpen && (
+        <TransferBreakGlassDialog
+          users={userList}
+          onClose={() => setTransferOpen(false)}
+          onDone={() => void invalidateUsers()}
+        />
+      )}
 
       {totpUser && (
         <TotpModal

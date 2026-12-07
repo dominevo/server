@@ -15,6 +15,8 @@ const st = vi.hoisted(() => ({
   create: vi.fn(),
   update: vi.fn(),
   setProfile: vi.fn(),
+  rename: vi.fn(),
+  transfer: vi.fn(),
 }))
 
 vi.mock('@dominevo/ui-library', async (importOriginal) => ({
@@ -39,6 +41,12 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
     isPending: false,
     reset: vi.fn(),
   }),
+  useUserManagementRenameUser: () => ({
+    mutateAsync: st.rename,
+    isPending: false,
+    reset: vi.fn(),
+  }),
+  useUserManagementTransferBreakGlass: () => ({ mutateAsync: st.transfer, isPending: false }),
   useUserManagementResetPassword: () => ({ mutate: vi.fn(), isPending: false }),
   useUserManagementSetUserAccess: () => ({ mutateAsync: vi.fn() }),
   useUserManagementSetUserProfile: () => ({
@@ -101,6 +109,8 @@ beforeEach(() => {
   st.create.mockReset()
   st.update.mockReset()
   st.setProfile.mockReset()
+  st.rename.mockReset()
+  st.transfer.mockReset()
   st.formState = { mode: 'closed' }
   st.users = [
     row('u-me', { isAdmin: true, breakGlass: true }),
@@ -124,7 +134,14 @@ describe('Users row', () => {
     expect(screen.getByText(/ann@example\.com/)).toBeTruthy()
     expect(screen.getByTestId('user-badge-disabled-u-off')).toBeTruthy()
     expect(screen.getByTestId('user-badge-nopassword-u-idp')).toBeTruthy()
-    expect(screen.getByTestId('user-badge-breakglass-u-me')).toBeTruthy()
+  })
+
+  it('marks the break-glass holder with an icon only, no label', () => {
+    mount()
+    const icon = screen.getByTestId('user-badge-breakglass-u-me')
+    expect(icon.getAttribute('aria-label')).toBe('Emergency administrator')
+    expect(icon.textContent).toBe('')
+    expect(screen.queryByText(/emergency administrator/i)).toBeNull()
   })
 
   it('locks your own switch and calls setUserDisabled for another row', async () => {
@@ -224,5 +241,99 @@ describe('Edit user dialog', () => {
     st.formState = { mode: 'edit', id: 'u-idp' }
     mount()
     expect((screen.getByTestId('user-form-admin') as HTMLInputElement).disabled).toBe(true)
+  })
+})
+
+describe('Break-glass transfer', () => {
+  beforeEach(() => {
+    st.users = [
+      row('u-me', { isAdmin: true, breakGlass: true }),
+      row('u-adm', { isAdmin: true, displayName: 'Second Admin' }),
+      row('u-adm-off', { isAdmin: true, disabled: true, displayName: 'Disabled Admin' }),
+      row('u-adm-nopw', { isAdmin: true, hasPassword: false, displayName: 'Idp Admin' }),
+      row('u-plain', { displayName: 'Plain Viewer' }),
+    ]
+  })
+
+  function openDialog(): void {
+    mount()
+    fireEvent.click(screen.getByTestId('user-badge-breakglass-u-me'))
+    expect(screen.getByTestId('breakglass-hint').textContent).toMatch(/identity provider is down/)
+    fireEvent.click(screen.getByTestId('user-breakglass-move-u-me'))
+  }
+
+  it('lists only enabled administrators with a password, never the holder', () => {
+    openDialog()
+    fireEvent.click(screen.getByTestId('breakglass-target'))
+    expect(screen.getByRole('option', { name: 'Second Admin' })).toBeTruthy()
+    for (const hidden of ['Disabled Admin', 'Idp Admin', 'Plain Viewer', 'u-me']) {
+      expect(screen.queryByRole('option', { name: hidden })).toBeNull()
+    }
+  })
+
+  it('calls transferBreakGlass with the chosen id and the caller password', async () => {
+    st.transfer.mockResolvedValue({ success: true })
+    openDialog()
+    fireEvent.click(screen.getByTestId('breakglass-target'))
+    fireEvent.click(screen.getByRole('option', { name: 'Second Admin' }))
+    fireEvent.change(screen.getByTestId('breakglass-password'), { target: { value: 'my-pass-1' } })
+    fireEvent.click(screen.getByTestId('breakglass-confirm'))
+    await waitFor(() =>
+      expect(st.transfer).toHaveBeenCalledWith({ toUserId: 'u-adm', password: 'my-pass-1' }),
+    )
+  })
+
+  it('shows a refused password inline, translated', async () => {
+    st.transfer.mockRejectedValue(
+      Object.assign(new Error('Password is incorrect'), {
+        data: { i18n: { code: 'auth.password-incorrect' } },
+      }),
+    )
+    openDialog()
+    fireEvent.click(screen.getByTestId('breakglass-target'))
+    fireEvent.click(screen.getByRole('option', { name: 'Second Admin' }))
+    fireEvent.change(screen.getByTestId('breakglass-password'), { target: { value: 'nope' } })
+    fireEvent.click(screen.getByTestId('breakglass-confirm'))
+    expect((await screen.findByTestId('breakglass-error')).textContent).toBe(
+      'Your password is incorrect.',
+    )
+  })
+})
+
+describe('Rename in the edit dialog', () => {
+  beforeEach(() => {
+    st.formState = { mode: 'edit', id: 'u-ann' }
+    st.update.mockResolvedValue(undefined)
+    st.setProfile.mockResolvedValue(undefined)
+  })
+
+  it('makes the username editable and calls renameUser', async () => {
+    st.rename.mockResolvedValue({ success: true })
+    mount()
+    const input = screen.getByTestId('user-form-username') as HTMLInputElement
+    expect(input.disabled).toBe(false)
+    fireEvent.change(input, { target: { value: 'ann-renamed' } })
+    fireEvent.click(screen.getByRole('button', { name: /^save$/i }))
+    await waitFor(() =>
+      expect(st.rename).toHaveBeenCalledWith({ id: 'u-ann', username: 'ann-renamed' }),
+    )
+  })
+
+  it('does not call renameUser when the name is unchanged', async () => {
+    mount()
+    fireEvent.click(screen.getByRole('button', { name: /^save$/i }))
+    await waitFor(() => expect(st.update).not.toHaveBeenCalled())
+    expect(st.rename).not.toHaveBeenCalled()
+  })
+
+  it('shows a taken name inline and keeps the dialog open', async () => {
+    st.rename.mockRejectedValue(
+      Object.assign(new Error('User exists'), { data: { i18n: { code: 'system.user-exists' } } }),
+    )
+    mount()
+    fireEvent.change(screen.getByTestId('user-form-username'), { target: { value: 'u-me' } })
+    fireEvent.click(screen.getByRole('button', { name: /^save$/i }))
+    expect(await screen.findByText('This username is already taken.')).toBeTruthy()
+    expect(screen.getByTestId('user-form-dialog')).toBeTruthy()
   })
 })

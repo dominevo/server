@@ -108,6 +108,21 @@ describe('ChangePasswordPage — first run', () => {
     expect(clearMock).toHaveBeenCalledTimes(1)
   })
 
+  it('prefills the current name and sends newUsername only when it was changed', async () => {
+    render(<ChangePasswordPage />)
+    const field = screen.getByTestId('change-password-username') as HTMLInputElement
+    expect(field.value).toBe('admin')
+    fireEvent.change(field, { target: { value: 'owner' } })
+    fillAndSubmit()
+    await waitFor(() =>
+      expect(changeOwnPasswordMock).toHaveBeenCalledWith({
+        currentPassword: 'changeme',
+        newPassword: NEW_PASSWORD,
+        newUsername: 'owner',
+      }),
+    )
+  })
+
   it('a lost connection is named as such, never "Unknown error"', async () => {
     changeOwnPasswordMock.mockRejectedValue(new FakeTrpcError('Unknown error', undefined))
     render(<ChangePasswordPage />)

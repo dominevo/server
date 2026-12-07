@@ -7415,7 +7415,9 @@
     "enterCurrent": "Enter your current password",
     "errorWrongCurrent": "The current password is incorrect.",
     "errorSessionEnded": "Your session ended before the change was confirmed. Sign in again — try the new password first.",
-    "errorConnectionLost": "The connection to the hub dropped before it confirmed the change. Sign in again — try the new password first."
+    "errorConnectionLost": "The connection to the hub dropped before it confirmed the change. Sign in again — try the new password first.",
+    "username": "Username",
+    "usernameHint": "You can rename this account now; it is the name you sign in with."
   },
   "deviceDetail": {
     "invalidDeviceId": "Invalid device id",
@@ -7725,8 +7727,8 @@
         "badgeDisabled": "Disabled",
         "badgeNoPassword": "No password",
         "badgeNoPasswordHint": "No password stored: signs in through an identity provider",
-        "badgeBreakGlass": "Break-glass admin",
-        "badgeBreakGlassHint": "Emergency administrator that can always sign in with a password",
+        "badgeBreakGlass": "Emergency administrator",
+        "badgeBreakGlassHint": "Emergency administrator: can always sign in with the password, even if the identity provider is down.",
         "enableAccount": "Enable account \"{{username}}\"",
         "disableAccount": "Disable account \"{{username}}\"",
         "switchSelfHint": "You cannot disable your own account",
@@ -7736,7 +7738,20 @@
         "adminNeedsPassword": "An account without a password cannot be an administrator.",
         "couldNotUpdateUser": "Could not update the user",
         "switchLastAdminHint": "The last administrator that can sign in with a password cannot be disabled",
-        "profileNotSaved": "The admin change was saved, but email and display name were not: {{message}}"
+        "profileNotSaved": "The admin change was saved, but email and display name were not: {{message}}",
+        "breakGlassMove": "Move to another user",
+        "breakGlassMoveTitle": "Move the emergency role",
+        "breakGlassNoTargets": "No other enabled administrator with a password can take the role.",
+        "breakGlassNewHolder": "New emergency administrator",
+        "breakGlassPick": "Choose a user",
+        "breakGlassYourPassword": "Your password",
+        "breakGlassYourPasswordHint": "Enter your own password to confirm.",
+        "breakGlassConfirm": "Move role",
+        "errPasswordIncorrect": "Your password is incorrect.",
+        "errTargetIneligible": "This user cannot hold the emergency role: it must be an enabled administrator with a password.",
+        "errUsernameInvalid": "This username is not valid.",
+        "errUsernameTaken": "This username is already taken.",
+        "profileNotSavedAfterRename": "The new username was saved, but email and display name were not: {{message}}"
       },
       "addons": {
         "sort": "Sort:",

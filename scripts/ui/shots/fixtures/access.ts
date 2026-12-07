@@ -52,6 +52,18 @@ const USERS = [
     createdAt: Date.UTC(2026, 5, 1),
   },
   {
+    id: 'u-deputy',
+    username: 'deputy',
+    isAdmin: true,
+    totpEnabled: false,
+    hasPassword: true,
+    email: 'deputy@example.com',
+    displayName: 'Deputy Administrator',
+    disabled: false,
+    breakGlass: false,
+    createdAt: Date.UTC(2026, 5, 15),
+  },
+  {
     id: 'u-family',
     username: 'family',
     isAdmin: false,

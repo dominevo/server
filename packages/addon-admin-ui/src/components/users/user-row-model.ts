@@ -93,3 +93,11 @@ export function profilePatch(
     ...(nameChanged ? { displayName: nextName } : {}),
   }
 }
+
+/**
+ * Who the break-glass role can move to: an enabled administrator that holds a password, other than
+ * the current holder. Same rule the hub enforces (`system.user-break-glass-target-ineligible`).
+ */
+export function breakGlassTargets(users: readonly SafeUser[]): readonly SafeUser[] {
+  return users.filter((u) => u.isAdmin && u.hasPassword && !u.disabled && !u.breakGlass)
+}
