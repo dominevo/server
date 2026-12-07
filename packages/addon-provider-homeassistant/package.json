@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-provider-homeassistant",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Home Assistant device provider addon for Dominevo",
   "keywords": [
     "dominevo",
@@ -137,7 +137,7 @@
       "description": "Device provider (import) + native entity export (push). Two addons, one bundle, separate processes."
     },
     "requires": {
-      "server": ">=0.1.85"
+      "server": ">=0.1.96"
     }
   },
   "files": [

@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/develop",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Dominevo developer tooling — catalogue, scaffold, validate, and example lookup shared by the CLI and MCP server.",
   "keywords": [
     "dominevo",

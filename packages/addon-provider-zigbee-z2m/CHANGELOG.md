@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.22] - 2026-12-07
+
 ### Changed
 
 - The update device's updatable now means the device supports firmware updates (it was "an update is available"); use updateAvailable for "an update is available"

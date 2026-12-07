@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-osd-manager",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Binds camera on-screen-display slots to live state and recognitions",
   "keywords": [
     "dominevo",
@@ -68,9 +68,9 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.89",
+      "server": ">=0.1.96",
       "addons": {
-        "@dominevo/addon-admin-ui": ">=0.1.69"
+        "@dominevo/addon-admin-ui": ">=0.1.76"
       }
     }
   },

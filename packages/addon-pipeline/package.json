@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-pipeline",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "description": "Pipeline bundle — runner, detection, motion, audio + stream broker. Multi-entry npm package shipping pipeline addons under a single bundle.",
   "keywords": [
     "dominevo",
@@ -296,7 +296,7 @@
       "werift"
     ],
     "requires": {
-      "server": ">=0.1.89"
+      "server": ">=0.1.96"
     }
   },
   "scripts": {

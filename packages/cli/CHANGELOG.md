@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.14] - 2026-12-07
+
 ### Added
 
 - The public MCP can now search, describe and call any hub API method (api_search, api_describe, capability_describe, api_call); queries run at your login's tier, changes need a preview and a confirm token, and secrets and destructive operations are refused
