@@ -1,10 +1,11 @@
 import type {
   ConfigField,
+  IntegrationInstanceRedirect,
   ConfigFieldWithValue,
   ConfigUISchema,
   ConfigUISchemaWithValues,
 } from '@dominevo/types'
-import { prefilledIntegrationName } from '@dominevo/types'
+import { devicePath, prefilledIntegrationName } from '@dominevo/types'
 import {
   Dialog,
   DialogBody,
@@ -67,7 +68,7 @@ function stripValuesFromSchema(schema: ConfigUISchemaWithValues): ConfigUISchema
   }
 }
 
-type WizardStep = 'picker' | 'config' | 'discovery' | 'broker'
+type WizardStep = 'picker' | 'config' | 'discovery' | 'broker' | 'redirected'
 
 /**
  * How long the "Creating integration…" overlay may spin before it stops
@@ -109,6 +110,7 @@ export function IntegrationWizard({
 
   const [step, setStep] = useState<WizardStep>('picker')
   const [selectedAddonId, setSelectedAddonId] = useState<string | null>(null)
+  const [redirected, setRedirected] = useState<IntegrationInstanceRedirect | null>(null)
   const [createdProviderId, setCreatedProviderId] = useState<string | null>(null)
   const [discoveryMode, setDiscoveryMode] = useState<string>('manual')
   // Broker kind to create/link for a `device-adoption` addon (Approach A).
@@ -333,6 +335,13 @@ export function IntegrationWizard({
           ? { originStableId: seed.originStableId }
           : {}),
       })
+      if (result.redirected !== undefined) {
+        // The host was a camera: the hub created no integration, the addon added
+        // the camera to its default one. Show where it went instead of a wizard step.
+        setRedirected(result.redirected)
+        setStep('redirected')
+        return
+      }
       setCreatedProviderId(result.id)
       setCreatedIntegrationId(result.id)
       if (discoveryMode === 'auto' || discoveryMode === 'both') {
@@ -400,6 +409,7 @@ export function IntegrationWizard({
     setStep('picker')
     setSelectedAddonId(null)
     setCreatedProviderId(null)
+    setRedirected(null)
     setDiscoveryMode('manual')
     setBrokerKind(null)
     setPendingName('')
@@ -434,6 +444,7 @@ export function IntegrationWizard({
     picker: pickFrom?.title ?? t('integrations.newIntegration'),
     config: t('integrations.configureIntegration'),
     discovery: t('integrations.importDevices'),
+    redirected: t('integrations.newIntegration'),
     broker: t('integrations.connectBroker', {
       defaultValue: 'Connect a broker',
     }),
@@ -518,9 +529,34 @@ export function IntegrationWizard({
                 onBack={() => setStep('picker')}
               />
             )}
+            {step === 'redirected' && redirected !== null && (
+              <div
+                role="status"
+                className="flex flex-col gap-3 rounded-lg border border-success/40 bg-success/10 px-3 py-3 text-sm text-success"
+              >
+                <p>
+                  {t('integrations.cameraRedirected', {
+                    name: redirected.model ?? redirected.deviceName,
+                  })}
+                </p>
+                <div>
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      const target = devicePath(redirected.deviceId)
+                      handleClose()
+                      navigate(target)
+                    }}
+                  >
+                    {t('integrations.cameraRedirectedOpen')}
+                  </Button>
+                </div>
+              </div>
+            )}
             {step === 'discovery' && createdProviderId && (
               <DeviceDiscoveryStep
                 providerId={createdProviderId}
+                addonId={selectedAddonId ?? createdProviderId}
                 onImport={handleImport}
                 onSkip={finish}
               />

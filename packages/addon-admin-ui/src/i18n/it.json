@@ -2123,7 +2123,9 @@
     "adoptClearFilters": "Azzera i filtri",
     "adoptLoading": "Caricamento…",
     "adoptTreeOrder": "I candidati sono elencati con i figli sotto di loro.",
-    "tabServices": "Servizi"
+    "tabServices": "Servizi",
+    "cameraRedirected": "Questo indirizzo e una telecamera: aggiunta all'integrazione Reolink come {{name}}",
+    "cameraRedirectedOpen": "Apri dispositivo"
   },
   "serverManagement": {
     "title": "Gestione server",

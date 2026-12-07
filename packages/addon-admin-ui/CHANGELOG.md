@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Users & access: Create User and New token are back in the page header, and Tokens & sessions opens on Tokens
+- Adding an integration from a camera's address now says the camera was added to the Reolink integration and links to it; the new-integration device scan asks the addon instead of the integration id
 
 ## [0.1.75] - 2026-12-06
 

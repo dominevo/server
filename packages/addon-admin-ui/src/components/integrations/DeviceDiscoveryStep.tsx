@@ -5,11 +5,18 @@ import { Camera, Check } from 'lucide-react'
 import { useDeviceManagerDiscoverDevices, Button } from '@dominevo/ui-library'
 interface DeviceDiscoveryStepProps {
   providerId: string
+  /** The addon that owns the integration: the scan is addressed to it, not to the integration id. */
+  addonId: string
   onImport: (externalIds: readonly string[]) => void
   onSkip: () => void
 }
 
-export function DeviceDiscoveryStep({ providerId, onImport, onSkip }: DeviceDiscoveryStepProps) {
+export function DeviceDiscoveryStep({
+  providerId,
+  addonId,
+  onImport,
+  onSkip,
+}: DeviceDiscoveryStepProps) {
   const { t } = useTranslation()
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
 
@@ -21,8 +28,8 @@ export function DeviceDiscoveryStep({ providerId, onImport, onSkip }: DeviceDisc
   useEffect(() => {
     if (!providerId) return
     if (discoverMutation.isPending || discoverMutation.data) return
-    discoverMutation.mutate({ addonId: providerId })
-  }, [providerId, discoverMutation])
+    discoverMutation.mutate({ addonId })
+  }, [providerId, addonId, discoverMutation])
 
   function toggleDevice(externalId: string) {
     setSelected((prev) => {

@@ -2123,7 +2123,9 @@
     "adoptClearFilters": "Clear filters",
     "adoptLoading": "Loading…",
     "adoptTreeOrder": "Candidates are listed with their children under them.",
-    "tabServices": "Services"
+    "tabServices": "Services",
+    "cameraRedirected": "This address is a camera: added to the Reolink integration as {{name}}",
+    "cameraRedirectedOpen": "Open device"
   },
   "ai": {
     "addProfile": "Add profile",

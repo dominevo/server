@@ -28,6 +28,10 @@ const schema: ConfigUISchema = {
 
 const calls = vi.hoisted(() => ({
   createInstance: [] as unknown[],
+  createAnswer: { id: 'int_0042' } as Record<string, unknown>,
+  discover: [] as unknown[],
+  discoveryMode: 'manual',
+  navigated: [] as string[],
   legacyCreate: [] as unknown[],
 }))
 
@@ -37,7 +41,13 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     ...actual,
     useIntegrationInstancesInstanceFormSchema: () => ({ data: schema }),
     useDeviceManagerAdoptDevice: () => ({ mutateAsync: vi.fn(), isPending: false }),
-    useDeviceManagerDiscoverDevices: () => ({ mutate: vi.fn(), isPending: false, data: undefined }),
+    useDeviceManagerDiscoverDevices: () => ({
+      mutate: (input: unknown) => {
+        calls.discover.push(input)
+      },
+      isPending: false,
+      data: undefined,
+    }),
     useIntegrationsCreate: () => ({
       mutateAsync: async (input: unknown) => {
         calls.legacyCreate.push(input)
@@ -49,14 +59,22 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     useIntegrationInstancesCreateInstance: () => ({
       mutateAsync: async (input: unknown) => {
         calls.createInstance.push(input)
-        return { id: 'int_0042' }
+        return calls.createAnswer
       },
       isPending: false,
       error: null,
+      reset: vi.fn(),
     }),
     useDeviceManagerDiscoveryProviders: () => ({ data: { providers: [] } }),
     useIntegrationsGetAvailableTypes: () => ({
-      data: [{ addonId: 'bosch-shc', canTest: false, discoveryMode: 'manual', mode: 'account' }],
+      data: [
+        {
+          addonId: 'bosch-shc',
+          canTest: false,
+          discoveryMode: calls.discoveryMode,
+          mode: 'account',
+        },
+      ],
     }),
     useAddonsCustom: () => ({ mutateAsync: vi.fn(async () => ({ ok: true })) }),
     useIntegrationInstancesDescribe: () => ({
@@ -70,6 +88,11 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
 
 // After a create the wizard resets to its picker, which reads installed addons over tRPC.
 vi.mock('../ProviderPicker', () => ({ ProviderPicker: () => null }))
+
+vi.mock('react-router-dom', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react-router-dom')>()
+  return { ...actual, useNavigate: () => (to: string) => calls.navigated.push(to) }
+})
 
 import { ConfirmDialogProvider } from '@dominevo/ui-library'
 import { IntegrationWizard } from '../IntegrationWizard'
@@ -100,6 +123,10 @@ describe('IntegrationWizard create', () => {
   beforeEach(() => {
     calls.createInstance.length = 0
     calls.legacyCreate.length = 0
+    calls.discover.length = 0
+    calls.discoveryMode = 'manual'
+    calls.navigated.length = 0
+    calls.createAnswer = { id: 'int_0042' }
   })
 
   it('creates through createInstance with the kind, the values and the candidate', async () => {
@@ -114,5 +141,32 @@ describe('IntegrationWizard create', () => {
       values: { host: '192.0.2.20' },
       originStableId: 'shc-aa:bb',
     })
+  })
+
+  it('shows a camera redirect as a success and opens the new device, no discovery step', async () => {
+    calls.createAnswer = {
+      id: 'int_default',
+      redirected: {
+        integrationId: 'int_default',
+        deviceId: 77,
+        deviceName: 'Porch',
+        model: 'RLC-810A',
+      },
+    }
+    render(renderWizard())
+    fireEvent.click(screen.getByRole('button', { name: /forward|next/i }))
+    const status = await screen.findByRole('status')
+    expect(status.textContent).toContain('RLC-810A')
+    expect(calls.discover).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: /open device/i }))
+    expect(calls.navigated).toEqual(['/devices/77'])
+  })
+
+  it('scans for devices with the addon id, not the new integration id', async () => {
+    calls.discoveryMode = 'auto'
+    render(renderWizard())
+    fireEvent.click(screen.getByRole('button', { name: /forward|next/i }))
+    await waitFor(() => expect(calls.discover.length).toBeGreaterThan(0))
+    expect(calls.discover[0]).toEqual({ addonId: 'bosch-shc' })
   })
 })
