@@ -918,6 +918,11 @@ export class NcOutbox {
   /** Attempts started and not yet finished, awaited by {@link idle}. */
   private readonly running = new Set<Promise<void>>()
   private inFlightCapWarnedAt: number | null = null
+  /** When `prepareDrain` failures were last warned, and how many have failed since. */
+  private prepareWarnedAt: number | null = null
+  private prepareFailuresSinceWarn = 0
+  /** Failures since the last success, reported when the catalog answers again. */
+  private prepareFailuresTotal = 0
   /** When each lane was last reported as backlogged (rate limit). */
   private readonly backlogWarnedAt = new Map<string, number>()
   /** Rows being attempted right now: the lane cap never drops one. */
@@ -1364,6 +1369,36 @@ export class NcOutbox {
     })
   }
 
+  /**
+   * Refresh the target limits. A failure never stops the drain (the last known limits stay),
+   * and is warned once per {@link BACKLOG_WARN_EVERY_MS} with the failures counted since.
+   */
+  private async runPrepareDrain(prepare: () => Promise<void>): Promise<void> {
+    try {
+      await prepare()
+    } catch (err) {
+      this.prepareFailuresSinceWarn += 1
+      this.prepareFailuresTotal += 1
+      const now = this.now()
+      if (this.prepareWarnedAt === null || now - this.prepareWarnedAt >= BACKLOG_WARN_EVERY_MS) {
+        this.prepareWarnedAt = now
+        this.logger.warn('outbox drain: preparing the target limits failed', {
+          meta: { error: String(err), failures: this.prepareFailuresSinceWarn },
+        })
+        this.prepareFailuresSinceWarn = 0
+      }
+      return
+    }
+    if (this.prepareFailuresTotal > 0) {
+      this.logger.info('outbox drain: target limits reachable again', {
+        meta: { failures: this.prepareFailuresTotal },
+      })
+    }
+    this.prepareFailuresSinceWarn = 0
+    this.prepareFailuresTotal = 0
+    this.prepareWarnedAt = null
+  }
+
   /** Start one attempt now; `null` when the row already runs or the in-flight bound is hit. */
   private startAttempt(entry: NcOutboxEntry): Promise<void> | null {
     if (this.inFlight.has(entry.id)) return null
@@ -1396,15 +1431,7 @@ export class NcOutbox {
    * twice. The lane round-robin decides the START ORDER, so a bound never favours a flood.
    */
   async drainOnce(): Promise<void> {
-    if (this.prepareDrain !== null) {
-      try {
-        await this.prepareDrain()
-      } catch (err) {
-        this.logger.warn('outbox drain: preparing the target limits failed', {
-          meta: { error: String(err) },
-        })
-      }
-    }
+    if (this.prepareDrain !== null) await this.runPrepareDrain(this.prepareDrain)
     const now = this.now()
     this.reportBacklog(now)
     const room = this.drainBatchSize - this.inFlight.size
