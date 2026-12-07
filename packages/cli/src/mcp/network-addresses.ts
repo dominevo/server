@@ -200,6 +200,19 @@ function origin(baseUrl: string): string {
   return baseUrl.trim().replace(/\/+$/, '')
 }
 
+/** The addresses that lose `role` when `target` is flagged (enabled) or unflagged; null target resets the whole role. */
+export function holdersLosing(
+  book: AddressBook,
+  role: AddressRole,
+  target: string | null,
+  enabled: boolean,
+): string[] {
+  const holders = book.rows.filter((r) => r.flags.includes(role)).map((r) => origin(r.baseUrl))
+  if (target === null) return holders
+  if (!enabled) return holders.filter((h) => h === target)
+  return role === 'appConnections' ? [] : holders.filter((h) => h !== target)
+}
+
 function refuse(problem: string, extra: Record<string, unknown> = {}): DryRunOutcome {
   return { confirmable: false, describe: { problem, docs: NETWORK_DOCS_URL, ...extra } }
 }
@@ -259,6 +272,11 @@ export function networkSetSpec(client: HubClient): GatedToolSpec<NetworkSetArgs>
             label: args.label,
             alreadyThere: row !== undefined,
             flagFor: roles,
+            losingTheFlag: Object.fromEntries(
+              roles
+                .map((r) => [r, holdersLosing(book.value, r, target, true)] as const)
+                .filter(([, h]) => h.length > 0),
+            ),
             ...(roles.includes('publicEndpoint') && target !== null
               ? await publicEndpointEffect(client, target)
               : {}),
@@ -308,15 +326,27 @@ export function networkSetSpec(client: HubClient): GatedToolSpec<NetworkSetArgs>
           { docs: NETWORK_DOCS_PUBLIC },
         )
       }
+      const losing = holdersLosing(book.value, args.role, target, args.enabled)
       return {
         confirmable: true,
         describe: {
-          action: args.enabled ? 'flag an address for a role' : 'unflag an address for a role',
+          action:
+            target === null
+              ? `reset ${args.role} to automatic`
+              : args.enabled
+                ? 'flag an address for a role'
+                : 'unflag an address for a role',
           baseUrl: target,
           role: args.role,
           currentlyFlagged: row?.flags ?? [],
+          losingTheFlag: losing,
+          ...(target === null
+            ? {
+                effect: `every address flagged for ${args.role} is unflagged and the hub chooses by itself`,
+              }
+            : {}),
           ...(args.role === 'publicEndpoint'
-            ? await publicEndpointEffect(client, args.enabled ? target : null)
+            ? await publicEndpointEffect(client, args.enabled && target !== null ? target : null)
             : {}),
           docs: args.role === 'publicEndpoint' ? NETWORK_DOCS_PUBLIC : NETWORK_DOCS_URL,
         },
@@ -324,19 +354,45 @@ export function networkSetSpec(client: HubClient): GatedToolSpec<NetworkSetArgs>
     },
     async execute(args) {
       if (args.action === 'add') {
+        const added = origin(args.baseUrl)
+        const book = await readQuery(client, 'localNetwork.getAddresses', {}, AddressBookSchema)
+        const existed =
+          book.ok && book.value.rows.some((r) => origin(r.baseUrl) === added && r.custom)
         await client.call('POST', 'localNetwork.addCustomAddress', {
-          baseUrl: origin(args.baseUrl),
+          baseUrl: added,
           label: args.label,
         })
+        const flagged: AddressRole[] = []
         for (const role of args.roles ?? []) {
-          await client.call('POST', 'localNetwork.setAddressRole', {
-            role,
-            baseUrl: origin(args.baseUrl),
-            enabled: true,
-            ...(args.acceptInsecureHttp === true ? { acceptInsecureHttp: true } : {}),
-          })
+          try {
+            await client.call('POST', 'localNetwork.setAddressRole', {
+              role,
+              baseUrl: added,
+              enabled: true,
+              ...(args.acceptInsecureHttp === true ? { acceptInsecureHttp: true } : {}),
+            })
+            flagged.push(role)
+          } catch (err) {
+            const reason = err instanceof Error ? err.message : String(err)
+            let rolledBack = false
+            if (!existed) {
+              try {
+                rolledBack = false
+                rolledBack = true
+              } catch {
+                rolledBack = false
+              }
+            }
+            throw new Error(
+              `flagging ${added} for ${role} failed (${reason}); ${
+                rolledBack
+                  ? 'the new address was removed again, nothing was kept'
+                  : `applied: the address ${existed ? 'already existed' : 'was added and could NOT be removed'}, flagged for ${flagged.join(', ') || 'no role'}`
+              }`,
+            )
+          }
         }
-        return { added: origin(args.baseUrl), flaggedFor: args.roles ?? [], docs: NETWORK_DOCS_URL }
+        return { added, flaggedFor: flagged, docs: NETWORK_DOCS_URL }
       }
       if (args.action === 'remove') {
         await client.call('POST', 'localNetwork.removeCustomAddress', {

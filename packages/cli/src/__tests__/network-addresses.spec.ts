@@ -215,7 +215,25 @@ describe('compose proposal', () => {
     expect(p.diff).not.toMatch(/^-/m)
     expect(p.edits.join(' ')).toMatch(/networks:/)
     expect(p.edits.join(' ')).toMatch(/NET_RAW/)
-    expect(p.edits.join(' ')).toMatch(/group_add/)
+    expect(p.edits.join(' ')).not.toMatch(/group_add/)
+  })
+
+  it('proposes json-file rotation, and turns a driver none into json-file', () => {
+    const p = proposeComposeChanges(COMPOSE, {
+      hostNetwork: false,
+      renderNode: false,
+      logRotation: true,
+    })
+    expect(p.diff).toContain('+      driver: json-file')
+    expect(p.diff).toContain('+        max-size: "10m"')
+    const none = [...COMPOSE.split('\n'), '    logging:', '      driver: none'].join('\n')
+    const q = proposeComposeChanges(none, {
+      hostNetwork: false,
+      renderNode: false,
+      logRotation: true,
+    })
+    expect(q.diff).toContain('-      driver: none')
+    expect(q.diff).toContain('+      driver: json-file')
   })
 
   it('leaves a file that already has both unchanged', () => {
@@ -234,8 +252,67 @@ describe('compose proposal', () => {
   })
 })
 
+describe('configure_network_set: who loses a flag, and atomic add', () => {
+  const held = {
+    ...customBook,
+    rows: [row({ flags: ['appConnections', 'internal'] }), ...customBook.rows.slice(1)],
+  }
+
+  it('names the holder a single-valued role moves away from, and every holder of a reset', async () => {
+    const w = withWrites(fakeHub({ 'localNetwork.getAddresses': held }).ctx)
+    const move = JSON.stringify(
+      await networkSet(
+        w,
+        {
+          action: 'set-role',
+          baseUrl: 'https://hub.example.test',
+          role: 'internal',
+          enabled: true,
+        },
+        undefined,
+      ),
+    )
+    expect(move).toContain('"losingTheFlag":["https://172.17.0.2:4443"]')
+    const reset = JSON.stringify(
+      await networkSet(
+        w,
+        { action: 'set-role', baseUrl: null, role: 'appConnections', enabled: true },
+        undefined,
+      ),
+    )
+    expect(reset).toContain('reset appConnections to automatic')
+    expect(reset).toContain('"losingTheFlag":["https://172.17.0.2:4443"]')
+  })
+
+  it('removes the just-added address when a later flag fails, and says so', async () => {
+    const { ctx, calls } = fakeHub({
+      'localNetwork.getAddresses': bridgeBook,
+      'userPasskeys.previewRpIdChange': passkeys,
+      'localNetwork.addCustomAddress': bridgeBook,
+      'localNetwork.removeCustomAddress': bridgeBook,
+      'localNetwork.setAddressRole': (i: { role: string }): unknown => {
+        if (i.role === 'publicEndpoint') throw new Error('refused')
+        return bridgeBook
+      },
+    })
+    const w = withWrites(ctx)
+    const add: NetworkSetArgs = {
+      action: 'add',
+      baseUrl: 'https://hub.example.test',
+      label: 'NAS',
+      roles: ['appConnections', 'publicEndpoint'],
+    }
+    const preview = await networkSet(w, add, undefined)
+    if (preview.status !== 'dry-run') throw new Error(JSON.stringify(preview))
+    await expect(networkSet(w, add, preview.confirm_token)).rejects.toThrow(/removed again/)
+    expect(calls.find((c) => c.path === 'localNetwork.removeCustomAddress')?.input).toEqual({
+      baseUrl: 'https://hub.example.test',
+    })
+  })
+})
+
 describe('support_network_doctor', () => {
-  const hw = { gpu: { type: 'intel', name: 'Intel UHD 630' } }
+  const hw = { gpu: { type: 'intel', name: 'Intel UHD Graphics 630' } }
   const noGpuDevice = { reachable: true, devices: [{ key: 'cpu', available: true }] }
 
   it('finds a bridge-only hub, a GPU with no render node and discovery 0, and proposes one diff', () => {
@@ -256,6 +333,51 @@ describe('support_network_doctor', () => {
     expect(out.composeProposal?.diff).toContain('+    network_mode: host')
     expect(out.composeProposal?.note).toMatch(/never edits the host file/)
     expect(out.docs).toBe(NETWORK_DOCS_URL)
+  })
+
+  it.each([
+    ['nvidia', { gpu: { type: 'nvidia', name: 'RTX 3060' } }, [{ key: 'cuda:0', available: true }]],
+    ['apple', { gpu: { type: 'apple', name: 'Apple M2' } }, [{ key: 'coreml', available: true }]],
+  ])('never judges a %s GPU by /dev/dri', (_n, hardware, devices) => {
+    const out = networkDoctorResult(
+      {
+        addresses: { ok: true, value: AddressBookSchema.parse(customBook) },
+        hardware: { ok: true, value: hardware },
+        devices: { ok: true, value: { reachable: true, devices } },
+        discoveryFound: 3,
+      },
+      COMPOSE,
+    )
+    expect(out.findings.find((f) => f.id === 'gpu-without-render-node')?.state).toBe('clear')
+    expect(out.composeProposal).toBeNull()
+  })
+
+  it('an AMD GPU without onnx:webgpu is found; with it, clear; the image hint follows the Intel generation', () => {
+    const run = (
+      hardware: { gpu: { type: string; name: string } },
+      key: string,
+    ): ReturnType<typeof networkDoctorResult> =>
+      networkDoctorResult(
+        {
+          addresses: { ok: true, value: AddressBookSchema.parse(customBook) },
+          hardware: { ok: true, value: hardware },
+          devices: { ok: true, value: { reachable: true, devices: [{ key, available: true }] } },
+          discoveryFound: 3,
+        },
+        COMPOSE,
+      )
+    const amd = { gpu: { type: 'amd', name: 'Radeon 780M' } }
+    const state = (o: ReturnType<typeof networkDoctorResult>): string | undefined =>
+      o.findings.find((f) => f.id === 'gpu-without-render-node')?.state
+    expect(state(run(amd, 'cpu'))).toBe('found')
+    expect(state(run(amd, 'onnx:webgpu'))).toBe('clear')
+    expect(run(hw, 'cpu').imageHint).toMatch(/intel-legacy-latest/)
+    expect(
+      run({ gpu: { type: 'intel', name: 'Intel Iris Xe Graphics' } }, 'cpu').imageHint,
+    ).toMatch(/intel-latest/)
+    expect(run({ gpu: { type: 'intel', name: 'Intel Graphics' } }, 'cpu').imageHint).toMatch(
+      /not known/,
+    )
   })
 
   it('a read that failed is unknown, not clear; a healthy hub proposes nothing', async () => {

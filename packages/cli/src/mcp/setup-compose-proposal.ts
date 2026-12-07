@@ -11,6 +11,8 @@ export interface ComposeWants {
   readonly hostNetwork: boolean
   /** `/dev/dri` passed into the container (an Intel / AMD iGPU render node). */
   readonly renderNode: boolean
+  /** `json-file` with rotation: no `driver: none`, no unbounded log file. */
+  readonly logRotation?: boolean
 }
 
 export interface ComposeProposal {
@@ -28,6 +30,13 @@ const ITEM_INDENT = '      '
 const DRI_ITEM = `${ITEM_INDENT}- /dev/dri:/dev/dri`
 const HOST_LINE = `${SERVICE_INDENT}network_mode: host`
 const CONTEXT_LINES = 2
+const LOGGING_BLOCK: readonly string[] = [
+  `${SERVICE_INDENT}logging:`,
+  `${ITEM_INDENT}driver: json-file`,
+  `${ITEM_INDENT}options:`,
+  `${ITEM_INDENT}  max-size: "10m"`,
+  `${ITEM_INDENT}  max-file: "3"`,
+]
 
 const BRIDGE_ONLY_FIELDS: ReadonlyArray<{ readonly pattern: RegExp; readonly say: string }> = [
   {
@@ -76,6 +85,25 @@ function applyRenderNode(lines: string[]): void {
     return
   }
   insertAfterAnchor(lines, [`${SERVICE_INDENT}devices:`, DRI_ITEM])
+}
+
+function applyLogRotation(lines: string[], edits: string[]): void {
+  const at = lines.findIndex((l) => /^\s{4}logging:/.test(l) && isLive(l))
+  if (at < 0) {
+    insertAfterAnchor(lines, LOGGING_BLOCK)
+    return
+  }
+  for (let i = at + 1; i < lines.length; i += 1) {
+    const line = lines[i] ?? ''
+    if (line.trim() !== '' && !line.startsWith(`${ITEM_INDENT}`)) break
+    if (/^\s{6}driver:\s*['"]?none['"]?\s*$/.test(line)) {
+      lines[i] = `${ITEM_INDENT}driver: json-file`
+      edits.push(
+        'logging driver was none: it is now json-file; add `options: max-size "10m", max-file "3"` under it so the log file stays bounded',
+      )
+      return
+    }
+  }
 }
 
 /** Longest-common-subsequence line diff, unified-style hunks with a little context. */
@@ -148,15 +176,16 @@ export function proposeComposeChanges(
   }
   if (wants.renderNode) {
     edits.push(
-      'add the host render group to `group_add` (`stat -c %g /dev/dri/renderD128` on the host prints its GID), and check `ls -l /dev/dri` lists renderD128',
+      'check `ls -l /dev/dri` on the host lists renderD128; the image entrypoint grants the container access to the node',
     )
   }
   if (source === undefined) {
     return {
-      changed: wants.hostNetwork || wants.renderNode,
+      changed: wants.hostNetwork || wants.renderNode || wants.logRotation === true,
       snippet: [
         ...(wants.hostNetwork ? [HOST_LINE] : []),
         ...(wants.renderNode ? [`${SERVICE_INDENT}devices:`, DRI_ITEM] : []),
+        ...(wants.logRotation === true ? LOGGING_BLOCK : []),
       ],
       diff: null,
       edits,
@@ -171,6 +200,7 @@ export function proposeComposeChanges(
     }
   }
   if (wants.renderNode) applyRenderNode(lines)
+  if (wants.logRotation === true) applyLogRotation(lines, edits)
   const diff = lineDiff(before, lines)
   return { changed: diff !== null, snippet: [], diff, edits }
 }

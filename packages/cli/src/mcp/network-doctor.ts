@@ -22,6 +22,7 @@ import {
 } from './network-addresses.js'
 import { readQuery, withHub, type NoSessionResult, type Read } from './ops-hub.js'
 import { proposeComposeChanges, type ComposeProposal } from './setup-compose-proposal.js'
+import { intelVariantForName } from './image-variants.js'
 import { text } from './tool-result.js'
 
 export const NETWORK_DOCTOR_TOOL = 'support_network_doctor'
@@ -51,7 +52,16 @@ export interface NetworkDoctorInputs {
   readonly discoveryFound: number | undefined
 }
 
-const GPU_DEVICE = /gpu|vaapi|dri/i
+/**
+ * The inference device key an iGPU shows when the render node reached the
+ * container (the vocabulary of `support-accelerator.ts`: Intel `openvino:gpu`,
+ * AMD `onnx:webgpu`). Other vendors reach the container another way (NVIDIA
+ * runtime, Apple native) and are never judged here.
+ */
+const RENDER_NODE_DEVICE_KEY: Readonly<Record<string, string>> = {
+  intel: 'openvino:gpu',
+  amd: 'onnx:webgpu',
+}
 
 /** Pure: the findings from what was read. A failed read is `unknown` with its reason, never `clear` (D315). */
 export function networkFindings(input: NetworkDoctorInputs): readonly NetworkFinding[] {
@@ -96,19 +106,26 @@ export function networkFindings(input: NetworkDoctorInputs): readonly NetworkFin
     })
   } else {
     const gpu = input.hardware.value.gpu
-    const offered = input.devices.value.devices.some((d) => d.available && GPU_DEVICE.test(d.key))
+    const key = gpu === null ? undefined : RENDER_NODE_DEVICE_KEY[gpu.type]
+    const offered =
+      key !== undefined && input.devices.value.devices.some((d) => d.available && d.key === key)
     out.push(
-      gpu !== null && !offered
+      gpu !== null && key !== undefined && !offered
         ? {
             id: 'gpu-without-render-node',
             state: 'found',
-            detail: `${gpu.name} is detected but no GPU inference device is offered: the render node (/dev/dri) is not mapped into the container`,
+            detail: `${gpu.name} is detected but the node does not offer ${key}: the render node (/dev/dri) is not mapped into the container`,
             docs: NETWORK_DOCS_URL,
           }
         : {
             id: 'gpu-without-render-node',
             state: 'clear',
-            detail: gpu === null ? 'no GPU detected' : `${gpu.name} is offered to inference`,
+            detail:
+              gpu === null
+                ? 'no GPU detected'
+                : key === undefined
+                  ? `${gpu.name} (${gpu.type}) does not reach the container through /dev/dri: not judged here`
+                  : `${gpu.name} is offered to inference`,
             docs: NETWORK_DOCS_URL,
           },
     )
@@ -140,6 +157,8 @@ export interface NetworkDoctorResult {
   readonly docs: string
   readonly findings: readonly NetworkFinding[]
   readonly composeProposal: (ComposeProposal & { readonly note: string }) | null
+  /** The image tag to use with an Intel iGPU; says so when the generation is not known from the name. */
+  readonly imageHint: string | null
   readonly next: string
 }
 
@@ -153,12 +172,23 @@ export function networkDoctorResult(
   const renderNode = found('gpu-without-render-node')
   const proposal =
     hostNetwork || renderNode
-      ? proposeComposeChanges(currentCompose, { hostNetwork, renderNode })
+      ? proposeComposeChanges(currentCompose, { hostNetwork, renderNode, logRotation: true })
       : null
+  const gpu = inputs.hardware.ok ? inputs.hardware.value.gpu : null
+  const variant = gpu !== null && gpu.type === 'intel' ? intelVariantForName(gpu.name) : null
+  const imageHint =
+    !renderNode || gpu === null || gpu.type !== 'intel'
+      ? null
+      : variant === 'intel-legacy'
+        ? `${gpu.name} is Gen8 to Gen11: use the intel-legacy-latest image`
+        : variant === 'intel'
+          ? `${gpu.name} is Gen12 or newer: use the intel-latest image`
+          : `the GPU generation is not known from its name (${gpu.name}), so no image is proposed: Gen8 to Gen11 needs intel-legacy-latest, Gen12 and newer intel-latest`
   return {
     status: 'ok',
     docs: NETWORK_DOCS_URL,
     findings,
+    imageHint,
     composeProposal:
       proposal === null
         ? null

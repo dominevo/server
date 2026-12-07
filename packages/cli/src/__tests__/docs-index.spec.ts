@@ -76,20 +76,38 @@ describe('docs index provider', () => {
   })
 
   it('falls back to the bundled outline with the reason: down, malformed, unreachable, off', async () => {
-    const down = await createDocsIndexProvider({ fetch: serving({}, 503).fetch, live: true })()
-    expect(down).toMatchObject({ source: 'bundled', note: 'the docs site answered 503' })
-    const bad = await createDocsIndexProvider({ fetch: serving({ pages: 1 }).fetch, live: true })()
+    const marker: DocsIndex = {
+      ...fixture,
+      pages: [{ ...fixture.pages[0]!, slug: 'bundled-marker' }],
+    }
+    const options = { live: true, bundled: marker } as const
+    const down = serving({}, 503)
+    const got = await createDocsIndexProvider({ ...options, fetch: down.fetch })()
+    expect(down.calls()).toBe(1)
+    expect(got).toMatchObject({ source: 'bundled', note: 'the docs site answered 503' })
+    expect(got.index.pages[0]?.slug).toBe('bundled-marker')
+    const malformed = serving({ pages: 1 })
+    const bad = await createDocsIndexProvider({ ...options, fetch: malformed.fetch })()
+    expect(malformed.calls()).toBe(1)
     expect(bad.note).toMatch(/cannot read/)
+    let attempts = 0
     const unreachable: FetchFn = async () => {
+      attempts += 1
       throw new TypeError('x')
     }
-    const gone = await createDocsIndexProvider({ fetch: unreachable, live: true })()
+    const gone = await createDocsIndexProvider({ ...options, fetch: unreachable })()
+    expect(attempts).toBe(1)
     expect(gone).toMatchObject({
       source: 'bundled',
       note: expect.stringMatching(/could not be reached/),
     })
-    const off = await createDocsIndexProvider({ fetch: serving(fixture).fetch, live: false })()
+    const live = serving(fixture)
+    const off = await createDocsIndexProvider({ ...options, fetch: live.fetch, live: false })()
+    expect(live.calls()).toBe(0)
     expect(off).toMatchObject({ source: 'bundled', note: expect.stringMatching(/--no-docs-fetch/) })
+    const ok = await createDocsIndexProvider({ ...options, fetch: live.fetch })()
+    expect(live.calls()).toBe(1)
+    expect(ok.index.pages.map((p) => p.slug)).not.toContain('bundled-marker')
   })
 
   it('reads the site once per TTL, and a failure is remembered for the shorter one', async () => {
