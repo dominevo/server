@@ -5,6 +5,13 @@
  * storage of a Customize link and is already a "Trigger" line of the table
  * (`triggerEntries`): it is left out here, and so is a composition block.
  * Nothing here is removable: an automation is edited in its own editor.
+ *
+ * What is found: the device named by id in a trigger or condition leaf, in a
+ * `command` or `repeat` forEach target of `devices`, and in an `expression`
+ * leaf's `global` binding (addressed by stableId + addonId, never by id).
+ * What is NOT found, because it is resolved only when the automation runs: a
+ * `domain` target (deviceType / areaId), a `var` target, and an `action` step,
+ * which carries its own target inside the Action entry it runs.
  */
 import {
   type AutomationAction,
@@ -54,6 +61,27 @@ function leafDeviceIds(leaf: AutomationLeaf): readonly number[] {
   }
 }
 
+/** The address an expression binding reads a device by. */
+export interface DeviceAddress {
+  readonly id: number
+  readonly addonId: string
+  readonly stableId: string
+}
+
+function expressionReads(leaf: AutomationLeaf, device: DeviceAddress): boolean {
+  if (leaf.kind !== 'expression') return false
+  return Object.values(leaf.bindings).some(
+    (binding) =>
+      binding.kind === 'global' &&
+      binding.sourceStableId === device.stableId &&
+      (binding.addonId === undefined || binding.addonId === device.addonId),
+  )
+}
+
+function leafNames(leaf: AutomationLeaf, device: DeviceAddress): boolean {
+  return leafDeviceIds(leaf).includes(device.id) || expressionReads(leaf, device)
+}
+
 function stepActsOn(step: AutomationAction, deviceId: number): boolean {
   if (step.kind === 'command') {
     return step.target.kind === 'devices' && step.target.ids.includes(deviceId)
@@ -67,11 +95,12 @@ function stepActsOn(step: AutomationAction, deviceId: number): boolean {
 /** The places of a recipe that name this device, in the order trigger, condition, action. */
 export function automationRolesOf(
   recipe: AutomationRecipe,
-  deviceId: number,
+  device: DeviceAddress,
 ): readonly AutomationRole[] {
+  const deviceId = device.id
   const found = new Set<AutomationRole>()
   forEachLeaf(recipe.when, (leaf) => {
-    if (leafDeviceIds(leaf).includes(deviceId)) {
+    if (leafNames(leaf, device)) {
       found.add(isEventLeaf(leaf) ? 'trigger' : 'condition')
     }
   })
@@ -83,33 +112,43 @@ export function automationRolesOf(
     if (stepActsOn(step, deviceId)) found.add('action')
     for (const ref of stepConditionsOf(step)) {
       forEachLeaf(ref.when, (leaf) => {
-        if (leafDeviceIds(leaf).includes(deviceId)) found.add('condition')
+        if (leafNames(leaf, device)) found.add('condition')
       })
     }
   }
   return ROLE_ORDER.filter((role) => found.has(role))
 }
 
-/** One line per listed automation that names the device; a block whose recipe cannot be read names nothing. */
+export interface AutomationUsage {
+  readonly entries: readonly UsedByEntry[]
+  /** Names of listed automations whose recipe could not be read: they may or may not use the device. */
+  readonly unreadable: readonly string[]
+}
+
+/** One line per listed automation that names the device; an unreadable recipe is reported, never dropped. */
 export function automationEntries(
-  deviceId: number,
+  device: DeviceAddress,
   blocks: readonly StoredAutomationBlock[],
   roleLabel: (role: AutomationRole) => string,
-): readonly UsedByEntry[] {
-  return blocks.flatMap((block): readonly UsedByEntry[] => {
-    if (!isListedAutomation(block.code)) return []
+): AutomationUsage {
+  const entries: UsedByEntry[] = []
+  const unreadable: string[] = []
+  for (const block of blocks) {
+    if (!isListedAutomation(block.code)) continue
     const read = readRecipeLiteral(block.code)
-    if (read.status !== 'recipe') return []
-    const roles = automationRolesOf(read.recipe, deviceId)
-    if (roles.length === 0) return []
-    return [
-      {
-        key: automationUsageKey(block.id),
-        kind: 'automation',
-        blockId: block.id,
-        ownerName: block.name,
-        detail: roles.map(roleLabel).join(', '),
-      },
-    ]
-  })
+    if (read.status !== 'recipe') {
+      unreadable.push(block.name)
+      continue
+    }
+    const roles = automationRolesOf(read.recipe, device)
+    if (roles.length === 0) continue
+    entries.push({
+      key: automationUsageKey(block.id),
+      kind: 'automation',
+      blockId: block.id,
+      ownerName: block.name,
+      detail: roles.map(roleLabel).join(', '),
+    })
+  }
+  return { entries, unreadable }
 }

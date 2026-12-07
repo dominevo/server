@@ -56,7 +56,12 @@ const turnOn = (id: number) => ({
 const wait = { kind: 'wait' as const, seconds: 1 }
 
 function block(id: string, name: string, recipe: AutomationRecipe) {
-  return { id, name, code: generateAutomationBlock({ name, recipe }), updatedAt: 1 }
+  return {
+    id,
+    name,
+    code: generateAutomationBlock({ name, recipe }),
+    updatedAt: 1,
+  }
 }
 
 function linkedTriggerBlock() {
@@ -74,7 +79,12 @@ function linkedTriggerBlock() {
     true,
   )
   if (!out.ok || out.input.code === undefined) throw new Error('no linked trigger code')
-  return { id: 'blk-link', name: 'Plug to light', code: out.input.code, updatedAt: 1 }
+  return {
+    id: 'blk-link',
+    name: 'Plug to light',
+    code: out.input.code,
+    updatedAt: 1,
+  }
 }
 
 const listed = vi.hoisted((): { current: { data?: unknown; isError: boolean; error?: Error } } => ({
@@ -122,6 +132,177 @@ async function entriesOfDevice() {
   return hook.result.current.lines.flatMap((l) => (l.kind === 'usedByEntry' ? [l.entry] : []))
 }
 
+const readsViaExpression = (stableId: string, addonId?: string) => ({
+  kind: 'expression' as const,
+  expr: 'a',
+  bindings: {
+    a: {
+      kind: 'global' as const,
+      sourceStableId: stableId,
+      ...(addonId === undefined ? {} : { addonId }),
+      cap: 'power-switch',
+      fieldPath: 'on',
+    },
+  },
+})
+
+/** The roles of a recipe, read through the same path the table uses. */
+async function rolesOf(recipe: AutomationRecipe): Promise<readonly string[]> {
+  listed.current = {
+    isError: false,
+    data: { blocks: [block('b', 'B', recipe)] },
+  }
+  const entries = await entriesOfDevice().catch(() => [])
+  return entries[0]?.detail.split(', ') ?? []
+}
+
+describe('Used by: where the device is named', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('a repeat over devices', async () => {
+    expect(
+      await rolesOf({
+        when: { kind: 'manual' },
+        actions: [
+          {
+            kind: 'repeat',
+            loop: { by: 'forEach', target: { kind: 'devices', ids: [7] } },
+            steps: [wait],
+          },
+        ],
+      }),
+    ).toEqual(['action'])
+  })
+
+  it('a detection trigger lists its cameras', async () => {
+    expect(
+      await rolesOf({
+        when: {
+          kind: 'detection',
+          subjects: [{ macro: 'person' }],
+          deviceIds: [3, 7],
+        },
+        actions: [wait],
+      }),
+    ).toEqual(['trigger'])
+  })
+
+  it('a command inside a choose branch and inside a parallel', async () => {
+    expect(
+      await rolesOf({
+        when: { kind: 'manual' },
+        actions: [
+          {
+            kind: 'choose',
+            branches: [{ if: isOn(99), steps: [turnOn(7)] }],
+          },
+        ],
+      }),
+    ).toEqual(['action'])
+    expect(
+      await rolesOf({
+        when: { kind: 'manual' },
+        actions: [{ kind: 'parallel', steps: [wait, turnOn(7)] }],
+      }),
+    ).toEqual(['action'])
+  })
+
+  it('a wait-until condition', async () => {
+    expect(
+      await rolesOf({
+        when: { kind: 'manual' },
+        actions: [
+          {
+            kind: 'wait-until',
+            when: isOn(7),
+            timeoutS: 5,
+            onTimeout: 'continue',
+          },
+        ],
+      }),
+    ).toEqual(['condition'])
+  })
+
+  it('an expression binding reads the device by stableId and addon, not by id', async () => {
+    expect(
+      await rolesOf({
+        when: {
+          kind: 'all',
+          children: [{ kind: 'manual' }, readsViaExpression('src', 'x')],
+        },
+        actions: [wait],
+      }),
+    ).toEqual(['condition'])
+    expect(
+      await rolesOf({
+        when: {
+          kind: 'all',
+          children: [{ kind: 'manual' }, readsViaExpression('src')],
+        },
+        actions: [wait],
+      }),
+    ).toEqual(['condition'])
+  })
+
+  it('an expression binding of another addon or another device is not this device', async () => {
+    expect(
+      await rolesOf({
+        when: {
+          kind: 'all',
+          children: [{ kind: 'manual' }, readsViaExpression('src', 'other')],
+        },
+        actions: [wait],
+      }),
+    ).toEqual([])
+    expect(
+      await rolesOf({
+        when: {
+          kind: 'all',
+          children: [{ kind: 'manual' }, readsViaExpression('elsewhere', 'x')],
+        },
+        actions: [wait],
+      }),
+    ).toEqual([])
+  })
+
+  it('a domain target is resolved at run time and not listed', async () => {
+    expect(
+      await rolesOf({
+        when: { kind: 'manual' },
+        actions: [
+          {
+            kind: 'command',
+            target: { kind: 'domain', deviceType: DeviceType.Switch },
+            actionId: 'alarm.arm.away',
+          },
+        ],
+      }),
+    ).toEqual([])
+  })
+
+  it('an automation whose recipe cannot be read is reported, never dropped', async () => {
+    listed.current = {
+      isError: false,
+      data: {
+        blocks: [
+          {
+            id: 'bad',
+            name: 'Broken one',
+            code: 'const AUTOMATION_RECIPE = {not json}',
+            updatedAt: 1,
+          },
+        ],
+      },
+    }
+    const hook = renderHook(() => useUsedBy(DEVICE))
+    await waitFor(() => expect(hook.result.current.lines.length).toBeGreaterThan(0))
+    const error = hook.result.current.lines.find((l) => l.kind === 'usedByError')
+    expect(error?.kind === 'usedByError' ? error.message : '').toMatch(/Broken one/)
+  })
+})
+
 describe('Used by: automations', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -137,8 +318,14 @@ describe('Used by: automations', () => {
             when: { kind: 'manual' },
             actions: [{ ...wait, if: isOn(7) }],
           }),
-          block('a-act', 'By action', { when: becomes(99), actions: [turnOn(7)] }),
-          block('a-none', 'Unrelated', { when: becomes(99), actions: [turnOn(98)] }),
+          block('a-act', 'By action', {
+            when: becomes(99),
+            actions: [turnOn(7)],
+          }),
+          block('a-none', 'Unrelated', {
+            when: becomes(99),
+            actions: [turnOn(98)],
+          }),
         ],
       },
     }
@@ -173,7 +360,10 @@ describe('Used by: automations', () => {
       data: {
         blocks: [
           linkedTriggerBlock(),
-          block('a-act', 'By action', { when: becomes(99), actions: [turnOn(7)] }),
+          block('a-act', 'By action', {
+            when: becomes(99),
+            actions: [turnOn(7)],
+          }),
         ],
       },
     }

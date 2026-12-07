@@ -3320,7 +3320,7 @@
     },
     "usedBy": {
       "section": "Usato da",
-      "reverseHint": "Record di altri dispositivi che leggono questo. Rimuoverne uno modifica quel record.",
+      "reverseHint": "Record salvati e automazioni che nominano questo dispositivo. Rimuovere un record lo modifica. Le automazioni che scelgono i dispositivi per tipo o area, o eseguono un'azione con il proprio bersaglio, si risolvono quando girano e non sono elencate.",
       "kind": {
         "field-override": "Campo sostituito",
         "power-source": "Fonte di alimentazione",
@@ -3340,7 +3340,9 @@
         "trigger": "trigger",
         "condition": "condizione",
         "action": "azione"
-      }
+      },
+      "automationsUnreadable_one": "{{count}} automazione non leggibile: {{names}}",
+      "automationsUnreadable_other": "{{count}} automazioni non leggibili: {{names}}"
     },
     "refusals": {
       "featureGone": "Questa funzione non c'è più."

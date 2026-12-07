@@ -145,7 +145,14 @@ export function useUsedBy(device: DeviceInfo): UsedByState {
       : blockName
 
   const remoteFailed = remoteQueries.find((q) => q.isError)
+  const automationUsage = automationEntries(
+    { id: device.id, addonId: device.addonId, stableId: device.stableId },
+    automations.data?.blocks ?? [],
+    (role: AutomationRole) => t(`customize.usedBy.automationRole.${role}`),
+  )
+  const unreadableAutomations = automationUsage.unreadable.length > 0
   const failed =
+    unreadableAutomations ||
     compositions.isError ||
     instances.isError ||
     automations.isError ||
@@ -158,7 +165,13 @@ export function useUsedBy(device: DeviceInfo): UsedByState {
     automations.error?.message ??
     remoteFailed?.error?.message ??
     (remoteIndex.kind === 'unknown' ? remoteIndex.reason : undefined) ??
-    (compositions.data?.state === 'not-loaded' ? compositions.data.reason : '')
+    ((compositions.data?.state === 'not-loaded' ? compositions.data.reason : '') ||
+      (unreadableAutomations
+        ? t('customize.usedBy.automationsUnreadable', {
+            count: automationUsage.unreadable.length,
+            names: automationUsage.unreadable.join(', '),
+          })
+        : ''))
   const answered =
     compositions.data?.state === 'loaded' &&
     instances.data !== undefined &&
@@ -194,9 +207,7 @@ export function useUsedBy(device: DeviceInfo): UsedByState {
           (id) => nameById.get(id) ?? `#${String(id)}`,
         ),
         ...remoteEntries(device.id, remotes),
-        ...automationEntries(device.id, automations.data?.blocks ?? [], (role: AutomationRole) =>
-          t(`customize.usedBy.automationRole.${role}`),
-        ),
+        ...automationUsage.entries,
       ]
     : []
   const shown = all.filter((e) => !removed.has(e.key))
@@ -322,7 +333,7 @@ export function useUsedBy(device: DeviceInfo): UsedByState {
       : [{ kind: 'usedByPending' }]
   // A device nothing reads, with every read answered, shows nothing: not even a header.
   const lines: readonly UsedByTableLine[] =
-    answered && shown.length === 0 && removed.size === 0
+    answered && !failed && shown.length === 0 && removed.size === 0
       ? []
       : failed || entries.length > 0
         ? [{ kind: 'usedBySection' }, ...entries, ...(problem === null ? [] : [problem])]

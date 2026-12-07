@@ -3245,7 +3245,7 @@
     },
     "usedBy": {
       "section": "Used by",
-      "reverseHint": "Stored records of other devices that read this one. Removing one edits that record.",
+      "reverseHint": "Stored records and automations that name this device. Removing a record edits it. Automations that pick devices by type or area, or run an action with its own target, are resolved when they run and are not listed.",
       "kind": {
         "field-override": "Field override",
         "power-source": "Power source",
@@ -3265,7 +3265,9 @@
         "trigger": "trigger",
         "condition": "condition",
         "action": "action"
-      }
+      },
+      "automationsUnreadable_one": "{{count}} automation could not be read: {{names}}",
+      "automationsUnreadable_other": "{{count}} automations could not be read: {{names}}"
     },
     "refusals": {
       "featureGone": "That feature is no longer there."
