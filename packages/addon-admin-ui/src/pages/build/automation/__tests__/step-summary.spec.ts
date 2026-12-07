@@ -1,0 +1,92 @@
+/**
+ * The one-line summary of a step: what it DOES, from its data. Run against the
+ * real English catalog, so a key that is missing fails here.
+ */
+import type { AutomationAction, AutomationWhen } from '@dominevo/types'
+import { createInstance } from 'i18next'
+import { beforeAll, describe, expect, it } from 'vitest'
+import en from '../../../../i18n/en.json'
+import type { AutomationDevice } from '../automation-data'
+import { type StepSummaryContext, stepSummary } from '../step-summary'
+
+const devices: readonly AutomationDevice[] = [
+  { id: 1, name: 'Kitchen light', stableId: 'a', type: 'light' },
+  { id: 2, name: 'Summer', stableId: 'b', type: 'switch' },
+]
+
+let ctx: StepSummaryContext
+
+beforeAll(async () => {
+  const i18n = createInstance()
+  await i18n.init({
+    lng: 'en',
+    resources: { en: { translation: en } },
+    interpolation: { escapeValue: false },
+  })
+  ctx = {
+    t: i18n.getFixedT('en'),
+    locale: 'en',
+    devices,
+    words: {
+      deviceName: (id) => devices.find((d) => d.id === id)?.name ?? `#${String(id)}`,
+      triggerDevice: 'the device that triggered this run',
+      roundDevice: 'the device of this round',
+      someDevices: 'the matching devices',
+    },
+    leafKindLabel: (kind) => kind,
+  }
+})
+
+const summerOn: AutomationWhen = {
+  kind: 'device-is',
+  deviceId: 2,
+  cap: 'switch',
+  fieldPath: 'on',
+  operator: 'eq',
+  value: true,
+}
+
+describe('stepSummary', () => {
+  it('says how long a wait is, in plain units', () => {
+    expect(stepSummary({ kind: 'wait', seconds: 300 }, ctx)).toBe('Wait 5 min')
+    expect(stepSummary({ kind: 'wait', seconds: 90 }, ctx)).toBe('Wait 1 min 30 s')
+    expect(stepSummary({ kind: 'wait', seconds: 3600 }, ctx)).toBe('Wait 1 h')
+  })
+
+  it('names the device a command acts on', () => {
+    const step: AutomationAction = {
+      kind: 'command',
+      target: { kind: 'devices', ids: [1] },
+      actionId: 'switch.on',
+    }
+    const text = stepSummary(step, ctx)
+    expect(text).toContain('Kitchen light')
+    expect(text).not.toContain('{device}')
+  })
+
+  it('leads with the condition of a guarded step', () => {
+    const step: AutomationAction = { kind: 'wait', seconds: 5, if: summerOn }
+    expect(stepSummary(step, ctx)).toBe('If Summer is on · Wait 5 s')
+  })
+
+  it('counts what a block holds and spells out a notification', () => {
+    expect(
+      stepSummary(
+        { kind: 'notify', targetId: 'n', title: 'Door open', body: 'The front door' },
+        ctx,
+      ),
+    ).toBe('Notify: Door open')
+    expect(
+      stepSummary(
+        { kind: 'repeat', loop: { by: 'count', count: 3 }, steps: [{ kind: 'wait', seconds: 1 }] },
+        ctx,
+      ),
+    ).toBe('Repeat 3 times')
+  })
+
+  it('says a command with nothing chosen has to be chosen', () => {
+    expect(
+      stepSummary({ kind: 'command', target: { kind: 'devices', ids: [] }, actionId: '' }, ctx),
+    ).toBe('Choose a device command')
+  })
+})

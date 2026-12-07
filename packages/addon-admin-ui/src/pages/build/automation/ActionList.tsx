@@ -44,7 +44,16 @@ import { ProbeFields } from './ProbeFields'
 import { HttpRequestFields } from './HttpRequestFields'
 import { RunActionFields } from './RunActionFields'
 import { MoveButtons, type MoveTexts } from './MoveButtons'
-import { type ActionKind, moveItem, newAction, removeAt, replaceAt } from './recipe-parts'
+import {
+  type ActionKind,
+  leafKindLabel,
+  moveItem,
+  newAction,
+  removeAt,
+  replaceAt,
+} from './recipe-parts'
+import { type StepSummaryContext, stepSummary } from './step-summary'
+import { vocabLocale } from '../flow/command-vocab'
 import { ChooseFields } from './ChooseFields'
 import { isParallelMember, PARALLEL_KINDS } from './choose-model'
 import { SetVarsFields } from './SetVarsFields'
@@ -146,8 +155,20 @@ export function ActionList({
   depth = 0,
   onChange,
 }: ActionListProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [picking, setPicking] = useState(false)
+  const summaryContext: StepSummaryContext = {
+    t,
+    locale: vocabLocale(i18n.language),
+    devices,
+    words: {
+      deviceName: (id) => devices.find((d) => d.id === id)?.name ?? `#${String(id)}`,
+      triggerDevice: t('flow.command.triggerDevice'),
+      roundDevice: t('automation.repeat.itemHint', 'the device of this round'),
+      someDevices: t('flow.command.domainDevices'),
+    },
+    leafKindLabel,
+  }
   const offered = offeredStepKinds(allowedKinds, flowControl)
   const kinds = ACTION_KINDS.filter((k) => offered.includes(k.value))
   // the order the operator reads the choices in
@@ -204,8 +225,17 @@ export function ActionList({
             stepTones === undefined ? 'border-border' : toneBorderClass(stepTones[index] ?? 'idle')
           }`}
         >
-          <div className="flex flex-wrap items-end gap-2">
+          <div className="flex items-center gap-2">
             <Badge variant="default">{index + 1}</Badge>
+            <p
+              data-testid={`step-summary-${String(index)}`}
+              title={stepSummary(action, summaryContext)}
+              className="min-w-0 flex-1 break-words text-sm font-medium text-foreground"
+            >
+              {stepSummary(action, summaryContext)}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-end gap-2">
             <label className="w-40">
               <PickerLabel>{t('automation.actionList.step', 'Step')}</PickerLabel>
               <Select
