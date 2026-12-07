@@ -193,4 +193,41 @@ describe('SourceSelectorMembers', () => {
       (screen.getByRole('checkbox', { name: /Porch sensor/ }) as HTMLInputElement).checked,
     ).toBe(false)
   })
+
+  it('refuses a pick over the maximum: onRefuse says max and the box stays unticked', () => {
+    const accept = pickRequest.accept[0]
+    if (accept === undefined) throw new Error('template needs an accept')
+    const catalog = {
+      caps: [{ cap: accept.cap, fields: [{ path: accept.fieldPath, kind: accept.valueKind }] }],
+    }
+    wireableByDevice.set(1, catalog)
+    wireableByDevice.set(4, catalog)
+    const onRefuse = vi.fn()
+    function Harness(): React.ReactNode {
+      const [members, setMembers] = useState<readonly HelperMember[]>([])
+      return (
+        <QueryClientProvider client={new QueryClient()}>
+          <SourceSelectorMembers
+            kind="members"
+            request={{ ...pickRequest, max: 1 }}
+            enabled
+            members={members}
+            onMembersChange={setMembers}
+            onRefuse={onRefuse}
+          />
+        </QueryClientProvider>
+      )
+    }
+    render(<Harness />)
+    fireEvent.click(screen.getByRole('checkbox', { name: /Porch sensor/ }))
+    expect(onRefuse).toHaveBeenLastCalledWith(null)
+    fireEvent.click(screen.getByRole('checkbox', { name: /Garden sensor/ }))
+    expect(onRefuse).toHaveBeenLastCalledWith({ code: 'max', max: 1 })
+    expect(
+      (screen.getByRole('checkbox', { name: /Garden sensor/ }) as HTMLInputElement).checked,
+    ).toBe(false)
+    expect(
+      (screen.getByRole('checkbox', { name: /Porch sensor/ }) as HTMLInputElement).checked,
+    ).toBe(true)
+  })
 })

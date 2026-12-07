@@ -26,7 +26,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { AdminPage } from '../components/AdminPage'
-import { type AreaDevice, AreaDevicesPanel } from './areas/AreaDevicesPanel'
+import { AreaDevicesPanel, type AreaDevice } from './areas/AreaDevicesPanel'
 import { type AreaDraft, AreaEditDialog } from './areas/AreaEditDialog'
 import { AreaTree } from './areas/AreaTree'
 
@@ -42,9 +42,7 @@ export function AreasPage() {
   const queryClient = useQueryClient()
   const [params, setParams] = useSearchParams()
   const { data: areaList, isLoading: areasLoading } = useDeviceManagerListAreas()
-  const { data: raw, isLoading: devicesLoading } = useDeviceManagerListAll({
-    projection: 'slim',
-  })
+  const { data: raw, isLoading: devicesLoading } = useDeviceManagerListAll({ projection: 'slim' })
   const areas = useMemo<readonly Area[]>(() => areaList ?? [], [areaList])
 
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set())
@@ -52,12 +50,8 @@ export function AreasPage() {
   const [adding, setAdding] = useState(false)
 
   const refresh = (): void => {
-    void queryClient.invalidateQueries({
-      queryKey: [['deviceManager', 'listAreas']],
-    })
-    void queryClient.invalidateQueries({
-      queryKey: [['deviceManager', 'listAll']],
-    })
+    void queryClient.invalidateQueries({ queryKey: [['deviceManager', 'listAreas']] })
+    void queryClient.invalidateQueries({ queryKey: [['deviceManager', 'listAll']] })
   }
   const ensureArea = useDeviceManagerEnsureArea({ onSuccess: refresh })
   const updateArea = useDeviceManagerUpdateArea({ onSuccess: refresh })

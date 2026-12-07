@@ -201,3 +201,29 @@ describe('AddManyDialog Group by', () => {
     expect(screen.getAllByRole('checkbox')).toHaveLength(3)
   })
 })
+
+describe('AddManyDialog empty states', () => {
+  it('says there is no match when search hides every row, even with locked items', () => {
+    open({ items: RICH, lockedIds: [2] })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search' }), {
+      target: { value: 'zzz' },
+    })
+    expect(screen.getByTestId('add-many-no-match')).toBeTruthy()
+  })
+
+  it('says the custom empty message when there is nothing to offer at all', () => {
+    render(
+      <AddManyDialog<number>
+        open
+        title="Add"
+        items={[]}
+        listState="answered"
+        emptyMessage="Everything is already linked."
+        confirmLabel={(n) => `Add ${String(n)}`}
+        onConfirm={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+    expect(screen.getByText('Everything is already linked.')).toBeTruthy()
+  })
+})

@@ -926,6 +926,12 @@
           "doc": "Said instead of the generic line when the list FAILED (with the hub's reason)."
         },
         {
+          "name": "emptyMessage",
+          "type": "string",
+          "optional": true,
+          "doc": "Said when there is nothing to offer at all (instead of \"Nothing to add.\")."
+        },
+        {
           "name": "busy",
           "type": "boolean",
           "optional": true,

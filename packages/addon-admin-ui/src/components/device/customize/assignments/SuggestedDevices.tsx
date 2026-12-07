@@ -22,8 +22,6 @@ export interface SuggestedDevicesProps {
   /** `add` for a card that adds the device; `use` for the field picker's device step. */
   readonly action: 'add' | 'use'
   readonly onPick: (id: number) => void
-  /** Present = "Add all" when more than one can be added at once. */
-  readonly onPickAll?: () => void
 }
 
 interface SuggestedRowProps {
@@ -70,7 +68,6 @@ export function SuggestedDevices({
   devices,
   action,
   onPick,
-  onPickAll,
 }: SuggestedDevicesProps): ReactNode {
   const { t } = useTranslation()
   if (devices.length === 0) return null
@@ -79,11 +76,6 @@ export function SuggestedDevices({
     <section aria-label={heading} className="flex flex-col gap-1">
       <div className="flex min-h-7 items-center gap-2">
         <h3 className={`${TEXT_SECTION_LABEL} min-w-0 flex-1`}>{heading}</h3>
-        {onPickAll !== undefined && devices.length > 1 && (
-          <Button variant="ghost" size="sm" onClick={onPickAll}>
-            {t('customize.suggest.addAll', { count: devices.length })}
-          </Button>
-        )}
       </div>
       <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
         {devices.map((device) => (

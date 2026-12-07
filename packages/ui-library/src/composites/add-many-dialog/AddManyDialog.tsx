@@ -69,6 +69,8 @@ export interface AddManyDialogProps<Id extends AddManyId = number> {
   readonly confirmLabel: (count: number) => string
   /** Said instead of the generic line when the list FAILED (with the hub's reason). */
   readonly failedMessage?: string
+  /** Said when there is nothing to offer at all (instead of "Nothing to add."). */
+  readonly emptyMessage?: string
   readonly busy?: boolean
   readonly onConfirm: (ids: readonly Id[]) => void
   readonly onClose: () => void
@@ -89,6 +91,7 @@ export function AddManyDialog<Id extends AddManyId = number>({
   note,
   confirmLabel,
   failedMessage,
+  emptyMessage,
   busy = false,
   onConfirm,
   onClose,
@@ -260,10 +263,16 @@ export function AddManyDialog<Id extends AddManyId = number>({
           t('uiLibrary.addMany.failed', 'The hub did not return the list. Try again.')}
       </p>
     )
-  } else if (groups.length === 0 && lockedIds.length === 0) {
+  } else if (items.length === 0) {
     list = (
       <p className="px-2 py-6 text-sm text-foreground-muted">
-        {t('uiLibrary.addMany.none', 'Nothing to add.')}
+        {emptyMessage ?? t('uiLibrary.addMany.none', 'Nothing to add.')}
+      </p>
+    )
+  } else if (groups.length === 0) {
+    list = (
+      <p className="px-2 py-6 text-sm text-foreground-muted" data-testid="add-many-no-match">
+        {t('uiLibrary.addMany.noMatch', 'No match for the search and filters.')}
       </p>
     )
   } else {

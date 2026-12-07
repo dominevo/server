@@ -39,6 +39,7 @@ export function SourceSelectorActionsDialog({
       title={title}
       items={items}
       listState="answered"
+      emptyMessage={t('customize.linkedActions.nothingToLink')}
       note={t('customize.linkedActions.pickHint')}
       confirmLabel={(count) => t('customize.linkedActions.addN', { count })}
       busy={busy}

@@ -54,13 +54,13 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
   }
 })
 
-import { ConfirmDialogProvider, DataTable, type DataColumn } from '@dominevo/ui-library'
+import { ConfirmDialogProvider, type DataColumn, DataTable } from '@dominevo/ui-library'
 import {
   LinkedActionButtons,
   LinkedActionItem,
   LinkedActionSource,
-  LinkedActionValue,
   type LinkedActionTableLine,
+  LinkedActionValue,
   linkedActionTableLines,
   useLinkedActions,
 } from '../LinkedActionsCard'
@@ -156,6 +156,13 @@ describe('LinkedActionsCard', () => {
         expectedUpdatedAt: 321,
       }),
     )
+  })
+
+  it('groups the picker by Internal for the hub own actions and by addon id for the rest', () => {
+    renderCard()
+    fireEvent.click(screen.getByRole('button', { name: /^Add$/ }))
+    expect(screen.getByRole('heading', { name: /^Internal/ })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: /^provider-homeassistant/ })).toBeTruthy()
   })
 
   it('unlink asks first, then is a draft: Discard brings the row back, Save writes it', async () => {

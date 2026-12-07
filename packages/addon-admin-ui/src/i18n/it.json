@@ -2902,7 +2902,6 @@
       "in": "in {{container}}",
       "add": "Aggiungi",
       "addNamed": "Aggiungi {{name}}",
-      "addAll": "Aggiungi tutti ({{count}})",
       "use": "Usa",
       "useNamed": "Usa {{name}}"
     },
@@ -12174,7 +12173,8 @@
       "type": "Tipo",
       "area": "Area",
       "any": "Tutti",
-      "show": "Mostra"
+      "show": "Mostra",
+      "noMatch": "Nessun risultato per la ricerca e i filtri."
     }
   },
   "helpers": {
