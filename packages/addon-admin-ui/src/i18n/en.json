@@ -12141,7 +12141,18 @@
       "search": "Search by name, area or type",
       "searchLabel": "Search",
       "emptyTray": "Nothing picked yet. Tick items in the list: they stay here while you scroll.",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "groupBy": "Group by",
+      "groupArea": "Area",
+      "groupLocation": "Location",
+      "groupNone": "None",
+      "groupAll": "All",
+      "groupAllLabel": "Select all in {{group}}",
+      "groupNoneLabel": "Clear selection in {{group}}",
+      "type": "Type",
+      "area": "Area",
+      "any": "All",
+      "show": "Show"
     }
   },
   "helpers": {

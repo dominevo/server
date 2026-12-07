@@ -145,6 +145,7 @@ export function AreasPage() {
         id: d.id,
         name: d.name,
         detail: d.type,
+        type: d.type,
         ...(group !== undefined ? { group } : {}),
       }
     })

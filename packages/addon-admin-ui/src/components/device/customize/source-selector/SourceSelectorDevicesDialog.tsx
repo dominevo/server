@@ -105,6 +105,7 @@ function AddManyCandidates({
       name,
       ...(detail !== '' ? { detail } : {}),
       ...(group !== undefined ? { group } : {}),
+      ...(c.meta !== null ? { type: c.meta } : {}),
     }
   })
 

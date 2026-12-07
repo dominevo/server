@@ -322,20 +322,32 @@ export function SelectionShell({
 export interface SelectionShellGroupProps {
   readonly title: string
   readonly count?: number
+  /** Controls at the end of the header (All / None). */
+  readonly actions?: ReactNode
   readonly children: ReactNode
 }
 
-/** A titled run of rows; the title stays pinned to the top of the list while its rows scroll. */
+/**
+ * A titled run of rows. The header is NOT sticky: it scrolls away with its own
+ * group, so two short groups never stack their headers at the top of the list.
+ * An empty title draws the rows alone.
+ */
 export function SelectionShellGroup({
   title,
   count,
+  actions,
   children,
 }: SelectionShellGroupProps): ReactNode {
   return (
-    <section aria-label={title}>
-      <h3 className={cn(TEXT_SECTION_LABEL, 'sticky top-0 z-10 bg-surface px-2 pb-1 pt-2')}>
-        {count === undefined ? title : `${title} · ${count}`}
-      </h3>
+    <section aria-label={title === '' ? undefined : title}>
+      {title !== '' && (
+        <div className="flex items-center justify-between gap-2 px-2 pb-1 pt-2">
+          <h3 className={TEXT_SECTION_LABEL}>
+            {count === undefined ? title : `${title} · ${count}`}
+          </h3>
+          {actions}
+        </div>
+      )}
       {children}
     </section>
   )

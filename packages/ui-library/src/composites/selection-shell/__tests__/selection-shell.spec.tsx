@@ -87,9 +87,15 @@ describe('SelectionShell scrolling', () => {
     expect(shell.className).toContain('overflow-hidden')
   })
 
-  it('pins group headers to the top of the list', () => {
+  it('lets a group header scroll away with its own group (never pinned, so headers cannot stack)', () => {
     render(<Harness initial={[]} />)
-    expect(screen.getByRole('heading', { name: /Area/ }).className).toContain('sticky')
+    const header = screen.getByRole('heading', { name: /Area/ })
+    expect(header.className).not.toContain('sticky')
+    expect(header.closest('div')?.className ?? '').not.toContain('sticky')
+    // The header sits inside the section that holds its rows.
+    const group = header.closest('section')
+    expect(group).not.toBeNull()
+    expect(group?.querySelectorAll('label').length).toBeGreaterThan(0)
   })
 })
 

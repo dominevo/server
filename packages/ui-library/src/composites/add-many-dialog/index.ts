@@ -6,8 +6,11 @@ export {
 } from './AddManyDialog'
 export {
   type AddManyGroup,
+  type AddManyGroupBy,
   type AddManyId,
   type AddManyItem,
   buildListing,
+  distinctValues,
   matchesSearch,
+  setGroupPicked,
 } from './add-many-model'

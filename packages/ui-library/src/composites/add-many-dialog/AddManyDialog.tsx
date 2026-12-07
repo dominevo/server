@@ -11,6 +11,8 @@
 import { Check, Filter, Search } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { useUiText } from '../../contexts/ui-text'
+import { cn } from '../../lib/cn'
+import { TEXT_SECTION_LABEL } from '../../lib/responsive'
 import { Button } from '../../primitives/button'
 import {
   Dialog,
@@ -28,7 +30,14 @@ import {
   SelectionShellGroup,
   SelectionShellRow,
 } from '../selection-shell/SelectionShell'
-import { type AddManyId, type AddManyItem, buildListing } from './add-many-model'
+import {
+  type AddManyGroupBy,
+  type AddManyId,
+  type AddManyItem,
+  buildListing,
+  distinctValues,
+  setGroupPicked,
+} from './add-many-model'
 
 export interface AddManyFilter {
   readonly id: string
@@ -88,13 +97,30 @@ export function AddManyDialog<Id extends AddManyId = number>({
   const t = useUiText()
   const [picked, setPicked] = useState<readonly Id[]>([])
   const [query, setQuery] = useState('')
+  const [groupBy, setGroupBy] = useState<AddManyGroupBy>('area')
+  const [typeFilter, setTypeFilter] = useState<string | null>(null)
+  const [areaFilter, setAreaFilter] = useState<string | null>(null)
 
   useEffect(() => {
     if (!open) {
       setPicked([])
       setQuery('')
+      setGroupBy('area')
+      setTypeFilter(null)
+      setAreaFilter(null)
     }
   }, [open])
+
+  const types = useMemo(() => distinctValues(items, (item) => item.type), [items])
+  const areas = useMemo(() => distinctValues(items, (item) => item.group), [items])
+  const hasLocations = useMemo(() => items.some((item) => item.location !== undefined), [items])
+  // Group by is offered only where there is more than one way to group.
+  const groupModes: readonly AddManyGroupBy[] = [
+    ...(areas.length > 0 ? (['area'] as const) : []),
+    ...(hasLocations ? (['location'] as const) : []),
+    'none',
+  ]
+  const effectiveGroupBy = groupModes.includes(groupBy) ? groupBy : (groupModes[0] ?? 'none')
 
   const locked = useMemo(() => new Set<Id>(lockedIds), [lockedIds])
   const byId = useMemo(() => new Map(items.map((item) => [item.id, item])), [items])
@@ -106,8 +132,11 @@ export function AddManyDialog<Id extends AddManyId = number>({
         suggestedIds: (suggestions?.ids ?? []).filter((id) => !locked.has(id)),
         suggestedTitle: suggestions?.heading ?? '',
         ungroupedTitle: t('uiLibrary.addMany.ungrouped', 'Other'),
+        groupBy: effectiveGroupBy,
+        typeFilter,
+        areaFilter,
       }),
-    [items, query, suggestions, locked, t],
+    [items, query, suggestions, locked, t, effectiveGroupBy, typeFilter, areaFilter],
   )
   const toggle = (id: Id): void =>
     setPicked((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
@@ -128,8 +157,25 @@ export function AddManyDialog<Id extends AddManyId = number>({
   }
 
   const activeFilter = filters.find((f) => f.id === filterId) ?? filters[0]
+  const groupModeLabel = (mode: AddManyGroupBy): string =>
+    mode === 'area'
+      ? t('uiLibrary.addMany.groupArea', 'Area')
+      : mode === 'location'
+        ? t('uiLibrary.addMany.groupLocation', 'Location')
+        : t('uiLibrary.addMany.groupNone', 'None')
+  const anyLabel = t('uiLibrary.addMany.any', 'All')
+  const showGroupBy = groupModes.length > 1
+  const showType = types.length > 1
+  const showArea = areas.length > 1
+  const showFilters = filters.length > 1
+  const filterCount = (typeFilter === null ? 0 : 1) + (areaFilter === null ? 0 : 1)
+  const sectionLabel = (text: string): ReactNode => (
+    <div role="presentation" className={cn(TEXT_SECTION_LABEL, 'px-2 pb-0.5 pt-2')}>
+      {text}
+    </div>
+  )
   const filterControl =
-    filters.length > 1 ? (
+    showGroupBy || showType || showArea || showFilters ? (
       <Dropdown>
         <DropdownTrigger
           className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 text-xs text-foreground"
@@ -137,18 +183,65 @@ export function AddManyDialog<Id extends AddManyId = number>({
         >
           <Filter className="h-3.5 w-3.5" aria-hidden="true" />
           {t('uiLibrary.addMany.filters', 'Filters')}
-          {activeFilter !== undefined && `: ${activeFilter.label}`}
+          {filterCount > 0 && ` · ${filterCount}`}
         </DropdownTrigger>
         <DropdownContent>
-          {filters.map((f) => (
-            <DropdownItem
-              key={f.id}
-              icon={f.id === activeFilter?.id ? Check : undefined}
-              onClick={() => onFilterChange?.(f.id)}
-            >
-              {f.label}
-            </DropdownItem>
-          ))}
+          {showGroupBy && (
+            <>
+              {sectionLabel(t('uiLibrary.addMany.groupBy', 'Group by'))}
+              {groupModes.map((mode) => (
+                <DropdownItem
+                  key={mode}
+                  icon={mode === effectiveGroupBy ? Check : undefined}
+                  onClick={() => setGroupBy(mode)}
+                >
+                  {groupModeLabel(mode)}
+                </DropdownItem>
+              ))}
+            </>
+          )}
+          {showType && (
+            <>
+              {sectionLabel(t('uiLibrary.addMany.type', 'Type'))}
+              {[null, ...types].map((value) => (
+                <DropdownItem
+                  key={value ?? '\u0000any'}
+                  icon={value === typeFilter ? Check : undefined}
+                  onClick={() => setTypeFilter(value)}
+                >
+                  {value ?? anyLabel}
+                </DropdownItem>
+              ))}
+            </>
+          )}
+          {showArea && (
+            <>
+              {sectionLabel(t('uiLibrary.addMany.area', 'Area'))}
+              {[null, ...areas].map((value) => (
+                <DropdownItem
+                  key={value ?? '\u0000any'}
+                  icon={value === areaFilter ? Check : undefined}
+                  onClick={() => setAreaFilter(value)}
+                >
+                  {value ?? anyLabel}
+                </DropdownItem>
+              ))}
+            </>
+          )}
+          {showFilters && (
+            <>
+              {sectionLabel(t('uiLibrary.addMany.show', 'Show'))}
+              {filters.map((f) => (
+                <DropdownItem
+                  key={f.id}
+                  icon={f.id === activeFilter?.id ? Check : undefined}
+                  onClick={() => onFilterChange?.(f.id)}
+                >
+                  {f.label}
+                </DropdownItem>
+              ))}
+            </>
+          )}
         </DropdownContent>
       </Dropdown>
     ) : undefined
@@ -175,7 +268,55 @@ export function AddManyDialog<Id extends AddManyId = number>({
     )
   } else {
     list = groups.map((group) => (
-      <SelectionShellGroup key={group.key} title={group.title} count={group.items.length}>
+      <SelectionShellGroup
+        key={group.key}
+        title={group.title}
+        count={group.items.length}
+        actions={
+          group.items.some((item) => !locked.has(item.id)) ? (
+            <span className="flex items-center gap-1">
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={t('uiLibrary.addMany.groupAllLabel', 'Select all in {{group}}', {
+                  group: group.title,
+                })}
+                onClick={() =>
+                  setPicked((prev) =>
+                    setGroupPicked(
+                      prev,
+                      group.items.map((item) => item.id),
+                      locked,
+                      true,
+                    ),
+                  )
+                }
+              >
+                {t('uiLibrary.addMany.groupAll', 'All')}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={t('uiLibrary.addMany.groupNoneLabel', 'Clear selection in {{group}}', {
+                  group: group.title,
+                })}
+                onClick={() =>
+                  setPicked((prev) =>
+                    setGroupPicked(
+                      prev,
+                      group.items.map((item) => item.id),
+                      locked,
+                      false,
+                    ),
+                  )
+                }
+              >
+                {t('uiLibrary.addMany.groupNone', 'None')}
+              </Button>
+            </span>
+          ) : undefined
+        }
+      >
         {group.items.map((item) => {
           const isLocked = locked.has(item.id)
           return (

@@ -8756,6 +8756,13 @@
       ]
     },
     {
+      "name": "distinctValues",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/add-many-dialog/add-many-model.ts",
+      "summary": "The distinct non-empty values of `pick`, sorted."
+    },
+    {
       "name": "dockBox",
       "kind": "function",
       "area": "composites",
@@ -18823,7 +18830,7 @@
       "kind": "component",
       "area": "composites",
       "file": "packages/ui-library/src/composites/selection-shell/SelectionShell.tsx",
-      "summary": "A titled run of rows; the title stays pinned to the top of the list while its rows scroll.",
+      "summary": "A titled run of rows. The header is NOT sticky: it scrolls away with its own group, so two short groups never stack their headers at the top of the list. An empty title draws the rows alone.",
       "props": [
         {
           "name": "title",
@@ -18836,6 +18843,12 @@
           "type": "number",
           "optional": true,
           "doc": ""
+        },
+        {
+          "name": "actions",
+          "type": "ReactNode",
+          "optional": true,
+          "doc": "Controls at the end of the header (All / None)."
         },
         {
           "name": "children",
@@ -19141,6 +19154,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/remote/layout-model.ts",
       "summary": "Shape and tone of a button — drawing only, it never moves anything."
+    },
+    {
+      "name": "setGroupPicked",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/add-many-dialog/add-many-model.ts",
+      "summary": "The ids of `groupIds` that may be ticked or unticked: locked ones are never touched."
     },
     {
       "name": "setGroupTitle",

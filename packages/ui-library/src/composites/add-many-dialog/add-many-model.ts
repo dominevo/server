@@ -9,8 +9,44 @@ export interface AddManyItem<Id extends AddManyId = number> {
   readonly name: string
   /** The line under the name (the integration, the room). */
   readonly detail?: string
-  /** The group header (an area name); absent items land in {@link AddManyListing.ungroupedTitle}. */
+  /** The area the item sits in: the "Area" grouping and the Area filter. */
   readonly group?: string
+  /** The location (room, site): the "Location" grouping. */
+  readonly location?: string
+  /** The kind of item: the Type filter. */
+  readonly type?: string
+}
+
+/** How the list is grouped: by area, by location, or one flat run. */
+export type AddManyGroupBy = 'area' | 'location' | 'none'
+
+/** The ids of `groupIds` that may be ticked or unticked: locked ones are never touched. */
+export function setGroupPicked<Id extends AddManyId>(
+  picked: readonly Id[],
+  groupIds: readonly Id[],
+  locked: ReadonlySet<Id>,
+  on: boolean,
+): readonly Id[] {
+  const selectable = groupIds.filter((id) => !locked.has(id))
+  if (!on) {
+    const drop = new Set<Id>(selectable)
+    return picked.filter((id) => !drop.has(id))
+  }
+  const have = new Set<Id>(picked)
+  return [...picked, ...selectable.filter((id) => !have.has(id))]
+}
+
+/** The distinct non-empty values of `pick`, sorted. */
+export function distinctValues<Id extends AddManyId>(
+  items: readonly AddManyItem<Id>[],
+  pick: (item: AddManyItem<Id>) => string | undefined,
+): readonly string[] {
+  const values = new Set<string>()
+  for (const item of items) {
+    const value = pick(item)
+    if (value !== undefined && value !== '') values.add(value)
+  }
+  return [...values].sort((a, b) => a.localeCompare(b))
 }
 
 export interface AddManyGroup<Id extends AddManyId> {
@@ -32,6 +68,10 @@ export interface AddManyListingInput<Id extends AddManyId> {
   readonly suggestedIds: readonly Id[]
   readonly suggestedTitle: string
   readonly ungroupedTitle: string
+  readonly groupBy?: AddManyGroupBy
+  /** Narrow to one type / one area before grouping; null or absent: all. */
+  readonly typeFilter?: string | null
+  readonly areaFilter?: string | null
 }
 
 /**
@@ -41,7 +81,13 @@ export interface AddManyListingInput<Id extends AddManyId> {
 export function buildListing<Id extends AddManyId>(
   input: AddManyListingInput<Id>,
 ): readonly AddManyGroup<Id>[] {
-  const visible = input.items.filter((item) => matchesSearch(item, input.query))
+  const visible = input.items.filter(
+    (item) =>
+      matchesSearch(item, input.query) &&
+      (input.typeFilter == null || item.type === input.typeFilter) &&
+      (input.areaFilter == null || item.group === input.areaFilter),
+  )
+  const groupBy = input.groupBy ?? 'area'
   const suggestedSet = new Set<Id>(input.suggestedIds)
   const suggested = visible.filter((item) => suggestedSet.has(item.id))
   const groups: AddManyGroup<Id>[] = []
@@ -55,7 +101,11 @@ export function buildListing<Id extends AddManyId>(
   const byGroup = new Map<string, AddManyItem<Id>[]>()
   for (const item of visible) {
     if (suggestedSet.has(item.id)) continue
-    const title = item.group ?? input.ungroupedTitle
+    // One flat run has no header: an empty title.
+    const title =
+      groupBy === 'none'
+        ? ''
+        : ((groupBy === 'location' ? item.location : item.group) ?? input.ungroupedTitle)
     const list = byGroup.get(title)
     if (list === undefined) byGroup.set(title, [item])
     else list.push(item)

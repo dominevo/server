@@ -7,15 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Generated media-library hooks for the follow, unfollow, listFollowed, wanted, calendar, destination and rescanPath methods
+
 ### Changed
 
 - The device picker opens on the current choice, listed first as Selected; with the filters above the list it shows full device names with the area underneath and a clear "N devices support X" count.
 - New SelectionShell and ColumnsShell: a picker's list scrolls inside its own box while the picked items stay in view with a remove button, laid out by the width of the space it sits in
 - AddManyDialog: add many devices or actions as a draft on the new SelectionShell, with a Selected tray that stays visible while the list scrolls
-
-### Added
-
-- Generated media-library hooks for the follow, unfollow, listFollowed, wanted, calendar, destination and rescanPath methods
+- AddManyDialog groups by area, location or nothing, narrows by type and area behind one Filters button, and ticks or unticks a whole group; group headers in the selection shell scroll away with their group instead of pinning.
 
 ### Changed
 

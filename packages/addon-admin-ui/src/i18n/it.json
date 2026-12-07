@@ -12163,7 +12163,18 @@
       "search": "Cerca per nome, area o tipo",
       "searchLabel": "Cerca",
       "emptyTray": "Nessuna scelta per ora. Spunta gli elementi nella lista: restano qui mentre scorri.",
-      "cancel": "Annulla"
+      "cancel": "Annulla",
+      "groupBy": "Raggruppa per",
+      "groupArea": "Area",
+      "groupLocation": "Posizione",
+      "groupNone": "Nessuno",
+      "groupAll": "Tutti",
+      "groupAllLabel": "Seleziona tutti in {{group}}",
+      "groupNoneLabel": "Deseleziona tutti in {{group}}",
+      "type": "Tipo",
+      "area": "Area",
+      "any": "Tutti",
+      "show": "Mostra"
     }
   },
   "helpers": {

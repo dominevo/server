@@ -130,3 +130,74 @@ describe('buildListing', () => {
     expect(groups.flatMap((g) => g.items.map((i) => i.id))).toEqual([3])
   })
 })
+
+const RICH: readonly AddManyItem<number>[] = [
+  { id: 1, name: 'Lamp', group: 'Hall', location: 'Ground', type: 'light' },
+  { id: 2, name: 'Sensor', group: 'Hall', location: 'Ground', type: 'sensor' },
+  { id: 3, name: 'Blind', group: 'Kitchen', location: 'Upstairs', type: 'cover' },
+]
+
+describe('AddManyDialog group All / None', () => {
+  it('ticks a group, leaving locked items and other groups alone', () => {
+    const onConfirm = open({ items: RICH, lockedIds: [2] })
+    fireEvent.click(screen.getByRole('button', { name: 'Select all in Hall' }))
+    expect(isOn(screen.getByRole('checkbox', { name: /Lamp/ }))).toBe(true)
+    expect(isOn(screen.getByRole('checkbox', { name: /Blind/ }))).toBe(false)
+    // The locked sensor stays checked and disabled, and is not part of the draft.
+    expect(isOff(screen.getByRole('checkbox', { name: /Sensor/ }))).toBe(true)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add 1' })[0] as HTMLElement)
+    expect(onConfirm).toHaveBeenCalledWith([1])
+  })
+
+  it('None clears only that group', () => {
+    open({ items: RICH })
+    fireEvent.click(screen.getByRole('checkbox', { name: /Blind/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Select all in Hall' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Clear selection in Hall' }))
+    expect(isOn(screen.getByRole('checkbox', { name: /Lamp/ }))).toBe(false)
+    expect(isOn(screen.getByRole('checkbox', { name: /Blind/ }))).toBe(true)
+  })
+})
+
+describe('AddManyDialog Filters button', () => {
+  const openMenu = (): void => {
+    fireEvent.click(screen.getByRole('button', { name: /Filters/ }))
+  }
+
+  it('is one button, and Type narrows the list', () => {
+    open({ items: RICH })
+    expect(screen.getAllByRole('button', { name: /Filters/ })).toHaveLength(1)
+    openMenu()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'light' }))
+    expect(screen.queryByRole('checkbox', { name: /Sensor/ })).toBeNull()
+    expect(screen.getByRole('checkbox', { name: /Lamp/ })).toBeTruthy()
+  })
+
+  it('Area narrows the list', () => {
+    open({ items: RICH })
+    openMenu()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Kitchen' }))
+    expect(screen.queryByRole('checkbox', { name: /Lamp/ })).toBeNull()
+    expect(screen.getByRole('checkbox', { name: /Blind/ })).toBeTruthy()
+  })
+
+  it('draws no Filters button when there is nothing to choose', () => {
+    open({ items: [{ id: 1, name: 'Lamp' }] })
+    expect(screen.queryByRole('button', { name: /Filters/ })).toBeNull()
+  })
+})
+
+describe('AddManyDialog Group by', () => {
+  it('regroups by location and flattens to no headers', () => {
+    open({ items: RICH })
+    expect(screen.getByRole('heading', { name: /Hall/ })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Filters/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Location' }))
+    expect(screen.getByRole('heading', { name: /Upstairs/ })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: /Hall/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Filters/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'None' }))
+    expect(screen.queryAllByRole('heading', { level: 3 })).toHaveLength(0)
+    expect(screen.getAllByRole('checkbox')).toHaveLength(3)
+  })
+})

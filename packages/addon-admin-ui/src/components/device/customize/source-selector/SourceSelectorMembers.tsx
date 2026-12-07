@@ -57,6 +57,8 @@ export interface SourceSelectorMembersProps {
   readonly members: readonly HelperMember[]
   readonly onMembersChange: (members: readonly HelperMember[]) => void
   readonly onRefuse: (reason: MemberRefuse | null) => void
+  /** The host has a definite height: the picker fills it instead of capping at its own bound. */
+  readonly fillHeight?: boolean
 }
 
 function listStateOf(
@@ -190,6 +192,7 @@ export function SourceSelectorMembers({
   members,
   onMembersChange,
   onRefuse,
+  fillHeight = false,
 }: SourceSelectorMembersProps): ReactNode {
   const { t } = useTranslation()
   const index = useDeviceNameIndex()
@@ -314,6 +317,7 @@ export function SourceSelectorMembers({
   return (
     <SelectionShell
       testId="helper-member-picker"
+      fill={fillHeight}
       search={
         <Input
           value={query}
