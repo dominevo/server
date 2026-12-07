@@ -5615,6 +5615,7 @@ export function buildSchemaSlots(
                 sizeMB: entry!.sizeMB,
                 onDisk,
                 ...(precision !== undefined ? { precision } : {}),
+                ...(entry!.lastResort === true ? { lastResort: true } : {}),
               },
             ]
           }),

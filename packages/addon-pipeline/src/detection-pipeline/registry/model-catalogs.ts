@@ -1542,6 +1542,9 @@ export const CLIP_EMBEDDING_MODELS: readonly ModelCatalogEntry[] = [
         url: hf('clip/siglip2/onnx/dominevo-siglip2-b16-224-vision.onnx'),
         sizeMB: 355,
         runtimes: ['python'],
+        // Never chosen over the fp16 OpenVINO/CoreML build of a node that has one:
+        // one vector index, one build per node unless there is no other.
+        lastResort: true,
       },
       coreml: {
         url: hf('clip/siglip2/coreml/dominevo-siglip2-b16-224-vision.mlpackage'),

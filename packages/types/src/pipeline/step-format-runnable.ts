@@ -46,3 +46,29 @@ export function stepModelRunsOnFormat(
   }
   return models.some((m) => m.legacy !== true && hasBuild(m, format))
 }
+
+/** The `lastResort` flag of one model's build for `format`; false when it has no such flag or build. */
+function buildIsLastResort(model: FormatRunnableModel, format: string): boolean {
+  const entry = model.formats[format]
+  return typeof entry === 'object' && entry !== null && 'lastResort' in entry && entry.lastResort === true
+}
+
+/**
+ * True when the build a step would run on `format` is a LAST-RESORT one
+ * (`ModelFormatEntry.lastResort`): the named model's build, or — unpinned —
+ * every non-legacy build of the step. Placement then prefers any other device
+ * that runs the step on an ordinary build, and falls back to this one only
+ * when there is none. False when the step has no build for `format` at all.
+ */
+export function stepModelBuildIsLastResort(
+  models: readonly FormatRunnableModel[],
+  modelId: string | null | undefined,
+  format: string,
+): boolean {
+  if (modelId !== undefined && modelId !== null) {
+    const named = models.find((m) => m.id === modelId)
+    if (named !== undefined && hasBuild(named, format)) return buildIsLastResort(named, format)
+  }
+  const builds = models.filter((m) => m.legacy !== true && hasBuild(m, format))
+  return builds.length > 0 && builds.every((m) => buildIsLastResort(m, format))
+}

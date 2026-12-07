@@ -25,6 +25,7 @@ import {
   type RunnerInferenceDevice,
   type RunnerJumpStepProvisioning,
   type StepDefinition,
+  stepModelBuildIsLastResort,
   stepModelRunsOnFormat,
 } from '@dominevo/types'
 
@@ -52,6 +53,12 @@ export interface ResolveStepDeviceInput {
    * device's provisioning (D657) — a predicate may ignore it.
    */
   readonly canRun: (format: ModelFormat, deviceKey: string) => boolean
+  /**
+   * Catalog-derived: is the build this device would run a LAST-RESORT one
+   * (`ModelFormatEntry.lastResort`)? Such a device is chosen only when no other
+   * candidate runs the step on an ordinary build. Absent = no build is.
+   */
+  readonly isLastResort?: (format: ModelFormat, deviceKey: string) => boolean
 }
 
 export type ResolveStepDeviceResult =
@@ -114,6 +121,22 @@ export interface JumpSubtreeStep {
   readonly children?: readonly JumpSubtreeStep[]
 }
 
+/** The catalog-known, enabled steps of a dispatched subtree, with the model each names. */
+function judgedSteps(
+  step: JumpSubtreeStep,
+  getStepDef: (addonId: string) => StepDefinition | null,
+): readonly { readonly def: StepDefinition; readonly modelId: string | null | undefined }[] {
+  const judged: { readonly def: StepDefinition; readonly modelId: string | null | undefined }[] = []
+  const walk = (s: JumpSubtreeStep): void => {
+    if (s.enabled === false) return
+    const def = getStepDef(s.addonId)
+    if (def !== null) judged.push({ def, modelId: s.modelId })
+    for (const child of s.children ?? []) walk(child)
+  }
+  walk(step)
+  return judged
+}
+
 /**
  * Build the `canRun` predicate for ONE enrichment dispatch. The step and its
  * enabled descendants ride the SAME `runPipeline` call — one pool, one format
@@ -131,16 +154,22 @@ export function buildSubtreeCanRun(
   step: JumpSubtreeStep,
   getStepDef: (addonId: string) => StepDefinition | null,
 ): (format: ModelFormat) => boolean {
-  const judged: { readonly def: StepDefinition; readonly modelId: string | null | undefined }[] = []
-  const walk = (s: JumpSubtreeStep): void => {
-    if (s.enabled === false) return
-    const def = getStepDef(s.addonId)
-    if (def !== null) judged.push({ def, modelId: s.modelId })
-    for (const child of s.children ?? []) walk(child)
-  }
-  walk(step)
+  const judged = judgedSteps(step, getStepDef)
   return (format) =>
     judged.every(({ def, modelId }) => stepModelRunsOnFormat(def.models, modelId, format))
+}
+
+/**
+ * The companion predicate of {@link buildSubtreeCanRun}: true when ANY judged
+ * step of the dispatch would run a last-resort build on `format`.
+ */
+export function buildSubtreeIsLastResort(
+  step: JumpSubtreeStep,
+  getStepDef: (addonId: string) => StepDefinition | null,
+): (format: ModelFormat) => boolean {
+  const judged = judgedSteps(step, getStepDef)
+  return (format) =>
+    judged.some(({ def, modelId }) => stepModelBuildIsLastResort(def.models, modelId, format))
 }
 
 /**
@@ -149,6 +178,17 @@ export function buildSubtreeCanRun(
  */
 export function resolveStepDevice(input: ResolveStepDeviceInput): ResolveStepDeviceResult {
   const { effectiveDeviceKey, manualJumpDeviceKey, canRun } = input
+  const lastResort = (deviceKey: string): boolean => {
+    const format = formatOf(deviceKey)
+    return format !== undefined && input.isLastResort?.(format, deviceKey) === true
+  }
+  const autoCandidates = input.devices.filter(
+    (d) =>
+      d.deviceKey !== effectiveDeviceKey &&
+      (d.maxSessions === null || d.attachedCameras < d.maxSessions) &&
+      canRunOn(d.deviceKey, canRun),
+  )
+  const ordinary = autoCandidates.filter((d) => !lastResort(d.deviceKey))
 
   // 1. Manual override wins when the named target is an enabled candidate that
   //    can run the step. A self-pointing or invalid override is ignored (the
@@ -161,17 +201,22 @@ export function resolveStepDevice(input: ResolveStepDeviceInput): ResolveStepDev
   }
 
   // 2. The effective device can run it → inherit it (no jump).
+  //    Unless it runs it only on a last-resort build and another device has an
+  //    ordinary one: then the step goes there.
   if (canRunOn(effectiveDeviceKey, canRun)) {
+    if (lastResort(effectiveDeviceKey) && ordinary.length > 0) {
+      return {
+        kind: 'jumped',
+        deviceKey: pickWeightedLeastLoaded(ordinary).deviceKey,
+        reason: 'auto',
+      }
+    }
     return { kind: 'no-jump', deviceKey: effectiveDeviceKey }
   }
 
-  // 3. Auto-jump among OTHER enabled devices that can run it, under their cap.
-  const runnable = input.devices.filter(
-    (d) =>
-      d.deviceKey !== effectiveDeviceKey &&
-      (d.maxSessions === null || d.attachedCameras < d.maxSessions) &&
-      canRunOn(d.deviceKey, canRun),
-  )
+  // 3. Auto-jump among OTHER enabled devices that can run it, under their cap
+  //    (an ordinary build first, a last-resort one only when there is none).
+  const runnable = ordinary.length > 0 ? ordinary : autoCandidates
   if (runnable.length === 0) {
     return { kind: 'no-candidate', deviceKey: effectiveDeviceKey }
   }
@@ -298,6 +343,11 @@ export function placeDetailStep(input: PlaceDetailStepInput): DetailStepPlacemen
     })),
     ...(step.jumpDeviceKey !== undefined ? { manualJumpDeviceKey: step.jumpDeviceKey } : {}),
     canRun: (format, deviceKey) => !switchedOff(deviceKey) && formatRuns(format, deviceKey),
+    isLastResort: (format, deviceKey) =>
+      buildSubtreeIsLastResort(
+        provisionedFor(step, deviceKey, effectiveDeviceKey, roster),
+        input.getStepDef,
+      )(format),
   })
   // Nothing may run it, but a device COULD by format: a switch took it away.
   const decision: ResolveStepDeviceResult =

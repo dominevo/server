@@ -45,14 +45,15 @@ const SIGLIP2_META: ClipModelMeta = {
 }
 
 /**
- * NO onnx vision builds, deliberately (2026-08-21). The int8 ONNX vision
- * exports were measured misaligned with the text encoders (matched image↔text
- * cosine ≈ 0.01 vs ≈ 0.22 for the fp16 openvino/coreml builds) — see the
- * catalog note in `addon-pipeline/.../model-catalogs.ts`. The image-encode leg
- * that consumed them here (`embeddingEncoder.encode` → PythonRawTensorEngine)
- * is retired with them.
+ * The int8 ONNX vision exports were measured misaligned with the text encoders
+ * (2026-08-21: matched image-text cosine 0.01 vs 0.22 for the fp16 openvino/coreml
+ * builds) and left the catalog; see the note in `addon-pipeline/.../model-catalogs.ts`.
+ * The only onnx build catalogued is SigLIP2's fp32 export, verified against the
+ * OpenVINO build (`scripts/eval/siglip2-onnx-parity.py`, min cosine 0.9937). It takes
+ * RGB in [0, 1] (`inputNormalization: 'none'`), so the encode leg must not add the
+ * OpenAI mean/std.
  *
- * SigLIP2 is the SOLE survivor: MobileCLIP S0/S1/S2 (Apple AMLR, non-commercial)
+ * SigLIP2 is the SOLE entry: MobileCLIP S0/S1/S2 (Apple AMLR, non-commercial)
  * left the catalog and the cluster for good (D703).
  */
 export const CLIP_IMAGE_MODELS: readonly ModelCatalogEntry[] = [
@@ -73,6 +74,9 @@ export const CLIP_IMAGE_MODELS: readonly ModelCatalogEntry[] = [
         url: hf('clip/siglip2/onnx/dominevo-siglip2-b16-224-vision.onnx'),
         sizeMB: 355,
         runtimes: ['python'],
+        // Never chosen over the fp16 OpenVINO/CoreML build of a node that has one:
+        // one vector index, one build per node unless there is no other.
+        lastResort: true,
       },
       coreml: {
         url: hf('clip/siglip2/coreml/dominevo-siglip2-b16-224-vision.mlpackage'),

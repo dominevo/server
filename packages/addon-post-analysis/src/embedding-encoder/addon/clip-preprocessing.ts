@@ -2,9 +2,15 @@
 const CLIP_MEAN = [0.48145466, 0.4578275, 0.40821073] as const
 const CLIP_STD = [0.26862954, 0.26130258, 0.27577711] as const
 
+/** What a catalog entry says about its pixels (`ModelCatalogEntry.inputNormalization`). */
+export type ClipInputNormalization = 'zero-one' | 'imagenet' | 'none' | 'scrfd' | undefined
+
 /**
  * Preprocess raw RGB buffer for CLIP inference.
- * Resizes (nearest-neighbor for speed), normalizes with CLIP mean/std, outputs NCHW Float32Array.
+ * Resizes (nearest-neighbor for speed), normalizes, outputs NCHW Float32Array.
+ * `none` means the graph normalizes itself (SigLIP2 bakes `2x - 1`): the pixels go in
+ * as RGB in [0, 1] and the OpenAI mean/std must NOT be applied on top — that would
+ * write mis-scaled vectors into the model's index. Any other value gets mean/std.
  * For production use, the caller should use sharp to resize the JPEG to targetW×targetH
  * before calling this with the raw RGB. This function handles normalization + layout.
  */
@@ -14,7 +20,9 @@ export function preprocessForClip(
   srcHeight: number,
   targetWidth: number,
   targetHeight: number,
+  normalization: ClipInputNormalization = undefined,
 ): Float32Array {
+  const graphNormalizes = normalization === 'none'
   const pixels = targetWidth * targetHeight
   const result = new Float32Array(3 * pixels)
 
@@ -28,7 +36,7 @@ export function preprocessForClip(
 
       for (let c = 0; c < 3; c++) {
         const val = (rgb[srcIdx + c] ?? 0) / 255.0
-        result[c * pixels + dstIdx] = (val - CLIP_MEAN[c]!) / CLIP_STD[c]!
+        result[c * pixels + dstIdx] = graphNormalizes ? val : (val - CLIP_MEAN[c]!) / CLIP_STD[c]!
       }
     }
   }

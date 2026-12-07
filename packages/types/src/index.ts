@@ -2792,6 +2792,7 @@ export {
 // `pipeline/step-format-runnable.ts`.
 export {
   type FormatRunnableModel,
+  stepModelBuildIsLastResort,
   stepModelRunsOnFormat,
 } from './pipeline/step-format-runnable.js'
 // Model ids deleted from a step's catalog, and the stored-pin reset's one

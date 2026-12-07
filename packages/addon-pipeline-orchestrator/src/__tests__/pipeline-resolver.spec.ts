@@ -9,6 +9,7 @@ import {
   resolvePipeline,
   resolvePipelineWithSkips,
   buildTreeFromAddons,
+  placeStepOnDevices,
   OBJECT_DETECTION_STEP_ID,
 } from '../pipeline-resolver.js'
 import type { PipelineSchema, PipelineEngineChoice, CameraPipelineSettings } from '@dominevo/types'
@@ -692,5 +693,61 @@ describe('an OpenVINO/CoreML-only cluster model (siglip2) — no node can run an
   it('an openvino:cpu device in the roster → the step runs there (jump), not skipped', () => {
     const { skipped } = resolvePipelineWithSkips(null, 'onnx', clipOnly, ['onnx', 'openvino'])
     expect(skipped).toEqual([])
+  })
+})
+
+describe('a last-resort build (fp32 onnx of siglip2) never outranks another device\'s build', () => {
+  const lastResortOnnx = {
+    id: 'siglip2-b16-224',
+    name: 'siglip2-b16-224',
+    formats: {
+      openvino: { downloaded: false, sizeMB: 1 },
+      coreml: { downloaded: false, sizeMB: 1 },
+      onnx: { downloaded: false, sizeMB: 1, lastResort: true },
+    },
+  }
+  const clip = addon({
+    id: 'clip-embedding',
+    slot: 'classifier',
+    inputClasses: ['person'],
+    outputClasses: ['embedding'],
+    defaultModelId: 'siglip2-b16-224',
+    models: [lastResortOnnx],
+  })
+  const slot = (deviceKey: string, format: string) => ({
+    deviceKey,
+    format,
+    disabledSteps: new Set<string>(),
+  })
+
+  it('a node WITH an openvino path jumps to it instead of running the onnx build', () => {
+    // AMD onnx:webgpu / NVIDIA-with-openvino-cpu style node: onnx elected, openvino:cpu in the roster.
+    expect(
+      placeStepOnDevices(clip, slot('cpu', 'onnx'), [slot('openvino:cpu', 'openvino')]),
+    ).toEqual({ kind: 'jump', toDeviceKey: 'openvino:cpu' })
+  })
+
+  it('a node WITH a coreml path jumps to it', () => {
+    expect(
+      placeStepOnDevices(clip, slot('onnx:webgpu', 'onnx'), [slot('coreml:ane', 'coreml')]),
+    ).toEqual({ kind: 'jump', toDeviceKey: 'coreml:ane' })
+  })
+
+  it('a node with NO openvino/coreml path (cuda, CPU + Coral) runs the onnx build', () => {
+    expect(placeStepOnDevices(clip, slot('cuda:gpu', 'onnx'), [slot('edgetpu:usb', 'tflite')])).toEqual({
+      kind: 'run',
+    })
+    expect(placeStepOnDevices(clip, slot('cpu', 'onnx'), [])).toEqual({ kind: 'run' })
+  })
+
+  it('an openvino-elected node keeps running it (an ordinary build)', () => {
+    expect(placeStepOnDevices(clip, slot('openvino:gpu', 'openvino'), [slot('cpu', 'onnx')])).toEqual({
+      kind: 'run',
+    })
+  })
+
+  it('an openvino device that switched the step off does not count as a path', () => {
+    const off = { ...slot('openvino:cpu', 'openvino'), disabledSteps: new Set(['clip-embedding']) }
+    expect(placeStepOnDevices(clip, slot('cpu', 'onnx'), [off])).toEqual({ kind: 'run' })
   })
 })

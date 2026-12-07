@@ -39,7 +39,7 @@ import type {
   PipelineStepInputOutput,
   StepClusterMode,
 } from '@dominevo/types'
-import { stepModelRunsOnFormat } from '@dominevo/types'
+import { stepModelBuildIsLastResort, stepModelRunsOnFormat } from '@dominevo/types'
 
 /**
  * The `package-detection` root step id. Zone-driven activation
@@ -165,6 +165,14 @@ export function addonHasCompatibleModel(addon: PipelineAddonSchema, format: stri
 }
 
 /**
+ * True when the build `addon` would run on `format` is last-resort
+ * (`ModelFormatEntry.lastResort`): another device with an ordinary build wins.
+ */
+export function addonBuildIsLastResort(addon: PipelineAddonSchema, format: string): boolean {
+  return stepModelBuildIsLastResort(addon.models ?? [], null, format)
+}
+
+/**
  * A ROOT runs on the frame plane of the ELECTED device and is never jumped
  * (D650). Roots are the video steps with no `inputClasses`.
  */
@@ -260,7 +268,17 @@ export function placeStepOnDevices(
   const builds = (slot: StepDeviceSlot): boolean => addonHasCompatibleModel(addon, slot.format)
   const allowed = (slot: StepDeviceSlot): boolean => !slot.disabledSteps.has(addon.id)
   const electedBuild = builds(elected)
-  if (electedBuild && allowed(elected)) return { kind: 'run' }
+  const taker = (slot: StepDeviceSlot): boolean => builds(slot) && allowed(slot)
+  if (electedBuild && allowed(elected)) {
+    // A last-resort build (an fp32 ONNX of a model whose other builds are
+    // fp16) never outranks another device's ordinary build: the step jumps
+    // there, and runs on the last-resort build only when there is none.
+    if (!addonBuildIsLastResort(addon, elected.format) || isVideoRoot(addon)) return { kind: 'run' }
+    const better = roster
+      .filter((slot) => taker(slot) && !addonBuildIsLastResort(addon, slot.format))
+      .toSorted((a, b) => slotOrderKey(a).localeCompare(slotOrderKey(b)))[0]
+    return better === undefined ? { kind: 'run' } : { kind: 'jump', toDeviceKey: better.deviceKey }
+  }
   if (isVideoRoot(addon)) {
     if (!allowed(elected)) return { kind: 'skip', reason: 'disabled-on-device' }
     return roster.some(builds)
@@ -268,8 +286,13 @@ export function placeStepOnDevices(
       : { kind: 'skip', reason: 'no-compatible-model' }
   }
   const takers = roster
-    .filter((slot) => builds(slot) && allowed(slot))
-    .toSorted((a, b) => slotOrderKey(a).localeCompare(slotOrderKey(b)))
+    .filter(taker)
+    .toSorted(
+      (a, b) =>
+        Number(addonBuildIsLastResort(addon, a.format)) -
+          Number(addonBuildIsLastResort(addon, b.format)) ||
+        slotOrderKey(a).localeCompare(slotOrderKey(b)),
+    )
   const first = takers[0]
   if (first !== undefined) return { kind: 'jump', toDeviceKey: first.deviceKey }
   const switchedAway = (electedBuild && !allowed(elected)) || roster.some(builds)

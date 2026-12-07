@@ -329,6 +329,7 @@ export default class EmbeddingEncoderAddon
       height,
       model.inputSize,
       model.inputSize,
+      model.inputNormalization,
     )
     const output = await imageEngine.run(preprocessed, [1, 3, model.inputSize, model.inputSize])
     if (output.length !== meta.embeddingDim) {
@@ -406,7 +407,7 @@ export default class EmbeddingEncoderAddon
       path.join(pythonDir, 'requirements-embedding.txt'),
     )
     // ONNX is the only embedding format. A catalog entry WITHOUT an onnx build
-    // (the CLIP image entries since 2026-08-21) is a requirement no download
+    // (a user CLIP model shipping only openvino/coreml) is a requirement no download
     // meets: permanent, decided by the entry's STRUCTURE before any download —
     // never by the downloader's "has no onnx format" wording.
     if (entry.formats.onnx === undefined) {

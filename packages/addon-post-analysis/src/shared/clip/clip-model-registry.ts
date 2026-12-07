@@ -25,6 +25,12 @@ export interface ClipModel {
   readonly modelId: string
   /** Square input side of the image tower. */
   readonly inputSize: number
+  /**
+   * How the image tower expects its pixels, from the catalog entry. `none` is
+   * RGB in [0, 1] with any rescale baked into the graph (SigLIP2 bakes `2x - 1`);
+   * anything else gets the OpenAI CLIP mean/std on top.
+   */
+  readonly inputNormalization: ModelCatalogEntry['inputNormalization']
   readonly meta: ClipModelMeta
 }
 
@@ -57,7 +63,12 @@ export function buildClipModelRegistry(entries: readonly ModelCatalogEntry[]): C
   for (const entry of entries) {
     const meta = entry.clip
     if (meta === undefined) continue
-    models.set(entry.id, { modelId: entry.id, inputSize: entry.inputSize.width, meta })
+    models.set(entry.id, {
+      modelId: entry.id,
+      inputSize: entry.inputSize.width,
+      inputNormalization: entry.inputNormalization,
+      meta,
+    })
     const existing = spaces.get(meta.vectorIndex)
     if (existing !== undefined && existing.dim !== meta.embeddingDim) {
       throw new Error(

@@ -58,6 +58,14 @@ export const ModelFormatEntrySchema = z.object({
    * revision at all ⇒ a file on disk is current, whatever it holds (D743).
    */
   revision: z.string().min(1).optional(),
+  /**
+   * A build that exists so a node with no better path can still run the model,
+   * and that is NEVER chosen over another format's build of the same model:
+   * placement uses it only when no allowed device of the node runs the model on
+   * a build that is not last-resort (`stepModelBuildIsLastResort`). Keeps one
+   * vector index from mixing builds on nodes that have a better one.
+   */
+  lastResort: z.boolean().optional(),
 })
 
 export type ModelFormatEntry = z.infer<typeof ModelFormatEntrySchema>
@@ -93,6 +101,8 @@ export const PipelineModelFormatStatusSchema = z.object({
   sizeMB: z.number(),
   onDisk: ModelOnDiskStateSchema.optional(),
   precision: ModelFormatPrecisionSchema.optional(),
+  /** The catalog's `ModelFormatEntry.lastResort`: absent on a node that predates it. */
+  lastResort: z.boolean().optional(),
 })
 
 export type PipelineModelFormatStatus = z.infer<typeof PipelineModelFormatStatusSchema>
