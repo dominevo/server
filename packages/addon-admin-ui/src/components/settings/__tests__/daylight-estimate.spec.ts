@@ -136,3 +136,47 @@ describe('estimateSwitchTimes', () => {
     expect(out.kind).toBe('no-complete-day')
   })
 })
+
+describe('estimateSwitchTimes in a named zone', () => {
+  const utc = (day: number, h: number, m = 0): number => Date.UTC(2026, 0, day, h, m)
+  const samples = [
+    s(utc(10, 2), 2),
+    s(utc(10, 7, 40), 80),
+    s(utc(10, 17, 5), 5),
+    s(utc(11, 2), 2),
+    s(utc(11, 7, 40), 80),
+    s(utc(11, 17, 5), 5),
+  ]
+
+  it("reads the minutes in the given zone, not the viewer's", () => {
+    expect(estimateSwitchTimes(samples, RULE, { timeZone: 'UTC', locale: 'en' })).toMatchObject({
+      kind: 'ok',
+      dayAtMinute: 7 * 60 + 40,
+      nightAtMinute: 17 * 60 + 5,
+    })
+    // Tokyo is UTC+9 all year: 07:40 UTC is 16:40 there.
+    expect(
+      estimateSwitchTimes(samples, RULE, { timeZone: 'Asia/Tokyo', locale: 'en' }),
+    ).toMatchObject({
+      kind: 'ok',
+      dayAtMinute: 16 * 60 + 40,
+    })
+  })
+
+  it('groups days by the zone: UTC evening is the next morning in Tokyo', () => {
+    // 20:00 UTC on the 10th is 05:00 on the 11th in Tokyo: dark, day at 07:00, night at 17:00.
+    const crossing = [s(utc(10, 20), 2), s(utc(10, 22), 80), s(utc(11, 8), 5)]
+    expect(
+      estimateSwitchTimes(crossing, RULE, { timeZone: 'Asia/Tokyo', locale: 'en' }),
+    ).toMatchObject({
+      kind: 'ok',
+      days: 1,
+      dayAtMinute: 7 * 60,
+      nightAtMinute: 17 * 60,
+    })
+    // In UTC the day switch (10th) and the night switch (11th) are on different days.
+    expect(estimateSwitchTimes(crossing, RULE, { timeZone: 'UTC', locale: 'en' }).kind).toBe(
+      'no-complete-day',
+    )
+  })
+})

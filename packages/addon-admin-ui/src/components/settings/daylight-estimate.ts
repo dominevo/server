@@ -14,7 +14,8 @@
  * seen; the service also judges on a 5-minute re-check, which a replay over
  * recorded points approximates by the sample spacing.
  *
- * Days are the viewer's local calendar days. Nothing here reads the clock.
+ * Days and times are read in the zone given (the site's), else the viewer's own.
+ * Nothing here reads the clock.
  */
 import {
   type DaylightPhaseReading,
@@ -81,14 +82,36 @@ export function replaySwitches(
   return switches
 }
 
-function dayKey(at: number): string {
-  const d = new Date(at)
-  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
+/** The zone the days and times are read in. `locale` only picks the parser, digits stay latin. */
+export interface ClockZone {
+  readonly timeZone: string
+  readonly locale: string
 }
 
-function minuteOfDay(at: number): number {
-  const d = new Date(at)
-  return d.getHours() * 60 + d.getMinutes()
+/** Calendar day and minute of day of an instant in a zone (the viewer's own when none is given). */
+function wallClock(at: number, zone: ClockZone | undefined): { day: string; minute: number } {
+  if (zone === undefined) {
+    const d = new Date(at)
+    const pad = (n: number): string => String(n).padStart(2, '0')
+    return {
+      day: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+      minute: d.getHours() * 60 + d.getMinutes(),
+    }
+  }
+  const parts = new Intl.DateTimeFormat(`${zone.locale}-u-nu-latn`, {
+    timeZone: zone.timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(at)
+  const get = (type: string): string => parts.find((p) => p.type === type)?.value ?? '0'
+  return {
+    day: `${get('year')}-${get('month')}-${get('day')}`,
+    minute: Number(get('hour')) * 60 + Number(get('minute')),
+  }
 }
 
 function median(values: readonly number[]): number {
@@ -103,18 +126,20 @@ function median(values: readonly number[]): number {
 export function estimateSwitchTimes(
   samples: readonly HistorySample[],
   rule: SwitchRule,
+  /** Zone the days and times are read in; omitted = the viewer's own zone. */
+  zone?: ClockZone,
 ): SwitchEstimate {
   if (samples.length === 0) return { kind: 'no-history' }
   const firstDay = new Map<string, number>()
   const firstNight = new Map<string, number>()
   for (const sw of replaySwitches(samples, rule)) {
     const target = sw.to === 'day' ? firstDay : firstNight
-    const key = dayKey(sw.at)
-    if (!target.has(key)) target.set(key, minuteOfDay(sw.at))
+    const { day, minute } = wallClock(sw.at, zone)
+    if (!target.has(day)) target.set(day, minute)
   }
   const both = [...firstDay.keys()].filter((key) => firstNight.has(key))
   if (both.length === 0) {
-    const days = new Set(samples.map((s) => dayKey(s.t))).size
+    const days = new Set(samples.map((s) => wallClock(s.t, zone).day)).size
     return { kind: 'no-complete-day', samples: samples.length, days }
   }
   return {

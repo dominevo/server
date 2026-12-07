@@ -6435,7 +6435,7 @@
         "readFailed": "The sensor's history could not be read ({{error}}), so there is no estimate.",
         "noReadings": "This sensor has no recorded readings in the last 7 days, so there is no estimate.",
         "noCompleteDay": "The sensor has {{samples}} readings over {{days}} calendar days, but with these values no day switches both to day and to night, so there is no estimate.",
-        "ok": "With these values it would switch to day around {{day}} and to night around {{night}} (median of the {{days}} days with both switches, out of the last 7)."
+        "ok": "With these values it would switch to day around {{day}} and to night around {{night}} (times in {{zone}}, approximate as history may be averaged; median of the {{days}} days with both switches, out of the last 7)."
       }
     },
     "pageSave": {

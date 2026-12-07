@@ -30,7 +30,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { MapPin, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { usePageSaveSection } from './page-save'
+import { usePageSaveRequest, usePageSaveSection } from './page-save'
 
 /** tRPC cache key for the `system` router. The double array is not a typo. */
 const SYSTEM_KEY = [['system']]
@@ -69,7 +69,11 @@ export function SiteLocationCard() {
 
   const seededLatitude = location === null ? '' : formatCoordinate(location.latitude)
   const seededLongitude = location === null ? '' : formatCoordinate(location.longitude)
-  const dirty = latitude !== seededLatitude || longitude !== seededLongitude
+  // Equal NUMBERS are clean: "45.10" typed over a stored 45.1 is not a change.
+  const sameNumber = (typed: string, stored: string): boolean =>
+    typed === stored || (typed.trim() !== '' && stored !== '' && Number(typed) === Number(stored))
+  const dirty = !sameNumber(latitude, seededLatitude) || !sameNumber(longitude, seededLongitude)
+  const requestPageSave = usePageSaveRequest()
 
   /** Why the typed coordinates cannot be saved, or null when they can. */
   const validate = (): string | null => {
@@ -117,6 +121,17 @@ export function SiteLocationCard() {
     save,
     discard,
   })
+
+  /** Enter in a coordinate field saves, like the form submit it replaced. */
+  const onEnter = (event: React.KeyboardEvent): void => {
+    if (event.key !== 'Enter' || !dirty || problem !== undefined) return
+    event.preventDefault()
+    if (hosted) requestPageSave?.()
+    else
+      void save().catch((err: unknown) =>
+        setError(err instanceof Error ? err.message : String(err)),
+      )
+  }
 
   // save-discard: one-shot action buttons (Clear, Detect) — the draft above is what waits for Save.
   const onClear = async () => {
@@ -198,6 +213,7 @@ export function SiteLocationCard() {
             inputMode="decimal"
             placeholder="40.851800"
             onChange={(e) => setLatitude(e.target.value)}
+            onKeyDown={onEnter}
             aria-label={t('settings.siteLocationCard.latitude', 'Latitude')}
           />
         </label>
@@ -211,6 +227,7 @@ export function SiteLocationCard() {
             inputMode="decimal"
             placeholder="14.268100"
             onChange={(e) => setLongitude(e.target.value)}
+            onKeyDown={onEnter}
             aria-label={t('settings.siteLocationCard.longitude', 'Longitude')}
           />
         </label>

@@ -6510,7 +6510,7 @@
         "readFailed": "Lo storico del sensore non si è potuto leggere ({{error}}), quindi non c'è una stima.",
         "noReadings": "Questo sensore non ha letture registrate negli ultimi 7 giorni, quindi non c'è una stima.",
         "noCompleteDay": "Il sensore ha {{samples}} letture su {{days}} giorni di calendario, ma con questi valori nessun giorno passa sia a giorno sia a notte, quindi non c'è una stima.",
-        "ok": "Con questi valori passerebbe a giorno verso le {{day}} e a notte verso le {{night}} (mediana dei {{days}} giorni con entrambi i cambi, sugli ultimi 7)."
+        "ok": "Con questi valori passerebbe a giorno verso le {{day}} e a notte verso le {{night}} (orari in {{zone}}, approssimati perché lo storico può essere mediato; mediana dei {{days}} giorni con entrambi i passaggi, sugli ultimi 7)."
       }
     },
     "pageSave": {

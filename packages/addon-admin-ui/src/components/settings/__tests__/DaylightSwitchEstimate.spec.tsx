@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const h = vi.hoisted(() => ({
   presence: 'present' as 'pending' | 'present' | 'absent' | 'unknown',
   query: vi.fn(),
+  zone: undefined as string | undefined,
 }))
 
 vi.mock('@dominevo/ui-library', async (importOriginal) => {
@@ -13,6 +14,9 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
   return {
     ...actual,
     useCapabilityPresence: () => h.presence,
+    useSystemGetSiteLocation: () => ({
+      data: h.zone === undefined ? undefined : { timeZone: h.zone },
+    }),
     useTrpcClient: () => ({ deviceHistory: { query: { query: h.query } } }),
   }
 })
@@ -63,6 +67,7 @@ const text = () => screen.getByTestId('daylight-switch-estimate').textContent ??
 
 beforeEach(() => {
   h.presence = 'present'
+  h.zone = undefined
   h.query.mockReset()
 })
 afterEach(cleanup)
@@ -121,5 +126,24 @@ describe('DaylightSwitchEstimate', () => {
     mount()
     expect(text()).toContain('Reading the sensor')
     expect(text()).not.toContain('not recorded')
+  })
+
+  it('reads the times in the site time zone and names it', async () => {
+    h.zone = 'Asia/Tokyo'
+    // 07:40 UTC is 16:40 in Tokyo.
+    const t = (hh: number, mm: number) => Date.UTC(2026, 0, 10, hh, mm)
+    answer([point(t(2, 0), 2), point(t(7, 40), 80), point(t(8, 0), 5)])
+    mount()
+    await waitFor(() => expect(text()).toContain('around 16:40'))
+    expect(text()).toContain('Asia/Tokyo')
+    expect(text()).toContain('approximate')
+  })
+
+  it('without a site zone it names the viewer zone', async () => {
+    answer(day(1, 7, 40, 17, 5))
+    mount()
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+    await waitFor(() => expect(text()).toContain('around 07:40'))
+    expect(text()).toContain(zone)
   })
 })

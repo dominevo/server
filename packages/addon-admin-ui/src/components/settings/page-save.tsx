@@ -59,6 +59,8 @@ export interface PageSaveFailure {
 interface PageSaveContextValue {
   readonly report: (id: string, state: SectionState | null) => void
   readonly handlers: React.MutableRefObject<ReadonlyMap<string, PageSaveSection>>
+  /** The page's current Save, for Enter in a field; a no-op while the bar is blocked or empty. */
+  readonly requestSave: () => void
 }
 
 const PageSaveContext = createContext<PageSaveContextValue | null>(null)
@@ -121,8 +123,6 @@ export function PageSaveProvider({ children }: { readonly children: ReactNode })
     })
   }, [])
 
-  const context = useMemo<PageSaveContextValue>(() => ({ report, handlers }), [report])
-
   const dirty = [...states].filter(([, s]) => s.pendingCount > 0)
   const total = dirty.reduce((sum, [, s]) => sum + s.pendingCount, 0)
   const problems = dirty.flatMap(([, s]) => (s.problem === undefined ? [] : [s.problem]))
@@ -131,12 +131,20 @@ export function PageSaveProvider({ children }: { readonly children: ReactNode })
   const shownFailures = failures.filter((f) => dirtyIds.includes(f.id))
 
   const onSave = (): void => {
+    if (saving || total === 0 || problems.length > 0) return
     setSaving(true)
     setFailures([])
     void saveSections(handlers.current, dirtyIds)
       .then(setFailures)
       .finally(() => setSaving(false))
   }
+
+  const saveLatest = useRef(onSave)
+  saveLatest.current = onSave
+  const context = useMemo<PageSaveContextValue>(
+    () => ({ report, handlers, requestSave: () => saveLatest.current() }),
+    [report],
+  )
 
   const onDiscard = (): void => {
     setFailures([])
@@ -208,4 +216,9 @@ export function usePageSaveSection(id: string, section: PageSaveSection): boolea
     }
   }, [report, handlers, id])
   return context !== null
+}
+
+/** Save the whole page now (Enter in a field), or null outside a provider. */
+export function usePageSaveRequest(): (() => void) | null {
+  return useContext(PageSaveContext)?.requestSave ?? null
 }

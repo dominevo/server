@@ -9,7 +9,12 @@
  * reading, the read failed, the sensor never recorded anything, or it recorded
  * but never switched both ways (D315, D393). A failed read is never "no data".
  */
-import { anchorNow, useCapabilityPresence, useTrpcClient } from '@dominevo/ui-library'
+import {
+  anchorNow,
+  useCapabilityPresence,
+  useSystemGetSiteLocation,
+  useTrpcClient,
+} from '@dominevo/ui-library'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -35,9 +40,14 @@ export function DaylightSwitchEstimate({
   sensor,
   rule,
 }: DaylightSwitchEstimateProps): React.ReactElement | null {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const client = useTrpcClient()
   const presence = useCapabilityPresence('device-history')
+  // The site's zone (system.getSiteLocation) when the hub states one, else the viewer's own.
+  const siteZone = useSystemGetSiteLocation().data?.timeZone
+  const locale = i18n.language
+  const timeZone = siteZone ?? new Intl.DateTimeFormat(locale).resolvedOptions().timeZone
+  const zone = useMemo(() => ({ timeZone, locale }), [timeZone, locale])
   // Anchored so the query key is stable between renders.
   const to = useMemo(() => anchorNow(Date.now(), WINDOW_DAYS * DAY_MS), [])
   const history = useQuery({
@@ -64,8 +74,8 @@ export function DaylightSwitchEstimate({
   })
   const samples = history.data
   const estimate = useMemo(
-    () => (samples === undefined ? null : estimateSwitchTimes(samples, rule)),
-    [samples, rule.darkBelow, rule.hysteresis, rule.minDwellMin], // eslint-disable-line react-hooks/exhaustive-deps -- the rule's fields, not its identity
+    () => (samples === undefined ? null : estimateSwitchTimes(samples, rule, zone)),
+    [samples, rule.darkBelow, rule.hysteresis, rule.minDwellMin, zone], // eslint-disable-line react-hooks/exhaustive-deps -- the rule's fields, not its identity
   )
 
   if (sensor === null) return null
@@ -110,8 +120,9 @@ export function DaylightSwitchEstimate({
   } else {
     body = t(
       'settings.daylight.estimate.ok',
-      'With these values it would switch to day around {{day}} and to night around {{night}} (median of the {{days}} days with both switches, out of the last 7).',
+      'With these values it would switch to day around {{day}} and to night around {{night}} (times in {{zone}}, approximate as history may be averaged; median of the {{days}} days with both switches, out of the last 7).',
       {
+        zone: timeZone,
         day: clock(estimate.dayAtMinute),
         night: clock(estimate.nightAtMinute),
         days: estimate.days,

@@ -10,7 +10,7 @@
  * value.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 
 const locationState = vi.hoisted(() => ({
   data: null as unknown,
@@ -85,5 +85,20 @@ describe('SiteLocationCard', () => {
     render(<SiteLocationCard />)
     expect(screen.getByText('Not configured')).toBeTruthy()
     expect(screen.getByText(/Automatic detection from the public IP did not succeed/)).toBeTruthy()
+  })
+
+  it('equal numbers are clean: 45.10 typed over a stored 45.1 shows no save bar', () => {
+    locationState.data = {
+      location: { latitude: 45.1, longitude: 9.2, source: 'operator-set', label: 'Pavia' },
+      derivationAttemptedAt: null,
+      timeZone: 'Europe/Rome',
+      derivationError: null,
+    }
+    render(<SiteLocationCard />)
+    const lat = screen.getByLabelText('Latitude')
+    fireEvent.change(lat, { target: { value: '45.10' } })
+    expect(screen.queryByText(/unsaved change/)).toBeNull()
+    fireEvent.change(lat, { target: { value: '45.2' } })
+    expect(screen.getByText(/unsaved change/)).toBeTruthy()
   })
 })
