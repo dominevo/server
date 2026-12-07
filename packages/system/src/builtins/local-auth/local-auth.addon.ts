@@ -430,6 +430,20 @@ export class LocalAuthAddon extends BaseAddon {
         await this.endAllAccess(input.id)
         return { success: true as const }
       },
+      renameUser: async (input) => {
+        if (!this.userManager) throw new Error('User management not available')
+        await this.userManager.rename(input.id, input.username, input.caller.userId)
+        return { success: true as const }
+      },
+      transferBreakGlass: async (input) => {
+        if (!this.userManager) throw new Error('User management not available')
+        await this.userManager.transferBreakGlass(
+          input.toUserId,
+          input.caller.userId,
+          input.password,
+        )
+        return { success: true as const }
+      },
       resetPassword: async (input) => {
         if (!this.userManager) throw new Error('User management not available')
         await this.userManager.resetPassword(input.id, input.newPassword)

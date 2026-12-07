@@ -14,6 +14,7 @@ import {
   type UserManagementInternal,
 } from '@dominevo/server/system'
 import type { Locale, SettingsStoreClient, TokenScope } from '@dominevo/types'
+import { userError } from '@dominevo/types'
 import { fakeSecrets } from './device-test-kit.js'
 import { AuthService } from '../../core/auth/auth.service.js'
 import { createSessionTokenCheck, sessionBackingFrom } from '../hub-sessions.js'
@@ -64,7 +65,7 @@ function memoryStore(): SettingsStoreClient {
 
 export interface HarnessUser {
   readonly id: string
-  readonly username: string
+  username: string
   isAdmin: boolean
   readonly allowedProviders?: '*'
   readonly allowedDevices?: Record<string, never>
@@ -147,6 +148,15 @@ export function sessionHarness(users: HarnessUser[], settings: Record<string, un
       },
       getTotpStatus: async () => ({ enabled: false, confirmedAt: null }),
       resetPassword: async () => ({ success: true }),
+      renameUser: async (input: { id: string; username: string }) => {
+        const user = users.find((u) => u.id === input.id)
+        if (user === undefined) throw new Error('no such user')
+        if (users.some((u) => u.id !== input.id && u.username === input.username)) {
+          throw userError('system.user-exists', { username: input.username }, 'taken')
+        }
+        user.username = input.username
+        return { success: true as const }
+      },
     },
     internal,
   )

@@ -520,6 +520,8 @@
   "system.user-disable-self": "Non puoi disabilitare il tuo stesso account",
   "system.user-break-glass-not-admin": "L'utente \"{username}\" ha il ruolo di emergenza e deve restare amministratore",
   "system.user-last-break-glass": "Impossibile eseguire l'azione ({action}) su \"{username}\": è l'ultimo amministratore di emergenza",
+  "system.user-break-glass-target-ineligible": "\"{username}\" deve essere un amministratore attivo con una password per avere il ruolo di emergenza",
+  "system.user-username-invalid": "Il nome utente deve avere 1-128 caratteri, senza caratteri di controllo",
   "system.user-last-admin": "Impossibile eseguire l'azione ({action}) su \"{username}\": è l'ultimo amministratore che può accedere con una password",
   "system.sharing-not-owner": "Solo il proprietario di una risorsa o un amministratore può cambiare con chi è condivisa",
   "system.sharing-self": "Una risorsa non può essere condivisa con il suo proprietario o con te stesso",

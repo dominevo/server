@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { readErrorI18n } from '@dominevo/types'
-import { sessionHarness } from '../../../auth/__tests__/session-test-harness.js'
+import { type HarnessUser, sessionHarness } from '../../../auth/__tests__/session-test-harness.js'
 import { HandoffCodeService } from '../../../core/auth/handoff-code.service.js'
 import type { AuthenticatedAgent, TrpcContext } from '../../trpc/trpc.context.js'
 import { createAuthLimiters } from '../auth-limits.js'
@@ -18,8 +18,11 @@ import { createAuthRouter } from '../auth.router.js'
 const SEED_PASSWORD = 'changeme'
 const NEW_PASSWORD = 'n3w-admin-pw'
 
-function setup() {
-  const users = [{ id: 'u-admin', username: 'admin', isAdmin: true, password: SEED_PASSWORD }]
+function setup(
+  users: HarnessUser[] = [
+    { id: 'u-admin', username: 'admin', isAdmin: true, password: SEED_PASSWORD },
+  ],
+) {
   const h = sessionHarness(users)
   const router = createAuthRouter(
     h.auth,
@@ -87,6 +90,52 @@ describe('first-run password rotation', () => {
         (err: unknown) => err,
       )
     expect(readErrorI18n(refusal)?.code).toBe('auth.password-incorrect')
+    await expect(anon.login({ username: 'admin', password: SEED_PASSWORD })).resolves.toMatchObject(
+      { sessionId: expect.any(String) },
+    )
+  })
+
+  it('the forced change may pick a username in the same call; the session keeps working', async () => {
+    const { anon, as, auth } = setup()
+    const first = await anon.login({
+      username: 'admin',
+      password: SEED_PASSWORD,
+      refreshable: true,
+    })
+    await expect(
+      as(first.token).changeOwnPassword({
+        currentPassword: SEED_PASSWORD,
+        newPassword: NEW_PASSWORD,
+        newUsername: 'boss',
+      }),
+    ).resolves.toEqual({ success: true })
+    expect(auth.verifyToken(first.token).userId).toBe('u-admin')
+    await expect(
+      anon.refreshSession({ refreshToken: first.refreshToken ?? '' }),
+    ).resolves.toMatchObject({ sessionId: first.sessionId })
+    // Signing in by the new name reaches the same account, with the new password.
+    await expect(anon.login({ username: 'boss', password: NEW_PASSWORD })).resolves.toMatchObject({
+      sessionId: expect.any(String),
+    })
+  })
+
+  it('a taken username refuses the whole call: the password is not changed', async () => {
+    const { anon, as } = setup([
+      { id: 'u-admin', username: 'admin', isAdmin: true, password: SEED_PASSWORD },
+      { id: 'u-ann', username: 'ann', isAdmin: true, password: 'ann-secret' },
+    ])
+    const first = await anon.login({ username: 'admin', password: SEED_PASSWORD })
+    const refusal: unknown = await as(first.token)
+      .changeOwnPassword({
+        currentPassword: SEED_PASSWORD,
+        newPassword: NEW_PASSWORD,
+        newUsername: 'ann',
+      })
+      .then(
+        () => null,
+        (err: unknown) => err,
+      )
+    expect(readErrorI18n(refusal)?.code).toBe('system.user-exists')
     await expect(anon.login({ username: 'admin', password: SEED_PASSWORD })).resolves.toMatchObject(
       { sessionId: expect.any(String) },
     )

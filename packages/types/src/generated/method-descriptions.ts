@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1658 of 1670 methods.
+ * Coverage: 1660 of 1672 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1577,12 +1577,14 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "userManagement.oauthIssueCode": "Issue a one-time OAuth authorization code that links a user to an integration instance.",
   "userManagement.oauthRefresh": "Exchange a refresh token for a new access and refresh token pair; null when invalid.",
   "userManagement.oauthVerifyAccessToken": "Validate an OAuth access token and return its user, scopes and linked instance; null when invalid.",
+  "userManagement.renameUser": "Change an account's username. Sessions, tokens and links are keyed by the user id and keep working; the name is unique (same exact-match rule as sign-in).",
   "userManagement.resetPassword": "Set a new password for a user.",
   "userManagement.revokeOauthSession": "Revoke one OAuth session so its tokens stop working.",
   "userManagement.setupTotp": "Start two-factor setup for a user and return the secret and QR data to enrol.",
   "userManagement.setUserAccess": "Replace what a person may do: admin, or a list of grant items (a device, an app, \"all devices\"). An admin keeps no grants; a person with an empty list reaches nothing but the baseline.",
   "userManagement.setUserDisabled": "Disable or re-enable a user. Disabling ends every session of the user and the verifier refuses the user from the next request. Refused for yourself and for the last break-glass admin.",
   "userManagement.setUserProfile": "Set the display-only email and name of a user (null clears one).",
+  "userManagement.transferBreakGlass": "Move the break-glass role to another administrator: the target must be enabled, an admin and hold a password. It ends with exactly ONE holder; the previous holder can then be demoted, disabled or deleted under the usual last-admin rules. Any enabled administrator with a password may call it, re-authenticated with their OWN current password (never logged).",
   "userManagement.unlinkExternalIdentity": "Remove one link of userId. success: false when it was not linked to that user.",
   "userManagement.updateUser": "Update a user's admin flag, allowed providers and devices, or scopes.",
   "userManagement.validateCredentials": "Check a username and password; returns the user when valid, otherwise null.",

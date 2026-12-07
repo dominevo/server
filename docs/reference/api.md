@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**230 capabilities · 1670 methods.**
+**230 capabilities · 1672 methods.**
 
 ## Method index
 
@@ -1584,6 +1584,8 @@
 | `userManagement.updateUser` | mutation | admin | user-management |
 | `userManagement.setUserDisabled` | mutation | admin | user-management |
 | `userManagement.setUserProfile` | mutation | admin | user-management |
+| `userManagement.renameUser` | mutation | admin | user-management |
+| `userManagement.transferBreakGlass` | mutation | admin | user-management |
 | `userManagement.deleteUser` | mutation | admin | user-management |
 | `userManagement.resetPassword` | mutation | admin | user-management |
 | `userManagement.setUserAccess` | mutation | admin | user-management |
@@ -5488,7 +5490,7 @@
 
 ### `user-management` → `userManagement.*`
 
-- **Source:** `packages/types/src/capabilities/user-management.cap.ts:132`
+- **Source:** `packages/types/src/capabilities/user-management.cap.ts:145`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IUserManagementProvider`
@@ -5501,6 +5503,8 @@
 | updateUser | `userManagement.updateUser` | mutation | admin | `UpdateUserInputSchema` | `{ success: true }` |
 | setUserDisabled | `userManagement.setUserDisabled` | mutation | admin | `{ id: string; disabled: boolean }` | `{ success: true }` |
 | setUserProfile | `userManagement.setUserProfile` | mutation | admin | `{ id: string; email?: string \| null; displayName?: string \| null }` | `{ success: true }` |
+| renameUser | `userManagement.renameUser` | mutation | admin | `{ id: string; username: string }` | `{ success: true }` |
+| transferBreakGlass | `userManagement.transferBreakGlass` | mutation | admin | `{ toUserId: string; password: string }` | `{ success: true }` |
 | deleteUser | `userManagement.deleteUser` | mutation | admin | `{ id: string }` | `{ success: true }` |
 | resetPassword | `userManagement.resetPassword` | mutation | admin | `{ id: string; newPassword: string }` | `{ success: true }` |
 | setUserAccess | `userManagement.setUserAccess` | mutation | admin | `{ userId: string; access: { kind: "admin" } \| { kind: "grants"; items: ({ kind: "all-devices" } \| { kind: "device"; deviceId: number } \| { kind: "feature"; featureId: string; effect: "grant" \| "revoke" })[] } }` | `{ success: true }` |

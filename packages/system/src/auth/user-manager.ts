@@ -8,7 +8,7 @@ import type {
   UserRecord,
   UserScope,
 } from '@dominevo/types'
-import { GrantItemSchema, UserRecordSchema } from '@dominevo/types'
+import { GrantItemSchema, UserRecordSchema, UsernameSchema } from '@dominevo/types'
 import type { AuthManager } from './auth-manager.js'
 import { parseRecord } from './parse-record.js'
 import { bumpUserDirectoryEpoch } from './user-directory-epoch.js'
@@ -71,7 +71,7 @@ export interface UserRecordsDeps {
 }
 
 /** The one log method the manager needs. */
-export type UserManagerLog = Pick<IScopedLogger, 'warn'>
+export type UserManagerLog = Pick<IScopedLogger, 'warn'> & Partial<Pick<IScopedLogger, 'info'>>
 
 /**
  * A stored grants row may still hold an item kind the model retired (the
@@ -300,6 +300,68 @@ export class UserManager {
       )
     }
     await this.persist(next)
+  }
+
+  /**
+   * Renames an account. The id stays, so sessions, tokens, links and grants are untouched; only
+   * the name changes. Same exact-match uniqueness as `findByUsername`.
+   */
+  async rename(id: string, rawUsername: string, actorId: string | null): Promise<void> {
+    const parsed = UsernameSchema.safeParse(rawUsername)
+    if (!parsed.success) {
+      throw userError(
+        'system.user-username-invalid',
+        undefined,
+        'A username must be 1-128 characters with no control characters',
+      )
+    }
+    const username = parsed.data
+    const existing = await this.requireUser(id)
+    if (existing.username === username) return
+    const clash = await this.findByUsername(username)
+    if (clash !== null && clash.id !== id) {
+      throw userError(
+        'system.user-exists',
+        { username },
+        `User with username "${username}" already exists`,
+      )
+    }
+    await this.persist({ ...existing, username, updatedAt: Date.now() })
+    this.log?.info?.('user renamed', { meta: { userId: id, actorId } })
+  }
+
+  /**
+   * Moves the break-glass role to `toUserId` (enabled admin with a password). The target is
+   * flagged first and every other holder cleared after, so a crash in between leaves two holders,
+   * never none.
+   */
+  async transferBreakGlass(toUserId: string, actorId: string, password: string): Promise<void> {
+    const actor = await this.requireUser(actorId)
+    const proven =
+      actor.isAdmin &&
+      !actor.disabled &&
+      actor.passwordHash !== null &&
+      (await this.auth.comparePassword(password, actor.passwordHash))
+    if (!proven) {
+      throw userError('auth.password-incorrect', undefined, 'Password is incorrect')
+    }
+    const target = await this.requireUser(toUserId)
+    if (target.disabled || !target.isAdmin || target.passwordHash === null) {
+      throw userError(
+        'system.user-break-glass-target-ineligible',
+        { username: target.username },
+        `"${target.username}" must be an enabled administrator with a password to hold the break-glass role`,
+      )
+    }
+    const holders = (await this.listWithHashes()).filter((u) => u.breakGlass && u.id !== toUserId)
+    if (!target.breakGlass)
+      await this.persist({ ...target, breakGlass: true, updatedAt: Date.now() })
+    for (const holder of holders) {
+      await this.persist({ ...holder, breakGlass: false, updatedAt: Date.now() })
+    }
+    this.log?.info?.('break-glass role moved', {
+      meta: { toUserId, fromUserIds: holders.map((h) => h.id), actorId },
+    })
   }
 
   /**

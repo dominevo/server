@@ -234,6 +234,7 @@ const USERS_MEMO_TTL_MS = 5_000
 
 type DirectoryUser = {
   id: string
+  username?: string
   isAdmin: boolean
   disabled?: boolean
   scopes?: readonly UserScope[]
@@ -253,6 +254,8 @@ export interface UsersMemo {
 /** Is `userId` still a user, and still an admin? `null` when it cannot be read. */
 interface SubjectFacts {
   readonly exists: boolean
+  /** The CURRENT name (a rename leaves the signed claim stale); absent when the directory omits it. */
+  readonly username?: string
   readonly isAdmin: boolean
   /** Present and disabled: refused like an absent subject. */
   readonly disabled: boolean
@@ -316,6 +319,7 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
       ? { exists: false, isAdmin: false, disabled: false }
       : {
           exists: true,
+          ...(user.username !== undefined ? { username: user.username } : {}),
           isAdmin: user.isAdmin,
           disabled: user.disabled === true,
         }
@@ -497,9 +501,12 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
     }
     const sessionId = stringClaim(payload.sid)
     const expiresAt = typeof payload.exp === 'number' ? payload.exp : undefined
+    const subject = await subjectFacts(userId)
     const base = {
       subjectId: userId,
-      username,
+      // The session is keyed by the user id; the claim's name is only a snapshot from sign-in.
+      username:
+        subject?.exists === true && subject.username !== undefined ? subject.username : username,
       credentialId: sessionId ?? `session:${userId}`,
       auditTag: 'session' as const,
       interactive: true,
@@ -520,7 +527,6 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
     // lock every admin out of the UI needed to repair the directory.
     // A disabled person is refused whatever the JWT claims: the directory is read per request
     // (memoized only until the next directory write), the JWT is a snapshot from login.
-    const subject = await subjectFacts(userId)
     if (subject !== null && subject.exists && subject.disabled) return null
     const stillAdmin = payload.isAdmin ? subject?.isAdmin !== false : false
     if (stillAdmin) {

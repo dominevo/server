@@ -164,7 +164,7 @@ export interface SystemProxy {
   readonly toast: Pick<InferProvider<typeof toastCapability>, 'onToast'>
   readonly training: Pick<InferProvider<typeof trainingCapability>, 'listBaseModels' | 'planJob' | 'startJob' | 'startJobBatch' | 'listJobs' | 'getJob' | 'cancelJob' | 'getJobResult' | 'listCanaryTargets' | 'registerResult' | 'canaryResult' | 'rollbackCanary' | 'discardResult'>
   readonly turnProvider: Pick<InferProvider<typeof turnProviderCapability>, 'getTurnServers'>
-  readonly userManagement: Pick<InferProvider<typeof userManagementCapability>, 'listUsers' | 'getAdminBootstrapStatus' | 'createUser' | 'updateUser' | 'setUserDisabled' | 'setUserProfile' | 'deleteUser' | 'resetPassword' | 'setUserAccess' | 'validateCredentials' | 'setupTotp' | 'confirmTotp' | 'disableTotp' | 'getTotpStatus' | 'migrateRawSecrets' | 'verifyTotp' | 'oauthIssueCode' | 'oauthExchangeCode' | 'oauthRefresh' | 'oauthVerifyAccessToken' | 'listExternalIdentities' | 'findUserByExternalIdentity' | 'unlinkExternalIdentity' | 'listOauthSessions' | 'revokeOauthSession'>
+  readonly userManagement: Pick<InferProvider<typeof userManagementCapability>, 'listUsers' | 'getAdminBootstrapStatus' | 'createUser' | 'updateUser' | 'setUserDisabled' | 'setUserProfile' | 'renameUser' | 'transferBreakGlass' | 'deleteUser' | 'resetPassword' | 'setUserAccess' | 'validateCredentials' | 'setupTotp' | 'confirmTotp' | 'disableTotp' | 'getTotpStatus' | 'migrateRawSecrets' | 'verifyTotp' | 'oauthIssueCode' | 'oauthExchangeCode' | 'oauthRefresh' | 'oauthVerifyAccessToken' | 'listExternalIdentities' | 'findUserByExternalIdentity' | 'unlinkExternalIdentity' | 'listOauthSessions' | 'revokeOauthSession'>
 }
 
 /**
@@ -1230,6 +1230,8 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     updateUser: (input?: unknown) => dispatch('userManagement', 'updateUser', 'mutation', input),
     setUserDisabled: (input?: unknown) => dispatch('userManagement', 'setUserDisabled', 'mutation', input),
     setUserProfile: (input?: unknown) => dispatch('userManagement', 'setUserProfile', 'mutation', input),
+    renameUser: (input?: unknown) => dispatch('userManagement', 'renameUser', 'mutation', input),
+    transferBreakGlass: (input?: unknown) => dispatch('userManagement', 'transferBreakGlass', 'mutation', input),
     deleteUser: (input?: unknown) => dispatch('userManagement', 'deleteUser', 'mutation', input),
     resetPassword: (input?: unknown) => dispatch('userManagement', 'resetPassword', 'mutation', input),
     setUserAccess: (input?: unknown) => dispatch('userManagement', 'setUserAccess', 'mutation', input),

@@ -3983,6 +3983,7 @@ export {
   ExternalIdentitySchema,
   type IUserManagementProvider,
   UpdateUserInputSchema,
+  UsernameSchema,
   UserSummarySchema,
   userManagementCapability,
 } from './user-management.cap.js'

@@ -4247,6 +4247,12 @@ export const useUserManagementSetUserDisabled: typeof trpc.userManagement.setUse
 /** Generated alias around `trpc.userManagement.setUserProfile.useMutation`. */
 export const useUserManagementSetUserProfile: typeof trpc.userManagement.setUserProfile.useMutation = /*#__PURE__*/ alias(() => trpc.userManagement.setUserProfile.useMutation)
 
+/** Generated alias around `trpc.userManagement.renameUser.useMutation`. */
+export const useUserManagementRenameUser: typeof trpc.userManagement.renameUser.useMutation = /*#__PURE__*/ alias(() => trpc.userManagement.renameUser.useMutation)
+
+/** Generated alias around `trpc.userManagement.transferBreakGlass.useMutation`. */
+export const useUserManagementTransferBreakGlass: typeof trpc.userManagement.transferBreakGlass.useMutation = /*#__PURE__*/ alias(() => trpc.userManagement.transferBreakGlass.useMutation)
+
 /** Generated alias around `trpc.userManagement.deleteUser.useMutation`. */
 export const useUserManagementDeleteUser: typeof trpc.userManagement.deleteUser.useMutation = /*#__PURE__*/ alias(() => trpc.userManagement.deleteUser.useMutation)
 

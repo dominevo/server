@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1670 method paths across 230 capabilities.
+ * Coverage: 1672 method paths across 230 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1604,12 +1604,14 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'userManagement.oauthIssueCode': { capName: "user-management", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'userManagement.oauthRefresh': { capName: "user-management", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'userManagement.oauthVerifyAccessToken': { capName: "user-management", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'userManagement.renameUser': { capName: "user-management", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'userManagement.resetPassword': { capName: "user-management", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'userManagement.revokeOauthSession': { capName: "user-management", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null } as const,
   'userManagement.setupTotp': { capName: "user-management", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'userManagement.setUserAccess': { capName: "user-management", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'userManagement.setUserDisabled': { capName: "user-management", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'userManagement.setUserProfile': { capName: "user-management", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'userManagement.transferBreakGlass': { capName: "user-management", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'userManagement.unlinkExternalIdentity': { capName: "user-management", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null } as const,
   'userManagement.updateUser': { capName: "user-management", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'userManagement.validateCredentials': { capName: "user-management", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,

@@ -36,8 +36,21 @@ const UserSummarySchema = z.object({
   updatedAt: z.number(),
 })
 
+/**
+ * The one username rule, for creating an account and for renaming one: trimmed, 1-128
+ * characters, no control characters. Uniqueness is the provider's (same exact-match rule as
+ * the sign-in lookup).
+ */
+export const UsernameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(128)
+  // eslint-disable-next-line no-control-regex -- a control character in a name is the thing refused
+  .regex(/^[^\u0000-\u001f\u007f]+$/)
+
 const CreateUserInputSchema = z.object({
-  username: z.string(),
+  username: UsernameSchema,
   /** Absent only together with `forIdpLinking`: the record exists for an identity provider to link. */
   password: z.string().min(6).optional(),
   /** Marks a passwordless record as meant for IdP linking; never an admin. */
@@ -174,6 +187,26 @@ export const userManagementCapability = {
       }),
       z.object({ success: z.literal(true) }),
       { kind: 'mutation', auth: 'admin', access: 'create' },
+    ),
+    /**
+     * Change an account's username. Sessions, tokens and links are keyed by the user id and keep
+     * working; the name is unique (same exact-match rule as sign-in).
+     */
+    renameUser: method(
+      z.object({ id: z.string(), username: UsernameSchema }),
+      z.object({ success: z.literal(true) }),
+      { kind: 'mutation', auth: 'admin', access: 'create', caller: 'required' },
+    ),
+    /**
+     * Move the break-glass role to another administrator: the target must be enabled, an admin and
+     * hold a password. It ends with exactly ONE holder; the previous holder can then be demoted,
+     * disabled or deleted under the usual last-admin rules. Any enabled administrator with a
+     * password may call it, re-authenticated with their OWN current `password` (never logged).
+     */
+    transferBreakGlass: method(
+      z.object({ toUserId: z.string(), password: z.string().min(1) }),
+      z.object({ success: z.literal(true) }),
+      { kind: 'mutation', auth: 'admin', access: 'create', caller: 'required' },
     ),
     /** Delete a user account. */
     deleteUser: method(z.object({ id: z.string() }), z.object({ success: z.literal(true) }), {

@@ -17236,6 +17236,24 @@ export function createCapRouter_userManagement(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.setUserProfile(methodInput as any)
       }),
+    renameUser: adminProcedure
+      .input(userManagementCapability.methods.renameUser.input.loose())
+      .output(userManagementCapability.methods.renameUser.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('user-management', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.renameUser(methodInput as any)
+      }),
+    transferBreakGlass: adminProcedure
+      .input(userManagementCapability.methods.transferBreakGlass.input.loose())
+      .output(userManagementCapability.methods.transferBreakGlass.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('user-management', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.transferBreakGlass(methodInput as any)
+      }),
     deleteUser: adminProcedure
       .input(userManagementCapability.methods.deleteUser.input.loose())
       .output(userManagementCapability.methods.deleteUser.output)

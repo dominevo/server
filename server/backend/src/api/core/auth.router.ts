@@ -99,7 +99,7 @@ import {
 import { createDeviceCertProcedures } from './auth-device-cert.procedures.js'
 import { createSessionProcedures } from './auth-sessions.procedures.js'
 import { serverNameReaderFor } from './server-name.js'
-import { capabilityScopesOf, LocaleSchema, userError } from '@dominevo/types'
+import { capabilityScopesOf, LocaleSchema, userError, UsernameSchema } from '@dominevo/types'
 import { trpcUserError } from '../trpc/user-error.js'
 
 /**
@@ -1268,6 +1268,8 @@ export function createAuthRouter(
         z.object({
           currentPassword: z.string().min(1),
           newPassword: z.string().min(8),
+          /** The first-sign-in flow may also pick a name; refused when taken, before the password moves. */
+          newUsername: UsernameSchema.optional(),
         }),
       )
       .output(z.object({ success: z.literal(true) }))
@@ -1279,6 +1281,11 @@ export function createAuthRouter(
                 password: string
               }) => Promise<{ id: string } | null>
               resetPassword: (i: { id: string; newPassword: string }) => Promise<{ success: true }>
+              renameUser: (i: {
+                id: string
+                username: string
+                caller: { userId: string; isAdmin: boolean }
+              }) => Promise<{ success: true }>
             }
           | null
           | undefined
@@ -1299,6 +1306,14 @@ export function createAuthRouter(
         // A stable code (D863): the change-password page names this case
         // instead of showing whatever text arrived.
         if (!ok) throw userError('auth.password-incorrect', undefined, 'Password is incorrect')
+        // A taken name refuses here, before the password moves. Sessions key on the user id.
+        if (input.newUsername !== undefined) {
+          await userMgmt.renameUser({
+            id: ctx.user.id,
+            username: input.newUsername,
+            caller: { userId: ctx.user.id, isAdmin: ctx.user.isAdmin },
+          })
+        }
         // Hub-internal: the password changes AND every other session of the
         // user ends (this one stays signed in).
         const internal = registry === null ? null : userManagementInternal(registry)
