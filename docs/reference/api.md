@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**230 capabilities · 1672 methods.**
+**230 capabilities · 1673 methods.**
 
 ## Method index
 
@@ -768,6 +768,7 @@
 | `mediaLibrary.subtitleQuota` | query | protected | media-library |
 | `mediaLibrary.rescan` | mutation | admin | media-library |
 | `mediaLibrary.follow` | mutation | admin | media-library |
+| `mediaLibrary.lookupSeries` | query | admin | media-library |
 | `mediaLibrary.unfollow` | mutation | admin | media-library |
 | `mediaLibrary.listFollowed` | query | admin | media-library |
 | `mediaLibrary.wanted` | query | admin | media-library |
@@ -3712,6 +3713,7 @@
 | subtitleQuota | `mediaLibrary.subtitleQuota` | query | protected | `{}` | `{ configured: boolean; remaining: number \| null; resetAt: number \| null }` |
 | rescan | `mediaLibrary.rescan` | mutation | admin | `{}` | `{ started: boolean }` |
 | follow | `mediaLibrary.follow` | mutation | admin | `{ seriesId?: string; tmdbId?: number; tvdbId?: number; fromSeason?: number }` | `FollowedSeriesSchema` |
+| lookupSeries | `mediaLibrary.lookupSeries` | query | admin | `{ tvdbId: number }` | `{ tmdbId: number; title: string; year: number \| null; followed: boolean }` |
 | unfollow | `mediaLibrary.unfollow` | mutation | admin | `{ id: string }` | `{ removed: boolean }` |
 | listFollowed | `mediaLibrary.listFollowed` | query | admin | `{}` | `FollowedSeriesSchema[]` |
 | wanted | `mediaLibrary.wanted` | query | admin | `{ limit?: number }` | `WantedEpisodeSchema[]` |

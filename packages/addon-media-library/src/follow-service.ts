@@ -273,6 +273,26 @@ export class FollowService {
     })
   }
 
+  /**
+   * What a TVDB id resolves to, and whether it is followed already. Read-only: the same resolution as
+   * `follow` (so the same refusals), and nothing is written.
+   */
+  async lookupSeries(input: { readonly tvdbId: number }): Promise<{
+    readonly tmdbId: number
+    readonly title: string
+    readonly year: number | null
+    readonly followed: boolean
+  }> {
+    const target = await this.resolveTarget({ tvdbId: input.tvdbId })
+    const held = (await this.followRows()).find((row) => row.tmdbId === target.tmdbId)
+    return {
+      tmdbId: target.tmdbId,
+      title: target.title,
+      year: target.year,
+      followed: held !== undefined,
+    }
+  }
+
   unfollow(id: string): Promise<{ readonly removed: boolean }> {
     return this.locked(async () => ({ removed: await this.removeNow(id) }))
   }

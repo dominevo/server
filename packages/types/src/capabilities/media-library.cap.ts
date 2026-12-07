@@ -640,6 +640,21 @@ export const mediaLibraryCapability = {
       FollowedSeriesSchema,
       { kind: 'mutation', auth: 'admin', role: 'admin' },
     ),
+    /**
+     * Read-only: what a `tvdbId` resolves to (TMDB id, title, year) and whether that series is followed
+     * already. Resolves exactly as `follow` does and writes nothing; refused with `tvdb-not-found` (or
+     * `tmdb-not-configured`) the same way.
+     */
+    lookupSeries: method(
+      z.object({ tvdbId: z.number().int().positive() }),
+      z.object({
+        tmdbId: z.number().int().positive(),
+        title: z.string(),
+        year: z.number().int().nullable(),
+        followed: z.boolean(),
+      }),
+      { auth: 'admin', role: 'admin' },
+    ),
     /** Stop following a series and drop its catalog. Idempotent: `removed` is false when it was not followed. */
     unfollow: method(z.object({ id: z.string().min(1) }), z.object({ removed: z.boolean() }), {
       kind: 'mutation',

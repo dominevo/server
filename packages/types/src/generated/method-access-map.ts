@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1672 method paths across 230 capabilities.
+ * Coverage: 1673 method paths across 230 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -776,6 +776,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'mediaLibrary.listSeries': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library" } as const,
   'mediaLibrary.listVideos': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library" } as const,
   'mediaLibrary.listWatchlist': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library" } as const,
+  'mediaLibrary.lookupSeries': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'mediaLibrary.markWatched': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "media.library" } as const,
   'mediaLibrary.rescan': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'mediaLibrary.rescanPath': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,

@@ -285,6 +285,24 @@ describe('followed series', () => {
     expect(await service.listFollowed()).toHaveLength(1)
   })
 
+  it('lookupSeries resolves a TVDB id read-only, reports followed, and refuses an unknown one', async () => {
+    world.tmdbEpisodes.set(5042, [ep(1, 1, day(-10))])
+    const before = await service.listFollowed()
+    expect(before).toHaveLength(0)
+    const first = await service.lookupSeries({ tvdbId: 42 })
+    expect(first).toMatchObject({ tmdbId: 5042, followed: false })
+    // Nothing was written: no follow row, no catalog row.
+    expect(await service.listFollowed()).toHaveLength(0)
+    expect(await service.wanted({})).toHaveLength(0)
+    await service.follow({ tvdbId: 42 })
+    expect(await service.lookupSeries({ tvdbId: 42 })).toMatchObject({
+      tmdbId: 5042,
+      followed: true,
+    })
+    expect(await service.listFollowed()).toHaveLength(1)
+    await expect(service.lookupSeries({ tvdbId: 999 })).rejects.toThrow(/tvdb-not-found/)
+  })
+
   it('followEpisodes lists the catalog with absolute numbers and the same has-a-file rule as wanted', async () => {
     await library([
       seriesRow(SERIES, 'Alpha', 1399, 2011),

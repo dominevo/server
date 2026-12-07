@@ -8822,6 +8822,15 @@ export function createCapRouter_mediaLibrary(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.follow(methodInput as any)
       }),
+    lookupSeries: adminProcedure
+      .input(mediaLibraryCapability.methods.lookupSeries.input.loose())
+      .output(mediaLibraryCapability.methods.lookupSeries.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.lookupSeries(methodInput as any)
+      }),
     unfollow: adminProcedure
       .input(mediaLibraryCapability.methods.unfollow.input.loose())
       .output(mediaLibraryCapability.methods.unfollow.output)

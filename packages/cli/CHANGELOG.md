@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API catalogue lists the media library's read-only series lookup by TVDB id
+
 ## [0.1.16] - 2026-12-07
 
 ### Added

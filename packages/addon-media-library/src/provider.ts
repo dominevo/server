@@ -46,6 +46,7 @@ export function createMediaLibraryProvider(
     subtitleQuota: () => subtitles.quota(),
     rescan: async () => ({ started: scans.start('manual') }),
     follow: (input) => follows.follow(input),
+    lookupSeries: (input) => follows.lookupSeries(input),
     unfollow: ({ id }) => follows.unfollow(id),
     listFollowed: () => follows.listFollowed(),
     wanted: (input) => follows.wanted(input),

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Added the read-only lookupSeries method to the media library capability.
+
 ## [0.1.59] - 2026-12-07
 
 ### Added

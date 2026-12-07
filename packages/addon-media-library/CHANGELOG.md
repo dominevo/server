@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Added a read-only lookupSeries method that resolves a TVDB id to its TMDB series and says whether it is followed, without following it.
+
 ## [0.1.28] - 2026-12-07
 
 ### Added

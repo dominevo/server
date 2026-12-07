@@ -691,6 +691,7 @@
   "mediaLibrary.listSeries": "protected",
   "mediaLibrary.listVideos": "protected",
   "mediaLibrary.listWatchlist": "protected",
+  "mediaLibrary.lookupSeries": "admin",
   "mediaLibrary.markWatched": "protected",
   "mediaLibrary.rescan": "admin",
   "mediaLibrary.rescanPath": "admin",

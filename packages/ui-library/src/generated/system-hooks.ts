@@ -2057,6 +2057,9 @@ export const useMediaLibraryRescan: typeof trpc.mediaLibrary.rescan.useMutation 
 /** Generated alias around `trpc.mediaLibrary.follow.useMutation`. */
 export const useMediaLibraryFollow: typeof trpc.mediaLibrary.follow.useMutation = /*#__PURE__*/ alias(() => trpc.mediaLibrary.follow.useMutation)
 
+/** Generated alias around `trpc.mediaLibrary.lookupSeries.useQuery`. */
+export const useMediaLibraryLookupSeries: typeof trpc.mediaLibrary.lookupSeries.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.lookupSeries.useQuery)
+
 /** Generated alias around `trpc.mediaLibrary.unfollow.useMutation`. */
 export const useMediaLibraryUnfollow: typeof trpc.mediaLibrary.unfollow.useMutation = /*#__PURE__*/ alias(() => trpc.mediaLibrary.unfollow.useMutation)
 
