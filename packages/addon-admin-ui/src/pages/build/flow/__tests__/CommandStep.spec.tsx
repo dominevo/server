@@ -107,7 +107,7 @@ describe('CommandStep', () => {
     })
     const phrase = screen.getByTestId('command-step-phrase')
     expect(phrase.querySelector('[data-token="device"]')?.textContent).toBe('Kitchen blind')
-    expect(phrase.querySelector('[data-token="value"]')?.textContent).toBe('40 %')
+    expect(phrase.querySelector('[data-token="value"]')?.textContent).toBe('40%')
     expect(phrase.querySelector('[data-token="text"]')?.className).toContain(
       'text-foreground-muted',
     )

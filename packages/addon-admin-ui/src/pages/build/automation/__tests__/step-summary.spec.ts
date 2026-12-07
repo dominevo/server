@@ -72,10 +72,10 @@ describe('stepSummary', () => {
       actionId: 'cover.position',
       args: { position: 60 },
     }
-    expect(stepSummary(step, ctx)).toBe('Move Bedroom blind to 60\u00a0% open')
+    expect(stepSummary(step, ctx)).toBe('Move Bedroom blind to 60% open')
     const tokens = stepSummaryTokens(step, ctx)
     expect(tokens.filter((t) => t.kind === 'device').map((t) => t.text)).toEqual(['Bedroom blind'])
-    expect(tokens.filter((t) => t.kind === 'value').map((t) => t.text)).toEqual(['60\u00a0%'])
+    expect(tokens.filter((t) => t.kind === 'value').map((t) => t.text)).toEqual(['60%'])
   })
 
   it('leads with the condition of a guarded step', () => {

@@ -6,6 +6,7 @@
 
 import type { ActionTarget, Locale, LooseVocabOpenArg, ResolvedVocabAction } from '@dominevo/types'
 import {
+  DEFAULT_LOCALE,
   findVocabAction,
   REPEAT_ITEM_VAR,
   vocabTextFor,
@@ -59,10 +60,15 @@ export interface SentenceToken {
 
 const NBSP = ' '
 
-/** A number in the operator's locale, with its display unit after a non-breaking space. */
+/** A number with its display unit after a non-breaking space (the default language, English, writes "60%" tight; Italian "60 %"). */
 export function numberWithUnit(value: number, unit: string | undefined, locale: Locale): string {
-  const formatted = new Intl.NumberFormat(locale).format(value)
-  return unit === undefined || unit === '' ? formatted : `${formatted}${NBSP}${unit}`
+  // The exact stored value: only the decimal separator follows the locale.
+  const formatted = new Intl.NumberFormat(locale, {
+    maximumFractionDigits: 20,
+    useGrouping: false,
+  }).format(value)
+  if (unit === undefined || unit === '') return formatted
+  return unit === '%' && locale === DEFAULT_LOCALE ? `${formatted}%` : `${formatted}${NBSP}${unit}`
 }
 
 /** The plain text of a token list. */
@@ -105,15 +111,4 @@ export function describeCommandTokens(
       ? { kind: 'text', text: `{${token.key}}` }
       : { kind: 'value', text: argText(arg, value, locale) }
   })
-}
-
-/** The sentence for a step as plain text (aria-label, search), or null. */
-export function describeCommandStep(
-  step: CommandStep,
-  locale: Locale,
-  words: TargetWords,
-  deviceType: string | undefined,
-): string | null {
-  const tokens = describeCommandTokens(step, locale, words, deviceType)
-  return tokens === null ? null : sentenceText(tokens)
 }
