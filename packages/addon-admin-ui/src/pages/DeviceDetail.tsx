@@ -1095,7 +1095,7 @@ export function DeviceDetailPage() {
               className={`inline-flex items-center gap-1.5 rounded-lg px-2 sm:px-2.5 py-1.5 text-caption font-medium border transition-colors disabled:opacity-50 ${
                 isEnabled
                   ? 'border-success/30 text-success hover:bg-success/10'
-                  : 'border-border text-foreground-subtle/50 hover:text-foreground hover:bg-surface-hover'
+                  : 'border-border text-foreground-subtle hover:text-foreground hover:bg-surface-hover'
               }`}
             >
               <Power className="h-3.5 w-3.5" />
