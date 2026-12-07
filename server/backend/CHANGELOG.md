@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Fix the app sign-in page and other hub texts showing raw keys (app.refused.title) after an addon catalog reload; a refused sign-in redirect now logs its origin
+
 ## [0.1.98] - 2026-12-07
 
 ### Added
@@ -16,7 +20,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - New accounts' usernames are now trimmed and validated: 1-128 characters, no control characters
-- Fix the app sign-in page and other hub texts showing raw keys (app.refused.title) after an addon catalog reload; a refused sign-in redirect now logs its origin
 
 ## [0.1.97] - 2026-12-07
 
