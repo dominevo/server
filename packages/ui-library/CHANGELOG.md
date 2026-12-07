@@ -7,12 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
+## [0.1.43] - 2026-12-07
 
-- Recordings and clips now play only over the live WebRTC session: a click on the timeline or a clip starts a stopped player and plays there, and HLS playback is gone
 ### Added
 
 - user-management gains renameUser and transferBreakGlass hooks
+
+### Changed
+
+- Recordings and clips now play only over the live WebRTC session: a click on the timeline or a clip starts a stopped player and plays there, and HLS playback is gone
 
 ## [0.1.42] - 2026-12-07
 

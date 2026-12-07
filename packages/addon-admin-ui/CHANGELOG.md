@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.78] - 2026-12-07
+
 ### Changed
 
 - Event detail opens the clip in a WebRTC player dialog instead of a new tab; the HLS playback paths and hls.js are removed
