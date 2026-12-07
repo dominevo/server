@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { AuditRecord } from '@dominevo/develop'
+import type { AuditRecord, HubClient } from '@dominevo/develop'
+import { EFFECT_PATHS, describeEffect } from '../mcp/api-call-effect.js'
 import { apiCall } from '../mcp/api-tools.js'
 import type { McpContext } from '../mcp/context.js'
 import { createPublicGate } from '../mcp/public-gate.js'
@@ -25,6 +26,12 @@ function hub(answers: { readonly [path: string]: unknown }): Effected {
       gate: createPublicGate((r) => audit.push(r)),
     },
   }
+}
+
+async function clientOf(h: Effected): Promise<HubClient> {
+  const out = await h.ctx.hub()
+  if (!out.ok) throw new Error('no hub')
+  return out.connection.client
 }
 
 async function effectOf(h: Effected, path: string, input: unknown): Promise<string> {
@@ -135,7 +142,7 @@ describe('the plain-words preview of a silencer or scope-shifter', () => {
     const h = hub({ 'deviceManager.getDevice': CAMERA })
     expect(
       await effectOf(h, 'deviceManager.setLocation', { deviceId: 5, location: 'Garden' }),
-    ).toBe('device "Garage" moves from location Home to Garden')
+    ).toBe('device "Garage" moves from location Home to location "Garden"')
   })
 
   it('says the state could not be read, never a bland "will call X"', async () => {
@@ -161,8 +168,168 @@ describe('the plain-words preview of a silencer or scope-shifter', () => {
     await apiCall(h.ctx, { path: 'notificationRules.setDeviceMuted', input }, token)
     expect(writes(h.calls)).toHaveLength(1)
     expect(h.audit.map((r) => r.detail)).toContain(
-      'effect: camera "Garage" will send NO notifications until unmuted',
+      'effect now: camera "Garage" will send NO notifications until unmuted',
     )
+  })
+})
+
+describe('every variant of a silencer or scope-shifter input', () => {
+  const TAGS = [
+    { id: 't1', name: 'night' },
+    { id: 't2', name: 'outdoor' },
+  ]
+  const answers = {
+    'deviceManager.getDevice': CAMERA,
+    'notificationRules.getRule': { rule: { name: 'Night watch' } },
+    'notificationRules.listRules': RULES,
+    'notificationRules.listRuleTags': {
+      rules: [{ kind: 'event', ruleId: 'r1', tags: ['night'] }],
+    },
+    'tags.listTags': TAGS,
+    'places.list': [],
+  }
+
+  const VARIANTS: { readonly [path: string]: readonly unknown[] } = {
+    'notificationRules.setDeviceMuted': [
+      { deviceId: 5, muted: true },
+      { deviceId: 5, muted: false },
+    ],
+    'notificationRules.createSnooze': [
+      { snooze: { scope: 'all', durationMinutes: 5 } },
+      { snooze: { scope: 'device', deviceId: 5, durationMinutes: 5 } },
+      { snooze: { scope: 'rule', ruleId: 'r1', durationMinutes: 5 } },
+    ],
+    'notificationRules.cancelSnooze': [{ snoozeId: 's1' }],
+    'notificationRules.setRuleEnabled': [
+      { ruleId: 'r1', enabled: true },
+      { ruleId: 'r1', enabled: false },
+    ],
+    'notificationRules.setRuleTags': [
+      { kind: 'event', ruleId: 'r1', tags: ['night'] },
+      { kind: 'event', ruleId: 'r1', tags: [], tagIds: ['t2'] },
+    ],
+    'automationControl.enable': [{ deviceId: 5 }],
+    'automationControl.disable': [{ deviceId: 5 }],
+    'doNotDisturb.setEnabled': [
+      { deviceId: 5, enabled: true },
+      { deviceId: 5, enabled: false },
+    ],
+    'deviceManager.setTags': [
+      { deviceId: 5, tags: ['night'] },
+      { deviceId: 5, tagIds: ['t1'] },
+      { deviceId: 5, tags: ['x'], tagIds: ['t2'] },
+      { deviceId: 5 },
+    ],
+    'deviceManager.setLocation': [
+      { deviceId: 5, location: 'Garden' },
+      { deviceId: 5, location: null },
+      { deviceId: 5, locationId: 'loc-1' },
+      { deviceId: 5, locationId: null },
+      { deviceId: 5, location: null, locationId: 'loc-1' },
+      { deviceId: 5 },
+    ],
+    'deviceManager.setAlias': [{ deviceId: 5, alias: 'g' }],
+    'tags.rename': [{ from: 'a', to: 'b' }],
+    'tags.updateTag': [
+      { id: 't1', patch: { name: 'late' } },
+      { id: 't1', patch: { color: 'red' } },
+    ],
+    'places.upsert': [{ name: 'Home', latitude: 1, longitude: 2 }],
+    'accessories.setChildHidden': [
+      { deviceId: 5, childDeviceId: 6, hidden: true },
+      { deviceId: 5, childDeviceId: 6, hidden: false },
+    ],
+  }
+
+  it('lists a variant set for every path that must have an effect', () => {
+    expect(Object.keys(VARIANTS).toSorted()).toEqual([...EFFECT_PATHS].toSorted())
+  })
+
+  it.each(
+    EFFECT_PATHS.flatMap((p) => (VARIANTS[p] ?? []).map((v) => [p, v] as const)),
+  )('%s %j always yields an effect', async (path, input) => {
+    const h = hub(answers)
+    const effect = await describeEffect({ client: await clientOf(h), now: () => NOW }, path, input)
+    expect(effect).not.toBeNull()
+    expect(effect?.text.length).toBeGreaterThan(10)
+  })
+
+  it('an input it cannot read is stated as unknown, never null', async () => {
+    const h = hub(answers)
+    const effect = await describeEffect(
+      { client: await clientOf(h), now: () => NOW },
+      'deviceManager.setLocation',
+      { nonsense: true },
+    )
+    expect(effect?.text).toContain('effect is unknown')
+  })
+
+  it('a location id is stated as the target, never as "none"', async () => {
+    const h = hub(answers)
+    const text = await effectOf(h, 'deviceManager.setLocation', {
+      deviceId: 5,
+      locationId: 'loc-1',
+    })
+    expect(text).toContain('location id loc-1')
+    expect(text).not.toContain('to none')
+    expect(
+      await effectOf(h, 'deviceManager.setLocation', { deviceId: 5, locationId: null }),
+    ).toContain('no location (cleared)')
+  })
+
+  it('tag ids are resolved to names, and said so when they cannot be', async () => {
+    const h = hub(answers)
+    expect(await effectOf(h, 'deviceManager.setTags', { deviceId: 5, tagIds: ['t2'] })).toBe(
+      'camera "Garage" loses tag night; rules that select on night: Night watch',
+    )
+    const blind = hub({ ...answers, 'tags.listTags': new Error('down') })
+    const text = await effectOf(blind, 'deviceManager.setTags', { deviceId: 5, tagIds: ['t2'] })
+    expect(text).toContain('tag ids [t2] are not resolved to names')
+    expect(
+      await effectOf(h, 'notificationRules.setRuleTags', {
+        kind: 'event',
+        ruleId: 'r1',
+        tags: [],
+        tagIds: ['t2'],
+      }),
+    ).toBe('rule "Night watch" loses tag night and gains tag outdoor')
+  })
+
+  it('hiding a child device says it is hidden from the UI', async () => {
+    const h = hub({
+      'deviceManager.getDevice': (i: { deviceId: number }) => ({
+        name: i.deviceId === 5 ? 'Hub' : 'Sensor',
+      }),
+    })
+    expect(
+      await effectOf(h, 'accessories.setChildHidden', {
+        deviceId: 5,
+        childDeviceId: 6,
+        hidden: true,
+      }),
+    ).toBe('child device "Sensor" of "Hub" is HIDDEN from the UI (it stays registered)')
+  })
+
+  it('the audit holds what the operator saw at the preview and what the execute saw', async () => {
+    let name = 'Garage'
+    const h = hub({
+      'deviceManager.getDevice': () => ({ name }),
+      'notificationRules.setDeviceMuted': { ok: true },
+    })
+    const input = { deviceId: 5, muted: true }
+    const path = 'notificationRules.setDeviceMuted'
+    const token = dryRunOf(await apiCall(h.ctx, { path, input }, undefined)).token
+    name = 'Renamed'
+    await apiCall(h.ctx, { path, input }, token)
+    const details = h.audit.map((r) => r.detail)
+    expect(details).toContain(
+      'effect shown: camera "Garage" will send NO notifications until unmuted',
+    )
+    expect(
+      details.some(
+        (d) => d.includes('effect now: camera "Renamed"') && d.includes('DIFFERS from the preview'),
+      ),
+    ).toBe(true)
   })
 })
 

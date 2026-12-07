@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The MCP reads and edits the Network page address palette (configure_network, configure_network_set, with the passkey impact counted before a public endpoint changes) and support_network_doctor proposes the compose change for a bridge-only hub, as a diff you apply
 - api_call now calls only a small reviewed set of reversible changes; actuation, credentials, storage and software lifecycle are refused by name, and query results are redacted by credential-looking keys and values
 - api_call now previews what a mute, snooze, disabled rule or automation, do-not-disturb, tag or location change will do in plain words, redacts credentials in errors and audit lines, and recognises more credential shapes (hyphenated keys, PEM, provider tokens, signed URLs)
+- api_call previews now cover location ids, tag ids and hidden child devices, and the audit records the preview the operator saw next to what ran
 
 ## [0.1.13] - 2026-12-06
 

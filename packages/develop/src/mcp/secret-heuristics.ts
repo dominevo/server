@@ -38,6 +38,13 @@ const AUTH_LIKE_PATH = /auth|login|totp|otp|passkey|credential|pair|enrol|sessio
 const CONTENT_DIGEST =
   /^[0-9a-f]{32}$|^[0-9a-f]{40}$|^[0-9a-f]{56}$|^[0-9a-f]{64}$|^[0-9a-f]{96}$|^[0-9a-f]{128}$/i
 
+/** A Subresource-Integrity digest, or the bare base64 of a sha256 / sha384 / sha512 digest. */
+const SRI_DIGEST =
+  /^sha(?:256|384|512)-[A-Za-z0-9+/]+={0,2}$|^[A-Za-z0-9+/]{43}=$|^[A-Za-z0-9+/]{64}$|^[A-Za-z0-9+/]{86}==$/
+
+/** A trailing word that makes a key describe a credential rather than hold one (`signatureAlgorithm`). */
+const DESCRIPTOR_WORDS: ReadonlySet<string> = new Set(['algorithm', 'alg', 'type', 'version'])
+
 /** The one key that is the gate's own handle, bound to the arguments. */
 const GATE_HANDLE_KEY = 'confirm_token'
 
@@ -61,6 +68,7 @@ function words(key: string): readonly string[] {
 export function isSecretKey(key: string, methodPath = '', value?: unknown): boolean {
   if (key === GATE_HANDLE_KEY) return false
   const parts = words(key)
+  if (DESCRIPTOR_WORDS.has(parts.at(-1) ?? '')) return false
   if (SECRET_SUBSTRING.test(key) || SECRET_SUBSTRING.test(parts.join(''))) return true
   if (parts.some((w) => SECRET_WORDS.has(w))) return true
   if (parts.at(-1) === 'key') return true
@@ -71,8 +79,16 @@ export function isSecretKey(key: string, methodPath = '', value?: unknown): bool
       return true
     }
   }
-  if (parts.at(-1) === 'hash') {
-    return typeof value === 'string' && !CONTENT_DIGEST.test(value)
+  if (parts.at(-1) === 'hash') return hashValueLooksSecret(value)
+  return false
+}
+
+/** Every string under a `hash` key, at any depth, must be a content digest; anything else is a credential. */
+function hashValueLooksSecret(value: unknown): boolean {
+  if (typeof value === 'string') return !CONTENT_DIGEST.test(value) && !SRI_DIGEST.test(value)
+  if (Array.isArray(value)) return value.some((v) => hashValueLooksSecret(v))
+  if (value !== null && typeof value === 'object') {
+    return Object.values(value).some((v) => hashValueLooksSecret(v))
   }
   return false
 }
@@ -88,6 +104,8 @@ export const VALUE_PATTERNS: readonly ValuePattern[] = [
   { name: 'jwt', pattern: /\beyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]*/ },
   { name: 'bearer', pattern: /\bBearer\s+\S+/i },
   { name: 'basic', pattern: /\bBasic\s+[A-Za-z0-9+/]{8,}={0,2}/ },
+  { name: 'bcrypt', pattern: /\$2[aby]\$\d{2}\$[./A-Za-z0-9]{20,}/ },
+  { name: 'argon2', pattern: /\$argon2(?:id|i|d)\$/ },
   { name: 'pem', pattern: /-----BEGIN [A-Z ]*(?:KEY|CERTIFICATE)-----/ },
   { name: 'anthropic-key', pattern: /\bsk-ant-[A-Za-z0-9_-]{8,}/ },
   { name: 'sk-key', pattern: /\bsk-[A-Za-z0-9]{16,}/ },

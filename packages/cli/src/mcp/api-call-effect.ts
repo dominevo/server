@@ -77,16 +77,27 @@ const SnoozeInput = z.object({
 const RuleEnabledInput = z.object({ ruleId: z.string(), enabled: z.boolean() })
 const DeviceFlagInput = z.object({ deviceId: z.number() })
 const DndInput = z.object({ deviceId: z.number(), enabled: z.boolean() })
-const SetTagsInput = z.looseObject({ deviceId: z.number(), tags: z.array(z.string()).optional() })
+const SetTagsInput = z.looseObject({
+  deviceId: z.number(),
+  tags: z.array(z.string()).optional(),
+  tagIds: z.array(z.string()).optional(),
+})
 const SetLocationInput = z.looseObject({
   deviceId: z.number(),
   location: z.string().nullable().optional(),
+  locationId: z.string().nullable().optional(),
+})
+const ChildHiddenInput = z.object({
+  deviceId: z.number(),
+  childDeviceId: z.number(),
+  hidden: z.boolean(),
 })
 const SetAliasInput = z.object({ deviceId: z.number(), alias: z.string() })
 const RuleTagsInput = z.looseObject({
   kind: z.string(),
   ruleId: z.string(),
   tags: z.array(z.string()),
+  tagIds: z.array(z.string()).optional(),
 })
 const RenameTagInput = z.object({ from: z.string(), to: z.string() })
 const UpdateTagInput = z.looseObject({
@@ -204,10 +215,45 @@ async function dndEffect(ec: EffectContext, input: unknown): Promise<Effect | nu
     : { text: `do-not-disturb OFF: notifications resume (${name})`, traced: false }
 }
 
+interface NextTags {
+  readonly names: readonly string[]
+  /** Said when the ids could not be turned into names. */
+  readonly caveat: string
+}
+
+/** The tag names a write will leave: the names given plus the ids resolved through `tags.listTags`. */
+async function nextTags(
+  ec: EffectContext,
+  tags: readonly string[],
+  tagIds: readonly string[],
+): Promise<NextTags> {
+  if (tagIds.length === 0) return { names: tags, caveat: '' }
+  const got = await read(
+    ec,
+    'tags.listTags',
+    {},
+    z.array(z.looseObject({ id: z.string(), name: z.string() })),
+  )
+  if (!got.ok) {
+    return {
+      names: tags,
+      caveat: `; tag ids [${tagIds.join(', ')}] are not resolved to names (${got.reason})`,
+    }
+  }
+  const resolved = tagIds.map((id) => got.value.find((t) => t.id === id)?.name ?? `id ${id}`)
+  return { names: [...new Set([...tags, ...resolved])], caveat: '' }
+}
+
 async function deviceTagsEffect(ec: EffectContext, input: unknown): Promise<Effect | null> {
   const a = SetTagsInput.safeParse(input)
-  if (!a.success || a.data.tags === undefined) return null
-  const next = a.data.tags
+  if (!a.success) return null
+  if (a.data.tags === undefined && a.data.tagIds === undefined) {
+    return {
+      text: `device #${String(a.data.deviceId)} tags: neither tags nor tagIds given, the effect is unknown`,
+      traced: true,
+    }
+  }
+  const { names: next, caveat } = await nextTags(ec, a.data.tags ?? [], a.data.tagIds ?? [])
   const got = await read(
     ec,
     'deviceManager.getDevice',
@@ -217,7 +263,7 @@ async function deviceTagsEffect(ec: EffectContext, input: unknown): Promise<Effe
   if (!got.ok || got.value === null) {
     const why = got.ok ? 'device not found' : got.reason
     return {
-      text: `device #${String(a.data.deviceId)} tags become [${names(next)}]; ${unreadable('its previous tags are unknown', why)}`,
+      text: `device #${String(a.data.deviceId)} tags become [${names(next)}]${caveat}; ${unreadable('its previous tags are unknown', why)}`,
       traced: true,
     }
   }
@@ -230,9 +276,22 @@ async function deviceTagsEffect(ec: EffectContext, input: unknown): Promise<Effe
   }
   if (gained.length > 0) parts.push(`camera "${got.value.name}" gains tag ${names(gained)}`)
   return {
-    text: parts.length === 0 ? `camera "${got.value.name}" tags stay the same` : parts.join('; '),
-    traced: lost.length > 0,
+    text: `${parts.length === 0 ? `camera "${got.value.name}" tags stay the same` : parts.join('; ')}${caveat}`,
+    traced: true,
   }
+}
+
+function locationTarget(
+  location: string | null | undefined,
+  id: string | null | undefined,
+): string {
+  const named = typeof location === 'string' ? `location "${location}"` : null
+  const byId = typeof id === 'string' ? `location id ${id} (its name is not resolved)` : null
+  if (named !== null && byId !== null) return `${named} / ${byId}`
+  if (named !== null) return named
+  if (byId !== null) return byId
+  if (location === null || id === null) return 'no location (cleared)'
+  return 'an unchanged location (neither location nor locationId given, the effect is unknown)'
 }
 
 async function locationEffect(ec: EffectContext, input: unknown): Promise<Effect | null> {
@@ -245,9 +304,25 @@ async function locationEffect(ec: EffectContext, input: unknown): Promise<Effect
     { deviceId: a.data.deviceId },
     DeviceReadSchema,
   )
-  const was = got.ok && got.value !== null ? (got.value.location ?? 'none') : 'unknown'
-  const now = a.data.location ?? 'none'
-  return { text: `device ${name} moves from location ${was} to ${now}`, traced: true }
+  const was =
+    got.ok && got.value !== null
+      ? (got.value.location ?? 'none')
+      : `unknown (${got.ok ? 'device not found' : got.reason})`
+  const target = locationTarget(a.data.location, a.data.locationId)
+  return { text: `device ${name} moves from location ${was} to ${target}`, traced: true }
+}
+
+async function childHiddenEffect(ec: EffectContext, input: unknown): Promise<Effect | null> {
+  const a = ChildHiddenInput.safeParse(input)
+  if (!a.success) return null
+  const parent = await deviceName(ec, a.data.deviceId)
+  const child = await deviceName(ec, a.data.childDeviceId)
+  return a.data.hidden
+    ? {
+        text: `child device ${child} of ${parent} is HIDDEN from the UI (it stays registered)`,
+        traced: true,
+      }
+    : { text: `child device ${child} of ${parent} is shown in the UI again`, traced: true }
 }
 
 async function aliasEffect(ec: EffectContext, input: unknown): Promise<Effect | null> {
@@ -261,19 +336,20 @@ async function ruleTagsEffect(ec: EffectContext, input: unknown): Promise<Effect
   const a = RuleTagsInput.safeParse(input)
   if (!a.success) return null
   const name = await ruleName(ec, a.data.ruleId)
+  const { names: next, caveat } = await nextTags(ec, a.data.tags, a.data.tagIds ?? [])
   const got = await read(ec, 'notificationRules.listRuleTags', {}, RuleTagsSchema)
   if (!got.ok) {
     return {
-      text: `rule ${name} tags become [${names(a.data.tags)}]; ${unreadable('its previous tags are unknown', got.reason)}`,
+      text: `rule ${name} tags become [${names(next)}]${caveat}; ${unreadable('its previous tags are unknown', got.reason)}`,
       traced: true,
     }
   }
   const entry = got.value.rules.find((r) => r.ruleId === a.data.ruleId && r.kind === a.data.kind)
   const before = entry?.tags ?? []
-  const lost = before.filter((t) => !a.data.tags.includes(t))
-  const gained = a.data.tags.filter((t) => !before.includes(t))
+  const lost = before.filter((t) => !next.includes(t))
+  const gained = next.filter((t) => !before.includes(t))
   return {
-    text: `rule ${name} loses tag ${names(lost)} and gains tag ${names(gained)}`,
+    text: `rule ${name} loses tag ${names(lost)} and gains tag ${names(gained)}${caveat}`,
     traced: true,
   }
 }
@@ -339,11 +415,7 @@ async function placeEffect(ec: EffectContext, input: unknown): Promise<Effect | 
  * The plain-words effect of one callable mutation, or `null` when it has no
  * consequence worth a sentence (its description stands in).
  */
-export async function describeEffect(
-  ec: EffectContext,
-  path: string,
-  input: unknown,
-): Promise<Effect | null> {
+async function effectFor(ec: EffectContext, path: string, input: unknown): Promise<Effect | null> {
   switch (path) {
     case 'notificationRules.setDeviceMuted':
       return muteEffect(ec, input)
@@ -375,7 +447,42 @@ export async function describeEffect(
       return updateTagEffect(ec, input)
     case 'places.upsert':
       return placeEffect(ec, input)
+    case 'accessories.setChildHidden':
+      return childHiddenEffect(ec, input)
     default:
       return null
   }
+}
+
+/** The callable paths that silence a notification or shift what a rule selects: each ALWAYS gets an effect line. */
+export const EFFECT_PATHS: readonly string[] = [
+  'notificationRules.setDeviceMuted',
+  'notificationRules.createSnooze',
+  'notificationRules.cancelSnooze',
+  'notificationRules.setRuleEnabled',
+  'notificationRules.setRuleTags',
+  'automationControl.enable',
+  'automationControl.disable',
+  'doNotDisturb.setEnabled',
+  'deviceManager.setTags',
+  'deviceManager.setLocation',
+  'deviceManager.setAlias',
+  'tags.rename',
+  'tags.updateTag',
+  'places.upsert',
+  'accessories.setChildHidden',
+]
+
+/**
+ * The plain-words effect of one callable mutation. A path in `EFFECT_PATHS` never
+ * answers `null`: an input the reader does not understand is stated as such.
+ */
+export async function describeEffect(
+  ec: EffectContext,
+  path: string,
+  input: unknown,
+): Promise<Effect | null> {
+  const effect = await effectFor(ec, path, input)
+  if (effect !== null || !EFFECT_PATHS.includes(path)) return effect
+  return { text: `${path}: its input was not understood, so its effect is unknown`, traced: true }
 }

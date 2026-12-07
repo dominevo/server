@@ -109,12 +109,16 @@ stops running", "do-not-disturb ON: no notifications", "camera <name> loses tag 
 that select on X: <names>", "home location changes to <lat,lon> (was ...)". When the
 current state cannot be read the sentence says so ("its current state could not be
 read: ..."); it never degrades to "will call X". Notification rules have no tag selector
-field, so "rules that select on X" is a mention match over each rule's definition. Each
-executed silencer or scope-shift writes its effect into the audit sink (`effect: ...`).
-There is no hub-visible trace of a change made by an MCP client: the Alert Center
-(`alerts.emit`) exists but nothing uses it for that, and building one is a separate
-decision. The alarm (`configure_alarm_set`, arm and disarm) is a curated tool and is
-unchanged. Errors and the audit line are redacted by the same value patterns as the
+field, so "rules that select on X" is a mention match over each rule's definition. The
+sentence describes the state AS OF THE PREVIEW; it is recomputed at execution. Both are
+written to the local audit sink (`effect shown: ...` at the dry run, `effect now: ...` at
+the execute, with a `DIFFERS from the preview` note when the two differ), so the audit
+records what the operator saw. A location or tag given by id is stated by id when its name
+is not resolved; an input the reader does not understand is stated as unknown, never left
+without a sentence (a spec lists every silencer path and each input variant). Hiding an
+accessory's child device has its own line. There is deliberately NO hub-visible trace of a
+change made through an MCP client: the local MCP audit is the trace. The alarm
+(`configure_alarm_set`, arm and disarm) is a curated tool and is unchanged. Errors and the audit line are redacted by the same value patterns as the
 input scan, because a hub error can echo what was sent.
 
 The catalogue comes from `scripts/gen-api-reference.ts`. The CLI bundles a snapshot

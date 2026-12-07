@@ -19,6 +19,7 @@ import {
   runGated,
   searchCatalogue,
   redactSecretLike,
+  canonicalJson,
   redactSecretText,
   scrubSecrets,
   toToolOutput,
@@ -230,6 +231,9 @@ export function safeMessage(err: unknown): string {
   return redactSecretText(scrubSecrets(err instanceof Error ? err.message : String(err)))
 }
 
+/** The effect sentence each dry run showed, per gate and exact arguments. */
+const shownEffects = new WeakMap<McpContext['gate'], Map<string, string>>()
+
 function callSpec(
   ec: EffectContext,
   gate: McpContext['gate'],
@@ -248,6 +252,12 @@ function callSpec(
         }
       }
       const effect = await describeEffect(ec, args.path, args.input)
+      if (effect !== null) {
+        // What the operator is shown goes into the audit trail beside the token it
+        // authorises, and the execute-time sentence is compared with it below.
+        shownEffects.get(gate)?.set(canonicalJson(args), effect.text)
+        gate.record(API_CALL_TOOL, 'dry-run', args, `effect shown: ${effect.text}`)
+      }
       return {
         confirmable: true,
         describe: {
@@ -266,7 +276,14 @@ function callSpec(
       // A silencer or scope-shift leaves its plain-words effect in the audit sink,
       // computed from the state as it is NOW, before the change lands.
       const effect = await describeEffect(ec, args.path, args.input)
-      if (effect?.traced) gate.record(API_CALL_TOOL, 'execute', args, `effect: ${effect.text}`)
+      if (effect !== null) {
+        const shown = shownEffects.get(gate)?.get(canonicalJson(args))
+        const note =
+          shown === undefined || shown === effect.text
+            ? ''
+            : ` (DIFFERS from the preview, which said: ${shown})`
+        gate.record(API_CALL_TOOL, 'execute', args, `effect now: ${effect.text}${note}`)
+      }
       try {
         return output(args.path, await ec.client.call('POST', args.path, args.input))
       } catch (err) {
@@ -329,6 +346,7 @@ export async function apiCall(
     }
   }
   const ec: EffectContext = { client, now: ctx.now ?? Date.now }
+  if (!shownEffects.has(ctx.gate)) shownEffects.set(ctx.gate, new Map())
   try {
     return await runGated(ctx.gate, callSpec(ec, ctx.gate, method), args, confirmToken)
   } catch (err) {
