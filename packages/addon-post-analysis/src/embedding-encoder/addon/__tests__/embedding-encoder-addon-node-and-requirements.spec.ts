@@ -116,10 +116,13 @@ describe('EmbeddingEncoderAddon — node-attributed state and requirements refus
       })
       expect(embeddingRefusalOf(text)?.tower).toBe('text')
       // The first request of each tower carries the cause; the ones inside the cooldown say so.
-      expect(String(image)).toMatch(i === 0 ? /embedded Python is unavailable/ : /retry in \d+s/)
+      // The image tower's only onnx build is last-resort: refused before Python is asked.
+      expect(String(image)).toMatch(i === 0 ? /last-resort onnx build/ : /retry in \d+s/)
+      expect(String(text)).toMatch(i === 0 ? /embedded Python is unavailable/ : /retry in \d+s/)
     }
-    // 4 rounds × 2 towers = 8 requests, TWO attempts: the cooldown held the rest.
-    expect(ensurePython).toHaveBeenCalledTimes(2)
+    // 4 rounds × 2 towers = 8 requests, TWO attempts: the cooldown held the rest —
+    // and only the text tower got as far as asking for Python.
+    expect(ensurePython).toHaveBeenCalledTimes(1)
     const info = await addon.getInfo()
     expect(info.failedModels).toEqual([])
     expect(info.failedRequirements).toEqual([]) // transient: never terminal

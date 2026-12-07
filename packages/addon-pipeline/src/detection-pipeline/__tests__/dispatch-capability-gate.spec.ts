@@ -178,6 +178,64 @@ describe('resolveStepsForDispatch — capability gate + node-local fallback', ()
       expect(errors[0]!.context).toMatchObject({ tags: { deviceId: 202 } })
     })
 
+    it('the drop is logged per CAMERA: two devices, same signature, two lines; the same device twice, one', () => {
+      const lines: CapturedLine[] = []
+      const provider = tflitePinnedProvider(lines)
+      const dispatch = (deviceId: number): void => {
+        provider['resolveStepsForDispatch']({
+          steps: FACE_EMBEDDING,
+          deviceKey: undefined,
+          deviceId,
+          plane: undefined,
+        })
+      }
+      dispatch(301)
+      dispatch(301)
+      expect(lines.filter((l) => l.level === 'error')).toHaveLength(1)
+      dispatch(302)
+      const errors = lines.filter((l) => l.level === 'error')
+      expect(errors.map((l) => l.context)).toEqual([
+        expect.objectContaining({ tags: { deviceId: 301 } }),
+        expect.objectContaining({ tags: { deviceId: 302 } }),
+      ])
+    })
+
+    const jpegFrame = {
+      format: 'jpeg',
+      width: 64,
+      height: 48,
+      timestamp: 1,
+      data: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]),
+    } as const
+
+    it('an all-dropped runPipeline answers a no-detection frame with the REAL dimensions and camera id, no throw, one log, no model stamp', async () => {
+      const lines: CapturedLine[] = []
+      const provider = tflitePinnedProvider(lines)
+      for (let i = 0; i < 3; i++) {
+        const result = await provider.runPipeline({
+          steps: FACE_EMBEDDING,
+          frame: jpegFrame,
+          deviceId: 101,
+        })
+        expect(result).toMatchObject({
+          kind: 'frame',
+          deviceId: 101,
+          width: 64,
+          height: 48,
+          detections: [],
+        })
+        expect(result.rootModelId).toBeUndefined()
+      }
+      expect(lines.filter((l) => l.level === 'error')).toHaveLength(1)
+    })
+
+    it('an all-dropped runPipelineBatch names the dropped steps, not "no enabled steps"', async () => {
+      const provider = tflitePinnedProvider([])
+      await expect(
+        provider.runPipelineBatch({ steps: FACE_EMBEDDING, frames: [jpegFrame], deviceId: 101 }),
+      ).rejects.toThrowError(/dropped as unrunnable.*face-embedding/)
+    })
+
     it('only the unrunnable step is dropped: a runnable sibling keeps running', () => {
       const lines: CapturedLine[] = []
       const provider = tflitePinnedProvider(lines)

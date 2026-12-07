@@ -30,6 +30,7 @@ import {
   REMOVED_MODEL_IDS,
 } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
+import { getStepDefinition } from '../../detection-pipeline/registry/step-definitions.js'
 import { modelServability, runStatelessStep, type StatelessStepDeps } from '../stateless-step.js'
 
 const SOURCE_DEVICE_ID = 102
@@ -183,6 +184,12 @@ describe('modelServability', () => {
     const verdict = modelServability(def, 'mobileclip-s1', 'tflite')
     expect(verdict.kind).toBe('no-build')
     if (verdict.kind === 'no-build') expect(verdict.availableFormats).toEqual(['onnx'])
+  })
+
+  it('a LAST-RESORT build is not servable to a pinned pass (the real siglip2 onnx entry)', () => {
+    const real = getStepDefinition('clip-embedding')
+    expect(modelServability(real, 'siglip2-b16-224', 'onnx').kind).toBe('last-resort-build')
+    expect(modelServability(real, 'siglip2-b16-224', 'openvino').kind).toBe('catalog-build')
   })
 
   it('a model the catalog does not know is servable — nothing can substitute it', () => {
@@ -407,6 +414,52 @@ describe('runStatelessStep', () => {
     const { deps } = makeDeps({ definition: null })
     const result = await runStatelessStep(deps, await baseInput())
     expect(result.nodeId).toBe(NODE_ID)
+  })
+})
+
+describe('runStatelessStep — last-resort builds and dropped steps (planning#996)', () => {
+  it('a pass pinned to siglip2 on an onnx-only node is REFUSED by name, tagged, and never dispatched', async () => {
+    const { deps, runPipeline, warn } = makeDeps({
+      definition: getStepDefinition('clip-embedding'),
+      format: 'onnx',
+    })
+    const result = await runStatelessStep(deps, {
+      ...(await baseInput()),
+      modelId: 'siglip2-b16-224',
+    })
+    expect(result.kind).toBe('refused')
+    expect(result.kind === 'refused' ? result.reason : null).toBe('model-not-servable')
+    expect(result.kind === 'refused' ? result.detail : '').toMatch(/last-resort onnx build/)
+    expect(runPipeline).not.toHaveBeenCalled()
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn.mock.calls[0]![1]?.tags?.deviceId).toBe(SOURCE_DEVICE_ID)
+  })
+
+  it('the same pin on an openvino node is served', async () => {
+    const { deps, runPipeline } = makeDeps({
+      definition: getStepDefinition('clip-embedding'),
+      format: 'openvino',
+      runPipeline: async () => makeFrameResult([makeDetection()], 'siglip2-b16-224'),
+    })
+    const result = await runStatelessStep(deps, {
+      ...(await baseInput()),
+      modelId: 'siglip2-b16-224',
+    })
+    expect(result.kind).toBe('ran')
+    expect(runPipeline).toHaveBeenCalledTimes(1)
+  })
+
+  it('a pinned step the node dropped as unrunnable (an empty, unstamped frame) is a LOGGED refusal', async () => {
+    const { deps, warn } = makeDeps({
+      // What the provider answers when every enabled step was dropped: no
+      // detections and no root model stamp.
+      runPipeline: async () => makeFrameResult([], null),
+    })
+    const result = await runStatelessStep(deps, await baseInput())
+    expect(result.kind).toBe('refused')
+    expect(result.kind === 'refused' ? result.reason : null).toBe('execution-failed')
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn.mock.calls[0]![1]?.tags?.deviceId).toBe(SOURCE_DEVICE_ID)
   })
 })
 

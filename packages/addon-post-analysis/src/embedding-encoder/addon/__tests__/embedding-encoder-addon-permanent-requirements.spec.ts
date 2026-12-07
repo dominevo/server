@@ -20,6 +20,8 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const ensureMock = vi.fn<(modelId: string, format?: string) => Promise<string>>()
+const ensurePythonMock = vi.fn(async () => '/usr/bin/python3')
+const installRequirementsMock = vi.fn(async () => {})
 
 vi.mock('@dominevo/server/system/addon-utils', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@dominevo/server/system/addon-utils')>()
@@ -69,8 +71,8 @@ async function boot(): Promise<InstanceType<typeof EmbeddingEncoderAddon>> {
     dataDir: nodeDataDir,
     nodeDataDir,
     deps: {
-      ensurePython: async () => '/usr/bin/python3',
-      installPythonRequirements: async () => {},
+      ensurePython: ensurePythonMock,
+      installPythonRequirements: installRequirementsMock,
     },
     settings: {
       readAddonStore: async () => ({}),
@@ -107,6 +109,8 @@ describe('EmbeddingEncoderAddon — a model URL that does not exist', () => {
     addon = null
     vi.useRealTimers()
     ensureMock.mockReset()
+    ensurePythonMock.mockClear()
+    installRequirementsMock.mockClear()
   })
 
   it('404 by STATUS is permanent: terminal after three attempts, listed with its node, cleared by resetFailedModels', async () => {
@@ -168,6 +172,9 @@ describe('EmbeddingEncoderAddon — a model URL that does not exist', () => {
       EMBEDDING_REQUIREMENTS_FAILED,
     ])
     expect(ensureMock).not.toHaveBeenCalled()
+    // The cheap question first (D54/D56): no Python download, no requirements install.
+    expect(ensurePythonMock).not.toHaveBeenCalled()
+    expect(installRequirementsMock).not.toHaveBeenCalled()
     expect((await addon.getInfo()).failedRequirements).toEqual([
       expect.objectContaining({
         modelId: 'siglip2-b16-224',

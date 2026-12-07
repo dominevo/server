@@ -2220,6 +2220,30 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
   }
 
   /**
+   * The answer to a frame whose every enabled step was dropped as unrunnable on
+   * this node (`dropUnrunnableSteps` named it, once). A no-detection frame with
+   * the frame's REAL dimensions and camera id — consumers size overlays and
+   * normalise boxes by them — and nothing else: no root model stamp, so no track
+   * is born or ended by it.
+   */
+  private emptyAllDroppedResult(
+    input: PipelineRunInput,
+    width: number,
+    height: number,
+  ): FrameResult {
+    return {
+      kind: 'frame',
+      frameId: `run-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+      deviceId: input.deviceId ?? 0,
+      timestamp: Date.now(),
+      width,
+      height,
+      detections: [],
+      debug: { totalInferenceMs: 0 },
+    }
+  }
+
+  /**
    * Build the design-B native-face-crop provider for a runtime frame. Present
    * ONLY when the frame arrived as a retention `frameHandle` (the key the owning
    * pipeline-runner registered the frame's native surface under) and the sibling
@@ -2606,7 +2630,7 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
     // Every enabled step was dropped as unrunnable on this node (logged once by
     // the gate): the frame is a no-detection frame, not an error to retry.
     if (dispatchResolution.droppedSteps.length > 0 && flattenSteps(benchmarkSteps).length === 0) {
-      return this.emptyFrameHandleResult(input)
+      return this.emptyAllDroppedResult(input, imageWidth, imageHeight)
     }
     // Per-step debug-level logging — runPipeline fires once per decoded
     // frame (up to `detectionFps` per camera). Dedupe via a signature
@@ -3333,14 +3357,22 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
         return `step "${issue.addonId}" (model "${step?.modelId ?? 'unknown'}") has no ${format} build (available: ${formats.join(', ') || 'none'})`
       })
       .join('; ')
-    this.logLiveDispatchIssueOnce(`unrunnable:${format}:${[...ids].join(',')}`, () =>
-      this.log.error(
-        'Pipeline step cannot run on any node-local engine — dropped from every dispatch of this signature',
-        {
-          ...(deviceId !== undefined ? { tags: { deviceId } } : {}),
-          meta: { format, enginesTried: [...enginesTried], detail },
-        },
-      ),
+    // Per camera and per model: each camera logs its own drop (D391, the device
+    // tag groups it) and a changed pin is a new reason.
+    const droppedModels = flat
+      .filter((s) => ids.has(s.addonId))
+      .map((s) => `${s.addonId}=${s.modelId ?? ''}`)
+      .join(',')
+    this.logLiveDispatchIssueOnce(
+      `unrunnable:${String(deviceId ?? 'node')}:${format}:${droppedModels}`,
+      () =>
+        this.log.error(
+          'Pipeline step cannot run on any node-local engine — dropped from every dispatch of this signature',
+          {
+            ...(deviceId !== undefined ? { tags: { deviceId } } : {}),
+            meta: { format, enginesTried: [...enginesTried], detail },
+          },
+        ),
     )
     const doomed = new Set(flat.filter((s) => ids.has(s.addonId)))
     return { steps: withoutFailedSteps(steps, doomed), dropped: [...ids] }
@@ -3984,6 +4016,11 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
     const benchmarkSteps = dispatchResolution.steps
     const enabledSteps = flattenEnabledVideoSteps(benchmarkSteps)
     if (enabledSteps.length === 0) {
+      if (dispatchResolution.droppedSteps.length > 0) {
+        throw new Error(
+          `runPipelineBatch: every enabled step was dropped as unrunnable on this node (${dispatchResolution.droppedSteps.join(', ')})`,
+        )
+      }
       throw new Error('runPipelineBatch: no enabled steps')
     }
     const rootStep = enabledSteps[0]

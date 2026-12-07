@@ -1227,9 +1227,12 @@ The load-bearing rules, each of which replaced a silent failure:
   `dropUnrunnableSteps` removes the step (with its subtree) from the dispatch
   before any download, returns it in `droppedSteps`, and logs one error per
   signature — naming the step, its model, the formats the catalog actually
-  ships, and every engine tried. Later dispatches of that signature drop it
-  silently and never throw; a dispatch left with no step returns a
-  no-detection frame. The pre-gate failure mode was a doomed 3-retry model
+  ships, and every engine tried. The signature includes the camera and the model, so each camera logs its
+  own drop and a changed pin is a new reason. Later dispatches of that
+  signature drop it silently and never throw; a dispatch left with no step
+  returns a no-detection frame with the frame's real dimensions and camera id
+  and no model stamp (no track is born or ended by it), and a batch with no
+  step left names the dropped steps. The pre-gate failure mode was a doomed 3-retry model
   download, ~5.5 s per frame, forever (camera 101,
   [D39](../decisions/adr-0039.md)); the first gate then threw per dispatch,
   562 failures on one node (planning#996).
@@ -1324,7 +1327,16 @@ Three rules, one failure: a user's Intel hub picked `openvino:gpu` with no
   writes fp32 ONNX vectors into an index the OpenVINO/CoreML nodes fill. The
   requirements gate latches it: cooldown, terminal after three attempts, one
   warn and one error, refused by name afterwards, nothing downloaded. The
-  fp32 build is used only by the pipeline's device placement.
+  fp32 build is used only by the pipeline's device placement. The encoder
+  refusal alone does not close mixing: the embedding REBUILD runs the same
+  step through `runStatelessStep`, pinned to one model, so `modelServability`
+  answers `last-resort-build` for such a build and the pass refuses it by name
+  (`model-not-servable`, logged with `tags: { deviceId }`) — a node with no
+  OpenVINO/CoreML path for siglip2 cannot rebuild its index, by design (D56).
+  A pinned step the node dropped as unrunnable comes back as an unstamped empty
+  frame and is refused too (`execution-failed`, logged). The encoder checks the
+  last-resort build BEFORE it asks for Python or the requirements (the cheap
+  question first, D54).
 
 ## The discard stack — model output to what a UI draws
 

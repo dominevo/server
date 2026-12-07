@@ -105,6 +105,12 @@ export interface StatelessStepDeps {
 export type ModelServability =
   /** In the catalog, with a build for this format — the pin will be honoured. */
   | { readonly kind: 'catalog-build' }
+  /**
+   * In the catalog, and its only build for this format is a LAST-RESORT one
+   * (`lastResort`): not servable to a pass pinned to one model, because the
+   * index that pass fills is built by the ordinary builds (planning#996).
+   */
+  | { readonly kind: 'last-resort-build' }
   /** Not in the catalog at all — nothing can substitute it, so it is allowed. */
   | { readonly kind: 'custom-model' }
   /** In the catalog, no build for this format — the executor WOULD substitute. */
@@ -117,7 +123,10 @@ export function modelServability(
 ): ModelServability {
   const entry = step.models.find((m) => m.id === modelId)
   if (entry === undefined) return { kind: 'custom-model' }
-  if (entry.formats[format] !== undefined) return { kind: 'catalog-build' }
+  const build = entry.formats[format]
+  if (build !== undefined) {
+    return build.lastResort === true ? { kind: 'last-resort-build' } : { kind: 'catalog-build' }
+  }
   return { kind: 'no-build', availableFormats: Object.keys(entry.formats) }
 }
 
@@ -197,6 +206,15 @@ export async function runStatelessStep(
       input,
       'model-not-servable',
       `model "${input.modelId}" has no ${format} build (catalog ships: ${servability.availableFormats.join(', ') || 'none'}) — this node would have substituted the ${format} default`,
+    )
+  }
+
+  if (servability.kind === 'last-resort-build') {
+    return refuse(
+      deps,
+      input,
+      'model-not-servable',
+      `model "${input.modelId}" has only a last-resort ${format} build on this node — a pass pinned to one model never writes vectors from it, they would mix builds in the index`,
     )
   }
 
