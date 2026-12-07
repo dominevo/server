@@ -1,0 +1,207 @@
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { useState } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ColumnsShell } from '../../columns-shell/ColumnsShell'
+import { SelectionShell, SelectionShellGroup, SelectionShellRow } from '../SelectionShell'
+import { layoutForWidth } from '../use-container-layout'
+
+type ObserverCallback = (entries: readonly { contentRect: { width: number } }[]) => void
+let fire: ObserverCallback | null = null
+
+beforeEach(() => {
+  class FakeResizeObserver {
+    constructor(callback: ObserverCallback) {
+      fire = callback
+    }
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  }
+  Object.defineProperty(globalThis, 'ResizeObserver', {
+    writable: true,
+    value: FakeResizeObserver,
+  })
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: (query: string) => ({
+      matches: query === '(pointer: coarse)' ? coarse : false,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }),
+  })
+  coarse = false
+})
+afterEach(() => {
+  cleanup()
+  fire = null
+})
+
+let coarse = false
+
+const NAMES = ['Luce salone', 'Luce cucina', 'Luce studio', 'Luce veranda']
+
+function Harness({ initial }: { readonly initial: readonly number[] }) {
+  const [picked, setPicked] = useState<readonly number[]>(initial)
+  return (
+    <SelectionShell
+      search={<input aria-label="Search" />}
+      selected={picked.map((id) => ({ id, label: NAMES[id] ?? '' }))}
+      onRemove={(id) => setPicked((prev) => prev.filter((x) => x !== id))}
+      onClear={() => setPicked([])}
+      onConfirm={() => {}}
+      listLabel="Devices"
+    >
+      <SelectionShellGroup title="Area" count={NAMES.length}>
+        {NAMES.map((name, id) => (
+          <SelectionShellRow
+            key={name}
+            label={name}
+            checked={picked.includes(id)}
+            onToggle={() =>
+              setPicked((prev) =>
+                prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+              )
+            }
+          />
+        ))}
+      </SelectionShellGroup>
+    </SelectionShell>
+  )
+}
+
+function resizeTo(width: number): void {
+  act(() => {
+    fire?.([{ contentRect: { width } }])
+  })
+}
+
+describe('SelectionShell scrolling', () => {
+  it('scrolls the list inside a bounded shell, never the page', () => {
+    render(<Harness initial={[]} />)
+    const shell = screen.getByTestId('selection-shell')
+    const list = screen.getByTestId('selection-shell-list')
+    expect(list.className).toContain('overflow-y-auto')
+    expect(list.className).toContain('min-h-0')
+    expect(shell.className).toContain('max-h-[min(70vh,34rem)]')
+    expect(shell.className).toContain('overflow-hidden')
+  })
+
+  it('pins group headers to the top of the list', () => {
+    render(<Harness initial={[]} />)
+    expect(screen.getByRole('heading', { name: /Area/ }).className).toContain('sticky')
+  })
+})
+
+describe('SelectionShell picked items', () => {
+  it('keeps every picked item outside the scrolling list, each removable by name', () => {
+    render(<Harness initial={[0, 2]} />)
+    const list = screen.getByTestId('selection-shell-list')
+    const tray = screen.getByTestId('selection-shell-tray')
+    expect(list.contains(tray)).toBe(false)
+    fireEvent.scroll(list, { target: { scrollTop: 500 } })
+    expect(within(tray).getByText('Luce salone')).toBeTruthy()
+    expect(within(tray).getByText('Luce studio')).toBeTruthy()
+    fireEvent.click(within(tray).getByRole('button', { name: 'Remove Luce salone' }))
+    expect(within(tray).queryByText('Luce salone')).toBeNull()
+    expect(within(tray).getByText('Luce studio')).toBeTruthy()
+  })
+
+  it('Clear empties the tray', () => {
+    render(<Harness initial={[0, 1]} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    expect(screen.getByText('Nothing picked yet.')).toBeTruthy()
+  })
+})
+
+describe('SelectionShell container breakpoints', () => {
+  it('maps widths to layouts', () => {
+    expect(layoutForWidth(1000, false)).toBe('wide')
+    expect(layoutForWidth(719, false)).toBe('narrow')
+    expect(layoutForWidth(400, true)).toBe('phone')
+    expect(layoutForWidth(900, true)).toBe('wide')
+  })
+
+  it('wide container: a tray column on the right', () => {
+    render(<Harness initial={[0]} />)
+    resizeTo(1000)
+    expect(screen.getByTestId('selection-shell').getAttribute('data-layout')).toBe('wide')
+    expect(screen.getByTestId('selection-shell-tray')).toBeTruthy()
+    expect(screen.queryByTestId('selection-shell-strip')).toBeNull()
+  })
+
+  it('narrow container: a pill strip above the list, pills removable and collapsible', () => {
+    render(<Harness initial={[0, 1]} />)
+    resizeTo(500)
+    expect(screen.getByTestId('selection-shell').getAttribute('data-layout')).toBe('narrow')
+    const strip = screen.getByTestId('selection-shell-strip')
+    expect(screen.queryByTestId('selection-shell-tray')).toBeNull()
+    expect(within(strip).getByText('Selected · 2')).toBeTruthy()
+    const toggle = within(strip).getByRole('button', { name: /Show all/ })
+    fireEvent.click(toggle)
+    expect(within(strip).getByRole('button', { name: /Collapse/ })).toBeTruthy()
+    fireEvent.click(within(strip).getByRole('button', { name: 'Remove Luce cucina' }))
+    expect(within(strip).getByText('Selected · 1')).toBeTruthy()
+  })
+
+  it('phone: bottom bar toggles a Selected view and brings Confirm', () => {
+    coarse = true
+    render(<Harness initial={[3]} />)
+    resizeTo(390)
+    expect(screen.getByTestId('selection-shell').getAttribute('data-layout')).toBe('phone')
+    const bar = screen.getByTestId('selection-shell-bar')
+    expect(screen.queryByTestId('selection-shell-tray')).toBeNull()
+    expect(within(bar).getByRole('button', { name: 'Confirm' })).toBeTruthy()
+    fireEvent.click(within(bar).getByRole('button', { name: 'Selected · 1' }))
+    const tray = screen.getByTestId('selection-shell-tray')
+    expect(within(tray).getByText('Luce veranda')).toBeTruthy()
+    fireEvent.click(within(tray).getByRole('button', { name: 'Remove Luce veranda' }))
+    expect(
+      within(screen.getByTestId('selection-shell-bar')).getByRole('button', {
+        name: 'Selected · 0',
+      }),
+    ).toBeTruthy()
+  })
+
+  it('an explicit layout skips the measurement', () => {
+    const onRemove = vi.fn()
+    render(
+      <SelectionShell
+        layout="narrow"
+        search={<input aria-label="Search" />}
+        selected={[{ id: 1, label: 'A' }]}
+        onRemove={onRemove}
+      >
+        <div />
+      </SelectionShell>,
+    )
+    expect(screen.getByTestId('selection-shell').getAttribute('data-layout')).toBe('narrow')
+  })
+})
+
+describe('ColumnsShell', () => {
+  const columns = [
+    { id: 'a', title: 'Device', content: <p>one</p> },
+    { id: 'b', title: 'Value', content: <p>two</p> },
+  ]
+
+  it('wide: numbered columns, each scrolling on its own', () => {
+    render(<ColumnsShell columns={columns} />)
+    resizeTo(1000)
+    expect(screen.getByText('1 · Device')).toBeTruthy()
+    expect(screen.getByText('2 · Value')).toBeTruthy()
+    expect(screen.getByTestId('columns-shell-a').className).toContain('overflow-y-auto')
+    expect(screen.getByTestId('columns-shell-b').className).toContain('overflow-y-auto')
+  })
+
+  it('narrow: steps with Back', () => {
+    render(<ColumnsShell columns={columns} />)
+    resizeTo(400)
+    expect(screen.getByText('one')).toBeTruthy()
+    expect(screen.queryByText('two')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.getByText('two')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(screen.getByText('one')).toBeTruthy()
+  })
+})

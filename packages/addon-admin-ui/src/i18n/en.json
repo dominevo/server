@@ -12116,6 +12116,20 @@
       "fixUnknown": "Fix time unknown",
       "noPlace": "In no place",
       "inPlaces": "In"
+    },
+    "selectionShell": {
+      "selected": "Selected · {{count}}",
+      "remove": "Remove {{label}}",
+      "clear": "Clear",
+      "empty": "Nothing picked yet.",
+      "showAll": "Show all",
+      "collapse": "Collapse",
+      "confirm": "Confirm"
+    },
+    "columnsShell": {
+      "step": "Step {{current}} of {{total}}",
+      "back": "Back",
+      "next": "Next"
     }
   },
   "helpers": {

@@ -665,6 +665,9 @@ export {
 
 // --- Device picker (shared with admin-ui + addon MFEs; D636) ---
 export * from './device-picker/index.js'
+// --- Selection shells (D1138) ---
+export * from './selection-shell/index.js'
+export * from './columns-shell/index.js'
 export * from './unit-picker/index.js'
 export * from './quantity-value-input/index.js'
 export * from './duration-input/index.js'

@@ -12138,6 +12138,20 @@
       "fixUnknown": "Ora della rilevazione sconosciuta",
       "noPlace": "In nessun luogo",
       "inPlaces": "In"
+    },
+    "selectionShell": {
+      "selected": "Selezionati · {{count}}",
+      "remove": "Rimuovi {{label}}",
+      "clear": "Svuota",
+      "empty": "Nessuna scelta per ora.",
+      "showAll": "Mostra tutti",
+      "collapse": "Riduci",
+      "confirm": "Conferma"
+    },
+    "columnsShell": {
+      "step": "Passo {{current}} di {{total}}",
+      "back": "Indietro",
+      "next": "Avanti"
     }
   },
   "helpers": {

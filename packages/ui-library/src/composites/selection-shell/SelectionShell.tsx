@@ -1,0 +1,371 @@
+/**
+ * The shell every list choice sits in: a search field and one filter button on
+ * top, a list that scrolls INSIDE a bounded height, and the picked items
+ * always in view, each with a remove control (D1138).
+ *
+ * The layout follows the container's width: a column on the right when wide,
+ * a strip of pills above the list when narrow, a bottom bar with a separate
+ * Selected view on a phone. The shell holds no selection of its own; the
+ * caller owns the draft and passes the picked items.
+ */
+import { ChevronDown, ChevronUp, X } from 'lucide-react'
+import { type ReactNode, useRef, useState } from 'react'
+import { useUiText } from '../../contexts/ui-text'
+import { cn } from '../../lib/cn'
+import { TEXT_SECTION_LABEL } from '../../lib/responsive'
+import { Button } from '../../primitives/button'
+import { Checkbox } from '../../primitives/checkbox'
+import { IconButton } from '../../primitives/icon-button'
+import { type ShellLayout, useContainerLayout } from './use-container-layout'
+
+export interface SelectionShellItem {
+  readonly id: string | number
+  readonly label: string
+  /** The line under the label (area, state). */
+  readonly detail?: string
+  /** A per-item control drawn in the tray row (a member's field select). */
+  readonly trailing?: ReactNode
+}
+
+export interface SelectionShellProps {
+  /** The search input. */
+  readonly search: ReactNode
+  /** The one "Filters" control. */
+  readonly filters?: ReactNode
+  /** A line under the header (what the list is limited to). */
+  readonly note?: ReactNode
+  /** The list: rows and `SelectionShellGroup`s. It scrolls inside the shell. */
+  readonly children: ReactNode
+  readonly selected: readonly SelectionShellItem[]
+  readonly onRemove: (id: string | number) => void
+  readonly onClear?: () => void
+  /** Shown in the tray when nothing is picked. */
+  readonly emptyHint?: string
+  /** Hint line above the tray rows. */
+  readonly trayHint?: string
+  /** Phone bottom bar: the confirm action. */
+  readonly onConfirm?: () => void
+  readonly confirmLabel?: string
+  readonly confirmDisabled?: boolean
+  readonly footer?: ReactNode
+  /** Skip the width measurement. */
+  readonly layout?: ShellLayout
+  /** Fill a host that has a definite height instead of capping at `min(70vh, 34rem)`. */
+  readonly fill?: boolean
+  readonly listLabel?: string
+  readonly testId?: string
+}
+
+function RemoveButton({
+  item,
+  onRemove,
+}: {
+  readonly item: SelectionShellItem
+  readonly onRemove: (id: string | number) => void
+}): ReactNode {
+  const t = useUiText()
+  return (
+    <IconButton
+      variant="ghost"
+      size="sm"
+      icon={X}
+      aria-label={t('uiLibrary.selectionShell.remove', 'Remove {{label}}', {
+        label: item.label,
+      })}
+      onClick={() => onRemove(item.id)}
+    />
+  )
+}
+
+function TrayRow({
+  item,
+  onRemove,
+}: {
+  readonly item: SelectionShellItem
+  readonly onRemove: (id: string | number) => void
+}): ReactNode {
+  return (
+    <li className="flex items-center gap-2 rounded-md border border-border-subtle bg-surface px-2 py-1.5">
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-sm text-foreground">{item.label}</span>
+        {item.detail !== undefined && (
+          <span className="truncate text-xs text-foreground-muted">{item.detail}</span>
+        )}
+      </span>
+      {item.trailing}
+      <RemoveButton item={item} onRemove={onRemove} />
+    </li>
+  )
+}
+
+function Pill({
+  item,
+  onRemove,
+}: {
+  readonly item: SelectionShellItem
+  readonly onRemove: (id: string | number) => void
+}): ReactNode {
+  return (
+    <li className="inline-flex max-w-full items-center gap-1 rounded-full border border-border bg-surface pl-2.5 text-xs text-foreground">
+      <span className="truncate">{item.label}</span>
+      <RemoveButton item={item} onRemove={onRemove} />
+    </li>
+  )
+}
+
+export function SelectionShell({
+  search,
+  filters,
+  note,
+  children,
+  selected,
+  onRemove,
+  onClear,
+  emptyHint,
+  trayHint,
+  onConfirm,
+  confirmLabel,
+  confirmDisabled = false,
+  footer,
+  layout: forcedLayout,
+  fill = false,
+  listLabel,
+  testId,
+}: SelectionShellProps): ReactNode {
+  const t = useUiText()
+  const rootRef = useRef<HTMLDivElement>(null)
+  const layout = useContainerLayout(rootRef, forcedLayout)
+  const [expanded, setExpanded] = useState(false)
+  const [trayView, setTrayView] = useState(false)
+  const count = selected.length
+  const selectedTitle = t('uiLibrary.selectionShell.selected', 'Selected · {{count}}', { count })
+  const showTrayOnly = layout === 'phone' && trayView
+
+  const clear =
+    onClear !== undefined && count > 0 ? (
+      <Button variant="ghost" size="sm" onClick={onClear}>
+        {t('uiLibrary.selectionShell.clear', 'Clear')}
+      </Button>
+    ) : null
+
+  const empty = (
+    <p className="px-2 py-4 text-xs text-foreground-muted">
+      {emptyHint ?? t('uiLibrary.selectionShell.empty', 'Nothing picked yet.')}
+    </p>
+  )
+  const trayBody = (
+    <>
+      {trayHint !== undefined && (
+        <p className="px-2 pb-1 text-xs text-foreground-muted">{trayHint}</p>
+      )}
+      {count === 0 ? (
+        empty
+      ) : (
+        <ul className="flex flex-col gap-1.5" aria-label={selectedTitle}>
+          {selected.map((item) => (
+            <TrayRow key={item.id} item={item} onRemove={onRemove} />
+          ))}
+        </ul>
+      )}
+    </>
+  )
+
+  const list = (
+    <div
+      role="group"
+      aria-label={listLabel}
+      data-testid="selection-shell-list"
+      className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2"
+    >
+      {children}
+    </div>
+  )
+
+  return (
+    <div
+      ref={rootRef}
+      data-testid={testId ?? 'selection-shell'}
+      data-layout={layout}
+      className={cn(
+        'flex min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-surface',
+        fill ? 'h-full' : 'h-full max-h-[min(70vh,34rem)]',
+      )}
+    >
+      {!showTrayOnly && (
+        <div className="flex flex-col gap-2 border-b border-border-subtle p-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="min-w-0 flex-1 basis-48">{search}</div>
+            {filters}
+          </div>
+          {note !== undefined && <p className="text-xs text-foreground-muted">{note}</p>}
+        </div>
+      )}
+
+      {layout === 'narrow' && (
+        <section
+          aria-label={selectedTitle}
+          data-testid="selection-shell-strip"
+          className="flex flex-col gap-1 border-b border-border-subtle px-2 py-1.5"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-xs font-semibold text-foreground">{selectedTitle}</h2>
+            <div className="flex items-center gap-1">
+              {clear}
+              {count > 0 && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-expanded={expanded}
+                  onClick={() => setExpanded((open) => !open)}
+                >
+                  {expanded
+                    ? t('uiLibrary.selectionShell.collapse', 'Collapse')
+                    : t('uiLibrary.selectionShell.showAll', 'Show all')}
+                  {expanded ? (
+                    <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                </Button>
+              )}
+            </div>
+          </div>
+          {count === 0 ? (
+            empty
+          ) : (
+            <ul
+              className={cn(
+                'flex flex-wrap gap-1',
+                expanded ? 'max-h-32 overflow-y-auto' : 'max-h-7 overflow-hidden',
+              )}
+            >
+              {selected.map((item) => (
+                <Pill key={item.id} item={item} onRemove={onRemove} />
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {layout === 'wide' && (
+        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_20rem]">
+          {list}
+          <aside
+            aria-label={selectedTitle}
+            data-testid="selection-shell-tray"
+            className="flex min-h-0 flex-col border-l border-border-subtle bg-background-elevated"
+          >
+            <div className="flex items-center justify-between px-3 py-2">
+              <h2 className="text-sm font-semibold text-foreground">{selectedTitle}</h2>
+              {clear}
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">{trayBody}</div>
+          </aside>
+        </div>
+      )}
+
+      {layout === 'narrow' && list}
+
+      {layout === 'phone' &&
+        (trayView ? (
+          <section
+            aria-label={selectedTitle}
+            data-testid="selection-shell-tray"
+            className="flex min-h-0 flex-1 flex-col"
+          >
+            <div className="flex items-center justify-between px-3 py-2">
+              <h2 className={TEXT_SECTION_LABEL}>{selectedTitle}</h2>
+              {clear}
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">{trayBody}</div>
+          </section>
+        ) : (
+          list
+        ))}
+
+      {layout === 'phone' && (
+        <div
+          data-testid="selection-shell-bar"
+          className="flex items-center gap-2 border-t border-border-subtle p-2"
+        >
+          <Button
+            variant="outline"
+            className="flex-1"
+            aria-pressed={trayView}
+            onClick={() => setTrayView((open) => !open)}
+          >
+            {selectedTitle}
+          </Button>
+          {onConfirm !== undefined && (
+            <Button className="flex-1" disabled={confirmDisabled} onClick={onConfirm}>
+              {confirmLabel ?? t('uiLibrary.selectionShell.confirm', 'Confirm')}
+            </Button>
+          )}
+        </div>
+      )}
+
+      {footer !== undefined && layout !== 'phone' && (
+        <div className="border-t border-border-subtle p-2">{footer}</div>
+      )}
+    </div>
+  )
+}
+
+export interface SelectionShellGroupProps {
+  readonly title: string
+  readonly count?: number
+  readonly children: ReactNode
+}
+
+/** A titled run of rows; the title stays pinned to the top of the list while its rows scroll. */
+export function SelectionShellGroup({
+  title,
+  count,
+  children,
+}: SelectionShellGroupProps): ReactNode {
+  return (
+    <section aria-label={title}>
+      <h3 className={cn(TEXT_SECTION_LABEL, 'sticky top-0 z-10 bg-surface px-2 pb-1 pt-2')}>
+        {count === undefined ? title : `${title} · ${count}`}
+      </h3>
+      {children}
+    </section>
+  )
+}
+
+export interface SelectionShellRowProps {
+  readonly label: string
+  readonly detail?: string
+  readonly aside?: string
+  readonly checked: boolean
+  readonly disabled?: boolean
+  readonly onToggle: () => void
+}
+
+/** One checkable row of the list. */
+export function SelectionShellRow({
+  label,
+  detail,
+  aside,
+  checked,
+  disabled = false,
+  onToggle,
+}: SelectionShellRowProps): ReactNode {
+  return (
+    <label
+      className={cn(
+        'flex min-h-11 items-center gap-3 rounded-md px-2 py-1.5',
+        disabled ? 'opacity-60' : 'cursor-pointer hover:bg-surface-hover',
+      )}
+    >
+      <Checkbox checked={checked} disabled={disabled} onChange={onToggle} />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-sm text-foreground">{label}</span>
+        {detail !== undefined && (
+          <span className="truncate text-xs text-foreground-muted">{detail}</span>
+        )}
+      </span>
+      {aside !== undefined && <span className="text-xs text-foreground-muted">{aside}</span>}
+    </label>
+  )
+}

@@ -3831,6 +3831,45 @@
       "summary": "A level in a side column."
     },
     {
+      "name": "ColumnsShell",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/columns-shell/ColumnsShell.tsx",
+      "summary": "The shell for a choice made in two or three parts (a device, then a value; a device, then a command): numbered columns that read left to right, each scrolling on its own. On a narrow container or a phone the columns b…",
+      "props": [
+        {
+          "name": "columns",
+          "type": "readonly ColumnsShellColumn[]",
+          "optional": false,
+          "doc": "Two or three columns."
+        },
+        {
+          "name": "canAdvance",
+          "type": "(columnIndex: number) => boolean",
+          "optional": true,
+          "doc": "Whether a step may be left forward (steps layout). Absent = always."
+        },
+        {
+          "name": "layout",
+          "type": "ShellLayout",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "fill",
+          "type": "boolean",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "testId",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        }
+      ]
+    },
+    {
       "name": "columnStep",
       "kind": "function",
       "area": "composites",
@@ -12943,6 +12982,13 @@
       "summary": "Which layout a remote is drawn with. A saved template wins. With none, the built-in preset that covers the most of the device's roles — the same starting layouts the layout editor offers — so a key is never a raw id."
     },
     {
+      "name": "layoutForWidth",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/selection-shell/use-container-layout.ts",
+      "summary": "The layout a shell takes, chosen from the width of ITS container (a dialog column, a side panel, a popover) and not the viewport's."
+    },
+    {
       "name": "layoutMesh",
       "kind": "function",
       "area": "composites",
@@ -18537,6 +18583,189 @@
       "summary": "Add every filtered key; keys the filter hides keep their state."
     },
     {
+      "name": "SelectionShell",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/selection-shell/SelectionShell.tsx",
+      "summary": "The shell every list choice sits in: a search field and one filter button on top, a list that scrolls INSIDE a bounded height, and the picked items always in view, each with a remove control (D1138).",
+      "props": [
+        {
+          "name": "search",
+          "type": "ReactNode",
+          "optional": false,
+          "doc": "The search input."
+        },
+        {
+          "name": "filters",
+          "type": "ReactNode",
+          "optional": true,
+          "doc": "The one \"Filters\" control."
+        },
+        {
+          "name": "note",
+          "type": "ReactNode",
+          "optional": true,
+          "doc": "A line under the header (what the list is limited to)."
+        },
+        {
+          "name": "children",
+          "type": "ReactNode",
+          "optional": false,
+          "doc": "The list: rows and `SelectionShellGroup`s. It scrolls inside the shell."
+        },
+        {
+          "name": "selected",
+          "type": "readonly SelectionShellItem[]",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "onRemove",
+          "type": "(id: string | number) => void",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "onClear",
+          "type": "() => void",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "emptyHint",
+          "type": "string",
+          "optional": true,
+          "doc": "Shown in the tray when nothing is picked."
+        },
+        {
+          "name": "trayHint",
+          "type": "string",
+          "optional": true,
+          "doc": "Hint line above the tray rows."
+        },
+        {
+          "name": "onConfirm",
+          "type": "() => void",
+          "optional": true,
+          "doc": "Phone bottom bar: the confirm action."
+        },
+        {
+          "name": "confirmLabel",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "confirmDisabled",
+          "type": "boolean",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "footer",
+          "type": "ReactNode",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "layout",
+          "type": "ShellLayout",
+          "optional": true,
+          "doc": "Skip the width measurement."
+        },
+        {
+          "name": "fill",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Fill a host that has a definite height instead of capping at `min(70vh, 34rem)`."
+        },
+        {
+          "name": "listLabel",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "testId",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        }
+      ]
+    },
+    {
+      "name": "SelectionShellGroup",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/selection-shell/SelectionShell.tsx",
+      "summary": "A titled run of rows; the title stays pinned to the top of the list while its rows scroll.",
+      "props": [
+        {
+          "name": "title",
+          "type": "string",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "count",
+          "type": "number",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "children",
+          "type": "ReactNode",
+          "optional": false,
+          "doc": ""
+        }
+      ]
+    },
+    {
+      "name": "SelectionShellRow",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/selection-shell/SelectionShell.tsx",
+      "summary": "One checkable row of the list.",
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "detail",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "aside",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "checked",
+          "type": "boolean",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "onToggle",
+          "type": "() => void",
+          "optional": false,
+          "doc": ""
+        }
+      ]
+    },
+    {
       "name": "selectPickerGroup",
       "kind": "function",
       "area": "composites",
@@ -18995,6 +19224,13 @@
           "doc": "The owner has access already and is not offered."
         }
       ]
+    },
+    {
+      "name": "SHELL_NARROW_BELOW_PX",
+      "kind": "constant",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/selection-shell/use-container-layout.ts",
+      "summary": "Below this container width the picked items leave their column."
     },
     {
       "name": "shiftButton",
@@ -22544,6 +22780,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-item/container-children-context.tsx",
       "summary": "The children of `deviceId` as published by the nearest `ContainerChildrenProvider`. Returns a stable empty array when there is no provider or the device has no children — so a non-container row, or a row rendered outs…"
+    },
+    {
+      "name": "useContainerLayout",
+      "kind": "hook",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/selection-shell/use-container-layout.ts",
+      "summary": "`forced` wins. Otherwise the layout follows the observed width; before the first measurement (and where no ResizeObserver exists) it is `wide`."
     },
     {
       "name": "useCustomFieldRenderer",
