@@ -103,6 +103,10 @@ function firstText(result: Awaited<ReturnType<Client['callTool']>>): string {
 }
 
 const OPS_TOOLS = [
+  'api_call',
+  'api_describe',
+  'api_search',
+  'capability_describe',
   'client_logs',
   'debug_report',
   'ops_accelerators',
