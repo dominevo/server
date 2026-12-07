@@ -10,7 +10,7 @@ set of globs — is the only hand-written input, in `docs/subsystems.yaml`.
 Everything else on this page is a join over the workspace and over document
 frontmatter, so it cannot disagree with the repository.
 
-**31 subsystems · 9998 source files · 1616 file(s) in no subsystem.**
+**31 subsystems · 10001 source files · 1616 file(s) in no subsystem.**
 
 Status: ✅ its own owner page claims it · ⚠️ described only by other documents
 (often decision records, which are normative and never re-verified) · ❌ no
@@ -29,7 +29,7 @@ commits. A generated page may not.
 | Device model and the provider contract | 197 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/device-model.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, +90 more, 6 ADRs | 2026-12-06 | ✅ |
 | Device providers (per vendor) | 1102 | `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `addons/addon-provider-reolink.md` _(covers)_, +100 more, 14 ADRs | 2026-11-26 | ✅ |
 | Decode and the data planes | 82 | `decisions/adr-1013-one-instance-model.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, `design/2026-08-28-faces-plates-frame-locality.md` _(covers)_, +31 more, 7 ADRs | 2026-10-13 | ⚠️ |
-| Detection execution and inference | 147 | `decisions/adr-1013-one-instance-model.md`, `architecture/detection-execution.md`, `architecture/data-planes.md` _(covers)_, +66 more, 5 ADRs | 2026-12-07 | ✅ |
+| Detection execution and inference | 150 | `decisions/adr-1013-one-instance-model.md`, `architecture/detection-execution.md`, `architecture/data-planes.md` _(covers)_, +66 more, 5 ADRs | 2026-12-07 | ✅ |
 | Pipeline orchestration and placement | 220 | `decisions/adr-1013-one-instance-model.md`, `architecture/detection-execution.md` _(covers)_, `architecture/data-planes.md`, +112 more, 27 ADRs | 2026-12-07 | ✅ |
 | Post-analysis — tracking, the confirmation gate and media | 512 | `decisions/adr-1013-one-instance-model.md`, `architecture/post-analysis.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, +178 more, 29 ADRs | 2026-12-02 | ✅ |
 | Face, plate and embedding recognition | 50 | `decisions/adr-1013-one-instance-model.md`, `architecture/post-analysis.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, +27 more, 4 ADRs | 2026-11-12 | ⚠️ |
@@ -117,7 +117,7 @@ Runs a model on a frame — the detection pipeline, the Python inference pool an
 
 - **Owner doc**: `docs/architecture/detection-execution.md`
 - **Code**: `packages/addon-pipeline/src/detection-pipeline/**`, `packages/addon-pipeline/src/motion-wasm/**`, `packages/addon-pipeline/python/**`, `packages/addon-pipeline/wasm/**`, `packages/system/src/kernel/inference/**`, `packages/system/src/kernel/hwaccel/**`, `packages/system/src/python/**`, `packages/types/src/inference/**`
-- **Files**: 147 (92 claimed by some document)
+- **Files**: 150 (95 claimed by some document)
 - **Uncovered**: `packages/addon-pipeline/python/postprocessors` (28), `packages/addon-pipeline/python` (26), `packages/addon-pipeline/wasm/assembly` (1)
 
 ### ✅ Pipeline orchestration and placement
