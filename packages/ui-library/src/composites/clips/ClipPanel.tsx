@@ -66,7 +66,10 @@ export function ClipPanel({
   // on the clip, never on the submit handle, so a re-render cannot restart it.
   useEffect(() => {
     if (provider === undefined) {
-      console.warn(`[recorded-playback] clip ${clip.id} not played: its source named no provider`)
+      console.warn('[recorded-playback] clip not played: its source named no provider', {
+        tags: { deviceId },
+        meta: { clipId: clip.id },
+      })
       return
     }
     submitRef.current([

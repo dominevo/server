@@ -159,4 +159,13 @@ describe('RecordingTimeline with the live player stopped', () => {
     expect(screen.getByTestId('busy').textContent).toBe('none')
     expect(screen.getByText(/no live player/)).toBeTruthy()
   })
+
+  it('a later coverage seek does not spin the previously clicked event', () => {
+    renderTimeline(true)
+    fireEvent.click(screen.getByText('select-bucket'))
+    fireEvent.click(screen.getByText('play-event'))
+    expect(screen.getByTestId('busy').textContent).toBe('object:1')
+    fireEvent.click(screen.getByText('coverage-click'))
+    expect(screen.getByTestId('busy').textContent).toBe('none')
+  })
 })

@@ -451,6 +451,7 @@ export function RecordingTimeline({
     (clickMs: number): void => {
       const target = seekTargetForSpans(clickMs, spans)
       if (!target) return
+      setBusyKey(null)
       if (framePushRef.current) {
         // One epoch-ms seek over the control channel — the server feeder
         // locates the segment and frames resume on the live <video>.

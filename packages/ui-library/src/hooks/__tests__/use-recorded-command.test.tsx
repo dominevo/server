@@ -246,4 +246,15 @@ describe('useRecordedCommand', () => {
     fireEvent.click(screen.getByText(/broker-error/))
     expect(screen.getByTestId('playback-a').textContent).toMatch(/could not play this recording/)
   })
+
+  it('a stale session error does not fail a NEW intent at once', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    renderIt(true)
+    fireEvent.click(screen.getByText('fail'))
+    fireEvent.click(screen.getByText('go-a'))
+    expect(screen.getByTestId('failure-a').textContent).toBe('')
+    expect(screen.getByTestId('pending-a').textContent).toBe('true')
+    openChannel()
+    expect(sent).toHaveLength(1)
+  })
 })

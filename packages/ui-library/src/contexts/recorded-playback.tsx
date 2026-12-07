@@ -265,10 +265,11 @@ export function RecordedPlaybackProvider({
         deliver(id, deviceId, commands)
         return id
       }
+      // A failure of an earlier attempt must not fail this intent at once.
+      setSessionError(null)
       setHeld({ id, deviceId, commands })
       const start = starterRef.current
       if (start !== null) {
-        setSessionError(null)
         start()
       }
       return id
