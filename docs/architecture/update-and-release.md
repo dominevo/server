@@ -18,7 +18,7 @@ applies-to:
   - server/backend/src/core/agent/agent-delivery-ledger.ts
 covers:
   - server/backend/src/core/updates/**
-last-verified: 2026-10-27
+last-verified: 2026-12-07
 ---
 
 # Update and release
