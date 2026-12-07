@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs'
 import { basename, dirname, join, resolve, sep } from 'node:path'
 import type {
   FollowCalendarEntry,
@@ -10,7 +11,7 @@ import type {
 import { LaneQueue, type BacklogGate } from './analysis-lanes.js'
 import { parseRows, queryAll, type LibraryDb } from './db.js'
 import type { MetadataProvider, ProviderMatch } from './metadata.js'
-import { foldTitle } from './naming.js'
+import { episodeRangeOf, foldTitle } from './naming.js'
 import {
   FOLLOWED,
   FOLLOWED_EPISODES,
@@ -85,11 +86,15 @@ const episodeKey = (season: number, episode: number): string => `${season}x${epi
 /** A title as a folder name: what a file system refuses is dropped, runs of spaces collapse. */
 function folderNameOf(title: string, year: number | null, tmdbId: number): string {
   const clean = title
-    .replace(/[\\/:*?"<>|]/g, '')
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u001f\u007f\\/:*?"<>|]/g, '')
     .replace(/\s+/g, ' ')
     .trim()
+    .replace(/^\.+/, '')
     .replace(/\.+$/, '')
-  const name = clean === '' ? `Series ${tmdbId}` : clean
+    .trim()
+  const reserved = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(clean.split('.')[0] ?? '')
+  const name = clean === '' ? `Series ${tmdbId}` : reserved ? `${clean}_` : clean
   return year === null ? name : `${name} (${year})`
 }
 
@@ -406,9 +411,10 @@ export class FollowService {
    * this checks the path lies in a library folder and starts the whole-library scan.
    */
   async rescanPath(path: string): Promise<RescanPathResult> {
-    const target = resolve(path)
+    // Real paths on both sides: a symlink inside a root that points outside is outside.
+    const target = realOrResolved(path)
     const inside = (await this.deps.libraryRoots()).some((root) => {
-      const base = resolve(root)
+      const base = realOrResolved(root)
       return target === base || target.startsWith(base.endsWith(sep) ? base : `${base}${sep}`)
     })
     if (!inside)
@@ -496,13 +502,22 @@ export class FollowService {
     )
   }
 
-  /** `season x episode` of the episodes the library holds a file for. */
+  /**
+   * `season x episode` of the episodes the library holds a file for. Matching is by the numbering the
+   * library stores, which is TMDB's for a normal library: one numbered differently (absolute anime
+   * numbering, split seasons) shows its episodes as wanted. A multi-episode file (`S01E01E02`,
+   * `S01E01-E02`, `S01E01-02`) is stored once, under its first episode, and covers its whole range here.
+   */
   private async filedEpisodes(series: ItemRow | undefined): Promise<ReadonlySet<string>> {
-    return new Set(
-      (await this.libraryEpisodes(series)).flatMap((entry) =>
-        entry.filePath === null ? [] : [episodeKey(entry.season, entry.episode)],
-      ),
-    )
+    const out = new Set<string>()
+    for (const entry of await this.libraryEpisodes(series)) {
+      if (entry.filePath === null) continue
+      out.add(episodeKey(entry.season, entry.episode))
+      const range = episodeRangeOf(basename(entry.filePath))
+      if (range[0] === entry.episode)
+        for (const episode of range) out.add(episodeKey(entry.season, episode))
+    }
+    return out
   }
 
   /** Writes and refreshes run one at a time: a follow, an unfollow and a refresh never interleave. */
@@ -513,6 +528,20 @@ export class FollowService {
       () => undefined,
     )
     return run
+  }
+}
+
+/**
+ * The real path (symlinks followed). A folder not made yet is judged by its nearest existing ancestor's real
+ * path plus the rest, so `..` and a link above it still count.
+ */
+function realOrResolved(path: string): string {
+  const full = resolve(path)
+  try {
+    return realpathSync(full)
+  } catch {
+    const parent = dirname(full)
+    return parent === full ? full : join(realOrResolved(parent), basename(full))
   }
 }
 

@@ -77,3 +77,21 @@ export function guessFromFilename(fileName: string, parentDir: string): FolderGu
     episodeNumber: null,
   }
 }
+
+/** The most episodes one file may claim: a larger span is a release tag read as a number, not a range. */
+export const MAX_EPISODE_SPAN = 10
+
+/**
+ * The episodes a file name claims after its season marker: `S01E01E02`, `S01E01-E02` and `S01E01-02` are
+ * episodes 1 and 2. A name with one episode answers that one; a descending or wider-than-
+ * {@link MAX_EPISODE_SPAN} range is not a range, so only the first is answered. `[]` when there is no marker.
+ */
+export function episodeRangeOf(fileName: string): readonly number[] {
+  const match = /S\d{1,2}E(\d{1,3})(?:-?E(\d{1,3})|-(\d{1,3}))(?!\d)/i.exec(fileName)
+  const single = /S\d{1,2}E(\d{1,3})/i.exec(fileName)
+  const first = Number(match?.[1] ?? single?.[1])
+  if (single === null || Number.isNaN(first)) return []
+  const last = Number(match?.[2] ?? match?.[3] ?? first)
+  if (last <= first || last - first + 1 > MAX_EPISODE_SPAN) return [first]
+  return Array.from({ length: last - first + 1 }, (_unused, index) => first + index)
+}

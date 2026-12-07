@@ -758,7 +758,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.setWatchlisted": "Put a series or a movie on the caller's watchlist, or take it off. Idempotent: the answer is the state now. An episode is refused (watchlist-kind).",
   "mediaLibrary.subtitleQuota": "The online subtitle allowance left, from the last download answer; unknown fields are null.",
   "mediaLibrary.unfollow": "Stop following a series and drop its catalog. Idempotent: removed is false when it was not followed.",
-  "mediaLibrary.wanted": "What a downloader should fetch: episodes aired (air date today or earlier, server date) of a followed series, from fromSeason on (never season 0), with no episode file in the library for that series, season and episode. Oldest air date first.",
+  "mediaLibrary.wanted": "What a downloader should fetch: episodes aired (air date today or earlier, server date) of a followed series, from fromSeason on (never season 0), with no episode file in the library for that series, season and episode (a multi-episode file covers its range). Oldest air date first. Matching is by TMDB season and episode numbers: a library numbered differently (absolute numbering, split seasons) shows as wanted.",
   "mediaPlayer.channelDown": "Switch to the previous channel, or move down by the given number of steps.",
   "mediaPlayer.channelUp": "Switch to the next channel, or move up by the given number of steps.",
   "mediaPlayer.getStatus": "The device's current status as reported by this capability; null when unknown.",

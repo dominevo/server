@@ -631,7 +631,9 @@ export const mediaLibraryCapability = {
     /**
      * What a downloader should fetch: episodes aired (air date today or earlier, server date) of a followed
      * series, from `fromSeason` on (never season 0), with no episode file in the library for that
-     * series, season and episode. Oldest air date first.
+     * series, season and episode (a multi-episode file covers its range). Oldest air date first. Matching is by
+     * TMDB season and episode numbers: a library numbered differently (absolute numbering, split seasons)
+     * shows as wanted.
      */
     wanted: method(
       z.object({ limit: z.number().int().positive().max(1000).optional() }),

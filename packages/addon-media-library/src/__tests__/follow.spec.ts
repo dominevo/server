@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BacklogVerdict } from '../analysis-gate.js'
 import { BACKLOG_RECHECK_MS } from '../analysis-lanes.js'
@@ -72,6 +75,7 @@ interface World {
   clock: number
   tmdbOn: boolean
   seriesRoots: string[]
+  libraryRoots: string[]
   rescans: number
   episodeCalls: number
   readonly tmdbEpisodes: Map<number, ProviderEpisode[] | Error>
@@ -94,6 +98,7 @@ describe('followed series', () => {
       clock: NOW,
       tmdbOn: true,
       seriesRoots: [TV_ROOT],
+      libraryRoots: [TV_ROOT, '/library/other'],
       rescans: 0,
       episodeCalls: 0,
       tmdbEpisodes: new Map(),
@@ -130,7 +135,7 @@ describe('followed series', () => {
       now: () => world.clock,
       tmdb: async () => (world.tmdbOn ? provider : null),
       seriesRoots: async () => world.seriesRoots,
-      libraryRoots: async () => [TV_ROOT, '/library/other'],
+      libraryRoots: async () => world.libraryRoots,
       rescan: () => {
         world.rescans += 1
         return true
@@ -175,9 +180,7 @@ describe('followed series', () => {
       episodeRow(SERIES, 1, 1, null),
     ])
     await expect(service.follow({ seriesId: 'folder:s:nope' })).rejects.toThrow(/not-a-series/)
-    await expect(
-      service.follow({ seriesId: episodeRow(SERIES, 1, 1, null).id as string }),
-    ).rejects.toThrow(/not-a-series/)
+    await expect(service.follow({ seriesId: `${SERIES}:e:1x1` })).rejects.toThrow(/not-a-series/)
     await expect(service.follow({ seriesId: 'folder:s:ccc' })).rejects.toThrow(/no-tmdb-id/)
     world.tmdbOn = false
     await expect(service.follow({ tmdbId: 77 })).rejects.toThrow(/tmdb-not-configured/)
@@ -262,6 +265,23 @@ describe('followed series', () => {
       airDate: day(-40),
     })
     expect(await service.wanted({ limit: 2 })).toHaveLength(2)
+  })
+
+  it('a multi-episode file covers its whole range, and a tag that is not a range covers one', async () => {
+    await library([
+      seriesRow(SERIES, 'Alpha', 1399, 2011),
+      episodeRow(SERIES, 1, 1, `${TV_ROOT}/Alpha/Season 01/Alpha.S01E01E02.mkv`),
+      episodeRow(SERIES, 1, 3, `${TV_ROOT}/Alpha/Season 01/Alpha.S01E03-E04.mkv`),
+      episodeRow(SERIES, 1, 5, `${TV_ROOT}/Alpha/Season 01/Alpha.S01E05-06.mkv`),
+      episodeRow(SERIES, 1, 7, `${TV_ROOT}/Alpha/Season 01/Alpha.S01E07-1080p.mkv`),
+      episodeRow(SERIES, 1, 20, `${TV_ROOT}/Alpha/Season 01/Alpha.S01E20-E40.mkv`),
+    ])
+    world.tmdbEpisodes.set(
+      1399,
+      [1, 2, 3, 4, 5, 6, 7, 8, 21].map((episode) => ep(1, episode, day(-5))),
+    )
+    await service.follow({ seriesId: SERIES })
+    expect((await service.wanted({})).map((entry) => entry.episode)).toEqual([8, 21])
   })
 
   it('calendar lists what airs after today and within the days asked, soonest first', async () => {
@@ -386,6 +406,21 @@ describe('followed series', () => {
       })
     })
 
+    it('makes a safe folder name: no control characters or leading dots, reserved names suffixed', async () => {
+      const names: [string, string][] = [
+        ['..Hidden\u0007 Show', 'Hidden Show'],
+        ['CON', 'CON_'],
+        ['lpt3', 'lpt3_'],
+        ['Console', 'Console'],
+      ]
+      for (const [index, [title, folder]] of names.entries()) {
+        const id = `folder:s:n${index}`
+        await library([seriesRow(id, title, 100 + index, null)])
+        await service.follow({ seriesId: id })
+        expect((await service.destination(id, 1)).seriesFolder).toBe(`${TV_ROOT}/${folder}`)
+      }
+    })
+
     it('strips what a folder name cannot hold, drops an unknown year, and refuses without a root', async () => {
       await library([seriesRow(SERIES, 'Who/What: Next?', 9, null)])
       await service.follow({ seriesId: SERIES })
@@ -406,6 +441,30 @@ describe('followed series', () => {
       await expect(service.rescanPath('/etc')).rejects.toThrow(/path-outside-library/)
       await expect(service.rescanPath(`${TV_ROOT}/../etc`)).rejects.toThrow(/path-outside-library/)
       expect(world.rescans).toBe(1)
+    })
+
+    it('judges real paths: a symlink inside a root that points outside is refused', async () => {
+      const base = mkdtempSync(join(tmpdir(), 'dominevo-follow-'))
+      try {
+        const root = join(base, 'tv')
+        const outside = join(base, 'elsewhere')
+        mkdirSync(join(root, 'Alpha'), { recursive: true })
+        mkdirSync(outside)
+        symlinkSync(outside, join(root, 'escape'))
+        world.libraryRoots = [root]
+        expect((await service.rescanPath(join(root, 'Alpha'))).started).toBe(true)
+        // A folder not made yet is judged by its resolved path.
+        expect((await service.rescanPath(join(root, 'New Show'))).started).toBe(true)
+        await expect(service.rescanPath(join(root, 'escape'))).rejects.toThrow(
+          /path-outside-library/,
+        )
+        await expect(service.rescanPath(join(root, 'escape', 'deeper'))).rejects.toThrow(
+          /path-outside-library/,
+        )
+        expect(world.rescans).toBe(2)
+      } finally {
+        rmSync(base, { recursive: true, force: true })
+      }
     })
   })
 })
