@@ -27,6 +27,15 @@ export {
   frameworkCatalogLookup,
   loadFrameworkCatalog,
 } from './i18n/framework-catalogs-node.js'
+export {
+  ADDON_CATALOG_TTL_MS,
+  catalogNamespaceOf,
+  installedAddonsDir,
+  installedCatalogLookup,
+  readAddonCatalogFile,
+  resetInstalledAddonCatalogsForTests,
+} from './i18n/addon-catalogs-node.js'
+export type { AddonCatalogRead } from './i18n/addon-catalogs-node.js'
 export type { Phrase } from './i18n/phrase.js'
 export { FRAMEWORK_CATALOG_NAMESPACES, englishLookup, phraseText } from './i18n/phrase.js'
 export { sourceHash } from './i18n/source-hash.js'

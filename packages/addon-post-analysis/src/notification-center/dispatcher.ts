@@ -40,13 +40,14 @@ import {
   type ViewerLinkBase,
   vocabTextFor,
 } from '@dominevo/types'
-import { frameworkCatalogLookup } from '@dominevo/types/node'
+import { frameworkCatalogLookup, installedCatalogLookup } from '@dominevo/types/node'
 import type { BboxRect } from '../pipeline-analytics/pipeline/zones/geometry.js'
 import type { NcVerdictSourceMedia } from './action-token.js'
 import { deliverableNotification } from './deliverable-fields.js'
 import { isVerdictAction, verdictLinkLines } from './detection-verdict-buttons.js'
 import {
   KEYED_LABEL_RESERVED_PARAMS,
+  localizedEventLabelParam,
   localizedFaultParams,
   localizedItemParam,
 } from './keyed-label-params.js'
@@ -4198,6 +4199,8 @@ export function buildTemplateVars(
     // The provider's own words, from the framework catalog in the recipient's language.
     ...localizedItemParam(systemEvent?.textParams, frameworkCatalogLookup(texts.language)),
     ...localizedFaultParams(systemEvent?.textParams, frameworkCatalogLookup(texts.language)),
+    // An addon event's label is a key in the ADDON's namespace: only installed catalogs hold it.
+    ...localizedEventLabelParam(systemEvent?.textParams, installedCatalogLookup(texts.language)),
     ...commandActionLabel(texts, systemEvent?.textParams?.['actionId']),
     ...(deviceLabel !== undefined ? { deviceLabel } : {}),
     // After the frozen params: the type word follows the language the catalog

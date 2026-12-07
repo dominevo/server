@@ -17,6 +17,11 @@ const typesClientEntry = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
   '../types/dist/client.mjs',
 )
+/** The Node-only entry (catalog lookups) must come from the same build as the bare one. */
+const typesNodeEntry = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../types/dist/node.mjs',
+)
 
 /**
  * Vitest config for `@dominevo/addon-post-analysis`.
@@ -38,6 +43,7 @@ export default defineConfig({
     alias: [
       { find: /^@dominevo\/types$/, replacement: typesEntry },
       { find: /^@dominevo\/types\/client$/, replacement: typesClientEntry },
+      { find: /^@dominevo\/types\/node$/, replacement: typesNodeEntry },
     ],
   },
   test: {

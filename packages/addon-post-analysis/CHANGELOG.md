@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Device-attention notifications list the fault wording without its raw vendor code
+- An addon event's notification title and body are worded in the recipient's language from the addon's own translations
 
 ## [0.1.30] - 2026-12-07
 

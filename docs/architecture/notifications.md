@@ -4851,6 +4851,17 @@ available to a custom text that wants the code. The resolved edge names the faul
 An alert with no faults keeps `{{title}}` / `{{message}}`. Also available:
 `{{faultCode}}`, `{{faultLabel}}`, `{{faults}}`.
 
+**An addon event's `{{eventLabel}}` is worded at delivery from the ADDON's own
+catalog.** Intake freezes the English label and its key (`eventLabelKey`, the
+declared `Phrase.key`, `<namespace>:<key>`). The dispatcher resolves it through
+`installedCatalogLookup(lang)` (`@dominevo/types/node`): the framework namespaces
+(`caps`, `vocab`) plus every installed addon's `i18n/<lang>.json`, namespace = the
+package short name (`catalogNamespaceOf`), read from the addons directory
+(`DOMINEVO_ADDONS_DIR`, else `<DOMINEVO_DATA>/addons`) with the same file reader the
+hub registry uses (`readAddonCatalogFile`). Addon catalogs carry no source hashes, so
+nothing is hash-filtered. The scan is cached 60 s per language (no install event
+reaches the forked process). A missing key, file or addon reads as the English.
+
 The alert's severity follows the fault's tier (`deviceErrorAlertSeverity`): an
 `error` fault is a critical alert, a `warning` fault is a warning alert. BOTH
 announce the two kinds above: a device fault (category `device.error`) is the

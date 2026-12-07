@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Generated media-library route for followEpisodes
+### Changed
+
+- Notifications about an addon's own events (for example episode downloads) are now worded in the recipient's language from the addon's translations
 
 ## [0.1.96] - 2026-12-07
 

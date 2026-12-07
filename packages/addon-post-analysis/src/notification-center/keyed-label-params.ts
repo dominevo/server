@@ -16,12 +16,15 @@ const ITEM_LABEL_KEY_PARAM = 'itemLabelKey'
 const ITEM_LABEL_PARAMS_PARAM = 'itemLabelParams'
 /** Every active fault, JSON: `[{ code, label, labelKey?, labelParams? }]`, principal first. */
 const FAULT_REFS_PARAM = 'faultRefs'
+/** An addon event's label reference (`<namespace>:<key>`), frozen beside its English `eventLabel`. */
+const EVENT_LABEL_KEY_PARAM = 'eventLabelKey'
 
 /** Params that exist for the renderer only — never a template variable. */
 export const KEYED_LABEL_RESERVED_PARAMS: readonly string[] = [
   ITEM_LABEL_KEY_PARAM,
   ITEM_LABEL_PARAMS_PARAM,
   FAULT_REFS_PARAM,
+  EVENT_LABEL_KEY_PARAM,
 ]
 
 const LabelParamsSchema = z.record(z.string(), z.string())
@@ -108,4 +111,20 @@ export function localizedFaultParams(
     faults: labelled.map((f) => f.text).join(', '),
     faultsDetail: labelled.map((f) => `${f.text} (${f.code})`).join(', '),
   }
+}
+
+/** What an addon event's label reference freezes into `textParams`. */
+export function eventLabelTextParams(labelKey: string | undefined): Record<string, string> {
+  return labelKey === undefined ? {} : { [EVENT_LABEL_KEY_PARAM]: labelKey }
+}
+
+/** `{{eventLabel}}` in the recipient's language; empty when the row carries no reference. */
+export function localizedEventLabelParam(
+  params: Readonly<Record<string, string>> | undefined,
+  lookup: CatalogLookup,
+): Record<string, string> {
+  const labelKey = params?.[EVENT_LABEL_KEY_PARAM]
+  const english = params?.['eventLabel']
+  if (labelKey === undefined || english === undefined) return {}
+  return { eventLabel: keyedLabelText(english, { labelKey }, lookup) }
 }

@@ -66,7 +66,11 @@ import {
   type NcDeviceIdentity,
   type NcDeviceLookup,
 } from './device-directory.js'
-import { faultRefsTextParams, itemLabelTextParams } from './keyed-label-params.js'
+import {
+  eventLabelTextParams,
+  faultRefsTextParams,
+  itemLabelTextParams,
+} from './keyed-label-params.js'
 import type { OccupancyEdge } from './occupancy-watcher.js'
 import {
   NC_SYSTEM_DEVICE_ID,
@@ -2222,6 +2226,8 @@ function incomingFromAddonEvent(
   const snapshot = recordField(event.data, 'label')
   const snapshotEn = snapshot?.['en']
   const label = typeof snapshotEn === 'string' ? snapshotEn : declared.label.en
+  const snapshotKey = snapshot?.['key']
+  const labelKey = typeof snapshotKey === 'string' ? snapshotKey : declared.label.key
   const payload = recordField(event.data, 'payload') ?? {}
   const payloadParams: Record<string, string> = {}
   for (const [key, value] of Object.entries(payload)) {
@@ -2235,7 +2241,7 @@ function incomingFromAddonEvent(
     subject: `addon-event:${id}`,
     titleKey: 'system.addon-event.title',
     bodyKey: 'system.addon-event.body',
-    textParams: { eventLabel: label, addonId, ...payloadParams },
+    textParams: { eventLabel: label, ...eventLabelTextParams(labelKey), addonId, ...payloadParams },
     addonEventKind: id,
   })
 }

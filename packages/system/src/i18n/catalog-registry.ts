@@ -7,7 +7,6 @@
  * Every file is validated with zod; a broken file is logged and ignored, never
  * fatal - the English text that travels beside every key is the floor.
  */
-import * as fs from 'node:fs'
 import * as path from 'node:path'
 import {
   CATALOG_LANGS,
@@ -25,17 +24,14 @@ import {
   frameworkCatalogDir,
   installFrameworkCatalog,
   loadFrameworkCatalog,
+  readAddonCatalogFile,
 } from '@dominevo/types/node'
+export { catalogNamespaceOf } from '@dominevo/types/node'
 import serverEn from './en.json'
 import serverIt from './it.json'
 
 /** The core namespace: user-facing error texts and core schema labels. */
 export const SERVER_NAMESPACE = 'server'
-
-/** `@dominevo/addon-provider-reolink` -> `provider-reolink`; `@dominevo/server/system` -> `system`. */
-export function catalogNamespaceOf(packageName: string): string {
-  return packageName.replace(/^@dominevo\//, '').replace(/^addon-/, '')
-}
 
 /** A catalog warning; `ns` names the namespace (addon) it is about, when there is one. */
 export type CatalogWarn = (message: string, ns?: string) => void
@@ -66,20 +62,9 @@ export class CatalogRegistry {
   loadAddonDir(ns: string, packageDir: string): void {
     for (const lang of CATALOG_LANGS) {
       const file = path.join(packageDir, 'i18n', `${lang}.json`)
-      let text: string
-      try {
-        text = fs.readFileSync(file, 'utf8')
-      } catch {
-        continue // an addon without a catalog for this language is normal
-      }
-      try {
-        this.set(ns, lang, JSON.parse(text), file)
-      } catch (err: unknown) {
-        this.warn(
-          `i18n catalog ignored (${file}): ${err instanceof Error ? err.message : 'bad JSON'}`,
-          ns,
-        )
-      }
+      const read = readAddonCatalogFile(file)
+      if (read.ok) this.set(ns, lang, read.texts, file)
+      else if (!read.missing) this.warn(`i18n catalog ignored (${file}): ${read.reason}`, ns)
     }
   }
 
