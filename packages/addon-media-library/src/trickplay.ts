@@ -156,9 +156,6 @@ function folderOf(itemId: string): string {
 
 /**
  * The trickplay cache: sprite sheets and a WebVTT index per item, under the addon's data dir, keyed by the
-  private readonly queue: TrickplaySource[] = []
-  private readonly queued = new Set<string>()
-  private running = false
  * file's size and mtime (a changed file generates anew). One ffmpeg at a time, in the background.
  */
 export class TrickplayService {

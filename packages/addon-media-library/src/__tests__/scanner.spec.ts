@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { LibraryStore } from '../library-store.js'
+import { ScanController } from '../scan-controller.js'
 import { scanLibrary } from '../scanner.js'
 import { ARR_SOURCES, arrAnswers, scanRig } from './fixtures.js'
 import { openRealDb, recordingLogger, type RealDb } from './helpers.js'
@@ -32,6 +33,40 @@ describe('scanLibrary over the real SQLite store', () => {
     expect(pilot?.posterSource).toBe('/MediaCover/1/101-720.jpg')
     const [uno] = await store.queryItems({ where: { id: 'arr-series:e:201' } })
     expect(uno?.posterSource).toBe('https://artworks.example.com/e/201.jpg')
+  })
+
+  it('names the items a scan inserted: an adopted title with an old source date is new, an unchanged one is not', async () => {
+    const rig = scanRig(real.db, logger)
+    const first: string[] = []
+    // The arr says these titles were added in 2024; the scan clock is far later: they are still new to the library.
+    await scanLibrary({ ...rig.deps, onInserted: (ids) => first.push(...ids) }, ARR_SOURCES)
+    expect(first.toSorted()).toEqual(
+      expect.arrayContaining(['arr-series:s:1', 'arr-series:e:101', 'arr-movies:m:7']),
+    )
+    expect(first).toHaveLength(5)
+    const second: string[] = []
+    await scanLibrary({ ...rig.deps, onInserted: (ids) => second.push(...ids) }, ARR_SOURCES)
+    expect(second).toEqual([])
+  })
+
+  it('hands the controller follow-up work the scan start and the inserted ids', async () => {
+    const rig = scanRig(real.db, logger)
+    const reports: { startedAt: number; inserted: string[] }[] = []
+    const done = new Promise<void>((resolve) => {
+      const controller = new ScanController(
+        rig.deps,
+        async () => ARR_SOURCES,
+        logger,
+        async (report) => {
+          reports.push({ startedAt: report.startedAt, inserted: [...report.inserted] })
+          resolve()
+        },
+      )
+      controller.start('manual')
+    })
+    await done
+    expect(reports[0]?.inserted).toHaveLength(5)
+    expect(reports[0]?.startedAt).toBeGreaterThan(0)
   })
 
   it('does not probe an unchanged file again, and probes again the one whose mtime moved', async () => {

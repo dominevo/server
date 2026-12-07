@@ -2,6 +2,13 @@ import type { IScopedLogger, MediaScanStatus } from '@dominevo/types'
 import { type ScanDeps, scanLibrary } from './scanner.js'
 import type { ResolvedSources } from './settings.js'
 
+/** What a finished scan tells the work that follows it. */
+export interface ScanReport {
+  readonly startedAt: number
+  /** Items with no row before this scan: new to the library, whatever date their source gives them. */
+  readonly inserted: ReadonlySet<string>
+}
+
 /** Runs scans one at a time: a second request while one runs is answered "already running", never queued. */
 export class ScanController {
   private running = false
@@ -17,13 +24,14 @@ export class ScanController {
   }
   private timer: NodeJS.Timeout | null = null
   private startedAt = 0
+  private inserted = new Set<string>()
 
   constructor(
     private readonly deps: ScanDeps,
     private readonly sources: () => Promise<ResolvedSources>,
     private readonly logger: IScopedLogger,
-    /** Runs after every scan that finished, in the background, told when that scan started; a failure is logged and changes nothing. */
-    private readonly afterScan: (scanStartedAt: number) => Promise<void> = async () => {},
+    /** Runs after every scan that finished, in the background, told when it started and which items it inserted; a failure is logged and changes nothing. */
+    private readonly afterScan: (scan: ScanReport) => Promise<void> = async () => {},
   ) {}
 
   status(): MediaScanStatus {
@@ -35,6 +43,7 @@ export class ScanController {
     if (this.running) return false
     this.running = true
     this.startedAt = this.deps.now()
+    this.inserted = new Set()
     this.logger.info('scan started', { meta: { reason } })
     void this.run()
     return true
@@ -42,7 +51,11 @@ export class ScanController {
 
   private async run(): Promise<void> {
     try {
-      this.last = await scanLibrary(this.deps, await this.sources())
+      const inserted = this.inserted
+      this.last = await scanLibrary(
+        { ...this.deps, onInserted: (ids) => ids.forEach((id) => inserted.add(id)) },
+        await this.sources(),
+      )
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       this.logger.error('scan failed', { meta: { error: message } })
@@ -55,7 +68,7 @@ export class ScanController {
       this.running = false
     }
     try {
-      await this.afterScan(this.startedAt)
+      await this.afterScan({ startedAt: this.startedAt, inserted: this.inserted })
     } catch (error) {
       this.logger.warn('after-scan work failed', {
         meta: { error: String(error) },

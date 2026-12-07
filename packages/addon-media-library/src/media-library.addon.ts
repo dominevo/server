@@ -11,7 +11,6 @@ import {
   type ConfigUISchema,
   type IAddressRoleSourceProvider,
   type IAppSourceProvider,
-  type IMediaLibraryProvider,
   BaseAddon,
   appSourceCapability,
   mediaLibraryCapability,
@@ -58,7 +57,7 @@ import {
   trickplayBaseOf,
 } from './library-store.js'
 import { createFfmpegProber } from './probe.js'
-import { createMediaLibraryProvider } from './provider.js'
+import { createMediaLibraryProvider, withPlaybackSignal } from './provider.js'
 import { StreamingSearch } from './streaming.js'
 import { ScanController } from './scan-controller.js'
 import {
@@ -227,9 +226,9 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       },
       async () => resolveSources(await this.readSettings()),
       logger,
-      async (scanStartedAt) => {
+      async ({ inserted }) => {
         // New in this scan = urgent; everything else the sweep finds waits for the night window.
-        const fresh = await store.addedSince(scanStartedAt)
+        const fresh = inserted
         await markers.sweepFrom(
           () => store.markerSeasons(),
           (season) =>
@@ -409,20 +408,6 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     this.markerService?.dispose()
     this.trickplayService = null
     this.markerService = null
-  }
-}
-
-/** The provider, with every progress write also telling the analysis gate that someone is playing. */
-function withPlaybackSignal(
-  provider: IMediaLibraryProvider,
-  onPlayback: () => void,
-): IMediaLibraryProvider {
-  return {
-    ...provider,
-    setProgress: (input) => {
-      onPlayback()
-      return provider.setProgress(input)
-    },
   }
 }
 

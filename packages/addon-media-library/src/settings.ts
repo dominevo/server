@@ -428,28 +428,34 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
         {
           type: 'text',
           key: 'analysisWindowStart',
+          placeholder: 'HH:MM',
+          pattern: '^([01]\\d|2[0-3]):[0-5]\\d$',
           label: 'Analysis window starts (HH:MM)',
           labelKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_folders.analysisWindowStart.label',
           description:
-            'Backlog analysis (scrub thumbnails and markers of items already known) runs only from this hour, hub local time. New items are analysed right away. Default 01:00.',
+            'Backlog analysis (scrub thumbnails and markers of items already known) runs only inside this window, hub local time, HH:MM; the window may wrap midnight. New items are analysed right away. An empty or invalid value uses 01:00–07:00; start equal to end means all day.',
           descriptionKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_folders.analysisWindowStart.description',
         },
         {
           type: 'text',
           key: 'analysisWindowEnd',
+          placeholder: 'HH:MM',
+          pattern: '^([01]\\d|2[0-3]):[0-5]\\d$',
           label: 'Analysis window ends (HH:MM)',
           labelKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_folders.analysisWindowEnd.label',
           description:
-            'Backlog analysis stops starting new jobs at this hour; the window may wrap midnight. Default 07:00.',
+            'Where the backlog analysis window ends, HH:MM, hub local time. An empty or invalid value uses 01:00–07:00; start equal to end means all day.',
           descriptionKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_folders.analysisWindowEnd.description',
         },
         {
           type: 'text',
           key: 'analysisPauseStart',
+          placeholder: 'HH:MM',
+          pattern: '^([01]\\d|2[0-3]):[0-5]\\d$',
           label: 'No analysis from (HH:MM)',
           labelKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_folders.analysisPauseStart.label',
@@ -461,6 +467,8 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
         {
           type: 'text',
           key: 'analysisPauseEnd',
+          placeholder: 'HH:MM',
+          pattern: '^([01]\\d|2[0-3]):[0-5]\\d$',
           label: 'No analysis until (HH:MM)',
           labelKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_folders.analysisPauseEnd.label',

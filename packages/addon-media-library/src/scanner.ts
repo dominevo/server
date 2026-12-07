@@ -42,6 +42,8 @@ export interface ScanDeps {
   readonly stat: (path: string) => Promise<FileStat | null>
   readonly probe: FileProber
   readonly now: () => number
+  /** Told, once the items are stored, which ids this scan INSERTED (no row before): the new ones, whatever date the source gives them. */
+  readonly onInserted?: (ids: readonly string[]) => void
   /** Reads sidecar files; the real disk by default. */
   readonly reader?: LocalReader
   /** The online metadata providers, by id; none by default. */
@@ -187,7 +189,10 @@ function stampRecentAt(writes: DbData[], existing: ReadonlyMap<string, ItemRow>)
     const id = write['id']
     const addedAt = write['addedAt']
     if (write['topLevel'] !== true || typeof id !== 'string' || typeof addedAt !== 'number') return
-    writes[index] = { ...write, recentAt: Math.max(addedAt, newestEpisode.get(id) ?? 0, existing.get(id)?.recentAt ?? 0) }
+    writes[index] = {
+      ...write,
+      recentAt: Math.max(addedAt, newestEpisode.get(id) ?? 0, existing.get(id)?.recentAt ?? 0),
+    }
   })
 }
 
@@ -217,6 +222,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
   const startedAt = deps.now()
   const outcome = { items: 0, files: 0, probed: 0, reused: 0, skipped: 0 }
   const errors: string[] = []
+  const inserted: string[] = []
 
   const existingItems = new Map<string, ItemRow>()
   for (const raw of await queryAll(db, ITEMS, 'id')) {
@@ -352,6 +358,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
       }
       seenIds.add(item.id)
       const previous = existingItems.get(item.id)
+      if (previous === undefined) inserted.push(item.id)
       const { addedHint, titlePlaceholder: _placeholder, ...fields } = item
       writes.push({
         ...fields,
@@ -366,6 +373,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
   }
   stampRecentAt(writes, existingItems)
   if (writes.length > 0) await db.upsertMany(ITEMS, ['id'], writes)
+  deps.onInserted?.(inserted)
 
   // Files: ONE probe per changed file, keyed by path + size + mtime.
   const knownFiles = new Map<string, FileRow>()

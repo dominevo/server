@@ -122,8 +122,6 @@ interface DetectorRun {
 /**
  * The markers job: per season, in the background, one season at a time. A season is read only when its
  * episode files changed since the markers were stored; a season that cannot be judged stores no marker and
-  private readonly queue: MarkerSeasonSource[] = []
-  private readonly queued = new Set<string>()
  * says why in the log.
  */
 export class MarkerService {

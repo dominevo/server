@@ -42,3 +42,17 @@ export function createMediaLibraryProvider(
     getScanStatus: async () => scans.status(),
   }
 }
+
+/** The provider, with every progress write also telling the analysis gate that someone is playing. */
+export function withPlaybackSignal<P extends Pick<IMediaLibraryProvider, 'setProgress'>>(
+  provider: P,
+  onPlayback: () => void,
+): P {
+  return {
+    ...provider,
+    setProgress: (input) => {
+      onPlayback()
+      return provider.setProgress(input)
+    },
+  }
+}
