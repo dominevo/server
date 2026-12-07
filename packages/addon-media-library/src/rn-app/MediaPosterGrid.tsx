@@ -10,8 +10,13 @@ import { MediaPoster } from './components/MediaPoster.js'
 import { gridLayout, GRID_GAP } from './media-grid.js'
 import { progressFraction } from './media-progress.js'
 import { itemPath } from './media-routes.js'
-import { singleOutcome, watchActions } from './media-watched.js'
-import { useWatchMenu } from './use-watch-menu.js'
+import {
+  ALBUM_WATCH_ACTIONS,
+  singleOutcome,
+  watchActions,
+  watchMenuShape,
+} from './media-watched.js'
+import { useWatchMenu, type WatchMenuRequest } from './use-watch-menu.js'
 import type { MediaItemSummary } from './media-model.js'
 import { useMediaUrls } from './use-media.js'
 import { haptics, useKitTheme } from '@dominevo/viewer-kit'
@@ -35,6 +40,12 @@ export function MediaPosterGrid({
   const nav = useMediaNav()
   const urls = useMediaUrls()
   const watchMenu = useWatchMenu()
+  const gridActions = (item: MediaItemSummary): WatchMenuRequest['actions'] => {
+    const shape = watchMenuShape(item.kind)
+    if (shape === 'series') return watchMenu.seriesActions(item.id)
+    if (shape === 'album') return ALBUM_WATCH_ACTIONS
+    return watchActions(item.progress?.watched === true ? 1 : 0, 1)
+  }
   const { columns, tileWidth } = gridLayout(width, SCREEN_GUTTER)
   const tileHeight = Math.round(tileWidth * 1.5)
   return (
@@ -58,10 +69,7 @@ export function MediaPosterGrid({
             onLongPress={() =>
               watchMenu.open({
                 title: item.title,
-                actions:
-                  item.kind === 'series'
-                    ? watchMenu.seriesActions(item.id)
-                    : watchActions(item.progress?.watched === true ? 1 : 0, 1),
+                actions: gridActions(item),
                 run: async (watched) => singleOutcome(await watchMenu.markItem(item.id, watched)),
               })
             }

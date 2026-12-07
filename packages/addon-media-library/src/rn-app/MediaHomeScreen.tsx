@@ -13,7 +13,12 @@ import { MEDIA_CAPSULE_FOOTPRINT } from './components/MediaCapsule.js'
 import { continueCard, episodeCode, formatDuration } from './media-progress.js'
 import { albumPath, openPath, playPath, seriesPath } from './media-routes.js'
 import { recentBadgeKey } from './media-videos.js'
-import { dedupeContinue, singleOutcome, watchActions } from './media-watched.js'
+import {
+  ALBUM_WATCH_ACTIONS,
+  dedupeContinue,
+  singleOutcome,
+  watchActions,
+} from './media-watched.js'
 import { episodeSeriesIds, watchlistRefFor } from './media-watchlist.js'
 import { useWatchMenu } from './use-watch-menu.js'
 import type { MediaItemSummary } from './media-model.js'
@@ -73,7 +78,11 @@ export function MediaHomeScreen(): React.JSX.Element {
     const target = inSeries ? item.seriesId! : item.id
     watchMenu.open({
       title: seriesTitle(item),
-      actions: inSeries ? watchMenu.seriesActions(target) : watchActions(watched ? 1 : 0, 1),
+      actions: inSeries
+        ? watchMenu.seriesActions(target)
+        : item.kind === 'album'
+          ? ALBUM_WATCH_ACTIONS
+          : watchActions(watched ? 1 : 0, 1),
       run: async (mark) => singleOutcome(await watchMenu.markItem(target, mark)),
       watchlist: watchlistRefFor(
         item,

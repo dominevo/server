@@ -18,7 +18,7 @@ import { MediaBlockedFor } from './components/MediaBlockedFor.js'
 import { MediaCastRow } from './components/MediaCastRow.js'
 import { MediaSeriesInfoSheet } from './components/MediaSeriesInfoSheet.js'
 import { MediaWatchlistButton } from './components/MediaWatchlistButton.js'
-import { detailFacts } from './media-watchlist.js'
+import { canWatchlist, detailFacts } from './media-watchlist.js'
 import { useWatchMenu } from './use-watch-menu.js'
 import {
   useItem,
@@ -67,7 +67,7 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
       actions: watchActions(watched ? 1 : 0, 1),
       run: async (next) => singleOutcome(await watchMenu.markItem(movieId, next)),
       watchlist:
-        detail === undefined || detail === null
+        detail === undefined || detail === null || !canWatchlist(detail.kind)
           ? null
           : { itemId: movieId, kind: 'movie', on: detail.watchlisted === true },
     })
@@ -164,7 +164,7 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
             {detail === undefined || (detail !== null && saved.isPending) ? (
               <SkeletonBox style={styles.cta} />
             ) : null}
-            {detail !== undefined && detail !== null ? (
+            {detail !== undefined && detail !== null && canWatchlist(detail.kind) ? (
               <MediaWatchlistButton
                 on={detail.watchlisted === true}
                 onToggle={(next) => void setWatchlisted(movieId, next)}

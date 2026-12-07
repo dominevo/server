@@ -37,6 +37,11 @@ interface Listable {
   readonly watchlisted?: boolean
 }
 
+/** Only a series and a movie can be on My list; the hub refuses an album or a video. */
+export function canWatchlist(kind: MediaItemKind): boolean {
+  return kind === 'series' || kind === 'movie'
+}
+
 /**
  * What a poster's menu toggles: the item itself, or the series of an episode.
  * `series` is the series' own row once it has ANSWERED; `undefined` means not
@@ -51,6 +56,7 @@ export function watchlistRefFor(
     if (item.seriesId === null || series === undefined) return null
     return { itemId: item.seriesId, kind: 'series', on: series.watchlisted === true }
   }
+  if (!canWatchlist(item.kind)) return null
   return { itemId: item.id, kind: item.kind, on: item.watchlisted === true }
 }
 

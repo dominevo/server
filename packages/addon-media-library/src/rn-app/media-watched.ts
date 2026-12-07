@@ -4,7 +4,7 @@
  * marked (the hub has no season call, so it is one mark per episode) and which
  * picture an episode without a still falls back to.
  */
-import type { MediaContinueEntry, MediaItemSummary } from './media-model.js'
+import type { MediaContinueEntry, MediaItemKind, MediaItemSummary } from './media-model.js'
 
 /**
  * One card per series: the entry whose progress was written last. A movie is
@@ -38,6 +38,18 @@ export function watchActions(watchedCount: number, total: number): readonly Watc
   if (watchedCount >= total) return ['unwatched']
   return ['watched', 'unwatched']
 }
+
+/** Which marks a poster's menu offers: a series and an album are parents, anything else is one item. */
+export type WatchMenuShape = 'series' | 'album' | 'single'
+
+export function watchMenuShape(kind: MediaItemKind): WatchMenuShape {
+  if (kind === 'series') return 'series'
+  if (kind === 'album') return 'album'
+  return 'single'
+}
+
+/** An album's counts are not known to the list, so its menu offers both marks. */
+export const ALBUM_WATCH_ACTIONS: readonly WatchAction[] = ['watched', 'unwatched']
 
 export function isWatched(item: Pick<MediaItemSummary, 'progress'>): boolean {
   return item.progress?.watched === true
