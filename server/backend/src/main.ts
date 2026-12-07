@@ -2,6 +2,7 @@
 
 import { launchDataDir, readRssBudgetOverrideMb } from './launch-args.js'
 import { createLazyUiServing, type StaticUiProvider } from './ui-serving/lazy-ui-serving.js'
+import { adminUiUnavailableBody } from './ui-serving/ui-unavailable.js'
 import { execSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
@@ -35,6 +36,7 @@ import {
   getUserManagementInternal,
   HUB_MAIN_HEAP_WATCH_LABEL,
   hubMainRssBudget,
+  listHeldInstalls,
   loadOrCreateHubId,
   onSessionsRevoked,
   proxyToUpstream,
@@ -1942,7 +1944,8 @@ async function bootstrap() {
     }
     const served = await adminUi.get()
     if (!served) {
-      return reply.status(503).send({ error: 'Admin UI is starting' })
+      // Names the packages the boot installer held back, and why (planning#999).
+      return reply.status(503).send(adminUiUnavailableBody(listHeldInstalls()))
     }
     const { staticDir, indexPath } = served
     const pathOnly = url.split('?')[0] ?? url

@@ -510,6 +510,37 @@ A full major.minor behind is the pinned-tag / dead-repo shape a `docker pull`
 cannot fix — rare, actionable, still red. The verdict itself is unchanged: both
 states are still computed, still warn-logged, still exported.
 
+### A fresh node is brought to the release before its addons install (planning#999)
+
+A fresh install boots the closure baked into the image — possibly many releases
+behind npm. The boot installer judges each addon's `requires.server` against the
+RUNNING server, so an old seed held `admin-ui`, `pipeline-orchestrator` and
+`post-analysis` as `no-compatible-version`: no line in any log, and the only
+alert lived in the admin UI that was itself held (a 503 forever).
+
+Now, in the launcher (`server/backend/src/first-boot-closure.ts`), **before
+`ensureRequiredPackages`**, while any bootstrap addon has no copy under the addon
+root, the node asks `ServerUpdateService.applyServerUpdate` — the same stage-and-swap
+mechanism the cluster page uses — for the registry release, then restarts; the
+starter swaps the closure in and the addons install against the release.
+
+- **Trigger:** "a required addon is not installed". It covers a fresh data dir
+  (everything missing) and a node whose previous boot held packages (they are still
+  missing) with one boot-time check — no timer, no retry loop (D3).
+- **Not gated by the auto-update setting.** That setting governs later updates of a
+  node that is already running; a node with nothing installed has nothing to protect
+  by staying on the seed.
+- **Offline or refused:** the boot carries on installing what fits the seed, and
+  logs one `warn` naming the reason and the missing packages. The next boot asks again.
+- **Desktop** (a bundled seed, `DOMINEVO_BUNDLED_ADDONS_DIR`) ships its own matching
+  closure and skips the step. That variable is honoured ONLY when the node identifies
+  itself as the desktop app (`resolveBundledAddonsDir`, `detectWrapperIdentity` →
+  `electron`); anywhere else it is deleted from the environment with one warning,
+  because it also skips the version check.
+- **Visibility:** the launcher's installer gets a real logger (a hold logs
+  `<pkg>@latest — held at boot (<code>): <reason>`), and the admin-UI 503 body names
+  the held packages and, when admin-ui itself is held, why.
+
 ### An agent follows its own closure (2026-10-28)
 
 The hub is no longer the only thing that moves an agent's `@dominevo/server` closure. Each agent

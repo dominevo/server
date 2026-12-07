@@ -35,6 +35,8 @@ import {
   seedNodeModulesRoots,
 } from './package-inventory.js'
 import { resolveBundledAddonsDir } from './bundled-addons-dir.js'
+import { ensureFirstBootClosure } from './first-boot-closure.js'
+import { createLauncherLogger } from './launcher-logger.js'
 import { applyPendingRestore } from './pending-restore.js'
 import { applyPendingPreMigrationRestore } from './pre-migration-restore.js'
 
@@ -111,6 +113,42 @@ function readInstalledAddonVersions(
     }
   }
   return out
+}
+
+/**
+ * Bind `ensureFirstBootClosure` to the real closure-update mechanism
+ * (`ServerUpdateService`, the one `applyServerUpdate` runs). Imported lazily:
+ * it pulls `@dominevo/server/system`, which the launcher may only load after the
+ * framework dir is resolved.
+ */
+async function runFirstBootClosureStep(input: {
+  readonly missingRequired: readonly string[]
+  readonly role: string
+  readonly ownVersion: string | null
+}): Promise<'restarting' | 'continue'> {
+  if (input.missingRequired.length === 0) return 'continue'
+  const logger = createLauncherLogger()
+  try {
+    const { ServerUpdateService } = await import('./core/server-update/server-update.service.js')
+    const { scheduleSelfRestart } = await import('@dominevo/server/system')
+    const updater = new ServerUpdateService({
+      logger,
+      // The step restarts through its own `restart` below; the service's seam is not used.
+      restartServer: () => {},
+      nodeId: input.role === 'agent' ? (process.env['DOMINEVO_NODE_ID'] ?? 'agent') : 'hub',
+    })
+    return await ensureFirstBootClosure({
+      missingRequired: input.missingRequired,
+      updater,
+      restart: () => scheduleSelfRestart({ delayMs: 0 }),
+      log: (level, line) => logger[level](line, { meta: { ownVersion: input.ownVersion } }),
+    })
+  } catch (err) {
+    logger.warn(
+      `first boot: closure step unavailable (${err instanceof Error ? err.message : String(err)}); installing what fits the seed`,
+    )
+    return 'continue'
+  }
 }
 
 async function launch(): Promise<void> {
@@ -200,11 +238,16 @@ async function launch(): Promise<void> {
   // The running server's own version judges a registry install at boot: an addon
   // that needs a newer server is held back instead of installed to crash (D989).
   const ownVersion = readOwnManifest()?.version
-  const installer = new AddonInstaller({
-    addonsDir,
-    ...(bundledAddonsDir ? { bundledAddonsDir } : {}),
-    serverVersion: typeof ownVersion === 'string' && ownVersion.length > 0 ? ownVersion : null,
-  })
+  // A real logger: the installer used to run on a no-op one, so a held or dropped
+  // package left no line at all (planning#999, D391).
+  const installer = new AddonInstaller(
+    {
+      addonsDir,
+      ...(bundledAddonsDir ? { bundledAddonsDir } : {}),
+      serverVersion: typeof ownVersion === 'string' && ownVersion.length > 0 ? ownVersion : null,
+    },
+    createLauncherLogger(),
+  )
 
   // The first-boot addon set always comes from the package; no config key
   // overrides it.
@@ -264,6 +307,23 @@ async function launch(): Promise<void> {
     console.warn(
       `[launcher] first-boot addon plan failed: ${err instanceof Error ? err.message : String(err)}`,
     )
+  }
+
+  // FIRST BOOT, or a boot that still holds packages: bring the server closure to the
+  // release BEFORE any addon is installed, so a fresh node never starts on an old seed
+  // (planning#999). Not gated by the auto-update setting — that governs later updates.
+  // A bundled (desktop) seed ships its own matching closure and is left alone.
+  if (bundledAddonsDir === undefined) {
+    const installedNow = readInstalledAddonVersions(addonsDir, bootstrapRequired)
+    const verdict = await runFirstBootClosureStep({
+      missingRequired: bootstrapRequired.filter(
+        // `@dominevo/server` is provided by the closure itself, never copied under the addon root.
+        (pkg) => pkg !== '@dominevo/server' && !(pkg in installedNow),
+      ),
+      role,
+      ownVersion: typeof ownVersion === 'string' ? ownVersion : null,
+    })
+    if (verdict === 'restarting') return
   }
 
   await installer.ensureRequiredPackages(bootstrapRequired)

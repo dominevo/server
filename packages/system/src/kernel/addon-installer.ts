@@ -578,13 +578,19 @@ export class AddonInstaller {
         // with none, the install is held, recorded, and raised as an alert once the hub is up.
         const verdict = await this.judgeRequirements(packageName, 'latest')
         if (verdict.kind === 'hold') {
-          this.logger.warn(`${packageName} — not installed at boot: ${verdict.reason}`, {
-            meta: {
-              spec: 'latest',
-              code: verdict.code,
-              reason: verdict.reason,
+          // Package, wanted version, code and reason in ONE line (D391): a hold that
+          // logs nothing left a fresh node with no admin UI and no trace of why.
+          this.logger.warn(
+            `${packageName}@latest — held at boot (${verdict.code}): ${verdict.reason}`,
+            {
+              meta: {
+                spec: 'latest',
+                code: verdict.code,
+                reason: verdict.reason,
+                serverVersion: this.serverVersion ?? null,
+              },
             },
-          })
+          )
           continue
         }
         if (verdict.kind === 'older') {

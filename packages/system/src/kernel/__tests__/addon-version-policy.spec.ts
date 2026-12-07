@@ -320,6 +320,26 @@ describe('first boot falls back to the newest version this server can host (plan
     expect(held[0]?.reason).toContain('9.0.0')
   })
 
+  it('says a held install out loud: one warn line naming the package, the wanted version, the code and the reason (D391)', async () => {
+    clearHeldInstall('@dominevo/addon-pipeline')
+    const { logger, lines } = capturingLogger()
+    const installer = new AddonInstaller(
+      {
+        addonsDir: dirFor(),
+        serverVersion: '1.2.0',
+        resolveRequires: async () => ({ server: '>=9.0.0' }),
+        listVersions: async () => ['3.0.0', '2.0.0'],
+      },
+      logger,
+    )
+    await installer.ensureRequiredPackages(['@dominevo/addon-pipeline'])
+    const line = lines.find((l) => l.includes('held at boot'))
+    expect(line).toBeDefined()
+    expect(line).toContain('@dominevo/addon-pipeline@latest')
+    expect(line).toContain('no-compatible-version')
+    expect(line).toContain('9.0.0')
+  })
+
   it('an unreadable running server version passes nothing that declares a minimum, and says unknown', async () => {
     clearHeldInstall('@dominevo/addon-pipeline')
     const installer = new AddonInstaller({
