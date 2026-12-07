@@ -5,6 +5,7 @@
 import type { ConnectOutcome, HubConnection, HubDownloader, MutationGate } from '@dominevo/develop'
 import type { HostCheckReport } from '../host-check/host-check.js'
 import type { HostFacts } from '../host-check/sizing.js'
+import type { DocsIndexProvider } from '../docs-index/provider.js'
 import type { ManifestProvider } from '../onboarding/manifest.js'
 import type { OnboardingStateStore } from '../onboarding/state-file.js'
 
@@ -38,6 +39,8 @@ export interface McpContext {
   readonly exportDir?: string
   /** The onboarding manifest; absent means the snapshot bundled in this CLI. */
   readonly manifest?: ManifestProvider
+  /** The public docs index; absent means the outline snapshot bundled in this CLI. */
+  readonly docsIndex?: DocsIndexProvider
   /** Absent means the real machine. */
   readonly host?: HostProbe
   /** Absent means `~/.dominevo/onboarding.json`. */

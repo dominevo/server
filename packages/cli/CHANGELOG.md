@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The configure-automations MCP tool targets devices by area (areaId, sub-areas included) instead of room
+- The MCP gains docs_search and docs_read: the assistant reads the official public docs (live from dominevo.app, with a bundled outline offline) and cites the page url instead of improvising
 
 ## [0.1.13] - 2026-12-06
 

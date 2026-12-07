@@ -18,6 +18,7 @@ const RULES = [
   'Never ask for, accept or repeat a password, token or key. A sign-in is approved in the browser; an account token is typed into the admin UI by the person.',
   'Every write is two-step: a preview with a one-shot token, then the same call with that token once the person agreed.',
   'A step answered unknown was not read: say why, do not treat it as missing.',
+  'Ground every explanation and every piece of setup advice on the official docs: call docs_search, read the page with docs_read, and cite the page url. Never improvise how Dominevo works; when the docs do not cover it, say so.',
 ].join('\n')
 
 export const SERVER_INSTRUCTIONS = `Dominevo setup and operations.\n${RULES}`

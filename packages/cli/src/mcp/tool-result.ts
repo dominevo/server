@@ -20,6 +20,7 @@ const FAILURE_STATUSES: ReadonlySet<string> = new Set([
   'not-exposed',
   'expired',
   'denied',
+  'not-found',
 ])
 
 export function isFailureResult(value: unknown): boolean {

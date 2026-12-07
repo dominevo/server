@@ -531,6 +531,8 @@ describe('registration through MCP', () => {
     const client = new Client({ name: 'test', version: '0.0.0' })
     await client.connect(b)
     expect((await client.listTools()).tools.map((t) => t.name).toSorted()).toEqual([
+      'docs_read',
+      'docs_search',
       'setup_about',
       'setup_add_node',
       'setup_connect',

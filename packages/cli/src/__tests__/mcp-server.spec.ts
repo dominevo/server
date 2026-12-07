@@ -167,6 +167,8 @@ describe('dominevo mcp — toolset selection', () => {
         'configure_zone_upsert',
         'configure_zones',
         ...OPS_TOOLS.filter((n) => n !== 'version_check'),
+        'docs_read',
+        'docs_search',
         'setup_about',
         'setup_add_node',
         'setup_connect',

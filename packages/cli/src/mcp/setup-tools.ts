@@ -12,6 +12,7 @@ import { hostOf } from '../onboarding/context.js'
 import { FEASIBILITY_TOOL, FeasibilityArgsShape, setupFeasibility } from './setup-feasibility.js'
 import { CORE_ADDONS_TOOL, CoreAddonsArgsShape, setupCoreAddons } from './setup-core-addons.js'
 import { WIZARD_TOOL, WizardArgsShape, setupWizard } from './setup-wizard.js'
+import { registerDocsTools } from './docs-tools.js'
 import { loginTool, loginWaitTool } from './setup-login.js'
 import {
   AcceleratorSchema,
@@ -73,6 +74,7 @@ export async function about(ctx: McpContext): Promise<AboutResult> {
 }
 
 export function registerSetupTools(server: McpServer, ctx: McpContext, deps: SetupDeps = {}): void {
+  registerDocsTools(server, ctx)
   server.tool(
     'setup_about',
     'Versions of the dominevo CLI (installed and latest on npm), the latest @dominevo/server on npm, and the host kinds Dominevo supports. Needs no hub and no login.',

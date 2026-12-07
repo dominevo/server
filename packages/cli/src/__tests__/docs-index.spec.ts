@@ -1,0 +1,191 @@
+import { statSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+import {
+  DOCS_LIVE_FAILURE_TTL_MS,
+  DOCS_LIVE_TTL_MS,
+  DOCS_SNAPSHOT_MAX_BYTES,
+  bundledDocsIndex,
+  createDocsIndexProvider,
+} from '../docs-index/provider.js'
+import { readDocs, searchDocs } from '../docs-index/search.js'
+import type { DocsIndex } from '../docs-index/schema.js'
+import type { FetchFn } from '../mcp/context.js'
+
+const fixture: DocsIndex = {
+  version: 1,
+  baseUrl: 'https://dominevo.app',
+  pages: [
+    {
+      slug: 'network',
+      url: 'https://dominevo.app/docs/network',
+      title: 'How networking works',
+      description: 'The addresses your hub has and what each one is for.',
+      headings: ['Your hub addresses', 'When the hub cannot see its own address'],
+      sections: [
+        { heading: '', text: 'Intro to networking.' },
+        {
+          heading: 'Your hub addresses',
+          text: 'Four roles: app connections, public endpoint, internal.',
+        },
+        {
+          heading: 'When the hub cannot see its own address',
+          text: 'Docker bridge networking: the hub sees only a container address. Add a custom address and tick its roles.',
+        },
+      ],
+    },
+    {
+      slug: 'recording/retention',
+      url: 'https://dominevo.app/docs/recording/retention',
+      title: 'Retention',
+      description: 'How long recordings are kept.',
+      headings: ['Disk full'],
+      sections: [
+        { heading: 'Disk full', text: 'Oldest footage goes first. Docker volumes matter.' },
+      ],
+    },
+    {
+      slug: 'faq',
+      url: 'https://dominevo.app/docs/faq',
+      title: 'Questions',
+      description: 'Short answers.',
+      headings: ['Misc'],
+      sections: [
+        { heading: 'Misc', text: 'networking networking networking networking networking' },
+      ],
+    },
+  ],
+}
+
+function serving(body: unknown, status = 200): { fetch: FetchFn; calls: () => number } {
+  let calls = 0
+  return {
+    calls: () => calls,
+    fetch: async () => {
+      calls += 1
+      return new Response(JSON.stringify(body), { status })
+    },
+  }
+}
+
+describe('docs index provider', () => {
+  it('answers live when the site serves a readable index', async () => {
+    const got = await createDocsIndexProvider({ fetch: serving(fixture).fetch, live: true })()
+    expect(got).toMatchObject({ source: 'live', note: null })
+    expect(got.index.pages).toHaveLength(3)
+  })
+
+  it('falls back to the bundled outline with the reason: down, malformed, unreachable, off', async () => {
+    const down = await createDocsIndexProvider({ fetch: serving({}, 503).fetch, live: true })()
+    expect(down).toMatchObject({ source: 'bundled', note: 'the docs site answered 503' })
+    const bad = await createDocsIndexProvider({ fetch: serving({ pages: 1 }).fetch, live: true })()
+    expect(bad.note).toMatch(/cannot read/)
+    const unreachable: FetchFn = async () => {
+      throw new TypeError('x')
+    }
+    const gone = await createDocsIndexProvider({ fetch: unreachable, live: true })()
+    expect(gone).toMatchObject({
+      source: 'bundled',
+      note: expect.stringMatching(/could not be reached/),
+    })
+    const off = await createDocsIndexProvider({ fetch: serving(fixture).fetch, live: false })()
+    expect(off).toMatchObject({ source: 'bundled', note: expect.stringMatching(/--no-docs-fetch/) })
+  })
+
+  it('reads the site once per TTL, and a failure is remembered for the shorter one', async () => {
+    let t = 0
+    const site = serving(fixture)
+    const provider = createDocsIndexProvider({ fetch: site.fetch, live: true, now: () => t })
+    await provider()
+    await provider()
+    expect(site.calls()).toBe(1)
+    t = DOCS_LIVE_TTL_MS
+    await provider()
+    expect(site.calls()).toBe(2)
+    const dead = serving({}, 500)
+    let u = 0
+    const failing = createDocsIndexProvider({ fetch: dead.fetch, live: true, now: () => u })
+    await failing()
+    await failing()
+    expect(dead.calls()).toBe(1)
+    u = DOCS_LIVE_FAILURE_TTL_MS
+    await failing()
+    expect(dead.calls()).toBe(2)
+  })
+
+  it('bundles an outline under the size cap, with the network page and no section text', () => {
+    const file = fileURLToPath(new URL('../docs-index/docs-index.snapshot.json', import.meta.url))
+    expect(statSync(file).size).toBeLessThanOrEqual(DOCS_SNAPSHOT_MAX_BYTES)
+    const bundled = bundledDocsIndex()
+    const network = bundled.pages.find((p) => p.slug === 'network')
+    expect(network?.headings).toContain('When the hub cannot see its own address')
+    expect(bundled.pages.every((p) => p.sections.length === 0)).toBe(true)
+  })
+})
+
+describe('docs search and read', () => {
+  const live = { index: fixture, source: 'live', note: null } as const
+
+  it('ranks the page that answers the question first, with the section and a snippet', () => {
+    const res = searchDocs({ ...live, query: 'docker bridge custom address' })
+    expect(res.hits[0]?.slug).toBe('network')
+    expect(res.hits[0]?.section).toBe('When the hub cannot see its own address')
+    expect(res.hits[0]?.snippet).toMatch(/custom address/)
+    expect(res.hits[0]?.url).toBe('https://dominevo.app/docs/network')
+    expect(res.bodyIndexed).toBe(true)
+  })
+
+  it('ranks a title match above a body mention', () => {
+    const res = searchDocs({ ...live, query: 'retention docker' })
+    expect(res.hits.map((h) => h.slug)).toEqual(['recording/retention', 'network'])
+    expect(searchDocs({ ...live, query: 'networking' }).hits.map((h) => h.slug)).toEqual([
+      'network',
+      'faq',
+    ])
+  })
+
+  it('returns nothing for an unrelated query and honours the limit', () => {
+    expect(searchDocs({ ...live, query: 'zzzzqq' }).hits).toEqual([])
+    expect(searchDocs({ ...live, query: 'docker', limit: 1 }).hits).toHaveLength(1)
+  })
+
+  it('reads one section by heading, from a slug or a url', () => {
+    const res = readDocs({
+      ...live,
+      slug: 'https://dominevo.app/docs/network#x',
+      heading: 'cannot see',
+    })
+    expect(res).toMatchObject({
+      status: 'ok',
+      url: 'https://dominevo.app/docs/network',
+      bodyNote: null,
+    })
+    if (res.status !== 'ok') throw new Error('expected ok')
+    expect(res.sections).toHaveLength(1)
+    expect(res.sections[0]?.text).toMatch(/Docker bridge/)
+  })
+
+  it('names missing pages with suggestions', () => {
+    const res = readDocs({ ...live, slug: 'recording/other' })
+    expect(res.status).toBe('not-found')
+    if (res.status !== 'not-found') throw new Error('expected not-found')
+    expect(res.suggestions).toContain('recording/retention')
+  })
+
+  it('says the body needs the live index when only the outline is here', () => {
+    const outline: DocsIndex = {
+      ...fixture,
+      pages: fixture.pages.map((p) => ({ ...p, sections: [] })),
+    }
+    const res = readDocs({
+      index: outline,
+      source: 'bundled',
+      note: 'the docs site answered 503',
+      slug: 'network',
+    })
+    if (res.status !== 'ok') throw new Error('expected ok')
+    expect(res.bodyNote).toMatch(/needs the live docs index/)
+    expect(res.url).toBe('https://dominevo.app/docs/network')
+    expect(res.headings).toContain('Your hub addresses')
+  })
+})
