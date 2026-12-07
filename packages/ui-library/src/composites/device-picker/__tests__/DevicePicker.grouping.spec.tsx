@@ -17,10 +17,17 @@ import type { PickerDevice } from '../device-picker-model'
 
 /** What the stubbed hub answers `listAreas` with. */
 const areasAnswer = vi.fn<() => Promise<unknown>>()
+/** What the stubbed hub answers the slim fleet read with (area per device). */
+const fleetAnswer = vi.fn<() => Promise<unknown>>()
 
 vi.mock('../../../contexts/system-context.js', () => ({
   useSystem: () => ({
-    trpcClient: { deviceManager: { listAreas: { query: () => areasAnswer() } } },
+    trpcClient: {
+      deviceManager: {
+        listAreas: { query: () => areasAnswer() },
+        listAll: { query: () => fleetAnswer() },
+      },
+    },
   }),
 }))
 
@@ -90,6 +97,7 @@ async function pick(panel: HTMLElement, mode: 'Area' | 'Location' | 'None'): Pro
 beforeEach(() => {
   localStorage.clear()
   areasAnswer.mockReset()
+  fleetAnswer.mockReset()
 })
 
 afterEach(() => {
@@ -210,6 +218,79 @@ describe('DevicePicker — Group by', () => {
     mountDevices()
     const panel = await openPanel()
     expect(within(panel).getByText('Loading areas — grouped by location for now')).toBeTruthy()
+    expect(within(panel).queryByText(/No area/)).toBeNull()
+  })
+})
+
+/** The same devices as a caller that never carries `areaId` lists them. */
+const BARE: readonly PickerDevice[] = HOUSE.map(({ id, name, type, location }) => ({
+  id,
+  name,
+  type,
+  location,
+}))
+
+const FLEET = HOUSE.map((device) => ({ id: device.id, areaId: device.areaId }))
+
+describe('DevicePicker — items without areaId (resolved from the fleet read)', () => {
+  function mountBare(): void {
+    render(
+      withQueries(
+        <DevicePicker
+          devices={BARE}
+          listState="answered"
+          value={[]}
+          onChange={vi.fn()}
+          noun="device"
+        />,
+      ),
+    )
+  }
+
+  it('groups by area once the device read answers — never "No area" before', async () => {
+    areasAnswer.mockResolvedValue(AREAS)
+    let answer: (rows: unknown) => void = () => undefined
+    fleetAnswer.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    mountBare()
+    const panel = await openPanel()
+    await within(panel).findByText('Loading areas — grouped by location for now')
+    expect(within(panel).queryByText(/No area/)).toBeNull()
+    await act(async () => {
+      answer(FLEET)
+      await Promise.resolve()
+    })
+    await within(panel).findByText('Piano terra')
+    const shown = headers(panel)
+    expect(shown[0]).toContain('Casa')
+    expect(shown[2]).toContain('Cucina')
+    expect(shown[5]).toContain('No area')
+  })
+
+  it('a caller-provided areaId wins over the fleet read', async () => {
+    areasAnswer.mockResolvedValue(AREAS)
+    fleetAnswer.mockResolvedValue(FLEET.map((row) => ({ ...row, areaId: 'garage' })))
+    render(
+      withQueries(
+        <DevicePicker
+          devices={[{ ...BARE[0]!, areaId: 'cucina' }, BARE[1]!]}
+          listState="answered"
+          value={[]}
+          onChange={vi.fn()}
+          noun="device"
+        />,
+      ),
+    )
+    const panel = await openPanel()
+    await within(panel).findByText('Piano terra')
+    expect(headers(panel).some((header) => header.startsWith('Cucina'))).toBe(true)
+  })
+
+  it('a FAILED device read says so and groups by location, not "No area"', async () => {
+    areasAnswer.mockResolvedValue(AREAS)
+    fleetAnswer.mockRejectedValue(new Error('boom'))
+    mountBare()
+    const panel = await openPanel()
+    expect(await within(panel).findByText('Areas unavailable — grouped by location')).toBeTruthy()
     expect(within(panel).queryByText(/No area/)).toBeNull()
   })
 })

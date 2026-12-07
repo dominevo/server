@@ -113,7 +113,7 @@ export const ActionAnswerSchema = z.discriminatedUnion('kind', [
   z
     .object({
       kind: z.literal('command'),
-      /** WHO the step acts on: named devices, or every device offering `actionId` (optionally in a room / of a type). */
+      /** WHO the step acts on: named devices, or every device offering `actionId` (optionally in an area / of a type). */
       target: ActionTargetSchema.optional(),
       /** The vocabulary action (`cover.open`, `switch.on`): what the step does. */
       actionId: z.string().min(1),
@@ -258,7 +258,7 @@ const CONDITIONS_QUESTION: Question = {
 
 const ACTIONS_QUESTION: Question = {
   field: 'actions',
-  ask: 'What should it do? A list of steps, in order: { kind: "command", target, actionId, args? } or { kind: "wait", seconds }. actionId is a vocabulary action (for example "cover.open" or "switch.on"). target is { kind: "devices", ids: [...] } to name devices, or { kind: "domain", roomId?, deviceType? } to act on every device that offers the action — resolved when the step runs, so a device added later is included. deviceId (a number or a list) is still accepted as shorthand for named devices.',
+  ask: 'What should it do? A list of steps, in order: { kind: "command", target, actionId, args? } or { kind: "wait", seconds }. actionId is a vocabulary action (for example "cover.open" or "switch.on"). target is { kind: "devices", ids: [...] } to name devices, or { kind: "domain", areaId?, deviceType? } to act on every device that offers the action (areaId is an area id from the areas list; its sub-areas are included) — resolved when the step runs, so a device added later is included. deviceId (a number or a list) is still accepted as shorthand for named devices.',
 }
 
 function fieldChoices(fields: readonly WireableField[]): readonly Choice[] {
@@ -741,7 +741,7 @@ function summarize(
           ? `device ${t.ids.join(', ')}`
           : t.kind === 'var'
             ? `device $${t.name}`
-            : `every device that can ${a.actionId}${t.roomId === undefined ? '' : ` in ${t.roomId}`}${t.deviceType === undefined ? '' : ` of type ${t.deviceType}`}`
+            : `every device that can ${a.actionId}${t.areaId === undefined ? '' : ` in area ${t.areaId}`}${t.deviceType === undefined ? '' : ` of type ${t.deviceType}`}`
       lines.push(
         `  then ${a.actionId} on ${who}${a.args ? ` with ${JSON.stringify(a.args)}` : ''}${a.continueOnError === true ? ' (continue if it fails)' : ''}`,
       )

@@ -151,6 +151,44 @@ const problems: string[] = []
 let checked = 0
 let skipped = 0
 
+/**
+ * Copies that live INSIDE this repository: the notification editor in
+ * addon-post-analysis is a React Native bundle that cannot import the
+ * ui-library, so it keeps its own copy of the picker model and its spec.
+ * Always checkable (no submodule), so a drift is a failure, never a skip.
+ */
+const LOCAL_PAIRS: readonly {
+  readonly label: string
+  readonly source: string
+  readonly copy: string
+}[] = [
+  {
+    label: 'picker model (post-analysis rn-app)',
+    source: 'packages/ui-library/src/composites/device-picker/device-picker-model.ts',
+    copy: 'packages/addon-post-analysis/src/rn-app/form/device-picker-model.ts',
+  },
+  {
+    label: 'picker model spec (post-analysis rn-app)',
+    source: 'packages/addon-admin-ui/src/pages/system/__tests__/device-picker-model.spec.ts',
+    copy: 'packages/addon-post-analysis/src/rn-app/form/__tests__/device-picker-model.spec.ts',
+  },
+]
+
+for (const pair of LOCAL_PAIRS) {
+  const sourcePath = join(ROOT, pair.source)
+  const copyPath = join(ROOT, pair.copy)
+  if (!existsSync(sourcePath) || !existsSync(copyPath)) {
+    problems.push(`the ${pair.label} pair is missing a file: ${pair.source} / ${pair.copy}`)
+    continue
+  }
+  const source = normalise(readFileSync(sourcePath, 'utf8'))
+  const copy = normalise(readFileSync(copyPath, 'utf8'))
+  if (source !== copy) {
+    problems.push(`the ${pair.label} copies differ:\n    ${pair.source}\n    ${pair.copy}`)
+  }
+  checked++
+}
+
 for (const pair of PAIRS) {
   const adminPath = join(ROOT, pair.admin)
   if (!existsSync(adminPath)) {

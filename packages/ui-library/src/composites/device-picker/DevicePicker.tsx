@@ -46,7 +46,13 @@ import { withResolvedParentDetail } from './device-parent.js'
 import { useDeviceLabelById } from '../device-name'
 import { useDeviceProviderLabels } from './device-provider-label'
 import { DisclosureChevron } from '../../primitives/disclosure-chevron'
-import { usePickerAreas, useStoredGroupBy } from './device-picker-grouping'
+import {
+  pickerNeedsDeviceAreas,
+  usePickerAreas,
+  usePickerDeviceAreas,
+  useStoredGroupBy,
+  withResolvedAreas,
+} from './device-picker-grouping'
 import {
   applyPickerFilters,
   chipOverflow,
@@ -504,11 +510,27 @@ function GroupedPickerPanel<Id extends PickerId>(props: PickerPanelProps<Id>) {
     stored.setGroupBy(next)
   }
   // Asked whenever the panel is open: the Area filter needs the read as much as Area grouping.
-  const areas = usePickerAreas(true)
+  const areaTree = usePickerAreas(true)
+  // A caller that lists devices without `areaId` gets it from one fleet read
+  // (a caller-provided `areaId` wins). Until that read answers the area is
+  // UNKNOWN: the panel says pending/failed, never "No area" (D315).
+  const needsAreas = pickerNeedsDeviceAreas(props.devices)
+  const deviceAreas = usePickerDeviceAreas(needsAreas)
+  const devices = useMemo(
+    () => withResolvedAreas(props.devices, deviceAreas),
+    [props.devices, deviceAreas],
+  )
+  const areas: PickerAreasRead =
+    needsAreas && deviceAreas.state !== 'answered' ? { state: deviceAreas.state } : areaTree
   // Only a DEVICE picker (the one with a "Group by") names who offers a row.
   const providers = useDeviceProviderLabels(true)
   return (
-    <PickerPanel {...props} providers={providers} grouping={{ groupBy, onGroupByChange, areas }} />
+    <PickerPanel
+      {...props}
+      devices={devices}
+      providers={providers}
+      grouping={{ groupBy, onGroupByChange, areas }}
+    />
   )
 }
 

@@ -39,10 +39,11 @@
  * list lacks is the caller's to resolve (`device-selection.ts`), which is also
  * where D315 and D49 live.
  *
- * TWO BYTE-IDENTICAL COPIES: `viewer/src/components/notifications/
- * device-picker-model.ts` (viewer) and `packages/addon-admin-ui/src/pages/
- * system/device-picker-model.ts` (admin), for the reason `device-selection.ts`
- * has two. `scripts/check-device-selection-in-sync.ts` fails the commit when
+ * THREE BYTE-IDENTICAL COPIES: `viewer/src/components/notifications/
+ * device-picker-model.ts` (viewer), `packages/addon-post-analysis/src/rn-app/
+ * form/device-picker-model.ts` (the notification editor's React Native bundle)
+ * and this file, for the reason `device-selection.ts` has two.
+ * `scripts/check-device-selection-in-sync.ts` fails the commit when
  * they differ. No `toSorted` here: the viewer runs on Hermes.
  */
 
@@ -677,11 +678,23 @@ export function pickerFacetOptions<Id extends PickerId>(
 ): readonly PickerFacetOption[] {
   if (facet === 'area' && areas.state !== 'answered') return []
   const byKey = new Map<string, { label: string | null; count: number }>()
-  for (const item of items) {
-    const value = facetValue(item, facet, areas)
-    const have = byKey.get(value.key)
-    if (have === undefined) byKey.set(value.key, { label: value.label, count: 1 })
+  const bump = (key: string, label: string | null): void => {
+    const have = byKey.get(key)
+    if (have === undefined) byKey.set(key, { label, count: 1 })
     else have.count++
+  }
+  for (const item of items) {
+    // An area counts every device UNDER it, like the filter does (`keepAreas`):
+    // the device is a member of its own area and of each ancestor.
+    if (facet === 'area' && areas.state === 'answered' && item.areaId != null) {
+      const chain = areas.path(item.areaId)
+      if (chain.length > 0) {
+        for (const area of chain) bump(area.id, area.name)
+        continue
+      }
+    }
+    const value = facetValue(item, facet, areas)
+    bump(value.key, value.label)
   }
   for (const key of chosen) {
     if (!byKey.has(key)) byKey.set(key, { label: key === PICKER_NONE_KEY ? null : key, count: 0 })

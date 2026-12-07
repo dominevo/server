@@ -23,6 +23,8 @@ import {
   PICKER_DEFAULT_GROUP_BY,
   type PickerAreasRead,
   type PickerGroupBy,
+  type PickerId,
+  type PickerItem,
   parsePickerGroupBy,
 } from './device-picker-model'
 
@@ -91,4 +93,57 @@ export function usePickerAreas(enabled: boolean): PickerAreasRead {
     }
     return isError ? { state: 'failed' } : { state: 'pending' }
   }, [data, isError])
+}
+
+/** The area of each device by id, with whether the read ANSWERED (D315). */
+export type PickerDeviceAreasRead =
+  | { readonly state: 'answered'; readonly byDevice: ReadonlyMap<number, string | null> }
+  | { readonly state: 'pending' | 'failed' }
+
+const PICKER_DEVICE_AREAS_QUERY_KEY = ['ui-library', 'device-picker-device-areas'] as const
+
+/**
+ * One fleet read answering "which area is this device in" for every caller
+ * that lists devices without carrying `areaId` itself — read only while
+ * `enabled` (some listed device has no `areaId` of its own).
+ */
+export function usePickerDeviceAreas(enabled: boolean): PickerDeviceAreasRead {
+  const trpcClient = useSystem().trpcClient
+  const { data, isError } = useQuery({
+    queryKey: PICKER_DEVICE_AREAS_QUERY_KEY,
+    enabled,
+    staleTime: PICKER_AREAS_STALE_MS,
+    queryFn: async (): Promise<ReadonlyMap<number, string | null>> => {
+      const fleet = await trpcClient.deviceManager.listAll.query({ projection: 'slim' })
+      return new Map(fleet.map((device) => [device.id, device.areaId ?? null]))
+    },
+  })
+  return useMemo((): PickerDeviceAreasRead => {
+    if (data !== undefined) return { state: 'answered', byDevice: data }
+    return isError ? { state: 'failed' } : { state: 'pending' }
+  }, [data, isError])
+}
+
+/** True when some listed item has no `areaId` of its own (absent, not null). */
+export function pickerNeedsDeviceAreas<Id extends PickerId>(
+  items: readonly PickerItem<Id>[],
+): boolean {
+  return items.some((item) => typeof item.id === 'number' && item.areaId === undefined)
+}
+
+/**
+ * Fill each item's missing `areaId` from the fleet read; a caller-provided
+ * `areaId` (null included) wins. Until the read answers the items are
+ * returned untouched — the caller says "pending", never "No area".
+ */
+export function withResolvedAreas<Id extends PickerId>(
+  items: readonly PickerItem<Id>[],
+  read: PickerDeviceAreasRead,
+): readonly PickerItem<Id>[] {
+  if (read.state !== 'answered') return items
+  return items.map((item) =>
+    item.areaId !== undefined || typeof item.id !== 'number'
+      ? item
+      : { ...item, areaId: read.byDevice.get(item.id) ?? null },
+  )
 }

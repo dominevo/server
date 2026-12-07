@@ -396,15 +396,22 @@ describe('filters: type, area, location, reset (D697)', () => {
       count: 0,
     })
   })
-  it("offers areas only from an ANSWERED read, by the device's own area", () => {
+  it('offers areas only from an ANSWERED read; a parent counts every device under it', () => {
     expect(pickerFacetOptions(items, 'area', [], { state: 'pending' })).toEqual([])
     expect(
       pickerFacetOptions(items, 'area', [], answered).map((o) => [o.key, o.label, o.count]),
     ).toEqual([
-      ['casa', 'Casa', 1],
+      ['casa', 'Casa', 2],
       ['cucina', 'Cucina', 1],
       ['garage', 'Garage', 1],
       [PICKER_NONE_KEY, null, 1],
+    ])
+  })
+  it('offers an ancestor area with no device of its own, counting those below it', () => {
+    const below: readonly PickerDevice[] = [{ id: 3, name: 'Porta', areaId: 'cucina' }]
+    expect(pickerFacetOptions(below, 'area', [], answered).map((o) => [o.key, o.count])).toEqual([
+      ['casa', 1],
+      ['cucina', 1],
     ])
   })
   it('chains search, type, area and location; nothing chosen keeps the list itself', () => {

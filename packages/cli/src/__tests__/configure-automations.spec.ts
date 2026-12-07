@@ -143,7 +143,7 @@ describe('configure_automation_questionnaire', () => {
         { kind: 'command', deviceId: [7, 9], actionId: 'petFeeder.feed', args: { grams: 30 } },
         {
           kind: 'command',
-          target: { kind: 'domain', roomId: 'Kitchen' },
+          target: { kind: 'domain', areaId: 'kitchen' },
           actionId: 'petFeeder.feed',
         },
       ],
@@ -152,7 +152,7 @@ describe('configure_automation_questionnaire', () => {
     expect(ready.recipe.actions[0]).toMatchObject({ target: { kind: 'devices', ids: [7, 9] } })
     expect(ready.recipe.actions[0]).not.toHaveProperty('deviceId')
     expect(ready.recipe.actions[1]).toMatchObject({
-      target: { kind: 'domain', roomId: 'Kitchen' },
+      target: { kind: 'domain', areaId: 'kitchen' },
       actionId: 'petFeeder.feed',
     })
   })
