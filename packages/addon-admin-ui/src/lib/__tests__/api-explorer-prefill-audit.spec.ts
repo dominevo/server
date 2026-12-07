@@ -59,6 +59,7 @@ const REFINED: ReadonlySet<string> = new Set([
   'storage-migration.start',
   'tags.setStyle',
   'ir-transmitter.send',
+  'media-library.follow',
   'pipeline-orchestrator.setAgentReachableHost',
 ])
 
