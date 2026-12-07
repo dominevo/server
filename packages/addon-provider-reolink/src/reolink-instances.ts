@@ -310,7 +310,9 @@ export function reolinkInstancesProvider(
     ...base,
     ...(redirect !== undefined
       ? {
-          redirectInstance: async ({ values }) => redirectCameraHost(values, redirect),
+          // Only the NVR / Home Hub form (kind `connection`) can be a camera's address.
+          redirectInstance: async ({ values, kind }) =>
+            kind === REOLINK_HUB_KIND ? redirectCameraHost(values, redirect) : null,
         }
       : {}),
     listInstances: async (input) =>

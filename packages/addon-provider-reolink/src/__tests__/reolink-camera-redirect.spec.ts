@@ -176,7 +176,17 @@ describe('the integration provider handed to the hub', () => {
   it('answers the redirect for a camera address', async () => {
     const { deps } = depsOf({ kind: 'camera', model: 'E1 Zoom' })
     const provider = await providerWith(deps)
-    expect(await provider.redirectInstance?.({ values: VALUES })).toEqual(REDIRECT)
+    expect(await provider.redirectInstance?.({ values: VALUES, kind: 'connection' })).toEqual(
+      REDIRECT,
+    )
+  })
+
+  it('only the NVR / Home Hub form is asked: another kind, or none, is never redirected', async () => {
+    const { deps, addStandaloneCamera } = depsOf({ kind: 'camera', model: 'E1 Zoom' })
+    const provider = await providerWith(deps)
+    expect(await provider.redirectInstance?.({ values: VALUES, kind: 'default' })).toBeNull()
+    expect(await provider.redirectInstance?.({ values: VALUES })).toBeNull()
+    expect(addStandaloneCamera).not.toHaveBeenCalled()
   })
 
   it('declares no redirect when the addon wires none', async () => {

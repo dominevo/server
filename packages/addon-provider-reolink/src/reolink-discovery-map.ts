@@ -42,6 +42,8 @@ export interface OnboardedReolinkDevice {
   readonly name: string
   readonly host?: string
   readonly uid?: string
+  /** Set on an NVR / Home Hub channel camera: its host is the hub's, shared by every channel. */
+  readonly channel?: number
 }
 
 /**

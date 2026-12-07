@@ -8,7 +8,9 @@
  * connection test says what is wrong.
  */
 import type { IntegrationInstanceRedirect, IScopedLogger } from '@dominevo/types'
+import { DeviceType, type CreateDeviceOrigin } from '@dominevo/types'
 import { readHubConnection, type ReolinkHubConnection } from './hub-connection.js'
+import type { OnboardedReolinkDevice } from './reolink-discovery-map.js'
 import {
   type ReolinkHostInfo,
   type ReolinkHubProbeFactory,
@@ -102,4 +104,35 @@ export async function redirectCameraHost(
     connection: connection.connection,
     host: outcome.host,
   })
+}
+
+/**
+ * The camera this provider already owns for a typed address. A UID is the identity; the host alone
+ * matches only a standalone camera with no UID of its own, because every channel camera of an NVR
+ * shares that NVR's host.
+ */
+export function findOwnedStandaloneCamera(
+  onboarded: readonly OnboardedReolinkDevice[],
+  connection: Pick<ReolinkHubConnection, 'host' | 'uid'>,
+): OnboardedReolinkDevice | undefined {
+  const uid = connection.uid !== undefined && connection.uid !== '' ? connection.uid : undefined
+  if (uid !== undefined) {
+    const byUid = onboarded.find((d) => d.uid === uid)
+    if (byUid !== undefined) return byUid
+  }
+  return onboarded.find(
+    (d) => d.channel === undefined && d.uid === undefined && d.host === connection.host,
+  )
+}
+
+/** The meta a created camera is pre-seeded with: the integration it was created for, when named. */
+export function cameraCreateMeta(
+  name: string,
+  origin: CreateDeviceOrigin | undefined,
+): { readonly type: DeviceType.Camera; readonly name: string; readonly integrationId?: string } {
+  return {
+    type: DeviceType.Camera,
+    name,
+    ...(origin?.integrationId !== undefined ? { integrationId: origin.integrationId } : {}),
+  }
 }

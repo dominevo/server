@@ -52,8 +52,8 @@ export interface ReolinkHostFacts {
 
 /**
  * A host is a camera only when the library does not call it an NVR, the CGI does not report more
- * than one channel AND its model was read. A model nobody read stays `unknown`: the caller keeps
- * today's hub path instead of guessing a camera.
+ * than one channel (and that count actually answered) AND its model was read. Anything unread stays
+ * `unknown`: the caller keeps today's hub path instead of guessing a camera.
  */
 export function classifyReolinkHost(facts: ReolinkHostFacts): ReolinkHostInfo {
   const model = facts.model?.trim() ?? ''
@@ -65,7 +65,8 @@ export function classifyReolinkHost(facts: ReolinkHostFacts): ReolinkHostInfo {
   if (facts.isNvr || (facts.cgiChannels !== null && facts.cgiChannels > 1)) {
     return { kind: 'hub', ...extras }
   }
-  if (model.length === 0) return { kind: 'unknown', ...extras }
+  // A camera is claimed only when the channel count ANSWERED (≤ 1) and the model was read.
+  if (model.length === 0 || facts.cgiChannels === null) return { kind: 'unknown', ...extras }
   return { kind: 'camera', ...extras }
 }
 
