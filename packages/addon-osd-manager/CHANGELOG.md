@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-07
+
 ### Changed
 
 - Cameras can carry virtual overlay layers: text rendered on the hub with no character limit, never written to the camera.

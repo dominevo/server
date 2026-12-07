@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.30] - 2026-12-07
+
 ### Added
 
 - A new admin action nc.discardPending throws away every notification, of one rule or of all rules, that is still waiting to be delivered, including those the outbox had not loaded yet; nothing is dropped automatically.

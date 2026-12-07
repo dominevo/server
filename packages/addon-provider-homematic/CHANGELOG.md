@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.16] - 2026-12-07
+
 ### Changed
 
 - Every CCU alarm message and every service message of a device that is not adopted now raises a fault on the CCU gateway (after 30 s) and notifies

@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-notifiers",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "System notifiers addon for Dominevo — a `notification-output` collection provider hosting per-kind notifier adapters (ntfy, pushover, gotify, telegram, discord, webhook, zentik).",
   "keywords": [
     "dominevo",
@@ -59,7 +59,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.86"
+      "server": ">=0.1.96"
     }
   },
   "files": [
