@@ -136,11 +136,26 @@ describe('publishAcceleratorFacts merges into the file by deviceKey', () => {
     ])
   })
 
+  it('the boot replace keeps a row a pool wrote this boot and drops one from before it', () => {
+    const file = path.join(os.tmpdir(), `accel-facts-race-${process.pid}.json`)
+    written.push(file)
+    publishAcceleratorFacts(file, [fact('onnx:webgpu')])
+    // The file was written after the process started: a pool beat the boot probe.
+    expect(replaceAcceleratorFacts(file, [fact('openvino:gpu')], Date.now() - 60_000)).toBe(true)
+    expect(readPublishedAcceleratorFacts(file)?.map((a) => a.deviceKey)).toEqual([
+      'onnx:webgpu',
+      'openvino:gpu',
+    ])
+    // The process started after the file was written: it is the previous boot's.
+    expect(replaceAcceleratorFacts(file, [fact('openvino:gpu')], Date.now() + 60_000)).toBe(true)
+    expect(readPublishedAcceleratorFacts(file)?.map((a) => a.deviceKey)).toEqual(['openvino:gpu'])
+  })
+
   it('the boot replace drops a stale row from a previous boot; pool publishes merge after it', () => {
     const file = path.join(os.tmpdir(), `accel-facts-replace-${process.pid}.json`)
     written.push(file)
     publishAcceleratorFacts(file, [fact('onnx:webgpu'), fact('openvino:gpu')])
-    expect(replaceAcceleratorFacts(file, [fact('openvino:gpu')])).toBe(true)
+    expect(replaceAcceleratorFacts(file, [fact('openvino:gpu')], Date.now() + 60_000)).toBe(true)
     expect(readPublishedAcceleratorFacts(file)?.map((a) => a.deviceKey)).toEqual(['openvino:gpu'])
     publishAcceleratorFacts(file, [fact('onnx:webgpu')])
     expect(readPublishedAcceleratorFacts(file)?.map((a) => a.deviceKey)).toEqual([

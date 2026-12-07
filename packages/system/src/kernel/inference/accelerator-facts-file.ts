@@ -65,15 +65,32 @@ export function publishAcceleratorFacts(
   }
 }
 
+/** When this process started, in epoch ms. */
+export function processStartMs(): number {
+  return Date.now() - process.uptime() * 1000
+}
+
 /**
  * The boot probe's own fresh truth for THIS boot: REPLACE the file, so a row from
- * a previous boot (an adapter on removed hardware) never survives a restart. Pools
- * that publish later merge into it by `deviceKey` (`publishAcceleratorFacts`).
+ * a previous boot (an adapter on removed hardware) never survives a restart.
+ * Pools that publish later merge into it by `deviceKey` (`publishAcceleratorFacts`).
+ *
+ * Race: a pool may publish BEFORE the boot probe finishes (the readiness wait
+ * timed out). A file written after this process started holds current-boot rows
+ * only, so it is merged into, never replaced.
  */
 export function replaceAcceleratorFacts(
   filePath: string,
   facts: readonly AcceleratorCompute[],
+  startMs: number = processStartMs(),
 ): boolean {
+  let writtenThisBoot = false
+  try {
+    writtenThisBoot = fs.statSync(filePath).mtimeMs >= startMs
+  } catch {
+    writtenThisBoot = false
+  }
+  if (writtenThisBoot) return publishAcceleratorFacts(filePath, facts)
   const merged = mergeAcceleratorFacts([], facts) ?? []
   const tmp = `${filePath}.tmp-${process.pid}`
   try {
