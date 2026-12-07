@@ -21,7 +21,7 @@ export function itemId(sourceId: string, letter: ItemIdLetter, key: string | num
   return `${sourceId}:${letter}:${key}`
 }
 
-const ID_PATTERN = /^[a-z-]+:[sme]:[A-Za-z0-9]+$/
+const ID_PATTERN = /^[a-z-]+:[smeav]:[A-Za-z0-9]+$/
 
 /** An item id as a client may send it: the shape this module mints, nothing else. */
 export function isItemId(candidate: string): boolean {

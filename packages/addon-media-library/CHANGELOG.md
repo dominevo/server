@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Scrub thumbnails and intro/credits markers of items already in the library now run only in a night window (default 01:00-07:00, optional pause window) and never while someone is playing; new items are analysed right away
 - A Videos section: folders listed under Video folders become albums (first-level folders) and loose videos, with no online lookup
 - Media app: a Videos section beside Series and Movies, an album page listing its videos newest first, and NEW VIDEOS on albums in Recently added
+- Videos and albums play: their files, posters, subtitles and trickplay are no longer refused as unknown ids
 
 ## [0.1.26] - 2026-12-06
 
