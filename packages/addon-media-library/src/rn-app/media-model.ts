@@ -19,6 +19,8 @@ import type {
   MediaItemSummary,
   MediaPerson,
   MediaProgress,
+  MediaRecentEntry,
+  MediaRecentReason,
   MediaSeason,
   StreamingProvider,
   StreamingTitle,
@@ -34,6 +36,7 @@ export type {
   MediaItemSummary,
   MediaPerson,
   MediaProgress,
+  MediaRecentEntry,
   MediaSeason,
   StreamingProvider,
   StreamingTitle,
@@ -107,6 +110,38 @@ export function parseSummaryList(raw: unknown): readonly MediaSummaryRow[] {
   for (const row of raw) {
     const item = parseSummary(row)
     if (item !== null) out.push(item)
+  }
+  return out
+}
+
+function parseRecentReason(v: unknown): MediaRecentReason {
+  return v === 'newEpisodes' ? 'newEpisodes' : 'new'
+}
+
+/** The "recently added" row: each summary with why it is there; an answer without a reason reads as `new`. */
+export function parseRecentList(raw: unknown): readonly MediaRecentEntry[] {
+  if (!Array.isArray(raw)) return []
+  const out: MediaRecentEntry[] = []
+  for (const row of raw) {
+    const item = parseSummary(row)
+    if (item === null || !isWire(row)) continue
+    const target = isWire(row.targetEpisode) ? row.targetEpisode : null
+    const targetId = target === null ? null : str(target.itemId)
+    const reason = parseRecentReason(row.reason)
+    const usable = reason === 'newEpisodes' && target !== null && targetId !== null
+    out.push({
+      ...item,
+      reason: usable ? 'newEpisodes' : 'new',
+      newEpisodeCount: usable ? int(row.newEpisodeCount) : null,
+      targetEpisode:
+        usable && targetId !== null
+          ? {
+              itemId: targetId,
+              seasonNumber: int(target.seasonNumber),
+              episodeNumber: int(target.episodeNumber),
+            }
+          : null,
+    })
   }
   return out
 }

@@ -63,6 +63,7 @@ export const IT: MediaCatalog = {
     'media.home.upNext': 'Prossimo',
     'media.home.recent': 'Aggiunti di recente',
     'media.home.new': 'NUOVO',
+    'media.home.newEpisodes': 'NUOVI EPISODI',
     'media.home.play': 'Riproduci {{title}}',
     'media.home.resume': 'Riprendi {{title}}',
     'media.browse.loadFailed': "Impossibile caricare l'elenco",

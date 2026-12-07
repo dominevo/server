@@ -11,6 +11,7 @@ import type {
   MediaEpisodeSummary,
   MediaItemSummary,
   MediaProgress,
+  MediaRecentEntry,
   MediaSeason,
 } from '@dominevo/types'
 import {
@@ -76,6 +77,8 @@ const HUB_PLANE_BASE = '/addon/media-library'
 export const DEFAULT_PAGE_SIZE = 100
 const SEARCH_DEFAULT_LIMIT = 50
 const RECENT_DEFAULT_LIMIT = 20
+/** Episodes added within this long of a series' newest episode are one batch: "the new episodes". */
+export const RECENT_EPISODE_BATCH_MS = 24 * 60 * 60 * 1000
 const CONTINUE_DEFAULT_LIMIT = 20
 /** A rewound row is not "continue", so the read asks for a few more than it will show. */
 const CONTINUE_OVERFETCH = 3
@@ -157,6 +160,29 @@ export class LibraryStore {
 
   async init(): Promise<void> {
     for (const declaration of COLLECTIONS) await this.db.declare(declaration)
+    await this.backfillRecentAt()
+  }
+
+  /**
+   * A top-level row written before `recentAt` existed has none: it gets the later of its stored
+   * `addedAt` and its episodes' stored `addedAt`, so nothing looks newer than it was and the old
+   * order is kept. Rows that already have one are never touched.
+   */
+  private async backfillRecentAt(): Promise<void> {
+    const top = await this.queryAllItems({ where: { topLevel: true } })
+    const missing = top.filter((row) => row.recentAt == null)
+    if (missing.length === 0) return
+    const newest = new Map<string, number>()
+    for (const episode of await this.queryAllItems({ where: { topLevel: false, kind: 'episode' } })) {
+      if (episode.parentId === null) continue
+      newest.set(episode.parentId, Math.max(newest.get(episode.parentId) ?? 0, episode.addedAt))
+    }
+    await this.db.upsertMany(
+      ITEMS,
+      ['id'],
+      missing.map((row) => ({ ...row, recentAt: Math.max(row.addedAt, newest.get(row.id) ?? 0) })),
+    )
+    this.logger.info('backfilled recentAt on top-level items', { meta: { items: missing.length } })
   }
 
   private invalid =
@@ -363,17 +389,28 @@ export class LibraryStore {
     userId: string,
     limit?: number,
     language?: string,
-  ): Promise<MediaItemSummary[]> {
+  ): Promise<MediaRecentEntry[]> {
     const wanted = limit ?? RECENT_DEFAULT_LIMIT
     const blocked = await this.blockedItemIds(userId)
     // At most `blocked.size` of the newest rows are hidden, so that many more are read: the row is never short.
     const rows = await this.queryItems({
       where: { topLevel: true },
-      orderBy: { field: 'addedAt', direction: 'desc' },
+      orderBy: { field: 'recentAt', direction: 'desc' },
       limit: wanted + blocked.size,
     })
     const shown = rows.filter((row) => !LibraryStore.isHidden(row, blocked)).slice(0, wanted)
-    return this.summaries(shown, userId, language)
+    const summaries = await this.summaries(shown, userId, language)
+    return Promise.all(
+      shown.map(async (row, index) => recentEntry(row, summaries[index], await this.latestBatch(row))),
+    )
+  }
+
+  /** The episodes a series gained in its latest batch; empty when the series is itself the newest thing. */
+  private async latestBatch(row: ItemRow): Promise<ItemRow[]> {
+    if (row.kind !== 'series' || row.recentAt == null || row.recentAt <= row.addedAt) return []
+    const episodes = await this.episodesOf(row.id)
+    const newest = Math.max(0, ...episodes.map((episode) => episode.addedAt))
+    return episodes.filter((episode) => episode.addedAt >= newest - RECENT_EPISODE_BATCH_MS)
   }
 
   /** The TMDB ids the library holds, per kind: what "not in your library" is measured against. */
@@ -1091,6 +1128,31 @@ function toFileInfo(file: FileRow): LibraryFileInfo {
     durationMs: file.durationMs,
     streams: file.streams,
     probed: file.probeOk,
+  }
+}
+
+/** The recent-row entry of `row`: `new`, or `newEpisodes` with the batch's size and its first episode. */
+function recentEntry(
+  row: ItemRow,
+  summary: MediaItemSummary | undefined,
+  batch: readonly ItemRow[],
+): MediaRecentEntry {
+  if (summary === undefined) throw new Error(`no summary was built for ${row.id}`)
+  const [first] = [...batch].sort(
+    (a, b) =>
+      (a.seasonNumber ?? 0) - (b.seasonNumber ?? 0) ||
+      (a.episodeNumber ?? 0) - (b.episodeNumber ?? 0),
+  )
+  if (first === undefined) return { ...summary, reason: 'new', newEpisodeCount: null, targetEpisode: null }
+  return {
+    ...summary,
+    reason: 'newEpisodes',
+    newEpisodeCount: batch.length,
+    targetEpisode: {
+      itemId: first.id,
+      seasonNumber: first.seasonNumber,
+      episodeNumber: first.episodeNumber,
+    },
   }
 }
 

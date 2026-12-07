@@ -2,7 +2,7 @@ import { foldTitle, sortKey } from './naming.js'
 import type { ItemRow } from './rows.js'
 
 /** An item as a source reports it, before it is written. */
-export type NewItem = Omit<ItemRow, 'addedAt' | 'seenAt'> & {
+export type NewItem = Omit<ItemRow, 'addedAt' | 'recentAt' | 'seenAt'> & {
   readonly addedHint: number | null
   /** True when `title` was made up (`Episode 3`, `Show S1E3`) so any real title may replace it. */
   readonly titlePlaceholder: boolean

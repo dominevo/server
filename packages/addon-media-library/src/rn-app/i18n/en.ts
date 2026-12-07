@@ -63,6 +63,7 @@ export const EN: MediaCatalog = {
     'media.home.upNext': 'Up next',
     'media.home.recent': 'Recently added',
     'media.home.new': 'NEW',
+    'media.home.newEpisodes': 'NEW EPISODES',
     'media.home.play': 'Play {{title}}',
     'media.home.resume': 'Resume {{title}}',
     'media.browse.loadFailed': 'Could not load the list',

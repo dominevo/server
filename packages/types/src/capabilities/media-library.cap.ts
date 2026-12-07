@@ -83,6 +83,29 @@ export const MediaItemSummarySchema = z.object({
 })
 export type MediaItemSummary = z.infer<typeof MediaItemSummarySchema>
 
+/** Why an item is in the "recently added" row. */
+export const MEDIA_RECENT_REASONS = ['new', 'newEpisodes'] as const
+export const MediaRecentReasonSchema = z.enum(MEDIA_RECENT_REASONS)
+export type MediaRecentReason = z.infer<typeof MediaRecentReasonSchema>
+
+/** The episode a "new episodes" series opens on: the first of the latest batch. */
+export const MediaRecentTargetSchema = z.object({
+  itemId: z.string(),
+  seasonNumber: z.number().int().nullable(),
+  episodeNumber: z.number().int().nullable(),
+})
+export type MediaRecentTarget = z.infer<typeof MediaRecentTargetSchema>
+
+/** One entry of the "recently added" row: the summary plus why it is there. */
+export const MediaRecentEntrySchema = MediaItemSummarySchema.extend({
+  reason: MediaRecentReasonSchema,
+  /** `newEpisodes` only: how many episodes the latest batch added; `null` for `new`. */
+  newEpisodeCount: z.number().int().positive().nullable(),
+  /** `newEpisodes` only: the lowest season/episode of the latest batch; `null` for `new`. */
+  targetEpisode: MediaRecentTargetSchema.nullable(),
+})
+export type MediaRecentEntry = z.infer<typeof MediaRecentEntrySchema>
+
 /** An episode of a season list: the summary plus its plot, read in the same query. */
 export const MediaEpisodeSummarySchema = MediaItemSummarySchema.extend({
   overview: z.string().nullable(),
@@ -401,7 +424,7 @@ export const mediaLibraryCapability = {
         limit: z.number().int().positive().max(100).optional(),
         language: LanguageInputSchema,
       }),
-      z.array(MediaItemSummarySchema).readonly(),
+      z.array(MediaRecentEntrySchema).readonly(),
       { caller: 'required' },
     ),
     /** The caller's series and movies they watchlisted, the latest added first. */

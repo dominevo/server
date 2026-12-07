@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Media home 'Recently added' now shows the last 20 additions: new titles and series that received new episodes, each labelled (New / New episodes); a series with new episodes opens on the season of its first new episode
+
 ## [0.1.26] - 2026-12-06
 
 ### Changed

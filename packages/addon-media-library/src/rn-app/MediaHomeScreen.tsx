@@ -11,11 +11,12 @@ import { MediaPoster } from './components/MediaPoster.js'
 import { MediaRail } from './components/MediaRail.js'
 import { MEDIA_CAPSULE_FOOTPRINT } from './components/MediaCapsule.js'
 import { continueCard, episodeCode, formatDuration } from './media-progress.js'
-import { openPath, playPath } from './media-routes.js'
+import { openPath, playPath, seriesPath } from './media-routes.js'
 import { dedupeContinue, singleOutcome, watchActions } from './media-watched.js'
 import { episodeSeriesIds, watchlistRefFor } from './media-watchlist.js'
 import { useWatchMenu } from './use-watch-menu.js'
 import type { MediaItemSummary } from './media-model.js'
+import type { MediaRecentEntry } from '@dominevo/types'
 import {
   useContinue,
   useMediaUrls,
@@ -53,6 +54,12 @@ export function MediaHomeScreen(): React.JSX.Element {
   const open = (item: MediaItemSummary): void => {
     haptics.tap()
     nav.open(openPath(item))
+  }
+  /** A series with new episodes opens on the season of its first new episode (the series page has no episode param). */
+  const openRecent = (item: MediaRecentEntry): void => {
+    if (item.reason !== 'newEpisodes') return open(item)
+    haptics.tap()
+    nav.open(seriesPath(item.id, item.targetEpisode?.seasonNumber ?? null))
   }
   const play = (item: MediaItemSummary): void => {
     haptics.tap()
@@ -209,7 +216,7 @@ export function MediaHomeScreen(): React.JSX.Element {
               style={styles.posterTile}
               accessibilityRole="button"
               accessibilityLabel={item.title}
-              onPress={() => open(item)}
+              onPress={() => openRecent(item)}
               onLongPress={() => openWatchMenu(item, item.progress?.watched === true)}
             >
               <MediaPoster
@@ -217,9 +224,11 @@ export function MediaHomeScreen(): React.JSX.Element {
                 headersFor={urls.headersFor}
                 width={POSTER_TILE.width}
                 height={POSTER_TILE.height}
-                {...(Date.now() - item.addedAt < NEW_WINDOW_MS
-                  ? { badge: t('media.home.new') }
-                  : {})}
+                {...(item.reason === 'newEpisodes'
+                  ? { badge: t('media.home.newEpisodes') }
+                  : Date.now() - item.addedAt < NEW_WINDOW_MS
+                    ? { badge: t('media.home.new') }
+                    : {})}
               />
               <Text style={[styles.nameSmall, { color: colors.foreground }]} numberOfLines={1}>
                 {item.title}

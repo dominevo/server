@@ -8,9 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+
 - Every notification target form has a Max concurrent deliveries field (empty = unlimited).
 - OSD manager: virtual layer methods (setVirtualLayer, removeVirtualLayer, getVirtualOsd) and the osd.virtual-changed event.
 - The `update` status gains `updateAvailable`, set through `hasFirmwareUpdate` (both versions known, neither 0.0.0, and they differ); `updatable` now means only "supports firmware updates", so a rule or automation that wants "an update is available" must use `updateAvailable`
+- media-library listRecentlyAdded entries carry reason (new / newEpisodes), newEpisodeCount and targetEpisode
 
 ## [0.1.56] - 2026-12-06
 

@@ -70,9 +70,9 @@ describe('media-library read plans over the real SQLite settings store', () => {
     expect(plans.join('\n')).not.toContain('TEMP B-TREE')
   })
 
-  it('recently added reads the topLevel+addedAt index and sorts without a temp b-tree', async () => {
+  it('recently added reads the topLevel+recentAt index and sorts without a temp b-tree', async () => {
     const plans = await plansOf('media-library:items', () => store.listRecentlyAdded('ann'))
-    expect(plans.join('\n')).toContain('idx_media_items_recent')
+    expect(plans.join('\n')).toContain('idx_media_items_recent_at')
     expect(plans.join('\n')).not.toContain('TEMP B-TREE')
   })
 })

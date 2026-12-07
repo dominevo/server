@@ -44,6 +44,12 @@ export const ItemRowSchema = z.object({
   /** Series and movies are listed; an episode is reached through its series. */
   topLevel: z.boolean(),
   addedAt: z.number().int(),
+  /**
+   * Top-level rows only: the later of the row's own `addedAt` and its newest episode's. The home
+   * "recently added" row orders by it. `null` on an episode, and on a top-level row written before the
+   * column existed (the store backfills it from the stored `addedAt` values at init).
+   */
+  recentAt: z.number().int().nullish(),
   /** The last scan that saw it. */
   seenAt: z.number().int(),
 })
@@ -171,11 +177,13 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
       text('filePath'),
       { name: 'topLevel', type: 'BOOLEAN', notNull: true },
       int('addedAt', true),
+      int('recentAt'),
       int('seenAt', true),
     ],
     indexes: [
-      // Recently added: topLevel = 1 ORDER BY addedAt DESC LIMIT n.
-      { name: 'idx_media_items_recent', columns: ['topLevel', 'addedAt'] },
+      // Recently added: topLevel = 1 ORDER BY recentAt DESC LIMIT n. (A new name: an index of an old
+      // name keeps its old columns, so `idx_media_items_recent` is left behind unused.)
+      { name: 'idx_media_items_recent_at', columns: ['topLevel', 'recentAt'] },
       {
         name: 'idx_media_items_episodes',
         columns: ['parentId', 'seasonNumber', 'episodeNumber'],

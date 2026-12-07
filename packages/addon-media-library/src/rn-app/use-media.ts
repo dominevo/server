@@ -24,12 +24,14 @@ import {
   parseProgress,
   parseSeasons,
   parseStreamingList,
+  parseRecentList,
   parseSummaryList,
   type MediaContinueEntry,
   type MediaItemDetail,
   type MediaItemDetails,
   type MediaItemPage,
   type MediaItemSummary,
+  type MediaRecentEntry,
   type MediaProgress,
   type MediaSeason,
   type StreamingTitle,
@@ -144,14 +146,14 @@ export function useContinue(): UseQueryResult<readonly MediaContinueEntry[]> {
   })
 }
 
-export function useRecentlyAdded(): UseQueryResult<readonly MediaItemSummary[]> {
+export function useRecentlyAdded(): UseQueryResult<readonly MediaRecentEntry[]> {
   const { client, connected } = useClientRef()
   const language = useMediaLanguage()
   return useQuery({
     queryKey: [...MEDIA_KEY, 'recent', language],
     enabled: connected,
     queryFn: async () =>
-      parseSummaryList(
+      parseRecentList(
         await read(
           client(),
           'listRecentlyAdded',

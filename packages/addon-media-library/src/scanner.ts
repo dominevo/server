@@ -154,6 +154,40 @@ function seriesItems(series: readonly ArrSeries[], source: ArrSourceSettings): N
   return out
 }
 
+/**
+ * When the library first saw a NEW item. A source's own date (an adoption keeps the age the arr
+ * already knew) applies to a title the library did not hold; an episode that appears under a series
+ * the library already holds is an addition of THIS scan, whatever date its series carries.
+ */
+function addedAtOf(
+  item: NewItem,
+  addedHint: number | null,
+  existing: ReadonlyMap<string, ItemRow>,
+  startedAt: number,
+): number {
+  if (item.kind === 'episode' && item.parentId !== null && existing.has(item.parentId))
+    return startedAt
+  return addedHint ?? startedAt
+}
+
+/** Give every top-level row its `recentAt`: the later of its own `addedAt` and its newest episode's. */
+function stampRecentAt(writes: DbData[]): void {
+  const newestEpisode = new Map<string, number>()
+  for (const write of writes) {
+    const parentId = write['parentId']
+    const addedAt = write['addedAt']
+    if (write['kind'] !== 'episode' || typeof parentId !== 'string' || typeof addedAt !== 'number')
+      continue
+    newestEpisode.set(parentId, Math.max(newestEpisode.get(parentId) ?? 0, addedAt))
+  }
+  writes.forEach((write, index) => {
+    const id = write['id']
+    const addedAt = write['addedAt']
+    if (write['topLevel'] !== true || typeof id !== 'string' || typeof addedAt !== 'number') return
+    writes[index] = { ...write, recentAt: Math.max(addedAt, newestEpisode.get(id) ?? 0) }
+  })
+}
+
 function movieItems(movies: readonly ArrMovie[], source: ArrSourceSettings): NewItem[] {
   return movies.map((movie) =>
     row({
@@ -321,11 +355,13 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
         // A source that failed to answer this scan is not "no details": the last stored ones stay.
         details: fields.details ?? previous?.details ?? null,
         seasonPosters: fields.seasonPosters ?? previous?.seasonPosters ?? null,
-        addedAt: previous?.addedAt ?? addedHint ?? startedAt,
+        addedAt: previous?.addedAt ?? addedAtOf(item, addedHint, existingItems, startedAt),
+        recentAt: null,
         seenAt: startedAt,
       })
     }
   }
+  stampRecentAt(writes)
   if (writes.length > 0) await db.upsertMany(ITEMS, ['id'], writes)
 
   // Files: ONE probe per changed file, keyed by path + size + mtime.
