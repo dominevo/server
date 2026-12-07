@@ -57,7 +57,10 @@ interface Kit {
   readonly testInstance: ReturnType<typeof vi.fn>
   readonly failNextCreate: { value: boolean }
   readonly holders: InstanceHolder[]
+  readonly redirect: { fn: RedirectInstance }
 }
+
+type RedirectInstance = NonNullable<IIntegrationInstancesProvider['redirectInstance']>
 
 function description(mode: 'single' | 'multiple'): IntegrationInstanceDescription {
   return {
@@ -98,7 +101,9 @@ async function makeKit(
   const testInstance = vi.fn(
     async (): Promise<IntegrationTestConnectionResult> => ({ success: true, status: 'validated' }),
   )
+  const redirect: { fn: RedirectInstance } = { fn: async () => null }
   const provider: IIntegrationInstancesProvider = {
+    redirectInstance: (input) => redirect.fn(input),
     describe: async () => ({ ...description(mode), ...override }),
     instanceFormSchema: async () => ({ sections: [] }),
     listInstances: async () => [...stored.values()],
@@ -153,6 +158,7 @@ async function makeKit(
   const wrapped = withInstanceLifecycle(ADDON, provider, deps)
   return {
     registry,
+    redirect,
     provider,
     wrapped,
     calls,
@@ -187,7 +193,7 @@ describe('createInstance of a kind that brings devices', () => {
 
   it('a redirect leaves no registry row and no record, and answers the integration the device went to', async () => {
     const redirect = { integrationId: 'int_0001', deviceId: 42, deviceName: 'Porch', model: 'E1' }
-    kit.provider.redirectInstance = vi.fn(async () => redirect)
+    kit.redirect.fn = vi.fn(async () => redirect)
     const created = await kit.wrapped.createInstance({
       name: 'Home',
       kind: 'connection',
@@ -201,7 +207,7 @@ describe('createInstance of a kind that brings devices', () => {
   })
 
   it('a provider that answers no redirect creates the integration as before', async () => {
-    kit.provider.redirectInstance = vi.fn(async () => null)
+    kit.redirect.fn = vi.fn(async () => null)
     const created = await kit.wrapped.createInstance({
       name: 'Home',
       kind: 'connection',
