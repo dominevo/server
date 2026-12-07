@@ -148,6 +148,12 @@ export interface PlatformScore {
   readonly score: number
   readonly reason: string
   readonly available: boolean
+  /**
+   * Typed marker for a score that expands into a device `enumerateInferenceDevices`
+   * must recognise without reading `reason` wording. `openvino-cpu-x64`: the
+   * secondary OpenVINO CPU device of an x64 node with no accelerator.
+   */
+  readonly deviceMarker?: 'openvino-cpu-x64'
 }
 
 /** Full platform capabilities — cached once per boot */

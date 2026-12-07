@@ -612,6 +612,12 @@ interface DispatchResolutionArgs {
 interface DispatchStepResolution {
   readonly deviceKey: string | undefined
   readonly steps: PipelineDefaultStep[]
+  /**
+   * Addon ids of the steps no engine of this node has a build for. They are
+   * REMOVED from `steps` (with their subtrees) — never thrown per dispatch —
+   * and the reason is logged once per signature (planning#996, D391).
+   */
+  readonly droppedSteps: readonly string[]
 }
 
 // ---------------------------------------------------------------------------
@@ -2597,6 +2603,11 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
     })
     const dispatchDeviceKey = dispatchResolution.deviceKey
     const benchmarkSteps = dispatchResolution.steps
+    // Every enabled step was dropped as unrunnable on this node (logged once by
+    // the gate): the frame is a no-detection frame, not an error to retry.
+    if (dispatchResolution.droppedSteps.length > 0 && flattenSteps(benchmarkSteps).length === 0) {
+      return this.emptyFrameHandleResult(input)
+    }
     // Per-step debug-level logging — runPipeline fires once per decoded
     // frame (up to `detectionFps` per camera). Dedupe via a signature
     // so the per-step dump only fires when the steps config actually
@@ -3098,8 +3109,8 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
    *
    * A refusal here means: this dispatch will run `stepId` with the cluster's
    * chosen model on an engine that ships no build of it, and NOTHING was
-   * substituted in its place. `assertStepsRunnable` has already had its say
-   * (it throws when the catalog ships nothing at all for the format); what
+   * substituted in its place. `dropUnrunnableSteps` has already had its say
+   * (it drops, once, a step the catalog ships nothing for at all for the format); what
    * this line adds is the case the throw cannot see — the catalog has a build,
    * just not of the model the cluster chose — which without this line is the
    * quietest possible way to stop producing vectors.
@@ -3194,10 +3205,10 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
     const deviceEngine = deviceKey ? resolveDeviceEngine(deviceKey) : undefined
     if (deviceKey === undefined || deviceEngine === undefined) {
       const refusals: ClusterModelRefusal[] = []
-      const steps = this.inputStepsToPipelineSteps(args.steps, nodeFormat, nodeEngine, refusals)
-      this.assertStepsRunnable(steps, nodeFormat, deviceId, [nodeEngineLabel])
+      const resolved = this.inputStepsToPipelineSteps(args.steps, nodeFormat, nodeEngine, refusals)
+      const runnable = this.dropUnrunnableSteps(resolved, nodeFormat, deviceId, [nodeEngineLabel])
       this.logClusterRefusals(refusals, deviceId, nodeEngineLabel)
-      return { deviceKey: undefined, steps }
+      return { deviceKey: undefined, steps: runnable.steps, droppedSteps: runnable.dropped }
     }
 
     const deviceFormat = deviceEngine.format
@@ -3220,7 +3231,7 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
     if (zeroBuild.length === 0) {
       if (!framePlane) {
         this.logClusterRefusals(deviceRefusals, deviceId, `${deviceKey} (${deviceFormat})`)
-        return { deviceKey, steps }
+        return { deviceKey, steps, droppedSteps: [] }
       }
       // The runner's own jump predicate, on the whole subtree (D657): a
       // subtree the elected format cannot run is exactly one the detail
@@ -3259,7 +3270,7 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
         deviceId,
         `${deviceKey} (${deviceFormat})`,
       )
-      return { deviceKey, steps: pruneResult.steps }
+      return { deviceKey, steps: pruneResult.steps, droppedSteps: [] }
     }
 
     const blockedSteps = zeroBuild.map((issue) => issue.addonId)
@@ -3286,47 +3297,53 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
       nodeEngine,
       fallbackRefusals,
     )
-    this.assertStepsRunnable(fallbackSteps, nodeFormat, deviceId, [
+    const runnable = this.dropUnrunnableSteps(fallbackSteps, nodeFormat, deviceId, [
       `${deviceKey} (${deviceFormat})`,
       nodeEngineLabel,
     ])
     this.logClusterRefusals(fallbackRefusals, deviceId, nodeEngineLabel)
-    return { deviceKey: undefined, steps: fallbackSteps }
+    return { deviceKey: undefined, steps: runnable.steps, droppedSteps: runnable.dropped }
   }
 
   /**
-   * The loud, fast half of the capability gate: throw when any ENABLED step
-   * has ZERO model builds for `format` — BEFORE any model download runs. The
-   * error names the step, its chosen model, the formats the catalog actually
-   * ships, and every engine that was tried, and is logged ONCE per distinct
-   * signature (the throw itself still surfaces per dispatch, but costs
-   * microseconds instead of a 3-retry download backoff).
+   * The capability gate's last word: a step with ZERO model builds for
+   * `format` on the node's own engine cannot run anywhere on this node. It is
+   * REMOVED from the dispatch (with its subtree) and named in `dropped`, and the
+   * reason — the step, its model, the formats the catalog ships, every engine
+   * tried — is logged ONCE per signature (D391: a branch that drops work says
+   * so). It never throws: a throw per dispatch was a failure per frame, 562 of
+   * them on one node, for a step no frame could ever run (planning#996). The
+   * orchestrator's `no-compatible-model` skip keeps such a step out of the
+   * dispatch in the first place; this is the net under it.
    */
-  private assertStepsRunnable(
-    steps: readonly PipelineDefaultStep[],
+  private dropUnrunnableSteps(
+    steps: PipelineDefaultStep[],
     format: ModelFormat,
     deviceId: number | undefined,
     enginesTried: readonly string[],
-  ): void {
-    const zeroBuild = collectZeroBuildIssues(flattenSteps(steps), format, this.mergedStepDefOrThrow)
-    if (zeroBuild.length === 0) return
+  ): { readonly steps: PipelineDefaultStep[]; readonly dropped: readonly string[] } {
+    const flat = flattenSteps(steps)
+    const zeroBuild = collectZeroBuildIssues(flat, format, this.mergedStepDefOrThrow)
+    if (zeroBuild.length === 0) return { steps, dropped: [] }
+    const ids = new Set(zeroBuild.map((issue) => issue.addonId))
     const detail = zeroBuild
       .map((issue) => {
-        const step = flattenSteps(steps).find((s) => s.addonId === issue.addonId)
+        const step = flat.find((s) => s.addonId === issue.addonId)
         const formats = availableFormatsForStep(issue.addonId)
         return `step "${issue.addonId}" (model "${step?.modelId ?? 'unknown'}") has no ${format} build (available: ${formats.join(', ') || 'none'})`
       })
       .join('; ')
-    const message = `Pipeline dispatch impossible on this node: ${detail}. Engines tried: ${enginesTried.join(' → ')}.`
-    this.logLiveDispatchIssueOnce(
-      `unrunnable:${format}:${zeroBuild.map((i) => i.addonId).join(',')}`,
-      () =>
-        this.log.error('Pipeline step cannot run on any node-local engine', {
+    this.logLiveDispatchIssueOnce(`unrunnable:${format}:${[...ids].join(',')}`, () =>
+      this.log.error(
+        'Pipeline step cannot run on any node-local engine — dropped from every dispatch of this signature',
+        {
           ...(deviceId !== undefined ? { tags: { deviceId } } : {}),
           meta: { format, enginesTried: [...enginesTried], detail },
-        }),
+        },
+      ),
     )
-    throw new Error(message)
+    const doomed = new Set(flat.filter((s) => ids.has(s.addonId)))
+    return { steps: withoutFailedSteps(steps, doomed), dropped: [...ids] }
   }
 
   /**

@@ -42,6 +42,7 @@ describe('resolveStepDevice', () => {
       effectiveDeviceKey: NPU,
       devices: [dev({ deviceKey: NPU }), dev({ deviceKey: EDGETPU })],
       canRun: runsOn('openvino', 'coreml'),
+      isLastResort: () => false,
     })
     expect(result).toEqual({ kind: 'no-jump', deviceKey: NPU })
   })
@@ -52,6 +53,7 @@ describe('resolveStepDevice', () => {
       effectiveDeviceKey: EDGETPU,
       devices: [dev({ deviceKey: EDGETPU }), dev({ deviceKey: NPU })],
       canRun: runsOn('openvino', 'coreml', 'onnx'),
+      isLastResort: () => false,
     })
     expect(result).toEqual({ kind: 'jumped', deviceKey: NPU, reason: 'auto' })
   })
@@ -66,6 +68,7 @@ describe('resolveStepDevice', () => {
         dev({ deviceKey: GPU, weight: 3, attachedCameras: 6 }),
       ],
       canRun: runsOn('openvino'),
+      isLastResort: () => false,
     })
     expect(result).toEqual({ kind: 'jumped', deviceKey: GPU, reason: 'auto' })
   })
@@ -79,6 +82,7 @@ describe('resolveStepDevice', () => {
         dev({ deviceKey: NPU, attachedCameras: 0 }),
       ],
       canRun: runsOn('openvino'),
+      isLastResort: () => false,
     })
     // 'openvino:gpu' < 'openvino:npu' lexically → gpu.
     expect(result).toEqual({ kind: 'jumped', deviceKey: GPU, reason: 'auto' })
@@ -94,6 +98,7 @@ describe('resolveStepDevice', () => {
         dev({ deviceKey: ANE, attachedCameras: 5 }),
       ],
       canRun: runsOn('openvino', 'coreml'),
+      isLastResort: () => false,
     })
     expect(result).toEqual({ kind: 'jumped', deviceKey: ANE, reason: 'auto' })
   })
@@ -109,6 +114,7 @@ describe('resolveStepDevice', () => {
         dev({ deviceKey: ANE, attachedCameras: 9 }),
       ],
       canRun: runsOn('openvino', 'coreml'),
+      isLastResort: () => false,
     })
     expect(result).toEqual({
       kind: 'jumped',
@@ -123,6 +129,7 @@ describe('resolveStepDevice', () => {
       manualJumpDeviceKey: ANE,
       devices: [dev({ deviceKey: NPU }), dev({ deviceKey: ANE })],
       canRun: runsOn('openvino', 'coreml'),
+      isLastResort: () => false,
     })
     expect(result).toEqual({
       kind: 'jumped',
@@ -137,6 +144,7 @@ describe('resolveStepDevice', () => {
       manualJumpDeviceKey: 'openvino:missing',
       devices: [dev({ deviceKey: EDGETPU }), dev({ deviceKey: NPU })],
       canRun: runsOn('openvino'),
+      isLastResort: () => false,
     })
     expect(result).toEqual({ kind: 'jumped', deviceKey: NPU, reason: 'auto' })
   })
@@ -148,6 +156,7 @@ describe('resolveStepDevice', () => {
       manualJumpDeviceKey: ANE,
       devices: [dev({ deviceKey: EDGETPU }), dev({ deviceKey: NPU }), dev({ deviceKey: ANE })],
       canRun: runsOn('openvino'),
+      isLastResort: () => false,
     })
     expect(result).toEqual({ kind: 'jumped', deviceKey: NPU, reason: 'auto' })
   })
@@ -159,6 +168,7 @@ describe('resolveStepDevice', () => {
       effectiveDeviceKey: EDGETPU,
       devices: [dev({ deviceKey: EDGETPU })],
       canRun: runsOn('openvino', 'coreml'),
+      isLastResort: () => false,
     })
     expect(result).toEqual({ kind: 'no-candidate', deviceKey: EDGETPU })
   })
@@ -169,6 +179,7 @@ describe('resolveStepDevice', () => {
       devices: [dev({ deviceKey: EDGETPU }), dev({ deviceKey: 'cpu' })],
       // step only builds for openvino → neither tflite nor onnx can run it.
       canRun: runsOn('openvino'),
+      isLastResort: () => false,
     })
     expect(result).toEqual({ kind: 'no-candidate', deviceKey: EDGETPU })
   })
@@ -302,6 +313,7 @@ describe('buildSubtreeCanRun', () => {
         dev({ deviceKey: NPU, weight: 50, attachedCameras: 1 }),
       ],
       canRun: buildSubtreeCanRun(FACE_SUBTREE, catalogStepDef),
+      isLastResort: () => false,
     })
     expect(result).toEqual({ kind: 'jumped', deviceKey: NPU, reason: 'auto' })
   })
@@ -316,6 +328,7 @@ describe('buildSubtreeCanRun', () => {
         dev({ deviceKey: NPU, weight: 50, attachedCameras: 1 }),
       ],
       canRun: buildSubtreeCanRun(FACE_SUBTREE, catalogStepDef),
+      isLastResort: () => false,
     })
     expect(result).toEqual({
       kind: 'jumped',

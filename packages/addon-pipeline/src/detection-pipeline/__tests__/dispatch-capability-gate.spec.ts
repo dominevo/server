@@ -11,10 +11,11 @@
  *   2. a step with ZERO builds for the device's format falls back to the
  *      node's own engine — same node, never another node — and the fallback
  *      is logged ONCE, with `tags: { deviceId }`;
- *   3. when the node's own engine cannot run the step either, the dispatch
- *      throws BEFORE any model download (no 3-retry backoff burning ~5.5s a
- *      frame) and the error names the model, its available formats, and the
- *      engines tried.
+ *   3. when the node's own engine cannot run the step either, the step is
+ *      DROPPED from the dispatch BEFORE any model download (no 3-retry backoff
+ *      burning ~5.5s a frame), reported in `droppedSteps`, and logged ONCE per
+ *      signature with the model, its available formats and the engines tried —
+ *      it never throws per frame.
  */
 import type { IScopedLogger } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -119,29 +120,79 @@ describe('resolveStepsForDispatch — capability gate + node-local fallback', ()
     expect(lines.filter((l) => l.level === 'warn')).toHaveLength(1)
   })
 
-  it('throws FAST and loud (once) when the node engine cannot run the step either', () => {
-    const lines: CapturedLine[] = []
-    const provider = makeProvider(lines)
-    // Force the node default onto tflite too, so neither the device nor the
-    // node engine can run face-embedding.
-    provider['currentEngine'] = {
-      runtime: 'python',
-      backend: 'edgetpu',
-      format: 'tflite',
-      device: 'usb',
+  describe('a step the node engine cannot run (planning#996): dropped, logged once, never thrown per dispatch', () => {
+    const ROUNDS = 25
+
+    function tflitePinnedProvider(lines: CapturedLine[]): DetectionPipelineProvider {
+      const provider = makeProvider(lines)
+      // The node default is tflite too, so neither a device nor the node engine
+      // can run face-embedding (no tflite build anywhere).
+      provider['currentEngine'] = {
+        runtime: 'python',
+        backend: 'edgetpu',
+        format: 'tflite',
+        device: 'usb',
+      }
+      return provider
     }
-    const dispatch = (): unknown =>
-      provider['resolveStepsForDispatch']({
-        steps: [{ addonId: 'face-embedding', modelId: undefined, enabled: true }],
-        deviceKey: 'edgetpu:usb',
+
+    const FACE_EMBEDDING = [{ addonId: 'face-embedding', modelId: undefined, enabled: true }]
+
+    it('the zero-build fallback (a deviceKey that cannot run it either): 1 log, 0 throws, the step reported dropped', () => {
+      const lines: CapturedLine[] = []
+      const provider = tflitePinnedProvider(lines)
+      const results = Array.from({ length: ROUNDS }, () =>
+        provider['resolveStepsForDispatch']({
+          steps: FACE_EMBEDDING,
+          deviceKey: 'edgetpu:usb',
+          deviceId: 101,
+          plane: undefined,
+        }),
+      )
+      for (const r of results) {
+        expect(r.droppedSteps).toEqual(['face-embedding'])
+        expect(r.steps).toHaveLength(0)
+      }
+      const errors = lines.filter((l) => l.level === 'error')
+      expect(errors).toHaveLength(1)
+      expect(errors[0]!.context).toMatchObject({
+        tags: { deviceId: 101 },
+        meta: { detail: expect.stringMatching(/face-embedding.*no tflite build/) },
+      })
+    })
+
+    it('a plain node dispatch (deviceKey undefined): same, one log with the camera tag', () => {
+      const lines: CapturedLine[] = []
+      const provider = tflitePinnedProvider(lines)
+      const results = Array.from({ length: ROUNDS }, () =>
+        provider['resolveStepsForDispatch']({
+          steps: FACE_EMBEDDING,
+          deviceKey: undefined,
+          deviceId: 202,
+          plane: undefined,
+        }),
+      )
+      expect(results.every((r) => r.droppedSteps.length === 1 && r.steps.length === 0)).toBe(true)
+      const errors = lines.filter((l) => l.level === 'error')
+      expect(errors).toHaveLength(1)
+      expect(errors[0]!.context).toMatchObject({ tags: { deviceId: 202 } })
+    })
+
+    it('only the unrunnable step is dropped: a runnable sibling keeps running', () => {
+      const lines: CapturedLine[] = []
+      const provider = tflitePinnedProvider(lines)
+      const r = provider['resolveStepsForDispatch']({
+        steps: [
+          { addonId: 'object-detection', modelId: undefined, enabled: true },
+          { addonId: 'face-embedding', modelId: undefined, enabled: true },
+        ],
+        deviceKey: undefined,
         deviceId: 101,
         plane: undefined,
       })
-    expect(dispatch).toThrowError(/face-embedding/)
-    expect(dispatch).toThrowError(/no tflite build/)
-    expect(dispatch).toThrowError(/Engines tried/)
-    // The error is logged ONCE even though the throw fires per dispatch.
-    expect(lines.filter((l) => l.level === 'error')).toHaveLength(1)
+      expect(r.droppedSteps).toEqual(['face-embedding'])
+      expect(r.steps.map((x) => x.addonId)).toEqual(['object-detection'])
+    })
   })
 
   it('a plain node dispatch (no deviceKey) with a runnable step passes through untouched', () => {

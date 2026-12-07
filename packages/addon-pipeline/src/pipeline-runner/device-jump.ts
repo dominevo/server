@@ -56,9 +56,10 @@ export interface ResolveStepDeviceInput {
   /**
    * Catalog-derived: is the build this device would run a LAST-RESORT one
    * (`ModelFormatEntry.lastResort`)? Such a device is chosen only when no other
-   * candidate runs the step on an ordinary build. Absent = no build is.
+   * candidate runs the step on an ordinary build. REQUIRED: a caller that
+   * omits it would silently disable the rule.
    */
-  readonly isLastResort?: (format: ModelFormat, deviceKey: string) => boolean
+  readonly isLastResort: (format: ModelFormat, deviceKey: string) => boolean
 }
 
 export type ResolveStepDeviceResult =
@@ -180,7 +181,7 @@ export function resolveStepDevice(input: ResolveStepDeviceInput): ResolveStepDev
   const { effectiveDeviceKey, manualJumpDeviceKey, canRun } = input
   const lastResort = (deviceKey: string): boolean => {
     const format = formatOf(deviceKey)
-    return format !== undefined && input.isLastResort?.(format, deviceKey) === true
+    return format !== undefined && input.isLastResort(format, deviceKey) === true
   }
   const autoCandidates = input.devices.filter(
     (d) =>

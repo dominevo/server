@@ -322,6 +322,7 @@ export function scoreRuntimes(hw: HardwareInfo): ScoreRuntimesResult {
       score: 45,
       reason: 'OpenVINO CPU (x64)',
       available: true,
+      deviceMarker: 'openvino-cpu-x64',
     })
   }
 
@@ -387,7 +388,7 @@ export function enumerateInferenceDevices(hw: HardwareInfo): readonly InferenceD
       if (hw.npu?.type === 'intel-npu') out.push(device('openvino', 'npu', s.format, s.score + 2))
       if (hw.gpu?.type === 'intel') out.push(device('openvino', 'gpu', s.format, s.score))
       if (hw.gpu?.type === 'amd') out.push(device('openvino', 'cpu', s.format, s.score))
-      if (s.reason.startsWith('OpenVINO CPU (x64)'))
+      if (s.deviceMarker === 'openvino-cpu-x64')
         out.push(device('openvino', 'cpu', s.format, s.score))
       continue
     }

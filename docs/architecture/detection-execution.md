@@ -1222,12 +1222,17 @@ The load-bearing rules, each of which replaced a silent failure:
   (`__tests__/guards/format-defaults-buildable.guard.ts`).
 - **Fallback is strictly node-local.** Frames never migrate to another node
   from the gate; cross-node movement is the orchestrator's tier only.
-- **An impossible configuration stays loud.** When neither the deviceKey pool
-  nor the node engine can run an enabled step, `assertStepsRunnable` throws
-  before any download — naming the step, its model, the formats the catalog
-  actually ships, and every engine tried. The pre-gate failure mode was a
-  doomed 3-retry model download, ~5.5 s per frame, forever (camera 101,
-  [D39](../decisions/adr-0039.md)).
+- **An impossible configuration is loud ONCE, and never a failure per frame.**
+  When neither the deviceKey pool nor the node engine can run an enabled step,
+  `dropUnrunnableSteps` removes the step (with its subtree) from the dispatch
+  before any download, returns it in `droppedSteps`, and logs one error per
+  signature — naming the step, its model, the formats the catalog actually
+  ships, and every engine tried. Later dispatches of that signature drop it
+  silently and never throw; a dispatch left with no step returns a
+  no-detection frame. The pre-gate failure mode was a doomed 3-retry model
+  download, ~5.5 s per frame, forever (camera 101,
+  [D39](../decisions/adr-0039.md)); the first gate then threw per dispatch,
+  562 failures on one node (planning#996).
 - An operator can force a detail step's placement with `step.jumpDeviceKey`;
   otherwise the jump happens only when the elected device *cannot* run the
   step.
@@ -1308,11 +1313,18 @@ Three rules, one failure: a user's Intel hub picked `openvino:gpu` with no
   synthetic gradients are not a valid set — fp16 drifts there). The int8
   exports stay out (D209).
 - **The per-frame failure loop** came from the pipeline provider's dispatch
-  (`assertStepsRunnable` throws for an engine without a build, per dispatch;
-  only the log is once-per-signature). It is gone because the step no longer
-  reaches that dispatch with such an engine: it jumps to a device with a build,
-  or is skipped (`no-compatible-model`) and shown on the step-switch cell as
-  "No compatible device".
+  (the old gate threw for an engine without a build, per dispatch; only the
+  log was once-per-signature). Two things end it: the step no longer reaches
+  that dispatch with such an engine (it jumps to a device with a build, or is
+  skipped as `no-compatible-model` and shown on the step-switch cell as "No
+  compatible device"), and the gate itself drops the step instead of throwing.
+- **The encode leg never uses a last-resort build.** `embeddingEncoder.encode`
+  (called live by the embedding dispatcher and the scene monitor) refuses a
+  `lastResort` onnx entry as a permanent requirement by structure, so it never
+  writes fp32 ONNX vectors into an index the OpenVINO/CoreML nodes fill. The
+  requirements gate latches it: cooldown, terminal after three attempts, one
+  warn and one error, refused by name afterwards, nothing downloaded. The
+  fp32 build is used only by the pipeline's device placement.
 
 ## The discard stack — model output to what a UI draws
 

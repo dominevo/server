@@ -31,7 +31,7 @@
  *
  * What the refusal removes is the LAST resort: after the fallback and the jump,
  * a step whose model this node truly cannot serve fails loudly
- * (`assertStepsRunnable`, D39) instead of quietly running a different encoder.
+ * (`dropUnrunnableSteps`, D39) instead of quietly running a different encoder.
  *
  * A refusal is COUNTED and logged by the caller, with `tags: { deviceId }`.
  * Silence would read as "never happened" (CLAUDE.md: a branch that drops work

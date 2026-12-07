@@ -157,7 +157,7 @@ describe('the deleted Coral stubs leave no tflite sibling behind', () => {
       { deviceKey: 'openvino:gpu', weight: 1, maxSessions: null, attachedCameras: 0 },
     ]
     expect(
-      resolveStepDevice({ effectiveDeviceKey: 'edgetpu:usb', devices, canRun: canRunFace }),
+      resolveStepDevice({ effectiveDeviceKey: 'edgetpu:usb', devices, canRun: canRunFace, isLastResort: () => false }),
     ).toEqual({
       kind: 'no-jump',
       deviceKey: 'edgetpu:usb',
@@ -167,6 +167,7 @@ describe('the deleted Coral stubs leave no tflite sibling behind', () => {
         effectiveDeviceKey: 'edgetpu:usb',
         devices,
         canRun: canRunFace,
+        isLastResort: () => false,
         manualJumpDeviceKey: 'openvino:gpu',
       }),
     ).toEqual({ kind: 'jumped', deviceKey: 'openvino:gpu', reason: 'manual' })
@@ -204,7 +205,7 @@ describe('bird-classifier — the Coral build is a format of the survivor (D710)
 
   it('placement: a Coral-elected camera keeps the step on the Coral unless the node sets jumpDeviceKey', () => {
     const devices = [device('edgetpu:usb'), device('openvino:gpu')]
-    expect(resolveStepDevice({ effectiveDeviceKey: 'edgetpu:usb', devices, canRun })).toEqual({
+    expect(resolveStepDevice({ effectiveDeviceKey: 'edgetpu:usb', devices, canRun, isLastResort: () => false })).toEqual({
       kind: 'no-jump',
       deviceKey: 'edgetpu:usb',
     })
@@ -213,6 +214,7 @@ describe('bird-classifier — the Coral build is a format of the survivor (D710)
         effectiveDeviceKey: 'edgetpu:usb',
         devices,
         canRun,
+        isLastResort: () => false,
         manualJumpDeviceKey: 'openvino:gpu',
       }),
     ).toEqual({ kind: 'jumped', deviceKey: 'openvino:gpu', reason: 'manual' })
