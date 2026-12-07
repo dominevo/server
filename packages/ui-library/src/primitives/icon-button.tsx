@@ -52,7 +52,12 @@ export const IconButton: ForwardRefExoticComponent<
 > = forwardRef<HTMLButtonElement, IconButtonProps>(
   ({ className, variant, size, icon: Icon, ...props }, ref) => {
     return (
-      <button ref={ref} className={cn(iconButtonVariants({ variant, size }), className)} {...props}>
+      <button
+        ref={ref}
+        className={cn(iconButtonVariants({ variant, size }), className)}
+        title={props['aria-label']}
+        {...props}
+      >
         <Icon className="h-4 w-4" aria-hidden="true" />
       </button>
     )
