@@ -9,8 +9,11 @@
  *     and refused the username or password (a mains-powered hub does not sleep, and the test's
  *     socket is fresh, so the library's other two guesses for this message do not apply);
  *   - anything else — the login failed with the library's own words, inconclusive.
- * Whether the host is an NVR / Home Hub rather than a single camera is NOT a reason here: a hub
- * with no camera paired answers zero channels just like a camera would.
+ * Whether the host is an NVR / Home Hub rather than a single camera is NOT a failure here: a hub
+ * with no camera paired answers zero channels just like a camera would, so the channel count never
+ * decides it. `classifyReolinkHost` does, from what the library already reads (planning#993): the
+ * library's own NVR test, the CGI channel count and the model. A camera is reported in the
+ * `detail` of a validated test, with no side effect: the add happens only on Save.
  */
 import { ReolinkBaichuanApi } from '@apocaliss92/nodelink-js'
 import { errMsg, type IntegrationTestConnectionResult } from '@dominevo/types'
@@ -25,7 +28,45 @@ export interface ReolinkHubProbe {
   login(): Promise<void>
   /** The channels the hub reports, or null when the read failed (the login already proved it). */
   channelCount(): Promise<number | null>
+  /** Camera, hub or unknown, read after the login. Never throws: a failed read is `unknown`. */
+  hostInfo(): Promise<ReolinkHostInfo>
   close(): Promise<void>
+}
+
+/** What a host turned out to be. `unknown`: the model could not be read, so nothing is claimed. */
+export interface ReolinkHostInfo {
+  readonly kind: 'camera' | 'hub' | 'unknown'
+  readonly model?: string
+  /** The name the device reports for itself. */
+  readonly name?: string
+}
+
+export interface ReolinkHostFacts {
+  /** The library's `isNvrDevice()`: more than 3 channels, or a hub / NVR model. */
+  readonly isNvr: boolean
+  /** Channels the CGI read answered; null when it could not be read. */
+  readonly cgiChannels: number | null
+  readonly model: string | undefined
+  readonly name: string | undefined
+}
+
+/**
+ * A host is a camera only when the library does not call it an NVR, the CGI does not report more
+ * than one channel AND its model was read. A model nobody read stays `unknown`: the caller keeps
+ * today's hub path instead of guessing a camera.
+ */
+export function classifyReolinkHost(facts: ReolinkHostFacts): ReolinkHostInfo {
+  const model = facts.model?.trim() ?? ''
+  const name = facts.name?.trim() ?? ''
+  const extras = {
+    ...(model.length > 0 ? { model } : {}),
+    ...(name.length > 0 ? { name } : {}),
+  }
+  if (facts.isNvr || (facts.cgiChannels !== null && facts.cgiChannels > 1)) {
+    return { kind: 'hub', ...extras }
+  }
+  if (model.length === 0) return { kind: 'unknown', ...extras }
+  return { kind: 'camera', ...extras }
 }
 
 export type ReolinkHubProbeFactory = (connection: ReolinkHubConnection) => ReolinkHubProbe
@@ -49,6 +90,26 @@ export const liveReolinkHubProbe: ReolinkHubProbeFactory = (connection) => {
         return summary.devices.length
       } catch {
         return null
+      }
+    },
+    hostInfo: async () => {
+      try {
+        const isNvr = await api.isNvrDevice()
+        const cgiChannels = await api
+          .getNvrChannelsSummary({ source: 'cgi', timeoutMs: 4000 })
+          .then((summary) => summary.channels.length)
+          .catch((): null => null)
+        const info = await api
+          .getInfo(undefined, { tags: ['type', 'name'], timeoutMs: 5000 })
+          .catch(() => undefined)
+        return classifyReolinkHost({
+          isNvr,
+          cgiChannels,
+          model: info?.type,
+          name: info?.name,
+        })
+      } catch {
+        return { kind: 'unknown' }
       }
     },
     close: () => api.close({ reason: 'connection-test' }),
@@ -114,6 +175,15 @@ export async function testReolinkHubConnection(
       }
     }
     const channels = await probe.channelCount()
+    const host = await probe.hostInfo()
+    if (host.kind === 'camera') {
+      return {
+        success: true,
+        status: 'validated',
+        latencyMs: Date.now() - started,
+        detail: `This address is a camera${host.model !== undefined ? ` (${host.model})` : ''}: saving adds it to the default Reolink integration, no NVR / Home Hub integration is created`,
+      }
+    }
     return {
       success: true,
       status: 'validated',

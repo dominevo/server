@@ -29,6 +29,7 @@ function fakeProbe(
     return {
       login,
       channelCount: async () => channels,
+      hostInfo: async () => ({ kind: 'hub' as const, model: 'Reolink Home Hub' }),
       close: async () => {
         log.closed += 1
       },

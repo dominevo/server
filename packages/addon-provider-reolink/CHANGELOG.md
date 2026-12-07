@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A single camera's address typed into a new Reolink NVR / Home Hub integration is now added as a standalone camera to the default Reolink integration instead of creating an empty hub; a host whose model is unknown is no longer offered as a "Reolink Home Hub" gateway
+
 ## [0.1.6] - 2026-12-06
 
 ### Changed

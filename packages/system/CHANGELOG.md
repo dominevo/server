@@ -169,6 +169,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The device remote can be used by any person who can reach the device, unless the device.remote feature is revoked; remote.getLayout serves the layout without the template list.
 - Owned devices: the hub hides a device from everyone but its owner, admins and the users it is shared with, in access checks, device lists and live events
 - Delivery section strings for the notification target form.
+- Reolink: a typed refusal text for a camera added from the hub form when the default integration cannot be created
 
 ### Removed
 

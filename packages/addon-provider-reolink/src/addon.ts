@@ -33,6 +33,7 @@ import {
   deviceRemovalHookCapability,
   EventCategory,
   errMsg,
+  type IntegrationInstanceRedirect,
   failureContributionCapability,
   integrationInstancesCapability,
   isSecretMarker,
@@ -73,11 +74,11 @@ import { buildCreationFormSchema, buildDiscoveryParamsFormSchema } from './creat
 import { createBrokerPort, EmailPushBridge } from './email-push-bridge.js'
 import { createEmailPushRemovalHook } from './email-push-removal-hook.js'
 import { type LegacyWebhookIntake, startLegacyWebhookIntake } from './legacy-webhook-intake.js'
-import { isNotHubMigrated } from './hub-connection.js'
+import { isNotHubMigrated, type ReolinkHubConnection } from './hub-connection.js'
 import { mailboxLinkStoreOver } from './mailbox-link-store.js'
 import { type PendingMailbox, PendingMailboxSchema } from './pending-mailbox.js'
 import { buildReolinkAdoptionProvider } from './reolink-adoption-provider.js'
-import { liveReolinkHubProbe } from './reolink-connection-test.js'
+import { liveReolinkHubProbe, type ReolinkHostInfo } from './reolink-connection-test.js'
 import {
   mapReolinkDiscoveryToCandidates,
   type OnboardedReolinkDevice,
@@ -92,6 +93,7 @@ import {
   type ReolinkConnectionBody,
   ReolinkEvidenceCache,
   readHubConnections,
+  REOLINK_DEFAULT_KIND,
   reolinkConnectionsEntryKind,
   reolinkInstancesProvider,
   reolinkRecordKinds,
@@ -468,6 +470,94 @@ export class ReolinkProviderAddon extends BaseDeviceProvider {
       .filter((i) => i.addonId === this.ctx.id)
       .map((i) => ({ id: i.id, name: i.name, info: { ...i.info } }))
     return defaultIntegrationOf(mine, isNotHubMigrated)?.id ?? null
+  }
+
+  /**
+   * The default integration's id, made through the hub's own seed door when none exists yet (a
+   * fresh install has none: nothing creates it). A refusal is a typed reason, never a guess.
+   */
+  private async ensureDefaultIntegrationId(): Promise<string> {
+    const existing = await this.resolveDefaultIntegrationId()
+    if (existing !== null) return existing
+    try {
+      const created = await this.ctx.api.integrationInstances.createInstance.mutate({
+        name: 'Reolink',
+        kind: REOLINK_DEFAULT_KIND,
+        seed: { info: {} },
+      })
+      this.ctx.logger.info('Reolink: the default integration was created for a standalone camera', {
+        meta: { integrationId: created.id },
+      })
+      return created.id
+    } catch (err) {
+      this.ctx.logger.warn('Reolink: the default integration could not be created', {
+        meta: { error: errMsg(err) },
+      })
+      throw userError(
+        'reolink.default-integration-unavailable',
+        undefined,
+        'The default Reolink integration for standalone cameras is not available and could not be created.',
+      )
+    }
+  }
+
+  /**
+   * A single camera typed into the NVR / Home Hub form: add it to the default integration the way
+   * "Add device by IP" does (`deviceManager.createDevice` stamps the integration), once per host or
+   * UID — a camera this provider already owns is reported, not added again.
+   */
+  private async addStandaloneCameraFromHubForm(input: {
+    readonly connection: ReolinkHubConnection
+    readonly host: ReolinkHostInfo
+  }): Promise<IntegrationInstanceRedirect> {
+    const { connection, host } = input
+    const integrationId = await this.ensureDefaultIntegrationId()
+    const owned = this.listOnboardedForDiscovery().find(
+      (d) =>
+        d.host === connection.host ||
+        (connection.uid !== undefined && connection.uid !== '' && d.uid === connection.uid),
+    )
+    if (owned !== undefined) {
+      this.ctx.logger.info('Reolink: the camera is already added — no second device', {
+        tags: { deviceId: owned.deviceId },
+        meta: { integrationId, host: connection.host },
+      })
+      return {
+        integrationId,
+        deviceId: owned.deviceId,
+        deviceName: owned.name,
+        ...(host.model !== undefined ? { model: host.model } : {}),
+      }
+    }
+    const name = host.name ?? host.model ?? connection.host
+    const summary = await this.ctx.api.deviceManager.createDevice.mutate({
+      addonId: this.addonId,
+      type: DeviceType.Camera,
+      integrationId,
+      config: {
+        name,
+        host: connection.host,
+        port: connection.port,
+        username: connection.username,
+        password: connection.password,
+        transport: connection.transport,
+        ...(connection.uid ? { uid: connection.uid } : {}),
+      },
+    })
+    this.ctx.logger.info('Reolink: the camera typed into the hub form was added', {
+      tags: { deviceId: summary.id },
+      meta: {
+        integrationId,
+        host: connection.host,
+        model: host.model ?? null,
+      },
+    })
+    return {
+      integrationId,
+      deviceId: summary.id,
+      deviceName: summary.name,
+      ...(host.model !== undefined ? { model: host.model } : {}),
+    }
   }
 
   /** The camera mailbox bridge, built once. */
@@ -1057,6 +1147,11 @@ export class ReolinkProviderAddon extends BaseDeviceProvider {
       provider: reolinkInstancesProvider(instances, {
         registryEvidenceOf,
         evidenceCache: this.evidenceCache,
+        cameraRedirect: {
+          makeProbe: liveReolinkHubProbe,
+          addStandaloneCamera: (input) => this.addStandaloneCameraFromHubForm(input),
+          logger: this.ctx.logger,
+        },
       }),
     })
 

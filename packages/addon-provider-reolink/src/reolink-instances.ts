@@ -25,6 +25,7 @@ import {
   readHubConnection,
 } from './hub-connection.js'
 import { type ReolinkHubProbeFactory, testReolinkHubConnection } from './reolink-connection-test.js'
+import { redirectCameraHost, type ReolinkCameraRedirectDeps } from './reolink-camera-redirect.js'
 import type { HubIntegrationConnection } from './reolink-hub-manager.js'
 import { ReolinkSocketDebugFlagSchema } from './schema.js'
 
@@ -133,7 +134,10 @@ export interface ReolinkInstancesDeps {
 async function testReolinkInstance(
   records: Pick<RecordsAccess, 'kind'>,
   deps: Pick<ReolinkInstancesDeps, 'makeHubProbe'>,
-  input: { readonly id: string | null; readonly values: Readonly<Record<string, unknown>> },
+  input: {
+    readonly id: string | null
+    readonly values: Readonly<Record<string, unknown>>
+  },
 ): Promise<IntegrationTestConnectionResult> {
   const handle = records.kind(reolinkConnectionsEntryKind)
   const stored = input.id === null ? null : ((await handle.getResolved(input.id))?.data ?? null)
@@ -143,7 +147,11 @@ async function testReolinkInstance(
       ? typed
       : stored?.password
   const merged: Record<string, unknown> = {}
-  for (const [key, value] of Object.entries({ ...stored, ...input.values, password })) {
+  for (const [key, value] of Object.entries({
+    ...stored,
+    ...input.values,
+    password,
+  })) {
     if (key === 'name' || value === null || value === undefined) continue
     merged[key] = value
   }
@@ -248,7 +256,13 @@ export function buildReolinkInstances(
           },
         ],
         // Only the default integration's standalone cameras mail the mailbox.
-        links: [{ kind: REOLINK_DEFAULT_KIND, field: MAILBOX_LINK_FIELD, to: SMTP_MAILBOX_LINK }],
+        links: [
+          {
+            kind: REOLINK_DEFAULT_KIND,
+            field: MAILBOX_LINK_FIELD,
+            to: SMTP_MAILBOX_LINK,
+          },
+        ],
       },
       // The record alone cannot tell the default from a hub; the provider's registry evidence does
       // (`reolinkInstancesProvider`), and an instance it knows nothing about is a connection.
@@ -271,6 +285,8 @@ export function reolinkInstancesProvider(
   instances: Pick<RecordIntegrationInstances<ReolinkConnectionBody>, 'toProvider' | 'getResolved'>,
   deps: Pick<ReolinkInstancesDeps, 'registryEvidenceOf'> & {
     readonly evidenceCache: Pick<ReolinkEvidenceCache, 'get' | 'set'>
+    /** A single camera typed into the hub form is added to the default integration (planning#993). */
+    readonly cameraRedirect?: ReolinkCameraRedirectDeps
   },
 ): ReturnType<RecordIntegrationInstances<ReolinkConnectionBody>['toProvider']> {
   const base = instances.toProvider()
@@ -289,8 +305,14 @@ export function reolinkInstancesProvider(
       addDevice: isHub ? 'children' : 'scan',
     }
   }
+  const redirect = deps.cameraRedirect
   return {
     ...base,
+    ...(redirect !== undefined
+      ? {
+          redirectInstance: async ({ values }) => redirectCameraHost(values, redirect),
+        }
+      : {}),
     listInstances: async (input) =>
       Promise.all((await base.listInstances(input)).map(withAddDevice)),
     getInstance: async (input) => {

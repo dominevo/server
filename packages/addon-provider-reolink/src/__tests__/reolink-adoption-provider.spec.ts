@@ -16,6 +16,7 @@ const CONNECTION: ReolinkHubConnection = {
   username: 'admin',
   password: 'pw',
   transport: 'tcp',
+  model: 'Home Hub',
   debugGeneral: false,
   debugSocketLogs: [],
 }
@@ -50,9 +51,14 @@ const CH1: HubChannel = {
   name: 'Back',
 }
 
-function setup(adopted: AdoptedReolinkCamera[] = [], adoptedGateways: number[] = []) {
+function setup(
+  adopted: AdoptedReolinkCamera[] = [],
+  adoptedGateways: number[] = [],
+  connection: ReolinkHubConnection = CONNECTION,
+  log: IScopedLogger = logger(),
+) {
   const session: AdoptionSession = {
-    connection: CONNECTION,
+    connection,
     name: 'Home Hub',
     isOnline: true,
     channelSnapshot: () => ({
@@ -77,7 +83,7 @@ function setup(adopted: AdoptedReolinkCamera[] = [], adoptedGateways: number[] =
     adoptGateway,
     removeDevice,
     findDeviceConfig: async () => null,
-    logger: logger(),
+    logger: log,
   })
   return { provider, session, adoptCamera, adoptGateway, removeDevice }
 }
@@ -190,6 +196,23 @@ describe('reolink adoption provider', () => {
       expect(candidates[0]?.capabilities).toEqual(['reboot', 'device-admin-link'])
     })
 
+    it('offers no gateway when the host model is unknown, and logs the refusal', async () => {
+      const { model: _model, ...noModel } = CONNECTION
+      const log = logger()
+      const { provider } = setup([], [], noModel, log)
+      const { candidates } = await provider.listCandidates({
+        integrationId: 'int-1',
+        page: 1,
+        pageSize: 50,
+      })
+      expect(candidates.some((c) => c.type === DeviceType.Gateway)).toBe(false)
+      expect(candidates).toHaveLength(2)
+      expect(log.warn).toHaveBeenCalledWith(
+        'adoption: no gateway candidate — the host model is unknown',
+        expect.anything(),
+      )
+    })
+
     it('is a sibling: no channel candidate is nested under it or carries it as parent', async () => {
       const { provider } = setup()
       const { candidates } = await provider.listCandidates({
@@ -212,26 +235,43 @@ describe('reolink adoption provider', () => {
         page: 1,
         pageSize: 50,
       })
-      expect(candidates[0]).toMatchObject({ alreadyAdopted: true, adoptedDeviceId: 31 })
+      expect(candidates[0]).toMatchObject({
+        alreadyAdopted: true,
+        adoptedDeviceId: 31,
+      })
 
       const { provider, adoptGateway, adoptCamera } = setup()
-      const out = await provider.adopt({ integrationId: 'int-1', childNativeIds: [GATEWAY_ID] })
+      const out = await provider.adopt({
+        integrationId: 'int-1',
+        childNativeIds: [GATEWAY_ID],
+      })
       expect(adoptGateway).toHaveBeenCalledWith({
         integrationId: 'int-1',
         name: 'Reolink Home Hub',
       })
       expect(adoptCamera).not.toHaveBeenCalled()
       expect(out.adopted).toEqual([
-        { childNativeId: GATEWAY_ID, parentDeviceId: 55, accessoryDeviceIds: [] },
+        {
+          childNativeId: GATEWAY_ID,
+          parentDeviceId: 55,
+          accessoryDeviceIds: [],
+        },
       ])
     })
 
     it('leaves an already adopted gateway on its stored device', async () => {
       const { provider, adoptGateway } = setup([], [31])
-      const out = await provider.adopt({ integrationId: 'int-1', childNativeIds: [GATEWAY_ID] })
+      const out = await provider.adopt({
+        integrationId: 'int-1',
+        childNativeIds: [GATEWAY_ID],
+      })
       expect(adoptGateway).not.toHaveBeenCalled()
       expect(out.adopted).toEqual([
-        { childNativeId: GATEWAY_ID, parentDeviceId: 31, accessoryDeviceIds: [] },
+        {
+          childNativeId: GATEWAY_ID,
+          parentDeviceId: 31,
+          accessoryDeviceIds: [],
+        },
       ])
     })
   })

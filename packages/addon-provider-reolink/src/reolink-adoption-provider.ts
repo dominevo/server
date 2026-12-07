@@ -102,15 +102,30 @@ export function buildReolinkAdoptionProvider(
     if (session === null) return []
     const adopted = await listAdopted()
     const gateways = await deps.listAdoptedGateways()
-    const gateway = toDiscoveredGateway({
-      integrationId,
-      model: session.connection.model,
-      online: session.isOnline,
-      adoptedDeviceId: gateways.find((g) => g.integrationId === integrationId)?.id ?? null,
-    })
+    // The hub device is offered only when its model is known: a host that told nothing about
+    // itself (a single camera typed into the hub form, a hub that did not answer) is never named
+    // "Reolink Home Hub" by default, and the refusal is on the record (planning#993).
+    const model = session.connection.model?.trim() ?? ''
+    const adoptedGateway = gateways.find((g) => g.integrationId === integrationId)
+    if (model.length === 0 && adoptedGateway === undefined) {
+      logger.warn('adoption: no gateway candidate — the host model is unknown', {
+        meta: { integrationId },
+      })
+    }
+    const gateway =
+      model.length > 0 || adoptedGateway !== undefined
+        ? [
+            toDiscoveredGateway({
+              integrationId,
+              model: session.connection.model,
+              online: session.isOnline,
+              adoptedDeviceId: adoptedGateway?.id ?? null,
+            }),
+          ]
+        : []
     // The hub is a sibling of its channel cameras, listed first and never their parent.
     return [
-      gateway,
+      ...gateway,
       ...session
         .channelSnapshot()
         .channels.map((channel) =>
@@ -205,7 +220,11 @@ export function buildReolinkAdoptionProvider(
                       perCandidate?.[childNativeId]?.name ??
                       gatewayDeviceName('Reolink', session.connection.model?.trim() || 'Home Hub'),
                   })
-            adopted.push({ childNativeId, parentDeviceId: deviceId, accessoryDeviceIds: [] })
+            adopted.push({
+              childNativeId,
+              parentDeviceId: deviceId,
+              accessoryDeviceIds: [],
+            })
             continue
           }
           const channel = session
