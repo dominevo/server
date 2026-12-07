@@ -39,6 +39,7 @@ import type {
   RelocateFootageInput,
   RelocateJob,
 } from '@dominevo/types'
+import { statfsAtNearestExisting } from './addon/location-capacity.js'
 import { physicalRootKey } from './addon/eviction-domain.js'
 import type { RecordingsLocation } from './addon/roots.js'
 import { locationMayBeWritten, locationMode } from './addon/roots.js'
@@ -1036,7 +1037,7 @@ function groupByHour(rows: readonly SegmentRow[]): ReadonlyMap<string, readonly 
  *  `null` when the volume cannot be described — never a number that guesses. */
 async function volumeFreePercent(root: string): Promise<number | null> {
   try {
-    const st = await fs.statfs(root)
+    const { result: st } = await statfsAtNearestExisting(root, (target) => fs.statfs(target))
     if (st.blocks <= 0) return null
     return (st.bavail / st.blocks) * 100
   } catch {

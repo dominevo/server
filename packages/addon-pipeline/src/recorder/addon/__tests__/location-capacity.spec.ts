@@ -44,4 +44,75 @@ describe('readLocationCapacity', () => {
     const cap = await readLocationCapacity('/mnt/recordings', okStatfs)
     expect(cap.error).toBeUndefined()
   })
+
+  describe('a class subtree that does not exist yet (fresh install)', () => {
+    const enoent = (target: string): NodeJS.ErrnoException =>
+      Object.assign(new Error(`ENOENT: no such file or directory, statfs '${target}'`), {
+        code: 'ENOENT',
+      })
+
+    /** Only these paths exist; everything else is ENOENT. */
+    const existing = (...paths: string[]): StatfsFn => {
+      return async (target) => {
+        if (!paths.includes(target)) throw enoent(target)
+        return { bsize: 4_096, bavail: 250_000, blocks: 1_000_000 }
+      }
+    }
+
+    it('measures the nearest EXISTING ancestor — a missing directory can only be created on its filesystem', async () => {
+      const seen: string[] = []
+      const inner = existing('/recordings')
+      const cap = await readLocationCapacity('/recordings/recordings', async (t) => {
+        seen.push(t)
+        return inner(t)
+      })
+      expect(seen).toEqual(['/recordings/recordings', '/recordings'])
+      expect(cap.availableBytes).toBe(4_096 * 250_000)
+      expect(cap.totalBytes).toBe(4_096 * 1_000_000)
+      expect(cap.error).toBeUndefined()
+      expect(cap.measuredAt).toBe('/recordings')
+    })
+
+    it('climbs more than one level when several are missing', async () => {
+      const cap = await readLocationCapacity('/mnt/nas/recordings/high', existing('/mnt/nas'))
+      expect(cap.measuredAt).toBe('/mnt/nas')
+      expect(cap.availableBytes).not.toBeNull()
+    })
+
+    it('the subtree itself, when it exists, is what is measured (no measuredAt)', async () => {
+      const cap = await readLocationCapacity(
+        '/recordings/recordings',
+        existing('/recordings/recordings', '/recordings'),
+      )
+      expect(cap.measuredAt).toBeUndefined()
+    })
+
+    it('nothing on the path exists → unknown WITH the original reason', async () => {
+      const cap = await readLocationCapacity('/gone/recordings', existing())
+      expect(cap.availableBytes).toBeNull()
+      expect(cap.error).toContain('/gone/recordings')
+    })
+
+    it('a REAL failure on the subtree (EIO) does not climb — it is unknown, with the reason', async () => {
+      const seen: string[] = []
+      const cap = await readLocationCapacity('/recordings/recordings', async (t) => {
+        seen.push(t)
+        throw Object.assign(new Error('EIO: i/o error, statfs'), { code: 'EIO' })
+      })
+      expect(seen).toEqual(['/recordings/recordings'])
+      expect(cap.availableBytes).toBeNull()
+      expect(cap.error).toContain('EIO')
+    })
+
+    it('a real failure on an ancestor (EACCES) is unknown, not "the subtree is missing"', async () => {
+      const cap = await readLocationCapacity('/recordings/recordings', async (t) => {
+        if (t === '/recordings') {
+          throw Object.assign(new Error('EACCES: permission denied, statfs'), { code: 'EACCES' })
+        }
+        throw enoent(t)
+      })
+      expect(cap.availableBytes).toBeNull()
+      expect(cap.error).toContain('EACCES')
+    })
+  })
 })
