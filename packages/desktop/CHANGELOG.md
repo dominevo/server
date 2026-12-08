@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The desktop viewer serves its own bundled viewer from a privileged scheme, with a shell-run sign-in window and per-hostname certificate pins; old hub lists migrate once.
 - Framed hub apps (Admin, ESPHome Builder, addon pages) can open inside the desktop shell in a hub-session view, one sign-in session per hub
 - Dominevo Viewer opens straight into the viewer: the hub is chosen on its sign-in page, and the app can show its version and install an update from inside
+- Dominevo Viewer: a hub whose certificate authority changed can be reviewed again, by forgetting its certificate from the viewer's sign-in page
 
 ### Fixed
 

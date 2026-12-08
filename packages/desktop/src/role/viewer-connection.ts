@@ -202,8 +202,8 @@ its root, so a NEW root means the hub itself was reinstalled — or something el
 is answering on that address. Check the hub's admin UI →
 <em>Network → Local access certificate</em> against the fingerprint below.</p>
 ${details}
-<p class="hint">To trust a new root, choose this hub again on the
-viewer's sign-in page.</p>`,
+<p class="hint">To trust a new root, forget this hub's certificate from
+the viewer's sign-in page, then accept the new one.</p>`,
     )
   }
 

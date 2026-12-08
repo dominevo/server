@@ -17,6 +17,7 @@ import {
   type DesktopAppViewState,
   type DesktopAuthSessionResult,
   type DesktopBrowseHubsResult,
+  type DesktopForgetCertificateResult,
   type DesktopInstallUpdateResult,
   type DesktopUpdateStatus,
   type DesktopOpenAppViewRequest,
@@ -49,6 +50,8 @@ const bridge: DesktopViewerBridge = {
     ipcRenderer.invoke(VIEWER_IPC.closeAppView, viewId),
   appVersion: (): Promise<string> => ipcRenderer.invoke(VIEWER_IPC.appVersion),
   updateStatus: (): Promise<DesktopUpdateStatus> => ipcRenderer.invoke(VIEWER_IPC.updateStatus),
+  forgetHubCertificate: (origin: string): Promise<DesktopForgetCertificateResult> =>
+    ipcRenderer.invoke(VIEWER_IPC.forgetHubCertificate, origin),
   installUpdate: (): Promise<DesktopInstallUpdateResult> =>
     ipcRenderer.invoke(VIEWER_IPC.installUpdate),
   onUpdateStatus: (listener: (status: DesktopUpdateStatus) => void): (() => void) => {

@@ -17,8 +17,6 @@ import type { BrowseOptions, MdnsHub } from '@dominevo/hub-discovery'
 /** How long one browse listens before it answers. */
 export const HUB_BROWSE_TIMEOUT_MS = 4000
 
-/** IPC channel the setup page's preload invokes. */
-
 export interface HubSuggestion {
   /** Base https URL, no trailing slash — what the address field receives. */
   readonly url: string

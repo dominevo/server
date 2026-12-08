@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { CertTrustRejection } from '../role/cert-trust'
 import { CertRejectionMemory } from '../role/cert-trust'
 import type { HttpProbeResult } from '../role/http-probe'
+import { forgetHubCertificate, registerForgetCertificateIpc } from '../role/forget-hub-certificate'
 import { prepareHub, type PrepareHubDeps } from '../role/hub-prepare'
 
 const ISSUER = 'sha256/ISSUER'
@@ -63,7 +64,9 @@ function harness(opts: {
 describe('prepareHub', () => {
   it('refuses something that is not an http(s) hub address', async () => {
     const h = harness({ answers: ['ok'] })
-    expect(await prepareHub('ftp://hub', h.deps)).toEqual({ status: 'invalid' })
+    expect(await prepareHub('ftp://hub', h.deps)).toEqual({
+      status: 'invalid',
+    })
     expect(await prepareHub('', h.deps)).toEqual({ status: 'invalid' })
     expect(h.probes).toEqual([])
   })
@@ -117,7 +120,11 @@ describe('prepareHub', () => {
   })
 
   it('passes the dialog whether a pin was already held, so a MISMATCH is shown as one', async () => {
-    const h = harness({ answers: ['cert'], accept: false, held: { 'hub.lan': 'sha256/OLD' } })
+    const h = harness({
+      answers: ['cert'],
+      accept: false,
+      held: { 'hub.lan': 'sha256/OLD' },
+    })
     await prepareHub('https://hub.lan:4443', h.deps)
     expect(h.confirmTrust).toHaveBeenCalledWith(
       expect.objectContaining({ hadPin: true, origin: 'https://hub.lan:4443' }),
@@ -134,7 +141,10 @@ describe('prepareHub', () => {
 
   it('never pins host A with a refusal that was recorded for host B', async () => {
     const h = harness({ answers: ['down'], accept: true })
-    h.deps.rejections.record({ ...rejection('sha256/OTHER-HOST-ROOT'), hostname: 'b.lan' })
+    h.deps.rejections.record({
+      ...rejection('sha256/OTHER-HOST-ROOT'),
+      hostname: 'b.lan',
+    })
     // The probe of A fails the way a cached refusal does, with no new record for A.
     const result = await prepareHub('https://a.lan:4443', {
       ...h.deps,
@@ -150,7 +160,10 @@ describe('prepareHub', () => {
     const wrongHost = {
       ...h.deps,
       probe: async (): Promise<HttpProbeResult> => {
-        h.deps.rejections.record({ ...rejection('sha256/B'), hostname: 'b.lan' })
+        h.deps.rejections.record({
+          ...rejection('sha256/B'),
+          hostname: 'b.lan',
+        })
         return { kind: 'error', detail: 'net::ERR_CERT_AUTHORITY_INVALID' }
       },
     }
@@ -158,5 +171,72 @@ describe('prepareHub', () => {
     expect(result.status).toBe('unreachable')
     expect(h.confirmTrust).not.toHaveBeenCalled()
     expect(h.pins.size).toBe(0)
+  })
+})
+
+describe('forgetting a pin (the way out of a certificate mismatch)', () => {
+  it('a pinned host: refused as a mismatch, forgotten, then asked as on first contact', async () => {
+    const h = harness({
+      answers: ['cert'],
+      accept: true,
+      held: { 'hub.lan': 'sha256/OLD' },
+    })
+    expect(await prepareHub('https://hub.lan:4443', h.deps)).toEqual({
+      status: 'declined',
+      origin: 'https://hub.lan:4443',
+    })
+    expect(h.pins.get('hub.lan')).toBe('sha256/OLD')
+
+    const result = forgetHubCertificate('https://hub.lan:4443', {
+      pinFor: h.deps.pinFor,
+      unpinHost: (hostname) => h.pins.delete(hostname),
+      log: () => undefined,
+    })
+    expect(result).toEqual({ status: 'forgotten' })
+    // Forgetting trusts nothing: no pin is written until the operator accepts.
+    expect(h.pins.has('hub.lan')).toBe(false)
+
+    h.confirmTrust.mockClear()
+    await prepareHub('https://hub.lan:4443', h.deps)
+    expect(h.confirmTrust).toHaveBeenCalledWith(
+      expect.objectContaining({
+        hadPin: false,
+        origin: 'https://hub.lan:4443',
+      }),
+    )
+  })
+
+  it('says not-pinned when nothing was held, and refuses anything that is not an origin', () => {
+    const unpinHost = vi.fn()
+    const deps = { pinFor: () => null, unpinHost, log: () => undefined }
+    expect(forgetHubCertificate('https://hub.lan:4443', deps)).toEqual({
+      status: 'not-pinned',
+    })
+    for (const bad of ['hub.lan', 'https://hub.lan/path', 'file:///x', 42, 'https://hub.lan?x=1']) {
+      expect(forgetHubCertificate(bad, { ...deps, pinFor: () => 'sha256/X' }).status).toBe('failed')
+    }
+    expect(unpinHost).not.toHaveBeenCalled()
+  })
+
+  it('an untrusted caller is refused and the pin survives', () => {
+    const handlers = new Map<string, (event: string, origin: unknown) => unknown>()
+    const unpinHost = vi.fn()
+    registerForgetCertificateIpc<string>({
+      ipc: { handle: (channel, listener) => handlers.set(channel, listener) },
+      trusted: (event) => event === 'bundle',
+      pinFor: () => 'sha256/X',
+      unpinHost,
+      log: () => undefined,
+    })
+    const handler = [...handlers.values()][0]
+    expect(handler?.('https://evil.example/', 'https://hub.lan')).toEqual({
+      status: 'failed',
+      reason: 'refused',
+    })
+    expect(unpinHost).not.toHaveBeenCalled()
+    expect(handler?.('bundle', 'https://hub.lan')).toEqual({
+      status: 'forgotten',
+    })
+    expect(unpinHost).toHaveBeenCalledWith('hub.lan')
   })
 })

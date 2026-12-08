@@ -44,6 +44,7 @@ describe('the bridge the bundled viewer sees (preload-viewer)', () => {
       'bridgeApi',
       'browseHubs',
       'closeAppView',
+      'forgetHubCertificate',
       'installUpdate',
       'migratedHubUrls',
       'onAppViewState',
@@ -59,11 +60,15 @@ describe('the bridge the bundled viewer sees (preload-viewer)', () => {
   })
 
   it('carries no way to accept a certificate or write a pin', () => {
+    // The one certificate method is the way OUT of a mismatch: it only forgets a pin.
+    const forgetOnly = /^(forgetHubCertificate|dominevo:viewer:forget-hub-certificate)$/
     for (const key of Object.keys(exposed[0]?.api ?? {})) {
-      expect(key).not.toMatch(/trust|accept|pin|cert|fingerprint/i)
+      if (!forgetOnly.test(key)) expect(key).not.toMatch(/trust|accept|pin|cert|fingerprint/i)
     }
     for (const channel of Object.values(VIEWER_IPC)) {
-      expect(channel).not.toMatch(/trust|accept|pin|cert|fingerprint/i)
+      if (!forgetOnly.test(channel)) {
+        expect(channel).not.toMatch(/trust|accept|pin|cert|fingerprint/i)
+      }
     }
   })
 
@@ -79,6 +84,7 @@ describe('the bridge the bundled viewer sees (preload-viewer)', () => {
     await (api['openAppView'] as (r: unknown) => Promise<unknown>)({ a: 1 })
     await (api['setAppViewBounds'] as (v: string, b: unknown) => Promise<unknown>)('v1', { x: 0 })
     await (api['closeAppView'] as (v: string) => Promise<unknown>)('v1')
+    await (api['forgetHubCertificate'] as (o: string) => Promise<unknown>)('https://hub.lan')
     await (api['appVersion'] as () => Promise<unknown>)()
     await (api['updateStatus'] as () => Promise<unknown>)()
     await (api['installUpdate'] as () => Promise<unknown>)()
@@ -92,6 +98,7 @@ describe('the bridge the bundled viewer sees (preload-viewer)', () => {
       VIEWER_IPC.openAppView,
       VIEWER_IPC.setAppViewBounds,
       VIEWER_IPC.closeAppView,
+      VIEWER_IPC.forgetHubCertificate,
       VIEWER_IPC.appVersion,
       VIEWER_IPC.updateStatus,
       VIEWER_IPC.installUpdate,

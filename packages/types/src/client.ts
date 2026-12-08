@@ -252,6 +252,7 @@ export {
 export type {
   DesktopAuthSessionResult,
   DesktopBrowseHubsResult,
+  DesktopForgetCertificateResult,
   DesktopHubSuggestion,
   DesktopInstallUpdateResult,
   DesktopPrepareHubResult,

@@ -34,6 +34,7 @@ export const VIEWER_BRIDGE_KEYS = [
   'updateStatus',
   'onUpdateStatus',
   'installUpdate',
+  'forgetHubCertificate',
 ] as const
 
 export type ViewerBridgeKey = (typeof VIEWER_BRIDGE_KEYS)[number]
@@ -54,6 +55,7 @@ export const VIEWER_IPC = {
   updateStatus: 'dominevo:viewer:update-status',
   updateStatusChanged: 'dominevo:viewer:update-status-changed',
   installUpdate: 'dominevo:viewer:install-update',
+  forgetHubCertificate: 'dominevo:viewer:forget-hub-certificate',
 } as const
 
 /** One hub found on the LAN (mDNS). */
@@ -83,7 +85,11 @@ export type DesktopBrowseHubsResult =
 export type DesktopPrepareHubResult =
   | { readonly status: 'ready'; readonly origin: string }
   | { readonly status: 'declined'; readonly origin: string }
-  | { readonly status: 'unreachable'; readonly origin: string; readonly detail: string }
+  | {
+      readonly status: 'unreachable'
+      readonly origin: string
+      readonly detail: string
+    }
   | { readonly status: 'invalid' }
 
 /**
@@ -160,6 +166,15 @@ export type DesktopInstallUpdateResult =
   | { readonly status: 'refused-not-staged' }
   | { readonly status: 'failed'; readonly message: string }
 
+/**
+ * `forgotten`: the pin for the hub's host is dropped (nothing is trusted by it: the
+ * next `prepareHub` asks the operator in the shell's own dialog). `not-pinned`: none was held.
+ */
+export type DesktopForgetCertificateResult =
+  | { readonly status: 'forgotten' }
+  | { readonly status: 'not-pinned' }
+  | { readonly status: 'failed'; readonly reason: string }
+
 export interface DesktopViewerBridge {
   readonly bridgeApi: number
   readonly shellVersion: string
@@ -192,4 +207,6 @@ export interface DesktopViewerBridge {
   onUpdateStatus(listener: (status: DesktopUpdateStatus) => void): () => void
   /** Quit and install the staged update. Never quits when the update is not installable. */
   installUpdate(): Promise<DesktopInstallUpdateResult>
+  /** Drop the certificate pin held for a hub (`https://host[:port]`) so a CHANGED root can be reviewed and accepted again. Trusts nothing itself. */
+  forgetHubCertificate(origin: string): Promise<DesktopForgetCertificateResult>
 }

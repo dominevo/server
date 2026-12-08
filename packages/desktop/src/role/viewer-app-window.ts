@@ -37,6 +37,7 @@ import {
   VIEWER_SCHEME,
 } from './viewer-protocol'
 import { renderCertTrustPage } from './viewer-connection'
+import { registerForgetCertificateIpc } from './forget-hub-certificate'
 import { registerViewerUpdateIpc } from './viewer-update-ipc'
 
 export const VIEWER_PARTITION = 'persist:viewer'
@@ -68,6 +69,7 @@ export interface ViewerAppDeps {
   readonly installUpdate: () => DesktopInstallUpdateResult
   readonly pinFor: (hostname: string) => string | null
   readonly pinHost: (hostname: string, fingerprint: string) => void
+  readonly unpinHost: (hostname: string) => void
   /** Hub addresses carried over from the old viewer, kept until acknowledged. */
   readonly migratedHubUrls: () => readonly string[]
   /** The picker holds the migrated addresses; forget them. */
@@ -259,6 +261,13 @@ export class ViewerAppWindow {
     )
     ipcMain.handle(VIEWER_IPC.ackMigratedHubUrls, (event): void => {
       if (this.trusted(event)) this.deps.clearMigratedHubUrls()
+    })
+    registerForgetCertificateIpc({
+      ipc: ipcMain,
+      trusted: (event) => this.trusted(event),
+      pinFor: this.deps.pinFor,
+      unpinHost: this.deps.unpinHost,
+      log: this.deps.log,
     })
     ipcMain.handle(VIEWER_IPC.prepareHub, async (event, url: unknown) => {
       if (!this.trusted(event) || typeof url !== 'string') return { status: 'invalid' as const }

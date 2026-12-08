@@ -84,7 +84,6 @@ import { EMPTY_HUB_RECORD, activeHub, withPinnedFingerprint } from './role/hub-p
 import type { SupervisedRole } from './role/node-url'
 import { AGENT_LOCAL_PORT, HUB_PROD_PORT, isSupervisedRole, nodeUrl } from './role/node-url'
 import type { ViewerConnectionState } from './role/viewer-connection'
-import { connectionLabel } from './role/viewer-connection'
 import { browseHubsMdns } from '@dominevo/hub-discovery'
 import { findHubSuggestions } from './role/hub-suggestions'
 import { ViewerWindowController } from './role/viewer-window'
@@ -94,6 +93,7 @@ import {
   migrateViewerHubs,
   pinForHost,
   withHostPin,
+  withoutHostPin,
   type TrustedHosts,
 } from './role/trusted-hosts'
 import {
@@ -908,6 +908,8 @@ function ensureViewerApp(): ViewerAppWindow {
         'viewerTrustedHosts',
         withHostPin(store.get('viewerTrustedHosts'), hostname, fingerprint),
       ),
+    unpinHost: (hostname) =>
+      store.set('viewerTrustedHosts', withoutHostPin(store.get('viewerTrustedHosts'), hostname)),
     migratedHubUrls: () => store.get('viewerMigratedHubUrls'),
     clearMigratedHubUrls: () => store.set('viewerMigratedHubUrls', []),
     browseHubs: () =>
@@ -945,6 +947,15 @@ function migrateLegacyViewerHubs(): void {
 function showMainWindow(): void {
   if (currentRole() === 'viewer' && hasViewerBundle()) {
     ensureViewerApp().show()
+    return
+  }
+  if (PRODUCT === 'viewer') {
+    // No bundle, nothing to show: say so instead of leaving a silent tray icon.
+    appendShellLog(shellLogPath(), '[viewer] the viewer bundle is missing (viewer-web/index.html)')
+    dialog.showErrorBox(
+      'Dominevo Viewer',
+      'The viewer files are missing from this installation. Reinstall Dominevo Viewer.',
+    )
     return
   }
   if (currentRole() === 'viewer') {
@@ -1111,30 +1122,24 @@ function refreshTrayMenu(): void {
       : []
 
   // The viewer runs no node, so a "Status: Running" / server-root line would be
-  // a lie and "Restart node" would have nothing to restart. It surfaces the hub
-  // it is pointed at and how the connection to it is going instead.
+  // a lie and "Restart node" would have nothing to restart: it shows no status.
   const statusLines: Electron.MenuItemConstructorOptions[] =
-    role === 'viewer' && hasViewerBundle()
+    role === 'viewer'
       ? []
-      : role === 'viewer'
-        ? [
-            { label: `Hub: ${activeHub(store.get('viewerHubs'))?.origin ?? 'not configured'}` },
-            { label: connectionLabel(viewerState) },
-          ].map((item) => ({ ...item, enabled: false }))
-        : [
-            {
-              label: serviceOwnsTheNode()
-                ? 'Status: running as the DominevoAgent Windows service'
-                : running
-                  ? 'Status: Running'
-                  : 'Status: Stopped',
-              enabled: false,
-            },
-            {
-              label: summarizeNodeRootStatus(readNodeRootStateView(nodeDataDir()), role),
-              enabled: false,
-            },
-          ]
+      : [
+          {
+            label: serviceOwnsTheNode()
+              ? 'Status: running as the DominevoAgent Windows service'
+              : running
+                ? 'Status: Running'
+                : 'Status: Stopped',
+            enabled: false,
+          },
+          {
+            label: summarizeNodeRootStatus(readNodeRootStateView(nodeDataDir()), role),
+            enabled: false,
+          },
+        ]
 
   const items: Electron.MenuItemConstructorOptions[] = [
     { label: `Dominevo ${roleLabel(role)} v${app.getVersion()}`, enabled: false },
