@@ -1,9 +1,4 @@
 export {
-  DevicePicker,
-  type DevicePickerProps,
-  type DevicePickerSelection,
-} from './DevicePicker.js'
-export {
   DeviceFilterBar,
   typeLabel,
   type DeviceFilterBarGrouping,

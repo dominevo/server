@@ -110,19 +110,6 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
       status: 'success' as const,
       data: { motion: { detected: false } },
     }),
-    DevicePicker: (p: {
-      devices: readonly { id: number; name: string }[]
-      value?: readonly number[]
-      onChange: (ids: number[]) => void
-    }) => (
-      <div data-testid="event-span-picker" data-value={(p.value ?? []).join(',')}>
-        {p.devices.map((device) => (
-          <button key={device.id} type="button" onClick={() => p.onChange([device.id])}>
-            {device.name}
-          </button>
-        ))}
-      </div>
-    ),
   }
 })
 

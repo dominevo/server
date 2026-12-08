@@ -285,7 +285,7 @@ async function openNewEventRuleFromAll(): Promise<void> {
   await waitFor(() => expect(screen.getByText('New notification rule')).toBeTruthy())
 }
 
-/** Real DevicePicker closes over useSystem — mock export is not enough; provide context. */
+/** The real pickers close over useSystem — mock export is not enough; provide context. */
 function mockSystemForPicker(): System {
   return {
     trpcClient: {

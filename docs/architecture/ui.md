@@ -851,8 +851,9 @@ that reason. Hrefs come only from `lib/customization-routes.ts`.
   doorbell, running, consumables and formula bindings pick a device and value
   through `SourceSelector`
   (`components/device/customize/source-selector/SourceSelector.tsx`): the left
-  column is the ui-library `DevicePicker` (scrolls inside the column,
-  `parentDeviceId` for “in &lt;parent&gt;”, incompatible devices collapsed);
+  column is the ui-library `OneItemPicker` / `AddManyDialog` on the selection shells
+  (D1138; the list scrolls inside its box, the pick stays visible with a remove
+  control, only compatible devices are listed);
   the right column offers a value radio only when the declaration needs a field
   (a scalar such as battery percentage or watts). An event extension (motion
   span, doorbell pulse) binds the device's declared on/off

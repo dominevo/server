@@ -141,7 +141,7 @@ function DevicesTabHarness({
   )
 }
 
-/** Minimal System for DevicePicker's areas query (D636 open list). */
+/** Minimal System for the pickers' areas query (D636 open list). */
 function mockSystem(): System {
   return {
     trpcClient: {

@@ -1,5 +1,5 @@
 /**
- * Removable selection chip + the search-box shell shared by DevicePicker and
+ * Removable selection chip + the search-box shell shared by the value pickers and
  * SearchableMultiSelectField (admin-ui). Lives here so addon MFEs can render
  * the same picker without importing admin-ui.
  */

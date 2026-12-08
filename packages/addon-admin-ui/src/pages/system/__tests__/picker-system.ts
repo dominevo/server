@@ -1,5 +1,5 @@
 /**
- * A minimal `System` for specs that mount the shared `DevicePicker`.
+ * A minimal `System` for specs that mount a shared device picker (`DeviceValuePicker`, `ScopeList`).
  *
  * The picker lives in `@dominevo/ui-library` (it moved there so addon MFEs
  * share it) and reads its site zones through the library's OWN `useSystem`.

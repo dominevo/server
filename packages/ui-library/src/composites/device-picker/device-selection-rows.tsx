@@ -3,7 +3,7 @@
  * contain (`device-selection.ts`): "Device #<id> — removed" when the fleet
  * ANSWERED without it, the device's name when the fleet has it (a non-camera
  * on a camera picker), a plain "Device #<id>" when the fleet has not answered.
- * Each is a removable chip in `DevicePicker` — a read never drops a selected
+ * Each is a removable row in the selection shells — a read never drops a selected
  * id (D49), and only the operator removes one.
  *
  * Since D637 the same words cover the system family's node and package

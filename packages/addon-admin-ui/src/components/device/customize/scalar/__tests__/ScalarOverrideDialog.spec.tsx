@@ -85,25 +85,6 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
             },
           }
         : { status: 'success' as const, data: {} },
-    DevicePicker: (p: {
-      devices: readonly { id: number; name: string; location?: string }[]
-      onChange: (ids: number[]) => void
-      selection?: string
-      groupBy?: string
-      value: readonly number[]
-    }) => (
-      <div>
-        <span data-testid="picker-selection">{p.selection}</span>
-        <span data-testid="picker-group">{p.groupBy}</span>
-        <span data-testid="picker-value">{p.value.join(',')}</span>
-        {p.devices.map((device) => (
-          <button key={device.id} type="button" onClick={() => p.onChange([device.id])}>
-            {device.name}
-            {device.location !== undefined ? ` · ${device.location}` : ''}
-          </button>
-        ))}
-      </div>
-    ),
   }
 })
 

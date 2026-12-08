@@ -44,7 +44,7 @@ import {
   togglePickerKey,
 } from './device-picker-model'
 
-/** The Group-by control's inputs, as `DevicePicker.tsx` passes them. */
+/** The Group-by control's inputs, as the admin device lists pass them. */
 export interface DeviceFilterBarGrouping {
   readonly groupBy: PickerGroupBy
   readonly onGroupByChange: (next: PickerGroupBy) => void

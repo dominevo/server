@@ -76,7 +76,7 @@ vi.mock('../../assignments/use-cap-index', () => ({
   }),
 }))
 
-// The REAL DeviceValueField and DevicePicker run here (the compact card is the subject);
+// The REAL DeviceValueField runs here (the compact card is the subject);
 // only the system provider their zone grouping reads is faked.
 vi.mock('../../../../../../../ui-library/src/contexts/system-context', () => ({
   useSystem: () => ({

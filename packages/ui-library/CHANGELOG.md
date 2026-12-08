@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 - New OneItemPicker: pick one device on the selection shell, with the pick always visible and removable
+- Removed the old DevicePicker composite; every device selector now runs on the selection shells (SelectionShell, ColumnsShell, AddManyDialog, OneItemPicker, ScopeSelector)
 
 ## [0.1.47] - 2026-12-08
 

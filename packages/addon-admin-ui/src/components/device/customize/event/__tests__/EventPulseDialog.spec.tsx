@@ -81,18 +81,6 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
           }
         : { status: 'success' as const, data: { caps: [] } },
     useDeviceStateGetSnapshot: () => ({ status: 'success' as const, data: {} }),
-    DevicePicker: (p: {
-      devices: readonly { id: number; name: string }[]
-      onChange: (ids: number[]) => void
-    }) => (
-      <div data-testid="event-pulse-picker">
-        {p.devices.map((device) => (
-          <button key={device.id} type="button" onClick={() => p.onChange([device.id])}>
-            {device.name}
-          </button>
-        ))}
-      </div>
-    ),
   }
 })
 
