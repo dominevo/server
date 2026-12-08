@@ -72,7 +72,7 @@ import {
 import type { DrainProgress } from './drain-ratchet.js'
 import { SqliteDrainStateStore } from './drain-state-store.js'
 import { nodeOwnsItsDataStore, resolveHubSettingsForward } from './hub-settings-forward.js'
-import { probeLocalDirectoryOccupancy } from './location-occupancy.js'
+import { findLocalDirectoryOccupancy } from './location-occupancy.js'
 import { LocationOccupancySlice } from './location-occupancy-slice.js'
 import { resolveMinFreePercent } from './location-protection.js'
 import {
@@ -105,6 +105,7 @@ import { StorageCleanupCoordinator } from './storage-cleanup-coordinator.js'
 import { StorageMigrationCoordinator } from './storage-migration-coordinator.js'
 import {
   type LocationOccupancy,
+  type LocationOccupancyFinding,
   type SeedDefaultsInput,
   StorageOrchestratorService,
 } from './storage-orchestrator.service.js'
@@ -284,6 +285,12 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
     // can and cannot see — and note that everything it cannot see answers
     // `unknown`, which REFUSES, rather than looking empty.
     service.setOccupancyProbe((location) => this.locationOccupancy(location))
+    service.setDrainCompletionProbe((locationId) => {
+      const progress = this.drainProgress().find((p) => p.locationId === locationId)
+      return progress === undefined
+        ? null
+        : { drained: progress.drained, bytesRemaining: progress.bytesRemaining }
+    })
 
     // Hydrate persisted locations BEFORE seeding so re-seeds skip
     // already-persisted defaults (the seed step's
@@ -1653,7 +1660,9 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
    * path does not exist there is nothing this delete can strand. Every OTHER
    * errno — `EACCES`, `EIO`, a stale NFS handle — is `unknown` and refuses.
    */
-  private async locationOccupancy(location: StorageLocation): Promise<LocationOccupancy> {
+  private async locationOccupancy(
+    location: StorageLocation,
+  ): Promise<LocationOccupancy | LocationOccupancyFinding> {
     // A remote-backed location's bytes are not on this filesystem. The
     // docblock above has always SAID so; the code did not do it, and the two
     // had never disagreed only because no remote location existed. A remote
@@ -1678,16 +1687,17 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
     if (owner !== (this.service?.getLocalNodeId() ?? HUB_NODE_ID)) return 'unknown'
     const basePath = this.locationBasePath(location.id)
     if (basePath === null) return 'unknown'
-    const occupancy = await probeLocalDirectoryOccupancy({
+    const found = await findLocalDirectoryOccupancy({
       type: location.type,
       basePath,
     })
+    const occupancy = found.state
     if (occupancy === 'unknown') {
       this.ctx.logger.warn('storage-orchestrator: could not read a location root to check it', {
         meta: { id: location.id, basePath, type: location.type },
       })
     }
-    return occupancy
+    return { state: occupancy, sample: found.sample, root: basePath }
   }
 
   /**

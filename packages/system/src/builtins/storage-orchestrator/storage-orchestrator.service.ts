@@ -111,7 +111,29 @@ export type NodeLocalResolver = (providerId: string) => boolean | undefined
  *                   fails must never authorise a destruction (D49).
  */
 export type LocationOccupancy = 'occupied' | 'empty' | 'unknown'
-export type LocationOccupancyProbe = (location: StorageLocation) => Promise<LocationOccupancy>
+/** A verdict plus the evidence behind it, so a refusal can say what was found and where. */
+export interface LocationOccupancyFinding {
+  readonly state: LocationOccupancy
+  /** First file (or entry) found when `occupied`, otherwise `null`. */
+  readonly sample: string | null
+  /** The root that was read, or `null` when none could be. */
+  readonly root: string | null
+}
+export type LocationOccupancyProbe = (
+  location: StorageLocation,
+) => Promise<LocationOccupancy | LocationOccupancyFinding>
+
+/**
+ * What the drain sweep last MEASURED for a draining location, or `null` when
+ * the location is not draining / has not been swept. `bytesRemaining` is the
+ * sweep's own figure (what the providers hold and would evict), so the delete
+ * gate can read the same authority the drain reports `drained` from.
+ */
+export interface DrainCompletion {
+  readonly drained: boolean
+  readonly bytesRemaining: number
+}
+export type DrainCompletionProbe = (locationId: string) => DrainCompletion | null
 
 export interface DeleteLocationOptions {
   /** Override an `occupied` or `unknown` verdict. See the cap docblock. */
@@ -218,6 +240,10 @@ export class StorageOrchestratorService {
    * "permit" is a paragraph, not a guard.
    */
   private occupancyProbe: LocationOccupancyProbe | null = null
+
+  /** What the drain sweep measured last. `null` → no drain evidence, so only
+   *  the on-disk verdict decides. */
+  private drainCompletionProbe: DrainCompletionProbe | null = null
 
   /** `localNodeId` with any forked-child `/addon` suffix stripped. */
   private readonly localNode: string
@@ -416,6 +442,10 @@ export class StorageOrchestratorService {
    */
   setOccupancyProbe(probe: LocationOccupancyProbe | null): void {
     this.occupancyProbe = probe
+  }
+
+  setDrainCompletionProbe(probe: DrainCompletionProbe | null): void {
+    this.drainCompletionProbe = probe
   }
 
   /**
@@ -846,19 +876,42 @@ export class StorageOrchestratorService {
     // window rather than an error. `unknown` refuses alongside `occupied`,
     // because a probe that could not reach the location has not established
     // that it is empty.
-    const occupancy = await this.probeOccupancy(loc)
+    const finding = await this.probeOccupancy(loc)
+    const occupancy = finding.state
+    const where = `${finding.root ?? 'no readable root'}${finding.sample === null ? '' : `, e.g. ${finding.sample}`}`
     if (occupancy !== 'empty') {
-      if (options?.force !== true) {
+      // A completed drain is a MEASURED zero on the authority the sweep reads
+      // (the providers' own holdings). Files still on the disk root that no
+      // provider holds are orphans, not data a record names: deleting the
+      // record strands no row. `unknown` never takes this path — a probe that
+      // could not read the disk has not shown that anything is orphaned.
+      const drain = this.drainCompletionProbe?.(id) ?? null
+      if (
+        occupancy === 'occupied' &&
+        drain !== null &&
+        drain.drained &&
+        drain.bytesRemaining <= 0
+      ) {
+        this.logger.warn(
+          'storage-orchestrator: deleting a drained location; files on its root are not held by any provider',
+          { meta: { id, type: loc.type, drainBytesRemaining: drain.bytesRemaining, where } },
+        )
+      } else if (options?.force !== true) {
         throw new Error(
           occupancy === 'occupied'
-            ? `Storage location "${id}" still holds data — drain it first (storage migration / relocate), or pass force to delete the record anyway and strand what is on it`
-            : `Storage location "${id}" could not be checked for remaining data (unreachable provider, another node, or an unmounted root) — pass force to delete the record anyway`,
+            ? `Storage location "${id}" still holds data on disk (${where}); ` +
+                (drain === null
+                  ? 'it is not draining — drain it first (storage migration / relocate)'
+                  : `the drain sweep reports ${drain.bytesRemaining} bytes remaining${drain.drained ? ' (drained, but files remain on disk that the providers do not account for)' : ' — wait for the drain to finish'}`) +
+                ', or pass force to delete the record anyway and strand what is on it'
+            : `Storage location "${id}" could not be checked for remaining data (${where}): unreachable provider, another node, or an unmounted root — pass force to delete the record anyway`,
+        )
+      } else {
+        this.logger.warn(
+          'storage-orchestrator: FORCED delete of a location that was not verified empty',
+          { meta: { id, type: loc.type, occupancy, where } },
         )
       }
-      this.logger.warn(
-        'storage-orchestrator: FORCED delete of a location that was not verified empty',
-        { meta: { id, type: loc.type, occupancy } },
-      )
     }
     this.locations.delete(id)
     if (this.locationStore) {
@@ -875,16 +928,17 @@ export class StorageOrchestratorService {
    * Run the injected occupancy probe, converting "no probe" and "the probe
    * threw" into `unknown` rather than into a permit.
    */
-  private async probeOccupancy(location: StorageLocation): Promise<LocationOccupancy> {
+  private async probeOccupancy(location: StorageLocation): Promise<LocationOccupancyFinding> {
     const probe = this.occupancyProbe
-    if (probe === null) return 'unknown'
+    if (probe === null) return { state: 'unknown', sample: null, root: null }
     try {
-      return await probe(location)
+      const answer = await probe(location)
+      return typeof answer === 'string' ? { state: answer, sample: null, root: null } : answer
     } catch (err) {
       this.logger.warn('storage-orchestrator: occupancy probe failed', {
         meta: { id: location.id, error: err instanceof Error ? err.message : String(err) },
       })
-      return 'unknown'
+      return { state: 'unknown', sample: null, root: null }
     }
   }
 

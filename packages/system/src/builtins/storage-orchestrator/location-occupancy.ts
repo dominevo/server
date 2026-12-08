@@ -33,33 +33,44 @@ function isDotEntry(name: string): boolean {
 }
 
 /**
- * True when `dir` exists and holds at least one non-directory entry (a file,
+ * The first file found when `dir` exists and holds at least one non-directory entry (a file,
  * symlink, …) anywhere beneath it. Empty folders (the date directories a
  * drain leaves behind) do not count. Depth-first, stops at the first file.
  * Missing → false. Any other errno throws so the caller can answer
  * `unknown` (D49).
  */
-async function dirHasAnyFile(dir: string): Promise<boolean> {
+async function firstFileUnder(dir: string): Promise<string | null> {
   let handle: Awaited<ReturnType<typeof opendir>>
   try {
     handle = await opendir(dir)
   } catch (err: unknown) {
-    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return false
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null
     throw err
   }
   const subdirs: string[] = []
   try {
     for await (const entry of handle) {
-      if (!entry.isDirectory()) return true
+      if (!entry.isDirectory()) return path.join(dir, entry.name)
       subdirs.push(path.join(dir, entry.name))
     }
   } finally {
     await handle.close().catch(() => undefined)
   }
   for (const sub of subdirs) {
-    if (await dirHasAnyFile(sub)) return true
+    const found = await firstFileUnder(sub)
+    if (found !== null) return found
   }
-  return false
+  return null
+}
+
+/**
+ * What the on-disk probe found. `sample` is the first file seen (or, for a
+ * non-class type, the first non-dot entry) — the evidence a refusal names, so
+ * an operator is told WHERE the data is rather than only that it exists.
+ */
+export interface LocalOccupancyFinding {
+  readonly state: LocationOccupancy
+  readonly sample: string | null
 }
 
 /**
@@ -69,34 +80,43 @@ async function dirHasAnyFile(dir: string): Promise<boolean> {
  *  - class-mapped type → occupied iff any `<camera>/<subtree>` holds a file (empty folders do not count)
  *  - other types → occupied iff the root has a non-dot entry
  */
-export async function probeLocalDirectoryOccupancy(input: {
+export async function findLocalDirectoryOccupancy(input: {
   readonly type: string
   readonly basePath: string
-}): Promise<LocationOccupancy> {
+}): Promise<LocalOccupancyFinding> {
   let names: string[]
   try {
     names = await readdir(input.basePath)
   } catch (err: unknown) {
-    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return 'empty'
-    return 'unknown'
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return { state: 'empty', sample: null }
+    return { state: 'unknown', sample: null }
   }
 
   const visible = names.filter((name) => !isDotEntry(name))
   const subtrees = STORAGE_CLASS_SUBTREES[input.type]
   if (subtrees === undefined) {
-    return visible.length > 0 ? 'occupied' : 'empty'
+    const first = visible[0]
+    return first === undefined
+      ? { state: 'empty', sample: null }
+      : { state: 'occupied', sample: path.join(input.basePath, first) }
   }
 
   try {
     for (const camera of visible) {
       for (const subtree of subtrees) {
-        if (await dirHasAnyFile(path.join(input.basePath, camera, subtree))) {
-          return 'occupied'
-        }
+        const found = await firstFileUnder(path.join(input.basePath, camera, subtree))
+        if (found !== null) return { state: 'occupied', sample: found }
       }
     }
   } catch {
-    return 'unknown'
+    return { state: 'unknown', sample: null }
   }
-  return 'empty'
+  return { state: 'empty', sample: null }
+}
+
+export async function probeLocalDirectoryOccupancy(input: {
+  readonly type: string
+  readonly basePath: string
+}): Promise<LocationOccupancy> {
+  return (await findLocalDirectoryOccupancy(input)).state
 }
