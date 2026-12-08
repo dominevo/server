@@ -26,6 +26,8 @@ import type {
   WebrtcLadderDecision,
   WebrtcSessionDebug,
   WebrtcClientHints,
+  WebrtcClientNetwork,
+  WebrtcConnectFailure,
 } from '@dominevo/types'
 import { isViewerConsumerKind, type ViewerCounts } from '../live-viewers.js'
 import {
@@ -304,6 +306,9 @@ interface AdaptiveIntent {
  * A hold code that has been logged stays quiet this long before it may log
  * again (`HoldLogGate`). 60 000 ms: a hovering link changes code every 4–8 s.
  */
+/** How long, and how many, `connectFailure` answers a poller can still read. */
+const CONNECT_FAILURE_TTL_MS = 5 * 60_000
+const CONNECT_FAILURE_MAX = 64
 const HOLD_LOG_QUIET_MS = 60_000
 
 /** A failing adaptive tick logs at most once per this long, per session. */
@@ -970,6 +975,11 @@ export class BrokerWebrtcServer {
     null
   /** sessionId → session entry. */
   private readonly sessions = new Map<string, SessionEntry>()
+  /** Why a session ended without connecting, kept briefly for a poller (bounded). */
+  private readonly connectFailures = new Map<
+    string,
+    { readonly failure: WebrtcConnectFailure; readonly at: number }
+  >()
   /**
    * What the next offer on a session id that opened for a clip must be
    * (#566, see `clip-intent.ts`). Written when a clip session goes live or
@@ -1320,6 +1330,8 @@ export class BrokerWebrtcServer {
       talkback?: boolean
       transcodeProfile?: EncodeProfile
       consumerAttribution?: BrokerConsumerAttribution
+      /** The hub's request facts for this client, for the connect diagnosis. */
+      clientNetwork?: WebrtcClientNetwork
     } = {},
   ): Promise<{ sessionId: string; sdpAnswer: string }> {
     // Pass the client's offer SDP into setup so the transcode decision is
@@ -1343,6 +1355,7 @@ export class BrokerWebrtcServer {
       if (opts.relayOnly === true) {
         setup.session.setForceRelayOnly(true)
       }
+      if (opts.clientNetwork !== undefined) setup.session.setClientNetwork(opts.clientNetwork)
       const negotiateStart = Date.now()
       const answer = await setup.session.handleOffer(
         { sdp: clientOfferSdp, type: 'offer' },
@@ -3126,8 +3139,11 @@ export class BrokerWebrtcServer {
   getSessionRenegotiationState(sessionId: string): {
     pendingRenegotiation: { target: WebrtcStreamTarget; epoch: number } | null
     alive: boolean
+    connectFailure: WebrtcConnectFailure | null
   } {
     const entry = this.sessions.get(sessionId)
+    const connectFailure =
+      entry?.session.connectFailure ?? this.connectFailures.get(sessionId)?.failure ?? null
     // A session id this server has never heard of and one that has ended give
     // the same answer, and that is correct: either way nothing is holding it
     // up, and a holder waiting for a teardown directive that will never come
@@ -3136,6 +3152,7 @@ export class BrokerWebrtcServer {
     return {
       pendingRenegotiation: entry?.session.pendingRenegotiation ?? null,
       alive: entry !== undefined,
+      connectFailure,
     }
   }
 
@@ -3997,6 +4014,20 @@ export class BrokerWebrtcServer {
     })
   }
 
+  private rememberConnectFailure(sessionId: string, failure: WebrtcConnectFailure | null): void {
+    if (failure === null) return
+    const now = Date.now()
+    for (const [id, kept] of this.connectFailures) {
+      if (now - kept.at > CONNECT_FAILURE_TTL_MS) this.connectFailures.delete(id)
+    }
+    while (this.connectFailures.size >= CONNECT_FAILURE_MAX) {
+      const oldest = this.connectFailures.keys().next()
+      if (oldest.done === true) break
+      this.connectFailures.delete(oldest.value)
+    }
+    this.connectFailures.set(sessionId, { failure, at: now })
+  }
+
   private cleanupSession(sessionId: string): void {
     const entry = this.sessions.get(sessionId)
     if (!entry) return
@@ -4009,6 +4040,7 @@ export class BrokerWebrtcServer {
       meta: { sessionId, deviceId, ...this.sessionMemMetaFor(sessionId) },
     })
     this.sessions.delete(sessionId)
+    this.rememberConnectFailure(sessionId, entry.session.connectFailure)
     reportConsumerEvent(
       this.logger,
       'detach',

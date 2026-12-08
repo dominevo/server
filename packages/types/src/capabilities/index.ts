@@ -2247,7 +2247,15 @@ export {
   type WebrtcTierFailure,
   WebrtcTierFailureSchema,
   type WebrtcTryBlocker,
+  type WebrtcClientNetwork,
+  type WebrtcConnectCause,
+  type WebrtcConnectFailure,
+  type WebrtcNetworkPosition,
   webrtcClientHintsSchema,
+  webrtcClientNetworkSchema,
+  webrtcConnectCauseSchema,
+  webrtcConnectFailureSchema,
+  webrtcNetworkPositionSchema,
   webrtcSessionCapability,
 } from './webrtc-session.cap.js'
 

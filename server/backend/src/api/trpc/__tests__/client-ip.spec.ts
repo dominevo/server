@@ -20,6 +20,7 @@ import {
   classifyClient,
   classifyClientRequest,
   deriveRelayOnly,
+  describeClientNetwork,
 } from '../client-ip.js'
 
 function reqWith(opts: {
@@ -312,5 +313,30 @@ describe('deriveRelayOnly', () => {
   })
   it('lan → false (low-latency direct host/srflx path)', () => {
     expect(deriveRelayOnly('lan')).toBe(false)
+  })
+})
+
+describe('describeClientNetwork', () => {
+  it('is null for a mesh-originated call', () => {
+    expect(describeClientNetwork(undefined)).toBeNull()
+  })
+
+  it('reports a remote viewer behind a proxy as remote, via proxy', () => {
+    const req = reqWith({ xff: '203.0.113.7', remoteAddress: '172.18.0.2' })
+    expect(describeClientNetwork(req)).toMatchObject({
+      ip: '203.0.113.7',
+      ipClass: 'remote',
+      via: 'proxy',
+    })
+  })
+
+  it('reports a direct LAN peer as lan', () => {
+    const req = reqWith({ remoteAddress: '192.168.1.40' })
+    expect(describeClientNetwork(req)).toMatchObject({ ipClass: 'lan', via: 'direct' })
+  })
+
+  it('does not call an unexplained loopback peer LAN: a local connector hides the viewer', () => {
+    const req = reqWith({ remoteAddress: '127.0.0.1' })
+    expect(describeClientNetwork(req)).toMatchObject({ ipClass: 'unknown', via: 'direct' })
   })
 })

@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The daylight sensor rule needs the new condition to hold for the whole dwell (minDwellMin), so a single stray 0 lx reading no longer flips day to night.
 - New personal-device-app capability: the Dominevo app registers its own device and reports its position, battery and network as the signed-in user
 - Personal devices: network-link also applies to a personal device, and a personal-device-app error code for an installation that already has a device.
+- webrtcSession.handleOffer takes server-injected clientNetwork facts, getSessionState reports connectFailure, and zero viewport hints read as absent.
 
 ## [0.1.61] - 2026-12-08
 

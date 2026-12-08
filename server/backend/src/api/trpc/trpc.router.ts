@@ -84,7 +84,9 @@ import { buildRuntimeCapRouters, type ServerProviderFactory } from './cap-router
 import {
   type ClientClass,
   classifyClientRequest,
+  type ClientNetworkFacts,
   deriveRelayOnly,
+  describeClientNetwork,
   extractUserAgent,
 } from './client-ip.js'
 import type { mountAllCaps } from './generated-cap-mounts.js'
@@ -213,6 +215,19 @@ export function enrichInputWithRelayClass<TInput extends { relayOnly?: boolean }
 }
 
 /**
+ * Set the SERVER-read request facts the connect diagnosis needs on a
+ * request-bound `handleOffer`, overwriting anything the client sent. A
+ * mesh-originated call (`null`) passes through unchanged. Immutable.
+ */
+export function enrichInputWithClientNetwork(
+  input: HandleOfferInput,
+  clientNetwork: ClientNetworkFacts | null,
+): HandleOfferInput {
+  if (clientNetwork === null) return input
+  return { ...input, clientNetwork }
+}
+
+/**
  * Strip `talkback` from a REQUEST-bound `handleOffer` (D771).
  *
  * Talk-back sends the peer's microphone to the camera's speaker. Only a
@@ -287,6 +302,7 @@ export function wrapWebrtcSessionProviderWithRelay(
 ): WebrtcSessionProvider {
   const userAgent = extractUserAgent(ctx.req)
   const clientClass = classifyClientRequest(ctx.req)
+  const clientNetwork = describeClientNetwork(ctx.req)
   // The login session this request runs under: media opened here dies with it
   // (`session-connections.ts`). A principal with no `sid` has nothing to tie to.
   const authSessionId = ctx.user?.sessionId
@@ -314,7 +330,13 @@ export function wrapWebrtcSessionProviderWithRelay(
       const answered = await provider.handleOffer(
         enrichHintsWithClientClass(
           enrichInputWithRelayClass(
-            enrichInputWithUserAgent(stripTalkbackFromRequest(input, clientClass), userAgent),
+            enrichInputWithUserAgent(
+              stripTalkbackFromRequest(
+                enrichInputWithClientNetwork(input, clientNetwork),
+                clientClass,
+              ),
+              userAgent,
+            ),
             clientClass,
           ),
           clientClass,

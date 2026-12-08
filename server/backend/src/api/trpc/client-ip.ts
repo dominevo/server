@@ -267,3 +267,31 @@ function isPrivateIpv6(ip: string): boolean {
   if (lower.startsWith('fc') || lower.startsWith('fd')) return true
   return false
 }
+
+/** The request facts the WebRTC connect diagnosis reads (see `webrtc-session.cap.ts`). */
+export interface ClientNetworkFacts {
+  readonly ip: string | null
+  readonly ipClass: ClientClass | 'unknown'
+  readonly via: 'direct' | 'proxy'
+  readonly host: string | null
+}
+
+/**
+ * Describe where a request came from, WITHOUT the LAN default `ipClass` uses
+ * for an address it cannot read: no address, or a loopback peer that no proxy
+ * header explains, is `unknown` (a local connector hides the viewer, so
+ * calling it LAN would be a guess). Null for a mesh-originated call.
+ */
+export function describeClientNetwork(req: ClientRequest | undefined): ClientNetworkFacts | null {
+  if (!req) return null
+  const proxied =
+    req.headers['x-forwarded-for'] !== undefined || req.headers['cf-connecting-ip'] !== undefined
+  const rawHost = req.headers.host
+  const host = typeof rawHost === 'string' && rawHost.length > 0 ? rawHost : null
+  const ip = extractCfConnectingIp(req) ?? extractClientIp(req)
+  const peer = extractPeerIp(req)
+  const loopbackUnexplained =
+    !proxied && peer !== null && (peer === '::1' || peer.startsWith('127.'))
+  const ipClass = ip === null || loopbackUnexplained ? 'unknown' : classifyClientRequest(req)
+  return { ip, ipClass: ipClass ?? 'unknown', via: proxied ? 'proxy' : 'direct', host }
+}

@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1261 shared schemas.**
+**1264 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -9204,9 +9204,9 @@ Enum: `"not-supported" \| "budget-exhausted" \| "in-progress" \| "too-soon" \| "
 
 ### `webrtcClientHintsSchema`
 
-- `viewportWidth?`: `number`
-- `viewportHeight?`: `number`
-- `devicePixelRatio?`: `number`
+- `viewportWidth?`: `pipe`
+- `viewportHeight?`: `pipe`
+- `devicePixelRatio?`: `pipe`
 - `downlinkMbps?`: `number`
 - `prefersTier?`: `string`
 - `intent?`: `"live" \| "clip"`
@@ -9235,6 +9235,15 @@ Enum: `"not-supported" \| "budget-exhausted" \| "in-progress" \| "too-soon" \| "
 - `since`: `number`
 - `summary`: `string`
 
+### `webrtcConnectCauseSchema`
+
+Enum: `"no-client-candidates" \| "remote-no-turn" \| "lan-udp-blocked" \| "udp-blocked" \| "return-path-blocked" \| "dtls-handshake-failed" \| "unknown"`
+
+### `webrtcConnectFailureSchema`
+
+- `cause`: `webrtcConnectCauseSchema`
+- `position`: `webrtcNetworkPositionSchema`
+
 ### `WebrtcLadderDecisionSchema`
 
 - `cause`: `"loss" \| "stall" \| "healthy"`
@@ -9246,6 +9255,10 @@ Enum: `"not-supported" \| "budget-exhausted" \| "in-progress" \| "too-soon" \| "
 - `serverSending`: `boolean \| null`
 - `at`: `number`
 - `causeDetail?`: `string`
+
+### `webrtcNetworkPositionSchema`
+
+Enum: `"lan" \| "remote" \| "unknown"`
 
 ### `WebrtcSessionDebugSchema`
 

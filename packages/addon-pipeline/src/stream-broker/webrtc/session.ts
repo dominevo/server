@@ -47,7 +47,20 @@ export interface IceCandidatePayload {
   sdpMid: string | null
   sdpMLineIndex: number | null
 }
-import { errMsg, type EncodeProfile, type WebrtcStreamTarget } from '@dominevo/types'
+import {
+  errMsg,
+  type EncodeProfile,
+  type WebrtcClientNetwork,
+  type WebrtcConnectFailure,
+  type WebrtcStreamTarget,
+} from '@dominevo/types'
+import {
+  classifyConnectCause,
+  classifyNetworkPosition,
+  hostOfCandidateAddress,
+  summarizeForLog,
+  type DiagnosisCandidate,
+} from './connect-diagnosis.js'
 import { WEBRTC_FALLBACK_PROFILE } from './webrtc-fallback-profile.js'
 import { SendHistory, type SendHistoryReader } from './delivery-meter.js'
 import { ADAPTIVE_DELIVERY_CONFIG } from './adaptive-config.js'
@@ -883,6 +896,12 @@ export class AdaptiveSession {
   private closed = false
   /** Armed by `handleOffer`; counts the peer's inbound ICE checks. */
   private inboundStun: InboundStunProbe | null = null
+  /** The request facts the hub injected; `null` for a mesh-originated offer. */
+  private clientNetwork: WebrtcClientNetwork | null = null
+  /** Every candidate the peer offered or trickled (diagnosis only). */
+  private readonly clientCandidates: DiagnosisCandidate[] = []
+  /** Set once, when the session ends without ever connecting. */
+  connectFailure: WebrtcConnectFailure | null = null
   private statsTimer: ReturnType<typeof setInterval> | null = null
 
   /**
@@ -1209,6 +1228,69 @@ export class AdaptiveSession {
    */
   setForceRelayOnly(value: boolean): void {
     this.forceRelayOnly = value
+  }
+
+  /** The hub's request facts for this client, set before `handleOffer`. */
+  setClientNetwork(value: WebrtcClientNetwork | null): void {
+    this.clientNetwork = value
+  }
+
+  /**
+   * ONE structured line saying why this session never connected, and the typed
+   * cause the broker hands to the client. Called once, just before `close()`,
+   * from the two ends that mean "the peer never got a media path": the DTLS
+   * deadline and an ICE `failed`.
+   */
+  private reportConnectFailure(reason: string): void {
+    if (this.connectFailure !== null) return
+    const hubCandidates: DiagnosisCandidate[] = this.localIceCandidates.map((c) => {
+      const parsed = parseCandidateLine(c.candidate)
+      return { type: parsed.type, address: parsed.address }
+    })
+    const servers = this.iceConfig?.iceServers ?? []
+    const hasTurn = servers.some((e) =>
+      (Array.isArray(e.urls) ? e.urls : [e.urls]).some((u) => /^turns?:/i.test(u)),
+    )
+    const inbound = this.inboundStun?.summary() ?? null
+    const dtlsConnected = this.videoSender?.dtlsTransport?.state === 'connected'
+    const iceConnectionState = this.pc?.iceConnectionState ?? 'unknown'
+    const placed = classifyNetworkPosition(this.clientNetwork, this.clientCandidates, hubCandidates)
+    const cause = classifyConnectCause(
+      {
+        clientNetwork: this.clientNetwork,
+        clientCandidates: this.clientCandidates,
+        hubCandidates,
+        iceServerCount: servers.length,
+        hasTurn,
+        inboundStunRequests: inbound?.requests ?? null,
+        iceConnectionState,
+        dtlsConnected,
+      },
+      placed.position,
+    )
+    this.connectFailure = { cause, position: placed.position }
+    this.logger.warn('session could not connect', {
+      tags: { deviceId: this.deviceId },
+      meta: {
+        phase: 'session',
+        sessionId: this.sessionId,
+        deviceId: this.deviceId,
+        reason,
+        cause,
+        position: placed.position,
+        evidence: placed.evidence,
+        requestHost: this.clientNetwork?.host ?? null,
+        clientCandidates: summarizeForLog(this.clientCandidates),
+        hubCandidates: hubCandidates.map((c) => `${c.type} ${c.address}`),
+        hubHosts: hubCandidates.map((c) => hostOfCandidateAddress(c.address)),
+        iceServers: { count: servers.length, hasTurn },
+        inboundStun: {
+          requests: inbound?.requests ?? null,
+          sources: inbound?.sources ?? [],
+        },
+        iceConnectionState,
+      },
+    })
   }
 
   /**
@@ -1862,6 +1944,7 @@ export class AdaptiveSession {
         this.startStatsCollection()
       } else if (state === 'disconnected' || state === 'failed' || state === 'closed') {
         this.state = state === 'disconnected' ? 'disconnected' : 'closed'
+        if (state === 'failed') this.reportConnectFailure('ice-failed')
         void this.close()
       }
     })
@@ -1900,6 +1983,9 @@ export class AdaptiveSession {
       .filter((l) => l.startsWith('a=candidate:'))
     // Always at info: the next failed session has to say which candidates the
     // peer offered (types and addresses; the ufrag/pwd are not in this list).
+    for (const c of summarizeCandidates(resolvedOfferSdp)) {
+      this.clientCandidates.push({ type: c.type, address: c.address })
+    }
     this.logger.info('client offer REMOTE ICE candidates', {
       tags: { deviceId: this.deviceId },
       meta: {
@@ -2236,6 +2322,7 @@ export class AdaptiveSession {
           },
         },
       )
+      this.reportConnectFailure(abortReason ?? 'dtls-timeout')
       void this.close()
       return false
     }
@@ -2247,6 +2334,13 @@ export class AdaptiveSession {
     if (!this.pc) throw new Error('Call createOffer() first')
     const werift = await loadWerift()
     await this.pc.addIceCandidate(new werift.RTCIceCandidate(candidate))
+    if (typeof candidate === 'object' && candidate !== null && 'candidate' in candidate) {
+      const line = candidate.candidate
+      if (typeof line === 'string' && line.length > 0) {
+        const parsed = parseCandidateLine(line)
+        this.clientCandidates.push({ type: parsed.type, address: parsed.address })
+      }
+    }
   }
 
   /**

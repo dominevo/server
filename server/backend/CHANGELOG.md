@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The cluster update's addon list uses the shared applicable-update rule from @dominevo/types
 - No more 'TLS certificate changed' alert on the first boot of a new hub
 - Devices can report when they were last heard from (device-status lastSeenAt, at most once a minute); Zigbee2MQTT devices fill it from last_seen or the last message
+- A WebRTC offer with a zero viewport size is no longer refused, and a session that cannot connect now logs and reports why (client network position, no TURN, UDP blocked).
 
 ### Fixed
 

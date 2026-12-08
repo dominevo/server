@@ -6,6 +6,8 @@ import type {
   RtspRestreamEntry,
   ProfileRtspEntry,
   WebrtcClientHints,
+  WebrtcClientNetwork,
+  WebrtcConnectFailure,
   WebrtcStreamChoice,
   WebrtcStreamTarget,
   WebrtcSessionDebug,
@@ -652,6 +654,8 @@ export class WebrtcSessionProvider {
     /** Relay the peer's audio to this device's intercom (D771). Trusted
      *  callers only — the hub strips it from request-bound calls. */
     talkback?: boolean
+    /** SERVER-INJECTED request facts, for the connect diagnosis. */
+    clientNetwork?: WebrtcClientNetwork
   }): Promise<{ sessionId: string; sdpAnswer: string }> {
     // Default to adaptive: client-offer callers (Alexa, WHEP) don't
     // know about our profile slot model; they just want "give me a
@@ -679,6 +683,7 @@ export class WebrtcSessionProvider {
         disableIpv6: input.disableIpv6 === true,
         talkback: input.talkback === true,
         transcodeProfile,
+        ...(input.clientNetwork !== undefined ? { clientNetwork: input.clientNetwork } : {}),
         ...(input.consumerAttribution !== undefined
           ? { consumerAttribution: input.consumerAttribution }
           : {}),
@@ -731,6 +736,7 @@ export class WebrtcSessionProvider {
   async getSessionState(input: { deviceId: number; sessionId: string }): Promise<{
     pendingRenegotiation: { target: WebrtcStreamTarget; epoch: number } | null
     alive: boolean
+    connectFailure: WebrtcConnectFailure | null
   }> {
     return this.webrtcServer.getSessionRenegotiationState(input.sessionId)
   }

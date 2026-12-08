@@ -9,11 +9,21 @@ import { BrokerConsumerAttributionSchema } from './stream-broker.cap.js'
  * nothing still gets a sane default. (Relocated from the retired `webrtc`
  * collection cap; this `webrtc-session` cap is the live signaling surface.)
  */
+/**
+ * A hint is advice, never a reason to refuse an offer: a zero or non-finite
+ * measurement (a viewer that has not laid out yet reports 0x0) reads as absent.
+ */
+const positiveHint = <T extends z.ZodType>(schema: T) =>
+  z.preprocess(
+    (v) => (typeof v === 'number' && (!Number.isFinite(v) || v <= 0) ? undefined : v),
+    schema,
+  )
+
 export const webrtcClientHintsSchema = z
   .object({
-    viewportWidth: z.number().int().positive().optional(),
-    viewportHeight: z.number().int().positive().optional(),
-    devicePixelRatio: z.number().positive().optional(),
+    viewportWidth: positiveHint(z.number().int().positive().optional()),
+    viewportHeight: positiveHint(z.number().int().positive().optional()),
+    devicePixelRatio: positiveHint(z.number().positive().optional()),
     /** navigator.connection.downlink — Mbps the browser estimates. */
     downlinkMbps: z.number().nonnegative().optional(),
     /** Hard tier override; takes precedence over scoring when registered. */
@@ -30,6 +40,53 @@ export const webrtcClientHintsSchema = z
   .partial()
 
 export type WebrtcClientHints = z.infer<typeof webrtcClientHintsSchema>
+
+/**
+ * Why a client-offer session could not connect — a CLOSED vocabulary so a
+ * player can say what to do about it, never a free-form string.
+ *   - `no-client-candidates`  the peer offered and trickled no ICE candidate.
+ *   - `remote-no-turn`        a remote peer, no TURN offered, no check reached us.
+ *   - `lan-udp-blocked`       a peer on our LAN, candidates both ways, no check reached us.
+ *   - `udp-blocked`           candidates both ways, no check reached us, position unknown.
+ *   - `return-path-blocked`   the peer's checks reached us but ICE never connected.
+ *   - `dtls-handshake-failed` ICE connected but the DTLS handshake did not finish.
+ *   - `unknown`               the facts do not separate the causes.
+ */
+export const webrtcConnectCauseSchema = z.enum([
+  'no-client-candidates',
+  'remote-no-turn',
+  'lan-udp-blocked',
+  'udp-blocked',
+  'return-path-blocked',
+  'dtls-handshake-failed',
+  'unknown',
+])
+export type WebrtcConnectCause = z.infer<typeof webrtcConnectCauseSchema>
+
+/** Where the hub places the client: `unknown` when the facts disagree or are missing. */
+export const webrtcNetworkPositionSchema = z.enum(['lan', 'remote', 'unknown'])
+export type WebrtcNetworkPosition = z.infer<typeof webrtcNetworkPositionSchema>
+
+export const webrtcConnectFailureSchema = z.object({
+  cause: webrtcConnectCauseSchema,
+  position: webrtcNetworkPositionSchema,
+})
+export type WebrtcConnectFailure = z.infer<typeof webrtcConnectFailureSchema>
+
+/**
+ * SERVER-INJECTED request facts — NOT a client hint. The hub layer that holds
+ * the HTTP request fills this in; a client-supplied value is overwritten.
+ * `ipClass` is `unknown` when no address could be resolved.
+ */
+export const webrtcClientNetworkSchema = z.object({
+  ip: z.string().nullable(),
+  ipClass: z.enum(['lan', 'vpn', 'remote', 'unknown']),
+  /** `proxy` when a forwarded-for / Cloudflare header was present. */
+  via: z.enum(['direct', 'proxy']),
+  /** The request's Host header — the address the client used to reach the hub. */
+  host: z.string().nullable(),
+})
+export type WebrtcClientNetwork = z.infer<typeof webrtcClientNetworkSchema>
 
 /**
  * Discriminated target for a WebRTC session. The client sends this
@@ -566,6 +623,13 @@ export const webrtcSessionCapability = {
          * the same answer as "it ended": either way nothing is holding it up.
          */
         alive: z.boolean(),
+        /**
+         * Why the session ended without ever connecting (ICE or DTLS gave
+         * up), kept for a few minutes after the session is gone so a poller
+         * that reads `alive: false` can still ask. Absent or `null` = it did
+         * not end that way.
+         */
+        connectFailure: webrtcConnectFailureSchema.nullable().optional(),
       }),
     ),
     /**

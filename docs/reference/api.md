@@ -5714,7 +5714,7 @@
 
 ### `webrtc-session` → `webrtcSession.*`
 
-- **Source:** `packages/types/src/capabilities/webrtc-session.cap.ts:282`
+- **Source:** `packages/types/src/capabilities/webrtc-session.cap.ts:339`
 - **Meta:** scope: `device` · mode: `singleton` · mount: `server-provided` · preferredProvider: `stream-broker` · deviceTypes: `camera`
 - **Archetypes:** wrapper(defaultActive)
 - **Provider interface:** `IWebrtcSessionProvider`
@@ -5729,7 +5729,7 @@
 | getIceCandidates | `webrtcSession.getIceCandidates` | query | protected | `{ deviceId: number; sessionId: string }` | `{ candidates: ({ candidate: string; sdpMid: string \| null; sdpMLineIndex: number \| null })[]; done: boolean }` |
 | closeSession | `webrtcSession.closeSession` | mutation | protected | `{ deviceId: number; sessionId: string }` | `void` |
 | hasAdaptiveBitrate | `webrtcSession.hasAdaptiveBitrate` | query | protected | `{ deviceId: number; profile: CamProfileSchema }` | `boolean` |
-| getSessionState | `webrtcSession.getSessionState` | query | protected | `{ deviceId: number; sessionId: string }` | `{ pendingRenegotiation: { target: WebrtcStreamTargetSchema; epoch: number } \| null; alive: boolean }` |
+| getSessionState | `webrtcSession.getSessionState` | query | protected | `{ deviceId: number; sessionId: string }` | `{ pendingRenegotiation: { target: WebrtcStreamTargetSchema; epoch: number } \| null; alive: boolean; connectFailure?: webrtcConnectFailureSchema \| null }` |
 | applyDownlinkProbe | `webrtcSession.applyDownlinkProbe` | mutation | protected | `{ deviceId: number; sessionId: string; downlinkMbps: number }` | `{ outcome: "switching" \| "held"; tier: CamProfileSchema \| null; reason: string }` |
 | getSessionDebug | `webrtcSession.getSessionDebug` | query | protected | `{ deviceId: number; sessionId: string }` | `WebrtcSessionDebugSchema` |
 
