@@ -4,6 +4,7 @@ import { ArrowLeft, Eye, EyeOff, Smartphone } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { FirstAdminSetup } from '../components/login/FirstAdminSetup'
 import { PasskeyLoginButton } from '../components/login/PasskeyLoginButton'
 import { ReleaseIdentityFooter } from '../components/release-identity-footer'
 import {
@@ -80,13 +81,24 @@ function readAppHandoffParams(): AppHandoffParams | null {
 type LoginPhase = 'credentials' | 'second-factor'
 
 /** Backoff for the login-method list: 1 s, 2 s, 4 s … capped at 15 s, never giving up. */
+/** The stable code of a hub refusal (`data.i18n.code` on a tRPC error), or null. */
+function readErrorCode(err: unknown): string | null {
+  if (typeof err !== 'object' || err === null) return null
+  const data: unknown = Reflect.get(err, 'data')
+  if (typeof data !== 'object' || data === null) return null
+  const i18n: unknown = Reflect.get(data, 'i18n')
+  if (typeof i18n !== 'object' || i18n === null) return null
+  const code: unknown = Reflect.get(i18n, 'code')
+  return typeof code === 'string' ? code : null
+}
+
 function loginMethodsRetryDelay(attempt: number): number {
   return Math.min(1_000 * 2 ** attempt, 15_000)
 }
 
 export function LoginPage() {
   const { t } = useTranslation()
-  const { login, verifyTotp, finalizePasskeyLogin, user } = useAuth()
+  const { login, verifyTotp, createFirstAdmin, finalizePasskeyLogin, user } = useAuth()
   const { i18n } = useTranslation()
   const theme = useThemeMode()
   const navigate = useNavigate()
@@ -154,6 +166,15 @@ export function LoginPage() {
     (m): m is LoginMethod => m.kind !== 'device-certificate',
   )
   const serverName = trpc.auth.getServerName.useQuery().data
+  // A hub with no account asks for its first administrator instead of a sign-in. Unknown is
+  // not "has an admin" (D315): while the answer is pending nothing is drawn, and a failed
+  // answer falls back to the sign-in form, never to the setup form.
+  const onboardingQuery = trpc.auth.onboardingStatus.useQuery(undefined, {
+    retry: false,
+  })
+  const [setupClosed, setSetupClosed] = useState(false)
+  const needsFirstAdmin = onboardingQuery.data?.needsAdmin === true && !setupClosed
+  const onboardingPending = onboardingQuery.isPending && !onboardingQuery.isError
   const primaryMethods = loginMethods.filter((m) => m.stage === 'primary')
   // Second-factor passkey ceremony: prefer the native `passkey` arm(s)
   // that pass the visibility gate (shell-native, no remote code); fall
@@ -207,6 +228,12 @@ export function LoginPage() {
         )?.label ?? null)
   const visibleError =
     error ||
+    (onboardingQuery.isError
+      ? t(
+          'login.setup.statusFailed',
+          'Could not check whether this hub needs its first administrator. You can still sign in.',
+        )
+      : '') ||
     (ssoNotLinkedProvider !== undefined
       ? ssoReturnErrorMessage(ssoErrorCode, ssoNotLinkedLabel)
       : '')
@@ -344,6 +371,30 @@ export function LoginPage() {
     }
   }
 
+  const handleCreateFirstAdmin = async (name: string, pass: string): Promise<void> => {
+    setError('')
+    setSubmitting(true)
+    try {
+      await createFirstAdmin(name, pass)
+      await goNext()
+    } catch (err) {
+      if (readErrorCode(err) === 'auth.onboarding-closed') {
+        // Somebody else created it first: this is a normal sign-in page now.
+        setSetupClosed(true)
+        setError(
+          t(
+            'login.setup.closed',
+            'An administrator was just created on this hub. Sign in with it.',
+          ),
+        )
+      } else {
+        setError(err instanceof Error ? err.message : 'Could not create the administrator')
+      }
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   const handleVerifyTotp = async (e: React.SyntheticEvent) => {
     e.preventDefault()
     setError('')
@@ -400,7 +451,10 @@ export function LoginPage() {
     const ret = parseSsoReturnFragment(`#${completion.fragment}`)
     if (ret === null) return
     if (ret.kind === 'challenge') {
-      handlePasskeySecondFactor({ challengeToken: ret.challengeToken, factors: ret.factors })
+      handlePasskeySecondFactor({
+        challengeToken: ret.challengeToken,
+        factors: ret.factors,
+      })
       return
     }
     setSsoErrorCode(ret.code)
@@ -434,7 +488,10 @@ export function LoginPage() {
             ...(kept.refreshToken !== undefined ? { refreshToken: kept.refreshToken } : {}),
             ...(kept.expiresAt !== undefined ? { expiresAt: String(kept.expiresAt) } : {}),
           })
-          void handlePopupReturn({ target: 'login', fragment: fragment.toString() })
+          void handlePopupReturn({
+            target: 'login',
+            fragment: fragment.toString(),
+          })
         }
       },
     })
@@ -544,13 +601,30 @@ export function LoginPage() {
             <Trans
               i18nKey="login.signInTo"
               values={{ name: serverName.name }}
-              components={{ b: <span className="font-semibold text-foreground" /> }}
+              components={{
+                b: <span className="font-semibold text-foreground" />,
+              }}
             />
           </p>
         )}
 
-        {/* Form — phase 1: credentials | phase 2: second-factor challenge */}
-        {phase === 'credentials' ? (
+        {/* Form — first administrator | phase 1: credentials | phase 2: second-factor challenge */}
+        {onboardingPending ? (
+          <div
+            data-testid="login-onboarding-pending"
+            className="flex items-center justify-center gap-2 rounded-xl border border-border bg-surface p-6 text-xs text-foreground-subtle"
+            role="status"
+          >
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-border border-t-primary" />
+            {t('login.setup.checking', 'Checking the hub…')}
+          </div>
+        ) : needsFirstAdmin ? (
+          <FirstAdminSetup
+            onCreate={handleCreateFirstAdmin}
+            error={visibleError}
+            submitting={submitting}
+          />
+        ) : phase === 'credentials' ? (
           <form
             onSubmit={handleSubmit}
             className="space-y-4 rounded-xl border border-border bg-surface p-6 shadow-xl shadow-black/10"
@@ -637,7 +711,9 @@ export function LoginPage() {
                   <Trans
                     i18nKey="login.finishSigningInAs"
                     values={{ username }}
-                    components={{ mono: <span className="font-mono text-foreground" /> }}
+                    components={{
+                      mono: <span className="font-mono text-foreground" />,
+                    }}
                   />
                 </>
               ) : (

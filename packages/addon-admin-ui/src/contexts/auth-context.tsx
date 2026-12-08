@@ -67,7 +67,11 @@ export interface AuthUser {
  */
 export type LoginResult =
   | { kind: 'ok' }
-  | { kind: 'second-factor'; challengeToken: string; factors: readonly SecondFactorKind[] }
+  | {
+      kind: 'second-factor'
+      challengeToken: string
+      factors: readonly SecondFactorKind[]
+    }
 
 interface AuthContextValue {
   user: AuthUser | null
@@ -81,6 +85,11 @@ interface AuthContextValue {
   mustChangePassword: boolean
   login: (username: string, password: string) => Promise<LoginResult>
   verifyTotp: (challengeToken: string, code: string) => Promise<void>
+  /**
+   * Create the hub's first administrator (a hub with no account) and sign in as it,
+   * exactly like a password login. Rejects with the hub's refusal.
+   */
+  createFirstAdmin: (username: string, password: string) => Promise<void>
   /**
    * Finalise a passkey second-leg login. The WebAuthn ceremony itself
    * runs INSIDE the `auth-webauthn` addon's `passkey-login` widget (so
@@ -365,7 +374,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const verifyTotp = useCallback(async (challengeToken: string, code: string): Promise<void> => {
     const sys = getSystem()
-    const result = await sys.loginVerifyTotp(challengeToken, code, { refreshable: true })
+    const result = await sys.loginVerifyTotp(challengeToken, code, {
+      refreshable: true,
+    })
     const token = result.token
     adoptSession(sessionOf(result))
     // Mirror the JWT into an httpOnly cookie so server-rendered addon
@@ -377,6 +388,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // got far enough to enroll TOTP already rotated their password.
     setMustChangePassword(false)
   }, [])
+
+  const createFirstAdmin = useCallback(
+    async (username: string, password: string): Promise<void> => {
+      const result = await getSystem().trpcClient.auth.createFirstAdmin.mutate({
+        username,
+        password,
+        refreshable: true,
+      })
+      adoptSession(sessionOf(result))
+      await establishSessionCookie(result.token)
+      resetSystem()
+      setUser(decodeToken(result.token))
+      setMustChangePassword(false)
+    },
+    [],
+  )
 
   const finalizePasskeyLogin = useCallback(
     async (
@@ -423,6 +450,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         mustChangePassword,
         login,
         verifyTotp,
+        createFirstAdmin,
         finalizePasskeyLogin,
         logout,
         clearMustChangePassword,

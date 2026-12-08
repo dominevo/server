@@ -6322,6 +6322,18 @@
       "refused": "The sign-in was refused on the other device.",
       "expired": "The request expired.",
       "failed": "Could not start the approval. Try again."
+    },
+    "setup": {
+      "title": "Create the administrator",
+      "explanation": "This hub has no accounts yet. This first account is the emergency (break-glass) administrator: keep its password safe, you can add everyone else afterwards.",
+      "passwordHint": "At least {{count}} characters.",
+      "confirmPassword": "Confirm password",
+      "mismatch": "The two passwords do not match.",
+      "creating": "Creating…",
+      "create": "Create administrator",
+      "closed": "An administrator was just created on this hub. Sign in with it.",
+      "statusFailed": "Could not check whether this hub needs its first administrator. You can still sign in.",
+      "checking": "Checking the hub…"
     }
   },
   "metrics": {

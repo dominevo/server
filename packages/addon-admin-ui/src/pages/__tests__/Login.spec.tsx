@@ -35,11 +35,26 @@ const OIDC_METHODS = [
     stage: 'primary',
   },
 ]
-function loginMethodsAnswer(): { data: unknown; isError: boolean; isPending: boolean } {
+function loginMethodsAnswer(): {
+  data: unknown
+  isError: boolean
+  isPending: boolean
+} {
   return loginMethodsFail
     ? { data: undefined, isError: true, isPending: false }
     : { data: OIDC_METHODS, isError: false, isPending: false }
 }
+type OnboardingAnswer = {
+  data?: { needsAdmin: boolean }
+  isError: boolean
+  isPending: boolean
+}
+let onboardingAnswer: OnboardingAnswer = {
+  data: { needsAdmin: false },
+  isError: false,
+  isPending: false,
+}
+const createFirstAdminMock = vi.fn()
 const loginMock = vi.fn()
 const navigateMock = vi.fn()
 const mintMock = vi.fn()
@@ -106,6 +121,7 @@ vi.mock('@dominevo/ui-library', async () => {
     FileInput: actual.FileInput,
     Textarea: actual.Textarea,
     Checkbox: actual.Checkbox,
+    PasswordInput: actual.PasswordInput,
     Slider: actual.Slider,
     Radio: actual.Radio,
     useThemeMode: () => ({ resolvedMode: 'dark' }),
@@ -123,6 +139,7 @@ vi.mock('@dominevo/ui-library', async () => {
         getServerName: {
           useQuery: () => ({ data: { name: 'Casa Napoli', isDefault: false } }),
         },
+        onboardingStatus: { useQuery: () => onboardingAnswer },
         signInApprovalInfo: {
           useQuery: () => ({ data: { available: false } }),
         },
@@ -153,6 +170,7 @@ vi.mock('../../contexts/auth-context', () => ({
   useAuth: () => ({
     user: mockUser,
     login: loginMock,
+    createFirstAdmin: createFirstAdminMock,
     verifyTotp: vi.fn(),
     finalizePasskeyLogin: finalizeMock,
   }),
@@ -169,8 +187,12 @@ function setLoginUrl(withRedirect: boolean): void {
 }
 
 async function submitCredentials(): Promise<void> {
-  fireEvent.change(screen.getByTestId('login-username'), { target: { value: 'admin' } })
-  fireEvent.change(screen.getByTestId('login-password'), { target: { value: 'hunter22' } })
+  fireEvent.change(screen.getByTestId('login-username'), {
+    target: { value: 'admin' },
+  })
+  fireEvent.change(screen.getByTestId('login-password'), {
+    target: { value: 'hunter22' },
+  })
   fireEvent.click(screen.getByTestId('login-submit'))
 }
 
@@ -182,6 +204,12 @@ beforeEach(() => {
   window.localStorage.clear()
   loginMethodsFail = false
   loginMethodsOptions.length = 0
+  onboardingAnswer = {
+    data: { needsAdmin: false },
+    isError: false,
+    isPending: false,
+  }
+  createFirstAdminMock.mockReset()
   loginMock.mockReset()
   navigateMock.mockReset()
   mintMock.mockReset()
@@ -245,7 +273,13 @@ describe('LoginPage native handoff', () => {
     // Simulate the auth context flipping `user` (what the real provider does
     // right after login) — this is what used to fire the SECOND goNext that
     // found the parked redirect consumed and navigated to the dashboard.
-    mockUser = { id: 'u1', username: 'admin', isAdmin: true, exp: 9_999_999_999, scopes: [] }
+    mockUser = {
+      id: 'u1',
+      username: 'admin',
+      isAdmin: true,
+      exp: 9_999_999_999,
+      scopes: [],
+    }
     rerender(<LoginPage />)
 
     await waitFor(() => {
@@ -258,7 +292,13 @@ describe('LoginPage native handoff', () => {
 
   it('an already-authenticated mount with a redirect auto-forwards into the handoff (post-remount retry path)', async () => {
     setLoginUrl(true)
-    mockUser = { id: 'u1', username: 'admin', isAdmin: true, exp: 9_999_999_999, scopes: [] }
+    mockUser = {
+      id: 'u1',
+      username: 'admin',
+      isAdmin: true,
+      exp: 9_999_999_999,
+      scopes: [],
+    }
     render(<LoginPage />)
 
     await waitFor(() => {
@@ -288,7 +328,13 @@ describe('LoginPage native handoff', () => {
     })
 
     // Auth context flips afterwards — still exactly one navigation.
-    mockUser = { id: 'u1', username: 'admin', isAdmin: true, exp: 9_999_999_999, scopes: [] }
+    mockUser = {
+      id: 'u1',
+      username: 'admin',
+      isAdmin: true,
+      exp: 9_999_999_999,
+      scopes: [],
+    }
     rerender(<LoginPage />)
     expect(navigateMock).toHaveBeenCalledTimes(1)
     expect(mintMock).not.toHaveBeenCalled()
@@ -297,7 +343,13 @@ describe('LoginPage native handoff', () => {
   it('a failed mint surfaces the retriable error instead of silently falling through', async () => {
     setLoginUrl(true)
     mintMock.mockRejectedValue(new Error('boom'))
-    mockUser = { id: 'u1', username: 'admin', isAdmin: true, exp: 9_999_999_999, scopes: [] }
+    mockUser = {
+      id: 'u1',
+      username: 'admin',
+      isAdmin: true,
+      exp: 9_999_999_999,
+      scopes: [],
+    }
     render(<LoginPage />)
 
     await waitFor(() => {
@@ -319,7 +371,13 @@ describe('LoginPage native handoff', () => {
       }),
     )
     loginMock.mockResolvedValue({ kind: 'ok' })
-    mockUser = { id: 'u1', username: 'admin', isAdmin: true, exp: 9_999_999_999, scopes: [] }
+    mockUser = {
+      id: 'u1',
+      username: 'admin',
+      isAdmin: true,
+      exp: 9_999_999_999,
+      scopes: [],
+    }
     render(<LoginPage />)
 
     await waitFor(() => {
@@ -386,7 +444,13 @@ describe('LoginPage ?next= round trip', () => {
     // form they cannot progress past — and whose form submit they may never
     // make — is how the authorize request gets re-issued by hand, bare.
     setLoginUrlWithNext(AUTHORIZE_NEXT)
-    mockUser = { id: 'u1', username: 'admin', isAdmin: true, exp: 9_999_999_999, scopes: [] }
+    mockUser = {
+      id: 'u1',
+      username: 'admin',
+      isAdmin: true,
+      exp: 9_999_999_999,
+      scopes: [],
+    }
     render(<LoginPage />)
 
     await waitFor(() => {
@@ -436,7 +500,9 @@ describe('LoginPage — a session that ended on the change-password page', () =>
     await submitCredentials()
 
     await waitFor(() => {
-      expect(navigateMock).toHaveBeenCalledWith('/cameras/12', { replace: true })
+      expect(navigateMock).toHaveBeenCalledWith('/cameras/12', {
+        replace: true,
+      })
     })
   })
 })
@@ -564,7 +630,10 @@ describe('LoginPage — SSO in a popup window (D791)', () => {
     await waitFor(() =>
       expect(finalizeMock).toHaveBeenCalledWith(
         't.o.k',
-        expect.objectContaining({ refreshToken: 'csr_abc', expiresAt: 1700000000000 }),
+        expect.objectContaining({
+          refreshToken: 'csr_abc',
+          expiresAt: 1700000000000,
+        }),
       ),
     )
   })
@@ -575,8 +644,14 @@ describe('LoginPage — SSO in a popup window (D791)', () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(popup)
     render(<LoginPage />)
     fireEvent.click(screen.getByText('Authentik'))
-    post(popup, 'https://evil.example', { target: 'login', fragment: 'token=forged' })
-    post(fakePopup(), window.location.origin, { target: 'login', fragment: 'token=forged' })
+    post(popup, 'https://evil.example', {
+      target: 'login',
+      fragment: 'token=forged',
+    })
+    post(fakePopup(), window.location.origin, {
+      target: 'login',
+      fragment: 'token=forged',
+    })
     await new Promise((r) => setTimeout(r, 20))
     expect(finalizeMock).not.toHaveBeenCalled()
     expect(popup.postMessage).not.toHaveBeenCalled()
@@ -613,5 +688,105 @@ describe('LoginPage — SSO in a popup window (D791)', () => {
     expect(fireEvent.click(screen.getByText('Authentik'))).toBe(true)
     expect(open).not.toHaveBeenCalled()
     open.mockRestore()
+  })
+})
+
+describe('LoginPage first administrator (planning#1028)', () => {
+  async function fillSetup(): Promise<void> {
+    fireEvent.change(screen.getByTestId('first-admin-username'), {
+      target: { value: 'boss' },
+    })
+    fireEvent.change(screen.getByTestId('first-admin-password'), {
+      target: { value: 'longenough1' },
+    })
+    fireEvent.change(screen.getByTestId('first-admin-confirm'), {
+      target: { value: 'longenough1' },
+    })
+    fireEvent.click(screen.getByTestId('first-admin-submit'))
+  }
+
+  it('draws no form while the answer is pending', () => {
+    setLoginUrl(false)
+    onboardingAnswer = { isError: false, isPending: true }
+    render(<LoginPage />)
+    expect(screen.getByTestId('login-onboarding-pending')).toBeTruthy()
+    expect(screen.queryByTestId('login-submit')).toBeNull()
+    expect(screen.queryByTestId('first-admin-form')).toBeNull()
+  })
+
+  it('asks for the administrator when the hub has none', () => {
+    setLoginUrl(false)
+    onboardingAnswer = {
+      data: { needsAdmin: true },
+      isError: false,
+      isPending: false,
+    }
+    render(<LoginPage />)
+    expect(screen.getByTestId('first-admin-form')).toBeTruthy()
+    expect(screen.queryByTestId('login-submit')).toBeNull()
+  })
+
+  it('stores the session through the auth context and continues to the app', async () => {
+    setLoginUrl(false)
+    onboardingAnswer = {
+      data: { needsAdmin: true },
+      isError: false,
+      isPending: false,
+    }
+    createFirstAdminMock.mockResolvedValue(undefined)
+    render(<LoginPage />)
+    await fillSetup()
+    await waitFor(() => expect(createFirstAdminMock).toHaveBeenCalledWith('boss', 'longenough1'))
+    await waitFor(() => expect(navigateMock).toHaveBeenCalled())
+  })
+
+  it('does not submit mismatching passwords', () => {
+    setLoginUrl(false)
+    onboardingAnswer = {
+      data: { needsAdmin: true },
+      isError: false,
+      isPending: false,
+    }
+    render(<LoginPage />)
+    fireEvent.change(screen.getByTestId('first-admin-username'), {
+      target: { value: 'boss' },
+    })
+    fireEvent.change(screen.getByTestId('first-admin-password'), {
+      target: { value: 'longenough1' },
+    })
+    fireEvent.change(screen.getByTestId('first-admin-confirm'), {
+      target: { value: 'different11' },
+    })
+    expect((screen.getByTestId('first-admin-submit') as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('onboarding-closed switches to the sign-in form with a message', async () => {
+    setLoginUrl(false)
+    onboardingAnswer = {
+      data: { needsAdmin: true },
+      isError: false,
+      isPending: false,
+    }
+    createFirstAdminMock.mockRejectedValue(
+      Object.assign(new Error('closed'), {
+        data: { i18n: { code: 'auth.onboarding-closed' } },
+      }),
+    )
+    render(<LoginPage />)
+    await fillSetup()
+    await waitFor(() => expect(screen.getByTestId('login-submit')).toBeTruthy())
+    expect(screen.getByTestId('login-error').textContent).toContain(
+      'administrator was just created',
+    )
+    expect(screen.queryByTestId('first-admin-form')).toBeNull()
+  })
+
+  it('a failed status query shows the sign-in form with an error, never the setup form', () => {
+    setLoginUrl(false)
+    onboardingAnswer = { isError: true, isPending: false }
+    render(<LoginPage />)
+    expect(screen.getByTestId('login-submit')).toBeTruthy()
+    expect(screen.queryByTestId('first-admin-form')).toBeNull()
+    expect(screen.getByTestId('login-error')).toBeTruthy()
   })
 })

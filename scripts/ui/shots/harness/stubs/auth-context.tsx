@@ -13,6 +13,7 @@ const value = {
   mustChangePassword: false,
   login: async () => ({ kind: 'ok' as const }),
   verifyTotp: async () => undefined,
+  createFirstAdmin: async () => undefined,
   finalizePasskeyLogin: async () => undefined,
   logout: () => undefined,
   clearMustChangePassword: () => undefined,

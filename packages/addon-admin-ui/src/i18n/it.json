@@ -6397,6 +6397,18 @@
       "refused": "L'accesso è stato rifiutato sull'altro dispositivo.",
       "expired": "La richiesta è scaduta.",
       "failed": "Impossibile avviare l'approvazione. Riprova."
+    },
+    "setup": {
+      "title": "Crea l’amministratore",
+      "explanation": "Questo hub non ha ancora account. Questo primo account è l’amministratore di emergenza (break-glass): conserva bene la password, potrai aggiungere gli altri dopo.",
+      "passwordHint": "Almeno {{count}} caratteri.",
+      "confirmPassword": "Conferma password",
+      "mismatch": "Le due password non coincidono.",
+      "creating": "Creazione…",
+      "create": "Crea amministratore",
+      "closed": "Su questo hub è appena stato creato un amministratore. Accedi con quell’account.",
+      "statusFailed": "Impossibile verificare se questo hub richiede il primo amministratore. Puoi comunque accedere.",
+      "checking": "Verifica dell’hub…"
     }
   },
   "metrics": {
