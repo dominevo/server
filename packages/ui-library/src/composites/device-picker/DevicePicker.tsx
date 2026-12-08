@@ -93,6 +93,7 @@ import {
   DevicesFailedLine,
   DevicesLoadingLine,
   DevicesWidenWarning,
+  noItemsSentence,
   orphanDeviceLabel,
   pickerNounLabel,
   pickerNounPluralLabel,
@@ -263,25 +264,6 @@ function chipsOf<Id extends PickerId>(
     const row = orphans.get(id) ?? { id, removed: false }
     return { id, label: orphanDeviceLabel(row, noun, t), removed: row.removed }
   })
-}
-
-/** The empty-list sentence: the device pickers keep the words they shipped with. */
-function noItemsSentence(noun: PickerNoun, emptyMeansAll: boolean, t: UiTextFn): string {
-  const plural = pickerNounPluralLabel(noun, t)
-  if (!emptyMeansAll) {
-    return t('uiLibrary.devicePicker.noneAvailable', 'No {{plural}} available.', { plural })
-  }
-  if (noun === 'camera' || noun === 'device') {
-    return t(
-      'uiLibrary.devicePicker.noCamerasAvailable',
-      'No cameras available — the rule applies to all devices.',
-    )
-  }
-  return t(
-    'uiLibrary.devicePicker.noneAvailableAll',
-    'No {{plural}} available — the rule applies to every {{noun}}.',
-    { plural, noun: pickerNounLabel(noun, t) },
-  )
 }
 
 export function DevicePicker<Id extends PickerId = number>({

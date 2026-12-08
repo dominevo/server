@@ -120,7 +120,6 @@ export function DeviceListField({
   emptyMeansAll = false,
   savedHadDevices = false,
 }: DeviceListFieldProps) {
-  const { t } = useTranslation()
   return (
     <DeviceScopeList
       devices={cameras}
@@ -130,14 +129,6 @@ export function DeviceListField({
       onChange={onChange}
       emptyMeansAll={emptyMeansAll}
       savedHadItems={savedHadDevices}
-      {...(emptyMeansAll && value.length === 0
-        ? {
-            emptyMessage: t(
-              'uiLibrary.devicePicker.noCamerasAvailable',
-              'No cameras available — the rule applies to all devices.',
-            ),
-          }
-        : {})}
     />
   )
 }

@@ -137,10 +137,7 @@ export function UserAccessModal({
     setDraft(withRole(draft, role))
   }
 
-  const modeOptions: readonly {
-    readonly value: ViewerDeviceMode
-    readonly label: string
-  }[] = [
+  const modeOptions: readonly { readonly value: ViewerDeviceMode; readonly label: string }[] = [
     { value: 'all', label: t('users.userAccessModal.modeAll', 'All devices') },
     { value: 'only', label: t('users.userAccessModal.modeOnly') },
   ]
@@ -156,9 +153,7 @@ export function UserAccessModal({
             <ErrorBox
               variant="warning"
               title={t('users.userAccessModal.noAccessYet')}
-              message={t('users.userAccessModal.noAccessYetDetail', {
-                name: user.username,
-              })}
+              message={t('users.userAccessModal.noAccessYetDetail', { name: user.username })}
             />
           )}
 

@@ -238,3 +238,22 @@ export function DevicesFailedLine({ noun = 'devices' }: DevicesFailedLineProps):
     </p>
   )
 }
+
+/** The empty-list sentence: the device pickers keep the words they shipped with. */
+export function noItemsSentence(noun: PickerNoun, emptyMeansAll: boolean, t: UiTextFn): string {
+  const plural = pickerNounPluralLabel(noun, t)
+  if (!emptyMeansAll) {
+    return t('uiLibrary.devicePicker.noneAvailable', 'No {{plural}} available.', { plural })
+  }
+  if (noun === 'camera' || noun === 'device') {
+    return t(
+      'uiLibrary.devicePicker.noCamerasAvailable',
+      'No cameras available — the rule applies to all devices.',
+    )
+  }
+  return t(
+    'uiLibrary.devicePicker.noneAvailableAll',
+    'No {{plural}} available — the rule applies to every {{noun}}.',
+    { plural, noun: pickerNounLabel(noun, t) },
+  )
+}

@@ -24,6 +24,7 @@ import {
 } from '../device-picker/device-selection'
 import {
   DevicesWidenWarning,
+  noItemsSentence,
   orphanDeviceLabel,
   type PickerNoun,
   pickerNounLabel,
@@ -152,9 +153,7 @@ export function ScopeList<Id extends AddManyId>({
   if (listState === 'pending') {
     body = (
       <p className="px-2 py-6 text-sm text-foreground-muted">
-        {t('uiLibrary.devicePicker.loading', 'Loading {{noun}}…', {
-          noun: plural,
-        })}
+        {t('uiLibrary.devicePicker.loading', 'Loading {{noun}}…', { noun: plural })}
       </p>
     )
   } else if (listState === 'failed') {
@@ -163,17 +162,14 @@ export function ScopeList<Id extends AddManyId>({
         {t(
           'uiLibrary.devicePicker.failed',
           'The hub did not return its {{noun}} — selected ones are listed by id so they can still be removed.',
-          {
-            noun: noun === 'camera' ? pickerNounPluralLabel('device', t) : plural,
-          },
+          { noun: noun === 'camera' ? pickerNounPluralLabel('device', t) : plural },
         )}
       </p>
     )
   } else if (items.length === 0) {
     body = (
       <p className="px-2 py-6 text-sm text-foreground-muted">
-        {emptyMessage ??
-          t('uiLibrary.devicePicker.noneAvailable', 'No {{plural}} available.', { plural })}
+        {emptyMessage ?? noItemsSentence(noun, emptyMeansAll && value.length === 0, t)}
       </p>
     )
   } else if (listing.groups.length === 0) {

@@ -43,20 +43,24 @@ function Harness({
   initial,
   listState = 'answered',
   noun = 'node',
+  items = ITEMS,
+  emptyMeansAll = true,
 }: {
   readonly initial: readonly string[]
   readonly listState?: 'answered' | 'failed'
   readonly noun?: 'node' | 'camera'
+  readonly items?: readonly AddManyItem<string>[]
+  readonly emptyMeansAll?: boolean
 }) {
   const [value, setValue] = useState<readonly string[]>(initial)
   return (
     <ScopeList<string>
-      items={ITEMS}
+      items={items}
       listState={listState}
       noun={noun}
       value={value}
       onChange={(next) => setValue(next)}
-      emptyMeansAll
+      emptyMeansAll={emptyMeansAll}
       testId="list"
     />
   )
@@ -80,5 +84,15 @@ describe('ScopeList', () => {
   it('a failed camera list says devices', () => {
     render(<Harness initial={[]} listState="failed" noun="camera" />)
     expect(screen.getByRole('alert').textContent).toMatch(/did not return its devices/)
+  })
+
+  it('an empty list that means every item says so', () => {
+    render(<Harness initial={[]} items={[]} emptyMeansAll />)
+    expect(screen.getByText('No nodes available — the rule applies to every node.')).toBeTruthy()
+  })
+
+  it('an empty list that does not mean every item says only that it is empty', () => {
+    render(<Harness initial={[]} items={[]} emptyMeansAll={false} />)
+    expect(screen.getByText('No nodes available.')).toBeTruthy()
   })
 })
