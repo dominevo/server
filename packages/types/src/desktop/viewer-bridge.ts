@@ -79,12 +79,16 @@ export type DesktopBrowseHubsResult =
  *   pin the operator confirmed in the shell's own dialog); `origin` is what
  *   the viewer may now call.
  * - `declined`: the operator refused (or closed) the shell's trust dialog.
+ * - `pin-mismatch`: a certificate pin is already held for this host and the hub
+ *   now presents another; the shell shows it but cannot accept it. The way out
+ *   is forgetting the held certificate (`forgetHubCertificate`), then asking again.
  * - `unreachable`: nothing answered; `detail` is a diagnostic line.
  * - `invalid`: not an http(s) hub address.
  */
 export type DesktopPrepareHubResult =
   | { readonly status: 'ready'; readonly origin: string }
   | { readonly status: 'declined'; readonly origin: string }
+  | { readonly status: 'pin-mismatch'; readonly origin: string }
   | {
       readonly status: 'unreachable'
       readonly origin: string

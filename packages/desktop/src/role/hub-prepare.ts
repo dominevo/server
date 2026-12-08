@@ -6,8 +6,8 @@
  * chain with the same policy as before (`cert-trust.ts`: OS chain, else the pin
  * held for the hostname). A refusal raises the shell's trust dialog — the
  * existing trust page, in a shell modal — and only the operator's own click
- * there writes a pin. The page that asked sees `ready`, `declined` or
- * `unreachable`, never the fingerprint and never a way to answer for the user.
+ * there writes a pin. The page that asked sees `ready`, `declined`,
+ * `pin-mismatch` or `unreachable`, never the fingerprint and never a way to answer for the user.
  *
  * A MISMATCH against a pin already held is shown but cannot be accepted
  * (ADR-0402): re-pinning means forgetting the host first.
@@ -96,8 +96,12 @@ export async function prepareHub(
 
   const hadPin = deps.pinFor(hostname) !== null
   const accepted = await deps.confirmTrust({ origin, hadPin, rejection })
-  if (!accepted || hadPin) {
-    deps.log(`[viewer] prepareHub ${origin}: trust ${hadPin ? 'mismatch shown' : 'declined'}`)
+  if (hadPin) {
+    deps.log(`[viewer] prepareHub ${origin}: trust mismatch shown`)
+    return { status: 'pin-mismatch', origin }
+  }
+  if (!accepted) {
+    deps.log(`[viewer] prepareHub ${origin}: trust declined`)
     return { status: 'declined', origin }
   }
 

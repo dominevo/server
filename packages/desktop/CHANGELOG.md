@@ -25,14 +25,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Framed hub apps (Admin, ESPHome Builder, addon pages) can open inside the desktop shell in a hub-session view, one sign-in session per hub
 - Dominevo Viewer opens straight into the viewer: the hub is chosen on its sign-in page, and the app can show its version and install an update from inside
 - Dominevo Viewer: a hub whose certificate authority changed can be reviewed again, by forgetting its certificate from the viewer's sign-in page
+- Dominevo Viewer tells a changed hub certificate apart from a cancelled trust dialog
 
 ### Fixed
 
 - The desktop app now quits cleanly on SIGTERM/SIGINT and force-kills a node that announces shutdown but never exits, with a trail in shell.log
 - When the agent crashes, shell.log keeps its last error lines next to the exit code
 - Viewer: the certificate trust page now stays up until you accept it, and accepting the certificate pins it and connects instead of showing 'unreachable'
-
-
 
 ## [0.1.0] - 2026-10-27
 

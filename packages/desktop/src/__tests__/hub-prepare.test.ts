@@ -182,7 +182,7 @@ describe('forgetting a pin (the way out of a certificate mismatch)', () => {
       held: { 'hub.lan': 'sha256/OLD' },
     })
     expect(await prepareHub('https://hub.lan:4443', h.deps)).toEqual({
-      status: 'declined',
+      status: 'pin-mismatch',
       origin: 'https://hub.lan:4443',
     })
     expect(h.pins.get('hub.lan')).toBe('sha256/OLD')
