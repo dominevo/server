@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1661 of 1673 methods.
+ * Coverage: 1660 of 1672 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -451,7 +451,6 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceOps.getRawState": "Opt-in: return the device's RAW upstream state (the provider's cached values) as a display-safe { source, data } blob. Returns null when the device exposes no raw state — the State panel hides its Raw toggle in that case. One-shot (read the provider's existing cache; no upstream round-trip).",
   "deviceOps.getSettingsSchema": "Build the ConfigUISchema (FormBuilder input shape) from the device's Zod config schema. Runs on the worker that owns the IDevice so the Zod types stay local (they're function references, not serializable). Returns a fully JSON-serializable schema with sections/fields the admin UI renders directly.",
   "deviceOps.getStreamSources": "Return stream sources for camera-like devices. Non-camera devices return an empty array (the bridge did the same; preserved for compat).",
-  "deviceOps.removeDevice": "Invoke IDevice.removeDevice() so the driver can release resources (close sockets, stop background tasks, …). The device-manager still performs its own persistence cleanup before/after this call.",
   "deviceOps.runAction": "Invoke a device custom action on a forked/remote device (the cross-process transport for IDevice.runDeviceAction). Mirrors setConfig — the device-manager calls this when the device is not hub-local.",
   "deviceOps.setConfig": "Bulk-apply a config patch via IDevice.config.setAll. Covers the updateConfig / setStreamProfileMap / enable-as-config paths from the old bridge.",
   "deviceProvider.adoptDiscoveredDevice": "Adopt a discovered candidate as a device, optionally into an integration instance.",

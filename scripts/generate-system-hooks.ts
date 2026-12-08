@@ -148,6 +148,8 @@ function pickSystemCaps(
     // so consumers reach them through the same `trpc.<cap>.<method>`
     // surface. Emit hooks for every mounted cap.
     const systemMethods: SystemMethod[] = c.methods
+      // An `internal` method is not on the router: no hook for it.
+      .filter((m) => !m.internal)
       // NOTE: device-bound methods on system caps used to be filtered out
       // here under the assumption they'd flow through `DeviceProxy`, but
       // admin-ui pages routinely render a device list and need to call

@@ -122,6 +122,8 @@ async function main(): Promise<void> {
     const docs = jsdocByMethod(fs.readFileSync(filePath, 'utf-8'), filePath).get(capDef.name)
     const methods = expandCapMethods(capDef) as Record<string, CapabilityMethodSchema>
     for (const [methodName, m] of Object.entries(methods)) {
+      // An `internal` method is not on the router: the explorer does not list it.
+      if (m.internal === true) continue
       methodCount += 1
       const text = m.description ?? docs?.get(methodName) ?? null
       if (text !== null) entries.push([`${routerKey}.${methodName}`, text])

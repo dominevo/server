@@ -116,6 +116,8 @@ async function loadCaps(): Promise<LoadedCaps> {
     // coverage.ts` now fails the build if this list and the routers disagree.
     const methods = expandCapMethods(capDef) as Record<string, CapabilityMethodSchema>
     for (const [methodName, m] of Object.entries(methods)) {
+      // An `internal` method is not on the router: nothing to scope-check.
+      if (m.internal === true) continue
       const resolved = resolveMethodRole({
         capScope,
         capRole: capDef.role,

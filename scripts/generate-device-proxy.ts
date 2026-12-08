@@ -52,6 +52,11 @@ async function main(): Promise<void> {
       methods: c.methods.filter((m) => m.deviceBound),
     }))
     .sort((a, b) => a.propertyName.localeCompare(b.propertyName))
+  // `internal` METHODS are deliberately KEPT here (and dropped from the router,
+  // hooks, system proxy, access map, selectors and descriptions): the device
+  // proxy is the hub-side native dispatch, and `deviceManager.remove` reaches
+  // `device-ops.removeDevice` of a forked worker through it. A tRPC caller
+  // never sees this proxy.
   const caps = [...deviceCaps, ...systemCapsWithDeviceMethods]
 
   console.log(`Found ${deviceCaps.length} device-scoped caps:`)

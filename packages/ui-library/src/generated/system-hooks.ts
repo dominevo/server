@@ -1232,6 +1232,24 @@ export const useDeviceManagerGetDeviceStatusAggregate: typeof trpc.deviceManager
 /** Generated alias around `trpc.deviceManager.getDeviceStatusAggregateBatch.useQuery`. */
 export const useDeviceManagerGetDeviceStatusAggregateBatch: typeof trpc.deviceManager.getDeviceStatusAggregateBatch.useQuery = /*#__PURE__*/ alias(() => trpc.deviceManager.getDeviceStatusAggregateBatch.useQuery)
 
+/** Generated alias around `trpc.deviceOps.getStreamSources.useQuery`. */
+export const useDeviceOpsGetStreamSources: typeof trpc.deviceOps.getStreamSources.useQuery = /*#__PURE__*/ alias(() => trpc.deviceOps.getStreamSources.useQuery)
+
+/** Generated alias around `trpc.deviceOps.getConfigEntries.useQuery`. */
+export const useDeviceOpsGetConfigEntries: typeof trpc.deviceOps.getConfigEntries.useQuery = /*#__PURE__*/ alias(() => trpc.deviceOps.getConfigEntries.useQuery)
+
+/** Generated alias around `trpc.deviceOps.setConfig.useMutation`. */
+export const useDeviceOpsSetConfig: typeof trpc.deviceOps.setConfig.useMutation = /*#__PURE__*/ alias(() => trpc.deviceOps.setConfig.useMutation)
+
+/** Generated alias around `trpc.deviceOps.runAction.useMutation`. */
+export const useDeviceOpsRunAction: typeof trpc.deviceOps.runAction.useMutation = /*#__PURE__*/ alias(() => trpc.deviceOps.runAction.useMutation)
+
+/** Generated alias around `trpc.deviceOps.getSettingsSchema.useQuery`. */
+export const useDeviceOpsGetSettingsSchema: typeof trpc.deviceOps.getSettingsSchema.useQuery = /*#__PURE__*/ alias(() => trpc.deviceOps.getSettingsSchema.useQuery)
+
+/** Generated alias around `trpc.deviceOps.getRawState.useQuery`. */
+export const useDeviceOpsGetRawState: typeof trpc.deviceOps.getRawState.useQuery = /*#__PURE__*/ alias(() => trpc.deviceOps.getRawState.useQuery)
+
 /** Generated alias around `trpc.deviceProvider.start.useMutation`. */
 export const useDeviceProviderStart: typeof trpc.deviceProvider.start.useMutation = /*#__PURE__*/ alias(() => trpc.deviceProvider.start.useMutation)
 

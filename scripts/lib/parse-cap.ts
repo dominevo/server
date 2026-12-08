@@ -29,6 +29,14 @@ export interface CapMethodInfo {
    * check before it calls rather than assuming every provider has it.
    */
   readonly providerOptional: boolean
+  /**
+   * True when the method was declared with `internal: true` — served by the
+   * provider only, never mounted on the router. Generators that emit a
+   * caller-facing surface (router types, hooks, system proxy, access map,
+   * selectors, descriptions) skip it; the device proxy keeps it, because a
+   * hub builtin dispatches it cross-process.
+   */
+  readonly internal: boolean
 }
 
 export interface CapInfo {
@@ -127,6 +135,8 @@ export function parseCapFile(capsDir: string, file: string): CapInfo | null {
   const scope = scopeMatch[1] === 'device' ? 'device' : 'system'
 
   const methods: CapMethodInfo[] = []
+  // Offset range of the `methods: { … }` body, blanked below to find the cap-level flags.
+  let methodsRange: { start: number; end: number } | null = null
   // Searched in a comment-BLANKED copy, never the raw source. `indexOf` takes
   // the first literal `methods:` anywhere in the file — and a docblock that
   // says "FIVE methods: listSources, …" is anywhere. When that happens the
@@ -159,6 +169,7 @@ export function parseCapFile(capsDir: string, file: string): CapInfo | null {
         else if (src[i] === '}') depth--
         i++
       }
+      methodsRange = { start: braceIdx + 1, end: i - 1 }
       const body = src.slice(braceIdx + 1, i - 1)
       const scannedBody = scanned.slice(braceIdx + 1, i - 1)
       // Match `method(` and both wrapper factories — `systemMethod(` (served
@@ -190,7 +201,16 @@ export function parseCapFile(capsDir: string, file: string): CapInfo | null {
         const deviceBound = /\bdeviceId\s*:\s*z\.number\(/.test(
           inputArgument(scannedBody.slice(openParenIdx + 1, j - 1)),
         )
-        methods.push({ name, kind, deviceBound, providerOptional: m[2] === 'optionalMethod' })
+        const internalMethod = /\binternal\s*:\s*true\b/.test(
+          scannedBody.slice(openParenIdx + 1, j - 1),
+        )
+        methods.push({
+          name,
+          kind,
+          deviceBound,
+          providerOptional: m[2] === 'optionalMethod',
+          internal: internalMethod,
+        })
       }
     }
   }
@@ -217,8 +237,15 @@ export function parseCapFile(capsDir: string, file: string): CapInfo | null {
   }
   const hasStatus = /^\s*status\s*:\s*\{/m.test(src)
   const exposesDeviceSettings = /^\s*exposesDeviceSettings\s*:\s*true/m.test(src)
-  // Cap level only (two-space indent): a method-level `internal: true` is nested deeper.
-  const internal = /^ {2}internal\s*:\s*true/m.test(src)
+  // Cap level only: the methods body is blanked first, so a method's own
+  // `internal: true` (a different flag) never marks the whole cap internal.
+  const outsideMethods =
+    methodsRange === null
+      ? scanned
+      : scanned.slice(0, methodsRange.start) +
+        scanned.slice(methodsRange.start, methodsRange.end).replace(/[^\n]/g, ' ') +
+        scanned.slice(methodsRange.end)
+  const internal = /^\s*internal\s*:\s*true/m.test(outsideMethods)
   const providerKindMatch = src.match(/^\s*providerKind\s*:\s*['"]([^'"]+)['"]/m)
   const providerKind = providerKindMatch ? providerKindMatch[1]! : null
 
@@ -229,7 +256,13 @@ export function parseCapFile(capsDir: string, file: string): CapInfo | null {
     hasStatus && !methods.some((mi) => mi.name === 'getStatus')
       ? [
           ...methods,
-          { name: 'getStatus', kind: 'query' as const, deviceBound: true, providerOptional: false },
+          {
+            name: 'getStatus',
+            kind: 'query' as const,
+            deviceBound: true,
+            providerOptional: false,
+            internal: false,
+          },
         ]
       : [...methods]
 
@@ -245,18 +278,21 @@ export function parseCapFile(capsDir: string, file: string): CapInfo | null {
         kind: 'query',
         deviceBound: true,
         providerOptional: false,
+        internal: false,
       },
       {
         name: 'getDeviceLiveContribution',
         kind: 'query',
         deviceBound: true,
         providerOptional: false,
+        internal: false,
       },
       {
         name: 'applyDeviceSettingsPatch',
         kind: 'mutation',
         deviceBound: true,
         providerOptional: false,
+        internal: false,
       },
     ]
     for (const m of injected) {

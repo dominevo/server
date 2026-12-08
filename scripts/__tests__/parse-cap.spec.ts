@@ -114,3 +114,63 @@ describe('parseCapFile — the methods block', () => {
     ])
   })
 })
+
+const METHOD_INTERNAL = `
+import { z } from 'zod'
+import { method, type CapabilityDefinition } from '../capability.js'
+
+export const probeCapability = {
+    name: 'probe-thing',
+    scope: 'system',
+    methods: {
+        read: method(z.void(), z.string()),
+        release: method(z.object({ deviceId: z.number() }), z.void(), {
+            kind: 'mutation',
+            internal: true,
+        }),
+    },
+} as const satisfies CapabilityDefinition
+`
+
+const CAP_INTERNAL = `
+import { z } from 'zod'
+import { method, type CapabilityDefinition } from '../capability.js'
+
+export const probeCapability = {
+\tname: 'probe-thing',
+\tscope: 'system',
+\tinternal: true,
+\tmethods: {
+\t\tread: method(z.void(), z.string()),
+\t},
+} as const satisfies CapabilityDefinition
+`
+
+describe('parseCapFile — internal at cap level vs method level', () => {
+  let dir = ''
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'parse-cap-'))
+  })
+
+  afterEach(() => {
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('a method-level internal flags that method only, never the cap (any indent)', () => {
+    fs.writeFileSync(path.join(dir, 'probe.cap.ts'), METHOD_INTERNAL)
+    const info = parseCapFile(dir, 'probe.cap.ts')
+    expect(info?.internal).toBe(false)
+    expect(Object.fromEntries((info?.methods ?? []).map((m) => [m.name, m.internal]))).toEqual({
+      read: false,
+      release: true,
+    })
+  })
+
+  it('a cap-level internal flags the cap, not its methods (tab indent)', () => {
+    fs.writeFileSync(path.join(dir, 'probe.cap.ts'), CAP_INTERNAL)
+    const info = parseCapFile(dir, 'probe.cap.ts')
+    expect(info?.internal).toBe(true)
+    expect(info?.methods.map((m) => m.internal)).toEqual([false])
+  })
+})

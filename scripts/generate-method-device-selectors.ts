@@ -211,6 +211,8 @@ async function loadCaps(): Promise<MethodEntry[]> {
     // device-settings contribution methods are injected by `expandCapMethods`.
     const methods: Record<string, unknown> = { ...expandCapMethods(capDef) }
     for (const [methodName, m] of Object.entries(methods)) {
+      // An `internal` method is not on the router: nothing to gate.
+      if (m !== null && typeof m === 'object' && Reflect.get(m, 'internal') === true) continue
       const input = m !== null && typeof m === 'object' ? Reflect.get(m, 'input') : undefined
       const fields = deviceRefsOf(input)
       if (fields.length === 0) continue

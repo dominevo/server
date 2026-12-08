@@ -48,6 +48,8 @@ function pickSystemCaps(all: readonly CapInfo[]): readonly SystemCap[] {
     // runtime ("api has no '<cap>.<method>'"). Skip them entirely.
     if (c.internal) continue
     const systemMethods = c.methods
+      // An `internal` method is not on the router: no proxy accessor for it.
+      .filter((m) => !m.internal)
       .filter((m) => !m.deviceBound)
       .map((m) => ({ name: m.name, kind: m.kind }))
     if (systemMethods.length === 0) continue

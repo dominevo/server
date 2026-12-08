@@ -6,7 +6,7 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 671 methods carry a device reference, of which
+ * Coverage: 670 methods carry a device reference, of which
  * 216 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
@@ -198,7 +198,6 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'deviceOps.getRawState': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceOps.getSettingsSchema': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceOps.getStreamSources': [{ name: "deviceId", form: "single", optional: false }] as const,
-  'deviceOps.removeDevice': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceOps.runAction': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceOps.setConfig': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceRemovalHook.onDeviceRemoved': [{ name: "deviceId", form: "single", optional: false }] as const,
