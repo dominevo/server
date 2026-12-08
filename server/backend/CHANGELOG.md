@@ -12,10 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A drained storage location whose drain finished can be deleted even when stray files remain on its disk; a refused delete now names the path and byte counts it found
 - A WebRTC offer with a zero viewport size is no longer refused, and a session that cannot connect now logs and reports why (client network position, no TURN, UDP blocked).
 - A hand-edited linked trigger that still carries its old active-window limits now says so in the log
-
-
 - An automation or linked trigger that turns a device on for a time no longer resends the command on every source event while the device has not yet reported it on
 - Device Interactions now lists every change of an on/off, lock, mode or other state field as its own row, however fast; only numeric measurements are still merged into one change
+
+
+
 
 ## [0.1.102] - 2026-12-08
 
