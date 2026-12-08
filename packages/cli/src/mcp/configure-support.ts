@@ -196,10 +196,16 @@ export interface SecretRequired {
  * `link` is the admin-UI page that holds the field; null when the hub has no
  * usable (non-loopback) address flagged for app connections.
  */
-export function secretRequired(field: FormField, link: string | null): SecretRequired {
+export function secretRequired(
+  field: FormField,
+  link: string | null,
+  /** The entry that holds the field (a target's name): the page alone does not say which row. */
+  entry?: string,
+): SecretRequired {
   const how: string[] = []
+  const where = entry === undefined ? '' : `, open "${entry}"`
   if (link !== null) {
-    how.push(`Open ${link} in the admin UI and type "${field.label}" there.`)
+    how.push(`Open ${link} in the admin UI${where} and type "${field.label}" there.`)
   } else {
     how.push(
       `Open the admin UI and type "${field.label}" there (no usable hub address is flagged for app connections yet — set one on the Network page).`,

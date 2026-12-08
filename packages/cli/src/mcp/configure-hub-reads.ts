@@ -100,7 +100,7 @@ export async function readBoundCaps(
   return { ok: true, value: read.value.entries.map((e) => e.capName) }
 }
 
-const NOTIFICATION_OUTPUT_CAP = 'notification-output'
+export const NOTIFICATION_OUTPUT_CAP = 'notification-output'
 
 const ProvidersSchema = z.looseObject({ providers: z.array(z.string()) }).nullable()
 

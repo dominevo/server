@@ -64,7 +64,7 @@ export function dryRunOf(result: unknown): DryRunView {
 export interface FakeNotificationTarget {
   readonly id: string
   readonly name: string
-  /** The adapter kind (`ntfy`); the instance's record kind is `notify-<kind>`. */
+  /** The adapter kind (`ntfy`): the id the addon describes and the instance carries (the record kind `notify-<kind>` is storage). */
   readonly kind: string
   readonly enabled: boolean
   readonly config: { readonly [key: string]: unknown }
@@ -75,7 +75,7 @@ export function notificationTargetAnswers(targets: readonly FakeNotificationTarg
   [path: string]: unknown
 } {
   const kinds = [...new Set(targets.map((t) => t.kind))].map((kind) => ({
-    id: `notify-${kind}`,
+    id: kind,
     functionCap: 'notification-output',
   }))
   return {
@@ -84,7 +84,7 @@ export function notificationTargetAnswers(targets: readonly FakeNotificationTarg
     'integrationInstances.listInstances': targets.map((t) => ({
       id: t.id,
       name: t.name,
-      kind: `notify-${t.kind}`,
+      kind: t.kind,
       enabled: t.enabled,
       configured: true,
       formValues: { name: t.name, enabled: t.enabled, ...t.config },

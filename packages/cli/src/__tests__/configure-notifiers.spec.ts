@@ -109,6 +109,7 @@ describe('configure_notification_target_upsert', () => {
     const dry = dryRunOf(await upsertNotificationTarget(hub.ctx, create, undefined))
     expect(writes(hub.calls)).toHaveLength(0)
     expect(JSON.stringify(dry.describe)).toContain('secret-required')
+    expect(JSON.stringify(dry.describe)).toContain('open \\"Kitchen\\"')
     expect(dry.token).toBeDefined()
 
     const done = await upsertNotificationTarget(hub.ctx, create, dry.token)
@@ -117,7 +118,7 @@ describe('configure_notification_target_upsert', () => {
     expect(sent[0]?.path).toBe('integrationInstances.createInstance')
     expect(sent[0]?.input).toMatchObject({
       addonId: 'notifiers',
-      kind: 'notify-ntfy',
+      kind: 'ntfy',
       name: 'Kitchen',
       values: { serverUrl: 'https://ntfy.example.test' },
     })
@@ -128,6 +129,16 @@ describe('configure_notification_target_upsert', () => {
         incompleteUntilSecretSet: [{ status: 'secret-required', field: 'topic' }],
       },
     })
+  })
+
+  it('refuses, naming the kinds served, when the addon does not describe the kind (no failed create)', async () => {
+    const hub = gatedHub(answers({ 'integrationInstances.describe': { kinds: [] } }))
+    const dry = dryRunOf(await upsertNotificationTarget(hub.ctx, create, undefined))
+    expect(JSON.stringify(dry.describe)).toContain(
+      'does not serve a \\"ntfy\\" notification target',
+    )
+    expect(dry.token).toBeUndefined()
+    expect(writes(hub.calls)).toHaveLength(0)
   })
 
   it('refuses a secret supplied as an argument, drops its value and names the admin link', async () => {

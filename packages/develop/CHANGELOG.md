@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- MCP: the list of secret fields a call still needs (incompleteUntilSecretSet) is no longer redacted to [REDACTED]
+
 ## [0.1.7] - 2026-12-07
 
 ### Added

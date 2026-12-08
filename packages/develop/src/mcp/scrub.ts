@@ -9,6 +9,15 @@ const SECRET_PATTERNS: readonly RegExp[] = [
   /(?:~\/\.dominevo\/[^\s'"]+)/g,
 ]
 
+/**
+ * Keys that LIST the secrets a call still needs (descriptors: field, label, where to type it), not
+ * hold one. Exempt while the value is a structure; a string under the same key stays scrubbed.
+ */
+const SECRET_NEED_KEYS: ReadonlySet<string> = new Set([
+  'incompleteUntilSecretSet',
+  'secretRequired',
+])
+
 export function scrubSecrets(text: string): string {
   let out = text
   for (const re of SECRET_PATTERNS) {
@@ -41,6 +50,9 @@ export function scrubValue(value: unknown): unknown {
         // marks secret, say WHICH field is a secret; they are not one. A string
         // under the same key is a value and stays scrubbed.
         out[k] = v
+      } else if (SECRET_NEED_KEYS.has(k) && typeof v === 'object' && v !== null) {
+        // Which fields still need a secret, and where to type them; the descriptors carry no value.
+        out[k] = scrubValue(v)
       } else if (
         keyLower.includes('token') ||
         keyLower.includes('password') ||

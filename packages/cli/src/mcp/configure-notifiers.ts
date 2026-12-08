@@ -38,7 +38,11 @@ import {
 } from './configure-support.js'
 import { resolveLinkBase } from './ops-events.js'
 import { cap, readQuery, reasonOf, type NoSessionResult } from './ops-hub.js'
-import { readNotificationInstances, type NotificationInstance } from './configure-hub-reads.js'
+import {
+  NOTIFICATION_OUTPUT_CAP,
+  readNotificationInstances,
+  type NotificationInstance,
+} from './configure-hub-reads.js'
 
 const MAX_TARGETS = 50
 
@@ -55,6 +59,36 @@ const SendResultShape = z.looseObject({
   success: z.boolean(),
   error: z.string().optional(),
 })
+
+const InstanceKindsShape = z.looseObject({
+  kinds: z.array(z.looseObject({ id: z.string(), functionCap: z.string().optional() })).optional(),
+})
+
+/**
+ * The id the instance door knows a target kind by: read from what the owning addon DESCRIBES, never
+ * spelled here (the record kind `notify-<kind>` is storage, the instance kind is the bare adapter
+ * kind). A kind the addon does not describe is a refusal that names it, not a failed create.
+ */
+async function instanceKindOf(client: HubClient, form: KindForm): Promise<Read<string>> {
+  const described = await readQuery(
+    client,
+    'integrationInstances.describe',
+    { addonId: form.addonId },
+    InstanceKindsShape,
+  )
+  if (!described.ok) return described
+  const served = (described.value.kinds ?? []).filter(
+    (k) => k.functionCap === NOTIFICATION_OUTPUT_CAP,
+  )
+  const found = served.find((k) => k.id === form.kind)
+  if (found === undefined) {
+    return {
+      ok: false,
+      reason: `addon "${form.addonId}" does not serve a "${form.kind}" notification target (it serves: ${served.map((k) => k.id).join(', ') || 'none'})`,
+    }
+  }
+  return { ok: true, value: found.id }
+}
 
 interface KindForm {
   readonly kind: string
@@ -215,6 +249,8 @@ export const UPSERT_TARGET_TOOL = 'configure_notification_target_upsert'
 interface UpsertPlan {
   readonly existing: NotificationInstance | null
   readonly form: KindForm
+  /** The kind id `integrationInstances.createInstance` takes, as the addon describes it. */
+  readonly instanceKind: string
   readonly fields: readonly FormField[]
   readonly mergedConfig: { readonly [key: string]: unknown }
   /** What the caller named, minus secrets: the patch the instance door receives. */
@@ -257,6 +293,8 @@ async function planUpsert(client: HubClient, args: UpsertTargetArgs): Promise<Pl
       problems: [`the "${args.kind}" form schema could not be read`],
     }
   }
+  const instanceKind = await instanceKindOf(client, form)
+  if (!instanceKind.ok) return { ok: false, problems: [instanceKind.reason] }
   const fields = form.fields
   let existing: NotificationInstance | null = null
   if (args.targetId !== undefined) {
@@ -299,7 +337,15 @@ async function planUpsert(client: HubClient, args: UpsertTargetArgs): Promise<Pl
   const secretNeeds = fields.filter((f) => f.secret && f.required && view.secrets[f.key] !== 'set')
   return {
     ok: true,
-    plan: { existing, form, fields, mergedConfig, safeConfig: split.safe, secretNeeds },
+    plan: {
+      existing,
+      form,
+      instanceKind: instanceKind.value,
+      fields,
+      mergedConfig,
+      safeConfig: split.safe,
+      secretNeeds,
+    },
   }
 }
 
@@ -339,7 +385,9 @@ export function upsertTargetSpec(
           name: args.name,
           enabled: args.enabled ?? plan.plan.existing?.enabled ?? true,
           config: viewConfig(plan.plan.fields, plan.plan.mergedConfig).values,
-          incompleteUntilSecretSet: plan.plan.secretNeeds.map((f) => secretRequired(f, link)),
+          incompleteUntilSecretSet: plan.plan.secretNeeds.map((f) =>
+            secretRequired(f, link, args.name),
+          ),
         },
       }
     },
@@ -355,7 +403,7 @@ export function upsertTargetSpec(
         const created = await client.call('POST', 'integrationInstances.createInstance', {
           addonId: plan.plan.form.addonId,
           name: args.name,
-          kind: `notify-${args.kind}`,
+          kind: plan.plan.instanceKind,
           values,
         })
         const parsed = z.looseObject({ id: z.string() }).safeParse(created)
@@ -387,7 +435,7 @@ export function upsertTargetSpec(
         name: args.name,
         kind: args.kind,
         created: plan.plan.existing === null,
-        incompleteUntilSecretSet: still.map((f) => secretRequired(f, link)),
+        incompleteUntilSecretSet: still.map((f) => secretRequired(f, link, args.name)),
       }
     },
   }
@@ -438,7 +486,7 @@ export function testTargetSpec(client: HubClient): GatedToolSpec<TestTargetArgs>
         const link = await notificationsPage(client)
         const needs = (form?.fields ?? [])
           .filter((f) => view.incomplete.includes(f.key))
-          .map((f) => secretRequired(f, link))
+          .map((f) => secretRequired(f, link, target.name))
         return {
           confirmable: false,
           describe: {

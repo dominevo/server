@@ -29,4 +29,22 @@ describe('scrubSecrets', () => {
       secret: '[REDACTED]',
     })
   })
+
+  it('keeps the descriptors of the secrets a call still needs, but not a string under the same key', () => {
+    const needs = [
+      {
+        status: 'secret-required',
+        field: 'url',
+        label: 'Endpoint URL',
+        how: ['Open it'],
+      },
+    ]
+    expect(scrubValue({ incompleteUntilSecretSet: needs, secretRequired: needs })).toEqual({
+      incompleteUntilSecretSet: needs,
+      secretRequired: needs,
+    })
+    expect(scrubValue({ incompleteUntilSecretSet: 'hunter2-the-real-secret' })).toEqual({
+      incompleteUntilSecretSet: '[REDACTED]',
+    })
+  })
 })
