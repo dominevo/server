@@ -10,7 +10,6 @@ import type { Z2mBridgeInfo, Z2mDevice, Z2mState } from './z2m-protocol.js'
 import type { MeshJoinEvent } from '@dominevo/types'
 import { type Z2mJoinEvent, Z2mSession } from './z2m-session.js'
 import type { HeldMap } from './z2m-mesh.js'
-import type { Z2mRename } from './z2m-rename.js'
 
 /** How many join steps one window keeps; the oldest drop first. */
 export const Z2M_JOIN_EVENTS_MAX = 50
@@ -27,7 +26,6 @@ export interface Z2mLinkListener {
   readonly connection: (state: Z2mConnection) => void
   readonly bridge: (info: Z2mBridgeInfo | null, online: boolean | null) => void
   readonly devices: (devices: ReadonlyMap<string, Z2mDevice>) => void
-  readonly renamed?: (renames: readonly Z2mRename[]) => void
 }
 
 export interface Z2mConnectOptions {
@@ -206,9 +204,6 @@ export class Z2mHub {
           for (const l of this.linkListeners.get(integrationId) ?? []) l.bridge(info, online)
         },
         devices: (table) => this.onTable(integrationId, table),
-        renamed: (renames) => {
-          for (const l of this.linkListeners.get(integrationId) ?? []) l.renamed?.(renames)
-        },
         state: (ieee, state, delta) => {
           for (const l of this.deviceListeners.get(key(integrationId, ieee)) ?? []) {
             l.state(state, delta)

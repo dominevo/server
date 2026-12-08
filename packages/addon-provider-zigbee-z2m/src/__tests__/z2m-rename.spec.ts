@@ -1,9 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { applyZ2mRenames, z2mNameWrite, z2mRenames, type Z2mNameWriteInput } from '../z2m-rename.js'
-import { Z2mSession } from '../z2m-session.js'
-import { FakeNet, ManualTimers, recordingLogger, type LogLine } from './fakes.js'
-import { Z2mDevicesSchema } from '../z2m-protocol.js'
-import { bridgeDevicesPayload } from './fixtures/z2m-fixtures.js'
+import { describe, expect, it, vi } from 'vitest'
+import { syncFriendlyName, z2mNameWrite, type Z2mNameWriteInput } from '../z2m-rename.js'
 
 const base: Z2mNameWriteInput = {
   currentName: 'old',
@@ -25,6 +21,20 @@ describe('z2mNameWrite', () => {
       'rename',
     ],
     ['legacy, renamed by the operator', { currentName: 'Kitchen', userNamed: undefined }, 'keep'],
+    [
+      'legacy, no stored base, a name that is not the placeholder',
+      { userNamed: undefined, previousFriendlyName: null },
+      'keep',
+    ],
+    [
+      'legacy, no stored base, the placeholder',
+      {
+        currentName: base.stableId,
+        userNamed: undefined,
+        previousFriendlyName: null,
+      },
+      'rename',
+    ],
   ]
   it.each(cases)('%s', (_label, patch, kind) => {
     const out = z2mNameWrite({ ...base, ...patch })
@@ -33,99 +43,41 @@ describe('z2mNameWrite', () => {
   })
 })
 
-describe('z2mRenames', () => {
-  const table = (names: Record<string, string>) =>
-    new Map(
-      Z2mDevicesSchema.parse(
-        bridgeDevicesPayload.map((d) => ({
-          ...d,
-          friendly_name: names[d.ieee_address] ?? d.friendly_name,
-        })),
-      ).map((d) => [d.ieee_address, d]),
-    )
-  it('reports only a changed name of a device present in both tables', () => {
-    const first = bridgeDevicesPayload[0]
-    if (first === undefined) throw new Error('fixture has no device')
-    const prev = table({})
-    const next = table({ [first.ieee_address]: 'renamed' })
-    expect(z2mRenames(prev, next)).toEqual([
-      {
-        ieee: first.ieee_address,
-        previousName: first.friendly_name,
-        newName: 'renamed',
-      },
-    ])
-    expect(z2mRenames(new Map(), next)).toEqual([])
-    expect(z2mRenames(prev, prev)).toEqual([])
-  })
-})
-
-describe('a renamed device in a live session', () => {
-  const DOOR = '0x00158d0001a2b3c4'
-  const renamedPayload = bridgeDevicesPayload.map((d) =>
-    d.ieee_address === DOOR ? { ...d, friendly_name: 'door_garden' } : d,
-  )
-
-  function run(meta: { name: string; userNamed?: boolean }) {
-    const net = new FakeNet()
-    const calls: Array<{
-      deviceId: number
-      name: string
-      stampUserNamed: false
-    }> = []
-    const lines: LogLine[] = []
-    const logger = recordingLogger(lines)
-    const pending: Array<Promise<void>> = []
-    const session = new Z2mSession({
-      integrationId: 'z2m-1',
-      endpoint: { host: 'z2m.lan', port: 8080, tls: false, token: null },
-      logger,
-      factory: net.factory,
-      timers: new ManualTimers(),
-      sink: {
-        join: () => {},
-        connection: () => {},
-        bridge: () => {},
-        devices: () => {},
-        state: () => {},
-        availability: () => {},
-        renamed: (renames) => {
-          pending.push(
-            applyZ2mRenames(
-              {
-                integrationId: 'z2m-1',
-                adopted: async () => new Map([[DOOR, 7]]),
-                manager: {
-                  loadMeta: async () => meta,
-                  setName: async (input) => {
-                    calls.push(input)
-                  },
-                },
-                logger,
-              },
-              renames,
-            ),
-          )
-        },
-      },
+describe('syncFriendlyName', () => {
+  function run(stored: string | null, meta: { name: string; userNamed?: boolean }) {
+    const setName = vi.fn(async () => ({}))
+    const info = vi.fn()
+    const result = syncFriendlyName({
+      deviceId: 7,
+      stableId: base.stableId,
+      stored,
+      current: 'new',
+      manager: { loadMeta: async () => meta, setName },
+      logger: { info },
     })
-    session.start()
-    net.last.open()
-    net.last.push('bridge/devices', bridgeDevicesPayload)
-    net.last.push('bridge/devices', renamedPayload)
-    return { calls, lines, done: () => Promise.all(pending) }
+    return { setName, info, result }
   }
 
-  it('renames a system-named device with stampUserNamed false', async () => {
-    const t = run({ name: 'door_front', userNamed: false })
-    await t.done()
-    expect(t.calls).toEqual([{ deviceId: 7, name: 'door_garden', stampUserNamed: false }])
+  it('renames with stampUserNamed false and returns the base to store', async () => {
+    const t = run('old', { name: 'old', userNamed: false })
+    expect(await t.result).toBe('new')
+    expect(t.setName).toHaveBeenCalledWith({
+      deviceId: 7,
+      name: 'new',
+      stampUserNamed: false,
+    })
   })
 
-  it('keeps the name an operator set in Dominevo, and logs it', async () => {
-    const t = run({ name: 'Front door', userNamed: true })
-    await t.done()
-    expect(t.calls).toEqual([])
-    expect(t.lines.some((l) => l.message.includes('name set in Dominevo is kept'))).toBe(true)
+  it('keeps an operator name, logs it, and still returns the base', async () => {
+    const t = run('old', { name: 'Kitchen', userNamed: true })
+    expect(await t.result).toBe('new')
+    expect(t.setName).not.toHaveBeenCalled()
+    expect(t.info).toHaveBeenCalledOnce()
+  })
+
+  it('does nothing when the stored name is current', async () => {
+    const t = run('new', { name: 'x', userNamed: false })
+    expect(await t.result).toBeNull()
+    expect(t.setName).not.toHaveBeenCalled()
   })
 })

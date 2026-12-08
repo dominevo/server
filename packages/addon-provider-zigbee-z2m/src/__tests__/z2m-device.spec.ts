@@ -48,6 +48,13 @@ interface Harness {
   readonly debug: ReturnType<typeof vi.fn>
   readonly reprobe: ReturnType<typeof vi.fn>
   readonly persist: ReturnType<typeof vi.fn>
+  readonly setName: ReturnType<typeof vi.fn>
+}
+
+/** What the device-manager holds for the device under test, and the name its config stored last. */
+interface NameSetup {
+  readonly storedFriendlyName?: string
+  readonly meta?: { readonly name: string; readonly userNamed?: boolean }
 }
 
 /**
@@ -61,6 +68,7 @@ async function setup(
   exposes: readonly Z2mExpose[],
   role: string | null = null,
   storedPlan?: unknown,
+  names: NameSetup = {},
 ): Promise<Harness> {
   const plan = storedPlan !== undefined ? storedPlan : planZ2mDevice(exposes)
   let runtime: IDeviceRuntimeState | null = null
@@ -68,6 +76,7 @@ async function setup(
   const providers: Harness['providers'] = new Map()
   const setRole = vi.fn(async () => {})
   const persist = vi.fn(async () => {})
+  const setName = vi.fn(async (_input: unknown) => ({}))
   const warn = vi.fn()
   const debug = vi.fn()
   const ctx = {
@@ -83,7 +92,12 @@ async function setup(
       metadata: {},
       ...(role !== null ? { role } : {}),
     },
-    persistedConfig: { equipment: ieee, integrationId: INTEGRATION, plan },
+    persistedConfig: {
+      equipment: ieee,
+      integrationId: INTEGRATION,
+      plan,
+      ...(names.storedFriendlyName !== undefined ? { friendlyName: names.storedFriendlyName } : {}),
+    },
     initialRuntimeState: {},
     eventBus: {
       emit: (e: unknown) => emitted.push(e),
@@ -91,7 +105,9 @@ async function setup(
       getRecent: vi.fn(() => []),
     },
     persistConfig: persist,
-    fetchDevice: vi.fn(async () => ({ deviceState: { setCapSlice: vi.fn(async () => {}) } })),
+    fetchDevice: vi.fn(async () => ({
+      deviceState: { setCapSlice: vi.fn(async () => {}) },
+    })),
     devices: {},
     bindRuntimeState: (rs: IDeviceRuntimeState) => {
       runtime = rs
@@ -110,6 +126,10 @@ async function setup(
         registerDevice: { mutate: vi.fn(async () => ({})) },
         setMetadata: { mutate: vi.fn(async () => {}) },
         setRole: { mutate: setRole },
+        loadMeta: {
+          query: vi.fn(async () => names.meta ?? { name: 'T', userNamed: true }),
+        },
+        setName: { mutate: setName },
       },
     },
     logger: {
@@ -148,6 +168,7 @@ async function setup(
     debug,
     reprobe,
     persist,
+    setName,
     slice: (cap) => {
       if (runtime === null) throw new Error('runtime state not bound')
       return runtime.getCapState(cap)
@@ -172,7 +193,12 @@ const DOOR = '0x00158d0001a2b3c4'
 describe('ZigbeeDevice readings', () => {
   it('fills temperature, humidity, pressure and battery from one state message', async () => {
     const h = await setup(DeviceType.Sensor, '0x1', 'weather', weatherSensorExposes)
-    h.net.last.push('weather', { temperature: 21.5, humidity: 48, pressure: 1013, battery: 87 })
+    h.net.last.push('weather', {
+      temperature: 21.5,
+      humidity: 48,
+      pressure: 1013,
+      battery: 87,
+    })
     expect(h.slice('temperature-sensor')).toMatchObject({ temperature: 21.5 })
     expect(h.slice('humidity-sensor')).toMatchObject({ humidity: 48 })
     expect(h.slice('pressure-sensor')).toMatchObject({ pressure: 1013 })
@@ -204,7 +230,10 @@ describe('ZigbeeDevice readings', () => {
 
   it('reports a lock that is not fully locked as unlocked', async () => {
     const h = await setup(DeviceType.Lock, '0x3', 'front_lock', lockExposes)
-    h.net.last.push('front_lock', { state: 'LOCK', lock_state: 'not_fully_locked' })
+    h.net.last.push('front_lock', {
+      state: 'LOCK',
+      lock_state: 'not_fully_locked',
+    })
     expect(h.slice('lock-control')).toMatchObject({ state: 'unlocked' })
   })
 
@@ -217,7 +246,9 @@ describe('ZigbeeDevice readings', () => {
 
 describe('ZigbeeDevice select children', () => {
   const OLD_PLAN = (() => {
-    const { selects: _selects, ...rest } = planZ2mDevice(knobExposes) ?? { selects: [] }
+    const { selects: _selects, ...rest } = planZ2mDevice(knobExposes) ?? {
+      selects: [],
+    }
     return rest
   })()
 
@@ -287,7 +318,9 @@ describe('ZigbeeDevice commands', () => {
   it('locks with the value the lock declares', async () => {
     const h = await setup(DeviceType.Lock, '0x3', 'front_lock', lockExposes)
     await h.providers.get('lock-control')?.['lock']?.({} as never)
-    expect(h.net.last.sentEnvelopes().at(-1)?.payload).toEqual({ state: 'LOCK' })
+    expect(h.net.last.sentEnvelopes().at(-1)?.payload).toEqual({
+      state: 'LOCK',
+    })
   })
 
   it('refuses a command while the socket is down instead of pretending it was sent', async () => {
@@ -316,7 +349,10 @@ describe('ZigbeeDevice presence', () => {
 
   it('stamps the role of its primary function once, and not over an operator choice', async () => {
     const fresh = await setup(DeviceType.Sensor, DOOR, 'door', contactSensorExposes)
-    expect(fresh.setRole).toHaveBeenCalledWith({ deviceId: 9, role: 'contact-sensor' })
+    expect(fresh.setRole).toHaveBeenCalledWith({
+      deviceId: 9,
+      role: 'contact-sensor',
+    })
     z2mHub.disconnectAll()
     const chosen = await setup(DeviceType.Sensor, DOOR, 'door', contactSensorExposes, 'door')
     expect(chosen.setRole).not.toHaveBeenCalled()
@@ -485,7 +521,11 @@ describe('ZigbeeDevice network-link', () => {
         type: 'raw' as const,
         value: {
           nodes: [
-            { ieeeAddr: COORDINATOR, friendlyName: 'Coordinator', type: 'Coordinator' },
+            {
+              ieeeAddr: COORDINATOR,
+              friendlyName: 'Coordinator',
+              type: 'Coordinator',
+            },
             { ieeeAddr: ROUTER, friendlyName: 'router', type: 'Router' },
             { ieeeAddr: DOOR, friendlyName: 'door', type: 'EndDevice' },
           ],
@@ -508,8 +548,18 @@ describe('ZigbeeDevice network-link', () => {
     z2mHub.holdMap(
       INTEGRATION,
       heldMap([
-        { sourceIeeeAddr: DOOR, targetIeeeAddr: ROUTER, linkquality: 200, relationship: 1 },
-        { sourceIeeeAddr: DOOR, targetIeeeAddr: COORDINATOR, linkquality: 90, relationship: 2 },
+        {
+          sourceIeeeAddr: DOOR,
+          targetIeeeAddr: ROUTER,
+          linkquality: 200,
+          relationship: 1,
+        },
+        {
+          sourceIeeeAddr: DOOR,
+          targetIeeeAddr: COORDINATOR,
+          linkquality: 90,
+          relationship: 2,
+        },
       ]),
     )
     h.net.last.push('door', { linkquality: 153, contact: true })
@@ -526,10 +576,17 @@ describe('ZigbeeDevice network-link', () => {
     z2mHub.holdMap(
       INTEGRATION,
       heldMap([
-        { sourceIeeeAddr: COORDINATOR, targetIeeeAddr: DOOR, linkquality: 120, relationship: 0 },
+        {
+          sourceIeeeAddr: COORDINATOR,
+          targetIeeeAddr: DOOR,
+          linkquality: 120,
+          relationship: 0,
+        },
       ]),
     )
-    expect(h.slice('network-link')).toMatchObject({ parentDeviceId: GATEWAY_DEVICE_ID })
+    expect(h.slice('network-link')).toMatchObject({
+      parentDeviceId: GATEWAY_DEVICE_ID,
+    })
   })
 
   it('a parent link with no reported quality never outranks a measured one, whatever the order', async () => {
@@ -538,18 +595,32 @@ describe('ZigbeeDevice network-link', () => {
       INTEGRATION,
       heldMap([
         { sourceIeeeAddr: DOOR, targetIeeeAddr: COORDINATOR, relationship: 1 },
-        { sourceIeeeAddr: DOOR, targetIeeeAddr: ROUTER, linkquality: 0, relationship: 1 },
+        {
+          sourceIeeeAddr: DOOR,
+          targetIeeeAddr: ROUTER,
+          linkquality: 0,
+          relationship: 1,
+        },
       ]),
     )
-    expect(h.slice('network-link')).toMatchObject({ parentDeviceId: ROUTER_DEVICE_ID })
+    expect(h.slice('network-link')).toMatchObject({
+      parentDeviceId: ROUTER_DEVICE_ID,
+    })
     z2mHub.holdMap(
       INTEGRATION,
       heldMap([
-        { sourceIeeeAddr: DOOR, targetIeeeAddr: ROUTER, linkquality: 0, relationship: 1 },
+        {
+          sourceIeeeAddr: DOOR,
+          targetIeeeAddr: ROUTER,
+          linkquality: 0,
+          relationship: 1,
+        },
         { sourceIeeeAddr: DOOR, targetIeeeAddr: COORDINATOR, relationship: 1 },
       ]),
     )
-    expect(h.slice('network-link')).toMatchObject({ parentDeviceId: ROUTER_DEVICE_ID })
+    expect(h.slice('network-link')).toMatchObject({
+      parentDeviceId: ROUTER_DEVICE_ID,
+    })
   })
 
   it('a map that names no parent leaves it unknown (null, never 0) and lqi stays null until reported', async () => {
@@ -560,5 +631,80 @@ describe('ZigbeeDevice network-link', () => {
       signal: null,
       parentDeviceId: null,
     })
+  })
+})
+
+describe('ZigbeeDevice remote rename', () => {
+  const persistedNames = (h: Harness): string => JSON.stringify(h.persist.mock.calls)
+
+  it('renames on the first table after a boot when the stored friendly name is the old one', async () => {
+    const h = await setup(
+      DeviceType.Sensor,
+      '0x1',
+      'door_garden',
+      contactSensorExposes,
+      null,
+      undefined,
+      {
+        storedFriendlyName: 'door_front',
+        meta: { name: 'door_front', userNamed: false },
+      },
+    )
+    await vi.waitFor(() =>
+      expect(h.setName).toHaveBeenCalledWith({
+        deviceId: 9,
+        name: 'door_garden',
+        stampUserNamed: false,
+      }),
+    )
+    await vi.waitFor(() => expect(persistedNames(h)).toContain('door_garden'))
+  })
+
+  it('keeps a name the operator set in Dominevo, and stores the new base', async () => {
+    const h = await setup(
+      DeviceType.Sensor,
+      '0x1',
+      'door_garden',
+      contactSensorExposes,
+      null,
+      undefined,
+      {
+        storedFriendlyName: 'door_front',
+        meta: { name: 'Front door', userNamed: true },
+      },
+    )
+    await vi.waitFor(() => expect(persistedNames(h)).toContain('door_garden'))
+    expect(h.setName).not.toHaveBeenCalled()
+  })
+
+  it('does nothing while the stored friendly name still matches', async () => {
+    const h = await setup(
+      DeviceType.Sensor,
+      '0x1',
+      'door_front',
+      contactSensorExposes,
+      null,
+      undefined,
+      {
+        storedFriendlyName: 'door_front',
+        meta: { name: 'door_front', userNamed: false },
+      },
+    )
+    await h.device.onActivate()
+    expect(h.setName).not.toHaveBeenCalled()
+  })
+
+  it('a legacy row with no stored name renames only a placeholder name, and backfills the base', async () => {
+    const h = await setup(
+      DeviceType.Sensor,
+      '0x1',
+      'door_garden',
+      contactSensorExposes,
+      null,
+      undefined,
+      { meta: { name: 'provider-zigbee-z2m:z2m-1:0x1' } },
+    )
+    await vi.waitFor(() => expect(h.setName).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => expect(persistedNames(h)).toContain('door_garden'))
   })
 })

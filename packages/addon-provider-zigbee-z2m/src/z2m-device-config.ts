@@ -21,6 +21,8 @@ export const zigbeeDeviceSchema = z.object({
   integrationId: z.string().min(1).describe('Owning integration'),
   system: z.literal(Z2M_SYSTEM).optional(),
   plan: Z2mPlanSchema.nullish(),
+  /** The last `friendly_name` this device saw: the base a remote rename is detected against. */
+  friendlyName: z.string().min(1).optional(),
 })
 export type ZigbeeDeviceConfig = z.infer<typeof zigbeeDeviceSchema>
 

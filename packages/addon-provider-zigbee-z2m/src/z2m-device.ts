@@ -71,6 +71,7 @@ import {
 } from './z2m-exposes.js'
 import { type Z2mConnection } from './z2m-client.js'
 import { z2mHub } from './z2m-hub.js'
+import { syncFriendlyName } from './z2m-rename.js'
 import type { Z2mDevice, Z2mScalar, Z2mState } from './z2m-protocol.js'
 
 /** Bound on remembered undeclared actions per device: action names that embed a value must not grow the plan forever. */
@@ -187,6 +188,8 @@ export class ZigbeeDevice extends BaseDevice<typeof zigbeeDeviceSchema> {
 
   private readonly persisted: ZigbeeDeviceConfig
   private plan: Z2mPlan | null
+  private friendlyName: string | null
+  private nameSync: Promise<void> = Promise.resolve()
   private lastState: Z2mState = {}
   private unsubs: Array<() => void> = []
   private entry: Z2mDevice | null = null
@@ -203,6 +206,7 @@ export class ZigbeeDevice extends BaseDevice<typeof zigbeeDeviceSchema> {
     const persisted = this.config.values
     this.persisted = persisted
     this.plan = persisted.plan ?? null
+    this.friendlyName = persisted.friendlyName ?? null
     void this.updateSourceInfo({
       id: persisted.equipment,
       system: 'zigbee2mqtt',
@@ -279,6 +283,7 @@ export class ZigbeeDevice extends BaseDevice<typeof zigbeeDeviceSchema> {
       this.syncOnline()
       return
     }
+    this.nameSync = this.nameSync.then(() => this.syncFriendlyName(entry.friendly_name))
     const exposes = entry.definition?.exposes
     if (exposes === undefined) return
     const planned = planZ2mDevice(exposes)
@@ -355,6 +360,39 @@ export class ZigbeeDevice extends BaseDevice<typeof zigbeeDeviceSchema> {
     this.fireAction(delta)
     this.refresh()
     this.refreshNetworkLink()
+  }
+
+  /**
+   * The server's friendly name against the one this device last saw (its own config), on every
+   * table, the first after a boot included. A failed read or write leaves the base untouched so
+   * the next table retries (D49).
+   */
+  private async syncFriendlyName(current: string): Promise<void> {
+    try {
+      const manager = this.ctx.api.deviceManager
+      const next = await syncFriendlyName({
+        deviceId: this.id,
+        stableId: this.stableId,
+        stored: this.friendlyName,
+        current,
+        manager: {
+          loadMeta: (input) => manager.loadMeta.query(input),
+          setName: (input) => manager.setName.mutate(input),
+        },
+        logger: this.ctx.logger,
+      })
+      if (next === null) return
+      await this.config.set('friendlyName', next)
+      this.friendlyName = next
+    } catch (err: unknown) {
+      this.ctx.logger.warn(
+        'zigbee2mqtt: a remote rename was not applied; retried on the next table',
+        {
+          tags: { deviceId: this.id },
+          meta: { error: errMsg(err) },
+        },
+      )
+    }
   }
 
   /**
