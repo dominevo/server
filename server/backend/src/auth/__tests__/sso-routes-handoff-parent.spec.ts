@@ -96,4 +96,25 @@ describe('/api/auth/browser-handoff — the child session follows its parent (D1
     expect(h.sessions.listActive()).toHaveLength(0)
     await fastify.close()
   })
+
+  it('a code minted with next lands on that path, in the fragment only; a hostile next lands on admin root', async () => {
+    const { fastify, browserHandoffs } = await setup()
+    const redeem = async (next: string | undefined) => {
+      const { code } = browserHandoffs.create('u-alice', {
+        purpose: 'new-session',
+        ...(next !== undefined ? { next } : {}),
+      })
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/api/auth/browser-handoff?code=${encodeURIComponent(code)}&destination=admin`,
+      })
+      const location = String(res.headers['location'])
+      expect(location.split('#')[0]).toBe('/login')
+      return new URLSearchParams(location.split('#')[1]).get('next')
+    }
+    expect(await redeem('/addon/esphome-builder/')).toBe('/addon/esphome-builder/')
+    expect(await redeem('//evil.example')).toBeNull()
+    expect(await redeem(undefined)).toBeNull()
+    await fastify.close()
+  })
 })

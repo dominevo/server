@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - webrtcSession.handleOffer takes server-injected clientNetwork facts, getSessionState reports connectFailure, and zero viewport hints read as absent.
 - A Customize trigger's limit is now one condition tree (time, device states, any mix); existing time-window and device-state limits are migrated at start
-
+- A shared same-origin path rule for post-login next targets.
 
 ## [0.1.62] - 2026-12-08
 

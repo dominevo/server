@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+- The viewer's Admin app can open an addon page (such as ESPHome Builder) directly through the browser handoff.
 
 ## [0.1.102] - 2026-12-08
 

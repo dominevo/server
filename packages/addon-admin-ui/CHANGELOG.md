@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+- The login next target uses the shared same-origin rule (also refuses encoded backslash and dot-dot).
 
 ## [0.1.82] - 2026-12-08
 

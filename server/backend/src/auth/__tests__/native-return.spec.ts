@@ -71,3 +71,42 @@ describe('browserHandoffLocation destination (D1094)', () => {
     expect(parseBrowserHandoffDestination(undefined)).toBe('account')
   })
 })
+
+describe('browserHandoffLocation next (admin deep link)', () => {
+  const session = {
+    token: 'jwt.abc',
+    user: { id: 'u', username: 'u', isAdmin: true },
+    requiresTotp: false as const,
+    expiresAt: 1000,
+    refreshToken: 'csr_x',
+  }
+  const nextOf = (next: string | undefined) => {
+    const location = browserHandoffLocation('', session, 'admin', next)
+    expect(location.split('#')[0]).toBe('/login')
+    expect(location.includes('?')).toBe(false)
+    return new URLSearchParams(location.split('#')[1]).get('next')
+  }
+
+  it('admin carries an addon page path in the FRAGMENT', () => {
+    expect(nextOf('/addon/esphome-builder/')).toBe('/addon/esphome-builder/')
+  })
+
+  it.each([
+    'https://evil.example',
+    '//evil.example',
+    '/\\evil.example',
+    'javascript:alert(1)',
+    '%2F%2Fevil.example',
+    '/../x',
+    `/${'a'.repeat(3000)}`,
+  ])('SECURITY: hostile next %j is dropped, the handoff still lands on admin root', (next) => {
+    expect(nextOf(next)).toBeNull()
+  })
+
+  it('account ignores a caller next: it always lands on the account page', () => {
+    const params = new URLSearchParams(
+      browserHandoffLocation('', session, 'account', '/addon/x/').split('#')[1],
+    )
+    expect(params.get('next')).toBe('/system/my-access')
+  })
+})

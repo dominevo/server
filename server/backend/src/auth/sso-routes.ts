@@ -200,6 +200,7 @@ export function registerSsoRoutes(fastify: FastifyInstance, deps: SsoRoutesDeps)
           mount,
           session,
           parseBrowserHandoffDestination(request.query.destination),
+          grant?.next,
         ),
       )
       return reply.send('')

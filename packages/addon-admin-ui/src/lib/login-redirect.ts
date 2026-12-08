@@ -22,7 +22,7 @@
  * login completion, with a short expiry so a stale value can't hijack
  * an unrelated later login in the same tab.
  */
-import { parseAppAuthCallback } from '@dominevo/types'
+import { parseAppAuthCallback, parseSameOriginNext } from '@dominevo/types'
 
 export type LoginRedirectTarget =
   | { readonly kind: 'path'; readonly path: string }
@@ -168,17 +168,9 @@ export function resolveLoginRedirect(
  * `redirect_uri`, `state`, `code_challenge`), so the value is replayed byte
  * for byte — never just its pathname.
  */
-const MAX_NEXT_LENGTH = 2048
-
-/** Validate a raw `next` query param into a same-origin relative path, or null. */
+/** Validate a raw `next` into a same-origin relative path, or null — the rule is shared with the hub's browser handoff. */
 export function parseLoginNext(raw: string | null | undefined): string | null {
-  if (!raw || raw.length > MAX_NEXT_LENGTH) return null
-  if (!raw.startsWith('/')) return null
-  if (raw.startsWith('//')) return null
-  if (raw.includes('\\') || raw.includes('://') || raw.includes('..')) return null
-  // Never bounce back into the auth flow itself — that is a redirect loop.
-  if (raw === '/login' || raw.startsWith('/login?') || raw.startsWith('/login/')) return null
-  return raw
+  return parseSameOriginNext(raw)
 }
 
 /** Park a raw `next` param. No-op when invalid. */

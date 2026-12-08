@@ -8,7 +8,7 @@
  *  - a browser handoff lands on the account page by default, or on the admin
  *    UI's root when the caller asked for `admin` — and on nothing else.
  */
-import { hasUrlScheme } from '@dominevo/types'
+import { hasUrlScheme, parseSameOriginNext } from '@dominevo/types'
 import type { MintedSession } from './session-mint.js'
 import { SSO_LOGIN_PATH, SSO_PROFILE_PATH, sessionFragmentParams } from './sso-finish.js'
 
@@ -32,12 +32,16 @@ export function browserHandoffLocation(
   mount: string,
   session: MintedSession | null,
   destination: BrowserHandoffDestination = 'account',
+  next?: string,
 ): string {
   if (session === null) return `${mount}${SSO_LOGIN_PATH}`
-  // `admin` names no `next`: the admin UI's auth boot lands on its root.
+  // `admin` lands on the admin UI's root unless the caller named a same-origin
+  // path (the shared allow-list; a refused one is dropped). `account` is fixed.
+  const adminNext = destination === 'admin' ? parseSameOriginNext(next) : null
   const fragment = new URLSearchParams({
     ...sessionFragmentParams(session),
     ...(destination === 'account' ? { next: SSO_PROFILE_PATH } : {}),
+    ...(adminNext !== null ? { next: adminNext } : {}),
     provider: 'browser-handoff',
   })
   return `${mount}${SSO_LOGIN_PATH}#${fragment.toString()}`

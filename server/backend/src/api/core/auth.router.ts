@@ -29,6 +29,7 @@ import {
   DeviceCertificateLoginMethodSchema,
   MethodAccessSchema,
   parseAppAuthCallback,
+  parseSameOriginNext,
   pickRequestOrigin,
   PasskeyLoginMethodSchema,
   PasskeySummarySchema,
@@ -1809,7 +1810,15 @@ export function createAuthRouter(
      * app (D1094) — on the admin UI's root; no other destination exists.
      */
     createBrowserHandoff: selfCodeProcedure
-      .input(z.object({ destination: z.enum(['account', 'admin']).optional() }).optional())
+      .input(
+        z
+          .object({
+            destination: z.enum(['account', 'admin']).optional(),
+            /** `admin` only: a same-origin path to land on (e.g. `/addon/<id>/`); a refused one is dropped. */
+            next: z.string().optional(),
+          })
+          .optional(),
+      )
       .output(z.object({ path: z.string(), expiresAt: z.number() }))
       .mutation(({ ctx, input }) => {
         if (!ctx.user) throw new TRPCError({ code: 'UNAUTHORIZED' })
@@ -1824,8 +1833,19 @@ export function createAuthRouter(
         }
         const parentCredential = credentialOfSession(ctx.user.sessionId)
         const destination = input?.destination ?? 'account'
+        const requestedNext = destination === 'admin' ? input?.next : undefined
+        const next = parseSameOriginNext(requestedNext)
+        if (requestedNext !== undefined && next === null) {
+          options.logger?.warn(
+            'Browser handoff next refused: not a same-origin path, landing on admin root',
+            {
+              meta: { length: requestedNext.length },
+            },
+          )
+        }
         const { code, expiresAt } = nativeLink.browserHandoffs.create(ctx.user.id, {
           purpose: 'new-session',
+          ...(next !== null ? { next } : {}),
           ...(ctx.user.sessionId !== undefined ? { sessionId: ctx.user.sessionId } : {}),
           ...(parentCredential !== undefined ? { credentialId: parentCredential } : {}),
         })

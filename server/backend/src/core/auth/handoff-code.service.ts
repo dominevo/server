@@ -71,6 +71,8 @@ export interface HandoffCodeGrant {
    * Absent on a code minted from an existing session.
    */
   readonly authMethod?: 'sso' | 'passkey'
+  /** A browser handoff to the admin UI: the same-origin path to land on (never travels in a URL query). */
+  readonly next?: string
 }
 
 interface PendingEntry extends HandoffCodeGrant {
@@ -116,6 +118,7 @@ export class HandoffCodeService {
       readonly state?: string
       readonly credentialId?: string
       readonly authMethod?: 'sso' | 'passkey'
+      readonly next?: string
     } = {},
   ): HandoffCodeMintResult {
     this.prune()
@@ -136,6 +139,7 @@ export class HandoffCodeService {
       ...(options.state !== undefined ? { state: options.state } : {}),
       ...(options.credentialId !== undefined ? { credentialId: options.credentialId } : {}),
       ...(options.authMethod !== undefined ? { authMethod: options.authMethod } : {}),
+      ...(options.next !== undefined ? { next: options.next } : {}),
       expiresAt,
     })
     return { code, expiresAt }

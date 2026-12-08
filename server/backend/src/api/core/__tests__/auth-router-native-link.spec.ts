@@ -186,6 +186,24 @@ describe('auth — native link and browser handoff (D801)', () => {
     expect(parsed.searchParams.get('code')).toMatch(/^chc_/)
   })
 
+  it('createBrowserHandoff({ next }) keeps the path in the grant, never in the URL; a hostile next is dropped', async () => {
+    const { path } = await caller().createBrowserHandoff({
+      destination: 'admin',
+      next: '/addon/esphome-builder/',
+    })
+    const parsed = new URL(path, 'https://hub')
+    expect([...parsed.searchParams.keys()].toSorted()).toEqual(['code', 'destination'])
+    expect(path).not.toContain('esphome')
+    const grant = deps.browserHandoffs.redeem(parsed.searchParams.get('code') ?? '')
+    expect(grant?.next).toBe('/addon/esphome-builder/')
+
+    const hostile = await caller().createBrowserHandoff({ destination: 'admin', next: '//evil' })
+    const dropped = deps.browserHandoffs.redeem(
+      new URL(hostile.path, 'https://hub').searchParams.get('code') ?? '',
+    )
+    expect(dropped?.next).toBeUndefined()
+  })
+
   it('the sessions a handoff opened are taken (once) by the session that asked', () => {
     deps.browserHandoffs.adoptChildSession('parent', 'child-1')
     deps.browserHandoffs.adoptChildSession('parent', 'child-2')

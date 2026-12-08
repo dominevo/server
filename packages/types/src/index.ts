@@ -699,6 +699,7 @@ export {
   parseAppRedirect,
   parseAppWebCallback,
 } from './auth/app-callback.js'
+export { LOGIN_NEXT_MAX_LENGTH, parseSameOriginNext } from './auth/login-next.js'
 export {
   APP_FLOW_DEFAULT_REDIRECT,
   APP_FLOW_REFUSAL_MESSAGES,
