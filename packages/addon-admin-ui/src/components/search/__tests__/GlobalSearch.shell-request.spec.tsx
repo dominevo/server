@@ -18,6 +18,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     ...actual,
     useDeviceManagerListAll: idle,
     useIntegrationsList: idle,
+    useIntegrationsGetAvailableTypes: idle,
     useActionsList: idle,
     useAddonSettingsListSettingsIndex: (input: unknown, opts?: { enabled?: boolean }) => {
       settingsIndexSpy(input, opts)
