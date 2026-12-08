@@ -419,11 +419,7 @@ export class HomematicGatewayDevice extends BaseDevice<typeof homematicGatewayDe
     for (const fault of change.raised) {
       this.ctx.logger.info('Homematic gateway: CCU message fault raised', {
         tags,
-        meta: {
-          code: fault.code,
-          severity: fault.severity,
-          label: fault.label,
-        },
+        meta: { code: fault.code, severity: fault.severity, label: fault.label },
       })
     }
     for (const fault of change.resolved) {

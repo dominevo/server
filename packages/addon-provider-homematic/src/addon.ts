@@ -31,6 +31,7 @@ import {
 } from '@dominevo/types'
 import { buildHomematicApps } from './app-source.js'
 import { buildButtonEventHandlers } from './ccu/ccu-button-events.js'
+import type { SysVarOption } from './ccu/ccu-system-variables.js'
 import { buildCcuConfigHandlers } from './ccu/ccu-config-actions.js'
 import { buildCcuDeviceStateHandlers } from './ccu/ccu-device-state-actions.js'
 import { buildCcuDevicesHandlers } from './ccu/ccu-devices-actions.js'
@@ -139,8 +140,8 @@ export class HomematicProviderAddon extends BaseDeviceProvider {
       tester: this.buildConnectionTestProvider(),
     })
     this.instances = instances
-    homematicFacades.setSysVarCatalogSink((integrationId, names) => {
-      void this.storeSysVarCatalog(integrationId, names)
+    homematicFacades.setSysVarCatalogSink((integrationId, options) => {
+      void this.storeSysVarCatalog(integrationId, options)
     })
     // The rows move BEFORE the instances provider registers (below): while it is registered the
     // hub answers from the record, not from the rows.
@@ -174,10 +175,7 @@ export class HomematicProviderAddon extends BaseDeviceProvider {
     return {
       providers: [
         ...regs,
-        {
-          capability: integrationInstancesCapability,
-          provider: instances.toProvider(),
-        },
+        { capability: integrationInstancesCapability, provider: instances.toProvider() },
         {
           capability: deviceAdoptionCapability,
           provider: this.buildAdoptionProvider(),
@@ -236,9 +234,7 @@ export class HomematicProviderAddon extends BaseDeviceProvider {
   /** The device page panel widget (`widget-catalog.ts`), mounted by `HmContainerDevice`. */
   private buildAppsProvider(): IAppSourceProvider {
     // `dist/` of the built addon sits one level under its package directory, like the plugin bundles.
-    return {
-      listApps: async () => buildHomematicApps(readPluginVersion(join(__dirname, '..'))),
-    }
+    return { listApps: async () => buildHomematicApps(readPluginVersion(join(__dirname, '..'))) }
   }
 
   private buildWidgetsProvider(): IAddonWidgetsSourceProvider {
@@ -325,10 +321,7 @@ export class HomematicProviderAddon extends BaseDeviceProvider {
   /** Device type pictures: cached under the data dir, served to the viewer on this addon's data plane. */
   private async serveDeviceImages(): Promise<void> {
     try {
-      ccuImages.configure({
-        dir: join(this.ctx.dataDir, 'device-images'),
-        logger: this.ctx.logger,
-      })
+      ccuImages.configure({ dir: join(this.ctx.dataDir, 'device-images'), logger: this.ctx.logger })
       const plane = this.ctx.dataPlane
       if (plane !== undefined) await ccuImages.serve(plane)
     } catch (err) {
@@ -558,20 +551,26 @@ export class HomematicProviderAddon extends BaseDeviceProvider {
   private readonly catalogWrites = new Set<string>()
 
   /**
-   * Keep the names the system-variable picker offers on the integration's record.
-   * Written only when it differs from what is stored, and never from a read that
-   * listed nothing (D49), so the write that follows a change settles after one round.
+   * Keep the entries the system-variable picker offers on the integration's record.
+   * Written only when it differs from what is stored, so the write that follows a
+   * change settles after one round. An empty read is never stored: an empty list
+   * could be a failed or partial read, and replacing the catalog with it would
+   * empty the picker and hide the picks already made (D49: it changes nothing).
    */
-  private async storeSysVarCatalog(integrationId: string, names: readonly string[]): Promise<void> {
+  private async storeSysVarCatalog(
+    integrationId: string,
+    options: readonly SysVarOption[],
+  ): Promise<void> {
     const records = this.ctx.records
-    if (records === undefined || names.length === 0 || this.catalogWrites.has(integrationId)) return
+    if (records === undefined || options.length === 0 || this.catalogWrites.has(integrationId))
+      return
     this.catalogWrites.add(integrationId)
     try {
       const stored = await readCcuSysVarCatalog(this.requireInstances(), integrationId)
-      if (stored.join('\n') === names.join('\n')) return
+      if (JSON.stringify(stored) === JSON.stringify(options)) return
       await records
         .kind(homematicConnectionsEntryKind)
-        .patch(integrationId, { systemVariableCatalog: [...names] })
+        .patch(integrationId, { systemVariableCatalog: [...options] })
     } catch (err: unknown) {
       this.ctx.logger.warn('Homematic: system variable names could not be stored', {
         tags: { integrationId },

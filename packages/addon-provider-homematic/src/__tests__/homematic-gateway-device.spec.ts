@@ -757,7 +757,7 @@ describe('HomematicGatewayDevice system variable children', () => {
   it('says nothing is known until the pick list and a CCU read exist, and removes nothing meanwhile', async () => {
     const { device } = await ready([presence], null)
     expect(device.getAccessoryChildren()).toMatchObject({ kind: 'unknown' })
-    homematicFacades.setSysVarPicks(INT, ['Presence'])
+    homematicFacades.setSysVarPicks(INT, ['1001'])
     expect(device.getAccessoryChildren()).toMatchObject({ kind: 'unknown' })
   })
 
@@ -771,7 +771,7 @@ describe('HomematicGatewayDevice system variable children', () => {
   })
 
   it('a picked variable becomes one child keyed on the CCU id, with unit, bounds and kind', async () => {
-    const { device } = await ready([presence, grid, alarm], ['Grid power', 'Water alarm'])
+    const { device } = await ready([presence, grid, alarm], ['1002', '1003'])
     await device.pollFaults()
     const answer = device.getAccessoryChildren()
     expect(names(answer)).toEqual(['Grid power'])
@@ -790,7 +790,7 @@ describe('HomematicGatewayDevice system variable children', () => {
   })
 
   it('a CCU that listed no variable while some are picked is unknown, never "all removed" (D49)', async () => {
-    const { device } = await ready([presence], ['Presence'])
+    const { device } = await ready([presence], ['1001'])
     await device.pollFaults()
     expect(names(device.getAccessoryChildren())).toEqual(['Presence'])
     homematicFacades.setSystemVariables(INT, [])
@@ -798,7 +798,7 @@ describe('HomematicGatewayDevice system variable children', () => {
   })
 
   it('a failed CCU read publishes nothing to the children and keeps the last answer', async () => {
-    const { device, hub } = await ready([presence], ['Presence'])
+    const { device, hub } = await ready([presence], ['1001'])
     const seen: number[] = []
     homematicFacades.onSystemVariables(INT, (vars) => seen.push(vars.length))
     await device.pollFaults()
@@ -810,19 +810,24 @@ describe('HomematicGatewayDevice system variable children', () => {
   })
 
   it('one CCU read serves every child and offers the names to the form', async () => {
-    const { device } = await ready([presence, grid, alarm], ['Presence', 'Grid power'])
-    const offered: (readonly string[])[] = []
+    const { device } = await ready([presence, grid, alarm], ['1001', '1002'])
+    const offered: (readonly { value: string; label: string }[])[] = []
     homematicFacades.setSysVarCatalogSink((_id, list) => offered.push(list))
     const seen: HmSysVar[][] = []
     homematicFacades.onSystemVariables(INT, (vars) => seen.push([...vars]))
     homematicFacades.onSystemVariables(INT, (vars) => seen.push([...vars]))
     await device.pollFaults()
     expect(seen).toHaveLength(2)
-    expect(offered).toEqual([['Grid power', 'Presence']])
+    expect(offered).toEqual([
+      [
+        { value: '1002', label: 'Grid power' },
+        { value: '1001', label: 'Presence' },
+      ],
+    ])
   })
 
   it('asks the kernel to reconcile when the picks change, and once more while an unwanted child remains', async () => {
-    const { r, device } = await ready([presence, grid], ['Presence'])
+    const { r, device } = await ready([presence, grid], ['1001'])
     const kernel = armed(device)
     existing(r, [])
     await device.pollFaults()
@@ -842,5 +847,29 @@ describe('HomematicGatewayDevice system variable children', () => {
     await device.pollFaults()
     await Promise.resolve()
     expect(kernel.count()).toBe(3)
+  })
+
+  it('a rename on the CCU keeps the child: same device id, nothing pruned', async () => {
+    const { r, device, hub } = await ready([presence], ['1001'])
+    const kernel = armed(device)
+    existing(r, ['hm:int-1:gateway-sysvar-1001'])
+    await device.pollFaults()
+    await vi.waitFor(() => expect(kernel.count()).toBe(1))
+    hub.vars = [{ ...presence, name: 'Someone home' }]
+    await device.pollFaults()
+    await Promise.resolve()
+    const answer = device.getAccessoryChildren()
+    if (!('kind' in answer) || answer.kind !== 'complete') throw new Error('expected complete')
+    expect(answer.children.map((c) => c.stableIdSuffix)).toEqual(['sysvar-1001'])
+    expect(kernel.count()).toBe(1)
+  })
+
+  it('two same-name variables are picked separately', async () => {
+    const twin: HmSysVar = { ...presence, id: '1009', value: false }
+    const { device } = await ready([presence, twin], ['1009'])
+    await device.pollFaults()
+    const answer = device.getAccessoryChildren()
+    if (!('kind' in answer) || answer.kind !== 'complete') throw new Error('expected complete')
+    expect(answer.children.map((c) => c.stableIdSuffix)).toEqual(['sysvar-1009'])
   })
 })

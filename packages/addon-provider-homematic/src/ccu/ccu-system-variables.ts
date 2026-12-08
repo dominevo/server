@@ -9,8 +9,12 @@
  * - `ALARM` variables stay with the gateway's fault path (`alarmFaultCandidates`);
  *   they are never offered and never become a device.
  * - An internal variable is never offered: the CCU keeps those for itself.
+ * - A variable a fault rule already consumes (a WatchDog one) is never offered.
+ * - A pick is the CCU's `ise_id`, so a rename keeps the pick and two variables of
+ *   one name stay distinct.
  */
 import type { HmSysVar, HmValue } from 'nodehomematic'
+import { watchdogRuleOf } from '../homematic-fault-mapping.js'
 
 export type SysVarKind = 'binary' | 'numeric' | 'enum' | 'text'
 
@@ -36,26 +40,37 @@ export function sysVarKind(variable: Pick<HmSysVar, 'type' | 'valueList'>): SysV
   }
 }
 
-/** Visible, non-internal variables that can become a device: what the operator may pick from. */
+/** Visible, non-internal variables that can become a device and no fault rule consumes: what the operator may pick from. */
 export function offerableSysVars(vars: readonly HmSysVar[]): readonly HmSysVar[] {
-  return vars.filter((variable) => !variable.isInternal && sysVarKind(variable) !== null)
-}
-
-/** The names offered to the operator, sorted, one per variable. */
-export function sysVarCatalog(vars: readonly HmSysVar[]): readonly string[] {
-  return [...new Set(offerableSysVars(vars).map((variable) => variable.name))].toSorted((a, b) =>
-    a.localeCompare(b),
+  return vars.filter(
+    (variable) =>
+      !variable.isInternal &&
+      sysVarKind(variable) !== null &&
+      watchdogRuleOf(variable.name) === null,
   )
 }
 
-/** The picked variables that exist now. A pick naming no variable yields nothing. */
+/** One entry of the picker: the `ise_id` is the value, the name the label. */
+export interface SysVarOption {
+  readonly value: string
+  readonly label: string
+}
+
+/** The entries offered to the operator, sorted by name then id, one per variable. */
+export function sysVarCatalog(vars: readonly HmSysVar[]): readonly SysVarOption[] {
+  return offerableSysVars(vars)
+    .map((variable): SysVarOption => ({ value: variable.id, label: variable.name }))
+    .toSorted((a, b) => a.label.localeCompare(b.label) || a.value.localeCompare(b.value))
+}
+
+/** The picked variables that exist now (a pick is an `ise_id`). A pick naming no variable yields nothing. */
 export function pickedSysVars(
   vars: readonly HmSysVar[],
   picks: readonly string[],
 ): readonly HmSysVar[] {
   if (picks.length === 0) return []
   const wanted = new Set(picks)
-  return offerableSysVars(vars).filter((variable) => wanted.has(variable.name))
+  return offerableSysVars(vars).filter((variable) => wanted.has(variable.id))
 }
 
 /** The enum label of a `LIST` value (an index), or its raw text when the index names no entry. */

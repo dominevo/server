@@ -1,5 +1,6 @@
 import type { DeviceFault } from '@dominevo/types'
 import type { HmSysVar, Homematic } from 'nodehomematic'
+import type { SysVarOption } from './ccu/ccu-system-variables.js'
 import type { RadioActivityTracker } from './homematic-radio-silent.js'
 import { clearStoredKeyLinkStates } from './devices/hm-key-link-states.js'
 import { clearCcuCallLimiters } from './hm-ccu-call-limiter.js'
@@ -41,7 +42,7 @@ export class HmFacadeResolver {
   readonly #sysVarSubs: Map<string, Set<(vars: readonly HmSysVar[]) => void>> = new Map()
   /** The operator's pick list per integration; absent = not read yet (never "none picked"). */
   readonly #sysVarPicks: Map<string, readonly string[]> = new Map()
-  #catalogSink: ((integrationId: string, names: readonly string[]) => void) | null = null
+  #catalogSink: ((integrationId: string, options: readonly SysVarOption[]) => void) | null = null
 
   /**
    * The gateway's hub read ANSWERED with these variables: remember them for a
@@ -91,13 +92,13 @@ export class HmFacadeResolver {
 
   /** The addon offers the way to store the names the operator may pick from. */
   setSysVarCatalogSink(
-    sink: ((integrationId: string, names: readonly string[]) => void) | null,
+    sink: ((integrationId: string, options: readonly SysVarOption[]) => void) | null,
   ): void {
     this.#catalogSink = sink
   }
 
-  offerSysVarCatalog(integrationId: string, names: readonly string[]): void {
-    this.#catalogSink?.(integrationId, names)
+  offerSysVarCatalog(integrationId: string, options: readonly SysVarOption[]): void {
+    this.#catalogSink?.(integrationId, options)
   }
 
   /** The gateway device offers its fault re-read; returns the unregister fn. */

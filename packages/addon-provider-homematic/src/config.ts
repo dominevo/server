@@ -101,9 +101,7 @@ export function toHomematicOptions(config: HomematicConfig): HomematicOptions {
     },
     tls: config.tls,
     ...(hasCredentials
-      ? {
-          credentials: { username: config.username, password: config.password },
-        }
+      ? { credentials: { username: config.username, password: config.password } }
       : {}),
   }
 }

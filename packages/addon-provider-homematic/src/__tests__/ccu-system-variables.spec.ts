@@ -1,5 +1,6 @@
 import type { HmSysVar } from 'nodehomematic'
 import { describe, expect, it } from 'vitest'
+import { watchdogRuleOf } from '../homematic-fault-mapping.js'
 import {
   enumLabel,
   offerableSysVars,
@@ -80,19 +81,47 @@ describe('what is offered and what is picked', () => {
       'House mode',
       'Note',
     ])
-    expect(sysVarCatalog(all)).toEqual(['Grid power', 'House mode', 'Note', 'Presence'])
+    expect(sysVarCatalog(all)).toEqual([
+      { value: '1002', label: 'Grid power' },
+      { value: '1003', label: 'House mode' },
+      { value: '1004', label: 'Note' },
+      { value: '1001', label: 'Presence' },
+    ])
+  })
+
+  it('does not offer a variable a fault rule already consumes (a WatchDog one)', () => {
+    const watchdog = variable({
+      id: '2001',
+      name: 'WatchDog: hb-rf-eth-connection',
+      type: 'LOGIC',
+      value: false,
+    })
+    expect(watchdogRuleOf(watchdog.name)).not.toBeNull()
+    expect(offerableSysVars([presence, watchdog]).map((v) => v.id)).toEqual(['1001'])
+    expect(pickedSysVars([presence, watchdog], ['1001', '2001']).map((v) => v.id)).toEqual(['1001'])
+  })
+
+  it('two variables of one name are two entries, picked separately', () => {
+    const twin = variable({ id: '3001', name: 'Presence', type: 'LOGIC', value: false })
+    expect(sysVarCatalog([presence, twin]).map((o) => o.value)).toEqual(['1001', '3001'])
+    expect(pickedSysVars([presence, twin], ['3001']).map((v) => v.id)).toEqual(['3001'])
+  })
+
+  it('a pick survives a rename on the CCU: same id, same device suffix', () => {
+    const renamed = variable({ id: '1001', name: 'Someone home', type: 'LOGIC', value: true })
+    const [kept] = pickedSysVars([renamed], ['1001'])
+    expect(kept).toBe(renamed)
+    expect(sysVarStableSuffix(kept ?? renamed)).toBe(sysVarStableSuffix(presence))
+    expect(pickedSysVars([renamed], ['Presence'])).toEqual([])
   })
 
   it('an empty pick list yields no device', () => {
     expect(pickedSysVars(all, [])).toEqual([])
   })
 
-  it('a pick names a variable by name; an unknown, internal or alarm pick yields nothing', () => {
-    expect(pickedSysVars(all, ['Presence', 'Grid power']).map((v) => v.id)).toEqual([
-      '1001',
-      '1002',
-    ])
-    expect(pickedSysVars(all, ['Nope', 'Water alarm', 'svHiddenThing'])).toEqual([])
+  it('a pick is a CCU id; an unknown, internal or alarm pick yields nothing', () => {
+    expect(pickedSysVars(all, ['1001', '1002']).map((v) => v.id)).toEqual(['1001', '1002'])
+    expect(pickedSysVars(all, ['9999', '1005', '1006'])).toEqual([])
   })
 
   it('the device id follows the CCU ise_id, not the name', () => {

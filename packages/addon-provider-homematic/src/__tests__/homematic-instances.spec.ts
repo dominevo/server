@@ -267,16 +267,18 @@ describe('the system variable pick list (planning#970)', () => {
     expect(await readCcuSysVarPicks(instances, 'int_404')).toEqual([])
   })
 
-  it('reads the picked names and the offered catalog as stored', async () => {
+  it('reads the picked ids and the offered catalog as stored', async () => {
     const instances = await stored({
-      systemVariables: ['Presence', 'Grid power'],
-      systemVariableCatalog: ['Grid power', 'Presence', 'Note'],
+      systemVariables: ['1001', '1002'],
+      systemVariableCatalog: [
+        { value: '1002', label: 'Grid power' },
+        { value: '1001', label: 'Presence' },
+      ],
     })
-    expect(await readCcuSysVarPicks(instances, 'int_1')).toEqual(['Presence', 'Grid power'])
+    expect(await readCcuSysVarPicks(instances, 'int_1')).toEqual(['1001', '1002'])
     expect(await readCcuSysVarCatalog(instances, 'int_1')).toEqual([
-      'Grid power',
-      'Presence',
-      'Note',
+      { value: '1002', label: 'Grid power' },
+      { value: '1001', label: 'Presence' },
     ])
   })
 
