@@ -5,7 +5,7 @@
  *  - a new non-admin opens as "All devices" with nothing picked;
  *  - "Only these devices…" with nothing picked refuses Save until one is picked;
  *  - switching mode keeps the picked ids;
- *  - the shared DevicePicker lists parents, not a camera's children;
+ *  - the shared DeviceScopeList lists parents, not a camera's children;
  *  - no legacy-access copy anywhere;
  *  - the operator cannot demote themself from here.
  *
@@ -20,6 +20,28 @@ vi.mock('@dominevo/ui-library', async () => {
     await vi.importActual<typeof import('@dominevo/ui-library')>('@dominevo/ui-library')
   return {
     ...actual,
+    DeviceScopeList: ({
+      devices,
+      value,
+      onChange,
+      listState,
+    }: {
+      readonly devices: readonly { readonly id: number }[]
+      readonly value: readonly number[]
+      readonly onChange: (next: number[]) => void
+      readonly listState: string
+    }) => (
+      <button
+        type="button"
+        data-testid="viewer-device-picker"
+        data-value={value.join(',')}
+        data-devices={devices.map((device) => device.id).join(',')}
+        data-list-state={listState}
+        onClick={() => onChange([...value, 2])}
+      >
+        pick
+      </button>
+    ),
     usePermissionsGetCatalog: () => ({
       data: {
         entries: [
@@ -77,31 +99,6 @@ vi.mock('@dominevo/ui-library', async () => {
     }),
   }
 })
-
-vi.mock('../../../pages/system/DevicePicker', () => ({
-  DevicePicker: ({
-    devices,
-    value,
-    onChange,
-    listState,
-  }: {
-    readonly devices: readonly { readonly id: number }[]
-    readonly value: readonly number[]
-    readonly onChange: (next: number[]) => void
-    readonly listState: string
-  }) => (
-    <button
-      type="button"
-      data-testid="viewer-device-picker"
-      data-value={value.join(',')}
-      data-devices={devices.map((device) => device.id).join(',')}
-      data-list-state={listState}
-      onClick={() => onChange([...value, 2])}
-    >
-      pick
-    </button>
-  ),
-}))
 
 vi.mock('../RolePreview', () => ({
   RolePreview: ({ invalidReason }: { readonly invalidReason: string | null }) => (

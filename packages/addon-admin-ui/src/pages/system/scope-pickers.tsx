@@ -1,6 +1,7 @@
 /**
- * The system family's node and package pickers (D637): the device picker's UX
- * (search, groups, compact chips) over a different source. No free text: a
+ * The system family's node and package pickers (D637): the scope list on the
+ * selection shell (D1138; search, groups, the picked ones always in view with a
+ * remove) over a different source. No free text: a
  * node id is minted by the cluster and a package name by the registry, and a
  * typed value that does not exist is a rule that can never fire.
  *
@@ -9,10 +10,8 @@
  * (D49). A node directory that is not `complete` says so under the picker,
  * because it may lack offline nodes the hub does know.
  */
-import { useSystem } from '@dominevo/ui-library'
+import { ScopeList, type PickerItem, useScopeItems, useSystem } from '@dominevo/ui-library'
 import { useQuery } from '@tanstack/react-query'
-import { DevicePicker } from './DevicePicker'
-import type { PickerGroup } from './device-picker-model'
 import { nodeScopeState, packageScopeState } from './scope-pickers.helpers'
 import { useTranslation } from 'react-i18next'
 import i18n from '../../i18n/index'
@@ -49,14 +48,17 @@ const PACKAGE_KIND_TITLE: Readonly<Record<string, string>> = {
   },
 }
 
-function nodeGroupTitle(group: PickerGroup<string>): string {
-  const role = NODE_ROLE_TITLE[group.type ?? ''] ?? i18n.t('system.scopePickers.roleNodes')
-  return group.location === 'offline' ? i18n.t('system.scopePickers.offlineSuffix', { role }) : role
+function nodeGroupTitle(item: PickerItem<string>): string {
+  const role = NODE_ROLE_TITLE[item.type ?? ''] ?? i18n.t('system.scopePickers.roleNodes')
+  return item.location === 'offline' ? i18n.t('system.scopePickers.offlineSuffix', { role }) : role
 }
 
-function packageGroupTitle(group: PickerGroup<string>): string {
-  return PACKAGE_KIND_TITLE[group.type ?? ''] ?? i18n.t('system.scopePickers.pkgPackages')
+function packageGroupTitle(item: PickerItem<string>): string {
+  return PACKAGE_KIND_TITLE[item.type ?? ''] ?? i18n.t('system.scopePickers.pkgPackages')
 }
+
+const NODE_ITEMS_OPTIONS = { groupOf: nodeGroupTitle } as const
+const PACKAGE_ITEMS_OPTIONS = { groupOf: packageGroupTitle } as const
 
 export interface ScopePickerProps {
   readonly value: readonly string[]
@@ -79,17 +81,17 @@ export function NodeScopePicker({ value, onChange, testId }: ScopePickerProps) {
     queryFn: () => trpcClient.nodes.directory.query(),
   })
   const state = nodeScopeState(query)
+  const items = useScopeItems(state.items, NODE_ITEMS_OPTIONS)
   return (
     <div>
-      <DevicePicker<string>
-        devices={state.items}
+      <ScopeList<string>
+        items={items}
         listState={state.listState}
         fleet={state.fleet}
         value={value}
         onChange={onChange}
         emptyMeansAll
         noun="node"
-        groupTitle={nodeGroupTitle}
         {...(testId !== undefined ? { testId } : {})}
       />
       {query.data?.complete === false && (
@@ -115,16 +117,16 @@ export function PackagePicker({ value, onChange, testId }: ScopePickerProps) {
     queryFn: () => trpcClient.addons.listPackages.query(),
   })
   const state = packageScopeState(query)
+  const items = useScopeItems(state.items, PACKAGE_ITEMS_OPTIONS)
   return (
-    <DevicePicker<string>
-      devices={state.items}
+    <ScopeList<string>
+      items={items}
       listState={state.listState}
       fleet={state.fleet}
       value={value}
       onChange={onChange}
       emptyMeansAll
       noun="package"
-      groupTitle={packageGroupTitle}
       {...(testId !== undefined ? { testId } : {})}
     />
   )

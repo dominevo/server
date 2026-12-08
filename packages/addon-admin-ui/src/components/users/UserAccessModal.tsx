@@ -5,7 +5,7 @@
  *   - Viewer: one device list, in "All devices except…" or "Only these
  *     devices…", plus the named features on top of the viewer baseline.
  *
- * The picker is the shared {@link DevicePicker}. It lists parents; a camera's
+ * The list is the shared {@link DeviceScopeList}. It lists parents; a camera's
  * children follow it. Every decision about what Save writes lives in
  * `user-role-model.ts`.
  */
@@ -14,6 +14,7 @@ import { Loader2 } from 'lucide-react'
 import { scopesOfAccess, type SafeUser } from '@dominevo/types'
 import {
   Button,
+  DeviceScopeList,
   Dialog,
   DialogBody,
   DialogContent,
@@ -38,7 +39,6 @@ import {
   overridesOfItems,
   type PermissionChoice,
 } from '../permissions/permission-tree-model'
-import { DevicePicker } from '../../pages/system/DevicePicker'
 import { RolePreview } from './RolePreview'
 import {
   draftFromUser,
@@ -137,7 +137,10 @@ export function UserAccessModal({
     setDraft(withRole(draft, role))
   }
 
-  const modeOptions: readonly { readonly value: ViewerDeviceMode; readonly label: string }[] = [
+  const modeOptions: readonly {
+    readonly value: ViewerDeviceMode
+    readonly label: string
+  }[] = [
     { value: 'all', label: t('users.userAccessModal.modeAll', 'All devices') },
     { value: 'only', label: t('users.userAccessModal.modeOnly') },
   ]
@@ -153,7 +156,9 @@ export function UserAccessModal({
             <ErrorBox
               variant="warning"
               title={t('users.userAccessModal.noAccessYet')}
-              message={t('users.userAccessModal.noAccessYetDetail', { name: user.username })}
+              message={t('users.userAccessModal.noAccessYetDetail', {
+                name: user.username,
+              })}
             />
           )}
 
@@ -196,7 +201,7 @@ export function UserAccessModal({
                   options={modeOptions}
                   onChange={(mode) => setDraft(withMode(draft, mode))}
                 />
-                <DevicePicker
+                <DeviceScopeList
                   devices={parents}
                   listState={listState}
                   fleet={fleet}

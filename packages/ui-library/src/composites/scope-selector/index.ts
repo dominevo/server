@@ -8,7 +8,9 @@ export {
   type SelectorDevice,
   tabForSelector,
 } from './DeviceScopeSelector'
+export { DeviceScopeList, type DeviceScopeListProps } from './DeviceScopeList'
 export {
+  ScopeList,
   ScopeSelector,
   type ScopeListProps,
   type ScopeOption,

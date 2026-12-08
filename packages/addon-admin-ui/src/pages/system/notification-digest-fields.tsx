@@ -15,6 +15,7 @@
 import {
   Button,
   Dialog,
+  DeviceScopeList,
   DialogContent,
   DurationInput,
   Input,
@@ -28,7 +29,6 @@ import type { ReactNode } from 'react'
 import { TemplateField, TemplatePreview } from '../../components/notifications/TemplateField'
 import { varsForContext } from '../../components/notifications/template-field.helpers'
 import { useTemplateCatalog } from '../../components/notifications/use-template-catalog'
-import { DevicePicker } from './DevicePicker'
 import type { DeviceFleetView } from './device-fleet-view'
 import { useTranslation } from 'react-i18next'
 
@@ -141,8 +141,9 @@ export interface DigestCameraFieldProps {
 }
 
 /**
- * Which cameras the rule covers — the smart picker (`DevicePicker`, D636):
- * the selection as chips, a searchable grouped list only to change it.
+ * Which cameras the rule covers — the device scope list (`DeviceScopeList`,
+ * D1138): a searchable grouped list scrolling inside its box, the selection
+ * always in view with a remove.
  *
  * An empty selection is NOT "every camera" here — it is a rule that can never
  * produce, and the caller's problem list refuses it. That is the opposite of
@@ -158,7 +159,7 @@ export function DigestCameraField({
 }: DigestCameraFieldProps) {
   return (
     <div className="space-y-1">
-      <DevicePicker
+      <DeviceScopeList
         devices={cameras}
         listState={fleet.state}
         fleet={fleet}

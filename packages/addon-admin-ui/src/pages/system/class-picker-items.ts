@@ -1,6 +1,6 @@
 /**
- * The detection-class picker's list (D641): the SAME smart picker the device
- * scope uses (`DevicePicker`, generic over the id), over the class taxonomy
+ * The detection-class picker's list (D641): the SAME scope list the device
+ * scope uses (`ScopeList`, generic over the id), over the class taxonomy
  * (`pickerForRuleClasses` from `@dominevo/types` — the one source of truth; no
  * class list lives here). It never lists a sound: a detection rule that picked
  * one broke itself, and sounds are a Sound rule's (R13, D690).

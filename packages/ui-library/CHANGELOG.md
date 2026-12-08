@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The device-ops removeDevice method is internal: it is no longer in the API, the generated hooks or the method access map
 - ScopeSelector and DeviceScopeSelector on the selection shell (search, one Filters button, list scrolls inside, picked items with remove); the old DeviceSelectorPicker is gone
 - Add-many and scope lists sort rows by name with named groups first and the full area chain kept apart; a pick the list no longer offers leads the selection in the warning tone
+- Camera, node and package lists scroll inside their box with the picked items always in view and removable; new standalone scope list (ScopeList, DeviceScopeList)
 
 ## [0.1.44] - 2026-12-07
 

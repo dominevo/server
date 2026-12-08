@@ -6013,7 +6013,7 @@
       "name": "describeDeviceSelector",
       "kind": "function",
       "area": "composites",
-      "file": "packages/ui-library/src/composites/device-selector-picker.tsx",
+      "file": "packages/ui-library/src/composites/scope-selector/DeviceScopeSelector.tsx",
       "summary": "Summary line for a selector — used by the raw picker's collapsed row."
     },
     {
@@ -7539,11 +7539,33 @@
       ]
     },
     {
-      "name": "DeviceSelectorPicker",
+      "name": "DeviceScopeList",
       "kind": "component",
       "area": "composites",
-      "file": "packages/ui-library/src/composites/device-selector-picker.tsx",
-      "summary": "<DeviceSelectorPicker> — the operator-facing editor for a v3 {@link DeviceSelector}: the \"on WHICH devices\" half of a scope grant.",
+      "file": "packages/ui-library/src/composites/scope-selector/DeviceScopeList.tsx",
+      "summary": "A device list on the selection shell with no \"All | Only these\" row: the field that simply says which devices (a rule's camera list, a viewer's allowed devices). The devices are grouped by area and typed, like the dev…",
+      "propsExtends": ["Omit<ScopeListProps<number>, 'items' | 'noun'>"],
+      "props": [
+        {
+          "name": "devices",
+          "type": "readonly PickerItem<number>[]",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "noun",
+          "type": "ScopeListProps<number>['noun']",
+          "optional": true,
+          "doc": ""
+        }
+      ]
+    },
+    {
+      "name": "DeviceScopeSelector",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/scope-selector/DeviceScopeSelector.tsx",
+      "summary": "<DeviceScopeSelector> — the operator-facing editor for a v3 {@link DeviceSelector}: the \"on WHICH devices\" half of a scope grant, built on the {@link ScopeSelector} (D1138).",
       "props": [
         {
           "name": "value",
@@ -7573,13 +7595,7 @@
           "name": "clampToDeviceIds",
           "type": "readonly number[] | null",
           "optional": true,
-          "doc": "Ids the CALLER may delegate. `null` = unclamped (admin). A clamped picker hides devices outside the set from the Chosen tab and reports the "
-        },
-        {
-          "name": "dense",
-          "type": "boolean",
-          "optional": true,
-          "doc": "Compact spacing for the raw picker's inline row."
+          "doc": "Ids the CALLER may delegate. `null` = unclamped (admin). A clamped selector lists only the devices inside the set and counts only those."
         }
       ]
     },
@@ -18299,6 +18315,99 @@
       "summary": "The scene ids that have an illustration; every other scene keeps its icon in the centre."
     },
     {
+      "name": "ScopeList",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/scope-selector/ScopeSelector.tsx",
+      "summary": "The list on its own, without the choices row: for a field whose scope is simply \"these ones\" (a camera list, nodes, packages). Same shell, same orphan and widening handling as under .",
+      "props": [
+        {
+          "name": "items",
+          "type": "readonly AddManyItem<Id>[]",
+          "optional": false,
+          "doc": "Compatible items only."
+        },
+        {
+          "name": "listState",
+          "type": "DeviceListState",
+          "optional": false,
+          "doc": "Whether `items` ANSWERED (D315): a pending list names nothing absent."
+        },
+        {
+          "name": "fleet",
+          "type": "PickerFleetView<Id>",
+          "optional": true,
+          "doc": "What an off-list id is judged against; defaults to the list itself."
+        },
+        {
+          "name": "noun",
+          "type": "PickerNoun",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "value",
+          "type": "readonly Id[]",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "onChange",
+          "type": "(next: Id[]) => void",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "emptyMeansAll",
+          "type": "boolean",
+          "optional": true,
+          "doc": "An empty list of picks means EVERY item: the tray says so, and warns on widening."
+        },
+        {
+          "name": "emptyLabel",
+          "type": "string",
+          "optional": true,
+          "doc": "What an empty list of picks reads as when it does not mean \"every item\"."
+        },
+        {
+          "name": "savedHadItems",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Whether the saved value had items: the widening warning survives a remount."
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "optional": true,
+          "doc": "Said under the search (what the list is limited to)."
+        },
+        {
+          "name": "emptyMessage",
+          "type": "string",
+          "optional": true,
+          "doc": "Said when the list has nothing at all to offer."
+        },
+        {
+          "name": "searchPlaceholder",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "groupLabel",
+          "type": "string",
+          "optional": true,
+          "doc": "What the items are grouped by when it is not an area (Camera for zones, Category for classes)."
+        },
+        {
+          "name": "testId",
+          "type": "string",
+          "optional": true,
+          "doc": "A test hook on the list's box."
+        }
+      ]
+    },
+    {
       "name": "ScopePicker",
       "kind": "component",
       "area": "composites",
@@ -18328,6 +18437,69 @@
           "type": "ReactNode",
           "optional": true,
           "doc": "Optional empty-state CTA when `value.length === 0`."
+        }
+      ]
+    },
+    {
+      "name": "ScopeSelector",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/scope-selector/ScopeSelector.tsx",
+      "summary": "\"All, or only some\": the scope control every rule, grant and filter shares (D1138). A row of choices on top (All | Only these | All except these, or All | By type | By room | Chosen), and under the active one either a…",
+      "props": [
+        {
+          "name": "options",
+          "type": "readonly ScopeOption<O>[]",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "active",
+          "type": "O",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "onActiveChange",
+          "type": "(id: O) => void",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "ariaLabel",
+          "type": "string",
+          "optional": false,
+          "doc": "The choices' accessible name (\"Which devices\")."
+        },
+        {
+          "name": "allNote",
+          "type": "ReactNode",
+          "optional": true,
+          "doc": "What the active choice means when it has no list (All)."
+        },
+        {
+          "name": "list",
+          "type": "ScopeListProps<Id>",
+          "optional": true,
+          "doc": "The active choice's list. Absent: `allNote` (or `custom`) is drawn instead."
+        },
+        {
+          "name": "custom",
+          "type": "ReactNode",
+          "optional": true,
+          "doc": "A control that is not a list of known items (a typed list of labels)."
+        },
+        {
+          "name": "notices",
+          "type": "ReactNode",
+          "optional": true,
+          "doc": "Notices under the control (what Save will clear, legacy exclusions)."
+        },
+        {
+          "name": "testId",
+          "type": "string",
+          "optional": true,
+          "doc": ""
         }
       ]
     },
@@ -21476,7 +21648,7 @@
       "name": "tabForSelector",
       "kind": "function",
       "area": "composites",
-      "file": "packages/ui-library/src/composites/device-selector-picker.tsx",
+      "file": "packages/ui-library/src/composites/scope-selector/DeviceScopeSelector.tsx",
       "summary": "Which tab a selector belongs to."
     },
     {
@@ -23258,6 +23430,13 @@
       "summary": "Reactive list of devices matching the optional filter set. Returns a stable array reference between updates so consumers passing it as a prop don't tear down memoized children."
     },
     {
+      "name": "useDeviceScopeItems",
+      "kind": "hook",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/scope-selector/use-scope-items.ts",
+      "summary": "A device list: grouped by area once the area read answers, typed by device type."
+    },
+    {
       "name": "useDeviceSeriesList",
       "kind": "hook",
       "area": "composites",
@@ -23662,6 +23841,13 @@
       "area": "hooks",
       "file": "packages/ui-library/src/hooks/use-row-operations.ts",
       "summary": "useRowOperations — the per-row \"an operation is in flight\" state of a table."
+    },
+    {
+      "name": "useScopeItems",
+      "kind": "hook",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/scope-selector/use-scope-items.ts",
+      "summary": "The items a scope list draws, from the picker items the call sites already hold. A DEVICE list (`useDeviceScopeItems`) is grouped by area (read here, once the read answers) and typed by its device type; any other list…"
     },
     {
       "name": "useSearchFieldHotkey",

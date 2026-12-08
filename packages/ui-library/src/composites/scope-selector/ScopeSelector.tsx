@@ -83,7 +83,12 @@ export interface ScopeSelectorProps<Id extends AddManyId, O extends string = str
   readonly testId?: string
 }
 
-function ScopeList<Id extends AddManyId>({
+/**
+ * The list on its own, without the choices row: for a field whose scope is
+ * simply "these ones" (a camera list, nodes, packages). Same shell, same
+ * orphan and widening handling as under {@link ScopeSelector}.
+ */
+export function ScopeList<Id extends AddManyId>({
   items,
   listState,
   fleet,
@@ -147,7 +152,9 @@ function ScopeList<Id extends AddManyId>({
   if (listState === 'pending') {
     body = (
       <p className="px-2 py-6 text-sm text-foreground-muted">
-        {t('uiLibrary.devicePicker.loading', 'Loading {{noun}}…', { noun: plural })}
+        {t('uiLibrary.devicePicker.loading', 'Loading {{noun}}…', {
+          noun: plural,
+        })}
       </p>
     )
   } else if (listState === 'failed') {
@@ -156,7 +163,9 @@ function ScopeList<Id extends AddManyId>({
         {t(
           'uiLibrary.devicePicker.failed',
           'The hub did not return its {{noun}} — selected ones are listed by id so they can still be removed.',
-          { noun: plural },
+          {
+            noun: noun === 'camera' ? pickerNounPluralLabel('device', t) : plural,
+          },
         )}
       </p>
     )

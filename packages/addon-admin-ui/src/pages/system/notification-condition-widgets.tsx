@@ -51,7 +51,15 @@ import {
   patchAudio,
   toggleAudioLabel,
 } from '@dominevo/types'
-import { EventKindGlyph, Input, Select, Button, Slider, DurationInput } from '@dominevo/ui-library'
+import {
+  DeviceScopeList,
+  EventKindGlyph,
+  Input,
+  Select,
+  Button,
+  Slider,
+  DurationInput,
+} from '@dominevo/ui-library'
 import { Activity, Search, X, type LucideIcon } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -60,7 +68,6 @@ import { NC_OCCUPANCY_DEFAULTS, type RuleCameraOption } from './notification-con
 import { declaredEventCandidates } from './declared-event-options'
 import type { DeviceFleetView } from './device-fleet-view'
 import type { RuleDeviceOption } from './rule-device-filter'
-import { DevicePicker } from './DevicePicker'
 import {
   OptionListField,
   useDeclaredEventOptions,
@@ -98,8 +105,8 @@ interface DeviceListFieldProps {
 }
 
 /**
- * The camera picker (`DevicePicker`, D636): the selection as chips, and a
- * searchable grouped list opened only to change it. A selected id the list
+ * The camera list (`DeviceScopeList`, D1138): a searchable grouped list
+ * scrolling inside its box, the selection always in view with a remove. A selected id the list
  * does not draw is judged against the fleet: removed (a warning chip
  * "Device #<id> — removed"), a non-camera device (named), or unknown while the
  * fleet has not answered ("Device #<id>") — each removable. Nothing is dropped
@@ -113,15 +120,24 @@ export function DeviceListField({
   emptyMeansAll = false,
   savedHadDevices = false,
 }: DeviceListFieldProps) {
+  const { t } = useTranslation()
   return (
-    <DevicePicker
+    <DeviceScopeList
       devices={cameras}
       listState={fleet.state}
       fleet={fleet}
       value={value}
       onChange={onChange}
       emptyMeansAll={emptyMeansAll}
-      savedHadDevices={savedHadDevices}
+      savedHadItems={savedHadDevices}
+      {...(emptyMeansAll && value.length === 0
+        ? {
+            emptyMessage: t(
+              'uiLibrary.devicePicker.noCamerasAvailable',
+              'No cameras available — the rule applies to all devices.',
+            ),
+          }
+        : {})}
     />
   )
 }
