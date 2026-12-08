@@ -13,6 +13,7 @@
  */
 import type { DesktopAuthSessionResult } from '@dominevo/viewer-bridge'
 import { BrowserWindow, shell } from 'electron'
+import { createAuthSessionSettler } from './auth-session-settle'
 import { classifyAuthWindowOpen, stateOf, wireAuthNavigation } from './auth-navigation'
 
 export interface AuthSessionDeps {
@@ -37,12 +38,12 @@ export function openAuthSessionWindow(
     return Promise.resolve({ status: 'failed', reason: 'the sign-in address carries no state' })
   }
   return new Promise((resolve) => {
-    let settled = false
-    const settle = (result: DesktopAuthSessionResult): void => {
-      if (settled) return
-      settled = true
-      resolve(result)
-    }
+    // Always settles: closed, completed, failed, or `cancelled` after AUTH_SESSION_TIMEOUT_MS.
+    const settler = createAuthSessionSettler(resolve, () => {
+      deps.log('[viewer] auth session timed out; closing the sign-in window')
+      if (!win.isDestroyed()) win.close()
+    })
+    const settle = settler.settle
     const win = new BrowserWindow({
       width: 520,
       height: 760,
