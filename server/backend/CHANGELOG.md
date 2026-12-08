@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A drained storage location whose drain finished can be deleted even when stray files remain on its disk; a refused delete now names the path and byte counts it found
+- A WebRTC offer with a zero viewport size is no longer refused, and a session that cannot connect now logs and reports why (client network position, no TURN, UDP blocked).
+
 
 ## [0.1.102] - 2026-12-08
 
@@ -19,7 +21,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The cluster update's addon list uses the shared applicable-update rule from @dominevo/types
 - No more 'TLS certificate changed' alert on the first boot of a new hub
 - Devices can report when they were last heard from (device-status lastSeenAt, at most once a minute); Zigbee2MQTT devices fill it from last_seen or the last message
-- A WebRTC offer with a zero viewport size is no longer refused, and a session that cannot connect now logs and reports why (client network position, no TURN, UDP blocked).
 
 ### Fixed
 
