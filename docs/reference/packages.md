@@ -14,7 +14,7 @@ The single root package every node boots. Hub vs agent is `DOMINEVO_ROLE`, not a
 
 | Package | Directory | Version | Reaches a node via | What it is |
 | --- | --- | --- | --- | --- |
-| `@dominevo/server` | `server/backend` | 0.1.103 | the update itself | — |
+| `@dominevo/server` | `server/backend` | 0.1.104 | the update itself | — |
 
 ## Framework (4)
 
@@ -24,8 +24,8 @@ Host-provided: addons do NOT bundle these, they resolve them from the running cl
 | --- | --- | --- | --- | --- |
 | `@dominevo/develop` | `packages/develop` | 0.1.8 | `@dominevo/server` closure | Dominevo developer tooling — catalogue, scaffold, validate, and example lookup shared by the CLI and MCP server. |
 | `@dominevo/sdk` | `packages/sdk` | 0.1.3 | `@dominevo/server` closure | — |
-| `@dominevo/types` | `packages/types` | 0.1.63 | `@dominevo/server` closure | Shared types, interfaces, and model catalogs for the Dominevo detection ecosystem |
-| `@dominevo/ui-library` | `packages/ui-library` | 0.1.48 | `@dominevo/server` closure | — |
+| `@dominevo/types` | `packages/types` | 0.1.64 | `@dominevo/server` closure | Shared types, interfaces, and model catalogs for the Dominevo detection ecosystem |
+| `@dominevo/ui-library` | `packages/ui-library` | 0.1.49 | `@dominevo/server` closure | — |
 
 ## Addons (56)
 
@@ -33,8 +33,8 @@ Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/ad
 
 | Package | Directory | Version | Reaches a node via | What it is |
 | --- | --- | --- | --- | --- |
-| `@dominevo/addon-admin-ui` | `packages/addon-admin-ui` | 0.1.83 | addons dir (image-seeded) | Admin UI — Vite frontend build and server-side addon |
-| `@dominevo/addon-agent-ui` | `packages/addon-agent-ui` | 0.1.45 | addons dir (image-seeded) | Agent UI — lightweight status dashboard served by every agent node |
+| `@dominevo/addon-admin-ui` | `packages/addon-admin-ui` | 0.1.84 | addons dir (image-seeded) | Admin UI — Vite frontend build and server-side addon |
+| `@dominevo/addon-agent-ui` | `packages/addon-agent-ui` | 0.1.46 | addons dir (image-seeded) | Agent UI — lightweight status dashboard served by every agent node |
 | `@dominevo/addon-ai` | `packages/addon-ai` | 0.1.5 | addons dir | AI addon for Dominevo — the `llm` collection provider (cloud, LAN, and dominevo-managed local llama.cpp profiles) plus the per-node `llm-runtime` managed executor. |
 | `@dominevo/addon-auth` | `packages/addon-auth` | 0.1.7 | addons dir (image-seeded) | Authentication bundle — OIDC and WebAuthn/passkey. Multi-entry npm package shipping 2 addons under a single bundle; each addon keeps its own id, capabilities, and runner. |
 | `@dominevo/addon-benchmark` | `packages/addon-benchmark` | 0.1.5 | addons dir (image-seeded) | Benchmark page: measure what one node can carry (the orchestrator's node benchmark), inspect one image or one sound |
@@ -69,7 +69,7 @@ Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/ad
 | `@dominevo/addon-provider-kia` | `packages/addon-provider-kia` | 0.1.5 | addons dir | Kia Connect (Kia UVO / Hyundai Bluelink) vehicle device-provider addon for Dominevo: reads the car (odometer, range, fuel, locks, doors, tyre warnings, position) and locks, unlocks and pre-conditions it through the maker cloud, in a bundled Python worker |
 | `@dominevo/addon-provider-mqtt-ha` | `packages/addon-provider-mqtt-ha` | 0.1.3 | addons dir | Home Assistant MQTT discovery import provider for Dominevo — adopts entities published on homeassistant/+/+/config |
 | `@dominevo/addon-provider-onvif` | `packages/addon-provider-onvif` | 0.1.3 | addons dir | ONVIF camera device provider addon for Dominevo |
-| `@dominevo/addon-provider-personal-devices` | `packages/addon-provider-personal-devices` | 0.1.2 | addons dir | Personal devices (phone, tablet, e-reader, watch) reported by the Dominevo app: the app registers its own device as the signed-in user and sends its position, battery and network |
+| `@dominevo/addon-provider-personal-devices` | `packages/addon-provider-personal-devices` | 0.1.3 | addons dir | Personal devices (phone, tablet, e-reader, watch) reported by the Dominevo app: the app registers its own device as the signed-in user and sends its position, battery and network |
 | `@dominevo/addon-provider-petkit` | `packages/addon-provider-petkit` | 0.1.4 | addons dir | PetKit smart-feeder device-provider addon for Dominevo — wraps the @apocaliss92/nodepetkit PetKit cloud client |
 | `@dominevo/addon-provider-rademacher` | `packages/addon-provider-rademacher` | 0.1.3 | addons dir | Rademacher HomePilot device-provider addon for Dominevo — wraps the @apocaliss92/noderademacher local-hub client (roller shutters over the cover cap) |
 | `@dominevo/addon-provider-reolink` | `packages/addon-provider-reolink` | 0.1.8 | addons dir | Reolink camera device provider addon for Dominevo — native Baichuan protocol |
@@ -96,7 +96,7 @@ Build, dev and CLI packages. Not loaded at runtime.
 
 | Package | Directory | Version | Reaches a node via | What it is |
 | --- | --- | --- | --- | --- |
-| `dominevo` | `packages/cli` | 0.1.20 | npm, standalone tool | CLI tool for managing and running Dominevo server |
+| `dominevo` | `packages/cli` | 0.1.21 | npm, standalone tool | CLI tool for managing and running Dominevo server |
 | `@dominevo/desktop` | `packages/desktop` | _private_ | not published (private) | Dominevo — single desktop app (hub or agent, chosen at first run) |
 | `@dominevo/mcp-develop` | `packages/mcp-develop` | 0.1.2 | npm, standalone tool | Library behind `dominevo mcp --toolsets develop`: registers the addon-author tools (catalogue, scaffold, validate, find_example, track review) on an MCP server. The standalone server binary is retired. |
 | `@dominevo/node-root` | `packages/node-root` | _private_ | not published (private) | Dominevo shared node-root boot core — zero-dep starter machinery (state schema/IO, boot plan, semver compare, workspace detect, root update service) bundled INTO each node starter at build time. Never published; never a runtime dependency. |

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-08
+
 ### Added
 
 - Personal devices can register for push through the relay: the hub keeps the send credential in the keychain, seals each notification for the phone and revokes the relay device when the phone is removed
