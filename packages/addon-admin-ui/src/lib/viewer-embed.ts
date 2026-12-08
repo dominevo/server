@@ -22,6 +22,14 @@
  */
 import { hubPath, routerBasename } from './mount'
 
+/**
+ * The camera viewer app alone, never the viewer's shell: with `frame=admin`
+ * and framed, the viewer draws no drawer, no app list and no Admin app, so
+ * the admin cannot end up inside the viewer inside the admin (planning#1055).
+ * A viewer that predates the flag ignores it and shows the shell as before.
+ */
+const VIEWER_FRAME_PATH = '/viewer/dominevo/cameras?frame=admin'
+
 export type ViewerEmbedPlan =
   | { readonly kind: 'frame'; readonly src: string }
   | { readonly kind: 'unavailable-under-mount'; readonly mount: string }
@@ -32,7 +40,7 @@ export type ViewerEmbedPlan =
  * relay) — injectable so the rule is testable without a document.
  */
 export function planViewerEmbed(basename: string = routerBasename()): ViewerEmbedPlan {
-  if (basename === '') return { kind: 'frame', src: hubPath('/viewer/dominevo/') }
+  if (basename === '') return { kind: 'frame', src: hubPath(VIEWER_FRAME_PATH) }
   return { kind: 'unavailable-under-mount', mount: basename }
 }
 

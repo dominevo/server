@@ -23,7 +23,10 @@ afterEach(() => {
 
 describe('planViewerEmbed', () => {
   it('at the root mount: frame the hub-served viewer, same origin', () => {
-    expect(planViewerEmbed()).toEqual({ kind: 'frame', src: '/viewer/dominevo/' })
+    expect(planViewerEmbed()).toEqual({
+      kind: 'frame',
+      src: '/viewer/dominevo/cameras?frame=admin',
+    })
   })
 
   it('under a mount prefix: no frame, and the prefix is named', () => {
@@ -36,7 +39,10 @@ describe('planViewerEmbed', () => {
   })
 
   it('is decided by the basename it is given, not by the document', () => {
-    expect(planViewerEmbed('')).toEqual({ kind: 'frame', src: '/viewer/dominevo/' })
+    expect(planViewerEmbed('')).toEqual({
+      kind: 'frame',
+      src: '/viewer/dominevo/cameras?frame=admin',
+    })
     expect(planViewerEmbed('/x/g1')).toEqual({ kind: 'unavailable-under-mount', mount: '/x/g1' })
   })
 })
