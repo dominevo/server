@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Homematic } from 'nodehomematic'
 import { HmFacadeResolver, type HmSessionView } from '../homematic-facade-resolver.js'
 
@@ -111,5 +111,29 @@ describe('HmFacadeResolver', () => {
     expect(resolver.get('int-a')).toBeNull()
     expect(resolver.getSession('int-a')).toBeNull()
     expect(ticks).toBe(0)
+  })
+})
+
+describe('system variable plumbing (planning#970)', () => {
+  it('announces a pick list only when it changed, and an unread one is unknown, not empty', () => {
+    const resolver = new HmFacadeResolver()
+    const announced = vi.fn()
+    resolver.onSnapshot('i', announced)
+    expect(resolver.sysVarPicks('i')).toBeNull()
+    resolver.setSysVarPicks('i', ['A'])
+    resolver.setSysVarPicks('i', ['A'])
+    expect(announced).toHaveBeenCalledTimes(1)
+    resolver.setSysVarPicks('i', [])
+    expect(announced).toHaveBeenCalledTimes(2)
+    expect(resolver.sysVarPicks('i')).toEqual([])
+  })
+
+  it('keeps the last answered read for a late subscriber and drops it with the session', () => {
+    const resolver = new HmFacadeResolver()
+    expect(resolver.systemVariables('i')).toBeNull()
+    resolver.setSystemVariables('i', [])
+    expect(resolver.systemVariables('i')).toEqual([])
+    resolver.set('i', null)
+    expect(resolver.systemVariables('i')).toBeNull()
   })
 })

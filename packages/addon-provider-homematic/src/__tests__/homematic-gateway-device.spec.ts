@@ -43,9 +43,15 @@ function rig(config: Record<string, unknown>): Rig {
     },
     persistedConfig: config,
     initialRuntimeState: {},
-    eventBus: { emit: vi.fn(), subscribe: vi.fn(() => () => {}), getRecent: vi.fn(() => []) },
+    eventBus: {
+      emit: vi.fn(),
+      subscribe: vi.fn(() => () => {}),
+      getRecent: vi.fn(() => []),
+    },
     persistConfig: vi.fn(async () => {}),
-    fetchDevice: vi.fn(async () => ({ deviceState: { setCapSlice: vi.fn(async () => {}) } })),
+    fetchDevice: vi.fn(async () => ({
+      deviceState: { setCapSlice: vi.fn(async () => {}) },
+    })),
     devices: { getChildren: vi.fn(async () => []) },
     bindRuntimeState: (rs: IDeviceRuntimeState) => {
       runtime = rs
@@ -62,10 +68,20 @@ function rig(config: Record<string, unknown>): Rig {
     api: { deviceManager: { setMetadata: { mutate: setMetadata } } },
     logger,
   } as unknown as DeviceContext
-  return { ctx, providers, logger, setMetadata, errorSlice: () => runtime?.getCapState('error') }
+  return {
+    ctx,
+    providers,
+    logger,
+    setMetadata,
+    errorSlice: () => runtime?.getCapState('error'),
+  }
 }
 
-const gatewayConfig = { integrationId: INT, system: 'homematic', nativeId: `${INT}:gateway` }
+const gatewayConfig = {
+  integrationId: INT,
+  system: 'homematic',
+  nativeId: `${INT}:gateway`,
+}
 
 async function callCap(
   providers: Map<string, unknown>,
@@ -134,15 +150,25 @@ describe('HomematicGatewayDevice', () => {
     const r = rig(gatewayConfig)
     new HomematicGatewayDevice(r.ctx)
     expect(
-      await callCap(r.providers, 'device-admin-link', 'getAdminLink', { deviceId: 7 }),
+      await callCap(r.providers, 'device-admin-link', 'getAdminLink', {
+        deviceId: 7,
+      }),
     ).toBeNull()
     publish({ host: '192.168.10.40', tls: false })
     expect(
-      await callCap(r.providers, 'device-admin-link', 'getAdminLink', { deviceId: 7 }),
-    ).toMatchObject({ url: 'http://192.168.10.40/', host: '192.168.10.40', label: 'CCU WebUI' })
+      await callCap(r.providers, 'device-admin-link', 'getAdminLink', {
+        deviceId: 7,
+      }),
+    ).toMatchObject({
+      url: 'http://192.168.10.40/',
+      host: '192.168.10.40',
+      label: 'CCU WebUI',
+    })
     publish({ host: '192.168.10.40', tls: true })
     expect(
-      await callCap(r.providers, 'device-admin-link', 'getAdminLink', { deviceId: 7 }),
+      await callCap(r.providers, 'device-admin-link', 'getAdminLink', {
+        deviceId: 7,
+      }),
     ).toMatchObject({ url: 'https://192.168.10.40/' })
   })
 
@@ -151,7 +177,9 @@ describe('HomematicGatewayDevice', () => {
     new HomematicGatewayDevice(r.ctx)
     publish({ host: '192.168.10.40', tls: false })
     await expect(
-      callCap(r.providers, 'device-admin-link', 'getAdminLink', { deviceId: 99 }),
+      callCap(r.providers, 'device-admin-link', 'getAdminLink', {
+        deviceId: 99,
+      }),
     ).rejects.toThrow(/mismatch/)
   })
 
@@ -176,7 +204,11 @@ describe('HomematicGatewayDevice', () => {
       [
         {
           deviceId: 7,
-          patch: { manufacturer: 'eQ-3', model: 'CCU3 / RaspberryMatic', ip: '192.168.10.40' },
+          patch: {
+            manufacturer: 'eQ-3',
+            model: 'CCU3 / RaspberryMatic',
+            ip: '192.168.10.40',
+          },
         },
       ],
     ])
@@ -212,7 +244,14 @@ describe('HomematicGatewayDevice', () => {
 // ── the CCU's own faults: WatchDog system variables on the `error` cap ──────────
 
 function sysvar(name: string, value: HmValue): HmSysVar {
-  return { id: name, name, type: 'LOGIC', value, writable: false, isInternal: false }
+  return {
+    id: name,
+    name,
+    type: 'LOGIC',
+    value,
+    writable: false,
+    isInternal: false,
+  }
 }
 
 interface FakeHub {
@@ -235,13 +274,21 @@ function publishHub(hub: FakeHub): void {
 
 describe('HomematicGatewayDevice error cap', () => {
   const watchdog = (key: string, value: HmValue): HmSysVar => sysvar(`SV WatchDog: ${key}`, value)
-  const hubWith = (vars: HmSysVar[]): FakeHub => ({ refreshes: 0, failRefresh: false, vars })
+  const hubWith = (vars: HmSysVar[]): FakeHub => ({
+    refreshes: 0,
+    failRefresh: false,
+    vars,
+  })
 
   it('declares the cap and stays unknown (never "no fault") before the first read', () => {
     const r = rig(gatewayConfig)
     new HomematicGatewayDevice(r.ctx)
     expect(r.providers.has('error')).toBe(true)
-    expect(r.errorSlice()).toMatchObject({ active: null, code: null, lastFetchedAt: 0 })
+    expect(r.errorSlice()).toMatchObject({
+      active: null,
+      code: null,
+      lastFetchedAt: 0,
+    })
   })
 
   it('serves its WatchDog codes through error.listFaultTypes', async () => {
@@ -290,13 +337,19 @@ describe('HomematicGatewayDevice error cap', () => {
     expect(r.errorSlice()).toMatchObject({ active: true })
     hub.vars = [watchdog('hb-rf-eth-connection', false)]
     await device.pollFaults()
-    expect(r.errorSlice()).toMatchObject({ active: false, code: null, faults: [] })
+    expect(r.errorSlice()).toMatchObject({
+      active: false,
+      code: null,
+      faults: [],
+    })
   })
 
   it('declares only the WatchDog alarms as acknowledgeable, never the radio-derived faults', async () => {
     const r = rig(gatewayConfig)
     new HomematicGatewayDevice(r.ctx)
-    const out = await callCap(r.providers, 'error', 'listFaultTypes', { deviceId: 7 })
+    const out = await callCap(r.providers, 'error', 'listFaultTypes', {
+      deviceId: 7,
+    })
     const types = (out as { types: { code: string; acknowledgeable: boolean }[] }).types
     expect(types.find((t) => t.code === 'hb-rf-eth-connection')?.acknowledgeable).toBe(true)
     expect(types.find((t) => t.code === 'radio-silent')?.acknowledgeable).toBe(false)
@@ -324,13 +377,18 @@ describe('HomematicGatewayDevice error cap', () => {
       homematicFacades.set(INT, stub as unknown as Homematic)
       await device.pollFaults()
       const ack = (faultCode: string): Promise<unknown> =>
-        callCap(r.providers, 'error', 'acknowledgeFault', { deviceId: 7, faultCode })
+        callCap(r.providers, 'error', 'acknowledgeFault', {
+          deviceId: 7,
+          faultCode,
+        })
       return { r, written, ack }
     }
 
     it('clears the WatchDog variable of an active alarm and republishes the cleared state', async () => {
       const { r, written, ack } = await ackRig([watchdog('hb-rf-eth-connection', true)])
-      expect(await ack('hb-rf-eth-connection')).toEqual({ outcome: 'acknowledged' })
+      expect(await ack('hb-rf-eth-connection')).toEqual({
+        outcome: 'acknowledged',
+      })
       expect(written).toEqual([['SV WatchDog: hb-rf-eth-connection', false]])
       expect(r.errorSlice()).toMatchObject({ active: false })
       expect(
@@ -363,7 +421,10 @@ describe('HomematicGatewayDevice error cap', () => {
     await device.pollFaults()
     hub.failRefresh = true
     await device.pollFaults()
-    expect(r.errorSlice()).toMatchObject({ active: true, code: 'hb-rf-eth-connection' })
+    expect(r.errorSlice()).toMatchObject({
+      active: true,
+      code: 'hb-rf-eth-connection',
+    })
     expect(
       r.logger.lines.some(
         (l) =>
@@ -420,7 +481,12 @@ describe('HomematicGatewayDevice state refresh (D1062)', () => {
       .mocked(r.ctx.registerNativeCap)
       .mock.calls.find(([cap]) => cap.name === 'device-state-refresh')
     expect(call?.[2]).toMatchObject({
-      stateRefresh: { integrationId: INT, minIntervalMs: 30_000, push: 'none', batch: false },
+      stateRefresh: {
+        integrationId: INT,
+        minIntervalMs: 30_000,
+        push: 'none',
+        batch: false,
+      },
     })
   })
 
@@ -428,32 +494,50 @@ describe('HomematicGatewayDevice state refresh (D1062)', () => {
     const r = rig(gatewayConfig)
     new HomematicGatewayDevice(r.ctx)
     publish({ host: '192.168.10.40', tls: false })
-    const hub: FakeHub = { refreshes: 0, failRefresh: false, vars: [faultVar(true)] }
+    const hub: FakeHub = {
+      refreshes: 0,
+      failRefresh: false,
+      vars: [faultVar(true)],
+    }
     publishHub(hub)
     await refresh(r.providers)
     expect(hub.refreshes).toBe(1)
-    expect(r.errorSlice()).toMatchObject({ active: true, code: 'hb-rf-eth-connection' })
+    expect(r.errorSlice()).toMatchObject({
+      active: true,
+      code: 'hb-rf-eth-connection',
+    })
   })
 
   it('a refresh the CCU cannot serve fails, so the core backs off; the previous reading stands', async () => {
     const r = rig(gatewayConfig)
     new HomematicGatewayDevice(r.ctx)
     const session = publish({ host: '192.168.10.40', tls: false })
-    const hub: FakeHub = { refreshes: 0, failRefresh: false, vars: [faultVar(true)] }
+    const hub: FakeHub = {
+      refreshes: 0,
+      failRefresh: false,
+      vars: [faultVar(true)],
+    }
     publishHub(hub)
     await refresh(r.providers)
     hub.failRefresh = true
     await expect(refresh(r.providers)).rejects.toThrow(/rega unreachable/)
     session.status = 'disconnected'
     await expect(refresh(r.providers)).rejects.toThrow(/not connected/)
-    expect(r.errorSlice()).toMatchObject({ active: true, code: 'hb-rf-eth-connection' })
+    expect(r.errorSlice()).toMatchObject({
+      active: true,
+      code: 'hb-rf-eth-connection',
+    })
   })
 
   it('a refresh and a snapshot-triggered read in flight together read the CCU once', async () => {
     const r = rig(gatewayConfig)
     const device = new HomematicGatewayDevice(r.ctx)
     publish({ host: '192.168.10.40', tls: false })
-    const hub: FakeHub = { refreshes: 0, failRefresh: false, vars: [faultVar(true)] }
+    const hub: FakeHub = {
+      refreshes: 0,
+      failRefresh: false,
+      vars: [faultVar(true)],
+    }
     publishHub(hub)
     await Promise.all([refresh(r.providers), device.pollFaults()])
     expect(hub.refreshes).toBe(1)
@@ -463,7 +547,11 @@ describe('HomematicGatewayDevice state refresh (D1062)', () => {
     const r = rig(gatewayConfig)
     const device = new HomematicGatewayDevice(r.ctx)
     publish({ host: '192.168.10.40', tls: false })
-    const hub: FakeHub = { refreshes: 0, failRefresh: false, vars: [faultVar(true)] }
+    const hub: FakeHub = {
+      refreshes: 0,
+      failRefresh: false,
+      vars: [faultVar(true)],
+    }
     let release: () => void = () => undefined
     const gate = new Promise<void>((resolve) => {
       release = resolve
@@ -498,7 +586,11 @@ describe('HomematicGatewayDevice state refresh (D1062)', () => {
       const r = rig(gatewayConfig)
       const device = new HomematicGatewayDevice(r.ctx)
       publish({ host: '192.168.10.40', tls: false })
-      const hub: FakeHub = { refreshes: 0, failRefresh: false, vars: [faultVar(false)] }
+      const hub: FakeHub = {
+        refreshes: 0,
+        failRefresh: false,
+        vars: [faultVar(false)],
+      }
       publishHub(hub)
       await device.onActivate()
       const afterActivation = hub.refreshes
@@ -566,7 +658,10 @@ describe('HomematicGatewayDevice radio sources', () => {
     const tracker = new RadioActivityTracker(Date.now() - 60 * 60_000)
     homematicFacades.setRadioActivity(INT, tracker)
     await device.pollFaults()
-    expect(r.errorSlice()).toMatchObject({ active: true, code: 'radio-silent' })
+    expect(r.errorSlice()).toMatchObject({
+      active: true,
+      code: 'radio-silent',
+    })
     tracker.record(radioEventId(addresses[0] ?? ''), Date.now())
     await device.pollFaults()
     expect(r.errorSlice()).toMatchObject({ active: false })
@@ -593,5 +688,159 @@ describe('HomematicGatewayDevice radio sources', () => {
         },
       ]),
     })
+  })
+})
+
+// ── system variables as children (planning#970, read-only) ──────────────────────
+
+describe('HomematicGatewayDevice system variable children', () => {
+  const presence: HmSysVar = {
+    id: '1001',
+    name: 'Presence',
+    type: 'LOGIC',
+    value: true,
+    writable: false,
+    isInternal: false,
+  }
+  const grid: HmSysVar = {
+    id: '1002',
+    name: 'Grid power',
+    type: 'FLOAT',
+    value: 40,
+    unit: 'W',
+    min: 0,
+    max: 9000,
+    writable: false,
+    isInternal: false,
+  }
+  const alarm: HmSysVar = {
+    ...presence,
+    id: '1003',
+    name: 'Water alarm',
+    type: 'ALARM',
+  }
+
+  /** The kernel's reconcile, as the spec sees it: counted, never run. */
+  function armed(device: HomematicGatewayDevice): {
+    readonly count: () => number
+  } {
+    const reprobe = vi.fn(async () => {})
+    device._kernelReprobe = reprobe
+    return { count: () => reprobe.mock.calls.length }
+  }
+
+  /** The children the kernel already holds under the gateway (the one stub boundary). */
+  function existing(r: Rig, stableIds: readonly string[]): void {
+    vi.spyOn(r.ctx.devices, 'getChildren').mockResolvedValue(
+      stableIds.map((stableId) => ({ stableId })) as unknown as Awaited<
+        ReturnType<DeviceContext['devices']['getChildren']>
+      >,
+    )
+  }
+
+  function names(answer: ReturnType<HomematicGatewayDevice['getAccessoryChildren']>): string[] {
+    if (!('kind' in answer) || answer.kind !== 'complete')
+      throw new Error('expected a complete read')
+    return answer.children.map((c) => c.meta.name ?? '')
+  }
+
+  async function ready(vars: HmSysVar[], picks: readonly string[] | null) {
+    const r = rig(gatewayConfig)
+    const device = new HomematicGatewayDevice(r.ctx)
+    publish({ host: '192.168.10.40', tls: false })
+    const hub: FakeHub = { refreshes: 0, failRefresh: false, vars }
+    publishHub(hub)
+    if (picks !== null) homematicFacades.setSysVarPicks(INT, picks)
+    return { r, device, hub }
+  }
+
+  it('says nothing is known until the pick list and a CCU read exist, and removes nothing meanwhile', async () => {
+    const { device } = await ready([presence], null)
+    expect(device.getAccessoryChildren()).toMatchObject({ kind: 'unknown' })
+    homematicFacades.setSysVarPicks(INT, ['Presence'])
+    expect(device.getAccessoryChildren()).toMatchObject({ kind: 'unknown' })
+  })
+
+  it('an empty pick list is a complete empty list: no variable becomes a device by default', async () => {
+    const { device } = await ready([presence, grid], [])
+    await device.pollFaults()
+    expect(device.getAccessoryChildren()).toEqual({
+      kind: 'complete',
+      children: [],
+    })
+  })
+
+  it('a picked variable becomes one child keyed on the CCU id, with unit, bounds and kind', async () => {
+    const { device } = await ready([presence, grid, alarm], ['Grid power', 'Water alarm'])
+    await device.pollFaults()
+    const answer = device.getAccessoryChildren()
+    expect(names(answer)).toEqual(['Grid power'])
+    if (!('kind' in answer) || answer.kind !== 'complete') throw new Error('expected complete')
+    expect(answer.children[0]).toMatchObject({
+      stableIdSuffix: 'sysvar-1002',
+      config: {
+        sysVarId: '1002',
+        kind: 'numeric',
+        unit: 'W',
+        min: 0,
+        max: 9000,
+      },
+      meta: { type: DeviceType.Sensor, linkDeviceId: 7 },
+    })
+  })
+
+  it('a CCU that listed no variable while some are picked is unknown, never "all removed" (D49)', async () => {
+    const { device } = await ready([presence], ['Presence'])
+    await device.pollFaults()
+    expect(names(device.getAccessoryChildren())).toEqual(['Presence'])
+    homematicFacades.setSystemVariables(INT, [])
+    expect(device.getAccessoryChildren()).toMatchObject({ kind: 'unknown' })
+  })
+
+  it('a failed CCU read publishes nothing to the children and keeps the last answer', async () => {
+    const { device, hub } = await ready([presence], ['Presence'])
+    const seen: number[] = []
+    homematicFacades.onSystemVariables(INT, (vars) => seen.push(vars.length))
+    await device.pollFaults()
+    hub.failRefresh = true
+    hub.vars = []
+    await device.pollFaults()
+    expect(seen).toEqual([1])
+    expect(names(device.getAccessoryChildren())).toEqual(['Presence'])
+  })
+
+  it('one CCU read serves every child and offers the names to the form', async () => {
+    const { device } = await ready([presence, grid, alarm], ['Presence', 'Grid power'])
+    const offered: (readonly string[])[] = []
+    homematicFacades.setSysVarCatalogSink((_id, list) => offered.push(list))
+    const seen: HmSysVar[][] = []
+    homematicFacades.onSystemVariables(INT, (vars) => seen.push([...vars]))
+    homematicFacades.onSystemVariables(INT, (vars) => seen.push([...vars]))
+    await device.pollFaults()
+    expect(seen).toHaveLength(2)
+    expect(offered).toEqual([['Grid power', 'Presence']])
+  })
+
+  it('asks the kernel to reconcile when the picks change, and once more while an unwanted child remains', async () => {
+    const { r, device } = await ready([presence, grid], ['Presence'])
+    const kernel = armed(device)
+    existing(r, [])
+    await device.pollFaults()
+    await vi.waitFor(() => expect(kernel.count()).toBe(1))
+    // nothing changed: no second reconcile
+    await device.pollFaults()
+    await Promise.resolve()
+    expect(kernel.count()).toBe(1)
+    // Presence is unpicked: reconcile, and again on the next read while its child is still there
+    existing(r, ['hm:int-1:gateway-sysvar-1001'])
+    homematicFacades.setSysVarPicks(INT, [])
+    await device.pollFaults()
+    await vi.waitFor(() => expect(kernel.count()).toBe(2))
+    await device.pollFaults()
+    await vi.waitFor(() => expect(kernel.count()).toBe(3))
+    existing(r, [])
+    await device.pollFaults()
+    await Promise.resolve()
+    expect(kernel.count()).toBe(3)
   })
 })

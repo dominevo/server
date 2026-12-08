@@ -33,5 +33,9 @@
   "manifest.provider-homematic.description": "Adotta una CCU3 / RaspberryMatic Homematic (come dispositivo Gateway) con i suoi interruttori, tapparelle, luci, serrature, termostati e sensori, da un'integrazione sulla rete locale",
   "device.buttonEvents.program.label": "Programma degli eventi tasto",
   "device.buttonEvents.keys.program": "Programma",
-  "apps.homematicCcu": "Homematic CCU"
+  "apps.homematicCcu": "Homematic CCU",
+  "connection.s_systemVariables.title": "Variabili di sistema",
+  "connection.s_systemVariables.description": "Ogni variabile scelta diventa un sensore di sola lettura sotto la CCU. Nessuna per impostazione predefinita. I valori si leggono insieme agli allarmi della CCU, circa ogni 30 secondi.",
+  "connection.s_systemVariables.systemVariables.label": "Variabili da mostrare come dispositivi",
+  "connection.s_systemVariables.systemVariables.description": "L'elenco si riempie quando la CCU è collegata. Le variabili di allarme non sono proposte: compaiono come guasti della CCU."
 }

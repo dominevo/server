@@ -4,7 +4,7 @@
  */
 import { makeInMemoryRecords, REDACTED_SECRET } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
-import { connectionFromSettings } from '../config.js'
+import { buildConnectionFormSchema, connectionFromSettings } from '../config.js'
 import {
   buildHomematicConnectionTestProvider,
   CcuProbeError,
@@ -16,6 +16,8 @@ import {
   homematicRecordKinds,
   knownCcuHostsOf,
   readCcuConnection,
+  readCcuSysVarCatalog,
+  readCcuSysVarPicks,
   settingsReadOf,
 } from '../homematic-instances.js'
 const ADDON = 'provider-homematic'
@@ -32,7 +34,12 @@ describe('homematic integration records', () => {
     await engine.records.declare(homematicRecordKinds)
     const instances = buildHomematicInstances(engine.records, {
       onChanged: async () => undefined,
-      tester: { testSettings: async () => ({ outcome: 'inconclusive', error: 'unused' }) },
+      tester: {
+        testSettings: async () => ({
+          outcome: 'inconclusive',
+          error: 'unused',
+        }),
+      },
     })
     await engine.records.kind(homematicConnectionsEntryKind).put(
       {
@@ -98,7 +105,12 @@ describe('homematic readers go through the record', () => {
     await engine.records.declare(homematicRecordKinds)
     const instances = buildHomematicInstances(engine.records, {
       onChanged: async () => undefined,
-      tester: { testSettings: async () => ({ outcome: 'inconclusive', error: 'unused' }) },
+      tester: {
+        testSettings: async () => ({
+          outcome: 'inconclusive',
+          error: 'unused',
+        }),
+      },
     })
     const handle = engine.records.kind(homematicConnectionsEntryKind)
     for (const [id, body] of Object.entries(boards)) {
@@ -109,8 +121,18 @@ describe('homematic readers go through the record', () => {
 
   it('a connection comes from the record with its own WebUI password', async () => {
     const instances = await engineWith({
-      int_0021: { name: 'House', host: '10.0.21.1', username: 'u21', password: 'pw-21' },
-      int_0022: { name: 'Garage', host: '10.0.22.1', username: 'u22', password: 'pw-22' },
+      int_0021: {
+        name: 'House',
+        host: '10.0.21.1',
+        username: 'u21',
+        password: 'pw-21',
+      },
+      int_0022: {
+        name: 'Garage',
+        host: '10.0.22.1',
+        username: 'u22',
+        password: 'pw-22',
+      },
     })
     expect((await readCcuConnection(instances, 'int_0021')).connection).toMatchObject({
       host: '10.0.21.1',
@@ -156,8 +178,16 @@ describe('homematic testInstance', () => {
       if (input.password !== 'pw-ok') throw new CcuProbeError('bad-credentials', 'refused')
       return { interfaces: ['HmIP-RF'], namesUnlocked: true }
     }
-    const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }
-    const tester = buildHomematicConnectionTestProvider({ logger: logger as never, probe })
+    const logger = {
+      info: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
+      debug: vi.fn(),
+    }
+    const tester = buildHomematicConnectionTestProvider({
+      logger: logger as never,
+      probe,
+    })
     const instances = buildHomematicInstances(engine.records, {
       onChanged: async () => undefined,
       tester,
@@ -189,7 +219,11 @@ describe('homematic testInstance', () => {
       values: { host: '10.0.31.1', username: 'u31', password: REDACTED_SECRET },
     })
     expect(result).toMatchObject({ success: true, status: 'validated' })
-    expect(w.seen.at(-1)).toMatchObject({ host: '10.0.31.1', username: 'u31', password: 'pw-ok' })
+    expect(w.seen.at(-1)).toMatchObject({
+      host: '10.0.31.1',
+      username: 'u31',
+      password: 'pw-ok',
+    })
   })
 
   it('a draft with a wrong WebUI password is rejected', async () => {
@@ -200,5 +234,68 @@ describe('homematic testInstance', () => {
     })
     expect(result).toMatchObject({ success: false, status: 'rejected' })
     expect(w.seen.at(-1)?.password).toBe('wrong')
+  })
+})
+
+describe('the system variable pick list (planning#970)', () => {
+  async function stored(data: Record<string, unknown>) {
+    const engine = makeInMemoryRecords(ADDON)
+    await engine.records.declare(homematicRecordKinds)
+    const instances = buildHomematicInstances(engine.records, {
+      onChanged: async () => undefined,
+      tester: {
+        testSettings: async () => ({
+          outcome: 'inconclusive',
+          error: 'unused',
+        }),
+      },
+    })
+    await engine.records.kind(homematicConnectionsEntryKind).put({
+      id: 'int_1',
+      data: homematicConnectionsEntryKind.schema.parse({
+        name: 'House',
+        host: '10.0.0.1',
+        ...data,
+      }),
+    })
+    return instances
+  }
+
+  it('is empty unless the operator picked something', async () => {
+    const instances = await stored({})
+    expect(await readCcuSysVarPicks(instances, 'int_1')).toEqual([])
+    expect(await readCcuSysVarPicks(instances, 'int_404')).toEqual([])
+  })
+
+  it('reads the picked names and the offered catalog as stored', async () => {
+    const instances = await stored({
+      systemVariables: ['Presence', 'Grid power'],
+      systemVariableCatalog: ['Grid power', 'Presence', 'Note'],
+    })
+    expect(await readCcuSysVarPicks(instances, 'int_1')).toEqual(['Presence', 'Grid power'])
+    expect(await readCcuSysVarCatalog(instances, 'int_1')).toEqual([
+      'Grid power',
+      'Presence',
+      'Note',
+    ])
+  })
+
+  it('a pick list never changes what counts as the connection', async () => {
+    expect(
+      connectionFromSettings({
+        host: '10.0.0.1',
+        systemVariables: ['Presence'],
+      }),
+    ).toEqual(connectionFromSettings({ host: '10.0.0.1' }))
+  })
+
+  it('the form offers a multiselect fed from the stored catalog, and the catalog is not a field', () => {
+    const fields = buildConnectionFormSchema().sections.flatMap((section) => section.fields)
+    const picker = fields.find((field) => field.key === 'systemVariables')
+    expect(picker).toMatchObject({
+      type: 'multiselect',
+      optionsFrom: 'systemVariableCatalog',
+    })
+    expect(fields.some((field) => field.key === 'systemVariableCatalog')).toBe(false)
   })
 })

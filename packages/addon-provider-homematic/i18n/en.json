@@ -33,5 +33,9 @@
   "manifest.provider-homematic.description": "Adopt a Homematic CCU3 / RaspberryMatic (as a Gateway device) and its switches, covers, lights, locks, thermostats and sensors, from an integration over the local network",
   "device.buttonEvents.program.label": "Key event program",
   "device.buttonEvents.keys.program": "Program",
-  "apps.homematicCcu": "Homematic CCU"
+  "apps.homematicCcu": "Homematic CCU",
+  "connection.s_systemVariables.title": "System variables",
+  "connection.s_systemVariables.description": "Each picked variable becomes a read-only sensor under the CCU. None by default. Values are read together with the CCU alarms, about every 30 seconds.",
+  "connection.s_systemVariables.systemVariables.label": "Variables to show as devices",
+  "connection.s_systemVariables.systemVariables.description": "The list fills once the CCU is connected. Alarm variables are not offered: they appear as CCU faults."
 }

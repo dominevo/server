@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Homematic: CCU system variables can be picked in the integration settings; each picked variable shows as a read-only sensor under the CCU (none by default).
+
 ## [0.1.17] - 2026-12-07
 
 ### Changed

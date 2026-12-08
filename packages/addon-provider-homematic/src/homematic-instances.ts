@@ -32,6 +32,10 @@ export const HomematicConnectionBodySchema = entryBody({
   callbackHost: z.string().nullish(),
   callbackPort: z.number().int().min(1).max(65535).nullish(),
   tls: z.boolean().nullish(),
+  /** The system variables the operator picked, by name (planning#970); empty = none, no device. */
+  systemVariables: z.array(z.string()).nullish(),
+  /** The names the form offers: refreshed from the CCU by the gateway, never typed. */
+  systemVariableCatalog: z.array(z.string()).nullish(),
 })
 export type HomematicConnectionBody = z.infer<typeof HomematicConnectionBodySchema>
 
@@ -42,7 +46,9 @@ export const homematicConnectionsEntryKind = defineEntryKind('connections', {
 })
 
 /** Every kind this addon declares, keyed by its name. */
-export const homematicRecordKinds = { connections: homematicConnectionsEntryKind } as const
+export const homematicRecordKinds = {
+  connections: homematicConnectionsEntryKind,
+} as const
 
 /** The record body as the flat settings the connection schema parses: no name, no unset keys. */
 export function connectionSettingsOf(body: HomematicConnectionBody): Record<string, unknown> {
@@ -95,7 +101,12 @@ export function buildHomematicInstances(
         kind: 'connection',
         canTest: true,
         kinds: [
-          { id: 'connection', label: 'Homematic', functionCap: 'device-provider', role: 'devices' },
+          {
+            id: 'connection',
+            label: 'Homematic',
+            functionCap: 'device-provider',
+            role: 'devices',
+          },
         ],
       },
       formSchema: () => buildConnectionFormSchema(),
@@ -127,7 +138,11 @@ export function buildHomematicInstances(
             ...(outcome.detail !== undefined ? { detail: outcome.detail } : {}),
           }
         }
-        return { success: false, status: outcome.outcome, error: outcome.error }
+        return {
+          success: false,
+          status: outcome.outcome,
+          error: outcome.error,
+        }
       },
     },
   )
@@ -153,7 +168,10 @@ export async function readCcuConnection(
   integrationId: string,
 ): Promise<HomematicConnectionRead> {
   const read = settingsReadOf(await instances.readResolved(integrationId))
-  return { connection: connectionFromSettings(read.values), secretsLocked: read.secretsLocked }
+  return {
+    connection: connectionFromSettings(read.values),
+    secretsLocked: read.secretsLocked,
+  }
 }
 
 /** The hosts of the CCUs already set up, for discovery to leave out; an unreadable one is skipped. */
@@ -172,4 +190,31 @@ export async function knownCcuHostsOf(deps: {
     }
   }
   return hosts
+}
+
+/** A stored string list, or `[]` when the key holds anything else. */
+function stringList(value: unknown): readonly string[] {
+  return Array.isArray(value)
+    ? value.filter((entry): entry is string => typeof entry === 'string' && entry.length > 0)
+    : []
+}
+
+/** The pick list of one CCU: the variable names the operator chose. `[]` is "none picked". */
+export async function readCcuSysVarPicks(
+  instances: HomematicInstancesReader,
+  integrationId: string,
+): Promise<readonly string[]> {
+  return stringList(
+    settingsReadOf(await instances.readResolved(integrationId)).values['systemVariables'],
+  )
+}
+
+/** The names the form offers for one CCU, as last stored. */
+export async function readCcuSysVarCatalog(
+  instances: HomematicInstancesReader,
+  integrationId: string,
+): Promise<readonly string[]> {
+  return stringList(
+    settingsReadOf(await instances.readResolved(integrationId)).values['systemVariableCatalog'],
+  )
 }

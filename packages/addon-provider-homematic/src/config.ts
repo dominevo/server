@@ -101,7 +101,9 @@ export function toHomematicOptions(config: HomematicConfig): HomematicOptions {
     },
     tls: config.tls,
     ...(hasCredentials
-      ? { credentials: { username: config.username, password: config.password } }
+      ? {
+          credentials: { username: config.username, password: config.password },
+        }
       : {}),
   }
 }
@@ -158,6 +160,9 @@ export const homematicGatewayDeviceSchema = z.object({
 export type HomematicGatewayDeviceConfig = z.infer<typeof homematicGatewayDeviceSchema>
 
 // ---------------------------------------------------------------------------
+
+/** The stored list of names the system-variable picker offers (the gateway keeps it from the CCU). */
+export const SYSTEM_VARIABLE_CATALOG_KEY = 'systemVariableCatalog'
 
 /** Why the form asks for credentials; shown first (translated through its `labelKey`). */
 const CREDENTIALS_NOTICE =
@@ -298,6 +303,29 @@ export function buildConnectionFormSchema(): ConfigUISchema {
             label: 'Password',
             labelKey: 'provider-homematic:connection.s_credentials.password.label',
             showToggle: true,
+          },
+        ],
+      },
+      {
+        id: 'systemVariables',
+        title: 'System variables',
+        titleKey: 'provider-homematic:connection.s_systemVariables.title',
+        description:
+          'Each picked variable becomes a read-only sensor under the CCU. None by default. Values are read together with the CCU alarms, about every 30 seconds.',
+        descriptionKey: 'provider-homematic:connection.s_systemVariables.description',
+        columns: 1,
+        fields: [
+          {
+            type: 'multiselect',
+            key: 'systemVariables',
+            label: 'Variables to show as devices',
+            labelKey: 'provider-homematic:connection.s_systemVariables.systemVariables.label',
+            description:
+              'The list fills once the CCU is connected. Alarm variables are not offered: they appear as CCU faults.',
+            descriptionKey:
+              'provider-homematic:connection.s_systemVariables.systemVariables.description',
+            options: [],
+            optionsFrom: SYSTEM_VARIABLE_CATALOG_KEY,
           },
         ],
       },

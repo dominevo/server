@@ -1,5 +1,5 @@
 import type { DeviceFault } from '@dominevo/types'
-import type { Homematic } from 'nodehomematic'
+import type { HmSysVar, Homematic } from 'nodehomematic'
 import type { RadioActivityTracker } from './homematic-radio-silent.js'
 import { clearStoredKeyLinkStates } from './devices/hm-key-link-states.js'
 import { clearCcuCallLimiters } from './hm-ccu-call-limiter.js'
@@ -35,6 +35,70 @@ export class HmFacadeResolver {
 
   /** Per-integration post-write re-read of the gateway's faults, registered by the gateway device. */
   readonly #gatewayRefreshers: Map<string, () => Promise<void>> = new Map()
+
+  /** The system variables of the last CCU read that ANSWERED, per integration (planning#970). */
+  readonly #sysVars: Map<string, readonly HmSysVar[]> = new Map()
+  readonly #sysVarSubs: Map<string, Set<(vars: readonly HmSysVar[]) => void>> = new Map()
+  /** The operator's pick list per integration; absent = not read yet (never "none picked"). */
+  readonly #sysVarPicks: Map<string, readonly string[]> = new Map()
+  #catalogSink: ((integrationId: string, names: readonly string[]) => void) | null = null
+
+  /**
+   * The gateway's hub read ANSWERED with these variables: remember them for a
+   * child created later and fan them out to the children. One CCU read serves
+   * every variable device. A read that failed never calls this (D49).
+   */
+  setSystemVariables(integrationId: string, vars: readonly HmSysVar[]): void {
+    this.#sysVars.set(integrationId, vars)
+    for (const cb of [...(this.#sysVarSubs.get(integrationId) ?? [])]) {
+      try {
+        cb(vars)
+      } catch {
+        // best-effort: one bad subscriber must not starve the others
+      }
+    }
+  }
+
+  /** The variables of the last answered read, or `null` before any read answered. */
+  systemVariables(integrationId: string): readonly HmSysVar[] | null {
+    return this.#sysVars.get(integrationId) ?? null
+  }
+
+  onSystemVariables(integrationId: string, cb: (vars: readonly HmSysVar[]) => void): () => void {
+    let set = this.#sysVarSubs.get(integrationId)
+    if (!set) {
+      set = new Set()
+      this.#sysVarSubs.set(integrationId, set)
+    }
+    set.add(cb)
+    return () => {
+      this.#sysVarSubs.get(integrationId)?.delete(cb)
+    }
+  }
+
+  /** The operator's pick list, as the integration's settings hold it now. Announces the change. */
+  setSysVarPicks(integrationId: string, picks: readonly string[]): void {
+    const before = this.#sysVarPicks.get(integrationId)
+    this.#sysVarPicks.set(integrationId, picks)
+    if (before !== undefined && before.join('\n') === picks.join('\n')) return
+    this.emitSnapshot(integrationId)
+  }
+
+  /** `null` until the settings were read: the pick list is unknown, which is not "nothing picked". */
+  sysVarPicks(integrationId: string): readonly string[] | null {
+    return this.#sysVarPicks.get(integrationId) ?? null
+  }
+
+  /** The addon offers the way to store the names the operator may pick from. */
+  setSysVarCatalogSink(
+    sink: ((integrationId: string, names: readonly string[]) => void) | null,
+  ): void {
+    this.#catalogSink = sink
+  }
+
+  offerSysVarCatalog(integrationId: string, names: readonly string[]): void {
+    this.#catalogSink?.(integrationId, names)
+  }
 
   /** The gateway device offers its fault re-read; returns the unregister fn. */
   setGatewayRefresher(integrationId: string, refresh: () => Promise<void>): () => void {
@@ -91,6 +155,7 @@ export class HmFacadeResolver {
       this.#facades.delete(integrationId)
       this.#radioActivity.delete(integrationId)
       this.#gatewayFaults.delete(integrationId)
+      this.#sysVars.delete(integrationId)
       return
     }
     this.#facades.set(integrationId, facade)
@@ -152,6 +217,10 @@ export class HmFacadeResolver {
     this.#radioActivity.clear()
     this.#gatewayFaults.clear()
     this.#gatewayRefreshers.clear()
+    this.#sysVars.clear()
+    this.#sysVarSubs.clear()
+    this.#sysVarPicks.clear()
+    this.#catalogSink = null
     this.#adoptedSource = null
     this.#sessions.clear()
     this.#snapshotSubs.clear()

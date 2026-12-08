@@ -1,4 +1,8 @@
 import {
+  type AccessoryChildrenAnswer,
+  type AccessoryChildSpec,
+  accessoryChildrenComplete,
+  accessoryChildrenUnknown,
   type AcknowledgeFaultResult,
   BaseDevice,
   buildDeviceAdminUrl,
@@ -33,6 +37,13 @@ import {
   messageFaultCandidates,
 } from '../homematic-message-faults.js'
 import type { HmSysVar } from 'nodehomematic'
+import {
+  pickedSysVars,
+  sysVarCatalog,
+  sysVarKind,
+  sysVarStableSuffix,
+} from '../ccu/ccu-system-variables.js'
+import { HmSystemVariableDevice } from './hm-system-variable-device.js'
 import type { ServiceMessage } from '../ccu/ccu-schemas.js'
 import { radioUnreachableReading } from '../homematic-radio-unreachable.js'
 import { gatewayMetadataPatch } from '../homematic-gateway-metadata.js'
@@ -56,7 +67,10 @@ import { registerHomematicStateRefresh } from '../homematic-state-refresh.js'
  * address, never on the box, so neither is advertised.
  *
  * Products are NOT children of the gateway; they are adopted as their own
- * top-level devices of the same integration.
+ * top-level devices of the same integration. The one thing that IS a child is a
+ * CCU system variable the operator picked (planning#970, read-only): one sensor
+ * per picked variable, spawned and pruned by the kernel's accessory reconcile
+ * from {@link HomematicGatewayDevice.getAccessoryChildren}.
  */
 export class HomematicGatewayDevice extends BaseDevice<typeof homematicGatewayDeviceSchema> {
   readonly features: readonly DeviceFeature[] = []
@@ -75,6 +89,8 @@ export class HomematicGatewayDevice extends BaseDevice<typeof homematicGatewayDe
   private readonly messageFaults = new MessageFaultTracker()
   private readonly alarmFaults = new MessageFaultTracker()
   private sawAlarmVariable = false
+  /** What the last reconcile of the system-variable children was asked for; null = never. */
+  private sysVarKey: string | null = null
 
   constructor(ctx: DeviceContext) {
     const cfg = homematicGatewayDeviceSchema.parse(ctx.persistedConfig ?? {})
@@ -96,6 +112,7 @@ export class HomematicGatewayDevice extends BaseDevice<typeof homematicGatewayDe
     await super.onActivate()
     this.snapshotUnsub = homematicFacades.onSnapshot(this.integrationId, () => {
       void this.sync()
+      this.reconcileSystemVariables()
       if (this.sessionUp()) void this.pollFaults()
     })
     this.refresherUnsub = homematicFacades.setGatewayRefresher(this.integrationId, () =>
@@ -195,6 +212,7 @@ export class HomematicGatewayDevice extends BaseDevice<typeof homematicGatewayDe
   ): Promise<void> {
     await facade.refreshHub()
     const now = Date.now()
+    this.publishSystemVariables(facade.systemVariables())
     const watchdog = watchdogFaultReading(facade.systemVariables(), now, (name) =>
       this.noteUnmatchedWatchdog(name),
     )
@@ -217,6 +235,104 @@ export class HomematicGatewayDevice extends BaseDevice<typeof homematicGatewayDe
     )
     this.warnedReadFailure = false
     await this.publishError(reading)
+  }
+
+  /**
+   * The hub read ANSWERED: hand its variables to the picked-variable devices and
+   * offer the names the form may pick from. One CCU read serves them all.
+   */
+  private publishSystemVariables(vars: readonly HmSysVar[]): void {
+    homematicFacades.setSystemVariables(this.integrationId, vars)
+    homematicFacades.offerSysVarCatalog(this.integrationId, sysVarCatalog(vars))
+    this.reconcileSystemVariables()
+  }
+
+  // ── system variables as children (planning#970, read-only) ───────────────
+
+  /**
+   * The picked system variables as accessory children. Only a connected session
+   * that answered a read, with the pick list read, gives a COMPLETE list (the
+   * only answer the kernel may prune against, and then only after a second
+   * agreeing read on a later probe). Anything else is unknown and removes
+   * nothing, and a CCU that listed no variable at all while some are picked is
+   * a read that said nothing (D49).
+   */
+  override getAccessoryChildren(): AccessoryChildrenAnswer {
+    const picks = homematicFacades.sysVarPicks(this.integrationId)
+    if (picks === null) return accessoryChildrenUnknown('system variable picks not read yet')
+    const vars = homematicFacades.systemVariables(this.integrationId)
+    if (!this.sessionUp() || vars === null) {
+      return accessoryChildrenUnknown('CCU system variables not read yet')
+    }
+    if (picks.length > 0 && vars.length === 0) {
+      return accessoryChildrenUnknown('CCU listed no system variable')
+    }
+    return accessoryChildrenComplete(
+      pickedSysVars(vars, picks).map((variable) => this.sysVarChildSpec(variable)),
+    )
+  }
+
+  private sysVarChildSpec(variable: HmSysVar): AccessoryChildSpec {
+    const kind = sysVarKind(variable)
+    if (kind === null)
+      throw new Error(`Homematic system variable ${variable.name} has no device kind`)
+    return {
+      stableIdSuffix: sysVarStableSuffix(variable),
+      meta: {
+        type: DeviceType.Sensor,
+        name: variable.name,
+        linkDeviceId: this.id,
+        integrationId: this.integrationId,
+      },
+      config: {
+        integrationId: this.integrationId,
+        system: 'homematic',
+        sysVarId: variable.id,
+        sysVarName: variable.name,
+        kind,
+        ...(variable.unit !== undefined && variable.unit !== '' ? { unit: variable.unit } : {}),
+        ...(variable.min !== undefined ? { min: variable.min } : {}),
+        ...(variable.max !== undefined ? { max: variable.max } : {}),
+        ...(variable.valueList !== undefined ? { valueList: [...variable.valueList] } : {}),
+      },
+      factory: (ctx) => new HmSystemVariableDevice(ctx),
+    }
+  }
+
+  /**
+   * Ask the kernel to reconcile the children again when what they should be
+   * changed, and while a child no longer wanted is still there (a removal needs
+   * a second agreeing read on a LATER probe, so one reconcile is not enough).
+   */
+  private reconcileSystemVariables(): void {
+    const picks = homematicFacades.sysVarPicks(this.integrationId)
+    const vars = homematicFacades.systemVariables(this.integrationId)
+    if (picks === null || vars === null || !this.sessionUp()) return
+    const wanted = pickedSysVars(vars, picks).map((variable) => sysVarStableSuffix(variable))
+    const key = JSON.stringify([picks.toSorted(), wanted.toSorted()])
+    const changed = key !== this.sysVarKey
+    this.sysVarKey = key
+    void (changed ? Promise.resolve(true) : this.sysVarChildrenOutdated(wanted))
+      .then(async (needed) => {
+        if (needed) await this.reprobe()
+      })
+      .catch((err: unknown) => {
+        this.sysVarKey = null
+        this.ctx.logger.warn('Homematic gateway: system variable devices could not be reconciled', {
+          tags: { deviceId: this.id },
+          meta: { error: errMsg(err) },
+        })
+      })
+  }
+
+  /** A system-variable child exists that the picks no longer name. */
+  private async sysVarChildrenOutdated(wanted: readonly string[]): Promise<boolean> {
+    const children = await this.ctx.devices.getChildren(this.id)
+    const marker = '-sysvar-'
+    return children.some((child) => {
+      const at = child.stableId.lastIndexOf(marker)
+      return at >= 0 && !wanted.includes(child.stableId.slice(at + 1))
+    })
   }
 
   /** A WatchDog variable no rule knows: logged once per name so the real names get learned. */
@@ -303,7 +419,11 @@ export class HomematicGatewayDevice extends BaseDevice<typeof homematicGatewayDe
     for (const fault of change.raised) {
       this.ctx.logger.info('Homematic gateway: CCU message fault raised', {
         tags,
-        meta: { code: fault.code, severity: fault.severity, label: fault.label },
+        meta: {
+          code: fault.code,
+          severity: fault.severity,
+          label: fault.label,
+        },
       })
     }
     for (const fault of change.resolved) {
