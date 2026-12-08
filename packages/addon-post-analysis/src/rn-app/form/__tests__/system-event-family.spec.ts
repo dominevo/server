@@ -13,6 +13,9 @@ import { enLocale, itLocale } from './locales.js'
 import { NcConditionsSchema } from '../nc-wire.js'
 import {
   batteryKindsNarrowedByType,
+  faultSeverityChoice,
+  faultSeveritiesForChoice,
+  seedNewRuleFaultSeverities,
   familyFilterVisibility,
   pruneSystemEventForFamily,
   systemEventGroupLabelKey,
@@ -273,5 +276,53 @@ describe('pruneSystemEventForFamily (D637)', () => {
       nodeIds: ['hub'],
       packageNames: ['@dominevo/server'],
     })
+  })
+})
+
+describe('fault severity control (planning#985)', () => {
+  it('maps the two choices to the tiers they write', () => {
+    expect(faultSeveritiesForChoice('errors')).toEqual(['error'])
+    expect(faultSeveritiesForChoice('warnings')).toEqual(['warning', 'error'])
+  })
+
+  it('reads an absent field as "warnings too" — absence keeps its every-tier meaning', () => {
+    expect(faultSeverityChoice(undefined)).toBe('warnings')
+    expect(faultSeverityChoice([])).toBe('warnings')
+    expect(faultSeverityChoice(['warning', 'error'])).toBe('warnings')
+    expect(faultSeverityChoice(['error'])).toBe('errors')
+  })
+
+  it('shows the control only for device-attention kinds', () => {
+    expect(
+      familyFilterVisibility('device-events', ['device-attention-required']).faultSeverities,
+    ).toBe(true)
+    expect(familyFilterVisibility('device-events', ['device-offline']).faultSeverities).toBe(false)
+  })
+
+  it('seeds a NEW rule with errors only once a device-attention kind is picked', () => {
+    const next = { kinds: ['device-attention-required' as const] }
+    expect(seedNewRuleFaultSeverities('device-events', next, true)).toEqual({
+      kinds: ['device-attention-required'],
+      faultSeverities: ['error'],
+    })
+  })
+
+  it('never seeds an existing rule, a chosen value, or a kind without the control', () => {
+    const attention = { kinds: ['device-attention-required' as const] }
+    expect(seedNewRuleFaultSeverities('device-events', attention, false)).toEqual(attention)
+    const chosen = { ...attention, faultSeverities: ['warning' as const, 'error' as const] }
+    expect(seedNewRuleFaultSeverities('device-events', chosen, true)).toEqual(chosen)
+    const offline = { kinds: ['device-offline' as const] }
+    expect(seedNewRuleFaultSeverities('device-events', offline, true)).toEqual(offline)
+  })
+
+  it('carries the choice across a kind change and prunes it only at save', () => {
+    const value = { kinds: ['device-offline' as const], faultSeverities: ['error' as const] }
+    expect(pruneSystemEventForFamily('device-events', value).faultSeverities).toBeUndefined()
+    const back = {
+      kinds: ['device-attention-required' as const],
+      faultSeverities: ['error' as const],
+    }
+    expect(pruneSystemEventForFamily('device-events', back).faultSeverities).toEqual(['error'])
   })
 })

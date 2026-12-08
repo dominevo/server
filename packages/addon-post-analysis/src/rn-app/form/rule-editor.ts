@@ -1067,7 +1067,7 @@ export interface NcSystemEventFilterVisibility {
   readonly commandActorKinds: boolean
   /** `device-attention-*` fault codes → `faultCodes`; carried through a phone save, authored on the admin. */
   readonly faultCodes: boolean
-  /** `device-attention-*` fault tiers → `faultSeverities`; carried through a phone save, authored on the admin. */
+  /** `device-attention-*` fault tiers → `faultSeverities`: the errors-only / warnings-too control. */
   readonly faultSeverities: boolean
 }
 

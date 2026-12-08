@@ -38,6 +38,10 @@ import {
 import {
   batteryKindsNarrowedByType,
   familyFilterVisibility,
+  faultSeveritiesForChoice,
+  faultSeverityChoice,
+  seedNewRuleFaultSeverities,
+  type NcFaultSeverityChoice,
   NC_CONSUMABLE_THRESHOLD_MAX,
   NC_CONSUMABLE_THRESHOLD_MIN,
   parseConsumableThreshold,
@@ -52,6 +56,7 @@ import type {
   NcSystemEventKind,
 } from '../form/nc-wire.js'
 import { SectionLabel } from '../ui/SectionLabel.js'
+import { SegmentedControl, type SegmentOption } from '../ui/SegmentedControl.js'
 
 /*
  * An alarm rule's `deviceIds` is the CAMERA whose rule set the alarm off
@@ -228,6 +233,8 @@ interface SystemEventFieldProps {
    * the bad state at the scheduled time, not each change (D906).
    */
   readonly summary?: boolean
+  /** The rule has no saved system condition yet: a device-attention kind seeds errors only. */
+  readonly isNewRule?: boolean
 }
 
 /** Carry `next[key]` when the patch names it, else the current value's. */
@@ -246,6 +253,7 @@ export function SystemEventField({
   family,
   onChange,
   summary = false,
+  isNewRule = false,
 }: SystemEventFieldProps) {
   const t = useNcT()
   const { colors } = useKitTheme()
@@ -274,7 +282,7 @@ export function SystemEventField({
     const faultCodes = carried(next, value, 'faultCodes')
     const faultSeverities = carried(next, value, 'faultSeverities')
     const consumableLowPercent = carried(next, value, 'consumableLowPercent')
-    onChange({
+    const nextCondition: NcSystemEventCondition = {
       kinds: nextKinds,
       ...(deviceIds !== undefined ? { deviceIds } : {}),
       ...(excludeDeviceIds !== undefined ? { excludeDeviceIds } : {}),
@@ -288,7 +296,8 @@ export function SystemEventField({
       ...(faultCodes !== undefined ? { faultCodes } : {}),
       ...(faultSeverities !== undefined ? { faultSeverities } : {}),
       ...(consumableLowPercent !== undefined ? { consumableLowPercent } : {}),
-    })
+    }
+    onChange(seedNewRuleFaultSeverities(family, nextCondition, isNewRule))
   }
   // A family rule keeps at least one kind: `patch` refuses an empty list, as a
   // system rule with no kinds classifies `mixed`.
@@ -300,6 +309,11 @@ export function SystemEventField({
     })
     return option.noSnapshot === true ? `${label} — ${t(`${FILTERS}.noSnapshot`)}` : label
   }
+
+  const severityOptions: readonly SegmentOption<NcFaultSeverityChoice>[] = [
+    { value: 'errors', label: t(`${FILTERS}.faultSeveritiesErrors`) },
+    { value: 'warnings', label: t(`${FILTERS}.faultSeveritiesWarnings`) },
+  ]
 
   return (
     <View style={{ gap: SPACING.lg }} testID="system-event-field">
@@ -376,6 +390,17 @@ export function SystemEventField({
             }}
           />
           <Hint text={t(`${FILTERS}.excludeHint`)} />
+        </View>
+      ) : null}
+
+      {visible.faultSeverities ? (
+        <View style={{ gap: SPACING.sm }} testID="system-event-fault-severities">
+          <Hint text={t(`${FILTERS}.faultSeverities`)} />
+          <SegmentedControl<NcFaultSeverityChoice>
+            options={severityOptions}
+            value={faultSeverityChoice(value?.faultSeverities)}
+            onChange={(choice) => patch({ faultSeverities: faultSeveritiesForChoice(choice) })}
+          />
         </View>
       ) : null}
 

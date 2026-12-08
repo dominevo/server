@@ -280,6 +280,40 @@ export function pruneSystemEventForFamily(
   }
 }
 
+/** The two answers to "which fault tiers notify": the control's options. */
+export type NcFaultSeverityChoice = 'errors' | 'warnings'
+
+/** The tiers a choice writes (`faultSeverities`). */
+export function faultSeveritiesForChoice(choice: NcFaultSeverityChoice): ('warning' | 'error')[] {
+  return choice === 'errors' ? ['error'] : ['warning', 'error']
+}
+
+/**
+ * Which option a rule SHOWS. Only exactly `['error']` is "errors only"; an
+ * absent (or empty) list means every tier, so it shows as "warnings too" and
+ * is not rewritten until the operator touches the control.
+ */
+export function faultSeverityChoice(
+  severities: readonly ('warning' | 'error')[] | undefined,
+): NcFaultSeverityChoice {
+  return severities?.length === 1 && severities[0] === 'error' ? 'errors' : 'warnings'
+}
+
+/**
+ * A NEW device-attention rule starts with errors only, written explicitly (an
+ * absent field would mean every tier). An existing rule, or a field already
+ * chosen, is returned as is.
+ */
+export function seedNewRuleFaultSeverities(
+  family: NcSystemEventFamily,
+  condition: NcSystemEventCondition,
+  isNewRule: boolean,
+): NcSystemEventCondition {
+  if (!isNewRule || condition.faultSeverities !== undefined) return condition
+  if (!familyFilterVisibility(family, condition.kinds).faultSeverities) return condition
+  return { ...condition, faultSeverities: faultSeveritiesForChoice('errors') }
+}
+
 /**
  * An `addon-event` rule must name at least one addon event kind: with none it
  * could match every addon's events or none, so the hub refuses it

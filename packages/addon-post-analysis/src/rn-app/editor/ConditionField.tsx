@@ -203,6 +203,7 @@ export function ConditionField({
           family={systemFamily}
           onChange={(next) => onFieldChange('systemEvent', next)}
           summary={summary}
+          isNewRule={savedConditions?.systemEvent === undefined}
         />
       )
     case 'crossingSelect':

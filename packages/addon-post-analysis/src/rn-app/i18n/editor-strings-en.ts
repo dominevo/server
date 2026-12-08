@@ -700,6 +700,9 @@ export const EDITOR_EN: Readonly<Record<string, string>> = {
   'v2.nc.rules.editor.systemFilters.deviceTypes': 'Only these device types (optional)',
   'v2.nc.rules.editor.systemFilters.devices': 'Only these devices (optional)',
   'v2.nc.rules.editor.systemFilters.excludeDevices': 'Never these devices (optional)',
+  'v2.nc.rules.editor.systemFilters.faultSeverities': 'Which fault tiers notify',
+  'v2.nc.rules.editor.systemFilters.faultSeveritiesErrors': 'Errors only',
+  'v2.nc.rules.editor.systemFilters.faultSeveritiesWarnings': 'Warnings too',
   'v2.nc.rules.editor.systemFilters.excludeHint':
     'Applied after the list above: a device here is never reported, whatever else matches.',
   'v2.nc.rules.editor.systemFilters.instantClassHint':
