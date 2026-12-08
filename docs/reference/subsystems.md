@@ -10,7 +10,7 @@ set of globs — is the only hand-written input, in `docs/subsystems.yaml`.
 Everything else on this page is a join over the workspace and over document
 frontmatter, so it cannot disagree with the repository.
 
-**31 subsystems · 10034 source files · 1617 file(s) in no subsystem.**
+**31 subsystems · 10035 source files · 1617 file(s) in no subsystem.**
 
 Status: ✅ its own owner page claims it · ⚠️ described only by other documents
 (often decision records, which are normative and never re-verified) · ❌ no
@@ -30,7 +30,7 @@ commits. A generated page may not.
 | Device providers (per vendor) | 1102 | `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `addons/addon-provider-reolink.md` _(covers)_, +100 more, 14 ADRs | 2026-11-26 | ✅ |
 | Decode and the data planes | 82 | `decisions/adr-1013-one-instance-model.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, `design/2026-08-28-faces-plates-frame-locality.md` _(covers)_, +31 more, 7 ADRs | 2026-10-13 | ⚠️ |
 | Detection execution and inference | 151 | `decisions/adr-1013-one-instance-model.md`, `architecture/detection-execution.md`, `architecture/data-planes.md` _(covers)_, +66 more, 5 ADRs | 2026-12-07 | ✅ |
-| Pipeline orchestration and placement | 220 | `decisions/adr-1013-one-instance-model.md`, `architecture/detection-execution.md` _(covers)_, `architecture/data-planes.md`, +112 more, 27 ADRs | 2026-12-07 | ✅ |
+| Pipeline orchestration and placement | 220 | `decisions/adr-1013-one-instance-model.md`, `architecture/detection-execution.md` _(covers)_, `architecture/data-planes.md`, +113 more, 27 ADRs | 2026-12-07 | ✅ |
 | Post-analysis — tracking, the confirmation gate and media | 512 | `decisions/adr-1013-one-instance-model.md`, `architecture/post-analysis.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, +178 more, 29 ADRs | 2026-12-02 | ✅ |
 | Face, plate and embedding recognition | 50 | `decisions/adr-1013-one-instance-model.md`, `architecture/post-analysis.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, +27 more, 4 ADRs | 2026-11-12 | ⚠️ |
 | Notification Center — rules, outbox, occupancy, timelapse | 322 | `architecture/notifications.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0701-an-alarm-rule-gated-on-armed-auto-triggers-the-panel-and-post-siren-policy-lives-per-mode.md`, +112 more, 27 ADRs | 2026-11-12 | ✅ |
@@ -53,7 +53,7 @@ commits. A generated page may not.
 | Admin UI and the shared component library | 2050 | `architecture/ui.md`, `ui/conventions.md`, `decisions/adr-1013-one-instance-model.md`, +187 more, 15 ADRs | 2026-12-06 | ✅ |
 | Device-facing surfaces — snapshots, OSD, terminal, camera grids, autotrack | 106 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-1013-one-instance-model.md`, +25 more, 7 ADRs | 2026-11-26 | ⚠️ |
 | Cloud training | 157 | `architecture/cloud-training.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0790-a-machine-proposed-retrain-box-is-a-draft-until-the-operator-confirms-it.md`, +17 more, 2 ADRs | 2026-10-14 | ✅ |
-| Benchmarks, model studio and developer tooling | 1051 | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0974-the-public-mcp-ships-inside-the-cli-as-toolsets-and-every-write-is-preview-then-confirm.md`, `design/2026-10-05-detector-classifier-label-link.md` _(covers)_, +201 more, 14 ADRs | 2026-12-07 | ⚠️ |
+| Benchmarks, model studio and developer tooling | 1052 | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0974-the-public-mcp-ships-inside-the-cli-as-toolsets-and-every-write-is-preview-then-confirm.md`, `design/2026-10-05-detector-classifier-label-link.md` _(covers)_, +202 more, 14 ADRs | 2026-12-07 | ⚠️ |
 
 ## What each subsystem is, and what is uncovered inside it
 
@@ -333,7 +333,7 @@ Everything that measures or builds Dominevo rather than running it — the bench
 
 - **Owner doc**: `docs/reference/guards.md`
 - **Code**: `packages/addon-benchmark/**`, `packages/addon-model-studio/**`, `packages/cli/**`, `packages/sdk/**`, `packages/desktop/**`, `packages/nx-plugin/**`, `scripts/**`, `e2e/**`, `packages/addon-pipeline/scripts/**`
-- **Files**: 1051 (517 claimed by some document)
+- **Files**: 1052 (518 claimed by some document)
 - **Uncovered**: `scripts` (212), `scripts/ui/shots/fixtures` (191), `scripts/lib` (30), `scripts/ui/shots/harness` (19), `packages/cli/src/commands` (13), `scripts/ui/shots/lib` (10), +19 more directories
 
 ## Claimed by no subsystem
