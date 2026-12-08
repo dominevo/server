@@ -166,22 +166,30 @@ export function buildDeviceSearchItems(
   })
 }
 
+function integrationSubtitle(enabled: boolean, addonName: string | undefined): string | undefined {
+  if (enabled) return addonName
+  return addonName
+    ? i18n.t('helpers.searchItems.disabled', { addonId: addonName })
+    : i18n.t('helpers.searchItems.disabledOnly')
+}
+
 export function buildIntegrationSearchItems(
   integrations: readonly IntegrationSearchSource[],
   addonNames: AddonNames = null,
 ): readonly SearchItem[] {
   return integrations.map((integration) => {
-    // Friendly name once answered; the package id only while it is not (the
-    // row needs SOME text, and the id is also its keyword).
-    const addonLabel = addonNames?.get(integration.addonId) ?? integration.addonId
+    // The addon's friendly name only once the types query answered; until then
+    // the subtitle names nothing rather than the package id. The label still
+    // needs SOME text when the instance has no name, so only it falls back.
+    const addonName = addonNames?.get(integration.addonId)
     return {
       key: `integration:${integration.id}`,
       domain: 'integration' as const,
-      label: integration.name || addonLabel,
-      subtitle: integration.enabled
-        ? addonLabel
-        : i18n.t('helpers.searchItems.disabled', { addonId: addonLabel }),
-      keywords: [integration.addonId, addonLabel, integration.processState],
+      label: integration.name || addonName || integration.addonId,
+      subtitle: integrationSubtitle(integration.enabled, addonName),
+      keywords: [integration.addonId, addonName ?? '', integration.processState].filter(
+        (v) => v.length > 0,
+      ),
       path: integrationDetailUrl(integration.addonId, integration.id),
     }
   })

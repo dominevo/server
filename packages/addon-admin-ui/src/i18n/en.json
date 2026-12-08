@@ -12902,7 +12902,8 @@
       "faceLabel": "{{filename}}, face {{face}}"
     },
     "searchItems": {
-      "disabled": "{{addonId}} · disabled"
+      "disabled": "{{addonId}} · disabled",
+      "disabledOnly": "Disabled"
     },
     "fieldPreview": {
       "codeFields": "code fields arrive in slice 4",

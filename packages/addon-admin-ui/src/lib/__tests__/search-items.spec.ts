@@ -240,10 +240,29 @@ describe('buildIntegrationSearchItems', () => {
   })
 
   it('flags a disabled integration in the subtitle', () => {
-    const [enabled] = buildIntegrationSearchItems([integration({ id: 'a', enabled: true })])
-    const [disabled] = buildIntegrationSearchItems([integration({ id: 'b', enabled: false })])
-    expect(enabled?.subtitle).toBe('addon-a')
-    expect(disabled?.subtitle).toBe('addon-b · disabled')
+    const names = new Map([
+      ['addon-a', 'Addon A'],
+      ['addon-b', 'Addon B'],
+    ])
+    const [enabled] = buildIntegrationSearchItems([integration({ id: 'a', enabled: true })], names)
+    const [disabled] = buildIntegrationSearchItems(
+      [integration({ id: 'b', enabled: false })],
+      names,
+    )
+    expect(enabled?.subtitle).toBe('Addon A')
+    expect(disabled?.subtitle).toBe('Addon B · disabled')
+  })
+
+  it('never shows the package id in the subtitle while the addon names are unanswered', () => {
+    const [enabled] = buildIntegrationSearchItems([
+      integration({ id: 'a', name: 'Casa', addonId: 'provider-homematic', enabled: true }),
+    ])
+    const [disabled] = buildIntegrationSearchItems([
+      integration({ id: 'b', name: 'Casa', addonId: 'provider-homematic', enabled: false }),
+    ])
+    expect(enabled?.label).toBe('Casa')
+    expect(enabled?.subtitle).toBeUndefined()
+    expect(disabled?.subtitle).toBe('Disabled')
   })
 })
 

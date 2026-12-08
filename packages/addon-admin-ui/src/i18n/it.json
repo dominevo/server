@@ -12924,7 +12924,8 @@
       "faceLabel": "{{filename}}, volto {{face}}"
     },
     "searchItems": {
-      "disabled": "{{addonId}} · disattivata"
+      "disabled": "{{addonId}} · disattivata",
+      "disabledOnly": "Disattivata"
     },
     "fieldPreview": {
       "codeFields": "i campi di codice arriveranno nella slice 4",
