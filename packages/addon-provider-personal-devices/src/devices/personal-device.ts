@@ -141,7 +141,14 @@ export class PersonalDevice
       )
       if (outcome.kind === 'stale') {
         locationIgnored = {
+          reason: 'stale',
           storedFixAt: outcome.storedFixAt,
+          reportedFixAt: outcome.reportedFixAt,
+        }
+      } else if (outcome.kind === 'future') {
+        locationIgnored = {
+          reason: 'future',
+          hubNow: outcome.hubNow,
           reportedFixAt: outcome.reportedFixAt,
         }
       } else {

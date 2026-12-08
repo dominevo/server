@@ -25,6 +25,8 @@ interface Called {
 export class PersonalDeviceService {
   /** Register and adopt change which device answers a key; one at a time, or two calls make two. */
   private writes: Promise<unknown> = Promise.resolve()
+  /** The tail of each device's report chain. */
+  private readonly reports = new Map<number, Promise<undefined>>()
 
   constructor(private readonly ports: PersonalDevicePorts) {}
 
@@ -35,8 +37,10 @@ export class PersonalDeviceService {
   async listMine(input: Called): Promise<PersonalDeviceSummary[]> {
     const summaries: PersonalDeviceSummary[] = []
     for (const handle of this.ports.handles()) {
-      if (!(await this.isOwnedBy(handle.deviceId, input.caller.userId))) continue
       const snapshot = handle.snapshot()
+      // The registrant is kept on the device itself: another user's device costs no owner lookup.
+      if (snapshot.userId !== input.caller.userId) continue
+      if (!(await this.isOwnedBy(handle.deviceId, input.caller.userId))) continue
       summaries.push({
         deviceId: handle.deviceId,
         installationId: snapshot.installationId,
@@ -53,7 +57,55 @@ export class PersonalDeviceService {
     return this.serialised(() => this.adoptNow(input))
   }
 
-  async report(input: PersonalDeviceReportInput & Called): Promise<PersonalDeviceReportResult> {
+  report(input: PersonalDeviceReportInput & Called): Promise<PersonalDeviceReportResult> {
+    // Two reports of one device must not both pass the spacing check before either is applied.
+    const previous = this.reports.get(input.deviceId) ?? Promise.resolve()
+    const next = previous.then(
+      () => this.reportNow(input),
+      () => this.reportNow(input),
+    )
+    const tail = next.then(
+      () => undefined,
+      () => undefined,
+    )
+    this.reports.set(input.deviceId, tail)
+    void tail.then(() => {
+      if (this.reports.get(input.deviceId) === tail) this.reports.delete(input.deviceId)
+    })
+    return next
+  }
+
+  /**
+   * Remove personal devices nothing owns: the leftover of a registration that died between the
+   * create and the owner. Runs in the registration queue, so it never meets one in flight.
+   */
+  sweepUnowned(): Promise<number> {
+    return this.serialised(async () => {
+      let removed = 0
+      for (const handle of this.ports.handles()) {
+        try {
+          // Removal destroys work: a read that failed changes nothing, and "no owner" is read twice (D49).
+          if ((await this.ports.ownerOf(handle.deviceId)) !== null) continue
+          if ((await this.ports.ownerOf(handle.deviceId)) !== null) continue
+          this.ports.logger.warn('personal device removed: it has no owner', {
+            tags: { deviceId: handle.deviceId },
+          })
+          await this.ports.removeDevice(handle.deviceId)
+          removed += 1
+        } catch (err: unknown) {
+          this.ports.logger.warn('personal device owner sweep skipped a device', {
+            tags: { deviceId: handle.deviceId },
+            meta: { error: err instanceof Error ? err.message : String(err) },
+          })
+        }
+      }
+      return removed
+    })
+  }
+
+  private async reportNow(
+    input: PersonalDeviceReportInput & Called,
+  ): Promise<PersonalDeviceReportResult> {
     const handle = await this.ownedHandle(input.deviceId, input.caller)
     const snapshot = handle.snapshot()
     if (snapshot.installationId !== input.installationId) {
@@ -75,13 +127,13 @@ export class PersonalDeviceService {
     }
     const outcome = await handle.applyReport(input, now)
     if (outcome.locationIgnored !== null) {
-      this.ports.logger.warn('personal device location ignored: older than the stored fix', {
-        tags: { deviceId: handle.deviceId },
-        meta: {
-          storedFixAt: outcome.locationIgnored.storedFixAt,
-          reportedFixAt: outcome.locationIgnored.reportedFixAt,
-        },
-      })
+      const ignored = outcome.locationIgnored
+      this.ports.logger.warn(
+        ignored.reason === 'stale'
+          ? 'personal device location ignored: older than the stored fix'
+          : 'personal device location ignored: dated ahead of the hub clock',
+        { tags: { deviceId: handle.deviceId }, meta: { ...ignored } },
+      )
     }
     return { accepted: true }
   }
@@ -127,7 +179,15 @@ export class PersonalDeviceService {
       this.ports.logger.error('personal device registration undone: the owner could not be set', {
         tags: { deviceId: handle.deviceId },
       })
-      await this.ports.removeDevice(handle.deviceId)
+      try {
+        await this.ports.removeDevice(handle.deviceId)
+      } catch (removeErr: unknown) {
+        // The sweep at the next hub start removes it; the caller still gets the original failure.
+        this.ports.logger.error('personal device left without an owner: its removal failed too', {
+          tags: { deviceId: handle.deviceId },
+          meta: { error: removeErr instanceof Error ? removeErr.message : String(removeErr) },
+        })
+      }
       throw err
     }
     this.ports.logger.info('personal device registered', {
@@ -140,6 +200,7 @@ export class PersonalDeviceService {
   private async adoptNow(input: PersonalDeviceAdoptInput & Called): Promise<PersonalDeviceRef> {
     const userId = input.caller.userId
     const handle = await this.ownedHandle(input.deviceId, input.caller)
+    const placeholders: PersonalDeviceHandle[] = []
     for (const other of this.ports.handles()) {
       if (other.deviceId === handle.deviceId) continue
       const snapshot = other.snapshot()
@@ -148,10 +209,12 @@ export class PersonalDeviceService {
       if (snapshot.lastReportAt !== null) {
         throw personalDeviceError('installation-in-use', other.deviceId)
       }
-      // The new installation registered itself before the pick: its empty record is the placeholder.
-      await this.ports.removeDevice(other.deviceId)
+      placeholders.push(other)
     }
     await handle.rebind(input.installationId)
+    // The new installation registered itself before the pick: its empty record was the placeholder,
+    // and goes only once the rebind has held.
+    for (const placeholder of placeholders) await this.ports.removeDevice(placeholder.deviceId)
     this.ports.logger.info('personal device adopted by a new installation', {
       tags: { deviceId: handle.deviceId },
     })

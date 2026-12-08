@@ -119,7 +119,7 @@ describe('PersonalDevice', () => {
       { ...BASE, at: 11, location: { latitude: 1, longitude: 1, fixAt: 100 } },
       2_000,
     )
-    expect(out.locationIgnored).toEqual({ storedFixAt: 200, reportedFixAt: 100 })
+    expect(out.locationIgnored).toEqual({ reason: 'stale', storedFixAt: 200, reportedFixAt: 100 })
     expect(device.runtimeState.getCapState<LocationStatus>('location')?.latitude).toBe(45)
   })
 

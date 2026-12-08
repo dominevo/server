@@ -34,6 +34,14 @@ describe('applyLocationReport', () => {
     expect(applyLocationReport({ ...FIX, fixAt: 5_000 }, stored, 9_000).kind).toBe('applied')
   })
 
+  it('ignores a fix more than five minutes ahead of the hub clock', () => {
+    const out = applyLocationReport({ ...FIX, fixAt: 9_000 + 5 * 60_000 + 1 }, stored, 9_000)
+    expect(out.kind).toBe('future')
+    expect(applyLocationReport({ ...FIX, fixAt: 9_000 + 5 * 60_000 }, stored, 9_000).kind).toBe(
+      'applied',
+    )
+  })
+
   it('applies a newer fix', () => {
     const out = applyLocationReport({ ...FIX, fixAt: 6_000 }, stored, 9_000)
     expect(out.kind === 'applied' && out.status.fixAt).toBe(6_000)

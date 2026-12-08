@@ -31,6 +31,8 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     [DeviceType.PersonalDevice]: PersonalDevice,
   }
 
+  private service: PersonalDeviceService | null = null
+
   constructor() {
     super({})
   }
@@ -38,6 +40,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
   protected override async onInitialize(): Promise<AddonInitResult> {
     const regs = this.providerRegistrationsFromSuper(await super.onInitialize())
     const service = new PersonalDeviceService(this.buildPorts())
+    this.service = service
     const removalHook = buildPersonalDeviceRemovalHook(this.ctx.logger)
     const app: IPersonalDeviceAppProvider = {
       register: (input) => service.register(input),
@@ -58,6 +61,8 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
   /** Catch up on deletions missed while this addon was down (D865) — tombstones only. */
   override async onHubReachable(): Promise<void> {
     await super.onHubReachable()
+    // A registration that died between the create and the owner left a device nobody owns.
+    await this.service?.sweepUnowned()
     const hook = buildPersonalDeviceRemovalHook(this.ctx.logger)
     this.ctx.addDisposer(
       armRemovalReconcile({

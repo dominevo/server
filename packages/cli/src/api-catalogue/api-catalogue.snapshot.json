@@ -138,7 +138,7 @@
   {"name":"native-object-detection","router":"nativeObjectDetection","scope":"device","mode":"singleton","deviceTypes":["camera"],"internal":false,"methodCount":4},
   {"name":"navigation","router":"navigation","scope":"device","mode":"singleton","deviceTypes":["camera"],"internal":false,"methodCount":11},
   {"name":"network-access","router":"networkAccess","scope":"system","mode":"collection","providerKind":"ingress","internal":false,"methodCount":5},
-  {"name":"network-link","router":"networkLink","scope":"device","mode":"singleton","deviceTypes":["camera","sensor","button","switch","light","lock","siren","container","climate","cover","event-emitter"],"internal":false,"methodCount":1},
+  {"name":"network-link","router":"networkLink","scope":"device","mode":"singleton","deviceTypes":["camera","sensor","button","switch","light","lock","siren","container","climate","cover","event-emitter","personal-device"],"internal":false,"methodCount":1},
   {"name":"network-quality","router":"networkQuality","scope":"system","mode":"singleton","internal":false,"methodCount":3},
   {"name":"node-certificates","router":"nodeCertificates","scope":"system","mode":"singleton","internal":true,"methodCount":8},
   {"name":"node-removal-hook","router":"nodeRemovalHook","scope":"system","mode":"collection","internal":true,"methodCount":1},

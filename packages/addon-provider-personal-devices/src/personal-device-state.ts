@@ -15,6 +15,10 @@ import type { PersonalReadingKind } from './config.js'
 export type LocationOutcome =
   | { readonly kind: 'applied'; readonly status: LocationStatus }
   | { readonly kind: 'stale'; readonly storedFixAt: number; readonly reportedFixAt: number }
+  | { readonly kind: 'future'; readonly reportedFixAt: number; readonly hubNow: number }
+
+/** A fix this far ahead of the hub clock comes from a wrong phone clock and is not trusted. */
+export const PERSONAL_DEVICE_MAX_FIX_FUTURE_MS = 5 * 60 * 1000
 
 /**
  * Fold one reported fix into the location slice. A fix OLDER than the stored one is not
@@ -27,6 +31,10 @@ export function applyLocationReport(
   previous: LocationStatus | undefined,
   now: number,
 ): LocationOutcome {
+  // A fix dated in the future would pin the stored time there and make every true fix "older".
+  if (report.fixAt > now + PERSONAL_DEVICE_MAX_FIX_FUTURE_MS) {
+    return { kind: 'future', reportedFixAt: report.fixAt, hubNow: now }
+  }
   const storedFixAt = previous?.fixAt ?? null
   if (storedFixAt !== null && report.fixAt < storedFixAt) {
     return { kind: 'stale', storedFixAt, reportedFixAt: report.fixAt }

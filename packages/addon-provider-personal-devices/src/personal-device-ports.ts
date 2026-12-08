@@ -16,10 +16,15 @@ export interface PersonalDeviceSnapshot {
   readonly lastReportAt: number | null
 }
 
+/** Why a reported fix was not applied: older than the stored one, or dated ahead of the hub clock. */
+export type LocationIgnored =
+  | { readonly reason: 'stale'; readonly storedFixAt: number; readonly reportedFixAt: number }
+  | { readonly reason: 'future'; readonly hubNow: number; readonly reportedFixAt: number }
+
 /** What applying one report did on the device. */
 export interface PersonalReportOutcome {
   /** Set when the reported location fix was older than the stored one and was not applied. */
-  readonly locationIgnored: { readonly storedFixAt: number; readonly reportedFixAt: number } | null
+  readonly locationIgnored: LocationIgnored | null
   /** Readings that appeared for the first time; their accessory children were created. */
   readonly newReadings: readonly PersonalReadingKind[]
 }

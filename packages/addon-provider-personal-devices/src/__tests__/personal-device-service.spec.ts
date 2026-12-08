@@ -46,6 +46,7 @@ interface FakeDevice extends PersonalDeviceHandle {
   lastReportAt: number | null
   readonly applied: PersonalDeviceReportInput[]
   ignoreLocation: boolean
+  failRebind: boolean
 }
 
 interface Harness {
@@ -78,6 +79,7 @@ function harness(): Harness {
         lastReportAt: null,
         applied: [],
         ignoreLocation: false,
+        failRebind: false,
         snapshot: () => ({
           installationId: device.installationId,
           userId,
@@ -88,13 +90,18 @@ function harness(): Harness {
         }),
         refreshInfo: async () => {},
         rebind: async (installationId) => {
+          if (device.failRebind) throw new Error('rebind failed')
           device.installationId = installationId
         },
         applyReport: async (report, now) => {
+          // The real device awaits storage before it records the time of the report.
+          await new Promise<void>((resolve) => setImmediate(resolve))
           device.applied.push(report)
           device.lastReportAt = now
           return {
-            locationIgnored: device.ignoreLocation ? { storedFixAt: 20, reportedFixAt: 10 } : null,
+            locationIgnored: device.ignoreLocation
+              ? { reason: 'stale', storedFixAt: 20, reportedFixAt: 10 }
+              : null,
             newReadings: [],
           }
         },
@@ -172,6 +179,54 @@ describe('register', () => {
     )
     expect(h.removed).toHaveLength(1)
   })
+
+  it('reports the ORIGINAL failure when the cleanup fails too, and logs the cleanup', async () => {
+    const h = harness()
+    const failing: PersonalDevicePorts = {
+      ...h.ports,
+      setOwner: async () => {
+        throw new Error('device-manager unavailable')
+      },
+      removeDevice: async () => {
+        throw new Error('remove refused')
+      },
+    }
+    await expect(
+      new PersonalDeviceService(failing).register({ ...registration('inst-a'), caller: alice }),
+    ).rejects.toThrow('device-manager unavailable')
+    expect(h.log.error).toHaveBeenCalledWith(
+      expect.stringContaining('removal failed'),
+      expect.objectContaining({ tags: { deviceId: 100 } }),
+    )
+  })
+})
+
+describe('sweepUnowned', () => {
+  it('removes a device nothing owns and keeps an owned one', async () => {
+    const h = harness()
+    const owned = await h.service.register({ ...registration('inst-a'), caller: alice })
+    const orphan = await h.ports.createDevice(registration('inst-b'), 'bob')
+    expect(await h.service.sweepUnowned()).toBe(1)
+    expect(h.removed).toEqual([orphan.deviceId])
+    expect(h.devices.has(owned.deviceId)).toBe(true)
+    expect(h.log.warn).toHaveBeenCalledWith(
+      expect.stringContaining('no owner'),
+      expect.objectContaining({ tags: { deviceId: orphan.deviceId } }),
+    )
+  })
+
+  it('removes nothing when the owner cannot be read', async () => {
+    const h = harness()
+    await h.ports.createDevice(registration('inst-b'), 'bob')
+    const blind: PersonalDevicePorts = {
+      ...h.ports,
+      ownerOf: async () => {
+        throw new Error('device-manager unavailable')
+      },
+    }
+    expect(await new PersonalDeviceService(blind).sweepUnowned()).toBe(0)
+    expect(h.removed).toEqual([])
+  })
 })
 
 describe('listMine', () => {
@@ -182,6 +237,16 @@ describe('listMine', () => {
     const list = await h.service.listMine({ caller: alice })
     expect(list.map((d) => d.deviceId)).toEqual([mine.deviceId])
     expect(list[0]?.installationId).toBe('inst-a')
+  })
+
+  it('does not ask the owner of other users devices', async () => {
+    const h = harness()
+    await h.service.register({ ...registration('inst-a'), caller: alice })
+    await h.service.register({ ...registration('inst-b', 'Bob phone'), caller: bob })
+    const ownerOf = vi.fn(h.ports.ownerOf)
+    const counting = new PersonalDeviceService({ ...h.ports, ownerOf })
+    await counting.listMine({ caller: alice })
+    expect(ownerOf).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -218,6 +283,19 @@ describe('adopt', () => {
     await h.service.adopt({ deviceId: old.deviceId, installationId: 'new', caller: alice })
     expect(h.removed).toEqual([fresh.deviceId])
     expect(h.devices.get(old.deviceId)?.installationId).toBe('new')
+  })
+
+  it('keeps the placeholder when the rebind fails', async () => {
+    const h = harness()
+    const old = await h.service.register({ ...registration('old'), caller: alice })
+    await h.service.register({ ...registration('new'), caller: alice })
+    const device = h.devices.get(old.deviceId)
+    if (device === undefined) throw new Error('device not created')
+    device.failRebind = true
+    await expect(
+      h.service.adopt({ deviceId: old.deviceId, installationId: 'new', caller: alice }),
+    ).rejects.toThrow('rebind failed')
+    expect(h.removed).toEqual([])
   })
 })
 
@@ -278,6 +356,17 @@ describe('report', () => {
     h.clock.now += 1
     const accepted = await h.service.report({ ...report(deviceId, 'inst-a'), caller: alice })
     expect(accepted.accepted).toBe(true)
+  })
+
+  it('lets only one of two concurrent reports of a device through', async () => {
+    const h = harness()
+    const { deviceId } = await h.service.register({ ...registration('inst-a'), caller: alice })
+    const [first, second] = await Promise.all([
+      h.service.report({ ...report(deviceId, 'inst-a'), caller: alice }),
+      h.service.report({ ...report(deviceId, 'inst-a'), caller: alice }),
+    ])
+    expect([first.accepted, second.accepted].sort()).toEqual([false, true])
+    expect(h.devices.get(deviceId)?.applied).toHaveLength(1)
   })
 
   it('logs a location fix the device ignored as older than the stored one', async () => {
