@@ -120,7 +120,7 @@ export function DaylightSwitchEstimate({
   } else {
     body = t(
       'settings.daylight.estimate.ok',
-      'With these values it would switch to day around {{day}} and to night around {{night}} (times in {{zone}}, approximate as history may be averaged; median of the {{days}} days with both switches, out of the last 7).',
+      'With these values it would switch to day around {{day}} and to night around {{night}} (times in {{zone}}, approximate as history may be averaged; median of the {{days}} complete days with both switches within the last 7 days).',
       {
         zone: timeZone,
         day: clock(estimate.dayAtMinute),

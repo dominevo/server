@@ -41,7 +41,13 @@ const point = (t: number, mean: number | null) => ({
 })
 
 function day(d: number, riseH: number, riseM: number, setH: number, setM: number) {
-  return [point(at(d, 5), 2), point(at(d, riseH, riseM), 80), point(at(d, setH, setM), 5)]
+  return [
+    point(at(d, 0, 30), 2),
+    point(at(d, 5), 2),
+    point(at(d, riseH, riseM), 80),
+    point(at(d, setH, setM), 5),
+    point(at(d, 23, 30), 2),
+  ]
 }
 
 function answer(points: ReturnType<typeof point>[]): void {
@@ -78,7 +84,7 @@ describe('DaylightSwitchEstimate', () => {
     const view = mount()
     await waitFor(() => expect(text()).toContain('around 07:50'))
     expect(text()).toContain('around 17:15')
-    expect(text()).toContain('3 days')
+    expect(text()).toContain('3 complete days')
     expect(h.query).toHaveBeenCalledTimes(1)
     expect(h.query.mock.calls[0]?.[0]).toMatchObject({
       deviceId: 7,
@@ -130,9 +136,14 @@ describe('DaylightSwitchEstimate', () => {
 
   it('reads the times in the site time zone and names it', async () => {
     h.zone = 'Asia/Tokyo'
-    // 07:40 UTC is 16:40 in Tokyo.
-    const t = (hh: number, mm: number) => Date.UTC(2026, 0, 10, hh, mm)
-    answer([point(t(2, 0), 2), point(t(7, 40), 80), point(t(8, 0), 5)])
+    // 07:40 UTC is 16:40 in Tokyo; the readings cover Tokyo's whole 10th (15:30 UTC to 14:30 UTC).
+    const t = (d: number, hh: number, mm: number) => Date.UTC(2026, 0, d, hh, mm)
+    answer([
+      point(t(9, 15, 30), 2),
+      point(t(10, 7, 40), 80),
+      point(t(10, 12, 0), 5),
+      point(t(10, 14, 30), 2),
+    ])
     mount()
     await waitFor(() => expect(text()).toContain('around 16:40'))
     expect(text()).toContain('Asia/Tokyo')

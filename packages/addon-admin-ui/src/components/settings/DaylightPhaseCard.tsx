@@ -222,7 +222,12 @@ export function DaylightPhaseCard() {
                     }
                   />
                 </SettingRow>
-                <SettingRow label={t('settings.daylight.minDwell', 'A phase lasts at least')}>
+                <SettingRow
+                  label={t(
+                    'settings.daylight.minDwell',
+                    'A change needs the new light for at least',
+                  )}
+                >
                   <DurationInput
                     storageUnit="min"
                     units={['hours', 'minutes']}
