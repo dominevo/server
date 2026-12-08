@@ -84,6 +84,8 @@ export class EcowittSensorDevice extends BaseDevice<typeof ecowittSensorSchema> 
   private batteryMode: 'percent' | 'voltage' | 'none' = 'none'
 
   private snapshotUnsub: (() => void) | null = null
+  /** The illuminance sensor is absent from the snapshot: logged once, again when it returns. */
+  private readingMissing = false
 
   constructor(ctx: DeviceContext) {
     const persisted = ecowittSensorSchema.parse(ctx.persistedConfig ?? {})
@@ -151,13 +153,18 @@ export class EcowittSensorDevice extends BaseDevice<typeof ecowittSensorSchema> 
   private recomputeSlice(): void {
     const sensor = this.resolveSensor()
     if (sensor === null) {
-      if (this.ecowittQuantity === 'illuminance') {
+      if (this.ecowittQuantity === 'illuminance' && !this.readingMissing) {
+        this.readingMissing = true
         this.ctx.logger.warn('illuminance reading missing — keeping the previous value', {
           tags: { deviceId: this.id },
           meta: { sensorId: this.sensorId },
         })
       }
       return
+    }
+    if (this.readingMissing) {
+      this.readingMissing = false
+      this.ctx.logger.info('illuminance reading back', { tags: { deviceId: this.id } })
     }
     const lastFetchedAt = sensor.lastUpdated || Date.now()
     const stored = this.toBase(sensor.value, sensor.unit)

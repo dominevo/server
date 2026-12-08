@@ -151,6 +151,23 @@ describe('DaylightPhaseService', () => {
     expect(h.emitted).toHaveLength(emitted)
   })
 
+  it('an unreadable gap breaks the continuous dark: one reading after it does not flip', async () => {
+    const t = Date.parse('2026-01-14T11:00:00Z')
+    const h = await build(t)
+    await h.service.setSettings(SENSOR) // day
+    h.lux.value = 0
+    h.clock.t = t + 20 * MIN
+    expect((await h.service.getPhase({})).phase?.phase).toBe('day') // pending starts
+    h.lux.fails = true
+    h.clock.t = t + 25 * MIN
+    await h.service.getPhase({}) // held verdict
+    h.lux.fails = false
+    h.clock.t = t + 40 * MIN
+    expect((await h.service.getPhase({})).phase?.phase).toBe('day') // not 20 min after the first dark
+    h.clock.t = t + 50 * MIN
+    expect((await h.service.getPhase({})).phase?.phase).toBe('night')
+  })
+
   it('hands over to the sun once the sensor has been silent past the hold', async () => {
     const t = Date.parse('2026-01-14T11:00:00Z')
     const h = await build(t)

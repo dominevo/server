@@ -162,8 +162,11 @@ export class DaylightPhaseService implements IDaylightPhaseProvider {
       } else {
         const held = this.lastSensor !== null && now - this.lastSensorOkAt < SENSOR_HOLD_MS
         fallbackReason = held ? `${sensed.reason} — holding the last sensor verdict` : sensed.reason
-        if (held) {
-          phase = this.lastSensor
+        if (held && this.lastSensor !== null) {
+          // An outage breaks "held continuously": the pending start is dropped, the verdict kept.
+          const { phase: heldPhase, since, source } = this.lastSensor
+          phase = { phase: heldPhase, since, source }
+          this.lastSensor = phase
         } else {
           this.lastSensor = null
         }

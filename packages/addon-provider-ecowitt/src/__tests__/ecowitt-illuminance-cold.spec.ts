@@ -116,4 +116,17 @@ describe('EcowittSensorDevice illuminance child', () => {
     ecowittFacades.emitSnapshot('gw')
     expect(slice()?.illuminance).toBeCloseTo(1.7 * 126.7)
   })
+
+  it('logs the missing reading once, and once when it returns', async () => {
+    const spy = vi.spyOn(ecowittFacades, 'getSensor').mockReturnValue(null)
+    const { device, lines } = rig()
+    await device.onActivate()
+    ecowittFacades.emitSnapshot('gw')
+    ecowittFacades.emitSnapshot('gw')
+    expect(lines.filter((l) => l.msg.includes('missing'))).toHaveLength(1)
+    spy.mockReturnValue(SOLAR)
+    ecowittFacades.emitSnapshot('gw')
+    ecowittFacades.emitSnapshot('gw')
+    expect(lines.filter((l) => l.msg.includes('back') && l.deviceId === 295)).toHaveLength(1)
+  })
 })
