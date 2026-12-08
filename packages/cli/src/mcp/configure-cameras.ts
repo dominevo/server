@@ -491,12 +491,15 @@ export function addCameraSpec(client: HubClient): GatedToolSpec<AddCameraArgs> {
         }
       }
       const base = await resolveLinkBase(client)
+      const createdNeeds = plan.secretNeeds.map((f) =>
+        secretRequired(f, link, undefined, { kind: 'device', deviceId: created.data.id }),
+      )
       return {
         created: true,
         deviceId: created.data.id,
         name: created.data.name,
         adminUi: base.base === null ? null : `${base.base}${devicePath(created.data.id)}`,
-        incompleteUntilSecretSet: needs,
+        incompleteUntilSecretSet: createdNeeds,
       }
     },
   }

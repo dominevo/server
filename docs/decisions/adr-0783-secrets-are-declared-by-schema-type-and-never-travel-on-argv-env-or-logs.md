@@ -58,6 +58,11 @@ and deleted when the call or child ends (`cloudflared --token-file`,
 A log line records the event (`delivered: false`, `hasToken: true`,
 `tokenLength`), never the value.
 
+The same owner-only file is also how a user hands a secret to the public MCP
+without it entering the assistant conversation (D1143): a 0600 drop file the
+user pastes into, read once by the MCP and sent to the hub. The value is
+never a tool argument or result, and never reaches an audit record or log.
+
 ## Consequences
 
 - cloudflared must be ≥ 2025.4.0 (the first release with `--token-file`). A

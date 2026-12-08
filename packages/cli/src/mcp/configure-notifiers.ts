@@ -391,7 +391,18 @@ export function upsertTargetSpec(
           enabled: args.enabled ?? plan.plan.existing?.enabled ?? true,
           config: viewConfig(plan.plan.fields, plan.plan.mergedConfig).values,
           incompleteUntilSecretSet: plan.plan.secretNeeds.map((f) =>
-            secretRequired(f, link, args.name),
+            secretRequired(
+              f,
+              link,
+              args.name,
+              plan.plan.existing === null
+                ? 'after-confirm'
+                : {
+                    kind: 'instance',
+                    addonId: plan.plan.form.addonId,
+                    instanceId: plan.plan.existing.id,
+                  },
+            ),
           ),
         },
       }
@@ -442,7 +453,13 @@ export function upsertTargetSpec(
         name: args.name,
         kind: args.kind,
         created: plan.plan.existing === null,
-        incompleteUntilSecretSet: still.map((f) => secretRequired(f, link, args.name)),
+        incompleteUntilSecretSet: still.map((f) =>
+          secretRequired(f, link, args.name, {
+            kind: 'instance',
+            addonId: plan.plan.form.addonId,
+            instanceId: id,
+          }),
+        ),
       }
     },
   }
@@ -493,7 +510,13 @@ export function testTargetSpec(client: HubClient): GatedToolSpec<TestTargetArgs>
         const link = await notificationsPage(client)
         const needs = (form?.fields ?? [])
           .filter((f) => view.incomplete.includes(f.key))
-          .map((f) => secretRequired(f, link, target.name))
+          .map((f) =>
+            secretRequired(f, link, target.name, {
+              kind: 'instance',
+              addonId: target.addonId,
+              instanceId: target.id,
+            }),
+          )
         return {
           confirmable: false,
           describe: {

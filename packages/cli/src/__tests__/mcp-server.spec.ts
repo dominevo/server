@@ -165,6 +165,8 @@ describe('dominevo mcp — toolset selection', () => {
         'configure_network',
         'configure_network_set',
         'configure_rename_device',
+        'configure_secret_apply',
+        'configure_secret_request',
         'configure_setup_location_create',
         'configure_setup_locations',
         'configure_setup_pipeline',

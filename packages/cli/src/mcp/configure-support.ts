@@ -7,8 +7,9 @@
  *    provider, and output goes back into its context, so a password, token or
  *    key is neither accepted as an argument nor printed. A secret field is
  *    answered with `secret-required` and the admin-UI link where the operator
- *    types it (D783). The CLI has no interactive "set a secret" command, so
- *    the link is the only way offered; none is invented.
+ *    types it (D783). The preferred way is `configure_secret_request`: a private
+ *    local file the user pastes into, applied by `configure_secret_apply`
+ *    (D1143); the link stays the alternative.
  *  - A form field is secret when its schema TYPE says so (`password`, or
  *    `secret: true`) — the same rule the hub's keychain and the notifier
  *    provider apply. A key the schema does not know but whose NAME looks like
@@ -23,6 +24,7 @@ import {
 } from '@dominevo/develop'
 import { z } from 'zod'
 import type { McpContext } from './context.js'
+import type { SecretTarget } from './secret-drop.js'
 import { noSessionResult, type NoSessionResult } from './ops-hub.js'
 
 // ---------------------------------------------------------------------------
@@ -190,6 +192,24 @@ export interface SecretRequired {
   readonly field: string
   readonly label: string
   readonly how: readonly string[]
+  /** The call that asks for this field through a local file, once the entry exists. */
+  readonly request?: SecretRequestCall
+}
+
+export interface SecretRequestCall {
+  readonly tool: 'configure_secret_request'
+  readonly arguments: { readonly [key: string]: string | number }
+}
+
+/** The `configure_secret_request` call that asks for one field of an existing entry. */
+export function requestCall(target: SecretTarget, field: string): SecretRequestCall {
+  return {
+    tool: 'configure_secret_request',
+    arguments:
+      target.kind === 'device'
+        ? { kind: 'device', deviceId: target.deviceId, field }
+        : { kind: 'instance', addonId: target.addonId, instanceId: target.instanceId, field },
+  }
 }
 
 /**
@@ -201,14 +221,30 @@ export function secretRequired(
   link: string | null,
   /** The entry that holds the field (a target's name): the page alone does not say which row. */
   entry?: string,
+  /** The entry as a drop target once it exists; `after-confirm` while it is only previewed. */
+  request?: SecretTarget | 'after-confirm',
 ): SecretRequired {
   const how: string[] = []
   const where = entry === undefined ? '' : `, open "${entry}"`
+  const call =
+    request === undefined || request === 'after-confirm'
+      ? undefined
+      : requestCall(request, field.key)
+  if (call !== undefined) {
+    how.push(
+      `Preferred: call ${call.tool} with ${JSON.stringify(call.arguments)}. It opens a private local file; paste the value there and save, then call configure_secret_apply. The value never enters this chat.`,
+    )
+  } else if (request === 'after-confirm') {
+    how.push(
+      `Preferred: once this is confirmed, call configure_secret_request for "${field.key}" (the confirmed answer gives the exact call). It opens a private local file to paste the value into.`,
+    )
+  }
+  const alternative = request === undefined ? '' : 'Or, in the admin UI: '
   if (link !== null) {
-    how.push(`Open ${link} in the admin UI${where} and type "${field.label}" there.`)
+    how.push(`${alternative}Open ${link} in the admin UI${where} and type "${field.label}" there.`)
   } else {
     how.push(
-      `Open the admin UI and type "${field.label}" there (no usable hub address is flagged for app connections yet — set one on the Network page).`,
+      `${alternative}Open the admin UI and type "${field.label}" there (no usable hub address is flagged for app connections yet — set one on the Network page).`,
     )
   }
   how.push(
@@ -219,6 +255,7 @@ export function secretRequired(
     field: field.key,
     label: field.label,
     how,
+    ...(call !== undefined ? { request: call } : {}),
   }
 }
 

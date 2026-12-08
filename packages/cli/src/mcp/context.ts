@@ -7,6 +7,7 @@ import type { HostCheckReport } from '../host-check/host-check.js'
 import type { HostFacts } from '../host-check/sizing.js'
 import type { ApiCatalogueProvider } from '../api-catalogue/provider.js'
 import type { DocsIndexProvider } from '../docs-index/provider.js'
+import type { SecretDropOptions } from './secret-drop.js'
 import type { ManifestProvider } from '../onboarding/manifest.js'
 import type { OnboardingStateStore } from '../onboarding/state-file.js'
 
@@ -36,6 +37,8 @@ export interface McpContext {
   readonly fetch: FetchFn
   /** Streams a hub data-plane path to a file; absent means the real HTTP downloader. */
   readonly downloader?: (connection: HubConnection) => HubDownloader
+  /** The secret-drop files (D1143): where they live and how they open; absent means the real machine. */
+  readonly secretDrop?: SecretDropOptions
   /** Where exports land; absent means `~/.dominevo/exports`. */
   readonly exportDir?: string
   /** The onboarding manifest; absent means the snapshot bundled in this CLI. */
