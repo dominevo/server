@@ -14,7 +14,7 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**261 units · 10008 source files · 255 units claimed by at least one document (9989 files).**
+**262 units · 10016 source files · 256 units claimed by at least one document (9997 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
@@ -88,10 +88,10 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/types/src/addon` | 27 | `kernel`, `secrets` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-1013-one-instance-model.md`, `architecture/secrets-keychain.md`, +18 more, 1 ADR | 2026-10-18 |
 | `packages/addon-provider-mqtt-ha` | 26 | `device-providers` | `architecture/device-model.md` _(covers)_, `decisions/adr-0831-mqtt-ha-discovery-import-is-its-own-provider.md`, `decisions/adr-1013-one-instance-model.md` | 2026-11-26 |
 | `packages/addon-provider-velux` | 26 | `device-providers` | `architecture/device-model.md` _(covers)_, `decisions/adr-0976-a-physical-bridge-box-is-a-gateway-device-type-not-a-hub-container-or-parent-of-its-products.md`, `decisions/adr-1013-one-instance-model.md`, +1 more | 2026-11-26 |
-| `packages/ui-library/src/lib` | 26 | `admin-ui` | `architecture/ui.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `ui/common-components.md`, +5 more, 2 ADRs | 2026-12-06 |
 | `packages/addon-export-alexa/src/endpoints` | 25 | `ecosystem-exports` | `addons/addon-export-alexa.md` _(covers)_, `decisions/adr-0968-an-exporter-may-expose-actions-and-notification-targets-as-list-entries-beside-devices.md`, `decisions/adr-1013-one-instance-model.md`, +16 more, 2 ADRs | 2026-08-26 |
 | `packages/addon-export-onvif` | 25 | — | `decisions/adr-1013-one-instance-model.md` | — |
 | `packages/addon-notifiers` | 25 | `notification-center` | `architecture/notifications.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0981-a-notification-target-picks-a-broker-and-fetches-its-own-options-inside-its-form-there-is-no-mass-discovery.md`, +1 more, 1 ADR | 2026-11-12 |
+| `packages/ui-library/src/lib` | 25 | `admin-ui` | `architecture/ui.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `ui/common-components.md`, +5 more, 2 ADRs | 2026-12-06 |
 | `packages/addon-export-google` | 24 | `ecosystem-exports` | `addons/addon-export-google.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-28-google-home-camera-streaming.md` _(covers)_, +6 more | 2026-08-28 |
 | `packages/addon-osd-manager` | 24 | `device-surfaces` | `addons/addon-osd-manager.md` _(covers)_, `architecture/osd-manager.md`, `decisions/adr-1013-one-instance-model.md`, +2 more, 1 ADR | 2026-11-10 |
 | `packages/addon-provider-ecowitt` | 24 | `device-providers` | `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md` | 2026-11-26 |
@@ -157,6 +157,7 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/system/src/logging` | 9 | `logging`, `secrets` | `architecture/logging.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, +9 more | 2026-11-26 |
 | `packages/types/src/auth` | 9 | `auth` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-1114-a-web-viewer-signs-in-on-the-hub-origin-and-returns-a-handoff-code.md`, `decisions/adr-1132-a-feature-is-declared-by-its-cap-and-named-by-each-method.md`, +11 more, 1 ADR | 2026-10-21 |
 | `packages/types/src/units` | 9 | `shared-types` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0972-a-number-tied-to-a-quantity-is-entered-in-a-unit-the-person-picks.md` | — |
+| `packages/ui-library/src/playback` | 9 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `ui/common-components.md` _(covers)_, +2 more | 2026-12-06 |
 | `packages/ui-library/src/theme` | 9 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `ui/common-components.md`, +2 more | 2026-12-06 |
 | `packages/addon-provider-onvif` | 8 | `device-providers` | `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0522-home-is-a-stored-choice-not-a-vendor-convention.md`, +1 more | 2026-11-26 |
 | `packages/system/src/http` | 8 | `api-surface` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-1115-an-addon-reaches-a-users-own-backend-through-ctx-dataplane-proxy-the-framework-judges-and-pins-the-target-address.md` _(covers)_, +3 more | 2026-08-29 |

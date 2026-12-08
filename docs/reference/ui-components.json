@@ -1366,6 +1366,13 @@
       "summary": "How fast the stack moves: in standby the air and the water slow down, the rest holds still."
     },
     {
+      "name": "anchorFromPosition",
+      "kind": "function",
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/presented-clock.ts",
+      "summary": "The anchor a `position` message carries; null when it carries no RTP stamp."
+    },
+    {
       "name": "anchorNow",
       "kind": "function",
       "area": "composites",
@@ -2313,6 +2320,13 @@
           "doc": ""
         }
       ]
+    },
+    {
+      "name": "beginDrag",
+      "kind": "function",
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/drag-mapping.ts",
+      "summary": "Start a drag anchored at the playhead the finger went down on."
     },
     {
       "name": "BINARY_BATTERY_LOW_BELOW",
@@ -4052,15 +4066,15 @@
     {
       "name": "COMMIT_DEDUPE_TOLERANCE_MS",
       "kind": "constant",
-      "area": "lib",
-      "file": "packages/ui-library/src/lib/scrub-controller.ts",
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/playback-machine.ts",
       "summary": "Epochs within this many ms of the last commit count as the SAME target."
     },
     {
       "name": "COMMIT_DEDUPE_WINDOW_MS",
       "kind": "constant",
-      "area": "lib",
-      "file": "packages/ui-library/src/lib/scrub-controller.ts",
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/playback-machine.ts",
       "summary": "Only dedupe against a commit made within this recent window."
     },
     {
@@ -5448,13 +5462,6 @@
       "summary": "The language the host admin shows, else the browser's, else English."
     },
     {
-      "name": "cursorFractionFor",
-      "kind": "function",
-      "area": "lib",
-      "file": "packages/ui-library/src/lib/scrub-controller.ts",
-      "summary": "The active cursor position (scrub target while scrubbing, else playhead) expressed as a 0..1 fraction across the day window. Returns null when no position is known or the day window is degenerate."
-    },
-    {
       "name": "CustomFieldRenderersProvider",
       "kind": "component",
       "area": "contexts",
@@ -5884,6 +5891,13 @@
       "summary": "Client-side pagination for {@link DataTable} — pure, no React."
     },
     {
+      "name": "DEFAULT_RTP_HZ",
+      "kind": "constant",
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/presented-clock.ts",
+      "summary": "The RTP video clock when the message does not state one."
+    },
+    {
       "name": "DEFAULT_TIME_WINDOW_RANGE",
       "kind": "constant",
       "area": "composites",
@@ -5973,6 +5987,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-item/helpers.ts",
       "summary": "A child with no role is \"adopted\" only when its parent is an NVR or a gateway. A container's child is a part of the container, and the child the container card draws (`primaryChildId`) is its primary."
+    },
+    {
+      "name": "derivePlaybackStatus",
+      "kind": "function",
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/playback-status.ts",
+      "summary": "playback-status — pure derivation of the recorded-playback status chip (LIVE vs playhead clock) plus a ±10s jog target helper."
     },
     {
       "name": "deriveWebrtcDebugStats",
@@ -9596,6 +9617,13 @@
       ]
     },
     {
+      "name": "eventMomentSeekMs",
+      "kind": "function",
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/playback-status.ts",
+      "summary": "Where an event tap / \"go to this moment\" must land: the event timestamp itself, never past the recording floor."
+    },
+    {
       "name": "EventStream",
       "kind": "component",
       "area": "composites",
@@ -10684,6 +10712,13 @@
       "summary": "The facts a gateway writes into its device metadata (`firmware`, `ip`, `model`)."
     },
     {
+      "name": "generateDragId",
+      "kind": "function",
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/scrub-drag-id.ts",
+      "summary": "Per-gesture scrub drag id."
+    },
+    {
       "name": "GeoPointPicker",
       "kind": "component",
       "area": "root",
@@ -10955,6 +10990,13 @@
           "doc": ""
         }
       ]
+    },
+    {
+      "name": "HEATMAP_SCRUB_EMIT_MS",
+      "kind": "constant",
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/scrub-throttle.ts",
+      "summary": "The heatmap strip's interval: ~30 samples a second."
     },
     {
       "name": "heatPumpActivityOf",
@@ -12349,11 +12391,11 @@
       ]
     },
     {
-      "name": "initialScrubState",
+      "name": "initialPlaybackState",
       "kind": "constant",
-      "area": "lib",
-      "file": "packages/ui-library/src/lib/scrub-controller.ts",
-      "summary": "scrub-controller — shared scrub-position state for timeline surfaces (R9)."
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/playback-machine.ts",
+      "summary": "playback-machine — the SINGLE owner of the playhead + live/playback mode for one camera-detail instance."
     },
     {
       "name": "Input",
@@ -12827,6 +12869,27 @@
           "doc": "The body is a flex column, so a child with `min-h-0 flex-1` takes the dialog's remaining height and scrolls inside it (a long picker); the d"
         }
       ]
+    },
+    {
+      "name": "JOG_MS",
+      "kind": "constant",
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/playback-status.ts",
+      "summary": "playback-status — pure derivation of the recorded-playback status chip (LIVE vs playhead clock) plus a ±10s jog target helper."
+    },
+    {
+      "name": "jogBaseFor",
+      "kind": "function",
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/playback-status.ts",
+      "summary": "Where a jog measures from. Normally the playhead; while a selection is armed it is the selection's FREE END (the active epoch), because the machine holds the player still and the indicator, not the playhead, is what m…"
+    },
+    {
+      "name": "jogTarget",
+      "kind": "function",
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/playback-status.ts",
+      "summary": "playback-status — pure derivation of the recorded-playback status chip (LIVE vs playhead clock) plus a ±10s jog target helper."
     },
     {
       "name": "joinDuration",
@@ -13659,11 +13722,18 @@
       "summary": "`house` → `House`, `arrow-down-0-1` → `ArrowDown01`: lucide's export naming."
     },
     {
-      "name": "makeScrubBridge",
+      "name": "makePlaybackBridge",
       "kind": "function",
-      "area": "lib",
-      "file": "packages/ui-library/src/lib/scrub-controller.ts",
-      "summary": "Builds the always-active bridge callbacks from a sink, a dispatch, and the throttle ref. Pure (no React) so it can be unit-tested directly: the hook just wraps the result in `useMemo`."
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/playback-machine.ts",
+      "summary": "Builds the bridge callbacks from a sink, a dispatch, and the throttle/commit refs. Pure (no React) so it can be unit-tested directly: the hook just wraps each callback in a memo."
+    },
+    {
+      "name": "mapDragSample",
+      "kind": "function",
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/drag-mapping.ts",
+      "summary": "Fold one pointer-move sample into the drag. Returns the next state; its `cursorMs` is BOTH the target to send (`scrubTo`) and the value the timestamp label must render immediately — the label follows the finger, never…"
     },
     {
       "name": "mapRootDetectorPlacements",
@@ -13699,6 +13769,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/add-many-dialog/add-many-model.ts",
       "summary": "The list `AddManyDialog` draws: search, the suggested run first, the rest grouped. Pure, so the dialog and its spec agree on what is listed."
+    },
+    {
+      "name": "MAX_STRAGGLER_REPORTS",
+      "kind": "constant",
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/playback-machine.ts",
+      "summary": "How many out-of-tolerance reports to reject before ADOPTING the position."
     },
     {
       "name": "MeasurementFx",
@@ -15962,11 +16039,25 @@
       "summary": "Where a popover goes so it stays inside the viewport: below the trigger unless it does not fit there and there is more room above, and never taller than the room on the chosen side."
     },
     {
+      "name": "playbackReducer",
+      "kind": "function",
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/playback-machine.ts",
+      "summary": "playback-machine — the SINGLE owner of the playhead + live/playback mode for one camera-detail instance."
+    },
+    {
       "name": "PLAYER_GRACE_MS",
       "kind": "constant",
       "area": "contexts",
       "file": "packages/ui-library/src/contexts/recorded-playback.tsx",
       "summary": "How long a held intent waits for a player to register before \"no player\"."
+    },
+    {
+      "name": "PLAYER_SCRUB_EMIT_MS",
+      "kind": "constant",
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/scrub-throttle.ts",
+      "summary": "The player's interval: 25 targets a second."
     },
     {
       "name": "PlayerOverlaysProvider",
@@ -16265,6 +16356,27 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-card/connected/use-command-notice.ts",
       "summary": "The method when the device implements it; a rejection naming the cap and the method when it does not. Never a resolved `undefined`."
+    },
+    {
+      "name": "PRESENTED_REPORT_MS",
+      "kind": "constant",
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/presented-playhead.ts",
+      "summary": "The most often a presented epoch is reported."
+    },
+    {
+      "name": "presentedEpoch",
+      "kind": "function",
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/presented-clock.ts",
+      "summary": "The recorded epoch of a presented frame; null without anchor or RTP stamp."
+    },
+    {
+      "name": "PresentedPlayhead",
+      "kind": "function",
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/presented-playhead.ts",
+      "summary": "presented-playhead — reports the recorded epoch of the frame the browser is actually SHOWING, at most once per {@link PRESENTED_REPORT_MS}."
     },
     {
       "name": "presetSpans",
@@ -16880,6 +16992,13 @@
       ]
     },
     {
+      "name": "RECONCILE_TOLERANCE_MS",
+      "kind": "constant",
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/playback-machine.ts",
+      "summary": "How close (ms) a poller report must be to the seek anchor to count as \"the seek landed\". A pre-seek near-live straggler is far from the anchor → dropped."
+    },
+    {
       "name": "RECONNECT_POLICY",
       "kind": "constant",
       "area": "composites",
@@ -17385,6 +17504,20 @@
       "summary": "The window a preset means at `now`. `custom` without a valid range (from before to) falls back to the last 24 hours rather than an empty window."
     },
     {
+      "name": "resolveInitialSeekAction",
+      "kind": "function",
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/playback-status.ts",
+      "summary": "Decide the pending initial seek's fate from the embed's first report."
+    },
+    {
+      "name": "resolveJogBase",
+      "kind": "function",
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/playback-status.ts",
+      "summary": "Resolve the epoch a ±10s jog should measure from. The playhead is the primary source, but it can briefly be `null` (e.g. during a settling seek before the position reconciles). In that window fall back to the caller-s…"
+    },
+    {
       "name": "resolveOptionSelectSearchable",
       "kind": "function",
       "area": "composites",
@@ -17411,6 +17544,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/hero-scene/scene-map.ts",
       "summary": "Scene id + state → the one background animation for that state."
+    },
+    {
+      "name": "resolveScrubDirection",
+      "kind": "function",
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/scrub-direction.ts",
+      "summary": "Fold one retarget into a direction."
     },
     {
       "name": "resolveSelectedDevices",
@@ -17896,6 +18036,13 @@
       "summary": "Relative row heights (rem, gaps included) for mapping a pointer to a row."
     },
     {
+      "name": "rtpDelta",
+      "kind": "function",
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/presented-clock.ts",
+      "summary": "Signed distance from `from` to `to` on the wrapping uint32 RTP clock."
+    },
+    {
       "name": "RUN_WINDOW_MARGIN_MS",
       "kind": "constant",
       "area": "composites",
@@ -18208,11 +18355,11 @@
       "props": []
     },
     {
-      "name": "scrubReducer",
-      "kind": "function",
-      "area": "lib",
-      "file": "packages/ui-library/src/lib/scrub-controller.ts",
-      "summary": "scrub-controller — shared scrub-position state for timeline surfaces (R9)."
+      "name": "SCRUB_DIRECTION_DEADZONE_MS",
+      "kind": "constant",
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/scrub-direction.ts",
+      "summary": "Movement at or below this (timeline ms between two consecutive targets) is jitter, not intent."
     },
     {
       "name": "searchSteps",
@@ -18612,6 +18759,13 @@
       "summary": "The usable ones plus the CURRENTLY chosen one, whatever its state."
     },
     {
+      "name": "selectActiveEpoch",
+      "kind": "function",
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/playback-machine.ts",
+      "summary": "The epoch to render the cursor/indicator at: the seek preview while seeking, else the playhead (null ⟺ live → callers fall back to wall-clock now)."
+    },
+    {
       "name": "SelectedChip",
       "kind": "component",
       "area": "composites",
@@ -18668,6 +18822,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-select-filter.ts",
       "summary": "Resolve the currently-selected values into options IN SELECTION ORDER (so chips stay stable while searching). A selected value with no matching option becomes a synthetic `{ value, label: value }` — a stale id still s…"
+    },
+    {
+      "name": "selectExportSelectionAnchor",
+      "kind": "function",
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/playback-machine.ts",
+      "summary": "The export selection's fixed end, or null when none is armed. Read through a selector so a caller never reaches into the field to decide \"is it armed\"."
     },
     {
       "name": "selectFiltered",
@@ -18871,6 +19032,20 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-picker/device-picker-model.ts",
       "summary": "Add every device of the group (only the ones the current search shows)."
+    },
+    {
+      "name": "selectPlaybackStatus",
+      "kind": "function",
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/playback-machine.ts",
+      "summary": "The status chip (LIVE vs playhead clock) as a pure selector over the machine state. Maps the machine mode onto the embed-mode `derivePlaybackStatus` reads (which stays untouched): seeking/playback → clock, gap/error/l…"
+    },
+    {
+      "name": "selectScrubDirection",
+      "kind": "function",
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/playback-machine.ts",
+      "summary": "The direction to draw on the play/pause button, or null to leave it alone."
     },
     {
       "name": "selfConsumptionPct",
@@ -19370,16 +19545,23 @@
     {
       "name": "shouldCommit",
       "kind": "function",
-      "area": "lib",
-      "file": "packages/ui-library/src/lib/scrub-controller.ts",
-      "summary": "Decide whether a `seek`/`scrubCommit` should actually hit the playback sink. Each commit reloads the server feeder (loading→playing) and visibly stutters playback; firing the same (or a near-identical) target twice in…"
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/playback-machine.ts",
+      "summary": "Decide whether a seek/commit should actually hit the playback sink. Each commit reloads the server feeder (loading→playing) and visibly stutters; firing the same (or near-identical) target twice in quick succession is…"
     },
     {
       "name": "shouldEmit",
       "kind": "function",
-      "area": "lib",
-      "file": "packages/ui-library/src/lib/scrub-controller.ts",
-      "summary": "Throttle decision for continuous `update` emits (default ~70 ms). Returns true when enough time has elapsed since the last emit."
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/playback-machine.ts",
+      "summary": "Throttle continuous `scrubTo` emits to ~40 ms (25 targets/s)."
+    },
+    {
+      "name": "shouldEmitScrubSample",
+      "kind": "function",
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/scrub-throttle.ts",
+      "summary": "Whether a sample at `nowMs` may be emitted, given the last emission."
     },
     {
       "name": "shouldShowAddNewFooter",
@@ -21883,6 +22065,13 @@
       "summary": "Total milliseconds per state over the segments (unknown spans are not counted)."
     },
     {
+      "name": "TIMELINE_SCRUB_EMIT_MS",
+      "kind": "constant",
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/scrub-throttle.ts",
+      "summary": "The vertical timeline's interval: 20 samples a second."
+    },
+    {
       "name": "TimelineSlider",
       "kind": "component",
       "area": "composites",
@@ -23370,6 +23559,13 @@
       "summary": "The areas, with whether the read ANSWERED — read only while `enabled`."
     },
     {
+      "name": "usePlaybackMachine",
+      "kind": "hook",
+      "area": "playback",
+      "file": "packages/ui-library/src/playback/playback-machine.ts",
+      "summary": "Owns the single playhead/mode state for one camera instance and bridges it to a playback control sink."
+    },
+    {
       "name": "usePlayerOverlayLayer",
       "kind": "hook",
       "area": "contexts",
@@ -23466,13 +23662,6 @@
       "area": "hooks",
       "file": "packages/ui-library/src/hooks/use-row-operations.ts",
       "summary": "useRowOperations — the per-row \"an operation is in flight\" state of a table."
-    },
-    {
-      "name": "useScrubController",
-      "kind": "hook",
-      "area": "lib",
-      "file": "packages/ui-library/src/lib/scrub-controller.ts",
-      "summary": "Owns the shared scrub position and bridges it to a playback control sink."
     },
     {
       "name": "useSearchFieldHotkey",
