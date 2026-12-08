@@ -14,6 +14,7 @@ import { join } from 'node:path'
 import type { ComputeInventory, ComputeUnit, IScopedLogger, LogExtras } from '@dominevo/types'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  createDecodeInventoryCache,
   createKernelHwAccel,
   pickBackendsForInventory,
   type DecodeHostInventory,
@@ -195,6 +196,7 @@ describe('createKernelHwAccel', () => {
     const lines: LoggedLine[] = []
     let probes = 0
     const hw = createKernelHwAccel({
+      inventoryCache: createDecodeInventoryCache(),
       logger: recordingLogger(lines),
       probeInventory: async () => NO_REFUSED,
       probeVaapi: async () => {
@@ -218,6 +220,7 @@ describe('createKernelHwAccel', () => {
   it('an explicit backend override skips the VA probe', async () => {
     let probes = 0
     const hw = createKernelHwAccel({
+      inventoryCache: createDecodeInventoryCache(),
       probeInventory: async () => NO_REFUSED,
       probeVaapi: async () => {
         probes += 1
@@ -232,6 +235,7 @@ describe('createKernelHwAccel', () => {
   it('a host without a render node is never VA-probed', async () => {
     let probes = 0
     const hw = createKernelHwAccel({
+      inventoryCache: createDecodeInventoryCache(),
       probeInventory: async () => ({
         inventory: { ...INTEL_INVENTORY, units: [CPU_UNIT] },
         refused: [],

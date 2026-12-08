@@ -148,9 +148,9 @@ Exists now:
 
 P4 (decode) is in: `kernel/hwaccel/hwaccel-table.ts` is the decode table (unit
 -> hwaccel backends; a `platform` row covers VideoToolbox on any Mac, which the
-inventory has no unit for, and D3D11VA / DXVA2 on Windows), and
-`createKernelHwAccel` reads the node's compute inventory (only openable units;
-refused nodes logged once; an unreadable inventory answers software and is asked
+inventory has no unit for, and D3D11VA / DXVA2 on Windows, with no Windows vendor rows because consumers take only the first ranked backend and do not fall through to D3D11VA), and
+`createKernelHwAccel` reads the node's compute inventory (only openable units, read once per 10 s per process;
+refused nodes logged once per process; an unreadable inventory answers software and is asked
 again) instead of `probePlatform`. D926's libva init probe still runs on top of
 it. A render node whose vendor the inventory does not know no longer tries
 `vaapi` blindly, and a WSL2 NVIDIA unit now offers `cuda` / `nvdec`.

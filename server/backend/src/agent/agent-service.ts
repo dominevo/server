@@ -15,12 +15,8 @@ import {
   probePlatform,
   createKernelHwAccel,
 } from '@dominevo/server/system'
-import type {
-  AgentHealth,
-  HwAccelResolution,
-  IMetricsProvider,
-  IScopedLogger,
-} from '@dominevo/types'
+import { type DecodeSlice, readDecodeSlice } from './decode-slice.js'
+import type { AgentHealth, IMetricsProvider, IScopedLogger } from '@dominevo/types'
 
 /** What `$agent.status` and `$agent.health` read from the metrics provider. */
 export type StatusMetricsSource = Pick<IMetricsProvider, 'getCached'>
@@ -47,9 +43,6 @@ import { readRunningServerVersion } from '../core/addon/addon-requirements.js'
  */
 const DEFAULT_DRI_RENDER_NODE = '/dev/dri/renderD128'
 
-/** The agent's own decode resolver: one inventory read serves every status poll for its TTL. */
-const localHwAccel = createKernelHwAccel()
-
 /** Bound on the first decode-backend read (it may run nvidia-smi / WMI). */
 const DECODE_PROBE_TIMEOUT_MS = 8_000
 
@@ -59,21 +52,18 @@ const DECODE_PROBE_TIMEOUT_MS = 8_000
  * `software`; `detectionDevices` lists enabled accelerator keys.
  */
 async function buildDecodeDetectionSlice(): Promise<{
-  readonly decode: {
-    readonly hwaccel: string
-    readonly driDevice: string | null
-  }
+  readonly decode: DecodeSlice | undefined
   readonly detectionDevices: readonly string[]
 }> {
   // Bounded like the metrics read: a slow tool probe never hangs `$agent.status`.
-  const hw = await withTimeout<HwAccelResolution | null>(
-    localHwAccel.resolve(null),
-    DECODE_PROBE_TIMEOUT_MS,
-    null,
-  )
+  const decode = await readDecodeSlice({
+    resolver: localHwAccel,
+    logger: deploySwapLogger,
+    timeoutMs: DECODE_PROBE_TIMEOUT_MS,
+    driDevice: () => (fs.existsSync(DEFAULT_DRI_RENDER_NODE) ? DEFAULT_DRI_RENDER_NODE : null),
+  })
   const signals = probePlatform()
   const inference = mapSignalsToInferenceHardware(signals)
-  const driDevice = fs.existsSync(DEFAULT_DRI_RENDER_NODE) ? DEFAULT_DRI_RENDER_NODE : null
   const detectionDevices: string[] = []
   if (inference.gpu !== null) detectionDevices.push(inference.gpu.type)
   if (inference.npu !== null) detectionDevices.push(inference.npu.type)
@@ -81,10 +71,7 @@ async function buildDecodeDetectionSlice(): Promise<{
   if (inference.coral != null && coralUsableUnits(inference.coral).length > 0)
     detectionDevices.push(inference.coral.type)
   return {
-    decode: {
-      hwaccel: hw?.preferred[0] ?? 'software',
-      driDevice,
-    },
+    decode,
     detectionDevices,
   }
 }
@@ -97,6 +84,9 @@ const deploySwapLogger: IScopedLogger = {
   child: () => deploySwapLogger,
   withTags: () => deploySwapLogger,
 }
+
+/** The agent's own decode resolver: one inventory read serves every status poll for its TTL. */
+const localHwAccel = createKernelHwAccel({ logger: deploySwapLogger })
 
 /**
  * Shape of the `$process.restart` reply (see

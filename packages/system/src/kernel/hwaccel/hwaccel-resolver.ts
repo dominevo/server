@@ -170,7 +170,24 @@ export function probePlatform(): PlatformSignals {
 }
 
 /** How long one inventory answer serves resolves; a card hot-plugged is seen within this. */
-const INVENTORY_TTL_MS = 10_000
+export const INVENTORY_TTL_MS = 10_000
+
+/**
+ * What resolvers share: the held inventory answer (one in-flight or settled
+ * promise per TTL window) and the refusals already reported. Process-wide by
+ * default — every addon context builds its own resolver, and each must not
+ * re-run nvidia-smi / WMI or repeat the refusal line.
+ */
+export interface DecodeInventoryCache {
+  held: { readonly at: number; readonly answer: Promise<DecodeHostInventory> } | null
+  readonly reportedRefusals: Set<string>
+}
+
+export function createDecodeInventoryCache(): DecodeInventoryCache {
+  return { held: null, reportedRefusals: new Set() }
+}
+
+const PROCESS_INVENTORY_CACHE: DecodeInventoryCache = createDecodeInventoryCache()
 
 /** The inventory and the device nodes that exist but do not open. */
 export type DecodeHostInventory = Pick<ComputeProbeResult, 'inventory' | 'refused'>
@@ -228,6 +245,8 @@ export interface KernelHwAccelOptions {
   readonly reportOnce?: VaapiReportOnce
   /** Clock for the inventory TTL. */
   readonly now?: () => number
+  /** Default: the process-wide cache. A spec passes its own to stay isolated. */
+  readonly inventoryCache?: DecodeInventoryCache
 }
 
 /**
@@ -248,8 +267,7 @@ export function createKernelHwAccel(options: KernelHwAccelOptions = {}): IKernel
   const reportOnce = options.reportOnce ?? PROCESS_VAAPI_REPORT
   const now = options.now ?? Date.now
   let vaapi: Promise<VaapiInitStatus> | null = null
-  let held: { readonly at: number; readonly answer: Promise<DecodeHostInventory> } | null = null
-  const reportedRefusals = new Set<string>()
+  const cache = options.inventoryCache ?? PROCESS_INVENTORY_CACHE
 
   const vaapiVerdict = async (): Promise<VaapiInitStatus> => {
     if (vaapi === null) vaapi = probeVaapi(RENDER_NODE)
@@ -272,21 +290,21 @@ export function createKernelHwAccel(options: KernelHwAccelOptions = {}): IKernel
   }
 
   const inventoryNow = (): Promise<DecodeHostInventory> => {
-    if (held !== null && now() - held.at < INVENTORY_TTL_MS) return held.answer
+    if (cache.held !== null && now() - cache.held.at < INVENTORY_TTL_MS) return cache.held.answer
     const answer = probeInventory()
     const mine = { at: now(), answer }
-    held = mine
+    cache.held = mine
     // A failed read is never served again: the next resolve asks anew.
     answer.catch(() => {
-      if (held === mine) held = null
+      if (cache.held === mine) cache.held = null
     })
     return answer
   }
 
   const reportRefusals = (refused: readonly string[]): void => {
     const key = [...refused].sort().join(',')
-    if (refused.length === 0 || reportedRefusals.has(key)) return
-    reportedRefusals.add(key)
+    if (refused.length === 0 || cache.reportedRefusals.has(key)) return
+    cache.reportedRefusals.add(key)
     options.logger?.warn(
       'hwaccel: device nodes exist but this process cannot open them — no hardware decode from them',
       { meta: { refused } },

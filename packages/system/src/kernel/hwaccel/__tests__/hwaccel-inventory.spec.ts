@@ -13,7 +13,7 @@ import {
 } from '../../../builtins/platform-probe/compute-inventory-probe.js'
 import { probeWindowsHardware } from '../../../builtins/platform-probe/windows-hardware.js'
 import type { WindowsHardware } from '../../../builtins/platform-probe/windows-hardware.js'
-import { createKernelHwAccel } from '../hwaccel-resolver.js'
+import { createDecodeInventoryCache, createKernelHwAccel } from '../hwaccel-resolver.js'
 import { hwaccelOfInventory } from '../hwaccel-table.js'
 import type { VaapiInitStatus } from '../vaapi-init-probe.js'
 
@@ -120,6 +120,7 @@ async function resolveOn(fx: HostFixture): Promise<Resolved> {
   const lines: LoggedLine[] = []
   let vaProbes = 0
   const hw = createKernelHwAccel({
+    inventoryCache: createDecodeInventoryCache(),
     logger: recordingLogger(lines),
     probeInventory: () => probeComputeInventory(hostOf(fx)),
     probeVaapi: async () => {
@@ -236,7 +237,7 @@ describe('decode backends are answered from the compute inventory (D1137 P4)', (
     expect(r.vaProbes).toBe(0)
   })
 
-  it('Windows with an Intel iGPU and an NVIDIA card: vendor backends before d3d11va', async () => {
+  it('Windows with an Intel iGPU and an NVIDIA card: still d3d11va, dxva2 only (the consumers take the first ranked backend and do not fall through)', async () => {
     const r = await resolveOn({
       platform: 'win32',
       arch: 'x64',
@@ -252,7 +253,7 @@ describe('decode backends are answered from the compute inventory (D1137 P4)', (
         npu: [],
       }),
     })
-    expect(r.preferred).toEqual(['qsv', 'cuda', 'd3d11va', 'dxva2'])
+    expect(r.preferred).toEqual(['d3d11va', 'dxva2'])
   })
 
   it('Windows with no vendor GPU: the platform decoders only', async () => {
@@ -273,6 +274,7 @@ describe('decode backends are answered from the compute inventory (D1137 P4)', (
       driverNeedsVaApi: '1.22',
     }
     const hw = createKernelHwAccel({
+      inventoryCache: createDecodeInventoryCache(),
       probeInventory: () =>
         probeComputeInventory(
           hostOf({
@@ -293,6 +295,7 @@ describe('decode backends are answered from the compute inventory (D1137 P4)', (
     const lines: LoggedLine[] = []
     let calls = 0
     const hw = createKernelHwAccel({
+      inventoryCache: createDecodeInventoryCache(),
       logger: recordingLogger(lines),
       probeInventory: async () => {
         calls += 1
@@ -309,6 +312,7 @@ describe('decode backends are answered from the compute inventory (D1137 P4)', (
   it('an explicit override never reads the inventory', async () => {
     let calls = 0
     const hw = createKernelHwAccel({
+      inventoryCache: createDecodeInventoryCache(),
       probeInventory: async () => {
         calls += 1
         throw new Error('must not be asked')

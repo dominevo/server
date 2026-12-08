@@ -39,8 +39,12 @@ type HwAccelRow =
 
 /**
  * Row order is the preference order. Linux keeps NVIDIA first, then Intel
- * (`qsv` before `vaapi`; the decoder addon re-ranks), then AMD. Windows puts
- * the vendor backends ahead of the always-available D3D11VA / DXVA2.
+ * (`qsv` before `vaapi`; the decoder addon re-ranks), then AMD.
+ *
+ * Windows has NO vendor rows, on purpose: the broker and transcode consumers
+ * take only the FIRST ranked backend and fall to software (not to the next
+ * one), and `rankDecodeHwAccels` ranks `qsv` / `cuda` above `d3d11va`, so a
+ * vendor backend would replace the D3D11VA decode Windows has always used.
  */
 const HWACCEL_ROWS: readonly HwAccelRow[] = [
   { platform: 'darwin', match: 'platform', backends: ['videotoolbox'] },
@@ -64,27 +68,6 @@ const HWACCEL_ROWS: readonly HwAccelRow[] = [
     vendor: 'amd',
     label: 'AMD GPU',
     backends: ['vaapi'],
-  },
-  {
-    platform: 'win32',
-    match: 'gpu',
-    vendor: 'intel',
-    label: 'Intel GPU',
-    backends: ['qsv'],
-  },
-  {
-    platform: 'win32',
-    match: 'gpu',
-    vendor: 'amd',
-    label: 'AMD GPU',
-    backends: ['amf'],
-  },
-  {
-    platform: 'win32',
-    match: 'gpu',
-    vendor: 'nvidia',
-    label: 'NVIDIA GPU',
-    backends: ['cuda'],
   },
   { platform: 'win32', match: 'platform', backends: ['d3d11va', 'dxva2'] },
 ]
