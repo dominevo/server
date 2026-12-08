@@ -125,9 +125,7 @@ export function GlobalSearch({
   const { data: availableTypes } = useIntegrationsGetAvailableTypes()
   const addonNames = useMemo<ReadonlyMap<string, string> | null>(
     () =>
-      availableTypes === undefined
-        ? null
-        : new Map(availableTypes.map((a) => [a.addonId, a.name] as const)),
+      availableTypes ? new Map(availableTypes.map((a) => [a.addonId, a.name] as const)) : null,
     [availableTypes],
   )
 
