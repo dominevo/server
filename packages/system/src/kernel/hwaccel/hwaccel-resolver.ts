@@ -22,7 +22,7 @@
 
 import * as fs from 'node:fs'
 import * as os from 'node:os'
-import { errMsg } from '@dominevo/types'
+import { errMsg } from '@dominevo/types/addon'
 import type {
   ComputeInventory,
   CoralInfo,
