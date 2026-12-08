@@ -145,6 +145,14 @@ export interface CapabilityMethodSchema<
   /** Per-method access flavour. When unset, codegen derives it from `kind` + name heuristic. */
   readonly access?: CapabilityMethodAccess
   /**
+   * Server-internal METHOD: reachable only through the provider (the native
+   * dispatch a hub builtin uses), never mounted on the tRPC cap router, so no
+   * admin session, API explorer or assistant can call it. Use it for a
+   * primitive that is one half of a larger operation (`device-ops.removeDevice`
+   * releases a driver's resources and deletes nothing).
+   */
+  readonly internal?: boolean
+  /**
    * What this method is for a PERSON (D1130): `device`, `baseline`, `admin` or
    * `{ feature: '<featureId>' }`. Unset → the cap's `role`, else derived
    * from `auth` and the cap scope (`resolveMethodRole`).
@@ -1636,6 +1644,14 @@ export interface CapabilityMethodOptions<
   readonly auth?: CapabilityMethodAuth
   /** Per-method access flavour. When unset, codegen derives it from `kind` + name heuristic. */
   readonly access?: CapabilityMethodAccess
+  /**
+   * Server-internal METHOD: reachable only through the provider (the native
+   * dispatch a hub builtin uses), never mounted on the tRPC cap router, so no
+   * admin session, API explorer or assistant can call it. Use it for a
+   * primitive that is one half of a larger operation (`device-ops.removeDevice`
+   * releases a driver's resources and deletes nothing).
+   */
+  readonly internal?: boolean
   /** What this method is for a viewer (D921). See {@link CapabilityMethodSchema.role}. */
   readonly role?: MethodRoleDecl
   /** Moleculer action timeout override (ms). Overrides broker global requestTimeout for this action only. */
@@ -1713,6 +1729,7 @@ export function method<
     // `resolveMethodAuth`, which is the only place the default is applied.
     ...(options?.auth !== undefined ? { auth: options.auth } : {}),
     ...(options?.access !== undefined ? { access: options.access } : {}),
+    ...(options?.internal === true ? { internal: true } : {}),
     ...(options?.role !== undefined ? { role: options.role } : {}),
     ...(options?.caller !== undefined ? { caller: options.caller } : {}),
     ...(options?.actions !== undefined ? { actions: options.actions } : {}),

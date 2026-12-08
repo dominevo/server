@@ -111,11 +111,13 @@ export const deviceOpsCapability = {
      * (close sockets, stop background tasks, …). The device-manager still
      * performs its own persistence cleanup before/after this call.
      */
-    // Admin (D634 r3): the driver-cleanup half of a deletion. The public path
-    // is `deviceManager.removeDevice`, which runs persistence cleanup too.
+    // Internal: the driver-cleanup half of a deletion. It releases resources
+    // and deletes nothing, so it is never on the router (planning#1011); the
+    // delete is `deviceManager.remove`, which calls it.
     removeDevice: method(z.object({ deviceId: z.number() }), z.void(), {
       kind: 'mutation',
       auth: 'admin',
+      internal: true,
     }),
 
     /**

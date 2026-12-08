@@ -16,13 +16,17 @@
 
 import {
   ALL_CAPABILITY_DEFINITIONS,
+  type CapabilityDefinition,
   type CapabilityMethodSchema,
   expandCapMethods,
+  method,
   resolveCapMount,
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import {
   buildCapRouters,
+  buildOneCapRouter,
   builderMountedCapNames,
   type CapRouterPrimitives,
   type CapRouterServices,
@@ -204,6 +208,31 @@ describe('buildCapRouters — mounted cap set', () => {
     expect(routers.webrtcSession).toBeDefined()
     // snapshot-provider was dead (zero registrants) and is deleted entirely.
     expect(routers.snapshotProvider).toBeUndefined()
+  })
+})
+
+describe('buildOneCapRouter — internal methods', () => {
+  const release = method(z.object({ deviceId: z.number() }), z.void(), {
+    kind: 'mutation',
+    auth: 'admin',
+  })
+  const def: CapabilityDefinition = {
+    name: 'fixture-ops',
+    scope: 'device',
+    deviceNative: true,
+    mode: 'singleton',
+    methods: {
+      read: method(z.object({ deviceId: z.number() }), z.void()),
+      release: { ...release, internal: true },
+    },
+  }
+
+  it('mounts the public method and leaves an internal one off the router', () => {
+    const { services } = makeServices()
+    const router = buildOneCapRouter(def, makePrimitives({}), services)
+    const procedures = Object.keys(router as Record<string, unknown>)
+    expect(procedures).toContain('read')
+    expect(procedures).not.toContain('release')
   })
 })
 

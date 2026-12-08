@@ -5313,15 +5313,6 @@ export function createCapRouter_deviceOps(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.runAction(methodInput as any)
       }),
-    removeDevice: adminProcedure
-      .input(deviceOpsCapability.methods.removeDevice.input.loose())
-      .output(deviceOpsCapability.methods.removeDevice.output)
-      .mutation(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
-        const p = resolveProvider('device-ops', nodeId, () => getProvider(ctx), createRemoteProxy)
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
-        return p.removeDevice(methodInput as any)
-      }),
     getSettingsSchema: protectedProcedure
       .input(deviceOpsCapability.methods.getSettingsSchema.input.loose())
       .output(deviceOpsCapability.methods.getSettingsSchema.output)

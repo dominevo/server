@@ -217,7 +217,8 @@ export function parseCapFile(capsDir: string, file: string): CapInfo | null {
   }
   const hasStatus = /^\s*status\s*:\s*\{/m.test(src)
   const exposesDeviceSettings = /^\s*exposesDeviceSettings\s*:\s*true/m.test(src)
-  const internal = /^\s*internal\s*:\s*true/m.test(src)
+  // Cap level only (two-space indent): a method-level `internal: true` is nested deeper.
+  const internal = /^ {2}internal\s*:\s*true/m.test(src)
   const providerKindMatch = src.match(/^\s*providerKind\s*:\s*['"]([^'"]+)['"]/m)
   const providerKind = providerKindMatch ? providerKindMatch[1]! : null
 

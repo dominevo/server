@@ -13,6 +13,14 @@ describe('device-ops getRawState', () => {
     expect(RawStateResultSchema.safeParse({ data: {} }).success).toBe(false)
   })
 
+  it('removeDevice is internal: it releases driver resources and deletes nothing (planning#1011)', () => {
+    expect(deviceOpsCapability.methods.removeDevice.internal).toBe(true)
+    const internal = Object.entries(deviceOpsCapability.methods)
+      .filter(([, m]) => 'internal' in m && m.internal === true)
+      .map(([name]) => name)
+    expect(internal).toEqual(['removeDevice'])
+  })
+
   it('getRawState output is nullable', () => {
     const out = deviceOpsCapability.methods.getRawState.output
     expect(out.safeParse(null).success).toBe(true)

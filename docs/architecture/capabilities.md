@@ -167,6 +167,22 @@ tier is pinned in an explicit baseline that CI diffs, and a widening
 the risky lines are the ones a reviewer sees first. Accepting a change is
 deliberate (`--update`), not a shrug.
 
+### An `internal` method is on the provider and nowhere else
+
+`method(…, { internal: true })` keeps a method on the provider (the native
+dispatch a hub builtin uses, and the Moleculer action) but never mounts it on
+the tRPC cap router: codegen leaves it out of the generated routers and the
+`use<Cap><Method>` hooks, and `buildOneCapRouter` skips it at runtime, so no
+admin session, API explorer or assistant can call it. Use it for a primitive
+that is one half of a larger operation. The case is `device-ops.removeDevice`:
+it runs `IDevice.removeDevice()` and tears down the worker's live registration
+(registry entry and native caps, `device-ops` included) but deletes no row. The
+delete is `deviceManager.remove`, which calls it. Called alone it left a device
+listed yet unreachable (`Capability "device-ops" not registered for device N`
+on every later call) until the owning addon restarted. The `internal` flag is
+separate from the cap-level `internal: true` (a whole cap not exposed on the
+SDK), and a method's `auth` tier is still pinned in the baseline.
+
 ### A system-scope method that names a device is device-filtered too
 
 The matcher used to read `input.deviceId` only for a cap declared

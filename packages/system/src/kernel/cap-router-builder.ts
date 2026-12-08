@@ -314,7 +314,9 @@ function methodMountKindFor(
 
 function methodsFor(def: CapabilityDefinition): readonly BuiltMethod[] {
   const effective = expandCapMethods(def)
-  return Object.entries(effective).map(([name, schema]) => {
+  // A method flagged `internal` is served by the provider only, never mounted.
+  const mounted = Object.entries(effective).filter(([, schema]) => schema.internal !== true)
+  return mounted.map(([name, schema]) => {
     const m = schema as CapabilityMethodSchema
     return {
       name,

@@ -160,7 +160,11 @@ async function loadCapabilities(): Promise<CapInfo[]> {
     const settingsMethodNames = new Set(Object.keys(DEVICE_SETTINGS_CONTRIBUTION_METHODS))
     const statusMethodNames = new Set(Object.keys(DEVICE_STATUS_METHOD))
 
-    const methods: MethodInfo[] = Object.entries(effectiveMethods).map(([name, schema]) => {
+    // An `internal` method is provider-only: it is not on the router.
+    const mountedMethods = Object.entries(effectiveMethods).filter(
+      ([, schema]) => schema.internal !== true,
+    )
+    const methods: MethodInfo[] = mountedMethods.map(([name, schema]) => {
       const methodSchema = schema as CapabilityMethodSchema
       const inp = methodSchema.input as Record<string, unknown>
       const isVoid = isVoidInput(inp)

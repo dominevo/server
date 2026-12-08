@@ -364,6 +364,8 @@ async function loadCaps(): Promise<CapRow[]> {
     const methods: MethodRow[] = []
     for (const [name, schema] of Object.entries(effective)) {
       const ms = schema as CapabilityMethodSchema
+      // An `internal` method is not on the router: the reference lists what a caller can reach.
+      if (ms.internal === true) continue
       const injected = !baseMethodNames.has(name)
       // For the auto-injected getStatus, the real runtime output is the cap's
       // own status.schema (codegen types it `unknown` for inference reasons).

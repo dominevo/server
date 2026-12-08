@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**230 capabilities · 1673 methods.**
+**230 capabilities · 1672 methods.**
 
 ## Method index
 
@@ -458,7 +458,6 @@
 | `deviceOps.getConfigEntries` | query | protected | device-ops |
 | `deviceOps.setConfig` | mutation | admin | device-ops |
 | `deviceOps.runAction` | mutation | protected | device-ops |
-| `deviceOps.removeDevice` | mutation | admin | device-ops |
 | `deviceOps.getSettingsSchema` | query | protected | device-ops |
 | `deviceOps.getRawState` | query | protected | device-ops |
 | `deviceProvider.start` | mutation | protected | device-provider |
@@ -2810,7 +2809,6 @@
 | getConfigEntries | `deviceOps.getConfigEntries` | query | protected | `{ deviceId: number }` | `({ key: string; value: unknown })[]` |
 | setConfig | `deviceOps.setConfig` | mutation | admin | `{ deviceId: number; values: Record<string, unknown> }` | `void` |
 | runAction | `deviceOps.runAction` | mutation | protected | `{ deviceId: number; action: string; input: unknown }` | `unknown` |
-| removeDevice | `deviceOps.removeDevice` | mutation | admin | `{ deviceId: number }` | `void` |
 | getSettingsSchema | `deviceOps.getSettingsSchema` | query | protected | `{ deviceId: number }` | `unknown \| null` |
 | getRawState | `deviceOps.getRawState` | query | protected | `{ deviceId: number }` | `RawStateResultSchema \| null` |
 
