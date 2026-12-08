@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A drained storage location whose drain finished can be deleted even when stray files remain on its disk; a refused delete now names the path and byte counts it found
+
 ## [0.1.102] - 2026-12-08
 
 ### Changed
@@ -15,7 +19,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The cluster update's addon list uses the shared applicable-update rule from @dominevo/types
 - No more 'TLS certificate changed' alert on the first boot of a new hub
 - Devices can report when they were last heard from (device-status lastSeenAt, at most once a minute); Zigbee2MQTT devices fill it from last_seen or the last message
-- A drained storage location whose drain finished can be deleted even when stray files remain on its disk; a refused delete now names the path and byte counts it found
 
 ### Fixed
 
