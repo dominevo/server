@@ -205,10 +205,12 @@ export interface SecretRequestCall {
 export function requestCall(target: SecretTarget, field: string): SecretRequestCall {
   return {
     tool: 'configure_secret_request',
-    arguments:
-      target.kind === 'device'
-        ? { kind: 'device', deviceId: target.deviceId, field }
-        : { kind: 'instance', addonId: target.addonId, instanceId: target.instanceId, field },
+    arguments: {
+      kind: 'instance',
+      addonId: target.addonId,
+      instanceId: target.instanceId,
+      field,
+    },
   }
 }
 

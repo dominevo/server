@@ -51,7 +51,10 @@ describe('RecordIntegrationInstances', () => {
     const { instances } = await setup()
     await instances.createInstance({ id: 'int_1', name: 'A' })
     await instances.createInstance({ id: 'int_2', name: 'B' })
-    await instances.updateInstance({ id: 'int_1', values: { url: 'http://a', password: 'pw-a' } })
+    await instances.updateInstance({
+      id: 'int_1',
+      values: { url: 'http://a', password: 'pw-a' },
+    })
     const b = await instances.getInstance({ id: 'int_2' })
     expect(b?.formValues['url']).toBe('')
     expect(b?.formValues['password']).toBeUndefined()
@@ -59,40 +62,89 @@ describe('RecordIntegrationInstances', () => {
     const a = await instances.getInstance({ id: 'int_1' })
     expect(a?.formValues['url']).toBe('http://a')
     expect(a?.configured).toBe(true)
-    expect(await instances.getResolved('int_1')).toMatchObject({ password: 'pw-a' })
+    expect(await instances.getResolved('int_1')).toMatchObject({
+      password: 'pw-a',
+    })
     expect(await instances.getResolved('int_2')).not.toHaveProperty('password')
   })
 
   it('shows a secret as a view, never as text', async () => {
     const { instances } = await setup()
     await instances.createInstance({ id: 'int_1', name: 'A' })
-    await instances.updateInstance({ id: 'int_1', values: { password: 'pw-a' } })
+    await instances.updateInstance({
+      id: 'int_1',
+      values: { password: 'pw-a' },
+    })
     const view = (await instances.getInstance({ id: 'int_1' }))?.formValues['password']
     expect(view).toMatchObject({ set: true })
     expect(JSON.stringify(view)).not.toContain('pw-a')
   })
 
+  it('stores a secret field as a keychain marker, never as text in the row (the door configure_secret_apply uses)', async () => {
+    const { world, instances } = await setup()
+    await instances.createInstance({ id: 'int_1', name: 'A' })
+    await instances.updateInstance({
+      id: 'int_1',
+      values: { url: 'http://a', password: 'pw-secret-9' },
+    })
+    const row = world.tables.get('spec-destinations')?.get('int_1')
+    expect(row?.data['url']).toBe('http://a')
+    expect(row?.data['password']).toMatchObject({
+      $secret: expect.stringContaining('secret://'),
+    })
+    expect(
+      JSON.stringify([...(world.tables.get('spec-destinations')?.values() ?? [])]),
+    ).not.toContain('pw-secret-9')
+    expect(await instances.getResolved('int_1')).toMatchObject({
+      password: 'pw-secret-9',
+    })
+  })
+
   it('keeps an omitted, empty or redacted secret; $secretClear clears it', async () => {
     const { instances } = await setup()
     await instances.createInstance({ id: 'int_1', name: 'A' })
-    await instances.updateInstance({ id: 'int_1', values: { password: 'pw-a' } })
-    await instances.updateInstance({ id: 'int_1', values: { url: 'http://a' } })
-    expect(await instances.getResolved('int_1')).toMatchObject({ password: 'pw-a' })
+    await instances.updateInstance({
+      id: 'int_1',
+      values: { password: 'pw-a' },
+    })
+    await instances.updateInstance({
+      id: 'int_1',
+      values: { url: 'http://a' },
+    })
+    expect(await instances.getResolved('int_1')).toMatchObject({
+      password: 'pw-a',
+    })
     await instances.updateInstance({ id: 'int_1', values: { password: '' } })
-    expect(await instances.getResolved('int_1')).toMatchObject({ password: 'pw-a' })
-    await instances.updateInstance({ id: 'int_1', values: { password: REDACTED_SECRET } })
-    expect(await instances.getResolved('int_1')).toMatchObject({ password: 'pw-a' })
+    expect(await instances.getResolved('int_1')).toMatchObject({
+      password: 'pw-a',
+    })
+    await instances.updateInstance({
+      id: 'int_1',
+      values: { password: REDACTED_SECRET },
+    })
+    expect(await instances.getResolved('int_1')).toMatchObject({
+      password: 'pw-a',
+    })
     const view = (await instances.getInstance({ id: 'int_1' }))?.formValues['password']
     await instances.updateInstance({ id: 'int_1', values: { password: view } })
-    expect(await instances.getResolved('int_1')).toMatchObject({ password: 'pw-a' })
-    await instances.updateInstance({ id: 'int_1', values: { password: { $secretClear: true } } })
+    expect(await instances.getResolved('int_1')).toMatchObject({
+      password: 'pw-a',
+    })
+    await instances.updateInstance({
+      id: 'int_1',
+      values: { password: { $secretClear: true } },
+    })
     expect(await instances.getResolved('int_1')).not.toHaveProperty('password')
   })
 
   it('renames through the kind name field', async () => {
     const { instances } = await setup()
     await instances.createInstance({ id: 'int_1', name: 'A' })
-    await instances.updateInstance({ id: 'int_1', name: 'Renamed', values: {} })
+    await instances.updateInstance({
+      id: 'int_1',
+      name: 'Renamed',
+      values: {},
+    })
     expect((await instances.getInstance({ id: 'int_1' }))?.name).toBe('Renamed')
   })
 
@@ -107,7 +159,10 @@ describe('RecordIntegrationInstances', () => {
   it('delete removes the row and its secret together', async () => {
     const { world, instances } = await setup()
     await instances.createInstance({ id: 'int_1', name: 'A' })
-    await instances.updateInstance({ id: 'int_1', values: { password: 'pw-a' } })
+    await instances.updateInstance({
+      id: 'int_1',
+      values: { password: 'pw-a' },
+    })
     await instances.deleteInstance({ id: 'int_1' })
     expect(await instances.getInstance({ id: 'int_1' })).toBeNull()
     expect(world.tables.get('spec-destinations')?.size ?? 0).toBe(0)
@@ -116,7 +171,10 @@ describe('RecordIntegrationInstances', () => {
   it('tells the addon after a write', async () => {
     const { instances, changed } = await setup()
     await instances.createInstance({ id: 'int_1', name: 'A' })
-    await instances.updateInstance({ id: 'int_1', values: { url: 'http://a' } })
+    await instances.updateInstance({
+      id: 'int_1',
+      values: { url: 'http://a' },
+    })
     await instances.deleteInstance({ id: 'int_1' })
     expect(changed).toEqual(['int_1', 'int_1', 'int_1'])
   })
@@ -188,12 +246,19 @@ describe('RecordIntegrationInstances', () => {
 
   it('updateInstance and createInstance never write the switch: only setInstanceEnabled does', async () => {
     const { instances } = await setup()
-    await instances.createInstance({ id: 'int_1', name: 'A', values: { enabled: false } })
+    await instances.createInstance({
+      id: 'int_1',
+      name: 'A',
+      values: { enabled: false },
+    })
     expect((await instances.getInstance({ id: 'int_1' }))?.enabled).toBe(true)
     await instances.setInstanceEnabled({ id: 'int_1', enabled: false })
     // The form hands back the whole body it was shown, `enabled` included; a stale copy of it
     // must not flip a switch the operator moved meanwhile.
-    await instances.updateInstance({ id: 'int_1', values: { url: 'http://b', enabled: true } })
+    await instances.updateInstance({
+      id: 'int_1',
+      values: { url: 'http://b', enabled: true },
+    })
     const after = await instances.getInstance({ id: 'int_1' })
     expect(after?.enabled).toBe(false)
     expect(after?.formValues).toMatchObject({ url: 'http://b' })

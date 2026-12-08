@@ -4,21 +4,34 @@
  * reads it and writes the value through the door the admin UI uses for that field.
  *
  * The value exists only as a local inside `executeApply`. Nothing a tool returns, the gate audits or an
- * error carries is built from it: a hub message that contains it is withheld whole.
+ * error carries is built from it: a failed write answers with the hub's code and status and a fixed
+ * sentence, never the hub's own message (it may repeat the request).
+ *
+ * Only an integration instance is offered. A device secret goes through `deviceManager.updateConfig`,
+ * which is not the admin UI's device door (D787, `applyGroupPatch`), so it is pointed at the admin UI.
  */
 import {
+  HubHttpError,
+  HubRpcError,
   runGated,
   type DryRunOutcome,
   type GatedResult,
   type GatedToolSpec,
   type HubClient,
 } from '@dominevo/develop'
+import { devicePath } from '@dominevo/types'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { formFields, type FormField } from './configure-support.js'
 import type { McpContext, ToolTextResult } from './context.js'
-import { noSessionResult, readQuery, reasonOf, type NoSessionResult } from './ops-hub.js'
-import { SecretDropStore, type SecretDrop, type SecretTarget } from './secret-drop.js'
+import { resolveLinkBase } from './ops-events.js'
+import { noSessionResult, readQuery, type NoSessionResult } from './ops-hub.js'
+import {
+  DropDirectoryError,
+  SecretDropStore,
+  type SecretDrop,
+  type SecretTarget,
+} from './secret-drop.js'
 import { text } from './tool-result.js'
 
 export const SECRET_REQUEST_TOOL = 'configure_secret_request'
@@ -64,66 +77,54 @@ function storeOf(ctx: McpContext): SecretDropStore {
   return made
 }
 
-const MESSAGE_MAX = 200
-
 /**
- * A hub message that carries the value (verbatim or JSON-escaped) is dropped whole, never edited: an
- * edit leaves the rest of what the hub echoed. Anything else is shortened and passed.
+ * Why a write that carried a secret failed, without the hub's message: it can repeat the request body.
+ * The code and the HTTP status say enough to act on; the rest is in the hub's own log.
  */
-export function withheldIfEchoed(message: string, value: string): string {
-  const escaped = JSON.stringify(value).slice(1, -1)
-  if (message.includes(value) || message.includes(escaped)) {
-    return 'the hub refused the write; its message repeated the value and was withheld'
-  }
-  return message.slice(0, MESSAGE_MAX)
+export function rejectionReason(err: unknown): string {
+  const fixed =
+    'the hub refused the write; its message is not shown because the request carried a secret'
+  if (err instanceof HubRpcError) return `${fixed} (${err.code ?? 'error'}, HTTP ${err.status})`
+  if (err instanceof HubHttpError) return `${fixed} (HTTP ${err.status})`
+  return fixed
 }
 
 function targetOf(args: SecretRequestArgs): SecretTarget | string {
-  if (args.kind === 'device') {
-    return args.deviceId === undefined
-      ? 'a device secret needs deviceId'
-      : { kind: 'device', deviceId: args.deviceId }
-  }
   if (args.addonId === undefined || args.instanceId === undefined) {
     return 'an instance secret needs addonId and instanceId'
   }
-  return { kind: 'instance', addonId: args.addonId, instanceId: args.instanceId }
+  return {
+    kind: 'instance',
+    addonId: args.addonId,
+    instanceId: args.instanceId,
+  }
 }
 
 function entryLabelOf(target: SecretTarget): string {
-  return target.kind === 'device'
-    ? `device ${target.deviceId}`
-    : `instance "${target.instanceId}" of addon "${target.addonId}"`
+  return `instance "${target.instanceId}" of addon "${target.addonId}"`
 }
 
-/** The form the admin UI draws for this entry, read from the hub; null when it cannot be read. */
+/** The form the admin UI draws for this instance, read from the hub; null when it cannot be read. */
 async function formOf(
   client: HubClient,
   target: SecretTarget,
 ): Promise<readonly FormField[] | null> {
-  const read =
-    target.kind === 'device'
-      ? await readQuery(
-          client,
-          'deviceManager.getSettingsSchema',
-          { deviceId: target.deviceId },
-          z.unknown(),
-        )
-      : await readQuery(
-          client,
-          'integrationInstances.instanceFormSchema',
-          { addonId: target.addonId, id: target.instanceId },
-          z.unknown(),
-        )
+  const read = await readQuery(
+    client,
+    'integrationInstances.instanceFormSchema',
+    { addonId: target.addonId, id: target.instanceId },
+    z.unknown(),
+  )
   return read.ok ? formFields(read.value) : null
 }
 
 export interface SecretRequestResult {
   readonly status: 'ok'
   readonly dropId: string
-  readonly path: string
-  /** True when the default editor was launched; false means open the file yourself. */
+  /** True when the default editor was launched. */
   readonly opened: boolean
+  /** Only when nothing could be opened: the user has to find the file. Absent when the editor opened it. */
+  readonly path?: string
   readonly expiresAt: string
   readonly entry: string
   readonly field: string
@@ -143,11 +144,25 @@ export async function requestSecret(
       reason: connection.adminHint ?? 'this credential is not admin-scoped',
     }
   }
+  if (args.kind === 'device') {
+    const base = await resolveLinkBase(connection.client)
+    const where =
+      args.deviceId === undefined || base.base === null
+        ? 'the device page in the admin UI'
+        : `${base.base}${devicePath(args.deviceId)}`
+    return {
+      status: 'refused',
+      reason: `a device secret is not set from here yet: set this one in the admin UI: ${where}`,
+    }
+  }
   const target = targetOf(args)
   if (typeof target === 'string') return { status: 'refused', reason: target }
   const fields = await formOf(connection.client, target)
   if (fields === null) {
-    return { status: 'refused', reason: `the form of ${entryLabelOf(target)} could not be read` }
+    return {
+      status: 'refused',
+      reason: `the form of ${entryLabelOf(target)} could not be read`,
+    }
   }
   const field = fields.find((f) => f.key === args.field)
   if (field === undefined || !field.secret) {
@@ -158,24 +173,30 @@ export async function requestSecret(
     }
   }
   const store = storeOf(ctx)
-  const drop = await store.create({
-    hub: connection.server,
-    target,
-    field: field.key,
-    fieldLabel: field.label,
-    entryLabel: entryLabelOf(target),
-    multiline: field.type === 'textarea',
-  })
+  let drop: SecretDrop
+  try {
+    drop = await store.create({
+      hub: connection.server,
+      target,
+      field: field.key,
+      fieldLabel: field.label,
+      entryLabel: entryLabelOf(target),
+      multiline: field.type === 'textarea',
+    })
+  } catch (err) {
+    if (err instanceof DropDirectoryError) return { status: 'refused', reason: err.message }
+    throw err
+  }
   const opened = await store.open(drop.path)
   return {
     status: 'ok',
     dropId: drop.id,
-    path: drop.path,
     opened,
+    ...(opened ? {} : { path: drop.path }),
     expiresAt: new Date(drop.expiresAt).toISOString(),
     entry: drop.entryLabel,
     field: drop.field,
-    next: `${opened ? 'The file is open in your editor' : `Open ${drop.path}`}: paste the value below the marker line and save. Then call ${SECRET_APPLY_TOOL} with this dropId. The value never passes through this conversation.`,
+    next: `${opened ? 'The file is open in your editor' : `Open ${drop.path} yourself`}: paste the value below the marker line and save. Then call ${SECRET_APPLY_TOOL} with this dropId. The value never passes through this conversation.`,
   }
 }
 
@@ -184,15 +205,13 @@ function writeCall(
   value: string,
 ): { readonly path: string; readonly input: unknown } {
   const target = drop.target
-  if (target.kind === 'device') {
-    return {
-      path: 'deviceManager.updateConfig',
-      input: { deviceId: target.deviceId, values: { [drop.field]: value } },
-    }
-  }
   return {
     path: 'integrationInstances.updateInstance',
-    input: { addonId: target.addonId, id: target.instanceId, values: { [drop.field]: value } },
+    input: {
+      addonId: target.addonId,
+      id: target.instanceId,
+      values: { [drop.field]: value },
+    },
   }
 }
 
@@ -236,7 +255,12 @@ function applySpec(
         }
       }
       if (read.state === 'unreadable') {
-        return { outcome: 'unreadable', field: drop.field, entry, reason: read.reason }
+        return {
+          outcome: 'unreadable',
+          field: drop.field,
+          entry,
+          reason: read.reason,
+        }
       }
       const call = writeCall(drop, read.value)
       try {
@@ -246,7 +270,7 @@ function applySpec(
           outcome: 'rejected',
           field: drop.field,
           entry,
-          reason: withheldIfEchoed(reasonOf(err), read.value),
+          reason: rejectionReason(err),
         }
       }
       await store.discard(drop.id)
@@ -266,7 +290,10 @@ export async function applySecret(
   const store = storeOf(ctx)
   const drop = await store.get(args.dropId)
   if (drop === undefined) {
-    return { status: 'refused', reason: 'unknown or expired secret drop; request a new one' }
+    return {
+      status: 'refused',
+      reason: 'unknown or expired secret drop; request a new one',
+    }
   }
   // A drop answers to the hub and session it was requested on: anywhere else it is destroyed.
   if (connection.server !== drop.hub || connection.tier !== 'admin') {
@@ -283,7 +310,7 @@ export async function applySecret(
 export function registerSecretDropTools(server: McpServer, ctx: McpContext): void {
   server.tool(
     SECRET_REQUEST_TOOL,
-    'Ask for a secret field (a webhook URL, a password, a key) WITHOUT typing it here. Creates a private local file and opens it in your editor; you paste the value below the marker line and save. The assistant never sees the value. kind=instance needs addonId + instanceId (a notification target is an instance of its notifier addon); kind=device needs deviceId. `field` is the field key, which must be a secret field. Needs an admin `dominevo login`. Then call configure_secret_apply.',
+    'Ask for a secret field (a webhook URL, a password, a key) WITHOUT typing it here. Creates a private local file and opens it in your editor (its path is not returned unless nothing could be opened); you paste the value below the marker line and save. The assistant never sees the value. kind=instance needs addonId + instanceId (a notification target is an instance of its notifier addon); kind=device is answered with the admin UI page to use (a device secret is not set from here). `field` is the field key, which must be a secret field. Needs an admin `dominevo login`. Then call configure_secret_apply.',
     {
       kind: z.enum(['instance', 'device']),
       addonId: z.string().min(1).optional(),

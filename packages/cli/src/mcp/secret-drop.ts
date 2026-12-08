@@ -9,15 +9,21 @@
  */
 import { randomBytes } from 'node:crypto'
 import { spawn } from 'node:child_process'
-import { unlinkSync } from 'node:fs'
-import { chmod, mkdir, readFile, stat, unlink, writeFile } from 'node:fs/promises'
+import { constants, lstatSync, readdirSync, unlinkSync } from 'node:fs'
+import { chmod, lstat, mkdir, open, unlink, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-/** What the secret belongs to: the same two doors the admin UI writes through. */
-export type SecretTarget =
-  | { readonly kind: 'instance'; readonly addonId: string; readonly instanceId: string }
-  | { readonly kind: 'device'; readonly deviceId: number }
+/**
+ * What the secret belongs to: an integration instance, written through `integrationInstances.updateInstance`
+ * (the door the admin UI's instance editor uses; its records door keeps a secret field in the keychain).
+ * A device secret is not offered: `deviceManager.updateConfig` is not the admin UI's device door (D787).
+ */
+export interface SecretTarget {
+  readonly kind: 'instance'
+  readonly addonId: string
+  readonly instanceId: string
+}
 
 export interface SecretDrop {
   readonly id: string
@@ -55,17 +61,29 @@ const MAX_FILE_BYTES = 64 * 1024
 /** The line after which the value starts: a value may begin with `#`, so the header ends at a marker. */
 export const DROP_MARKER = '# ===== PASTE THE VALUE BELOW THIS LINE, THEN SAVE THE FILE ====='
 
+/** A label the hub supplied, as one header line: control characters and line breaks become spaces. */
+export function headerText(label: string): string {
+  let out = ''
+  for (const ch of label) {
+    const code = ch.codePointAt(0) ?? 0
+    const control =
+      code < 0x20 || (code >= 0x7f && code <= 0x9f) || code === 0x2028 || code === 0x2029
+    out += control ? ' ' : ch
+  }
+  return out
+}
+
 export function dropTemplate(
   drop: Pick<SecretDrop, 'hub' | 'entryLabel' | 'field' | 'fieldLabel'>,
   ttlMs: number,
 ): string {
   return [
     '# Dominevo secret drop',
-    `# Hub:   ${drop.hub}`,
-    `# Entry: ${drop.entryLabel}`,
-    `# Field: ${drop.fieldLabel} (${drop.field})`,
+    `# Hub:   ${headerText(drop.hub)}`,
+    `# Entry: ${headerText(drop.entryLabel)}`,
+    `# Field: ${headerText(drop.fieldLabel)} (${headerText(drop.field)})`,
     '# The assistant never sees what you paste: the MCP reads this file and sends the value to the hub.',
-    `# The file is deleted once applied, after ${Math.round(ttlMs / 60000)} minutes, or when the MCP exits.`,
+    `# The file is deleted once applied, after ${Math.round(ttlMs / 60000)} minutes, or when the MCP exits (best effort).`,
     DROP_MARKER,
     '',
   ].join('\n')
@@ -75,14 +93,21 @@ export function dropTemplate(
 export function parseDrop(content: string, multiline: boolean): DropRead {
   const lines = content.split('\n').map((line) => line.replace(/\r$/, ''))
   const at = lines.indexOf(DROP_MARKER)
-  if (at < 0) return { state: 'unreadable', reason: 'the marker line was removed from the file' }
+  if (at < 0)
+    return {
+      state: 'unreadable',
+      reason: 'the marker line was removed from the file',
+    }
   const value = lines
     .slice(at + 1)
     .join('\n')
     .replace(/\n+$/, '')
   if (value.trim() === '') return { state: 'empty' }
   if (!multiline && value.includes('\n')) {
-    return { state: 'unreadable', reason: 'this field takes a single line; the file holds several' }
+    return {
+      state: 'unreadable',
+      reason: 'this field takes a single line; the file holds several',
+    }
   }
   return { state: 'filled', value }
 }
@@ -97,7 +122,10 @@ export async function openInEditor(
   if (plan === null) return false
   return new Promise((resolve) => {
     try {
-      const child = spawn(plan.cmd, plan.args, { detached: true, stdio: 'ignore' })
+      const child = spawn(plan.cmd, plan.args, {
+        detached: true,
+        stdio: 'ignore',
+      })
       child.once('error', () => resolve(false))
       child.once('spawn', () => {
         child.unref()
@@ -115,7 +143,7 @@ export function openerFor(
   env: NodeJS.ProcessEnv,
 ): { readonly cmd: string; readonly args: readonly string[] } | null {
   if (platform === 'darwin') return { cmd: 'open', args: ['-t', path] }
-  if (platform === 'win32') return { cmd: 'cmd', args: ['/c', 'start', '""', path] }
+  if (platform === 'win32') return { cmd: 'explorer.exe', args: [path] }
   const desktop = (env['DISPLAY'] ?? '') !== '' || (env['WAYLAND_DISPLAY'] ?? '') !== ''
   return desktop ? { cmd: 'xdg-open', args: [path] } : null
 }
@@ -123,12 +151,63 @@ export function openerFor(
 const stores = new Set<SecretDropStore>()
 let exitHooked = false
 
+/** The slice of `process` the cleanup hooks need; a spec passes a fake. */
+export interface CleanupProcess {
+  once(event: string, listener: () => void): unknown
+  listenerCount(event: string): number
+  kill(pid: number, signal: NodeJS.Signals): unknown
+  readonly pid: number
+}
+
+const CLEANUP_SIGNALS: readonly NodeJS.Signals[] = ['SIGINT', 'SIGTERM']
+
+/**
+ * Remove every live drop on exit and on SIGINT / SIGTERM. A signal handler replaces the default
+ * termination, so once the files are gone the signal is raised again when nobody else handles it.
+ */
+export function hookProcessCleanup(proc: CleanupProcess = process): void {
+  proc.once('exit', () => {
+    for (const store of stores) store.removeAllSync()
+  })
+  for (const signal of CLEANUP_SIGNALS) {
+    proc.once(signal, () => {
+      for (const store of stores) store.removeAllSync()
+      if (proc.listenerCount(signal) === 0) proc.kill(proc.pid, signal)
+    })
+  }
+}
+
 function hookExit(): void {
   if (exitHooked) return
   exitHooked = true
-  process.once('exit', () => {
-    for (const store of stores) store.removeAllSync()
-  })
+  hookProcessCleanup()
+}
+
+/** The drop directory could not be used safely; the message is for the user and carries no value. */
+export class DropDirectoryError extends Error {}
+
+const POSIX = process.platform !== 'win32'
+/** `O_NOFOLLOW` does not exist on Windows; there a link is not followed by an open without a flag either. */
+const NOFOLLOW = constants.O_NOFOLLOW ?? 0
+
+/**
+ * Crash leftovers: a drop outlives its process only when the process was killed without a handler.
+ * Everything in the drop directory is removed at store creation (a second MCP process running at the
+ * same moment loses its open drops and reads `unreadable` - the safe failure). Never through a link.
+ */
+function sweepSync(dir: string): void {
+  try {
+    if (!lstatSync(dir).isDirectory()) return
+    for (const name of readdirSync(dir)) {
+      try {
+        unlinkSync(join(dir, name))
+      } catch {
+        // already gone, or not ours to remove
+      }
+    }
+  } catch {
+    // no directory yet
+  }
 }
 
 export class SecretDropStore {
@@ -144,21 +223,33 @@ export class SecretDropStore {
     this.now = options.now ?? Date.now
     this.ttlMs = options.ttlMs ?? DEFAULT_TTL_MS
     this.open = options.open ?? ((path) => openInEditor(path))
+    sweepSync(this.dir)
     stores.add(this)
     hookExit()
   }
 
   async create(input: Omit<SecretDrop, 'id' | 'path' | 'expiresAt'>): Promise<SecretDrop> {
     await mkdir(this.dir, { recursive: true, mode: 0o700 })
+    // A link in place of the directory would send the chmod and every file somewhere else.
+    const dirInfo = await lstat(this.dir)
+    if (dirInfo.isSymbolicLink() || !dirInfo.isDirectory()) {
+      throw new DropDirectoryError('the secret-drop directory is a link or not a directory')
+    }
+    if (POSIX && dirInfo.uid !== process.getuid?.()) {
+      throw new DropDirectoryError('the secret-drop directory belongs to another user')
+    }
     await chmod(this.dir, 0o700)
     const id = randomBytes(12).toString('hex')
     const drop: SecretDrop = {
       ...input,
       id,
-      path: join(this.dir, id),
+      path: join(this.dir, `${id}.txt`),
       expiresAt: this.now() + this.ttlMs,
     }
-    await writeFile(drop.path, dropTemplate(drop, this.ttlMs), { flag: 'wx', mode: 0o600 })
+    await writeFile(drop.path, dropTemplate(drop, this.ttlMs), {
+      flag: 'wx',
+      mode: 0o600,
+    })
     this.drops.set(id, drop)
     const timer = setTimeout(() => void this.discard(id), this.ttlMs)
     timer.unref()
@@ -177,21 +268,55 @@ export class SecretDropStore {
     return drop
   }
 
+  /**
+   * Read the file through ONE descriptor opened without following a link, then judge what it is: a regular
+   * file, ours, closed to group and others (POSIX; on Windows the mode bits mean nothing and the profile
+   * ACL is the protection), and small.
+   */
   async read(drop: SecretDrop): Promise<DropRead> {
     try {
-      const info = await stat(drop.path)
-      if (info.size > MAX_FILE_BYTES)
-        return { state: 'unreadable', reason: 'the file is too large to be a secret' }
-      return parseDrop(await readFile(drop.path, 'utf8'), drop.multiline)
+      const handle = await open(drop.path, constants.O_RDONLY | NOFOLLOW)
+      try {
+        const info = await handle.stat()
+        if (!info.isFile())
+          return {
+            state: 'unreadable',
+            reason: 'the drop is not a regular file',
+          }
+        if (POSIX && info.uid !== process.getuid?.()) {
+          return {
+            state: 'unreadable',
+            reason: 'the file belongs to another user',
+          }
+        }
+        if (POSIX && (info.mode & 0o077) !== 0) {
+          return {
+            state: 'unreadable',
+            reason: 'the file is readable by other users',
+          }
+        }
+        if (info.size > MAX_FILE_BYTES) {
+          return {
+            state: 'unreadable',
+            reason: 'the file is too large to be a secret',
+          }
+        }
+        return parseDrop(await handle.readFile('utf8'), drop.multiline)
+      } finally {
+        await handle.close()
+      }
     } catch {
       return {
         state: 'unreadable',
-        reason: 'the file could not be read (deleted or permissions changed)',
+        reason: 'the file could not be read (deleted, replaced by a link, or permissions changed)',
       }
     }
   }
 
-  /** Overwrite with zeros, delete, forget. Never throws: a missing file is already gone. */
+  /**
+   * Overwrite with zeros, delete, forget. Best effort: an SSD, a copy-on-write filesystem or an editor's
+   * swap and backup copy can keep what was written. Never throws: a missing file is already gone.
+   */
   async discard(id: string): Promise<void> {
     const drop = this.drops.get(id)
     this.drops.delete(id)
@@ -200,10 +325,15 @@ export class SecretDropStore {
     this.timers.delete(id)
     if (drop === undefined) return
     try {
-      const info = await stat(drop.path)
-      await writeFile(drop.path, Buffer.alloc(info.size))
+      const handle = await open(drop.path, constants.O_WRONLY | NOFOLLOW)
+      try {
+        const info = await handle.stat()
+        if (info.isFile()) await handle.write(Buffer.alloc(info.size), 0, info.size, 0)
+      } finally {
+        await handle.close()
+      }
     } catch {
-      // already gone
+      // already gone, or replaced by a link: the unlink below removes the name only
     }
     try {
       await unlink(drop.path)

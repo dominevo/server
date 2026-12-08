@@ -3,16 +3,35 @@
  * pasted into a 0600 file, read by the MCP and written by the MCP; nothing a tool returns, the gate
  * audits or an error carries is built from it.
  */
-import { MutationGate, type AuditRecord } from '@dominevo/develop'
-import { access, mkdtemp, readFile, stat, writeFile } from 'node:fs/promises'
+import { HubRpcError, MutationGate, type AuditRecord } from '@dominevo/develop'
+import { EventEmitter } from 'node:events'
+import {
+  chmod,
+  access,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  stat,
+  symlink,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { applySecret, requestSecret, withheldIfEchoed } from '../mcp/configure-secret-drop.js'
+import { applySecret, requestSecret } from '../mcp/configure-secret-drop.js'
 import { secretRequired } from '../mcp/configure-support.js'
 import type { McpContext } from '../mcp/context.js'
-import { DROP_MARKER, openerFor, parseDrop } from '../mcp/secret-drop.js'
+import {
+  DROP_MARKER,
+  SecretDropStore,
+  dropTemplate,
+  headerText,
+  hookProcessCleanup,
+  openerFor,
+  parseDrop,
+} from '../mcp/secret-drop.js'
 import { dryRunOf } from './configure-fixtures.js'
 import { fakeHub, type FakeHub } from './ops-fake-hub.js'
 
@@ -56,7 +75,10 @@ async function rig(extra: { [path: string]: unknown } = {}): Promise<Rig> {
   const opened: string[] = []
   const ctx: McpContext = {
     ...hub.ctx,
-    gate: new MutationGate({ allowMutations: true, audit: (r) => audit.push(r) }),
+    gate: new MutationGate({
+      allowMutations: true,
+      audit: (r) => audit.push(r),
+    }),
     secretDrop: {
       dir,
       open: async (path) => {
@@ -68,12 +90,13 @@ async function rig(extra: { [path: string]: unknown } = {}): Promise<Rig> {
   return { hub, ctx, audit, opened }
 }
 
+/** The path is never in the result: the test learns it from the opener, as the user's editor would. */
 async function requested(r: Rig): Promise<{ dropId: string; path: string }> {
   const out = await requestSecret(r.ctx, REQUEST)
-  const parsed = z
-    .object({ status: z.literal('ok'), dropId: z.string(), path: z.string() })
-    .parse(out)
-  return parsed
+  const parsed = z.object({ status: z.literal('ok'), dropId: z.string() }).parse(out)
+  const path = r.opened.at(-1)
+  if (path === undefined) throw new Error('the editor was not opened')
+  return { dropId: parsed.dropId, path }
 }
 
 async function paste(path: string, value: string): Promise<void> {
@@ -107,6 +130,55 @@ describe('configure_secret_request', () => {
     expect(r.opened).toEqual([drop.path])
   })
 
+  it('does not return the file path when the tool opened the editor, and does when nothing opened', async () => {
+    const r = await rig()
+    const out = await requestSecret(r.ctx, REQUEST)
+    expect(out).toMatchObject({ status: 'ok', opened: true })
+    expect(JSON.stringify(out)).not.toContain(r.opened[0])
+    expect(out).not.toHaveProperty('path')
+    const closed: McpContext = {
+      ...r.ctx,
+      secretDrop: { ...r.ctx.secretDrop, open: async () => false },
+    }
+    const shown = z.object({ path: z.string() }).parse(await requestSecret(closed, REQUEST))
+    expect(shown.path).toContain('.txt')
+  })
+
+  it('points a device secret to the admin UI and writes nothing', async () => {
+    const r = await rig({
+      'localNetwork.getAddresses': {
+        roles: { appConnections: { resolved: ['https://hub.example.test'] } },
+      },
+    })
+    const out = await requestSecret(r.ctx, {
+      kind: 'device',
+      deviceId: 42,
+      field: 'url',
+    })
+    expect(out).toMatchObject({ status: 'refused' })
+    expect(JSON.stringify(out)).toContain('set this one in the admin UI: https://hub.example.test/')
+    expect(JSON.stringify(out)).toContain('42')
+    expect(r.hub.calls.some((c) => c.path === 'deviceManager.updateConfig')).toBe(false)
+    expect(r.opened).toEqual([])
+  })
+
+  it('refuses when the drop directory is a link, and chmods nothing through it', async () => {
+    const r = await rig()
+    const target = await mkdtemp(join(tmpdir(), 'drop-link-target-'))
+    await chmod(target, 0o755)
+    const holder = await mkdtemp(join(tmpdir(), 'drop-link-'))
+    const link = join(holder, 'drop')
+    await symlink(target, link)
+    const linked: McpContext = {
+      ...r.ctx,
+      secretDrop: { ...r.ctx.secretDrop, dir: link },
+    }
+    const out = await requestSecret(linked, REQUEST)
+    expect(out).toMatchObject({ status: 'refused' })
+    expect((await stat(target)).mode & 0o777).toBe(0o755)
+    expect(await readdir(target)).toEqual([])
+  })
+
   it('refuses a field that is not a secret of the entry', async () => {
     const r = await rig()
     const out = await requestSecret(r.ctx, { ...REQUEST, field: 'method' })
@@ -130,7 +202,10 @@ describe('configure_secret_apply', () => {
     const dry = dryRunOf(await applySecret(r.ctx, { dropId: drop.dropId }, undefined))
     expect(JSON.stringify(dry.describe)).toContain('"state":"filled"')
     const done = await applySecret(r.ctx, { dropId: drop.dropId }, dry.token)
-    expect(done).toMatchObject({ status: 'executed', result: { outcome: 'set', field: 'url' } })
+    expect(done).toMatchObject({
+      status: 'executed',
+      result: { outcome: 'set', field: 'url' },
+    })
     const write = r.hub.calls.find((c) => c.path === 'integrationInstances.updateInstance')
     expect(write?.input).toEqual({
       addonId: 'notifiers',
@@ -156,7 +231,10 @@ describe('configure_secret_apply', () => {
     const armed = dryRunOf(await applySecret(r.ctx, { dropId: drop.dropId }, undefined))
     await writeFile(drop.path, `${DROP_MARKER}\n`)
     const done = await applySecret(r.ctx, { dropId: drop.dropId }, armed.token)
-    expect(done).toMatchObject({ status: 'executed', result: { outcome: 'empty' } })
+    expect(done).toMatchObject({
+      status: 'executed',
+      result: { outcome: 'empty' },
+    })
     expect(await exists(drop.path)).toBe(true)
     expect(r.hub.calls.some((c) => c.path === 'integrationInstances.updateInstance')).toBe(false)
   })
@@ -181,7 +259,10 @@ describe('configure_secret_apply', () => {
       ...r.ctx,
       hub: async () => ({
         ok: true,
-        connection: { ...outcome.connection, server: 'https://other.example.test' },
+        connection: {
+          ...outcome.connection,
+          server: 'https://other.example.test',
+        },
       }),
     }
     const out = await applySecret(elsewhere, { dropId: drop.dropId }, undefined)
@@ -198,7 +279,8 @@ describe('configure_secret_apply', () => {
       secretDrop: { ...r.ctx.secretDrop, now: () => clock, ttlMs: 60_000 },
     }
     const out = await requestSecret(ctx, REQUEST)
-    const drop = z.object({ dropId: z.string(), path: z.string() }).parse(out)
+    const id = z.object({ dropId: z.string() }).parse(out)
+    const drop = { dropId: id.dropId, path: r.opened.at(-1) ?? '' }
     await paste(drop.path, SECRET)
     clock += 61_000
     expect(await applySecret(ctx, { dropId: drop.dropId }, undefined)).toMatchObject({
@@ -217,25 +299,32 @@ describe('configure_secret_apply', () => {
     await paste(drop.path, SECRET)
     const dry = dryRunOf(await applySecret(r.ctx, { dropId: drop.dropId }, undefined))
     const done = await applySecret(r.ctx, { dropId: drop.dropId }, dry.token)
-    expect(done).toMatchObject({ status: 'executed', result: { outcome: 'rejected' } })
+    expect(done).toMatchObject({
+      status: 'executed',
+      result: { outcome: 'rejected' },
+    })
     expect(everything(r, dry, done)).not.toContain('AbC123')
     expect(await exists(drop.path)).toBe(true)
   })
 
-  it('writes a device secret through the device config door', async () => {
+  it('a rejected write answers with the hub code and status and a fixed sentence, never the hub message', async () => {
+    // A message that does NOT contain the value (a transformed echo) must not come back either.
     const r = await rig({
-      'deviceManager.getSettingsSchema': FORM,
-      'deviceManager.updateConfig': { success: true },
+      'integrationInstances.updateInstance': new HubRpcError(
+        'bad value QWJDMTIzLXRoZS12YWx1ZQ==',
+        'BAD_REQUEST',
+        'integrationInstances.updateInstance',
+        400,
+      ),
     })
-    const out = await requestSecret(r.ctx, { kind: 'device', deviceId: 42, field: 'url' })
-    const drop = z.object({ dropId: z.string(), path: z.string() }).parse(out)
+    const drop = await requested(r)
     await paste(drop.path, SECRET)
     const dry = dryRunOf(await applySecret(r.ctx, { dropId: drop.dropId }, undefined))
-    await applySecret(r.ctx, { dropId: drop.dropId }, dry.token)
-    expect(r.hub.calls.find((c) => c.path === 'deviceManager.updateConfig')?.input).toEqual({
-      deviceId: 42,
-      values: { url: SECRET },
-    })
+    const done = await applySecret(r.ctx, { dropId: drop.dropId }, dry.token)
+    const text = JSON.stringify(done)
+    expect(text).toContain('BAD_REQUEST')
+    expect(text).toContain('400')
+    expect(text).not.toContain('QWJDMTIz')
   })
 })
 
@@ -247,7 +336,9 @@ describe('the drop file', () => {
       state: 'filled',
       value: '#hash-first',
     })
-    expect(parseDrop('no marker here', false)).toMatchObject({ state: 'unreadable' })
+    expect(parseDrop('no marker here', false)).toMatchObject({
+      state: 'unreadable',
+    })
   })
 
   it('allows several lines only for a multi-line field', () => {
@@ -258,17 +349,103 @@ describe('the drop file', () => {
 
   it('opens per OS, and only a path when a Linux session has no display', () => {
     expect(openerFor('/p', 'darwin', {})?.cmd).toBe('open')
-    expect(openerFor('/p', 'win32', {})?.cmd).toBe('cmd')
+    expect(openerFor('/p', 'win32', {})).toEqual({
+      cmd: 'explorer.exe',
+      args: ['/p'],
+    })
     expect(openerFor('/p', 'linux', { DISPLAY: ':0' })?.cmd).toBe('xdg-open')
     expect(openerFor('/p', 'linux', {})).toBeNull()
   })
+})
 
-  it('withholds a hub message that repeats the value, raw or escaped', () => {
-    expect(withheldIfEchoed(`bad ${SECRET}`, SECRET)).not.toContain('AbC123')
-    expect(withheldIfEchoed('bad "q"', 'say "q"')).toBe('bad "q"')
-    expect(withheldIfEchoed(`x ${JSON.stringify('a"b').slice(1, -1)}`, 'a"b')).not.toContain(
-      'a\\"b',
+describe('the drop store hardening', () => {
+  const INPUT = {
+    hub: 'https://hub.example.test',
+    target: { kind: 'instance', addonId: 'a', instanceId: 'i' },
+    field: 'url',
+    fieldLabel: 'URL',
+    entryLabel: 'entry',
+    multiline: false,
+  } as const
+
+  async function store(dir: string): Promise<SecretDropStore> {
+    return new SecretDropStore({ dir, open: async () => true })
+  }
+
+  it('sweeps the leftovers of a crashed run when a store is created', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'drop-sweep-'))
+    await writeFile(join(dir, 'left-over.txt'), `${DROP_MARKER}\n${SECRET}\n`)
+    await store(dir)
+    expect(await readdir(dir)).toEqual([])
+  })
+
+  it('does not sweep through a link', async () => {
+    const target = await mkdtemp(join(tmpdir(), 'drop-sweep-target-'))
+    await writeFile(join(target, 'keep.txt'), 'kept')
+    const holder = await mkdtemp(join(tmpdir(), 'drop-sweep-link-'))
+    const link = join(holder, 'drop')
+    await symlink(target, link)
+    await store(link)
+    expect(await readdir(target)).toEqual(['keep.txt'])
+  })
+
+  it('removes the live drops on SIGTERM and SIGINT and raises the signal again', async () => {
+    for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+      const dir = await mkdtemp(join(tmpdir(), 'drop-signal-'))
+      const live = await store(dir)
+      const drop = await live.create(INPUT)
+      const proc = Object.assign(new EventEmitter(), {
+        pid: 4242,
+        kill: (pid: number, sig: string) => kills.push(`${pid}:${sig}`),
+      })
+      const kills: string[] = []
+      hookProcessCleanup(proc)
+      proc.emit(signal)
+      expect(await exists(drop.path)).toBe(false)
+      expect(kills).toEqual([`4242:${signal}`])
+    }
+  })
+
+  it('reads nothing through a symlink, a group-readable file or a directory', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'drop-read-'))
+    const live = await store(dir)
+    const drop = await live.create({ ...INPUT })
+    await writeFile(drop.path, `${DROP_MARKER}\n${SECRET}\n`)
+    expect(await live.read(drop)).toMatchObject({ state: 'filled' })
+
+    await chmod(drop.path, 0o644)
+    expect(await live.read(drop)).toMatchObject({ state: 'unreadable' })
+    await chmod(drop.path, 0o600)
+
+    const elsewhere = join(dir, 'elsewhere')
+    await writeFile(elsewhere, `${DROP_MARKER}\n${SECRET}\n`, { mode: 0o600 })
+    const linked = await live.create({ ...INPUT })
+    const { unlink } = await import('node:fs/promises')
+    await unlink(linked.path)
+    await symlink(elsewhere, linked.path)
+    expect(await live.read(linked)).toMatchObject({ state: 'unreadable' })
+    // Discarding a link removes the name, never the file it points to.
+    await live.discard(linked.id)
+    expect(await readFile(elsewhere, 'utf8')).toContain('AbC123')
+
+    const asDir = await live.create({ ...INPUT })
+    await unlink(asDir.path)
+    await mkdir(asDir.path)
+    expect(await live.read(asDir)).toMatchObject({ state: 'unreadable' })
+  })
+
+  it('writes a hub-supplied label as one header line', () => {
+    expect(headerText('a\nb\r\u2028c\u0007d')).toBe('a b  c d')
+    const body = dropTemplate(
+      {
+        hub: 'https://h',
+        entryLabel: 'x\n# injected',
+        field: 'f',
+        fieldLabel: `l\n${DROP_MARKER}\nv`,
+      },
+      60_000,
     )
+    expect(body.split('\n').filter((line) => line === DROP_MARKER)).toHaveLength(1)
   })
 })
 
@@ -292,7 +469,12 @@ describe('secret-required points to the drop first', () => {
     })
     expect(need.request).toEqual({
       tool: 'configure_secret_request',
-      arguments: { kind: 'instance', addonId: 'notifiers', instanceId: 'wh-1', field: 'url' },
+      arguments: {
+        kind: 'instance',
+        addonId: 'notifiers',
+        instanceId: 'wh-1',
+        field: 'url',
+      },
     })
     expect(need.how[0]).toContain('configure_secret_request')
     expect(need.how[1]).toContain('Or, in the admin UI')
