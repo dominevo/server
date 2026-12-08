@@ -1,5 +1,5 @@
 ---
-id: D1141
+id: D1142
 title: A node with no available accelerator enables its best CPU device by default
 status: accepted
 date: 2026-12-08

@@ -49,7 +49,7 @@ enabled (opt-OUT) — an NPU, iGPU, ANE **and a Coral** ([D912](../decisions/adr
 which superseded D39's Coral opt-in); **CPU-class devices are opt-IN** (fallback
 only) — except on a node with no available accelerator, where its best CPU
 device (`openvino:cpu`, else `cpu`) is enabled by default
-([D1141](../decisions/adr-1141-a-node-with-no-accelerator-enables-its-best-cpu-device-by-default.md)). A Coral is balanced at a speed-proportional weight, because Auto tune
+([D1142](../decisions/adr-1142-a-node-with-no-accelerator-enables-its-best-cpu-device-by-default.md)). A Coral is balanced at a speed-proportional weight, because Auto tune
 sizes it at `yolov9s-320-edgetpu` from the measured latency. The equal-share
 rotation once put a never-enabled Coral on a third of camera 101's sessions and
 left it at 2.4 fps failing tflite model resolution. A stored `enabled:false`
