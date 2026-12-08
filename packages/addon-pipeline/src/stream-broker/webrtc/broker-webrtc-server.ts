@@ -37,6 +37,7 @@ import {
   TRANSCODE_DOWN_MAX_BITRATE_KBPS,
   TRANSCODE_DOWN_MAX_HEIGHT,
 } from '@dominevo/types'
+import { ConnectFailureMemory } from './connect-diagnosis.js'
 import { AdaptiveSession, type IceServerEntry, type IceCandidatePayload } from './session.js'
 import { BrokerLingerRegistry } from './broker-linger-registry.js'
 import {
@@ -976,10 +977,10 @@ export class BrokerWebrtcServer {
   /** sessionId → session entry. */
   private readonly sessions = new Map<string, SessionEntry>()
   /** Why a session ended without connecting, kept briefly for a poller (bounded). */
-  private readonly connectFailures = new Map<
-    string,
-    { readonly failure: WebrtcConnectFailure; readonly at: number }
-  >()
+  private readonly connectFailures = new ConnectFailureMemory(
+    CONNECT_FAILURE_TTL_MS,
+    CONNECT_FAILURE_MAX,
+  )
   /**
    * What the next offer on a session id that opened for a clip must be
    * (#566, see `clip-intent.ts`). Written when a clip session goes live or
@@ -2275,6 +2276,8 @@ export class BrokerWebrtcServer {
       },
     }
     this.sessions.set(sessionId, entry)
+    // A session id that is offered again starts clean.
+    this.connectFailures.forget(sessionId)
     reportConsumerEvent(
       this.logger,
       'attach',
@@ -3142,8 +3145,7 @@ export class BrokerWebrtcServer {
     connectFailure: WebrtcConnectFailure | null
   } {
     const entry = this.sessions.get(sessionId)
-    const connectFailure =
-      entry?.session.connectFailure ?? this.connectFailures.get(sessionId)?.failure ?? null
+    const connectFailure = entry?.session.connectFailure ?? this.connectFailures.read(sessionId)
     // A session id this server has never heard of and one that has ended give
     // the same answer, and that is correct: either way nothing is holding it
     // up, and a holder waiting for a teardown directive that will never come
@@ -4014,20 +4016,6 @@ export class BrokerWebrtcServer {
     })
   }
 
-  private rememberConnectFailure(sessionId: string, failure: WebrtcConnectFailure | null): void {
-    if (failure === null) return
-    const now = Date.now()
-    for (const [id, kept] of this.connectFailures) {
-      if (now - kept.at > CONNECT_FAILURE_TTL_MS) this.connectFailures.delete(id)
-    }
-    while (this.connectFailures.size >= CONNECT_FAILURE_MAX) {
-      const oldest = this.connectFailures.keys().next()
-      if (oldest.done === true) break
-      this.connectFailures.delete(oldest.value)
-    }
-    this.connectFailures.set(sessionId, { failure, at: now })
-  }
-
   private cleanupSession(sessionId: string): void {
     const entry = this.sessions.get(sessionId)
     if (!entry) return
@@ -4040,7 +4028,9 @@ export class BrokerWebrtcServer {
       meta: { sessionId, deviceId, ...this.sessionMemMetaFor(sessionId) },
     })
     this.sessions.delete(sessionId)
-    this.rememberConnectFailure(sessionId, entry.session.connectFailure)
+    if (entry.session.connectFailure !== null) {
+      this.connectFailures.remember(sessionId, entry.session.connectFailure)
+    }
     reportConsumerEvent(
       this.logger,
       'detach',

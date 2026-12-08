@@ -10,6 +10,7 @@ import { AdaptiveSession } from '../session.js'
 interface DtlsHarness {
   connectFailure: WebrtcConnectFailure | null
   awaitDtlsOrClose(path: 'client-offer'): Promise<boolean>
+  onClientOfferIceState(state: string): void
 }
 
 function build(clientNetwork: WebrtcClientNetwork) {
@@ -24,6 +25,10 @@ function build(clientNetwork: WebrtcClientNetwork) {
     debug: false,
     forceRelayOnly: false,
     connectFailure: null,
+    everConnected: false,
+    logNominatedPair: vi.fn(),
+    startStatsCollection: vi.fn(),
+    onConnected: null,
     clientNetwork,
     clientCandidates: [{ type: 'host', address: '10.0.0.5:5000' }],
     localIceCandidates: [
@@ -44,6 +49,29 @@ function build(clientNetwork: WebrtcClientNetwork) {
   })
   return { session, warn }
 }
+
+describe('AdaptiveSession ICE failed', () => {
+  const remote: WebrtcClientNetwork = {
+    ip: '203.0.113.7',
+    ipClass: 'remote',
+    via: 'proxy',
+    host: null,
+  }
+
+  it('reports a connect failure when ICE fails before ever connecting', () => {
+    const { session } = build(remote)
+    session.onClientOfferIceState('failed')
+    expect(session.connectFailure?.cause).toBe('remote-no-turn')
+  })
+
+  it('reports nothing when ICE fails on a session that connected and played', () => {
+    const { session, warn } = build(remote)
+    session.onClientOfferIceState('connected')
+    session.onClientOfferIceState('failed')
+    expect(session.connectFailure).toBeNull()
+    expect(warn.mock.calls.some(([msg]) => msg === 'session could not connect')).toBe(false)
+  })
+})
 
 describe('AdaptiveSession connect failure', () => {
   it('logs one tagged line and keeps a typed cause for a remote peer with no TURN', async () => {

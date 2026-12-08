@@ -216,15 +216,16 @@ export function enrichInputWithRelayClass<TInput extends { relayOnly?: boolean }
 
 /**
  * Set the SERVER-read request facts the connect diagnosis needs on a
- * request-bound `handleOffer`, overwriting anything the client sent. A
- * mesh-originated call (`null`) passes through unchanged. Immutable.
+ * request-bound `handleOffer`, overwriting anything the client sent: an
+ * incoming `clientNetwork` is ALWAYS dropped first, and only the server's own
+ * reading of the request is set (none for a mesh-originated call). Immutable.
  */
 export function enrichInputWithClientNetwork(
   input: HandleOfferInput,
   clientNetwork: ClientNetworkFacts | null,
 ): HandleOfferInput {
-  if (clientNetwork === null) return input
-  return { ...input, clientNetwork }
+  const { clientNetwork: _clientSent, ...rest } = input
+  return clientNetwork === null ? rest : { ...rest, clientNetwork }
 }
 
 /**

@@ -5,6 +5,7 @@
  * when the facts are missing or disagree, never guessed.
  */
 import type {
+  WebrtcConnectFailure,
   WebrtcClientNetwork,
   WebrtcConnectCause,
   WebrtcNetworkPosition,
@@ -197,4 +198,50 @@ export function classifyConnectCause(
   if (position === 'remote' && !facts.hasTurn) return 'remote-no-turn'
   if (position === 'lan') return 'lan-udp-blocked'
   return 'udp-blocked'
+}
+
+/**
+ * Why recently ended sessions never connected, kept for a poller that reads
+ * `alive: false` afterwards. Bounded in count and age; an answer older than
+ * the TTL is absent even before anything sweeps it.
+ */
+export class ConnectFailureMemory {
+  private readonly kept = new Map<
+    string,
+    { readonly failure: WebrtcConnectFailure; readonly at: number }
+  >()
+
+  constructor(
+    private readonly ttlMs: number,
+    private readonly max: number,
+    private readonly now: () => number = Date.now,
+  ) {}
+
+  remember(sessionId: string, failure: WebrtcConnectFailure): void {
+    const at = this.now()
+    for (const [id, entry] of this.kept) {
+      if (at - entry.at > this.ttlMs) this.kept.delete(id)
+    }
+    while (this.kept.size >= this.max) {
+      const oldest = this.kept.keys().next()
+      if (oldest.done === true) break
+      this.kept.delete(oldest.value)
+    }
+    this.kept.set(sessionId, { failure, at })
+  }
+
+  read(sessionId: string): WebrtcConnectFailure | null {
+    const entry = this.kept.get(sessionId)
+    if (entry === undefined) return null
+    if (this.now() - entry.at > this.ttlMs) {
+      this.kept.delete(sessionId)
+      return null
+    }
+    return entry.failure
+  }
+
+  /** A session id that is offered again starts clean. */
+  forget(sessionId: string): void {
+    this.kept.delete(sessionId)
+  }
 }

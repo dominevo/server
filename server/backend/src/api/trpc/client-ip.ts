@@ -278,20 +278,35 @@ export interface ClientNetworkFacts {
 
 /**
  * Describe where a request came from, WITHOUT the LAN default `ipClass` uses
- * for an address it cannot read: no address, or a loopback peer that no proxy
- * header explains, is `unknown` (a local connector hides the viewer, so
- * calling it LAN would be a guess). Null for a mesh-originated call.
+ * for an address it cannot read. For the connect diagnosis only (the other
+ * extractors keep their behaviour).
+ *
+ * `X-Forwarded-For` / `CF-Connecting-IP` are trusted ONLY when the socket peer
+ * is itself loopback/private — a local proxy or tunnel connector. A peer on a
+ * public address is the witness itself and `via` is `direct`: a header a direct
+ * internet client sends proves nothing. No address, or a loopback peer no proxy
+ * header explains, is `unknown` (a local connector hides the viewer, so calling
+ * it LAN would be a guess). Null for a mesh-originated call.
  */
 export function describeClientNetwork(req: ClientRequest | undefined): ClientNetworkFacts | null {
   if (!req) return null
-  const proxied =
-    req.headers['x-forwarded-for'] !== undefined || req.headers['cf-connecting-ip'] !== undefined
   const rawHost = req.headers.host
   const host = typeof rawHost === 'string' && rawHost.length > 0 ? rawHost : null
-  const ip = extractCfConnectingIp(req) ?? extractClientIp(req)
   const peer = extractPeerIp(req)
+  const peerIsLocal = peer !== null && ipClass(peer) !== 'remote'
+  const forwarded = extractCfConnectingIp(req) ?? firstForwardedFor(req)
+  const proxied = peerIsLocal && forwarded !== null
+  const ip = proxied ? forwarded : (peer ?? extractClientIp(req))
   const loopbackUnexplained =
     !proxied && peer !== null && (peer === '::1' || peer.startsWith('127.'))
-  const ipClass = ip === null || loopbackUnexplained ? 'unknown' : classifyClientRequest(req)
-  return { ip, ipClass: ipClass ?? 'unknown', via: proxied ? 'proxy' : 'direct', host }
+  const resolved: ClientClass | 'unknown' =
+    ip === null || loopbackUnexplained ? 'unknown' : ipClass(ip)
+  return { ip, ipClass: resolved, via: proxied ? 'proxy' : 'direct', host }
+}
+
+function firstForwardedFor(req: ClientRequest): string | null {
+  const xff = req.headers['x-forwarded-for']
+  const value = Array.isArray(xff) ? xff[0] : xff
+  const first = typeof value === 'string' ? value.split(',')[0]?.trim() : undefined
+  return first ? normalizeIp(first) : null
 }

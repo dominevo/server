@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1264 shared schemas.**
+**1265 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -9210,6 +9210,13 @@ Enum: `"not-supported" \| "budget-exhausted" \| "in-progress" \| "too-soon" \| "
 - `downlinkMbps?`: `number`
 - `prefersTier?`: `string`
 - `intent?`: `"live" \| "clip"`
+
+### `webrtcClientNetworkSchema`
+
+- `ip`: `string \| null`
+- `ipClass`: `"lan" \| "vpn" \| "remote" \| "unknown"`
+- `via`: `"direct" \| "proxy"`
+- `host`: `string \| null`
 
 ### `WebrtcClimbHoldSchema`
 

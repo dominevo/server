@@ -330,6 +330,15 @@ describe('describeClientNetwork', () => {
     })
   })
 
+  it('ignores a forged X-Forwarded-For from a public peer: the peer is the witness, via direct', () => {
+    const req = reqWith({ xff: '192.168.1.2', remoteAddress: '198.51.100.9' })
+    expect(describeClientNetwork(req)).toMatchObject({
+      ip: '198.51.100.9',
+      ipClass: 'remote',
+      via: 'direct',
+    })
+  })
+
   it('reports a direct LAN peer as lan', () => {
     const req = reqWith({ remoteAddress: '192.168.1.40' })
     expect(describeClientNetwork(req)).toMatchObject({ ipClass: 'lan', via: 'direct' })

@@ -902,6 +902,8 @@ export class AdaptiveSession {
   private readonly clientCandidates: DiagnosisCandidate[] = []
   /** Set once, when the session ends without ever connecting. */
   connectFailure: WebrtcConnectFailure | null = null
+  /** ICE reached `connected` at least once. */
+  private everConnected = false
   private statsTimer: ReturnType<typeof setInterval> | null = null
 
   /**
@@ -1931,22 +1933,7 @@ export class AdaptiveSession {
           forceRelayOnly: this.forceRelayOnly,
         },
       })
-      if (state === 'connected') {
-        this.state = 'connected'
-        this.logNominatedPair()
-        // Best-effort: the hook reads the nominated pair to tag the broker
-        // subscription. A throwing hook must never break the ICE path.
-        try {
-          this.onConnected?.()
-        } catch {
-          /* swallow — the session must not care */
-        }
-        this.startStatsCollection()
-      } else if (state === 'disconnected' || state === 'failed' || state === 'closed') {
-        this.state = state === 'disconnected' ? 'disconnected' : 'closed'
-        if (state === 'failed') this.reportConnectFailure('ice-failed')
-        void this.close()
-      }
+      this.onClientOfferIceState(state)
     })
 
     // Trickle ICE: buffer each local candidate werift gathers so the client
@@ -2327,6 +2314,31 @@ export class AdaptiveSession {
       return false
     }
     return true
+  }
+
+  /**
+   * The ICE state machine of a client-offer session. ICE `failed` on a session
+   * that NEVER reached `connected` is a connect failure and says why; one that
+   * connected, played and then lost the path is just over.
+   */
+  private onClientOfferIceState(state: string): void {
+    if (state === 'connected') {
+      this.everConnected = true
+      this.state = 'connected'
+      this.logNominatedPair()
+      // Best-effort: the hook reads the nominated pair to tag the broker
+      // subscription. A throwing hook must never break the ICE path.
+      try {
+        this.onConnected?.()
+      } catch {
+        /* swallow — the session must not care */
+      }
+      this.startStatsCollection()
+    } else if (state === 'disconnected' || state === 'failed' || state === 'closed') {
+      this.state = state === 'disconnected' ? 'disconnected' : 'closed'
+      if (state === 'failed' && !this.everConnected) this.reportConnectFailure('ice-failed')
+      void this.close()
+    }
   }
 
   /** Add a remote (client) ICE candidate — trickle ICE client→server. */

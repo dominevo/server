@@ -433,6 +433,11 @@ export const webrtcSessionCapability = {
          */
         relayOnly: z.boolean().optional(),
         /**
+         * SERVER-INJECTED request facts for the connect diagnosis — NOT a
+         * client hint. The hub overwrites it from the HTTP request.
+         */
+        clientNetwork: webrtcClientNetworkSchema.optional(),
+        /**
          * Force a NON-TRICKLE answer: the server awaits ICE gathering to
          * COMPLETE and returns a full-candidate answer SDP (with `a=candidate`
          * lines) instead of the default bare/trickle answer.
