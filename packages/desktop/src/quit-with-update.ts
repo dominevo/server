@@ -7,8 +7,12 @@ import type { DesktopInstallUpdateResult } from '@dominevo/viewer-bridge'
  * (`installUpdateIfStaged`, #615); only an outcome of `installing` waits for the updater to take the
  * app down, and that wait is bounded — the app exits regardless after {@link QUIT_INSTALL_GUARD_MS}.
  * Free of `electron`; `main.ts` supplies the effects.
+ *
+ * Shorter than the quit-abort guard's grace (`QUIT_ABORT_GRACE_MS`, armed at `before-quit`) minus the
+ * child's stop time: this bound must exit first, or the abort guard would restart a node child that
+ * this exit then kills.
  */
-export const QUIT_INSTALL_GUARD_MS = 15_000
+export const QUIT_INSTALL_GUARD_MS = 8_000
 
 export interface QuitWithUpdateDeps {
   readonly updateDownloaded: () => boolean
