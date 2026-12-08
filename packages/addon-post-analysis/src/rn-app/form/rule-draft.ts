@@ -53,6 +53,11 @@ export interface NcRuleDraft {
   readonly adoptedSeen?: boolean
 }
 
+/** A draft for a rule not yet stored (`ruleId === null`) — the one signal of "new", never inferred from the baseline (a new rule's seed already carries conditions). */
+export function isNewRuleDraft(draft: Pick<NcRuleDraft, 'ruleId'>): boolean {
+  return draft.ruleId === null
+}
+
 export type NcRuleDrafts = Readonly<Record<string, NcRuleDraft>>
 
 /** Keyed by the kind for a new rule: a new device-events rule and a new

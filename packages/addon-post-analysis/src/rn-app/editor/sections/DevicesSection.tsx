@@ -8,6 +8,7 @@
  * bound to the form's `deviceScope` — `devices` and `devicesExclude` are never
  * two rows. "All except these" only where the hub serves the exclusion.
  */
+import { isNewRuleDraft } from '../../form/rule-draft.js'
 import { useMemo } from 'react'
 import { systemFamilyOfKind } from '@dominevo/types/client'
 import { useNcConditionTaxonomy } from '../editor-data.js'
@@ -41,6 +42,7 @@ export function DevicesSection({ draft, patch, kind, catalog }: RuleSectionProps
       onScheduleChange={(next) => patch({ schedule: next })}
       includeDescriptor={(descriptor) => ids.has(descriptor.id)}
       systemFamily={systemFamilyOfKind(kind)}
+      isNewRule={isNewRuleDraft(draft)}
       summary={isStateSummaryForm(form)}
       scopes={{
         devices: {

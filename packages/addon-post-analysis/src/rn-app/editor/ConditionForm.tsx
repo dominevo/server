@@ -157,6 +157,8 @@ interface ConditionFormProps {
   readonly alarmActions?: NcSensorTransitionAlarmActions
   /** A scheduled STATE SUMMARY system rule (D647, D906) — `isStateSummaryForm`. */
   readonly summary?: boolean
+  /** The rule is a NEW draft (`isNewRuleDraft`). */
+  readonly isNewRule?: boolean
 }
 
 /** No cameras chosen. */
@@ -178,6 +180,7 @@ export function ConditionForm({
   deviceIds = NO_DEVICE_IDS,
   alarmActions,
   summary = false,
+  isNewRule = false,
 }: ConditionFormProps) {
   const t = useNcT()
   const { colors } = useKitTheme()
@@ -300,6 +303,7 @@ export function ConditionForm({
                     deviceIds={deviceIds}
                     alarmActions={alarmActions}
                     summary={summary}
+                    isNewRule={isNewRule}
                   />
                 )}
                 {hint !== null ? (

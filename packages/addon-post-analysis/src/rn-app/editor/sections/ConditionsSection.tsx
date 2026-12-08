@@ -7,6 +7,7 @@
  * of them is ALWAYS visible (operator, 2026-10-01: no "show advanced" toggle).
  * A confirmed admin also gets the dry-run of the unsaved draft, at the bottom.
  */
+import { isNewRuleDraft } from '../../form/rule-draft.js'
 import { useKitTheme } from '@dominevo/viewer-kit'
 import { useMemo } from 'react'
 import { Text, View } from 'react-native'
@@ -119,6 +120,7 @@ export function ConditionsSection({ draft, patch, kind, catalog }: RuleSectionPr
       deviceIds={deviceIds}
       alarmActions={alarmActions}
       summary={summary}
+      isNewRule={isNewRuleDraft(draft)}
     />
   )
 

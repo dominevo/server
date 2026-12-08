@@ -121,6 +121,8 @@ interface ConditionFieldProps {
   readonly alarmActions: NcSensorTransitionAlarmActions | undefined
   /** A scheduled STATE SUMMARY system rule (D647, D906) — see `SystemEventField`. */
   readonly summary?: boolean
+  /** The rule is a NEW draft (`isNewRuleDraft`) — a device-attention pick seeds errors only. */
+  readonly isNewRule?: boolean
 }
 
 export function ConditionField({
@@ -135,6 +137,7 @@ export function ConditionField({
   deviceIds,
   alarmActions,
   summary = false,
+  isNewRule = false,
 }: ConditionFieldProps) {
   switch (descriptor.valueType) {
     // The scope fields are ONE field each, drawn by `ConditionForm` (see the
@@ -203,7 +206,7 @@ export function ConditionField({
           family={systemFamily}
           onChange={(next) => onFieldChange('systemEvent', next)}
           summary={summary}
-          isNewRule={savedConditions?.systemEvent === undefined}
+          isNewRule={isNewRule}
         />
       )
     case 'crossingSelect':

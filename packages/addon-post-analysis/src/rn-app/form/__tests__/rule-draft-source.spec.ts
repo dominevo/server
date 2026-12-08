@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { NcViewerRuleSchema, type NcViewerRule } from '../nc-wire.js'
 import { emptyRuleForm, formToInput, ruleFormKind } from '../rule-editor.js'
 import { withDeliveryChange } from '../rule-kind-nav.js'
+import { isNewRuleDraft } from '../rule-draft.js'
+import { seedNewRuleFaultSeverities } from '../system-event-family.js'
 import {
+  NEW_RULE_ID,
   resolveDraftSource,
   ruleFormProblems,
   ruleSaveRequest,
@@ -257,5 +260,39 @@ describe('withDeliveryChange', () => {
       delivery: 'device-event',
       conditions: { source: 'onboard' },
     })
+  })
+})
+
+describe('new-rule signal for the fault-severity seed (planning#985)', () => {
+  const newSource = () => {
+    const source = resolveDraftSource({ id: NEW_RULE_ID, kind: 'device-events' }, [])
+    if (source.status !== 'ready') throw new Error('expected a ready draft')
+    return source.draft
+  }
+
+  it('a new-rule draft is new even though its seeded baseline already carries systemEvent', () => {
+    const draft = newSource()
+    expect(draft.baseline.conditions.systemEvent).toBeDefined()
+    expect(isNewRuleDraft(draft)).toBe(true)
+  })
+
+  it('an existing-rule draft is not new', () => {
+    const source = resolveDraftSource({ id: 'r1' }, [makeRule()])
+    if (source.status !== 'ready') throw new Error('expected a ready draft')
+    expect(isNewRuleDraft(source.draft)).toBe(false)
+  })
+
+  it('the seed applies for the new draft’s device-attention pick, not the existing one’s', () => {
+    const draft = newSource()
+    const picked = { kinds: ['device-attention-required' as const] }
+    expect(seedNewRuleFaultSeverities('device-events', picked, isNewRuleDraft(draft))).toEqual({
+      ...picked,
+      faultSeverities: ['error'],
+    })
+    const existing = resolveDraftSource({ id: 'r1' }, [makeRule()])
+    if (existing.status !== 'ready') throw new Error('expected a ready draft')
+    expect(
+      seedNewRuleFaultSeverities('device-events', picked, isNewRuleDraft(existing.draft)),
+    ).toEqual(picked)
   })
 })
