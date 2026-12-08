@@ -5,7 +5,7 @@
  * - Installs on app restart (or on-demand via `installAndRestart`).
  */
 /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access */
-import { app, autoUpdater as nativeAutoUpdater, dialog } from 'electron'
+import { app, autoUpdater as nativeAutoUpdater } from 'electron'
 import { autoUpdater } from 'electron-updater'
 import type { DesktopProduct } from './product/desktop-product'
 import { createNativeStagingWatch, type NativeStagingWatch } from './native-staging-watch'
@@ -213,14 +213,4 @@ export function initAutoUpdater(
 
 export function shutdownAutoUpdater(): void {
   autoUpdater.removeAllListeners()
-}
-
-export function notifyUpdateReady(version: string): void {
-  void dialog.showMessageBox({
-    type: 'info',
-    title: 'Dominevo Agent — Update ready',
-    message: `Version ${version} has been downloaded.`,
-    detail: 'It will be installed the next time the agent restarts.',
-    buttons: ['OK'],
-  })
 }

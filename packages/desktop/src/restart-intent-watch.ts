@@ -10,12 +10,18 @@
 
 export const RESTART_INTENT_POLL_MS = 2_000
 
+/** A poll this much later than due means the main thread was stalled (a modal dialog, a sync call). */
+export const TIMER_DRIFT_LOG_MS = 30_000
+
 export interface RestartIntentWatchDeps {
   readonly markerExists: () => boolean
   /** Start a directory watch; returns a closer, or null when it cannot be started. */
   readonly watchDir: (onChange: () => void) => (() => void) | null
   readonly onAppear: () => void
   readonly pollMs?: number
+  /** Told when the poll fires over {@link TIMER_DRIFT_LOG_MS} late: the main thread was blocked. */
+  readonly log?: (line: string) => void
+  readonly now?: () => number
 }
 
 export interface RestartIntentWatch {
@@ -38,8 +44,22 @@ export function startRestartIntentWatch(deps: RestartIntentWatchDeps): RestartIn
       present = false
     }
   }
+  const now = deps.now ?? Date.now
+  const pollMs = deps.pollMs ?? RESTART_INTENT_POLL_MS
+  let lastTick = now()
+  const tick = (): void => {
+    const t = now()
+    const late = t - lastTick - pollMs
+    lastTick = t
+    if (late > TIMER_DRIFT_LOG_MS) {
+      deps.log?.(
+        `[main] timers fired ${Math.round(late / 1000)}s late: the shell main thread was blocked`,
+      )
+    }
+    check()
+  }
   const closer = deps.watchDir(check)
-  const poll = setInterval(check, deps.pollMs ?? RESTART_INTENT_POLL_MS)
+  const poll = setInterval(tick, pollMs)
   poll.unref()
   return {
     stop() {

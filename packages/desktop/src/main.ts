@@ -40,13 +40,14 @@ import {
   ipcMain,
   Menu,
   nativeImage,
+  Notification,
   type Session,
   safeStorage,
   shell,
   Tray,
 } from 'electron'
 import type { UpdateState } from './auto-updater'
-import { initAutoUpdater, notifyUpdateReady, shutdownAutoUpdater } from './auto-updater'
+import { initAutoUpdater, shutdownAutoUpdater } from './auto-updater'
 import { takeInstallRequest, watchInstallRequests } from './desktop-install-request'
 import { publishDesktopAppState } from './desktop-state-file'
 import { loadOrCreatePlatformKeychainKey } from './keychain-platform-key'
@@ -57,6 +58,7 @@ import { createLineTail, handleNodeExit } from './node-exit-handler'
 import { createChildShutdownWatch } from './node-shutdown-watch'
 import { probeHungChild } from './hang-probe'
 import { startRestartIntentWatch } from './restart-intent-watch'
+import { createShellNotifier, noticeMenuLabel } from './shell-notice'
 import { createQuitAbortGuard } from './quit-abort-guard'
 import { roleLabel, summarizeNodeRootStatus } from './node-supervisor'
 import { appendShellLog, formatFatal } from './shell-log'
@@ -339,6 +341,7 @@ startRestartIntentWatch({
     }
   },
   onAppear: () => childShutdownWatch.onRestartIntent(),
+  log: (line) => appendShellLog(shellLogPath(), line),
 })
 
 // The child's last stderr lines, written to shell.log when it crashes (#494).
@@ -544,12 +547,10 @@ function startNodeProcess(): void {
     refreshTrayMenu()
   } catch (err) {
     console.error('[main] node start failed', err)
-    void dialog.showMessageBox({
-      type: 'error',
-      title: 'Dominevo — start failed',
-      message: 'Could not start the Dominevo node process.',
-      detail: err instanceof Error ? err.message : String(err),
-    })
+    shellNotices.notify(
+      'Dominevo — start failed',
+      `Could not start the node process: ${err instanceof Error ? err.message : String(err)}`,
+    )
   }
 }
 
@@ -562,21 +563,17 @@ function startNodeProcess(): void {
 async function toggleRunAsService(enable: boolean): Promise<void> {
   const manager = createWindowsServiceManager()
   const fail = (detail: string): void => {
-    void dialog.showMessageBox({
-      type: 'error',
-      title: 'Dominevo — Windows service',
-      message: enable
-        ? 'Could not set the agent up as a Windows service.'
-        : 'Could not remove the Windows service.',
-      detail,
-    })
+    shellNotices.notify(
+      'Dominevo — Windows service',
+      `${enable ? 'Could not set the agent up as a Windows service.' : 'Could not remove the Windows service.'} ${detail}`,
+    )
   }
   if (!manager.supported || !app.isPackaged) {
     fail('The Windows service is available in the installed Windows app only.')
     refreshTrayMenu()
     return
   }
-  const confirm = await dialog.showMessageBox({
+  const confirm = await showSheet({
     type: 'question',
     buttons: ['Continue', 'Cancel'],
     defaultId: 0,
@@ -952,7 +949,7 @@ function showMainWindow(): void {
   if (PRODUCT === 'viewer') {
     // No bundle, nothing to show: say so instead of leaving a silent tray icon.
     appendShellLog(shellLogPath(), '[viewer] the viewer bundle is missing (viewer-web/index.html)')
-    dialog.showErrorBox(
+    shellNotices.notify(
       'Dominevo Viewer',
       'The viewer files are missing from this installation. Reinstall Dominevo Viewer.',
     )
@@ -1100,6 +1097,31 @@ function roleMenuItem(action: RoleMenuAction): Electron.MenuItemConstructorOptio
   }
 }
 
+/**
+ * Background work (update ready, a node that would not start, a service that failed) reports here and
+ * never through a dialog: a parentless message box is app-modal on macOS and freezes the main thread
+ * — every timer, the child's pipes and the shutdown force-kill — until someone clicks it.
+ */
+const shellNotices = createShellNotifier({
+  log: (line) => {
+    appendShellLog(shellLogPath(), line)
+    console.log(line)
+  },
+  show: (title, body) => {
+    if (Notification.isSupported()) new Notification({ title, body }).show()
+  },
+  onChange: () => refreshTrayMenu(),
+})
+
+/**
+ * A dialog the user asked for (a tray click, a page action). It is a sheet on the window that has focus,
+ * or on the main window; with no window at all it is the native box, which only a user action reaches.
+ */
+function showSheet(options: Electron.MessageBoxOptions): Promise<Electron.MessageBoxReturnValue> {
+  const parent = BrowserWindow.getFocusedWindow() ?? mainWindow ?? setupWindow
+  return parent === null ? dialog.showMessageBox(options) : dialog.showMessageBox(parent, options)
+}
+
 function refreshTrayMenu(): void {
   if (!tray) return
   const role = currentRole()
@@ -1141,10 +1163,12 @@ function refreshTrayMenu(): void {
           },
         ]
 
+  const lastNotice = shellNotices.last()
   const items: Electron.MenuItemConstructorOptions[] = [
     { label: `Dominevo ${roleLabel(role)} v${app.getVersion()}`, enabled: false },
     ...roleLine,
     ...statusLines,
+    ...(lastNotice === null ? [] : [{ label: noticeMenuLabel(lastNotice), enabled: false }]),
     ...(updateState.downloaded
       ? [
           { type: 'separator' as const },
@@ -1234,12 +1258,7 @@ function installWebAuthn(): void {
   }
   app.configureWebAuthn({ touchID })
   const choose = createDialogChooser({
-    showMessageBox: (options) => {
-      const parent = BrowserWindow.getFocusedWindow()
-      return parent === null
-        ? dialog.showMessageBox({ ...options, buttons: [...options.buttons] })
-        : dialog.showMessageBox(parent, { ...options, buttons: [...options.buttons] })
-    },
+    showMessageBox: (options) => showSheet({ ...options, buttons: [...options.buttons] }),
   })
   // The account chooser event belongs to the SESSION the page runs in — each
   // hub's viewer has its own partition — so it is attached per session as the
@@ -1321,7 +1340,10 @@ void app.whenReady().then(async () => {
     },
     onStatusChange: (status) => viewerApp?.pushUpdateStatus(status),
     onUpdateDownloaded: (version) => {
-      notifyUpdateReady(version)
+      shellNotices.notify(
+        'Dominevo — update ready',
+        `Version ${version} has been downloaded and installs the next time the app restarts.`,
+      )
     },
   })
 

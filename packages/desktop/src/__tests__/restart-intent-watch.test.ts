@@ -45,4 +45,24 @@ describe('restart-intent watch', () => {
     w.stop()
     expect(close).toHaveBeenCalled()
   })
+
+  it('logs when the poll fires far later than due, so a stalled main thread is visible', () => {
+    const log = vi.fn()
+    let clock = 0
+    const w = startRestartIntentWatch({
+      markerExists: () => false,
+      watchDir: () => null,
+      onAppear: vi.fn(),
+      log,
+      now: () => clock,
+    })
+    clock = RESTART_INTENT_POLL_MS
+    vi.advanceTimersByTime(RESTART_INTENT_POLL_MS)
+    expect(log).not.toHaveBeenCalled()
+    clock += 120_000
+    vi.advanceTimersByTime(RESTART_INTENT_POLL_MS)
+    expect(log).toHaveBeenCalledTimes(1)
+    expect(log.mock.calls[0]?.[0]).toContain('late')
+    w.stop()
+  })
 })
