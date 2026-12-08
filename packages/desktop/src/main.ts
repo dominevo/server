@@ -58,6 +58,7 @@ import { createLineTail, handleNodeExit } from './node-exit-handler'
 import { createChildShutdownWatch } from './node-shutdown-watch'
 import { probeHungChild } from './hang-probe'
 import { startRestartIntentWatch } from './restart-intent-watch'
+import { quitWithUpdate } from './quit-with-update'
 import { createShellNotifier, noticeMenuLabel } from './shell-notice'
 import { createQuitAbortGuard } from './quit-abort-guard'
 import { roleLabel, summarizeNodeRootStatus } from './node-supervisor'
@@ -1408,7 +1409,17 @@ app.on('will-quit', async (event) => {
   if (nodeManager.isRunning) {
     event.preventDefault()
     await nodeManager.stop()
-    shutdownAutoUpdater()
-    app.exit(0)
+    // The node product leaves through `app.exit`, which skips the updater's install-on-quit (#1029):
+    // a downloaded update is installed here, once the child is down, never when it is not staged.
+    quitWithUpdate({
+      updateDownloaded: () => updateState.downloaded,
+      install: () => updater?.install() ?? { status: 'no-update' },
+      exit: () => {
+        shutdownAutoUpdater()
+        app.exit(0)
+      },
+      setTimer: (fn, ms) => void setTimeout(fn, ms),
+      log: (line) => appendShellLog(shellLogPath(), line),
+    })
   }
 })
