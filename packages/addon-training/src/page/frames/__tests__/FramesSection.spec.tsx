@@ -208,27 +208,6 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     usePipelineAnalyticsGetRetrainExportUrl: () => ({
       data: { url: '/addon/pipeline-analytics/retrain-export?workState=unannotated' },
     }),
-    DevicePicker: ({
-      value,
-      onChange,
-      testId,
-    }: {
-      readonly value: readonly number[]
-      readonly onChange: (next: number[]) => void
-      readonly testId?: string
-    }) => (
-      <div data-testid={testId ?? 'device-picker'}>
-        <button
-          type="button"
-          onClick={() => {
-            onChange(value.includes(101) ? [] : [101])
-          }}
-        >
-          toggle-camera-101
-        </button>
-        <span>{value.join(',')}</span>
-      </div>
-    ),
   }
 })
 

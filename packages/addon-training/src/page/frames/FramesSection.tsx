@@ -20,7 +20,7 @@ import {
   usePipelineAnalyticsListRetrainCollections,
   usePipelineAnalyticsListRetrainCorpusPage,
   usePipelineAnalyticsRenameRetrainCollection,
-  type PickerItem,
+  type AddManyItem,
 } from '@dominevo/ui-library'
 import { useCallback, useEffect, useMemo, useState, type JSX } from 'react'
 import { CorpusAnnotateOverlay } from './CorpusAnnotateOverlay.js'
@@ -92,15 +92,16 @@ export function FramesSection(): JSX.Element {
     return map
   }, [devices.data])
 
-  const cameraItems = useMemo((): readonly PickerItem<number>[] => {
-    return (devices.data ?? []).map(
-      (d): PickerItem<number> => ({
+  const cameraItems = useMemo((): readonly AddManyItem<number>[] => {
+    return (devices.data ?? []).map((d): AddManyItem<number> => {
+      const location = typeof d.location === 'string' && d.location !== '' ? d.location : null
+      return {
         id: d.id,
         name: d.name,
         type: d.type,
-        location: typeof d.location === 'string' ? d.location : null,
-      }),
-    )
+        ...(location !== null ? { group: location, location } : {}),
+      }
+    })
   }, [devices.data])
   const camerasListState = deviceListStateOf(devices)
 

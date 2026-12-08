@@ -8,17 +8,17 @@ import {
   CHIP_ACTIVE,
   CHIP_BASE,
   CHIP_INACTIVE,
-  DevicePicker,
   Select,
   cn,
   deviceListStateOf,
   hubPath,
   usePipelineAnalyticsGetRetrainExportUrl,
-  type PickerItem,
+  type AddManyItem,
 } from '@dominevo/ui-library'
 import { Download, Loader2 } from 'lucide-react'
 import { useMemo, useState, type JSX } from 'react'
 import { useT } from '../../i18n/index.js'
+import { CorpusCameraFilter } from './CorpusCameraFilter.js'
 import type { CorpusUrlFilter } from './corpus-filter-url.js'
 import { authedDownload } from './lib/authed-download.js'
 
@@ -44,7 +44,7 @@ const MACRO_CLASS_CHOICES: readonly RetrainMacroClass[] = [
 export interface CorpusFilterBarProps {
   readonly filter: CorpusUrlFilter
   readonly onChange: (next: CorpusUrlFilter) => void
-  readonly cameraItems: readonly PickerItem<number>[]
+  readonly cameraItems: readonly AddManyItem<number>[]
   readonly camerasListState: ReturnType<typeof deviceListStateOf>
   readonly collections: readonly RetrainCollection[] | undefined
   readonly collectionsPending: boolean
@@ -149,19 +149,14 @@ export function CorpusFilterBar({
           })}
         </div>
 
-        <div className="min-w-0 flex-1 basis-full sm:basis-64">
-          <DevicePicker
-            devices={cameraItems}
-            listState={camerasListState}
-            value={filter.deviceIds}
-            onChange={(next) => {
-              patch({ deviceIds: next })
-            }}
-            emptyLabel={t('corpus.filter.anyCamera')}
-            noun="camera"
-            testId="corpus-camera-filter"
-          />
-        </div>
+        <CorpusCameraFilter
+          cameras={cameraItems}
+          listState={camerasListState}
+          value={filter.deviceIds}
+          onChange={(next) => {
+            patch({ deviceIds: [...next] })
+          }}
+        />
 
         <div className="w-full min-w-0 sm:w-52">
           <Select

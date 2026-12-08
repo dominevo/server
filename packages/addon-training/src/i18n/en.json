@@ -234,7 +234,11 @@
       "anyCamera": "Any camera",
       "collection": "Collection",
       "export": "Export",
-      "annotatedClasses": "Annotated classes"
+      "annotatedClasses": "Annotated classes",
+      "cameras": "Cameras",
+      "camerasPicked_one": "{{count}} camera",
+      "camerasPicked_other": "{{count}} cameras",
+      "camerasDone": "Done"
     }
   },
   "collections": {

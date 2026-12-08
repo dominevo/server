@@ -234,7 +234,11 @@
       "anyCamera": "Qualsiasi telecamera",
       "collection": "Collezione",
       "export": "Esporta",
-      "annotatedClasses": "Classi annotate"
+      "annotatedClasses": "Classi annotate",
+      "cameras": "Camere",
+      "camerasPicked_one": "{{count}} telecamera",
+      "camerasPicked_other": "{{count}} telecamere",
+      "camerasDone": "Fatto"
     }
   },
   "collections": {
