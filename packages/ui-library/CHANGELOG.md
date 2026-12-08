@@ -11,14 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Recorded playback in the admin player: the timeline playhead now follows the frame actually on screen (updated every 200 ms from the hub's RTP stamp) instead of the 1 s send cursor, late position reports from before a seek no longer pull it back, and a recording or clip asked for while the connection drops is replayed whole on the reconnect unless you seek, scrub or go live in the meantime; the shared playback machine, drag mapping and presented clock are exported from @dominevo/ui-library
 - The device-ops removeDevice method is internal: it is no longer in the API, the generated hooks or the method access map
+- ScopeSelector and DeviceScopeSelector on the selection shell (search, one Filters button, list scrolls inside, picked items with remove); the old DeviceSelectorPicker is gone
+- Add-many and scope lists sort rows by name with named groups first and the full area chain kept apart; a pick the list no longer offers leads the selection in the warning tone
+
 
 ## [0.1.44] - 2026-12-07
 
 ### Changed
 
 - Generated hooks include the media library lookupSeries query.
-- ScopeSelector and DeviceScopeSelector on the selection shell (search, one Filters button, list scrolls inside, picked items with remove); the old DeviceSelectorPicker is gone
-- Add-many and scope lists sort rows by name with named groups first and the full area chain kept apart; a pick the list no longer offers leads the selection in the warning tone
 
 ## [0.1.43] - 2026-12-07
 
