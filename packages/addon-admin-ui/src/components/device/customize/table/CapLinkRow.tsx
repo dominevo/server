@@ -7,7 +7,7 @@
  * that would also take a field one of the readings stores is shown on Save.
  */
 import type { DeviceInfo } from '@dominevo/types'
-import { Badge, IconButton } from '@dominevo/ui-library'
+import { Badge, IconButton, cn } from '@dominevo/ui-library'
 import { Pencil, Trash2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -64,11 +64,22 @@ export function CapLinkValueCell(props: CapLinkCellProps): ReactNode {
       {facts.state === 'disabled' && (
         <Badge variant="neutral">{t('customize.table.capLink.off')}</Badge>
       )}
-      <span className="text-caption text-foreground-muted max-sm:max-w-[9rem] max-sm:whitespace-normal">
-        {props.offered.link.mode === 'reference'
-          ? t('customize.table.capLink.referenceHint')
-          : t('customize.table.capLink.projectHint')}
-      </span>
+      <CapLinkHint offered={props.offered} className="max-sm:hidden" />
+    </span>
+  )
+}
+
+/** The one-line explanation of the link; on a phone it sits under the row title instead of a squeezed column. */
+export function CapLinkHint(props: {
+  readonly offered: OfferedCapLink
+  readonly className?: string
+}): ReactNode {
+  const { t } = useTranslation()
+  return (
+    <span className={cn('text-caption text-foreground-muted', props.className)}>
+      {props.offered.link.mode === 'reference'
+        ? t('customize.table.capLink.referenceHint')
+        : t('customize.table.capLink.projectHint')}
     </span>
   )
 }

@@ -100,6 +100,7 @@ import {
   CapLinkActionsCell,
   CapLinkDialog,
   CapLinkSourceCell,
+  CapLinkHint,
   CapLinkValueCell,
 } from './CapLinkRow'
 import { entryFilterConfig, entryRowsOf, withoutFilteredEntries } from './entry-filter'
@@ -552,8 +553,11 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
         }
         if (line.kind === 'capLink') {
           return (
-            <span className="text-xs font-medium text-foreground">
-              {t('customize.table.capLink.sourceDevice')}
+            <span className="flex flex-col gap-0.5">
+              <span className="text-xs font-medium text-foreground">
+                {t('customize.table.capLink.sourceDevice')}
+              </span>
+              <CapLinkHint offered={line.offered} className="sm:hidden" />
             </span>
           )
         }
@@ -996,7 +1000,7 @@ function AddPicker({ rows, titleOf, disabled, onPick, extras }: AddPickerProps):
       >
         {t('customize.table.add')}
       </DropdownTrigger>
-      <DropdownContent>
+      <DropdownContent align="end">
         {rows.map((plan) => (
           <DropdownItem
             key={plan.spec.key}

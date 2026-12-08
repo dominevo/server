@@ -196,7 +196,7 @@ export function DropdownContent({
       aria-labelledby={triggerId}
       style={style}
       className={cn(
-        'z-50 bg-background-elevated border border-border rounded-md shadow-lg py-1 min-w-[160px]',
+        'z-50 bg-background-elevated border border-border rounded-md shadow-lg py-1 min-w-[160px] max-w-[calc(100vw-1rem)]',
         className,
       )}
       {...props}
@@ -236,7 +236,7 @@ export function DropdownItem({
       type="button"
       role="menuitem"
       className={cn(
-        'h-7 text-xs px-2 w-full text-left flex items-center gap-2',
+        'min-h-7 py-1 text-xs leading-snug px-2 w-full text-left flex items-center gap-2',
         variant === 'danger'
           ? 'text-danger hover:bg-danger/10'
           : 'text-foreground hover:bg-surface-hover',
