@@ -468,6 +468,31 @@ export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
     details: itemDetailsOf(details, language, region),
   })
 
+  /** Person lookups in flight, so two details requests that share a person ask TMDB once. */
+  const pending = new Map<number, Promise<{ readonly latin: string | null } | null>>()
+  /** The Latin form of one person (`latin: null` = TMDB knows none); `null` when the lookup failed. */
+  const personLatin = (id: number): Promise<{ readonly latin: string | null } | null> => {
+    const running = pending.get(id)
+    if (running !== undefined) return running
+    const lookup = (async () => {
+      try {
+        const record = PersonAliasesSchema.parse(await call(`/person/${id}`))
+        const latin = (record.also_known_as ?? []).flatMap((alias) => {
+          const trimmed = typeof alias === 'string' ? alias.trim() : ''
+          return trimmed !== '' && isLatinName(trimmed) ? [trimmed] : []
+        })[0]
+        return { latin: latin ?? null }
+      } catch (error) {
+        // TMDB answers 404 for a person it does not know: that is "no Latin form". Anything else retries later.
+        return error instanceof Error && /\b404\b/.test(error.message) ? { latin: null } : null
+      } finally {
+        pending.delete(id)
+      }
+    })()
+    pending.set(id, lookup)
+    return lookup
+  }
+
   /** Replaces a name in another script with its Latin form from the person record, asked once per person. */
   const latinNamesIn = async (details: ItemDetails): Promise<ItemDetails> => {
     const store = deps.people
@@ -497,18 +522,11 @@ export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
     const asked = toAsk.slice(0, PERSON_LOOKUPS_PER_REQUEST)
     let failed = 0
     const ask = async (id: number): Promise<void> => {
-      try {
-        const record = PersonAliasesSchema.parse(await call(`/person/${id}`))
-        const latin = (record.also_known_as ?? []).flatMap((alias) => {
-          const trimmed = typeof alias === 'string' ? alias.trim() : ''
-          return trimmed !== '' && isLatinName(trimmed) ? [trimmed] : []
-        })[0]
-        learned.set(id, latin ?? null)
-        if (latin !== undefined) names.set(id, latin)
-      } catch (error) {
-        // TMDB answers 404 for a person it does not know: that is "no Latin form". Anything else retries later.
-        if (error instanceof Error && /\b404\b/.test(error.message)) learned.set(id, null)
-        else failed += 1
+      const answer = await personLatin(id)
+      if (answer === null) failed += 1
+      else {
+        learned.set(id, answer.latin)
+        if (answer.latin !== null) names.set(id, answer.latin)
       }
     }
     for (let at = 0; at < asked.length; at += PERSON_LOOKUP_CONCURRENCY) {

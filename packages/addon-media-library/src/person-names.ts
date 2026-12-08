@@ -37,6 +37,10 @@ export function createPersonNames(db: LibraryDb): PersonNames {
       }
       return map
     })
+    // A read that failed is not remembered: the next call reads again.
+    loaded.catch(() => {
+      loaded = null
+    })
     return loaded
   }
   return {

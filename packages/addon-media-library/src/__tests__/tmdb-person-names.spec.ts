@@ -28,11 +28,13 @@ interface World {
   readonly fetch: RemoteFetch
   readonly personCalls: string[]
   readonly failing: Set<number>
+  readonly missing: Set<number>
 }
 
 function world(movie: unknown, aliases: Readonly<Record<number, readonly string[]>>): World {
   const personCalls: string[] = []
   const failing = new Set<number>()
+  const missing = new Set<number>()
   const fetch: RemoteFetch = async (url) => {
     const path = new URL(url).pathname
     if (path === '/3/movie/7') return Buffer.from(JSON.stringify(movie))
@@ -40,12 +42,15 @@ function world(movie: unknown, aliases: Readonly<Record<number, readonly string[
     if (person?.[1] !== undefined) {
       const id = Number(person[1])
       personCalls.push(path)
+      // Slow enough that a second request arrives while this one is still in flight.
+      await new Promise((done) => setTimeout(done, 5))
+      if (missing.has(id)) throw new Error('HTTP 404')
       if (failing.has(id)) throw new Error('HTTP 500')
       return Buffer.from(JSON.stringify({ id, also_known_as: aliases[id] ?? [] }))
     }
     throw new Error('HTTP 404')
   }
-  return { fetch, personCalls, failing }
+  return { fetch, personCalls, failing, missing }
 }
 
 const memory = (): PersonNames => {
@@ -120,6 +125,40 @@ describe('tmdb person names', () => {
     expect(logger.lines.some((l) => l.level === 'debug' && /looked up 20/.test(l.message))).toBe(
       true,
     )
+  })
+
+  it('remembers a person TMDB does not know (404) as having no Latin form', async () => {
+    const w = world(movieWith([{ id: 1, name: KANA(1) }]), {})
+    w.missing.add(1)
+    const people = memory()
+    expect(await castNames(w, people)).toEqual([KANA(1)])
+    expect(await castNames(w, people)).toEqual([KANA(1)])
+    expect(w.personCalls).toHaveLength(1)
+  })
+
+  it('asks once when two concurrent requests share a person', async () => {
+    const w = world(movieWith([{ id: 1, name: KANA(1) }]), { 1: ['Romaji One'] })
+    const people = memory()
+    const provider = createTmdbProvider({ fetch: w.fetch, token: 't', people })
+    const ask = () => provider.lookup?.('movie', { tmdbId: 7, imdbId: null, tvdbId: null })
+    const answers = await Promise.all([ask(), ask()])
+    const both = answers.map((match) => match?.details?.cast.map((c) => c.name))
+    expect(both).toEqual([['Romaji One'], ['Romaji One']])
+    expect(w.personCalls).toHaveLength(1)
+  })
+
+  it('keeps the credit names when the store cannot be read, and recovers on the next request', async () => {
+    const w = world(movieWith([{ id: 1, name: KANA(1) }]), { 1: ['Romaji One'] })
+    const real = await openRealDb()
+    try {
+      // The collection is not declared yet: the first read throws.
+      const people = createPersonNames(real.db)
+      expect(await castNames(w, people)).toEqual([KANA(1)])
+      await real.db.declare(PERSON_NAMES_DECLARATION)
+      expect(await castNames(w, people)).toEqual(['Romaji One'])
+    } finally {
+      real.close()
+    }
   })
 
   it('persists across a restart through the real store', async () => {

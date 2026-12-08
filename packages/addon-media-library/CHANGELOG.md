@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Cast names show in Latin script when TMDB has one, and an age rating falls back to the US one when your region has none
-- Cast names written in another script show their Latin form when TMDB knows one
+- Cast names written in another script show their Latin form when TMDB knows one (existing titles update on their next metadata refresh)
 
 ## [0.1.29] - 2026-12-07
 
