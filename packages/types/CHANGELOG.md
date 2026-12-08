@@ -12,9 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Viewer bridge API 3: appVersion, updateStatus, onUpdateStatus and installUpdate for the desktop viewer
 - Viewer bridge: prepareHub reports a held certificate that no longer matches as pin-mismatch, apart from declined
 - The generated API types carry auth.onboardingStatus and auth.createFirstAdmin
-
-
 - getNodeInferenceDevices rows carry an optional stored flag: whether the enabled bit comes from a stored entry or only from the derived default
+
+
+
 
 ## [0.1.61] - 2026-12-08
 
