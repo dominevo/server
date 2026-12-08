@@ -14,7 +14,7 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**267 units · 10067 source files · 261 units claimed by at least one document (10048 files).**
+**267 units · 10068 source files · 261 units claimed by at least one document (10049 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
@@ -147,6 +147,7 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/addon-export-hap/src/multi-tier` | 10 | `ecosystem-exports` | `decisions/adr-0968-an-exporter-may-expose-actions-and-notification-targets-as-list-entries-beside-devices.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-05-homekit-export-diagnosis-and-matter-plan.md` _(covers)_, +3 more, 1 ADR | 2026-09-29 |
 | `packages/addon-smtp-nodemailer` | 10 | `notification-center` | `decisions/adr-0999-inbound-camera-alarms-ride-existing-planes-smtp-is-a-broker-kind-http-is-the-addon-data-plane.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0996-connection-holding-addons-are-integration-instances.md` | — |
 | `packages/sdk` | 10 | `tooling` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/authentication.md`, `decisions/adr-0812-every-session-token-belongs-to-a-server-side-login-session-checked-on-every-verify.md` | 2026-10-21 |
+| `packages/types/src/auth` | 10 | `auth` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-1114-a-web-viewer-signs-in-on-the-hub-origin-and-returns-a-handoff-code.md`, `decisions/adr-1132-a-feature-is-declared-by-its-cap-and-named-by-each-method.md`, +11 more, 1 ADR | 2026-10-21 |
 | `packages/types/src/remote` | 10 | — | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0964-a-remote-is-a-customize-extension-over-a-generic-template-collection-binds-roles-to-actions-and-takes-precedence-at-dispatch.md`, `decisions/adr-0973-remote-layout-components-are-data-the-ui-draws-from-closed-vocabularies.md`, +1 more | — |
 | `e2e` | 9 | `tooling` | — | — |
 | `packages/addon-admin-ui/src/layouts` | 9 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +4 more | 2026-12-06 |
@@ -157,7 +158,6 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/addon-provider-reolink/src/accessories` | 9 | `device-providers` | `addons/addon-provider-reolink.md` _(covers)_, `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md` | 2026-11-26 |
 | `packages/nx-plugin` | 9 | `tooling` | `decisions/adr-1101-one-client-login.md` | — |
 | `packages/system/src/logging` | 9 | `logging`, `secrets` | `architecture/logging.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, +9 more | 2026-11-26 |
-| `packages/types/src/auth` | 9 | `auth` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-1114-a-web-viewer-signs-in-on-the-hub-origin-and-returns-a-handoff-code.md`, `decisions/adr-1132-a-feature-is-declared-by-its-cap-and-named-by-each-method.md`, +11 more, 1 ADR | 2026-10-21 |
 | `packages/types/src/units` | 9 | `shared-types` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0972-a-number-tied-to-a-quantity-is-entered-in-a-unit-the-person-picks.md` | — |
 | `packages/ui-library/src/playback` | 9 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `ui/common-components.md` _(covers)_, +2 more | 2026-12-06 |
 | `packages/ui-library/src/theme` | 9 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `ui/common-components.md`, +2 more | 2026-12-06 |
