@@ -48,3 +48,16 @@ describe('scrubSecrets', () => {
     })
   })
 })
+
+describe('scrubValue keeps flags that merely mention a secret', () => {
+  it('leaves a boolean under a secret-named key, still redacts a string under it', () => {
+    expect(scrubValue({ hasSecret: true, secretSet: false, passwordIsDefault: true })).toEqual({
+      hasSecret: true,
+      secretSet: false,
+      passwordIsDefault: true,
+    })
+    expect(scrubValue({ hasSecret: 'hunter2-the-real-secret' })).toEqual({
+      hasSecret: '[REDACTED]',
+    })
+  })
+})

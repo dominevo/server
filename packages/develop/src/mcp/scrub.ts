@@ -43,7 +43,7 @@ export function scrubValue(value: unknown): unknown {
       if (k === 'confirm_token') {
         out[k] = v
       } else if (
-        (keyLower === 'secret' && typeof v === 'boolean') ||
+        typeof v === 'boolean' ||
         (k === 'secretFields' && Array.isArray(v) && v.every((n) => typeof n === 'string'))
       ) {
         // A schema field's `secret: true` flag, and the list of field NAMES a form

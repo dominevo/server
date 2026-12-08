@@ -159,9 +159,9 @@ export function redactSecretLike(value: unknown, methodPath = ''): unknown {
   if (value === null || typeof value !== 'object') return value
   const out: Record<string, unknown> = {}
   for (const [key, child] of Object.entries(value)) {
-    out[key] = isSecretKey(key, methodPath, child)
-      ? REDACTED_VALUE
-      : redactSecretLike(child, methodPath)
+    // A boolean holds no credential: `hasSecret: true` says a secret exists, it is not one.
+    const redact = typeof child !== 'boolean' && isSecretKey(key, methodPath, child)
+    out[key] = redact ? REDACTED_VALUE : redactSecretLike(child, methodPath)
   }
   return out
 }

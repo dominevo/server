@@ -163,3 +163,16 @@ describe('key heuristics', () => {
     expect(isSecretKey('token')).toBe(true)
   })
 })
+
+describe('redactSecretLike keeps flags that merely mention a secret', () => {
+  it('leaves a boolean under a credential-named key, still redacts a string under it', () => {
+    expect(redactSecretLike({ hasSecret: true, tokenSet: false, passwordIsDefault: true })).toEqual(
+      {
+        hasSecret: true,
+        tokenSet: false,
+        passwordIsDefault: true,
+      },
+    )
+    expect(redactSecretLike({ hasSecret: 'hunter2' })).toEqual({ hasSecret: REDACTED_VALUE })
+  })
+})
