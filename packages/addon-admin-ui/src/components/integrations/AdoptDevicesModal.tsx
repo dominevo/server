@@ -558,7 +558,10 @@ export function AdoptDevicesPanel({
       {/* Body — the shared <DeviceFleetTable> in generic mode owns search +
             pagination (client-side); the Refresh action sits in its toolbar.
             Selection + per-row controls live in CandidateRow (renderItem). */}
-      <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
+      {/* The overflow clip bounds the table height; the 1-unit padding (pulled back
+          by the matching negative margin) leaves room for the search input's
+          focus ring, which would otherwise be cut at the clip edge. */}
+      <div className="-m-1 flex-1 min-h-0 flex flex-col gap-2 overflow-hidden p-1">
         {(warmError ?? listError ?? refreshStatusError) && candidates.length === 0 && (
           <div className="rounded-lg border border-danger/30 bg-danger/5 px-4 py-3 shrink-0">
             <div className="flex items-start gap-2">
@@ -579,7 +582,7 @@ export function AdoptDevicesPanel({
         {filters.length > 1 && (
           <FilterSelector filters={filters} activeFilter={activeFilter} onSelect={onSelectFilter} />
         )}
-        <div className="flex-1 min-h-0">
+        <div className="flex-1 min-h-0 flex flex-col gap-2">
           <DataTableFilterBar
             state={itemFilter.state}
             facets={itemFilter.facets}
