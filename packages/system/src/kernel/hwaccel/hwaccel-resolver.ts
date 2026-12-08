@@ -1,5 +1,6 @@
 /**
- * Platform-probe for hardware video decode acceleration.
+ * Hardware video decode acceleration, answered from the node's compute
+ * inventory (D1137, `hwaccel-table.ts`) — only units that open count.
  *
  * Returns an ordered preference list of backend names for the current
  * host. Consumers pick the first one their decoder library supports;
@@ -13,11 +14,17 @@
  * The two layers accept the same string set (`videotoolbox`, `cuda`,
  * `vaapi`, `qsv`, `d3d11va`, `dxva2`, `amf`, `vdpau`, `drm`) so a
  * single resolver drives both without a mapping layer.
+ *
+ * `probePlatform` / `PlatformSignals` below are NOT the decode path any more:
+ * they remain only for the inference default (`inference-resolver`,
+ * `local-python-runtimes`) until those read the inventory too.
  */
 
 import * as fs from 'node:fs'
 import * as os from 'node:os'
+import { errMsg } from '@dominevo/types'
 import type {
+  ComputeInventory,
   CoralInfo,
   HwAccelBackend,
   HwAccelResolution,
@@ -25,9 +32,15 @@ import type {
   IScopedLogger,
 } from '@dominevo/types'
 import {
+  probeComputeInventory,
+  type ComputeProbeResult,
+} from '../../builtins/platform-probe/compute-inventory-probe.js'
+import { nodeComputeHost } from '../../builtins/platform-probe/compute-node-host.js'
+import {
   classifyCoralAccelerator,
   nodeCoralFs,
 } from '../../builtins/platform-probe/coral-accelerators.js'
+import { hwaccelOfInventory, isRenderNodeUnit, LIBVA_BACKENDS } from './hwaccel-table.js'
 import { probeVaapiInit, type VaapiInitStatus } from './vaapi-init-probe.js'
 
 export interface PlatformSignals {
@@ -156,89 +169,34 @@ export function probePlatform(): PlatformSignals {
   }
 }
 
-/** The backends that open their device through libva on Linux. */
-const LIBVA_BACKENDS: readonly HwAccelBackend[] = ['vaapi', 'qsv']
+/** How long one inventory answer serves resolves; a card hot-plugged is seen within this. */
+const INVENTORY_TTL_MS = 10_000
+
+/** The inventory and the device nodes that exist but do not open. */
+export type DecodeHostInventory = Pick<ComputeProbeResult, 'inventory' | 'refused'>
 
 /**
- * The preference list for these signals. A `vaapi` verdict of `init-failed`
+ * The preference list the inventory offers. A `vaapi` verdict of `init-failed`
  * (libva cannot initialise the driver — D926) removes every libva-backed
  * backend and names the cause in the rationale; `ok`, `unknown` or `null`
  * change nothing.
  */
-export function pickBackendsForPlatform(
-  signals: PlatformSignals,
+export function pickBackendsForInventory(
+  inventory: ComputeInventory,
   vaapi: VaapiInitStatus | null = null,
 ): HwAccelResolution {
-  const res = pickBackendsFromSignals(signals)
-  if (signals.platform !== 'linux' || vaapi?.state !== 'init-failed') return res
+  const res = hwaccelOfInventory(inventory)
+  if (inventory.platform !== 'linux' || vaapi?.state !== 'init-failed') return res
   return {
     preferred: res.preferred.filter((b) => !LIBVA_BACKENDS.includes(b)),
     rationale: `${res.rationale} ${vaapi.summary} — vaapi/qsv withheld, decode runs in software.`,
   }
 }
 
-function pickBackendsFromSignals(signals: PlatformSignals): HwAccelResolution {
-  switch (signals.platform) {
-    case 'darwin': {
-      return {
-        preferred: ['videotoolbox'],
-        rationale: `macOS (${signals.arch}) — VideoToolbox available on all Apple Silicon and Intel Macs.`,
-      }
-    }
-    case 'linux': {
-      const list: HwAccelBackend[] = []
-      if (signals.hasNvidiaGpu) list.push('cuda', 'nvdec')
-      if (signals.hasIntelGpu) list.push('qsv', 'vaapi')
-      if (signals.hasAmdGpu) list.push('vaapi')
-      // Fallback: if a render node exists but no vendor signal, try vaapi blindly.
-      if (list.length === 0 && signals.hasRenderNode) list.push('vaapi')
-      const reasons: string[] = []
-      if (signals.hasNvidiaGpu) reasons.push('NVIDIA GPU detected')
-      if (signals.hasIntelGpu) reasons.push('Intel GPU detected')
-      if (signals.hasAmdGpu) reasons.push('AMD GPU detected')
-      if (reasons.length === 0 && signals.hasRenderNode)
-        reasons.push('render node present, vendor unknown')
-      if (reasons.length === 0) reasons.push('no GPU signals')
-      return {
-        preferred: list,
-        rationale: `Linux (${signals.arch}) — ${reasons.join(', ')}.`,
-      }
-    }
-    case 'win32': {
-      const list: HwAccelBackend[] = ['d3d11va', 'dxva2']
-      if (signals.hasNvidiaGpu) list.unshift('cuda')
-      if (signals.hasAmdGpu) list.unshift('amf')
-      if (signals.hasIntelGpu) list.unshift('qsv')
-      return {
-        preferred: list,
-        rationale: `Windows (${signals.arch}) — D3D11VA/DXVA2 always available; vendor-specific prepended when detected.`,
-      }
-    }
-    default:
-      return { preferred: [], rationale: `Unsupported platform: ${signals.platform}` }
-  }
-}
-
-/**
- * Resolve the preferred hardware acceleration backend order for the
- * current host.
- *
- * An explicit `prefer` override — typically read from
- * `system-config.hwaccel.prefer` — wins unconditionally: the caller
- * stays on that single backend and falls back to software only if it
- * fails at decoder init.
- *
- * When no override is set, platform signals drive the order.
- */
-export function resolveHwAccel(prefer?: HwAccelBackend | 'none' | null): HwAccelResolution {
-  if (prefer === 'none') {
-    return { preferred: [], rationale: 'Explicit override: hwaccel disabled.' }
-  }
-  if (prefer && prefer !== null && prefer.length > 0) {
-    return { preferred: [prefer], rationale: `Explicit override: ${prefer}.` }
-  }
-  const signals = probePlatform()
-  return pickBackendsForPlatform(signals)
+/** An explicit override — `system-config.hwaccel.prefer` — wins unconditionally. */
+function explicitResolution(prefer: HwAccelBackend | 'none'): HwAccelResolution {
+  if (prefer === 'none') return { preferred: [], rationale: 'Explicit override: hwaccel disabled.' }
+  return { preferred: [prefer], rationale: `Explicit override: ${prefer}.` }
 }
 
 const RENDER_NODE = '/dev/dri/renderD128'
@@ -262,25 +220,37 @@ export interface VaapiReportOnce {
 }
 
 export interface KernelHwAccelOptions {
-  /** Where the one ERROR line about a VA driver libva cannot load goes. */
+  /** Where the ERROR line about a VA driver libva cannot load, and the dropped-path lines, go. */
   readonly logger?: IScopedLogger
-  /** Test seams; default to the real host probes. */
-  readonly probeSignals?: () => PlatformSignals
+  /** Test seams; default to the node's own compute probe and the real libva probe. */
+  readonly probeInventory?: () => Promise<DecodeHostInventory>
   readonly probeVaapi?: (renderNode: string) => Promise<VaapiInitStatus>
   readonly reportOnce?: VaapiReportOnce
+  /** Clock for the inventory TTL. */
+  readonly now?: () => number
 }
 
 /**
  * Build the `IKernelHwAccel` provider used to populate `ctx.kernel.hwaccel`.
- * An auto resolve on a Linux host with a render node asks libva ONCE per
- * provider whether it can initialise the driver (D926); an explicit override
- * is never second-guessed.
+ *
+ * The answer comes from the node's compute inventory (D1137): only units that
+ * OPEN count, the CPU is always there and offers nothing, so a node with no
+ * openable GPU decodes in software. An auto resolve on a Linux host with an
+ * openable render node asks libva ONCE per provider whether it can initialise
+ * the driver (D926); an explicit override is never second-guessed and never
+ * reads the inventory. An inventory that cannot be read answers software and is
+ * asked again on the next resolve.
  */
 export function createKernelHwAccel(options: KernelHwAccelOptions = {}): IKernelHwAccel {
-  const probeSignals = options.probeSignals ?? probePlatform
+  const probeInventory =
+    options.probeInventory ?? (() => probeComputeInventory(nodeComputeHost(options.logger)))
   const probeVaapi = options.probeVaapi ?? probeVaapiOncePerProcess
   const reportOnce = options.reportOnce ?? PROCESS_VAAPI_REPORT
+  const now = options.now ?? Date.now
   let vaapi: Promise<VaapiInitStatus> | null = null
+  let held: { readonly at: number; readonly answer: Promise<DecodeHostInventory> } | null = null
+  const reportedRefusals = new Set<string>()
+
   const vaapiVerdict = async (): Promise<VaapiInitStatus> => {
     if (vaapi === null) vaapi = probeVaapi(RENDER_NODE)
     const status = await vaapi
@@ -300,16 +270,49 @@ export function createKernelHwAccel(options: KernelHwAccelOptions = {}): IKernel
     }
     return status
   }
+
+  const inventoryNow = (): Promise<DecodeHostInventory> => {
+    if (held !== null && now() - held.at < INVENTORY_TTL_MS) return held.answer
+    const answer = probeInventory()
+    const mine = { at: now(), answer }
+    held = mine
+    // A failed read is never served again: the next resolve asks anew.
+    answer.catch(() => {
+      if (held === mine) held = null
+    })
+    return answer
+  }
+
+  const reportRefusals = (refused: readonly string[]): void => {
+    const key = [...refused].sort().join(',')
+    if (refused.length === 0 || reportedRefusals.has(key)) return
+    reportedRefusals.add(key)
+    options.logger?.warn(
+      'hwaccel: device nodes exist but this process cannot open them — no hardware decode from them',
+      { meta: { refused } },
+    )
+  }
+
   return {
     resolve: async (prefer) => {
       if (prefer === 'none' || (prefer !== null && prefer !== undefined && prefer.length > 0)) {
-        return resolveHwAccel(prefer)
+        return explicitResolution(prefer)
       }
-      const signals = probeSignals()
-      if (signals.platform !== 'linux' || !signals.hasRenderNode) {
-        return pickBackendsForPlatform(signals)
+      let host: DecodeHostInventory
+      try {
+        host = await inventoryNow()
+      } catch (err) {
+        options.logger?.warn(
+          `hwaccel: the compute inventory could not be read (${errMsg(err)}) — decode runs in software`,
+        )
+        return { preferred: [], rationale: 'Compute inventory unavailable — software decode.' }
       }
-      return pickBackendsForPlatform(signals, await vaapiVerdict())
+      reportRefusals(host.refused)
+      const { inventory } = host
+      if (inventory.platform !== 'linux' || !inventory.units.some(isRenderNodeUnit)) {
+        return pickBackendsForInventory(inventory)
+      }
+      return pickBackendsForInventory(inventory, await vaapiVerdict())
     },
   }
 }

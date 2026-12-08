@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ## [0.1.99] - 2026-12-07
+### Changed
+
+- Hardware video decode (VAAPI, QSV, VideoToolbox, CUDA, D3D11VA) is now chosen from the node's compute inventory: only a GPU that actually opens offers a decode backend, and a WSL2 NVIDIA card now offers CUDA decode
 
 ### Fixed
 

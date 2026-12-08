@@ -11,12 +11,12 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { IScopedLogger, LogExtras } from '@dominevo/types'
+import type { ComputeInventory, ComputeUnit, IScopedLogger, LogExtras } from '@dominevo/types'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   createKernelHwAccel,
-  type PlatformSignals,
-  pickBackendsForPlatform,
+  pickBackendsForInventory,
+  type DecodeHostInventory,
 } from '../hwaccel-resolver.js'
 import {
   classifyVainfo,
@@ -44,15 +44,39 @@ const OK_OUTPUT = [
   'vainfo: Driver version: Intel iHD driver for Intel(R) Gen Graphics - 25.2.4 ()',
 ].join('\n')
 
-const INTEL_LINUX: PlatformSignals = {
+function gpuUnit(vendor: 'intel' | 'nvidia', devicePath: string): ComputeUnit {
+  return {
+    id: `gpu:${devicePath}`,
+    kind: 'gpu',
+    vendor,
+    devicePath,
+    openable: true,
+    evidence: `${devicePath} opens`,
+  }
+}
+
+const CPU_UNIT: ComputeUnit = {
+  id: 'cpu',
+  kind: 'cpu',
+  vendor: 'intel',
+  openable: true,
+  evidence: 'os.cpus()',
+}
+
+const INTEL_INVENTORY: ComputeInventory = {
   platform: 'linux',
   arch: 'x64',
-  hasNvidiaGpu: false,
-  hasAmdGpu: false,
-  hasIntelGpu: true,
-  hasRenderNode: true,
-  hasIntelNpu: false,
-  coral: null,
+  units: [CPU_UNIT, gpuUnit('intel', '/dev/dri/renderD128')],
+}
+
+const INTEL_AND_NVIDIA_INVENTORY: ComputeInventory = {
+  ...INTEL_INVENTORY,
+  units: [...INTEL_INVENTORY.units, gpuUnit('nvidia', '/dev/nvidia0')],
+}
+
+const NO_REFUSED: DecodeHostInventory = {
+  inventory: INTEL_INVENTORY,
+  refused: [],
 }
 
 const INIT_FAILED: VaapiInitStatus = classifyVainfo(
@@ -127,7 +151,7 @@ describe('readDriverInitSymbols', () => {
 
 describe('pickBackendsForPlatform with the VA init verdict', () => {
   it('drops vaapi AND qsv when libva cannot initialise the driver, and says why', () => {
-    const res = pickBackendsForPlatform(INTEL_LINUX, INIT_FAILED)
+    const res = pickBackendsForInventory(INTEL_INVENTORY, INIT_FAILED)
     expect(res.preferred).toEqual([])
     expect(res.rationale).toContain(
       'vaapi: init-failed (driver iHD needs VA-API >= 1.22, libva has 1.20)',
@@ -135,16 +159,16 @@ describe('pickBackendsForPlatform with the VA init verdict', () => {
   })
 
   it('keeps cuda when only VA failed', () => {
-    const res = pickBackendsForPlatform({ ...INTEL_LINUX, hasNvidiaGpu: true }, INIT_FAILED)
+    const res = pickBackendsForInventory(INTEL_AND_NVIDIA_INVENTORY, INIT_FAILED)
     expect(res.preferred).toEqual(['cuda', 'nvdec'])
   })
 
   it('an ok or unknown verdict changes nothing', () => {
     const ok = classifyVainfo({ exitCode: 0, output: OK_OUTPUT, spawnError: null }, [])
     const unknown = classifyVainfo({ exitCode: null, output: '', spawnError: 'ENOENT' }, [])
-    expect(pickBackendsForPlatform(INTEL_LINUX, ok).preferred).toEqual(['qsv', 'vaapi'])
-    expect(pickBackendsForPlatform(INTEL_LINUX, unknown).preferred).toEqual(['qsv', 'vaapi'])
-    expect(pickBackendsForPlatform(INTEL_LINUX, null).preferred).toEqual(['qsv', 'vaapi'])
+    expect(pickBackendsForInventory(INTEL_INVENTORY, ok).preferred).toEqual(['qsv', 'vaapi'])
+    expect(pickBackendsForInventory(INTEL_INVENTORY, unknown).preferred).toEqual(['qsv', 'vaapi'])
+    expect(pickBackendsForInventory(INTEL_INVENTORY, null).preferred).toEqual(['qsv', 'vaapi'])
   })
 })
 
@@ -172,7 +196,7 @@ describe('createKernelHwAccel', () => {
     let probes = 0
     const hw = createKernelHwAccel({
       logger: recordingLogger(lines),
-      probeSignals: () => INTEL_LINUX,
+      probeInventory: async () => NO_REFUSED,
       probeVaapi: async () => {
         probes += 1
         return INIT_FAILED
@@ -194,7 +218,7 @@ describe('createKernelHwAccel', () => {
   it('an explicit backend override skips the VA probe', async () => {
     let probes = 0
     const hw = createKernelHwAccel({
-      probeSignals: () => INTEL_LINUX,
+      probeInventory: async () => NO_REFUSED,
       probeVaapi: async () => {
         probes += 1
         return INIT_FAILED
@@ -208,7 +232,10 @@ describe('createKernelHwAccel', () => {
   it('a host without a render node is never VA-probed', async () => {
     let probes = 0
     const hw = createKernelHwAccel({
-      probeSignals: () => ({ ...INTEL_LINUX, hasIntelGpu: false, hasRenderNode: false }),
+      probeInventory: async () => ({
+        inventory: { ...INTEL_INVENTORY, units: [CPU_UNIT] },
+        refused: [],
+      }),
       probeVaapi: async () => {
         probes += 1
         return INIT_FAILED

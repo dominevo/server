@@ -10,7 +10,6 @@ import {
 import type {
   HardwareInfo,
   ComputeInventory,
-  NvidiaProbe,
   PlatformCapabilities,
   IScopedLogger,
   AcceleratorCompute,
@@ -28,12 +27,7 @@ import {
   withCoral,
 } from './accelerator-reprobe.js'
 import { probeComputeInventory, type ComputeProbeHost } from './compute-inventory-probe.js'
-import { nodeComputeFs, nodeHostArch, nodeHostPlatform } from './compute-node-host.js'
-import type { WindowsHardware, WindowsProbeRunner } from './windows-hardware.js'
-import { probeWindowsHardware } from './windows-hardware.js'
-
-/** WMI can be slow on a cold machine, but never worth stalling boot for. */
-const WINDOWS_PROBE_TIMEOUT_MS = 15_000
+import { nodeComputeHost } from './compute-node-host.js'
 
 /**
  * Promisified `execFile`. Used across the scorer so every subprocess
@@ -282,17 +276,7 @@ export class PlatformScorer {
 
   /** The default host: this process's own os, filesystem, tools and Coral seam. */
   private defaultComputeHost(): ComputeProbeHost {
-    return {
-      os: {
-        platform: nodeHostPlatform,
-        arch: nodeHostArch,
-        cpuModel: () => os.cpus()[0]?.model ?? 'unknown',
-      },
-      fs: nodeComputeFs,
-      coral: this.coralFs,
-      nvidiaSmi: () => this.probeNvidiaSmi(),
-      windows: () => this.probeWindowsHardwareSafely(),
-    }
+    return nodeComputeHost(this.logger, this.coralFs)
   }
 
   /** Compute facts, or null when the probe did not run or could not ask. */
@@ -377,61 +361,6 @@ export class PlatformScorer {
       caps: next,
       change: diffInferenceDevices(cached.devices, next.devices),
       detection,
-    }
-  }
-
-  /** NVIDIA's own tool: exact model and VRAM. Null when absent or failing. */
-  private async probeNvidiaSmi(): Promise<NvidiaProbe | null> {
-    try {
-      const { stdout } = await execFileAsync(
-        'nvidia-smi',
-        ['--query-gpu=name,memory.total', '--format=csv,noheader'],
-        {
-          encoding: 'utf8',
-          timeout: 5000,
-          windowsHide: true,
-        },
-      )
-      const output = stdout.trim()
-      if (!output) return null
-      const [name, mem] = output.split(',').map((s) => s.trim())
-      return {
-        name: name ?? 'NVIDIA GPU',
-        memoryMB: parseInt(mem ?? '0'),
-      }
-    } catch (err) {
-      this.logger.debug('NVIDIA GPU detection failed', {
-        meta: { error: errMsg(err) },
-      })
-      return null
-    }
-  }
-
-  /** Windows WMI probe; bounded, and a failure is a log line, never a boot failure. */
-  private async probeWindowsHardwareSafely(): Promise<WindowsHardware> {
-    const run: WindowsProbeRunner = async (file, args) => {
-      const { stdout } = await execFileAsync(file, [...args], {
-        encoding: 'utf8',
-        timeout: WINDOWS_PROBE_TIMEOUT_MS,
-        windowsHide: true,
-        maxBuffer: 4 * 1024 * 1024,
-      })
-      return stdout
-    }
-    const systemRoot = process.env['SystemRoot']
-    try {
-      return await probeWindowsHardware(run, {
-        ...(systemRoot === undefined ? {} : { systemRoot }),
-        onFallback: (reason) =>
-          this.logger.warn('Windows hardware probe degraded', {
-            meta: { reason },
-          }),
-      })
-    } catch (err) {
-      this.logger.warn('Windows hardware probe failed — scoring as a CPU node', {
-        meta: { error: errMsg(err) },
-      })
-      return { gpu: null, nvidia: null, npu: null, source: 'none' }
     }
   }
 

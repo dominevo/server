@@ -355,11 +355,7 @@ export {
 export type { UdsReadinessClient } from './moleculer/readiness-context.js'
 export { createStreamProbeBrokerService } from './moleculer/stream-probe-service.js'
 export type { StreamProbeBrokerDeps } from './moleculer/stream-probe-service.js'
-export {
-  resolveHwAccel,
-  createKernelHwAccel,
-  probePlatform,
-} from './hwaccel/hwaccel-resolver.js'
+export { createKernelHwAccel, probePlatform } from './hwaccel/hwaccel-resolver.js'
 export type { PlatformSignals } from './hwaccel/hwaccel-resolver.js'
 export {
   createKernelInferenceEngine,

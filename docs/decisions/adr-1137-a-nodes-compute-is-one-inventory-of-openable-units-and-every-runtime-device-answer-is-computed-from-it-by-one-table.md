@@ -146,6 +146,16 @@ Exists now:
   only beside a dispatchable device) and the CoreML unit pins (UI-only choices
   inside the one CoreML pool).
 
+P4 (decode) is in: `kernel/hwaccel/hwaccel-table.ts` is the decode table (unit
+-> hwaccel backends; a `platform` row covers VideoToolbox on any Mac, which the
+inventory has no unit for, and D3D11VA / DXVA2 on Windows), and
+`createKernelHwAccel` reads the node's compute inventory (only openable units;
+refused nodes logged once; an unreadable inventory answers software and is asked
+again) instead of `probePlatform`. D926's libva init probe still runs on top of
+it. A render node whose vendor the inventory does not know no longer tries
+`vaapi` blindly, and a WSL2 NVIDIA unit now offers `cuda` / `nvdec`.
+`probePlatform` stays only for the inference default until it reads the inventory.
+
 Later phases add (none exists yet):
 
 - P5 adds a guard refusing `os.platform()` / `os.arch()` / `/dev` reads in

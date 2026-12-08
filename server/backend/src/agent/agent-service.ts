@@ -13,9 +13,14 @@ import {
   localSupportedPythonRuntimes,
   mapSignalsToInferenceHardware,
   probePlatform,
-  resolveHwAccel,
+  createKernelHwAccel,
 } from '@dominevo/server/system'
-import type { AgentHealth, IMetricsProvider, IScopedLogger } from '@dominevo/types'
+import type {
+  AgentHealth,
+  HwAccelResolution,
+  IMetricsProvider,
+  IScopedLogger,
+} from '@dominevo/types'
 
 /** What `$agent.status` and `$agent.health` read from the metrics provider. */
 export type StatusMetricsSource = Pick<IMetricsProvider, 'getCached'>
@@ -42,19 +47,30 @@ import { readRunningServerVersion } from '../core/addon/addon-requirements.js'
  */
 const DEFAULT_DRI_RENDER_NODE = '/dev/dri/renderD128'
 
+/** The agent's own decode resolver: one inventory read serves every status poll for its TTL. */
+const localHwAccel = createKernelHwAccel()
+
+/** Bound on the first decode-backend read (it may run nvidia-smi / WMI). */
+const DECODE_PROBE_TIMEOUT_MS = 8_000
+
 /**
  * Light decode + detection hardware facts for the agent UI — cheap local
  * probes, no registry walk. `hwaccel` is the first preferred backend or
  * `software`; `detectionDevices` lists enabled accelerator keys.
  */
-function buildDecodeDetectionSlice(): {
+async function buildDecodeDetectionSlice(): Promise<{
   readonly decode: {
     readonly hwaccel: string
     readonly driDevice: string | null
   }
   readonly detectionDevices: readonly string[]
-} {
-  const hw = resolveHwAccel()
+}> {
+  // Bounded like the metrics read: a slow tool probe never hangs `$agent.status`.
+  const hw = await withTimeout<HwAccelResolution | null>(
+    localHwAccel.resolve(null),
+    DECODE_PROBE_TIMEOUT_MS,
+    null,
+  )
   const signals = probePlatform()
   const inference = mapSignalsToInferenceHardware(signals)
   const driDevice = fs.existsSync(DEFAULT_DRI_RENDER_NODE) ? DEFAULT_DRI_RENDER_NODE : null
@@ -66,7 +82,7 @@ function buildDecodeDetectionSlice(): {
     detectionDevices.push(inference.coral.type)
   return {
     decode: {
-      hwaccel: hw.preferred[0] ?? 'software',
+      hwaccel: hw?.preferred[0] ?? 'software',
       driDevice,
     },
     detectionDevices,
@@ -410,7 +426,7 @@ function createAgentService(deps: AgentServiceDeps): ServiceSchema {
             }
           }
           const mem = process.memoryUsage()
-          const decodeDetection = buildDecodeDetectionSlice()
+          const decodeDetection = await buildDecodeDetectionSlice()
           return {
             nodeId: broker.nodeID,
             // The server this node runs (D989): the hub holds an addon delivery
