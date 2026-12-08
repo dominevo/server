@@ -7,6 +7,7 @@ import { AlarmCard } from '../scenes/alarm/AlarmCard'
 import { alarmReadingOf } from './alarm-model'
 import { coarseDuration } from './coarse-duration'
 import type { ConnectedCardProps } from './ConnectedPlugCard'
+import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
 import { reportedCommand } from './use-command-notice'
 
@@ -31,6 +32,7 @@ export function ConnectedAlarmCard({
   const display = slice
   const runCommand = useDeviceCommand()
   const cap = dev?.alarmPanel
+  useAgeTick(display?.lastChangedAt)
   if (cap === undefined || display === undefined) return null
   const send = reportedCommand(runCommand, {
     fail: card.fail,

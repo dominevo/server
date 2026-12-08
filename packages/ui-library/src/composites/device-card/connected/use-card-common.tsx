@@ -147,7 +147,6 @@ const reading = (
 const NO_FEATURES: readonly string[] = []
 
 export function useCardCommon({ deviceId, canActuate }: CardCommonInput): CardCommonResult {
-  useAgeTick()
   const t = useUiText()
   const client = useTrpcClient()
   const dev = useDeviceProxy(client, deviceId)
@@ -194,6 +193,7 @@ export function useCardCommon({ deviceId, canActuate }: CardCommonInput): CardCo
 
   const online = reachabilityOf(status)
   const offlineSince = online === false ? (status?.lastChangedAt ?? null) : null
+  useAgeTick(offlineSince)
 
   const power = useMemo((): CardPower | null => {
     if (meter === undefined) return null

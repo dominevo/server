@@ -12,6 +12,7 @@ import { useDeviceProxy, useDeviceStateSlice } from '../../../hooks/use-device-p
 import { useDeviceCommand } from '../../../hooks/use-device-command'
 import type { SwitchTimerActions, SwitchTimerModel } from '../parts/switch-timer-model'
 import { sinceText } from './since-text'
+import { useAgeTick } from './use-age-tick'
 import type { CardCommonResult } from './use-card-common'
 import { reportedCommand } from './use-command-notice'
 
@@ -37,6 +38,7 @@ export function useSwitchPower({ deviceId, card }: SwitchPowerInput): SwitchPowe
   const slice = useDeviceStateSlice(dev?.switch === undefined ? undefined : dev.state.switch)
   const run = useDeviceStateSlice(dev?.timedRun === undefined ? undefined : dev.state.timedRun)
   const display = slice
+  useAgeTick(display?.lastChangedAt)
   const runCommand = useDeviceCommand()
   const cap = dev?.switch
   const timedRun = dev?.timedRun

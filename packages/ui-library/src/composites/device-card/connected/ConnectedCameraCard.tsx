@@ -8,6 +8,7 @@ import { CameraCard } from '../scenes/camera/CameraCard'
 import { sinceText } from './since-text'
 import type { ConnectedCardProps } from './ConnectedPlugCard'
 import type { CardHistory, CardState } from '../shell/model'
+import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
 
 export interface ConnectedCameraCardProps extends ConnectedCardProps {
@@ -82,6 +83,7 @@ export function ConnectedCameraCard({
     dev?.lowPowerSleep === undefined ? undefined : dev.state.lowPowerSleep,
   )
   const motion = useDeviceStateSlice(dev?.motion === undefined ? undefined : dev.state.motion)
+  useAgeTick(motion?.lastDetectedAt)
   const series = useDeviceSeriesList(deviceId)
   const recorded =
     series.presence === 'present' &&

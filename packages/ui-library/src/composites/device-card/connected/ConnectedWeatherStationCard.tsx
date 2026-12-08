@@ -6,6 +6,7 @@ import { WeatherStationCard } from '../scenes/weather-station/WeatherStationCard
 import type { ConnectedCardProps } from './ConnectedPlugCard'
 import { sinceText } from './since-text'
 import { PrimaryTrend } from './PrimaryTrend'
+import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
 
 /** A physical weather station (`weather-station`): the outdoor readings. */
@@ -24,6 +25,7 @@ export function ConnectedWeatherStationCard({
       ? undefined
       : dev.state.weatherStation,
   )
+  useAgeTick(status?.lastFetchedAt)
   if (status === undefined) return null
   return (
     <WeatherStationCard

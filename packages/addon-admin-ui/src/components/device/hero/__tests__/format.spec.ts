@@ -13,16 +13,20 @@ function at(deltaMs: number): number {
 }
 
 describe('formatRelativeTime', () => {
-  it('returns "just now" for very recent timestamps', () => {
+  it('returns "just now" under 30 s by default', () => {
     vi.useFakeTimers().setSystemTime(NOW)
     expect(formatRelativeTime(at(0))).toBe('just now')
-    expect(formatRelativeTime(at(4_999))).toBe('just now')
+    expect(formatRelativeTime(at(29_999))).toBe('just now')
+    expect(formatRelativeTime(at(10_000))).toBe('just now')
   })
 
-  it('counts seconds from 5 s up to a minute', () => {
+  it('counts seconds only when asked: just now under 5 s, then N s up to a minute', () => {
     vi.useFakeTimers().setSystemTime(NOW)
-    expect(formatRelativeTime(at(5_000))).toBe('5s ago')
-    expect(formatRelativeTime(at(45_000))).toBe('45s ago')
+    const opt = { seconds: true }
+    expect(formatRelativeTime(at(4_999), opt)).toBe('just now')
+    expect(formatRelativeTime(at(5_000), opt)).toBe('5s ago')
+    expect(formatRelativeTime(at(45_000), opt)).toBe('45s ago')
+    expect(formatRelativeTime(at(60_000), opt)).toBe('1m ago')
   })
 
   it('formats minutes for sub-hour deltas', () => {

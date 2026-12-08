@@ -9,6 +9,7 @@ import { LockCard } from '../scenes/lock/LockCard'
 import { coarseDuration } from './coarse-duration'
 import type { ConnectedCardProps } from './ConnectedPlugCard'
 import { lockDoorOpen, lockReadingOf } from './lock-model'
+import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
 import { reportedCommand } from './use-command-notice'
 
@@ -34,6 +35,7 @@ export function ConnectedLockCard({
   const display = slice
   const runCommand = useDeviceCommand()
   const cap = dev?.lockControl
+  useAgeTick(display?.lastChangedAt)
   if (cap === undefined || display === undefined) return null
   const send = reportedCommand(runCommand, {
     fail: card.fail,

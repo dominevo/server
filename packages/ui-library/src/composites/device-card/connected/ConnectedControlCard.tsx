@@ -12,6 +12,7 @@ import type { ControlCardValue } from '../scenes/control/model'
 import type { ConnectedCardProps } from './ConnectedPlugCard'
 import { controlCardValueOf, controlSetInput } from './control-model'
 import { sinceText } from './since-text'
+import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
 import { reportedCommand } from './use-command-notice'
 
@@ -37,6 +38,7 @@ export function ConnectedControlCard({
   const display = slice
   const runCommand = useDeviceCommand()
   const cap = dev?.control
+  useAgeTick(display?.lastChangedAt)
   if (cap === undefined || display === undefined) return null
   const send = reportedCommand(runCommand, card)
   const numeric = numericControlDisplay({

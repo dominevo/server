@@ -7,6 +7,7 @@ import { useOneShotCommand } from '../../../hooks/use-one-shot-command'
 import { AutomationCard, ButtonCard, ScriptCard } from '../scenes/action/ActionCards'
 import type { ConnectedCardProps } from './ConnectedPlugCard'
 import { sinceText } from './since-text'
+import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
 import { reportedCommand } from './use-command-notice'
 
@@ -59,6 +60,7 @@ export function ConnectedScriptCard({
   // Run is one-shot: a double tap must not run the script twice (D1061).
   const runShot = useOneShotCommand()
   const cap = dev?.scriptRunner
+  useAgeTick(display?.lastRunAt)
   if (cap === undefined || display === undefined) return null
   const send = reportedCommand(runCommand, card)
   return (
@@ -106,6 +108,7 @@ export function ConnectedAutomationCard({
   const display = slice
   const runCommand = useDeviceCommand()
   const cap = dev?.automationControl
+  useAgeTick(display?.lastTriggeredAt)
   if (cap === undefined || display === undefined) return null
   const send = reportedCommand(runCommand, card)
   const has = (method: string): boolean => card.implements('automation-control', method)

@@ -12,6 +12,7 @@ import type { EventCardEntry, EventCardModel } from '../scenes/event/EventCard'
 import { EventCard } from '../scenes/event/EventCard'
 import type { ConnectedCardProps } from './ConnectedPlugCard'
 import { sinceText } from './since-text'
+import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
 
 /**
@@ -69,6 +70,7 @@ export function ConnectedEventCard({
   const status = useDeviceStateSlice(
     dev?.eventEmitter === undefined ? undefined : dev.state.eventEmitter,
   )
+  useAgeTick(status?.lastEvent?.timestamp)
   if (status === undefined) return null
   return (
     <EventCard

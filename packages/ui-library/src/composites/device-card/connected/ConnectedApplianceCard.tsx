@@ -6,6 +6,7 @@ import { ApplianceCard } from '../scenes/appliance/ApplianceCard'
 import { applianceKindOf, plugAppliancePhase } from './appliance-model'
 import { sinceText } from './since-text'
 import type { ConnectedCardProps } from './ConnectedPlugCard'
+import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
 import { useSwitchPower } from './use-switch-power'
 
@@ -32,6 +33,7 @@ export function ConnectedApplianceCard({
     dev?.runningState === undefined ? undefined : dev.state.runningState,
   )
   const hasRunning = dev?.runningState !== undefined
+  useAgeTick(running?.since)
   if (!hasRunning && !power.bound) return null
   if (hasRunning && running === undefined) return null
   if (power.bound && power.on === undefined) return null

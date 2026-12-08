@@ -7,6 +7,7 @@ import { CoverCard } from '../scenes/cover/CoverCard'
 import { coverRoleSpec } from '../scenes/cover/model'
 import type { ConnectedCardProps } from './ConnectedPlugCard'
 import { sinceText } from './since-text'
+import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
 import { reportedCall } from './use-command-notice'
 
@@ -27,6 +28,7 @@ export function ConnectedCoverCard({
   const card = useCardCommon({ deviceId, canActuate })
   const slice = useDeviceStateSlice(dev?.cover === undefined ? undefined : dev.state.cover)
   const cap = dev?.cover
+  useAgeTick(slice?.lastChangedAt)
   if (cap === undefined || slice === undefined) return null
   const send = reportedCall(card)
   const has = (feature: DeviceFeature): boolean => card.features.includes(feature)

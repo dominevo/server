@@ -17034,13 +17034,6 @@
       "summary": "A missing row or field is the default; a field of the wrong shape is unreadable."
     },
     {
-      "name": "readYoungValue",
-      "kind": "function",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-card/connected/coarse-duration.ts",
-      "summary": "True when the render since the last reset read a value under a minute old."
-    },
-    {
       "name": "ReasonLine",
       "kind": "component",
       "area": "composites",
@@ -17429,13 +17422,6 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-picker/device-picker-model.ts",
       "summary": "Reset clears search, Type, Area and Location — never \"Group by\"."
-    },
-    {
-      "name": "resetYoungRead",
-      "kind": "function",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-card/connected/coarse-duration.ts",
-      "summary": "Clears the hint at the start of a card's render."
     },
     {
       "name": "ResizableColumns",

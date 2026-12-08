@@ -5,6 +5,7 @@ import { useDeviceProxy, useDeviceStateSlice } from '../../../hooks/use-device-p
 import { ImageCard } from '../scenes/image/ImageCard'
 import type { ConnectedCardProps } from './ConnectedPlugCard'
 import { sinceText } from './since-text'
+import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
 
 /** A still image (`image`): its url and when it last changed. */
@@ -19,6 +20,7 @@ export function ConnectedImageCard({
   const dev = useDeviceProxy(client, deviceId)
   const card = useCardCommon({ deviceId, canActuate })
   const status = useDeviceStateSlice(dev?.image === undefined ? undefined : dev.state.image)
+  useAgeTick(status?.lastUpdated)
   if (status === undefined) return null
   return (
     <ImageCard

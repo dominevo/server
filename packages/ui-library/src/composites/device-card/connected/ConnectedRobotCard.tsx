@@ -8,6 +8,7 @@ import type { CardCommon } from '../shell/model'
 import type { ConnectedCardProps } from './ConnectedPlugCard'
 import { mowerActivityOf, vacuumActivityOf } from './robot-model'
 import { sinceText } from './since-text'
+import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
 import { reportedCall, reportedCommand } from './use-command-notice'
 
@@ -36,6 +37,7 @@ export function ConnectedVacuumCard({
   const display = slice
   const runCommand = useDeviceCommand()
   const cap = dev?.vacuumControl
+  useAgeTick(display?.lastChangedAt)
   if (cap === undefined || display === undefined) return null
   const report = { fail: card.fail, succeed: card.succeed }
   const send = reportedCommand(runCommand, report)
@@ -92,6 +94,7 @@ export function ConnectedMowerCard({
   const display = slice
   const runCommand = useDeviceCommand()
   const cap = dev?.lawnMowerControl
+  useAgeTick(display?.lastChangedAt)
   if (cap === undefined || display === undefined) return null
   const report = { fail: card.fail, succeed: card.succeed }
   const send = reportedCommand(runCommand, report)

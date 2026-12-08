@@ -6,6 +6,7 @@ import { useDeviceCommand } from '../../../hooks/use-device-command'
 import { WaterHeaterCard } from '../scenes/water-heater/WaterHeaterCard'
 import { coarseDuration } from './coarse-duration'
 import type { ConnectedCardProps } from './ConnectedPlugCard'
+import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
 import { reportedCommand } from './use-command-notice'
 import {
@@ -37,6 +38,7 @@ export function ConnectedWaterHeaterCard({
   const display = slice
   const runCommand = useDeviceCommand()
   const cap = dev?.waterHeater
+  useAgeTick(display?.lastChangedAt)
   if (cap === undefined || display === undefined) return null
   const send = reportedCommand(runCommand, {
     fail: card.fail,

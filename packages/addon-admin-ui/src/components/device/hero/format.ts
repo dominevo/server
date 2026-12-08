@@ -8,6 +8,7 @@ import i18n from '../../../i18n/index'
 
 const SECOND_MS = 1_000
 const JUST_NOW_MS = 5 * SECOND_MS
+const LEGACY_JUST_NOW_MS = 30 * SECOND_MS
 const MINUTE_MS = 60_000
 const HOUR_MS = 60 * MINUTE_MS
 const DAY_MS = 24 * HOUR_MS
@@ -27,14 +28,26 @@ export const MIN_PLAUSIBLE_TIMESTAMP_MS = Date.UTC(2000, 0, 1)
  * seeded "known value, unknown change time" stamp, never a real instant —
  * a bare `<= 0` check let a seeded `1` render as "20000 days ago").
  */
-export function formatRelativeTime(timestampMs: number | null | undefined): string {
+export interface RelativeTimeOptions {
+  /** Count seconds ("just now" under 5 s, then "12s ago"). Only for a caller that re-renders each second. */
+  readonly seconds?: boolean
+}
+
+export function formatRelativeTime(
+  timestampMs: number | null | undefined,
+  options: RelativeTimeOptions = {},
+): string {
   if (timestampMs === null || timestampMs === undefined || timestampMs < MIN_PLAUSIBLE_TIMESTAMP_MS)
     return '—'
   const delta = Date.now() - timestampMs
   if (delta < 0) return i18n.t('helpers.relativeTime.justNow') // clock skew safety
-  if (delta < JUST_NOW_MS) return i18n.t('helpers.relativeTime.justNow')
-  if (delta < MINUTE_MS)
-    return i18n.t('helpers.relativeTime.secondsAgo', { count: Math.floor(delta / SECOND_MS) })
+  if (options.seconds === true) {
+    if (delta < JUST_NOW_MS) return i18n.t('helpers.relativeTime.justNow')
+    if (delta < MINUTE_MS)
+      return i18n.t('helpers.relativeTime.secondsAgo', { count: Math.floor(delta / SECOND_MS) })
+  } else if (delta < LEGACY_JUST_NOW_MS) {
+    return i18n.t('helpers.relativeTime.justNow')
+  }
   if (delta < HOUR_MS)
     return i18n.t('helpers.relativeTime.minutesAgo', { count: Math.floor(delta / MINUTE_MS) })
   if (delta < DAY_MS)

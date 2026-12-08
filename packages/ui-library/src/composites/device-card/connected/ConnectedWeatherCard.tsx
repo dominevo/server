@@ -5,6 +5,7 @@ import { useDeviceProxy, useDeviceStateSlice } from '../../../hooks/use-device-p
 import { WeatherCard } from '../scenes/weather/WeatherCard'
 import type { ConnectedCardProps } from './ConnectedPlugCard'
 import { sinceText } from './since-text'
+import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
 
 /**
@@ -22,6 +23,7 @@ export function ConnectedWeatherCard({
   const dev = useDeviceProxy(client, deviceId)
   const card = useCardCommon({ deviceId, canActuate })
   const status = useDeviceStateSlice(dev?.weather === undefined ? undefined : dev.state.weather)
+  useAgeTick(status?.lastFetchedAt)
   if (status === undefined) return null
   return (
     <WeatherCard

@@ -8,6 +8,7 @@ import type { PetFountainCycle } from '../scenes/pet/model'
 import type { ConnectedCardProps } from './ConnectedPlugCard'
 import { petFaultOf, petFountainActivityOf } from './pet-model'
 import { sinceText } from './since-text'
+import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
 import { reportedCommand } from './use-command-notice'
 
@@ -37,6 +38,7 @@ export function ConnectedPetFountainCard({
     dev?.pumpCycle === undefined ? undefined : dev.state.pumpCycle,
   )
   const cap = dev?.petFountain
+  useAgeTick(display?.lastFetchedAt)
   if (cap === undefined || display === undefined) return null
   const send = reportedCommand(runCommand, {
     fail: card.fail,
