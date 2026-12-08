@@ -171,9 +171,13 @@ deliberate (`--update`), not a shrug.
 
 `method(…, { internal: true })` keeps a method on the provider (the native
 dispatch a hub builtin uses, and the Moleculer action) but never mounts it on
-the tRPC cap router: codegen leaves it out of the generated routers and the
-`use<Cap><Method>` hooks, and `buildOneCapRouter` skips it at runtime, so no
-admin session, API explorer or assistant can call it. Use it for a primitive
+the tRPC cap router: codegen leaves it out of the generated routers, the
+`use<Cap><Method>` hooks, the system proxy, the method access map, device
+selectors and descriptions, and `buildOneCapRouter` skips it at runtime, so no
+admin session, API explorer or assistant can call it. The generated
+`DeviceProxy` deliberately keeps it: it is the hub-side native dispatch, and
+`deviceManager.remove` reaches a forked worker's `device-ops.removeDevice`
+through `requireDeviceOps(id)`. It is not an addon `ctx.api` method. Use it for a primitive
 that is one half of a larger operation. The case is `device-ops.removeDevice`:
 it runs `IDevice.removeDevice()` and tears down the worker's live registration
 (registry entry and native caps, `device-ops` included) but deletes no row. The
