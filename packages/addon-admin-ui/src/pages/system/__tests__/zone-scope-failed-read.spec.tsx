@@ -51,14 +51,13 @@ describe('ZoneScopeField — a failed zone read', () => {
   it('labels a stored zone of the failed camera unavailable, never not found', async () => {
     mount({ zones: { ids: ['z-lost'] } })
     // Once every read has settled — the failed one included.
-    await screen.findByRole('button', { name: 'Edit…' })
+    await screen.findByLabelText(/Front door:Uscio/)
     expect(screen.getByText(/z-lost — zone unavailable/)).toBeTruthy()
     expect(screen.queryByText(/not found/)).toBeNull()
   })
 
   it('keeps the answered cameras pickable', async () => {
     mount({ zones: { ids: ['z-lost'] } })
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit…' }))
     expect(await screen.findByLabelText(/Front door:Uscio/)).toBeTruthy()
   })
 })

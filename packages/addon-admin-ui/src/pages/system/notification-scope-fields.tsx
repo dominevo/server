@@ -1,7 +1,7 @@
 /**
  * Faces, zones and labels as ONE include-or-exclude field each (R8, D690) —
  * the object classes' control (`ClassScopeField`, D641): the "All | Only these
- * | All except these" pre-selector (`RuleScopeField`) over one picker.
+ * | All except these" pre-selector (`RuleScopeSelector`) over one picker.
  *
  * Each field keeps its draft (which mode, and the list the other mode left
  * behind) while the dialog is open and writes the rule's conditions on every
@@ -20,7 +20,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { PickerFleetView } from './device-fleet-view'
 import type { DeviceListState } from './device-selection'
-import { DevicePicker } from './DevicePicker'
+import { useScopeItems } from '@dominevo/ui-library'
 import type { RuleCameraOption } from './notification-condition-fields'
 import { HINT_CLASS, TagListField } from './notification-condition-widgets'
 import { useIdentityOptions, useZoneOptions } from './notification-rule-pickers'
@@ -30,7 +30,7 @@ import {
   conditionScopeDraftOf,
 } from './rule-condition-scopes'
 import type { RuleScopeDraft } from './rule-scope-model'
-import { RuleScopeField } from './RuleScopeField'
+import { RuleScopeSelector } from './RuleScopeSelector'
 import { zonePickerItems } from './zone-scope-items'
 
 interface ConditionScopeFieldProps {
@@ -84,36 +84,41 @@ export function ZoneScopeField({
     ? { state: 'failed', devices: undefined }
     : { state: listState, devices: listState === 'answered' ? items : undefined }
   const names = useMemo(() => new Map(items.map((item) => [item.id, item.name])), [items])
+  const zonesLabel = t('notificationRules.zones.group', 'Zones')
+  const listItems = useScopeItems(items, {
+    groupOf: (item) => item.type ?? zonesLabel,
+  })
   return (
-    <RuleScopeField
+    <RuleScopeSelector
       draft={draft}
       onChange={change}
       exceptOffered={exceptOffered}
       plural="zones"
       describe={(id) => names.get(id) ?? id}
       testId="rule-zone-scope"
-      renderPicker={(value, onChange, mode) =>
-        cameraIds.length === 0 ? (
-          <p className={HINT_CLASS}>
-            {t(
-              'notificationRules.zones.noCameras',
-              'This rule covers no camera, so it has no zones.',
-            )}
-          </p>
-        ) : (
-          <DevicePicker<string>
-            key={mode}
-            devices={items}
-            listState={listState}
-            fleet={judge}
-            value={value}
-            onChange={onChange}
-            emptyMeansAll
-            noun="zone"
-            groupTitle={(group) => group.type ?? t('notificationRules.zones.group', 'Zones')}
-            testId="zone-picker"
-          />
-        )
+      pick={() =>
+        cameraIds.length === 0
+          ? {
+              kind: 'custom',
+              render: () => (
+                <p className={HINT_CLASS}>
+                  {t(
+                    'notificationRules.zones.noCameras',
+                    'This rule covers no camera, so it has no zones.',
+                  )}
+                </p>
+              ),
+            }
+          : {
+              kind: 'list',
+              list: {
+                items: listItems,
+                listState,
+                fleet: judge,
+                emptyMeansAll: true,
+                noun: 'zone',
+              },
+            }
       }
     />
   )
@@ -132,36 +137,34 @@ export function IdentityScopeField({
     [options],
   )
   const names = useMemo(() => new Map(items.map((item) => [item.id, item.name])), [items])
+  const facesLabel = t('notificationRules.faces.group', 'Known faces')
+  const listItems = useScopeItems(items, { groupOf: () => facesLabel })
   return (
-    <RuleScopeField
+    <RuleScopeSelector
       draft={draft}
       onChange={change}
       exceptOffered={exceptOffered}
       plural="faces"
       describe={(id) => names.get(id) ?? id}
       testId="rule-identity-scope"
-      renderPicker={(value, onChange, mode) => (
-        <DevicePicker<string>
-          key={mode}
-          devices={items}
-          listState={listStateOf(loading, failed)}
-          value={value}
-          onChange={onChange}
+      pick={(mode) => ({
+        kind: 'list',
+        list: {
+          items: listItems,
+          listState: listStateOf(loading, failed),
+          noun: 'face',
           // "Only these" with nobody picked is "any known face", not "every face".
-          emptyMeansAll={mode === 'except'}
-          {...(mode === 'only'
+          emptyMeansAll: mode === 'except',
+          ...(mode === 'only'
             ? {
                 emptyLabel: t(
                   'notificationRules.faces.anyKnown',
                   'Any known face — nobody in particular',
                 ),
               }
-            : {})}
-          noun="face"
-          groupTitle={() => t('notificationRules.faces.group', 'Known faces')}
-          testId="identity-picker"
-        />
-      )}
+            : {}),
+        },
+      })}
     />
   )
 }
@@ -173,20 +176,23 @@ export function LabelScopeField({
   const { t } = useTranslation()
   const [draft, change] = useConditionScope('labels', conditions, onConditionsChange)
   return (
-    <RuleScopeField
+    <RuleScopeSelector
       draft={draft}
       onChange={change}
       exceptOffered={false}
       plural="labels"
       describe={(id) => id}
       testId="rule-label-scope"
-      renderPicker={(value, onChange) => (
-        <TagListField
-          value={value}
-          placeholder={t('notificationRules.labels.add', 'Add a label…')}
-          onChange={onChange}
-        />
-      )}
+      pick={() => ({
+        kind: 'custom',
+        render: (value, onChange) => (
+          <TagListField
+            value={value}
+            placeholder={t('notificationRules.labels.add', 'Add a label…')}
+            onChange={onChange}
+          />
+        ),
+      })}
     />
   )
 }

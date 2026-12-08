@@ -214,7 +214,7 @@ describe('SystemEventField — one family', () => {
     const scope = screen.getByTestId('system-event-device-scope')
     expect(within(scope).queryByRole('radio', { name: 'All except these' })).toBeNull()
     fireEvent.click(within(scope).getByRole('radio', { name: 'Only these' }))
-    expect(screen.getByTestId('system-event-include')).toBeTruthy()
+    expect(within(scope).getByTestId('scope-selector-list')).toBeTruthy()
     expect(screen.queryByTestId('system-event-exclude')).toBeNull()
     expect(screen.getByTestId('system-event-alarm-settings').textContent).toMatch(
       /carries that rule's pictures/,

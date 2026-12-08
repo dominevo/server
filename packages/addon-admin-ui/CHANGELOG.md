@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
+- Notification rule scopes (devices, zones, faces, labels, classes, calendars, system-event devices) use the new scope selector: picked items always visible with a remove, list scrolls inside its box
 
 ## [0.1.78] - 2026-12-07
 

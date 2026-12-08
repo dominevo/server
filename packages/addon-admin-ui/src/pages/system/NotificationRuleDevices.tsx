@@ -1,49 +1,34 @@
 /**
  * The rule dialog's Devices tab: which devices the rule is restricted to.
  *
- * It used to be a flat checkbox list of CAMERAS ONLY, then a 293-row faceted
- * checklist that took the whole dialog to say "two devices". It is now the
- * smart picker (`DevicePicker`, D636) over EVERY device: the selection as
- * chips over a searchable list grouped by type and room, with select-all /
- * clear per group — ALWAYS open and never paged (`showAll`, R15/D690): this
- * tab exists to show the devices, so it shows all of them.
+ * ONE scope field (D641, D1138): "All | Only these | All except these" over the
+ * selection shell — the selection as a tray with a remove on every device, a
+ * searchable list grouped by area with one Filters button, scrolling INSIDE its
+ * box. The list is the COMPATIBLE devices only: one the rule cannot use is
+ * never listed or counted. `conditions.devices` in Only,
+ * `conditions.devicesExclude` in Except, nothing in All.
  *
- * **An empty selection means EVERY device**, not none, which is why the chip
- * row says so in words instead of showing a count of zero.
+ * **An empty selection means EVERY device**, not none, which is why the tray
+ * says so in words instead of showing a count of zero.
  *
  * A selected id the ANSWERED fleet lacks (a deleted device) is a removable
- * "Device #<id> — removed" chip, and a failed fleet read draws every selected
- * id by number: without them a rule whose only device was deleted read as
- * "Every device" while it matched nothing. Nothing is dropped from the value on
- * a read (D49); emptying a selection that held devices says the rule now
- * widens to every device.
- *
- * Since D641 the tab is ONE scope field (`RuleScopeField`): "All | Only these |
- * All except these" over this one picker — `conditions.devices` in Only,
- * `conditions.devicesExclude` in Except, nothing in All.
+ * "Device #<id> — removed" row, and a failed fleet read draws every selected id
+ * by number: without them a rule whose only device was deleted read as "Every
+ * device" while it matched nothing. Nothing is dropped from the value on a read
+ * (D49); emptying a selection that held devices says the rule now widens to
+ * every device.
  */
 
+import { useDeviceScopeItems } from '@dominevo/ui-library'
+import { useMemo } from 'react'
 import type { PickerDevice } from './device-picker-model'
 import type { DeviceListState } from './device-selection'
-import { DevicePicker } from './DevicePicker'
 import type { RuleDeviceOption } from './rule-device-filter'
 import type { RuleScopeDraft } from './rule-scope-model'
-import { RuleScopeField } from './RuleScopeField'
+import { RuleScopeSelector } from './RuleScopeSelector'
 import i18n from '../../i18n/index'
 
-export interface NotificationRuleDevicesProps {
-  readonly devices: readonly RuleDeviceOption[]
-  readonly value: readonly number[]
-  readonly onChange: (next: number[]) => void
-  /** Whether `devices` ANSWERED — `[]` is also what an unanswered read looks
-   *  like, and only an answer may call an id removed (D315). */
-  readonly listState: DeviceListState
-  /** Whether the rule as OPENED had devices — seeds the widening warning so it
-   *  survives this tab's remount, not only this mount. */
-  readonly savedHadDevices: boolean
-}
-
-/** A rule device as the picker lists it — its container is the second line. */
+/** A rule device as the list draws it — its container is the second line. */
 export function pickerDeviceOf(device: RuleDeviceOption): PickerDevice {
   return {
     id: device.id,
@@ -53,27 +38,6 @@ export function pickerDeviceOf(device: RuleDeviceOption): PickerDevice {
     areaId: device.areaId ?? null,
     ...(device.parentName !== undefined ? { detail: device.parentName } : {}),
   }
-}
-
-export function NotificationRuleDevices({
-  devices,
-  value,
-  onChange,
-  listState,
-  savedHadDevices,
-}: NotificationRuleDevicesProps) {
-  return (
-    <DevicePicker
-      devices={devices.map(pickerDeviceOf)}
-      listState={listState}
-      value={value}
-      onChange={onChange}
-      emptyMeansAll
-      savedHadDevices={savedHadDevices}
-      noun="device"
-      showAll
-    />
-  )
 }
 
 export interface NotificationRuleDeviceScopeProps {
@@ -88,7 +52,7 @@ export interface NotificationRuleDeviceScopeProps {
   readonly exceptOffered: boolean
 }
 
-/** The Devices tab: the scope pre-selector over the one device picker (D641). */
+/** The Devices tab: the scope pre-selector over the one device list (D641). */
 export function NotificationRuleDeviceScope({
   devices,
   scope,
@@ -98,24 +62,26 @@ export function NotificationRuleDeviceScope({
   exceptOffered,
 }: NotificationRuleDeviceScopeProps) {
   const names = new Map(devices.map((device) => [device.id, device.name]))
+  const pickerItems = useMemo(() => devices.map(pickerDeviceOf), [devices])
+  const items = useDeviceScopeItems(pickerItems)
   return (
-    <RuleScopeField
+    <RuleScopeSelector
       draft={scope}
       onChange={onChange}
       exceptOffered={exceptOffered}
       plural="devices"
       describe={(id) => names.get(id) ?? i18n.t('uiLibrary.devicePicker.deviceId', { id })}
       testId="rule-device-scope"
-      renderPicker={(value, change, mode) => (
-        <NotificationRuleDevices
-          key={mode}
-          devices={devices}
-          value={value}
-          onChange={change}
-          listState={listState}
-          savedHadDevices={(mode === 'only' ? savedScope.include : savedScope.exclude).length > 0}
-        />
-      )}
+      pick={(mode) => ({
+        kind: 'list',
+        list: {
+          items,
+          listState,
+          noun: 'device',
+          emptyMeansAll: true,
+          savedHadItems: (mode === 'only' ? savedScope.include : savedScope.exclude).length > 0,
+        },
+      })}
     />
   )
 }

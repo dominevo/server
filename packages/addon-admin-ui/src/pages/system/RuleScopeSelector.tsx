@@ -2,14 +2,21 @@
  * One scope axis of a rule — its devices, or its detection classes — as ONE
  * field (D641, operator ruling 2026-09-26): a segmented pre-selector
  * "All | Only these | All except these" and, for the two list modes, ONE
- * picker underneath. The two stored lists never sit side by side again.
+ * list underneath. The two stored lists never sit side by side again.
+ *
+ * The control is the ui-library `ScopeSelector` (D1138): the strip is its
+ * choices and the list under Only / Except is the selection shell (search, one
+ * Filters button, the list scrolling inside its box, the picked items always in
+ * view with a remove). The caller says WHICH list (`pick`), so devices and
+ * classes each keep their own items, noun and grouping; a list of typed labels
+ * is a `custom` control.
  *
  * The decisions are `rule-scope-model.ts` (shared with the viewer,
  * byte-identical); this file draws them:
  *
- *  - All draws no picker at all — there is nothing to pick.
+ *  - All draws no list at all — there is nothing to pick.
  *  - A mode switch moves nothing: the list left behind stays in the draft, and
- *    what Save will clear is SAID under the picker, never done quietly.
+ *    what Save will clear is SAID under the list, never done quietly.
  *  - A legacy rule carrying BOTH lists opens in Only with a one-line notice
  *    naming its exclusions and a "Remove exclusions" action (D49): they are
  *    never dropped by a read or a save, only by the operator.
@@ -17,14 +24,11 @@
  *    exclude condition (`exceptOffered`): a hub that does not know it would
  *    strip the key and the rule would silently include what the operator
  *    excluded.
- *
- * The picker itself is the caller's (`renderPicker`), so devices and classes
- * each keep their own list, noun and grouping.
  */
 
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@dominevo/ui-library'
+import { Button, ScopeSelector, type ScopeListProps } from '@dominevo/ui-library'
 import {
   RULE_SCOPE_MODES,
   type RuleScopeDraft,
@@ -38,7 +42,7 @@ import {
   switchRuleScopeMode,
 } from './rule-scope-model'
 
-/** The list mode a picker is drawn for. */
+/** The list mode a list is drawn for. */
 export type RuleScopeListMode = Exclude<RuleScopeMode, 'all'>
 
 /** The pre-selector's words: English fallbacks for `ruleScope.mode.<mode>` (en + it). */
@@ -63,33 +67,40 @@ const AXIS_WORDS: Readonly<
   calendars: { items: 'calendars', every: 'Every calendar — no restriction.' },
 }
 
-export interface RuleScopeFieldProps<Id extends RuleScopeId> {
+/** What a list mode draws; the field adds the value and the change. */
+export type RuleScopePick<Id extends RuleScopeId> =
+  | {
+      readonly kind: 'list'
+      readonly list: Omit<ScopeListProps<Id>, 'value' | 'onChange'>
+    }
+  | {
+      readonly kind: 'custom'
+      readonly render: (value: readonly Id[], onChange: (next: Id[]) => void) => ReactNode
+    }
+
+export interface RuleScopeSelectorProps<Id extends RuleScopeId> {
   readonly draft: RuleScopeDraft<Id>
   readonly onChange: (next: RuleScopeDraft<Id>) => void
   /** The hub serves the exclude condition for this axis and trigger. */
   readonly exceptOffered: boolean
-  /** What the field lists — the pre-selector's accessible name and sentences. */
+  /** What the field lists — the choices' accessible name and sentences. */
   readonly plural: RuleScopeAxis
-  /** The one picker, over the active mode's list. */
-  readonly renderPicker: (
-    value: readonly Id[],
-    onChange: (next: Id[]) => void,
-    mode: RuleScopeListMode,
-  ) => ReactNode
+  /** The list (or typed control) under the active list mode. */
+  readonly pick: (mode: RuleScopeListMode) => RuleScopePick<Id>
   /** An id as the notices name it (a device's name, a class's label). */
   readonly describe: (id: Id) => string
   readonly testId?: string
 }
 
-export function RuleScopeField<Id extends RuleScopeId>({
+export function RuleScopeSelector<Id extends RuleScopeId>({
   draft,
   onChange,
   exceptOffered,
   plural,
-  renderPicker,
+  pick,
   describe,
   testId,
-}: RuleScopeFieldProps<Id>) {
+}: RuleScopeSelectorProps<Id>) {
   const { t } = useTranslation()
   // `{{items}}` is filled here as well as by i18next: an i18n instance that has
   // not initialised (a test, a first paint) returns the fallback UNinterpolated.
@@ -102,47 +113,12 @@ export function RuleScopeField<Id extends RuleScopeId>({
   const legacy = ruleScopeLegacyExclusions(draft)
   const cleared = ruleScopeClearedOnSave(draft)
   const listMode: RuleScopeListMode | null = draft.mode === 'all' ? null : draft.mode
+  const chosen = listMode === null ? null : pick(listMode)
+  const value = ruleScopeList(draft)
+  const change = (next: Id[]): void => onChange(setRuleScopeList(draft, next))
 
-  return (
-    <div className="mt-1 space-y-1.5" data-testid={testId}>
-      <div
-        role="radiogroup"
-        aria-label={withItems('ruleScope.which', 'Which {{items}}', items)}
-        className="inline-flex flex-wrap items-center gap-1"
-      >
-        {modes.map((mode) => {
-          const active = mode === draft.mode
-          return (
-            <Button
-              variant="unstyled"
-              key={mode}
-              type="button"
-              role="radio"
-              aria-checked={active}
-              data-testid={`scope-mode-${mode}`}
-              onClick={() => onChange(switchRuleScopeMode(draft, mode))}
-              className={
-                active
-                  ? 'rounded-md border border-primary bg-primary/10 px-2 py-0.5 text-caption text-primary'
-                  : 'rounded-md border border-border px-2 py-0.5 text-caption text-foreground-subtle hover:bg-surface-hover'
-              }
-            >
-              {t(`ruleScope.mode.${mode}`, RULE_SCOPE_MODE_LABEL[mode])}
-            </Button>
-          )
-        })}
-      </div>
-      {listMode === null ? (
-        <p className="text-caption text-foreground-subtle">
-          {t(`ruleScope.every.${plural}`, AXIS_WORDS[plural].every)}
-        </p>
-      ) : (
-        renderPicker(
-          ruleScopeList(draft),
-          (next) => onChange(setRuleScopeList(draft, next)),
-          listMode,
-        )
-      )}
+  const notices = (
+    <>
       {legacy.length > 0 && (
         <p className="text-caption text-warning" data-testid="scope-legacy-exclusions">
           {withItems(
@@ -169,6 +145,23 @@ export function RuleScopeField<Id extends RuleScopeId>({
           )}
         </p>
       )}
-    </div>
+    </>
+  )
+
+  return (
+    <ScopeSelector<Id, RuleScopeMode>
+      options={modes.map((mode) => ({
+        id: mode,
+        label: t(`ruleScope.mode.${mode}`, RULE_SCOPE_MODE_LABEL[mode]),
+      }))}
+      active={draft.mode}
+      onActiveChange={(mode) => onChange(switchRuleScopeMode(draft, mode))}
+      ariaLabel={withItems('ruleScope.which', 'Which {{items}}', items)}
+      allNote={t(`ruleScope.every.${plural}`, AXIS_WORDS[plural].every)}
+      {...(chosen?.kind === 'list' ? { list: { ...chosen.list, value, onChange: change } } : {})}
+      {...(chosen?.kind === 'custom' ? { custom: chosen.render(value, change) } : {})}
+      notices={notices}
+      {...(testId !== undefined ? { testId } : {})}
+    />
   )
 }

@@ -15,7 +15,7 @@
  */
 import type { NcTaxonomy } from '@dominevo/types'
 import { pickerForRuleClasses } from '@dominevo/types'
-import type { PickerGroup, PickerItem } from './device-picker-model'
+import type { PickerItem } from './device-picker-model'
 import i18n from '../../i18n/index'
 
 export function classPickerItems(
@@ -32,7 +32,7 @@ export function classPickerItems(
   )
 }
 
-/** A class group's title: its taxonomy category. */
-export function classGroupTitle(group: PickerGroup<string>): string {
-  return group.type ?? i18n.t('helpers.classPickerItems.other')
+/** A class's group title: its taxonomy category. */
+export function classGroupOf(item: PickerItem<string>): string {
+  return item.type ?? i18n.t('helpers.classPickerItems.other')
 }

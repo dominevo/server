@@ -28,7 +28,7 @@ import { deviceTypeLabel } from '../device-meta'
 import { deviceListStateOf } from '../device-picker/device-selection'
 import type { PickerItem } from '../device-picker/device-picker-model'
 import { ScopeSelector, type ScopeOption } from './ScopeSelector'
-import { useScopeItems } from './use-scope-items'
+import { useDeviceScopeItems } from './use-scope-items'
 
 /** The device fields this selector reads. */
 export interface SelectorDevice {
@@ -152,7 +152,7 @@ export function DeviceScopeSelector({
       })),
     [devices],
   )
-  const idItems = useScopeItems(deviceItems, { devices: true })
+  const idItems = useDeviceScopeItems(deviceItems)
 
   const storedTypes = value.kind === 'types' ? value.types.map((type) => String(type)) : []
   const storedLocations = value.kind === 'locations' ? [...value.locations] : []

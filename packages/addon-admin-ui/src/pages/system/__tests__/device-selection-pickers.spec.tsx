@@ -32,12 +32,12 @@ import { alarmSensorRows } from '../alarm-sensor-table-model'
 import type { DeviceListState } from '../device-selection'
 import { NotificationRuleActions } from '../NotificationRuleActions'
 import { RuleConditionsEditor } from '../NotificationRuleConditions'
-import { NotificationRuleDevices } from '../NotificationRuleDevices'
+import { NotificationRuleDeviceScope } from '../NotificationRuleDevices'
 import { DeviceListField } from '../notification-condition-widgets'
 import { DigestCameraField } from '../notification-digest-fields'
 import type { NcRuleActionsFormState } from '../notification-rule-actions'
 import { SystemEventField } from '../notification-system-event-field'
-import { ruleScopeDraftOf } from '../rule-scope-model'
+import { type RuleScopeDraft, ruleScopeDraftOf } from '../rule-scope-model'
 
 const CAMERAS = [
   { id: 1, name: 'Front door' },
@@ -94,12 +94,49 @@ function Harness({
     return <DigestCameraField cameras={cameras} fleet={fleet} value={value} onChange={onChange} />
   }
   return (
-    <NotificationRuleDevices
-      devices={cameras.map((c) => ({ ...c, type: 'camera', location: null }))}
+    <DevicesTabHarness
+      cameras={cameras}
       listState={listState}
       savedHadDevices={savedHadDevices}
-      value={value}
+      initial={initial}
       onChange={onChange}
+    />
+  )
+}
+
+/** The Devices tab in "Only these", owning its draft the way the rule dialog does. */
+function DevicesTabHarness({
+  cameras,
+  listState,
+  savedHadDevices,
+  initial,
+  onChange,
+}: {
+  readonly cameras: HarnessProps['cameras']
+  readonly listState: DeviceListState
+  readonly savedHadDevices: boolean
+  readonly initial: readonly number[]
+  readonly onChange: (next: number[]) => void
+}) {
+  const savedScope: RuleScopeDraft<number> = {
+    ...ruleScopeDraftOf<number>(savedHadDevices ? [1] : [], undefined),
+    mode: 'only',
+  }
+  const [scope, setScope] = useState<RuleScopeDraft<number>>({
+    ...ruleScopeDraftOf<number>(initial, undefined),
+    mode: 'only',
+  })
+  return (
+    <NotificationRuleDeviceScope
+      devices={cameras.map((c) => ({ ...c, type: 'camera', location: null }))}
+      listState={listState}
+      savedScope={savedScope}
+      exceptOffered={false}
+      scope={scope}
+      onChange={(next) => {
+        setScope(next)
+        onChange([...next.include])
+      }}
     />
   )
 }
@@ -383,9 +420,8 @@ describe('RuleConditionsEditor — the system-event device filter as opened', ()
   it('saved without devices → no warning', () => {
     renderSystem({ systemEvent: { kinds: ['device-offline'] } })
     fireEvent.click(screen.getByRole('radio', { name: 'Only these' }))
-    // The list opens on demand; the fleet's devices are in it.
-    const include = screen.getByTestId('system-event-include')
-    fireEvent.click(within(include).getByRole('button', { name: /add devices/i }))
+    // The list is always open; the fleet's devices are in it.
+    const include = screen.getByTestId('scope-selector-list')
     expect(within(include).getByText('Garden')).toBeTruthy()
     expect(screen.queryByTestId('devices-widen-warning')).toBeNull()
   })
@@ -443,8 +479,7 @@ describe('SystemEventField — exclude list and the battery warning', () => {
   it('excludes a NON-camera device picked from the whole fleet', () => {
     const onChange = renderField({ kinds: ['device-battery-low'] })
     fireEvent.click(screen.getByRole('radio', { name: 'All except these' }))
-    const exclude = screen.getByTestId('system-event-exclude')
-    fireEvent.click(within(exclude).getByRole('button', { name: /add devices/i }))
+    const exclude = screen.getByTestId('scope-selector-list')
     fireEvent.click(within(exclude).getByText('Termometro sala server'))
     expect(onChange).toHaveBeenLastCalledWith({
       kinds: ['device-battery-low'],
@@ -457,7 +492,7 @@ describe('SystemEventField — exclude list and the battery warning', () => {
       kinds: ['device-battery-low'],
       excludeDeviceIds: [42],
     })
-    const exclude = screen.getByTestId('system-event-exclude')
+    const exclude = screen.getByTestId('scope-selector-list')
     expect(within(exclude).getByText(REMOVED_42)).toBeTruthy()
     fireEvent.click(within(exclude).getByRole('button', { name: `Remove ${REMOVED_42}` }))
     expect(onChange).toHaveBeenLastCalledWith({

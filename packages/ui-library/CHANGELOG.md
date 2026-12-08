@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Generated hooks include the media library lookupSeries query.
+- ScopeSelector and DeviceScopeSelector on the selection shell (search, one Filters button, list scrolls inside, picked items with remove); the old DeviceSelectorPicker is gone
 
 ## [0.1.43] - 2026-12-07
 

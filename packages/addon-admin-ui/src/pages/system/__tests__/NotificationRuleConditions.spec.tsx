@@ -427,10 +427,8 @@ describe('RuleConditionsEditor — the shared picker vocabulary', () => {
       { classes: ['dog'] },
       TAXONOMY,
     )
-    expect(screen.getByTestId('picker-chip-dog').textContent).toMatch(/Dog/)
-    fireEvent.click(screen.getByRole('button', { name: /Edit/ }))
-    const header = screen.getByTestId('device-picker-group')
-    expect(header.textContent).toMatch(/Animal/)
+    expect(screen.getByRole('button', { name: 'Remove Dog' })).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Animal' })).toBeTruthy()
     // The class rows never write `conditions`: the form projects the scope.
     expect(changes).toEqual([])
   })
@@ -652,7 +650,6 @@ describe('RuleConditionsEditor — zones (R8, R14)', () => {
   it('lists the zones as "camera:zone" when INCLUDING, and writes no quantifier', async () => {
     const { changes } = renderEditor([ZONES, ZONES_EXCLUDE])
     fireEvent.click(screen.getByRole('radio', { name: 'Only these' }))
-    fireEvent.click(await screen.findByRole('button', { name: /Add zones/ }))
     fireEvent.click(await screen.findByLabelText(/Drive:Uscio/))
     expect(changes.at(-1)).toEqual({ zones: { ids: ['z-uscio'] } })
   })
@@ -660,7 +657,6 @@ describe('RuleConditionsEditor — zones (R8, R14)', () => {
   it('lists them the same way when EXCLUDING — the mode the operator could not use', async () => {
     const { changes } = renderEditor([ZONES, ZONES_EXCLUDE])
     fireEvent.click(screen.getByRole('radio', { name: 'All except these' }))
-    fireEvent.click(await screen.findByRole('button', { name: /Add zones/ }))
     fireEvent.click(await screen.findByLabelText(/Drive:Uscio/))
     expect(changes.at(-1)).toEqual({ zonesExclude: ['z-uscio'] })
   })
@@ -725,7 +721,6 @@ describe('RuleConditionsEditor — the class picker names no sound (R13, M2)', (
       taxonomy,
       'immediate',
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Edit…' }))
     expect(await screen.findByLabelText(/Dog/)).toBeTruthy()
     expect(screen.queryByText(/Scream/)).toBeNull()
   })

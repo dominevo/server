@@ -1,8 +1,9 @@
 /**
  * The items a scope list draws, from the picker items the call sites already
- * hold. A DEVICE list is grouped by area (read here, once the read answers) and
- * typed by its device type; any other list (nodes, classes, zones, faces)
- * names its own group through `groupOf` and keeps its `type` as the Type filter.
+ * hold. A DEVICE list (`useDeviceScopeItems`) is grouped by area (read here,
+ * once the read answers) and typed by its device type; any other list (nodes,
+ * classes, zones, faces: `useScopeItems`) names its own group through
+ * `groupOf`, reads nothing and needs no hub client.
  *
  * Nothing is added or dropped: an item the caller did not hand over is never
  * listed (D1138), and an area read that has not answered groups nothing under
@@ -21,42 +22,53 @@ import {
 import type { PickerId, PickerItem } from '../device-picker/device-picker-model'
 
 export interface ScopeItemsOptions<Id extends PickerId> {
-  /** A device list: grouped by area, typed by device type. */
-  readonly devices?: boolean
   /** A non-device list's group title for an item. */
   readonly groupOf?: (item: PickerItem<Id>) => string | undefined
   /** A non-device list's Type filter value for an item. */
   readonly typeOf?: (item: PickerItem<Id>) => string | undefined
 }
 
+function toAddManyItem<Id extends PickerId>(
+  item: PickerItem<Id>,
+  group: string | undefined,
+  type: string | undefined,
+): AddManyItem<Id> {
+  return {
+    id: item.id,
+    name: item.name,
+    ...(item.detail !== undefined ? { detail: item.detail } : {}),
+    ...(group !== undefined ? { group } : {}),
+    ...(item.location != null && item.location !== '' ? { location: item.location } : {}),
+    ...(type !== undefined ? { type } : {}),
+  }
+}
+
 export function useScopeItems<Id extends PickerId>(
   items: readonly PickerItem<Id>[],
-  { devices = false, groupOf, typeOf }: ScopeItemsOptions<Id> = {},
+  { groupOf, typeOf }: ScopeItemsOptions<Id> = {},
 ): readonly AddManyItem<Id>[] {
+  return useMemo(
+    () => items.map((item) => toAddManyItem(item, groupOf?.(item), typeOf?.(item))),
+    [items, groupOf, typeOf],
+  )
+}
+
+/** A device list: grouped by area once the area read answers, typed by device type. */
+export function useDeviceScopeItems(
+  items: readonly PickerItem<number>[],
+): readonly AddManyItem<number>[] {
   const t = useUiText()
-  const areas = usePickerAreas(devices)
-  const deviceAreas = usePickerDeviceAreas(devices && pickerNeedsDeviceAreas(items))
+  const areas = usePickerAreas(true)
+  const deviceAreas = usePickerDeviceAreas(pickerNeedsDeviceAreas(items))
   return useMemo(() => {
-    const resolved = devices ? withResolvedAreas(items, deviceAreas) : items
-    return resolved.map((item): AddManyItem<Id> => {
+    const resolved = withResolvedAreas(items, deviceAreas)
+    return resolved.map((item) => {
       const area =
-        devices && areas.state === 'answered' && item.areaId != null
+        areas.state === 'answered' && item.areaId != null
           ? areas.path(item.areaId).at(-1)?.name
           : undefined
-      const group = devices ? area : groupOf?.(item)
-      const type = devices
-        ? item.type === undefined
-          ? undefined
-          : typeLabel(item.type, t)
-        : typeOf?.(item)
-      return {
-        id: item.id,
-        name: item.name,
-        ...(item.detail !== undefined ? { detail: item.detail } : {}),
-        ...(group !== undefined ? { group } : {}),
-        ...(item.location != null && item.location !== '' ? { location: item.location } : {}),
-        ...(type !== undefined ? { type } : {}),
-      }
+      const type = item.type === undefined ? undefined : typeLabel(item.type, t)
+      return toAddManyItem(item, area, type)
     })
-  }, [items, devices, areas, deviceAreas, groupOf, typeOf, t])
+  }, [items, areas, deviceAreas, t])
 }

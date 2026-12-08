@@ -19,7 +19,8 @@ vi.mock('@dominevo/ui-library', async () => {
 
 import { SystemProvider } from '@dominevo/ui-library'
 import { PICKER_PAGE_SIZE } from '../device-picker-model'
-import { NotificationRuleDevices } from '../NotificationRuleDevices'
+import { NotificationRuleDeviceScope } from '../NotificationRuleDevices'
+import { ruleScopeDraftOf } from '../rule-scope-model'
 import { pickerSystem } from './picker-system'
 
 /** More sensors of ONE type in ONE room than a page holds. */
@@ -31,15 +32,17 @@ const MANY = Array.from({ length: PICKER_PAGE_SIZE + 15 }, (_, i) => ({
 }))
 
 function mount(value: readonly number[]): void {
+  const scope = { ...ruleScopeDraftOf<number>(value, undefined), mode: 'only' as const }
   render(
     <QueryClientProvider client={new QueryClient()}>
       <SystemProvider system={pickerSystem()}>
-        <NotificationRuleDevices
+        <NotificationRuleDeviceScope
           devices={MANY}
-          value={value}
+          scope={scope}
+          savedScope={scope}
           onChange={() => {}}
           listState="answered"
-          savedHadDevices={false}
+          exceptOffered={false}
         />
       </SystemProvider>
     </QueryClientProvider>,
@@ -49,17 +52,17 @@ function mount(value: readonly number[]): void {
 describe('the rule Devices tab shows every device (R15)', () => {
   it('draws every row, open, with no reveal or paging control', () => {
     mount([])
-    expect(screen.getByTestId('device-picker-panel')).toBeTruthy()
+    expect(screen.getByTestId('scope-selector-list')).toBeTruthy()
     for (const device of MANY) expect(screen.getByText(device.name)).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Add devices/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /Show \d+ more/ })).toBeNull()
   })
 
-  it('draws every selected chip — no "+N more"', () => {
+  it('draws every selected device in the tray with its remove — no "+N more"', () => {
     mount(MANY.slice(0, 10).map((d) => d.id))
     expect(screen.queryByRole('button', { name: /\+\d+ more/ })).toBeNull()
     for (const device of MANY.slice(0, 10)) {
-      expect(screen.getByTestId(`picker-chip-${String(device.id)}`)).toBeTruthy()
+      expect(screen.getByRole('button', { name: `Remove ${device.name}` })).toBeTruthy()
     }
   })
 })

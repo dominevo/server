@@ -123,9 +123,9 @@ describe('Devices: the pre-selector over ONE picker', () => {
   it('Only and Except each draw ONE picker, always open; Except edits devicesExclude', () => {
     const seen = mountDevices(ruleScopeDraftOf<number>(undefined, undefined))
     fireEvent.click(screen.getByRole('radio', { name: 'Only these' }))
-    expect(screen.getAllByTestId('device-picker-panel')).toHaveLength(1)
+    expect(screen.getAllByTestId('scope-selector-list')).toHaveLength(1)
     fireEvent.click(screen.getByRole('radio', { name: 'All except these' }))
-    expect(screen.getAllByTestId('device-picker-panel')).toHaveLength(1)
+    expect(screen.getAllByTestId('scope-selector-list')).toHaveLength(1)
     // The Devices tab lists every device with no "Add…" / "Show more" (R15).
     expect(screen.queryByRole('button', { name: /Add devices/ })).toBeNull()
     fireEvent.click(screen.getByLabelText(/Garden/))
@@ -134,12 +134,12 @@ describe('Devices: the pre-selector over ONE picker', () => {
 
   it('a switch moves nothing: the list left behind comes back, and Save says what it clears', () => {
     mountDevices(ruleScopeDraftOf<number>([1], undefined))
-    expect(screen.getByTestId('picker-chip-1')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Remove Front door' })).toBeTruthy()
     fireEvent.click(screen.getByRole('radio', { name: 'All except these' }))
-    expect(screen.queryByTestId('picker-chip-1')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Remove Front door' })).toBeNull()
     expect(screen.getByTestId('scope-cleared-on-save').textContent).toMatch(/Front door/)
     fireEvent.click(screen.getByRole('radio', { name: 'Only these' }))
-    expect(screen.getByTestId('picker-chip-1')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Remove Front door' })).toBeTruthy()
     expect(screen.queryByTestId('scope-cleared-on-save')).toBeNull()
   })
 
@@ -233,16 +233,14 @@ describe('Classes: the two catalog rows render as ONE field', () => {
     expect(screen.queryByRole('button', { name: /Add classes/ })).toBeNull()
   })
 
-  it('the class picker groups by taxonomy CATEGORY and has no "Group by"', () => {
+  it('the class list groups by taxonomy CATEGORY and offers no "Group by"', () => {
     const seen = mountClasses(ruleScopeDraftOf<string>(undefined, undefined))
     fireEvent.click(screen.getByRole('radio', { name: 'Only these' }))
-    fireEvent.click(screen.getByRole('button', { name: /Add classes/ }))
-    const panel = screen.getByTestId('device-picker-panel')
-    expect(within(panel).queryByRole('radiogroup', { name: 'Group by' })).toBeNull()
-    const titles = within(panel)
-      .getAllByTestId('device-picker-group')
-      .map((header) => header.querySelector('.truncate')?.textContent)
-    expect(titles).toEqual(['Animal', 'Person', 'Vehicle'])
+    const panel = screen.getByTestId('scope-selector-list')
+    expect(within(panel).queryByText('Group by')).toBeNull()
+    for (const title of ['Animal', 'Person', 'Vehicle']) {
+      expect(within(panel).getByRole('region', { name: title })).toBeTruthy()
+    }
     fireEvent.click(within(panel).getByLabelText(/^Dog/))
     expect(lastSeen(seen)).toMatchObject({ mode: 'only', include: ['dog'] })
   })
@@ -250,18 +248,14 @@ describe('Classes: the two catalog rows render as ONE field', () => {
   it('"All" on a category header selects the whole category', () => {
     const seen = mountClasses(ruleScopeDraftOf<string>(undefined, undefined))
     fireEvent.click(screen.getByRole('radio', { name: 'All except these' }))
-    fireEvent.click(screen.getByRole('button', { name: /Add classes/ }))
-    const vehicle = screen
-      .getAllByTestId('device-picker-group')
-      .find((header) => header.textContent?.includes('Vehicle'))
-    if (vehicle === undefined) throw new Error('no Vehicle group')
-    fireEvent.click(within(vehicle).getByRole('button', { name: 'All' }))
-    expect(lastSeen(seen)).toMatchObject({ mode: 'except', exclude: ['car', 'vehicle'] })
+    fireEvent.click(screen.getByRole('button', { name: 'Select all in Vehicle' }))
+    expect(lastSeen(seen)).toMatchObject({ mode: 'except', exclude: ['vehicle', 'car'] })
   })
 
-  it('a stored class the taxonomy lacks is a removable chip, never dropped (D49)', () => {
+  it('a stored class the taxonomy lacks is a removable row, never dropped (D49)', () => {
     mountClasses(ruleScopeDraftOf<string>(['unicorn'], undefined))
-    expect(screen.getByTestId('picker-chip-unicorn').textContent).toMatch(/not in the class list/)
+    const remove = screen.getByRole('button', { name: /Remove unicorn/ })
+    expect(remove.closest('li')?.textContent ?? '').toMatch(/not in the class list/)
   })
 
   it('a hub with no taxonomy keeps the free-text input for the active list', () => {

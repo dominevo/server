@@ -6,7 +6,7 @@
  * filters the family carries AND its selected kinds can use. The value logic is
  * pure and lives in `notification-system-events.ts`; this file is the DOM.
  *
- * Device scope is ONE field (`RuleScopeField`, D641): "All | Only these | All
+ * Device scope is ONE field (`RuleScopeSelector`, D641): "All | Only these | All
  * except these" over the device picker — the same convention as the rule's
  * conditions tab. `deviceIds` in Only, `excludeDeviceIds` in Except, nothing
  * in All. Alarm rules that filter by camera offer Only (never Except).
@@ -29,14 +29,13 @@ import {
   NC_SYSTEM_EVENT_FAMILIES,
   ruleKindSpec,
 } from '@dominevo/types'
-import { Input, Select, Button } from '@dominevo/ui-library'
+import { Input, Select, Button, useDeviceScopeItems } from '@dominevo/ui-library'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import type { RuleCameraOption } from './notification-condition-fields'
 import type { DeviceFleetView } from './device-fleet-view'
 import type { PickerDevice } from './device-picker-model'
-import { DevicePicker } from './DevicePicker'
 import { DevicesWidenWarning } from './device-selection-rows'
 import { HINT_CLASS, LABEL_CLASS } from './notification-condition-widgets'
 import { pickerDeviceOf } from './NotificationRuleDevices'
@@ -59,7 +58,7 @@ import {
   toggleSystemEventOption,
 } from './notification-system-events'
 import { projectRuleScope, type RuleScopeDraft, ruleScopeDraftOf } from './rule-scope-model'
-import { RuleScopeField } from './RuleScopeField'
+import { RuleScopeSelector } from './RuleScopeSelector'
 import { NodeScopePicker, PackagePicker } from './scope-pickers'
 import { useHubRuleSchemaVerdict } from './hub-rule-schema-probe'
 import { useTranslation } from 'react-i18next'
@@ -150,6 +149,8 @@ export function SystemEventField({
     }
     return names
   }, [alarmCameras, isAlarm, pickable])
+
+  const scopeItems = useDeviceScopeItems(isAlarm ? alarmCameras : pickable)
 
   const changeDeviceScope = (next: RuleScopeDraft<number>): void => {
     setDeviceScope(next)
@@ -362,30 +363,26 @@ export function SystemEventField({
 
       {visible.devices && (
         <div>
-          <RuleScopeField
+          <RuleScopeSelector
             draft={deviceScope}
             onChange={changeDeviceScope}
             exceptOffered={visible.excludeDevices}
             plural="devices"
             describe={(id) => deviceNames.get(id) ?? t('uiLibrary.devicePicker.deviceId', { id })}
             testId="system-event-device-scope"
-            renderPicker={(pickerValue, pickerChange, mode) => (
-              <DevicePicker
-                key={mode}
-                devices={isAlarm ? alarmCameras : pickable}
-                listState={fleet.state}
-                fleet={fleet}
-                emptyMeansAll
-                savedHadDevices={
+            pick={(mode) => ({
+              kind: 'list',
+              list: {
+                items: scopeItems,
+                listState: fleet.state,
+                fleet,
+                emptyMeansAll: true,
+                savedHadItems:
                   (mode === 'only' ? savedScope.include : savedScope.exclude).length > 0 ||
-                  (mode === 'only' && savedHadDevices)
-                }
-                noun={isAlarm ? 'camera' : 'device'}
-                value={pickerValue}
-                onChange={pickerChange}
-                testId={mode === 'only' ? 'system-event-include' : 'system-event-exclude'}
-              />
-            )}
+                  (mode === 'only' && savedHadDevices),
+                noun: isAlarm ? 'camera' : 'device',
+              },
+            })}
           />
           {/* All mode has no picker: still say when the saved rule was narrower. */}
           {savedHadDevices && deviceScope.mode === 'all' && (

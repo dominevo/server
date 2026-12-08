@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
 import en from '../../../i18n/en.json'
 import itJson from '../../../i18n/it.json'
 import { ruleScopeDraftOf } from '../rule-scope-model'
-import { RuleScopeField } from '../RuleScopeField'
+import { RuleScopeSelector } from '../RuleScopeSelector'
 
 async function renderIn(language: 'en' | 'it'): Promise<void> {
   const i18n = i18next.createInstance()
@@ -21,19 +21,19 @@ async function renderIn(language: 'en' | 'it'): Promise<void> {
   })
   render(
     <I18nextProvider i18n={i18n}>
-      <RuleScopeField
+      <RuleScopeSelector
         draft={ruleScopeDraftOf<number>(undefined, undefined)}
         onChange={() => {}}
         exceptOffered
         plural="devices"
         describe={(id) => String(id)}
-        renderPicker={() => null}
+        pick={() => ({ kind: 'custom', render: () => null })}
       />
     </I18nextProvider>,
   )
 }
 
-describe('RuleScopeField — i18n', () => {
+describe('RuleScopeSelector — i18n', () => {
   it('speaks Italian under it', async () => {
     await renderIn('it')
     expect(screen.getByRole('radiogroup', { name: 'Quali dispositivi' })).toBeTruthy()

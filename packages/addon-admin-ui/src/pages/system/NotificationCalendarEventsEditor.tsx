@@ -30,8 +30,8 @@ import {
   useTargetKinds,
 } from './NotificationTargetOverridesField'
 import { targetFieldsOf, targetsFromOptions } from './rule-form-target-settings'
-import { DevicePicker } from './DevicePicker'
-import { RuleScopeField } from './RuleScopeField'
+import { useScopeItems } from '@dominevo/ui-library'
+import { RuleScopeSelector } from './RuleScopeSelector'
 import { projectRuleScope, ruleScopeDraftOf, type RuleScopeDraft } from './rule-scope-model'
 import {
   buildCalendarEventsCreateInput,
@@ -118,6 +118,7 @@ export function NotificationCalendarEventsEditor({
   })
 
   const calendarItems = (calendarsQuery.data ?? []).map((c) => ({ id: c.id, name: c.name }))
+  const calendarListItems = useScopeItems(calendarItems)
 
   return (
     <Dialog open onOpenChange={(next) => !next && onCancel()}>
@@ -251,25 +252,22 @@ export function NotificationCalendarEventsEditor({
               <DigestSection
                 title={t('system.notificationCalendarEventsEditor.calendars', 'Calendars')}
               >
-                <RuleScopeField
+                <RuleScopeSelector
                   draft={scope}
                   onChange={setScope}
                   exceptOffered
                   plural="calendars"
                   describe={(id) => calendarItems.find((c) => c.id === id)?.name ?? id}
                   testId="calendar-events-scope"
-                  renderPicker={(value, change, mode) => (
-                    <DevicePicker<string>
-                      key={mode}
-                      devices={calendarItems}
-                      listState={calendarsQuery.isPending ? 'pending' : 'answered'}
-                      value={value}
-                      onChange={change}
-                      emptyMeansAll
-                      noun="calendar"
-                      testId="calendar-picker"
-                    />
-                  )}
+                  pick={() => ({
+                    kind: 'list',
+                    list: {
+                      items: calendarListItems,
+                      listState: calendarsQuery.isPending ? 'pending' : 'answered',
+                      emptyMeansAll: true,
+                      noun: 'calendar',
+                    },
+                  })}
                 />
               </DigestSection>
             </TabsContent>
