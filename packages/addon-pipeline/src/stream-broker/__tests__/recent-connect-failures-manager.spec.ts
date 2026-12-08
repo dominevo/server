@@ -1,7 +1,7 @@
 /**
  * StreamBrokerManager.listRecentWebrtcConnectFailures — the cap read behind the
  * public MCP's remote-playback diagnosis. It answers from the WebRTC server's
- * memory, and an empty list (not a throw) while that server is not up.
+ * memory, and throws while that server is not up (an empty list would read as all-clear).
  */
 import type { IScopedLogger, RecentWebrtcConnectFailure } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
@@ -29,13 +29,15 @@ describe('StreamBrokerManager.listRecentWebrtcConnectFailures', () => {
       { cause: 'remote-no-turn', position: 'remote', deviceId: 5, at: 10 },
     ]
     const manager = new StreamBrokerManager(makeLogger())
-    const seams: Seams = manager as unknown as Seams
+    // Test seam: the WebRTC server is wired by the addon at boot; the real one needs sockets.
+    // Same documented boundary as live-viewer-count-manager.spec.ts.
+    const seams = manager as unknown as Seams
     seams.webrtcServer = { listRecentConnectFailures: () => rows }
     expect(await manager.listRecentWebrtcConnectFailures()).toEqual(rows)
   })
 
-  it('is empty while the WebRTC server is not up', async () => {
+  it('throws while the WebRTC server is not up, never an empty all-clear', async () => {
     const manager = new StreamBrokerManager(makeLogger())
-    expect(await manager.listRecentWebrtcConnectFailures()).toEqual([])
+    await expect(manager.listRecentWebrtcConnectFailures()).rejects.toThrow(/not running/)
   })
 })

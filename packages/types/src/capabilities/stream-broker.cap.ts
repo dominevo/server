@@ -810,7 +810,11 @@ export const streamBrokerCapability = {
      * The WebRTC sessions that ended without connecting in the last minutes,
      * newest first, each with its cause and client position. Bounded (the
      * hub keeps the last few minutes and a fixed count), so an empty list
-     * means "none recently", not "never". It covers the sessions THIS provider
+     * means "none recently", not "never". While the provider's WebRTC server
+     * is not running the call throws instead of answering an empty list, so an
+     * unread state never looks like an all-clear. `role: 'baseline'` is
+     * deliberate: the same exposure class as `getLiveViewerCounts` (a camera id
+     * and a closed cause, no address, no client identity). It covers the sessions THIS provider
      * serves. The answer to "why does live view not play from outside my LAN".
      */
     listRecentWebrtcConnectFailures: method(

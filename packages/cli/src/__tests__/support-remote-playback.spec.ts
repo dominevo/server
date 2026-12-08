@@ -160,6 +160,7 @@ describe('support_diagnose_remote_playback verdicts', () => {
     const unread = remotePlaybackResult(
       inputs({ ok: false, reason: 'no such method' }, 'unreadable'),
     )
+    expect(unread.scope).toBe('unknown')
     expect(unread.verdict).toMatch(/could not report/)
     expect(unread.setup.failuresRead).toBe('no such method')
     expect(unread.setup.turnConfigured).toBe('unknown')
@@ -203,6 +204,7 @@ describe('diagnoseRemotePlayback through the hub', () => {
     })
     const r = await diagnoseRemotePlayback(ctx)
     if (r.status !== 'ok') throw new Error('expected a verdict')
+    expect(r.scope).toBe('unknown')
     expect(r.setup.failuresRead).toMatch(/No procedure/)
     expect(r.setup.turnConfigured).toBe(false)
   })

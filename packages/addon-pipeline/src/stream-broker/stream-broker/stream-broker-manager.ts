@@ -4903,7 +4903,11 @@ export class StreamBrokerManager {
 
   /** WebRTC sessions that ended without connecting, newest first (cap `listRecentWebrtcConnectFailures`). */
   async listRecentWebrtcConnectFailures(): Promise<readonly RecentWebrtcConnectFailure[]> {
-    return this.webrtcServer?.listRecentConnectFailures() ?? []
+    // Not up is NOT "no failures": an empty list would read as an all-clear.
+    if (this.webrtcServer === null) {
+      throw new Error('webrtc server not running: recent connect failures are unknown')
+    }
+    return this.webrtcServer.listRecentConnectFailures()
   }
 
   async killClient(input: {

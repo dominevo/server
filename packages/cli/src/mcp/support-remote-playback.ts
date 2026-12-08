@@ -245,11 +245,11 @@ function verdictText(scope: PlaybackScope, setup: SetupFacts, read: boolean): st
     case 'mixed':
       return 'Live view fails both on your network and outside it. Fix the local UDP path first, then the remote one.'
     case 'unknown':
+      if (!read)
+        return 'The hub could not report recent failures (see setup.failuresRead), so nothing can be said about them yet. Play a camera from outside, then run this check again.'
       return 'Sessions are failing but the hub could not tell where the viewer is; see the causes below.'
     case 'no-failures':
-      return read
-        ? 'No WebRTC session has failed to connect in the last few minutes. Play a camera from outside your network, wait for it to fail, then run this check again.'
-        : 'The hub could not report recent failures (see setup.failuresRead). Play a camera from outside, then run this check again.'
+      return 'No WebRTC session has failed to connect in the last few minutes. Play a camera from outside your network, wait for it to fail, then run this check again.'
   }
 }
 
@@ -260,7 +260,8 @@ export function remotePlaybackResult(input: RemotePlaybackInputs): RemotePlaybac
     turn: turnConfigured(input.turn),
     bridge: input.addresses.ok ? bridgeOnly(input.addresses.value) : 'unknown',
   }
-  const scope = scopeOf(failures)
+  // A failed read is `unknown`, never `no-failures`: not-read must not look like all-clear (D315).
+  const scope: PlaybackScope = input.failures.ok ? scopeOf(failures) : 'unknown'
   const byCause = new Map<WebrtcConnectCause, RecentWebrtcConnectFailure[]>()
   for (const failure of failures)
     byCause.set(failure.cause, [...(byCause.get(failure.cause) ?? []), failure])
