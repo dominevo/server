@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1266 shared schemas.**
+**1271 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -6199,6 +6199,16 @@ Enum: `"wifi" \| "cellular" \| "none"`
 - `type`: `PersonalDeviceLinkTypeSchema`
 - `ssid?`: `string`
 
+### `PersonalDevicePushRelaySchema`
+
+- `baseUrl`: `string`
+- `relayDeviceId`: `string`
+- `sendCredential`: `string`
+
+### `PersonalDevicePushResultSchema`
+
+- `ok`: `boolean`
+
 ### `PersonalDeviceReadingsSchema`
 
 - `steps?`: `number`
@@ -6219,6 +6229,18 @@ Enum: `"wifi" \| "cellular" \| "none"`
 - `osName`: `string`
 - `osVersion`: `string`
 - `appVersion`: `string`
+
+### `PersonalDeviceRegisterPushInputSchema`
+
+- `publicKeyJwk`: `string`
+- `keyFingerprint`: `string`
+- `deviceId`: `number`
+- `installationId`: `string`
+- `platform`: `"ios"`
+- `appId`: `string`
+- `environment`: `"production"`
+- `apnsToken`: `string`
+- `relay`: `PersonalDevicePushRelaySchema`
 
 ### `PersonalDeviceReportInputSchema`
 
@@ -6244,6 +6266,19 @@ Enum: `"wifi" \| "cellular" \| "none"`
 - `kind`: `PersonalDeviceKindSchema`
 - `model`: `string`
 - `lastReportAt`: `number \| null`
+
+### `PersonalDeviceUnregisterPushResultSchema`
+
+- `revoked`: `boolean`
+
+### `PersonalDeviceUpdatePushInputSchema`
+
+- `deviceId`: `number`
+- `installationId`: `string`
+- `apnsToken?`: `string`
+- `publicKeyJwk?`: `string`
+- `keyFingerprint?`: `string`
+- `sendCredential?`: `string`
 
 ### `PetFeederStatusSchema`
 

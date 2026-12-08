@@ -204,6 +204,7 @@
   "eventCategory.notification.rule-repaired": "Regola di notifica riparata",
   "eventCategory.orchestration.settings-updated": "Impostazioni di orchestrazione aggiornate",
   "eventCategory.osd.virtual-changed": "OSD virtuale cambiato",
+  "eventCategory.personal-device.push-changed": "Notifiche push del dispositivo personale modificate",
   "eventCategory.pipeline-analytics.detection-event": "Rilevamento analitico",
   "eventCategory.pipeline-analytics.face-gallery-changed": "Galleria volti cambiata",
   "eventCategory.pipeline-analytics.frame-tracked": "Fotogramma tracciato",

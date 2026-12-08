@@ -12,6 +12,8 @@ const quiet = {
   withTags: vi.fn(),
 }
 
+const noPush = { revokeForRemoval: async () => 0 }
+
 const REMOVED = { deviceId: 31, deletedAt: 1, providerAddonId: 'provider-personal-devices' }
 
 function handle(deviceId: number): PersonalDeviceHandle {
@@ -27,7 +29,7 @@ function handle(deviceId: number): PersonalDeviceHandle {
 describe('personal device removal hook', () => {
   it('drops the live handle of a removed device, and is idempotent', async () => {
     personalDeviceRegistry.addDevice(handle(31))
-    const hook = buildPersonalDeviceRemovalHook(quiet)
+    const hook = buildPersonalDeviceRemovalHook(quiet, noPush)
     const first = await hook.onDeviceRemoved(REMOVED)
     expect(first.counts['live-handles']).toBe(1)
     expect(personalDeviceRegistry.device(31)).toBeNull()
@@ -36,6 +38,6 @@ describe('personal device removal hook', () => {
   })
 
   it('has no data to list for the cleanup', async () => {
-    expect(await buildPersonalDeviceRemovalHook(quiet).listDeviceData()).toEqual([])
+    expect(await buildPersonalDeviceRemovalHook(quiet, noPush).listDeviceData()).toEqual([])
   })
 })

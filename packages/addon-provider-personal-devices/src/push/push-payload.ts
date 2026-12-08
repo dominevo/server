@@ -1,0 +1,165 @@
+import { randomUUID } from 'node:crypto'
+import type { NotificationSchema } from '@dominevo/types'
+import type { z } from 'zod'
+import { encryptWithPublicKey } from './envelope-encryptor.js'
+import type { RelayPayload } from './relay-client.js'
+
+/** The canonical notification, after the cap's validation. */
+export type CanonicalNotification = z.infer<typeof NotificationSchema>
+
+/** The relay refuses a payload over 4096 bytes; stay under it with a margin. */
+export const RELAY_PAYLOAD_BUDGET_BYTES = 3900
+/** Shown by the OS when the phone's extension cannot open the envelope: it says nothing private. */
+export const NEUTRAL_ALERT_TITLE = 'Dominevo'
+const MAX_THREAD_ID_LENGTH = 128
+
+/** One action button as the phone's `ActionModel` reads it (`type`, `value`, `title`). */
+interface PlainAction {
+  readonly type: 'NAVIGATE' | 'BACKGROUND_CALL'
+  readonly value: string
+  readonly title: string
+  readonly destructive?: boolean
+  readonly authenticationRequired?: boolean
+}
+
+/** The plaintext the phone's extension opens: the push-kit keys. */
+interface PlainPayload {
+  readonly tit?: string
+  readonly bdy: string
+  readonly att?: readonly string[]
+  readonly tap?: { readonly type: 'NAVIGATE'; readonly value: string }
+  readonly act?: readonly PlainAction[]
+}
+
+/**
+ * Buttons stay signed, expiring links (the notifier does the same): a button that reaches its
+ * url by navigation opens it, one that does not interrupt posts to it in the background.
+ * A confirm button with an `unlock` url runs that url after the phone's own unlock.
+ */
+function actionsOf(notification: CanonicalNotification): PlainAction[] {
+  const actions: PlainAction[] = []
+  for (const action of notification.actions ?? []) {
+    if (action.unlock !== undefined) {
+      actions.push({
+        type: 'BACKGROUND_CALL',
+        value: `POST::${action.unlock.url}`,
+        title: action.label,
+        destructive: action.destructive === true,
+        authenticationRequired: true,
+      })
+    } else if (action.url !== undefined) {
+      actions.push(
+        action.mode === 'background'
+          ? {
+              type: 'BACKGROUND_CALL',
+              value: `POST::${action.url}`,
+              title: action.label,
+              destructive: action.destructive === true,
+            }
+          : {
+              type: 'NAVIGATE',
+              value: action.url,
+              title: action.label,
+              destructive: action.destructive === true,
+            },
+      )
+    }
+  }
+  return actions
+}
+
+function attachmentsOf(notification: CanonicalNotification): string[] {
+  const items: string[] = []
+  for (const attachment of notification.attachments ?? []) {
+    if (attachment.url === undefined) continue
+    items.push(`${attachment.mediaType.toUpperCase()}:${attachment.url}`)
+  }
+  return items
+}
+
+/** Canonical priority 1..5 to the iOS interruption level. Critical is never sent (the relay refuses it). */
+function interruptionLevelOf(priority: number): 'passive' | 'active' | 'time-sensitive' {
+  if (priority <= 2) return 'passive'
+  return priority >= 4 ? 'time-sensitive' : 'active'
+}
+
+/**
+ * The plaintext in shrinking steps: the full one first, then without the attachments, then
+ * without every action but the first, then without actions, then with a cut body. The hub never
+ * falls back to sending the text in the clear.
+ */
+function shrinkingPlaintexts(notification: CanonicalNotification): PlainPayload[] {
+  const tit = notification.title
+  const att = attachmentsOf(notification)
+  const act = actionsOf(notification)
+  const tap =
+    notification.clickUrl === undefined
+      ? undefined
+      : ({ type: 'NAVIGATE', value: notification.clickUrl } as const)
+  const make = (parts: {
+    body: string
+    att: readonly string[]
+    act: readonly PlainAction[]
+    tap: boolean
+  }): PlainPayload => ({
+    ...(tit === undefined ? {} : { tit }),
+    bdy: parts.body,
+    ...(parts.att.length === 0 ? {} : { att: parts.att }),
+    ...(parts.act.length === 0 ? {} : { act: parts.act }),
+    ...(parts.tap && tap !== undefined ? { tap } : {}),
+  })
+  const body = notification.body
+  return [
+    make({ body, att, act, tap: true }),
+    make({ body, att: [], act, tap: true }),
+    make({ body, att: [], act: act.slice(0, 1), tap: true }),
+    make({ body, att: [], act: [], tap: true }),
+    make({ body: body.slice(0, 600), att: [], act: [], tap: false }),
+    make({ body: body.slice(0, 200), att: [], act: [], tap: false }),
+  ]
+}
+
+export interface BuiltRelayPush {
+  readonly payload: RelayPayload
+  readonly priority: 5 | 10
+  /** What was left out to fit the budget, for the log. */
+  readonly trimmed: boolean
+}
+
+export class PayloadTooLargeError extends Error {
+  constructor() {
+    super('the notification does not fit the relay payload budget even when trimmed')
+    this.name = 'PayloadTooLargeError'
+  }
+}
+
+/**
+ * Builds the relay request for one phone: the plaintext sealed with the phone's public key under
+ * `e`, a neutral alert, a thread id, and the notification id `n` (a string, the relay's rule).
+ * Throws `EnvelopeKeyError` for a key that cannot seal, and {@link PayloadTooLargeError}.
+ */
+export async function buildRelayPush(input: {
+  readonly notification: CanonicalNotification
+  readonly publicKeyJwk: string
+  readonly threadId: string
+  readonly notificationId?: string
+}): Promise<BuiltRelayPush> {
+  const { notification } = input
+  const aps: Record<string, unknown> = {
+    alert: { title: NEUTRAL_ALERT_TITLE },
+    'mutable-content': 1,
+    'thread-id': (notification.tag ?? input.threadId).slice(0, MAX_THREAD_ID_LENGTH),
+    'interruption-level': interruptionLevelOf(notification.priority),
+  }
+  if (notification.sound !== undefined) aps.sound = notification.sound
+  const n = input.notificationId ?? randomUUID()
+  const steps = shrinkingPlaintexts(notification)
+  for (const [index, plain] of steps.entries()) {
+    const e = await encryptWithPublicKey(JSON.stringify(plain), input.publicKeyJwk)
+    const payload: RelayPayload = { aps, e, n }
+    if (Buffer.byteLength(JSON.stringify(payload), 'utf8') <= RELAY_PAYLOAD_BUDGET_BYTES) {
+      return { payload, priority: notification.priority <= 2 ? 5 : 10, trimmed: index > 0 }
+    }
+  }
+  throw new PayloadTooLargeError()
+}

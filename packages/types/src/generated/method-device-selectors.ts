@@ -6,8 +6,8 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 673 methods carry a device reference, of which
- * 219 are on SYSTEM-scope caps.
+ * Coverage: 676 methods carry a device reference, of which
+ * 222 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
  * a numeric device field (targets[].deviceId) are all mapped; the matcher
@@ -382,8 +382,11 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'osdManager.setSlotCameraEnabled': [{ name: "deviceId", form: "single", optional: false }] as const,
   'osdManager.setVirtualLayer': [{ name: "deviceId", form: "single", optional: false }] as const,
   'personalDeviceApp.adopt': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'personalDeviceApp.registerPush': [{ name: "deviceId", form: "single", optional: false }] as const,
   'personalDeviceApp.report': [{ name: "deviceId", form: "single", optional: false }] as const,
   'personalDeviceApp.unregister': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'personalDeviceApp.unregisterPush': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'personalDeviceApp.updatePush': [{ name: "deviceId", form: "single", optional: false }] as const,
   'petFeeder.callPet': [{ name: "deviceId", form: "single", optional: false }] as const,
   'petFeeder.cancelFeed': [{ name: "deviceId", form: "single", optional: false }] as const,
   'petFeeder.feed': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -829,8 +832,11 @@ export const SYSTEM_SCOPE_DEVICE_METHODS: readonly string[] = [
   "osdManager.setSlotCameraEnabled",
   "osdManager.setVirtualLayer",
   "personalDeviceApp.adopt",
+  "personalDeviceApp.registerPush",
   "personalDeviceApp.report",
   "personalDeviceApp.unregister",
+  "personalDeviceApp.unregisterPush",
+  "personalDeviceApp.updatePush",
   "pipelineExecutor.runPipeline",
   "pipelineExecutor.runPipelineBatch",
   "pipelineOrchestrator.applyDeviceSettingsPatch",

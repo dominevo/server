@@ -1231,6 +1231,12 @@ export interface EventCatalog {
     offendingIds: readonly string[]
   }
   'notification.rule-repaired': { ruleId: string; ruleName: string | null }
+  'personal-device.push-changed': {
+    deviceId: number
+    change: 'registered' | 'updated' | 'lost' | 'revoked'
+    /** Why push was lost or revoked; absent for a registration or an update. */
+    reason?: string
+  }
   'recording.segment.written': {
     deviceId: number
     path?: string

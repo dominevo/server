@@ -543,5 +543,8 @@
   "personal-device.not-found": "Dispositivo personale {id} non trovato",
   "personal-device.not-owner": "Questo dispositivo appartiene a un altro utente",
   "personal-device.installation-mismatch": "Questo dispositivo è registrato per un'altra installazione dell'app",
-  "personal-device.installation-in-use": "Questa installazione risulta già come un altro dispositivo"
+  "personal-device.installation-in-use": "Questa installazione risulta già come un altro dispositivo",
+  "personal-device.push-not-registered": "Questo dispositivo non ha una registrazione push",
+  "personal-device.push-key-invalid": "La chiave pubblica push non è una chiave RSA valida",
+  "personal-device.push-relay-invalid": "L'indirizzo del relay push non è accettabile"
 }

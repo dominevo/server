@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1666 of 1678 methods.
+ * Coverage: 1669 of 1681 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -942,8 +942,11 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "personalDeviceApp.adopt": "Take over one of the caller's own devices from a new installation (after a reinstall).",
   "personalDeviceApp.listMine": "The caller's own registered devices.",
   "personalDeviceApp.register": "Register the caller's device for this installation. Idempotent per (installation, user).",
+  "personalDeviceApp.registerPush": "Store the phone's push relay registration and its public key. Owner, same installation.",
   "personalDeviceApp.report": "Send what the device knows now. The caller must own the device and run its installation.",
   "personalDeviceApp.unregister": "Remove the device. Its owner or an admin.",
+  "personalDeviceApp.unregisterPush": "Stop pushing to this phone: revoke its relay device and forget the credential.",
+  "personalDeviceApp.updatePush": "A new APNs token, public key or send credential of an existing push registration.",
   "petFeeder.callPet": "Call the pet with the recorded prompt (D3).",
   "petFeeder.cancelFeed": "Cancel an in-progress manual feed.",
   "petFeeder.feed": "Dispense food now. Single-hopper feeders take grams; dual-hopper feeders (D4S/D4SH) accept hopper1/hopper2 to target one or both hoppers. All portions honour the 4–200 g hardware range. At least one of the three must be present — the provider rejects an empty request.",

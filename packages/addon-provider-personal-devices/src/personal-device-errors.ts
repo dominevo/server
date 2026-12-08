@@ -20,5 +20,23 @@ export function personalDeviceError(code: PersonalDeviceErrorCode, deviceId?: nu
         params,
         'This installation already reports as another device',
       )
+    case 'push-not-registered':
+      return userError(
+        'personal-device.push-not-registered',
+        params,
+        'This device has no push registration',
+      )
+    case 'push-key-invalid':
+      return userError(
+        'personal-device.push-key-invalid',
+        params,
+        'The push public key is not a valid RSA key',
+      )
+    case 'push-relay-invalid':
+      return userError(
+        'personal-device.push-relay-invalid',
+        params,
+        'The push relay address is not acceptable',
+      )
   }
 }

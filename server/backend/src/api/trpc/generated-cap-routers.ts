@@ -10986,6 +10986,33 @@ export function createCapRouter_personalDeviceApp(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.report(methodInput as any)
       }),
+    registerPush: protectedProcedure
+      .input(personalDeviceAppCapability.methods.registerPush.input.loose())
+      .output(personalDeviceAppCapability.methods.registerPush.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('personal-device-app', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.registerPush(methodInput as any)
+      }),
+    updatePush: protectedProcedure
+      .input(personalDeviceAppCapability.methods.updatePush.input.loose())
+      .output(personalDeviceAppCapability.methods.updatePush.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('personal-device-app', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.updatePush(methodInput as any)
+      }),
+    unregisterPush: protectedProcedure
+      .input(personalDeviceAppCapability.methods.unregisterPush.input.loose())
+      .output(personalDeviceAppCapability.methods.unregisterPush.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('personal-device-app', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.unregisterPush(methodInput as any)
+      }),
     unregister: protectedProcedure
       .input(personalDeviceAppCapability.methods.unregister.input.loose())
       .output(personalDeviceAppCapability.methods.unregister.output)

@@ -1,38 +1,44 @@
 import type {
-  DeviceRemovedInput,
   DeviceRemovedResult,
   IDeviceRemovalHookProvider,
   IScopedLogger,
 } from '@dominevo/types'
 import { personalDeviceRegistry } from './personal-device-registry.js'
 
-/**
- * PHASE 3 HOOK POINT (Zentik, #957): a personal device is also a notification target, and its
- * registration there must be dropped when the device is deleted. Nothing is registered anywhere
- * yet, so this answers zero; the deregistration lands here and is called from the removal hook
- * below, which a tombstone reconcile also drives, so a device deleted while this addon was down
- * is deregistered too. It must stay idempotent.
- */
-export async function deregisterNotificationTarget(
-  _input: DeviceRemovedInput,
-  _logger: IScopedLogger,
-): Promise<number> {
-  return 0
+/** What the hook needs of the push registration: revoke at the relay, then forget. */
+export interface PushRevoker {
+  /** 1 when a registration was revoked and dropped, 0 when there was none; throws to be retried. */
+  revokeForRemoval(deviceId: number): Promise<number>
 }
 
 /**
  * `device-removal-hook` of the personal devices (D865). A device keeps no data of its own beyond
- * its settings (cleared centrally) and its live handle, so the hook drops the handle and runs the
- * notification-target deregistration. Idempotent.
+ * its settings (cleared centrally) and its live handle, plus its push registration: the hook
+ * drops the handle and revokes the relay device with the send credential, which is still in the
+ * keychain because the registration is a row this addon deletes itself, after the relay
+ * answered. A tombstone reconcile drives this too, so a device deleted while this addon was down
+ * is revoked as well, and a network error throws so the next reconcile retries. Idempotent.
  */
-export function buildPersonalDeviceRemovalHook(logger: IScopedLogger): IDeviceRemovalHookProvider {
+export function buildPersonalDeviceRemovalHook(
+  logger: IScopedLogger,
+  push: PushRevoker,
+): IDeviceRemovalHookProvider {
   return {
     onDeviceRemoved: async (input): Promise<DeviceRemovedResult> => {
       const handles = personalDeviceRegistry.removeDevice(input.deviceId) ? 1 : 0
-      const targets = await deregisterNotificationTarget(input, logger)
-      return { counts: { 'live-handles': handles, 'notification-targets': targets } }
+      let registrations: number
+      try {
+        registrations = await push.revokeForRemoval(input.deviceId)
+      } catch (err: unknown) {
+        logger.warn('personal device push could not be revoked on removal: it will be retried', {
+          tags: { deviceId: input.deviceId },
+          meta: { error: err instanceof Error ? err.message : String(err) },
+        })
+        throw err
+      }
+      return { counts: { 'live-handles': handles, 'push-registrations': registrations } }
     },
-    // No store of this addon outlives its device, so there is no data to list for the admin cleanup.
+    // The only other data is the push registration; the hook revokes and deletes it, nothing for the admin cleanup.
     listDeviceData: async () => [],
   }
 }

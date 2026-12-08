@@ -879,6 +879,12 @@ export enum EventCategory {
   NotificationRuleBroken = 'notification.rule-broken',
   /** The clear of {@link NotificationRuleBroken}: the rule loads and names nothing deleted. */
   NotificationRuleRepaired = 'notification.rule-repaired',
+  /**
+   * A personal device's push registration changed (planning#957): the phone registered for
+   * push, updated its token or key, lost push (the relay refused its credential) or had it
+   * revoked. Telemetry; the device's own push state is the authority.
+   */
+  PersonalDevicePushChanged = 'personal-device.push-changed',
 
   // Migrations (D987). A HINT: the ledger (`migrations.listLedger`) is the authority.
   /** A migration failed or was blocked; the Alert Center re-reads the ledger. */

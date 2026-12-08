@@ -121,12 +121,70 @@ export const PersonalDeviceReportResultSchema = z.object({
 })
 export type PersonalDeviceReportResult = z.infer<typeof PersonalDeviceReportResultSchema>
 
+/** The only APNs environment the public relay accepts (planning#957: production APNs only). */
+export const PERSONAL_DEVICE_PUSH_ENVIRONMENTS = ['production'] as const
+export const PERSONAL_DEVICE_PUSH_PLATFORMS = ['ios'] as const
+
+/** Where the phone's push relay device lives, and the credential that sends to it. */
+export const PersonalDevicePushRelaySchema = z.object({
+  /** The relay's base URL, https only. */
+  baseUrl: z.string().url().max(300),
+  relayDeviceId: z.string().min(1).max(64),
+  /** `rdc_...`, shown once by the relay. The hub stores it in the keychain and never returns it. */
+  sendCredential: z.string().min(20).max(200),
+})
+export type PersonalDevicePushRelay = z.infer<typeof PersonalDevicePushRelaySchema>
+
+const PushPublicKeySchema = z.object({
+  /** The phone's RSA public key as JWK text; the private half never leaves the phone. */
+  publicKeyJwk: z.string().min(1).max(2000),
+  /** `base64url(SHA256(n||e))`: tells the hub and the phone which key is current. */
+  keyFingerprint: z.string().min(8).max(128),
+})
+
+export const PersonalDeviceRegisterPushInputSchema = PushPublicKeySchema.extend({
+  deviceId: z.number().int().positive(),
+  installationId: InstallationIdSchema,
+  platform: z.enum(PERSONAL_DEVICE_PUSH_PLATFORMS),
+  appId: z.string().min(3).max(160),
+  environment: z.enum(PERSONAL_DEVICE_PUSH_ENVIRONMENTS),
+  /** Kept for diagnostics only; the relay holds the token that is used. */
+  apnsToken: z.string().min(1).max(512),
+  relay: PersonalDevicePushRelaySchema,
+})
+export type PersonalDeviceRegisterPushInput = z.infer<typeof PersonalDeviceRegisterPushInputSchema>
+
+export const PersonalDeviceUpdatePushInputSchema = z.object({
+  deviceId: z.number().int().positive(),
+  installationId: InstallationIdSchema,
+  apnsToken: z.string().min(1).max(512).optional(),
+  publicKeyJwk: PushPublicKeySchema.shape.publicKeyJwk.optional(),
+  keyFingerprint: PushPublicKeySchema.shape.keyFingerprint.optional(),
+  /** A rotated send credential (the relay minted a new one). */
+  sendCredential: PersonalDevicePushRelaySchema.shape.sendCredential.optional(),
+})
+export type PersonalDeviceUpdatePushInput = z.infer<typeof PersonalDeviceUpdatePushInputSchema>
+
+export const PersonalDevicePushResultSchema = z.object({ ok: z.boolean() })
+export type PersonalDevicePushResult = z.infer<typeof PersonalDevicePushResultSchema>
+
+export const PersonalDeviceUnregisterPushResultSchema = z.object({
+  /** True when a push registration existed and is revoked. */
+  revoked: z.boolean(),
+})
+export type PersonalDeviceUnregisterPushResult = z.infer<
+  typeof PersonalDeviceUnregisterPushResultSchema
+>
+
 /** Typed refusals; the call fails with the matching `personal-device.<code>` error. */
 export const PERSONAL_DEVICE_ERROR_CODES = [
   'not-found',
   'not-owner',
   'installation-mismatch',
   'installation-in-use',
+  'push-not-registered',
+  'push-key-invalid',
+  'push-relay-invalid',
 ] as const
 export type PersonalDeviceErrorCode = (typeof PERSONAL_DEVICE_ERROR_CODES)[number]
 
@@ -164,6 +222,30 @@ export const personalDeviceAppCapability = {
       auth: 'protected',
       kind: 'mutation',
       access: 'create',
+      caller: 'required',
+    }),
+    /** Store the phone's push relay registration and its public key. Owner, same installation. */
+    registerPush: method(PersonalDeviceRegisterPushInputSchema, PersonalDevicePushResultSchema, {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'mutation',
+      access: 'create',
+      caller: 'required',
+    }),
+    /** A new APNs token, public key or send credential of an existing push registration. */
+    updatePush: method(PersonalDeviceUpdatePushInputSchema, PersonalDevicePushResultSchema, {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'mutation',
+      access: 'create',
+      caller: 'required',
+    }),
+    /** Stop pushing to this phone: revoke its relay device and forget the credential. */
+    unregisterPush: method(PersonalDeviceRefSchema, PersonalDeviceUnregisterPushResultSchema, {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'mutation',
+      access: 'delete',
       caller: 'required',
     }),
     /** Remove the device. Its owner or an admin. */

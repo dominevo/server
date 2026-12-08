@@ -841,6 +841,11 @@ export const EVENT_CATEGORY_CATALOG: Readonly<Record<EventCategory, EventCategor
     'notifications',
     'Notification rule repaired',
   ),
+  [EventCategory.PersonalDevicePushChanged]: e(
+    EventCategory.PersonalDevicePushChanged,
+    'notifications',
+    'Personal device push changed',
+  ),
   [EventCategory.MigrationFailed]: e(EventCategory.MigrationFailed, 'system', 'Migration failed'),
   [EventCategory.MigrationApplied]: e(
     EventCategory.MigrationApplied,

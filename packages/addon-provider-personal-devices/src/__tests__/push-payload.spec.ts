@@ -1,0 +1,187 @@
+import { describe, expect, it } from 'vitest'
+import { EnvelopeKeyError } from '../push/envelope-encryptor.js'
+import {
+  type CanonicalNotification,
+  NEUTRAL_ALERT_TITLE,
+  PayloadTooLargeError,
+  RELAY_PAYLOAD_BUDGET_BYTES,
+  buildRelayPush,
+} from '../push/push-payload.js'
+import { openEnvelope, phoneKey } from './push-test-support.js'
+
+const ROOT_KEYS = ['aps', 'e', 'a', 'n']
+const APS_KEYS = ['alert', 'sound', 'thread-id', 'interruption-level', 'badge', 'mutable-content']
+
+/** The relay's own shape rules (its payload validator), restated so a drift fails here. */
+function relayProblems(payload: Record<string, unknown>): string[] {
+  const problems: string[] = []
+  if (Buffer.byteLength(JSON.stringify(payload), 'utf8') > 4096) problems.push('too big')
+  for (const key of Object.keys(payload)) if (!ROOT_KEYS.includes(key)) problems.push(`root ${key}`)
+  if (typeof payload.e !== 'string' || payload.e === '') problems.push('e')
+  for (const key of ['a', 'n']) {
+    if (key in payload && typeof payload[key] !== 'string') problems.push(`${key} not a string`)
+  }
+  const aps = payload.aps
+  if (typeof aps !== 'object' || aps === null || Array.isArray(aps)) return [...problems, 'aps']
+  for (const key of Object.keys(aps)) if (!APS_KEYS.includes(key)) problems.push(`aps.${key}`)
+  if ('mutable-content' in aps === false || aps['mutable-content'] !== 1) problems.push('mutable')
+  if (
+    'interruption-level' in aps &&
+    !['passive', 'active', 'time-sensitive'].includes(String(aps['interruption-level']))
+  ) {
+    problems.push('interruption-level')
+  }
+  const alert = 'alert' in aps ? aps.alert : null
+  if (typeof alert !== 'object' || alert === null || Object.keys(alert).join() !== 'title') {
+    problems.push('alert')
+  }
+  return problems
+}
+
+function notification(extra: Partial<CanonicalNotification> = {}): CanonicalNotification {
+  return { body: 'Movimento 🚪', format: 'text', priority: 3, ...extra }
+}
+
+describe('buildRelayPush', () => {
+  const key = phoneKey()
+
+  it('builds a payload the relay accepts, with a neutral alert and the text only inside e', async () => {
+    const built = await buildRelayPush({
+      notification: notification({ title: 'Cancello', tag: 'gate', sound: 'ping.caf' }),
+      publicKeyJwk: key.jwk,
+      threadId: 'device-7',
+    })
+    expect(relayProblems({ ...built.payload })).toEqual([])
+    expect(built.payload.aps).toMatchObject({
+      alert: { title: NEUTRAL_ALERT_TITLE },
+      'mutable-content': 1,
+      'thread-id': 'gate',
+      'interruption-level': 'active',
+      sound: 'ping.caf',
+    })
+    expect(JSON.stringify(built.payload)).not.toContain('Cancello')
+    expect(JSON.stringify(built.payload)).not.toContain('Movimento')
+    expect(openEnvelope(built.payload.e, key.privateKey)).toEqual({
+      tit: 'Cancello',
+      bdy: 'Movimento 🚪',
+    })
+  })
+
+  it('maps the canonical priority to the interruption level and the APNs priority, never critical', async () => {
+    const levels = new Map<number, string>()
+    for (const priority of [1, 2, 3, 4, 5]) {
+      const built = await buildRelayPush({
+        notification: notification({ priority }),
+        publicKeyJwk: key.jwk,
+        threadId: 'device-7',
+      })
+      levels.set(priority, `${String(built.payload.aps['interruption-level'])}/${built.priority}`)
+    }
+    expect([...levels.values()]).toEqual([
+      'passive/5',
+      'passive/5',
+      'active/10',
+      'time-sensitive/10',
+      'time-sensitive/10',
+    ])
+  })
+
+  it('keeps the buttons signed links: navigate opens, background posts, unlock asks for the phone unlock', async () => {
+    const built = await buildRelayPush({
+      notification: notification({
+        clickUrl: 'https://hub.test/open/1',
+        attachments: [{ mediaType: 'image', url: 'https://hub.test/snap.jpg' }],
+        actions: [
+          { id: 'a', label: 'Open', url: 'https://hub.test/a?t=sig' },
+          {
+            id: 'b',
+            label: 'Silence',
+            url: 'https://hub.test/b?t=sig',
+            mode: 'background',
+            destructive: true,
+          },
+          {
+            id: 'c',
+            label: 'Disarm',
+            url: 'https://hub.test/confirm',
+            unlock: { url: 'https://hub.test/run?t=sig' },
+          },
+        ],
+      }),
+      publicKeyJwk: key.jwk,
+      threadId: 'device-7',
+    })
+    const plain = openEnvelope(built.payload.e, key.privateKey)
+    expect(plain).toEqual({
+      bdy: 'Movimento 🚪',
+      att: ['IMAGE:https://hub.test/snap.jpg'],
+      tap: { type: 'NAVIGATE', value: 'https://hub.test/open/1' },
+      act: [
+        { type: 'NAVIGATE', value: 'https://hub.test/a?t=sig', title: 'Open', destructive: false },
+        {
+          type: 'BACKGROUND_CALL',
+          value: 'POST::https://hub.test/b?t=sig',
+          title: 'Silence',
+          destructive: true,
+        },
+        {
+          type: 'BACKGROUND_CALL',
+          value: 'POST::https://hub.test/run?t=sig',
+          title: 'Disarm',
+          destructive: false,
+          authenticationRequired: true,
+        },
+      ],
+    })
+  })
+
+  it('trims optional fields until it fits, and says it trimmed', async () => {
+    const attachments = Array.from({ length: 40 }, (_, i) => ({
+      mediaType: 'image' as const,
+      url: `https://hub.test/media/${i}/${'x'.repeat(60)}.jpg`,
+    }))
+    const built = await buildRelayPush({
+      notification: notification({ attachments }),
+      publicKeyJwk: key.jwk,
+      threadId: 'device-7',
+    })
+    expect(built.trimmed).toBe(true)
+    expect(Buffer.byteLength(JSON.stringify(built.payload))).toBeLessThanOrEqual(
+      RELAY_PAYLOAD_BUDGET_BYTES,
+    )
+    expect(openEnvelope(built.payload.e, key.privateKey).att).toBeUndefined()
+    expect(openEnvelope(built.payload.e, key.privateKey).bdy).toBe('Movimento 🚪')
+  })
+
+  it('cuts a long body rather than send plaintext or exceed the budget', async () => {
+    const built = await buildRelayPush({
+      notification: notification({ body: 'b'.repeat(20_000) }),
+      publicKeyJwk: key.jwk,
+      threadId: 'device-7',
+    })
+    expect(relayProblems({ ...built.payload })).toEqual([])
+    expect(String(openEnvelope(built.payload.e, key.privateKey).bdy).length).toBeLessThanOrEqual(
+      600,
+    )
+  })
+
+  it('refuses what cannot fit even when trimmed, never sending part of it in the clear', async () => {
+    await expect(
+      buildRelayPush({
+        notification: notification({ title: 't'.repeat(20_000) }),
+        publicKeyJwk: key.jwk,
+        threadId: 'device-7',
+      }),
+    ).rejects.toBeInstanceOf(PayloadTooLargeError)
+  })
+
+  it('never falls back to plaintext for a bad key', async () => {
+    await expect(
+      buildRelayPush({
+        notification: notification(),
+        publicKeyJwk: '{"kty":"oct"}',
+        threadId: 'd',
+      }),
+    ).rejects.toBeInstanceOf(EnvelopeKeyError)
+  })
+})

@@ -55,6 +55,16 @@ export const BACKED_ROWS: readonly BackedRow[] = [
     ownerNeeds: ['.meta({ secret: true })'],
   },
   {
+    collection: 'personal-devices:push-registrations',
+    names: ["personalDevicePushRecordKinds['push-registrations']"],
+    // The kind declares the relay credential as a secret; only the store reads and writes the kind.
+    files: [
+      'packages/addon-provider-personal-devices/src/push/push-record-kinds.ts',
+      'packages/addon-provider-personal-devices/src/push/push-registration-store.ts',
+    ],
+    ownerNeeds: ['.meta({ secret: true })'],
+  },
+  {
     collection: 'user_totp',
     names: ['USER_TOTP_COLLECTION', 'TOTP_COLLECTION', "'user_totp'", '"user_totp"'],
     files: [
