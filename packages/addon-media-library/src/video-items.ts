@@ -95,24 +95,79 @@ async function albumPoster(albumDir: string, reader: LocalReader): Promise<strin
   return null
 }
 
+/** One videos root with the files the walk found under it. */
+export interface VideoRootFiles {
+  readonly root: string
+  readonly paths: readonly string[]
+}
+
+/** An album row the library already holds, as far as the merge needs it. */
+export interface KnownAlbum {
+  readonly id: string
+  readonly title: string
+  readonly addedAt: number
+}
+
+export interface VideoItemsResult {
+  readonly items: NewItem[]
+  /** Albums that gather folders of the same name from more than one place. */
+  readonly merged: number
+}
+
+/** The album identity of a folder name: NFC, trimmed, whitespace collapsed, case-insensitive. */
+export function albumKey(name: string): string {
+  return name.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase()
+}
+
+interface AlbumGroup {
+  /** Folders of this album, in the order of the roots (then by name). */
+  readonly dirs: string[]
+  readonly members: string[]
+}
+
+/** The album id that lives on: the oldest known row of the group, ties by id; else the first folder's. */
+function survivingAlbumId(
+  key: string,
+  dirs: readonly string[],
+  known: readonly KnownAlbum[],
+): string {
+  const own = dirs.map((dir) => itemId(FOLDER, 'a', hashKey(dir)))
+  const held = known
+    .filter((album) => own.includes(album.id) || albumKey(album.title) === key)
+    .toSorted((a, b) => a.addedAt - b.addedAt || a.id.localeCompare(b.id))
+  return held[0]?.id ?? own[0] ?? itemId(FOLDER, 'a', hashKey(key))
+}
+
 /**
- * The items of one VIDEOS root. The first-level folder is an album (its name is the title), whatever
- * is deeper belongs to that album, and a file directly in the root is a loose top-level video. No item
- * here is ever asked of an online provider. Ids: album `folder:a:<hash of its folder>`, video
- * `folder:v:<hash of its path>`.
+ * The items of the VIDEOS roots. The first-level folder is an album (its name is the title), whatever
+ * is deeper belongs to that album, and a file directly in a root is a loose top-level video. Folders
+ * of the same normalised name, in any root, are ONE album: its title is the spelling of the first root
+ * listed, its id the oldest row the library already holds for it (so watch state and "recently added"
+ * survive a merge; the other rows are no longer seen and the scan's prune retires them). No item here
+ * is ever asked of an online provider. Ids: album `folder:a:<hash of its first folder>` for a new one,
+ * video `folder:v:<hash of its path>`.
  */
 export async function videoItems(
-  root: string,
-  paths: readonly string[],
+  roots: readonly VideoRootFiles[],
   reader: LocalReader,
   mtimeOf: MtimeOf,
-): Promise<NewItem[]> {
-  const albums = new Map<string, string[]>()
+  known: readonly KnownAlbum[] = [],
+): Promise<VideoItemsResult> {
+  const albums = new Map<string, AlbumGroup>()
   const loose: string[] = []
-  for (const path of paths) {
-    const albumDir = albumDirOf(root, path)
-    if (albumDir === null) loose.push(path)
-    else albums.set(albumDir, [...(albums.get(albumDir) ?? []), path])
+  for (const { root, paths } of roots) {
+    for (const path of paths.toSorted()) {
+      const albumDir = albumDirOf(root, path)
+      if (albumDir === null) {
+        loose.push(path)
+        continue
+      }
+      const key = albumKey(basename(albumDir))
+      const group = albums.get(key) ?? { dirs: [], members: [] }
+      if (!group.dirs.includes(albumDir)) group.dirs.push(albumDir)
+      group.members.push(path)
+      albums.set(key, group)
+    }
   }
   const videoRow = async (path: string, parentId: string | null): Promise<NewItem> => {
     const facts = await factsOf(path, reader, mtimeOf)
@@ -132,16 +187,25 @@ export async function videoItems(
   }
   const out: NewItem[] = []
   for (const path of loose.toSorted()) out.push(await videoRow(path, null))
-  for (const [albumDir, members] of albums) {
-    const albumId = itemId(FOLDER, 'a', hashKey(albumDir))
-    const videos = await Promise.all(members.toSorted().map((path) => videoRow(path, albumId)))
+  let merged = 0
+  for (const [key, group] of albums) {
+    if (group.dirs.length > 1) merged += 1
+    const albumId = survivingAlbumId(key, group.dirs, known)
+    const videos = await Promise.all(
+      group.members.toSorted().map((path) => videoRow(path, albumId)),
+    )
     const newest = videos.toSorted((a, b) => (b.publishedAt ?? 0) - (a.publishedAt ?? 0))[0]
-    const own = await albumPoster(albumDir, reader)
+    let own: string | null = null
+    for (const dir of group.dirs) {
+      own = await albumPoster(dir, reader)
+      if (own !== null) break
+    }
+    const first = group.dirs[0]
     out.push(
       newItem({
         id: albumId,
         kind: 'album',
-        title: basename(albumDir),
+        title: first === undefined ? key : basename(first),
         sourceId: FOLDER,
         topLevel: true,
         posterSource: own ?? newest?.posterSource ?? null,
@@ -149,5 +213,5 @@ export async function videoItems(
       ...videos,
     )
   }
-  return out
+  return { items: out, merged }
 }

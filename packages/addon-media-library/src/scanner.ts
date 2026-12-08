@@ -10,7 +10,7 @@ import { type DbData, type LibraryDb, queryAll } from './db.js'
 import type { FolderWalker } from './folder-walker.js'
 import { DEFAULT_STEPS, enrichItems } from './enrich.js'
 import { FOLDER, folderItems } from './folder-items.js'
-import { videoItems } from './video-items.js'
+import { type VideoRootFiles, videoItems } from './video-items.js'
 import { MatchCache } from './match-cache.js'
 import { loadPins } from './pins.js'
 import type { ImageProvider, MetadataProvider } from './metadata.js'
@@ -304,6 +304,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
     await harvest(FOLDER, async () => {
       const found: NewItem[] = []
       let allComplete = true
+      const videoFiles: VideoRootFiles[] = []
       for (const { root, videos } of walkRoots) {
         const walked = await deps.walk(root)
         if (!walked.complete) {
@@ -322,14 +323,30 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
             meta: { root, left: unclaimed.length - paths.length },
           })
         }
-        found.push(
-          ...(videos
-            ? await videoItems(root, paths, reader, async (path) => {
-                const stat = await deps.stat(path)
-                return stat === null ? null : Math.round(stat.mtimeMs)
-              })
-            : await folderItems(root, paths, reader)),
+        if (videos) videoFiles.push({ root, paths })
+        else found.push(...(await folderItems(root, paths, reader)))
+      }
+      if (videoFiles.length > 0) {
+        const knownAlbums = [...existingItems.values()].flatMap((item) =>
+          item.kind === 'album' && item.sourceId === FOLDER
+            ? [{ id: item.id, title: item.title, addedAt: item.addedAt }]
+            : [],
         )
+        const built = await videoItems(
+          videoFiles,
+          reader,
+          async (path) => {
+            const stat = await deps.stat(path)
+            return stat === null ? null : Math.round(stat.mtimeMs)
+          },
+          knownAlbums,
+        )
+        found.push(...built.items)
+        if (built.merged > 0) {
+          logger.info('albums merged across folders of the same name', {
+            meta: { merged: built.merged },
+          })
+        }
       }
       if (!allComplete) throw new Error('a folder root could not be read')
       return dedupe(found)

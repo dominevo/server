@@ -4,6 +4,9 @@ import type { MetadataProvider } from '../metadata.js'
 import { scanLibrary } from '../scanner.js'
 import type { ResolvedSources } from '../settings.js'
 import { scanRig } from './fixtures.js'
+import { queryAll } from '../db.js'
+import { hashKey, itemId } from '../naming.js'
+import { ITEMS } from '../rows.js'
 import { openRealDb, recordingLogger, type RealDb } from './helpers.js'
 
 const ROOT = '/mnt/videos'
@@ -253,5 +256,131 @@ describe('scanning a videos root', () => {
     const after = new Set((await store.queryItems({})).map((item) => item.id))
     for (const id of before) expect(after.has(id)).toBe(true)
     expect(logger.lines.some((line) => line.message.includes('folder not readable'))).toBe(true)
+  })
+
+  describe('the same channel saved in two places', () => {
+    const A = '/mnt/videos'
+    const B = '/mnt/more'
+
+    /** A walk over a fixed file list; every file is stat-able. */
+    function rigOf(paths: readonly string[]) {
+      const logger = recordingLogger()
+      const rig = scanRig(real.db, logger)
+      for (const path of paths) rig.files.set(path, { size: 10, mtimeMs: 5_000 })
+      const walk = async (root: string) => ({
+        files: paths.filter((path) => path.startsWith(`${root}/`)).map((path) => ({ path })),
+        complete: true,
+        unreadable: [],
+      })
+      return { logger, deps: { ...rig.deps, walk }, rig }
+    }
+    const albums = async (store: LibraryStore) => store.queryItems({ where: { kind: 'album' } })
+
+    it('is one album with the videos of both roots, titled as the first root spells it', async () => {
+      const { logger, deps } = rigOf([`${A}/Chan/a.mp4`, `${B}/CHAN/b.mp4`, `${B}/Other/c.mp4`])
+      const store = new LibraryStore(real.db, logger)
+      await store.init()
+      await scanLibrary(deps, sources({ videoRoots: [A, B] }))
+      const found = await albums(store)
+      expect(found.map((album) => album.title).toSorted()).toEqual(['Chan', 'Other'])
+      const chan = found.find((album) => album.title === 'Chan')
+      const kids = (await store.queryItems({ where: { kind: 'video' } })).filter(
+        (video) => video.parentId === chan?.id,
+      )
+      expect(kids.map((video) => video.filePath).toSorted()).toEqual(
+        [`${A}/Chan/a.mp4`, `${B}/CHAN/b.mp4`].toSorted(),
+      )
+      const merged = logger.lines.filter((line) => line.message.includes('albums merged'))
+      expect(merged).toHaveLength(1)
+      expect(merged[0]?.level).toBe('info')
+    })
+
+    it('takes the title from the first root listed, whatever the walk order', async () => {
+      const { logger, deps } = rigOf([`${A}/chan/a.mp4`, `${B}/Chan/b.mp4`])
+      const store = new LibraryStore(real.db, logger)
+      await store.init()
+      await scanLibrary(deps, sources({ videoRoots: [B, A] }))
+      expect((await albums(store)).map((album) => album.title)).toEqual(['Chan'])
+    })
+
+    it('merges case, spacing and Unicode-form variants, and keeps different names apart', async () => {
+      const { logger, deps } = rigOf([
+        `${A}/My  Chan/a.mp4`,
+        `${B}/my chan /b.mp4`,
+        `${B}/Cafe\u0301/c.mp4`,
+        `${A}/Caf\u00e9/d.mp4`,
+        `${B}/My Channel/e.mp4`,
+      ])
+      const store = new LibraryStore(real.db, logger)
+      await store.init()
+      await scanLibrary(deps, sources({ videoRoots: [A, B] }))
+      expect(await albums(store)).toHaveLength(3)
+    })
+
+    it('upgrade: two existing album rows become one that keeps the oldest id, watch state and recency', async () => {
+      const files = [`${A}/Chan/a.mp4`, `${B}/Chan/b.mp4`]
+      const { logger, deps } = rigOf(files)
+      const store = new LibraryStore(real.db, logger)
+      await store.init()
+      // Before the merge existed each folder was its own album: reproduce that state.
+      await scanLibrary({ ...deps, now: () => 1_000 }, sources({ videoRoots: [A] }))
+      const [old] = await albums(store)
+      const secondVideoId = itemId('folder', 'v', hashKey(files[1] ?? ''))
+      const second = { ...old, id: 'folder:a:0000000000000002', addedAt: 2_000, recentAt: 9_000 }
+      const rows = await queryAll(real.db, ITEMS, 'id')
+      const video = rows.find((row) => row['filePath'] === files[0])
+      await real.db.upsertMany(
+        ITEMS,
+        ['id'],
+        [
+          second,
+          {
+            ...video,
+            id: secondVideoId,
+            parentId: second.id,
+            filePath: files[1],
+            addedAt: 2_000,
+          },
+        ],
+      )
+      await store.setProgress('ann', {
+        itemId: secondVideoId,
+        positionMs: 5_000,
+        durationMs: 60_000,
+        updatedAt: 3_000,
+      })
+      const newIds: string[] = []
+      await scanLibrary(
+        { ...deps, now: () => 8_000, onInserted: (ids) => newIds.push(...ids) },
+        sources({ videoRoots: [A, B] }),
+      )
+      const after = await albums(store)
+      expect(after).toHaveLength(1)
+      expect(after[0]?.id).toBe(old?.id)
+      expect(after[0]?.addedAt).toBe(1_000)
+      expect(after[0]?.recentAt).toBe(2_000)
+      const kids = (await store.queryItems({ where: { kind: 'video' } })).filter(
+        (item) => item.parentId === old?.id,
+      )
+      expect(kids).toHaveLength(2)
+      expect((await store.getProgress('ann', secondVideoId))?.positionMs).toBe(5_000)
+      expect(newIds).toEqual([])
+    })
+
+    it('removing one folder removes only its videos, and the album stays', async () => {
+      const files = [`${A}/Chan/a.mp4`, `${B}/Chan/b.mp4`]
+      const first = rigOf(files)
+      const store = new LibraryStore(real.db, first.logger)
+      await store.init()
+      await scanLibrary(first.deps, sources({ videoRoots: [A, B] }))
+      const [before] = await albums(store)
+      const later = rigOf([files[1] ?? ''])
+      await scanLibrary(later.deps, sources({ videoRoots: [A, B] }))
+      const after = await albums(store)
+      expect(after.map((album) => album.id)).toEqual([before?.id])
+      const videos = await store.queryItems({ where: { kind: 'video' } })
+      expect(videos.map((video) => video.filePath)).toEqual([files[1]])
+      expect(videos[0]?.parentId).toBe(before?.id)
+    })
   })
 })

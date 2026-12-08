@@ -18,7 +18,7 @@ describe('video items of a videos root', () => {
     return path
   }
   const scan = async (paths: readonly string[]) =>
-    videoItems(root, paths, createLocalReader(), async () => MTIME)
+    (await videoItems([{ root, paths }], createLocalReader(), async () => MTIME)).items
   const byTitle = <T extends { title: string }>(items: readonly T[], title: string): T => {
     const found = items.find((item) => item.title === title)
     if (found === undefined) throw new Error(`no item titled ${title}`)
