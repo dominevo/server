@@ -39,7 +39,11 @@ describe('RelayClient.send', () => {
 
   it.each([
     [404, {}, { kind: 'relay-disabled' }],
-    [401, {}, { kind: 'credential-lost', reason: 'unknown-credential' }],
+    [
+      401,
+      { message: 'invalid credential' },
+      { kind: 'credential-lost', reason: 'unknown-credential' },
+    ],
     [403, { status: 'revoked' }, { kind: 'credential-lost', reason: 'revoked' }],
     [403, { status: 'hub-blocked' }, { kind: 'refused', reason: 'hub-blocked' }],
     [403, { status: 'app-not-allowed' }, { kind: 'refused', reason: 'app-not-allowed' }],
@@ -62,6 +66,24 @@ describe('RelayClient.send', () => {
   ])('maps HTTP %i %j to %j', async (status, body, expected) => {
     const { client } = clientAnswering(status, body)
     expect(await sendOnce(client)).toEqual(expected)
+  })
+
+  it.each([
+    [401, {}],
+    [401, { message: 'Unauthorized' }],
+    [403, {}],
+    [403, { message: 'Forbidden' }],
+    [410, {}],
+  ])('treats a bare HTTP %i (a proxy, not the relay) as a transient failure, never a lost credential', async (status, body) => {
+    const { client } = clientAnswering(status, body)
+    const outcome = await sendOnce(client)
+    expect(outcome.kind).toBe('failed')
+  })
+
+  it('sends with redirect: error, so a redirect cannot carry the credential elsewhere', async () => {
+    const { doFetch, client } = clientAnswering(200)
+    await sendOnce(client)
+    expect(doFetch.mock.calls[0]?.[1].redirect).toBe('error')
   })
 
   it('reads the status of a Nest-wrapped error body', async () => {
@@ -87,19 +109,31 @@ describe('RelayClient.revoke', () => {
     expect(init?.headers.authorization).toBe(`Bearer ${CREDENTIAL}`)
   })
 
+  it('revokes with redirect: error', async () => {
+    const { doFetch, client } = clientAnswering(200)
+    await client.revoke(input)
+    expect(doFetch.mock.calls[0]?.[1].redirect).toBe('error')
+  })
+
   it.each([
-    [404, 'not-found'],
-    [410, 'gone'],
-    [401, 'unauthorized'],
-    [403, 'unauthorized'],
-  ])('answers HTTP %i as %s', async (status, expected) => {
-    const { client } = clientAnswering(status)
+    [404, {}, 'not-found'],
+    [410, {}, 'gone'],
+    [401, { message: 'invalid credential' }, 'unauthorized'],
+    [400, { message: 'bad id' }, 'rejected'],
+    [405, {}, 'rejected'],
+  ])('answers HTTP %i as the final outcome %s', async (status, body, expected) => {
+    const { client } = clientAnswering(status, body)
     expect(await client.revoke(input)).toBe(expected)
   })
 
-  it('throws on a server error, so the caller retries', async () => {
-    const { client } = clientAnswering(503)
-    await expect(client.revoke(input)).rejects.toThrow('HTTP 503')
+  it.each([
+    [503, {}],
+    [429, {}],
+    [401, {}],
+    [403, {}],
+  ])('throws on HTTP %i, an answer a retry may beat', async (status, body) => {
+    const { client } = clientAnswering(status, body)
+    await expect(client.revoke(input)).rejects.toThrow(`HTTP ${status}`)
   })
 
   it('throws on a network error', async () => {

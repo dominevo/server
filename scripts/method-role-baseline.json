@@ -942,6 +942,7 @@
   "permissions.getRoleOverrides": "admin",
   "permissions.setRoleOverrides": "admin",
   "personalDeviceApp.adopt": "baseline",
+  "personalDeviceApp.getPushRelayInfo": "baseline",
   "personalDeviceApp.listMine": "baseline",
   "personalDeviceApp.register": "baseline",
   "personalDeviceApp.registerPush": "baseline",

@@ -2555,6 +2555,9 @@ export const usePersonalDeviceAppAdopt: typeof trpc.personalDeviceApp.adopt.useM
 /** Generated alias around `trpc.personalDeviceApp.report.useMutation`. */
 export const usePersonalDeviceAppReport: typeof trpc.personalDeviceApp.report.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.report.useMutation)
 
+/** Generated alias around `trpc.personalDeviceApp.getPushRelayInfo.useQuery`. */
+export const usePersonalDeviceAppGetPushRelayInfo: typeof trpc.personalDeviceApp.getPushRelayInfo.useQuery = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.getPushRelayInfo.useQuery)
+
 /** Generated alias around `trpc.personalDeviceApp.registerPush.useMutation`. */
 export const usePersonalDeviceAppRegisterPush: typeof trpc.personalDeviceApp.registerPush.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.registerPush.useMutation)
 

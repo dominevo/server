@@ -869,6 +869,7 @@
   "permissions.getRoleOverrides": "admin",
   "permissions.setRoleOverrides": "admin",
   "personalDeviceApp.adopt": "protected",
+  "personalDeviceApp.getPushRelayInfo": "protected",
   "personalDeviceApp.listMine": "protected",
   "personalDeviceApp.register": "protected",
   "personalDeviceApp.registerPush": "protected",

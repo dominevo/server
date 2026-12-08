@@ -17,6 +17,8 @@ export type RelayFetch = (
     readonly headers: Readonly<Record<string, string>>
     readonly body?: string
     readonly signal?: AbortSignal
+    /** The relay never redirects; following one would carry the credential to another host. */
+    readonly redirect: 'error'
   },
 ) => Promise<{ readonly status: number; text(): Promise<string> }>
 
@@ -45,8 +47,14 @@ export type RelaySendOutcome =
   | { readonly kind: 'invalid-payload'; readonly problems: readonly string[] }
   | { readonly kind: 'failed'; readonly status: number | null; readonly reason: string }
 
-/** What a revoke achieved. `unauthorized` can never succeed with this credential. */
-export type RelayRevokeOutcome = 'revoked' | 'not-found' | 'gone' | 'unauthorized'
+/**
+ * What a revoke achieved. `unauthorized` (the relay's own "invalid credential") and `rejected`
+ * (any other 4xx, a 400 among them) are final: retrying cannot make them succeed.
+ */
+export type RelayRevokeOutcome = 'revoked' | 'not-found' | 'gone' | 'unauthorized' | 'rejected'
+
+/** A revoke that may succeed later: network error, 5xx, 429, or an answer that is not the relay's. */
+export class RelayRetryableError extends Error {}
 
 const REQUEST_TIMEOUT_MS = 15_000
 const API_PREFIX = '/api/v1/relay'
@@ -76,6 +84,11 @@ function relayStatusOf(body: Record<string, unknown>): string | null {
   return null
 }
 
+/** The relay's own 401 body: Nest's `{ message: 'invalid credential' }`. */
+function isInvalidCredential(body: Record<string, unknown>): boolean {
+  return body.message === 'invalid credential'
+}
+
 function problemsOf(body: Record<string, unknown>): string[] {
   const nested = typeof body.message === 'object' && body.message !== null ? body.message : body
   const problems = 'problems' in nested ? nested.problems : undefined
@@ -102,6 +115,7 @@ export class RelayClient {
         },
         body: JSON.stringify({ payload: request.payload, priority: request.priority }),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        redirect: 'error',
       })
     } catch (err: unknown) {
       return {
@@ -117,14 +131,21 @@ export class RelayClient {
     switch (status) {
       case 404:
         return { kind: 'relay-disabled' }
+      // Only the relay's own explicit body ends a phone's push: a bare 401/403/410 may come from a
+      // proxy in front of it, and is a transient failure.
       case 401:
-        return { kind: 'credential-lost', reason: 'unknown-credential' }
+        return isInvalidCredential(body)
+          ? { kind: 'credential-lost', reason: 'unknown-credential' }
+          : { kind: 'failed', status, reason: 'HTTP 401 without the relay body' }
       case 403:
-        return relayStatus === 'revoked' || relayStatus === null
-          ? { kind: 'credential-lost', reason: 'revoked' }
-          : { kind: 'refused', reason: relayStatus }
+        if (relayStatus === 'revoked') return { kind: 'credential-lost', reason: 'revoked' }
+        return relayStatus === 'hub-blocked' || relayStatus === 'app-not-allowed'
+          ? { kind: 'refused', reason: relayStatus }
+          : { kind: 'failed', status, reason: 'HTTP 403 without the relay body' }
       case 410:
-        return { kind: 'gone' }
+        return relayStatus === 'gone'
+          ? { kind: 'gone' }
+          : { kind: 'failed', status, reason: 'HTTP 410 without the relay body' }
       case 429:
         return { kind: 'rate-limited', retryAfter: retryAfterOf(body) }
       case 400:
@@ -135,8 +156,8 @@ export class RelayClient {
   }
 
   /**
-   * Revoke a relay device with its own credential. Throws on a network error or a 5xx so the
-   * caller retries; answers a value for every definite reply.
+   * Revoke a relay device with its own credential. A value for every definite reply; throws
+   * `RelayRetryableError` (or the network error itself) when a retry may still succeed.
    */
   async revoke(input: {
     readonly baseUrl: string
@@ -149,13 +170,21 @@ export class RelayClient {
         method: 'DELETE',
         headers: { authorization: `Bearer ${input.credential}` },
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        redirect: 'error',
       },
     )
     const status = response.status
     if (status >= 200 && status < 300) return 'revoked'
     if (status === 404) return 'not-found'
     if (status === 410) return 'gone'
-    if (status === 401 || status === 403) return 'unauthorized'
-    throw new Error(`relay revoke answered HTTP ${status}`)
+    if (status === 401 || status === 403) {
+      const body = parseJsonObject(await response.text().catch(() => ''))
+      if (isInvalidCredential(body)) return 'unauthorized'
+      throw new RelayRetryableError(`relay revoke answered HTTP ${status} without the relay body`)
+    }
+    if (status === 429 || status === 408 || status >= 500) {
+      throw new RelayRetryableError(`relay revoke answered HTTP ${status}`)
+    }
+    return 'rejected'
   }
 }

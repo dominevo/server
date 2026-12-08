@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**231 capabilities · 1681 methods.**
+**231 capabilities · 1682 methods.**
 
 ## Method index
 
@@ -959,6 +959,7 @@
 | `personalDeviceApp.listMine` | query | protected | personal-device-app |
 | `personalDeviceApp.adopt` | mutation | protected | personal-device-app |
 | `personalDeviceApp.report` | mutation | protected | personal-device-app |
+| `personalDeviceApp.getPushRelayInfo` | query | protected | personal-device-app |
 | `personalDeviceApp.registerPush` | mutation | protected | personal-device-app |
 | `personalDeviceApp.updatePush` | mutation | protected | personal-device-app |
 | `personalDeviceApp.unregisterPush` | mutation | protected | personal-device-app |
@@ -4209,7 +4210,7 @@
 
 ### `personal-device-app` → `personalDeviceApp.*`
 
-- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:191`
+- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:202`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IPersonalDeviceAppProvider`
@@ -4220,6 +4221,7 @@
 | listMine | `personalDeviceApp.listMine` | query | protected | `{}` | `PersonalDeviceSummarySchema[]` |
 | adopt | `personalDeviceApp.adopt` | mutation | protected | `PersonalDeviceAdoptInputSchema` | `PersonalDeviceRefSchema` |
 | report | `personalDeviceApp.report` | mutation | protected | `PersonalDeviceReportInputSchema` | `PersonalDeviceReportResultSchema` |
+| getPushRelayInfo | `personalDeviceApp.getPushRelayInfo` | query | protected | `{}` | `PersonalDevicePushRelayInfoSchema` |
 | registerPush | `personalDeviceApp.registerPush` | mutation | protected | `PersonalDeviceRegisterPushInputSchema` | `PersonalDevicePushResultSchema` |
 | updatePush | `personalDeviceApp.updatePush` | mutation | protected | `PersonalDeviceUpdatePushInputSchema` | `PersonalDevicePushResultSchema` |
 | unregisterPush | `personalDeviceApp.unregisterPush` | mutation | protected | `PersonalDeviceRefSchema` | `PersonalDeviceUnregisterPushResultSchema` |

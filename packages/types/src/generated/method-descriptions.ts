@@ -940,6 +940,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "permissions.getRoleOverrides": "The viewer role's stored overrides.",
   "permissions.setRoleOverrides": "Replace the viewer role's overrides; a feature absent from the map is at its default.",
   "personalDeviceApp.adopt": "Take over one of the caller's own devices from a new installation (after a reinstall).",
+  "personalDeviceApp.getPushRelayInfo": "The relay address and the hub's anonymous id, which the phone needs to register at the relay.",
   "personalDeviceApp.listMine": "The caller's own registered devices.",
   "personalDeviceApp.register": "Register the caller's device for this installation. Idempotent per (installation, user).",
   "personalDeviceApp.registerPush": "Store the phone's push relay registration and its public key. Owner, same installation.",

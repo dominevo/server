@@ -20,7 +20,9 @@ import type { PersonalDeviceHandle, PersonalDevicePorts } from './personal-devic
 import { personalDeviceRegistry } from './personal-device-registry.js'
 import { PersonalDeviceService } from './personal-device-service.js'
 import { PersonalPushService } from './push/personal-push-service.js'
+import { PushHubId, personalDevicePushHubRecordKinds } from './push/push-hub-id.js'
 import { personalDevicePushRecordKinds } from './push/push-record-kinds.js'
+import { PUBLIC_RELAY_BASE_URL } from './push/relay-config.js'
 import { PushRegistrationStore } from './push/push-registration-store.js'
 import { RelayClient } from './push/relay-client.js'
 import { buildPersonalDeviceRemovalHook } from './removal-hook.js'
@@ -53,9 +55,10 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       )
     }
     await records.declare(personalDevicePushRecordKinds)
+    await records.declare(personalDevicePushHubRecordKinds)
     const service = new PersonalDeviceService(this.buildPorts())
     this.service = service
-    const push = this.buildPush(PushRegistrationStore.of(records))
+    const push = this.buildPush(PushRegistrationStore.of(records), PushHubId.of(records))
     this.push = push
     const removalHook = buildPersonalDeviceRemovalHook(this.ctx.logger, push)
     const app: IPersonalDeviceAppProvider = {
@@ -64,6 +67,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       adopt: (input) => service.adopt(input),
       report: (input) => service.report(input),
       unregister: (input) => service.unregister(input),
+      getPushRelayInfo: () => push.relayInfo(),
       registerPush: (input) => push.registerPush(input),
       updatePush: (input) => push.updatePush(input),
       unregisterPush: (input) => push.unregisterPush(input),
@@ -111,12 +115,14 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     throw new Error('Personal devices are registered by the app, not created by hand')
   }
 
-  private buildPush(store: PushRegistrationStore): PersonalPushService {
+  private buildPush(store: PushRegistrationStore, hubId: PushHubId): PersonalPushService {
     const relay = new RelayClient((url, init) => fetch(url, init))
     return new PersonalPushService({
       logger: this.ctx.logger,
       store,
       relay,
+      relayBaseUrl: PUBLIC_RELAY_BASE_URL,
+      hubId: () => hubId.get(),
       device: (deviceId) => {
         const handle = personalDeviceRegistry.device(deviceId)
         return handle === null

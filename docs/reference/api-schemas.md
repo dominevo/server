@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1271 shared schemas.**
+**1272 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -6199,9 +6199,13 @@ Enum: `"wifi" \| "cellular" \| "none"`
 - `type`: `PersonalDeviceLinkTypeSchema`
 - `ssid?`: `string`
 
+### `PersonalDevicePushRelayInfoSchema`
+
+- `relayBaseUrl`: `string`
+- `hubId`: `string`
+
 ### `PersonalDevicePushRelaySchema`
 
-- `baseUrl`: `string`
 - `relayDeviceId`: `string`
 - `sendCredential`: `string`
 

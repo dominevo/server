@@ -10986,6 +10986,15 @@ export function createCapRouter_personalDeviceApp(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.report(methodInput as any)
       }),
+    getPushRelayInfo: protectedProcedure
+      .input(personalDeviceAppCapability.methods.getPushRelayInfo.input.loose())
+      .output(personalDeviceAppCapability.methods.getPushRelayInfo.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('personal-device-app', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getPushRelayInfo(methodInput as any)
+      }),
     registerPush: protectedProcedure
       .input(personalDeviceAppCapability.methods.registerPush.input.loose())
       .output(personalDeviceAppCapability.methods.registerPush.output)

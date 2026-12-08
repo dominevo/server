@@ -1,5 +1,6 @@
 import {
   type CapCaller,
+  type PersonalDevicePushRelayInfo,
   type PersonalDeviceRef,
   type PersonalDeviceRegisterPushInput,
   type PersonalDevicePushResult,
@@ -13,7 +14,6 @@ import { type CanonicalNotification, PayloadTooLargeError, buildRelayPush } from
 import type { PushRegistrationBody } from './push-record-kinds.js'
 import type { PushRegistrationStore } from './push-registration-store.js'
 import type { RelayClient } from './relay-client.js'
-import { isAcceptableRelayUrl } from './relay-url.js'
 
 /** A provider input carries the session the router injected; it is never in the wire schema. */
 interface Called {
@@ -37,6 +37,10 @@ export interface PersonalPushPorts {
   readonly logger: IScopedLogger
   readonly store: Pick<PushRegistrationStore, 'get' | 'getResolved' | 'put' | 'patch' | 'delete'>
   readonly relay: Pick<RelayClient, 'send' | 'revoke'>
+  /** The one relay the hub sends through (https); never supplied by a phone. */
+  readonly relayBaseUrl: string
+  /** The hub's anonymous id at the relay. */
+  hubId(): Promise<string>
   device(deviceId: number): PushDeviceView | null
   ownerOf(deviceId: number): Promise<string | null>
   emit(change: PushChange): void
@@ -57,6 +61,11 @@ export type PushSendResult =
     }
   | { readonly status: 'failed'; readonly reason: string }
 
+/** A removal that keeps failing is given up after this many attempts (the relay device is named in the log). */
+export const MAX_REVOKE_ATTEMPTS = 5
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
 }
@@ -67,12 +76,17 @@ function errorText(err: unknown): string {
  * credential is read only to send or revoke, and never reaches a log line or an event.
  */
 export class PersonalPushService {
-  /** The relay answers 404 while its feature flag is off: say so once, then stay quiet. */
-  private relayDisabledLogged = false
+  /** The relay answers 404 while its feature flag is off: say so once per phone until a send succeeds. */
+  private readonly relayDisabledLogged = new Set<number>()
   /** One registration changes at a time per device. */
   private readonly writes = new Map<number, Promise<undefined>>()
 
   constructor(private readonly ports: PersonalPushPorts) {}
+
+  /** What a phone needs before it registers at the relay: the relay address and the hub's anonymous id. */
+  async relayInfo(): Promise<PersonalDevicePushRelayInfo> {
+    return { relayBaseUrl: this.ports.relayBaseUrl, hubId: await this.ports.hubId() }
+  }
 
   registerPush(input: PersonalDeviceRegisterPushInput & Called): Promise<PersonalDevicePushResult> {
     return this.serialised(input.deviceId, () => this.registerNow(input))
@@ -110,7 +124,12 @@ export class PersonalPushService {
     })
   }
 
-  /** Seal and send one notification to one phone. Never throws for a relay answer. */
+  /**
+   * Seal and send one notification to one phone. Never throws for a relay answer.
+   *
+   * Nothing in production calls this yet, on purpose: P2 ships the registration and the relay
+   * client; routing a notification rule's output here is a later slice.
+   */
   async send(deviceId: number, notification: CanonicalNotification): Promise<PushSendResult> {
     const row = await this.ports.store.getResolved(deviceId)
     if (row === null) {
@@ -148,20 +167,21 @@ export class PersonalPushService {
       return { status: 'not-sendable', reason }
     }
     const outcome = await this.ports.relay.send({
-      baseUrl: row.body.relayBaseUrl,
+      baseUrl: this.ports.relayBaseUrl,
       credential: row.sendCredential,
       payload: built.payload,
       priority: built.priority,
     })
     switch (outcome.kind) {
       case 'sent':
+        this.relayDisabledLogged.delete(deviceId)
         return { status: 'sent', trimmed: built.trimmed }
       case 'relay-disabled':
-        if (!this.relayDisabledLogged) {
-          this.relayDisabledLogged = true
+        if (!this.relayDisabledLogged.has(deviceId)) {
+          this.relayDisabledLogged.add(deviceId)
           this.ports.logger.warn(
-            'personal device push dropped: the relay is disabled (404); further drops are not logged',
-            { tags: { deviceId }, meta: { relay: row.body.relayBaseUrl } },
+            'personal device push dropped: the relay is disabled (404); further drops of this phone are not logged until a send succeeds',
+            { tags: { deviceId }, meta: { relay: this.ports.relayBaseUrl } },
           )
         }
         return { status: 'relay-disabled' }
@@ -248,28 +268,31 @@ export class PersonalPushService {
     const deviceId = input.deviceId
     const device = await this.ownedDevice(deviceId, input.caller)
     this.assertInstallation(device, input.installationId)
-    if (!isAcceptableRelayUrl(input.relay.baseUrl)) {
-      this.ports.logger.warn('personal device push refused: the relay address is not acceptable', {
-        tags: { deviceId },
-      })
-      throw personalDeviceError('push-relay-invalid', deviceId)
-    }
+    this.assertRelayDeviceId(deviceId, input.relay.relayDeviceId)
     await this.assertKey(deviceId, input.publicKeyJwk)
     const existing = await this.ports.store.getResolved(deviceId)
+    const unresolved = existing === null ? await this.ports.store.get(deviceId) : null
+    if (unresolved !== null) {
+      // The old row's credential is gone from the keychain, so the relay cannot be asked to
+      // revoke its device: the overwrite goes ahead and the orphan is named.
+      this.ports.logger.error(
+        'personal device push: the replaced registration has no credential, its relay device cannot be revoked',
+        { tags: { deviceId }, meta: { relayDeviceId: unresolved.relayDeviceId } },
+      )
+    }
     const now = this.ports.now()
     await this.ports.store.put(deviceId, {
       installationId: input.installationId,
       platform: input.platform,
       appId: input.appId,
       environment: input.environment,
-      relayBaseUrl: input.relay.baseUrl,
       relayDeviceId: input.relay.relayDeviceId,
       sendCredential: input.relay.sendCredential,
       publicKeyJwk: input.publicKeyJwk,
       keyFingerprint: input.keyFingerprint,
       apnsToken: input.apnsToken,
       state: 'active',
-      registeredAt: existing?.body.registeredAt ?? now,
+      registeredAt: existing?.body.registeredAt ?? unresolved?.registeredAt ?? now,
       updatedAt: now,
     })
     this.ports.logger.info('personal device push registered', {
@@ -291,7 +314,7 @@ export class PersonalPushService {
   ): Promise<void> {
     try {
       const outcome = await this.ports.relay.revoke({
-        baseUrl: body.relayBaseUrl,
+        baseUrl: this.ports.relayBaseUrl,
         relayDeviceId: body.relayDeviceId,
         credential,
       })
@@ -323,13 +346,15 @@ export class PersonalPushService {
     if ((input.publicKeyJwk === undefined) !== (input.keyFingerprint === undefined)) {
       throw personalDeviceError('push-key-invalid', deviceId)
     }
-    const partial: Record<string, unknown> = {
-      state: 'active',
-      lostReason: null,
-      updatedAt: this.ports.now(),
-    }
+    const partial: Record<string, unknown> = { updatedAt: this.ports.now() }
     if (input.apnsToken !== undefined) partial.apnsToken = input.apnsToken
-    if (input.sendCredential !== undefined) partial.sendCredential = input.sendCredential
+    if (input.sendCredential !== undefined) {
+      partial.sendCredential = input.sendCredential
+      // Only a rotated credential can undo a lost push: a token or a key does not make the relay
+      // accept the old one again.
+      partial.state = 'active'
+      partial.lostReason = null
+    }
     if (input.publicKeyJwk !== undefined && input.keyFingerprint !== undefined) {
       await this.assertKey(deviceId, input.publicKeyJwk)
       partial.publicKeyJwk = input.publicKeyJwk
@@ -364,7 +389,11 @@ export class PersonalPushService {
     return { revoked: true }
   }
 
-  /** Revoke at the relay, then delete the row. A network error throws and keeps the row. */
+  /**
+   * Revoke at the relay, then delete the row. A network error, 5xx or 429 throws and keeps the
+   * row for the retry, counting the attempt; after `MAX_REVOKE_ATTEMPTS` the row is forgotten
+   * with an error naming the relay device. Any definite answer ends it.
+   */
   private async revokeAndForget(
     deviceId: number,
     body: PushRegistrationBody,
@@ -374,23 +403,41 @@ export class PersonalPushService {
     let outcome: Awaited<ReturnType<RelayClient['revoke']>>
     try {
       outcome = await this.ports.relay.revoke({
-        baseUrl: body.relayBaseUrl,
+        baseUrl: this.ports.relayBaseUrl,
         relayDeviceId: body.relayDeviceId,
         credential,
       })
     } catch (err: unknown) {
-      this.ports.logger.warn('personal device push revoke failed: it will be retried', {
-        tags: { deviceId },
-        meta: { error: errorText(err) },
-      })
-      throw err
+      const attempts = (body.revokeAttempts ?? 0) + 1
+      if (attempts < MAX_REVOKE_ATTEMPTS) {
+        await this.ports.store.patch(deviceId, { revokeAttempts: attempts })
+        this.ports.logger.warn('personal device push revoke failed: it will be retried', {
+          tags: { deviceId },
+          meta: { error: errorText(err), attempts },
+        })
+        throw err
+      }
+      this.ports.logger.error(
+        'personal device push revoke gave up: the relay device may stay registered at the relay',
+        {
+          tags: { deviceId },
+          meta: { relayDeviceId: body.relayDeviceId, error: errorText(err), attempts },
+        },
+      )
+      await this.forget(deviceId, 'revoke-gave-up', reason)
+      return
     }
-    if (outcome === 'unauthorized') {
-      this.ports.logger.warn('personal device push: the relay no longer accepts this credential', {
-        tags: { deviceId },
-        meta: { relayDeviceId: body.relayDeviceId },
-      })
+    if (outcome === 'unauthorized' || outcome === 'rejected' || outcome === 'not-found') {
+      // Final answers that did not revoke anything: the relay device may stay registered there.
+      this.ports.logger.warn(
+        'personal device push: the relay did not revoke the device, and will not be asked again',
+        { tags: { deviceId }, meta: { relayDeviceId: body.relayDeviceId, outcome } },
+      )
     }
+    await this.forget(deviceId, outcome, reason)
+  }
+
+  private async forget(deviceId: number, outcome: string, reason: string): Promise<void> {
     await this.ports.store.delete(deviceId)
     this.ports.logger.info('personal device push revoked', {
       tags: { deviceId },
@@ -410,6 +457,15 @@ export class PersonalPushService {
       meta: { reason },
     })
     this.ports.emit({ deviceId, change: 'lost', reason })
+  }
+
+  private assertRelayDeviceId(deviceId: number, relayDeviceId: string): void {
+    if (!UUID_PATTERN.test(relayDeviceId)) {
+      this.ports.logger.warn('personal device push refused: the relay device id is not a UUID', {
+        tags: { deviceId },
+      })
+      throw personalDeviceError('push-relay-invalid', deviceId)
+    }
   }
 
   private assertInstallation(device: PushDeviceView, installationId: string): void {

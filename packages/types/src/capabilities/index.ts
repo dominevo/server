@@ -3992,6 +3992,8 @@ export {
   PERSONAL_DEVICE_PUSH_PLATFORMS,
   type PersonalDevicePushRelay,
   PersonalDevicePushRelaySchema,
+  type PersonalDevicePushRelayInfo,
+  PersonalDevicePushRelayInfoSchema,
   type PersonalDevicePushResult,
   PersonalDevicePushResultSchema,
   type PersonalDeviceRef,

@@ -7,17 +7,17 @@ export const PushStateSchema = z.enum(PUSH_STATES)
 export type PushState = z.infer<typeof PushStateSchema>
 
 /**
- * One phone's push registration; the record id is the personal device id. The send credential
- * is the row's ONE keychain-backed secret (D878): the records facade stores the value in the
- * keychain and the row holds a marker. `apnsToken` is kept for diagnostics only, the relay holds
- * the token it sends to.
+ * One phone's push registration; the record id is the personal device id. The row has TWO
+ * keychain-backed secrets (D878): the send credential and the APNs token. The records facade
+ * stores each value in the keychain and the row holds a marker. `apnsToken` is kept for
+ * diagnostics only, the relay holds the token it sends to. The relay's address is not in the row:
+ * it is the hub's constant.
  */
 export const PushRegistrationBodySchema = z.object({
   installationId: z.string().min(1),
   platform: z.string().min(1),
   appId: z.string().min(1),
   environment: z.string().min(1),
-  relayBaseUrl: z.string().min(1),
   relayDeviceId: z.string().min(1),
   sendCredential: z.string().optional().meta({ secret: true }),
   publicKeyJwk: z.string().min(1),
@@ -28,6 +28,8 @@ export const PushRegistrationBodySchema = z.object({
   state: PushStateSchema,
   /** Why push was lost; present only while `state` is `lost`. */
   lostReason: z.string().optional(),
+  /** Failed revoke attempts so far (network, 5xx, 429); a removal gives up after a bound. */
+  revokeAttempts: z.number().int().optional(),
   registeredAt: z.number(),
   updatedAt: z.number(),
 })
@@ -47,7 +49,7 @@ export const personalDevicePushRecordKinds = defineRecordKinds({
     device: 'required',
     at: 'none',
     retention: {
-      none: 'one row per personal device; it goes only with the device (removal hook) or on unregisterPush, and its send credential is a keychain marker that goes with it',
+      none: 'one row per personal device; it goes only with the device (removal hook) or on unregisterPush, and its secrets are keychain markers that go with it',
     },
     deviceRemoval: 'none',
   },

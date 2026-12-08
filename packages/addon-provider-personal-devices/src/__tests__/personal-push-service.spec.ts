@@ -1,6 +1,14 @@
 import { type CapCaller, makeInMemoryRecords } from '@dominevo/types'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { PersonalPushService, type PushChange } from '../push/personal-push-service.js'
+import {
+  MAX_REVOKE_ATTEMPTS,
+  PersonalPushService,
+  type PushChange,
+} from '../push/personal-push-service.js'
+import {
+  PersonalDevicePushRelaySchema,
+  PersonalDeviceRegisterPushInputSchema,
+} from '@dominevo/types'
 import { personalDevicePushRecordKinds } from '../push/push-record-kinds.js'
 import { PushRegistrationStore } from '../push/push-registration-store.js'
 import type { RelayClient, RelaySendOutcome } from '../push/relay-client.js'
@@ -14,6 +22,9 @@ const INSTALLATION = 'install-1'
 const CREDENTIAL = `rdc_${'c'.repeat(43)}`
 const NEW_CREDENTIAL = `rdc_${'d'.repeat(43)}`
 const RELAY = 'https://relay.example.com'
+const HUB_ID = '5b0c2f0e-9a1c-4f55-8e0a-3d1f6a7b9c10'
+const DEV_1 = '11111111-1111-4111-8111-111111111111'
+const DEV_2 = '22222222-2222-4222-8222-222222222222'
 const T0 = 1_800_000_000_000
 
 const key = phoneKey()
@@ -22,7 +33,6 @@ function registerInput(
   overrides: Partial<{
     relayDeviceId: string
     sendCredential: string
-    baseUrl: string
     publicKeyJwk: string
   }> = {},
 ) {
@@ -37,8 +47,7 @@ function registerInput(
     publicKeyJwk: overrides.publicKeyJwk ?? key.jwk,
     keyFingerprint: 'fingerprint-1',
     relay: {
-      baseUrl: overrides.baseUrl ?? RELAY,
-      relayDeviceId: overrides.relayDeviceId ?? 'relay-dev-1',
+      relayDeviceId: overrides.relayDeviceId ?? DEV_1,
       sendCredential: overrides.sendCredential ?? CREDENTIAL,
     },
   }
@@ -67,6 +76,8 @@ async function setup() {
     logger,
     store,
     relay,
+    relayBaseUrl: RELAY,
+    hubId: async () => HUB_ID,
     device: (id) => {
       const installationId = devices.get(id)
       return installationId === undefined ? null : { deviceId: id, installationId }
@@ -102,7 +113,7 @@ describe('registerPush', () => {
     expect(row?.sendCredential).toBe(CREDENTIAL)
     expect(row?.body).toMatchObject({
       state: 'active',
-      relayDeviceId: 'relay-dev-1',
+      relayDeviceId: DEV_1,
       keyFingerprint: 'fingerprint-1',
       appId: 'app.dominevo.viewer',
     })
@@ -125,18 +136,8 @@ describe('registerPush', () => {
     ],
     ['an unknown device', { ...registerInput(), deviceId: 99 }, 'personal-device.not-found'],
     [
-      'a plain http relay',
-      registerInput({ baseUrl: 'http://relay.example.com' }),
-      'personal-device.push-relay-invalid',
-    ],
-    [
-      'a loopback relay',
-      registerInput({ baseUrl: 'https://127.0.0.1' }),
-      'personal-device.push-relay-invalid',
-    ],
-    [
-      'a local-name relay',
-      registerInput({ baseUrl: 'https://nas.local' }),
+      'a relay device id that is not a UUID',
+      registerInput({ relayDeviceId: 'relay-dev-1' }),
       'personal-device.push-relay-invalid',
     ],
     [
@@ -158,12 +159,12 @@ describe('registerPush', () => {
   it('revokes the relay device a re-registration replaces, with its own credential', async () => {
     await world.service.registerPush(registerInput())
     await world.service.registerPush(
-      registerInput({ relayDeviceId: 'relay-dev-2', sendCredential: NEW_CREDENTIAL }),
+      registerInput({ relayDeviceId: DEV_2, sendCredential: NEW_CREDENTIAL }),
     )
     expect(world.relay.revoke).toHaveBeenCalledTimes(1)
     expect(world.relay.revoke).toHaveBeenCalledWith({
       baseUrl: RELAY,
-      relayDeviceId: 'relay-dev-1',
+      relayDeviceId: DEV_1,
       credential: CREDENTIAL,
     })
     expect((await world.store.getResolved(DEVICE))?.sendCredential).toBe(NEW_CREDENTIAL)
@@ -173,9 +174,9 @@ describe('registerPush', () => {
     await world.service.registerPush(registerInput())
     world.relay.revoke.mockRejectedValueOnce(new Error('ETIMEDOUT'))
     await world.service.registerPush(
-      registerInput({ relayDeviceId: 'relay-dev-2', sendCredential: NEW_CREDENTIAL }),
+      registerInput({ relayDeviceId: DEV_2, sendCredential: NEW_CREDENTIAL }),
     )
-    expect((await world.store.get(DEVICE))?.relayDeviceId).toBe('relay-dev-2')
+    expect((await world.store.get(DEVICE))?.relayDeviceId).toBe(DEV_2)
     expect(world.logger.warn).toHaveBeenCalledWith(
       expect.stringContaining('could not be revoked'),
       expect.objectContaining({ tags: { deviceId: DEVICE } }),
@@ -219,16 +220,14 @@ describe('updatePush', () => {
     expect(() => openEnvelope(sent?.payload.e ?? '', key.privateKey)).toThrow()
   })
 
-  it('reactivates a lost registration the phone has just proved again', async () => {
+  it('keeps a lost registration lost for a token or key update, and reactivates it on a rotated credential only', async () => {
     world.relay.send.mockResolvedValueOnce({ kind: 'gone' })
     await world.service.send(DEVICE, { body: 'hi', format: 'text', priority: 3 })
     expect((await world.store.get(DEVICE))?.state).toBe('lost')
-    await world.service.updatePush({
-      caller: alice,
-      deviceId: DEVICE,
-      installationId: INSTALLATION,
-      apnsToken: 'cd'.repeat(32),
-    })
+    const base = { caller: alice, deviceId: DEVICE, installationId: INSTALLATION }
+    await world.service.updatePush({ ...base, apnsToken: 'cd'.repeat(32) })
+    expect((await world.store.get(DEVICE))?.state).toBe('lost')
+    await world.service.updatePush({ ...base, sendCredential: NEW_CREDENTIAL })
     const row = await world.store.get(DEVICE)
     expect(row?.state).toBe('active')
     expect(row?.lostReason).toBeUndefined()
@@ -246,6 +245,57 @@ describe('updatePush', () => {
       world.service.updatePush({ ...base, deviceId: 40, apnsToken: 'x' }),
     ).rejects.toBeDefined()
     expect(world.events).toEqual([])
+  })
+})
+
+describe('relay address and hub id', () => {
+  it('offers the hub constant and the anonymous hub id, and takes no address from the phone', async () => {
+    const world = await setup()
+    expect(await world.service.relayInfo()).toEqual({ relayBaseUrl: RELAY, hubId: HUB_ID })
+    expect(Object.keys(PersonalDevicePushRelaySchema.shape)).not.toContain('baseUrl')
+    expect(
+      PersonalDeviceRegisterPushInputSchema.safeParse({
+        ...registerInput(),
+        relay: { baseUrl: 'https://evil.example.com', ...registerInput().relay },
+      }).data?.relay,
+    ).not.toHaveProperty('baseUrl')
+  })
+
+  it('sends and revokes to the hub constant, never to an address of the row', async () => {
+    const world = await setup()
+    await world.service.registerPush(registerInput())
+    await world.service.send(DEVICE, { body: 'x', format: 'text', priority: 3 })
+    expect(world.relay.send.mock.calls[0]?.[0].baseUrl).toBe(RELAY)
+    await world.service.revokeForRemoval(DEVICE)
+    expect(world.relay.revoke.mock.calls[0]?.[0].baseUrl).toBe(RELAY)
+  })
+
+  it('refuses a relay device id that is not a UUID in registerPush and keeps nothing', async () => {
+    const world = await setup()
+    await expect(
+      world.service.registerPush(registerInput({ relayDeviceId: '../../etc' })),
+    ).rejects.toBeDefined()
+    expect(await world.store.get(DEVICE)).toBeNull()
+  })
+})
+
+describe('registering over a row whose credential is gone', () => {
+  it('overwrites it and names the orphaned relay device in an error log', async () => {
+    const world = await setup()
+    await world.service.registerPush(registerInput())
+    await world.store.patch(DEVICE, { sendCredential: null })
+    expect(await world.store.getResolved(DEVICE)).toBeNull()
+    await world.service.registerPush(
+      registerInput({ relayDeviceId: DEV_2, sendCredential: NEW_CREDENTIAL }),
+    )
+    expect(world.logger.error).toHaveBeenCalledWith(
+      expect.stringContaining('no credential'),
+      expect.objectContaining({
+        tags: { deviceId: DEVICE },
+        meta: { relayDeviceId: DEV_1 },
+      }),
+    )
+    expect((await world.store.getResolved(DEVICE))?.sendCredential).toBe(NEW_CREDENTIAL)
   })
 })
 
@@ -304,6 +354,20 @@ describe('send', () => {
     expect((await world.store.get(DEVICE))?.state).toBe('active')
   })
 
+  it('logs the disabled relay again for a phone after one of its sends succeeded, and per phone', async () => {
+    await world.service.registerPush(registerInput())
+    const disabled = () =>
+      world.logger.warn.mock.calls.filter(([text]) => String(text).includes('relay is disabled'))
+        .length
+    world.relay.send.mockResolvedValueOnce({ kind: 'relay-disabled' })
+    await world.service.send(DEVICE, message)
+    world.relay.send.mockResolvedValueOnce({ kind: 'sent' })
+    await world.service.send(DEVICE, message)
+    world.relay.send.mockResolvedValueOnce({ kind: 'relay-disabled' })
+    await world.service.send(DEVICE, message)
+    expect(disabled()).toBe(2)
+  })
+
   it('reports a rate limit and a refusal without ending push', async () => {
     await world.service.registerPush(registerInput())
     world.relay.send.mockResolvedValueOnce({ kind: 'rate-limited', retryAfter: 12 })
@@ -360,6 +424,44 @@ describe('revoking', () => {
     expect(await world.store.get(DEVICE)).toBeNull()
   })
 
+  it('gives up after a bound of failed attempts, forgets the row and names the relay device', async () => {
+    world.relay.revoke.mockRejectedValue(new Error('HTTP 503'))
+    for (let attempt = 1; attempt < MAX_REVOKE_ATTEMPTS; attempt++) {
+      await expect(world.service.revokeForRemoval(DEVICE)).rejects.toThrow('HTTP 503')
+      expect(await world.store.get(DEVICE)).not.toBeNull()
+    }
+    expect(await world.service.revokeForRemoval(DEVICE)).toBe(1)
+    expect(await world.store.get(DEVICE)).toBeNull()
+    expect(world.relay.revoke).toHaveBeenCalledTimes(MAX_REVOKE_ATTEMPTS)
+    expect(world.logger.error).toHaveBeenCalledWith(
+      expect.stringContaining('gave up'),
+      expect.objectContaining({
+        tags: { deviceId: DEVICE },
+        meta: expect.objectContaining({ relayDeviceId: DEV_1 }),
+      }),
+    )
+  })
+
+  it('treats a 400 (the relay rejecting the id) as final: forgets the row at once and warns', async () => {
+    world.relay.revoke.mockResolvedValueOnce('rejected')
+    expect(await world.service.revokeForRemoval(DEVICE)).toBe(1)
+    expect(await world.store.get(DEVICE)).toBeNull()
+    expect(world.relay.revoke).toHaveBeenCalledTimes(1)
+    expect(world.logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('did not revoke'),
+      expect.objectContaining({ meta: { relayDeviceId: DEV_1, outcome: 'rejected' } }),
+    )
+  })
+
+  it('warns, naming the relay device, when the relay answers 404 to a revoke', async () => {
+    world.relay.revoke.mockResolvedValueOnce('not-found')
+    await world.service.revokeForRemoval(DEVICE)
+    expect(world.logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('did not revoke'),
+      expect.objectContaining({ meta: { relayDeviceId: DEV_1, outcome: 'not-found' } }),
+    )
+  })
+
   it.each([
     'not-found',
     'gone',
@@ -399,7 +501,7 @@ describe('the removal hook', () => {
     expect(result.counts['push-registrations']).toBe(1)
     expect(world.relay.revoke).toHaveBeenCalledWith({
       baseUrl: RELAY,
-      relayDeviceId: 'relay-dev-1',
+      relayDeviceId: DEV_1,
       credential: CREDENTIAL,
     })
     expect(await world.store.get(DEVICE)).toBeNull()

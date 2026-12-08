@@ -125,11 +125,13 @@ export type PersonalDeviceReportResult = z.infer<typeof PersonalDeviceReportResu
 export const PERSONAL_DEVICE_PUSH_ENVIRONMENTS = ['production'] as const
 export const PERSONAL_DEVICE_PUSH_PLATFORMS = ['ios'] as const
 
-/** Where the phone's push relay device lives, and the credential that sends to it. */
+/**
+ * The phone's device at the push relay, and the credential that sends to it. The relay's address
+ * is not the phone's to name: the hub owns it and tells the phone through `getPushRelayInfo`.
+ */
 export const PersonalDevicePushRelaySchema = z.object({
-  /** The relay's base URL, https only. */
-  baseUrl: z.string().url().max(300),
-  relayDeviceId: z.string().min(1).max(64),
+  /** The id the relay minted for this installation (a UUID). */
+  relayDeviceId: z.string().uuid(),
   /** `rdc_...`, shown once by the relay. The hub stores it in the keychain and never returns it. */
   sendCredential: z.string().min(20).max(200),
 })
@@ -164,6 +166,15 @@ export const PersonalDeviceUpdatePushInputSchema = z.object({
   sendCredential: PersonalDevicePushRelaySchema.shape.sendCredential.optional(),
 })
 export type PersonalDeviceUpdatePushInput = z.infer<typeof PersonalDeviceUpdatePushInputSchema>
+
+/** What a phone needs to know before it registers at the relay. */
+export const PersonalDevicePushRelayInfoSchema = z.object({
+  /** The public relay the hub sends through (https). */
+  relayBaseUrl: z.string().url(),
+  /** A random id of this hub, made once and kept by the addon; it names nothing about the hub. */
+  hubId: z.string().uuid(),
+})
+export type PersonalDevicePushRelayInfo = z.infer<typeof PersonalDevicePushRelayInfoSchema>
 
 export const PersonalDevicePushResultSchema = z.object({ ok: z.boolean() })
 export type PersonalDevicePushResult = z.infer<typeof PersonalDevicePushResultSchema>
@@ -222,6 +233,13 @@ export const personalDeviceAppCapability = {
       auth: 'protected',
       kind: 'mutation',
       access: 'create',
+      caller: 'required',
+    }),
+    /** The relay address and the hub's anonymous id, which the phone needs to register at the relay. */
+    getPushRelayInfo: method(z.object({}), PersonalDevicePushRelayInfoSchema, {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'query',
       caller: 'required',
     }),
     /** Store the phone's push relay registration and its public key. Owner, same installation. */
