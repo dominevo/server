@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { DbCollectionDeclaration } from './db.js'
 import { MATCHES_DECLARATION } from './match-cache.js'
+import { PERSON_NAMES_DECLARATION } from './person-names.js'
 import { ItemDetailsSchema } from './item-details.js'
 import { TranslationMapSchema } from './metadata.js'
 import { LibraryStreamSchema, MediaChapterSchema, MediaItemKindSchema } from '@dominevo/types'
@@ -241,6 +242,7 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
     ],
   },
   MATCHES_DECLARATION,
+  PERSON_NAMES_DECLARATION,
   {
     collection: PINS,
     primaryKey: ['itemId', 'source'],

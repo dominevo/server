@@ -1,3 +1,4 @@
+import type { IScopedLogger } from '@dominevo/types'
 import { z } from 'zod'
 import { type ItemDetails } from './item-details.js'
 import { languageKey } from './item-text.js'
@@ -11,6 +12,7 @@ import type {
 } from './metadata.js'
 import { ProviderAuthError } from './metadata.js'
 import { foldTitle } from './naming.js'
+import type { PersonNames } from './person-names.js'
 import { RateLimitedError, type RemoteFetch } from './remote-fetch.js'
 
 export const TMDB_ID = 'tmdb'
@@ -160,6 +162,10 @@ export interface TmdbDeps {
   readonly language?: string
   /** A caller shared with other users of the same token (one pacing); built from `fetch` and `token` when absent. */
   readonly client?: TmdbClient
+  /** The persisted Latin forms of non-Latin names; without it a name stays as the credit gives it. */
+  readonly people?: PersonNames
+  /** Says how many person records a details request asked for; never a name. */
+  readonly logger?: IScopedLogger
   /** Waits; a spec swaps it. */
   readonly sleep?: (ms: number) => Promise<void>
   /** The clock of the request pacing; a spec swaps it. */
@@ -255,6 +261,21 @@ function displayNameOf(entry: z.infer<typeof PersonSchema>): string | null {
   const original = text(entry.original_name)
   return original !== null && hasLatinLetters(original) ? original : name
 }
+
+/** A name written only in Latin letters plus the spaces, digits and punctuation around them. */
+const LATIN_ONLY = /^[\p{Script=Latin}\p{Script=Common}\p{M}]+$/u
+const isLatinName = (name: string): boolean => hasLatinLetters(name) && LATIN_ONLY.test(name)
+
+const PersonAliasesSchema = z.object({ also_known_as: z.array(z.unknown()).nullish() })
+
+/** The most non-Latin people one details request looks up, and how many run at once. */
+export const PERSON_LOOKUPS_PER_REQUEST = 20
+const PERSON_LOOKUP_CONCURRENCY = 4
+
+const withNames = <P extends { readonly id: number; readonly name: string }>(
+  people: readonly P[],
+  names: ReadonlyMap<number, string>,
+): P[] => people.map((person) => ({ ...person, name: names.get(person.id) ?? person.name }))
 
 function personsOf(
   crew: readonly z.infer<typeof CrewEntrySchema>[] | null | undefined,
@@ -447,6 +468,72 @@ export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
     details: itemDetailsOf(details, language, region),
   })
 
+  /** Replaces a name in another script with its Latin form from the person record, asked once per person. */
+  const latinNamesIn = async (details: ItemDetails): Promise<ItemDetails> => {
+    const store = deps.people
+    if (store === undefined) return details
+    const billed = [
+      ...details.creators,
+      ...details.directors,
+      ...details.writers,
+      ...details.cast.toSorted((a, b) => a.order - b.order),
+    ]
+    const wanted = new Map<number, string>()
+    for (const person of billed)
+      if (!hasLatinLetters(person.name)) wanted.set(person.id, person.name)
+    if (wanted.size === 0) return details
+    const names = new Map<number, string>()
+    const learned = new Map<number, string | null>()
+    const toAsk: number[] = []
+    let cached = 0
+    for (const id of wanted.keys()) {
+      const known = await store.known(id)
+      if (known === undefined) toAsk.push(id)
+      else {
+        cached += 1
+        if (known !== null) names.set(id, known)
+      }
+    }
+    const asked = toAsk.slice(0, PERSON_LOOKUPS_PER_REQUEST)
+    let failed = 0
+    const ask = async (id: number): Promise<void> => {
+      try {
+        const record = PersonAliasesSchema.parse(await call(`/person/${id}`))
+        const latin = (record.also_known_as ?? []).flatMap((alias) => {
+          const trimmed = typeof alias === 'string' ? alias.trim() : ''
+          return trimmed !== '' && isLatinName(trimmed) ? [trimmed] : []
+        })[0]
+        learned.set(id, latin ?? null)
+        if (latin !== undefined) names.set(id, latin)
+      } catch (error) {
+        // TMDB answers 404 for a person it does not know: that is "no Latin form". Anything else retries later.
+        if (error instanceof Error && /\b404\b/.test(error.message)) learned.set(id, null)
+        else failed += 1
+      }
+    }
+    for (let at = 0; at < asked.length; at += PERSON_LOOKUP_CONCURRENCY) {
+      await Promise.all(asked.slice(at, at + PERSON_LOOKUP_CONCURRENCY).map(ask))
+    }
+    try {
+      await store.remember(learned)
+    } catch (error) {
+      deps.logger?.warn('person names could not be saved: they are asked for again', {
+        meta: { error: error instanceof Error ? error.message : String(error) },
+      })
+    }
+    deps.logger?.debug(
+      `tmdb person names: looked up ${asked.length}, cached ${cached}, failed ${failed}, over the cap ${toAsk.length - asked.length}`,
+    )
+    if (names.size === 0) return details
+    return {
+      ...details,
+      creators: withNames(details.creators, names),
+      directors: withNames(details.directors, names),
+      writers: withNames(details.writers, names),
+      cast: withNames(details.cast, names),
+    }
+  }
+
   const detailsOf = async (kind: IdentifyKind, id: number): Promise<ProviderMatch | null> => {
     try {
       const details = DetailsSchema.parse(
@@ -457,7 +544,18 @@ export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
               : 'external_ids,translations,aggregate_credits,content_ratings',
         }),
       )
-      return matchOf(details, kind)
+      const match = matchOf(details, kind)
+      const own = match.details
+      if (own === undefined) return match
+      try {
+        return { ...match, details: await latinNamesIn(own) }
+      } catch (error) {
+        // The credit names are already a fine answer: a store that cannot be read costs only the Latin forms.
+        deps.logger?.warn('person names could not be read: the credit names stand', {
+          meta: { error: error instanceof Error ? error.message : String(error) },
+        })
+        return match
+      }
     } catch (error) {
       // TMDB answers 404 for an id it does not know: that is "nothing", not a failure.
       if (error instanceof Error && /\b404\b/.test(error.message)) return null

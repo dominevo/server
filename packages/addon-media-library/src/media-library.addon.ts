@@ -45,6 +45,7 @@ import { createAnilistProvider } from './anilist.js'
 import { createFanartProvider } from './fanart.js'
 import { createOmdbProvider } from './omdb.js'
 import { ServerLanguage } from './server-language.js'
+import { createPersonNames } from './person-names.js'
 import { createTmdbClient, createTmdbProvider, tmdbLanguageOf, type TmdbClient } from './tmdb.js'
 import { createTvdbProvider } from './tvdb.js'
 import { createTvmazeProvider } from './tvmaze.js'
@@ -188,6 +189,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     )
     await store.init()
     // One TMDB caller per token, shared by the metadata scan and the streaming search: one pacing.
+    const personNames = createPersonNames(db)
     const tmdbClients = new Map<string, TmdbClient>()
     const tmdbFor = (token: string): TmdbClient => {
       const known = tmdbClients.get(token)
@@ -218,6 +220,8 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         },
         createTmdb: (token, language) =>
           createTmdbProvider({
+            people: personNames,
+            logger,
             fetch: httpRemoteFetch,
             client: tmdbFor(token),
             token,
