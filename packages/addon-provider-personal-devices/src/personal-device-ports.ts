@@ -41,6 +41,15 @@ export interface PersonalDeviceHandle {
   applyReport(report: PersonalDeviceReportInput, now: number): Promise<PersonalReportOutcome>
 }
 
+/**
+ * What device-manager says of a device's owner. `unknown` (row missing, not hydrated yet) is NOT
+ * `unowned`: only a row that is present with no owner is unowned.
+ */
+export type OwnerState =
+  | { readonly kind: 'unknown' }
+  | { readonly kind: 'unowned' }
+  | { readonly kind: 'owned'; readonly userId: string }
+
 /** Everything the service needs from the kernel; the addon wires the real ones. */
 export interface PersonalDevicePorts {
   readonly logger: IScopedLogger
@@ -50,6 +59,10 @@ export interface PersonalDevicePorts {
   createDevice(input: PersonalDeviceRegisterInput, userId: string): Promise<PersonalDeviceHandle>
   /** The owner device-manager holds for a device; null = unowned or unknown. */
   ownerOf(deviceId: number): Promise<string | null>
+  /** The owner as device-manager answers it, keeping a missing row apart from an unowned one. */
+  ownerState(deviceId: number): Promise<OwnerState>
+  /** Wait; the owner sweep confirms an unowned device after a pause. */
+  delay(ms: number): Promise<void>
   setOwner(deviceId: number, userId: string): Promise<void>
   /** Remove through device-manager: its tombstone and the removal hooks follow. */
   removeDevice(deviceId: number): Promise<void>

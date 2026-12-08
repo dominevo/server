@@ -62,7 +62,12 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
   override async onHubReachable(): Promise<void> {
     await super.onHubReachable()
     // A registration that died between the create and the owner left a device nobody owns.
-    await this.service?.sweepUnowned()
+    // The sweep confirms after a pause: never block the hub-reachable hook on it.
+    void this.service?.sweepUnowned().catch((err: unknown) => {
+      this.ctx.logger.warn('personal device owner sweep failed', {
+        meta: { error: err instanceof Error ? err.message : String(err) },
+      })
+    })
     const hook = buildPersonalDeviceRemovalHook(this.ctx.logger)
     this.ctx.addDisposer(
       armRemovalReconcile({
@@ -117,6 +122,14 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         const info = await this.ctx.api.deviceManager.getDevice.query({ deviceId })
         return info?.ownerUserId ?? null
       },
+      ownerState: async (deviceId) => {
+        const info = await this.ctx.api.deviceManager.getDevice.query({ deviceId })
+        if (info === null) return { kind: 'unknown' }
+        return info.ownerUserId === undefined || info.ownerUserId === null
+          ? { kind: 'unowned' }
+          : { kind: 'owned', userId: info.ownerUserId }
+      },
+      delay: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
       setOwner: async (deviceId, userId) => {
         await this.ctx.api.deviceManager.setOwner.mutate({ deviceId, userId })
       },

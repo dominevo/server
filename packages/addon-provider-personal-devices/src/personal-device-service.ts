@@ -11,6 +11,9 @@ import {
 import { personalDeviceError } from './personal-device-errors.js'
 import type { PersonalDeviceHandle, PersonalDevicePorts } from './personal-device-ports.js'
 
+/** How long an unowned device must stay unowned before the sweep removes it. */
+export const SWEEP_CONFIRM_DELAY_MS = 30_000
+
 /** A provider input carries the session the router injected; it is never in the wire schema. */
 interface Called {
   readonly caller: CapCaller
@@ -38,7 +41,9 @@ export class PersonalDeviceService {
     const summaries: PersonalDeviceSummary[] = []
     for (const handle of this.ports.handles()) {
       const snapshot = handle.snapshot()
-      // The registrant is kept on the device itself: another user's device costs no owner lookup.
+      // Matches the REGISTRANT (kept on the device): another user's device costs no owner lookup.
+      // Edge, documented: after an admin reassigns the owner, the new owner keeps report and
+      // unregister (they check the real owner) but does not see the device here.
       if (snapshot.userId !== input.caller.userId) continue
       if (!(await this.isOwnedBy(handle.deviceId, input.caller.userId))) continue
       summaries.push({
@@ -77,30 +82,53 @@ export class PersonalDeviceService {
 
   /**
    * Remove personal devices nothing owns: the leftover of a registration that died between the
-   * create and the owner. Runs in the registration queue, so it never meets one in flight.
+   * create and the owner. A device is removed only when device-manager answers "row present, no
+   * owner" twice, {@link SWEEP_CONFIRM_DELAY_MS} apart; a missing row or a failed read is
+   * `unknown` and removes nothing (D49). Each pass runs in the registration queue, so it never
+   * meets a registration in flight.
    */
-  sweepUnowned(): Promise<number> {
+  async sweepUnowned(): Promise<number> {
+    const candidates = await this.serialised(() => this.unownedNow([...this.ports.handles()]))
+    if (candidates.length === 0) return 0
+    await this.ports.delay(SWEEP_CONFIRM_DELAY_MS)
     return this.serialised(async () => {
       let removed = 0
-      for (const handle of this.ports.handles()) {
+      for (const deviceId of await this.unownedNow(
+        candidates.flatMap((id) => this.ports.handle(id) ?? []),
+      )) {
         try {
-          // Removal destroys work: a read that failed changes nothing, and "no owner" is read twice (D49).
-          if ((await this.ports.ownerOf(handle.deviceId)) !== null) continue
-          if ((await this.ports.ownerOf(handle.deviceId)) !== null) continue
           this.ports.logger.warn('personal device removed: it has no owner', {
-            tags: { deviceId: handle.deviceId },
+            tags: { deviceId },
           })
-          await this.ports.removeDevice(handle.deviceId)
+          await this.ports.removeDevice(deviceId)
           removed += 1
         } catch (err: unknown) {
-          this.ports.logger.warn('personal device owner sweep skipped a device', {
-            tags: { deviceId: handle.deviceId },
+          this.ports.logger.warn('personal device owner sweep could not remove a device', {
+            tags: { deviceId },
             meta: { error: err instanceof Error ? err.message : String(err) },
           })
         }
       }
       return removed
     })
+  }
+
+  /** The ids, among these handles, whose row is present with no owner right now. */
+  private async unownedNow(handles: readonly PersonalDeviceHandle[]): Promise<number[]> {
+    const unowned: number[] = []
+    for (const handle of handles) {
+      try {
+        if ((await this.ports.ownerState(handle.deviceId)).kind === 'unowned') {
+          unowned.push(handle.deviceId)
+        }
+      } catch (err: unknown) {
+        this.ports.logger.warn('personal device owner sweep skipped a device', {
+          tags: { deviceId: handle.deviceId },
+          meta: { error: err instanceof Error ? err.message : String(err) },
+        })
+      }
+    }
+    return unowned
   }
 
   private async reportNow(

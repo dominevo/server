@@ -23,3 +23,5 @@ Package `@dominevo/addon-provider-personal-devices` on npm.
 See [CHANGELOG.md](./CHANGELOG.md) for what changed in each version.
 
 <!-- readme:generated:end -->
+
+A user's own devices are matched by the user who registered them. If an administrator later reassigns a device to someone else, the new owner can still report for it and unregister it, but it does not appear in that user's device list.

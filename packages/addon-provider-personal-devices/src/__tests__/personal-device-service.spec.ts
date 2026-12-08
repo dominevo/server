@@ -110,6 +110,12 @@ function harness(): Harness {
       return device
     },
     ownerOf: async (id) => owners.get(id) ?? null,
+    ownerState: async (id) => {
+      const userId = owners.get(id)
+      if (!devices.has(id)) return { kind: 'unknown' }
+      return userId === undefined ? { kind: 'unowned' } : { kind: 'owned', userId }
+    },
+    delay: async () => {},
     setOwner: async (id, userId) => {
       owners.set(id, userId)
     },
@@ -202,7 +208,7 @@ describe('register', () => {
 })
 
 describe('sweepUnowned', () => {
-  it('removes a device nothing owns and keeps an owned one', async () => {
+  it('removes a device that stays unowned across both reads, and keeps an owned one', async () => {
     const h = harness()
     const owned = await h.service.register({ ...registration('inst-a'), caller: alice })
     const orphan = await h.ports.createDevice(registration('inst-b'), 'bob')
@@ -215,12 +221,36 @@ describe('sweepUnowned', () => {
     )
   })
 
+  it('keeps a device whose row device-manager does not answer for (unknown is not unowned)', async () => {
+    const h = harness()
+    await h.ports.createDevice(registration('inst-b'), 'bob')
+    const missing: PersonalDevicePorts = {
+      ...h.ports,
+      ownerState: async () => ({ kind: 'unknown' }),
+    }
+    expect(await new PersonalDeviceService(missing).sweepUnowned()).toBe(0)
+    expect(h.removed).toEqual([])
+  })
+
+  it('keeps a device that got its owner between the two reads', async () => {
+    const h = harness()
+    const orphan = await h.ports.createDevice(registration('inst-b'), 'bob')
+    const adopted: PersonalDevicePorts = {
+      ...h.ports,
+      delay: async () => {
+        h.owners.set(orphan.deviceId, 'bob')
+      },
+    }
+    expect(await new PersonalDeviceService(adopted).sweepUnowned()).toBe(0)
+    expect(h.removed).toEqual([])
+  })
+
   it('removes nothing when the owner cannot be read', async () => {
     const h = harness()
     await h.ports.createDevice(registration('inst-b'), 'bob')
     const blind: PersonalDevicePorts = {
       ...h.ports,
-      ownerOf: async () => {
+      ownerState: async () => {
         throw new Error('device-manager unavailable')
       },
     }
