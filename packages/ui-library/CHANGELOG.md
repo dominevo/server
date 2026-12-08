@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Dropdown menu items wrap with proper line height and the menu is capped to the viewport
 
+
 ## [0.1.47] - 2026-12-08
 
 ### Changed

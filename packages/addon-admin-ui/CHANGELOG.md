@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Customize: the Add customization menu offers the whole Power and energy meter from one source device, and an empty linked-cameras, linked-devices or triggers section has its own Add button.
 - Customize: the add menu opens aligned to its button and the whole-capability link hint sits under the row title on a phone
 
+
+
 ## [0.1.82] - 2026-12-08
 
 ### Changed
