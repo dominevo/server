@@ -790,6 +790,13 @@ function ScalarControl({
           onChange={onChange}
         />
       )
+    case 'condition':
+      // The shared condition editor lands in phase 2 (planning#1052); until then the value is kept as stored.
+      return (
+        <p className="text-xs text-foreground-subtle" data-testid={`template-input-${address}`}>
+          {t('customize.triggers.conditionCustom')}
+        </p>
+      )
     case 'time-window':
       return (
         <TimeWindowControl

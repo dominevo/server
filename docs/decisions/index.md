@@ -4,7 +4,7 @@
 
 # Decisions
 
-1109 architecture decision records. One file per decision, never
+1110 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1122,6 +1122,7 @@ that rots.
 | D1140 | [The desktop shell frames hub apps in a hub-session view through the bridge, and apps ask for platform capabilities, never for a platform](adr-1140-the-desktop-shell-frames-hub-apps-in-a-hub-session-view.md) | ✅ accepted | 2026-12-08 |
 | D1141 | [A fresh hub has no admin until the first administrator is created on the public setup screen](adr-1141-a-fresh-hub-has-no-admin-until-the-first-admin-is-created-on-the-public-setup-screen.md) | ✅ accepted | 2026-12-08 |
 | D1142 | [A node with no available accelerator enables its best CPU device by default](adr-1142-a-node-with-no-accelerator-enables-its-best-cpu-device-by-default.md) | ✅ accepted | 2026-12-08 |
+| D1143 | [A linked trigger is limited by one condition tree, not by two fixed gates](adr-1143-a-linked-trigger-is-limited-by-one-condition-tree.md) | ✅ accepted | 2026-12-08 |
 | D1143 | [A secret reaches the hub through a local owner-only drop file the user pastes into, never through the assistant conversation](adr-1143-a-secret-reaches-the-hub-through-a-local-owner-only-drop-file-never-through-the-conversation.md) | ✅ accepted | 2026-12-08 |
 | DNNN | [A rule groups system events that arrive within a few seconds into one summary](adr-DNNN-a-rule-groups-system-events-arriving-together.md) | 💭 proposed | 2026-11-12 |
 

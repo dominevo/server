@@ -30,8 +30,10 @@
  *    (`<group>-<index>-<nested>-<index>`), the same ids `row-id` gives those
  *    nested rows, so a branch can name every leaf of its row.
  *
- * A `time-window` input is an optional limit on WHEN the automation may run. Its
- * `gate` binding wraps the tree at a path as `all[time-is, <that tree>]`; left
+ * A `condition` input is an optional limit on WHEN the automation may run, as a
+ * whole condition tree; its `gate` binding wraps the tree at a path as
+ * `all[<condition>, <that tree>]`. The older `time-window` and `device-state`
+ * inputs are the same gate for one leaf. A `time-window` input's `gate` binding wraps the tree at a path as `all[time-is, <that tree>]`; left
  * without a value the tree is not touched at all. A gate is declared after the
  * bindings that write into the tree it wraps, because it moves that tree one
  * level down.
@@ -46,10 +48,18 @@ import {
   AutomationRecipeSchema,
   type AutomationRecipe,
 } from '../automation/recipe.js'
-import { AutomationWhenSchema, EVENT_LEAF_ID_RE } from '../automation/when.js'
+import {
+  AutomationWhenSchema,
+  EVENT_LEAF_ID_RE,
+  MAX_WHEN_DEPTH,
+  validateWhenTree,
+  whenDepth,
+  type AutomationWhen,
+} from '../automation/when.js'
 import {
   TemplateActionValueSchema,
   TemplateEntriesValueSchema,
+  TemplateConditionValueSchema,
   TemplateDeviceStateValueSchema,
   TemplateEventValueSchema,
   TemplateTimeWindowValueSchema,
@@ -147,6 +157,16 @@ const DeviceStateInputSchema = z.object({
   ...inputBase,
 })
 
+/**
+ * A limit on the automation as a whole: a condition tree (state leaves under
+ * all / any / not). Only a `gate` binding reads it; it folds the tree in as
+ * `all[<condition>, <tree>]`.
+ */
+const ConditionInputSchema = z.object({
+  kind: z.literal('condition'),
+  ...inputBase,
+})
+
 export const TEMPLATE_ENTRIES_MAX = 20
 /**
  * A list of automation elements, verbatim: `trigger` entries are event leaves
@@ -174,6 +194,7 @@ export const TemplateScalarInputSchema = z.discriminatedUnion('kind', [
   BooleanInputSchema,
   TimeWindowInputSchema,
   DeviceStateInputSchema,
+  ConditionInputSchema,
 ])
 export type TemplateScalarInput = z.infer<typeof TemplateScalarInputSchema>
 
@@ -303,7 +324,7 @@ export type TemplateRowsBinding = z.infer<typeof TemplateRowsBindingSchema>
 /** Wraps the condition tree at `path` as `all[time-is | device-is, <tree>]` when the input has a value. */
 export const TemplateGateBindingSchema = z.object({
   kind: z.literal('gate'),
-  /** A top-level `time-window` or `device-state` input. */
+  /** A top-level `time-window`, `device-state` or `condition` input. */
   input: inputKey,
   path: TemplatePathSchema,
 })
@@ -322,6 +343,13 @@ export const AUTOMATION_TEMPLATE_VERSION = 1
 interface BindingIssue {
   readonly message: string
   readonly path: readonly (string | number)[]
+}
+
+type GateInputKind = 'time-window' | 'device-state' | 'condition'
+
+/** The input kinds a `gate` binding reads (and only a gate reads). */
+function isGateInput(kind: string): kind is GateInputKind {
+  return kind === 'time-window' || kind === 'device-state' || kind === 'condition'
 }
 
 function scalarsOf(
@@ -347,7 +375,7 @@ function levelProblems(
       issues.push(...levelProblems(input.inputs, path, true))
       continue
     }
-    if ((input.kind === 'time-window' || input.kind === 'device-state') && inRow) {
+    if (isGateInput(input.kind) && inRow) {
       issues.push({
         message: `time window "${input.key}" limits the whole automation: it is not a row input`,
         path,
@@ -486,13 +514,10 @@ function bindingProblems(
         })
       }
     }
-    if (
-      (binding.kind === 'gate') !==
-      (input.kind === 'time-window' || input.kind === 'device-state')
-    ) {
+    if ((binding.kind === 'gate') !== isGateInput(input.kind)) {
       ctx.addIssue({
         code: 'custom',
-        message: `a gate reads a time window or a device state, and those are bound with a gate: "${input.key}" is ${input.kind}`,
+        message: `a gate reads a time window, a device state or a condition, and those are bound with a gate: "${input.key}" is ${input.kind}`,
         path: ['bindings', index],
       })
     }
@@ -576,9 +601,26 @@ function valueProblem(input: TemplateScalarInput, value: TemplateInputValue): st
       const parsed = TemplateDeviceStateValueSchema.safeParse(value)
       return parsed.success ? null : (parsed.error.issues[0]?.message ?? 'pick a device state')
     }
+    case 'condition': {
+      const parsed = TemplateConditionValueSchema.safeParse(value)
+      if (!parsed.success) return parsed.error.issues[0]?.message ?? 'pick a condition'
+      return conditionBoundsProblem(parsed.data)
+    }
     case 'entries':
       return entriesProblem(input, value)
   }
+}
+
+/**
+ * A condition is folded in beside the trigger sources (`all[condition, any[...]]`), so it
+ * may nest one level less than a whole `when`; the tree rules judge the rest.
+ */
+function conditionBoundsProblem(tree: AutomationWhen): string | null {
+  const refusal = validateWhenTree(tree)
+  if (refusal !== null) return refusal
+  return whenDepth(tree) > MAX_WHEN_DEPTH - 1
+    ? `a condition nests ${whenDepth(tree)} levels deep — the limit is ${MAX_WHEN_DEPTH - 1}`
+    : null
 }
 
 /** Each entry is judged by the automation's own schema, then by the kinds the input allows. */
@@ -811,17 +853,28 @@ function writeValue(
   }
 }
 
+function gateLeafOf(inputKind: GateInputKind, value: TemplateScalarValue): AutomationWhen {
+  switch (inputKind) {
+    case 'condition':
+      return TemplateConditionValueSchema.parse(value)
+    case 'device-state':
+      return {
+        kind: 'device-is',
+        ...TemplateDeviceStateValueSchema.parse(value),
+      }
+    case 'time-window':
+      return { kind: 'time-is', ...TemplateTimeWindowValueSchema.parse(value) }
+  }
+}
+
 /** The tree at the path, under an `all` beside the window. */
 function writeGate(
   root: unknown,
   binding: TemplateGateBinding,
-  inputKind: 'time-window' | 'device-state',
+  inputKind: GateInputKind,
   value: TemplateScalarValue,
 ): unknown {
-  const leaf =
-    inputKind === 'device-state'
-      ? ({ kind: 'device-is', ...TemplateDeviceStateValueSchema.parse(value) } as const)
-      : ({ kind: 'time-is', ...TemplateTimeWindowValueSchema.parse(value) } as const)
+  const leaf = gateLeafOf(inputKind, value)
   return setAt(root, binding.path, {
     kind: 'all',
     children: [leaf, getAt(root, binding.path)],
@@ -1011,8 +1064,8 @@ export function expandAutomationTemplate(
         continue
       }
       if (binding.kind === 'gate') {
-        // Validation guarantees a gate reads a time window or a device state.
-        if (input.kind === 'time-window' || input.kind === 'device-state') {
+        // Validation guarantees a gate reads a time window, a device state or a condition.
+        if (isGateInput(input.kind)) {
           body = writeGate(body, binding, input.kind, value)
         }
         continue

@@ -243,6 +243,7 @@ export type {
 } from './when.js'
 export {
   AutomationConditionOperatorSchema,
+  AutomationConditionSchema,
   AutomationWhenSchema,
   DeviceFiredMatchSchema,
   countWhenLeaves,

@@ -21,7 +21,12 @@ import { recordingLogger } from './fixtures.js'
 const MOTION: AutomationTemplatePayload = AutomationTemplatePayloadSchema.parse({
   version: 1,
   body: {
-    when: { kind: 'device-becomes', cap: 'motion', fieldPath: 'detected', becomes: true },
+    when: {
+      kind: 'device-becomes',
+      cap: 'motion',
+      fieldPath: 'detected',
+      becomes: true,
+    },
     actions: [
       { kind: 'command', actionId: 'switch.on' },
       { kind: 'wait', seconds: 300 },
@@ -34,7 +39,12 @@ const MOTION: AutomationTemplatePayload = AutomationTemplatePayloadSchema.parse(
   ],
   bindings: [
     { kind: 'value', input: 'sensor', path: ['when', 'deviceId'] },
-    { kind: 'value', input: 'lights', path: ['actions', 0, 'target'], as: 'target' },
+    {
+      kind: 'value',
+      input: 'lights',
+      path: ['actions', 0, 'target'],
+      as: 'target',
+    },
     { kind: 'value', input: 'delay', path: ['actions', 1, 'seconds'] },
   ],
 })
@@ -59,7 +69,13 @@ const LINKED: TemplateInputValues = linkedTriggerValues({
   action: 'on',
   onForSeconds: 300,
   sources: [
-    { kind: 'device-becomes', deviceId: 8, cap: 'motion', fieldPath: 'detected', becomes: true },
+    {
+      kind: 'device-becomes',
+      deviceId: 8,
+      cap: 'motion',
+      fieldPath: 'detected',
+      becomes: true,
+    },
   ],
 })
 
@@ -124,23 +140,39 @@ describe('automation template instances', () => {
     ]
     const { service, saved } = await world(blocks)
     expect(
-      (await service.create({ kind: 'automation', name: 'Motion', payload: MOTION })).status,
+      (
+        await service.create({
+          kind: 'automation',
+          name: 'Motion',
+          payload: MOTION,
+        })
+      ).status,
     ).toBe('saved')
 
-    const changed = { ...MOTION, body: { ...MOTION.body, runMode: { mode: 'restart' } } }
+    const changed = {
+      ...MOTION,
+      body: { ...MOTION.body, runMode: { mode: 'restart' } },
+    }
     expect((await service.update({ id: 't1', payload: changed })).status).toBe('saved')
 
     expect([...saved.keys()]).toEqual(['a'])
     const recipe = savedRecipe(saved.get('a'))
     expect(recipe.runMode).toEqual({ mode: 'restart' })
     expect(recipe.when).toMatchObject({ deviceId: 7 })
-    expect(recipe.template).toMatchObject({ templateId: 't1', values: { sensor: 7, lights: [3] } })
+    expect(recipe.template).toMatchObject({
+      templateId: 't1',
+      values: { sensor: 7, lights: [3] },
+    })
     expect(recipe.template?.problems).toBeUndefined()
   })
 
   it('a rename alone does not touch the instances', async () => {
     const { service, saved } = await world([instanceBlock('a', 't1', { sensor: 7, lights: [3] })])
-    await service.create({ kind: 'automation', name: 'Motion', payload: MOTION })
+    await service.create({
+      kind: 'automation',
+      name: 'Motion',
+      payload: MOTION,
+    })
     await service.update({ id: 't1', name: 'Motion v2' })
     expect(saved.size).toBe(0)
   })
@@ -148,7 +180,11 @@ describe('automation template instances', () => {
   it('flags an instance whose values no longer fit, keeping its last body', async () => {
     const original = instanceBlock('a', 't1', { sensor: 7, lights: [3] })
     const { service, saved } = await world([original])
-    await service.create({ kind: 'automation', name: 'Motion', payload: MOTION })
+    await service.create({
+      kind: 'automation',
+      name: 'Motion',
+      payload: MOTION,
+    })
     const stricter = {
       ...MOTION,
       inputs: [...MOTION.inputs, { kind: 'text', key: 'note', label: 'Note' }],
@@ -166,7 +202,11 @@ describe('automation template instances', () => {
 
   it('refuses to delete a template an automation is made from, naming it', async () => {
     const { service } = await world([instanceBlock('a', 't1', { sensor: 7, lights: [3] })])
-    await service.create({ kind: 'automation', name: 'Motion', payload: MOTION })
+    await service.create({
+      kind: 'automation',
+      name: 'Motion',
+      payload: MOTION,
+    })
     expect(await service.delete({ id: 't1' })).toEqual({
       status: 'in-use',
       devices: [],
@@ -184,8 +224,15 @@ describe('an instance edited by hand', () => {
       code: `${generated.code}\n// tuned by hand\nconst EXTRA_DELAY_MS = 250\n`,
     }
     const { service, saved } = await world([handEdited])
-    await service.create({ kind: 'automation', name: 'Motion', payload: MOTION })
-    const changed = { ...MOTION, body: { ...MOTION.body, runMode: { mode: 'restart' } } }
+    await service.create({
+      kind: 'automation',
+      name: 'Motion',
+      payload: MOTION,
+    })
+    const changed = {
+      ...MOTION,
+      body: { ...MOTION.body, runMode: { mode: 'restart' } },
+    }
     await service.update({ id: 't1', payload: changed })
 
     const code = saved.get('a') ?? ''
@@ -198,11 +245,19 @@ describe('an instance edited by hand', () => {
   it('a flagged hand-edited instance is not written again', async () => {
     const generated = instanceBlock('a', 't1', { sensor: 7, lights: [3] })
     const first = await world([{ ...generated, code: `${generated.code}\n// mine\n` }])
-    await first.service.create({ kind: 'automation', name: 'Motion', payload: MOTION })
+    await first.service.create({
+      kind: 'automation',
+      name: 'Motion',
+      payload: MOTION,
+    })
     await first.service.update({ id: 't1', payload: MOTION })
     const flaggedCode = first.saved.get('a') ?? ''
     const again = await world([{ ...generated, code: flaggedCode }])
-    await again.service.create({ kind: 'automation', name: 'Motion', payload: MOTION })
+    await again.service.create({
+      kind: 'automation',
+      name: 'Motion',
+      payload: MOTION,
+    })
     await again.service.update({ id: 't1', payload: MOTION })
     expect(again.saved.size).toBe(0)
   })
@@ -275,8 +330,127 @@ describe('built-in automation templates in the store', () => {
 
   it('an instance whose code comes out the same is not saved again', async () => {
     const { service, saved } = await world([instanceBlock('a', 't1', { sensor: 7, lights: [3] })])
-    await service.create({ kind: 'automation', name: 'Motion', payload: MOTION })
+    await service.create({
+      kind: 'automation',
+      name: 'Motion',
+      payload: MOTION,
+    })
     await service.update({ id: 't1', payload: MOTION })
     expect(saved.size).toBe(0)
   })
 })
+
+describe('a linked trigger made before D1143 (active / activeWhen) moves to a condition', () => {
+  const window = { days: ['sat' as const, 'sun' as const] }
+  const night = {
+    deviceId: 77,
+    cap: 'binary',
+    fieldPath: 'on',
+    operator: 'eq' as const,
+    value: false,
+  }
+
+  /** The built-in as it shipped before: two gate inputs instead of one condition. */
+  function legacyPayload(): AutomationTemplatePayload {
+    const current = linkedPayload()
+    return {
+      ...current,
+      inputs: [
+        ...current.inputs.filter((input) => input.kind !== 'condition'),
+        {
+          kind: 'time-window',
+          key: 'active',
+          label: 'Only when',
+          optional: true,
+        },
+        {
+          kind: 'device-state',
+          key: 'activeWhen',
+          label: 'Only while',
+          optional: true,
+        },
+      ],
+      bindings: [
+        ...current.bindings.filter((binding) => binding.kind !== 'gate'),
+        { kind: 'gate', input: 'active', path: ['when'] },
+        { kind: 'gate', input: 'activeWhen', path: ['when'] },
+      ],
+    }
+  }
+
+  const legacyBlock = (id: string, extra: TemplateInputValues) =>
+    instanceBlock(id, LINKED_TRIGGER_TEMPLATE_ID, { ...LINKED, ...extra }, legacyPayload())
+
+  it('each old shape becomes its tree; the body keeps the same limits; a marker survives', async () => {
+    const blocks = [
+      legacyBlock('w', { active: window }),
+      legacyBlock('s', { activeWhen: night }),
+      legacyBlock('b', { active: window, activeWhen: night }),
+      legacyBlock('n', {}),
+    ]
+    const { service, saved } = await world(blocks)
+    await service.reexpandBuiltinInstances()
+    const w = savedRecipe(saved.get('w'))
+    expect(w.template?.values['condition']).toEqual({
+      kind: 'time-is',
+      ...window,
+    })
+    expect(w.template?.values).not.toHaveProperty('active')
+    expect(w.template?.values['onFor']).toBe(300)
+    expect(w.template?.problems).toBeUndefined()
+    const s = savedRecipe(saved.get('s'))
+    expect(s.template?.values['condition']).toEqual({
+      kind: 'device-is',
+      ...night,
+    })
+    const b = savedRecipe(saved.get('b'))
+    expect(b.template?.values['condition']).toEqual({
+      kind: 'all',
+      children: [
+        { kind: 'time-is', ...window },
+        { kind: 'device-is', ...night },
+      ],
+    })
+    // the body still gates on both, whichever way the nesting went
+    expect(JSON.stringify(b.when)).toContain('"time-is"')
+    expect(JSON.stringify(b.when)).toContain('"device-is"')
+    // nothing to migrate: the code comes out the same and is not saved
+    expect(saved.has('n')).toBe(false)
+  })
+
+  it('is idempotent: a second boot over the migrated rows saves nothing', async () => {
+    const first = await world([legacyBlock('b', { active: window, activeWhen: night })])
+    await first.service.reexpandBuiltinInstances()
+    const code = first.saved.get('b') ?? ''
+    expect(code).not.toBe('')
+    const second = await world([{ ...legacyBlock('b', {}), code }])
+    await second.service.reexpandBuiltinInstances()
+    expect(second.saved.size).toBe(0)
+  })
+
+  it('counts and logs the migration with the device tag', async () => {
+    const w = await worldWithLog([legacyBlock('w', { active: window })])
+    const report = await w.automations.reexpand(LINKED_TRIGGER_TEMPLATE_ID, linkedPayload())
+    expect(report).toMatchObject({ updated: 1, migrated: 1, failed: 0 })
+    expect(
+      w.lines.some(
+        (l) =>
+          l.message.includes('moved to a condition tree') &&
+          JSON.stringify(l.extras).includes('"deviceId":4'),
+      ),
+    ).toBe(true)
+  })
+})
+
+async function worldWithLog(blocks: CoreBlock[]) {
+  const saved = new Map<string, string>()
+  const { logger, lines } = recordingLogger()
+  const automations = automationTemplateInstancesOver({
+    blocks: () => blocks,
+    saveCode: async (blockId, code) => {
+      saved.set(blockId, code)
+    },
+    logger,
+  })
+  return { automations, saved, lines }
+}

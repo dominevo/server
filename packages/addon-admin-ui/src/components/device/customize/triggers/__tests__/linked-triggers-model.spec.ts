@@ -9,6 +9,8 @@ import {
   newTriggerParams,
   offeredActions,
   triggerRows,
+  withActiveLimits,
+  limitsOfCondition,
   actionChoiceOf,
   offeredChoices,
   sourceKindOf,
@@ -71,6 +73,7 @@ describe('triggerRows', () => {
         onForSeconds: null,
         activeWindow: null,
         activeWhen: null,
+        customCondition: null,
         enabled: true,
         flagged: false,
         filter: { kind: 'fired', events: ['PRESS_SHORT'], parts: ['1', '2'] },
@@ -292,6 +295,7 @@ describe('on for a time, motion and cameras', () => {
       onForSeconds: 300,
       activeWindow: null,
       activeWhen: null,
+      customCondition: null,
       filter: { kind: 'motion' },
     })
     expect(row === undefined ? null : actionChoiceOf(row)).toBe('on-for')
@@ -342,20 +346,20 @@ describe('on for a time, motion and cameras', () => {
   it('changes the time, the window and the classes of an instance', () => {
     expect(withRowOnFor(held, 3_600)?.onForSeconds).toBe(3_600)
     const window = { days: ['sat' as const, 'sun' as const] }
-    expect(withActiveWindow(held, window)?.activeWindow).toEqual(window)
+    expect(withActiveWindow(held, window)?.condition).toEqual({ kind: 'time-is', ...window })
     const cleared = withActiveWindow(
       instance(
         'w',
         linkedTriggerValues({
           targetDeviceId: 4,
           action: 'on',
-          activeWindow: window,
+          condition: { kind: 'time-is' as const, ...window },
           sources: [MOTION],
         }),
       ),
       null,
     )
-    expect(cleared === null ? null : 'activeWindow' in cleared).toBe(false)
+    expect(cleared === null ? null : 'condition' in cleared).toBe(false)
     expect(withRowClasses(camera, 9, ['person', 'vehicle'])?.sources).toEqual([
       {
         kind: 'detection',
@@ -420,7 +424,7 @@ describe('the device-state limit of a row', () => {
 
   it('a row reads the limit and an instance takes and drops it', () => {
     const withNight = withActiveWhen(base, night)
-    expect(withNight?.activeWhen).toEqual(night)
+    expect(withNight?.condition).toEqual({ kind: 'device-is', ...night })
     const read = triggerRows([
       instance(
         'n',
@@ -440,13 +444,13 @@ describe('the device-state limit of a row', () => {
         linkedTriggerValues({
           targetDeviceId: 4,
           action: 'on',
-          activeWhen: night,
+          condition: { kind: 'device-is' as const, ...night },
           sources: [MOTION],
         }),
       ),
       null,
     )
-    expect(cleared === null ? null : 'activeWhen' in cleared).toBe(false)
+    expect(cleared === null ? null : 'condition' in cleared).toBe(false)
   })
 })
 
@@ -537,5 +541,44 @@ describe('moving a row to another source device', () => {
     expect(rowSourceKindOf({ kind: 'detection', classes: ['person'] })).toBe('camera')
     expect(rowSourceKindOf({ kind: 'category', categories: ['doorbell'] })).toBe('emitter')
     expect(rowSourceKindOf({ kind: 'custom' })).toBe('emitter')
+  })
+})
+
+describe('a condition the two controls cannot say (D1143)', () => {
+  const MOTION = {
+    kind: 'device-becomes' as const,
+    deviceId: 3,
+    cap: 'motion',
+    fieldPath: 'detected',
+    becomes: true,
+  }
+  const either = {
+    kind: 'any' as const,
+    children: [
+      { kind: 'time-is' as const, preset: 'night' as const },
+      { kind: 'time-is' as const, days: ['sat' as const] },
+    ],
+  }
+  const custom = instance(
+    'c',
+    linkedTriggerValues({
+      targetDeviceId: 4,
+      action: 'on',
+      condition: either,
+      sources: [MOTION],
+    }),
+  )
+
+  it('reads as a custom condition, with no limits on the controls', () => {
+    expect(limitsOfCondition(either)).toBeNull()
+    const [row] = triggerRows([custom]).rows
+    expect(row?.customCondition).toEqual(either)
+    expect(row?.activeWindow).toBeNull()
+    expect(row?.activeWhen).toBeNull()
+  })
+
+  it('an edit of the limits leaves it exactly as stored', () => {
+    const edited = withActiveLimits(custom, { preset: 'day' }, null)
+    expect(edited?.condition).toEqual(either)
   })
 })

@@ -48,6 +48,8 @@ export interface TriggerDialogInitial {
   readonly classes: readonly DetectionClass[]
   readonly activeWindow: TemplateTimeWindowValue | null
   readonly activeWhen: TemplateDeviceStateValue | null
+  /** A stored condition the two controls cannot say: shown read-only, never rewritten here. */
+  readonly customCondition: boolean
 }
 
 /**
@@ -166,27 +168,38 @@ export function TriggerDialog({
                   {t('customize.triggers.motionDetected')}
                 </p>
               )}
-              <TimeWindowControl
-                testId="trigger-window"
-                value={activeWindow ?? undefined}
-                disabled={busy}
-                onChange={(next) => {
-                  const parsed = TemplateTimeWindowValueSchema.safeParse(next)
-                  setActiveWindow(parsed.success ? parsed.data : null)
-                }}
-              />
-              <p className="text-xs text-foreground-subtle">
-                {t('build.templates.deviceState.only')}
-              </p>
-              <DeviceStateControl
-                testId="trigger-state"
-                value={state ?? undefined}
-                disabled={busy}
-                onChange={(next) => {
-                  const parsed = TemplateDeviceStateValueSchema.safeParse(next)
-                  setState(parsed.success ? parsed.data : null)
-                }}
-              />
+              {initial?.customCondition === true ? (
+                <p
+                  className="text-xs text-foreground-subtle"
+                  data-testid="trigger-custom-condition"
+                >
+                  {t('customize.triggers.conditionCustom')}
+                </p>
+              ) : (
+                <>
+                  <TimeWindowControl
+                    testId="trigger-window"
+                    value={activeWindow ?? undefined}
+                    disabled={busy}
+                    onChange={(next) => {
+                      const parsed = TemplateTimeWindowValueSchema.safeParse(next)
+                      setActiveWindow(parsed.success ? parsed.data : null)
+                    }}
+                  />
+                  <p className="text-xs text-foreground-subtle">
+                    {t('build.templates.deviceState.only')}
+                  </p>
+                  <DeviceStateControl
+                    testId="trigger-state"
+                    value={state ?? undefined}
+                    disabled={busy}
+                    onChange={(next) => {
+                      const parsed = TemplateDeviceStateValueSchema.safeParse(next)
+                      setState(parsed.success ? parsed.data : null)
+                    }}
+                  />
+                </>
+              )}
               <p className="text-xs text-foreground-subtle">
                 {t('customize.triggers.windowShared')}
               </p>

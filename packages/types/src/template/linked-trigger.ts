@@ -12,7 +12,7 @@
  * on, off or toggle of one capability of the target. "On" may be held for a
  * time (`onForSeconds`): the engine turns the target on only if it is off and
  * off again when the time is up, each new event restarting the time
- * (`automation/on-for.ts`). An optional time window limits when it runs. A
+ * (`automation/on-for.ts`). An optional condition tree (time, device states, any mix) limits when it runs. A
  * linked trigger commands the target; it never claims the target's state (that
  * belongs to the target's own provider, D663).
  */
@@ -21,11 +21,12 @@ import { EventVocabularyKindSchema } from '../capabilities/event-vocabulary.js'
 import { DetectionSubjectSchema } from '../automation/detection-subject.js'
 import { ON_FOR_MAX_SECONDS, onForActionOf } from '../automation/on-for.js'
 import {
+  TemplateConditionValueSchema,
   TemplateDeviceStateValueSchema,
   TemplateTimeWindowValueSchema,
   type TemplateInputValues,
 } from '../automation/template-link.js'
-import { DeviceFiredMatchSchema } from '../automation/when.js'
+import { DeviceFiredMatchSchema, type AutomationWhen } from '../automation/when.js'
 
 export const LINKED_TRIGGER_TEMPLATE_ID = 'builtin:linked-trigger'
 /** The input key whose value is the commanded device: the read keys on it. */
@@ -82,11 +83,12 @@ export const LINKED_TRIGGER_ACTIONS = ['on', 'off', 'toggle'] as const
 export const LinkedTriggerActionSchema = z.enum(LINKED_TRIGGER_ACTIONS)
 export type LinkedTriggerAction = z.infer<typeof LinkedTriggerActionSchema>
 
-/** The template input keys of the optional duration and time window. */
+/** The template input keys of the optional duration and condition. */
 export const LINKED_TRIGGER_ON_FOR_INPUT = 'onFor'
-export const LINKED_TRIGGER_WINDOW_INPUT = 'active'
-/** The optional limit on the state of a device (a derived "is night"). */
-export const LINKED_TRIGGER_STATE_INPUT = 'activeWhen'
+export const LINKED_TRIGGER_CONDITION_INPUT = 'condition'
+/** The retired inputs the condition replaced (D1143): read only by the migration. */
+const LEGACY_WINDOW_INPUT = 'active'
+const LEGACY_STATE_INPUT = 'activeWhen'
 
 export const LinkedTriggerParamsSchema = z
   .object({
@@ -96,10 +98,8 @@ export const LinkedTriggerParamsSchema = z
     capability: z.string().min(1).default('switch'),
     /** With `on`: on only if it is off, and off again after this long. */
     onForSeconds: z.number().int().min(1).max(ON_FOR_MAX_SECONDS).optional(),
-    /** Only inside this time of day and these days. */
-    activeWindow: TemplateTimeWindowValueSchema.optional(),
-    /** Only while this device field holds this value (a derived "is night" reads on). */
-    activeWhen: TemplateDeviceStateValueSchema.optional(),
+    /** Only while this condition tree holds; absent is always active. */
+    condition: TemplateConditionValueSchema.optional(),
     sources: z.array(LinkedTriggerSourceSchema).min(1).max(LINKED_TRIGGER_SOURCES_MAX),
   })
   .superRefine((params, ctx) => {
@@ -112,7 +112,13 @@ export const LinkedTriggerParamsSchema = z
       })
     }
   })
-export type LinkedTriggerParams = z.input<typeof LinkedTriggerParamsSchema>
+/**
+ * The recursive condition schema takes `unknown` in, so `z.input` would type
+ * `condition` as unknown: it is named as the tree it is.
+ */
+export type LinkedTriggerParams = Omit<z.input<typeof LinkedTriggerParamsSchema>, 'condition'> & {
+  readonly condition?: AutomationWhen
+}
 
 /** The template input values for the parameters; the template judges them again. */
 export function linkedTriggerValues(params: LinkedTriggerParams): TemplateInputValues {
@@ -124,10 +130,9 @@ export function linkedTriggerValues(params: LinkedTriggerParams): TemplateInputV
     ...(parsed.onForSeconds === undefined
       ? {}
       : { [LINKED_TRIGGER_ON_FOR_INPUT]: parsed.onForSeconds }),
-    ...(parsed.activeWindow === undefined
+    ...(parsed.condition === undefined
       ? {}
-      : { [LINKED_TRIGGER_WINDOW_INPUT]: parsed.activeWindow }),
-    ...(parsed.activeWhen === undefined ? {} : { [LINKED_TRIGGER_STATE_INPUT]: parsed.activeWhen }),
+      : { [LINKED_TRIGGER_CONDITION_INPUT]: parsed.condition }),
   }
 }
 
@@ -154,12 +159,55 @@ export function linkedTriggerParamsOf(
     ...(values[LINKED_TRIGGER_ON_FOR_INPUT] === undefined
       ? {}
       : { onForSeconds: values[LINKED_TRIGGER_ON_FOR_INPUT] }),
-    ...(values[LINKED_TRIGGER_WINDOW_INPUT] === undefined
+    ...(values[LINKED_TRIGGER_CONDITION_INPUT] === undefined
       ? {}
-      : { activeWindow: values[LINKED_TRIGGER_WINDOW_INPUT] }),
-    ...(values[LINKED_TRIGGER_STATE_INPUT] === undefined
-      ? {}
-      : { activeWhen: values[LINKED_TRIGGER_STATE_INPUT] }),
+      : { condition: values[LINKED_TRIGGER_CONDITION_INPUT] }),
   })
   return parsed.success ? parsed.data : null
+}
+
+export interface LinkedTriggerValuesMigration {
+  /** `unchanged`: already the one shape. `unreadable`: a legacy value did not parse; `values` is the input, untouched. */
+  readonly status: 'unchanged' | 'migrated' | 'unreadable'
+  readonly values: TemplateInputValues
+}
+
+/**
+ * The stored values of a linked trigger made before D1143 (`active` time window,
+ * `activeWhen` device state) in the one shape: a `condition` tree. Pure and
+ * idempotent: a second pass over its own output is `unchanged`. A legacy value
+ * that does not parse is `unreadable` and the values come back as they were.
+ */
+export function migrateLinkedTriggerValues(
+  values: TemplateInputValues,
+): LinkedTriggerValuesMigration {
+  const window = values[LEGACY_WINDOW_INPUT]
+  const state = values[LEGACY_STATE_INPUT]
+  if (window === undefined && state === undefined) return { status: 'unchanged', values }
+  const children: AutomationWhen[] = []
+  const existing = values[LINKED_TRIGGER_CONDITION_INPUT]
+  if (existing !== undefined) {
+    const parsed = TemplateConditionValueSchema.safeParse(existing)
+    if (!parsed.success) return { status: 'unreadable', values }
+    children.push(parsed.data)
+  }
+  if (window !== undefined) {
+    const parsed = TemplateTimeWindowValueSchema.safeParse(window)
+    if (!parsed.success) return { status: 'unreadable', values }
+    children.push({ kind: 'time-is', ...parsed.data })
+  }
+  if (state !== undefined) {
+    const parsed = TemplateDeviceStateValueSchema.safeParse(state)
+    if (!parsed.success) return { status: 'unreadable', values }
+    children.push({ kind: 'device-is', ...parsed.data })
+  }
+  const tree: AutomationWhen =
+    children.length === 1 && children[0] !== undefined ? children[0] : { kind: 'all', children }
+  const checked = TemplateConditionValueSchema.safeParse(tree)
+  if (!checked.success) return { status: 'unreadable', values }
+  const { [LEGACY_WINDOW_INPUT]: _w, [LEGACY_STATE_INPUT]: _s, ...rest } = values
+  return {
+    status: 'migrated',
+    values: { ...rest, [LINKED_TRIGGER_CONDITION_INPUT]: checked.data },
+  }
 }

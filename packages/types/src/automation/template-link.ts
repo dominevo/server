@@ -13,7 +13,7 @@
  */
 import { z } from 'zod'
 import { EventVocabularyKindSchema } from '../capabilities/event-vocabulary.js'
-import { DeviceIsLeafSchema, TimeIsWindowSchema } from './when.js'
+import { AutomationConditionSchema, DeviceIsLeafSchema, TimeIsWindowSchema } from './when.js'
 
 /** An `event` input's value: the same three narrowing lists a `device-fired` row takes. */
 export const TemplateEventValueSchema = z
@@ -51,6 +51,13 @@ export const TemplateDeviceStateValueSchema = DeviceIsLeafSchema.omit({ kind: tr
 export type TemplateDeviceStateValue = z.infer<typeof TemplateDeviceStateValueSchema>
 
 /**
+ * A `condition` input's value: a condition tree (state leaves under all / any / not),
+ * the automation `when` grammar's own schema. "No limit" is the input left without a value.
+ */
+export const TemplateConditionValueSchema = AutomationConditionSchema
+export type TemplateConditionValue = z.infer<typeof TemplateConditionValueSchema>
+
+/**
  * An `entries` input's value: automation elements VERBATIM — event leaves of a
  * `when` tree, or steps of a branch. Judged with the automation's own schemas
  * (`valueProblem` in the template engine), so there is no second shape here.
@@ -68,6 +75,8 @@ export const TemplateScalarValueSchema = z.union([
   z.array(z.number().int().nonnegative()),
   TemplateEventValueSchema,
   TemplateActionValueSchema,
+  // First: a tree always carries a `kind`, which the window below would strip and accept.
+  TemplateConditionValueSchema,
   // Before the window: it names a device, which a window never does.
   TemplateDeviceStateValueSchema,
   TemplateTimeWindowValueSchema,

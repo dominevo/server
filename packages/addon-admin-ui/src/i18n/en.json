@@ -3242,7 +3242,8 @@
       "editTitle": "Trigger from {{name}}",
       "addTitle": "Add a trigger",
       "notRead": "This trigger changed since the list was loaded. Reload and apply your edit again.",
-      "eventsRequired": "Pick at least one event this link fires on."
+      "eventsRequired": "Pick at least one event this link fires on.",
+      "conditionCustom": "This trigger has a custom condition. It keeps working as saved; editing it comes with the condition editor."
     },
     "usedBy": {
       "section": "Used by",

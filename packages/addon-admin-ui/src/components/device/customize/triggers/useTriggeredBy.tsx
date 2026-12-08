@@ -350,6 +350,7 @@ export function useTriggeredBy(device: DeviceInfo): TriggeredByState {
     classes: row.filter.kind === 'detection' ? row.filter.classes : [],
     activeWindow: row.activeWindow,
     activeWhen: row.activeWhen,
+    customCondition: row.customCondition !== null,
   })
 
   /** A new trigger from the dialog: the source's defaults, then what the operator changed. */

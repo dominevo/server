@@ -516,6 +516,29 @@ export function hasTriggeredByLeaves(when: AutomationWhen): boolean {
   return found
 }
 
+/**
+ * A condition tree: the `when` grammar with STATE leaves only (all / any / not
+ * and every leaf that reads how things are now). An event leaf (something
+ * that happens) and `triggered-by` (it reads the run) are not conditions.
+ * It is the ONE shape of "only when": the same schema judges it wherever a
+ * limit on an automation is stored (a linked trigger's `condition`).
+ */
+export const AutomationConditionSchema: z.ZodType<AutomationWhen> =
+  AutomationWhenSchema.superRefine((tree, ctx) => {
+    if (hasEventLeaves(tree)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'a condition holds states, not events',
+      })
+    }
+    if (hasTriggeredByLeaves(tree)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'a condition cannot read the run that started it',
+      })
+    }
+  })
+
 /** Why a `triggered-by` leaf is refused outside an automation: there is no trigger row to name. */
 export const TRIGGERED_BY_NEEDS_AUTOMATION =
   '"triggered by" reads which trigger started an automation — an action or a scheduler has no trigger rows, so it could never be true here'

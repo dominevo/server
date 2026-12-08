@@ -17,6 +17,9 @@
 import {
   builtinAutomationTemplate,
   isBuiltinTemplateId,
+  LINKED_TRIGGER_TARGET_INPUT,
+  LINKED_TRIGGER_TEMPLATE_ID,
+  migrateLinkedTriggerValues,
   type TemplateInstance,
   ALL_CAPABILITY_DEFINITIONS,
   capUnitResolver,
@@ -52,6 +55,8 @@ export interface ReexpandReport {
   readonly updated: number
   readonly flagged: number
   readonly failed: number
+  /** Instances whose stored values moved to the current shape (D1143); also counted in `updated`. */
+  readonly migrated: number
 }
 
 export interface AutomationTemplateInstancesDeps {
@@ -82,8 +87,38 @@ function flaggedAsEdited(code: string, recipe: AutomationRecipe): string | null 
   if (link.problems?.some((p) => p.code === 'edited-by-hand') === true) return null
   return replaceRecipeLiteral(code, {
     ...recipe,
-    template: { ...link, problems: [{ code: 'edited-by-hand', detail: EDITED_BY_HAND_DETAIL }] },
+    template: {
+      ...link,
+      problems: [{ code: 'edited-by-hand', detail: EDITED_BY_HAND_DETAIL }],
+    },
   })
+}
+
+/**
+ * A linked trigger made before D1143 stores its limits as `active` / `activeWhen`;
+ * the one shape is a `condition`. Returns the recipe carrying the migrated values,
+ * `null` when the stored values are unreadable (the row is then left untouched), and
+ * the recipe itself when there is nothing to migrate.
+ */
+function withMigratedValues(
+  recipe: AutomationRecipe,
+): { readonly recipe: AutomationRecipe; readonly migrated: boolean } | null {
+  const link = recipe.template
+  if (link === undefined || link.templateId !== LINKED_TRIGGER_TEMPLATE_ID) {
+    return { recipe, migrated: false }
+  }
+  const result = migrateLinkedTriggerValues(link.values)
+  if (result.status === 'unreadable') return null
+  if (result.status === 'unchanged') return { recipe, migrated: false }
+  return {
+    recipe: { ...recipe, template: { ...link, values: result.values } },
+    migrated: true,
+  }
+}
+
+function targetDeviceOf(recipe: AutomationRecipe): number | undefined {
+  const target = recipe.template?.values[LINKED_TRIGGER_TARGET_INPUT]
+  return typeof target === 'number' ? target : undefined
 }
 
 function errorText(error: unknown): string {
@@ -143,7 +178,10 @@ export function automationTemplateInstancesOver(
 
   return {
     using: async (templateId) =>
-      instancesOf(templateId).map(({ block }) => ({ blockId: block.id, name: block.name })),
+      instancesOf(templateId).map(({ block }) => ({
+        blockId: block.id,
+        name: block.name,
+      })),
 
     flagRetired: async (shippedIds) => {
       let flagged = 0
@@ -173,7 +211,11 @@ export function automationTemplateInstancesOver(
           )
         } catch (error: unknown) {
           deps.logger.warn('automation template: a retired instance could not be flagged', {
-            meta: { templateId: link.templateId, blockId: block.id, error: errorText(error) },
+            meta: {
+              templateId: link.templateId,
+              blockId: block.id,
+              error: errorText(error),
+            },
           })
         }
       }
@@ -184,16 +226,33 @@ export function automationTemplateInstancesOver(
       let updated = 0
       let flagged = 0
       let failed = 0
-      for (const { block, recipe } of instancesOf(templateId)) {
-        if (!isGeneratedCode(block.code, recipe)) {
-          const flaggedCode = flaggedAsEdited(block.code, recipe)
+      let migrated = 0
+      for (const { block, recipe: stored } of instancesOf(templateId)) {
+        const moved = withMigratedValues(stored)
+        const deviceId = targetDeviceOf(stored)
+        const tags = deviceId === undefined ? {} : { tags: { deviceId } }
+        if (moved === null) {
+          failed += 1
+          deps.logger.warn(
+            'automation template: a linked trigger has legacy limits that do not parse, left as it was',
+            { ...tags, meta: { templateId, blockId: block.id } },
+          )
+          continue
+        }
+        const recipe = moved.recipe
+        if (!isGeneratedCode(block.code, stored)) {
+          const flaggedCode = flaggedAsEdited(block.code, stored)
           if (flaggedCode === null) continue
           try {
             await deps.saveCode(block.id, flaggedCode)
           } catch (error: unknown) {
             failed += 1
             deps.logger.warn('automation template: a hand-edited instance could not be flagged', {
-              meta: { templateId, blockId: block.id, error: errorText(error) },
+              meta: {
+                templateId,
+                blockId: block.id,
+                error: errorText(error),
+              },
             })
             continue
           }
@@ -205,6 +264,12 @@ export function automationTemplateInstancesOver(
           continue
         }
         const next = reexpandAutomationInstance(payload, recipe)
+        if (moved.migrated && !next.flagged) {
+          deps.logger.info('automation template: a linked trigger moved to a condition tree', {
+            ...tags,
+            meta: { templateId, blockId: block.id },
+          })
+        }
         const prepared = prepareRecipeUnits(next.recipe, units)
         if (!prepared.ok) {
           failed += 1
@@ -216,7 +281,10 @@ export function automationTemplateInstancesOver(
           )
           continue
         }
-        const code = generateAutomationBlock({ name: block.name, recipe: prepared.recipe })
+        const code = generateAutomationBlock({
+          name: block.name,
+          recipe: prepared.recipe,
+        })
         if (code === block.code) continue
         try {
           await deps.saveCode(block.id, code)
@@ -241,12 +309,13 @@ export function automationTemplateInstancesOver(
           )
         } else {
           updated += 1
+          if (moved.migrated) migrated += 1
         }
       }
       deps.logger.info('automation template: instances re-expanded', {
-        meta: { templateId, updated, flagged, failed },
+        meta: { templateId, updated, flagged, failed, migrated },
       })
-      return { updated, flagged, failed }
+      return { updated, flagged, failed, migrated }
     },
   }
 }

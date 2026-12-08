@@ -3317,7 +3317,8 @@
       "editTitle": "Trigger di {{name}}",
       "addTitle": "Aggiungi un comando",
       "notRead": "Questo trigger e cambiato dopo il caricamento dell'elenco. Ricarica e ripeti la modifica.",
-      "eventsRequired": "Scegli almeno un evento che attiva questo collegamento."
+      "eventsRequired": "Scegli almeno un evento che attiva questo collegamento.",
+      "conditionCustom": "Questo trigger ha una condizione personalizzata. Continua a funzionare come salvata; la modifica arriverà con l'editor di condizioni."
     },
     "usedBy": {
       "section": "Usato da",

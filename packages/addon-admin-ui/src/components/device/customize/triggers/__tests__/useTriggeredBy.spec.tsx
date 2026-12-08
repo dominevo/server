@@ -802,8 +802,13 @@ describe('Triggered by rows', () => {
       fireEvent.click(screen.getByRole('button', { name: 'set-state' }))
       saveDialog()
       const params = await writtenParams()
-      expect(params?.activeWindow).toEqual({ preset: 'night' })
-      expect(params?.activeWhen).toMatchObject({ cap: 'switch', fieldPath: 'on', value: true })
+      expect(params?.condition).toMatchObject({
+        kind: 'all',
+        children: [
+          { kind: 'time-is', preset: 'night' },
+          { kind: 'device-is', cap: 'switch', fieldPath: 'on', value: true },
+        ],
+      })
     })
 
     it('an edit keeps the stored conditions of the source it does not change and adds a limit', async () => {
@@ -812,7 +817,7 @@ describe('Triggered by rows', () => {
       fireEvent.click(screen.getByRole('button', { name: 'set-window' }))
       saveDialog()
       const params = await writtenParams()
-      expect(params?.activeWindow).toEqual({ preset: 'night' })
+      expect(params?.condition).toEqual({ kind: 'time-is', preset: 'night' })
       expect(params?.sources).toEqual(
         paramsIn(String(update.mock.calls[0]?.[0].block.code))?.sources,
       )
@@ -846,7 +851,7 @@ describe('Triggered by rows', () => {
       fireEvent.click(screen.getByRole('button', { name: 'set-state' }))
       saveDialog()
       const params = await writtenParams()
-      expect(params?.activeWhen).toMatchObject({ cap: 'switch' })
+      expect(params?.condition).toMatchObject({ kind: 'device-is', cap: 'switch' })
     })
   })
 })

@@ -174,6 +174,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The boot probe replaces the published accelerator facts, so a WebGPU adapter from a previous boot or removed hardware does not survive a restart; a node resolving hardware without facts logs it once
 - A pool that publishes accelerator facts before the boot probe finishes keeps its rows
 - Personal device error messages (English and Italian).
+- A Customize trigger's limit is now one condition tree; existing triggers are migrated at start
 
 ### Removed
 

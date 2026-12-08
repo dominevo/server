@@ -13,12 +13,11 @@ import {
 } from './automation-template.js'
 import { ON_FOR_MAX_SECONDS } from '../automation/on-for.js'
 import {
+  LINKED_TRIGGER_CONDITION_INPUT,
   LINKED_TRIGGER_ON_FOR_INPUT,
   LINKED_TRIGGER_SOURCES_MAX,
   LINKED_TRIGGER_TARGET_INPUT,
   LINKED_TRIGGER_TEMPLATE_ID,
-  LINKED_TRIGGER_STATE_INPUT,
-  LINKED_TRIGGER_WINDOW_INPUT,
 } from './linked-trigger.js'
 
 export const BUILTIN_TEMPLATE_ID_PREFIX = 'builtin:'
@@ -30,32 +29,17 @@ export interface BuiltinAutomationTemplate {
 }
 
 /** The optional limit a built-in ends with: no value, no limit. */
-const ACTIVE_WINDOW_KEY = LINKED_TRIGGER_WINDOW_INPUT
-const activeWindowInput: TemplateScalarInput = {
-  kind: 'time-window',
-  key: ACTIVE_WINDOW_KEY,
+const conditionInput: TemplateScalarInput = {
+  kind: 'condition',
+  key: LINKED_TRIGGER_CONDITION_INPUT,
   label: 'Only when',
-  description: 'Limit the automation to a time of day, to some days, or both.',
+  description: 'Limit the automation to while a condition holds: time, device states, and any mix.',
   optional: true,
 }
 /** Declared last: it moves the tree the other bindings write into one level down. */
-const activeWindowGate: TemplateGateBinding = {
+const conditionGate: TemplateGateBinding = {
   kind: 'gate',
-  input: ACTIVE_WINDOW_KEY,
-  path: ['when'],
-}
-
-const activeWhenInput: TemplateScalarInput = {
-  kind: 'device-state',
-  key: LINKED_TRIGGER_STATE_INPUT,
-  label: 'Only while',
-  description: 'Limit the automation to while a device reads a value, such as a derived night.',
-  optional: true,
-}
-/** Declared after the window gate, so the device state sits inside it. */
-const activeWhenGate: TemplateGateBinding = {
-  kind: 'gate',
-  input: LINKED_TRIGGER_STATE_INPUT,
+  input: LINKED_TRIGGER_CONDITION_INPUT,
   path: ['when'],
 }
 
@@ -82,7 +66,11 @@ const linkedTrigger: BuiltinAutomationTemplate = {
       runMode: { mode: 'queued', max: 5 },
     },
     inputs: [
-      { kind: 'device', key: LINKED_TRIGGER_TARGET_INPUT, label: 'Device to command' },
+      {
+        kind: 'device',
+        key: LINKED_TRIGGER_TARGET_INPUT,
+        label: 'Device to command',
+      },
       {
         kind: 'action',
         key: 'action',
@@ -107,8 +95,7 @@ const linkedTrigger: BuiltinAutomationTemplate = {
         max: ON_FOR_MAX_SECONDS,
         optional: true,
       },
-      activeWindowInput,
-      activeWhenInput,
+      conditionInput,
     ],
     bindings: [
       {
@@ -124,8 +111,7 @@ const linkedTrigger: BuiltinAutomationTemplate = {
         input: LINKED_TRIGGER_ON_FOR_INPUT,
         path: ['actions', 0, 'onFor', 'seconds'],
       },
-      activeWindowGate,
-      activeWhenGate,
+      conditionGate,
     ],
   },
 }

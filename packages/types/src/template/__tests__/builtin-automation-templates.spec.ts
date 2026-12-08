@@ -17,16 +17,31 @@ import type { TimeSite } from '../../time/time-spec.js'
 import { linkedTriggerValues } from '../linked-trigger.js'
 import { BUTTONS_FIXTURE_ID, BUTTONS_FIXTURE_PAYLOAD } from './buttons-fixture.js'
 
-const FIRED = { kind: 'device-fired', deviceId: 5656, sourceIds: ['1'], eventIds: ['press_short'] }
+const FIRED = {
+  kind: 'device-fired',
+  deviceId: 5656,
+  sourceIds: ['1'],
+  eventIds: ['press_short'],
+}
 const LINKED_MOTION: TemplateInputValues = linkedTriggerValues({
   targetDeviceId: 4,
   action: 'on',
   onForSeconds: 300,
   sources: [
-    { kind: 'device-becomes', deviceId: 3, cap: 'motion', fieldPath: 'detected', becomes: true },
+    {
+      kind: 'device-becomes',
+      deviceId: 3,
+      cap: 'motion',
+      fieldPath: 'detected',
+      becomes: true,
+    },
   ],
 })
-const STEP = { kind: 'command', actionId: 'switch.on', target: { kind: 'devices', ids: [50] } }
+const STEP = {
+  kind: 'command',
+  actionId: 'switch.on',
+  target: { kind: 'devices', ids: [50] },
+}
 
 /** The operator's: Tasto 1 short press toggles two lights; a second button turns a room's switches off. */
 const BUTTONS_2: TemplateInputValues = {
@@ -34,8 +49,16 @@ const BUTTONS_2: TemplateInputValues = {
     {
       when: [FIRED],
       do: [
-        { kind: 'command', actionId: 'switch.toggle', target: { kind: 'devices', ids: [6001] } },
-        { kind: 'command', actionId: 'switch.toggle', target: { kind: 'devices', ids: [6002] } },
+        {
+          kind: 'command',
+          actionId: 'switch.toggle',
+          target: { kind: 'devices', ids: [6001] },
+        },
+        {
+          kind: 'command',
+          actionId: 'switch.toggle',
+          target: { kind: 'devices', ids: [6002] },
+        },
       ],
     },
     {
@@ -122,7 +145,11 @@ describe('built-in automation templates', () => {
               {
                 kind: 'command',
                 actionId: 'switch.off',
-                target: { kind: 'domain', deviceType: 'switch', roomId: 'Bagno' },
+                target: {
+                  kind: 'domain',
+                  deviceType: 'switch',
+                  roomId: 'Bagno',
+                },
               },
             ],
           },
@@ -167,7 +194,12 @@ describe('built-in automation templates', () => {
 
   it('Buttons → devices: an entry that is not an automation element is refused', () => {
     const out = expandAutomationTemplate(payloadOf('fixture:buttons'), {
-      buttons: [{ when: [FIRED], do: [{ kind: 'command', actionId: 'no.such_action' }] }],
+      buttons: [
+        {
+          when: [FIRED],
+          do: [{ kind: 'command', actionId: 'no.such_action' }],
+        },
+      ],
     })
     expect(out.ok).toBe(false)
   })
@@ -242,12 +274,21 @@ describe('built-in automation templates', () => {
 })
 
 describe('built-in automation templates: the optional "Only when" window', () => {
-  const ROME: TimeSite = { lat: 41.9028, lon: 12.4964, timeZone: 'Europe/Rome' }
+  const ROME: TimeSite = {
+    lat: 41.9028,
+    lon: 12.4964,
+    timeZone: 'Europe/Rome',
+  }
   const nightWeekdays: TemplateTimeWindowValue = {
-    between: { from: { kind: 'clock', hh: 22, mm: 0 }, to: { kind: 'clock', hh: 6, mm: 0 } },
+    between: {
+      from: { kind: 'clock', hh: 22, mm: 0 },
+      to: { kind: 'clock', hh: 6, mm: 0 },
+    },
     days: ['mon', 'tue', 'wed', 'thu', 'fri'],
   }
-  const buttons: TemplateInputValues = { buttons: [{ when: [FIRED], do: [STEP] }] }
+  const buttons: TemplateInputValues = {
+    buttons: [{ when: [FIRED], do: [STEP] }],
+  }
   const motion: TemplateInputValues = LINKED_MOTION
 
   /** The built-in as it was before the window existed: no input, no gate. */
@@ -255,7 +296,12 @@ describe('built-in automation templates: the optional "Only when" window', () =>
     const payload = payloadOf(id)
     return {
       ...payload,
-      inputs: payload.inputs.filter((input) => input.kind !== 'time-window'),
+      inputs: payload.inputs.filter(
+        (input) =>
+          input.kind !== 'time-window' &&
+          input.kind !== 'device-state' &&
+          input.kind !== 'condition',
+      ),
       bindings: payload.bindings.filter((binding) => binding.kind !== 'gate'),
     }
   }
@@ -280,7 +326,14 @@ describe('built-in automation templates: the optional "Only when" window', () =>
       ['builtin:linked-trigger', motion],
     ] as const) {
       const bare = expandAutomationTemplate(withoutWindow(id), values)
-      const out = expandAutomationTemplate(payloadOf(id), { ...values, active: nightWeekdays })
+      const limit: TemplateInputValues =
+        id === 'builtin:linked-trigger'
+          ? { condition: { kind: 'time-is' as const, ...nightWeekdays } }
+          : { active: nightWeekdays }
+      const out = expandAutomationTemplate(payloadOf(id), {
+        ...values,
+        ...limit,
+      })
       expect(out.ok && bare.ok).toBe(true)
       if (!out.ok || !bare.ok) return
       expect(out.recipe.when).toEqual({
@@ -302,7 +355,7 @@ describe('built-in automation templates: the optional "Only when" window', () =>
     const bare = expandAutomationTemplate(payloadOf('builtin:linked-trigger'), motion)
     const out = expandAutomationTemplate(payloadOf('builtin:linked-trigger'), {
       ...motion,
-      activeWhen: night,
+      condition: { kind: 'device-is', ...night },
     })
     expect(out.ok && bare.ok).toBe(true)
     if (!out.ok || !bare.ok) return
@@ -322,13 +375,61 @@ describe('built-in automation templates: the optional "Only when" window', () =>
     } as const
     const out = expandAutomationTemplate(payloadOf('builtin:linked-trigger'), {
       ...motion,
-      active: nightWeekdays,
-      activeWhen: night,
+      condition: {
+        kind: 'all',
+        children: [
+          { kind: 'time-is', ...nightWeekdays },
+          { kind: 'device-is', ...night },
+        ],
+      },
     })
     expect(out.ok).toBe(true)
     if (!out.ok) return
     expect(JSON.stringify(out.recipe.when)).toContain('"device-is"')
     expect(JSON.stringify(out.recipe.when)).toContain('"time-is"')
+  })
+
+  it('a condition may be any state tree: an "any" with a "not" folds in whole', () => {
+    const tree = {
+      kind: 'any' as const,
+      children: [
+        { kind: 'time-is' as const, ...nightWeekdays },
+        {
+          kind: 'not' as const,
+          child: {
+            kind: 'device-is' as const,
+            deviceId: 77,
+            cap: 'binary',
+            fieldPath: 'on',
+            operator: 'eq' as const,
+            value: true,
+          },
+        },
+      ],
+    }
+    const bare = expandAutomationTemplate(payloadOf('builtin:linked-trigger'), motion)
+    const out = expandAutomationTemplate(payloadOf('builtin:linked-trigger'), {
+      ...motion,
+      condition: tree,
+    })
+    expect(out.ok && bare.ok).toBe(true)
+    if (!out.ok || !bare.ok) return
+    expect(out.recipe.when).toEqual({
+      kind: 'all',
+      children: [tree, bare.recipe.when],
+    })
+  })
+
+  it('a condition holding an event leaf is refused at the condition input', () => {
+    const out = expandAutomationTemplate(payloadOf('builtin:linked-trigger'), {
+      ...motion,
+      condition: { kind: 'manual' },
+    })
+    expect(out.ok).toBe(false)
+    if (out.ok) return
+    expect(out.problems).toEqual([
+      expect.objectContaining({ code: 'invalid-input', input: 'condition' }),
+    ])
   })
 
   it('a button press runs its branch inside the window and nothing outside it', () => {
@@ -361,12 +462,12 @@ describe('built-in automation templates: the optional "Only when" window', () =>
   it('a window with neither a time nor a day is refused at its own address', () => {
     const out = expandAutomationTemplate(payloadOf('builtin:linked-trigger'), {
       ...motion,
-      active: { days: [] },
+      condition: { kind: 'time-is', days: [] },
     })
     expect(out.ok).toBe(false)
     if (out.ok) return
     expect(out.problems).toEqual([
-      expect.objectContaining({ code: 'invalid-input', input: 'active' }),
+      expect.objectContaining({ code: 'invalid-input', input: 'condition' }),
     ])
   })
 })
