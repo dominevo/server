@@ -16,6 +16,7 @@ import { TEXT_SECTION_LABEL } from '../../lib/responsive'
 import { Button } from '../../primitives/button'
 import { Checkbox } from '../../primitives/checkbox'
 import { IconButton } from '../../primitives/icon-button'
+import { Radio } from '../../primitives/radio'
 import { type ShellLayout, useContainerLayout } from './use-container-layout'
 
 export interface SelectionShellItem {
@@ -373,6 +374,8 @@ export interface SelectionShellRowProps {
   readonly aside?: string
   readonly checked: boolean
   readonly disabled?: boolean
+  /** One pick at a time: a radio instead of a checkbox. */
+  readonly single?: boolean
   readonly onToggle: () => void
 }
 
@@ -383,6 +386,7 @@ export function SelectionShellRow({
   aside,
   checked,
   disabled = false,
+  single = false,
   onToggle,
 }: SelectionShellRowProps): ReactNode {
   return (
@@ -392,7 +396,11 @@ export function SelectionShellRow({
         disabled ? 'opacity-60' : 'cursor-pointer hover:bg-surface-hover',
       )}
     >
-      <Checkbox checked={checked} disabled={disabled} onChange={onToggle} />
+      {single ? (
+        <Radio checked={checked} disabled={disabled} onChange={onToggle} />
+      ) : (
+        <Checkbox checked={checked} disabled={disabled} onChange={onToggle} />
+      )}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-sm text-foreground">{label}</span>
         {detail !== undefined && (

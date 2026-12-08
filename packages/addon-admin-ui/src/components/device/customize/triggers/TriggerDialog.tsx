@@ -1,6 +1,6 @@
 /**
  * The one dialog "Triggered by" opens, to add a trigger and to edit one: the source
- * device through the common `SourceSelector`, then the conditions of that source (its
+ * device through the library's `OneItemPicker`, then the conditions of that source (its
  * events and parts, or a camera's classes) and when the trigger may run (a time
  * window, and a device that must read a value). It owns a local draft and hands
  * the result to the section on Save; it writes nothing.
@@ -19,6 +19,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  OneItemPicker,
 } from '@dominevo/ui-library'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -28,7 +29,7 @@ import {
 } from '../../../../pages/build/templates/TemplateInputsForm'
 import type { AssignmentCandidate } from '../assignments/assignment-candidates'
 import type { Known } from '../known'
-import { SourceSelector } from '../source-selector/SourceSelector'
+import { useCandidateListing } from '../source-selector/use-candidate-listing'
 import { ClassFields, FiredFields } from './TriggerConditionFields'
 import {
   type DetectionClass,
@@ -97,6 +98,7 @@ export function TriggerDialog({
   const [state, setState] = useState<TemplateDeviceStateValue | null>(initial?.activeWhen ?? null)
   const [eventsDeclared, setEventsDeclared] = useState<number | null>(null)
   const deviceId = picked[0] ?? null
+  const listing = useCandidateListing(true, candidates, [], null)
   // The row's own source keeps its stored kind: the live lookup can be unanswered
   // (offline, removed, caps pending) and must not hide what is already stored.
   const kind =
@@ -131,12 +133,16 @@ export function TriggerDialog({
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
         <DialogBody className="flex flex-col gap-3 p-2 sm:p-4">
-          <SourceSelector
-            kind="devices"
-            candidates={candidates}
-            picked={picked}
-            onPickedChange={pick}
-            onChoose={(chosen) => pick(chosen.map((c) => c.deviceId))}
+          <OneItemPicker<number>
+            items={listing.items}
+            listState={listing.listState}
+            value={deviceId}
+            onChange={(id) => pick(id === null ? [] : [id])}
+            {...(listing.failedMessage !== undefined
+              ? { failedMessage: listing.failedMessage }
+              : {})}
+            emptyMessage={t('customize.assign.none')}
+            testId="customize-device-picker"
           />
           {deviceId !== null && (
             <div className="flex flex-col gap-3" data-testid="trigger-conditions">

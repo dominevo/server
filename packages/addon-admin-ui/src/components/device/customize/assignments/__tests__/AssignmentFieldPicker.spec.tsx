@@ -96,7 +96,7 @@ describe('AssignmentFieldPicker — device, then field, then (optional) details'
         </SystemProvider>
       </QueryClientProvider>,
     )
-    fireEvent.click(screen.getByRole('checkbox', { name: /Mangiatoia PetKit/ }))
+    fireEvent.click(screen.getByRole('radio', { name: /Mangiatoia PetKit/ }))
     expect(screen.getByRole('option', { name: /numeric-sensor\.value/ })).toBeTruthy()
     // a boolean cannot fill a number (a string could: `number(x)`, D663)
     expect(screen.queryByRole('option', { name: /numeric-sensor\.stale/ })).toBeNull()

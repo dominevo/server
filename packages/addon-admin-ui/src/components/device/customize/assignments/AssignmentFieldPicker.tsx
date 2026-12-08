@@ -1,6 +1,6 @@
 /**
  * The device → field picker (spec §6): the battery and consumables cards pick
- * a NUMERIC field of another device. Step 1 is the shared {@link DevicePicker};
+ * a NUMERIC field of another device. Step 1 is the shared {@link OneItemPicker};
  * step 2 is `DeviceFields` (`sourceFor`); step 3 is the caller's `extra`.
  * Confirm waits for a field and for `extraComplete`.
  */
@@ -9,7 +9,6 @@ import {
   Button,
   type DeviceListState,
   DeviceName,
-  DevicePicker,
   Dialog,
   DialogBody,
   DialogContent,
@@ -17,7 +16,8 @@ import {
   DialogHeader,
   DialogTitle,
   ErrorBox,
-  type PickerItem,
+  type AddManyItem,
+  OneItemPicker,
   TEXT_SECTION_LABEL,
   useDeviceManagerListAll,
 } from '@dominevo/ui-library'
@@ -68,12 +68,12 @@ function FieldDeviceStep({
   }, [data, excludeDeviceIds])
   const byId = useMemo(() => new Map(fleet.map((d) => [d.id, d])), [fleet])
   const items = useMemo(
-    (): readonly PickerItem<number>[] =>
+    (): readonly AddManyItem<number>[] =>
       fleet.map((d) => ({
         id: d.id,
         name: d.name,
         type: d.type,
-        ...(d.location !== null ? { location: d.location } : {}),
+        ...(d.location !== null ? { group: d.location, location: d.location } : {}),
       })),
     [fleet],
   )
@@ -90,17 +90,15 @@ function FieldDeviceStep({
     if (device !== undefined) onSelect(device)
   }
   return (
-    <DevicePicker
-      devices={items}
+    <OneItemPicker<number>
+      items={items}
       listState={listStateOf(devices.status)}
-      value={[]}
-      onChange={(next) => {
-        const id = next.at(-1)
-        if (id !== undefined) select(id)
+      value={null}
+      onChange={(id) => {
+        if (id !== null) select(id)
       }}
       noun="device"
-      emptyLabel={t('customize.assign.none')}
-      showAll
+      emptyMessage={t('customize.assign.none')}
       testId="customize-field-device-picker"
     />
   )
@@ -129,7 +127,7 @@ export function AssignmentFieldPicker({
   }
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? undefined : close())}>
-      <DialogContent width="md" placement="sheet-on-mobile" scroll="body" aria-label={title}>
+      <DialogContent width="xl" placement="sheet-on-mobile" scroll="body" aria-label={title}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>

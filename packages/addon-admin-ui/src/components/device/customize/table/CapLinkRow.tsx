@@ -159,6 +159,7 @@ export function CapLinkDialog(props: CapLinkDialogProps): ReactNode {
       title={t('customize.table.capLink.pickTitle')}
       selection="single"
       candidates={facts.candidates}
+      currentId={facts.source?.deviceId ?? null}
       confirmLabel={() => t('customize.table.capLink.pick')}
       onConfirm={(picked) => {
         const first = picked[0]

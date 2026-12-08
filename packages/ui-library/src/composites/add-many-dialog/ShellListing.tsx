@@ -226,6 +226,8 @@ export interface ShellGroupsProps<Id extends AddManyId> {
   readonly picked: readonly Id[]
   readonly onToggle: (id: Id) => void
   readonly onPickedChange: (next: readonly Id[]) => void
+  /** One pick at a time: radio rows and no per-group All / None. */
+  readonly single?: boolean
 }
 
 /** The grouped rows, each group with its own All / None. */
@@ -236,6 +238,7 @@ export function ShellGroups<Id extends AddManyId>({
   picked,
   onToggle,
   onPickedChange,
+  single = false,
 }: ShellGroupsProps<Id>): ReactNode {
   const t = useUiText()
   return groups.map((group) => (
@@ -244,7 +247,7 @@ export function ShellGroups<Id extends AddManyId>({
       title={group.title}
       count={group.items.length}
       actions={
-        group.items.some((item) => !locked.has(item.id)) ? (
+        !single && group.items.some((item) => !locked.has(item.id)) ? (
           <span className="flex items-center gap-1">
             <Button
               variant="ghost"
@@ -301,6 +304,7 @@ export function ShellGroups<Id extends AddManyId>({
                 : {})}
             checked={isLocked || picked.includes(item.id)}
             disabled={isLocked}
+            single={single}
             onToggle={() => onToggle(item.id)}
           />
         )

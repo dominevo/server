@@ -15045,6 +15045,105 @@
       "summary": "The selected ids a picker's DRAWN list does not contain, judged against the WHOLE fleet — never against the drawn list itself. A camera picker draws cameras, but a rule's devices can be a sensor picked on another surf…"
     },
     {
+      "name": "OneItemPicker",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/one-item-picker/OneItemPicker.tsx",
+      "summary": "\"Pick one\" on the {@link SelectionShell} (D1138): search, one Filters button, the list scrolling INSIDE its box, the pick always in view with a remove control. Choosing a row replaces the pick; the caller owns it.",
+      "props": [
+        {
+          "name": "items",
+          "type": "readonly AddManyItem<Id>[]",
+          "optional": false,
+          "doc": "Compatible items only."
+        },
+        {
+          "name": "listState",
+          "type": "DeviceListState",
+          "optional": false,
+          "doc": "Whether `items` ANSWERED (D315): a pending list names nothing absent."
+        },
+        {
+          "name": "value",
+          "type": "Id | null",
+          "optional": false,
+          "doc": "The pick, or null. Shown in the tray even when the list does not offer it."
+        },
+        {
+          "name": "onChange",
+          "type": "(next: Id | null) => void",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "noun",
+          "type": "PickerNoun",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "suggestions",
+          "type": "AddManySuggestions<Id> | null",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "filters",
+          "type": "readonly AddManyFilter[]",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "filterId",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "onFilterChange",
+          "type": "(id: string) => void",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "optional": true,
+          "doc": "The line under the search (what the list is limited to)."
+        },
+        {
+          "name": "failedMessage",
+          "type": "string",
+          "optional": true,
+          "doc": "Said instead of the generic line when the list FAILED."
+        },
+        {
+          "name": "emptyMessage",
+          "type": "string",
+          "optional": true,
+          "doc": "Said when there is nothing to offer at all."
+        },
+        {
+          "name": "emptyHint",
+          "type": "string",
+          "optional": true,
+          "doc": "Shown in the tray while nothing is picked."
+        },
+        {
+          "name": "fill",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Fill a host with a definite height instead of capping the box."
+        },
+        {
+          "name": "testId",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        }
+      ]
+    },
+    {
       "name": "openTopLayer",
       "kind": "function",
       "area": "composites",
@@ -19230,6 +19329,12 @@
           "type": "boolean",
           "optional": true,
           "doc": ""
+        },
+        {
+          "name": "single",
+          "type": "boolean",
+          "optional": true,
+          "doc": "One pick at a time: a radio instead of a checkbox."
         },
         {
           "name": "onToggle",

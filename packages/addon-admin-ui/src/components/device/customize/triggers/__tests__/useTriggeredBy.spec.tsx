@@ -89,9 +89,6 @@ const instances = vi.hoisted((): { current: InstancesAnswer } => ({
 const capsOf = vi.hoisted((): { current: ReadonlyMap<number, readonly string[]> } => ({
   current: new Map(),
 }))
-const offeredToPicker = vi.hoisted((): { current: unknown } => ({
-  current: null,
-}))
 /** What the event-emitter slice answers: pending until a spec gives the device a vocabulary. */
 const slice = vi.hoisted((): { current: { status: string; data: unknown } } => ({
   current: { status: 'pending', data: undefined },
@@ -193,31 +190,20 @@ vi.mock('../../../../../pages/build/templates/TemplateInputsForm', () => ({
     </button>
   ),
 }))
-/** The common SourceSelector, stubbed to one button per offered device. */
-vi.mock('../../source-selector/SourceSelector', () => ({
-  SourceSelector: (p: {
-    kind: string
-    selection: string
-    candidates: { kind: string; value?: readonly { deviceId: number }[] }
-    picked: readonly number[]
-    onPickedChange: (ids: readonly number[]) => void
-  }) => {
-    offeredToPicker.current = {
-      ...p.candidates,
-      kind: p.kind,
-      selection: p.selection,
-    }
-    return (
-      <div data-testid="source-selector-stub" data-picked={p.picked.join(',')}>
-        {(p.candidates.value ?? []).map((c) => (
-          <button key={c.deviceId} type="button" onClick={() => p.onPickedChange([c.deviceId])}>
-            {`pick-${String(c.deviceId)}`}
-          </button>
-        ))}
-      </div>
-    )
-  },
-}))
+function dialogRadios(): HTMLInputElement[] {
+  return within(screen.getByRole('dialog')).getAllByRole('radio')
+}
+/** A row's first line: the device's name, without the integration line under it. */
+const nameOf = (radio: HTMLInputElement): string =>
+  radio.closest('label')?.querySelector('span > span')?.textContent ?? ''
+const offeredNames = (): string[] => dialogRadios().map(nameOf)
+const checkedNames = (): string[] =>
+  dialogRadios()
+    .filter((r) => r.checked)
+    .map(nameOf)
+function pickRadio(name: RegExp): HTMLElement {
+  return within(screen.getByRole('dialog')).getByRole('radio', { name })
+}
 const { TriggerButtons, TriggerItem, TriggerSource, TriggerValue } = await import(
   '../TriggerRowCells'
 )
@@ -298,7 +284,6 @@ beforeEach(() => {
     [12, ['event-emitter']],
     [13, ['event-emitter']],
   ])
-  offeredToPicker.current = null
   slice.current = { status: 'pending', data: undefined }
   withCamera.current = false
   for (const fn of [create, update, remove, setEnabled]) fn.mockClear()
@@ -330,11 +315,8 @@ describe('Triggered by rows', () => {
     declareEvents()
     render(wrap(<Harness device={LIGHT} />))
     fireEvent.click(screen.getByRole('button', { name: /Add trigger/i }))
-    const offered = offeredToPicker.current as {
-      value: readonly { deviceId: number }[]
-    }
-    expect(offered.value.map((c) => c.deviceId)).toEqual([13])
-    fireEvent.click(screen.getByText('pick-13'))
+    expect(offeredNames()).toEqual(['Pulsante ingresso'])
+    fireEvent.click(pickRadio(/Pulsante ingresso/))
     fireEvent.click(screen.getByRole('button', { name: 'Short press' }))
     saveDialog()
     expect(screen.getByText('Pulsante ingresso')).toBeTruthy()
@@ -459,7 +441,7 @@ describe('Triggered by rows', () => {
     ])
     render(wrap(<Harness device={LIGHT} />))
     fireEvent.click(screen.getByRole('button', { name: /Add trigger/i }))
-    fireEvent.click(screen.getByText('pick-13'))
+    fireEvent.click(pickRadio(/Pulsante ingresso/))
     saveDialog()
     pressSave()
     await waitFor(() => expect(create).toHaveBeenCalledTimes(1))
@@ -576,7 +558,7 @@ describe('Triggered by rows', () => {
         name: /Edit the trigger from .*Pulsante studio/i,
       }),
     )
-    fireEvent.click(screen.getByText('pick-13'))
+    fireEvent.click(pickRadio(/Pulsante ingresso/))
     saveDialog()
     expect(update).not.toHaveBeenCalled()
     pressSave()
@@ -612,15 +594,12 @@ describe('Triggered by rows', () => {
     expect(update).not.toHaveBeenCalled()
   })
 
-  it('Add and Edit open the same single dialog, with the common SourceSelector inside', () => {
+  it('Add and Edit open the same single dialog, with the one-device picker inside', () => {
     render(wrap(<Harness device={LIGHT} />))
     fireEvent.click(screen.getByRole('button', { name: /Add trigger/i }))
     expect(screen.getAllByRole('dialog')).toHaveLength(1)
-    expect(screen.getByTestId('source-selector-stub')).toBeTruthy()
-    expect(offeredToPicker.current).toMatchObject({
-      kind: 'devices',
-    })
-    expect(screen.getByTestId('source-selector-stub').getAttribute('data-picked')).toBe('')
+    expect(screen.getByTestId('customize-device-picker')).toBeTruthy()
+    expect(checkedNames()).toEqual([])
     fireEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', {
         name: /^Cancel$/i,
@@ -634,16 +613,10 @@ describe('Triggered by rows', () => {
       }),
     )
     expect(screen.getAllByRole('dialog')).toHaveLength(1)
-    expect(screen.getByTestId('source-selector-stub')).toBeTruthy()
-    expect(offeredToPicker.current).toMatchObject({
-      kind: 'devices',
-    })
+    expect(screen.getByTestId('customize-device-picker')).toBeTruthy()
     // The source being edited is offered and chosen, beside the devices that are not yet a source.
-    expect(screen.getByTestId('source-selector-stub').getAttribute('data-picked')).toBe('12')
-    const offered = offeredToPicker.current as {
-      value: readonly { deviceId: number }[]
-    }
-    expect(offered.value.map((c) => c.deviceId)).toEqual([12, 13])
+    expect(checkedNames()).toEqual(['Pulsante studio'])
+    expect(offeredNames()).toEqual(['Pulsante ingresso', 'Pulsante studio'])
   })
 
   it('a device-event trigger opens the edit dialog too', () => {
@@ -720,7 +693,7 @@ describe('Triggered by rows', () => {
       instances.current = { status: 'success', data: { instances: [] } }
       renderTable()
       openAdd()
-      fireEvent.click(screen.getByText('pick-13'))
+      fireEvent.click(pickRadio(/Pulsante ingresso/))
       const events = screen.getByRole('group', { name: 'Events' })
       fireEvent.click(within(events).getByRole('button', { name: 'Short press' }))
       const parts = screen.getByRole('group', { name: 'Parts of the device' })
@@ -742,7 +715,7 @@ describe('Triggered by rows', () => {
       withCamera.current = true
       renderTable()
       openAdd()
-      fireEvent.click(screen.getByText('pick-15'))
+      fireEvent.click(pickRadio(/Telecamera/))
       const classes = screen.getByRole('group', { name: 'Detected classes' })
       fireEvent.click(within(classes).getByRole('button', { name: 'Vehicle' }))
       saveDialog()
@@ -761,7 +734,7 @@ describe('Triggered by rows', () => {
       instances.current = { status: 'success', data: { instances: [] } }
       renderTable()
       openAdd()
-      fireEvent.click(screen.getByText('pick-13'))
+      fireEvent.click(pickRadio(/Pulsante ingresso/))
       const events = screen.getByRole('group', { name: 'Events' })
       const chips = within(events).getAllByRole('button')
       expect(chips.map((c) => c.textContent)).toEqual(['Short press', 'Long press'])
@@ -796,7 +769,7 @@ describe('Triggered by rows', () => {
       instances.current = { status: 'success', data: { instances: [] } }
       renderTable()
       openAdd()
-      fireEvent.click(screen.getByText('pick-13'))
+      fireEvent.click(pickRadio(/Pulsante ingresso/))
       fireEvent.click(screen.getByRole('button', { name: 'Short press' }))
       fireEvent.click(screen.getByRole('button', { name: 'set-window' }))
       fireEvent.click(screen.getByRole('button', { name: 'set-state' }))
@@ -832,7 +805,7 @@ describe('Triggered by rows', () => {
       withCamera.current = true
       renderTable()
       openEdit()
-      fireEvent.click(screen.getByText('pick-15'))
+      fireEvent.click(pickRadio(/Telecamera/))
       saveDialog()
       const params = await writtenParams()
       expect(params?.sources).toMatchObject([
