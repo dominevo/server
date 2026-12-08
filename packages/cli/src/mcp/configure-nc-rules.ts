@@ -477,8 +477,11 @@ export function describeSchedule(schedule: NcSchedule | undefined): string {
   if (schedule === undefined) return 'always active'
   const hhmm = (m: number): string =>
     `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+  const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
+  const daysOf = (days: readonly number[]): string =>
+    days.length === 7 ? 'every day' : days.map((d) => dayNames[d] ?? String(d)).join(' ')
   const windows = schedule.windows
-    .map((w) => `${hhmm(w.startMinute)} to ${hhmm(w.endMinute)}`)
+    .map((w) => `${hhmm(w.startMinute)} to ${hhmm(w.endMinute)} (${daysOf(w.days)})`)
     .join(', ')
   return schedule.invert === true ? `silent from ${windows}` : `notifies only from ${windows}`
 }

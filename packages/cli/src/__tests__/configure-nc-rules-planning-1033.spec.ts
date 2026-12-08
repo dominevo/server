@@ -93,7 +93,21 @@ describe('the save preview', () => {
       undefined,
     )
     if (out.status !== 'dry-run') throw new Error(JSON.stringify(out))
-    expect(JSON.stringify(out)).toMatch(/notifies only from 22:00 to 06:00/)
+    expect(JSON.stringify(out)).toMatch(/notifies only from 22:00 to 06:00 \(every day\)/)
+  })
+
+  it('names the days of a weekday-only window', async () => {
+    const { ctx } = fakeHub(oneTarget)
+    const weekdays = {
+      windows: [{ days: [1, 2, 3, 4, 5], startMinute: 8 * 60, endMinute: 18 * 60 }],
+    }
+    const out = await saveRule(
+      withWrites(ctx),
+      { rule: { ...ruleBase, schedule: weekdays } },
+      undefined,
+    )
+    if (out.status !== 'dry-run') throw new Error(JSON.stringify(out))
+    expect(JSON.stringify(out)).toMatch(/08:00 to 18:00 \(Mon Tue Wed Thu Fri\)/)
   })
 
   it('refuses a rule with no recipients unless the flag says so', async () => {
