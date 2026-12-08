@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Adding an integration through a broker no longer fails with CAP_METHOD_NOT_IMPLEMENTED for addons that cannot redirect a device
+
 ### Changed
 
 - A new hub no longer seeds an admin / changeme account: the first administrator is created on a public setup screen (auth.onboardingStatus, auth.createFirstAdmin); hubs that already have an admin are unchanged

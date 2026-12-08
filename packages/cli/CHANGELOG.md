@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MCP: creating a notification target no longer fails with "Unknown instance kind 'notify-…'" (the kind is read from what the addon describes), and a secret field still to fill names the target to open in the admin UI
 - The setup guide for a new hub names the first-administrator screen instead of admin / changeme
 
+
 ## [0.1.18] - 2026-12-08
 
 ### Changed
