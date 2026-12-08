@@ -14,10 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Benchmark, Auto tune and setup_pipeline now name the exact step to enable an inference device when every available device is disabled
 - The MCP can take a secret (a webhook URL, a password) without it entering the conversation: configure_secret_request opens a private local file to paste into, configure_secret_apply sends it to the hub
 - The MCP can take a secret (a webhook URL, a password) without it entering the conversation: configure_secret_request opens a private local file to paste into, configure_secret_apply sends it to the hub (integration instances only; a device secret is still set in the admin UI)
-
-
-
 - MCP notification rules: the system-rule questionnaire now offers every event kind the save accepts (device events included), the save preview describes the schedule as silent-in or notifying-only-in a window, and a rule with no recipients is refused unless allowNoTargets is passed
+
+
+
+
 
 ## [0.1.18] - 2026-12-08
 
