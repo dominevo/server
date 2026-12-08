@@ -122,4 +122,78 @@ describe('Customize page-level save', () => {
     expect((screen.getByLabelText('b') as HTMLInputElement).value).toBe('')
     expect(saveButtons()).toHaveLength(0)
   })
+
+  it('a section starts only after the one before it settled (its stamp chains)', async () => {
+    let releaseA: (reason: string | null) => void = () => undefined
+    const a = vi.fn(
+      () =>
+        new Promise<string | null>((resolve) => {
+          releaseA = resolve
+        }),
+    )
+    const b = vi.fn(async () => null)
+    tab(
+      [
+        { id: 'b', label: 'Beta', save: b },
+        { id: 'a', label: 'Alpha', save: a },
+      ],
+      ['a', 'b'],
+    )
+    type('a', 'x')
+    type('b', 'y')
+    fireEvent.click(saveButtons()[0] as HTMLElement)
+    await waitFor(() => expect(a).toHaveBeenCalledTimes(1))
+    // A is still in flight: B must not have started.
+    await new Promise((r) => setTimeout(r, 20))
+    expect(b).not.toHaveBeenCalled()
+    releaseA(null)
+    await waitFor(() => expect(b).toHaveBeenCalledTimes(1))
+  })
+
+  it('a refused section does not stop its dependent: both are attempted, named and kept; the alert clears as they clean', async () => {
+    const outcome = { a: 'stale stamp' as string | null, b: 'link refused' as string | null }
+    const calls: string[] = []
+    tab(
+      [
+        {
+          id: 'a',
+          label: 'Alpha',
+          save: async () => {
+            calls.push('a')
+            return outcome.a
+          },
+        },
+        {
+          id: 'b',
+          label: 'Beta',
+          save: async () => {
+            calls.push('b')
+            return outcome.b
+          },
+        },
+      ],
+      ['a', 'b'],
+    )
+    type('a', 'x')
+    type('b', 'y')
+    fireEvent.click(saveButtons()[0] as HTMLElement)
+    const alert = await screen.findByTestId('page-save-failures')
+    expect(calls).toEqual(['a', 'b'])
+    expect(alert.textContent).toContain('Alpha: stale stamp')
+    expect(alert.textContent).toContain('Beta: link refused')
+    expect((screen.getByLabelText('a') as HTMLInputElement).value).toBe('x')
+    expect((screen.getByLabelText('b') as HTMLInputElement).value).toBe('y')
+    // Alpha is fixed: only Beta stays named.
+    outcome.a = null
+    fireEvent.click(saveButtons()[0] as HTMLElement)
+    await waitFor(() =>
+      expect(screen.getByTestId('page-save-failures').textContent).not.toContain('Alpha'),
+    )
+    expect(screen.getByTestId('page-save-failures').textContent).toContain('Beta: link refused')
+    // Beta is fixed too: the alert is gone.
+    outcome.b = null
+    fireEvent.click(saveButtons()[0] as HTMLElement)
+    await waitFor(() => expect(screen.queryByTestId('page-save-failures')).toBeNull())
+    await waitFor(() => expect(saveButtons()).toHaveLength(0))
+  })
 })

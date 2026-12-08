@@ -4,10 +4,11 @@
  * (which opens the generic share dialog) only for a device that has an owner.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const setOwnerMutate = vi.fn()
+const setOwnerMutateAsync = vi.fn(async () => undefined)
 let isAdmin = true
 
 vi.mock('../../../contexts/auth-context', () => ({
@@ -25,7 +26,12 @@ vi.mock('@dominevo/ui-library', async () => {
         { id: 'u-bob', username: 'bob' },
       ],
     }),
-    useDeviceManagerSetOwner: () => ({ mutate: setOwnerMutate, isPending: false, error: null }),
+    useDeviceManagerSetOwner: () => ({
+      mutate: setOwnerMutate,
+      mutateAsync: setOwnerMutateAsync,
+      isPending: false,
+      error: null,
+    }),
     ShareDialog: (props: {
       open: boolean
       resourceName: string
@@ -39,6 +45,7 @@ vi.mock('@dominevo/ui-library', async () => {
   }
 })
 
+import { PageSaveProvider } from '../../settings/page-save'
 import { DeviceOwnerCard } from '../DeviceOwnerCard'
 
 function renderCard(ownerUserId: string | null): void {
@@ -53,6 +60,7 @@ function renderCard(ownerUserId: string | null): void {
 beforeEach(() => {
   isAdmin = true
   setOwnerMutate.mockReset()
+  setOwnerMutateAsync.mockClear()
 })
 afterEach(cleanup)
 
@@ -101,6 +109,35 @@ describe('DeviceOwnerCard', () => {
     expect(JSON.parse(stub.getAttribute('data-resource') ?? 'null')).toEqual({
       kind: 'device',
       id: '7',
+    })
+  })
+
+  describe('inside a page save bar (the Customize tab)', () => {
+    function renderHosted(): void {
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      render(
+        <QueryClientProvider client={client}>
+          <PageSaveProvider>
+            <DeviceOwnerCard deviceId={7} deviceName="Ann's phone" ownerUserId="u-ann" />
+          </PageSaveProvider>
+        </QueryClientProvider>,
+      )
+    }
+
+    it('draws no bar of its own: the page bar saves the owner', async () => {
+      renderHosted()
+      fireEvent.click(screen.getByRole('combobox'))
+      fireEvent.click(screen.getByRole('option', { name: 'bob' }))
+      // One Save on the page, and it is not inside the card.
+      expect(screen.getAllByRole('button', { name: /^save$/i })).toHaveLength(1)
+      const card = screen.getByTestId('device-owner-card')
+      expect(within(card).queryByRole('button', { name: /^save$/i })).toBeNull()
+      expect(setOwnerMutateAsync).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('button', { name: /^save$/i }))
+      await waitFor(() =>
+        expect(setOwnerMutateAsync).toHaveBeenCalledWith({ deviceId: 7, userId: 'u-bob' }),
+      )
+      expect(setOwnerMutate).not.toHaveBeenCalled()
     })
   })
 })

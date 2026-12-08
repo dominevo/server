@@ -1,11 +1,12 @@
 import type { DeviceDisplayOverride } from '@dominevo/types'
 import { ConfirmDialogProvider } from '@dominevo/ui-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import '../../../i18n'
+import { PageSaveProvider } from '../../settings/page-save'
 import { QuickDetailSaveProvider, useQuickDetailSave } from '../quick-detail-save'
 
 const mutation = { mutate: vi.fn(), mutateAsync: vi.fn(async () => undefined), isPending: false }
@@ -44,8 +45,8 @@ interface Seed {
 
 const PRISTINE: Seed = { name: 'Pet feeder', areaId: '', role: null, display: undefined }
 
-function renderWith(seed: Seed): void {
-  render(
+function renderWith(seed: Seed, hosted = false): void {
+  const tree = (
     <QueryClientProvider client={new QueryClient()}>
       <ConfirmDialogProvider>
         <MemoryRouter>
@@ -54,8 +55,9 @@ function renderWith(seed: Seed): void {
           </QuickDetailSaveProvider>
         </MemoryRouter>
       </ConfirmDialogProvider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   )
+  render(hosted ? <PageSaveProvider>{tree}</PageSaveProvider> : tree)
 }
 
 describe('the Save / Discard footer', () => {
@@ -76,5 +78,29 @@ describe('the Save / Discard footer', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+  })
+
+  it('on its own (the quick-detail modal) draws its footer and saves the name itself', async () => {
+    mutation.mutateAsync.mockClear()
+    renderWith(PRISTINE)
+    fireEvent.click(screen.getByRole('button', { name: 'rename' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(mutation.mutateAsync).toHaveBeenCalledWith({ deviceId: 5063, name: 'Renamed' }),
+    )
+  })
+
+  it('inside a page save bar (Customize) draws no footer: the page bar saves the name', async () => {
+    mutation.mutateAsync.mockClear()
+    renderWith(PRISTINE, true)
+    fireEvent.click(screen.getByRole('button', { name: 'rename' }))
+    // Exactly one Save and one Discard: the page's, not a second footer.
+    expect(screen.getAllByRole('button', { name: 'Save' })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: 'Discard' })).toHaveLength(1)
+    expect(mutation.mutateAsync).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(mutation.mutateAsync).toHaveBeenCalledWith({ deviceId: 5063, name: 'Renamed' }),
+    )
   })
 })
