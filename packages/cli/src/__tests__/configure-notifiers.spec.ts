@@ -141,6 +141,31 @@ describe('configure_notification_target_upsert', () => {
     expect(writes(hub.calls)).toHaveLength(0)
   })
 
+  it('does not pick a same-id kind that serves another function', async () => {
+    const hub = gatedHub(
+      answers({
+        'integrationInstances.describe': { kinds: [{ id: 'ntfy', functionCap: 'something-else' }] },
+      }),
+    )
+    const dry = dryRunOf(await upsertNotificationTarget(hub.ctx, create, undefined))
+    expect(dry.token).toBeUndefined()
+    expect(writes(hub.calls)).toHaveLength(0)
+  })
+
+  it('an update addresses the instance by id and sends no kind', async () => {
+    const hub = gatedHub(answers({ 'integrationInstances.updateInstance': {} }))
+    const args = {
+      ...create,
+      targetId: 'ntfy-2',
+      config: { serverUrl: 'https://ntfy.example.test' },
+    }
+    const dry = dryRunOf(await upsertNotificationTarget(hub.ctx, args, undefined))
+    expect(dry.token).toBeDefined()
+    await upsertNotificationTarget(hub.ctx, args, dry.token)
+    expect(writes(hub.calls)[0]?.path).toBe('integrationInstances.updateInstance')
+    expect(writes(hub.calls)[0]?.input).not.toHaveProperty('kind')
+  })
+
   it('refuses a secret supplied as an argument, drops its value and names the admin link', async () => {
     const hub = gatedHub(answers())
     const out = await upsertNotificationTarget(

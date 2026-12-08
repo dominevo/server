@@ -250,7 +250,7 @@ interface UpsertPlan {
   readonly existing: NotificationInstance | null
   readonly form: KindForm
   /** The kind id `integrationInstances.createInstance` takes, as the addon describes it. */
-  readonly instanceKind: string
+  readonly instanceKind: string | null
   readonly fields: readonly FormField[]
   readonly mergedConfig: { readonly [key: string]: unknown }
   /** What the caller named, minus secrets: the patch the instance door receives. */
@@ -293,8 +293,6 @@ async function planUpsert(client: HubClient, args: UpsertTargetArgs): Promise<Pl
       problems: [`the "${args.kind}" form schema could not be read`],
     }
   }
-  const instanceKind = await instanceKindOf(client, form)
-  if (!instanceKind.ok) return { ok: false, problems: [instanceKind.reason] }
   const fields = form.fields
   let existing: NotificationInstance | null = null
   if (args.targetId !== undefined) {
@@ -308,6 +306,13 @@ async function planUpsert(client: HubClient, args: UpsertTargetArgs): Promise<Pl
         problems: [`target ${args.targetId} is of kind "${existing.kind}", not "${args.kind}"`],
       }
     }
+  }
+  // Only a create names a kind to the instance door; an update addresses the instance by id.
+  let instanceKind: string | null = null
+  if (existing === null) {
+    const resolved = await instanceKindOf(client, form)
+    if (!resolved.ok) return { ok: false, problems: [resolved.reason] }
+    instanceKind = resolved.value
   }
   const split = splitConfig(fields, args.config)
   if (split.suppliedSecretKeys.length > 0) {
@@ -340,7 +345,7 @@ async function planUpsert(client: HubClient, args: UpsertTargetArgs): Promise<Pl
     plan: {
       existing,
       form,
-      instanceKind: instanceKind.value,
+      instanceKind,
       fields,
       mergedConfig,
       safeConfig: split.safe,
@@ -400,6 +405,8 @@ export function upsertTargetSpec(
       const values = { ...plan.plan.safeConfig }
       let id: string
       if (plan.plan.existing === null) {
+        if (plan.plan.instanceKind === null)
+          throw new Error('no instance kind resolved for a create')
         const created = await client.call('POST', 'integrationInstances.createInstance', {
           addonId: plan.plan.form.addonId,
           name: args.name,
