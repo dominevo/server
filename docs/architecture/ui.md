@@ -1358,7 +1358,7 @@ the apps (an addon's user functions) it may open:
 | Piece                                                           | Lives in                                                                                  | Why there                                                             |
 | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
 | what Save writes (`draftFromUser`, `withMode`, `saveRequestOf`) | `components/users/user-role-model.ts`                                                     | pure, so every write decision is pinned by `user-role-model.spec.ts`  |
-| the device list                                                 | the shared `DevicePicker` (`pages/system/DevicePicker.tsx`), parents only                 | the picker used everywhere else (D636); a camera's children follow it |
+| the device list                                                 | `ScopeList` (selection shell, D1138), parents only                                         | the picker used everywhere else (D636); a camera's children follow it |
 | the mode                                                        | `SegmentedChoice`: "All devices" or "Only these devices..."                               | `all-devices`, or one `device` item per picked id                     |
 | the feature items                                               | none yet: `RoleDraft.featureItems` carries a person's `feature` items through a Save      | the feature tree replaces the old apps checklist (planning#921)       |
 | the device count (`auth.previewScope`)                          | `server/backend/src/api/core/auth.router.ts`, shown by `components/users/RolePreview.tsx` | see below                                                             |
@@ -1457,9 +1457,9 @@ in `packages/addon-admin-ui/src/pages/system/` and
 `viewer/src/components/notifications/` (guarded by
 `scripts/check-device-selection-in-sync.ts`, with its spec).
 
-- **Admin:** `pages/system/DevicePicker.tsx`, whose chips and search shell are
-  `SearchableMultiSelectField`'s (`SelectedChip`, `INPUT_SHELL`). The list is
-  rendered a page (60 rows) at a time with "Show N more".
+- **Admin:** the library's `ScopeList` / `OneItemPicker` on `SelectionShell` (D1138):
+  search, the list scrolling inside its box, the picked devices in a tray with a
+  remove control.
 - **Viewer:** `DevicePicker.tsx` + `DevicePickerSheet.tsx`, opening the
   sheet frame the accessory "add" sheet uses (`components/ui/PickerSheet.tsx`,
   extracted from `AccessoryAddSheet`). The list is one `FlatList` with a fixed

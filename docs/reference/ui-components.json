@@ -690,7 +690,7 @@
     {
       "need": "Pick a device, or a VALUE of a capability on a device (one or several)",
       "admin": "`DeviceValuePicker` (`requires`, `multiple`, `variant` `inline` / `popover`, `pick` `value` / `device`). A schema form's `device-select` / `device-multiselect` render it",
-      "viewer": "`DevicePicker` (viewer, until its sheet lands)",
+      "viewer": "`OneItemPicker` / `ScopeList` for a plain list choice (no value); the viewer's own `DevicePicker`",
       "notes": "Backed by `deviceManager.search`: only compatible devices, one generic \"No device provides {capability}\" message (`capabilityLabel`), failed is not empty. A device with several values opens a second level. A form stores the device id string as before; a `deviceFilter`'s clauses all hold (AND). `contextDeviceId` suggests the host's room and never lists the host. `variant=\"embedded\"` keeps the list open in a modal step; `emptyMeansAll` / `savedHadDevices` for an \"every device\" scope. The Customize source column (`DeviceValueField`) is the same panel"
     },
     {
@@ -714,7 +714,7 @@
     {
       "need": "Pick ONE device value (device, then cap, then field; only what fits)",
       "admin": "`DeviceValueField` + `useDeviceValueSource`",
-      "viewer": "`DevicePicker`, a second value list",
+      "viewer": "`OneItemPicker`, a second value list",
       "notes": "Never lists an incompatible device or value. A chosen source is one compact card (source row with Change, transform, proposal, preview); picking is two columns from `sm`, one accordion list on a phone. Adapters add what the pick means (a transform and a preview, or a token)"
     },
     {

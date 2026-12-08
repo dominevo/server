@@ -70,6 +70,7 @@ that cannot be used is never listed, never counted and never offered behind a
 - So do the three event forms (automation trigger, template event, customize
   pulse or span).
 - Old pickers are deleted when their last call site has moved, not kept as aliases.
+- Outcome: the ui-library `DevicePicker` was deleted in phase 5 (planning#1006), when its last caller moved.
 - The viewer's pickers are not covered. A viewer layout change is co-designed
   separately.
 
