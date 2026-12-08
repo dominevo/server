@@ -502,9 +502,11 @@ export function StreamPanel({
   // or 4:3 picture inside the 16:9 box, and frame-normalised overlays follow it.
   const [liveNatural, setLiveNatural] = useState<NaturalSize | null>(null)
   const liveVideoCleanup = useRef<(() => void) | null>(null)
+  const liveVideoElRef = useRef<HTMLVideoElement | null>(null)
   const handleLiveVideo = useCallback((el: HTMLVideoElement | null) => {
     liveVideoCleanup.current?.()
     liveVideoCleanup.current = null
+    liveVideoElRef.current = el
     if (!el) return
     const read = (): void => {
       setLiveNatural((prev) =>
@@ -618,7 +620,9 @@ export function StreamPanel({
     }
     setIsPlaying(true)
   }, [])
-  const { registerSessionStarter, reportSessionError } = recordedPlayback
+  const { registerSessionStarter, reportSessionError, registerVideo } = recordedPlayback
+  // The presented-frame clock reads the session's `<video>` through this.
+  useEffect(() => registerVideo(() => liveVideoElRef.current), [registerVideo])
   useEffect(
     () => registerSessionStarter(startSessionForRecording),
     [registerSessionStarter, startSessionForRecording],

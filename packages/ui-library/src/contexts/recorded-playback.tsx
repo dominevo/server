@@ -39,6 +39,7 @@ import {
 } from 'react'
 import { useUiText } from './ui-text'
 import { createSharedContext } from '../lib/shared-context'
+import { PresentedPlayhead, type PresentedVideoLike } from '../playback/presented-playhead'
 import {
   parseRecordedServerMessage,
   serializeRecordedCommand,
@@ -50,6 +51,16 @@ import {
 export const SESSION_OPEN_TIMEOUT_MS = 20_000
 /** How long a held intent waits for a player to register before "no player". */
 export const PLAYER_GRACE_MS = 1_500
+
+/** Commands after which the RTP→epoch anchor is no longer true. */
+const ANCHOR_BREAKING: ReadonlySet<string> = new Set([
+  'playRecorded',
+  'playClip',
+  'seek',
+  'scrubCommit',
+  'setRate',
+  'goLive',
+])
 
 /** A command batch waiting for the control channel to open. */
 interface HeldIntent {
@@ -77,6 +88,13 @@ export interface RecordedPlaybackContextValue {
   readonly mode: RecordedPlaybackMode
   /** Last server-reported playback position (~1 Hz), or null while live. */
   readonly positionMs: number | null
+  /**
+   * The recorded epoch of the frame the browser is SHOWING (at most one update
+   * per 200 ms), or null while the hub sends no RTP stamp, the engine exposes
+   * none, or a pointer move is awaiting its first `position`. Callers fall back
+   * to `positionMs`, the hub's send cursor.
+   */
+  readonly presentedMs: number | null
   /** Send a control command. Returns false when the channel isn't open. */
   readonly send: (cmd: RecordedControlCommand) => boolean
   /**
@@ -99,6 +117,8 @@ export interface RecordedPlaybackContextValue {
   readonly clearIntentFailure: () => void
   /** Host side: the StreamPanel registers how to start its session. */
   readonly registerSessionStarter: (start: () => void) => () => void
+  /** Host side: the StreamPanel tells which `<video>` shows the session. */
+  readonly registerVideo: (video: () => PresentedVideoLike | null) => () => void
   /** Host side: the StreamPanel reports a session failure (`null` clears it). */
   readonly reportSessionError: (message: string | null) => void
 }
@@ -108,6 +128,7 @@ const INERT: RecordedPlaybackContextValue = {
   channelOpen: false,
   mode: 'live',
   positionMs: null,
+  presentedMs: null,
   send: () => false,
   submitIntent: () => 0,
   cancelIntent: () => {},
@@ -116,6 +137,7 @@ const INERT: RecordedPlaybackContextValue = {
   intentFailure: null,
   clearIntentFailure: () => {},
   registerSessionStarter: () => () => {},
+  registerVideo: () => () => {},
   reportSessionError: () => {},
 }
 
@@ -133,6 +155,21 @@ export function RecordedPlaybackProvider({
   const [channelOpen, setChannelOpen] = useState(false)
   const [mode, setMode] = useState<RecordedPlaybackMode>('live')
   const [positionMs, setPositionMs] = useState<number | null>(null)
+  const [presentedMs, setPresentedMs] = useState<number | null>(null)
+  const videoRef = useRef<(() => PresentedVideoLike | null) | null>(null)
+  // One presented-frame clock for the provider's lifetime: the video element is
+  // read through `videoRef` at each arm, so a reconnect's new element is picked up.
+  const presentedRef = useRef<PresentedPlayhead | null>(null)
+  if (presentedRef.current === null) {
+    presentedRef.current = new PresentedPlayhead({
+      video: () => videoRef.current?.() ?? null,
+      onPresented: setPresentedMs,
+    })
+  }
+  useEffect(() => {
+    const clock = presentedRef.current
+    return () => clock?.dispose()
+  }, [])
   const [sessionError, setSessionError] = useState<string | null>(null)
   const t = useUiText()
   const starterRef = useRef<(() => void) | null>(null)
@@ -161,6 +198,8 @@ export function RecordedPlaybackProvider({
       // stale; reset to the live defaults so the timeline falls back cleanly.
       setMode('live')
       setPositionMs(null)
+      setPresentedMs(null)
+      presentedRef.current?.invalidate()
     }
     channel.onopen = () => {
       if (channelRef.current !== channel) return
@@ -177,9 +216,14 @@ export function RecordedPlaybackProvider({
       if (!msg) return
       if (msg.kind === 'position') {
         setPositionMs(msg.epochMs)
+        presentedRef.current?.onPosition(msg)
       } else if (msg.kind === 'state') {
         setMode(msg.state)
-        if (msg.state === 'live') setPositionMs(null)
+        if (msg.state === 'live') {
+          setPositionMs(null)
+          setPresentedMs(null)
+          presentedRef.current?.invalidate()
+        }
       }
       // `servedProfile` is the embed's to act on (pin mirror, upgrade veto);
       // this context tracks mode and position only.
@@ -196,6 +240,12 @@ export function RecordedPlaybackProvider({
   const send = useCallback((cmd: RecordedControlCommand): boolean => {
     const channel = channelRef.current
     if (!channel || channel.readyState !== 'open') return false
+    // A pointer move makes the RTP anchor untrue: a frame presented before the
+    // hub answers belongs to the OLD pointer. The next `position` re-anchors.
+    if (ANCHOR_BREAKING.has(cmd.t)) {
+      presentedRef.current?.invalidate()
+      setPresentedMs(null)
+    }
     channel.send(serializeRecordedCommand(cmd))
     return true
   }, [])
@@ -215,17 +265,19 @@ export function RecordedPlaybackProvider({
       deviceId: number | undefined,
       commands: readonly RecordedControlCommand[],
     ): void => {
-      for (const command of commands) {
+      for (const [index, command] of commands.entries()) {
         if (!send(command)) {
-          failIntent(
-            id,
-            deviceId,
-            t(
-              'uiLibrary.recordedCommand.channelClosed',
-              'The live session closed before the recording could start.',
-            ),
-            `channel closed while sending ${command.t}`,
-          )
+          // The channel died under the send (a reconnect). The intent is not
+          // lost: what was not sent yet is held again and goes out on the NEXT
+          // channel's open edge, bounded by the same open timeout as any held
+          // intent. Only a channel that never comes back reports a failure.
+          console.debug('[recorded-playback] intent carried across a channel close', {
+            tags: { deviceId },
+            meta: { id, unsentFrom: command.t },
+          })
+          channelOpenRef.current = false
+          setChannelOpen(false)
+          setHeld({ id, deviceId, commands: commands.slice(index) })
           return
         }
       }
@@ -235,6 +287,13 @@ export function RecordedPlaybackProvider({
     },
     [send, failIntent, t],
   )
+
+  const registerVideo = useCallback((video: () => PresentedVideoLike | null): (() => void) => {
+    videoRef.current = video
+    return () => {
+      if (videoRef.current === video) videoRef.current = null
+    }
+  }, [])
 
   const registerSessionStarter = useCallback((start: () => void): (() => void) => {
     starterRef.current = start
@@ -351,6 +410,7 @@ export function RecordedPlaybackProvider({
       channelOpen,
       mode,
       positionMs,
+      presentedMs,
       send,
       submitIntent,
       cancelIntent,
@@ -359,6 +419,7 @@ export function RecordedPlaybackProvider({
       intentFailure,
       clearIntentFailure,
       registerSessionStarter,
+      registerVideo,
       reportSessionError: setSessionError,
     }),
     [
@@ -366,6 +427,7 @@ export function RecordedPlaybackProvider({
       channelOpen,
       mode,
       positionMs,
+      presentedMs,
       send,
       submitIntent,
       cancelIntent,
@@ -374,6 +436,7 @@ export function RecordedPlaybackProvider({
       intentFailure,
       clearIntentFailure,
       registerSessionStarter,
+      registerVideo,
     ],
   )
 

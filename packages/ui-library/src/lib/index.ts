@@ -46,25 +46,6 @@ export {
 export type { ResolvedSensorDisplay, SensorDisplayInput } from './resolve-sensor-display'
 export { resolveSensorDisplay } from './resolve-sensor-display'
 export * from './responsive'
-export type {
-  LastCommit,
-  PlaybackControlSink,
-  ScrubAction,
-  ScrubController,
-  ScrubSource,
-  ScrubState,
-} from './scrub-controller'
-export {
-  COMMIT_DEDUPE_TOLERANCE_MS,
-  COMMIT_DEDUPE_WINDOW_MS,
-  cursorFractionFor,
-  initialScrubState,
-  makeScrubBridge,
-  scrubReducer,
-  shouldCommit,
-  shouldEmit,
-  useScrubController,
-} from './scrub-controller'
 export { createSharedContext } from './shared-context'
 export * from './subject-path'
 export type { ParsedUnitPreferences, TemperatureScale, UnitPreferences } from './unit-preferences'

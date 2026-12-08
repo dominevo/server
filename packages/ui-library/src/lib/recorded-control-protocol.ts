@@ -77,7 +77,18 @@ function isRecordedServedProfile(value: unknown): value is RecordedServedProfile
 
 export type RecordedServerMessage =
   | { readonly kind: 'state'; readonly state: RecordedPlaybackMode }
-  | { readonly kind: 'position'; readonly epochMs: number }
+  | {
+      readonly kind: 'position'
+      readonly epochMs: number
+      /**
+       * The RTP stamp (uint32), clock and play rate of the frame behind
+       * `epochMs`, when the hub sends them: what lets the client name the
+       * epoch of the frame it actually PRESENTED (`playback/presented-clock`).
+       */
+      readonly rtpTs?: number
+      readonly rtpHz?: number
+      readonly rate?: number
+    }
   /** The tier actually playing, next to the one the client asked for. */
   | {
       readonly kind: 'servedProfile'
@@ -102,7 +113,11 @@ export function parseRecordedServerMessage(raw: string): RecordedServerMessage |
     return { kind: 'state', state: obj.state }
   }
   if (obj.t === 'position' && typeof obj.epochMs === 'number') {
-    return { kind: 'position', epochMs: obj.epochMs }
+    const stamp: { rtpTs?: number; rtpHz?: number; rate?: number } = {}
+    if (typeof obj.rtpTs === 'number') stamp.rtpTs = obj.rtpTs
+    if (typeof obj.rtpHz === 'number') stamp.rtpHz = obj.rtpHz
+    if (typeof obj.rate === 'number') stamp.rate = obj.rate
+    return { kind: 'position', epochMs: obj.epochMs, ...stamp }
   }
   if (
     obj.t === 'servedProfile' &&

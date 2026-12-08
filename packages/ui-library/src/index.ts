@@ -62,6 +62,7 @@ export * from './hooks'
 export * from './i18n'
 export * from './icons'
 export * from './lib'
+export * from './playback'
 export * from './primitives'
 export * from './theme'
 // `core-hooks` removed in Phase E — the 6 hand-written core routers

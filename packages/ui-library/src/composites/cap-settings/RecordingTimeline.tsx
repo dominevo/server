@@ -23,7 +23,11 @@ import {
 import { useRecordedCommand } from '../../hooks/use-recorded-command'
 import { formatLocaleDateTime, formatLocaleTime } from '../../lib/format-locale'
 import type { RecordedPlaybackMode } from '../../lib/recorded-control-protocol'
-import { type PlaybackControlSink, useScrubController } from '../../lib/scrub-controller'
+import {
+  type PlaybackControlSink,
+  selectActiveEpoch,
+  usePlaybackMachine,
+} from '../../playback/playback-machine'
 import { Button } from '../../primitives/button'
 import { EmptyState } from '../empty-state'
 import { ErrorBox } from '../error-box'
@@ -142,7 +146,12 @@ export function RecordingTimeline({
 
   // ── R9: frame-push recorded playback over the dominevo-control channel ────
   const recorded = useRecordedPlayback()
-  const { send: sendControl, mode: recordedMode, positionMs: recordedPositionMs } = recorded
+  const {
+    send: sendControl,
+    mode: recordedMode,
+    positionMs: recordedPositionMs,
+    presentedMs,
+  } = recorded
   const framePush = recorded.channelOpen
   const framePushRef = useRef(framePush)
   framePushRef.current = framePush
@@ -161,37 +170,64 @@ export function RecordingTimeline({
       seek: (epochMs: number) => {
         sendControl({ t: 'seek', epoch: epochMs })
       },
+      goLive: () => {
+        sendControl({ t: 'goLive' })
+      },
     }),
     [sendControl],
   )
   const recordedModeRef = useRef(recordedMode)
   recordedModeRef.current = recordedMode
   const isPlayerLive = useCallback((): boolean => recordedModeRef.current === 'live', [])
+  const machine = usePlaybackMachine(sink, isPlayerLive)
   const {
-    state: scrubState,
+    state: playback,
     beginScrub,
-    updateScrub,
-    endScrub,
+    moveScrub,
+    commitScrub,
     seek: scrubSeek,
-    setPlayhead,
-    reset: resetScrub,
-  } = useScrubController(sink, isPlayerLive)
+    adoptSeek,
+    reportPosition,
+    reportEmbedState,
+    swapCamera: resetPlayback,
+    goLive: machineGoLive,
+  } = machine
+  const scrubbing = playback.mode === 'seeking'
 
-  // Feed the server's ~1 Hz position reports into the scrub controller (the
-  // reducer ignores them mid-drag so the drag target wins).
+  // The server's position reports reconcile against the last seek: a report
+  // still in flight from BEFORE it is dropped, and the drag target wins mid-drag.
   useEffect(() => {
-    if (recordedPositionMs !== null) setPlayhead(recordedPositionMs)
-  }, [recordedPositionMs, setPlayhead])
+    if (recordedPositionMs !== null) reportPosition(recordedPositionMs)
+  }, [recordedPositionMs, reportPosition])
 
-  // Back to live (goLive ack / channel drop) → clear the scrub position.
+  // gap / error from the feeder surface on the timeline (only while recorded).
   useEffect(() => {
-    if (!recorded.channelOpen || recordedMode === 'live') resetScrub()
-  }, [recorded.channelOpen, recordedMode, resetScrub])
+    reportEmbedState(recordedMode)
+  }, [recordedMode, reportEmbedState])
+
+  // Recorded playback that did not start from this timeline (the hero player's
+  // own play, a clip) is adopted at the server's first report, so the playhead
+  // follows it without a seek being re-sent.
+  useEffect(() => {
+    if (
+      recorded.channelOpen &&
+      recordedMode !== 'live' &&
+      recordedPositionMs !== null &&
+      playback.mode === 'live'
+    ) {
+      adoptSeek(recordedPositionMs, 'timeline')
+    }
+  }, [recorded.channelOpen, recordedMode, recordedPositionMs, playback.mode, adoptSeek])
+
+  // Back to live (goLive ack / channel drop) → clear the scrub position. The
+  // reset sends nothing: the server is already live or gone.
+  useEffect(() => {
+    if (!recorded.channelOpen || recordedMode === 'live') resetPlayback(null)
+  }, [recorded.channelOpen, recordedMode, resetPlayback])
 
   const handleGoLive = useCallback((): void => {
-    sendControl({ t: 'goLive' })
-    resetScrub()
-  }, [sendControl, resetScrub])
+    machineGoLive()
+  }, [machineGoLive])
 
   const handleRateToggle = useCallback((): void => {
     sendControl({
@@ -473,16 +509,16 @@ export function RecordingTimeline({
   }, [beginScrub])
   const handleScrubMove = useCallback(
     (ms: number): void => {
-      updateScrub(ms, 'timeline')
+      moveScrub(ms, 'timeline')
     },
-    [updateScrub],
+    [moveScrub],
   )
   const handleScrubEnd = useCallback(
     (ms: number): void => {
       const target = seekTargetForSpans(ms, spans)
-      endScrub(target?.fromMs ?? ms, 'timeline')
+      commitScrub(target?.fromMs ?? ms, 'timeline')
     },
-    [spans, endScrub],
+    [spans, commitScrub],
   )
 
   const handlePlayClip = useCallback(
@@ -549,10 +585,12 @@ export function RecordingTimeline({
   // Playhead shown on the coverage track: in frame-push mode the drag target
   // wins while scrubbing, else the server's ~1 Hz position; while no
   // session is open, the locally tracked seek head.
+  // The frame ON SCREEN (presented clock) beats the hub's send cursor; a drag or
+  // a seek still waiting for its first position shows the machine's own epoch.
   const displayPlayheadMs = framePush
-    ? scrubState.scrubbing
-      ? scrubState.scrubEpoch
-      : scrubState.playheadEpoch
+    ? scrubbing
+      ? selectActiveEpoch(playback)
+      : (presentedMs ?? selectActiveEpoch(playback))
     : playheadMs
   const showRateToggle = framePush && (recordedMode === 'playing' || recordedMode === 'paused')
 
@@ -621,9 +659,9 @@ export function RecordingTimeline({
               ? modeLabel(t, recordedMode)
               : t('uiLibrary.recordingTimeline.startingSession', 'Starting live session…')}
           </span>
-          {framePush && recordedPositionMs !== null && !scrubState.scrubbing ? (
+          {framePush && recordedPositionMs !== null && !scrubbing ? (
             <span className="tabular-nums text-foreground-subtle">
-              {formatLocaleTime(recordedPositionMs)}
+              {formatLocaleTime(presentedMs ?? recordedPositionMs)}
             </span>
           ) : null}
           {showRateToggle ? (
