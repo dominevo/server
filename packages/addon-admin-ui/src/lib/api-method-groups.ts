@@ -84,6 +84,7 @@ const ROUTERS_BY_GROUP: Readonly<Record<MappedGroupId, readonly string[]>> = {
     'meter',
     'motion',
     'numericSensor',
+    'personalDeviceApp',
     'petFeeder',
     'petFountain',
     'powerMeter',
