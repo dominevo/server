@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The API catalogue includes the new WebRTC session fields: the client network and the reason a session could not connect.
 - The assistant tool support_diagnose_remote_playback explains why live view and clips do not play from outside your network (the hub's failure cause, TURN, public endpoint) and proposes the fix
 
+
 ## [0.1.19] - 2026-12-08
 
 ### Changed
