@@ -3983,7 +3983,7 @@
 ### `network-link` → `networkLink.*`
 
 - **Source:** `packages/types/src/capabilities/network-link.cap.ts:130`
-- **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `camera, sensor, button, switch, light, lock, siren, container, climate, cover, event-emitter`
+- **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `camera, sensor, button, switch, light, lock, siren, container, climate, cover, event-emitter, personal-device`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `INetworkLinkProvider`
 - **runtimeState:** `NetworkLinkStatusSchema`
@@ -4205,7 +4205,7 @@
 
 ### `personal-device-app` → `personalDeviceApp.*`
 
-- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:132`
+- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:133`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IPersonalDeviceAppProvider`

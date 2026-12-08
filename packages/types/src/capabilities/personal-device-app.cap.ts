@@ -126,6 +126,7 @@ export const PERSONAL_DEVICE_ERROR_CODES = [
   'not-found',
   'not-owner',
   'installation-mismatch',
+  'installation-in-use',
 ] as const
 export type PersonalDeviceErrorCode = (typeof PERSONAL_DEVICE_ERROR_CODES)[number]
 

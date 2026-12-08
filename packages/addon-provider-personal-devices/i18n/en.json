@@ -1,0 +1,4 @@
+{
+  "manifest.provider-personal-devices.name": "Personal devices",
+  "manifest.provider-personal-devices.description": "Phones, tablets, e-readers and watches that the Dominevo app registers as their signed-in user and reports position, battery and network for"
+}

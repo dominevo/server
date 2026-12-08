@@ -173,6 +173,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The node default and the platform probe read the same accelerator facts, merged by device, so an AMD node with an opened WebGPU adapter defaults to WebGPU
 - The boot probe replaces the published accelerator facts, so a WebGPU adapter from a previous boot or removed hardware does not survive a restart; a node resolving hardware without facts logs it once
 - A pool that publishes accelerator facts before the boot probe finishes keeps its rows
+- Personal device error messages (English and Italian).
 
 ### Removed
 

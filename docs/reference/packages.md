@@ -4,7 +4,7 @@
 
 # Packages
 
-66 workspace packages. Roles are derived: `dominevo.system: true` →
+67 workspace packages. Roles are derived: `dominevo.system: true` →
 framework; a `dominevo.addons[]` entry → addon; `server/*` → the root app;
 everything else → tooling.
 
@@ -27,7 +27,7 @@ Host-provided: addons do NOT bundle these, they resolve them from the running cl
 | `@dominevo/types` | `packages/types` | 0.1.61 | `@dominevo/server` closure | Shared types, interfaces, and model catalogs for the Dominevo detection ecosystem |
 | `@dominevo/ui-library` | `packages/ui-library` | 0.1.46 | `@dominevo/server` closure | — |
 
-## Addons (55)
+## Addons (56)
 
 Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/addons/`. Updated with `dominevo deploy` (or the Addons page) — NOT by a root-package update. The ones marked _image-seeded_ are also dependencies of the root package: the image copies them into the addons dir on first boot, after which the addons-dir copy is what loads and the closure copy is inert.
 
@@ -69,6 +69,7 @@ Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/ad
 | `@dominevo/addon-provider-kia` | `packages/addon-provider-kia` | 0.1.5 | addons dir | Kia Connect (Kia UVO / Hyundai Bluelink) vehicle device-provider addon for Dominevo: reads the car (odometer, range, fuel, locks, doors, tyre warnings, position) and locks, unlocks and pre-conditions it through the maker cloud, in a bundled Python worker |
 | `@dominevo/addon-provider-mqtt-ha` | `packages/addon-provider-mqtt-ha` | 0.1.3 | addons dir | Home Assistant MQTT discovery import provider for Dominevo — adopts entities published on homeassistant/+/+/config |
 | `@dominevo/addon-provider-onvif` | `packages/addon-provider-onvif` | 0.1.3 | addons dir | ONVIF camera device provider addon for Dominevo |
+| `@dominevo/addon-provider-personal-devices` | `packages/addon-provider-personal-devices` | 0.1.0 | addons dir | Personal devices (phone, tablet, e-reader, watch) reported by the Dominevo app: the app registers its own device as the signed-in user and sends its position, battery and network |
 | `@dominevo/addon-provider-petkit` | `packages/addon-provider-petkit` | 0.1.4 | addons dir | PetKit smart-feeder device-provider addon for Dominevo — wraps the @apocaliss92/nodepetkit PetKit cloud client |
 | `@dominevo/addon-provider-rademacher` | `packages/addon-provider-rademacher` | 0.1.3 | addons dir | Rademacher HomePilot device-provider addon for Dominevo — wraps the @apocaliss92/noderademacher local-hub client (roller shutters over the cover cap) |
 | `@dominevo/addon-provider-reolink` | `packages/addon-provider-reolink` | 0.1.8 | addons dir | Reolink camera device provider addon for Dominevo — native Baichuan protocol |

@@ -1,0 +1,220 @@
+import {
+  BaseDevice,
+  DeviceFeature,
+  DeviceRole,
+  DeviceType,
+  NETWORK_LINK_UNKNOWN,
+  type AccessoryChildSpec,
+  type BatteryStatus,
+  type DeviceContext,
+  type InferNativeProvider,
+  type LocationStatus,
+  type NetworkLinkStatus,
+  type PersonalDeviceKind,
+  type PersonalDeviceRegisterInput,
+  type PersonalDeviceReportInput,
+  batteryCapability,
+  emptyLocationStatus,
+  locationCapability,
+  networkLinkCapability,
+} from '@dominevo/types'
+import { personalDeviceSchema } from '../config.js'
+import type {
+  PersonalDeviceHandle,
+  PersonalDeviceSnapshot,
+  PersonalReportOutcome,
+} from '../personal-device-ports.js'
+import { personalDeviceRegistry } from '../personal-device-registry.js'
+import {
+  applyLocationReport,
+  batteryStatusOf,
+  networkLinkStatusOf,
+  newReadings,
+  readingValue,
+  readingsCarriedBy,
+} from '../personal-device-state.js'
+import { personalReadingChildren } from './personal-reading-children.js'
+
+const LOCATION_CAP = locationCapability.name
+const BATTERY_CAP = batteryCapability.name
+const NETWORK_CAP = networkLinkCapability.name
+
+const BATTERY_UNKNOWN: BatteryStatus = {
+  level: null,
+  charging: 'unknown',
+  sleeping: false,
+  lastUpdated: 0,
+}
+
+const KIND_ROLES: Readonly<Record<PersonalDeviceKind, DeviceRole>> = {
+  phone: DeviceRole.PersonalPhone,
+  tablet: DeviceRole.PersonalTablet,
+  'e-reader': DeviceRole.PersonalEReader,
+  watch: DeviceRole.PersonalWatch,
+  other: DeviceRole.PersonalOther,
+}
+
+/** The device role a kind stands for (the kind is the role, D1080). */
+export function roleOfKind(kind: PersonalDeviceKind): DeviceRole {
+  return KIND_ROLES[kind]
+}
+
+/**
+ * A phone, tablet, e-reader or watch that the app registered for its signed-in user. Everything
+ * on it is what the app last REPORTED: the position, the battery and the network link, plus an
+ * accessory child per optional reading the app has ever sent. Nothing is polled, and a slice the
+ * app never filled stays unknown, never 0 (D393).
+ */
+export class PersonalDevice
+  extends BaseDevice<typeof personalDeviceSchema>
+  implements PersonalDeviceHandle
+{
+  readonly features: readonly DeviceFeature[] = []
+
+  constructor(ctx: DeviceContext) {
+    const cfg = personalDeviceSchema.parse(ctx.persistedConfig ?? {})
+    super(ctx, personalDeviceSchema, {
+      type: DeviceType.PersonalDevice,
+      role: roleOfKind(cfg.kind),
+    })
+    void this.updateSourceInfo({ id: cfg.installationId, system: 'personal-device' })
+  }
+
+  override async onActivate(): Promise<void> {
+    await super.onActivate()
+    this.registerCaps()
+    personalDeviceRegistry.addDevice(this)
+  }
+
+  override async removeDevice(): Promise<void> {
+    personalDeviceRegistry.removeDevice(this.id)
+    await super.removeDevice()
+  }
+
+  override getAccessoryChildren(): readonly AccessoryChildSpec[] {
+    return personalReadingChildren(
+      { name: this.name, deviceId: this.id },
+      this.config.get('readings'),
+    )
+  }
+
+  get deviceId(): number {
+    return this.id
+  }
+
+  snapshot(): PersonalDeviceSnapshot {
+    return {
+      installationId: this.config.get('installationId'),
+      userId: this.config.get('userId'),
+      name: this.name,
+      kind: this.config.get('kind'),
+      model: this.config.get('model'),
+      lastReportAt: this.config.get('lastReportAt'),
+    }
+  }
+
+  async refreshInfo(input: PersonalDeviceRegisterInput): Promise<void> {
+    await this.config.setAll({
+      kind: input.kind,
+      model: input.model,
+      osName: input.osName,
+      osVersion: input.osVersion,
+      appVersion: input.appVersion,
+    })
+  }
+
+  async rebind(installationId: string): Promise<void> {
+    await this.config.setAll({ installationId, lastReportAt: null })
+    void this.updateSourceInfo({ id: installationId })
+  }
+
+  async applyReport(
+    report: PersonalDeviceReportInput,
+    now: number,
+  ): Promise<PersonalReportOutcome> {
+    let locationIgnored: PersonalReportOutcome['locationIgnored'] = null
+    if (report.location !== undefined) {
+      const outcome = applyLocationReport(
+        report.location,
+        this.runtimeState.getCapState<LocationStatus>(LOCATION_CAP),
+        now,
+      )
+      if (outcome.kind === 'stale') {
+        locationIgnored = {
+          storedFixAt: outcome.storedFixAt,
+          reportedFixAt: outcome.reportedFixAt,
+        }
+      } else {
+        this.runtimeState.setCapState(LOCATION_CAP, { ...outcome.status, lastFetchedAt: now })
+      }
+    }
+    if (report.battery !== undefined) {
+      this.runtimeState.setCapState(BATTERY_CAP, batteryStatusOf(report.battery, now))
+    }
+    if (report.network !== undefined) {
+      this.runtimeState.setCapState(NETWORK_CAP, networkLinkStatusOf(report.network, now))
+    }
+
+    const carried = readingsCarriedBy(report)
+    const seen = this.config.get('readings')
+    const fresh = newReadings(seen, carried)
+    await this.config.setAll({
+      lastReportAt: now,
+      ...(fresh.length > 0 ? { readings: [...seen, ...fresh] } : {}),
+    })
+    // The accessory list follows the stored readings: re-run the reconcile once, on the first sight.
+    if (fresh.length > 0) await this.reprobe()
+    this.pushReadings(report, carried, now)
+    return { locationIgnored, newReadings: fresh }
+  }
+
+  private pushReadings(
+    report: PersonalDeviceReportInput,
+    carried: ReturnType<typeof readingsCarriedBy>,
+    now: number,
+  ): void {
+    for (const kind of carried) {
+      const value = readingValue(report, kind)
+      if (value === undefined) continue
+      const sink = personalDeviceRegistry.reading(this.id, kind)
+      if (sink === null) {
+        this.ctx.logger.warn('personal device reading dropped: its accessory is not there', {
+          tags: { deviceId: this.id },
+          meta: { reading: kind },
+        })
+        continue
+      }
+      sink.write(value, now)
+    }
+  }
+
+  private seed<T extends Record<string, unknown>>(cap: string, cold: T): void {
+    // The caps are restored across a restart: seed only a slice nothing has written yet.
+    if (this.runtimeState.getCapState<T>(cap) === undefined) {
+      this.runtimeState.setCapState(cap, cold)
+    }
+  }
+
+  private registerCaps(): void {
+    const location: InferNativeProvider<typeof locationCapability> = {
+      getStatus: async () =>
+        this.runtimeState.getCapState<LocationStatus>(LOCATION_CAP) ?? emptyLocationStatus(),
+    }
+    this.ctx.registerNativeCap(locationCapability, location)
+    this.seed(LOCATION_CAP, { ...emptyLocationStatus(), lastFetchedAt: 0 })
+
+    const battery: InferNativeProvider<typeof batteryCapability> = {
+      getStatus: async () =>
+        this.runtimeState.getCapState<BatteryStatus>(BATTERY_CAP) ?? BATTERY_UNKNOWN,
+    }
+    this.ctx.registerNativeCap(batteryCapability, battery)
+    this.seed(BATTERY_CAP, BATTERY_UNKNOWN)
+
+    const network: InferNativeProvider<typeof networkLinkCapability> = {
+      getStatus: async () =>
+        this.runtimeState.getCapState<NetworkLinkStatus>(NETWORK_CAP) ?? NETWORK_LINK_UNKNOWN,
+    }
+    this.ctx.registerNativeCap(networkLinkCapability, network)
+    this.seed(NETWORK_CAP, NETWORK_LINK_UNKNOWN)
+  }
+}

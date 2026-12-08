@@ -539,5 +539,9 @@
   "auth.reauth-limiter-unavailable": "Password re-checks are unavailable right now",
   "auth.password-changed-rename-failed": "The password was changed, but the name could not be set",
   "auth.onboarding-closed": "The hub already has an administrator, so the first-administrator screen is closed",
-  "auth.username-taken": "The name \"{username}\" is already taken"
+  "auth.username-taken": "The name \"{username}\" is already taken",
+  "personal-device.not-found": "Personal device {id} not found",
+  "personal-device.not-owner": "This device belongs to another user",
+  "personal-device.installation-mismatch": "This device is registered for another installation of the app",
+  "personal-device.installation-in-use": "This installation already reports as another device"
 }

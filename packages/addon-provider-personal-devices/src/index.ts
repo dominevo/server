@@ -1,0 +1,12 @@
+export { PersonalDevicesProviderAddon } from './addon.js'
+export { PersonalDevice, roleOfKind } from './devices/personal-device.js'
+export { PersonalReadingDevice } from './devices/personal-reading-device.js'
+export { personalDeviceSchema, personalReadingSchema, PERSONAL_READING_KINDS } from './config.js'
+export type { PersonalDeviceConfig, PersonalReadingKind } from './config.js'
+export { PersonalDeviceService } from './personal-device-service.js'
+export { buildPersonalDeviceRemovalHook, deregisterNotificationTarget } from './removal-hook.js'
+export {
+  applyLocationReport,
+  batteryStatusOf,
+  networkLinkStatusOf,
+} from './personal-device-state.js'

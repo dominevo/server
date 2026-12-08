@@ -144,6 +144,8 @@ export const networkLinkCapability = {
     DeviceType.Climate,
     DeviceType.Cover,
     DeviceType.EventEmitter,
+    // A phone or tablet reports the link it is on (wifi, cellular) through the app.
+    DeviceType.PersonalDevice,
   ],
   methods: {},
   events: {

@@ -1,0 +1,329 @@
+import type {
+  CapCaller,
+  IScopedLogger,
+  PersonalDeviceRegisterInput,
+  PersonalDeviceReportInput,
+} from '@dominevo/types'
+import { PERSONAL_DEVICE_MIN_REPORT_SPACING_MS } from '@dominevo/types'
+import { describe, expect, it, vi } from 'vitest'
+import type { PersonalDeviceHandle, PersonalDevicePorts } from '../personal-device-ports.js'
+import { PersonalDeviceService } from '../personal-device-service.js'
+
+const T0 = 1_800_000_000_000
+
+const alice: CapCaller = { userId: 'alice', isAdmin: false }
+const bob: CapCaller = { userId: 'bob', isAdmin: false }
+const root: CapCaller = { userId: 'root', isAdmin: true }
+
+function registration(installationId: string, name = 'Alice phone'): PersonalDeviceRegisterInput {
+  return {
+    installationId,
+    name,
+    kind: 'phone',
+    model: 'Pixel 9',
+    osName: 'Android',
+    osVersion: '15',
+    appVersion: '1.0.0',
+  }
+}
+
+function logger(): IScopedLogger & { readonly warn: ReturnType<typeof vi.fn> } {
+  const log = {
+    debug: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    child: vi.fn(),
+    withTags: vi.fn(),
+  }
+  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- IScopedLogger test double
+  return log as unknown as IScopedLogger & { readonly warn: ReturnType<typeof vi.fn> }
+}
+
+interface FakeDevice extends PersonalDeviceHandle {
+  installationId: string
+  readonly userId: string
+  lastReportAt: number | null
+  readonly applied: PersonalDeviceReportInput[]
+  ignoreLocation: boolean
+}
+
+interface Harness {
+  readonly service: PersonalDeviceService
+  readonly ports: PersonalDevicePorts
+  readonly devices: Map<number, FakeDevice>
+  readonly owners: Map<number, string>
+  readonly removed: number[]
+  readonly log: ReturnType<typeof logger>
+  clock: { now: number }
+}
+
+function harness(): Harness {
+  const devices = new Map<number, FakeDevice>()
+  const owners = new Map<number, string>()
+  const removed: number[] = []
+  const log = logger()
+  const clock = { now: T0 }
+  let nextId = 100
+  const ports: PersonalDevicePorts = {
+    logger: log,
+    handles: () => [...devices.values()],
+    handle: (id) => devices.get(id) ?? null,
+    createDevice: async (input, userId) => {
+      const deviceId = nextId++
+      const device: FakeDevice = {
+        deviceId,
+        installationId: input.installationId,
+        userId,
+        lastReportAt: null,
+        applied: [],
+        ignoreLocation: false,
+        snapshot: () => ({
+          installationId: device.installationId,
+          userId,
+          name: input.name,
+          kind: input.kind,
+          model: input.model,
+          lastReportAt: device.lastReportAt,
+        }),
+        refreshInfo: async () => {},
+        rebind: async (installationId) => {
+          device.installationId = installationId
+        },
+        applyReport: async (report, now) => {
+          device.applied.push(report)
+          device.lastReportAt = now
+          return {
+            locationIgnored: device.ignoreLocation ? { storedFixAt: 20, reportedFixAt: 10 } : null,
+            newReadings: [],
+          }
+        },
+      }
+      devices.set(deviceId, device)
+      return device
+    },
+    ownerOf: async (id) => owners.get(id) ?? null,
+    setOwner: async (id, userId) => {
+      owners.set(id, userId)
+    },
+    removeDevice: async (id) => {
+      removed.push(id)
+      devices.delete(id)
+      owners.delete(id)
+    },
+    now: () => clock.now,
+  }
+  return { service: new PersonalDeviceService(ports), ports, devices, owners, removed, log, clock }
+}
+
+function report(
+  deviceId: number,
+  installationId: string,
+  extra: Partial<PersonalDeviceReportInput> = {},
+): PersonalDeviceReportInput {
+  return { deviceId, installationId, at: T0, ...extra }
+}
+
+describe('register', () => {
+  it('creates a device owned by the caller', async () => {
+    const h = harness()
+    const { deviceId } = await h.service.register({ ...registration('inst-a'), caller: alice })
+    expect(h.owners.get(deviceId)).toBe('alice')
+  })
+
+  it('is idempotent for one (installation, user): the same device comes back', async () => {
+    const h = harness()
+    const first = await h.service.register({ ...registration('inst-a'), caller: alice })
+    const second = await h.service.register({ ...registration('inst-a'), caller: alice })
+    expect(second.deviceId).toBe(first.deviceId)
+    expect(h.devices.size).toBe(1)
+  })
+
+  it('gives another user on the same installation a NEW device', async () => {
+    const h = harness()
+    const mine = await h.service.register({ ...registration('shared-tablet'), caller: alice })
+    const theirs = await h.service.register({ ...registration('shared-tablet'), caller: bob })
+    expect(theirs.deviceId).not.toBe(mine.deviceId)
+    expect(h.owners.get(theirs.deviceId)).toBe('bob')
+    expect(h.owners.get(mine.deviceId)).toBe('alice')
+  })
+
+  it('serialises two concurrent registrations of one key into one device', async () => {
+    const h = harness()
+    const [a, b] = await Promise.all([
+      h.service.register({ ...registration('inst-a'), caller: alice }),
+      h.service.register({ ...registration('inst-a'), caller: alice }),
+    ])
+    expect(a.deviceId).toBe(b.deviceId)
+    expect(h.devices.size).toBe(1)
+  })
+
+  it('does not leave an unowned device behind when the owner cannot be set', async () => {
+    const h = harness()
+    const failing: PersonalDevicePorts = {
+      ...h.ports,
+      setOwner: async () => {
+        throw new Error('device-manager unavailable')
+      },
+    }
+    const service = new PersonalDeviceService(failing)
+    await expect(service.register({ ...registration('inst-a'), caller: alice })).rejects.toThrow(
+      'device-manager unavailable',
+    )
+    expect(h.removed).toHaveLength(1)
+  })
+})
+
+describe('listMine', () => {
+  it('lists only the caller own devices', async () => {
+    const h = harness()
+    const mine = await h.service.register({ ...registration('inst-a'), caller: alice })
+    await h.service.register({ ...registration('inst-b', 'Bob phone'), caller: bob })
+    const list = await h.service.listMine({ caller: alice })
+    expect(list.map((d) => d.deviceId)).toEqual([mine.deviceId])
+    expect(list[0]?.installationId).toBe('inst-a')
+  })
+})
+
+describe('adopt', () => {
+  it('re-points the caller own record at the new installation', async () => {
+    const h = harness()
+    const { deviceId } = await h.service.register({ ...registration('old'), caller: alice })
+    await h.service.adopt({ deviceId, installationId: 'new', caller: alice })
+    expect(h.devices.get(deviceId)?.installationId).toBe('new')
+  })
+
+  it('refuses a device that is not the caller own', async () => {
+    const h = harness()
+    const { deviceId } = await h.service.register({ ...registration('old'), caller: alice })
+    await expect(
+      h.service.adopt({ deviceId, installationId: 'new', caller: bob }),
+    ).rejects.toMatchObject({ i18nCode: 'personal-device.not-owner' })
+  })
+
+  it('refuses an installation that already reports as another device that has reported', async () => {
+    const h = harness()
+    const old = await h.service.register({ ...registration('old'), caller: alice })
+    const fresh = await h.service.register({ ...registration('new'), caller: alice })
+    await h.service.report({ ...report(fresh.deviceId, 'new'), caller: alice })
+    await expect(
+      h.service.adopt({ deviceId: old.deviceId, installationId: 'new', caller: alice }),
+    ).rejects.toMatchObject({ i18nCode: 'personal-device.installation-in-use' })
+  })
+
+  it('replaces a placeholder the new installation registered but never reported from', async () => {
+    const h = harness()
+    const old = await h.service.register({ ...registration('old'), caller: alice })
+    const fresh = await h.service.register({ ...registration('new'), caller: alice })
+    await h.service.adopt({ deviceId: old.deviceId, installationId: 'new', caller: alice })
+    expect(h.removed).toEqual([fresh.deviceId])
+    expect(h.devices.get(old.deviceId)?.installationId).toBe('new')
+  })
+})
+
+describe('report', () => {
+  it('applies a report from the owner on the right installation', async () => {
+    const h = harness()
+    const { deviceId } = await h.service.register({ ...registration('inst-a'), caller: alice })
+    const result = await h.service.report({ ...report(deviceId, 'inst-a'), caller: alice })
+    expect(result).toEqual({ accepted: true })
+    expect(h.devices.get(deviceId)?.applied).toHaveLength(1)
+  })
+
+  it('refuses a user who does not own the device, with a typed error and no write', async () => {
+    const h = harness()
+    const { deviceId } = await h.service.register({ ...registration('inst-a'), caller: alice })
+    await expect(
+      h.service.report({ ...report(deviceId, 'inst-a'), caller: bob }),
+    ).rejects.toMatchObject({ i18nCode: 'personal-device.not-owner' })
+    expect(h.devices.get(deviceId)?.applied).toHaveLength(0)
+  })
+
+  it('refuses an admin too: only the owner reports for a device', async () => {
+    const h = harness()
+    const { deviceId } = await h.service.register({ ...registration('inst-a'), caller: alice })
+    await expect(
+      h.service.report({ ...report(deviceId, 'inst-a'), caller: root }),
+    ).rejects.toMatchObject({ i18nCode: 'personal-device.not-owner' })
+  })
+
+  it('refuses the owner on another installation, with a typed error and no write', async () => {
+    const h = harness()
+    const { deviceId } = await h.service.register({ ...registration('inst-a'), caller: alice })
+    await expect(
+      h.service.report({ ...report(deviceId, 'someone-elses-install'), caller: alice }),
+    ).rejects.toMatchObject({ i18nCode: 'personal-device.installation-mismatch' })
+    expect(h.devices.get(deviceId)?.applied).toHaveLength(0)
+  })
+
+  it('answers not-found for a device that does not exist', async () => {
+    const h = harness()
+    await expect(
+      h.service.report({ ...report(999, 'inst-a'), caller: alice }),
+    ).rejects.toMatchObject({ i18nCode: 'personal-device.not-found' })
+  })
+
+  it('drops a report that comes within the minimum spacing, and logs it with the device id', async () => {
+    const h = harness()
+    const { deviceId } = await h.service.register({ ...registration('inst-a'), caller: alice })
+    await h.service.report({ ...report(deviceId, 'inst-a'), caller: alice })
+    h.clock.now += PERSONAL_DEVICE_MIN_REPORT_SPACING_MS - 1
+    const dropped = await h.service.report({ ...report(deviceId, 'inst-a'), caller: alice })
+    expect(dropped).toEqual({ accepted: false, reason: 'too-soon' })
+    expect(h.devices.get(deviceId)?.applied).toHaveLength(1)
+    expect(h.log.warn).toHaveBeenCalledWith(
+      expect.stringContaining('too soon'),
+      expect.objectContaining({ tags: { deviceId } }),
+    )
+    h.clock.now += 1
+    const accepted = await h.service.report({ ...report(deviceId, 'inst-a'), caller: alice })
+    expect(accepted.accepted).toBe(true)
+  })
+
+  it('logs a location fix the device ignored as older than the stored one', async () => {
+    const h = harness()
+    const { deviceId } = await h.service.register({ ...registration('inst-a'), caller: alice })
+    const device = h.devices.get(deviceId)
+    if (device === undefined) throw new Error('device not created')
+    device.ignoreLocation = true
+    await h.service.report({ ...report(deviceId, 'inst-a'), caller: alice })
+    expect(h.log.warn).toHaveBeenCalledWith(
+      expect.stringContaining('older'),
+      expect.objectContaining({ tags: { deviceId } }),
+    )
+  })
+})
+
+describe('unregister', () => {
+  it('lets the owner remove the device through device-manager', async () => {
+    const h = harness()
+    const { deviceId } = await h.service.register({ ...registration('inst-a'), caller: alice })
+    await expect(h.service.unregister({ deviceId, caller: alice })).resolves.toEqual({
+      removed: true,
+    })
+    expect(h.removed).toEqual([deviceId])
+  })
+
+  it('lets an admin remove anyone device', async () => {
+    const h = harness()
+    const { deviceId } = await h.service.register({ ...registration('inst-a'), caller: alice })
+    await h.service.unregister({ deviceId, caller: root })
+    expect(h.removed).toEqual([deviceId])
+  })
+
+  it('refuses another user and removes nothing', async () => {
+    const h = harness()
+    const { deviceId } = await h.service.register({ ...registration('inst-a'), caller: alice })
+    await expect(h.service.unregister({ deviceId, caller: bob })).rejects.toMatchObject({
+      i18nCode: 'personal-device.not-owner',
+    })
+    expect(h.removed).toEqual([])
+  })
+
+  it('answers removed:false for a device that is already gone', async () => {
+    const h = harness()
+    await expect(h.service.unregister({ deviceId: 5, caller: alice })).resolves.toEqual({
+      removed: false,
+    })
+  })
+})

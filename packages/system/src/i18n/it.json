@@ -539,5 +539,9 @@
   "auth.reauth-limiter-unavailable": "I controlli della password non sono disponibili al momento",
   "auth.password-changed-rename-failed": "La password è stata cambiata, ma non è stato possibile impostare il nome",
   "auth.onboarding-closed": "L'hub ha già un amministratore, quindi la schermata del primo amministratore è chiusa",
-  "auth.username-taken": "Il nome \"{username}\" è già in uso"
+  "auth.username-taken": "Il nome \"{username}\" è già in uso",
+  "personal-device.not-found": "Dispositivo personale {id} non trovato",
+  "personal-device.not-owner": "Questo dispositivo appartiene a un altro utente",
+  "personal-device.installation-mismatch": "Questo dispositivo è registrato per un'altra installazione dell'app",
+  "personal-device.installation-in-use": "Questa installazione risulta già come un altro dispositivo"
 }

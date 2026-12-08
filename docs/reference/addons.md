@@ -4,7 +4,7 @@
 
 # Addons
 
-101 addon manifests across 55 packages.
+102 addon manifests across 56 packages.
 
 One addon = one `addon-runner` process by default. A shared `execution.group`
 collapses its members into ONE process so their cap calls resolve in-process
@@ -87,6 +87,7 @@ this column exists to stop.
 | `provider-kia` | `@dominevo/addon-provider-kia` | providers | own runner | `hub-only` | — | multiple | `device-adoption` `device-provider` `integration-instances` |
 | `provider-mqtt-ha` | `@dominevo/addon-provider-mqtt-ha` | providers | own runner | `hub-only` | — | multiple | `device-adoption` `device-provider` `integration-instances` |
 | `provider-onvif` | `@dominevo/addon-provider-onvif` | providers | own runner | `hub-only` | — | unique | `device-provider` `integration-instances` |
+| `provider-personal-devices` | `@dominevo/addon-provider-personal-devices` | providers | own runner | `hub-only` | — | — | `device-provider` `device-removal-hook` `personal-device-app` |
 | `provider-petkit` | `@dominevo/addon-provider-petkit` | providers | own runner | `hub-only` | — | multiple | `consumables` `device-adoption` `device-provider` `integration-instances` `pet-feeder` |
 | `provider-rademacher` | `@dominevo/addon-provider-rademacher` | providers | own runner | `hub-only` | — | multiple | `device-adoption` `device-provider` `integration-instances` |
 | `provider-reolink` | `@dominevo/addon-provider-reolink` | providers | own runner | `hub-only` | — | multiple | `device-adoption` `device-provider` `device-removal-hook` `failure-contribution` `integration-instances` `log-channels` `motion-zones` `privacy-mask` `recording-onboard` `stream-params` `stream-signals` `videoclips` |
@@ -127,5 +128,5 @@ this column exists to stop.
 - `messaging` — 6
 - `networking` — 5
 - `pipeline` — 8
-- `providers` — 28
+- `providers` — 29
 - `system` — 46

@@ -1,0 +1,86 @@
+{
+  "name": "@dominevo/addon-provider-personal-devices",
+  "version": "0.1.0",
+  "description": "Personal devices (phone, tablet, e-reader, watch) reported by the Dominevo app: the app registers its own device as the signed-in user and sends its position, battery and network",
+  "keywords": [
+    "dominevo",
+    "addon",
+    "dominevo-addon",
+    "phone",
+    "presence",
+    "location",
+    "provider"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dominevo/server.git",
+    "directory": "packages/addon-provider-personal-devices"
+  },
+  "homepage": "https://dominevo.app/docs",
+  "bugs": {
+    "url": "https://github.com/dominevo/server/issues"
+  },
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
+  "exports": {
+    ".": {
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "dominevo": {
+    "displayName": "Personal Devices Provider",
+    "addons": [
+      {
+        "id": "provider-personal-devices",
+        "category": "providers",
+        "name": "Personal devices",
+        "version": "0.1.0",
+        "description": "Phones, tablets, e-readers and watches that the Dominevo app registers as their signed-in user and reports position, battery and network for",
+        "entry": "./dist/addon.js",
+        "icon": "assets/icon.svg",
+        "color": "#0f3d5e",
+        "execution": {
+          "placement": "hub-only"
+        },
+        "capabilities": [
+          {
+            "name": "device-provider"
+          },
+          {
+            "name": "personal-device-app"
+          },
+          {
+            "name": "device-removal-hook"
+          }
+        ]
+      }
+    ],
+    "requires": {
+      "server": ">=0.1.62"
+    }
+  },
+  "files": [
+    "dist",
+    "i18n",
+    "assets",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite build --watch",
+    "typecheck": "tsc --noEmit -p tsconfig.spec.json",
+    "test": "vitest run",
+    "publish:npm": "npm publish --access public"
+  },
+  "devDependencies": {
+    "@dominevo/types": "*",
+    "typescript": "~6.0.3",
+    "vite": "^8.0.11",
+    "vitest": "^2.0.0",
+    "zod": "^4.3.6"
+  }
+}
