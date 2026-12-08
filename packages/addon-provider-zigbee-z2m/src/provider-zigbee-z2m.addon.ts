@@ -44,6 +44,7 @@ import {
 } from './provider-zigbee-z2m-instances.js'
 import { type Z2mConnection, type Z2mEndpoint } from './z2m-client.js'
 import { join } from 'node:path'
+import { applyZ2mRenames, type Z2mRename } from './z2m-rename.js'
 import { z2mImages } from './z2m-images.js'
 import { Z2M_SYSTEM } from './z2m-device-config.js'
 import { ZigbeeDevice } from './z2m-device.js'
@@ -186,7 +187,10 @@ export class ProviderZigbeeZ2mAddon extends BaseDeviceProvider {
           capability: integrationInstancesCapability,
           provider: instances.toProvider(),
         },
-        { capability: addonPagesSourceCapability, provider: this.buildPagesProvider() },
+        {
+          capability: addonPagesSourceCapability,
+          provider: this.buildPagesProvider(),
+        },
         { capability: appSourceCapability, provider: this.buildAppsProvider() },
         {
           capability: deviceRemovalHookCapability,
@@ -204,7 +208,10 @@ export class ProviderZigbeeZ2mAddon extends BaseDeviceProvider {
         ...buildZ2mMeshPageHandlers({
           hub: z2mHub,
           integrations: async () =>
-            (await instances.listResolved()).map((read) => ({ id: read.id, name: read.body.name })),
+            (await instances.listResolved()).map((read) => ({
+              id: read.id,
+              name: read.body.name,
+            })),
           scans: new MeshScanTracker(Date.now, (integrationId, scan) => {
             // A scan nobody polls must not fail silently.
             const tags = z2mHub.tagsFor(integrationId, null)
@@ -251,7 +258,9 @@ export class ProviderZigbeeZ2mAddon extends BaseDeviceProvider {
   /** The Zigbee network app (the plugin the build emitted next to this file's dist); none when it is not built. */
   private buildAppsProvider(): IAppSourceProvider {
     // dist/provider-zigbee-z2m.addon.js → the package root is one level up.
-    return { listApps: async () => buildApp(readPluginVersion(join(__dirname, '..'))) }
+    return {
+      listApps: async () => buildApp(readPluginVersion(join(__dirname, '..'))),
+    }
   }
 
   protected override async onShutdown(): Promise<void> {
@@ -310,6 +319,13 @@ export class ProviderZigbeeZ2mAddon extends BaseDeviceProvider {
         connection: (state) => this.reportConnection(integrationId, state),
         bridge: () => {},
         devices: () => {},
+        renamed: (renames) => {
+          void this.applyRenames(integrationId, renames).catch((err: unknown) => {
+            this.ctx.logger.warn('zigbee2mqtt: applying a remote rename failed', {
+              meta: { integrationId, error: errMsg(err) },
+            })
+          })
+        },
       }),
     )
     session.start()
@@ -356,6 +372,37 @@ export class ProviderZigbeeZ2mAddon extends BaseDeviceProvider {
     })
   }
 
+  /** Equipment (ieee) to device id of the devices adopted from one integration. */
+  private async adoptedDevices(integrationId: string): Promise<ReadonlyMap<string, number>> {
+    const reg = this.ctx.kernel.deviceRegistry
+    const devices = this.ctx.kernel.devices
+    const out = new Map<string, number>()
+    if (!reg || !devices) return out
+    for (const d of reg.getAllForAddon(this.addonId)) {
+      const config = await devices.loadConfig(d.id).catch((): Record<string, unknown> => ({}))
+      if (config['integrationId'] !== integrationId) continue
+      const equipment = config['equipment']
+      if (typeof equipment === 'string') out.set(equipment, d.id)
+    }
+    return out
+  }
+
+  private applyRenames(integrationId: string, renames: readonly Z2mRename[]): Promise<void> {
+    const manager = this.ctx.api.deviceManager
+    return applyZ2mRenames(
+      {
+        integrationId,
+        adopted: () => this.adoptedDevices(integrationId),
+        manager: {
+          loadMeta: (input) => manager.loadMeta.query(input),
+          setName: (input) => manager.setName.mutate(input),
+        },
+        logger: this.ctx.logger,
+      },
+      renames,
+    )
+  }
+
   private buildAdoptionProvider(
     instances: RecordIntegrationInstances<ProviderZigbeeZ2mConnectionBody>,
   ) {
@@ -386,19 +433,7 @@ export class ProviderZigbeeZ2mAddon extends BaseDeviceProvider {
         }
         return found
       },
-      adopted: async (integrationId) => {
-        const reg = this.ctx.kernel.deviceRegistry
-        const devices = this.ctx.kernel.devices
-        const out = new Map<string, number>()
-        if (!reg || !devices) return out
-        for (const d of reg.getAllForAddon(this.addonId)) {
-          const config = await devices.loadConfig(d.id).catch((): Record<string, unknown> => ({}))
-          if (config['integrationId'] !== integrationId) continue
-          const equipment = config['equipment']
-          if (typeof equipment === 'string') out.set(equipment, d.id)
-        }
-        return out
-      },
+      adopted: (integrationId) => this.adoptedDevices(integrationId),
       create: async ({ integrationId, equipment, type, name, plan }) => {
         const devices = this.ctx.kernel.devices
         if (!devices) throw new Error('provider-zigbee-z2m adopt: kernel.devices unavailable')

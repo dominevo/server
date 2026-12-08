@@ -28,6 +28,7 @@ import {
   type Z2mSocketFactory,
   type Z2mTimers,
 } from './z2m-client.js'
+import { z2mRenames, type Z2mRename } from './z2m-rename.js'
 
 export type Z2mJoinStage = 'announced' | 'interviewing' | 'ready' | 'failed' | 'left'
 
@@ -44,6 +45,8 @@ export interface Z2mSessionSink {
   readonly connection: (state: Z2mConnection) => void
   readonly bridge: (info: Z2mBridgeInfo | null, online: boolean | null) => void
   readonly devices: (devices: ReadonlyMap<string, Z2mDevice>) => void
+  /** Devices whose `friendly_name` changed since the previous table; never called for the first table. */
+  readonly renamed?: (renames: readonly Z2mRename[]) => void
   /** `state` is the merged picture; `delta` is what this message carried. */
   readonly state: (ieee: string, state: Z2mState, delta: Z2mState) => void
   readonly availability: (ieee: string, online: boolean) => void
@@ -201,7 +204,10 @@ export class Z2mSession {
       const type =
         payload !== null && typeof payload === 'object' ? Reflect.get(payload, 'type') : undefined
       this.opts.logger.debug('zigbee2mqtt: a bridge event did not parse and was ignored', {
-        meta: { type: typeof type === 'string' ? type : null, issues: parsed.error.issues.length },
+        meta: {
+          type: typeof type === 'string' ? type : null,
+          issues: parsed.error.issues.length,
+        },
       })
       return
     }
@@ -233,10 +239,13 @@ export class Z2mSession {
       )
       return
     }
+    const previous = this.devices
     this.devices = new Map(parsed.data.map((d) => [d.ieee_address, d]))
     this.ieeeByName.clear()
     for (const device of parsed.data) this.ieeeByName.set(device.friendly_name, device.ieee_address)
     this.opts.sink.devices(this.devices)
+    const renames = z2mRenames(previous, this.devices)
+    if (renames.length > 0) this.opts.sink.renamed?.(renames)
     for (const [name, held] of this.heldStates) {
       if (this.ieeeByName.has(name)) {
         this.heldStates.delete(name)
