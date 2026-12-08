@@ -12194,6 +12194,20 @@
       "sessionFailed": "The live session could not start — {{reason}}",
       "sessionTimeout": "The live session did not open in time. Try again.",
       "playbackError": "The player could not play this recording — the source has no playable file for it."
+    },
+    "geoPicker": {
+      "search": "Search",
+      "searchPlaceholder": "Search an address",
+      "noResults": "No results",
+      "searchFailed": "Search failed",
+      "searching": "Searching…",
+      "searchPrivacy": "The address you search for is sent to {{host}}.",
+      "useMyPosition": "Use current position",
+      "locating": "Locating…",
+      "locateInsecure": "Your browser only shares its position on a secure (HTTPS) page.",
+      "locateDenied": "Location access was denied. Allow it for this site in your browser settings.",
+      "locateUnavailable": "Your position could not be determined.",
+      "locateTimeout": "Finding your position took too long. Try again."
     }
   },
   "helpers": {

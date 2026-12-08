@@ -23,8 +23,11 @@ import { orchestratorRecordKinds } from '../record-kinds.js'
 
 export const DEFAULT_MAP_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 export const DEFAULT_MAP_ATTRIBUTION = '© OpenStreetMap contributors'
-/** Empty = address search is off. */
-export const DEFAULT_GEOCODER_URL = ''
+/**
+ * The address search a hub uses until the operator changes it. An operator who CLEARED the field
+ * stored `''`, which stays "off": only an absent value (never set, or unset) takes this default.
+ */
+export const DEFAULT_GEOCODER_URL = 'https://nominatim.openstreetmap.org/search'
 
 const LOAD_LIMIT = 1_000
 
@@ -47,6 +50,11 @@ export interface PlaceStoreDeps {
 
 function textOr(value: unknown, fallback: string): string {
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : fallback
+}
+
+/** An absent / non-text geocoder takes the default; a stored blank string means search off. */
+function geocoderOf(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : DEFAULT_GEOCODER_URL
 }
 
 export class PlaceStore implements IPlacesProvider {
@@ -126,7 +134,7 @@ export class PlaceStore implements IPlacesProvider {
 
   async getMapSettings(_input?: object): Promise<PlacesMapSettings> {
     const values = await this.readMapSettings()
-    const geocoder = textOr(values.geocoderUrl, DEFAULT_GEOCODER_URL)
+    const geocoder = geocoderOf(values.geocoderUrl)
     return {
       tileUrl: textOr(values.mapTileUrl, DEFAULT_MAP_TILE_URL),
       attribution: textOr(values.mapAttribution, DEFAULT_MAP_ATTRIBUTION),

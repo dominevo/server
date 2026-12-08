@@ -148,15 +148,22 @@ describe('PlaceStore', () => {
     expect(changes).toBe(2)
   })
 
-  it('getMapSettings defaults, empty geocoder = search off', async () => {
+  it('getMapSettings defaults to the Nominatim search when the setting is absent', async () => {
     const store = await makeStore()
     expect(await store.getMapSettings()).toEqual({
       tileUrl: DEFAULT_MAP_TILE_URL,
       attribution: DEFAULT_MAP_ATTRIBUTION,
-      geocoderUrl: null,
+      geocoderUrl: 'https://nominatim.openstreetmap.org/search',
     })
     expect(DEFAULT_MAP_TILE_URL).toBe('https://tile.openstreetmap.org/{z}/{x}/{y}.png')
-    expect(DEFAULT_GEOCODER_URL).toBe('')
+    expect(DEFAULT_GEOCODER_URL).toBe('https://nominatim.openstreetmap.org/search')
+  })
+
+  it('getMapSettings: a geocoder the operator cleared stays off, blank spaces too', async () => {
+    for (const cleared of ['', '   ']) {
+      const store = await makeStore({ geocoderUrl: cleared })
+      expect((await store.getMapSettings()).geocoderUrl).toBeNull()
+    }
   })
 
   it('getMapSettings serves operator values; blanks fall back', async () => {

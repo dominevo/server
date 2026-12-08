@@ -1,6 +1,8 @@
 import * as L from 'leaflet'
+import { LocateFixed } from 'lucide-react'
 import { type ReactElement, useEffect, useRef, useState } from 'react'
 import { z } from 'zod'
+import { useUiText, type UiTextFn } from '../../contexts/ui-text'
 import { Button } from '../../primitives/button'
 import { Input } from '../../primitives/input'
 import { clampRadiusM, DEFAULT_RADIUS_M, distanceM, eastOf } from './geo'
@@ -25,6 +27,15 @@ export interface GeoPointPickerLabels {
   searchPlaceholder: string
   noResults: string
   searchFailed: string
+  searching: string
+  /** Names the geocoder's host. */
+  searchPrivacy: (host: string) => string
+  useMyPosition: string
+  locating: string
+  locateInsecure: string
+  locateDenied: string
+  locateUnavailable: string
+  locateTimeout: string
 }
 
 export interface GeoPointPickerProps {
@@ -39,11 +50,51 @@ export interface GeoPointPickerProps {
   labels?: Partial<GeoPointPickerLabels>
 }
 
-const DEFAULT_LABELS: GeoPointPickerLabels = {
-  search: 'Search',
-  searchPlaceholder: 'Search an address',
-  noResults: 'No results',
-  searchFailed: 'Search failed',
+function defaultLabels(t: UiTextFn): GeoPointPickerLabels {
+  return {
+    search: t('uiLibrary.geoPicker.search', 'Search'),
+    searchPlaceholder: t('uiLibrary.geoPicker.searchPlaceholder', 'Search an address'),
+    noResults: t('uiLibrary.geoPicker.noResults', 'No results'),
+    searchFailed: t('uiLibrary.geoPicker.searchFailed', 'Search failed'),
+    searching: t('uiLibrary.geoPicker.searching', 'Searching…'),
+    searchPrivacy: (host) =>
+      t('uiLibrary.geoPicker.searchPrivacy', 'The address you search for is sent to {{host}}.', {
+        host,
+      }),
+    useMyPosition: t('uiLibrary.geoPicker.useMyPosition', 'Use current position'),
+    locating: t('uiLibrary.geoPicker.locating', 'Locating…'),
+    locateInsecure: t(
+      'uiLibrary.geoPicker.locateInsecure',
+      'Your browser only shares its position on a secure (HTTPS) page.',
+    ),
+    locateDenied: t(
+      'uiLibrary.geoPicker.locateDenied',
+      'Location access was denied. Allow it for this site in your browser settings.',
+    ),
+    locateUnavailable: t(
+      'uiLibrary.geoPicker.locateUnavailable',
+      'Your position could not be determined.',
+    ),
+    locateTimeout: t(
+      'uiLibrary.geoPicker.locateTimeout',
+      'Finding your position took too long. Try again.',
+    ),
+  }
+}
+
+const LOCATE_TIMEOUT_MS = 10_000
+
+/** The host named in the privacy note; null when the URL does not parse (the search then fails on its own). */
+function hostOf(url: string): string | null {
+  try {
+    return new URL(url).host
+  } catch {
+    return null
+  }
+}
+
+function geolocationAvailable(): boolean {
+  return typeof navigator !== 'undefined' && 'geolocation' in navigator
 }
 
 const GeocoderHits = z.array(
@@ -86,8 +137,12 @@ function GeocoderSearch(props: {
   const [query, setQuery] = useState('')
   const [hits, setHits] = useState<GeocoderHit[] | null>(null)
   const [failed, setFailed] = useState(false)
+  // One request at a time: the public geocoder allows one per second and no search-as-you-type.
+  const [pending, setPending] = useState(false)
+  const host = hostOf(url)
 
   const search = async (): Promise<void> => {
+    setPending(true)
     try {
       const target = new URL(url)
       target.searchParams.set('q', query.trim())
@@ -99,6 +154,8 @@ function GeocoderSearch(props: {
     } catch {
       setHits(null)
       setFailed(true)
+    } finally {
+      setPending(false)
     }
   }
 
@@ -109,7 +166,7 @@ function GeocoderSearch(props: {
         className="flex gap-2"
         onSubmit={(e) => {
           e.preventDefault()
-          if (query.trim() !== '') void search()
+          if (!pending && query.trim() !== '') void search()
         }}
       >
         <Input
@@ -119,10 +176,13 @@ function GeocoderSearch(props: {
           aria-label={labels.search}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <Button type="submit" variant="secondary">
-          {labels.search}
+        <Button type="submit" variant="secondary" disabled={pending}>
+          {pending ? labels.searching : labels.search}
         </Button>
       </form>
+      {host !== null && (
+        <p className="text-xs text-foreground-muted">{labels.searchPrivacy(host)}</p>
+      )}
       {failed && <p className="text-xs text-danger">{labels.searchFailed}</p>}
       {hits !== null && hits.length === 0 && (
         <p className="text-xs text-foreground-muted">{labels.noResults}</p>
@@ -150,9 +210,68 @@ function GeocoderSearch(props: {
   )
 }
 
+type LocateProblem = 'insecure' | 'denied' | 'unavailable' | 'timeout'
+
+function LocateButton(props: {
+  labels: GeoPointPickerLabels
+  onFix: (latitude: number, longitude: number) => void
+}): ReactElement {
+  const { labels, onFix } = props
+  const [pending, setPending] = useState(false)
+  const [problem, setProblem] = useState<LocateProblem | null>(null)
+
+  const locate = (): void => {
+    if (typeof window !== 'undefined' && window.isSecureContext === false) {
+      setProblem('insecure')
+      return
+    }
+    setProblem(null)
+    setPending(true)
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setPending(false)
+        onFix(pos.coords.latitude, pos.coords.longitude)
+      },
+      (err) => {
+        setPending(false)
+        setProblem(err.code === 1 ? 'denied' : err.code === 3 ? 'timeout' : 'unavailable')
+      },
+      { enableHighAccuracy: true, timeout: LOCATE_TIMEOUT_MS, maximumAge: 0 },
+    )
+  }
+
+  const message =
+    problem === 'insecure'
+      ? labels.locateInsecure
+      : problem === 'denied'
+        ? labels.locateDenied
+        : problem === 'timeout'
+          ? labels.locateTimeout
+          : problem === 'unavailable'
+            ? labels.locateUnavailable
+            : null
+
+  return (
+    <div className="flex flex-col gap-1">
+      <div>
+        <Button type="button" variant="secondary" disabled={pending} onClick={locate}>
+          <LocateFixed className="h-4 w-4" aria-hidden="true" />
+          {pending ? labels.locating : labels.useMyPosition}
+        </Button>
+      </div>
+      {message !== null && (
+        <p role="alert" className="text-xs text-danger">
+          {message}
+        </p>
+      )}
+    </div>
+  )
+}
+
 export function GeoPointPicker(props: GeoPointPickerProps): ReactElement {
   const { value, readOnly = false, markers = NO_MARKERS, tileUrl, attribution, geocoderUrl } = props
-  const labels: GeoPointPickerLabels = { ...DEFAULT_LABELS, ...props.labels }
+  const t = useUiText()
+  const labels: GeoPointPickerLabels = { ...defaultLabels(t), ...props.labels }
   const hostRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
   const overlayRef = useRef<L.LayerGroup | null>(null)
@@ -280,23 +399,22 @@ export function GeoPointPicker(props: GeoPointPickerProps): ReactElement {
     }
   }, [value, markers, tileUrl, attribution])
 
-  const pick = (hit: GeocoderHit): void => {
-    mapRef.current?.setView([hit.lat, hit.lon], POINT_ZOOM)
+  // Centre the map; a read-only map only moves, an editable one also takes the point.
+  const goTo = (latitude: number, longitude: number): void => {
+    mapRef.current?.setView([latitude, longitude], POINT_ZOOM)
     framed.current = true
     if (!readOnly) {
-      props.onChange?.({
-        latitude: hit.lat,
-        longitude: hit.lon,
-        radiusM: value?.radiusM ?? DEFAULT_RADIUS_M,
-      })
+      props.onChange?.({ latitude, longitude, radiusM: value?.radiusM ?? DEFAULT_RADIUS_M })
     }
   }
+  const pick = (hit: GeocoderHit): void => goTo(hit.lat, hit.lon)
 
   return (
     <div className="flex flex-col gap-2">
       {geocoderUrl !== undefined && geocoderUrl !== null && geocoderUrl !== '' && (
         <GeocoderSearch url={geocoderUrl} labels={labels} onPick={pick} />
       )}
+      {geolocationAvailable() && <LocateButton labels={labels} onFix={goTo} />}
       <div
         ref={hostRef}
         className="relative z-0 h-72 w-full overflow-hidden rounded-md border border-border bg-surface"

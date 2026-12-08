@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The map picker gains a Use current position button, a note naming where an address search is sent, and a search button that waits for the answer
+
 ## [0.1.46] - 2026-12-08
 
 ### Changed

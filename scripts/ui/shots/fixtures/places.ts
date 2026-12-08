@@ -46,7 +46,7 @@ export default defineFixtures({
     'places.getMapSettings': {
       tileUrl: 'https://tiles.example.com/{z}/{x}/{y}.png',
       attribution: 'Example tiles',
-      geocoderUrl: null,
+      geocoderUrl: 'https://nominatim.openstreetmap.org/search',
     },
     'userManagement.listUsers': USERS,
     'sharing.listGrants': [

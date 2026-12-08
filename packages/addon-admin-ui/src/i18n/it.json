@@ -12216,6 +12216,20 @@
       "sessionFailed": "Impossibile avviare la sessione live — {{reason}}",
       "sessionTimeout": "La sessione live non si è aperta in tempo. Riprova.",
       "playbackError": "Il player non è riuscito a riprodurre questa registrazione: la sorgente non ha un file riproducibile."
+    },
+    "geoPicker": {
+      "search": "Cerca",
+      "searchPlaceholder": "Cerca un indirizzo",
+      "noResults": "Nessun risultato",
+      "searchFailed": "Ricerca non riuscita",
+      "searching": "Ricerca in corso…",
+      "searchPrivacy": "L'indirizzo che cerchi viene inviato a {{host}}.",
+      "useMyPosition": "Usa la posizione attuale",
+      "locating": "Localizzazione…",
+      "locateInsecure": "Il browser condivide la posizione solo su una pagina sicura (HTTPS).",
+      "locateDenied": "Accesso alla posizione negato. Consentilo per questo sito nelle impostazioni del browser.",
+      "locateUnavailable": "Impossibile determinare la tua posizione.",
+      "locateTimeout": "La ricerca della posizione ha richiesto troppo tempo. Riprova."
     }
   },
   "helpers": {

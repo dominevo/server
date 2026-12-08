@@ -111,7 +111,7 @@
   "globalSettingsSections.s_places-map.mapAttribution.label": "Attribuzione della mappa",
   "globalSettingsSections.s_places-map.mapAttribution.description": "Credito mostrato sulla mappa. Mantieni quanto richiesto dal fornitore delle tessere.",
   "globalSettingsSections.s_places-map.geocoderUrl.label": "URL della ricerca indirizzi",
-  "globalSettingsSections.s_places-map.geocoderUrl.description": "Endpoint per cercare un indirizzo sulla mappa. Lascia vuoto per disattivare la ricerca. Il servizio di ricerca vede ciò che viene digitato.",
+  "globalSettingsSections.s_places-map.geocoderUrl.description": "Endpoint di ricerca per trovare un indirizzo sulla mappa. Di default OpenStreetMap Nominatim (massimo una richiesta al secondo, ricerca solo all'invio). Svuota il campo per disattivare la ricerca. Il servizio a questo indirizzo riceve ogni indirizzo cercato.",
   "manifest.pipeline-orchestrator.name": "Orchestratore pipeline",
   "manifest.pipeline-orchestrator.description": "Bilanciatore sull'hub che assegna le telecamere agli agenti, con affinità manuale (L1), capacità (L2) e invio in base all'hardware (L3)",
   "events.place-entered": "Entrato in un luogo",

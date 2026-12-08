@@ -326,6 +326,105 @@ describe('GeoPointPicker', () => {
     expect(await screen.findByText('No results')).toBeDefined()
   })
 
+  it('disables the search button while a request is in flight and sends one request', async () => {
+    let release: (r: Response) => void = () => undefined
+    const fetchMock = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          release = resolve
+        }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    render(<GeoPointPicker {...tile} value={null} geocoderUrl="https://geo.test/search" />)
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'via roma' } })
+    fireEvent.submit(screen.getByRole('search'))
+    const button = await screen.findByRole('button', { name: 'Searching…' })
+    expect((button as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.submit(screen.getByRole('search'))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    release(Response.json([]))
+    const again = await screen.findByRole('button', { name: 'Search' })
+    expect((again as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('names the geocoder host in a note under the search', () => {
+    render(<GeoPointPicker {...tile} value={null} geocoderUrl="https://geo.test/search" />)
+    expect(screen.getByText('The address you search for is sent to geo.test.')).toBeDefined()
+  })
+
+  describe('use current position', () => {
+    type Success = (pos: { coords: { latitude: number; longitude: number } }) => void
+    type Failure = (err: { code: number }) => void
+    const setGeolocation = (value: unknown): void => {
+      Object.defineProperty(navigator, 'geolocation', { value, configurable: true })
+    }
+    afterEach(() => {
+      Reflect.deleteProperty(navigator, 'geolocation')
+    })
+
+    it('is hidden when the browser has no geolocation', () => {
+      Reflect.deleteProperty(navigator, 'geolocation')
+      render(<GeoPointPicker {...tile} value={null} />)
+      expect(screen.queryByRole('button', { name: 'Use current position' })).toBeNull()
+    })
+
+    it('centres the map and sets the point on a fix, asking for one high accuracy read', () => {
+      const getCurrentPosition = vi.fn((ok: Success, _fail: Failure, _options: object) =>
+        ok({ coords: { latitude: 45.4, longitude: 9.1 } }),
+      )
+      setGeolocation({ getCurrentPosition })
+      const onChange = vi.fn()
+      render(<GeoPointPicker {...tile} value={null} onChange={onChange} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Use current position' }))
+      expect(onChange).toHaveBeenCalledWith({ latitude: 45.4, longitude: 9.1, radiusM: 150 })
+      expect(fake.state.map?.view?.center).toEqual([45.4, 9.1])
+      expect(getCurrentPosition.mock.calls[0]?.[2]).toMatchObject({
+        enableHighAccuracy: true,
+        timeout: 10_000,
+      })
+    })
+
+    it('only centres a read-only map', () => {
+      setGeolocation({
+        getCurrentPosition: (ok: Success) => ok({ coords: { latitude: 1, longitude: 2 } }),
+      })
+      const onChange = vi.fn()
+      render(<GeoPointPicker {...tile} value={null} readOnly onChange={onChange} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Use current position' }))
+      expect(fake.state.map?.view?.center).toEqual([1, 2])
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      [1, 'Location access was denied. Allow it for this site in your browser settings.'],
+      [2, 'Your position could not be determined.'],
+      [3, 'Finding your position took too long. Try again.'],
+    ])('says why on error code %i and sets no point', (code, message) => {
+      setGeolocation({
+        getCurrentPosition: (_ok: Success, fail: Failure) => fail({ code }),
+      })
+      const onChange = vi.fn()
+      render(<GeoPointPicker {...tile} value={null} onChange={onChange} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Use current position' }))
+      expect(screen.getByRole('alert').textContent).toBe(message)
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('explains an insecure page without calling the browser', () => {
+      const getCurrentPosition = vi.fn()
+      setGeolocation({ getCurrentPosition })
+      Object.defineProperty(window, 'isSecureContext', { value: false, configurable: true })
+      try {
+        render(<GeoPointPicker {...tile} value={null} />)
+        fireEvent.click(screen.getByRole('button', { name: 'Use current position' }))
+        expect(screen.getByRole('alert').textContent).toContain('HTTPS')
+        expect(getCurrentPosition).not.toHaveBeenCalled()
+      } finally {
+        Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true })
+      }
+    })
+  })
+
   it('removes the map on unmount', () => {
     const { unmount } = render(<GeoPointPicker {...tile} value={null} />)
     const map = fake.state.map

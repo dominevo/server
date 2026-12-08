@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A fresh hub's login page asks for the first administrator's name and password instead of a sign-in
+- The place dialog offers address search and Use current position; the map no longer clips under them
 
 ## [0.1.81] - 2026-12-08
 

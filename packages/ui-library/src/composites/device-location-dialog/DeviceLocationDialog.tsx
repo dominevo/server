@@ -115,11 +115,11 @@ export function DeviceLocationDialog({
               ))}
             </p>
           ) : null}
-          <div className="h-72 overflow-hidden rounded-md border border-border">
+          <div>
             {settings.data === undefined ? (
-              <Skeleton className="h-full w-full" />
+              <Skeleton className="h-72 w-full" />
             ) : (
-              <Suspense fallback={<Skeleton className="h-full w-full" />}>
+              <Suspense fallback={<Skeleton className="h-72 w-full" />}>
                 <GeoMap
                   value={value}
                   readOnly
