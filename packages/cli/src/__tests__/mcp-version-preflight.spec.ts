@@ -22,7 +22,7 @@ const CTX: McpContext = {
 
 const CURRENT: VersionProbe = {
   server: { state: 'current', running: '1.2.714', latest: '1.2.714' },
-  addons: { state: 'current', count: 0, names: [] },
+  addons: { state: 'current', count: 0, names: [], heldWithServer: 0 },
   cli: { state: 'current', installed: '1.2.230', latest: '1.2.230' },
 }
 const OUTDATED: VersionProbe = {
@@ -31,6 +31,7 @@ const OUTDATED: VersionProbe = {
     state: 'behind',
     count: 3,
     names: ['auth', 'reolink', 'hikvision'],
+    heldWithServer: 0,
   },
   cli: { state: 'behind', installed: '1.2.212', latest: '1.2.230' },
 }
@@ -96,7 +97,7 @@ describe('version preflight', () => {
   it('names the first three addons and an ellipsis when there are more', async () => {
     const h = await harness(async () => ({
       ...OUTDATED,
-      addons: { state: 'behind', count: 5, names: ['a', 'b', 'c'] },
+      addons: { state: 'behind', count: 5, names: ['a', 'b', 'c'], heldWithServer: 0 },
     }))
     expect(texts(await call(h))[0]).toContain('5 addons outdated (a, b, c, …)')
   })

@@ -248,10 +248,14 @@ interface ClusterHub {
 }
 
 /** The cluster-update cap on top of the node reads the wrapper report uses. */
-function clusterHub(c: ClusterHub, fetchFn = NPM_OK): { ctx: McpContext; calls: RecordedCall[] } {
+function clusterHub(
+  c: ClusterHub,
+  fetchFn = NPM_OK,
+  w: World = world({ versions: { hub: '2.0.0', a1: '2.0.0' } }),
+): { ctx: McpContext; calls: RecordedCall[] } {
   let read = 0
   const hub = fakeHub({
-    ...answers(world({ versions: { hub: '2.0.0', a1: '2.0.0' } })),
+    ...answers(w),
     'clusterUpdate.previewClusterUpdate': c.plan,
     'clusterUpdate.startClusterUpdate': () => c.start,
     'clusterUpdate.getClusterUpdateJob': () => {
@@ -429,6 +433,32 @@ describe('ops_update_apply', () => {
     expect(r.status).toBe('dry-run')
     expect(JSON.stringify(r)).toContain('docker compose pull')
     expect(calls.some((c) => c.path === 'clusterUpdate.startClusterUpdate')).toBe(false)
+  })
+
+  it('nothing-to-do names the hub addon updates it leaves to the server update', async () => {
+    const w = world({
+      hubAddons: [
+        {
+          name: 'addon-admin-ui',
+          currentVersion: '0.1.80',
+          latestVersion: '0.1.81',
+          category: 'core',
+          isSystem: false,
+        },
+      ],
+    })
+    const { ctx } = clusterHub(
+      {
+        plan: plan({ steps: [], blocker: 'nothing-to-do', blockerDetail: 'all current' }),
+        start: STARTED,
+        reads: [null],
+      },
+      NPM_OK,
+      w,
+    )
+    const r = await opsUpdateApply(ctx, { cli: false }, undefined, FAST)
+    expect(JSON.stringify(r)).toContain('heldAddonUpdates')
+    expect(JSON.stringify(r)).toContain('addon-admin-ui')
   })
 
   it('an unknown CLI install method yields instructions and runs no command', async () => {

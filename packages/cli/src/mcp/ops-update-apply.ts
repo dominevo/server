@@ -28,7 +28,18 @@ import {
 } from '@dominevo/types'
 import type { McpContext } from './context.js'
 import { noSessionResult, readQuery, reasonOf, type NoSessionResult } from './ops-hub.js'
-import { readNodeStatus, readTopology, wrapperVerdict } from './ops-update-model.js'
+import { z } from 'zod'
+import {
+  AddonUpdateShape,
+  readNodeStatus,
+  readTopology,
+  wrapperVerdict,
+} from './ops-update-model.js'
+import {
+  partitionAddonUpdates,
+  splitClusterApplicable,
+  type HeldAddonUpdate,
+} from './addon-update-partition.js'
 import {
   cliVerdict,
   runCommand,
@@ -133,6 +144,8 @@ type PlanRead =
       readonly plan: ClusterUpdatePlan
       readonly cli: CliVersionVerdict | null
       readonly wrappers: readonly WrapperRow[]
+      /** Hub addon updates this job leaves to the server update; null when the read failed. */
+      readonly held: readonly HeldAddonUpdate[] | null
     }
   | { readonly ok: false; readonly problem: string }
 
@@ -153,7 +166,11 @@ async function readPlan(
     args.cli === false
       ? null
       : await cliVerdict(ctx.cliVersion, ctx.fetch, deps.entryPath ?? process.argv[1] ?? '')
-  return { ok: true, plan: plan.value, cli, wrappers: await wrapperReport(client) }
+  const listed = await readQuery(client, 'addons.listUpdates', {}, z.array(AddonUpdateShape))
+  const held = listed.ok
+    ? splitClusterApplicable(partitionAddonUpdates(listed.value).offer).held
+    : null
+  return { ok: true, plan: plan.value, cli, wrappers: await wrapperReport(client), held }
 }
 
 // ---------------------------------------------------------------------------
@@ -294,7 +311,7 @@ export function updateApplySpec(
     async dryRun(args): Promise<DryRunOutcome> {
       const read = await readPlan(client, args, ctx, deps)
       if (!read.ok) return { confirmable: false, describe: { problem: read.problem } }
-      const { plan, cli, wrappers } = read
+      const { plan, cli, wrappers, held } = read
       const cliNeeded = cli?.updateAvailable === true
       const clusterReady = plan.blocker === null
       const onlyCli = plan.blocker === 'nothing-to-do' && cliNeeded
@@ -306,6 +323,15 @@ export function updateApplySpec(
             blocker: plan.blocker,
             target: plan.targetVersion,
             wrapperUpdates: wrappers,
+            ...(held !== null && held.length > 0
+              ? {
+                  heldAddonUpdates: {
+                    node: 'hub',
+                    items: held,
+                    note: 'ops_update_check lists these too, flagged held: they are not applied by this tool (framework/core packages arrive with the server update; a blocked one waits for its server minimum).',
+                  },
+                }
+              : {}),
           },
         }
       }

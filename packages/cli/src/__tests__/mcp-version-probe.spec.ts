@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { MutationGate, type ConnectOutcome, type HubClient } from '@dominevo/develop'
 import type { McpContext } from '../mcp/context.js'
-import { probeVersions } from '../mcp/version-probe.js'
+import { formatWarning, probeVersions } from '../mcp/version-probe.js'
 
 function ctx(hub: ConnectOutcome, cliLatest: string): McpContext {
   return {
@@ -69,9 +69,28 @@ describe('probeVersions', () => {
       state: 'behind',
       count: 4,
       names: ['a', 'b', 'c'],
+      heldWithServer: 0,
     })
     expect(probe.cli.state).toBe('current')
     expect(calls).not.toContain('nodes.topology')
+  })
+
+  it('counts as pending only what ops_update_apply will update: framework and blocked ones are held', async () => {
+    const client: HubClient = {
+      async call(_m, path) {
+        if (path === 'serverManagement.getServerPackageStatus') {
+          return { runningVersion: '1.2.714', latestVersion: '1.2.714' }
+        }
+        const base = { currentVersion: '0.1.80', latestVersion: '0.1.81', isSystem: false }
+        return [
+          { ...base, name: 'addon-admin-ui', category: 'core' },
+          { ...base, name: 'addon-blocked', category: 'addon', blockedBy: [{ kind: 'server' }] },
+        ]
+      },
+    }
+    const probe = await probeVersions(ctx(connected(client), '1.0.0'))
+    expect(probe.addons).toMatchObject({ state: 'current', count: 0, heldWithServer: 2 })
+    expect(formatWarning(probe)).toBeNull()
   })
 
   it('a hub read that failed is a reason, not "up to date"', async () => {

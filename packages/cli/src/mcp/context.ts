@@ -56,3 +56,6 @@ export interface McpContext {
   /** The names of the tools this server registered; absent means not known. */
   readonly registeredTools?: () => Promise<ReadonlySet<string>>
 }
+
+/** The label every statement about the machine the MCP itself runs on carries; never a hub. */
+export const THIS_COMPUTER = 'this computer (where the assistant runs)' as const

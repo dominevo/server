@@ -60,7 +60,7 @@ const feasibility: StepEvaluator = (facts) => {
   if (r !== null) {
     return {
       status: 'done',
-      detail: `checked for ${r.cameras} camera(s): ${r.verdict} (provisional${r.measured ? '' : ', hardware not in the measured tables'})`,
+      detail: `this computer (where the assistant runs) was checked for ${r.cameras} camera(s): ${r.verdict} (provisional${r.measured ? '' : ', hardware not in the measured tables'})`,
     }
   }
   if (facts.session.ok) {
@@ -190,10 +190,10 @@ const agents: StepEvaluator = onHub((hub, facts) => {
           detail: `the hub was measured at ${measured.capacity} camera(s) and holds ${cameras}: hub only`,
         }
   }
-  if (facts.remembered?.verdict === 'hub-plus-agents') {
+  if (facts.remembered?.verdict === 'hub-plus-agents' && !facts.session.ok) {
     return {
       status: 'suggested',
-      detail: `the check before install said hub plus agents (${facts.remembered.reasons[0] ?? 'provisional'}); that was an estimate — the node benchmark in the detection step measures it and settles this`,
+      detail: `the check of this computer before install said hub plus agents (${facts.remembered.reasons[0] ?? 'provisional'}); that was an estimate — the node benchmark in the detection step measures it and settles this`,
     }
   }
   return {

@@ -239,6 +239,13 @@ describe('dominevo mcp — hub-less and session behaviour', () => {
     expect(body).toMatch(/"imageTag": "(intel|amd)-latest"|"nativeApp": "/)
   })
 
+  it('setup_host_check labels its answer as this computer, never as the hub', async () => {
+    const client = await connect(['setup'], context(NO_SESSION))
+    const body = firstText(await client.callTool({ name: 'setup_host_check', arguments: {} }))
+    expect(body).toContain('"machine": "this computer (where the assistant runs)"')
+    expect(body).toContain('not a hub')
+  })
+
   it('without a session a hub tool answers "run dominevo login" as an isError result', async () => {
     const client = await connect(['ops', 'configure'], context(NO_SESSION))
     const who = await client.callTool({ name: 'ops_whoami', arguments: {} })

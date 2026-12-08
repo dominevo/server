@@ -53,3 +53,54 @@ export function partitionAddonUpdates<
   }
   return { offer, installedNewer }
 }
+
+export type HeldReason = 'ships-with-server' | 'blocked-by-requirement'
+
+export interface HeldAddonUpdate {
+  readonly name: string
+  readonly from: string
+  readonly to: string
+  readonly reason: HeldReason
+}
+
+export interface ClusterApplicability {
+  readonly category?: string
+  readonly isSystem?: boolean
+  readonly blockedBy?: readonly unknown[]
+}
+
+/**
+ * Why the hub's one-job cluster update (`clusterUpdate.*`) will NOT update this
+ * addon, or `null` when it will. Mirrors the hub's own filter: only
+ * `category: 'addon'`, never the system package (framework and core packages
+ * travel with the server closure) and never one held for a server minimum.
+ * `ops_status`, `ops_update_check`, the version banner and `ops_update_apply`
+ * all read this one rule, so they cannot disagree about what is pending.
+ */
+export function heldReasonOf(update: ClusterApplicability): HeldReason | null {
+  if (update.blockedBy !== undefined && update.blockedBy.length > 0) return 'blocked-by-requirement'
+  if (update.isSystem === true || (update.category !== undefined && update.category !== 'addon')) {
+    return 'ships-with-server'
+  }
+  return null
+}
+
+/** Split real addon updates into those the cluster job applies and those it holds back. */
+export function splitClusterApplicable<
+  T extends ClusterApplicability & {
+    readonly name: string
+    readonly currentVersion: string
+    readonly latestVersion: string
+  },
+>(
+  updates: readonly T[],
+): { readonly applicable: readonly T[]; readonly held: readonly HeldAddonUpdate[] } {
+  const applicable: T[] = []
+  const held: HeldAddonUpdate[] = []
+  for (const u of updates) {
+    const reason = heldReasonOf(u)
+    if (reason === null) applicable.push(u)
+    else held.push({ name: u.name, from: u.currentVersion, to: u.latestVersion, reason })
+  }
+  return { applicable, held }
+}

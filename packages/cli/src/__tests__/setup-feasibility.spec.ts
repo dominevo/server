@@ -16,6 +16,7 @@ import {
 
 const Answer = z.object({
   status: z.literal('ok'),
+  machine: z.string(),
   report: z.object({
     verdict: z.string(),
     provisional: z.boolean(),
@@ -57,6 +58,7 @@ describe('setup_feasibility', () => {
 
     const answer = Answer.parse(await callJson(client, 'setup_feasibility', ASK))
 
+    expect(answer.machine).toBe('this computer (where the assistant runs)')
     expect(answer.report.provisional).toBe(true)
     expect(answer.report.hardware.measured).toBe(true)
     expect(answer.hardwareReport).toBeNull()

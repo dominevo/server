@@ -13,6 +13,7 @@ import type { McpContext } from './context.js'
 import { readQuery } from './ops-hub.js'
 import { AddonUpdateShape, readNodeStatus } from './ops-update-model.js'
 import { cliVerdict, isOlder } from './ops-update-cli.js'
+import { partitionAddonUpdates, splitClusterApplicable } from './addon-update-partition.js'
 
 export interface ServerParts {
   readonly running: string
@@ -23,6 +24,8 @@ export interface AddonsParts {
   readonly count: number
   /** The first few names, for the one-line warning. */
   readonly names: readonly string[]
+  /** Updates the hub lists that arrive with the server update, not through ops_update_apply. */
+  readonly heldWithServer: number
 }
 
 export interface CliParts {
@@ -70,13 +73,20 @@ export async function probeVersions(ctx: McpContext, deps: ProbeDeps = {}): Prom
       readQuery(client, 'addons.listUpdates', {}, z.array(AddonUpdateShape)),
     ])
     server = serverVerdictOf(status)
-    addons = updates.ok
-      ? {
-          state: updates.value.length > 0 ? 'behind' : 'current',
-          count: updates.value.length,
-          names: updates.value.slice(0, ADDON_NAME_LIMIT).map((u) => u.name),
-        }
-      : { state: 'unknown', reason: `read failed: ${updates.reason}` }
+    // Only what ops_update_apply will actually update counts as pending: the
+    // banner must not promise a run the cluster job answers "nothing to do" to.
+    const applicable = updates.ok
+      ? splitClusterApplicable(partitionAddonUpdates(updates.value).offer)
+      : null
+    addons =
+      updates.ok && applicable !== null
+        ? {
+            state: applicable.applicable.length > 0 ? 'behind' : 'current',
+            count: applicable.applicable.length,
+            names: applicable.applicable.slice(0, ADDON_NAME_LIMIT).map((u) => u.name),
+            heldWithServer: applicable.held.length,
+          }
+        : { state: 'unknown', reason: `read failed: ${updates.ok ? '' : updates.reason}` }
   }
   const cliResult = await cliPromise
   const cli: Verdict<CliParts> =

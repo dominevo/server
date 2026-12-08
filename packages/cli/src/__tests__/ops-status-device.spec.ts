@@ -59,6 +59,35 @@ describe('ops_status', () => {
     expect(JSON.stringify(out)).not.toContain('tok-should-never')
   })
 
+  it('lists a core addon update as held with the server, not as pending', async () => {
+    const { ctx } = fakeHub({
+      'nodes.topology': [node('hub')],
+      'alerts.list': [],
+      'addons.listUpdates': [
+        {
+          name: 'addon-admin-ui',
+          currentVersion: '0.1.80',
+          latestVersion: '0.1.81',
+          category: 'core',
+          isSystem: false,
+        },
+        {
+          name: 'addon-x',
+          currentVersion: '1',
+          latestVersion: '2',
+          category: 'addon',
+          isSystem: false,
+        },
+      ],
+    })
+    const out = await opsStatus(ctx)
+    if (out.status !== 'ok') throw new Error('expected ok')
+    expect(out.addonsNeedingUpdate?.items.map((i) => i.name)).toEqual(['addon-x'])
+    expect(out.addonsNeedingUpdate?.heldWithServer).toEqual([
+      { name: 'addon-admin-ui', from: '0.1.80', to: '0.1.81', reason: 'ships-with-server' },
+    ])
+  })
+
   it('reports a failed read as null with a reason, never an empty list', async () => {
     const { ctx } = fakeHub({
       'nodes.topology': new Error('boom'),
@@ -69,7 +98,13 @@ describe('ops_status', () => {
     if (out.status !== 'ok') throw new Error('expected ok')
     expect(out.nodes).toBeNull()
     expect(out.alerts).toBeNull()
-    expect(out.addonsNeedingUpdate).toEqual({ items: [], truncated: 0, installedNewer: [] })
+    expect(out.addonsNeedingUpdate).toEqual({
+      items: [],
+      truncated: 0,
+      installedNewer: [],
+      heldWithServer: [],
+      node: 'hub',
+    })
     expect(out.unavailable['nodes']).toContain('boom')
     expect(out.unavailable['alerts']).toContain('down')
   })

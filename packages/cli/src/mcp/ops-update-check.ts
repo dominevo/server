@@ -7,7 +7,12 @@
 import { z } from 'zod'
 import type { McpContext } from './context.js'
 import { cap, readQuery, type Read } from './ops-hub.js'
-import { partitionAddonUpdates, type InstalledNewer } from './addon-update-partition.js'
+import {
+  partitionAddonUpdates,
+  splitClusterApplicable,
+  type HeldAddonUpdate,
+  type InstalledNewer,
+} from './addon-update-partition.js'
 import { withAdminHub } from './configure-support.js'
 import {
   addonDrift,
@@ -77,10 +82,13 @@ export async function opsUpdateCheck(ctx: McpContext, deps: UpdateCheckDeps = {}
       }[]
       readonly truncated: number
       readonly installedNewer: readonly InstalledNewer[]
+      readonly heldWithServer: readonly HeldAddonUpdate[]
+      readonly node: 'hub'
     } | null = null
     if (updates.ok) {
       const split = partitionAddonUpdates(updates.value)
-      const capped = cap(split.offer, ADDON_LIMIT)
+      const classed = splitClusterApplicable(split.offer)
+      const capped = cap(classed.applicable, ADDON_LIMIT)
       hubAddons = {
         items: capped.items.map((u) => ({
           name: u.name,
@@ -90,6 +98,8 @@ export async function opsUpdateCheck(ctx: McpContext, deps: UpdateCheckDeps = {}
         })),
         truncated: capped.truncated,
         installedNewer: split.installedNewer,
+        heldWithServer: classed.held,
+        node: 'hub',
       }
     } else unavailable['hubAddonUpdates'] = updates.reason
     return {

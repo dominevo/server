@@ -17,7 +17,6 @@ import { z } from 'zod'
 import { hostOf, manifestOf } from '../onboarding/context.js'
 import {
   STEP_EVALUATORS,
-  benchmarkLines,
   hubCapacity,
   type StepJudgement,
   type StepStatus,
@@ -34,7 +33,7 @@ import {
   type UiLocation,
 } from '../onboarding/manifest-schema.js'
 import type { ManifestSource } from '../onboarding/manifest.js'
-import type { McpContext } from './context.js'
+import { THIS_COMPUTER, type McpContext } from './context.js'
 
 export const WIZARD_TOOL = 'setup_wizard'
 
@@ -108,6 +107,8 @@ export type CapacityVerdict =
     }
   | {
       readonly kind: 'provisional'
+      /** Which machine the estimate describes: the one the assistant runs on, never a hub. */
+      readonly machine: typeof THIS_COMPUTER
       readonly answer: 'hub-only' | 'hub-plus-agents' | 'not-a-hub'
       readonly cameras: number
       readonly reasons: readonly string[]
@@ -236,11 +237,17 @@ function verdictOf(facts: OnboardingFacts): CapacityVerdict | null {
       }
     }
   }
+  // A remembered verdict sized the machine the assistant runs on. Once a hub
+  // answers, that machine is not the hub's host (the hub may be a container on
+  // another box), so it is never presented as the hub's verdict: the hub's own
+  // answer is its measured capacity, and none yet means "not measured".
+  if (facts.session.ok) return null
   const r = facts.remembered
   return r === null
     ? null
     : {
         kind: 'provisional',
+        machine: THIS_COMPUTER,
         answer: r.verdict,
         cameras: r.cameras,
         reasons: r.reasons,
@@ -254,13 +261,12 @@ function reportOf(
   facts: OnboardingFacts,
 ): HardwareReportLink | null {
   if (facts.remembered === null || facts.remembered.measured) return null
+  // The link carries this computer's hardware; with a hub answering it would
+  // describe the wrong machine.
+  if (facts.session.ok) return null
   const host = hostOf(ctx)
   const check = host.check()
   const machine = host.facts(null)
-  const benchmark =
-    facts.session.ok && facts.session.hub.capacity.ok
-      ? benchmarkLines(facts.session.hub.capacity.value)
-      : []
   return hardwareReportLink(manifest.hardwareReport, {
     check: {
       ...check,
@@ -268,7 +274,6 @@ function reportOf(
     },
     ramGb: machine.ramGb,
     cores: machine.cores,
-    ...(benchmark.length > 0 ? { benchmark } : {}),
   })
 }
 
@@ -303,9 +308,14 @@ export async function setupWizard(ctx: McpContext, args: WizardArgs = {}): Promi
           `'${args.step}' is not a step; the step ids are: ${manifest.steps.map((s) => s.id).join(', ')}.`,
         ]
       : []),
+    ...(facts.session.ok && verdict === null
+      ? [
+          `No capacity verdict for the hub (${facts.session.hub.server}) yet: it is measured by the node benchmark. Any check made before install described ${THIS_COMPUTER}, not the hub; read the hub's hardware with ops_accelerators.`,
+        ]
+      : []),
     ...(verdict?.kind === 'provisional'
       ? [
-          'The capacity verdict is an estimate from before the install. The node benchmark (detection step) measures decoding and detection on the machine and replaces it.',
+          `The capacity verdict is an estimate from before the install, for ${THIS_COMPUTER}, not for a hub. The node benchmark (detection step) measures decoding and detection on the machine and replaces it.`,
         ]
       : []),
     ...(hardwareReport === null

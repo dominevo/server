@@ -54,6 +54,7 @@ export const AddonUpdateShape = z.looseObject({
   category: z.enum(['addon', 'core']),
   requiresRestart: z.boolean().optional(),
   isSystem: z.boolean(),
+  blockedBy: z.array(z.unknown()).optional(),
 })
 export type AddonUpdate = z.infer<typeof AddonUpdateShape>
 

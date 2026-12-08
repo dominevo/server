@@ -54,6 +54,7 @@ const Answer = z.object({
     verdict: z
       .object({
         kind: z.string(),
+        machine: z.string().optional(),
         answer: z.string().nullable(),
         cameras: z.number().nullable(),
         hubCapacity: z.number().optional(),
@@ -298,6 +299,17 @@ describe('setup_wizard: the steps are the manifest', () => {
 })
 
 describe('setup_wizard: before a hub exists', () => {
+  it('a remembered check is labelled as this computer, never as a hub', async () => {
+    const answer = await wizard(
+      noHub({ onboardingState: memoryStateStore({ feasibility: REMEMBERED }) }),
+    )
+    expect(answer.state.verdict).toMatchObject({
+      kind: 'provisional',
+      machine: 'this computer (where the assistant runs)',
+    })
+    expect(answer.notices.join(' ')).toContain('this computer (where the assistant runs)')
+  })
+
   it('nothing installed, nothing checked: the next step is feasibility, starting from the host check', async () => {
     const answer = await wizard(noHub())
 
@@ -681,12 +693,15 @@ describe('setup_wizard: the capacity verdict', () => {
 
     const answer = await wizard(ctx)
 
-    expect(answer.state.verdict?.kind).toBe('provisional')
+    // the remembered estimate sized this computer, never the hub that answers
+    expect(answer.state.verdict).toBeNull()
+    expect(answer.notices.join(' ')).toContain('this computer (where the assistant runs)')
     expect(answer.nextStep).toMatchObject({
       id: 'detection',
       startWith: 'read-benchmark',
     })
-    expect(step(answer, 'agents').status).toBe('suggested')
+    // the only 'hub plus agents' on record sized this computer, so it no longer suggests agents
+    expect(step(answer, 'agents').status).toBe('not-needed')
   })
 
   it('a hub too old to report a measured capacity leaves the verdict provisional and says why', async () => {
@@ -702,7 +717,7 @@ describe('setup_wizard: the capacity verdict', () => {
 
     const answer = await wizard(ctx)
 
-    expect(answer.state.verdict?.kind).toBe('provisional')
+    expect(answer.state.verdict).toBeNull()
     expect(step(answer, 'detection').status).toBe('unknown')
   })
 })
@@ -715,7 +730,7 @@ describe('setup_wizard: hardware outside the measured tables', () => {
     cpuModel: UNMEASURED_CPU,
   }
 
-  it('offers the report link, and puts the benchmark in it once it ran — with no node id', async () => {
+  it('offers no link while a hub answers: the hardware read here is not the hub hardware', async () => {
     const { ctx } = fakeHub(
       {
         ...HEALTHY,
@@ -731,12 +746,8 @@ describe('setup_wizard: hardware outside the measured tables', () => {
 
     const answer = await wizard(ctx)
 
-    const url = new URL(answer.hardwareReport?.url ?? '')
-    expect(url.searchParams.get('host-check')).toContain('i5-8500')
-    expect(url.searchParams.get('benchmark')).toContain('decodes 6 stream(s) at 3840x2160@15 h265')
-    expect(url.toString()).not.toContain('hub-secret-name')
-    expect(url.toString()).not.toContain('hub.example.test')
-    expect(answer.notices.join(' ')).toMatch(/submit it themselves/)
+    // a hub answers: the link would carry THIS computer's hardware beside the hub's benchmark
+    expect(answer.hardwareReport).toBeNull()
   })
 
   it('measured hardware gets no link', async () => {

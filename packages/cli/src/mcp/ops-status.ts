@@ -7,7 +7,12 @@
 import type { HubConnection } from '@dominevo/develop'
 import { z } from 'zod'
 import type { McpContext } from './context.js'
-import { partitionAddonUpdates, type InstalledNewer } from './addon-update-partition.js'
+import {
+  partitionAddonUpdates,
+  splitClusterApplicable,
+  type HeldAddonUpdate,
+  type InstalledNewer,
+} from './addon-update-partition.js'
 import {
   ADMIN_ONLY_NOTE,
   cap,
@@ -48,6 +53,9 @@ const AddonUpdateSchema = z.looseObject({
   name: z.string(),
   currentVersion: z.string(),
   latestVersion: z.string(),
+  category: z.string().optional(),
+  isSystem: z.boolean().optional(),
+  blockedBy: z.array(z.unknown()).optional(),
 })
 const AddonUpdatesSchema = z.array(AddonUpdateSchema)
 
@@ -99,6 +107,10 @@ export interface OpsStatusResult {
     }[]
     readonly truncated: number
     readonly installedNewer: readonly InstalledNewer[]
+    /** Listed by the hub but not applied by the cluster job: they ride the server update. */
+    readonly heldWithServer: readonly HeldAddonUpdate[]
+    /** `addons.listUpdates` answers for the hub node only. */
+    readonly node: 'hub'
   } | null
   /** What could not be read, by part, with the reason. Empty when everything answered. */
   readonly unavailable: { readonly [part: string]: string }
@@ -223,7 +235,8 @@ export async function opsStatus(ctx: McpContext): Promise<OpsStatusResult | NoSe
     let addonsNeedingUpdate: OpsStatusResult['addonsNeedingUpdate'] = null
     if (updatesRead.ok) {
       const split = partitionAddonUpdates(updatesRead.value)
-      const capped = cap(split.offer, UPDATE_LIMIT)
+      const classed = splitClusterApplicable(split.offer)
+      const capped = cap(classed.applicable, UPDATE_LIMIT)
       addonsNeedingUpdate = {
         items: capped.items.map((u) => ({
           name: u.name,
@@ -232,6 +245,8 @@ export async function opsStatus(ctx: McpContext): Promise<OpsStatusResult | NoSe
         })),
         truncated: capped.truncated,
         installedNewer: split.installedNewer,
+        heldWithServer: classed.held,
+        node: 'hub',
       }
     } else {
       unavailable['addonsNeedingUpdate'] = updatesRead.reason

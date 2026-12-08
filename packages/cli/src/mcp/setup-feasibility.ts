@@ -20,7 +20,7 @@ import {
 import { hostOf, manifestOf, stateOf } from '../onboarding/context.js'
 import { hardwareReportLink, type HardwareReportLink } from '../onboarding/hardware-report.js'
 import type { ManifestSource } from '../onboarding/manifest.js'
-import type { McpContext } from './context.js'
+import { THIS_COMPUTER, type McpContext } from './context.js'
 
 export const FEASIBILITY_TOOL = 'setup_feasibility'
 
@@ -49,6 +49,8 @@ export type FeasibilityArgs = z.infer<typeof FeasibilityArgsSchema>
 
 export interface FeasibilityResult {
   readonly status: 'ok'
+  /** The figures describe this machine, not a hub that may already exist elsewhere. */
+  readonly machine: typeof THIS_COMPUTER
   readonly report: FeasibilityReport
   readonly imageTag: string | null
   /** Present when this hardware is not in the measured tables. */
@@ -92,6 +94,7 @@ export async function setupFeasibility(
   })
   return {
     status: 'ok',
+    machine: THIS_COMPUTER,
     report,
     imageTag: check.imageTag,
     hardwareReport: report.hardware.measured
