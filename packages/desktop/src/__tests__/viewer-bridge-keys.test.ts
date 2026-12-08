@@ -7,6 +7,8 @@ import {
 } from '@dominevo/viewer-bridge'
 
 const exposed: { name: string; api: Record<string, unknown> }[] = []
+const on = vi.fn()
+const removeListener = vi.fn()
 const invoke = vi.fn(async (_channel: string, ..._args: unknown[]) => undefined)
 
 vi.mock('electron', () => ({
@@ -18,6 +20,8 @@ vi.mock('electron', () => ({
   ipcRenderer: {
     invoke: (channel: string, ...args: unknown[]) => invoke(channel, ...args),
     sendSync: () => '9.9.9',
+    on: (channel: string, l: unknown) => on(channel, l),
+    removeListener: (channel: string, l: unknown) => removeListener(channel, l),
   },
 }))
 
@@ -36,16 +40,20 @@ describe('the bridge the bundled viewer sees (preload-viewer)', () => {
     // Adding a key to the bridge means editing this list on purpose.
     expect(Object.keys(exposed[0]?.api ?? {}).sort()).toEqual([
       'ackMigratedHubUrls',
+      'appVersion',
       'bridgeApi',
       'browseHubs',
       'closeAppView',
+      'installUpdate',
       'migratedHubUrls',
       'onAppViewState',
+      'onUpdateStatus',
       'openAppView',
       'openAuthSession',
       'prepareHub',
       'setAppViewBounds',
       'shellVersion',
+      'updateStatus',
     ])
     expect([...VIEWER_BRIDGE_KEYS].sort()).toEqual(Object.keys(exposed[0]?.api ?? {}).sort())
   })
@@ -71,7 +79,10 @@ describe('the bridge the bundled viewer sees (preload-viewer)', () => {
     await (api['openAppView'] as (r: unknown) => Promise<unknown>)({ a: 1 })
     await (api['setAppViewBounds'] as (v: string, b: unknown) => Promise<unknown>)('v1', { x: 0 })
     await (api['closeAppView'] as (v: string) => Promise<unknown>)('v1')
-    expect(DESKTOP_BRIDGE_API).toBe(2)
+    await (api['appVersion'] as () => Promise<unknown>)()
+    await (api['updateStatus'] as () => Promise<unknown>)()
+    await (api['installUpdate'] as () => Promise<unknown>)()
+    expect(DESKTOP_BRIDGE_API).toBe(3)
     expect(invoke.mock.calls.map((c) => c[0])).toEqual([
       VIEWER_IPC.browseHubs,
       VIEWER_IPC.prepareHub,
@@ -81,7 +92,24 @@ describe('the bridge the bundled viewer sees (preload-viewer)', () => {
       VIEWER_IPC.openAppView,
       VIEWER_IPC.setAppViewBounds,
       VIEWER_IPC.closeAppView,
+      VIEWER_IPC.appVersion,
+      VIEWER_IPC.updateStatus,
+      VIEWER_IPC.installUpdate,
     ])
     expect(invoke.mock.calls[1]?.[1]).toBe('https://hub.lan')
+  })
+
+  it('subscribes to update status on its own channel and unsubscribes with the same handler', () => {
+    const api = exposed[0]?.api ?? {}
+    const seen: unknown[] = []
+    const off = (api['onUpdateStatus'] as (l: (s: unknown) => void) => () => void)((s) =>
+      seen.push(s),
+    )
+    expect(on).toHaveBeenCalledWith(VIEWER_IPC.updateStatusChanged, expect.any(Function))
+    const handler = on.mock.calls.at(-1)?.[1] as (e: unknown, s: unknown) => void
+    handler({}, { state: 'ready', version: '2.0.0' })
+    expect(seen).toEqual([{ state: 'ready', version: '2.0.0' }])
+    off()
+    expect(removeListener).toHaveBeenCalledWith(VIEWER_IPC.updateStatusChanged, handler)
   })
 })

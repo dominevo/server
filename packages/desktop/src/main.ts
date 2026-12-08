@@ -80,19 +80,13 @@ import { computeRespawn, formatRendererEvent, shouldToggleDevTools } from './ren
 import { readBootRoleSync, shouldIgnoreCertificateErrors } from './role/boot-role'
 import { isRoleRetiredByProduct, roleForProduct } from './role/effective-role'
 import type { HubRecord } from './role/hub-pin-store'
-import {
-  EMPTY_HUB_RECORD,
-  activeHub,
-  normalizeHubOrigin,
-  withActiveHubOrigin,
-  withPinnedFingerprint,
-} from './role/hub-pin-store'
+import { EMPTY_HUB_RECORD, activeHub, withPinnedFingerprint } from './role/hub-pin-store'
 import type { SupervisedRole } from './role/node-url'
 import { AGENT_LOCAL_PORT, HUB_PROD_PORT, isSupervisedRole, nodeUrl } from './role/node-url'
 import type { ViewerConnectionState } from './role/viewer-connection'
 import { connectionLabel } from './role/viewer-connection'
 import { browseHubsMdns } from '@dominevo/hub-discovery'
-import { findHubSuggestions, registerHubSuggestionsHandler } from './role/hub-suggestions'
+import { findHubSuggestions } from './role/hub-suggestions'
 import { ViewerWindowController } from './role/viewer-window'
 import { registerViewerScheme, ViewerAppWindow } from './role/viewer-app-window'
 import {
@@ -113,6 +107,7 @@ import { parseRoleSetting } from './role-setting'
 import type { HubMode } from './setup/render-setup-html'
 import { defaultAgentName } from './setup/default-agent-name'
 import { renderSetupHtml } from './setup/render-setup-html'
+import { roleMenuActions, setupWindowAvailable, type RoleMenuAction } from './setup/setup-policy'
 import type { NodeRole } from './types'
 import { buildAgentServiceSpec, serviceResourcePaths } from './windows-service/agent-service-spec'
 import { createWindowsServiceManager } from './windows-service/service-manager-node'
@@ -646,9 +641,7 @@ async function restartNode(): Promise<void> {
 // ---------------------------------------------------------------------------
 
 /**
- * What the setup window sends. Every field but `role` is OPTIONAL because the
- * two products send different forms: the viewer product's window has one input
- * and posts `{ role, viewerHubUrl }`, the node product's posts the agent block.
+ * What the (node product's) setup window sends: the role and the agent block.
  */
 interface SetupPayload {
   role: NodeRole
@@ -656,14 +649,14 @@ interface SetupPayload {
   hubAddress?: string
   agentName?: string
   hubPort?: number
-  /** Viewer product only: the full hub URL the window will load. */
-  viewerHubUrl?: string
 }
 
 ipcMain.handle('dominevo:setup:save', async (_evt, raw: SetupPayload) => {
-  // The product has the last word: the viewer build saves a viewer whatever the
-  // payload claims, and the node build never persists the role it no longer
-  // offers.
+  if (!setupWindowAvailable(PRODUCT)) {
+    throw new Error('This product has no setup window')
+  }
+  // The product has the last word: the node build never persists the role it no
+  // longer offers.
   const role = roleForProduct(PRODUCT, parseRoleSetting(raw.role))
   const hubMode: HubMode = raw.hubMode === 'manual' ? 'manual' : 'auto'
   const hubAddress = (raw.hubAddress || '').trim() || null
@@ -674,16 +667,6 @@ ipcMain.handle('dominevo:setup:save', async (_evt, raw: SetupPayload) => {
 
   if (role === 'agent' && hubMode === 'manual' && !hubAddress) {
     throw new Error('Manual mode requires a hub address')
-  }
-
-  if (role === 'viewer') {
-    const origin = normalizeHubOrigin(raw.viewerHubUrl || '')
-    if (origin === null) {
-      throw new Error('Enter the hub address, e.g. https://192.168.10.9:4443')
-    }
-    // Re-selecting a known hub keeps its partition AND its certificate pin — a
-    // re-typed address must not silently drop a trust decision or a login.
-    store.set('viewerHubs', withActiveHubOrigin(store.get('viewerHubs'), origin))
   }
 
   store.set('role', role)
@@ -718,11 +701,6 @@ ipcMain.handle('dominevo:setup:save', async (_evt, raw: SetupPayload) => {
   showMainWindow()
 })
 
-registerHubSuggestionsHandler(ipcMain, {
-  browse: browseHubsMdns,
-  log: (line) => appendShellLog(shellLogPath(), line),
-})
-
 ipcMain.handle('dominevo:setup:cancel', async () => {
   if (setupWindow) {
     setupWindow.close()
@@ -748,6 +726,11 @@ ipcMain.on('dominevo:app:install-update', () => {
 // ---------------------------------------------------------------------------
 
 function showSetupWindow(): void {
+  if (!setupWindowAvailable(PRODUCT)) {
+    // The viewer product has no setup window: its bundled viewer picks the hub.
+    appendShellLog(shellLogPath(), '[viewer] setup window requested; this product has none')
+    return
+  }
   if (setupWindow) {
     setupWindow.focus()
     return
@@ -769,14 +752,12 @@ function showSetupWindow(): void {
   attachRendererDiagnostics(setupWindow)
 
   const html = renderSetupHtml({
-    product: PRODUCT,
     role: currentRole(),
     hubMode: store.get('hubMode'),
     hubAddress: store.get('hubAddress') ?? '',
     hubPort: store.get('hubPort'),
     agentName: store.get('agentName') ?? '',
     defaultAgentName: defaultAgentName(os.hostname(), os.arch()),
-    viewerHubUrl: activeHub(store.get('viewerHubs'))?.origin ?? '',
   })
   void setupWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`)
 
@@ -919,6 +900,8 @@ function ensureViewerApp(): ViewerAppWindow {
     preloadPath: path.join(__dirname, 'preload-viewer.js'),
     iconPath: path.join(__dirname, '..', 'assets', 'icon.png'),
     shellVersion: app.getVersion(),
+    updateStatus: () => updater?.getStatus() ?? { state: 'idle' },
+    installUpdate: () => updater?.install() ?? { status: 'no-update' },
     pinFor: (hostname) => pinForHost(store.get('viewerTrustedHosts'), hostname),
     pinHost: (hostname, fingerprint) =>
       store.set(
@@ -1093,6 +1076,19 @@ function ensureTray(): void {
   })
 }
 
+function roleMenuItem(action: RoleMenuAction): Electron.MenuItemConstructorOptions {
+  switch (action) {
+    case 'reload-ui':
+      return { label: 'Reload UI', click: () => viewerWindow?.reload() }
+    case 'open-logs':
+      return { label: 'Open logs', click: () => void openLogsFolder() }
+    case 'restart-node':
+      return { label: 'Restart node', click: () => void restartNode() }
+    case 'setup':
+      return { label: 'Setup / change role…', click: () => showSetupWindow() }
+  }
+}
+
 function refreshTrayMenu(): void {
   if (!tray) return
   const role = currentRole()
@@ -1118,25 +1114,27 @@ function refreshTrayMenu(): void {
   // a lie and "Restart node" would have nothing to restart. It surfaces the hub
   // it is pointed at and how the connection to it is going instead.
   const statusLines: Electron.MenuItemConstructorOptions[] =
-    role === 'viewer'
-      ? [
-          { label: `Hub: ${activeHub(store.get('viewerHubs'))?.origin ?? 'not configured'}` },
-          { label: connectionLabel(viewerState) },
-        ].map((item) => ({ ...item, enabled: false }))
-      : [
-          {
-            label: serviceOwnsTheNode()
-              ? 'Status: running as the DominevoAgent Windows service'
-              : running
-                ? 'Status: Running'
-                : 'Status: Stopped',
-            enabled: false,
-          },
-          {
-            label: summarizeNodeRootStatus(readNodeRootStateView(nodeDataDir()), role),
-            enabled: false,
-          },
-        ]
+    role === 'viewer' && hasViewerBundle()
+      ? []
+      : role === 'viewer'
+        ? [
+            { label: `Hub: ${activeHub(store.get('viewerHubs'))?.origin ?? 'not configured'}` },
+            { label: connectionLabel(viewerState) },
+          ].map((item) => ({ ...item, enabled: false }))
+        : [
+            {
+              label: serviceOwnsTheNode()
+                ? 'Status: running as the DominevoAgent Windows service'
+                : running
+                  ? 'Status: Running'
+                  : 'Status: Stopped',
+              enabled: false,
+            },
+            {
+              label: summarizeNodeRootStatus(readNodeRootStateView(nodeDataDir()), role),
+              enabled: false,
+            },
+          ]
 
   const items: Electron.MenuItemConstructorOptions[] = [
     { label: `Dominevo ${roleLabel(role)} v${app.getVersion()}`, enabled: false },
@@ -1155,18 +1153,7 @@ function refreshTrayMenu(): void {
         : []),
     { type: 'separator' },
     { label: 'Open Window…', click: () => showMainWindow() },
-    ...(role === 'viewer'
-      ? [
-          { label: 'Reload UI', click: () => viewerWindow?.reload() },
-          { label: 'Change hub…', click: () => showSetupWindow() },
-          { label: 'Open logs', click: () => void openLogsFolder() },
-        ]
-      : [
-          { label: 'Restart node', click: () => void restartNode() },
-          // The viewer product has no role to change — `Change hub…` above IS
-          // its setup window, and it is the whole of it.
-          { label: 'Setup / change role…', click: () => showSetupWindow() },
-        ]),
+    ...roleMenuActions(PRODUCT, role).map((action) => roleMenuItem(action)),
     {
       label: 'Toggle DevTools',
       click: () => {
@@ -1327,6 +1314,7 @@ void app.whenReady().then(async () => {
       mainWindow?.webContents.send('dominevo:update-state', state)
       publishDesktopState()
     },
+    onStatusChange: (status) => viewerApp?.pushUpdateStatus(status),
     onUpdateDownloaded: (version) => {
       notifyUpdateReady(version)
     },

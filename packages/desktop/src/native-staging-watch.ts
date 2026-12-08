@@ -33,6 +33,8 @@ export interface NativeStagingWatchOptions {
   /** How long to wait for Squirrel to fetch the update before asking again. */
   readonly retryDelayMs: number
   readonly maxRetries: number
+  /** Called once the native updater has staged the update. */
+  readonly onStaged?: () => void
 }
 
 export interface NativeStagingWatch {
@@ -47,7 +49,7 @@ export interface NativeStagingWatch {
 }
 
 export function createNativeStagingWatch(options: NativeStagingWatchOptions): NativeStagingWatch {
-  const { native, log, retryDelayMs, maxRetries } = options
+  const { native, log, retryDelayMs, maxRetries, onStaged } = options
   let staged = false
   let timer: ReturnType<typeof setTimeout> | null = null
 
@@ -56,6 +58,7 @@ export function createNativeStagingWatch(options: NativeStagingWatchOptions): Na
     if (timer !== null) clearTimeout(timer)
     timer = null
     log.info('[updater] native updater staged the update — it will install on quit')
+    onStaged?.()
   })
   native.on('error', (err: unknown) => {
     log.error(`[updater] native updater error: ${err instanceof Error ? err.message : String(err)}`)

@@ -110,8 +110,9 @@ and the 113 MB build offered `hub` and `agent`, two roles it physically cannot
 run. The window now differs by build:
 
 - the NODE product offers **hub and agent only**;
-- the VIEWER product offers **no picker at all** — one field, the hub address,
-  and a confirm. `Change hub…` reopens exactly that form.
+- the VIEWER product has **no setup window at all** (planning#990): it opens
+  the bundled viewer, whose own sign-in page picks the hub. There is no
+  `Change hub…`.
 
 **Which product this is** is read from `app.getName()`, once, in `main.ts`, and
 resolved by `resolveDesktopProduct`. `electron-builder.viewer.json` writes

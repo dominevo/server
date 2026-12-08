@@ -17,6 +17,8 @@ import {
   type DesktopAppViewState,
   type DesktopAuthSessionResult,
   type DesktopBrowseHubsResult,
+  type DesktopInstallUpdateResult,
+  type DesktopUpdateStatus,
   type DesktopOpenAppViewRequest,
   type DesktopOpenAppViewResult,
   type DesktopPrepareHubResult,
@@ -45,6 +47,17 @@ const bridge: DesktopViewerBridge = {
     ipcRenderer.invoke(VIEWER_IPC.setAppViewBounds, viewId, bounds),
   closeAppView: (viewId: string): Promise<void> =>
     ipcRenderer.invoke(VIEWER_IPC.closeAppView, viewId),
+  appVersion: (): Promise<string> => ipcRenderer.invoke(VIEWER_IPC.appVersion),
+  updateStatus: (): Promise<DesktopUpdateStatus> => ipcRenderer.invoke(VIEWER_IPC.updateStatus),
+  installUpdate: (): Promise<DesktopInstallUpdateResult> =>
+    ipcRenderer.invoke(VIEWER_IPC.installUpdate),
+  onUpdateStatus: (listener: (status: DesktopUpdateStatus) => void): (() => void) => {
+    const handler = (_event: unknown, status: DesktopUpdateStatus): void => listener(status)
+    ipcRenderer.on(VIEWER_IPC.updateStatusChanged, handler)
+    return () => {
+      ipcRenderer.removeListener(VIEWER_IPC.updateStatusChanged, handler)
+    }
+  },
   onAppViewState: (
     listener: (viewId: string, state: DesktopAppViewState) => void,
   ): (() => void) => {

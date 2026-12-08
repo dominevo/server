@@ -12,7 +12,7 @@
  */
 
 /** Bumped when the bridge changes shape; a viewer bundle names the one it needs (`viewer-manifest.json`). */
-export const DESKTOP_BRIDGE_API = 2
+export const DESKTOP_BRIDGE_API = 3
 
 /** The property the preload defines on `window`. */
 export const VIEWER_BRIDGE_GLOBAL = 'dominevoDesktop'
@@ -30,6 +30,10 @@ export const VIEWER_BRIDGE_KEYS = [
   'setAppViewBounds',
   'closeAppView',
   'onAppViewState',
+  'appVersion',
+  'updateStatus',
+  'onUpdateStatus',
+  'installUpdate',
 ] as const
 
 export type ViewerBridgeKey = (typeof VIEWER_BRIDGE_KEYS)[number]
@@ -46,6 +50,10 @@ export const VIEWER_IPC = {
   setAppViewBounds: 'dominevo:viewer:set-app-view-bounds',
   closeAppView: 'dominevo:viewer:close-app-view',
   appViewState: 'dominevo:viewer:app-view-state',
+  appVersion: 'dominevo:viewer:app-version',
+  updateStatus: 'dominevo:viewer:update-status',
+  updateStatusChanged: 'dominevo:viewer:update-status-changed',
+  installUpdate: 'dominevo:viewer:install-update',
 } as const
 
 /** One hub found on the LAN (mDNS). */
@@ -133,6 +141,25 @@ export interface DesktopAppViewState {
   readonly reason?: string
 }
 
+/**
+ * Where the shell's auto-updater stands (bridge API 3). `ready` means the update
+ * is downloaded AND installable now (on macOS: staged by the native updater);
+ * before that it is `downloading`, so a `ready` never leads to a refused install.
+ */
+export type DesktopUpdateStatus =
+  | { readonly state: 'idle' }
+  | { readonly state: 'checking' }
+  | { readonly state: 'downloading'; readonly percent: number }
+  | { readonly state: 'ready'; readonly version: string }
+  | { readonly state: 'error'; readonly reason: string }
+
+/** `no-update`: nothing is downloaded. `refused-not-staged`: the native updater cannot install yet; the app did not quit. */
+export type DesktopInstallUpdateResult =
+  | { readonly status: 'installing' }
+  | { readonly status: 'no-update' }
+  | { readonly status: 'refused-not-staged' }
+  | { readonly status: 'failed'; readonly message: string }
+
 export interface DesktopViewerBridge {
   readonly bridgeApi: number
   readonly shellVersion: string
@@ -157,4 +184,12 @@ export interface DesktopViewerBridge {
   closeAppView(viewId: string): Promise<void>
   /** Subscribe to view state changes; returns the unsubscribe. */
   onAppViewState(listener: (viewId: string, state: DesktopAppViewState) => void): () => void
+  /** The installed app version (bridge API 3). */
+  appVersion(): Promise<string>
+  /** The updater's current status. */
+  updateStatus(): Promise<DesktopUpdateStatus>
+  /** Subscribe to updater status changes; returns the unsubscribe. */
+  onUpdateStatus(listener: (status: DesktopUpdateStatus) => void): () => void
+  /** Quit and install the staged update. Never quits when the update is not installable. */
+  installUpdate(): Promise<DesktopInstallUpdateResult>
 }

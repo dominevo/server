@@ -15,7 +15,12 @@
  */
 import { readFileSync, realpathSync, statSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
-import { VIEWER_IPC, type DesktopBrowseHubsResult } from '@dominevo/viewer-bridge'
+import {
+  VIEWER_IPC,
+  type DesktopBrowseHubsResult,
+  type DesktopInstallUpdateResult,
+  type DesktopUpdateStatus,
+} from '@dominevo/viewer-bridge'
 import type { IpcMainEvent, IpcMainInvokeEvent, Session } from 'electron'
 import { BrowserWindow, ipcMain, nativeImage, net, protocol, session, shell } from 'electron'
 import { AppViewManager } from './app-view'
@@ -32,6 +37,7 @@ import {
   VIEWER_SCHEME,
 } from './viewer-protocol'
 import { renderCertTrustPage } from './viewer-connection'
+import { registerViewerUpdateIpc } from './viewer-update-ipc'
 
 export const VIEWER_PARTITION = 'persist:viewer'
 
@@ -58,6 +64,8 @@ export interface ViewerAppDeps {
   readonly preloadPath: string
   readonly iconPath: string
   readonly shellVersion: string
+  readonly updateStatus: () => DesktopUpdateStatus
+  readonly installUpdate: () => DesktopInstallUpdateResult
   readonly pinFor: (hostname: string) => string | null
   readonly pinHost: (hostname: string, fingerprint: string) => void
   /** Hub addresses carried over from the old viewer, kept until acknowledged. */
@@ -131,6 +139,12 @@ export class ViewerAppWindow {
     this.deps.onSession(ses)
     this.registerIpc(ses)
     return ses
+  }
+
+  /** Tell the page the updater moved (bridge API 3). Nothing to tell when the window is closed. */
+  pushUpdateStatus(status: DesktopUpdateStatus): void {
+    if (this.win === null || this.win.isDestroyed()) return
+    this.win.webContents.send(VIEWER_IPC.updateStatusChanged, status)
   }
 
   show(): void {
@@ -227,6 +241,14 @@ export class ViewerAppWindow {
   private registerIpc(ses: Session): void {
     ipcMain.on(VIEWER_IPC.shellVersion, (event) => {
       event.returnValue = this.trusted(event) ? this.deps.shellVersion : ''
+    })
+    registerViewerUpdateIpc({
+      ipc: ipcMain,
+      trusted: (event) => this.trusted(event),
+      appVersion: () => this.deps.shellVersion,
+      updateStatus: this.deps.updateStatus,
+      installUpdate: this.deps.installUpdate,
+      log: this.deps.log,
     })
     ipcMain.handle(VIEWER_IPC.browseHubs, async (event): Promise<DesktopBrowseHubsResult> => {
       if (!this.trusted(event)) return { status: 'error', message: 'refused' }

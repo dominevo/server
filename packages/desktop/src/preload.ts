@@ -9,30 +9,14 @@
 import { contextBridge, ipcRenderer } from 'electron'
 
 interface SetupPayload {
-  role: 'hub' | 'agent' | 'viewer'
+  role: 'hub' | 'agent'
   hubMode: 'auto' | 'manual'
   hubAddress: string
   agentName: string
   hubPort: number
-  /** Viewer role only: the full hub URL its window will load. */
-  viewerHubUrl: string
 }
-
-interface HubSuggestion {
-  url: string
-  label: string
-  hubId: string | null
-  version: string | null
-}
-
-type HubSuggestionsResult =
-  | { status: 'found'; hubs: HubSuggestion[] }
-  | { status: 'none' }
-  | { status: 'error'; message: string }
 
 contextBridge.exposeInMainWorld('dominevoSetup', {
   save: (data: SetupPayload): Promise<void> => ipcRenderer.invoke('dominevo:setup:save', data),
-  /** Viewer setup page: the hubs mDNS finds on this network (bounded, never throws). */
-  browseHubs: (): Promise<HubSuggestionsResult> => ipcRenderer.invoke('dominevo:setup:browse-hubs'),
   cancel: (): Promise<void> => ipcRenderer.invoke('dominevo:setup:cancel'),
 })

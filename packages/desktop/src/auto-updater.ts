@@ -9,7 +9,9 @@ import { app, autoUpdater as nativeAutoUpdater, dialog } from 'electron'
 import { autoUpdater } from 'electron-updater'
 import type { DesktopProduct } from './product/desktop-product'
 import { createNativeStagingWatch, type NativeStagingWatch } from './native-staging-watch'
-import { installUpdateIfStaged } from './install-update'
+import { installUpdateIfStaged, type InstallOutcome } from './install-update'
+import { toDesktopUpdateStatus, toInstallResult } from './update-status'
+import type { DesktopInstallUpdateResult, DesktopUpdateStatus } from '@dominevo/viewer-bridge'
 import { updateChannelForProduct } from './product/update-channel'
 
 /** How long Squirrel.Mac gets to fetch a downloaded update before it is asked again. */
@@ -44,6 +46,10 @@ interface UpdaterHandle {
   checkForUpdates: () => Promise<void>
   installAndRestart: () => void
   getState: () => UpdateState
+  /** The state as the bundled viewer sees it. */
+  getStatus: () => DesktopUpdateStatus
+  /** Like `installAndRestart`, with the outcome said; nothing downloaded is `no-update`, a not-staged update is refused. */
+  install: () => DesktopInstallUpdateResult
 }
 
 interface UpdaterCallbacks {
@@ -51,6 +57,8 @@ interface UpdaterCallbacks {
   onStateChange?: (state: UpdateState) => void
   onUpdateDownloaded?: (version: string) => void
   onError?: (err: Error) => void
+  /** Fired when the viewer-facing status changes (download progress and macOS staging included). */
+  onStatusChange?: (status: DesktopUpdateStatus) => void
 }
 
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000
@@ -92,6 +100,8 @@ export function initAutoUpdater(
         /* no-op in dev */
       },
       getState: () => IDLE_STATE,
+      getStatus: () => ({ state: 'idle' }),
+      install: () => ({ status: 'no-update' }),
     }
   }
 
@@ -112,14 +122,32 @@ export function initAutoUpdater(
           log: console,
           retryDelayMs: NATIVE_STAGING_RETRY_MS,
           maxRetries: NATIVE_STAGING_MAX_RETRIES,
+          onStaged: () => publishStatus(),
         })
       : null
 
   let state: UpdateState = IDLE_STATE
+  let percent = 0
+  let lastStatusKey = ''
+  const currentStatus = (): DesktopUpdateStatus =>
+    toDesktopUpdateStatus({ ...state, percent, staged: nativeWatch?.isStaged() ?? null })
+  function publishStatus(): void {
+    const status = currentStatus()
+    const key = JSON.stringify(status)
+    if (key === lastStatusKey) return
+    lastStatusKey = key
+    callbacks.onStatusChange?.(status)
+  }
   const setState = (patch: Partial<UpdateState>): void => {
     state = { ...state, ...patch }
     callbacks.onStateChange?.(state)
+    publishStatus()
   }
+
+  autoUpdater.on('download-progress', (progress: { percent?: number }) => {
+    percent = progress.percent ?? percent
+    publishStatus()
+  })
 
   autoUpdater.on('checking-for-update', () => {
     // The previous error is cleared HERE, not at the end: while the check is
@@ -160,20 +188,26 @@ export function initAutoUpdater(
   setTimeout(() => void check(), 10_000)
   setInterval(() => void check(), SIX_HOURS_MS)
 
+  const installNow = (): InstallOutcome => {
+    console.log(
+      `[updater] install and restart requested (downloaded=${state.downloaded}, nativeStaged=${nativeWatch?.isStaged() ?? 'n/a'})`,
+    )
+    return installUpdateIfStaged({
+      isStaged: nativeWatch !== null ? () => nativeWatch.isStaged() : null,
+      nudgeIfNotStaged: () => void nativeWatch?.nudgeIfNotStaged('install and restart'),
+      quitAndInstall: () => autoUpdater.quitAndInstall(false, true),
+      warn: (line) => console.warn(line),
+    })
+  }
+
   return {
     checkForUpdates: check,
     installAndRestart: () => {
-      console.log(
-        `[updater] install and restart requested (downloaded=${state.downloaded}, nativeStaged=${nativeWatch?.isStaged() ?? 'n/a'})`,
-      )
-      installUpdateIfStaged({
-        isStaged: nativeWatch !== null ? () => nativeWatch.isStaged() : null,
-        nudgeIfNotStaged: () => void nativeWatch?.nudgeIfNotStaged('install and restart'),
-        quitAndInstall: () => autoUpdater.quitAndInstall(false, true),
-        warn: (line) => console.warn(line),
-      })
+      installNow()
     },
+    install: () => toInstallResult(state.downloaded ? installNow() : null),
     getState: () => state,
+    getStatus: currentStatus,
   }
 }
 

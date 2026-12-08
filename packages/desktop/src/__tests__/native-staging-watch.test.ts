@@ -73,4 +73,20 @@ describe('native staging watch (macOS Squirrel)', () => {
     expect(watch.nudgeIfNotStaged('install request')).toBe(true)
     expect(native.checks()).toBe(1)
   })
+
+  it('tells the updater the moment the native updater stages, so a "ready" status can follow', () => {
+    vi.useFakeTimers()
+    const native = fakeNative()
+    const onStaged = vi.fn()
+    createNativeStagingWatch({
+      native,
+      log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+      retryDelayMs: 1000,
+      maxRetries: 2,
+      onStaged,
+    })
+    expect(onStaged).not.toHaveBeenCalled()
+    native.emit('update-downloaded')
+    expect(onStaged).toHaveBeenCalledTimes(1)
+  })
 })

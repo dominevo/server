@@ -5,20 +5,14 @@ import { renderSetupHtml } from '../setup/render-setup-html'
 
 function initial(overrides: Partial<SetupInitial> = {}): SetupInitial {
   return {
-    product: 'node',
     role: 'hub',
     hubMode: 'auto',
     hubAddress: '',
     hubPort: 4443,
     agentName: '',
     defaultAgentName: 'mini-arm64',
-    viewerHubUrl: '',
     ...overrides,
   }
-}
-
-function viewerInitial(overrides: Partial<SetupInitial> = {}): SetupInitial {
-  return initial({ product: 'viewer', role: 'viewer', ...overrides })
 }
 
 /**
@@ -114,79 +108,5 @@ describe('defaultAgentName', () => {
     expect(defaultAgentName('Mac-mini.local', 'arm64')).toBe('Mac-mini-arm64')
     expect(defaultAgentName('box.localdomain', 'x64')).toBe('box-x64')
     expect(defaultAgentName('', 'x64')).toBe('agent-x64')
-  })
-})
-
-describe('renderSetupHtml — the viewer product', () => {
-  it('asks for the hub address and nothing else', () => {
-    const html = renderSetupHtml(viewerInitial({ viewerHubUrl: 'https://192.168.10.9:4443' }))
-    expect(html).toContain('id="viewerHub"')
-    expect(html).toContain('value="https://192.168.10.9:4443"')
-    expect(html).not.toContain('id="agentConfig"')
-    expect(html).not.toContain('id="hub"')
-    expect(html).not.toContain('id="port"')
-    expect(html).not.toContain('id="name"')
-  })
-
-  it('has no role picker at all — the role is the product', () => {
-    const html = renderSetupHtml(viewerInitial())
-    expect(html).not.toContain('name="role"')
-    expect(html).not.toContain('value="agent"')
-    expect(html).not.toContain('value="hub"')
-  })
-
-  it('never offers the viewer a cluster secret', () => {
-    const body = documentBody(renderSetupHtml(viewerInitial()))
-    expect(body).not.toMatch(/secret/i)
-    expect(body).not.toMatch(/password/i)
-  })
-
-  it('never calls the search "auto discovery" (that is the agent transporter)', () => {
-    const body = documentBody(renderSetupHtml(viewerInitial()))
-    expect(body).not.toMatch(/discover/i)
-    expect(body).not.toMatch(/\bauto\b/i)
-    expect(body).not.toMatch(/does not search the network/i)
-  })
-
-  it('searches the network when the page opens and offers "Search again"', () => {
-    const html = renderSetupHtml(viewerInitial())
-    expect(html).toContain('id="hubSuggestions"')
-    expect(html).toContain('id="searchAgain"')
-    expect(html).toContain('Search again')
-    expect(html).toContain('window.dominevoSetup.browseHubs()')
-    expect(html).toMatch(
-      /searchAgainBtn\.addEventListener\('click', searchHubs\);\s*searchHubs\(\);/,
-    )
-  })
-
-  it('says so when nothing is found or the search fails — never silence', () => {
-    const html = renderSetupHtml(viewerInitial())
-    expect(html).toContain('No hub found on this network')
-    expect(html).toContain('The network search failed')
-  })
-
-  it('a suggestion fills the field and submits the same form a typed address does', () => {
-    const html = renderSetupHtml(viewerInitial())
-    expect(html).toContain('viewerHubInput.value = hub.url')
-    expect(html).toContain('form.requestSubmit()')
-    // The suggestion never saves by itself: only the form's submit handler does.
-    expect(html.match(/dominevoSetup\.save\(/g)).toHaveLength(1)
-  })
-
-  it('renders found hubs as text, never as markup', () => {
-    const html = renderSetupHtml(viewerInitial())
-    expect(html).not.toContain('innerHTML')
-  })
-
-  it('escapes the persisted address instead of injecting it', () => {
-    const html = renderSetupHtml(viewerInitial({ viewerHubUrl: '"><script>x()</script>' }))
-    expect(html).not.toContain('<script>x()')
-    expect(html).toContain('&quot;&gt;&lt;script&gt;')
-  })
-
-  it('saves the address under the viewer role', () => {
-    const html = renderSetupHtml(viewerInitial())
-    expect(html).toContain("role: 'viewer'")
-    expect(html).toContain('dominevoSetup.save')
   })
 })

@@ -3290,7 +3290,9 @@ export type {
   DesktopAuthSessionResult,
   DesktopBrowseHubsResult,
   DesktopHubSuggestion,
+  DesktopInstallUpdateResult,
   DesktopPrepareHubResult,
+  DesktopUpdateStatus,
   DesktopViewerBridge,
   ViewerBridgeKey,
 } from './desktop/viewer-bridge.js'

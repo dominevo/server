@@ -18,7 +18,6 @@ import type { BrowseOptions, MdnsHub } from '@dominevo/hub-discovery'
 export const HUB_BROWSE_TIMEOUT_MS = 4000
 
 /** IPC channel the setup page's preload invokes. */
-export const BROWSE_HUBS_CHANNEL = 'dominevo:setup:browse-hubs'
 
 export interface HubSuggestion {
   /** Base https URL, no trailing slash — what the address field receives. */
@@ -90,28 +89,4 @@ export async function findHubSuggestions(deps: HubSuggestionsDeps): Promise<HubS
     deps.log(`[viewer] hub search failed: ${message}`)
     return { status: 'error', message }
   }
-}
-
-/** The slice of Electron's `ipcMain` the handler needs; a fake implements it in specs. */
-export interface HubSuggestionsIpc {
-  handle(channel: string, listener: () => Promise<HubSuggestionsResult>): void
-}
-
-/**
- * Register the browse handler. A "Search again" pressed while a browse runs
- * joins it — one multicast socket at a time.
- */
-export function registerHubSuggestionsHandler(
-  ipc: HubSuggestionsIpc,
-  deps: HubSuggestionsDeps,
-): void {
-  let inFlight: Promise<HubSuggestionsResult> | null = null
-  ipc.handle(BROWSE_HUBS_CHANNEL, () => {
-    if (inFlight !== null) return inFlight
-    const run = findHubSuggestions(deps).finally(() => {
-      inFlight = null
-    })
-    inFlight = run
-    return run
-  })
 }

@@ -115,6 +115,9 @@ describe('shell pages', () => {
     expect(html).toMatch(/CHANGED/)
     expect(html).toMatch(/will not offer to accept/i)
     expect(html).not.toMatch(/trust on first use/i)
+    // The shell has no `Change hub…` any more; the viewer's sign-in page picks the hub.
+    expect(html).not.toContain('Change hub')
+    expect(html).toContain("viewer's sign-in page")
   })
 
   /**

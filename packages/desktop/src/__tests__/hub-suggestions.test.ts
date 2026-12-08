@@ -2,11 +2,7 @@ import type { BrowseOptions, MdnsHub, MdnsSocket } from '@dominevo/hub-discovery
 import { browseHubsMdns } from '@dominevo/hub-discovery'
 import { describe, expect, it, vi } from 'vitest'
 import type { HubSuggestionsResult } from '../role/hub-suggestions'
-import {
-  BROWSE_HUBS_CHANNEL,
-  findHubSuggestions,
-  registerHubSuggestionsHandler,
-} from '../role/hub-suggestions'
+import { findHubSuggestions } from '../role/hub-suggestions'
 
 const HUB_A = 'hub-0123456789abcdef'
 const HUB_B = 'hub-fedcba9876543210'
@@ -127,41 +123,5 @@ describe('findHubSuggestions over the shared parser', () => {
       ['https://192.168.1.9:4443', HUB_A],
       ['https://192.168.1.60:4443', null],
     ])
-  })
-})
-
-describe('registerHubSuggestionsHandler', () => {
-  function register(browse: Browse) {
-    const handlers = new Map<string, () => Promise<HubSuggestionsResult>>()
-    registerHubSuggestionsHandler(
-      { handle: (channel, listener) => handlers.set(channel, listener) },
-      { browse, log: vi.fn() },
-    )
-    return handlers.get(BROWSE_HUBS_CHANNEL)
-  }
-
-  it('answers on the browse channel', async () => {
-    const handler = register(async () => [hub({ hubId: HUB_A })])
-    expect((await handler?.())?.status).toBe('found')
-  })
-
-  it('joins a browse already running, then runs a fresh one for "Search again"', async () => {
-    let release: (hubs: readonly MdnsHub[]) => void = () => undefined
-    const browse = vi.fn<Browse>(
-      () =>
-        new Promise<readonly MdnsHub[]>((resolve) => {
-          release = resolve
-        }),
-    )
-    const handler = register(browse)
-    const first = handler?.()
-    const second = handler?.()
-    expect(browse).toHaveBeenCalledTimes(1)
-    release([])
-    await Promise.all([first, second])
-    const third = handler?.()
-    expect(browse).toHaveBeenCalledTimes(2)
-    release([])
-    await third
   })
 })
