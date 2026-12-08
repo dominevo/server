@@ -11,8 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Info callouts in settings forms wrap long code and URLs instead of widening the dialog, and a table no longer shows a spurious horizontal scrollbar caused by a hidden tooltip
 - Device card interactions: a linked trigger or automation shows its name (linked to its editor) instead of the raw runner id, a command with no status field reads as 'Command: <method>' with its outcome, and 'just now' / 'N s' ages tick every second under a minute
-
 - Dropdown menu items wrap with proper line height and the menu is capped to the viewport
+
 
 
 ## [0.1.47] - 2026-12-08

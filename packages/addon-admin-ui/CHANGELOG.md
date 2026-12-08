@@ -14,12 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The trigger dialog reads the new condition tree; a condition beyond a window and a device state shows read-only
 - Relative times count seconds: 'just now' under 5 s, then 'N s ago', in the device hero
 - Device card interactions and ages have English and Italian text for linked-trigger names, command rows and 'just now' / 'N s'; the device hero's relative times are unchanged
-
-
-
 - Global search shows the addon's friendly name before the instance name on a device row (for example Homematic - Casa), uses it on integration rows instead of the package id, and matches it as a keyword.
 - Customize: the Add customization menu offers the whole Power and energy meter from one source device, and an empty linked-cameras, linked-devices or triggers section has its own Add button.
 - Customize: the add menu opens aligned to its button and the whole-capability link hint sits under the row title on a phone
+
+
 
 
 
