@@ -258,6 +258,22 @@ function wrap(node: ReactNode): ReactNode {
   )
 }
 
+/** The device declares two events (one part): what a new link offers to pick from. */
+function declareEvents(): void {
+  slice.current = {
+    status: 'success',
+    data: {
+      eventTypes: ['PRESS_SHORT', 'PRESS_LONG'],
+      vocabulary: [
+        { id: 'PRESS_SHORT', label: 'Short press', source: { id: '1', label: 'Top' } },
+        { id: 'PRESS_LONG', label: 'Long press', source: { id: '1', label: 'Top' } },
+      ],
+      lastEvent: null,
+      eventCountSinceStart: 0,
+    },
+  }
+}
+
 /** The section's own Save: nothing is written until it is pressed. */
 function pressSave(): void {
   fireEvent.click(screen.getByRole('button', { name: /^Save$/i }))
@@ -311,6 +327,7 @@ describe('Triggered by rows', () => {
   })
 
   it('offers only event-emitting devices that are not already a source, and creates one automation per pick', async () => {
+    declareEvents()
     render(wrap(<Harness device={LIGHT} />))
     fireEvent.click(screen.getByRole('button', { name: /Add trigger/i }))
     const offered = offeredToPicker.current as {
@@ -318,6 +335,7 @@ describe('Triggered by rows', () => {
     }
     expect(offered.value.map((c) => c.deviceId)).toEqual([13])
     fireEvent.click(screen.getByText('pick-13'))
+    fireEvent.click(screen.getByRole('button', { name: 'Short press' }))
     saveDialog()
     expect(screen.getByText('Pulsante ingresso')).toBeTruthy()
     expect(create).not.toHaveBeenCalled()
@@ -328,7 +346,7 @@ describe('Triggered by rows', () => {
       targetDeviceId: 5767,
       action: 'toggle',
       capability: 'switch',
-      sources: [{ kind: 'device-fired', deviceId: 13 }],
+      sources: [{ kind: 'device-fired', deviceId: 13, eventIds: ['PRESS_SHORT'] }],
     })
   })
 
@@ -704,7 +722,7 @@ describe('Triggered by rows', () => {
       openAdd()
       fireEvent.click(screen.getByText('pick-13'))
       const events = screen.getByRole('group', { name: 'Events' })
-      fireEvent.click(within(events).getByRole('button', { name: 'Long press' }))
+      fireEvent.click(within(events).getByRole('button', { name: 'Short press' }))
       const parts = screen.getByRole('group', { name: 'Parts of the device' })
       fireEvent.click(within(parts).getByRole('button', { name: 'Bottom' }))
       saveDialog()
@@ -738,11 +756,48 @@ describe('Triggered by rows', () => {
       ])
     })
 
-    it('the time window and the device-state limit are written with the trigger', async () => {
+    it('a new link starts with no event picked and no "All" chip, and cannot be saved empty', () => {
+      declareEvents()
       instances.current = { status: 'success', data: { instances: [] } }
       renderTable()
       openAdd()
       fireEvent.click(screen.getByText('pick-13'))
+      const events = screen.getByRole('group', { name: 'Events' })
+      const chips = within(events).getAllByRole('button')
+      expect(chips.map((c) => c.textContent)).toEqual(['Short press', 'Long press'])
+      expect(chips.every((c) => c.getAttribute('aria-pressed') === 'false')).toBe(true)
+      const save = within(screen.getByRole('dialog')).getByRole('button', { name: /^Save$/i })
+      expect((save as HTMLButtonElement).disabled).toBe(true)
+      expect(screen.getByRole('alert').textContent).toContain('Pick at least one event')
+      fireEvent.click(chips[1] as HTMLElement)
+      expect((save as HTMLButtonElement).disabled).toBe(false)
+      expect(screen.queryByText(/Pick at least one event/)).toBeNull()
+      // Unpicking the last event blocks it again; nothing is written from the dialog.
+      fireEvent.click(chips[1] as HTMLElement)
+      expect((save as HTMLButtonElement).disabled).toBe(true)
+      expect(create).not.toHaveBeenCalled()
+    })
+
+    it('an existing link keeps its saved events and its "All" chip', () => {
+      declareEvents()
+      renderTable()
+      openEdit()
+      const events = screen.getByRole('group', { name: 'Events' })
+      expect(
+        within(events)
+          .getAllByRole('button')
+          .map((c) => c.textContent),
+      ).toContain('Short press')
+      expect(within(events).queryByRole('button', { name: /^Any event$|^All/i })).not.toBeNull()
+    })
+
+    it('the time window and the device-state limit are written with the trigger', async () => {
+      declareEvents()
+      instances.current = { status: 'success', data: { instances: [] } }
+      renderTable()
+      openAdd()
+      fireEvent.click(screen.getByText('pick-13'))
+      fireEvent.click(screen.getByRole('button', { name: 'Short press' }))
       fireEvent.click(screen.getByRole('button', { name: 'set-window' }))
       fireEvent.click(screen.getByRole('button', { name: 'set-state' }))
       saveDialog()

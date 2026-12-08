@@ -19,6 +19,7 @@ import { Share2 } from 'lucide-react'
 import { useState, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../contexts/auth-context'
+import { usePageSaveSection } from '../settings/page-save'
 
 export interface DeviceOwnerCardProps {
   readonly deviceId: number
@@ -46,11 +47,19 @@ export function DeviceOwnerCard({
       void queryClient.invalidateQueries({ queryKey: [['deviceManager']] })
     },
   })
-  if (user?.isAdmin !== true) return null
-
   const stored = ownerUserId ?? NO_OWNER
   const shown = draft ?? stored
   const dirty = draft !== null && draft !== stored
+  // On the Customize tab the page's one bar saves the owner; on its own the card draws its bar.
+  const hosted = usePageSaveSection('owner', {
+    label: t('device.owner.title', 'Owner'),
+    pendingCount: dirty ? 1 : 0,
+    save: async () => {
+      await setOwner.mutateAsync({ deviceId, userId: shown === NO_OWNER ? null : shown })
+    },
+    discard: () => setDraft(null),
+  })
+  if (user?.isAdmin !== true) return null
   const people = users.data ?? []
 
   return (
@@ -91,12 +100,14 @@ export function DeviceOwnerCard({
         {setOwner.error !== null && (
           <p className="text-caption text-danger">{setOwner.error.message}</p>
         )}
-        <FormSaveBar
-          pendingCount={dirty ? 1 : 0}
-          saving={setOwner.isPending}
-          onSave={() => setOwner.mutate({ deviceId, userId: shown === NO_OWNER ? null : shown })}
-          onDiscard={() => setDraft(null)}
-        />
+        {!hosted && (
+          <FormSaveBar
+            pendingCount={dirty ? 1 : 0}
+            saving={setOwner.isPending}
+            onSave={() => setOwner.mutate({ deviceId, userId: shown === NO_OWNER ? null : shown })}
+            onDiscard={() => setDraft(null)}
+          />
+        )}
       </div>
       {ownerUserId !== null && (
         <ShareDialog

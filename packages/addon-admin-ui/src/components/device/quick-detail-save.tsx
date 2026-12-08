@@ -24,6 +24,7 @@ import {
   type ReactNode,
 } from 'react'
 import { useTranslation } from 'react-i18next'
+import { usePageSaveSection } from '../settings/page-save'
 import { useNavigate } from 'react-router-dom'
 import {
   displayFormsEqual,
@@ -282,63 +283,72 @@ function QuickDetailSaveFooter({
     setLocalError(null)
   }
 
+  /** Writes the identity then every dirty contribution; rejects with the reason it did not save. */
+  const write = async (): Promise<void> => {
+    const writes = identity !== null ? identityWrites(identity) : {}
+    if (identity !== null && writes.name !== undefined) {
+      await setName.mutateAsync({ deviceId, name: writes.name })
+    }
+    if (identity !== null && writes.areaId !== undefined) {
+      await setArea.mutateAsync({ deviceId, areaId: writes.areaId })
+    }
+    if (identity !== null && writes.role !== undefined) {
+      await setRole.mutateAsync({ deviceId, role: writes.role })
+    }
+    if (identity !== null && writes.tags !== undefined) {
+      await setTags.mutateAsync({ deviceId, tags: writes.tags })
+    }
+    if (identity !== null && writes.display !== undefined) {
+      await setDisplay.mutateAsync({ deviceId, display: writes.display })
+    }
+    if (identity !== null) {
+      const name = identity.name.trim()
+      const areaId = identity.areaId.trim()
+      onIdentitySaved({
+        ...identity,
+        name,
+        areaId,
+        baseName: name,
+        baseAreaId: areaId,
+        baseRole: identity.role,
+        baseDisplay: identity.display,
+        baseTags: identity.tags,
+        persistedDisplay:
+          writes.display !== undefined ? (writes.display ?? undefined) : identity.persistedDisplay,
+      })
+    }
+    for (const contribution of contributions) {
+      if (contribution.dirty) await contribution.save()
+    }
+    invalidate()
+  }
+
+  const nameMissing =
+    identity !== null && identityDirty(identity) && identitySaveRefusal(identity) === 'name'
+  const nameRequired = t('deviceQuickDetail.nameRequired', 'Name is required')
+
+  // On the Customize tab the page's one bar saves this section; the modal draws its own footer.
+  const hosted = usePageSaveSection('identity', {
+    label: t('customize.identity.title'),
+    pendingCount: state.dirty ? 1 : 0,
+    problem: nameMissing ? nameRequired : undefined,
+    save: write,
+    discard: onDiscard,
+  })
+
   const onSave = (): void => {
-    if (identity !== null && identityDirty(identity)) {
-      const refusal = identitySaveRefusal(identity)
-      if (refusal === 'name') {
-        setLocalError(t('deviceQuickDetail.nameRequired', 'Name is required'))
-        return
-      }
+    if (nameMissing) {
+      setLocalError(nameRequired)
+      return
     }
     setLocalError(null)
     setPending(true)
-    void (async () => {
-      try {
-        const writes = identity !== null ? identityWrites(identity) : {}
-        if (identity !== null && writes.name !== undefined) {
-          await setName.mutateAsync({ deviceId, name: writes.name })
-        }
-        if (identity !== null && writes.areaId !== undefined) {
-          await setArea.mutateAsync({ deviceId, areaId: writes.areaId })
-        }
-        if (identity !== null && writes.role !== undefined) {
-          await setRole.mutateAsync({ deviceId, role: writes.role })
-        }
-        if (identity !== null && writes.tags !== undefined) {
-          await setTags.mutateAsync({ deviceId, tags: writes.tags })
-        }
-        if (identity !== null && writes.display !== undefined) {
-          await setDisplay.mutateAsync({ deviceId, display: writes.display })
-        }
-        if (identity !== null) {
-          const name = identity.name.trim()
-          const areaId = identity.areaId.trim()
-          onIdentitySaved({
-            ...identity,
-            name,
-            areaId,
-            baseName: name,
-            baseAreaId: areaId,
-            baseRole: identity.role,
-            baseDisplay: identity.display,
-            baseTags: identity.tags,
-            persistedDisplay:
-              writes.display !== undefined
-                ? (writes.display ?? undefined)
-                : identity.persistedDisplay,
-          })
-        }
-        for (const contribution of contributions) {
-          if (contribution.dirty) await contribution.save()
-        }
-        invalidate()
-      } catch (err: unknown) {
-        setLocalError(messageOf(err))
-      } finally {
-        setPending(false)
-      }
-    })()
+    void write()
+      .catch((err: unknown) => setLocalError(messageOf(err)))
+      .finally(() => setPending(false))
   }
+
+  if (hosted) return null
 
   // Nothing to save, discard or report: the footer has no job.
   if (!state.dirty && !state.saving && state.error === null) return null

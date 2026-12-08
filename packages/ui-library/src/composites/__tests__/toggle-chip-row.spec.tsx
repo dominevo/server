@@ -35,6 +35,15 @@ describe('ToggleChipRow', () => {
     expect(turnedOn.mock.calls[0]?.[0]?.size).toBe(0)
   })
 
+  it('offers no All chip without an allLabel', () => {
+    render(<ToggleChipRow chips={CHIPS} off={new Set()} onChange={vi.fn()} ariaLabel="Metrics" />)
+    expect(screen.queryByRole('button', { name: 'All' })).toBeNull()
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Temperature',
+      'Humidity',
+    ])
+  })
+
   it('All, when everything is on, switches every chip off', () => {
     const onChange = mount(new Set())
     fireEvent.click(screen.getByRole('button', { name: 'All' }))

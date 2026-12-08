@@ -73,14 +73,27 @@ function messageOf(err: unknown): string {
 export async function saveSections(
   sections: ReadonlyMap<string, PageSaveSection>,
   dirtyIds: readonly string[],
+  sequential = false,
 ): Promise<readonly PageSaveFailure[]> {
-  const settled = await Promise.allSettled(
-    dirtyIds.map(async (id) => {
-      const section = sections.get(id)
-      if (section === undefined) return
-      await section.save()
-    }),
-  )
+  const saveOne = async (id: string): Promise<void> => {
+    const section = sections.get(id)
+    if (section === undefined) return
+    await section.save()
+  }
+  // Sequential: sections whose writes chain a stamp one after the other run in turn.
+  const settled: PromiseSettledResult<void>[] = []
+  if (sequential) {
+    for (const id of dirtyIds) {
+      settled.push(
+        await saveOne(id).then(
+          (): PromiseSettledResult<void> => ({ status: 'fulfilled', value: undefined }),
+          (reason: unknown): PromiseSettledResult<void> => ({ status: 'rejected', reason }),
+        ),
+      )
+    }
+  } else {
+    settled.push(...(await Promise.allSettled(dirtyIds.map(saveOne))))
+  }
   const failures: PageSaveFailure[] = []
   settled.forEach((outcome, i) => {
     const id = dirtyIds[i] ?? ''
@@ -95,7 +108,16 @@ export async function saveSections(
   return failures
 }
 
-export function PageSaveProvider({ children }: { readonly children: ReactNode }): ReactElement {
+export interface PageSaveProviderProps {
+  readonly children: ReactNode
+  /**
+   * Section ids in the order Save writes them, one after the other (the sections
+   * not listed follow). Absent: every dirty section saves at once.
+   */
+  readonly order?: readonly string[]
+}
+
+export function PageSaveProvider({ children, order }: PageSaveProviderProps): ReactElement {
   const { t } = useTranslation()
   const [states, setStates] = useState<ReadonlyMap<string, SectionState>>(new Map())
   const [saving, setSaving] = useState(false)
@@ -127,14 +149,21 @@ export function PageSaveProvider({ children }: { readonly children: ReactNode })
   const total = dirty.reduce((sum, [, s]) => sum + s.pendingCount, 0)
   const problems = dirty.flatMap(([, s]) => (s.problem === undefined ? [] : [s.problem]))
   // A failure whose card has since become clean (or was discarded) is no longer true.
-  const dirtyIds = dirty.map(([id]) => id)
+  const registered = dirty.map(([id]) => id)
+  const dirtyIds =
+    order === undefined
+      ? registered
+      : [
+          ...order.filter((id) => registered.includes(id)),
+          ...registered.filter((id) => !order.includes(id)),
+        ]
   const shownFailures = failures.filter((f) => dirtyIds.includes(f.id))
 
   const onSave = (): void => {
     if (saving || total === 0 || problems.length > 0) return
     setSaving(true)
     setFailures([])
-    void saveSections(handlers.current, dirtyIds)
+    void saveSections(handlers.current, dirtyIds, order !== undefined)
       .then(setFailures)
       .finally(() => setSaving(false))
   }

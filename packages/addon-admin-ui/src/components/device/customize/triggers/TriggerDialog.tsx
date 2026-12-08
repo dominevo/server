@@ -93,6 +93,7 @@ export function TriggerDialog({
     initial?.activeWindow ?? null,
   )
   const [state, setState] = useState<TemplateDeviceStateValue | null>(initial?.activeWhen ?? null)
+  const [eventsDeclared, setEventsDeclared] = useState<number | null>(null)
   const deviceId = picked[0] ?? null
   // The row's own source keeps its stored kind: the live lookup can be unanswered
   // (offline, removed, caps pending) and must not hide what is already stored.
@@ -108,6 +109,12 @@ export function TriggerDialog({
   const classesShown =
     classes ?? (sameKind && initial.classes.length > 0 ? initial.classes : DEFAULT_CLASSES)
   const replaces = sameKind && fired === null && replacesFilter(initial.filter)
+
+  // A new link names the events it fires on: with none picked it cannot be saved. A device
+  // that declares no events at all has nothing to pick, so its link is on any.
+  const noEventPicked =
+    initial === null && kind === 'emitter' && firedShown.events.length === 0 && eventsDeclared !== 0
+  const eventsMissing = noEventPicked && eventsDeclared !== null
 
   const pick = (ids: readonly number[]): void => {
     setPicked(ids)
@@ -143,7 +150,14 @@ export function TriggerDialog({
                     deviceId={deviceId}
                     pick={firedShown}
                     onChange={setFired}
+                    fresh={initial === null}
+                    onEventsDeclared={setEventsDeclared}
                   />
+                  {eventsMissing && (
+                    <p role="alert" className="text-xs text-danger">
+                      {t('customize.triggers.eventsRequired')}
+                    </p>
+                  )}
                 </>
               )}
               {kind === 'camera' && <ClassFields classes={classesShown} onChange={setClasses} />}
@@ -185,7 +199,7 @@ export function TriggerDialog({
           </Button>
           <Button
             type="button"
-            disabled={busy || deviceId === null || kind === null}
+            disabled={busy || deviceId === null || kind === null || noEventPicked}
             onClick={() => {
               if (deviceId === null || kind === null) return
               onSave({

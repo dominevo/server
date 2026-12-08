@@ -4,9 +4,13 @@
  * choices are the device's own vocabulary (its `event-emitter` slice); until that
  * read answers nothing is offered, so an unanswered device never looks like one
  * with no events.
+ *
+ * A NEW link (`fresh`) starts with no event picked and offers no "All": the
+ * operator names the events it fires on. A stored link keeps its pick, where an
+ * empty pick still reads as "any".
  */
 import { ToggleChipRow, useDeviceStateGetCapSlice } from '@dominevo/ui-library'
-import type { ReactNode } from 'react'
+import { type ReactNode, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   EVENT_EMITTER_CAP,
@@ -27,9 +31,19 @@ export interface FiredFieldsProps {
   readonly deviceId: number
   readonly pick: FiredPick
   readonly onChange: (pick: FiredPick) => void
+  /** A new link: nothing picked yet, no "All" chip, and an empty pick means none. */
+  readonly fresh?: boolean
+  /** How many events the device declares; null until its vocabulary is known. */
+  readonly onEventsDeclared?: (count: number | null) => void
 }
 
-export function FiredFields({ deviceId, pick, onChange }: FiredFieldsProps): ReactNode {
+export function FiredFields({
+  deviceId,
+  pick,
+  onChange,
+  fresh = false,
+  onEventsDeclared,
+}: FiredFieldsProps): ReactNode {
   const { t } = useTranslation()
   const query = useDeviceStateGetCapSlice({
     deviceId,
@@ -47,6 +61,10 @@ export function FiredFields({ deviceId, pick, onChange }: FiredFieldsProps): Rea
     events.map((e) => e.id),
     pick.events,
   )
+  const declared = state.kind === 'known' ? eventIds.length : null
+  useEffect(() => {
+    onEventsDeclared?.(declared)
+  }, [declared, onEventsDeclared])
   const partLabel = new Map(parts.map((p) => [p.id, p.label]))
   const eventLabel = new Map(events.map((e) => [e.id, e.label]))
   return (
@@ -67,10 +85,18 @@ export function FiredFields({ deviceId, pick, onChange }: FiredFieldsProps): Rea
               id,
               label: eventLabel.get(id) ?? id,
             }))}
-            off={chipsOff(eventIds, pick.events)}
-            allLabel={t('customize.triggers.anyEvent')}
+            off={
+              fresh
+                ? new Set(eventIds.filter((id) => !pick.events.includes(id)))
+                : chipsOff(eventIds, pick.events)
+            }
+            allLabel={fresh ? undefined : t('customize.triggers.anyEvent')}
             ariaLabel={t('customize.triggers.events')}
             onChange={(off) => {
+              if (fresh) {
+                onChange({ ...pick, events: eventIds.filter((id) => !off.has(id)) })
+                return
+              }
               const next = pickedOf(eventIds, off)
               if (next !== null) onChange({ ...pick, events: next })
             }}

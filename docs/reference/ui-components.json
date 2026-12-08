@@ -22635,7 +22635,7 @@
       "kind": "component",
       "area": "composites",
       "file": "packages/ui-library/src/composites/toggle-chip-row.tsx",
-      "summary": "ToggleChipRow — one horizontally scrolling row of on/off chips, the first of which is \"All\". Every chip starts on; a tap flips it. \"All\" turns every chip on, and turns them all off when they already are. The chips are…",
+      "summary": "ToggleChipRow — one horizontally scrolling row of on/off chips, the first of which is \"All\". Every chip starts on; a tap flips it. \"All\" turns every chip on, and turns them all off when they already are. Without `allL…",
       "props": [
         {
           "name": "chips",
@@ -22658,8 +22658,8 @@
         {
           "name": "allLabel",
           "type": "string",
-          "optional": false,
-          "doc": ""
+          "optional": true,
+          "doc": "The label of the \"All\" chip; omit it to offer no \"All\"."
         },
         {
           "name": "ariaLabel",

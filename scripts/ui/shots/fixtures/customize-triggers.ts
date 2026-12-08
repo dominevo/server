@@ -132,6 +132,11 @@ export default defineFixtures({
       return get('deviceManager.listDeviceIdsByCaps')(i)
     },
     'tags.list': [],
+    'heroLayout.getHeroModel': null,
+    'coreBlocks.list': { blocks: [] },
+    'deviceManager.listAreas': [],
+    'deviceManager.listBindableCapsForDeviceType': [],
+    'userManagement.listUsers': [],
     'deviceHistory.listSeries': [],
     'deviceManager.getLinkedDevicesBatch': (i: { deviceIds: readonly number[] }) =>
       i.deviceIds.map((deviceId) => ({ deviceId, mode: 'manual', devices: [] })),

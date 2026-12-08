@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A fresh hub's login page asks for the first administrator's name and password instead of a sign-in
 - The place dialog offers address search and Use current position; the map no longer clips under them
 
+- Device Customize now saves with one page-level Save / Discard (identity, owner and every section; a refused section is named and the others still save), and a new trigger link starts with no event picked, offers no "All" and cannot be saved without an event
 
 ## [0.1.81] - 2026-12-08
 

@@ -1,8 +1,9 @@
 /**
  * ToggleChipRow — one horizontally scrolling row of on/off chips, the first
  * of which is "All". Every chip starts on; a tap flips it. "All" turns every
- * chip on, and turns them all off when they already are. The chips are the
- * same pills as the table filter bar's facets.
+ * chip on, and turns them all off when they already are. Without `allLabel`
+ * there is no "All" chip (a pick where "everything" is not an answer). The
+ * chips are the same pills as the table filter bar's facets.
  */
 import type { JSX } from 'react'
 import { CHIP_OFF, CHIP_ON } from './data-table-filter-bar'
@@ -17,7 +18,8 @@ export interface ToggleChipRowProps {
   /** Ids that are switched OFF. Empty = all on. */
   readonly off: ReadonlySet<string>
   readonly onChange: (off: ReadonlySet<string>) => void
-  readonly allLabel: string
+  /** The label of the "All" chip; omit it to offer no "All". */
+  readonly allLabel?: string
   readonly ariaLabel: string
   readonly testId?: string
 }
@@ -44,14 +46,16 @@ export function ToggleChipRow({
       data-testid={testId}
       className="flex gap-1 overflow-x-auto pb-1"
     >
-      <button // ui-check-ok: the filter bar's own pill chip (shared CHIP_ON/CHIP_OFF)
-        type="button"
-        aria-pressed={allOn}
-        className={`shrink-0 ${allOn ? CHIP_ON : CHIP_OFF}`}
-        onClick={() => onChange(allOn ? new Set(chips.map((c) => c.id)) : new Set())}
-      >
-        {allLabel}
-      </button>
+      {allLabel !== undefined && (
+        <button // ui-check-ok: the filter bar's own pill chip (shared CHIP_ON/CHIP_OFF)
+          type="button"
+          aria-pressed={allOn}
+          className={`shrink-0 ${allOn ? CHIP_ON : CHIP_OFF}`}
+          onClick={() => onChange(allOn ? new Set(chips.map((c) => c.id)) : new Set())}
+        >
+          {allLabel}
+        </button>
+      )}
       {chips.map((chip) => {
         const on = !off.has(chip.id)
         return (

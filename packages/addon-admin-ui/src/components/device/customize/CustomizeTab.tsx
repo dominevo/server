@@ -37,6 +37,8 @@ import { ComposedCustomizeBody } from './ComposedCustomizeBody'
 
 /** The order Save writes the tab's sections in: the composition first, then what hangs off it. */
 const DRAFT_ORDER: readonly string[] = [
+  'identity',
+  'owner',
   'composition',
   'linked-devices',
   'linked-cameras',
@@ -49,6 +51,8 @@ const DRAFT_ORDER: readonly string[] = [
 
 /** A composed device writes its own composition at once; what hangs off it still waits for Save. */
 const COMPOSED_DRAFT_ORDER: readonly string[] = [
+  'identity',
+  'owner',
   'linked-actions',
   'triggers',
   'config-remote',
@@ -86,37 +90,34 @@ export function CustomizeTab({ deviceId }: CustomizeTabProps): ReactNode {
       </p>
     )
   }
-  const body =
-    device.addonId === COMPOSER_ADDON_ID ? (
-      <CustomizeDraftProvider key={device.id} order={COMPOSED_DRAFT_ORDER}>
-        <ConfigDraftProvider>
-          <ComposedCustomizeBody device={device} />
-        </ConfigDraftProvider>
-      </CustomizeDraftProvider>
-    ) : (
-      <CustomizeDraftProvider key={device.id} order={DRAFT_ORDER}>
-        <ConfigDraftProvider>
-          <CustomizeBody
-            device={device}
-            target={{ addonId: device.addonId, stableId: device.stableId }}
-          />
-        </ConfigDraftProvider>
-      </CustomizeDraftProvider>
-    )
   return (
-    <QuickDetailSaveProvider
-      deviceId={device.id}
-      seed={{
-        name: device.name,
-        areaId: device.areaId ?? '',
-        role: device.role ?? null,
-        display: device.display,
-        tags: device.tags,
-      }}
+    <CustomizeDraftProvider
+      key={device.id}
+      order={device.addonId === COMPOSER_ADDON_ID ? COMPOSED_DRAFT_ORDER : DRAFT_ORDER}
     >
-      {body}
-      <DeviceIdentityActions device={device} />
-    </QuickDetailSaveProvider>
+      <QuickDetailSaveProvider
+        deviceId={device.id}
+        seed={{
+          name: device.name,
+          areaId: device.areaId ?? '',
+          role: device.role ?? null,
+          display: device.display,
+          tags: device.tags,
+        }}
+      >
+        <ConfigDraftProvider>
+          {device.addonId === COMPOSER_ADDON_ID ? (
+            <ComposedCustomizeBody device={device} />
+          ) : (
+            <CustomizeBody
+              device={device}
+              target={{ addonId: device.addonId, stableId: device.stableId }}
+            />
+          )}
+        </ConfigDraftProvider>
+        <DeviceIdentityActions device={device} />
+      </QuickDetailSaveProvider>
+    </CustomizeDraftProvider>
   )
 }
 
@@ -147,14 +148,15 @@ interface CustomizeBodyProps {
 }
 
 function CustomizeBody({ device, target }: CustomizeBodyProps): ReactNode {
+  const { t } = useTranslation()
   const handle = useDraftCustomization(target)
   useDraftSection('composition', {
+    label: t('customize.composition.section'),
     pendingCount: handle.pendingCount,
     save: handle.commit,
     discard: handle.discard,
   })
   const composer = useCapabilityPresence('composer')
-  const { t } = useTranslation()
   const cameraSensors = useCameraSensors(device.id, device.type === DeviceType.Camera)
   const facts = useCustomizeFacts(device, currentComposition(handle.state))
   const defaultConsumables = useDefaultConsumables(device.id, facts.nativeCaps, facts.wireable)

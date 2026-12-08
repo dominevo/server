@@ -3241,7 +3241,8 @@
       "editTrigger": "Edit the trigger from {{name}}",
       "editTitle": "Trigger from {{name}}",
       "addTitle": "Add a trigger",
-      "notRead": "This trigger changed since the list was loaded. Reload and apply your edit again."
+      "notRead": "This trigger changed since the list was loaded. Reload and apply your edit again.",
+      "eventsRequired": "Pick at least one event this link fires on."
     },
     "usedBy": {
       "section": "Used by",
@@ -3285,6 +3286,9 @@
       "hint": "Which provider serves a capability of this device: its own native one, or a wrapper addon.",
       "someFailed": "Some providers were not switched: {{failures}}",
       "refreshFailed": "The providers were switched, but the list could not be refreshed: {{reason}}"
+    },
+    "composition": {
+      "section": "Customize table"
     }
   },
   "compositionEditor": {
