@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.99] - 2026-12-07
+
 ### Fixed
 
 - Fix the app sign-in page and other hub texts showing raw keys (app.refused.title) after an addon catalog reload; a refused sign-in redirect now logs its origin
