@@ -22,10 +22,12 @@ import {
 } from './helpers'
 import { DeviceItemPreview } from './preview'
 import { StatusDot } from './status-dot'
+import { LastSeen } from './last-seen'
 
 export type { ChildLayoutSection, GroupedChildren } from './child-layout'
 export { groupChildrenByLayout } from './child-layout'
 export { ChildSectionAccordion } from './child-section-accordion'
+export { LastSeen, LAST_SEEN_REFRESH_MS, type LastSeenProps } from './last-seen'
 export {
   ContainerChildrenProvider,
   useContainerChildren,
@@ -237,6 +239,7 @@ export function DeviceItem(props: DeviceItemProps): ReactNode {
             <span onClick={(e) => e.stopPropagation()}>{renderRowAction(device)}</span>
           )}
 
+          <LastSeen lastSeenAt={device.lastSeenAt} />
           <StatusDot status={displayStatus} />
         </div>
 
@@ -329,6 +332,7 @@ export function DeviceItem(props: DeviceItemProps): ReactNode {
             onNavigateToParent={navigate}
             stacked
           />
+          <LastSeen lastSeenAt={device.lastSeenAt} />
           <StatusDot status={displayStatus} />
         </div>
 

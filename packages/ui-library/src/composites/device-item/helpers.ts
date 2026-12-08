@@ -62,6 +62,9 @@ export interface DeviceItemDevice {
   readonly type: string
   readonly name: string
   readonly online: boolean
+  /** Ms epoch of the last time the device was heard from (`DeviceInfo.lastSeenAt`);
+   *  absent = unknown, never rendered as 0. */
+  readonly lastSeenAt?: number
   /** Soft-disable flag — `true` dims the row + skips live fetches.
    *  Matches `DeviceInfo.disabled` so the wire row passes through. */
   readonly disabled: boolean

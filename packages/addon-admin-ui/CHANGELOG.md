@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+- Devices show when they were last seen: a relative "seen 3m ago" beside the status (exact time on hover) on the device page, and a sortable Last seen column in the devices table.
 
 ## [0.1.81] - 2026-12-08
 

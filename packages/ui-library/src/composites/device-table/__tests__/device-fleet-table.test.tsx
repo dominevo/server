@@ -406,7 +406,14 @@ describe('<DeviceFleetTable> columns', () => {
 
   it('the devices context shows Name, Type, Hardware, Features and Preview', () => {
     const { container } = renderTable({ devices: [dev(1)] })
-    expect(headers(container)).toEqual(['Name', 'Type', 'Hardware', 'Features', 'Preview'])
+    expect(headers(container)).toEqual([
+      'Name',
+      'Type',
+      'Hardware',
+      'Last seen',
+      'Features',
+      'Preview',
+    ])
   })
 
   it('the integration-detail context has no Type column and no integration badge', () => {
@@ -416,7 +423,7 @@ describe('<DeviceFleetTable> columns', () => {
       integrationOf,
       resolveIntegrationIcon: () => <span data-testid="integ-icon">HA</span>,
     })
-    expect(headers(container)).toEqual(['Name', 'Hardware', 'Features', 'Preview'])
+    expect(headers(container)).toEqual(['Name', 'Hardware', 'Last seen', 'Features', 'Preview'])
     expect(screen.queryByTestId('integ-icon')).toBeNull()
   })
 
@@ -439,12 +446,40 @@ describe('<DeviceFleetTable> columns', () => {
     expect(th('Type')?.className).toContain('hidden lg:table-cell')
     expect(th('Features')?.className).toContain('hidden md:table-cell')
     expect(th('Hardware')?.className).toContain('hidden xl:table-cell')
+    expect(th('Last seen')?.className).toContain('hidden lg:table-cell')
     const cells = [...container.querySelectorAll<HTMLElement>('tbody tr:first-child td')]
-    expect(cells.filter((c) => c.className.includes('hidden lg:table-cell')).length).toBe(1)
+    expect(cells.filter((c) => c.className.includes('hidden lg:table-cell')).length).toBe(2)
     expect(cells.filter((c) => c.className.includes('hidden md:table-cell')).length).toBe(1)
     expect(cells.filter((c) => c.className.includes('hidden xl:table-cell')).length).toBe(1)
     expect(th('Name')?.className).not.toContain('hidden')
     expect(th('Preview')?.className).not.toContain('hidden')
+  })
+
+  it('the Last seen column sorts known stamps and keeps unknown ones last in both directions', () => {
+    const stamp = Date.UTC(2026, 11, 8, 12, 0, 0)
+    const { container } = renderTable({
+      devices: [
+        { ...dev(1), name: 'Unknown' },
+        { ...dev(2), name: 'Older', lastSeenAt: stamp - 3_600_000 },
+        { ...dev(3), name: 'Newer', lastSeenAt: stamp },
+      ],
+    })
+    const header = [...container.querySelectorAll<HTMLElement>('thead th')].find(
+      (el) => el.textContent?.trim() === 'Last seen',
+    )
+    const click = (): void => {
+      const target = header?.querySelector('button') ?? header
+      if (target === undefined || target === null) throw new Error('no Last seen header')
+      fireEvent.click(target)
+    }
+    const names = (): string[] =>
+      [...container.querySelectorAll<HTMLElement>('tbody tr')].map(
+        (r) => /Unknown|Older|Newer/.exec(r.textContent ?? '')?.[0] ?? '',
+      )
+    click()
+    expect(names()).toEqual(['Older', 'Newer', 'Unknown'])
+    click()
+    expect(names()).toEqual(['Newer', 'Older', 'Unknown'])
   })
 
   it('the controls column is the last one', () => {

@@ -32,6 +32,7 @@ import {
   useRoleDisplayDefaults,
   SNAPSHOT_MEDIA_PATH,
   StatusBadge,
+  LastSeen,
   useAddonsRestartAddon,
   useAlert,
   useAudioMetricsGetCurrentSnapshot,
@@ -1024,6 +1025,7 @@ export function DeviceDetailPage() {
                 {name}
               </h1>
               {isOffline && <StatusBadge status="offline" />}
+              <LastSeen lastSeenAt={device?.lastSeenAt} />
               {isBatteryOperated && <BatteryBadge status={batteryStatus} variant="full" />}
               <NetworkLinkBadge status={networkLink} />
             </div>

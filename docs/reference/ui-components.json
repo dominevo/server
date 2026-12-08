@@ -13040,6 +13040,40 @@
       "props": []
     },
     {
+      "name": "LAST_SEEN_REFRESH_MS",
+      "kind": "constant",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-item/last-seen.tsx",
+      "summary": "The relative text is minute-coarse, so one tick a minute is all it needs."
+    },
+    {
+      "name": "LastSeen",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-item/last-seen.tsx",
+      "summary": "LastSeen — \"seen 3m ago\" beside a device's online/offline indicator.",
+      "props": [
+        {
+          "name": "lastSeenAt",
+          "type": "number | null | undefined",
+          "optional": true,
+          "doc": "Ms epoch of the last time the device was heard from; absent = unknown."
+        },
+        {
+          "name": "bare",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Only the relative time (\"3m ago\"), for a place whose header already says \"Last seen\"."
+        },
+        {
+          "name": "className",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        }
+      ]
+    },
+    {
       "name": "LawnMowerInlineControl",
       "kind": "component",
       "area": "composites",

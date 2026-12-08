@@ -69,6 +69,8 @@ import {
 } from './fleet-columns'
 import { groupTopLevelAndAccessories } from './group'
 import { hardwareLabel } from './hardware'
+import { LastSeen } from '../device-item/last-seen'
+import { LAST_SEEN_COLUMN_CLASS, lastSeenSortValue } from './last-seen-column'
 import { HardwareCell } from './hardware-cell'
 import { rowModelDeviceIds } from './row-model-ids'
 import { useDeviceFilterUrlState } from './url-state'
@@ -472,6 +474,7 @@ interface FleetColumnArgs {
     readonly name: string
     readonly type: string
     readonly hardware: string
+    readonly lastSeen: string
     readonly features: string
     readonly preview: string
     readonly actions: string
@@ -556,6 +559,14 @@ function fleetColumns(args: FleetColumnArgs): readonly FleetColumn[] {
       width: cn(COLUMN_BREAKPOINT_CLASS.manufacturer, 'w-40 max-w-[10rem]'),
       sortValue: (d) => hardwareLabel(d)?.toLowerCase() ?? null,
       render: (d) => <HardwareCell device={d} />,
+    }),
+    () => ({
+      key: 'lastSeen',
+      mobile: 'hidden',
+      header: headers.lastSeen,
+      width: cn(LAST_SEEN_COLUMN_CLASS, 'w-32'),
+      sortValue: (d) => lastSeenSortValue(d.lastSeenAt),
+      render: (d) => <LastSeen lastSeenAt={d.lastSeenAt} bare />,
     }),
     (tree) => ({
       key: 'features',
@@ -720,6 +731,7 @@ export function DeviceFleetTable(props: DeviceFleetTableProps): JSX.Element {
           name: t('uiLibrary.deviceTable.name', 'Name'),
           type: t('uiLibrary.deviceTable.type', 'Type'),
           hardware: t('uiLibrary.deviceTable.hardware', 'Hardware'),
+          lastSeen: t('uiLibrary.deviceTable.lastSeen', 'Last seen'),
           features: t('uiLibrary.deviceTable.features', 'Features'),
           preview: t('uiLibrary.deviceTable.preview', 'Preview'),
           actions: t('uiLibrary.deviceFleet.actions', 'Actions'),

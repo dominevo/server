@@ -8639,7 +8639,8 @@
       "selectedOfShown": "{{selected}} of {{shown}} selected",
       "selectAllShown": "Select all {{count}}",
       "deselectShown": "Deselect shown",
-      "perPage": "Rows per page"
+      "perPage": "Rows per page",
+      "lastSeen": "Last seen"
     },
     "loginForm": {
       "logo": "Logo",
@@ -10574,7 +10575,8 @@
       "justNow": "just now",
       "minutes": "{{count}}m ago",
       "hours": "{{count}}h ago",
-      "days": "{{count}}d ago"
+      "days": "{{count}}d ago",
+      "seen": "seen {{when}}"
     },
     "natMapping": {
       "needTwo": "needs two STUN destinations to compare; only one was queried",
