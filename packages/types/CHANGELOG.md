@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Desktop viewer bridge API 2: openAppView, setAppViewBounds, closeAppView and onAppViewState for framed hub apps
+- The device-ops removeDevice method is internal: it is no longer in the API, the generated hooks or the method access map
 
 ## [0.1.60] - 2026-12-07
 
