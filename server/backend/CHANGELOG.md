@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.100] - 2026-12-08
+
 ### Changed
 
 - Hardware video decode (VAAPI, QSV, VideoToolbox, CUDA, D3D11VA) is now chosen from the node's compute inventory: only a GPU that actually opens offers a decode backend, a WSL2 NVIDIA card now offers CUDA decode, and a render node of an unknown vendor no longer tries VAAPI; Windows keeps D3D11VA / DXVA2 as before, and the agent status shows decode as unknown (not software) when the probe is slow

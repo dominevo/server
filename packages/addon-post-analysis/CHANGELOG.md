@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.32] - 2026-12-08
+
 ### Changed
 
 - The Notifications app rule editor lets a device-attention rule notify errors only or warnings too; new rules start with errors only

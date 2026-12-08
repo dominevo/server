@@ -7,11 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.80] - 2026-12-08
+
 ### Changed
 
 - The recording timeline playhead is smoother and no longer jumps back after a seek (shared playback core from ui-library)
 - Notification rule scopes (devices, zones, faces, labels, classes, calendars, system-event devices) use the new scope selector: picked items always visible with a remove, list scrolls inside its box
-
 
 ## [0.1.79] - 2026-12-07
 

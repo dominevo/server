@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/server",
-  "version": "0.1.99",
+  "version": "0.1.100",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -68,9 +68,10 @@
     ],
     "requires": {
       "addons": {
-        "@dominevo/addon-admin-ui": ">=0.1.79",
-        "@dominevo/addon-agent-ui": ">=0.1.41",
-        "@dominevo/addon-media-library": ">=0.1.29"
+        "@dominevo/addon-admin-ui": ">=0.1.80",
+        "@dominevo/addon-agent-ui": ">=0.1.42",
+        "@dominevo/addon-media-library": ">=0.1.30",
+        "@dominevo/addon-post-analysis": ">=0.1.32"
       },
       "wrapper": {
         "desktop": ">=0.1.0",
