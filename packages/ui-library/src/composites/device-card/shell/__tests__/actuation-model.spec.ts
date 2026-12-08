@@ -386,14 +386,48 @@ describe('a core block as the actor', () => {
         from: null,
         to: null,
         actor: block,
-        command: { commandId: 'c', method: 'on', args: {}, requestedAt: NOW },
+        command: { commandId: 'c', method: 'toggle', args: {}, requestedAt: NOW },
       }),
       NOW,
       'en',
       PHRASES,
       NO_NAMES,
     )
-    expect(view.field).toBe('Command: on')
-    expect(view.change).toBe('Done')
+    expect(view.field).toBe('Command: Toggle')
+    expect(view.result).toBe('Done')
+    const unlabelled = actuationRow(
+      row({
+        id: 'd',
+        at: NOW,
+        capName: 'switch',
+        field: '*',
+        from: null,
+        to: null,
+        actor: block,
+        command: { commandId: 'd', method: 'noSuchMethod', args: {}, requestedAt: NOW },
+      }),
+      NOW,
+      'en',
+      PHRASES,
+      NO_NAMES,
+    )
+    expect(unlabelled.field).toBe('Command: noSuchMethod')
+    const italian = actuationRow(
+      row({
+        id: 'e',
+        at: NOW,
+        capName: 'switch',
+        field: '*',
+        from: null,
+        to: null,
+        actor: block,
+        command: { commandId: 'e', method: 'toggle', args: {}, requestedAt: NOW },
+      }),
+      NOW,
+      'it',
+      PHRASES,
+      NO_NAMES,
+    )
+    expect(italian.field).toBe('Command: Commuta')
   })
 })

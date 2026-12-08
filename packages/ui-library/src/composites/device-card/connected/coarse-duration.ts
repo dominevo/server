@@ -6,7 +6,7 @@ const HOUR_MS = 60 * MINUTE_MS
 const DAY_MS = 24 * HOUR_MS
 
 /** Under this, a card says "just now" instead of counting seconds. */
-export const JUST_NOW_MS = 5 * SECOND_MS
+export const JUST_NOW_MS: number = 5 * SECOND_MS
 
 /**
  * Set while rendering when a value younger than a minute was read, so the card

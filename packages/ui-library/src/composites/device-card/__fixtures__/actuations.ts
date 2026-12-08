@@ -49,7 +49,7 @@ const trigger = { kind: 'addon', addonId: `core-block-${ACTUATION_FIXTURE_BLOCK_
 function blockCommand(id: string, ago: number): DeviceTransition {
   return {
     ...transition(id, ago, 'switch', '*', null, null, 'ok', trigger),
-    command: { commandId: id, method: 'on', args: {}, requestedAt: FROZEN - ago },
+    command: { commandId: id, method: 'toggle', args: {}, requestedAt: FROZEN - ago },
   }
 }
 

@@ -146,27 +146,33 @@ function ActuationRow({ row }: { readonly row: ActuationRowView }): ReactElement
         >
           {row.time}
         </time>
-        <p
-          className="min-w-0 flex-1 truncate text-sm text-foreground"
-          data-testid="dc-actuation-line"
-        >
-          <span className="font-medium">{row.field}</span>{' '}
-          <span className="text-foreground-muted">{row.change}</span>
-          <span className="text-foreground-subtle"> · </span>
-          {row.actorHref === null ? (
-            <span className="text-xs text-foreground-muted">{row.actor}</span>
-          ) : (
-            <a
-              href={hubPath(row.actorHref)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-xs text-foreground-muted underline-offset-2 hover:underline"
-              data-testid="dc-actuation-actor-link"
-            >
-              {row.actor}
-            </a>
-          )}
-        </p>
+        <div className="min-w-0 flex-1" data-testid="dc-actuation-line">
+          <p className="truncate text-sm text-foreground">
+            <span className="font-medium">{row.field}</span>
+            {row.change.length > 0 ? (
+              <>
+                {' '}
+                <span className="text-foreground-muted">{row.change}</span>
+              </>
+            ) : null}
+          </p>
+          <p className="truncate text-xs text-foreground-muted" data-testid="dc-actuation-actor">
+            {row.actorHref === null ? (
+              row.actor
+            ) : (
+              <a
+                href={hubPath(row.actorHref)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline-offset-2 hover:underline"
+                data-testid="dc-actuation-actor-link"
+              >
+                {row.actor}
+              </a>
+            )}
+            {row.result === null ? null : <span> · {row.result}</span>}
+          </p>
+        </div>
         <IconButton
           icon={Info}
           size="sm"

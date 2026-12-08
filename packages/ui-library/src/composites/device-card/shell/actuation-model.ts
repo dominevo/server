@@ -13,6 +13,7 @@ import {
   type TransitionActor,
   type TransitionRowOutcome,
   type TransitionValue,
+  vocabActionIdFor,
   vocabTextFor,
 } from '@dominevo/types'
 
@@ -72,6 +73,8 @@ export interface ActuationRowView {
   readonly dayLabel: string
   readonly field: string
   readonly change: string
+  /** A command row's outcome (Done / Failed), shown beside the actor; null for a transition row. */
+  readonly result: string | null
   readonly actor: string
   /** Where the actor is edited (an automation block); null when it has no page. */
   readonly actorHref: string | null
@@ -130,6 +133,23 @@ export function actuationFieldLabel(cap: string, field: string, locale: string):
   const state = stateOf(cap, field)
   if (state === undefined) return field
   return vocabTextFor(vocabLang(locale)).text(state.label)
+}
+
+/**
+ * A command in the operator's words: the vocabulary label of the action it
+ * matches ("Turn on"), else the method name as the ledger stored it.
+ */
+export function actuationCommandLabel(
+  cap: string,
+  method: string,
+  args: Readonly<Record<string, unknown>>,
+  locale: string,
+): string {
+  const id = vocabActionIdFor(cap, method, args)
+  const action =
+    id === undefined ? undefined : CAP_VOCABULARY_BY_NAME[cap]?.actions?.find((a) => a.id === id)
+  if (action === undefined) return method
+  return vocabTextFor(vocabLang(locale)).text(action.label)
 }
 
 function formatNumber(value: number, unit: string | undefined): string {
@@ -312,7 +332,11 @@ export function actuationRow(
   const to = formatSide(transition.capName, transition.field, transition.to, locale, phrases)
   const field = actuationFieldLabel(transition.capName, transition.field, locale)
   const actor = actuationActorLabel(transition.actor, names, phrases)
-  const commandName = transition.field === NO_FIELD ? transition.command?.method : undefined
+  const command = transition.field === NO_FIELD ? transition.command : undefined
+  const commandName =
+    command === undefined
+      ? undefined
+      : actuationCommandLabel(transition.capName, command.method, command.args, locale)
   const actorHref =
     transition.actor.kind === 'addon'
       ? (names.blockActor(transition.actor.addonId)?.href ?? null)
@@ -336,8 +360,8 @@ export function actuationRow(
     },
     absolute: actuationAbsoluteTime(transition.at, locale),
     field: commandName === undefined ? field : phrases.command.replace('{{method}}', commandName),
-    change:
-      commandName !== undefined ? outcomeLabel(transition.outcome, phrases) : `${from} → ${to}`,
+    change: commandName === undefined ? `${from} → ${to}` : '',
+    result: commandName === undefined ? null : outcomeLabel(transition.outcome, phrases),
     actor,
     actorHref,
     outcome: transition.outcome,
