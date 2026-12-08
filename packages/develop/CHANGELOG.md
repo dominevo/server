@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - MCP: the list of secret fields a call still needs (incompleteUntilSecretSet) is no longer redacted to [REDACTED]
 - Tool output keeps true/false flags such as hasSecret; only string values under secret-named keys are redacted
+- The hub client carries the typed cap-routing reason of a refused call (capRouteReason)
 
 ## [0.1.7] - 2026-12-07
 

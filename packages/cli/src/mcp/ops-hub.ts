@@ -36,7 +36,17 @@ export interface RefusedResult {
 
 export type Read<T> =
   | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly reason: string }
+  | { readonly ok: false; readonly reason: string; readonly noProvider?: true }
+
+/**
+ * The hub's typed routing answer for a cap nothing provides (`capRouteReason`, carried by the
+ * hub client's RPC error). Read the field, never the message: the words are for people.
+ */
+export function isNoProviderError(err: unknown): boolean {
+  return (
+    typeof err === 'object' && err !== null && Reflect.get(err, 'capRouteReason') === 'no-provider'
+  )
+}
 
 export function reasonOf(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
@@ -59,7 +69,11 @@ export async function readQuery<S extends z.ZodType>(
   try {
     raw = await client.call('GET', path, input)
   } catch (err) {
-    return { ok: false, reason: `${path}: ${reasonOf(err)}` }
+    return {
+      ok: false,
+      reason: `${path}: ${reasonOf(err)}`,
+      ...(isNoProviderError(err) ? { noProvider: true as const } : {}),
+    }
   }
   const parsed = schema.safeParse(raw)
   if (!parsed.success) {

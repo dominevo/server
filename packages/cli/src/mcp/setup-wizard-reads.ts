@@ -159,6 +159,15 @@ export function remoteReachable(endpoint: Read<boolean>, access: Read<RemoteAcce
   return (endpoint.ok && endpoint.value) || (access.ok && access.value.connected)
 }
 
+/** What the hub's typed `no-provider` answer for remote access means, in the operator's words. */
+export const NO_REMOTE_ACCESS_ADDON_WORDS =
+  'no remote-access addon is installed yet; options: cloudflare-tunnel (a Cloudflare tunnel) or tailscale (a private mesh), added under System → Addons'
+
+/** A remote-access read the hub ANSWERED with "nothing provides this" — absence, not a failed read (D315). */
+export function remoteAccessAbsent(access: Read<RemoteAccessFact>): boolean {
+  return !access.ok && access.noProvider === true
+}
+
 export interface RemoteAccessFact {
   readonly connected: boolean
   readonly hasEndpoint: boolean

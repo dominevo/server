@@ -47,6 +47,8 @@ export class HubRpcError extends Error {
     readonly code: string | undefined,
     readonly path: string,
     readonly status: number,
+    /** The hub's typed cap-routing reason (`no-provider`, `node-offline`, …) — never match the message instead. */
+    readonly capRouteReason?: string,
   ) {
     super(message)
     this.name = 'HubRpcError'
@@ -150,9 +152,11 @@ export interface HubClient {
   call(method: HubHttpMethod, path: string, input?: unknown): Promise<unknown>
 }
 
-function readError(
-  body: unknown,
-): { readonly message: string; readonly code: string | undefined } | null {
+function readError(body: unknown): {
+  readonly message: string
+  readonly code: string | undefined
+  readonly capRouteReason: string | undefined
+} | null {
   if (body === null || typeof body !== 'object') return null
   const error: unknown = Reflect.get(body, 'error')
   if (error === null || typeof error !== 'object') return null
@@ -161,9 +165,14 @@ function readError(
     inner !== null && typeof inner === 'object' ? Reflect.get(inner, 'message') : undefined
   const code: unknown =
     inner !== null && typeof inner === 'object' ? Reflect.get(inner, 'code') : undefined
+  const data: unknown =
+    inner !== null && typeof inner === 'object' ? Reflect.get(inner, 'data') : undefined
+  const capRouteReason: unknown =
+    data !== null && typeof data === 'object' ? Reflect.get(data, 'capRouteReason') : undefined
   return {
     message: typeof message === 'string' ? message : JSON.stringify(error).slice(0, 400),
     code: typeof code === 'string' ? code : undefined,
+    capRouteReason: typeof capRouteReason === 'string' ? capRouteReason : undefined,
   }
 }
 
@@ -212,7 +221,14 @@ export function createHubClient(options: HubClientOptions): HubClient {
     }
     const parsed = parseJson(res.text)
     const rpcError = readError(parsed)
-    if (rpcError) throw new HubRpcError(rpcError.message, rpcError.code, path, res.status)
+    if (rpcError)
+      throw new HubRpcError(
+        rpcError.message,
+        rpcError.code,
+        path,
+        res.status,
+        rpcError.capRouteReason,
+      )
     if (res.status < 200 || res.status >= 300) {
       throw new HubHttpError(
         `${path}: HTTP ${res.status} ${res.text.slice(0, 200)}`,

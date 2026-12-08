@@ -14,7 +14,13 @@
 import { mayWriteToLocation, ruleKindOf, type NcRuleKind } from '@dominevo/types'
 import type { Read } from '../mcp/ops-hub.js'
 import { volumeKey } from '../mcp/setup-locations.js'
-import { remoteReachable, type CameraSetupFact, type RuleFact } from '../mcp/setup-wizard-reads.js'
+import {
+  NO_REMOTE_ACCESS_ADDON_WORDS,
+  remoteAccessAbsent,
+  remoteReachable,
+  type CameraSetupFact,
+  type RuleFact,
+} from '../mcp/setup-wizard-reads.js'
 import type { VersionProbe } from '../mcp/version-probe.js'
 import type { HubFacts, NodeCapacity, OnboardingFacts } from './facts.js'
 
@@ -372,7 +378,8 @@ const remoteAccess: StepEvaluator = onHub((hub, facts) => {
           : 'a public https endpoint is set',
     }
   }
-  if (!endpoint.ok || !access.ok) {
+  const noAddon = remoteAccessAbsent(access)
+  if (!endpoint.ok || (!access.ok && !noAddon)) {
     return unknown([failed(endpoint), failed(access)].filter(Boolean).join('; '))
   }
   if (facts.remoteAccess === false) {
@@ -381,8 +388,7 @@ const remoteAccess: StepEvaluator = onHub((hub, facts) => {
   // A hub that works on the LAN is a working hub: an address for outside is offered, not owed.
   return {
     status: facts.remoteAccess === true ? 'missing' : 'suggested',
-    detail:
-      'the hub is reachable on the local network only; no public https endpoint (a LAN, private or plain-http address is not one) and no connected remote access',
+    detail: `the hub is reachable on the local network only; no public https endpoint (a LAN, private or plain-http address is not one) and no connected remote access${noAddon ? `; ${NO_REMOTE_ACCESS_ADDON_WORDS}` : ''}`,
     focusAction: 'read-remote-access',
   }
 })

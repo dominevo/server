@@ -84,6 +84,37 @@ describe('configure_remote_access', () => {
   })
 })
 
+describe('configure_remote_access: no remote-access addon at all', () => {
+  const noProvider = (): never => {
+    throw Object.assign(new Error('Capability "network-access" provider not available'), {
+      capRouteReason: 'no-provider',
+    })
+  }
+
+  it('says there is no remote-access addon yet and lists the options, from the typed routing reason', async () => {
+    const { ctx } = fakeHub({ ...reads, 'networkAccess.getStatus': noProvider })
+    const out = await readRemoteAccess(ctx)
+    const body = JSON.stringify(out)
+    expect(body).not.toContain('provider not available')
+    expect(out).toMatchObject({
+      access: null,
+      unavailable: { access: expect.stringContaining('no remote-access addon is installed yet') },
+    })
+    expect(body).toContain('cloudflare-tunnel')
+  })
+
+  it('keeps the raw reason for an error that is not the typed no-provider answer', async () => {
+    const { ctx } = fakeHub({
+      ...reads,
+      'networkAccess.getStatus': () => {
+        throw new Error('Capability "network-access" provider not available')
+      },
+    })
+    const out = await readRemoteAccess(ctx)
+    expect(JSON.stringify(out)).toContain('provider not available')
+  })
+})
+
 describe('configure_remote_access: an addon that is not installed', () => {
   it('reports not-installed, not no-settings, for the addons the hub does not have', async () => {
     const { ctx } = fakeHub({

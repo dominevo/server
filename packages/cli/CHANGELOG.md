@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+- A hub with no remote-access addon is reported in plain words, with the options, instead of a capability routing error
 
 ## [0.1.18] - 2026-12-08
 

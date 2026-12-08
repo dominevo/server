@@ -26,6 +26,7 @@ import {
 } from './configure-common.js'
 import type { McpContext, ToolTextResult } from './context.js'
 import { readQuery, withHub, type NoSessionResult, type Read } from './ops-hub.js'
+import { NO_REMOTE_ACCESS_ADDON_WORDS } from './setup-wizard-reads.js'
 
 export const REMOTE_ACCESS_SET_TOOL = 'configure_remote_access_set'
 
@@ -170,7 +171,10 @@ export async function readRemoteAccess(
       readInstalledAddonIds(client),
       ...RemoteAddonSchema.options.map((addonId) => readAddonForm(client, addonId)),
     ])
-    if (!status.ok) unavailable['access'] = status.reason
+    if (!status.ok) {
+      unavailable['access'] =
+        status.noProvider === true ? NO_REMOTE_ACCESS_ADDON_WORDS : status.reason
+    }
     if (!addresses.ok) unavailable['publicEndpoint'] = addresses.reason
     if (!installed.ok) unavailable['installed'] = installed.reason
     const publicEndpoint = addresses.ok

@@ -127,6 +127,28 @@ describe('hub client', () => {
     await expect(client.call('GET', 'nodes.topology')).rejects.toBeInstanceOf(HubRpcError)
   })
 
+  it('carries the typed cap-routing reason of a refused call on the HubRpcError', async () => {
+    const client = createHubClient({
+      baseUrl: 'https://hub.example.test',
+      token: 't',
+      transport: async () => ({
+        status: 412,
+        text: JSON.stringify({
+          error: {
+            json: {
+              message: 'Capability "network-access" provider not available',
+              code: -32603,
+              data: { code: 'PRECONDITION_FAILED', capRouteReason: 'no-provider' },
+            },
+          },
+        }),
+      }),
+    })
+    const err = await client.call('GET', 'networkAccess.getStatus').catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(HubRpcError)
+    expect(err instanceof HubRpcError && err.capRouteReason).toBe('no-provider')
+  })
+
   it('encodeTrpcInput leaves plain input without meta', () => {
     expect(encodeTrpcInput({ a: 1, b: undefined })).toEqual({ json: { a: 1 } })
   })

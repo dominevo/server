@@ -467,6 +467,32 @@ describe('setup_wizard: against a hub', () => {
     expect(step(away, 'remote-access').status).toBe('missing')
   })
 
+  it('a hub with no remote-access addon says so in plain words, not "unknown" with the routing error', async () => {
+    const noProvider = (): never => {
+      throw Object.assign(new Error('Capability "network-access" provider not available'), {
+        capRouteReason: 'no-provider',
+      })
+    }
+    const lan: HubAnswers = {
+      'localNetwork.getAddresses': { roles: {} },
+      'networkAccess.getStatus': noProvider,
+    }
+
+    const away = step(await wizard(healthy(lan), { remoteAccess: true }), 'remote-access')
+    expect(away.status).toBe('missing')
+    expect(away.detail).toContain('no remote-access addon is installed yet')
+    expect(JSON.stringify(away)).not.toContain('provider not available')
+
+    // An error that is NOT the typed no-provider answer is still "could not be read".
+    const broken: HubAnswers = {
+      ...lan,
+      'networkAccess.getStatus': () => {
+        throw new Error('Capability "network-access" provider not available')
+      },
+    }
+    expect(step(await wizard(healthy(broken)), 'remote-access').status).toBe('unknown')
+  })
+
   it('lists the cameras no detection rule covers', async () => {
     const answer = await wizard(
       healthy({
