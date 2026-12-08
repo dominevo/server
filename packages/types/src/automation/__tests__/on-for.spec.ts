@@ -165,7 +165,32 @@ describe('OnForHolds', () => {
   it('a new event on a held lamp that is off again turns it back on', async () => {
     const r = rig()
     await r.holds.trigger(LAMP, 'switch.on', 5 * MIN)
+    r.holds.observe(LAMP, 'switch', true)
     r.state = false
+    expect(await r.holds.trigger(LAMP, 'switch.on', 5 * MIN)).toBe('turned-on')
+    expect(r.sent).toEqual(['7:switch.on', '7:switch.on'])
+  })
+
+  it('an event every second while the lamp has not reported yet sends ONE on and extends the hold', async () => {
+    const r = rig()
+    await r.holds.trigger(LAMP, 'switch.on', 5 * MIN)
+    for (let i = 0; i < 3; i += 1) {
+      r.state = false // the report lags: the lamp still reads off
+      await r.advance(1000)
+      expect(await r.holds.trigger(LAMP, 'switch.on', 5 * MIN)).toBe('in-flight')
+    }
+    expect(r.sent).toEqual(['7:switch.on'])
+    await r.advance(10_000)
+    // past the settle window an "off" is believed: the command is sent again
+    expect(await r.holds.trigger(LAMP, 'switch.on', 5 * MIN)).toBe('turned-on')
+    expect(r.sent).toEqual(['7:switch.on', '7:switch.on'])
+  })
+
+  it('a state that cannot be read inside a hold sends the command, never skips it', async () => {
+    const r = rig()
+    await r.holds.trigger(LAMP, 'switch.on', 5 * MIN)
+    r.holds.observe(LAMP, 'switch', true)
+    r.state = null
     expect(await r.holds.trigger(LAMP, 'switch.on', 5 * MIN)).toBe('turned-on')
     expect(r.sent).toEqual(['7:switch.on', '7:switch.on'])
   })

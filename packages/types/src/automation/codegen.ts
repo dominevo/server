@@ -1289,6 +1289,9 @@ ${
         case 'extended':
           ctx.logger.info('on-for: the time restarts, off in ' + ms / 1000 + ' s', tags)
           return
+        case 'in-flight':
+          ctx.logger.info('on-for: the device has not reported the on sent a moment ago — nothing sent again, the time restarts, off in ' + ms / 1000 + ' s', tags)
+          return
         case 'already-on':
           ctx.logger.info('on-for: already on — nothing sent, and it will not be turned off', tags)
           return

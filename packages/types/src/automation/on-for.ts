@@ -15,7 +15,9 @@
  *    back on if it went off meanwhile);
  *  - at the deadline the device is turned off, only because the hold is ours;
  *  - a report that the device went off ends the hold: the operator switched it;
- *  - a state that cannot be read changes nothing (D49).
+ *  - a new event while the device has not yet reported our own on (ON_FOR_SETTLE_MS)
+ *    extends the hold and sends nothing: one command, not one per source event;
+ *  - a state that cannot be read starts no hold (D49); inside a hold the command is sent.
  *
  * The holds are persisted through `persist` (the hub's runs ledger row of the
  * block) with their deadline — BEFORE the device is turned on, and rolled back
@@ -71,6 +73,7 @@ export type OnForOutcome =
   | 'turned-on'
   | 'extended'
   | 'already-on'
+  | 'in-flight'
   | 'unknown'
   | 'not-holdable'
   | 'failed'
@@ -103,6 +106,13 @@ export interface OnForDeps<H> {
   readonly onDropped?: (hold: OnForHold, reason: string) => void
 }
 
+/**
+ * How long after our own on a device that still reads "off" is taken to be catching up,
+ * not to have refused it. Inside this window a new event extends the hold and sends
+ * nothing; after it, or once a report has shown the device on, "off" means off.
+ */
+export const ON_FOR_SETTLE_MS = 10_000
+
 /** How long after a failed off the next try is made, and how many are made. */
 export const ON_FOR_RETRY_MS = 60_000
 export const ON_FOR_RETRY_MAX = 5
@@ -113,6 +123,8 @@ interface Entry<H> {
   /** A report said "on" since we turned it on: an "off" after that is the operator's. */
   seenOn: boolean
   retries: number
+  /** When our last on was sent (ms epoch); undefined for a restored hold. */
+  sentAt?: number
 }
 
 export class OnForHolds<H> {
@@ -197,7 +209,14 @@ export class OnForHolds<H> {
     const deadline = this.deps.timers.now() + held
     const existing = this.entries.get(deviceId)
     if (existing !== undefined) {
-      const back = on === false
+      // the device has not yet reported the on we just sent: it is catching up, not refusing
+      const settling =
+        on === false &&
+        !existing.seenOn &&
+        existing.sentAt !== undefined &&
+        this.deps.timers.now() - existing.sentAt < ON_FOR_SETTLE_MS
+      // an unreadable state is never trusted as "on": the command is sent (D49)
+      const back = !settling && on !== true
       if (back) {
         // the deadline only moves with a successful send: a failure keeps the old one and its timer
         try {
@@ -208,11 +227,13 @@ export class OnForHolds<H> {
         }
         if (this.disposed || this.entries.get(deviceId) !== existing) return 'unknown'
         existing.seenOn = false
+        existing.sentAt = this.deps.timers.now()
       }
       existing.hold = { ...existing.hold, deadline }
       existing.retries = 0
       this.arm(existing)
       await this.changed(deviceId)
+      if (settling) return 'in-flight'
       return back ? 'turned-on' : 'extended'
     }
     if (on === null) return 'unknown'
@@ -234,6 +255,7 @@ export class OnForHolds<H> {
       this.fail(deviceId, 'could not turn the device on', err)
       return 'failed'
     }
+    entry.sentAt = this.deps.timers.now()
     if (this.disposed || this.entries.get(deviceId) !== entry) return 'turned-on'
     this.arm(entry)
     return 'turned-on'

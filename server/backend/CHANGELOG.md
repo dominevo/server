@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A hand-edited linked trigger that still carries its old active-window limits now says so in the log
 
 
+- An automation or linked trigger that turns a device on for a time no longer resends the command on every source event while the device has not yet reported it on
 
 ## [0.1.102] - 2026-12-08
 
