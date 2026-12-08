@@ -200,7 +200,7 @@ describe('group by — area, location, none', () => {
   const AREAS: readonly Area[] = [
     { id: 'casa', name: 'Casa', parentId: null },
     { id: 'terra', name: 'Piano terra', parentId: 'casa' },
-    { id: 'cucina', name: 'Cucina', parentId: 'terra' },
+    { id: 'cellar', name: 'Cellar', parentId: 'terra' },
     { id: 'sala', name: 'Sala', parentId: 'terra' },
     { id: 'primo', name: 'Primo piano', parentId: 'casa' },
     { id: 'garage', name: 'Garage', parentId: null },
@@ -212,11 +212,11 @@ describe('group by — area, location, none', () => {
     path: (id) => areaPath(AREAS, id),
   }
   const HOUSE: readonly PickerDevice[] = [
-    { id: 1, name: 'Forno', type: 'switch', location: 'Cucina', areaId: 'cucina' },
+    { id: 1, name: 'Forno', type: 'switch', location: 'Cellar', areaId: 'cellar' },
     { id: 2, name: 'Luce sala', type: 'light', location: 'Sala', areaId: 'sala' },
     { id: 3, name: 'Termostato', type: 'sensor', areaId: 'casa' },
     { id: 4, name: 'Porta', type: 'lock', areaId: 'garage' },
-    { id: 5, name: 'Giardino', type: 'camera', areaId: null },
+    { id: 5, name: 'Garden', type: 'camera', areaId: null },
     { id: 6, name: 'Orfano', type: 'camera', areaId: 'deleted-area' },
     { id: 7, name: 'Luce primo', type: 'light', areaId: 'primo' },
   ]
@@ -241,11 +241,11 @@ describe('group by — area, location, none', () => {
     expect(parsePickerGroupBy(undefined)).toBe('area')
   })
 
-  it('a device of Cucina sits under "Cucina" with "Casa › Piano terra" as secondary text', () => {
+  it('a device of Cellar sits under "Cellar" with "Casa › Piano terra" as secondary text', () => {
     const grouping = groupPickerDevicesBy(HOUSE, [], 'area', READ)
-    const cucina = grouping.groups.find((g) => g.key === 'a:cucina')
-    expect(cucina?.heading).toEqual({ kind: 'area', label: 'Cucina', path: 'Casa › Piano terra' })
-    expect(cucina?.devices.map((d) => d.id)).toEqual([1])
+    const cellar = grouping.groups.find((g) => g.key === 'a:cellar')
+    expect(cellar?.heading).toEqual({ kind: 'area', label: 'Cellar', path: 'Casa › Piano terra' })
+    expect(cellar?.devices.map((d) => d.id)).toEqual([1])
     const casa = grouping.groups.find((g) => g.key === 'a:casa')
     expect(casa?.heading).toEqual({ kind: 'area', label: 'Casa', path: null })
   })
@@ -257,7 +257,7 @@ describe('group by — area, location, none', () => {
     expect(titles(grouping.groups)).toEqual([
       'area:Casa',
       'area:Piano terra',
-      'area:Cucina',
+      'area:Cellar',
       'area:Sala',
       'area:Primo piano',
       'area:Garage',
@@ -302,14 +302,14 @@ describe('group by — area, location, none', () => {
 
   it('Location: one group per location (folded, by label), then "No location"', () => {
     const grouping = groupPickerDevicesBy(
-      [...HOUSE, { id: 8, name: 'Altra cucina', type: 'light', location: ' cucina ' }],
+      [...HOUSE, { id: 8, name: 'Altra cellar', type: 'light', location: ' cellar ' }],
       [],
       'location',
       READ,
     )
     expect(grouping.groupBy).toBe('location')
     expect(grouping.fallback).toBeNull()
-    expect(titles(grouping.groups)).toEqual(['location:cucina', 'location:Sala', 'no-location'])
+    expect(titles(grouping.groups)).toEqual(['location:cellar', 'location:Sala', 'no-location'])
     expect(grouping.groups[0]!.devices.map((d) => d.id)).toEqual([8, 1])
   })
 
@@ -352,7 +352,7 @@ describe('group by — area, location, none', () => {
     const forno = HOUSE[0]!
     expect(pickerRowFacts(forno, 'area')).toEqual({ location: null, type: 'switch' })
     expect(pickerRowFacts(forno, 'location')).toEqual({ location: null, type: 'switch' })
-    expect(pickerRowFacts(forno, 'none')).toEqual({ location: 'Cucina', type: 'switch' })
+    expect(pickerRowFacts(forno, 'none')).toEqual({ location: 'Cellar', type: 'switch' })
     expect(pickerRowFacts({ id: 9, name: 'X', location: ' ' }, 'none')).toEqual({
       location: null,
       type: null,
@@ -363,7 +363,7 @@ describe('group by — area, location, none', () => {
 describe('filters: type, area, location, reset (D697)', () => {
   const AREAS: readonly Area[] = [
     { id: 'casa', name: 'Casa', parentId: null },
-    { id: 'cucina', name: 'Cucina', parentId: 'casa' },
+    { id: 'cellar', name: 'Cellar', parentId: 'casa' },
     { id: 'garage', name: 'Garage', parentId: null },
   ]
   const answered: PickerAreasRead = {
@@ -375,7 +375,7 @@ describe('filters: type, area, location, reset (D697)', () => {
   const items: readonly PickerDevice[] = [
     { id: 1, name: 'Porch', type: 'sensor', location: 'Sala', areaId: 'casa' },
     { id: 2, name: 'Garage', type: 'cover', location: 'Garage', areaId: 'garage' },
-    { id: 3, name: 'Porta', type: 'lock', location: ' sala ', areaId: 'cucina' },
+    { id: 3, name: 'Porta', type: 'lock', location: ' sala ', areaId: 'cellar' },
     { id: 4, name: 'Misc' },
   ]
 
@@ -402,16 +402,16 @@ describe('filters: type, area, location, reset (D697)', () => {
       pickerFacetOptions(items, 'area', [], answered).map((o) => [o.key, o.label, o.count]),
     ).toEqual([
       ['casa', 'Casa', 2],
-      ['cucina', 'Cucina', 1],
+      ['cellar', 'Cellar', 1],
       ['garage', 'Garage', 1],
       [PICKER_NONE_KEY, null, 1],
     ])
   })
   it('offers an ancestor area with no device of its own, counting those below it', () => {
-    const below: readonly PickerDevice[] = [{ id: 3, name: 'Porta', areaId: 'cucina' }]
+    const below: readonly PickerDevice[] = [{ id: 3, name: 'Porta', areaId: 'cellar' }]
     expect(pickerFacetOptions(below, 'area', [], answered).map((o) => [o.key, o.count])).toEqual([
       ['casa', 1],
-      ['cucina', 1],
+      ['cellar', 1],
     ])
   })
   it('chains search, type, area and location; nothing chosen keeps the list itself', () => {
@@ -424,8 +424,8 @@ describe('filters: type, area, location, reset (D697)', () => {
   it('a chosen area keeps its sub-areas\' devices; "(none)" keeps the unplaced', () => {
     const byCasa = { ...PICKER_NO_FILTERS, areas: ['casa'] }
     expect(applyPickerFilters(items, byCasa, answered).map((d) => d.id)).toEqual([1, 3])
-    const byCucina = { ...PICKER_NO_FILTERS, areas: ['cucina', PICKER_NONE_KEY] }
-    expect(applyPickerFilters(items, byCucina, answered).map((d) => d.id)).toEqual([3, 4])
+    const byCellar = { ...PICKER_NO_FILTERS, areas: ['cellar', PICKER_NONE_KEY] }
+    expect(applyPickerFilters(items, byCellar, answered).map((d) => d.id)).toEqual([3, 4])
   })
   it('suspends an area filter while the areas read has not answered (D315)', () => {
     const byArea = { ...PICKER_NO_FILTERS, areas: ['casa'] }
