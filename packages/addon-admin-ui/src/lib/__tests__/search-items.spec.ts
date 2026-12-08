@@ -229,6 +229,16 @@ describe('buildIntegrationSearchItems', () => {
     })
   })
 
+  it('uses the addon friendly name instead of the package id once known', () => {
+    const [item] = buildIntegrationSearchItems(
+      [integration({ id: 'int-1', name: '', addonId: 'provider-onvif' })],
+      new Map([['provider-onvif', 'ONVIF']]),
+    )
+    expect(item?.label).toBe('ONVIF')
+    expect(item?.subtitle).toBe('ONVIF')
+    expect(item?.keywords).toContain('provider-onvif')
+  })
+
   it('flags a disabled integration in the subtitle', () => {
     const [enabled] = buildIntegrationSearchItems([integration({ id: 'a', enabled: true })])
     const [disabled] = buildIntegrationSearchItems([integration({ id: 'b', enabled: false })])
@@ -428,6 +438,33 @@ describe('buildDeviceSearchItems — integration line and container flag', () =>
   it('carries the integration name as the detail line', () => {
     const items = buildDeviceSearchItems([device({ id: 1, integrationId: 'int_1' })], [house])
     expect(items[0]?.detail).toBe('Casa')
+  })
+
+  it('puts the addon friendly name in front of the instance name', () => {
+    const hm = integration({ id: 'int_2', addonId: 'provider-homematic', name: 'Casa' })
+    const names = new Map([['provider-homematic', 'Homematic']])
+    const items = buildDeviceSearchItems([device({ id: 1, integrationId: 'int_2' })], [hm], names)
+    expect(items[0]?.detail).toBe('Homematic - Casa')
+    expect(items[0]?.keywords).toContain('Homematic')
+  })
+
+  it('shows the instance alone while the addon name is unknown, never the package id', () => {
+    const hm = integration({ id: 'int_2', addonId: 'provider-homematic', name: 'Casa' })
+    const unanswered = buildDeviceSearchItems([device({ id: 1, integrationId: 'int_2' })], [hm])
+    expect(unanswered[0]?.detail).toBe('Casa')
+    const missing = buildDeviceSearchItems(
+      [device({ id: 1, integrationId: 'int_2' })],
+      [hm],
+      new Map(),
+    )
+    expect(missing[0]?.detail).toBe('Casa')
+  })
+
+  it('shows a name once when the instance is named like its addon', () => {
+    const esp = integration({ id: 'int_3', addonId: 'provider-esphome', name: 'esphome' })
+    const names = new Map([['provider-esphome', 'ESPHome']])
+    const items = buildDeviceSearchItems([device({ id: 1, integrationId: 'int_3' })], [esp], names)
+    expect(items[0]?.detail).toBe('esphome')
   })
 
   it('draws nothing while integrations have not answered', () => {

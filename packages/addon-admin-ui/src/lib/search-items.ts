@@ -82,11 +82,31 @@ function deviceSubtitle(
   return segments.join(SUBTITLE_SEPARATOR)
 }
 
+/** Addon friendly names by addonId: the manifest `name` the Integrations page
+ *  already shows (`integrations.getAvailableTypes`). `null` = not answered yet. */
+export type AddonNames = ReadonlyMap<string, string> | null
+
+const INTEGRATION_LINE_SEPARATOR = ' - '
+
+/**
+ * "<Addon friendly name> - <instance name>". An unanswered or missing addon
+ * name shows the instance alone — never the raw package id — and an instance
+ * named like its addon shows once.
+ */
+export function integrationLine(addonName: string | undefined, instanceName: string): string {
+  const addon = addonName?.trim() ?? ''
+  if (addon.length === 0) return instanceName
+  if (instanceName.length === 0) return addon
+  if (addon.toLowerCase() === instanceName.toLowerCase()) return instanceName
+  return `${addon}${INTEGRATION_LINE_SEPARATOR}${instanceName}`
+}
+
 export function buildDeviceSearchItems(
   devices: readonly DeviceInfo[],
   /** `integrations.list`, or `null` while unanswered — then no row gets an
    *  integration keyword (not known is not none). */
   integrations: readonly IntegrationSearchSource[] | null = null,
+  addonNames: AddonNames = null,
 ): readonly SearchItem[] {
   // Resolved once over the whole listing, not per row: the container is a
   // lookup inside the same array, and doing it inside the map would make this
@@ -107,7 +127,12 @@ export function buildDeviceSearchItems(
       parentName !== undefined &&
       (label === parentName || label.split(SUBTITLE_SEPARATOR).includes(parentName))
     const resolved = integrationOf(device)
-    const integrationName = resolved.kind === 'resolved' ? resolved.integration.name : ''
+    const integrationName =
+      resolved.kind === 'resolved'
+        ? integrationLine(addonNames?.get(resolved.integration.addonId), resolved.integration.name)
+        : ''
+    const addonName =
+      resolved.kind === 'resolved' ? (addonNames?.get(resolved.integration.addonId) ?? '') : ''
     return {
       key: `device:${idText}`,
       domain: 'device' as const,
@@ -131,6 +156,7 @@ export function buildDeviceSearchItems(
         device.location ?? '',
         parentName ?? '',
         integrationName,
+        addonName,
       ].filter((v): v is string => v.length > 0),
       path: devicePath(device.id),
       // The same lead icon the device's row and card draw: the operator's
@@ -142,17 +168,23 @@ export function buildDeviceSearchItems(
 
 export function buildIntegrationSearchItems(
   integrations: readonly IntegrationSearchSource[],
+  addonNames: AddonNames = null,
 ): readonly SearchItem[] {
-  return integrations.map((integration) => ({
-    key: `integration:${integration.id}`,
-    domain: 'integration' as const,
-    label: integration.name || integration.addonId,
-    subtitle: integration.enabled
-      ? integration.addonId
-      : i18n.t('helpers.searchItems.disabled', { addonId: integration.addonId }),
-    keywords: [integration.addonId, integration.processState],
-    path: integrationDetailUrl(integration.addonId, integration.id),
-  }))
+  return integrations.map((integration) => {
+    // Friendly name once answered; the package id only while it is not (the
+    // row needs SOME text, and the id is also its keyword).
+    const addonLabel = addonNames?.get(integration.addonId) ?? integration.addonId
+    return {
+      key: `integration:${integration.id}`,
+      domain: 'integration' as const,
+      label: integration.name || addonLabel,
+      subtitle: integration.enabled
+        ? addonLabel
+        : i18n.t('helpers.searchItems.disabled', { addonId: addonLabel }),
+      keywords: [integration.addonId, addonLabel, integration.processState],
+      path: integrationDetailUrl(integration.addonId, integration.id),
+    }
+  })
 }
 
 /** Human label for a built-in addon-page section id — mirrors the headers

@@ -7,7 +7,7 @@ import { defineFixtures } from './_define'
 const ESP = {
   id: 'int_esp',
   addonId: 'provider-esphome',
-  name: 'ESPHome',
+  name: 'Casa',
   enabled: true,
   processState: 'running',
   info: {},
@@ -38,6 +38,7 @@ export default defineFixtures({
   description: 'Global search: a container ranks after its child; the integration is its own line',
   handlers: {
     'integrations.list': [ESP],
+    'integrations.getAvailableTypes': [{ addonId: 'provider-esphome', name: 'ESPHome Native' }],
     'deviceManager.listAll': [
       device(6169, 'tapparella-cucina', 'container', null),
       device(6192, 'Tapparella cucina', 'cover', 6169),

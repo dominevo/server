@@ -28,6 +28,7 @@ import {
   useCoreBlocksListCompositions,
   useAddonSettingsListSettingsIndex,
   useDeviceManagerListAll,
+  useIntegrationsGetAvailableTypes,
   useIntegrationsList,
   useSchedulersList,
   useTemplateList,
@@ -119,6 +120,16 @@ export function GlobalSearch({
   // registered once on the query client instead (D274).
   const { data: rawDevices } = useDeviceManagerListAll({ projection: 'slim' })
   const { data: rawIntegrations } = useIntegrationsList(undefined)
+  // The addon's friendly name, from the same query the Integrations page
+  // titles its cards with; `null` until it answers.
+  const { data: availableTypes } = useIntegrationsGetAvailableTypes()
+  const addonNames = useMemo<ReadonlyMap<string, string> | null>(
+    () =>
+      availableTypes === undefined
+        ? null
+        : new Map(availableTypes.map((a) => [a.addonId, a.name] as const)),
+    [availableTypes],
+  )
 
   // The Build elements (automations, scripts, schedulers, actions, templates,
   // custom devices) are fetched only once the operator types: the sidebar is
@@ -150,9 +161,9 @@ export function GlobalSearch({
       ungrouped: t('nav.addonPages', 'Addon Pages'),
     }
     return [
-      ...buildDeviceSearchItems(rawDevices ?? [], rawIntegrations ?? null),
+      ...buildDeviceSearchItems(rawDevices ?? [], rawIntegrations ?? null, addonNames),
       ...buildPageSearchItems(navSections, addonPages, pageLabels),
-      ...buildIntegrationSearchItems(rawIntegrations ?? []),
+      ...buildIntegrationSearchItems(rawIntegrations ?? [], addonNames),
       ...buildSettingsSearchItems(settingsQ.data?.entries ?? [], {
         system: t('search.settingsPage.system', 'System settings'),
         authentication: t('search.settingsPage.authentication', 'Authentication'),
@@ -175,6 +186,7 @@ export function GlobalSearch({
   }, [
     rawDevices,
     rawIntegrations,
+    addonNames,
     navSections,
     addonPages,
     t,
