@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-agent-ui",
-  "version": "0.1.42",
+  "version": "0.1.43",
   "description": "Agent UI — lightweight status dashboard served by every agent node",
   "keywords": [
     "dominevo",
@@ -58,7 +58,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.100"
+      "server": ">=0.1.101"
     }
   },
   "dependencies": {},

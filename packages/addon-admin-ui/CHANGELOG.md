@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.81] - 2026-12-08
+
 ### Changed
 
 - Notification rule camera, node and package lists, digest camera lists and the viewer device list in user access use the same scrolling selector: picked items stay visible with a remove, the list scrolls inside its box
