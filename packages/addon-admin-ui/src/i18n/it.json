@@ -3253,7 +3253,8 @@
         "pick": "Usa questo dispositivo",
         "none": "Non collegato",
         "gone": "Dispositivo sorgente rimosso",
-        "off": "Collegamento disattivato"
+        "off": "Collegamento disattivato",
+        "addOption": "{{title}} (completo)"
       },
       "unlink": "Scollega {{device}}",
       "unlinkWhat": "Il collegamento a {{device}}, che ha aggiunto: {{features}}",

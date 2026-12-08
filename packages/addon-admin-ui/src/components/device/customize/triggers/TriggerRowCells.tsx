@@ -12,6 +12,7 @@ import { LinkedNameCell } from '../kinds/LinkedNameCell'
 import { RowActiveSwitch } from '../table/RowActiveSwitch'
 import { actionChoiceOf, filterSummary, offeredChoices } from './linked-triggers-model'
 import { OnForField } from './OnForField'
+import { EmptyCollectionCell } from '../kinds/EmptyCollectionCell'
 import type { TriggeredByState, TriggerTableLine, TriggerTableRow } from './useTriggeredBy'
 
 function Muted({ children }: { readonly children: ReactNode }): ReactNode {
@@ -34,7 +35,7 @@ export function TriggerItem({ line }: { readonly line: TriggerTableLine }): Reac
         </span>
       )
     case 'triggerEmpty':
-      return <Muted>{t('customize.assign.none')}</Muted>
+      return <EmptyCollectionCell onAdd={line.onAdd} testId="trigger-add" />
     case 'triggerNotice':
       return (
         <span

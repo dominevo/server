@@ -810,6 +810,23 @@ describe('CustomizeTab — the one table', () => {
     fireEvent.click(screen.getByTestId('customize-table-add'))
     expect(screen.getByTestId('customize-table-add-power-meter.power')).toBeTruthy()
     expect(screen.queryByTestId('customize-table-add-battery.level')).toBeNull()
+    // The whole meter from one device is its own entry (D1076), not four readings to pick one by one.
+    expect(screen.getByTestId('customize-table-add-cap-link-power-meter-meter-device')).toBeTruthy()
+  })
+  it('opens the source-device picker once from the whole-capability menu entry', () => {
+    composable.current = {
+      status: 'success',
+      data: { caps: [{ cap: 'battery' }, { cap: 'power-meter' }] },
+    }
+    bindings.current = { status: 'success', data: { entries: [] } }
+    customization.current = {
+      ...PRESENT,
+      data: loadedRead({ addonId: FEEDER.addonId, stableId: FEEDER.stableId }, [batteryFeature()]),
+    }
+    renderTab()
+    fireEvent.click(screen.getByTestId('customize-table-add'))
+    fireEvent.click(screen.getByTestId('customize-table-add-cap-link-power-meter-meter-device'))
+    expect(screen.getByText('Pick the source device')).toBeTruthy()
   })
   it('says so when nothing applies, instead of an empty table', () => {
     composable.current = { status: 'success', data: { caps: [] } }

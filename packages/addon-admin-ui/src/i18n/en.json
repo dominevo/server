@@ -3178,7 +3178,8 @@
         "pick": "Use this device",
         "none": "Not linked",
         "gone": "Source device removed",
-        "off": "Link switched off"
+        "off": "Link switched off",
+        "addOption": "{{title}} (complete)"
       },
       "unlink": "Unlink {{device}}",
       "unlinkWhat": "The link to {{device}}, which added: {{features}}",

@@ -104,7 +104,7 @@ import {
 } from './CapLinkRow'
 import { entryFilterConfig, entryRowsOf, withoutFilteredEntries } from './entry-filter'
 import { ConfigSourceCell, ConfigValueCell } from './ConfigRowCells'
-import { capLinkOfferedOn, type OfferedCapLink } from './cap-link-edit'
+import { capLinkOfferedOn, type OfferedCapLink, storedCapLink } from './cap-link-edit'
 import {
   CUSTOMIZE_SECTIONS,
   type CustomizeRowPlan,
@@ -199,6 +199,8 @@ function lineKey(line: TableLine): string {
       return 'camera-section'
     case 'cameraPending':
       return 'camera-pending'
+    case 'cameraEmpty':
+      return 'camera-empty'
     case 'cameraError':
       return 'camera-error'
     case 'cameraEntry':
@@ -795,6 +797,25 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
           disabled={!answered || handle.saving}
           onPick={(key) => setOpen(key)}
           extras={[
+            // The whole capability from ONE source device: the same stored link the row's
+            // pencil sets (D1076), offered here until a source is stored.
+            ...linkLines
+              .filter(
+                (line) =>
+                  line.offered.link.mode === 'project' &&
+                  storedCapLink(
+                    currentComposition(handle.state),
+                    line.offered.cap,
+                    line.offered.link.id,
+                  ) === null,
+              )
+              .map((line) => ({
+                key: `cap-link-${line.offered.cap}-${line.offered.link.id}`,
+                label: t('customize.table.capLink.addOption', {
+                  title: t(`customize.scalar.caps.${line.offered.cap}`),
+                }),
+                onPick: () => setOpen(`capLink:${line.offered.cap}:${line.offered.link.id}`),
+              })),
             ...(devices !== null && devices.canAdd
               ? [
                   {

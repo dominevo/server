@@ -33,6 +33,7 @@ import { useDraftSection } from '../customize-draft'
 import type { Known } from '../known'
 import { SourceSelectorDevicesDialog } from '../source-selector/SourceSelectorDevicesDialog'
 import { useConfirmRemove } from '../use-confirm-remove'
+import { EmptyCollectionCell } from './EmptyCollectionCell'
 import { LinkedNameCell } from './LinkedNameCell'
 import {
   type LinkedRow,
@@ -60,7 +61,7 @@ export type LinkedDeviceHint = 'controls' | 'tracked'
 export type LinkedDeviceTableLine =
   | { readonly kind: 'deviceSection' }
   | { readonly kind: 'devicePending' }
-  | { readonly kind: 'deviceEmpty' }
+  | { readonly kind: 'deviceEmpty'; readonly onAdd?: () => void }
   | { readonly kind: 'deviceNotice'; readonly message: string }
   | { readonly kind: 'deviceEntry'; readonly row: LinkedDeviceTableRow }
   | { readonly kind: 'deviceHint'; readonly hint: LinkedDeviceHint }
@@ -235,7 +236,14 @@ export function useLinkedDevices(device: DeviceInfo): LinkedDevicesState {
                   ]
                 : []),
               ...(rows.length === 0
-                ? [{ kind: 'deviceEmpty' as const }]
+                ? [
+                    {
+                      kind: 'deviceEmpty' as const,
+                      ...(read.kind === 'present' && !busy
+                        ? { onAdd: () => setPicking(true) }
+                        : {}),
+                    },
+                  ]
                 : rows.map((row) => ({ kind: 'deviceEntry' as const, row }))),
               ...(rows.some((r) => !r.orphan)
                 ? [{ kind: 'deviceHint' as const, hint: 'controls' as const }]
@@ -312,7 +320,7 @@ export function LinkedDeviceItem({ line }: { readonly line: LinkedDeviceTableLin
         </span>
       )
     case 'deviceEmpty':
-      return <Muted>{t('customize.assign.none')}</Muted>
+      return <EmptyCollectionCell onAdd={line.onAdd} testId="linked-device-add" />
     case 'deviceNotice':
       return (
         <span role="alert" className="text-xs text-warning break-words">

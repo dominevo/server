@@ -36,6 +36,7 @@ import { useDraftSection } from '../customize-draft'
 import type { Known } from '../known'
 import { SourceSelectorDevicesDialog } from '../source-selector/SourceSelectorDevicesDialog'
 import { useConfirmRemove } from '../use-confirm-remove'
+import { EmptyCollectionCell } from './EmptyCollectionCell'
 import { LinkedNameCell } from './LinkedNameCell'
 import {
   type LinkedSlotRead,
@@ -48,6 +49,7 @@ import {
 export type LinkedCameraTableLine =
   | { readonly kind: 'cameraSection' }
   | { readonly kind: 'cameraPending' }
+  | { readonly kind: 'cameraEmpty'; readonly onAdd: () => void }
   | { readonly kind: 'cameraError'; readonly message: string }
   | { readonly kind: 'cameraEntry'; readonly camera: CandidateDevice }
 
@@ -55,6 +57,7 @@ export function isLinkedCameraLine(line: { readonly kind: string }): line is Lin
   return (
     line.kind === 'cameraSection' ||
     line.kind === 'cameraPending' ||
+    line.kind === 'cameraEmpty' ||
     line.kind === 'cameraError' ||
     line.kind === 'cameraEntry'
   )
@@ -279,15 +282,19 @@ export function useLinkedCameras(device: DeviceInfo): LinkedCamerasState {
       : linkedCameras.kind === 'pending'
         ? [{ kind: 'cameraPending' }]
         : []
+  const canAdd = candidates.kind === 'known' && candidates.value.length > 0
+  // An empty collection that can take a camera still shows its section, with the Add button.
   const lines: readonly LinkedCameraTableLine[] =
     entries.length === 0 && problem === null
-      ? []
+      ? canAdd
+        ? [{ kind: 'cameraSection' }, { kind: 'cameraEmpty', onAdd: () => setPicking(true) }]
+        : []
       : [{ kind: 'cameraSection' }, ...entries, ...(problem === null ? [] : [problem])]
 
   return {
     device,
     lines,
-    canAdd: candidates.kind === 'known' && candidates.value.length > 0,
+    canAdd,
     busy,
     openPicker: () => setPicking(true),
     slotOf,
@@ -345,6 +352,8 @@ export function LinkedCameraItem({ line }: { readonly line: LinkedCameraTableLin
           {t('customize.assign.checking')}
         </span>
       )
+    case 'cameraEmpty':
+      return <EmptyCollectionCell onAdd={line.onAdd} testId="linked-camera-add" />
     case 'cameraError':
       return (
         <span role="alert" className="text-xs text-danger break-words">

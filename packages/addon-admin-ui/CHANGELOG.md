@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 - Global search shows the addon's friendly name before the instance name on a device row (for example Homematic - Casa), uses it on integration rows instead of the package id, and matches it as a keyword.
+- Customize: the Add customization menu offers the whole Power and energy meter from one source device, and an empty linked-cameras, linked-devices or triggers section has its own Add button.
 
 ## [0.1.82] - 2026-12-08
 
