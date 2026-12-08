@@ -31,6 +31,10 @@ const OWNERS = {
   'packages/addon-ai/src/profile-store.ts': "const c = 'ai:llm-profiles'",
   'packages/system/src/builtins/local-network/egress/route-store.ts':
     'privateKey: z.string().meta({ secret: true })',
+  'packages/addon-provider-personal-devices/src/push/push-record-kinds.ts':
+    'sendCredential: z.string().meta({ secret: true })',
+  'packages/addon-provider-personal-devices/src/push/push-registration-store.ts':
+    "const k = personalDevicePushRecordKinds['push-registrations']",
   'packages/system/src/auth/totp-manager.ts': OWNER_OK,
   'packages/system/src/builtins/local-auth/auth-schema.ts':
     "export const USER_TOTP_COLLECTION = 'user_totp'",
