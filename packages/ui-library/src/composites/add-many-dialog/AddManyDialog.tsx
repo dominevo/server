@@ -8,11 +8,8 @@
  * dialog has no way to ask for one. `lockedIds` are already part of the thing
  * being edited: drawn checked and disabled, never part of the draft.
  */
-import { Check, Filter, Search } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { useUiText } from '../../contexts/ui-text'
-import { cn } from '../../lib/cn'
-import { TEXT_SECTION_LABEL } from '../../lib/responsive'
 import { Button } from '../../primitives/button'
 import {
   Dialog,
@@ -22,32 +19,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../../primitives/dialog'
-import { Dropdown, DropdownContent, DropdownItem, DropdownTrigger } from '../../primitives/dropdown'
-import { Input } from '../../primitives/input'
 import type { DeviceListState } from '../device-picker/device-selection'
+import { SelectionShell } from '../selection-shell/SelectionShell'
+import type { AddManyId, AddManyItem } from './add-many-model'
 import {
-  SelectionShell,
-  SelectionShellGroup,
-  SelectionShellRow,
-} from '../selection-shell/SelectionShell'
-import {
-  type AddManyGroupBy,
-  type AddManyId,
-  type AddManyItem,
-  buildListing,
-  distinctValues,
-  setGroupPicked,
-} from './add-many-model'
+  type AddManyFilter,
+  type AddManySuggestions,
+  ShellGroups,
+  useShellListing,
+} from './ShellListing'
 
-export interface AddManyFilter {
-  readonly id: string
-  readonly label: string
-}
-
-export interface AddManySuggestions<Id extends AddManyId> {
-  readonly heading: string
-  readonly ids: readonly Id[]
-}
+export type { AddManyFilter, AddManySuggestions }
 
 export interface AddManyDialogProps<Id extends AddManyId = number> {
   readonly open: boolean
@@ -99,48 +81,21 @@ export function AddManyDialog<Id extends AddManyId = number>({
 }: AddManyDialogProps<Id>): ReactNode {
   const t = useUiText()
   const [picked, setPicked] = useState<readonly Id[]>([])
-  const [query, setQuery] = useState('')
-  const [groupBy, setGroupBy] = useState<AddManyGroupBy>('area')
-  const [typeFilter, setTypeFilter] = useState<string | null>(null)
-  const [areaFilter, setAreaFilter] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!open) {
-      setPicked([])
-      setQuery('')
-      setGroupBy('area')
-      setTypeFilter(null)
-      setAreaFilter(null)
-    }
+    if (!open) setPicked([])
   }, [open])
 
-  const types = useMemo(() => distinctValues(items, (item) => item.type), [items])
-  const areas = useMemo(() => distinctValues(items, (item) => item.group), [items])
-  const hasLocations = useMemo(() => items.some((item) => item.location !== undefined), [items])
-  // Group by is offered only where there is more than one way to group.
-  const groupModes: readonly AddManyGroupBy[] = [
-    ...(areas.length > 0 ? (['area'] as const) : []),
-    ...(hasLocations ? (['location'] as const) : []),
-    'none',
-  ]
-  const effectiveGroupBy = groupModes.includes(groupBy) ? groupBy : (groupModes[0] ?? 'none')
-
-  const locked = useMemo(() => new Set<Id>(lockedIds), [lockedIds])
+  const listing = useShellListing<Id>({
+    items,
+    lockedIds,
+    suggestions,
+    filters,
+    ...(filterId !== undefined ? { filterId } : {}),
+    ...(onFilterChange !== undefined ? { onFilterChange } : {}),
+    active: open,
+  })
   const byId = useMemo(() => new Map(items.map((item) => [item.id, item])), [items])
-  const groups = useMemo(
-    () =>
-      buildListing<Id>({
-        items,
-        query,
-        suggestedIds: (suggestions?.ids ?? []).filter((id) => !locked.has(id)),
-        suggestedTitle: suggestions?.heading ?? '',
-        ungroupedTitle: t('uiLibrary.addMany.ungrouped', 'Other'),
-        groupBy: effectiveGroupBy,
-        typeFilter,
-        areaFilter,
-      }),
-    [items, query, suggestions, locked, t, effectiveGroupBy, typeFilter, areaFilter],
-  )
   const toggle = (id: Id): void =>
     setPicked((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
   const pickedItems = picked.flatMap((id) => {
@@ -158,96 +113,6 @@ export function AddManyDialog<Id extends AddManyId = number>({
   const confirm = (): void => {
     if (picked.length > 0) onConfirm(picked)
   }
-
-  const activeFilter = filters.find((f) => f.id === filterId) ?? filters[0]
-  const groupModeLabel = (mode: AddManyGroupBy): string =>
-    mode === 'area'
-      ? t('uiLibrary.addMany.groupArea', 'Area')
-      : mode === 'location'
-        ? t('uiLibrary.addMany.groupLocation', 'Location')
-        : t('uiLibrary.addMany.groupNone', 'None')
-  const anyLabel = t('uiLibrary.addMany.any', 'All')
-  const showGroupBy = groupModes.length > 1
-  const showType = types.length > 1
-  const showArea = areas.length > 1
-  const showFilters = filters.length > 1
-  const filterCount = (typeFilter === null ? 0 : 1) + (areaFilter === null ? 0 : 1)
-  const sectionLabel = (text: string): ReactNode => (
-    <div role="presentation" className={cn(TEXT_SECTION_LABEL, 'px-2 pb-0.5 pt-2')}>
-      {text}
-    </div>
-  )
-  const filterControl =
-    showGroupBy || showType || showArea || showFilters ? (
-      <Dropdown>
-        <DropdownTrigger
-          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 text-xs text-foreground"
-          aria-label={t('uiLibrary.addMany.filters', 'Filters')}
-        >
-          <Filter className="h-3.5 w-3.5" aria-hidden="true" />
-          {t('uiLibrary.addMany.filters', 'Filters')}
-          {filterCount > 0 && ` · ${filterCount}`}
-        </DropdownTrigger>
-        <DropdownContent>
-          {showGroupBy && (
-            <>
-              {sectionLabel(t('uiLibrary.addMany.groupBy', 'Group by'))}
-              {groupModes.map((mode) => (
-                <DropdownItem
-                  key={mode}
-                  icon={mode === effectiveGroupBy ? Check : undefined}
-                  onClick={() => setGroupBy(mode)}
-                >
-                  {groupModeLabel(mode)}
-                </DropdownItem>
-              ))}
-            </>
-          )}
-          {showType && (
-            <>
-              {sectionLabel(t('uiLibrary.addMany.type', 'Type'))}
-              {[null, ...types].map((value) => (
-                <DropdownItem
-                  key={value ?? '\u0000any'}
-                  icon={value === typeFilter ? Check : undefined}
-                  onClick={() => setTypeFilter(value)}
-                >
-                  {value ?? anyLabel}
-                </DropdownItem>
-              ))}
-            </>
-          )}
-          {showArea && (
-            <>
-              {sectionLabel(t('uiLibrary.addMany.area', 'Area'))}
-              {[null, ...areas].map((value) => (
-                <DropdownItem
-                  key={value ?? '\u0000any'}
-                  icon={value === areaFilter ? Check : undefined}
-                  onClick={() => setAreaFilter(value)}
-                >
-                  {value ?? anyLabel}
-                </DropdownItem>
-              ))}
-            </>
-          )}
-          {showFilters && (
-            <>
-              {sectionLabel(t('uiLibrary.addMany.show', 'Show'))}
-              {filters.map((f) => (
-                <DropdownItem
-                  key={f.id}
-                  icon={f.id === activeFilter?.id ? Check : undefined}
-                  onClick={() => onFilterChange?.(f.id)}
-                >
-                  {f.label}
-                </DropdownItem>
-              ))}
-            </>
-          )}
-        </DropdownContent>
-      </Dropdown>
-    ) : undefined
 
   let list: ReactNode
   if (listState === 'pending') {
@@ -269,84 +134,23 @@ export function AddManyDialog<Id extends AddManyId = number>({
         {emptyMessage ?? t('uiLibrary.addMany.none', 'Nothing to add.')}
       </p>
     )
-  } else if (groups.length === 0) {
+  } else if (listing.groups.length === 0) {
     list = (
       <p className="px-2 py-6 text-sm text-foreground-muted" data-testid="add-many-no-match">
         {t('uiLibrary.addMany.noMatch', 'No match for the search and filters.')}
       </p>
     )
   } else {
-    list = groups.map((group) => (
-      <SelectionShellGroup
-        key={group.key}
-        title={group.title}
-        count={group.items.length}
-        actions={
-          group.items.some((item) => !locked.has(item.id)) ? (
-            <span className="flex items-center gap-1">
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label={t('uiLibrary.addMany.groupAllLabel', 'Select all in {{group}}', {
-                  group: group.title,
-                })}
-                onClick={() =>
-                  setPicked((prev) =>
-                    setGroupPicked(
-                      prev,
-                      group.items.map((item) => item.id),
-                      locked,
-                      true,
-                    ),
-                  )
-                }
-              >
-                {t('uiLibrary.addMany.groupAll', 'All')}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label={t('uiLibrary.addMany.groupNoneLabel', 'Clear selection in {{group}}', {
-                  group: group.title,
-                })}
-                onClick={() =>
-                  setPicked((prev) =>
-                    setGroupPicked(
-                      prev,
-                      group.items.map((item) => item.id),
-                      locked,
-                      false,
-                    ),
-                  )
-                }
-              >
-                {t('uiLibrary.addMany.groupNone', 'None')}
-              </Button>
-            </span>
-          ) : undefined
-        }
-      >
-        {group.items.map((item) => {
-          const isLocked = locked.has(item.id)
-          return (
-            <SelectionShellRow
-              key={item.id}
-              label={item.name}
-              {...(isLocked
-                ? {
-                    detail: lockedNote ?? t('uiLibrary.addMany.alreadyIn', 'Already added'),
-                  }
-                : item.detail !== undefined
-                  ? { detail: item.detail }
-                  : {})}
-              checked={isLocked || picked.includes(item.id)}
-              disabled={isLocked}
-              onToggle={() => toggle(item.id)}
-            />
-          )
-        })}
-      </SelectionShellGroup>
-    ))
+    list = (
+      <ShellGroups
+        groups={listing.groups}
+        locked={listing.locked}
+        {...(lockedNote !== undefined ? { lockedNote } : {})}
+        picked={picked}
+        onToggle={toggle}
+        onPickedChange={setPicked}
+      />
+    )
   }
 
   return (
@@ -359,22 +163,8 @@ export function AddManyDialog<Id extends AddManyId = number>({
           {open && (
             <SelectionShell
               testId={testId ?? 'add-many'}
-              search={
-                <div className="relative">
-                  <Search
-                    className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-foreground-muted"
-                    aria-hidden="true"
-                  />
-                  <Input
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder={t('uiLibrary.addMany.search', 'Search by name, area or type')}
-                    aria-label={t('uiLibrary.addMany.searchLabel', 'Search')}
-                    className="pl-7"
-                  />
-                </div>
-              }
-              {...(filterControl !== undefined ? { filters: filterControl } : {})}
+              search={listing.search}
+              {...(listing.filterControl !== undefined ? { filters: listing.filterControl } : {})}
               {...(note !== undefined ? { note } : {})}
               selected={pickedItems}
               onRemove={(id) => setPicked((prev) => prev.filter((x) => x !== id))}

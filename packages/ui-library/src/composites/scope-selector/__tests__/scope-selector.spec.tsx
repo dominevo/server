@@ -1,0 +1,127 @@
+// @vitest-environment jsdom
+/**
+ * <ScopeSelector> (D1138): the "all, or only some" control on the selection
+ * shell. Pinned: the list scrolls INSIDE its box, a picked item stays in view
+ * with a working remove (also one the list does not draw), only the items the
+ * caller hands over are listed or counted, and an empty pick that means
+ * "every item" warns on widening.
+ */
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { useState } from 'react'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { AddManyItem } from '../../add-many-dialog/add-many-model'
+import { ScopeSelector } from '../ScopeSelector'
+
+type ObserverCallback = (entries: readonly { contentRect: { width: number } }[]) => void
+let fire: ObserverCallback | null = null
+
+beforeEach(() => {
+  class FakeResizeObserver {
+    constructor(callback: ObserverCallback) {
+      fire = callback
+    }
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  }
+  Object.defineProperty(globalThis, 'ResizeObserver', { writable: true, value: FakeResizeObserver })
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: (query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }),
+  })
+})
+afterEach(() => {
+  cleanup()
+  fire = null
+})
+
+const ITEMS: readonly AddManyItem<number>[] = [
+  { id: 1, name: 'Luce salone', group: 'Salone' },
+  { id: 2, name: 'Luce cucina', group: 'Cucina' },
+  { id: 3, name: 'Luce studio', group: 'Studio' },
+]
+
+const OPTIONS = [
+  { id: 'all', label: 'All' },
+  { id: 'only', label: 'Only these' },
+]
+
+function Harness({
+  initial,
+  items = ITEMS,
+  emptyMeansAll = false,
+}: {
+  readonly initial: readonly number[]
+  readonly items?: readonly AddManyItem<number>[]
+  readonly emptyMeansAll?: boolean
+}) {
+  const [value, setValue] = useState<readonly number[]>(initial)
+  return (
+    <ScopeSelector<number>
+      options={OPTIONS}
+      active="only"
+      onActiveChange={() => {}}
+      ariaLabel="Which devices"
+      list={{
+        items,
+        listState: 'answered',
+        noun: 'device',
+        value,
+        onChange: (next) => setValue(next),
+        emptyMeansAll,
+      }}
+    />
+  )
+}
+
+describe('ScopeSelector', () => {
+  it('lists the handed-over items only, none of the others', () => {
+    render(<Harness initial={[]} items={ITEMS.slice(0, 2)} />)
+    expect(screen.getByText('Luce salone')).toBeDefined()
+    expect(screen.getByText('Luce cucina')).toBeDefined()
+    expect(screen.queryByText('Luce studio')).toBeNull()
+  })
+
+  it('keeps a picked item in view with a remove that works', () => {
+    render(<Harness initial={[2]} />)
+    const remove = screen.getByRole('button', { name: /Remove Luce cucina/i })
+    fireEvent.click(remove)
+    expect(screen.queryByRole('button', { name: /Remove Luce cucina/i })).toBeNull()
+  })
+
+  it('shows a stored id the list does not draw as a removable row', () => {
+    render(<Harness initial={[99]} />)
+    const remove = screen.getByRole('button', { name: /Remove .*99/i })
+    fireEvent.click(remove)
+    expect(screen.queryByRole('button', { name: /Remove .*99/i })).toBeNull()
+  })
+
+  it('scrolls the list inside its box', () => {
+    render(<Harness initial={[]} />)
+    const box = screen.getByTestId('scope-selector-list')
+    const scroller = box.querySelector('.overflow-y-auto')
+    expect(scroller).not.toBeNull()
+  })
+
+  it('switches layout from the container width', () => {
+    render(<Harness initial={[1]} />)
+    const box = screen.getByTestId('scope-selector-list')
+    act(() => fire?.([{ contentRect: { width: 900 } }]))
+    const wide = box.getAttribute('data-layout')
+    act(() => fire?.([{ contentRect: { width: 500 } }]))
+    expect(box.getAttribute('data-layout')).not.toBe(wide)
+  })
+
+  it('warns when an empty pick that meant every item gets its first pick', () => {
+    render(<Harness initial={[]} emptyMeansAll />)
+    expect(screen.getByText(/Every device/i)).toBeDefined()
+    const row = within(screen.getByTestId('scope-selector-list')).getByText('Luce salone')
+    fireEvent.click(row)
+    expect(screen.getByRole('button', { name: /Remove Luce salone/i })).toBeDefined()
+  })
+})
