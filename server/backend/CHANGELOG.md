@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A drained storage location whose drain finished can be deleted even when stray files remain on its disk; a refused delete now names the path and byte counts it found
 - A WebRTC offer with a zero viewport size is no longer refused, and a session that cannot connect now logs and reports why (client network position, no TURN, UDP blocked).
 
+- A hand-edited linked trigger that still carries its old active-window limits now says so in the log
 
 ## [0.1.102] - 2026-12-08
 

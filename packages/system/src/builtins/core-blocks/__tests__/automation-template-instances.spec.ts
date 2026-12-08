@@ -440,6 +440,21 @@ describe('a linked trigger made before D1143 (active / activeWhen) moves to a co
       ),
     ).toBe(true)
   })
+
+  it('a hand-edited row keeps its legacy limits and says so, with the device tag', async () => {
+    const base = legacyBlock('h', { active: window })
+    const edited = { ...base, code: `${base.code}\n// tuned by hand\n` }
+    const w = await worldWithLog([edited])
+    await w.automations.reexpand(LINKED_TRIGGER_TEMPLATE_ID, linkedPayload())
+    expect(w.saved.get('h')).toContain('// tuned by hand')
+    expect(
+      w.lines.some(
+        (l) =>
+          l.message.includes('still carries its legacy limits') &&
+          JSON.stringify(l.extras).includes('"deviceId":4'),
+      ),
+    ).toBe(true)
+  })
 })
 
 async function worldWithLog(blocks: CoreBlock[]) {

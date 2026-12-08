@@ -259,8 +259,14 @@ export function automationTemplateInstancesOver(
           flagged += 1
           deps.logger.warn(
             'automation template: an instance was edited by hand, it is flagged and not regenerated',
-            { meta: { templateId, blockId: block.id } },
+            { ...tags, meta: { templateId, blockId: block.id } },
           )
+          if (moved.migrated) {
+            deps.logger.warn(
+              'automation template: a hand-edited linked trigger still carries its legacy limits (active / activeWhen), its code enforces them and the condition tree is not applied',
+              { ...tags, meta: { templateId, blockId: block.id } },
+            )
+          }
           continue
         }
         const next = reexpandAutomationInstance(payload, recipe)
