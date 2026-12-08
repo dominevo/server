@@ -2897,7 +2897,7 @@
 
 ### `device-status` → `deviceStatus.*`
 
-- **Source:** `packages/types/src/capabilities/device-status.cap.ts:43`
+- **Source:** `packages/types/src/capabilities/device-status.cap.ts:50`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IDeviceStatusProvider`

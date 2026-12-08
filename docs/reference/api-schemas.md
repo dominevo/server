@@ -2135,6 +2135,7 @@ Enum: `"open" \| "closed"`
 - `online`: `boolean`
 - `lastChangedAt`: `number`
 - `unknown?`: `true`
+- `lastSeenAt?`: `number`
 
 ### `DeviceTombstoneSchema`
 

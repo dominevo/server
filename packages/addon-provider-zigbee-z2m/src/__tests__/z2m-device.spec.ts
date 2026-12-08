@@ -708,3 +708,35 @@ describe('ZigbeeDevice remote rename', () => {
     await vi.waitFor(() => expect(persistedNames(h)).toContain('door_garden'))
   })
 })
+
+function seenOf(h: Harness): number | undefined {
+  const slice = h.slice('device-status')
+  if (typeof slice !== 'object' || slice === null || !('lastSeenAt' in slice)) return undefined
+  return typeof slice.lastSeenAt === 'number' ? slice.lastSeenAt : undefined
+}
+
+describe('ZigbeeDevice last seen (planning#1040)', () => {
+  it('takes the ISO last_seen the server published', async () => {
+    const h = await setup(DeviceType.Sensor, '0x1', 'weather', weatherSensorExposes)
+    h.net.last.push('weather', { temperature: 20, last_seen: '2026-12-01T10:00:00.000Z' })
+    expect(seenOf(h)).toBe(Date.parse('2026-12-01T10:00:00.000Z'))
+  })
+
+  it('takes an epoch last_seen', async () => {
+    const h = await setup(DeviceType.Sensor, '0x1', 'weather', weatherSensorExposes)
+    h.net.last.push('weather', { temperature: 20, last_seen: 1_764_583_200_000 })
+    expect(seenOf(h)).toBe(1_764_583_200_000)
+  })
+
+  it('falls back to the time the message arrived when the server publishes no last_seen', async () => {
+    const h = await setup(DeviceType.Sensor, '0x1', 'weather', weatherSensorExposes)
+    const before = Date.now()
+    h.net.last.push('weather', { temperature: 20 })
+    expect(seenOf(h)).toBeGreaterThanOrEqual(before)
+  })
+
+  it('stays unknown, never 0, when last_seen is "disable" and no message arrived', async () => {
+    const h = await setup(DeviceType.Sensor, '0x1', 'weather', weatherSensorExposes)
+    expect(seenOf(h)).toBeUndefined()
+  })
+})

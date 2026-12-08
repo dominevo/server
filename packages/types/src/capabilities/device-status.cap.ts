@@ -36,6 +36,13 @@ export const DeviceStatusSchema = z.object({
    * liveness ignores a slice carrying it.
    */
   unknown: z.literal(true).optional(),
+  /**
+   * Ms epoch of the last time the device itself was heard from (a message, a
+   * report, a poll answer) — not an `online` transition. Absent means unknown,
+   * never 0 (D393). Written through `BaseDevice.markSeen`, at most once a
+   * minute per device; a provider that does not report it leaves it absent.
+   */
+  lastSeenAt: z.number().optional(),
 })
 
 export type DeviceStatus = z.infer<typeof DeviceStatusSchema>
@@ -80,7 +87,7 @@ export const deviceStatusCapability = {
   },
   /** Clock fields: written, but excluded from the compare that decides
    *  whether persisting is worth a SQLite commit. */
-  volatileStateFields: ['lastChangedAt'],
+  volatileStateFields: ['lastChangedAt', 'lastSeenAt'],
   vocabulary: {
     noun: 'Reachability',
     order: 5260,

@@ -51,7 +51,7 @@ export const RUNTIME_STATE_POLICY: Readonly<Record<string, RuntimeStatePolicy>> 
   'control': { durability: 'session', volatileFields: [] },
   'cover': { durability: 'restored', volatileFields: ['lastChangedAt'] },
   'day-night': { durability: 'restored', volatileFields: ['lastFetchedAt'] },
-  'device-status': { durability: 'restored', volatileFields: ['lastChangedAt'] },
+  'device-status': { durability: 'restored', volatileFields: ['lastChangedAt', 'lastSeenAt'] },
   'dishwasher': { durability: 'session', volatileFields: [] },
   'do-not-disturb': { durability: 'session', volatileFields: [] },
   'doorbell': { durability: 'restored', volatileFields: [] },

@@ -73,6 +73,9 @@ import type { CustomActionSpec } from '../capabilities/custom-actions.js'
  */
 export type DeviceStatusOwnership = 'own' | 'external'
 
+/** `markSeen` writes `device-status.lastSeenAt` at most this often per device. */
+export const SEEN_WRITE_INTERVAL_MS = 60_000
+
 export abstract class BaseDevice<
   T extends z.ZodObject<z.core.$ZodLooseShape> = z.ZodObject<z.ZodRawShape>,
 > implements IDevice
@@ -82,6 +85,7 @@ export abstract class BaseDevice<
   readonly type: DeviceType
   /** True when another process owns the base slices (`options.deviceStatus: 'external'`). */
   private readonly statusIsExternal: boolean
+  private lastSeenWrittenAt: number | null = null
   /** The fault catalog the integration declared; `[]` until it does. */
   private faultTypes: readonly DeviceFaultType[] = []
   /** What the alerts cap accepted for this device's fault, and the write still owed to it. */
@@ -421,8 +425,27 @@ export abstract class BaseDevice<
     const next: DeviceStatus = {
       online,
       lastChangedAt: unchanged ? prior.lastChangedAt : Date.now(),
+      // The sighting is not part of the liveness answer: it rides through.
+      ...(prior?.lastSeenAt !== undefined ? { lastSeenAt: prior.lastSeenAt } : {}),
     }
     this.runtimeState.setCapState('device-status', next)
+  }
+
+  /**
+   * Report that the device itself was heard from (planning#1040). `at` is the
+   * time the device gave (ms epoch), defaulting to now. The ONE throttle every
+   * provider shares: the slice is written at most once per
+   * `SEEN_WRITE_INTERVAL_MS`, so a chatty device does not flood the slice or
+   * its events. An unusable `at` changes nothing (absent is unknown, D393).
+   */
+  markSeen(at: number = Date.now()): void {
+    if (this.statusIsExternal) return
+    if (!Number.isFinite(at) || at <= 0) return
+    const now = Date.now()
+    if (this.lastSeenWrittenAt !== null && now - this.lastSeenWrittenAt < SEEN_WRITE_INTERVAL_MS)
+      return
+    this.lastSeenWrittenAt = now
+    this.runtimeState.patchCapState('device-status', { lastSeenAt: at })
   }
 
   /**

@@ -72,6 +72,7 @@ import {
 import { type Z2mConnection } from './z2m-client.js'
 import { z2mHub } from './z2m-hub.js'
 import { syncFriendlyName } from './z2m-rename.js'
+import { seenAtOf } from './z2m-mesh.js'
 import type { Z2mDevice, Z2mScalar, Z2mState } from './z2m-protocol.js'
 
 /** Bound on remembered undeclared actions per device: action names that embed a value must not grow the plan forever. */
@@ -357,6 +358,8 @@ export class ZigbeeDevice extends BaseDevice<typeof zigbeeDeviceSchema> {
 
   private onState(state: Z2mState, delta: Z2mState): void {
     this.lastState = state
+    const seenAt = seenAtOf(state, delta, Date.now())
+    if (seenAt !== null) this.markSeen(seenAt)
     this.fireAction(delta)
     this.refresh()
     this.refreshNetworkLink()
