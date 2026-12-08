@@ -12193,7 +12193,6 @@
       "noMatch": "Nessun risultato per la ricerca e i filtri."
     },
     "recordedCommand": {
-      "channelClosed": "La sessione live si è chiusa prima che la registrazione potesse partire.",
       "noPlayer": "In questa pagina non c’è un player live su cui riprodurre la registrazione.",
       "sessionFailed": "Impossibile avviare la sessione live — {{reason}}",
       "sessionTimeout": "La sessione live non si è aperta in tempo. Riprova.",

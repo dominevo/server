@@ -12171,7 +12171,6 @@
       "noMatch": "No match for the search and filters."
     },
     "recordedCommand": {
-      "channelClosed": "The live session closed before the recording could start.",
       "noPlayer": "There is no live player on this page to play the recording on.",
       "sessionFailed": "The live session could not start — {{reason}}",
       "sessionTimeout": "The live session did not open in time. Try again.",

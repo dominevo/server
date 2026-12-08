@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PRESENTED_REPORT_MS, PresentedPlayhead } from '../presented-playhead'
 
 type Cb = (now: number, meta?: { rtpTimestamp?: number }) => void
@@ -37,6 +37,8 @@ function setup(withRtp = true) {
 }
 
 describe('PresentedPlayhead', () => {
+  afterEach(() => vi.useRealTimers())
+
   it('reports the epoch of the PRESENTED frame, not the send cursor', () => {
     const { video, reports, clock } = setup()
     clock.onPosition({ epochMs: 10_000, rtpTs: 900_000 })
@@ -88,6 +90,59 @@ describe('PresentedPlayhead', () => {
     clock.onPosition({ epochMs: 1, rtpTs: 5 })
     expect(video.armed).toBe(true)
     clock.dispose()
+    expect(video.armed).toBe(false)
+  })
+
+  it('reports the last frame the throttle held back once the window ends', () => {
+    vi.useFakeTimers()
+    const { video, reports, clock, advance } = setup()
+    clock.onPosition({ epochMs: 10_000, rtpTs: 0 })
+    video.present(0)
+    advance(50)
+    video.present(4_500) // 50 ms of media: held back by the 200 ms window
+    expect(reports).toEqual([10_000])
+    advance(PRESENTED_REPORT_MS - 50)
+    vi.advanceTimersByTime(PRESENTED_REPORT_MS - 50)
+    expect(reports).toEqual([10_000, 10_050])
+  })
+
+  it('a pointer move drops the held-back frame too', () => {
+    vi.useFakeTimers()
+    const { video, reports, clock, advance } = setup()
+    clock.onPosition({ epochMs: 10_000, rtpTs: 0 })
+    video.present(0)
+    advance(50)
+    video.present(4_500)
+    clock.invalidate()
+    advance(PRESENTED_REPORT_MS)
+    vi.advanceTimersByTime(PRESENTED_REPORT_MS)
+    expect(reports).toEqual([10_000])
+  })
+
+  it('cancels the pending callback on the OLD element when the <video> is replaced', () => {
+    const first = fakeVideo()
+    const second = fakeVideo()
+    let current = first
+    const reports: number[] = []
+    const clock = new PresentedPlayhead({
+      video: () => current,
+      onPresented: (e) => reports.push(e),
+    })
+    clock.onPosition({ epochMs: 10_000, rtpTs: 0 })
+    expect(first.armed).toBe(true)
+    current = second
+    clock.onPosition({ epochMs: 10_500, rtpTs: 45_000 })
+    expect(first.armed).toBe(false)
+    expect(second.armed).toBe(true)
+    second.present(45_000)
+    expect(reports).toEqual([10_500])
+  })
+
+  it('a position without an RTP stamp cancels the pending callback', () => {
+    const { video, clock } = setup()
+    clock.onPosition({ epochMs: 1, rtpTs: 5 })
+    expect(video.armed).toBe(true)
+    clock.onPosition({ epochMs: 2 })
     expect(video.armed).toBe(false)
   })
 })

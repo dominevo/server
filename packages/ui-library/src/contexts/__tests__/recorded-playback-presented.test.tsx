@@ -5,7 +5,7 @@
  * half-delivered intent across a channel that closed under it.
  */
 import { act, render, screen } from '@testing-library/react'
-import { useEffect } from 'react'
+import { StrictMode, useEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RecordedPlaybackProvider, useRecordedPlayback } from '../recorded-playback'
 
@@ -83,6 +83,7 @@ beforeEach(() => {
   frameCb = null
   channel = makeChannel()
   vi.spyOn(console, 'debug').mockImplementation(() => {})
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
 afterEach(() => vi.restoreAllMocks())
 
@@ -132,7 +133,7 @@ describe('presented frame', () => {
 })
 
 describe('an intent across a channel that closed mid-delivery', () => {
-  it('is held again and delivered on the next channel, not failed', () => {
+  it('is held again whole and delivered on the next channel, not failed', () => {
     render(
       <RecordedPlaybackProvider>
         <Probe />
@@ -162,9 +163,94 @@ describe('an intent across a channel that closed mid-delivery', () => {
     const next = makeChannel()
     channel = next
     bind(next)
-    // The unsent remainder (never the already-sent seek) goes to the new channel.
-    expect(sent.map((raw) => JSON.parse(raw))).toEqual([{ t: 'setRate', rate: 1 }])
+    // The WHOLE batch is replayed: the seek already sent reached the dead session.
+    expect(sent.map((raw) => JSON.parse(raw))).toEqual([
+      { t: 'seek', epoch: 1234 },
+      { t: 'setRate', rate: 1 },
+    ])
     expect(screen.getByTestId('held').textContent).toBe('null')
     expect(screen.getByTestId('failure').textContent).toBe('')
+  })
+})
+
+describe('a re-held intent is superseded by what the operator did since', () => {
+  function holdAfterDeath(): void {
+    const dying = makeChannel(() => {
+      dying.readyState = 'closed'
+    })
+    channel = dying
+    bind(dying)
+    act(() => {
+      api.submitIntent(
+        [
+          { t: 'seek', epoch: 1234 },
+          { t: 'setRate', rate: 1 },
+        ],
+        107,
+      )
+    })
+    expect(screen.getByTestId('held').textContent).not.toBe('null')
+    sent.length = 0
+  }
+
+  it.each([
+    ['goLive', { t: 'goLive' }],
+    ['a plain seek', { t: 'seek', epoch: 99 }],
+    ['a drag commit', { t: 'scrubCommit', epoch: 99 }],
+  ] as const)('%s clears it, so the reconnect does not undo it', (_name, cmd) => {
+    render(
+      <RecordedPlaybackProvider>
+        <Probe />
+      </RecordedPlaybackProvider>,
+    )
+    holdAfterDeath()
+    act(() => void api.send(cmd))
+    expect(screen.getByTestId('held').textContent).toBe('null')
+
+    const next = makeChannel()
+    channel = next
+    bind(next)
+    expect(sent).toEqual([])
+  })
+
+  it('a command that does not move the pointer leaves it held', () => {
+    render(
+      <RecordedPlaybackProvider>
+        <Probe />
+      </RecordedPlaybackProvider>,
+    )
+    holdAfterDeath()
+    act(() => void api.send({ t: 'setProfile', profile: 'low' }))
+    expect(screen.getByTestId('held').textContent).not.toBe('null')
+  })
+})
+
+describe('presented clock under StrictMode', () => {
+  it('still produces presentedMs after the dev double-mount', () => {
+    render(
+      <StrictMode>
+        <RecordedPlaybackProvider>
+          <Probe />
+        </RecordedPlaybackProvider>
+      </StrictMode>,
+    )
+    bind(channel)
+    position({ epochMs: 10_000, rtpTs: 900_000 })
+    present(900_000 - 45_000)
+    expect(screen.getByTestId('presented').textContent).toBe('9500')
+  })
+
+  it('a position without an RTP stamp clears the previous presented epoch', () => {
+    render(
+      <RecordedPlaybackProvider>
+        <Probe />
+      </RecordedPlaybackProvider>,
+    )
+    bind(channel)
+    position({ epochMs: 10_000, rtpTs: 0 })
+    present(0)
+    expect(screen.getByTestId('presented').textContent).toBe('10000')
+    position({ epochMs: 11_000 })
+    expect(screen.getByTestId('presented').textContent).toBe('null')
   })
 })

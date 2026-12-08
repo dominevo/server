@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Generated hooks include the media library lookupSeries query.
-- Recorded playback in the admin player: the timeline playhead now follows the frame actually on screen (updated every 200 ms from the hub's RTP stamp) instead of the 1 s send cursor, late position reports from before a seek no longer pull it back, and a control sent while the connection drops is delivered on the reconnect; the shared playback machine, drag mapping and presented clock are exported from @dominevo/ui-library
+- Recorded playback in the admin player: the timeline playhead now follows the frame actually on screen (updated every 200 ms from the hub's RTP stamp) instead of the 1 s send cursor, late position reports from before a seek no longer pull it back, and a recording or clip asked for while the connection drops is replayed whole on the reconnect unless you seek, scrub or go live in the meantime; the shared playback machine, drag mapping and presented clock are exported from @dominevo/ui-library
 
 ## [0.1.43] - 2026-12-07
 

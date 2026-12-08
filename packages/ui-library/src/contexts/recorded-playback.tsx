@@ -62,6 +62,15 @@ const ANCHOR_BREAKING: ReadonlySet<string> = new Set([
   'goLive',
 ])
 
+/** Commands that supersede an intent still waiting for a channel. */
+const INTENT_SUPERSEDING: ReadonlySet<string> = new Set([
+  'playRecorded',
+  'playClip',
+  'seek',
+  'scrubCommit',
+  'goLive',
+])
+
 /** A command batch waiting for the control channel to open. */
 interface HeldIntent {
   readonly id: number
@@ -157,18 +166,20 @@ export function RecordedPlaybackProvider({
   const [positionMs, setPositionMs] = useState<number | null>(null)
   const [presentedMs, setPresentedMs] = useState<number | null>(null)
   const videoRef = useRef<(() => PresentedVideoLike | null) | null>(null)
-  // One presented-frame clock for the provider's lifetime: the video element is
-  // read through `videoRef` at each arm, so a reconnect's new element is picked up.
+  // The presented-frame clock lives from mount to unmount and is created INSIDE
+  // the effect, so a StrictMode remount gets a fresh, live one (a disposed clock
+  // never comes back). The video element is read through `videoRef` at each arm.
   const presentedRef = useRef<PresentedPlayhead | null>(null)
-  if (presentedRef.current === null) {
-    presentedRef.current = new PresentedPlayhead({
+  useEffect(() => {
+    const clock = new PresentedPlayhead({
       video: () => videoRef.current?.() ?? null,
       onPresented: setPresentedMs,
     })
-  }
-  useEffect(() => {
-    const clock = presentedRef.current
-    return () => clock?.dispose()
+    presentedRef.current = clock
+    return () => {
+      clock.dispose()
+      if (presentedRef.current === clock) presentedRef.current = null
+    }
   }, [])
   const [sessionError, setSessionError] = useState<string | null>(null)
   const t = useUiText()
@@ -216,6 +227,9 @@ export function RecordedPlaybackProvider({
       if (!msg) return
       if (msg.kind === 'position') {
         setPositionMs(msg.epochMs)
+        // A position without an RTP stamp names no presented frame: the last one
+        // is stale and the caller falls back to the send cursor.
+        if (msg.rtpTs === undefined) setPresentedMs(null)
         presentedRef.current?.onPosition(msg)
       } else if (msg.kind === 'state') {
         setMode(msg.state)
@@ -237,7 +251,7 @@ export function RecordedPlaybackProvider({
     }
   }, [])
 
-  const send = useCallback((cmd: RecordedControlCommand): boolean => {
+  const sendOnChannel = useCallback((cmd: RecordedControlCommand): boolean => {
     const channel = channelRef.current
     if (!channel || channel.readyState !== 'open') return false
     // A pointer move makes the RTP anchor untrue: a frame presented before the
@@ -249,6 +263,23 @@ export function RecordedPlaybackProvider({
     channel.send(serializeRecordedCommand(cmd))
     return true
   }, [])
+
+  /**
+   * A caller's own command. Any that moves the pointer or leaves recorded
+   * playback supersedes an intent still waiting for a channel: the operator has
+   * moved on, and replaying the old one on reconnect would undo that. (The
+   * delivery of an intent itself goes through `sendOnChannel`.)
+   */
+  const send = useCallback(
+    (cmd: RecordedControlCommand): boolean => {
+      if (INTENT_SUPERSEDING.has(cmd.t) && heldRef.current !== null) {
+        heldRef.current = null
+        setHeld(null)
+      }
+      return sendOnChannel(cmd)
+    },
+    [sendOnChannel],
+  )
 
   const failIntent = useCallback(
     (id: number, deviceId: number | undefined, message: string, detail: string): void => {
@@ -265,19 +296,21 @@ export function RecordedPlaybackProvider({
       deviceId: number | undefined,
       commands: readonly RecordedControlCommand[],
     ): void => {
-      for (const [index, command] of commands.entries()) {
-        if (!send(command)) {
+      for (const command of commands) {
+        if (!sendOnChannel(command)) {
           // The channel died under the send (a reconnect). The intent is not
-          // lost: what was not sent yet is held again and goes out on the NEXT
-          // channel's open edge, bounded by the same open timeout as any held
-          // intent. Only a channel that never comes back reports a failure.
-          console.debug('[recorded-playback] intent carried across a channel close', {
+          // lost: the WHOLE batch is held again — what already went out reached
+          // the dead session, so only a full replay rebuilds the state on the
+          // next channel — and goes out on its open edge, bounded by the same
+          // open timeout as any held intent. Only a channel that never comes
+          // back reports a failure.
+          console.warn('[recorded-playback] intent carried across a channel close', {
             tags: { deviceId },
-            meta: { id, unsentFrom: command.t },
+            meta: { id, failedOn: command.t },
           })
           channelOpenRef.current = false
           setChannelOpen(false)
-          setHeld({ id, deviceId, commands: commands.slice(index) })
+          setHeld({ id, deviceId, commands })
           return
         }
       }
@@ -285,7 +318,7 @@ export function RecordedPlaybackProvider({
       // A previous failure's mode must not read as this intent's outcome.
       if (modeRef.current === 'error') setMode('loading')
     },
-    [send, failIntent, t],
+    [sendOnChannel],
   )
 
   const registerVideo = useCallback((video: () => PresentedVideoLike | null): (() => void) => {

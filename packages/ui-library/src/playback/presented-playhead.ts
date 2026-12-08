@@ -42,7 +42,12 @@ export interface PositionStamp {
 export class PresentedPlayhead {
   private anchor: PresentedAnchor | null = null
   private handle: number | null = null
+  /** The element the pending frame callback was requested on. */
+  private armedOn: PresentedVideoLike | null = null
   private lastReportAt = Number.NEGATIVE_INFINITY
+  /** The newest epoch the throttle held back, reported once the window ends. */
+  private trailing: number | null = null
+  private trailingTimer: ReturnType<typeof setTimeout> | null = null
   private disposed = false
 
   constructor(private readonly deps: PresentedPlayheadDeps) {}
@@ -50,7 +55,11 @@ export class PresentedPlayhead {
   /** A `position` message arrived: re-anchor and make sure a frame is awaited. */
   onPosition(msg: PositionStamp): void {
     this.anchor = anchorFromPosition(msg)
-    if (this.anchor !== null) this.arm()
+    if (this.anchor === null) {
+      this.invalidate()
+      return
+    }
+    this.arm()
   }
 
   /**
@@ -60,27 +69,66 @@ export class PresentedPlayhead {
    */
   invalidate(): void {
     this.anchor = null
+    this.clearTrailing()
+    this.cancelPending()
   }
 
   dispose(): void {
     this.disposed = true
-    this.anchor = null
-    if (this.handle !== null) this.deps.video()?.cancelVideoFrameCallback?.(this.handle)
+    this.invalidate()
+  }
+
+  private clearTrailing(): void {
+    this.trailing = null
+    if (this.trailingTimer !== null) clearTimeout(this.trailingTimer)
+    this.trailingTimer = null
+  }
+
+  /** Cancel through the element the callback was requested on, even if it is gone from the page. */
+  private cancelPending(): void {
+    if (this.handle !== null) this.armedOn?.cancelVideoFrameCallback?.(this.handle)
     this.handle = null
+    this.armedOn = null
+  }
+
+  private report(epoch: number, at: number): void {
+    this.lastReportAt = at
+    this.deps.onPresented(epoch)
   }
 
   private arm(): void {
-    if (this.handle !== null || this.disposed) return
+    if (this.disposed) return
     const video = this.deps.video()
+    // The <video> was replaced (a reconnect): the old element's callback would
+    // never fire, so it is dropped and one is requested on the new element.
+    if (this.handle !== null && this.armedOn !== video) this.cancelPending()
+    if (this.handle !== null) return
     if (!video?.requestVideoFrameCallback) return
+    this.armedOn = video
     this.handle = video.requestVideoFrameCallback((_now, metadata) => {
       this.handle = null
+      this.armedOn = null
       if (this.disposed) return
       const epoch = presentedEpoch(this.anchor, metadata?.rtpTimestamp)
       const at = (this.deps.now ?? Date.now)()
-      if (epoch !== null && at - this.lastReportAt >= PRESENTED_REPORT_MS) {
-        this.lastReportAt = at
-        this.deps.onPresented(epoch)
+      if (epoch !== null) {
+        const since = at - this.lastReportAt
+        if (since >= PRESENTED_REPORT_MS) {
+          this.clearTrailing()
+          this.report(epoch, at)
+        } else {
+          // Inside the window: keep the newest and report it when the window
+          // ends, so the last frame before playback stops is never lost.
+          this.trailing = epoch
+          if (this.trailingTimer === null) {
+            this.trailingTimer = setTimeout(() => {
+              this.trailingTimer = null
+              const held = this.trailing
+              this.trailing = null
+              if (held !== null && !this.disposed) this.report(held, (this.deps.now ?? Date.now)())
+            }, PRESENTED_REPORT_MS - since)
+          }
+        }
       }
       if (this.anchor !== null) this.arm()
     })
