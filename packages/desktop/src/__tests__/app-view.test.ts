@@ -39,8 +39,8 @@ function setup() {
   const log = vi.fn()
   const host: AppViewHost = {
     contentSize: () => CONTENT,
-    createView: (partition) => {
-      const view = new FakeView(partition)
+    createView: (target) => {
+      const view = new FakeView(target.partition)
       views.push(view)
       return view
     },
@@ -176,5 +176,58 @@ describe('framed hub app view', () => {
     manager.closeAll()
     expect(views.map((v) => v.destroyed)).toEqual([1, 1])
     expect(manager.openCount).toBe(0)
+  })
+
+  it('a handoff that leaves the origin (navigation or redirect) reports failed, not a blank view', () => {
+    const { manager, views, notify, openExternal } = setup()
+    manager.open(request)
+    expect(views[0]?.events?.onRedirect('https://evil.lan/x')).toBe(false)
+    expect(notify).toHaveBeenCalledWith('app-view-1', {
+      kind: 'failed',
+      reason: 'the handoff left the hub origin',
+    })
+    expect(openExternal).not.toHaveBeenCalled()
+    manager.open(request)
+    views[1]?.events?.onNavigate('https://evil.lan/y', true)
+    expect(notify).toHaveBeenCalledWith('app-view-2', {
+      kind: 'failed',
+      reason: 'the handoff left the hub origin',
+    })
+    // a failed view never proceeds to the app page
+    views[1]?.events?.onLoaded(HANDOFF)
+    expect(views[1]?.loads).toEqual([HANDOFF])
+  })
+
+  it('a redirect to the same origin passes and an off-origin one is never opened externally', () => {
+    const { manager, views, openExternal } = setup()
+    manager.open(request)
+    expect(views[0]?.events?.onRedirect(`${ORIGIN}/admin`)).toBe(true)
+    expect(views[0]?.events?.onRedirect('https://example.com/')).toBe(false)
+    expect(openExternal).not.toHaveBeenCalled()
+  })
+
+  it('a non-2xx handoff reports failed instead of loading signed out', () => {
+    const { manager, views, notify } = setup()
+    manager.open(request)
+    views[0]?.events?.onResponse(401)
+    expect(notify).toHaveBeenCalledWith('app-view-1', {
+      kind: 'failed',
+      reason: 'the handoff answered HTTP 401',
+    })
+    views[0]?.events?.onLoaded(HANDOFF)
+    expect(views[0]?.loads).toEqual([HANDOFF])
+    manager.open(request)
+    views[1]?.events?.onResponse(200)
+    views[1]?.events?.onLoaded(HANDOFF)
+    expect(views[1]?.loads).toEqual([HANDOFF, `${ORIGIN}/admin`])
+  })
+
+  it('window.open from a framed page is denied and logged, even on the hub origin', () => {
+    const { manager, views, openExternal, log } = setup()
+    manager.open(request)
+    views[0]?.events?.onOpenWindow(`${ORIGIN}/admin`)
+    views[0]?.events?.onOpenWindow('https://example.com/')
+    expect(openExternal).not.toHaveBeenCalled()
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('window.open refused'))
   })
 })

@@ -22,6 +22,12 @@ import {
   parseBounds,
 } from './app-view-policy'
 
+export interface AppViewTarget {
+  readonly partition: string
+  readonly hubOrigin: string
+  readonly bounds: DesktopAppViewBounds
+}
+
 /** What the manager needs from one live view. */
 export interface AppViewHandle {
   load(url: string): Promise<void>
@@ -35,7 +41,11 @@ export interface AppViewHandle {
 export interface AppViewEvents {
   /** A main-frame or sub-frame navigation is about to happen; return false to stop it. */
   readonly onNavigate: (url: string, isMainFrame: boolean) => boolean
+  /** A redirect hop (no user gesture): same-origin only, never handed to the system browser; return false to stop it. */
+  readonly onRedirect: (url: string) => boolean
   readonly onOpenWindow: (url: string) => void
+  /** A main-frame navigation committed with this HTTP status. */
+  readonly onResponse: (httpResponseCode: number) => void
   readonly onLoaded: (url: string) => void
   readonly onFailed: (reason: string) => void
 }
@@ -43,8 +53,8 @@ export interface AppViewEvents {
 export interface AppViewHost {
   /** The viewer window's content area, or null when there is no window to attach to. */
   contentSize(): { readonly width: number; readonly height: number } | null
-  /** Create a view on the given persisted partition, attached to the viewer window. */
-  createView(partition: string, bounds: DesktopAppViewBounds): AppViewHandle
+  /** Create a view on the given persisted partition (that hub's own), attached to the viewer window. */
+  createView(target: AppViewTarget): AppViewHandle
   openExternal(url: string): void
   notify(viewId: string, state: DesktopAppViewState): void
   log(message: string): void
@@ -56,6 +66,7 @@ interface LiveView {
   readonly loadAfterUrl: string | null
   stage: 'handoff' | 'app'
   closed: boolean
+  failed: boolean
 }
 
 export class AppViewManager {
@@ -89,13 +100,18 @@ export class AppViewManager {
     }
     const { request } = verdict
     const viewId = `app-view-${(this.counter += 1)}`
-    const handle = this.host.createView(appViewPartition(request.hubOrigin), request.bounds)
+    const handle = this.host.createView({
+      partition: appViewPartition(request.hubOrigin),
+      hubOrigin: request.hubOrigin,
+      bounds: request.bounds,
+    })
     const live: LiveView = {
       handle,
       hubOrigin: request.hubOrigin,
       loadAfterUrl: request.loadAfterUrl,
       stage: 'handoff',
       closed: false,
+      failed: false,
     }
     this.views.set(viewId, live)
     handle.wire({
@@ -103,16 +119,28 @@ export class AppViewManager {
         const decision = classifyAppViewNavigation(url, live.hubOrigin)
         if (decision.action === 'allow') return true
         if (decision.action === 'external' && isMainFrame) this.host.openExternal(decision.url)
-        else this.host.log(`[viewer] app view navigation outside the hub origin refused`)
+        else this.host.log(`[viewer] app view ${viewId} navigation outside the hub origin refused`)
+        this.abortedInHandoff(viewId, live)
         return false
       },
-      onOpenWindow: (url) => {
-        const decision = classifyAppViewNavigation(url, live.hubOrigin)
-        if (decision.action === 'deny') this.host.log('[viewer] app view window.open refused')
-        else this.host.openExternal(url)
+      onRedirect: (url) => {
+        if (classifyAppViewNavigation(url, live.hubOrigin).action === 'allow') return true
+        this.host.log(`[viewer] app view ${viewId} redirect outside the hub origin refused`)
+        this.abortedInHandoff(viewId, live)
+        return false
+      },
+      onOpenWindow: () => {
+        // P1: a framed page opens no window, not even on its own origin (the system
+        // browser would show it signed out).
+        this.host.log(`[viewer] app view ${viewId} window.open refused`)
+      },
+      onResponse: (code) => {
+        if (live.stage === 'handoff' && (code < 200 || code >= 300)) {
+          this.failWith(viewId, `the handoff answered HTTP ${code}`)
+        }
       },
       onLoaded: () => {
-        if (live.closed) return
+        if (live.closed || live.failed) return
         if (live.stage === 'handoff' && live.loadAfterUrl !== null) {
           live.stage = 'app'
           handle.load(live.loadAfterUrl).catch((err: unknown) => this.fail(viewId, err))
@@ -160,13 +188,18 @@ export class AppViewManager {
     for (const viewId of [...this.views.keys()]) this.close(viewId)
   }
 
+  private abortedInHandoff(viewId: string, live: LiveView): void {
+    if (live.stage === 'handoff') this.failWith(viewId, 'the handoff left the hub origin')
+  }
+
   private fail(viewId: string, err: unknown): void {
     this.failWith(viewId, err instanceof Error ? err.message : String(err))
   }
 
   private failWith(viewId: string, reason: string): void {
     const live = this.views.get(viewId)
-    if (live === undefined || live.closed) return
+    if (live === undefined || live.closed || live.failed) return
+    live.failed = true
     this.host.log(`[viewer] app view ${viewId} failed to load: ${reason}`)
     this.host.notify(viewId, { kind: 'failed', reason })
   }

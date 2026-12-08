@@ -113,3 +113,18 @@ export function classifyAppViewNavigation(url: string, hubOrigin: string): AppVi
   if (origin === null) return { action: 'deny' }
   return origin === hubOrigin ? { action: 'allow' } : { action: 'external', url }
 }
+
+/** The only permissions a framed hub page may hold, and only on its own hub origin. */
+const ALLOWED_APP_VIEW_PERMISSIONS: ReadonlySet<string> = new Set([
+  'clipboard-sanitized-write',
+  'fullscreen',
+])
+
+/** Default deny: camera, microphone, notifications, location, HID, display capture... */
+export function decideAppViewPermission(
+  permission: string,
+  requestingUrl: string,
+  hubOrigin: string,
+): boolean {
+  return ALLOWED_APP_VIEW_PERMISSIONS.has(permission) && originOf(requestingUrl) === hubOrigin
+}

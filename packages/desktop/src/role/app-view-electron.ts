@@ -8,7 +8,8 @@ import type { DesktopAppViewBounds, DesktopAppViewState } from '@dominevo/viewer
 import { VIEWER_IPC } from '@dominevo/viewer-bridge'
 import type { WebContentsView as ViewInstance } from 'electron'
 import { session, shell, WebContentsView } from 'electron'
-import type { AppViewHandle, AppViewEvents, AppViewHost } from './app-view'
+import type { AppViewHandle, AppViewEvents, AppViewHost, AppViewTarget } from './app-view'
+import { decideAppViewPermission } from './app-view-policy'
 import { installCertificateTrust } from './cert-trust'
 
 /** The part of the viewer's BrowserWindow a framed view needs. */
@@ -31,10 +32,24 @@ export interface ElectronAppViewDeps {
 export function createElectronAppViewHost(deps: ElectronAppViewDeps): AppViewHost {
   const trustedPartitions = new Set<string>()
 
-  const ensureTrust = (partition: string): void => {
+  const ensureTrust = (partition: string, hubOrigin: string): void => {
     if (trustedPartitions.has(partition)) return
     trustedPartitions.add(partition)
-    installCertificateTrust(session.fromPartition(partition), {
+    const ses = session.fromPartition(partition)
+    // Default deny: a framed hub page gets no camera, microphone, notifications,
+    // location, HID or screen capture; only the two harmless ones, on its own origin.
+    ses.setPermissionRequestHandler((_contents, permission, callback, details) => {
+      const allowed = decideAppViewPermission(permission, details.requestingUrl, hubOrigin)
+      if (!allowed) deps.log(`[viewer] app view permission ${permission} denied for ${hubOrigin}`)
+      callback(allowed)
+    })
+    ses.setPermissionCheckHandler((_contents, permission, requestingOrigin) => {
+      const allowed = decideAppViewPermission(permission, requestingOrigin, hubOrigin)
+      if (!allowed)
+        deps.log(`[viewer] app view permission check ${permission} denied for ${hubOrigin}`)
+      return allowed
+    })
+    installCertificateTrust(ses, {
       pinnedFingerprint: (hostname) => deps.pinFor(hostname),
       onDecision: (decision, hostname, result) =>
         deps.log(`[viewer] app view certificate ${hostname}: ${decision.reason} (${result})`),
@@ -50,8 +65,8 @@ export function createElectronAppViewHost(deps: ElectronAppViewDeps): AppViewHos
       const [width, height] = win.getContentSize()
       return { width, height }
     },
-    createView: (partition: string, bounds: DesktopAppViewBounds): AppViewHandle => {
-      ensureTrust(partition)
+    createView: ({ partition, hubOrigin, bounds }: AppViewTarget): AppViewHandle => {
+      ensureTrust(partition, hubOrigin)
       const win = deps.window()
       const view = new WebContentsView({
         webPreferences: {
@@ -73,23 +88,28 @@ export function createElectronAppViewHost(deps: ElectronAppViewDeps): AppViewHos
           if (!contents.isDestroyed()) contents.close()
         },
         wire: (events: AppViewEvents) => {
-          const guard = (event: {
-            url: string
-            isMainFrame: boolean
-            preventDefault: () => void
-          }): void => {
-            if (!events.onNavigate(event.url, event.isMainFrame)) event.preventDefault()
-          }
-          contents.on('will-navigate', guard)
-          contents.on('will-redirect', guard)
-          contents.on('will-frame-navigate', guard)
+          // A main-frame navigation reaches `will-navigate` (and `will-redirect` for a hop);
+          // `will-frame-navigate` also fires for the main frame, so it judges sub-frames only.
+          contents.on('will-navigate', (event) => {
+            if (!events.onNavigate(event.url, true)) event.preventDefault()
+          })
+          contents.on('will-redirect', (event) => {
+            if (!events.onRedirect(event.url)) event.preventDefault()
+          })
+          contents.on('will-frame-navigate', (event) => {
+            if (event.isMainFrame) return
+            if (!events.onNavigate(event.url, false)) event.preventDefault()
+          })
           contents.setWindowOpenHandler(({ url }) => {
             events.onOpenWindow(url)
             return { action: 'deny' }
           })
+          contents.on('did-navigate', (_e, _url, httpResponseCode) =>
+            events.onResponse(httpResponseCode),
+          )
           contents.on('did-finish-load', () => events.onLoaded(contents.getURL()))
           contents.on('did-fail-load', (_e, code, description, _url, isMainFrame) => {
-            // -3 is a navigation the policy (or a redirect hop) aborted, not a failed page.
+            // -3 is a navigation the policy aborted; the manager already reported it.
             if (isMainFrame && code !== -3) events.onFailed(`${description} (${code})`)
           })
         },
@@ -113,4 +133,28 @@ function roundBounds(bounds: DesktopAppViewBounds): DesktopAppViewBounds {
     width: Math.round(bounds.width),
     height: Math.round(bounds.height),
   }
+}
+
+/** The minimal emitter of the viewer window's web contents. */
+export interface ViewerContentsEvents {
+  on(
+    event: 'did-start-navigation',
+    listener: (details: { isMainFrame: boolean; isSameDocument: boolean }) => void,
+  ): unknown
+  on(event: 'render-process-gone', listener: () => void): unknown
+}
+
+/**
+ * A viewer renderer that reloads, navigates away or crashes can no longer close its
+ * views, so every view it opened is closed here (otherwise they would exhaust the
+ * view limit).
+ */
+export function closeViewsWhenViewerResets(
+  contents: ViewerContentsEvents,
+  closeAll: () => void,
+): void {
+  contents.on('did-start-navigation', (details) => {
+    if (details.isMainFrame && !details.isSameDocument) closeAll()
+  })
+  contents.on('render-process-gone', () => closeAll())
 }

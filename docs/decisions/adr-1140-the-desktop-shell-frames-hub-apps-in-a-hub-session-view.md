@@ -44,7 +44,10 @@ the typed preload bridge (`window.dominevoDesktop`, contract in
 - A hub app the shell frames on desktop is shown in a main-process view bound to
   that hub's own session partition, entered with the same one-time handoff mobile
   uses. The renderer never gets the session token, and the view never gets the
-  bridge.
+  bridge. The view holds no permission but fullscreen and sanitized clipboard
+  write on its own hub origin (camera, microphone, notifications, location, HID
+  and screen capture are denied and logged), opens no window of its own, and is
+  closed when the viewer page that asked for it reloads, navigates away or crashes.
 - Viewer code asks a `PlatformCapabilities` interface for a feature (storage,
   files, save, notifications, wake lock, discovery, auth session, app frame). Each
   platform implements it: expo modules on mobile, the bridge on desktop, today's

@@ -19,7 +19,7 @@ import { VIEWER_IPC, type DesktopBrowseHubsResult } from '@dominevo/viewer-bridg
 import type { IpcMainEvent, IpcMainInvokeEvent, Session } from 'electron'
 import { BrowserWindow, ipcMain, nativeImage, net, protocol, session, shell } from 'electron'
 import { AppViewManager } from './app-view'
-import { createElectronAppViewHost } from './app-view-electron'
+import { closeViewsWhenViewerResets, createElectronAppViewHost } from './app-view-electron'
 import { openAuthSessionWindow } from './auth-session-window'
 import { CertRejectionMemory, installCertificateTrust } from './cert-trust'
 import { httpStatus } from './http-probe'
@@ -202,6 +202,7 @@ export class ViewerAppWindow {
       event.preventDefault()
       win.hide()
     })
+    closeViewsWhenViewerResets(win.webContents, () => this.appViews.closeAll())
     win.on('closed', () => {
       this.appViews.closeAll()
       this.win = null
