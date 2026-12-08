@@ -20,6 +20,7 @@ import {
   SubscribeAudioChunksResultSchema,
 } from './schemas/streaming-shared.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
+import { recentWebrtcConnectFailureSchema } from './webrtc-connect-failure.js'
 
 /** Stream delivery format. (Relocated from the retired `streaming-engine` cap.) */
 export const StreamFormatSchema = z.enum(['webrtc', 'hls', 'mjpeg', 'rtsp'])
@@ -805,6 +806,18 @@ export const streamBrokerCapability = {
     getLiveViewerCounts: method(z.void(), z.array(LiveViewerCountSchema).readonly(), {
       role: 'baseline',
     }),
+    /**
+     * The WebRTC sessions that ended without connecting in the last minutes,
+     * newest first, each with its cause and client position. Bounded (the
+     * hub keeps the last few minutes and a fixed count), so an empty list
+     * means "none recently", not "never". It covers the sessions THIS provider
+     * serves. The answer to "why does live view not play from outside my LAN".
+     */
+    listRecentWebrtcConnectFailures: method(
+      z.void(),
+      z.array(recentWebrtcConnectFailureSchema).readonly(),
+      { role: 'baseline' },
+    ),
     /** Disconnect one RTSP or audio client from a stream broker. */
     killClient: method(
       z.object({

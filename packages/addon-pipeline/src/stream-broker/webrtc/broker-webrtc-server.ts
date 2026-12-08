@@ -28,6 +28,7 @@ import type {
   WebrtcClientHints,
   WebrtcClientNetwork,
   WebrtcConnectFailure,
+  RecentWebrtcConnectFailure,
 } from '@dominevo/types'
 import { isViewerConsumerKind, type ViewerCounts } from '../live-viewers.js'
 import {
@@ -3139,6 +3140,11 @@ export class BrokerWebrtcServer {
     return isClipIntent(hints, reoffer)
   }
 
+  /** Why recent sessions never connected, newest first (cap `listRecentWebrtcConnectFailures`). */
+  listRecentConnectFailures(): readonly RecentWebrtcConnectFailure[] {
+    return this.connectFailures.listRecent()
+  }
+
   getSessionRenegotiationState(sessionId: string): {
     pendingRenegotiation: { target: WebrtcStreamTarget; epoch: number } | null
     alive: boolean
@@ -4029,7 +4035,7 @@ export class BrokerWebrtcServer {
     })
     this.sessions.delete(sessionId)
     if (entry.session.connectFailure !== null) {
-      this.connectFailures.remember(sessionId, entry.session.connectFailure)
+      this.connectFailures.remember(sessionId, entry.session.connectFailure, deviceId ?? null)
     }
     reportConsumerEvent(
       this.logger,

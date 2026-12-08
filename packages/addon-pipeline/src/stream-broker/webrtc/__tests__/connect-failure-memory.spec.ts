@@ -35,4 +35,20 @@ describe('ConnectFailureMemory', () => {
     expect(memory.read('a')).toBeNull()
     expect(memory.read('c')).toEqual(failure)
   })
+  it('lists what is kept, newest first, with the camera and when, and drops what expired', () => {
+    let now = 1_000
+    const memory = new ConnectFailureMemory(60_000, 8, () => now)
+    memory.remember('old', { cause: 'udp-blocked', position: 'unknown' }, 3)
+    now += 50_000
+    memory.remember('a', failure, 7)
+    now += 5_000
+    memory.remember('b', { cause: 'lan-udp-blocked', position: 'lan' }, null)
+    expect(memory.listRecent()).toEqual([
+      { deviceId: null, cause: 'lan-udp-blocked', position: 'lan', at: 56_000 },
+      { deviceId: 7, cause: 'remote-no-turn', position: 'remote', at: 51_000 },
+      { deviceId: 3, cause: 'udp-blocked', position: 'unknown', at: 1_000 },
+    ])
+    now += 6_000
+    expect(memory.listRecent().map((f) => f.deviceId)).toEqual([null, 7])
+  })
 })

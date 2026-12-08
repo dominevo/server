@@ -2258,6 +2258,10 @@ export {
   webrtcNetworkPositionSchema,
   webrtcSessionCapability,
 } from './webrtc-session.cap.js'
+export {
+  type RecentWebrtcConnectFailure,
+  recentWebrtcConnectFailureSchema,
+} from './webrtc-connect-failure.js'
 
 // scene-intelligence cap removed in P12a — no provider was ever registered
 // and no admin UI/addon consumer. If scene queries come back, reintroduce

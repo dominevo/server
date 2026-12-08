@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1665 of 1677 methods.
+ * Coverage: 1666 of 1678 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1464,6 +1464,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "streamBroker.listAllCameraStreams": "List every camera stream published across all cameras.",
   "streamBroker.listAllProfileSlots": "List every camera profile slot and the stream assigned to it.",
   "streamBroker.listClients": "List the clients currently attached to one stream broker, per channel.",
+  "streamBroker.listRecentWebrtcConnectFailures": "The WebRTC sessions that ended without connecting in the last minutes, newest first, each with its cause and client position. Bounded (the hub keeps the last few minutes and a fixed count), so an empty list means \"none recently\", not \"never\". It covers the sessions THIS provider serves. The answer to \"why does live view not play from outside my LAN\".",
   "streamBroker.previewDerivedEncode": "The effective encode a derived-stream profile WOULD run with, computed by the same function the broker uses when it starts the encode, against the source params the broker has already probed for deviceId. Lets an editor show the final geometry, fps, bitrate and ffmpeg argv live while the operator edits. source defaults to the high profile slot. { kind: 'no-source' } when nothing has been probed yet — never a guess.",
   "streamBroker.probeStream": "Force a one-shot probe of a single source stream: transiently dial the broker (a warmup consumer), capture a fresh BrokerStats snapshot for the per-stream \"Probed\" settings field, then release. Wakes a suspended (incl. battery) stream for a few seconds. summary is the rendered probed-values string; probed is false if the stream never reached streaming within the timeout.",
   "streamBroker.produceEventMedia": "THE production point for event media — one window, every container.",

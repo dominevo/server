@@ -1362,6 +1362,7 @@
   "streamBroker.listAllCameraStreams": "protected",
   "streamBroker.listAllProfileSlots": "protected",
   "streamBroker.listClients": "protected",
+  "streamBroker.listRecentWebrtcConnectFailures": "protected",
   "streamBroker.previewDerivedEncode": "protected",
   "streamBroker.probeStream": "admin",
   "streamBroker.produceEventMedia": "admin",

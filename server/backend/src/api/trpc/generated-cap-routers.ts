@@ -16111,6 +16111,13 @@ export function createCapRouter_streamBroker(
         const p = resolveProvider('stream-broker', input?.nodeId, () => getProvider(ctx), createRemoteProxy)
         return p.getLiveViewerCounts()
       }),
+    listRecentWebrtcConnectFailures: protectedProcedure
+      .input(z.object({ nodeId: z.string().optional() }).optional())
+      .output(streamBrokerCapability.methods.listRecentWebrtcConnectFailures.output)
+      .query(async ({ input, ctx }) => {
+        const p = resolveProvider('stream-broker', input?.nodeId, () => getProvider(ctx), createRemoteProxy)
+        return p.listRecentWebrtcConnectFailures()
+      }),
     killClient: adminProcedure
       .input(streamBrokerCapability.methods.killClient.input.loose())
       .output(streamBrokerCapability.methods.killClient.output)

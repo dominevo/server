@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1265 shared schemas.**
+**1266 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -6647,6 +6647,13 @@ Enum: `"stores-unavailable" \| "owner-not-ready" \| "store-read-failed" \| "thre
 - `includeStationary?`: `boolean`
 - `classes?`: `string[]`
 - `excludeSources?`: `TrackSourceSchema[]`
+
+### `recentWebrtcConnectFailureSchema`
+
+- `cause`: `webrtcConnectCauseSchema`
+- `position`: `webrtcNetworkPositionSchema`
+- `deviceId`: `number \| null`
+- `at`: `number`
 
 ### `RecordBodySchema`
 

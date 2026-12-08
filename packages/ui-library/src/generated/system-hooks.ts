@@ -3959,6 +3959,9 @@ export const useStreamBrokerListClients: typeof trpc.streamBroker.listClients.us
 /** Generated alias around `trpc.streamBroker.getLiveViewerCounts.useQuery`. */
 export const useStreamBrokerGetLiveViewerCounts: typeof trpc.streamBroker.getLiveViewerCounts.useQuery = /*#__PURE__*/ alias(() => trpc.streamBroker.getLiveViewerCounts.useQuery)
 
+/** Generated alias around `trpc.streamBroker.listRecentWebrtcConnectFailures.useQuery`. */
+export const useStreamBrokerListRecentWebrtcConnectFailures: typeof trpc.streamBroker.listRecentWebrtcConnectFailures.useQuery = /*#__PURE__*/ alias(() => trpc.streamBroker.listRecentWebrtcConnectFailures.useQuery)
+
 /** Generated alias around `trpc.streamBroker.killClient.useMutation`. */
 export const useStreamBrokerKillClient: typeof trpc.streamBroker.killClient.useMutation = /*#__PURE__*/ alias(() => trpc.streamBroker.killClient.useMutation)
 

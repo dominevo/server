@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A shared same-origin path rule for post-login next targets.
 
 
+- stream-broker lists the recent WebRTC connect failures with their cause (listRecentWebrtcConnectFailures)
 
 ## [0.1.62] - 2026-12-08
 

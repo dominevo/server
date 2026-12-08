@@ -26,6 +26,7 @@ import type {
   IScopedLogger,
   IStreamBroker,
   LiveViewerCount,
+  RecentWebrtcConnectFailure,
   NcClipRetentionAsk,
   PlaceholderReason,
   ProfileSlot,
@@ -4898,6 +4899,11 @@ export class StreamBrokerManager {
     return [...mergeViewerCounts([webrtc, rtsp])]
       .map(([deviceId, viewers]) => ({ deviceId, viewers }))
       .sort((a, b) => a.deviceId - b.deviceId)
+  }
+
+  /** WebRTC sessions that ended without connecting, newest first (cap `listRecentWebrtcConnectFailures`). */
+  async listRecentWebrtcConnectFailures(): Promise<readonly RecentWebrtcConnectFailure[]> {
+    return this.webrtcServer?.listRecentConnectFailures() ?? []
   }
 
   async killClient(input: {

@@ -196,6 +196,7 @@ describe('dominevo mcp — toolset selection', () => {
         'setup_wizard',
         'support_benchmark_run',
         'support_network_doctor',
+        'support_diagnose_remote_playback',
         'support_benchmark_status',
         'support_diagnose_accelerator',
         'support_diagnose_camera',

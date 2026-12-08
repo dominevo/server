@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**231 capabilities · 1677 methods.**
+**231 capabilities · 1678 methods.**
 
 ## Method index
 
@@ -1478,6 +1478,7 @@
 | `streamBroker.probeStream` | mutation | admin | stream-broker |
 | `streamBroker.listClients` | query | protected | stream-broker |
 | `streamBroker.getLiveViewerCounts` | query | protected | stream-broker |
+| `streamBroker.listRecentWebrtcConnectFailures` | query | protected | stream-broker |
 | `streamBroker.killClient` | mutation | admin | stream-broker |
 | `streamBroker.restartProfile` | mutation | admin | stream-broker |
 | `streamBroker.getStreamUrl` | query | protected | stream-broker |
@@ -5207,7 +5208,7 @@
 
 ### `stream-broker` → `streamBroker.*`
 
-- **Source:** `packages/types/src/capabilities/stream-broker.cap.ts:475`
+- **Source:** `packages/types/src/capabilities/stream-broker.cap.ts:476`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** exposesDeviceSettings
 - **Provider interface:** `IStreamBrokerProvider`
@@ -5234,6 +5235,7 @@
 | probeStream | `streamBroker.probeStream` | mutation | admin | `{ brokerId: string }` | `{ probed: boolean; summary: string }` |
 | listClients | `streamBroker.listClients` | query | protected | `{ brokerId: string }` | `BrokerClientsSchema` |
 | getLiveViewerCounts | `streamBroker.getLiveViewerCounts` | query | protected | `void` | `LiveViewerCountSchema[]` |
+| listRecentWebrtcConnectFailures | `streamBroker.listRecentWebrtcConnectFailures` | query | protected | `void` | `recentWebrtcConnectFailureSchema[]` |
 | killClient | `streamBroker.killClient` | mutation | admin | `{ brokerId: string; channel: "rtsp" \| "audio"; handle: string }` | `{ killed: boolean }` |
 | restartProfile | `streamBroker.restartProfile` | mutation | admin | `{ deviceId: number; profile: CamProfileSchema }` | `{ success: boolean }` |
 | getStreamUrl | `streamBroker.getStreamUrl` | query | protected | `{ streamId: string; format: StreamFormatSchema }` | `{ url: string }` |
@@ -5714,7 +5716,7 @@
 
 ### `webrtc-session` → `webrtcSession.*`
 
-- **Source:** `packages/types/src/capabilities/webrtc-session.cap.ts:339`
+- **Source:** `packages/types/src/capabilities/webrtc-session.cap.ts:317`
 - **Meta:** scope: `device` · mode: `singleton` · mount: `server-provided` · preferredProvider: `stream-broker` · deviceTypes: `camera`
 - **Archetypes:** wrapper(defaultActive)
 - **Provider interface:** `IWebrtcSessionProvider`

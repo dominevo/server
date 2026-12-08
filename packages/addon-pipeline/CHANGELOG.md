@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - WebRTC sessions that never connect log one line naming the cause and the client's network position, and report it through the session state.
+- The stream broker reports why recent WebRTC sessions never connected, for the assistant's remote-playback check
 
 ## [0.1.12] - 2026-12-07
 

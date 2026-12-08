@@ -1466,6 +1466,7 @@
   "streamBroker.listAllCameraStreams": "admin",
   "streamBroker.listAllProfileSlots": "admin",
   "streamBroker.listClients": "admin",
+  "streamBroker.listRecentWebrtcConnectFailures": "baseline",
   "streamBroker.previewDerivedEncode": "admin",
   "streamBroker.probeStream": "admin",
   "streamBroker.produceEventMedia": "admin",

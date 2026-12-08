@@ -5,6 +5,7 @@
  * when the facts are missing or disagree, never guessed.
  */
 import type {
+  RecentWebrtcConnectFailure,
   WebrtcConnectFailure,
   WebrtcClientNetwork,
   WebrtcConnectCause,
@@ -208,7 +209,11 @@ export function classifyConnectCause(
 export class ConnectFailureMemory {
   private readonly kept = new Map<
     string,
-    { readonly failure: WebrtcConnectFailure; readonly at: number }
+    {
+      readonly failure: WebrtcConnectFailure
+      readonly at: number
+      readonly deviceId: number | null
+    }
   >()
 
   constructor(
@@ -217,7 +222,7 @@ export class ConnectFailureMemory {
     private readonly now: () => number = Date.now,
   ) {}
 
-  remember(sessionId: string, failure: WebrtcConnectFailure): void {
+  remember(sessionId: string, failure: WebrtcConnectFailure, deviceId: number | null = null): void {
     const at = this.now()
     for (const [id, entry] of this.kept) {
       if (at - entry.at > this.ttlMs) this.kept.delete(id)
@@ -227,7 +232,7 @@ export class ConnectFailureMemory {
       if (oldest.done === true) break
       this.kept.delete(oldest.value)
     }
-    this.kept.set(sessionId, { failure, at })
+    this.kept.set(sessionId, { failure, at, deviceId })
   }
 
   read(sessionId: string): WebrtcConnectFailure | null {
@@ -238,6 +243,15 @@ export class ConnectFailureMemory {
       return null
     }
     return entry.failure
+  }
+
+  /** What is kept and not expired, newest first, with the camera and when. */
+  listRecent(): readonly RecentWebrtcConnectFailure[] {
+    const at = this.now()
+    return [...this.kept.values()]
+      .filter((entry) => at - entry.at <= this.ttlMs)
+      .map((entry) => ({ ...entry.failure, deviceId: entry.deviceId, at: entry.at }))
+      .sort((a, b) => b.at - a.at)
   }
 
   /** A session id that is offered again starts clean. */
