@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Device Customize now saves with one page-level Save / Discard (identity, owner and every section; a refused section is named and the others still save), and a new trigger link starts with no event picked, offers no "All" and cannot be saved without an event
 - The day and night estimate counts only whole local days and takes the last dusk of each; the dwell reads as 'the new light holds for this long'.
 - Devices show when they were last seen: a relative "seen 3m ago" beside the status (exact time on hover) on the device page, and a sortable Last seen column in the devices table.
+- Long code spans in settings-form info callouts wrap instead of overflowing the dialog
 
 ## [0.1.81] - 2026-12-08
 

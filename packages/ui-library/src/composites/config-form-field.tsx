@@ -1724,8 +1724,12 @@ function InfoBox({ field }: { field: ConfigInfoField }) {
   const isHtml = field.format === 'html'
 
   return (
-    <div className="col-span-full">
-      <div className={`rounded-md border-l-4 px-3 py-2.5 ${styles.border} ${styles.bg}`}>
+    // `min-w-0` + `break-words`: a grid item never shrinks below its min-content, so one
+    // unbreakable `<code>` URL widened the callout, the section and the dialog body.
+    <div className="col-span-full min-w-0">
+      <div
+        className={`min-w-0 break-words rounded-md border-l-4 px-3 py-2.5 ${styles.border} ${styles.bg}`}
+      >
         {field.label && (
           <p
             className={
@@ -1739,7 +1743,7 @@ function InfoBox({ field }: { field: ConfigInfoField }) {
         )}
         {isHtml ? (
           <div
-            className="text-xs text-foreground-subtle leading-relaxed info-html-content"
+            className="text-xs text-foreground-subtle leading-relaxed break-words info-html-content"
             // Source is addon-authored copy bundled at build time, not
             // user input; `sanitizeInfoHtml` is the additional safety
             // net (allowlist of tags + href schemes).

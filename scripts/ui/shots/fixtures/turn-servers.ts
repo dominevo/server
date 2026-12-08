@@ -6,10 +6,37 @@ import { defineFixtures } from './_define'
 const FORM = {
   sections: [
     {
-      id: 'tunnel',
-      title: 'Tunnel',
-      columns: 2,
-      fields: [{ type: 'text', key: 'label', label: 'Label', default: '' }],
+      id: 'credentials',
+      title: 'Cloudflare Credentials',
+      description: 'API credentials for fetching TURN relay tokens from Cloudflare Realtime.',
+      fields: [
+        {
+          type: 'info',
+          key: 'turnHelp',
+          label: 'How to get the TURN Key ID + API Token',
+          format: 'html',
+          variant: 'info',
+          content:
+            '<ul><li>Open <a href="https://dash.cloudflare.com/?to=/:account/realtime/turn/overview" target="_blank" rel="noopener noreferrer">Cloudflare Dashboard → Realtime → TURN</a>.</li>' +
+            '<li>The integration calls <code>rtc.live.cloudflare.com/v1/turn/keys/&lt;TokenId&gt;/credentials/generate-ice-servers</code> to mint short-lived ICE credentials per WebRTC session.</li></ul>',
+        },
+        {
+          type: 'text',
+          key: 'keyId',
+          label: 'TURN Key ID',
+          description: 'Token ID of the Realtime TURN app.',
+          placeholder: 'a1b2c3d4e5f6...',
+        },
+        {
+          type: 'info',
+          key: 'usageHelp',
+          label: 'Usage & free quota',
+          format: 'html',
+          variant: 'info',
+          content:
+            '<p>Cloudflare TURN credentials endpoint we use (<code>Calls:Read</code> scope) does not return usage. Wiring a live counter requires a token with <code>Account → Analytics → Read</code> scope.</p>',
+        },
+      ],
     },
   ],
 }
@@ -27,20 +54,26 @@ export default defineFixtures({
         }))
       }
       if (i.capName === 'integration-instances') {
-        return [{ addonId: 'coturn', capName: i.capName, isActive: true }]
+        return ['cloudflare', 'coturn'].map((addonId) => ({
+          addonId,
+          capName: i.capName,
+          isActive: true,
+        }))
       }
       return []
     },
     'integrationInstances.describe': { instanceMode: 'multiple', kind: 'turn', canTest: false },
     'integrationInstances.instanceFormSchema': FORM,
     'integrationInstances.listInstances': (i: { addonId: string }) =>
-      i.addonId === 'coturn'
+      i.addonId === 'cloudflare'
         ? [
             {
               id: 'turn_001',
-              name: 'turn.example.com',
+              name: 'Cloudflare TURN',
               configured: true,
-              formValues: { label: 'x' },
+              kind: 'account',
+              status: { state: 'ok', label: 'Reachable' },
+              formValues: { keyId: 'a1b2c3d4e5f6' },
             },
           ]
         : [],
