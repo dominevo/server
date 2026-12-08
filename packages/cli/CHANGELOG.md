@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API catalogue includes the new WebRTC session fields: the client network and the reason a session could not connect.
+
 ## [0.1.19] - 2026-12-08
 
 ### Changed
