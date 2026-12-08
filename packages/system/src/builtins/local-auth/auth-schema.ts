@@ -16,9 +16,8 @@
  * Schema migration: when the backend receives `declareCollection` for
  * a name that already exists with a legacy `(id, data)` KV shape, the
  * `ensureTable` helper drops the old table and recreates it. Existing
- * data is wiped — `ensureAdminExists` re-seeds the admin from
- * DOMINEVO_ADMIN_USER / DOMINEVO_ADMIN_PASS on the next boot (an empty
- * table is a first boot).
+ * data is wiped — the hub then has no administrator and shows the
+ * first-administrator screen again (an empty table is a fresh hub).
  */
 import type { SettingsStoreClient } from '@dominevo/types'
 import { ADMIN_TOKENS_COLLECTION, ADMIN_TOKENS_COLUMNS } from '../../auth/legacy-token-tables.js'
@@ -36,9 +35,9 @@ import {
 
 /**
  * @durable class=config owner=local-auth
- *   write="an operator creates a user, or `ensureAdminExists` seeds the configured
- *     admin on first boot (or resets its password on the operator's one-shot
- *     RESET_ADMIN_PASSWORD trigger); updated on scope, isAdmin and password edits"
+ *   write="an operator creates a user, `auth.createFirstAdmin` makes the first
+ *     administrator, or the operator's one-shot RESET_ADMIN_PASSWORD trigger resets
+ *     the break-glass holder's password; updated on scope, isAdmin and password edits"
  *   retention="none — a row goes only when an operator deletes the user. A
  *     `declareCollection` that adds a PK/UNIQUE/NOT-NULL-without-default column
  *     REBUILDS the table: every account is wiped and only the configured admin

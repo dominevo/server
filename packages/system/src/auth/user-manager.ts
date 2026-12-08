@@ -578,14 +578,19 @@ export class UserManager {
   }
 
   private async resetBootAdmin(options: EnsureAdminOptions): Promise<AdminBootOutcome> {
-    const username = FIRST_BOOT_ADMIN_USERNAME
-    const existing = await this.findByUsername(username)
-    if (!existing) return { kind: 'none' }
     if (options.resetPassword === true) {
-      await this.resetPassword(existing.id, FIRST_BOOT_ADMIN_PASSWORD)
-      return { kind: 'reset', username }
+      // The emergency account is the break-glass holder, whatever its name; a legacy hub
+      // with no holder falls back to the account named `admin`.
+      const holder = (await this.listWithHashes()).find(
+        (u) => u.breakGlass && u.isAdmin && !u.disabled && u.passwordHash !== null,
+      )
+      const target = holder ?? (await this.findByUsername(FIRST_BOOT_ADMIN_USERNAME))
+      if (!target) return { kind: 'none' }
+      await this.resetPassword(target.id, FIRST_BOOT_ADMIN_PASSWORD)
+      return { kind: 'reset', username: target.username }
     }
-    return { kind: 'exists', username }
+    const existing = await this.findByUsername(FIRST_BOOT_ADMIN_USERNAME)
+    return existing ? { kind: 'exists', username: existing.username } : { kind: 'none' }
   }
 
   /** No administrator exists yet: the onboarding screen is open. */

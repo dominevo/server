@@ -131,6 +131,9 @@ export function sessionHarness(users: HarnessUser[], settings: Record<string, un
     createFirstAdmin: async (input) => {
       // Same contract as `UserManager.createFirstAdmin`; its atomicity is pinned in the manager's spec.
       if (users.some((u) => u.isAdmin)) return { kind: 'refused', reason: 'admin-exists' }
+      if (users.some((u) => u.username === input.username)) {
+        throw userError('system.user-exists', { username: input.username }, 'taken')
+      }
       const now = Date.now()
       const user: HarnessUser = {
         id: `u-${input.username}`,

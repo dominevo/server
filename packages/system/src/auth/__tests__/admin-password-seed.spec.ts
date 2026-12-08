@@ -228,3 +228,36 @@ describe('the default-password warning', () => {
     expect(second.log.warn).not.toHaveBeenCalled()
   })
 })
+
+describe('the reset trigger targets the emergency account', () => {
+  it('resets the break-glass holder whatever its name, not an `admin` bystander', async () => {
+    const rows = makeUsersTable()
+    const users = bootUsers(rows)
+    const holder = await users.create({
+      username: 'boss',
+      password: 'forgotten-pw',
+      isAdmin: true,
+      breakGlass: true,
+    })
+    await users.create({ username: 'admin', password: 'keeps-this', isAdmin: false })
+    const trigger = path.join(dataDir, ADMIN_PASSWORD_RESET_TRIGGER)
+    fs.writeFileSync(trigger, '')
+    const { result } = await boot(rows)
+    expect(result.outcome).toEqual({ kind: 'reset', username: 'boss' })
+    expect(await users.validateCredentials('boss', 'changeme')).not.toBeNull()
+    expect((await users.findById(holder.id))?.breakGlass).toBe(true)
+    expect(await users.validateCredentials('admin', 'keeps-this')).not.toBeNull()
+    expect(fs.existsSync(trigger)).toBe(false)
+  })
+
+  it('no target: warns, leaves the trigger in place and resets nothing', async () => {
+    const rows = makeUsersTable()
+    const trigger = path.join(dataDir, ADMIN_PASSWORD_RESET_TRIGGER)
+    fs.writeFileSync(trigger, '')
+    const { result, log } = await boot(rows)
+    expect(result.outcome.kind).toBe('none')
+    expect(fs.existsSync(trigger)).toBe(true)
+    const warned = log.warn.mock.calls.map((c) => JSON.stringify(c))
+    expect(warned.some((l) => l.includes('left in place'))).toBe(true)
+  })
+})

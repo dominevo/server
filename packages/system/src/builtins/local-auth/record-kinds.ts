@@ -236,7 +236,7 @@ const _localAuthRecordKinds = defineRecordKinds({
     schema: UserBodySchema,
     class: 'config',
     writeTrigger:
-      'operator user CRUD, password reset, or `ensureAdminExists` first-boot seed (admin/changeme)',
+      'operator user CRUD, password reset, or `auth.createFirstAdmin`, or the RESET_ADMIN_PASSWORD boot trigger',
     device: 'none',
     at: 'none',
     indexes: [{ name: 'username', fields: ['username'], unique: true }],

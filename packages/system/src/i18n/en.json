@@ -538,5 +538,6 @@
   "auth.rename-not-allowed": "Only an administrator can rename an account, apart from the first sign-in",
   "auth.reauth-limiter-unavailable": "Password re-checks are unavailable right now",
   "auth.password-changed-rename-failed": "The password was changed, but the name could not be set",
-  "auth.onboarding-closed": "The hub already has an administrator, so the first-administrator screen is closed"
+  "auth.onboarding-closed": "The hub already has an administrator, so the first-administrator screen is closed",
+  "auth.username-taken": "The name \"{username}\" is already taken"
 }

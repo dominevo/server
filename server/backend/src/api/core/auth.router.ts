@@ -105,7 +105,13 @@ import {
 import { createDeviceCertProcedures } from './auth-device-cert.procedures.js'
 import { createSessionProcedures } from './auth-sessions.procedures.js'
 import { serverNameReaderFor } from './server-name.js'
-import { capabilityScopesOf, LocaleSchema, userError, UsernameSchema } from '@dominevo/types'
+import {
+  capabilityScopesOf,
+  LocaleSchema,
+  readErrorI18n,
+  userError,
+  UsernameSchema,
+} from '@dominevo/types'
 import { trpcUserError } from '../trpc/user-error.js'
 
 /**
@@ -679,10 +685,10 @@ export function createAuthRouter(
 
   return trpcRouter({
     /**
-     * PUBLIC. True while the hub has no administrator: the admin UI then shows the
+     * PUBLIC, limited per address on the ceremony tier. True while the hub has no administrator: the admin UI then shows the
      * first-administrator form instead of the sign-in (D1141). One boolean, nothing else.
      */
-    onboardingStatus: publicProcedure
+    onboardingStatus: ceremonyProcedure
       .input(z.void())
       .output(OnboardingStatusSchema)
       .query(async () => ({ needsAdmin: await requireInternal().needsAdmin() })),
@@ -699,10 +705,19 @@ export function createAuthRouter(
       .mutation(async ({ input, ctx }) => {
         const internal = requireInternal()
         const clientIp = network.clientAddress(ctx.req).ip
-        const outcome = await internal.createFirstAdmin({
-          username: input.username,
-          password: input.password,
-        })
+        const outcome = await internal
+          .createFirstAdmin({ username: input.username, password: input.password })
+          .catch((err: unknown) => {
+            if (readErrorI18n(err)?.code !== 'system.user-exists') throw err
+            options.logger?.warn('First administrator refused', {
+              meta: { reason: 'username-taken', username: input.username, clientIp },
+            })
+            throw userError(
+              'auth.username-taken',
+              { username: input.username },
+              `The name "${input.username}" is already taken`,
+            )
+          })
         if (outcome.kind === 'refused') {
           options.logger?.warn('First administrator refused', {
             meta: { reason: outcome.reason, clientIp },

@@ -134,7 +134,8 @@ const firstLogin: StepEvaluator = (facts) => {
   if (hub.defaultPassword.ok && hub.defaultPassword.value) {
     return {
       status: 'missing',
-      detail: 'an admin account still has the default password (admin / changeme)',
+      detail:
+        'an admin account still has the default password (older hubs were created with admin / changeme)',
       focusAction: 'secure-admin',
     }
   }

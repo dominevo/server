@@ -140,7 +140,7 @@ client. Limits key on that address (D809):
 | Bucket | What | Limit |
 |---|---|---|
 | per address, credential | `login`, `createFirstAdmin`, `loginVerifyTotp`, `loginVerifyPasskey`, `passkeyLoginFinish`, `exchangeSession`, `redeemHandoffCode`, `refreshSession` | 10/min |
-| per address, ceremony | `loginBeginPasskey`, `passkeyLoginBegin`, `beginExternalLink` | 30/min |
+| per address, ceremony | `loginBeginPasskey`, `passkeyLoginBegin`, `onboardingStatus`, `beginExternalLink` | 30/min |
 | per address, routes | `/api/auth/sso/finish`; addon routes with `rateLimit: 'auth'` (OIDC `/start`, `/callback`) | 30/min |
 | per account, failures | wrong password / TOTP / passkey / re-authentication | 20 per 15 min, checked before the secret |
 | per user | `beginExternalLink` 5/min; `reauthenticate` 10/min | |

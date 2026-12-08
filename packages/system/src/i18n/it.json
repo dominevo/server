@@ -538,5 +538,6 @@
   "auth.rename-not-allowed": "Solo un amministratore può rinominare un account, tranne al primo accesso",
   "auth.reauth-limiter-unavailable": "I controlli della password non sono disponibili al momento",
   "auth.password-changed-rename-failed": "La password è stata cambiata, ma non è stato possibile impostare il nome",
-  "auth.onboarding-closed": "L'hub ha già un amministratore, quindi la schermata del primo amministratore è chiusa"
+  "auth.onboarding-closed": "L'hub ha già un amministratore, quindi la schermata del primo amministratore è chiusa",
+  "auth.username-taken": "Il nome \"{username}\" è già in uso"
 }

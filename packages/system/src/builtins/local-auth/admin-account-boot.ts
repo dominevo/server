@@ -13,7 +13,7 @@
  * boot — the very defect this replaced. A file the hub DELETES after acting on
  * it cannot be left armed: create `RESET_ADMIN_PASSWORD` in the node's data
  * directory (`/data` in the container), restart, and the `admin` user's
- * password is set back to `changeme`, once — the next sign-in forces a change.
+ * password of the break-glass holder (a legacy hub with none: the `admin` user) is set back to `changeme`, once — the next sign-in forces a change.
  */
 import * as path from 'node:path'
 import type { IScopedLogger } from '@dominevo/types'
@@ -98,9 +98,13 @@ function consumeTrigger(
   input: AdminAccountBootInput,
 ): void {
   if (outcome.kind !== 'reset') {
-    input.logger.warn('Admin password reset requested, but there is no `admin` user to reset', {
-      meta: { trigger: triggerPath, outcome: outcome.kind },
-    })
+    // Never silently ignored, and left in place: nothing was reset, so the request still stands.
+    input.logger.warn(
+      'Admin password reset requested, but there is no break-glass holder and no `admin` user ' +
+        'to reset — the trigger file is left in place',
+      { meta: { trigger: triggerPath, outcome: outcome.kind } },
+    )
+    return
   }
   try {
     input.fs.remove(triggerPath)

@@ -74,7 +74,9 @@ describe('first administrator', () => {
     const logged = JSON.stringify(logger.info.mock.calls)
     expect(logged).toContain('First administrator created')
     expect(logged).toContain('boss')
-    expect(logged).not.toContain('a-real-password')
+    for (const level of [logger.debug, logger.info, logger.warn, logger.error]) {
+      expect(JSON.stringify(level.mock.calls)).not.toContain('a-real-password')
+    }
   })
 
   it('a second call is refused with a typed reason, and the refusal is logged', async () => {
@@ -95,6 +97,19 @@ describe('first administrator', () => {
       anon.createFirstAdmin({ username: 'boss', password: 'a-real-password' }),
     )
     expect(readErrorI18n(refusal)?.code).toBe('auth.onboarding-closed')
+  })
+
+  it('a name held by a non-admin refuses with its own typed reason, and creates nothing', async () => {
+    const { anon, logger } = setup([
+      { id: 'u-guest', username: 'guest', isAdmin: false, password: 'guest-secret' },
+    ])
+    expect(await anon.onboardingStatus()).toEqual({ needsAdmin: true })
+    const refusal = await refusalOf(
+      anon.createFirstAdmin({ username: 'guest', password: 'a-real-password' }),
+    )
+    expect(readErrorI18n(refusal)?.code).toBe('auth.username-taken')
+    expect(JSON.stringify(logger.warn.mock.calls)).toContain('username-taken')
+    expect(await anon.onboardingStatus()).toEqual({ needsAdmin: true })
   })
 
   it('validates the name and the password before anything is created', async () => {
