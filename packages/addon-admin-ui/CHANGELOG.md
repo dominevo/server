@@ -7,14 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The recording timeline playhead is smoother and no longer jumps back after a seek (shared playback core from ui-library)
+
 ## [0.1.79] - 2026-12-07
 
 ### Changed
 
 - Rebuilt against updated dependencies.
-### Changed
-
-- The recording timeline playhead is smoother and no longer jumps back after a seek (shared playback core from ui-library)
 
 ## [0.1.78] - 2026-12-07
 
