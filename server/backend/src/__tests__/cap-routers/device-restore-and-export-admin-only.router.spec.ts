@@ -48,12 +48,12 @@ const CASES: ReadonlyArray<{
   // ── Round-3 sweep ──
   // deviceOps.setConfig rewrites a device's CONNECTION config (host,
   // password): an operator could point a camera's stored credentials at a
-  // host of their own — the notifier exfiltration again. removeDevice is the
-  // driver-cleanup half of a deletion, reachable only through the manager.
+  // host of their own — the notifier exfiltration again. removeDevice is an
+  // internal method (planning#1011): it has no route at all, so it is not here.
   {
     cap: deviceOpsCapability,
     capName: 'device-ops',
-    methods: ['setConfig', 'removeDevice'],
+    methods: ['setConfig'],
     input: { deviceId: 101, values: { host: 'attacker.example' } },
   },
   // mqttBroker.getBrokerConfig returns the DECRYPTED broker password (by
