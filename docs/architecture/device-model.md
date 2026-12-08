@@ -23,6 +23,7 @@ applies-to:
 covers:
   - packages/addon-provider-*/**
   - packages/system/src/builtins/device-manager/removal-cleanup.ts
+  - packages/addon-provider-personal-devices/src/**
 last-verified: 2026-11-26
 ---
 
@@ -1049,6 +1050,22 @@ number. A window longer than the reading's retention is refused at save. A
 gap is not filled with zero: the statistic writes null, and the integral
 holds its last total and counts the gap on `group-status.excluded`. The
 source has to declare history; the selector says so when it does not.
+
+## Personal devices reported by the app
+
+The viewer app registers the phone or tablet it runs on as a device of type `DeviceType.PersonalDevice`. The provider is the addon `provider-personal-devices`: it runs on the hub, is forked, and is not grouped with other addons. The app reaches it only through the singleton capability `personal-device-app` on the hub. Every method runs with the caller's own session; no secret and no token is carried. The methods are `register`, `listMine`, `adopt`, `report` and `unregister`.
+
+**Registration.** The key is (installation id, registrant user). `register` is idempotent for that key. Another user signing in on the same installation gets a new device. Right after the create, the provider sets the owner with `deviceManager.setOwner`. From then on, visibility follows the owner, admin and sharing rules of the device manager.
+
+**Reports.** `report` is accepted only from the owner, on the installation that matches the device. An administrator is refused as well. Reports for one device are serialised and spaced at least 10 s apart; a dropped report is logged. A location fix older than the stored one, or more than 5 min ahead of the hub clock, is ignored and logged.
+
+A report writes the device capabilities `location`, `battery` and `network-link` (type and SSID). The `network-link` device types include `personal-device`. Optional readings become accessory children on the first report that carries them: app state (enum sensor), steps and free storage (numeric sensors), pressure (pressure sensor) and ambient light (ambient-light sensor).
+
+**An owner-less device after a crash.** If the process dies between the create and `setOwner`, the device is left without an owner. The provider removes such a row only when two reads 30 s apart both see the row present with no owner. A single read is not enough, and a missing row is treated as unknown and is never removed.
+
+**Who lists a device.** `listMine` and `register` match the registrant user, not the current owner. After an administrator reassigns a device, the new owner can still `report` and `unregister` it, but the device does not appear in that user's `listMine`. This is a known edge of the current design.
+
+**Unregister.** `unregister` is allowed to the owner or an administrator. It removes the device through `deviceManager`, so the tombstone and the device-removal hook described in [Deleting a device](#deleting-a-device-who-cleans-what-d864) apply. The provider's removal hook has one named no-op step, reserved for a future deregistration in the notification service.
 
 ## Deleting a device: who cleans what (D864)
 
