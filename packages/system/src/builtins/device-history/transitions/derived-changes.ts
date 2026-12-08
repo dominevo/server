@@ -82,7 +82,14 @@ export class DerivedChanges {
       }
       for (const p of read.points) {
         const value = valueOf(s.kind, p)
-        if (value !== undefined) points.push({ capName: s.capName, field: s.field, at: p.t, value })
+        if (value !== undefined)
+          points.push({
+            capName: s.capName,
+            field: s.field,
+            at: p.t,
+            value,
+            discrete: s.kind !== 'gauge',
+          })
       }
     }
     return coalesceChanges({ points, before, now: this.clock() })

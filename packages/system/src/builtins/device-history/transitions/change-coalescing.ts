@@ -12,6 +12,11 @@
  * that has not yet gone quiet is NOT returned: it is still being written by the device, and a
  * page read now and again a moment later must agree.
  *
+ * A DISCRETE field (a boolean or an enum series: `on`, a lock state, a mode) is never part of a
+ * burst: each recorded change is its own row at its own time, however fast, and none is dropped,
+ * so `on -> off -> on` within two seconds shows two changes, in order. Only a continuous
+ * measurement (a gauge) is settled.
+ *
  * Pure. Nothing else in the repository implements this rule; the write-time correlator that
  * held it before was removed with the confirmation machinery.
  */
@@ -28,6 +33,8 @@ export interface FieldPoint {
   readonly field: string
   readonly at: number
   readonly value: TransitionValue
+  /** The series is a boolean or an enum: every change is its own row. False = a gauge. */
+  readonly discrete: boolean
 }
 
 /** One change of an audited field, after the burst rule. `from` is never unknown here. */
@@ -83,6 +90,30 @@ function closeBurst(capName: string, burst: Burst, now: number, out: FieldChange
   }
 }
 
+/** Every change of a discrete field, one row each, at its own time. Never held, never netted. */
+function appendDiscreteChanges(
+  capName: string,
+  points: readonly FieldPoint[],
+  before: ReadonlyMap<string, TransitionValue>,
+  out: FieldChange[],
+): void {
+  const held = new Map<string, TransitionValue>()
+  for (const point of points.filter((p) => p.discrete).toSorted((a, b) => a.at - b.at)) {
+    const key = fieldKey(capName, point.field)
+    const prior = held.has(key) ? held.get(key) : before.get(key)
+    held.set(key, point.value)
+    // A field never seen before is the device being learned, not changing.
+    if (prior === undefined || sameValue(prior, point.value)) continue
+    out.push({
+      capName,
+      field: point.field,
+      at: point.at,
+      from: prior,
+      to: point.value,
+    })
+  }
+}
+
 /** Group the points of each capability into bursts and answer the net change of each field. */
 export function coalesceChanges(input: CoalesceInput): readonly FieldChange[] {
   const byCap = new Map<string, FieldPoint[]>()
@@ -92,7 +123,9 @@ export function coalesceChanges(input: CoalesceInput): readonly FieldChange[] {
     else list.push(point)
   }
   const out: FieldChange[] = []
-  for (const [capName, points] of byCap) {
+  for (const [capName, all] of byCap) {
+    appendDiscreteChanges(capName, all, input.before, out)
+    const points = all.filter((p) => !p.discrete)
     const held = new Map<string, TransitionValue>()
     for (const point of points) {
       const key = fieldKey(capName, point.field)
