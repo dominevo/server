@@ -12220,6 +12220,10 @@
       "locateDenied": "Location access was denied. Allow it for this site in your browser settings.",
       "locateUnavailable": "Your position could not be determined.",
       "locateTimeout": "Finding your position took too long. Try again."
+    },
+    "oneItem": {
+      "emptyTray": "Nothing picked yet. Choose one from the list.",
+      "failed": "The hub did not return the list. Try again."
     }
   },
   "helpers": {

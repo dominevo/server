@@ -12242,6 +12242,10 @@
       "locateDenied": "Accesso alla posizione negato. Consentilo per questo sito nelle impostazioni del browser.",
       "locateUnavailable": "Impossibile determinare la tua posizione.",
       "locateTimeout": "La ricerca della posizione ha richiesto troppo tempo. Riprova."
+    },
+    "oneItem": {
+      "emptyTray": "Ancora niente di selezionato. Scegli un elemento dalla lista.",
+      "failed": "L'hub non ha restituito la lista. Riprova."
     }
   },
   "helpers": {
