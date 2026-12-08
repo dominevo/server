@@ -34,7 +34,7 @@ describe('ViewerPage', () => {
     renderPage()
     const frame = screen.getByTitle('Dominevo viewer')
     expect(frame.tagName).toBe('IFRAME')
-    expect(frame.getAttribute('src')).toBe('/viewer/dominevo/')
+    expect(frame.getAttribute('src')).toBe('/viewer/dominevo/cameras?frame=admin')
     const allow = frame.getAttribute('allow') ?? ''
     // Intercom, PiP and fullscreen are features the viewer uses; a frame
     // that omits them silently disables the buttons inside it.
