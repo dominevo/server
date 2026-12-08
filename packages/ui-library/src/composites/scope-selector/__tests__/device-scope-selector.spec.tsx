@@ -49,6 +49,11 @@ vi.mock('../../device-picker/device-picker-grouping', async (importOriginal) => 
   usePickerDeviceAreas: () => ({ state: 'pending' }),
 }))
 
+// Who offers each device needs a hub client too; it is a hint, never a gate.
+vi.mock('../../device-picker/device-provider-label', () => ({
+  useDeviceProviderLabels: () => new Map<number, string>([[5, 'Reolink']]),
+}))
+
 const { DeviceScopeSelector } = await import('../DeviceScopeSelector')
 
 const CAMERA_FRONT: FakeDevice = {
@@ -154,6 +159,12 @@ describe('DeviceScopeSelector — chosen list', () => {
     expect(screen.queryByText('Front door')).toBeNull()
     fireEvent.click(screen.getByText('Yard').closest('label')!.querySelector('input')!)
     expect(onChange).toHaveBeenCalledWith({ kind: 'ids', ids: [7] })
+  })
+
+  it('draws the second line (room · type · provider) that tells same-named devices apart', () => {
+    fleet = [CAMERA_FRONT, CAMERA_YARD]
+    renderPicker({ kind: 'ids', ids: [] })
+    expect(screen.getByText(/Entrance · Camera · Reolink/)).toBeDefined()
   })
 
   it('warns that a chosen list is STATIC', () => {

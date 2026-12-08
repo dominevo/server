@@ -125,3 +125,49 @@ describe('ScopeSelector', () => {
     expect(screen.getByRole('button', { name: /Remove Luce salone/i })).toBeDefined()
   })
 })
+
+describe('ScopeSelector — Group by and Filters (one button, as in AddManyDialog)', () => {
+  const RICH: readonly AddManyItem<number>[] = [
+    { id: 1, name: 'Lamp', group: 'Hall', location: 'Upstairs', type: 'light' },
+    { id: 2, name: 'Blind', group: 'Kitchen', location: 'Ground', type: 'cover' },
+    { id: 3, name: 'Hall sensor', group: 'Hall', location: 'Upstairs', type: 'sensor' },
+  ]
+  const openMenu = (): void => {
+    fireEvent.click(screen.getByRole('button', { name: /Filters/ }))
+  }
+
+  it('offers Group by Area / Location / None, then Type and Area, behind ONE button', () => {
+    render(<Harness initial={[]} items={RICH} />)
+    expect(screen.getAllByRole('button', { name: /Filters/ })).toHaveLength(1)
+    openMenu()
+    for (const name of ['Area', 'Location', 'None']) {
+      expect(screen.getAllByRole('menuitem', { name })).not.toHaveLength(0)
+    }
+    expect(screen.getByRole('menuitem', { name: 'light' })).toBeDefined()
+    expect(screen.getByRole('menuitem', { name: 'Kitchen' })).toBeDefined()
+  })
+
+  it('regroups by location and flattens to no headers', () => {
+    render(<Harness initial={[]} items={RICH} />)
+    expect(screen.getByRole('heading', { name: /Hall/ })).toBeDefined()
+    openMenu()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Location' }))
+    expect(screen.getByRole('heading', { name: /Upstairs/ })).toBeDefined()
+    openMenu()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'None' }))
+    expect(screen.queryAllByRole('heading', { level: 3 })).toHaveLength(0)
+  })
+
+  it('Type narrows the list', () => {
+    render(<Harness initial={[]} items={RICH} />)
+    openMenu()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'light' }))
+    expect(screen.queryByText('Blind')).toBeNull()
+    expect(screen.getByText('Lamp')).toBeDefined()
+  })
+
+  it('draws a row second line when the item has a detail', () => {
+    render(<Harness initial={[]} items={[{ id: 1, name: 'Yard', detail: 'Camera · Reolink' }]} />)
+    expect(screen.getByText('Camera · Reolink')).toBeDefined()
+  })
+})

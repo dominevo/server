@@ -12,7 +12,7 @@ applies-to:
   - packages/addon-post-analysis/src/notification-center/alarm/alarm-mode-coverage.ts
   - packages/addon-post-analysis/src/notification-center/alarm/alarm-arm-guard.ts
   - packages/addon-admin-ui/src/pages/system/rule-scope-model.ts
-  - packages/addon-admin-ui/src/pages/system/RuleScopeField.tsx
+  - packages/addon-admin-ui/src/pages/system/RuleScopeSelector.tsx
   - packages/addon-admin-ui/src/pages/system/notification-class-scope-field.tsx
   - packages/addon-admin-ui/src/pages/system/class-picker-items.ts
   - packages/addon-admin-ui/src/pages/system/notification-rules.helpers.ts

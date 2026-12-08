@@ -13,6 +13,7 @@ import { useMemo } from 'react'
 import { useUiText } from '../../contexts/ui-text'
 import type { AddManyItem } from '../add-many-dialog/add-many-model'
 import { typeLabel } from '../device-picker/device-filter-bar'
+import { useDeviceProviderLabels } from '../device-picker/device-provider-label'
 import {
   pickerNeedsDeviceAreas,
   usePickerAreas,
@@ -60,6 +61,7 @@ export function useDeviceScopeItems(
   const t = useUiText()
   const areas = usePickerAreas(true)
   const deviceAreas = usePickerDeviceAreas(pickerNeedsDeviceAreas(items))
+  const providers = useDeviceProviderLabels(true)
   return useMemo(() => {
     const resolved = withResolvedAreas(items, deviceAreas)
     return resolved.map((item) => {
@@ -68,7 +70,15 @@ export function useDeviceScopeItems(
           ? areas.path(item.areaId).at(-1)?.name
           : undefined
       const type = item.type === undefined ? undefined : typeLabel(item.type, t)
-      return toAddManyItem(item, area, type)
+      // The second line tells same-named devices apart: room, type, container, provider.
+      const second = [
+        item.location != null && item.location !== '' ? item.location : undefined,
+        type,
+        item.detail,
+        providers.get(item.id),
+      ].filter((part): part is string => part !== undefined)
+      const base = toAddManyItem(item, area, type)
+      return second.length > 0 ? { ...base, detail: second.join(' · ') } : base
     })
-  }, [items, areas, deviceAreas, t])
+  }, [items, areas, deviceAreas, providers, t])
 }

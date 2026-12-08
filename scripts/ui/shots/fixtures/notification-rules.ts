@@ -97,7 +97,12 @@ export default defineFixtures({
               { id: 'open', label: 'Open gate', actionId: 'internal:gate', icon: 'unlock' },
             ],
           },
-          conditions: { classes: ['person'], zones: { ids: ['zone-door'] } },
+          // Devices 201/203/206 sit in the areas fixture; 999 was deleted — it shows as a removable "removed" row.
+          conditions: {
+            classes: ['person'],
+            zones: { ids: ['zone-door'] },
+            devices: [201, 203, 206, 999],
+          },
           // The legacy triple rides along so the pre-D897 editor (the 'before' shot) shows the same choice.
           media: {
             image: 'scene-boxes',
