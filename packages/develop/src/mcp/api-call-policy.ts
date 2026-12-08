@@ -41,6 +41,7 @@ export const CURATED_OWNERS: ReadonlyMap<string, string> = new Map([
   ['addonSettings.updateScopedSettings', 'configure_remote_access_set'],
   ['alarmPanel.arm', 'configure_alarm_set'],
   ['alarmPanel.disarm', 'configure_alarm_set'],
+  ['backup.upsertSchedule', 'configure_backup_schedule_set'],
   ['clusterUpdate.startClusterUpdate', 'ops_update_apply'],
   ['serverManagement.applyServerUpdate', 'ops_update_apply'],
   ['coreBlocks.create', 'configure_automation_save'],

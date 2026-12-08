@@ -6,7 +6,9 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { registerAutomationTools } from './configure-automations.js'
 import { registerCalibrateTools } from './configure-calibrate.js'
 import { registerZonesAlarmTools } from './configure-zones-alarm.js'
+import { registerBackupTools } from './configure-backups.js'
 import { registerNetworkTools } from './configure-network.js'
+import { registerUserTools } from './configure-users.js'
 import { registerNetworkAddressTools } from './network-addresses.js'
 import { registerExportTools } from './configure-exports.js'
 import { registerOidcTools } from './configure-oidc.js'
@@ -19,6 +21,8 @@ export function registerConfigureP3bTools(server: McpServer, ctx: McpContext): v
   registerCalibrateTools(server, ctx)
   registerExportTools(server, ctx)
   registerNetworkTools(server, ctx)
+  registerBackupTools(server, ctx)
+  registerUserTools(server, ctx)
   registerNetworkAddressTools(server, ctx)
   registerOidcTools(server, ctx)
   registerZonesAlarmTools(server, ctx)

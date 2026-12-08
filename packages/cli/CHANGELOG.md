@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A hub with no remote-access addon is reported in plain words, with the options, instead of a capability routing error
 - The setup wizard's storage step warns when recordings have under 50 GiB free or backups share a disk with recordings
+- MCP: configure_backups reads destinations, schedules and the last run; configure_backup_schedule_set changes a destination's schedule behind a confirm token; configure_users lists users with 2FA, passkey and default-password flags (admin only)
 
 ## [0.1.18] - 2026-12-08
 
