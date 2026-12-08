@@ -202,11 +202,37 @@ export interface InferenceDeviceView {
   readonly steps?: Readonly<Record<string, DeviceStepConfig>>
 }
 
+/** A CPU pool (`cpu`, `openvino:cpu`, …) as opposed to an accelerator. */
+function isCpuClass(d: { readonly backend: string; readonly device: string }): boolean {
+  return d.backend === 'cpu' || d.device === 'cpu'
+}
+
+/**
+ * The ONE CPU-class device a node enables by default, or `null` (planning#1031).
+ *
+ * A node on which the probe reports NO available accelerator has nothing but
+ * the CPU to detect on, so its best CPU pool is on by default: `openvino:cpu`
+ * when the runtime reports it (int8 IRs on a Zen/Core CPU), else the bare `cpu`
+ * floor. Any available accelerator — even one the operator stored as disabled —
+ * keeps every CPU-class device opt-IN (D215: the CPU is a fallback, never a
+ * peer). A stored entry still wins, in `mergeInferenceDevices`.
+ */
+function soleCpuDefaultKey(probed: readonly InferenceDeviceDescriptor[]): string | null {
+  const available = probed.filter((d) => d.available)
+  if (available.some((d) => !isCpuClass(d))) return null
+  const cpus = available.filter(isCpuClass)
+  const best =
+    cpus.find((d) => d.backend === 'openvino') ?? cpus.find((d) => d.key === 'cpu') ?? cpus[0]
+  return best?.key ?? null
+}
+
 /**
  * Merge a node's live-probed inference devices with its stored per-device map.
  *
  * The default is **AUTO = all discovered ACCELERATORS enabled** (spec C2,
- * opt-OUT) with TWO deliberate exceptions, both **opt-IN** (default disabled):
+ * opt-OUT) with TWO deliberate exceptions, both **opt-IN** (default disabled)
+ * — except on a node with NO available accelerator, where the best CPU-class
+ * device is enabled by default (`soleCpuDefaultKey`, planning#1031):
  *
  *   - **CPU floor (`cpu`)**: `enumerateInferenceDevices` always emits a
  *     universal `cpu` key on every platform; auto-enabling it would let the
@@ -249,15 +275,17 @@ export function mergeInferenceDevices(
   const probedByKey = new Map(probed.map((d) => [d.key, d]))
   const keys = new Set<string>([...probedByKey.keys(), ...Object.keys(stored)])
   const out: InferenceDeviceView[] = []
+  const cpuOnlyDefaultKey = soleCpuDefaultKey(probed)
   for (const key of Array.from(keys).toSorted()) {
     const descriptor = probedByKey.get(key)
     const opt = stored[key]
     const parsed = descriptor ?? parseDeviceKey(key)
     const weight = opt?.weight !== undefined && opt.weight > 0 ? opt.weight : 1
     // CPU-class devices (`cpu`, `openvino:cpu`, …) are opt-IN (default off —
-    // see the module doc); every other accelerator, a Coral included (D912),
-    // is opt-OUT (default on).
-    const autoDefault = parsed.backend !== 'cpu' && parsed.device !== 'cpu'
+    // see the module doc) EXCEPT the one node-level default `soleCpuDefaultKey`
+    // names; every other accelerator, a Coral included (D912), is opt-OUT
+    // (default on).
+    const autoDefault = isCpuClass(parsed) ? key === cpuOnlyDefaultKey : true
     out.push({
       key,
       backend: parsed.backend,
@@ -442,21 +470,33 @@ export function resolveInferenceDeviceEligibility(
       continue
     }
     if (canRunRoot && !canRunRoot(d.format)) {
-      excluded.push({ key: d.key, reason: 'cannot-host-camera-root', format: d.format })
+      excluded.push({
+        key: d.key,
+        reason: 'cannot-host-camera-root',
+        format: d.format,
+      })
       continue
     }
     // The operator switched the camera root off on this device (or on its node,
     // or cluster-wide): it may still run enrichment steps a root elsewhere jumps
     // onto it, but it never hosts a camera (D1065).
     if (isRootSwitchedOn && !isRootSwitchedOn(d.key)) {
-      excluded.push({ key: d.key, reason: 'root-switched-off', format: d.format })
+      excluded.push({
+        key: d.key,
+        reason: 'root-switched-off',
+        format: d.format,
+      })
       continue
     }
     // Last, and only for the fallback: an enabled CPU stays configured (it is
     // the safety net for the day the accelerators go) but never competes while
     // one of them is serving. See `'accelerator-preferred'`.
     if (isCpuFallback(d) && acceleratorServes) {
-      excluded.push({ key: d.key, reason: 'accelerator-preferred', format: d.format })
+      excluded.push({
+        key: d.key,
+        reason: 'accelerator-preferred',
+        format: d.format,
+      })
       continue
     }
     eligible[d.key] = d.weight
@@ -490,7 +530,10 @@ export function annotateInferenceDeviceExclusions(
   eligibility: InferenceDeviceEligibility,
 ): InferenceDeviceViewWithExclusion[] {
   const reasonByKey = new Map(eligibility.excluded.map((e) => [e.key, e.reason]))
-  return merged.map((view) => ({ ...view, exclusion: reasonByKey.get(view.key) ?? null }))
+  return merged.map((view) => ({
+    ...view,
+    exclusion: reasonByKey.get(view.key) ?? null,
+  }))
 }
 
 /**

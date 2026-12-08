@@ -118,6 +118,9 @@ describe('support_benchmark_run', () => {
     const dry = await supportBenchmarkRun(gatedHub(s.answers).ctx, s.deps, ARGS, undefined)
     expect(dryRunOf(dry).token).toBeUndefined()
     expect(JSON.stringify(dry)).toContain('not enabled')
+    // The refusal names the exact step, not "enable it in the admin UI".
+    expect(JSON.stringify(dry)).toContain('setAgentInferenceDevices')
+    expect(JSON.stringify(dry)).toContain('agentNodeId')
   })
 
   it('dry run refuses while a node benchmark is running', async () => {

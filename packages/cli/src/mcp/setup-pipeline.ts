@@ -18,6 +18,7 @@ import {
 } from '@dominevo/types'
 import { type DryRunOutcome, type GatedToolSpec, type HubClient } from '@dominevo/develop'
 import { z } from 'zod'
+import { disabledDeviceSteps } from './inference-device-step.js'
 import { adminGated, type AdminGatedResult } from './configure-common.js'
 import type { McpContext } from './context.js'
 import { cap, readQuery, withHub, type NoSessionResult, type RefusedResult } from './ops-hub.js'
@@ -51,6 +52,8 @@ export interface SetupPipelineResult {
   readonly unassigned: readonly { readonly deviceId: number; readonly name: string }[] | null
   /** `null`: the plan could not be computed — see `unavailable.plan`. */
   readonly proposal: AutoTunePlan | null
+  /** Present when a node has devices but none enabled: the exact step (Auto tune sizes enabled devices only). */
+  readonly nextSteps?: readonly string[]
   readonly unavailable: { readonly [part: string]: string }
 }
 
@@ -78,7 +81,9 @@ export async function setupPipeline(
     const refused = adminRefusal(connection, 'pipelineOrchestrator.planAutoTune')
     if (refused) return refused
     const client = connection.client
-    const unavailable: { [part: string]: string } = { ...nodesResult.unavailable }
+    const unavailable: { [part: string]: string } = {
+      ...nodesResult.unavailable,
+    }
     const [assignments, cameras, statuses, plan] = await Promise.all([
       readQuery(
         client,
@@ -131,6 +136,7 @@ export async function setupPipeline(
               .map((c) => ({ deviceId: c.id, name: c.name }))
           : null,
       proposal: plan.ok ? plan.value : null,
+      ...(plan.ok ? nextStepsOf(plan.value) : {}),
       unavailable,
     }
   })
@@ -168,7 +174,9 @@ export function setupPipelineSpec(client: HubClient): GatedToolSpec<SetupPipelin
           planHash: plan.value.planHash,
           nodeChanges: plan.value.nodeChanges,
           warnings: plan.value.warnings,
-          ...(plan.value.nodeChanges.length === 0 ? { problem: 'the plan changes nothing' } : {}),
+          ...(plan.value.nodeChanges.length === 0
+            ? { problem: planChangesNothingProblem(plan.value) }
+            : {}),
         },
       }
     },
@@ -184,6 +192,30 @@ export function setupPipelineSpec(client: HubClient): GatedToolSpec<SetupPipelin
       return parsed
     },
   }
+}
+
+function nextStepsOf(plan: AutoTunePlan): {
+  readonly nextSteps?: readonly string[]
+} {
+  const steps = disabledDeviceSteps(
+    plan.nodes.map((n) => ({
+      nodeId: n.nodeId,
+      devices: n.devices.map((d) => ({
+        deviceKey: d.deviceKey,
+        available: d.available,
+        enabled: d.enabled,
+      })),
+    })),
+  )
+  return steps.length === 0 ? {} : { nextSteps: steps }
+}
+
+/** "Changes nothing", plus the one manual step when disabled devices are the reason (planning#1031). */
+function planChangesNothingProblem(plan: AutoTunePlan): string {
+  const steps = nextStepsOf(plan).nextSteps ?? []
+  return steps.length === 0
+    ? 'the plan changes nothing'
+    : `the plan changes nothing because every inference device is disabled on a node (Auto tune sizes enabled devices only). Next step: ${steps.join('; ')}`
 }
 
 export function setupPipelineApply(

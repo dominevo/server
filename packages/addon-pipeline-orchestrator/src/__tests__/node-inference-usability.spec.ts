@@ -41,11 +41,12 @@ describe('resolveNodeInferenceUsability — what "unusable" means', () => {
   })
 
   it('a CPU-ONLY node with nothing configured is USABLE — the common install', () => {
-    // cpu/edgetpu are opt-IN, so they are excluded as `disabled`, not
-    // `unavailable`. Treating zero eligible devices as a veto would empty the
-    // cluster on every default install.
+    // The node's only device is the CPU, enabled by default (planning#1031).
+    // A CPU the operator disabled is excluded as `disabled`, not
+    // `unavailable`; treating zero eligible devices as a veto would empty the
+    // cluster.
     const u = usabilityOf([probed('cpu:0')], {})
-    expect(u.eligibleKeys).toEqual([])
+    expect(u.eligibleKeys).toEqual(['cpu:0'])
     expect(u.usable).toBe(true)
   })
 

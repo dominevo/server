@@ -143,9 +143,16 @@ describe('an excluded device never runs an inference (#610)', () => {
     expect(deviceKey).toBe(GPU)
   })
 
-  it('a CPU-only node that never configured anything keeps serving through its default pool', () => {
-    // The CPU is opt-IN: its default `disabled` is no operator statement.
+  it('a CPU-only node that never configured anything serves through its CPU (enabled by default, planning#1031)', () => {
     const eligibility = resolveInferenceDeviceEligibility([probed(CPU, 'cpu', 'cpu')], {})
+    expect(eligibility.eligible).toEqual({ [CPU]: 1 })
+    expect(isDefaultPoolExcluded(eligibility)).toBe(false)
+  })
+
+  it('a CPU-only node whose CPU the operator disabled keeps serving through its default pool', () => {
+    const eligibility = resolveInferenceDeviceEligibility([probed(CPU, 'cpu', 'cpu')], {
+      [CPU]: { enabled: false },
+    })
     expect(eligibility.eligible).toEqual({})
     expect(isDefaultPoolExcluded(eligibility)).toBe(false)
   })

@@ -12,6 +12,7 @@
  * A model whose warm runs were all shed, or that failed, is OMITTED with its
  * reason — never reported as a latency (D393).
  */
+import { enableDeviceStep } from './inference-device-step.js'
 import {
   DETECTOR_PERF,
   acceleratorKindOf,
@@ -377,7 +378,7 @@ export async function benchmarkDryRun(
     )
   if (!facts.enabled) {
     return refuse(
-      `${args.deviceKey} is available but not enabled on ${args.nodeId}; enable it in the admin UI (a Coral or CPU device is opt-in) and run again`,
+      `${args.deviceKey} is available but not enabled on ${args.nodeId} (benchmarks run through an enabled device's pool). Next step: ${enableDeviceStep(args.nodeId, args.deviceKey)}; then run again`,
     )
   }
   const format = formatOf(facts.backend)

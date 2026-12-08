@@ -125,9 +125,20 @@ describe('inference-device-model — pure default model map', () => {
     expect(byKey['cpu']!.enabled).toBe(true) // explicit opt-in wins over the CPU default-off
   })
 
-  it('mergeInferenceDevices — CPU defaults DISABLED when unconfigured (fallback, not balanced)', () => {
+  it('mergeInferenceDevices — CPU defaults DISABLED next to an accelerator (fallback, not balanced)', () => {
+    const merged = mergeInferenceDevices(
+      [
+        descriptor('openvino:gpu', 'openvino', 'gpu', 'openvino', true),
+        descriptor('cpu', 'cpu', 'cpu', 'onnx', true),
+      ],
+      {},
+    )
+    expect(merged.find((d) => d.key === 'cpu')!.enabled).toBe(false)
+  })
+
+  it('mergeInferenceDevices — the CPU defaults ENABLED when it is the node only device (planning#1031)', () => {
     const merged = mergeInferenceDevices([descriptor('cpu', 'cpu', 'cpu', 'onnx', true)], {})
-    expect(merged[0]!.enabled).toBe(false)
+    expect(merged[0]!.enabled).toBe(true)
   })
 
   it('mergeInferenceDevices — openvino:cpu (AMD) defaults DISABLED like the cpu floor', () => {

@@ -82,7 +82,7 @@ describe('support_diagnose_accelerator', () => {
     expect(out.fixSteps.join('\n')).toContain('/dev/dri')
   })
 
-  it('a Coral that is present but not enabled is misconfigured and says how to opt in (D39)', async () => {
+  it('a Coral that is present but not enabled is misconfigured and says how to enable it (D912)', async () => {
     const { ctx } = hubWith([device('edgetpu:usb', { enabled: false })])
     const out = await supportDiagnoseAccelerator(ctx, {
       nodeId: 'hub',
@@ -90,7 +90,7 @@ describe('support_diagnose_accelerator', () => {
     })
     if (out.status !== 'ok') throw new Error('expected ok')
     expect(out.verdict).toBe('misconfigured')
-    expect(out.fixSteps.join('\n')).toContain('never picked automatically')
+    expect(out.fixSteps.join('\n')).toContain('enabled by default')
     expect(out.optIn.length).toBeGreaterThan(0)
   })
 
