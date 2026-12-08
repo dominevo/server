@@ -18,13 +18,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Customize: the Add customization menu offers the whole Power and energy meter from one source device, and an empty linked-cameras, linked-devices or triggers section has its own Add button.
 - Customize: the add menu opens aligned to its button and the whole-capability link hint sits under the row title on a phone
 - Customize: the one-device pickers (cap link, command row, preset, trigger source, battery field) now list compatible devices in a bounded box with the pick shown and removable; Change opens on the stored device
-
-
-
-
-
 - The login next target uses the shared same-origin rule (also refuses encoded backslash and dot-dot).
 - The Viewer page shows only the camera viewer, not the viewer's own app shell
+
+
+
+
+
+
 
 ## [0.1.82] - 2026-12-08
 
