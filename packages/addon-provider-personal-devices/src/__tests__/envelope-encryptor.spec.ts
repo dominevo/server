@@ -1,7 +1,6 @@
 import {
   constants,
   createDecipheriv,
-  createHash,
   generateKeyPairSync,
   type KeyObject,
   privateDecrypt,
@@ -75,7 +74,7 @@ describe('encryptWithPublicKey', () => {
 
   it('a flipped byte in any field fails to open', async () => {
     const sealed = await sealEnvelope('payload', key.jwk)
-    for (const field of ['p', 't'] as const) {
+    for (const field of ['k', 'i', 'p', 't'] as const) {
       const bytes = Buffer.from(sealed[field], 'base64')
       bytes.writeUInt8(bytes.readUInt8(0) ^ 0x01, 0)
       const forged = Buffer.from(
@@ -102,15 +101,5 @@ describe('encryptWithPublicKey', () => {
     ]) {
       await expect(encryptWithPublicKey('x', bad)).rejects.toBeInstanceOf(EnvelopeKeyError)
     }
-  })
-
-  it('fingerprint of n || e is stable for the key (the id the phone sends with it)', () => {
-    const parsed = JSON.parse(key.jwk)
-    const digest = createHash('sha256')
-      .update(
-        Buffer.concat([Buffer.from(parsed.n, 'base64url'), Buffer.from(parsed.e, 'base64url')]),
-      )
-      .digest('base64url')
-    expect(digest).toMatch(/^[A-Za-z0-9_-]{43}$/)
   })
 })
