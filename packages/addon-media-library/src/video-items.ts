@@ -155,8 +155,12 @@ export async function videoItems(
 ): Promise<VideoItemsResult> {
   const albums = new Map<string, AlbumGroup>()
   const loose: string[] = []
+  // Roots may overlap (one inside another): a file belongs to the first root listed that holds it.
+  const claimed = new Set<string>()
   for (const { root, paths } of roots) {
     for (const path of paths.toSorted()) {
+      if (claimed.has(path)) continue
+      claimed.add(path)
       const albumDir = albumDirOf(root, path)
       if (albumDir === null) {
         loose.push(path)

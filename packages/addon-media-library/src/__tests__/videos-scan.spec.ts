@@ -27,7 +27,10 @@ describe('scanning a videos root', () => {
   afterEach(() => real.close())
 
   /** A provider that answers every title and counts how often it was asked. */
-  function spyProvider(): { readonly provider: MetadataProvider; readonly asked: string[] } {
+  function spyProvider(): {
+    readonly provider: MetadataProvider
+    readonly asked: string[]
+  } {
     const asked: string[] = []
     const provider: MetadataProvider = {
       id: 'tvmaze',
@@ -141,7 +144,9 @@ describe('scanning a videos root', () => {
     expect(entry?.reason).toBe('newEpisodes')
     expect(entry?.newEpisodeCount).toBe(2)
     // The batch opens on the album's newest video.
-    const target = await store.queryItems({ where: { id: entry?.targetEpisode?.itemId ?? '' } })
+    const target = await store.queryItems({
+      where: { id: entry?.targetEpisode?.itemId ?? '' },
+    })
     expect(target[0]?.title).toBe('Third')
     expect(rig.probed.length).toBeGreaterThan(0)
   })
@@ -317,54 +322,128 @@ describe('scanning a videos root', () => {
       expect(await albums(store)).toHaveLength(3)
     })
 
-    it('upgrade: two existing album rows become one that keeps the oldest id, watch state and recency', async () => {
-      const files = [`${A}/Chan/a.mp4`, `${B}/Chan/b.mp4`]
-      const { logger, deps } = rigOf(files)
-      const store = new LibraryStore(real.db, logger)
-      await store.init()
-      // Before the merge existed each folder was its own album: reproduce that state.
-      await scanLibrary({ ...deps, now: () => 1_000 }, sources({ videoRoots: [A] }))
-      const [old] = await albums(store)
+    /** The state before merging existed: one album per folder, the first root's one the NEWER. */
+    async function seedTwoAlbums(
+      store: LibraryStore,
+      deps: Parameters<typeof scanLibrary>[0],
+      files: readonly string[],
+      addedAt: { readonly first: number; readonly second: number },
+    ) {
+      await scanLibrary({ ...deps, now: () => addedAt.first }, sources({ videoRoots: [A] }))
+      const [firstAlbum] = await albums(store)
+      const secondId = itemId('folder', 'a', hashKey(`${B}/Chan`))
       const secondVideoId = itemId('folder', 'v', hashKey(files[1] ?? ''))
-      const second = { ...old, id: 'folder:a:0000000000000002', addedAt: 2_000, recentAt: 9_000 }
       const rows = await queryAll(real.db, ITEMS, 'id')
       const video = rows.find((row) => row['filePath'] === files[0])
       await real.db.upsertMany(
         ITEMS,
         ['id'],
         [
-          second,
+          { ...firstAlbum, addedAt: addedAt.first, recentAt: addedAt.first },
+          {
+            ...firstAlbum,
+            id: secondId,
+            addedAt: addedAt.second,
+            recentAt: 9_000,
+          },
           {
             ...video,
             id: secondVideoId,
-            parentId: second.id,
+            parentId: secondId,
             filePath: files[1],
-            addedAt: 2_000,
+            addedAt: addedAt.second,
           },
         ],
       )
+      return { firstId: firstAlbum?.id ?? '', secondId, secondVideoId }
+    }
+
+    it("upgrade: the OLDER of two existing rows survives (not the first root's), keeping watch state and recency", async () => {
+      const files = [`${A}/Chan/a.mp4`, `${B}/Chan/b.mp4`]
+      const { logger, deps } = rigOf(files)
+      const store = new LibraryStore(real.db, logger)
+      await store.init()
+      const ids = await seedTwoAlbums(store, deps, files, {
+        first: 5_000,
+        second: 1_000,
+      })
       await store.setProgress('ann', {
-        itemId: secondVideoId,
+        itemId: ids.secondVideoId,
         positionMs: 5_000,
         durationMs: 60_000,
         updatedAt: 3_000,
       })
       const newIds: string[] = []
       await scanLibrary(
-        { ...deps, now: () => 8_000, onInserted: (ids) => newIds.push(...ids) },
+        {
+          ...deps,
+          now: () => 8_000,
+          onInserted: (list) => newIds.push(...list),
+        },
         sources({ videoRoots: [A, B] }),
       )
       const after = await albums(store)
-      expect(after).toHaveLength(1)
-      expect(after[0]?.id).toBe(old?.id)
+      expect(after.map((album) => album.id)).toEqual([ids.secondId])
       expect(after[0]?.addedAt).toBe(1_000)
-      expect(after[0]?.recentAt).toBe(2_000)
+      expect(after[0]?.recentAt).toBe(9_000)
       const kids = (await store.queryItems({ where: { kind: 'video' } })).filter(
-        (item) => item.parentId === old?.id,
+        (item) => item.parentId === ids.secondId,
       )
       expect(kids).toHaveLength(2)
-      expect((await store.getProgress('ann', secondVideoId))?.positionMs).toBe(5_000)
+      expect((await store.getProgress('ann', ids.secondVideoId))?.positionMs).toBe(5_000)
       expect(newIds).toEqual([])
+    })
+
+    it('equal addedAt: the lowest id survives, and the same one on the next scan', async () => {
+      const files = [`${A}/Chan/a.mp4`, `${B}/Chan/b.mp4`]
+      const { logger, deps } = rigOf(files)
+      const store = new LibraryStore(real.db, logger)
+      await store.init()
+      const ids = await seedTwoAlbums(store, deps, files, {
+        first: 1_000,
+        second: 1_000,
+      })
+      const lowest = [ids.firstId, ids.secondId].toSorted()[0]
+      for (const now of [8_000, 9_000]) {
+        await scanLibrary({ ...deps, now: () => now }, sources({ videoRoots: [A, B] }))
+        expect((await albums(store)).map((album) => album.id)).toEqual([lowest])
+      }
+    })
+
+    it('the first root folder disappearing keeps the id and takes the next root spelling', async () => {
+      const files = [`${A}/Chan/a.mp4`, `${B}/CHAN/b.mp4`]
+      const first = rigOf(files)
+      const store = new LibraryStore(real.db, first.logger)
+      await store.init()
+      await scanLibrary(first.deps, sources({ videoRoots: [A, B] }))
+      const [before] = await albums(store)
+      expect(before?.title).toBe('Chan')
+      const later = rigOf([files[1] ?? ''])
+      const newIds: string[] = []
+      await scanLibrary(
+        { ...later.deps, onInserted: (list) => newIds.push(...list) },
+        sources({ videoRoots: [A, B] }),
+      )
+      const after = await albums(store)
+      expect(after.map((album) => album.id)).toEqual([before?.id])
+      expect(after[0]?.title).toBe('CHAN')
+      expect(newIds).toEqual([])
+    })
+
+    it('overlapping roots: one warn, each file once, no empty album', async () => {
+      const files = [`${A}/Chan/a.mp4`, `${A}/Chan/b.mp4`]
+      const { logger, deps } = rigOf(files)
+      const store = new LibraryStore(real.db, logger)
+      await store.init()
+      await scanLibrary(deps, sources({ videoRoots: [A, `${A}/Chan`] }))
+      const found = await albums(store)
+      expect(found.map((album) => album.title)).toEqual(['Chan'])
+      const videos = await store.queryItems({ where: { kind: 'video' } })
+      expect(videos).toHaveLength(2)
+      expect(videos.every((video) => video.parentId === found[0]?.id)).toBe(true)
+      const warns = logger.lines.filter((line) => line.message.includes('video folders overlap'))
+      expect(warns).toHaveLength(1)
+      expect(warns[0]?.level).toBe('warn')
     })
 
     it('removing one folder removes only its videos, and the album stays', async () => {

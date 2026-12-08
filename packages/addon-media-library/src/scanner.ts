@@ -296,6 +296,17 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
     })
     return false
   })
+  const overlapping = videoList.filter((root) =>
+    videoList.some((other) => other !== root && isUnder([other], root)),
+  )
+  if (overlapping.length > 0) {
+    logger.warn(
+      'video folders overlap: each file belongs to the first folder listed that holds it',
+      {
+        meta: { nested: overlapping.length },
+      },
+    )
+  }
   const walkRoots = [
     ...mediaRoots.map((root) => ({ root, videos: false })),
     ...videoList.map((root) => ({ root, videos: true })),
