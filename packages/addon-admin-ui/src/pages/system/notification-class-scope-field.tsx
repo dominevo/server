@@ -60,7 +60,13 @@ export function ClassScopeField({
             }
           : {
               kind: 'list',
-              list: { items: listItems, listState: 'answered', emptyMeansAll: true, noun: 'class' },
+              list: {
+                items: listItems,
+                listState: 'answered',
+                emptyMeansAll: true,
+                noun: 'class',
+                testId: 'class-picker',
+              },
             }
       }
     />

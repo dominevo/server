@@ -3676,7 +3676,12 @@
     },
     "legacy": "Questa regola esclude anche {{items}} — mantenuti al salvataggio.",
     "removeExclusions": "Rimuovi le esclusioni",
-    "cleared": "Salvando in questa modalità si rimuovono {{items}} dalla regola."
+    "cleared": "Salvando in questa modalità si rimuovono {{items}} dalla regola.",
+    "groupBy": {
+      "zones": "Camera",
+      "classes": "Categoria",
+      "other": "Gruppo"
+    }
   },
   "inlineEdit": {
     "editName": "Modifica nome",

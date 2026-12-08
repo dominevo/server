@@ -43,6 +43,8 @@ export interface ShellListingInput<Id extends AddManyId> {
   readonly filterId?: string
   readonly onFilterChange?: (id: string) => void
   readonly searchPlaceholder?: string
+  /** What the grouping and the group filter are called when it is not "Area" (Camera, Category). */
+  readonly areaLabel?: string
   /** Resets query, grouping and filters when it turns false (a closed dialog). */
   readonly active?: boolean
 }
@@ -62,6 +64,7 @@ export function useShellListing<Id extends AddManyId>({
   filterId,
   onFilterChange,
   searchPlaceholder,
+  areaLabel,
   active = true,
 }: ShellListingInput<Id>): ShellListing<Id> {
   const t = useUiText()
@@ -108,7 +111,7 @@ export function useShellListing<Id extends AddManyId>({
   const activeFilter = filters.find((f) => f.id === filterId) ?? filters[0]
   const groupModeLabel = (mode: AddManyGroupBy): string =>
     mode === 'area'
-      ? t('uiLibrary.addMany.groupArea', 'Area')
+      ? (areaLabel ?? t('uiLibrary.addMany.groupArea', 'Area'))
       : mode === 'location'
         ? t('uiLibrary.addMany.groupLocation', 'Location')
         : t('uiLibrary.addMany.groupNone', 'None')
@@ -165,7 +168,7 @@ export function useShellListing<Id extends AddManyId>({
           )}
           {showArea && (
             <>
-              {sectionLabel(t('uiLibrary.addMany.area', 'Area'))}
+              {sectionLabel(areaLabel ?? t('uiLibrary.addMany.area', 'Area'))}
               {[null, ...areas].map((value) => (
                 <DropdownItem
                   key={value ?? '\u0000any'}

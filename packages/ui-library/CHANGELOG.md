@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Generated hooks include the media library lookupSeries query.
 - ScopeSelector and DeviceScopeSelector on the selection shell (search, one Filters button, list scrolls inside, picked items with remove); the old DeviceSelectorPicker is gone
+- Add-many and scope lists sort rows by name with named groups first and the full area chain kept apart; a pick the list no longer offers leads the selection in the warning tone
 
 ## [0.1.43] - 2026-12-07
 

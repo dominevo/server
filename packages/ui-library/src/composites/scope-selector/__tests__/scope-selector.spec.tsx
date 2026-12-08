@@ -94,6 +94,13 @@ describe('ScopeSelector', () => {
     expect(screen.queryByRole('button', { name: /Remove Luce cucina/i })).toBeNull()
   })
 
+  it('leads the tray with a pick the list no longer offers, so a narrow strip shows it', () => {
+    // Stored LAST: without the reorder it would sit behind the other pills.
+    render(<Harness initial={[1, 2, 3, 99]} />)
+    const removes = screen.getAllByRole('button', { name: /^Remove /i })
+    expect(removes[0]?.getAttribute('aria-label')).toMatch(/99/)
+  })
+
   it('shows a stored id the list does not draw as a removable row', () => {
     render(<Harness initial={[99]} />)
     const remove = screen.getByRole('button', { name: /Remove .*99/i })
@@ -164,6 +171,30 @@ describe('ScopeSelector — Group by and Filters (one button, as in AddManyDialo
     fireEvent.click(screen.getByRole('menuitem', { name: 'light' }))
     expect(screen.queryByText('Blind')).toBeNull()
     expect(screen.getByText('Lamp')).toBeDefined()
+  })
+
+  it('names the grouping after what it groups by when it is not an area', () => {
+    render(
+      <ScopeSelector<number>
+        options={OPTIONS}
+        active="only"
+        onActiveChange={() => {}}
+        ariaLabel="Which zones"
+        list={{
+          items: RICH,
+          listState: 'answered',
+          noun: 'zone',
+          value: [],
+          onChange: () => {},
+          groupLabel: 'Camera',
+          testId: 'zone-picker',
+        }}
+      />,
+    )
+    expect(screen.getByTestId('zone-picker')).toBeDefined()
+    openMenu()
+    expect(screen.getAllByRole('menuitem', { name: 'Camera' }).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('menuitem', { name: 'Area' })).toBeNull()
   })
 
   it('draws a row second line when the item has a detail', () => {

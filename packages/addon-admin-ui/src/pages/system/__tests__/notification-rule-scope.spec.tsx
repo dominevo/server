@@ -118,6 +118,10 @@ describe('Devices: the pre-selector over ONE picker', () => {
     ).toEqual(['All', 'Only these', 'All except these'])
     expect(screen.getByRole('radio', { name: 'All' }).getAttribute('aria-checked')).toBe('true')
     expect(screen.queryByRole('button', { name: /Add devices/ })).toBeNull()
+    // The test hooks the old strip carried.
+    for (const mode of ['all', 'only', 'except']) {
+      expect(screen.getByTestId(`scope-mode-${mode}`)).toBeTruthy()
+    }
   })
 
   it('Only and Except each draw ONE picker, always open; Except edits devicesExclude', () => {
@@ -233,11 +237,11 @@ describe('Classes: the two catalog rows render as ONE field', () => {
     expect(screen.queryByRole('button', { name: /Add classes/ })).toBeNull()
   })
 
-  it('the class list groups by taxonomy CATEGORY and offers no "Group by"', () => {
+  it('the class list groups by taxonomy CATEGORY, and says so', () => {
     const seen = mountClasses(ruleScopeDraftOf<string>(undefined, undefined))
     fireEvent.click(screen.getByRole('radio', { name: 'Only these' }))
     const panel = screen.getByTestId('scope-selector-list')
-    expect(within(panel).queryByText('Group by')).toBeNull()
+    expect(screen.getByTestId('class-picker')).toBeTruthy()
     for (const title of ['Animal', 'Person', 'Vehicle']) {
       expect(within(panel).getByRole('region', { name: title })).toBeTruthy()
     }
@@ -249,7 +253,7 @@ describe('Classes: the two catalog rows render as ONE field', () => {
     const seen = mountClasses(ruleScopeDraftOf<string>(undefined, undefined))
     fireEvent.click(screen.getByRole('radio', { name: 'All except these' }))
     fireEvent.click(screen.getByRole('button', { name: 'Select all in Vehicle' }))
-    expect(lastSeen(seen)).toMatchObject({ mode: 'except', exclude: ['vehicle', 'car'] })
+    expect(lastSeen(seen)).toMatchObject({ mode: 'except', exclude: ['car', 'vehicle'] })
   })
 
   it('a stored class the taxonomy lacks is a removable row, never dropped (D49)', () => {

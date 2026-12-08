@@ -257,6 +257,14 @@ export function DeviceScopeSelector({
         list={{
           items: idItems,
           listState,
+          // Judged against the WHOLE fleet: a clamp hides devices from the list, it does not delete them (D315).
+          fleet: {
+            state: listState,
+            devices:
+              listState === 'answered'
+                ? (rawDevices ?? []).map((d) => ({ id: d.id, name: d.name }))
+                : undefined,
+          },
           noun: 'device',
           value: value.ids,
           onChange: (next) => onChange({ kind: 'ids', ids: next }),

@@ -35,6 +35,7 @@ import { SelectionShell, type SelectionShellItem } from '../selection-shell/Sele
 export interface ScopeOption<O extends string = string> {
   readonly id: O
   readonly label: string
+  readonly testId?: string
 }
 
 /** The list under an active choice that picks items. */
@@ -59,6 +60,10 @@ export interface ScopeListProps<Id extends AddManyId> {
   /** Said when the list has nothing at all to offer. */
   readonly emptyMessage?: string
   readonly searchPlaceholder?: string
+  /** What the items are grouped by when it is not an area (Camera for zones, Category for classes). */
+  readonly groupLabel?: string
+  /** A test hook on the list's box. */
+  readonly testId?: string
 }
 
 export interface ScopeSelectorProps<Id extends AddManyId, O extends string = string> {
@@ -91,6 +96,8 @@ function ScopeList<Id extends AddManyId>({
   note,
   emptyMessage,
   searchPlaceholder,
+  groupLabel,
+  testId,
 }: ScopeListProps<Id>): ReactNode {
   const t = useUiText()
   const [hadItems, setHadItems] = useState(savedHadItems || value.length > 0)
@@ -98,6 +105,7 @@ function ScopeList<Id extends AddManyId>({
   const listing = useShellListing<Id>({
     items,
     ...(searchPlaceholder !== undefined ? { searchPlaceholder } : {}),
+    ...(groupLabel !== undefined ? { areaLabel: groupLabel } : {}),
   })
   const judge: PickerFleetView<Id> = fleet ?? {
     state: listState,
@@ -108,7 +116,7 @@ function ScopeList<Id extends AddManyId>({
     const orphans = new Map(
       offListSelections(value, items, judge.devices, judge.state).map((row) => [row.id, row]),
     )
-    return value.map((id): SelectionShellItem => {
+    const rows = value.map((id): SelectionShellItem => {
       const item = byId.get(id)
       if (item !== undefined) {
         return {
@@ -117,8 +125,17 @@ function ScopeList<Id extends AddManyId>({
           ...(item.detail !== undefined ? { detail: item.detail } : {}),
         }
       }
-      return { id, label: orphanDeviceLabel(orphans.get(id) ?? { id, removed: false }, noun, t) }
+      return {
+        id,
+        label: orphanDeviceLabel(orphans.get(id) ?? { id, removed: false }, noun, t),
+        tone: 'warning',
+      }
     })
+    // A pick the list no longer offers leads, so a narrow strip shows it unexpanded.
+    return [
+      ...rows.filter((row) => row.tone === 'warning'),
+      ...rows.filter((row) => row.tone !== 'warning'),
+    ]
   }, [items, value, judge.devices, judge.state, noun, t])
 
   const toggle = (id: Id): void =>
@@ -176,7 +193,7 @@ function ScopeList<Id extends AddManyId>({
         })
       : t('uiLibrary.devicePicker.noneSelected', 'None selected'))
 
-  return (
+  const shell = (
     <>
       <SelectionShell
         testId="scope-selector-list"
@@ -194,6 +211,7 @@ function ScopeList<Id extends AddManyId>({
       {widening && <DevicesWidenWarning noun={noun} />}
     </>
   )
+  return testId === undefined ? shell : <div data-testid={testId}>{shell}</div>
 }
 
 export function ScopeSelector<Id extends AddManyId, O extends string = string>({
@@ -212,7 +230,11 @@ export function ScopeSelector<Id extends AddManyId, O extends string = string>({
       <SegmentedChoice
         label={ariaLabel}
         value={active}
-        options={options.map((option) => ({ value: option.id, label: option.label }))}
+        options={options.map((option) => ({
+          value: option.id,
+          label: option.label,
+          ...(option.testId !== undefined ? { testId: option.testId } : {}),
+        }))}
         onChange={onActiveChange}
       />
       {list !== undefined ? (

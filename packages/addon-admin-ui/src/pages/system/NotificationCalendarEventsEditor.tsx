@@ -266,6 +266,7 @@ export function NotificationCalendarEventsEditor({
                       listState: calendarsQuery.isPending ? 'pending' : 'answered',
                       emptyMeansAll: true,
                       noun: 'calendar',
+                      testId: 'calendar-picker',
                     },
                   })}
                 />

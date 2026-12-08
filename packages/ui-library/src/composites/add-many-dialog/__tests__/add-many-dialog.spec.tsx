@@ -129,6 +129,38 @@ describe('buildListing', () => {
     const groups = buildListing<number>({ ...base, items: ITEMS, query: 'kitchen' })
     expect(groups.flatMap((g) => g.items.map((i) => i.id))).toEqual([3])
   })
+  it('sorts rows by name; named groups first, "Other" last', () => {
+    const items: readonly AddManyItem<number>[] = [
+      { id: 1, name: 'Zed' },
+      { id: 2, name: 'Walnut', group: 'Study' },
+      { id: 3, name: 'Alpha', group: 'Attic' },
+      { id: 4, name: 'Beta', group: 'Study' },
+    ]
+    const groups = buildListing<number>({ ...base, items })
+    expect(groups.map((g) => g.title)).toEqual(['Attic', 'Study', 'Other'])
+    expect(groups[1]?.items.map((i) => i.name)).toEqual(['Beta', 'Walnut'])
+  })
+  it('sorts a location grouping the same way, "Other" last', () => {
+    const items: readonly AddManyItem<number>[] = [
+      { id: 1, name: 'A' },
+      { id: 2, name: 'B', location: 'Yard' },
+      { id: 3, name: 'C', location: 'Cellar' },
+    ]
+    const groups = buildListing<number>({ ...base, items, groupBy: 'location' })
+    expect(groups.map((g) => g.title)).toEqual(['Cellar', 'Yard', 'Other'])
+  })
+  it('keeps two rooms of one name on different floors apart, named by their chain', () => {
+    const items: readonly AddManyItem<number>[] = [
+      { id: 1, name: 'Lamp', group: 'Bedroom', groupPath: ['Home', 'First floor', 'Bedroom'] },
+      { id: 2, name: 'Bed', group: 'Bedroom', groupPath: ['Home', 'Ground floor', 'Bedroom'] },
+    ]
+    const groups = buildListing<number>({ ...base, items })
+    expect(groups).toHaveLength(2)
+    expect(groups.map((g) => g.title)).toEqual([
+      'Home › First floor › Bedroom',
+      'Home › Ground floor › Bedroom',
+    ])
+  })
 })
 
 const RICH: readonly AddManyItem<number>[] = [

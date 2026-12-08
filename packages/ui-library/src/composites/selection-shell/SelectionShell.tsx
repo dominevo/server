@@ -23,6 +23,8 @@ export interface SelectionShellItem {
   readonly label: string
   /** The line under the label (area, state). */
   readonly detail?: string
+  /** `warning`: a pick the list no longer offers (removed, unknown) — drawn in the warning tone. */
+  readonly tone?: 'warning'
   /** A per-item control drawn in the tray row (a member's field select). */
   readonly trailing?: ReactNode
 }
@@ -87,7 +89,14 @@ function TrayRow({
   return (
     <li className="flex flex-wrap items-center gap-2 rounded-md border border-border-subtle bg-surface px-2 py-1.5">
       <span className="flex min-w-32 flex-1 flex-col">
-        <span className="truncate text-sm text-foreground">{item.label}</span>
+        <span
+          className={cn(
+            'truncate text-sm',
+            item.tone === 'warning' ? 'text-warning' : 'text-foreground',
+          )}
+        >
+          {item.label}
+        </span>
         {item.detail !== undefined && (
           <span className="truncate text-xs text-foreground-muted">{item.detail}</span>
         )}
@@ -108,7 +117,12 @@ function Pill({
   readonly onRemove: (id: string | number) => void
 }): ReactNode {
   return (
-    <li className="inline-flex max-w-full items-center gap-1 rounded-full border border-border bg-surface pl-2.5 text-xs text-foreground">
+    <li
+      className={cn(
+        'inline-flex max-w-full items-center gap-1 rounded-full border bg-surface pl-2.5 text-xs',
+        item.tone === 'warning' ? 'border-warning text-warning' : 'border-border text-foreground',
+      )}
+    >
       <span className="truncate">{item.label}</span>
       <RemoveButton item={item} onRemove={onRemove} />
     </li>

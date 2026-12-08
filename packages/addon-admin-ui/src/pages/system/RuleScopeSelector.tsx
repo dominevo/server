@@ -67,6 +67,16 @@ const AXIS_WORDS: Readonly<
   calendars: { items: 'calendars', every: 'Every calendar — no restriction.' },
 }
 
+/** English fallbacks for `ruleScope.groupBy.*`: what a non-device list groups by. */
+const GROUP_BY_WORDS: Readonly<Record<RuleScopeAxis, string>> = {
+  devices: 'Area',
+  classes: 'Category',
+  zones: 'Camera',
+  faces: 'Group',
+  labels: 'Group',
+  calendars: 'Group',
+}
+
 /** What a list mode draws; the field adds the value and the change. */
 export type RuleScopePick<Id extends RuleScopeId> =
   | {
@@ -107,6 +117,14 @@ export function RuleScopeSelector<Id extends RuleScopeId>({
   const withItems = (key: string, fallback: string, value: string): string =>
     t(key, { items: value, defaultValue: fallback }).replaceAll('{{items}}', value)
   const items = t(`ruleScope.items.${plural}`, AXIS_WORDS[plural].items)
+  // What the list groups by: devices by area (the default); a zone by camera, a class by category.
+  const groupLabel =
+    plural === 'devices'
+      ? undefined
+      : t(
+          `ruleScope.groupBy.${plural === 'zones' || plural === 'classes' ? plural : 'other'}`,
+          GROUP_BY_WORDS[plural],
+        )
   const modes = RULE_SCOPE_MODES.filter(
     (mode) => mode !== 'except' || exceptOffered || draft.mode === 'except',
   )
@@ -153,12 +171,22 @@ export function RuleScopeSelector<Id extends RuleScopeId>({
       options={modes.map((mode) => ({
         id: mode,
         label: t(`ruleScope.mode.${mode}`, RULE_SCOPE_MODE_LABEL[mode]),
+        testId: `scope-mode-${mode}`,
       }))}
       active={draft.mode}
       onActiveChange={(mode) => onChange(switchRuleScopeMode(draft, mode))}
       ariaLabel={withItems('ruleScope.which', 'Which {{items}}', items)}
       allNote={t(`ruleScope.every.${plural}`, AXIS_WORDS[plural].every)}
-      {...(chosen?.kind === 'list' ? { list: { ...chosen.list, value, onChange: change } } : {})}
+      {...(chosen?.kind === 'list'
+        ? {
+            list: {
+              ...(groupLabel !== undefined ? { groupLabel } : {}),
+              ...chosen.list,
+              value,
+              onChange: change,
+            },
+          }
+        : {})}
       {...(chosen?.kind === 'custom' ? { custom: chosen.render(value, change) } : {})}
       notices={notices}
       {...(testId !== undefined ? { testId } : {})}

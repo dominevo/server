@@ -11,6 +11,12 @@ export interface AddManyItem<Id extends AddManyId = number> {
   readonly detail?: string
   /** The area the item sits in: the "Area" grouping and the Area filter. */
   readonly group?: string
+  /**
+   * The area's names from the root to `group` (a floor, then its room): two
+   * rooms of one name on different floors are two groups, and the groups sort
+   * in tree order. Absent: `group` alone.
+   */
+  readonly groupPath?: readonly string[]
   /** The location (room, site): the "Location" grouping. */
   readonly location?: string
   /** The kind of item: the Type filter. */
@@ -98,18 +104,64 @@ export function buildListing<Id extends AddManyId>(
       items: suggested,
     })
   }
-  const byGroup = new Map<string, AddManyItem<Id>[]>()
-  for (const item of visible) {
+  interface Bucket {
+    readonly path: readonly string[]
+    readonly items: AddManyItem<Id>[]
+  }
+  const byGroup = new Map<string, Bucket>()
+  for (const item of [...visible].sort(byName)) {
     if (suggestedSet.has(item.id)) continue
     // One flat run has no header: an empty title.
-    const title =
+    const path: readonly string[] | null =
       groupBy === 'none'
-        ? ''
-        : ((groupBy === 'location' ? item.location : item.group) ?? input.ungroupedTitle)
-    const list = byGroup.get(title)
-    if (list === undefined) byGroup.set(title, [item])
-    else list.push(item)
+        ? []
+        : groupBy === 'location'
+          ? item.location === undefined
+            ? null
+            : [item.location]
+          : (item.groupPath ?? (item.group === undefined ? null : [item.group]))
+    const key = path === null ? NO_GROUP_KEY : path.join(PATH_SEPARATOR)
+    const bucket = byGroup.get(key)
+    if (bucket === undefined) byGroup.set(key, { path: path ?? [], items: [item] })
+    else bucket.items.push(item)
   }
-  for (const [title, items] of byGroup) groups.push({ key: title, title, items })
+  // Named groups first, in tree order; "no area / location" (Other) last.
+  const ordered = [...byGroup.entries()].sort(([ka, a], [kb, b]) => {
+    if (ka === NO_GROUP_KEY || kb === NO_GROUP_KEY) {
+      return ka === NO_GROUP_KEY ? (kb === NO_GROUP_KEY ? 0 : 1) : -1
+    }
+    return comparePaths(a.path, b.path)
+  })
+  const lastNames = new Map<string, number>()
+  for (const [, bucket] of ordered) {
+    const last = bucket.path.at(-1) ?? ''
+    lastNames.set(last, (lastNames.get(last) ?? 0) + 1)
+  }
+  for (const [key, bucket] of ordered) {
+    const last = bucket.path.at(-1)
+    // Two groups with one name show their chain, so they never read as one.
+    const title =
+      key === NO_GROUP_KEY
+        ? input.ungroupedTitle
+        : last !== undefined && (lastNames.get(last) ?? 0) > 1
+          ? bucket.path.join(' \u203a ')
+          : (last ?? '')
+    groups.push({ key, title, items: bucket.items })
+  }
   return groups
+}
+
+const NO_GROUP_KEY = '\u0000none'
+const PATH_SEPARATOR = '\u0001'
+
+function byName<Id extends AddManyId>(a: AddManyItem<Id>, b: AddManyItem<Id>): number {
+  return a.name.localeCompare(b.name) || String(a.id).localeCompare(String(b.id))
+}
+
+function comparePaths(a: readonly string[], b: readonly string[]): number {
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    const order = (a[i] ?? '').localeCompare(b[i] ?? '')
+    if (order !== 0) return order
+  }
+  return a.length - b.length
 }

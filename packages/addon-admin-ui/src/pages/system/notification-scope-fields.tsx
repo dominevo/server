@@ -117,6 +117,7 @@ export function ZoneScopeField({
                 fleet: judge,
                 emptyMeansAll: true,
                 noun: 'zone',
+                testId: 'zone-picker',
               },
             }
       }
@@ -153,6 +154,7 @@ export function IdentityScopeField({
           items: listItems,
           listState: listStateOf(loading, failed),
           noun: 'face',
+          testId: 'identity-picker',
           // "Only these" with nobody picked is "any known face", not "every face".
           emptyMeansAll: mode === 'except',
           ...(mode === 'only'

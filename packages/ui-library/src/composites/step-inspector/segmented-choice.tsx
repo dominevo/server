@@ -12,6 +12,7 @@ export interface SegmentedChoiceOption<T extends string> {
   /** Not pickable right now; `reason` is what the operator reads on hover. */
   readonly disabled?: boolean
   readonly reason?: string
+  readonly testId?: string
 }
 
 export interface SegmentedChoiceProps<T extends string> {
@@ -34,6 +35,7 @@ export function SegmentedChoice<T extends string>({
           key={option.value}
           type="button"
           role="radio"
+          data-testid={option.testId}
           aria-checked={value === option.value}
           disabled={option.disabled === true}
           title={option.disabled === true ? option.reason : undefined}

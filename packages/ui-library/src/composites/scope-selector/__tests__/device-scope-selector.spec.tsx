@@ -167,6 +167,20 @@ describe('DeviceScopeSelector — chosen list', () => {
     expect(screen.getByText(/Entrance · Camera · Reolink/)).toBeDefined()
   })
 
+  it('judges a chosen id against the WHOLE fleet: a clamp hides it, it is not "removed" (D315)', () => {
+    fleet = [CAMERA_FRONT, CAMERA_YARD]
+    render(
+      <DeviceScopeSelector
+        value={{ kind: 'ids', ids: [7] }}
+        onChange={vi.fn()}
+        clampToDeviceIds={[5]}
+      />,
+    )
+    // 7 exists but is outside the clamp: named by its name, never "removed".
+    expect(screen.getByRole('button', { name: /Remove Yard/ })).toBeDefined()
+    expect(screen.queryByText(/removed/i)).toBeNull()
+  })
+
   it('warns that a chosen list is STATIC', () => {
     fleet = [CAMERA_YARD]
     renderPicker({ kind: 'ids', ids: [7] })

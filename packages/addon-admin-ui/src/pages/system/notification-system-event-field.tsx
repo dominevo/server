@@ -381,6 +381,7 @@ export function SystemEventField({
                   (mode === 'only' ? savedScope.include : savedScope.exclude).length > 0 ||
                   (mode === 'only' && savedHadDevices),
                 noun: isAlarm ? 'camera' : 'device',
+                testId: mode === 'only' ? 'system-event-include' : 'system-event-exclude',
               },
             })}
           />

@@ -65,10 +65,11 @@ export function useDeviceScopeItems(
   return useMemo(() => {
     const resolved = withResolvedAreas(items, deviceAreas)
     return resolved.map((item) => {
-      const area =
+      const chain =
         areas.state === 'answered' && item.areaId != null
-          ? areas.path(item.areaId).at(-1)?.name
-          : undefined
+          ? areas.path(item.areaId).map((a) => a.name)
+          : []
+      const area = chain.at(-1)
       const type = item.type === undefined ? undefined : typeLabel(item.type, t)
       // The second line tells same-named devices apart: room, type, container, provider.
       const second = [
@@ -77,7 +78,10 @@ export function useDeviceScopeItems(
         item.detail,
         providers.get(item.id),
       ].filter((part): part is string => part !== undefined)
-      const base = toAddManyItem(item, area, type)
+      const base = {
+        ...toAddManyItem(item, area, type),
+        ...(chain.length > 1 ? { groupPath: chain } : {}),
+      }
       return second.length > 0 ? { ...base, detail: second.join(' · ') } : base
     })
   }, [items, areas, deviceAreas, providers, t])

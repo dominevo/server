@@ -3601,7 +3601,12 @@
     },
     "legacy": "This rule also excludes {{items}} — kept when you save.",
     "removeExclusions": "Remove exclusions",
-    "cleared": "Saving in this mode clears {{items}} from the rule."
+    "cleared": "Saving in this mode clears {{items}} from the rule.",
+    "groupBy": {
+      "zones": "Camera",
+      "classes": "Category",
+      "other": "Group"
+    }
   },
   "inlineEdit": {
     "editName": "Edit name",
