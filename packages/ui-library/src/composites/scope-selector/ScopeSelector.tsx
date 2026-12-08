@@ -32,8 +32,8 @@ import {
 import { SegmentedChoice } from '../step-inspector/segmented-choice'
 import { SelectionShell, type SelectionShellItem } from '../selection-shell/SelectionShell'
 
-export interface ScopeOption {
-  readonly id: string
+export interface ScopeOption<O extends string = string> {
+  readonly id: O
   readonly label: string
 }
 
@@ -61,10 +61,10 @@ export interface ScopeListProps<Id extends AddManyId> {
   readonly searchPlaceholder?: string
 }
 
-export interface ScopeSelectorProps<Id extends AddManyId> {
-  readonly options: readonly ScopeOption[]
-  readonly active: string
-  readonly onActiveChange: (id: string) => void
+export interface ScopeSelectorProps<Id extends AddManyId, O extends string = string> {
+  readonly options: readonly ScopeOption<O>[]
+  readonly active: O
+  readonly onActiveChange: (id: O) => void
   /** The choices' accessible name ("Which devices"). */
   readonly ariaLabel: string
   /** What the active choice means when it has no list (All). */
@@ -147,7 +147,7 @@ function ScopeList<Id extends AddManyId>({
     body = (
       <p className="px-2 py-6 text-sm text-foreground-muted">
         {emptyMessage ??
-          t('uiLibrary.scopeSelector.noneAvailable', 'No {{plural}} available.', { plural })}
+          t('uiLibrary.devicePicker.noneAvailable', 'No {{plural}} available.', { plural })}
       </p>
     )
   } else if (listing.groups.length === 0) {
@@ -196,7 +196,7 @@ function ScopeList<Id extends AddManyId>({
   )
 }
 
-export function ScopeSelector<Id extends AddManyId>({
+export function ScopeSelector<Id extends AddManyId, O extends string = string>({
   options,
   active,
   onActiveChange,
@@ -206,7 +206,7 @@ export function ScopeSelector<Id extends AddManyId>({
   custom,
   notices,
   testId,
-}: ScopeSelectorProps<Id>): ReactNode {
+}: ScopeSelectorProps<Id, O>): ReactNode {
   return (
     <div className="mt-1 space-y-1.5" data-testid={testId}>
       <SegmentedChoice

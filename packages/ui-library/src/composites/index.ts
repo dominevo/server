@@ -454,17 +454,6 @@ export {
   selectedDeviceOptions,
 } from './device-select-filter'
 export type {
-  DeviceSelectorTab,
-  SelectorDevice,
-} from './device-selector-picker'
-// v3 DeviceSelector editor — shared by the raw ScopePicker row and the
-// simple Access panel, so one wire shape has exactly one editor.
-export {
-  DeviceSelectorPicker,
-  describeDeviceSelector,
-  tabForSelector,
-} from './device-selector-picker'
-export type {
   DeviceStepMatrixHandle,
   DeviceStepMatrixProps,
 } from './device-step-matrix'

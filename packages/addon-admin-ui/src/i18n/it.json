@@ -8971,7 +8971,9 @@
       "noType": "Nessun tipo scelto",
       "noRoom": "Nessuna stanza scelta",
       "tabAreas": "Per area",
-      "areasFootnote": "Una regola per area copre anche le sotto-aree. Viene mostrata come salvata; le aree si scelgono altrove."
+      "areasFootnote": "Una regola per area copre anche le sotto-aree. Viene mostrata come salvata; le aree si scelgono altrove.",
+      "ariaLabel": "Quali dispositivi",
+      "fixedListPlain": "Un elenco fisso: un dispositivo aggiunto in seguito non è incluso finché non lo modifichi."
     },
     "mediaPlayerPanel": {
       "repeatOff": "No",

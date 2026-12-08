@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * <DeviceSelectorPicker> — the v3 `DeviceSelector` editor.
+ * <DeviceScopeSelector> — the v3 `DeviceSelector` editor.
  *
  * It lives HERE, with the composite, not in the admin UI: the picker resolves
  * its own fleet through the generated hooks, so the admin-UI side can only
@@ -32,7 +32,7 @@ interface FakeDevice {
 
 let fleet: readonly FakeDevice[] = []
 
-vi.mock('../../generated/system-hooks', () => ({
+vi.mock('../../../generated/system-hooks', () => ({
   useDeviceManagerListAreas: () => ({
     data: [{ id: 'lounge', name: 'Lounge', parentId: null }],
     isLoading: false,
@@ -42,7 +42,14 @@ vi.mock('../../generated/system-hooks', () => ({
   useAddonsList: () => ({ data: [], isLoading: false, error: null }),
 }))
 
-const { DeviceSelectorPicker } = await import('../device-selector-picker')
+// The area reads need a hub client; an unanswered read groups nothing (D315).
+vi.mock('../../device-picker/device-picker-grouping', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../device-picker/device-picker-grouping')>()),
+  usePickerAreas: () => ({ state: 'pending' }),
+  usePickerDeviceAreas: () => ({ state: 'pending' }),
+}))
+
+const { DeviceScopeSelector } = await import('../DeviceScopeSelector')
 
 const CAMERA_FRONT: FakeDevice = {
   id: 5,
@@ -67,22 +74,22 @@ const SIREN: FakeDevice = {
 }
 
 function renderPicker(value: DeviceSelector, onChange = vi.fn()) {
-  const utils = render(<DeviceSelectorPicker value={value} onChange={onChange} />)
+  const utils = render(<DeviceScopeSelector value={value} onChange={onChange} />)
   return { ...utils, onChange }
 }
 
-describe('DeviceSelectorPicker — tabs', () => {
+describe('DeviceScopeSelector — tabs', () => {
   it('omits the room tab when nothing in the fleet has a room', () => {
     fleet = [CAMERA_YARD, SIREN]
     renderPicker({ kind: 'all' })
-    expect(screen.getByRole('button', { name: 'By type' })).toBeDefined()
-    expect(screen.queryByRole('button', { name: 'By room' })).toBeNull()
+    expect(screen.getByRole('radio', { name: 'By type' })).toBeDefined()
+    expect(screen.queryByRole('radio', { name: 'By room' })).toBeNull()
   })
 
   it('offers the room tab as soon as one device carries a room', () => {
     fleet = [CAMERA_FRONT, CAMERA_YARD]
     renderPicker({ kind: 'all' })
-    expect(screen.getByRole('button', { name: 'By room' })).toBeDefined()
+    expect(screen.getByRole('radio', { name: 'By room' })).toBeDefined()
   })
 
   it('keeps the room tab reachable when the CURRENT selector is a room one', () => {
@@ -90,28 +97,28 @@ describe('DeviceSelectorPicker — tabs', () => {
     // Hiding the tab would strand the operator on a selector they cannot see.
     fleet = [CAMERA_YARD]
     renderPicker({ kind: 'locations', locations: ['Entrance'] })
-    expect(screen.getByRole('button', { name: 'By room' })).toBeDefined()
+    expect(screen.getByRole('radio', { name: 'By room' })).toBeDefined()
   })
 
   it('switching a tab resets to an EMPTY selector, never to `all`', () => {
     fleet = [CAMERA_FRONT, CAMERA_YARD, SIREN]
     const { onChange } = renderPicker({ kind: 'all' })
-    fireEvent.click(screen.getByRole('button', { name: 'By type' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'By type' }))
     expect(onChange).toHaveBeenCalledWith({ kind: 'types', types: [] })
   })
 })
 
-describe('DeviceSelectorPicker — an existing area rule', () => {
+describe('DeviceScopeSelector — an existing area rule', () => {
   it('is shown by area name, offers no switch that would drop it, and emits nothing', () => {
     fleet = [CAMERA_FRONT]
     const { onChange } = renderPicker({ kind: 'areas', areas: ['lounge', 'gone'] })
     expect(screen.getByText('Lounge, gone')).toBeDefined() // an unknown id stays readable
-    expect(screen.getByRole('button', { name: 'By area' })).toBeDefined()
+    expect(screen.getByRole('radio', { name: 'By area' })).toBeDefined()
     expect(onChange).not.toHaveBeenCalled()
   })
 })
 
-describe('DeviceSelectorPicker — live counts', () => {
+describe('DeviceScopeSelector — live counts', () => {
   it('counts devices per type', () => {
     fleet = [CAMERA_FRONT, CAMERA_YARD, SIREN]
     renderPicker({ kind: 'types', types: [] })
@@ -126,11 +133,9 @@ describe('DeviceSelectorPicker — live counts', () => {
     // remaining in the grant — the control would be lying about the grant.
     fleet = [CAMERA_YARD]
     renderPicker({ kind: 'types', types: [DeviceType.Siren] })
-    const sirenRow = screen.getByText('Siren').closest('label')
-    expect(sirenRow).not.toBeNull()
-    const checkbox = sirenRow === null ? null : sirenRow.querySelector('input')
-    expect(checkbox).not.toBeNull()
-    expect(checkbox instanceof HTMLInputElement && checkbox.checked).toBe(true)
+    // Listed at 0 AND in the tray with a remove, so the operator can drop it.
+    expect(screen.getAllByText('Siren').length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByRole('button', { name: /Remove Siren/i })).toBeDefined()
   })
 
   it('counts devices per room', () => {
@@ -141,7 +146,7 @@ describe('DeviceSelectorPicker — live counts', () => {
   })
 })
 
-describe('DeviceSelectorPicker — chosen list', () => {
+describe('DeviceScopeSelector — chosen list', () => {
   it('filters by name and toggles ids', () => {
     fleet = [CAMERA_FRONT, CAMERA_YARD, SIREN]
     const { onChange } = renderPicker({ kind: 'ids', ids: [] })
@@ -158,7 +163,7 @@ describe('DeviceSelectorPicker — chosen list', () => {
   })
 })
 
-describe('DeviceSelectorPicker — includeLinked', () => {
+describe('DeviceScopeSelector — includeLinked', () => {
   it('is absent unless the caller wires it', () => {
     fleet = [CAMERA_YARD]
     renderPicker({ kind: 'all' })
@@ -168,7 +173,7 @@ describe('DeviceSelectorPicker — includeLinked', () => {
   it('spells out the CONSEQUENCE when it is off', () => {
     fleet = [CAMERA_FRONT, SIREN]
     render(
-      <DeviceSelectorPicker
+      <DeviceScopeSelector
         value={{ kind: 'all' }}
         onChange={vi.fn()}
         includeLinked={false}
@@ -181,7 +186,7 @@ describe('DeviceSelectorPicker — includeLinked', () => {
   it('states what it covers when it is on', () => {
     fleet = [CAMERA_FRONT, SIREN]
     render(
-      <DeviceSelectorPicker
+      <DeviceScopeSelector
         value={{ kind: 'all' }}
         onChange={vi.fn()}
         includeLinked

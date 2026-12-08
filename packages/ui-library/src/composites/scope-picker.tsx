@@ -11,7 +11,7 @@
  *   - capability → target: cap name from `KNOWN_CAP_NAMES`
  *   - addon      → target: addon id from `useAddonsList`
  *   - device     → a v3 `DeviceSelector` (all / ids / types / locations)
- *                  plus `includeLinked`, edited by `<DeviceSelectorPicker>`
+ *                  plus `includeLinked`, edited by `<DeviceScopeSelector>`
  *
  * `access` is always 3 independent checkboxes (view / create / delete).
  *
@@ -33,7 +33,7 @@ import {
   type TokenScope,
 } from '@dominevo/types'
 
-import { DeviceSelectorPicker, describeDeviceSelector } from './device-selector-picker'
+import { DeviceScopeSelector, describeDeviceSelector } from './scope-selector/DeviceScopeSelector'
 import { defaultUiText, useUiText, type UiTextFn } from '../contexts/ui-text'
 
 /** `<select>` value → the tri-state `includeLinked` it means. */
@@ -326,8 +326,7 @@ export function ScopePicker({
 
             {row.type === 'device' ? (
               <div className="min-w-[200px] flex-1 space-y-1.5">
-                <DeviceSelectorPicker
-                  dense
+                <DeviceScopeSelector
                   value={row.selector}
                   onChange={(selector) => update(idx, { selector })}
                   clampToDeviceIds={parentDeviceClamp}

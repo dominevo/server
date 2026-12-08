@@ -8949,7 +8949,9 @@
       "noType": "No type chosen",
       "noRoom": "No room chosen",
       "tabAreas": "By area",
-      "areasFootnote": "An area rule covers its sub-areas too. It is shown as saved; areas are picked elsewhere."
+      "areasFootnote": "An area rule covers its sub-areas too. It is shown as saved; areas are picked elsewhere.",
+      "ariaLabel": "Which devices",
+      "fixedListPlain": "A fixed list — a device added later is not covered until you edit this."
     },
     "mediaPlayerPanel": {
       "repeatOff": "Off",
