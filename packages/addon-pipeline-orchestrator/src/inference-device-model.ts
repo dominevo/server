@@ -195,6 +195,12 @@ export interface InferenceDeviceView {
    */
   readonly presence: InferenceDevicePresence
   readonly enabled: boolean
+  /**
+   * Is there a STORED entry for this key? `false` means `enabled` is only the
+   * derived default (it can change when the node's hardware does), so a
+   * read-patch-write must not freeze it into a stored entry.
+   */
+  readonly stored: boolean
   readonly weight: number
   readonly maxSessions: number | null
   readonly defaultModelId: string
@@ -294,6 +300,7 @@ export function mergeInferenceDevices(
       available: descriptor?.available ?? false,
       presence: descriptor === undefined ? 'absent' : 'present',
       enabled: opt?.enabled ?? autoDefault,
+      stored: opt !== undefined,
       weight,
       maxSessions: opt?.maxSessions ?? null,
       defaultModelId: defaultModelIdForDevice(key),
@@ -389,8 +396,10 @@ export interface InferenceDeviceEligibility {
 }
 
 /** Is this device the CPU fallback rather than a real accelerator? */
-function isCpuFallback(view: { readonly backend: string }): boolean {
-  return view.backend === 'cpu'
+function isCpuFallback(view: { readonly backend: string; readonly device: string }): boolean {
+  // Every CPU-class pool, whatever its backend: `openvino:cpu` is as much a
+  // fallback as the bare `cpu` floor (D215, planning#1031).
+  return isCpuClass(view)
 }
 
 export function resolveInferenceDeviceEligibility(
@@ -470,33 +479,21 @@ export function resolveInferenceDeviceEligibility(
       continue
     }
     if (canRunRoot && !canRunRoot(d.format)) {
-      excluded.push({
-        key: d.key,
-        reason: 'cannot-host-camera-root',
-        format: d.format,
-      })
+      excluded.push({ key: d.key, reason: 'cannot-host-camera-root', format: d.format })
       continue
     }
     // The operator switched the camera root off on this device (or on its node,
     // or cluster-wide): it may still run enrichment steps a root elsewhere jumps
     // onto it, but it never hosts a camera (D1065).
     if (isRootSwitchedOn && !isRootSwitchedOn(d.key)) {
-      excluded.push({
-        key: d.key,
-        reason: 'root-switched-off',
-        format: d.format,
-      })
+      excluded.push({ key: d.key, reason: 'root-switched-off', format: d.format })
       continue
     }
     // Last, and only for the fallback: an enabled CPU stays configured (it is
     // the safety net for the day the accelerators go) but never competes while
     // one of them is serving. See `'accelerator-preferred'`.
     if (isCpuFallback(d) && acceleratorServes) {
-      excluded.push({
-        key: d.key,
-        reason: 'accelerator-preferred',
-        format: d.format,
-      })
+      excluded.push({ key: d.key, reason: 'accelerator-preferred', format: d.format })
       continue
     }
     eligible[d.key] = d.weight
@@ -530,10 +527,7 @@ export function annotateInferenceDeviceExclusions(
   eligibility: InferenceDeviceEligibility,
 ): InferenceDeviceViewWithExclusion[] {
   const reasonByKey = new Map(eligibility.excluded.map((e) => [e.key, e.reason]))
-  return merged.map((view) => ({
-    ...view,
-    exclusion: reasonByKey.get(view.key) ?? null,
-  }))
+  return merged.map((view) => ({ ...view, exclusion: reasonByKey.get(view.key) ?? null }))
 }
 
 /**

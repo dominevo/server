@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Activating a model no longer stores the derived default of an inference device, so the CPU default of a CPU-only node does not stay on after an accelerator is added
+
 ## [0.1.4] - 2026-12-06
 
 ### Changed

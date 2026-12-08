@@ -444,7 +444,6 @@
   "deviceOps.getRawState": "device",
   "deviceOps.getSettingsSchema": "device",
   "deviceOps.getStreamSources": "device",
-  "deviceOps.removeDevice": "admin",
   "deviceOps.runAction": "device",
   "deviceOps.setConfig": "admin",
   "deviceProvider.adoptDiscoveredDevice": "admin",

@@ -637,6 +637,13 @@ const NodeInferenceDeviceSchema = z.object({
    * (unavailable) key keeps its stored value.
    */
   enabled: z.boolean(),
+  /**
+   * Whether a STORED entry backs `enabled`. `false`: `enabled` is only the
+   * derived default (e.g. the CPU of a node with no accelerator) — a
+   * read-patch-write must not freeze it. Absent (an older orchestrator) reads
+   * as stored.
+   */
+  stored: z.boolean().optional(),
   /** Relative balancer weight for the enabled device (default 1). */
   weight: z.number(),
   /**

@@ -131,6 +131,8 @@ export function patchStepModelOnDevices(
   const targets = new Set(targetKeys)
   const out: InferenceDevicesWriteMap = {}
   for (const d of devices) {
+    // A derived default (no stored entry) is not this write's to freeze.
+    if (!targets.has(d.key) && d.stored === false) continue
     const steps: Record<string, DeviceStepConfig> = { ...d.steps }
     if (targets.has(d.key)) {
       const prev = steps[stepId]
@@ -158,6 +160,8 @@ export function applyStepSettingsOnDevice(
 ): InferenceDevicesWriteMap {
   const out: InferenceDevicesWriteMap = {}
   for (const d of devices) {
+    // A derived default (no stored entry) is not this write's to freeze.
+    if (d.key !== selectedDeviceKey && d.stored === false) continue
     const steps: Record<string, DeviceStepConfig> = { ...d.steps }
     if (d.key === selectedDeviceKey) {
       const prev = steps[stepId]

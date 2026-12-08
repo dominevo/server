@@ -7,6 +7,7 @@ supersedes:
 applies-to:
   - packages/addon-pipeline-orchestrator/src/inference-device-model.ts
   - packages/cli/src/mcp/inference-device-step.ts
+  - packages/addon-model-studio/src/ui/installed-activation.ts
 ---
 
 ## Context
@@ -33,9 +34,21 @@ Benchmark, Auto tune (`configure_setup_pipeline`, `setup_pipeline.nextSteps`)
 name the exact step (`setAgentInferenceDevices`, `agentNodeId`, the device key)
 whenever a node has available devices and none enabled.
 
+The CPU fallback (`accelerator-preferred`) covers every CPU-class device,
+`openvino:cpu` included, so adding an accelerator later takes the node off the
+CPU even when the CPU entry is stored enabled. Device rows carry `stored`
+(an entry exists vs a derived default); Activate / Settings save write only
+stored entries plus the patched one, so a derived default is never frozen.
+
 ## Consequences
 
 A CPU-only node detects with no operator action. An operator who disables the
 only CPU device of an `openvino:cpu` node still gets the "no eligible device"
 refusal, which is their statement. A disabled bare `cpu` keeps serving through
 the runner's default pool, as before.
+
+A probe blip is the remaining edge: while the only accelerator is reported
+unavailable, a CPU-class device that is enabled (stored, or the derived
+default) is eligible and serves; when the accelerator returns it is
+`accelerator-preferred` again and sessions move back on the next election.
+Nothing is stored by the blip itself.

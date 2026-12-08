@@ -467,6 +467,7 @@ describe('PipelineOrchestrator — getNodeInferenceDevices', () => {
       available: true,
       presence: 'present',
       enabled: true,
+      stored: true,
       weight: 2,
       maxSessions: null,
       defaultModelId: 'yolov9m-320-int8',
@@ -538,6 +539,7 @@ describe('PipelineOrchestrator — getNodeInferenceDevices', () => {
         // The probe did not answer: nothing is claimed about the hardware.
         presence: 'unknown',
         enabled: true,
+        stored: true,
         weight: 1,
         maxSessions: null,
         defaultModelId: 'yolov9m-320-int8',

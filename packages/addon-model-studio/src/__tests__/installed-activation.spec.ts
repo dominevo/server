@@ -22,6 +22,7 @@ function device(
     format: 'openvino',
     available: true,
     enabled: true,
+    stored: true,
     weight: 1,
     maxSessions: null,
     defaultModelId: 'yolo26n',
@@ -240,5 +241,41 @@ describe('applyStepSettingsOnDevice', () => {
     expect(out['openvino:npu']?.steps?.['object-detection']).toEqual({
       modelId: 'yolo26s',
     })
+  })
+})
+
+describe('a derived default is never frozen into a stored entry (planning#1031)', () => {
+  const CPU_ONLY = [
+    device({ key: 'openvino:cpu', backend: 'openvino', device: 'cpu', stored: false }),
+    device({ key: 'cpu', backend: 'cpu', device: 'cpu', enabled: false, stored: false }),
+  ]
+
+  it('Activate writes the targeted device and leaves every derived one out', () => {
+    const out = patchStepModelOnDevices(CPU_ONLY, 'object-detection', 'yolov9m-320-int8', [
+      'openvino:cpu',
+    ])
+    expect(Object.keys(out)).toEqual(['openvino:cpu'])
+  })
+
+  it('Activate on another device does not store the derived CPU default', () => {
+    const devices = [...CPU_ONLY, device({ key: 'openvino:gpu', stored: true })]
+    const out = patchStepModelOnDevices(devices, 'object-detection', 'yolov9m-320-int8', [
+      'openvino:gpu',
+    ])
+    expect(Object.keys(out)).toEqual(['openvino:gpu'])
+  })
+
+  it('a STORED entry is still kept as shown', () => {
+    const devices = [
+      device({ key: 'openvino:cpu', backend: 'openvino', device: 'cpu', stored: true }),
+      device({ key: 'openvino:gpu', stored: true }),
+    ]
+    const out = patchStepModelOnDevices(devices, 'object-detection', 'm', ['openvino:gpu'])
+    expect(Object.keys(out).toSorted()).toEqual(['openvino:cpu', 'openvino:gpu'])
+  })
+
+  it('Settings save leaves derived devices out too', () => {
+    const out = applyStepSettingsOnDevice(CPU_ONLY, 'object-detection', 'm', {}, 'openvino:cpu')
+    expect(Object.keys(out)).toEqual(['openvino:cpu'])
   })
 })
