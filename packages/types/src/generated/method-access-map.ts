@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1681 method paths across 231 capabilities.
+ * Coverage: 1682 method paths across 231 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
