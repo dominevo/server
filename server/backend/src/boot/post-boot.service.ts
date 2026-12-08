@@ -117,6 +117,8 @@ export class PostBootService {
 
   private emitTlsCertChangedIfReissued(tlsCert: EnsureTlsResult | undefined): void {
     if (tlsCert === undefined || !tlsCert.generated) return
+    // The first certificate of an install replaced nothing: no previous fingerprint, no change to report.
+    if (tlsCert.previousFingerprintSha256 === null) return
 
     const payload: TlsCertChangedPayload = {
       reason: tlsCert.reason ?? 'unknown',
