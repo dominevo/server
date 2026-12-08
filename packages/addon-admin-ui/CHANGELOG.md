@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Long code spans in settings-form info callouts wrap instead of overflowing the dialog
 - Add device dialog: the search field's focus ring is no longer clipped and the device table has spacing below the filters
 
+
 ## [0.1.82] - 2026-12-08
 
 ### Changed
