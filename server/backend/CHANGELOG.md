@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.103] - 2026-12-08
+
 ### Changed
 
 - A drained storage location whose drain finished can be deleted even when stray files remain on its disk; a refused delete now names the path and byte counts it found
@@ -15,10 +17,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An automation or linked trigger that turns a device on for a time no longer resends the command on every source event while the device has not yet reported it on
 - Device Interactions now lists every change of an on/off, lock, mode or other state field as its own row, however fast; only numeric measurements are still merged into one change
 - The viewer's Admin app can open an addon page (such as ESPHome Builder) directly through the browser handoff.
-
-
-
-
 
 ## [0.1.102] - 2026-12-08
 

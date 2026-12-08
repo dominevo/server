@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.48] - 2026-12-08
+
 ### Changed
 
 - Info callouts in settings forms wrap long code and URLs instead of widening the dialog, and a table no longer shows a spurious horizontal scrollbar caused by a hidden tooltip
@@ -14,9 +16,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dropdown menu items wrap with proper line height and the menu is capped to the viewport
 - New OneItemPicker: pick one device on the selection shell, with the pick always visible and removable
 - Removed the old DevicePicker composite; every device selector now runs on the selection shells (SelectionShell, ColumnsShell, AddManyDialog, OneItemPicker, ScopeSelector)
-
-
-
 
 ## [0.1.47] - 2026-12-08
 

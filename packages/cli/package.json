@@ -1,6 +1,6 @@
 {
   "name": "dominevo",
-  "version": "0.1.19",
+  "version": "0.1.20",
   "description": "CLI tool for managing and running Dominevo server",
   "keywords": [
     "dominevo",

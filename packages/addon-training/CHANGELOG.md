@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-08
+
 ### Changed
 
 - Frames camera filter: pick cameras in a searchable dialog whose list scrolls inside its box, with the picked cameras always in view and removable

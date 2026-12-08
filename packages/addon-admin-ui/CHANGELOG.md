@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.83] - 2026-12-08
+
 ### Changed
 
 - Long code spans in settings-form info callouts wrap instead of overflowing the dialog
@@ -20,12 +22,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Customize: the one-device pickers (cap link, command row, preset, trigger source, battery field) now list compatible devices in a bounded box with the pick shown and removable; Change opens on the stored device
 - The login next target uses the shared same-origin rule (also refuses encoded backslash and dot-dot).
 - The Viewer page shows only the camera viewer, not the viewer's own app shell
-
-
-
-
-
-
 
 ## [0.1.82] - 2026-12-08
 

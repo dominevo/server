@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.31] - 2026-12-08
+
 ### Changed
 
 - Videos: the same channel saved in several video folders is now one album, titled as the first folder listed spells it; existing albums keep their watch history.
