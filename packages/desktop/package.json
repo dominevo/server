@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/desktop",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "private": true,
   "description": "Dominevo — single desktop app (hub or agent, chosen at first run)",
   "repository": {
