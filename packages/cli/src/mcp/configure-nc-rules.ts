@@ -12,6 +12,7 @@
  */
 import {
   MACRO_LABELS,
+  NC_SYSTEM_EVENT_FAMILIES,
   NcRuleInputSchema,
   describeSystemEventFamilyProblem,
   systemEventFamilyProblems,
@@ -216,7 +217,11 @@ async function interviewSystemRule(
   const problems: Problem[] = []
   // `addon-event` needs a declared kind id (`addonEventKinds`) this builder cannot
   // ask for, so a rule it built would be refused: it is not offered (planning#855).
-  const offered = systemEventKindsOfFamily('system').filter((kind) => kind !== 'addon-event')
+  // Every family the save accepts (device-events, system, alarm): the same source
+  // of kinds as `systemEventFamilyProblems`, never a hand list (planning#1033).
+  const offered = NC_SYSTEM_EVENT_FAMILIES.flatMap((family) =>
+    systemEventKindsOfFamily(family),
+  ).filter((kind) => kind !== 'addon-event')
   if ((answers.systemEvents ?? []).length === 0) {
     questions.push({
       field: 'systemEvents',
@@ -228,7 +233,7 @@ async function interviewSystemRule(
       if (!offered.some((o) => o === kind))
         problems.push({
           field: 'systemEvents',
-          problem: `"${kind}" is not a system event kind`,
+          problem: `"${kind}" is not a system event kind; valid kinds: ${offered.join(', ')}`,
         })
     }
   }
@@ -240,6 +245,19 @@ async function interviewSystemRule(
     return { status: 'need-answers', questions, problems }
   }
   const kinds = offered.filter((o) => (answers.systemEvents ?? []).includes(o))
+  const mixed = systemEventFamilyProblems({ kinds: [...kinds] }).filter(
+    (p) => p.code === 'mixed-families',
+  )
+  if (mixed.length > 0) {
+    return {
+      status: 'need-answers',
+      questions: [],
+      problems: mixed.map((p) => ({
+        field: 'systemEvents',
+        problem: describeSystemEventFamilyProblem(p),
+      })),
+    }
+  }
   const draft = {
     name: answers.name ?? '',
     enabled: true,
@@ -450,6 +468,19 @@ export async function ncRuleQuestionnaire(
 export interface SaveRuleArgs {
   readonly rule: NcRuleInput
   readonly ruleId?: string
+  /** Save a rule that names no target: it is stored but tells nobody. */
+  readonly allowNoTargets?: boolean
+}
+
+/** The schedule in operator words, as the admin UI reads it: silent in, or notifying only in, a window. */
+export function describeSchedule(schedule: NcSchedule | undefined): string {
+  if (schedule === undefined) return 'always active'
+  const hhmm = (m: number): string =>
+    `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+  const windows = schedule.windows
+    .map((w) => `${hhmm(w.startMinute)} to ${hhmm(w.endMinute)}`)
+    .join(', ')
+  return schedule.invert === true ? `silent from ${windows}` : `notifies only from ${windows}`
 }
 
 const StoredRuleSchema = z.looseObject({
@@ -531,6 +562,17 @@ export function saveRuleSpec(client: HubClient): GatedToolSpec<SaveRuleArgs> {
           },
         }
       }
+      if (parsed.data.targets.length === 0 && args.allowNoTargets !== true) {
+        return {
+          confirmable: false,
+          describe: {
+            problem:
+              targets.value.length === 0
+                ? 'the rule has no recipients and no notification target exists: create a notification target first (configure_notification_targets or the admin UI Notifications page), then save the rule with it. To save it anyway, pass allowNoTargets: true.'
+                : 'the rule has no recipients: nobody would be told. Name at least one target, or pass allowNoTargets: true to save it anyway.',
+          },
+        }
+      }
       if (args.ruleId === undefined) {
         return {
           confirmable: true,
@@ -540,9 +582,12 @@ export function saveRuleSpec(client: HubClient): GatedToolSpec<SaveRuleArgs> {
             enabled: parsed.data.enabled,
             delivery: parsed.data.delivery,
             conditions: parsed.data.conditions,
-            quietHours: parsed.data.schedule ?? null,
+            schedule: describeSchedule(parsed.data.schedule),
             targets: parsed.data.targets.length,
-            effect: 'it starts notifying as soon as it is saved',
+            effect:
+              parsed.data.targets.length === 0
+                ? 'WARNING: no recipients, so nobody is told; add a target before expecting notifications'
+                : 'it starts notifying as soon as it is saved',
           },
         }
       }
@@ -609,7 +654,7 @@ const GATE_HOW =
 export function registerNcRuleTools(server: McpServer, ctx: McpContext): void {
   server.tool(
     'configure_notification_rule_questionnaire',
-    'Interview for a notification rule: a detection rule (cameras, classes, zones, quiet hours, targets) or a system-alert rule (a node offline, a disk full: the events, the targets). Start with no `answers`: the first question is which of the two. Stateless: send every answer so far in `answers`; it returns the questions still open, with choices read from the hub, or `ready` with a summary and the rule. Writes nothing.',
+    'Interview for a notification rule: a detection rule (cameras, classes, zones, quiet hours, targets) or a system rule (a node or device offline, a disk full: the events, the targets). Start with no `answers`: the first question is which of the two. Stateless: send every answer so far in `answers`; it returns the questions still open, with choices read from the hub, or `ready` with a summary and the rule. Writes nothing.',
     { answers: NcRuleAnswersSchema.optional() },
     async ({ answers }): Promise<ToolTextResult> =>
       text(await ncRuleQuestionnaire(ctx, answers ?? {})),
@@ -620,11 +665,23 @@ export function registerNcRuleTools(server: McpServer, ctx: McpContext): void {
     {
       rule: NcRuleInputSchema,
       ruleId: z.string().optional(),
+      allowNoTargets: z
+        .boolean()
+        .optional()
+        .describe('Save a rule that names no target; it stores but tells nobody.'),
       confirm_token: ConfirmTokenSchema,
     },
-    async ({ rule, ruleId, confirm_token }): Promise<ToolTextResult> =>
+    async ({ rule, ruleId, allowNoTargets, confirm_token }): Promise<ToolTextResult> =>
       text(
-        await saveRule(ctx, { rule, ...(ruleId !== undefined ? { ruleId } : {}) }, confirm_token),
+        await saveRule(
+          ctx,
+          {
+            rule,
+            ...(ruleId !== undefined ? { ruleId } : {}),
+            ...(allowNoTargets !== undefined ? { allowNoTargets } : {}),
+          },
+          confirm_token,
+        ),
       ),
   )
 }

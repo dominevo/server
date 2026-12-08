@@ -29,7 +29,7 @@ describe('the MCP system-rule builder and the addon-event kind', () => {
     if (out.status !== 'need-answers') throw new Error(JSON.stringify(out))
     expect(out.problems).toContainEqual({
       field: 'systemEvents',
-      problem: '"addon-event" is not a system event kind',
+      problem: expect.stringMatching(/^"addon-event" is not a system event kind; valid kinds: /),
     })
   })
 })

@@ -628,7 +628,7 @@ describe('configure_notification_rule_questionnaire', () => {
       targets: ['tg-1'],
     })
     if (out.status !== 'need-answers') throw new Error('expected need-answers')
-    expect(out.problems.map((p) => p.field)).toEqual(['systemEvents', 'systemEvents'])
+    expect(out.problems.map((p) => p.field)).toEqual(['systemEvents'])
   })
 
   it('treats quietHours null as answered (none)', async () => {
