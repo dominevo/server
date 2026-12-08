@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The illuminance sensor no longer reads 0 lx before the gateway's first reading; it stays empty until a real value arrives.
+
 ## [0.1.3] - 2026-12-04
 
 ### Removed

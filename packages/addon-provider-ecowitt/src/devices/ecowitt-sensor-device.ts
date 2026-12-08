@@ -150,7 +150,15 @@ export class EcowittSensorDevice extends BaseDevice<typeof ecowittSensorSchema> 
   /** Recompute + write this sensor's typed cap slice (+ battery) from the live reading. */
   private recomputeSlice(): void {
     const sensor = this.resolveSensor()
-    if (sensor === null) return
+    if (sensor === null) {
+      if (this.ecowittQuantity === 'illuminance') {
+        this.ctx.logger.warn('illuminance reading missing — keeping the previous value', {
+          tags: { deviceId: this.id },
+          meta: { sensorId: this.sensorId },
+        })
+      }
+      return
+    }
     const lastFetchedAt = sensor.lastUpdated || Date.now()
     const stored = this.toBase(sensor.value, sensor.unit)
     const slice: Record<string, unknown> = {
@@ -220,7 +228,8 @@ export class EcowittSensorDevice extends BaseDevice<typeof ecowittSensorSchema> 
         return
       }
       case 'ambient-light-sensor': {
-        const COLD = { illuminance: 0, lastFetchedAt: 0 }
+        // No reading yet is null, never 0 lx: a 0 reads as night to the daylight authority (D393).
+        const COLD = { illuminance: null, lastFetchedAt: 0 }
         const provider: InferNativeProvider<typeof ambientLightSensorCapability> = {
           getStatus: async () => this.readSlice(COLD),
         }
