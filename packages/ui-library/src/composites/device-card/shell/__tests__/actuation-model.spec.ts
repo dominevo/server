@@ -9,6 +9,7 @@ import {
 } from '@dominevo/types'
 import {
   actionNamesFromList,
+  blockActorsFrom,
   actuationActorLabel,
   actuationFieldLabel,
   actuationDayLabel,
@@ -52,12 +53,15 @@ const PHRASES: ActuationPhrases = {
   ok: 'Done',
   deviceOutcome: 'By the device',
   failed: 'Failed',
+  command: 'Command: {{method}}',
+  trigger: 'Trigger: {{source}}',
 }
 
 const NO_NAMES: ActuationNameBook = {
   actionName: () => undefined,
   automationName: () => undefined,
   addonName: () => undefined,
+  blockActor: () => undefined,
 }
 
 const user: TransitionActor = {
@@ -189,6 +193,7 @@ describe('actuation actors and outcomes', () => {
       actionName: (id) => (id === 'act-night' ? 'Good night' : undefined),
       automationName: () => undefined,
       addonName: () => undefined,
+      blockActor: () => undefined,
     }
     expect(
       actuationActorLabel(
@@ -324,5 +329,71 @@ describe('actuation clock and details', () => {
       outcome: 'Done',
       rowId: '201:1:0',
     })
+  })
+})
+
+describe('a core block as the actor', () => {
+  const block: TransitionActor = { kind: 'addon', addonId: 'core-block-11b152f9-a3fe' }
+
+  it('says Automation, never the raw runner id, while the block is unresolved', () => {
+    expect(actuationActorLabel(block, NO_NAMES, PHRASES)).toBe('Automation')
+  })
+
+  it('names a block, and a linked trigger by the device that fires it, linked to its editor', () => {
+    const actors = blockActorsFrom(
+      [{ id: 'aaa', name: 'Night lights' }],
+      [
+        {
+          blockId: '11b152f9-a3fe',
+          name: 'stored name',
+          enabled: true,
+          updatedAt: 1,
+          templateId: 'builtin:linked-trigger',
+          values: {
+            target: 7,
+            action: { actionId: 'switch.on' },
+            when: [
+              {
+                kind: 'device-becomes',
+                deviceId: 42,
+                cap: 'motion',
+                fieldPath: 'detected',
+                becomes: true,
+              },
+            ],
+          },
+        },
+      ],
+      (id) => (id === 42 ? 'Hall sensor' : undefined),
+      PHRASES.trigger,
+    )
+    const book: ActuationNameBook = { ...NO_NAMES, blockActor: (id) => actors.get(id) }
+    expect(actuationActorLabel(block, book, PHRASES)).toBe('Trigger: Hall sensor')
+    expect(actuationActorLabel({ kind: 'addon', addonId: 'core-block-aaa' }, book, PHRASES)).toBe(
+      'Night lights',
+    )
+    const view = actuationRow(row({ id: 'x', at: NOW, actor: block }), NOW, 'en', PHRASES, book)
+    expect(view.actorHref).toContain('block=11b152f9-a3fe')
+  })
+
+  it('says what a row without a field did: the command and its outcome', () => {
+    const view = actuationRow(
+      row({
+        id: 'c',
+        at: NOW,
+        capName: 'switch',
+        field: '*',
+        from: null,
+        to: null,
+        actor: block,
+        command: { commandId: 'c', method: 'on', args: {}, requestedAt: NOW },
+      }),
+      NOW,
+      'en',
+      PHRASES,
+      NO_NAMES,
+    )
+    expect(view.field).toBe('Command: on')
+    expect(view.change).toBe('Done')
   })
 })

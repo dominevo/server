@@ -3,7 +3,10 @@
  * (`/device-card-preview?type=climate&view=history`).
  * `--fixtures device-transitions`.
  */
-import { actuationFixturePage } from '../../../../packages/ui-library/src/composites/device-card/__fixtures__/actuations'
+import {
+  ACTUATION_FIXTURE_BLOCK_ID,
+  actuationFixturePage,
+} from '../../../../packages/ui-library/src/composites/device-card/__fixtures__/actuations'
 import { defineFixtures } from './_define'
 
 export default defineFixtures({
@@ -13,5 +16,18 @@ export default defineFixtures({
     'deviceTransitions.listTransitions': (input: { readonly cursor?: string }) =>
       actuationFixturePage(input.cursor),
     'actions.list': [{ id: 'act-night', name: 'Buonanotte' }],
+    'coreBlocks.list': { blocks: [] },
+    'coreBlocks.listTemplateInstances': {
+      instances: [
+        {
+          blockId: ACTUATION_FIXTURE_BLOCK_ID,
+          name: 'Trigger: Sensore ingresso',
+          enabled: true,
+          updatedAt: 1,
+          templateId: 'builtin:linked-trigger',
+          values: {},
+        },
+      ],
+    },
   },
 })

@@ -6,6 +6,8 @@
 
 import i18n from '../../../i18n/index'
 
+const SECOND_MS = 1_000
+const JUST_NOW_MS = 5 * SECOND_MS
 const MINUTE_MS = 60_000
 const HOUR_MS = 60 * MINUTE_MS
 const DAY_MS = 24 * HOUR_MS
@@ -30,7 +32,9 @@ export function formatRelativeTime(timestampMs: number | null | undefined): stri
     return '—'
   const delta = Date.now() - timestampMs
   if (delta < 0) return i18n.t('helpers.relativeTime.justNow') // clock skew safety
-  if (delta < 30_000) return i18n.t('helpers.relativeTime.justNow')
+  if (delta < JUST_NOW_MS) return i18n.t('helpers.relativeTime.justNow')
+  if (delta < MINUTE_MS)
+    return i18n.t('helpers.relativeTime.secondsAgo', { count: Math.floor(delta / SECOND_MS) })
   if (delta < HOUR_MS)
     return i18n.t('helpers.relativeTime.minutesAgo', { count: Math.floor(delta / MINUTE_MS) })
   if (delta < DAY_MS)

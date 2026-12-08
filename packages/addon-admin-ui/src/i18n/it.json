@@ -10981,7 +10981,9 @@
         },
         "today": "Oggi",
         "yesterday": "Ieri",
-        "actorOnBehalf": "{{addon}} · {{principal}}"
+        "actorOnBehalf": "{{addon}} · {{principal}}",
+        "commandRow": "Comando: {{method}}",
+        "actorTrigger": "Trigger: {{source}}"
       },
       "plug": {
         "on": "Accesa",
@@ -11653,7 +11655,9 @@
         "lowBattery": "Batteria scarica",
         "failed": "Impossibile leggere i dispositivi"
       },
-      "sceneSwitcher": "Vista"
+      "sceneSwitcher": "Vista",
+      "justNow": "adesso",
+      "seconds": "{{n}} s"
     },
     "language": "it",
     "measurement": {

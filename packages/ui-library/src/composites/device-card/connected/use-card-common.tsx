@@ -5,6 +5,7 @@
  * source answered with something — a card never draws a zone the device does
  * not declare.
  */
+import { useAgeTick } from './use-age-tick'
 import { useMemo } from 'react'
 import { useOptionalSystem, useTrpcClient } from '../../../contexts/system-context'
 import { formatNumeric } from '../../../lib/format-numeric'
@@ -146,6 +147,7 @@ const reading = (
 const NO_FEATURES: readonly string[] = []
 
 export function useCardCommon({ deviceId, canActuate }: CardCommonInput): CardCommonResult {
+  useAgeTick()
   const t = useUiText()
   const client = useTrpcClient()
   const dev = useDeviceProxy(client, deviceId)

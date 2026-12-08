@@ -6,7 +6,17 @@
 import { useMemo, useState, type ReactElement } from 'react'
 import { Info } from 'lucide-react'
 import { useUiText, type UiTextFn } from '../../../contexts/ui-text'
-import { useActionsList, useAddonsList } from '../../../generated/system-hooks'
+import { CORE_BLOCK_ADDON_PREFIX, LINKED_TRIGGER_TEMPLATE_ID } from '@dominevo/types'
+import {
+  useActionsList,
+  useAddonsList,
+  useCoreBlocksList,
+  useCoreBlocksListTemplateInstances,
+} from '../../../generated/system-hooks'
+import { hubPath } from '../../../lib/hub-mount'
+import { resolveDeviceLabel } from '../../device-name/use-device-label'
+import { useDeviceNameIndex } from '../../device-name/device-fleet'
+import { useDeviceNameNouns } from '../../device-name/use-device-label'
 import { useCapabilityPresence } from '../../../hooks/use-capability-presence'
 import { Button } from '../../../primitives/button'
 import { IconButton } from '../../../primitives/icon-button'
@@ -18,6 +28,7 @@ import {
   actionNamesFromList,
   addonNamesFromList,
   actuationRow,
+  blockActorsFrom,
   actuationSection,
   mergeActuationPages,
   type ActuationAsk,
@@ -54,6 +65,8 @@ function phrasesOf(t: UiTextFn): ActuationPhrases {
     ok: t('uiLibrary.deviceCard.history.outcome.ok', 'Done'),
     deviceOutcome: t('uiLibrary.deviceCard.history.outcome.device', 'By the device'),
     failed: t('uiLibrary.deviceCard.history.outcome.failed', 'Failed'),
+    command: t('uiLibrary.deviceCard.history.commandRow', 'Command: {{method}}'),
+    trigger: t('uiLibrary.deviceCard.history.actorTrigger', 'Trigger: {{source}}'),
   }
 }
 
@@ -140,7 +153,19 @@ function ActuationRow({ row }: { readonly row: ActuationRowView }): ReactElement
           <span className="font-medium">{row.field}</span>{' '}
           <span className="text-foreground-muted">{row.change}</span>
           <span className="text-foreground-subtle"> · </span>
-          <span className="text-xs text-foreground-muted">{row.actor}</span>
+          {row.actorHref === null ? (
+            <span className="text-xs text-foreground-muted">{row.actor}</span>
+          ) : (
+            <a
+              href={hubPath(row.actorHref)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-xs text-foreground-muted underline-offset-2 hover:underline"
+              data-testid="dc-actuation-actor-link"
+            >
+              {row.actor}
+            </a>
+          )}
         </p>
         <IconButton
           icon={Info}
@@ -222,6 +247,20 @@ export function ActuationHistory({ deviceId }: ActuationHistoryProps): ReactElem
   )
   const hasAction = transitions.some((entry) => entry.actor.kind === 'action')
   const hasAddon = transitions.some((entry) => entry.actor.kind === 'addon')
+  const hasBlock = transitions.some(
+    (entry) =>
+      entry.actor.kind === 'addon' && entry.actor.addonId.startsWith(CORE_BLOCK_ADDON_PREFIX),
+  )
+  const blocksQuery = useCoreBlocksList(
+    {},
+    { enabled: presence === 'present' && hasBlock, retry: false, staleTime: 60_000 },
+  )
+  const triggersQuery = useCoreBlocksListTemplateInstances(
+    { templateId: LINKED_TRIGGER_TEMPLATE_ID, deviceId },
+    { enabled: presence === 'present' && hasBlock, retry: false, staleTime: 60_000 },
+  )
+  const fleet = useDeviceNameIndex()
+  const nouns = useDeviceNameNouns()
   const addonsQuery = useAddonsList(undefined, {
     enabled: presence === 'present' && hasAddon,
     retry: false,
@@ -235,16 +274,33 @@ export function ActuationHistory({ deviceId }: ActuationHistoryProps): ReactElem
       staleTime: 60_000,
     },
   )
+  const phrases = phrasesOf(t)
+  const triggerPhrase = phrases.trigger
+  const blockActors = useMemo(
+    () =>
+      blockActorsFrom(
+        blocksQuery.data?.blocks,
+        triggersQuery.data?.instances ?? [],
+        (id) => {
+          const device = fleet?.byId.get(id)
+          return device === undefined
+            ? undefined
+            : resolveDeviceLabel(device, 'compact', fleet, nouns)
+        },
+        triggerPhrase,
+      ),
+    [blocksQuery.data, triggersQuery.data, fleet, nouns, triggerPhrase],
+  )
   const book = useMemo<ActuationNameBook>(() => {
     const names = actionNamesFromList(namesQuery.data)
     const addons = addonNamesFromList(addonsQuery.data)
     return {
+      blockActor: (id) => blockActors.get(id),
       addonName: (id) => addons.get(id),
       actionName: (id) => names.get(id),
       automationName: (id) => names.get(id),
     }
-  }, [namesQuery.data, addonsQuery.data])
-  const phrases = phrasesOf(t)
+  }, [namesQuery.data, addonsQuery.data, blockActors])
   const locale = uiLocale()
   const rows = transitions.map((entry) => actuationRow(entry, Date.now(), locale, phrases, book))
   const section = actuationSection(

@@ -83,8 +83,10 @@ describe('climateRoleOf — the card reads the device ROLE', () => {
 describe('coarseDuration', () => {
   const t = defaultUiText
 
-  it('names the largest whole unit and never says zero minutes', () => {
-    expect(coarseDuration(10_000, t)).toBe('1 min')
+  it('names the largest whole unit, with seconds under a minute', () => {
+    expect(coarseDuration(1_000, t)).toBe('just now')
+    expect(coarseDuration(10_000, t)).toBe('10 s')
+    expect(coarseDuration(60_000, t)).toBe('1 min')
     expect(coarseDuration(45 * 60_000, t)).toBe('45 min')
     expect(coarseDuration(2.5 * 3_600_000, t)).toBe('2 h')
     expect(coarseDuration(3 * 86_400_000, t)).toBe('3 d')

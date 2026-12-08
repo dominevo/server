@@ -41,7 +41,22 @@ function transition(
   }
 }
 
+export const ACTUATION_FIXTURE_BLOCK_ID = 'fx11b152f9'
+
+const trigger = { kind: 'addon', addonId: `core-block-${ACTUATION_FIXTURE_BLOCK_ID}` } as const
+
+/** A command that names no status field: the row says the command and its outcome. */
+function blockCommand(id: string, ago: number): DeviceTransition {
+  return {
+    ...transition(id, ago, 'switch', '*', null, null, 'ok', trigger),
+    command: { commandId: id, method: 'on', args: {}, requestedAt: FROZEN - ago },
+  }
+}
+
 const FIRST_PAGE: readonly DeviceTransition[] = [
+  blockCommand('fx-cmd-3', 3_000),
+  blockCommand('fx-cmd-2', 4_000),
+  blockCommand('fx-cmd-1', 5_000),
   transition('fx-fail', 10 * MINUTE, 'climate-control', 'target', 22, 30, 'failed', user),
   transition('fx-target', 2 * HOUR, 'climate-control', 'target', 28, 22, 'ok', user),
   transition('fx-mode', 5 * HOUR, 'climate-control', 'mode', 'auto', 'heat', 'ok', user),

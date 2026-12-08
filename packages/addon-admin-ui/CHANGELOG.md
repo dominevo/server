@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The trigger dialog reads the new condition tree; a condition beyond a window and a device state shows read-only
 
 
+- Relative times count seconds: 'just now' under 5 s, then 'N s ago', in the device hero
 
 ## [0.1.82] - 2026-12-08
 

@@ -10959,7 +10959,9 @@
         },
         "today": "Today",
         "yesterday": "Yesterday",
-        "actorOnBehalf": "{{addon}} · {{principal}}"
+        "actorOnBehalf": "{{addon}} · {{principal}}",
+        "commandRow": "Command: {{method}}",
+        "actorTrigger": "Trigger: {{source}}"
       },
       "plug": {
         "on": "On",
@@ -11631,7 +11633,9 @@
         "lowBattery": "Low battery",
         "failed": "Could not read the devices"
       },
-      "sceneSwitcher": "View"
+      "sceneSwitcher": "View",
+      "justNow": "just now",
+      "seconds": "{{n}} s"
     },
     "language": "en",
     "measurement": {

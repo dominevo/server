@@ -5,7 +5,10 @@
  */
 import {
   CAP_VOCABULARY_BY_NAME,
+  CORE_BLOCK_ADDON_PREFIX,
+  linkedTriggerParamsOf,
   type DeviceTransition,
+  type TemplateInstance,
   type Locale,
   type TransitionActor,
   type TransitionRowOutcome,
@@ -37,13 +40,27 @@ export interface ActuationPhrases {
   readonly ok: string
   readonly deviceOutcome: string
   readonly failed: string
+  /** Template with `{{method}}`: a row that names a command, not a field. */
+  readonly command: string
+  /** Template with `{{source}}`: a linked trigger, by the device that fires it. */
+  readonly trigger: string
 }
+
+/** The command stamped on a row that names no status field (`*`). */
+const NO_FIELD = '*'
 
 /** Names the ledger does not store. Missing means the generic word. */
 export interface ActuationNameBook {
   readonly actionName: (actionId: string) => string | undefined
   readonly automationName: (automationId: string) => string | undefined
   readonly addonName: (addonId: string) => string | undefined
+  /** An automation block by its runner id (`core-block-<id>`): its readable name and where it is edited. */
+  readonly blockActor: (addonId: string) => ActuationBlockActor | undefined
+}
+
+export interface ActuationBlockActor {
+  readonly label: string
+  readonly href: string
 }
 
 export interface ActuationRowView {
@@ -56,6 +73,8 @@ export interface ActuationRowView {
   readonly field: string
   readonly change: string
   readonly actor: string
+  /** Where the actor is edited (an automation block); null when it has no page. */
+  readonly actorHref: string | null
   /** HH:MM:SS: the row's exact time (the day is its header). */
   readonly time: string
   /** The detail block (ⓘ): everything the ledger knows about this change. */
@@ -163,6 +182,9 @@ export function actuationActorLabel(
       return phrases.automation
     }
     case 'addon': {
+      if (actor.addonId.startsWith(CORE_BLOCK_ADDON_PREFIX)) {
+        return names.blockActor(actor.addonId)?.label ?? phrases.automation
+      }
       const named = names.addonName(actor.addonId)
       const addon =
         named !== undefined && named.length > 0
@@ -290,6 +312,11 @@ export function actuationRow(
   const to = formatSide(transition.capName, transition.field, transition.to, locale, phrases)
   const field = actuationFieldLabel(transition.capName, transition.field, locale)
   const actor = actuationActorLabel(transition.actor, names, phrases)
+  const commandName = transition.field === NO_FIELD ? transition.command?.method : undefined
+  const actorHref =
+    transition.actor.kind === 'addon'
+      ? (names.blockActor(transition.actor.addonId)?.href ?? null)
+      : null
   return {
     id: transition.id,
     time: actuationTime(transition.at),
@@ -308,9 +335,11 @@ export function actuationRow(
       rowId: transition.id,
     },
     absolute: actuationAbsoluteTime(transition.at, locale),
-    field,
-    change: `${from} → ${to}`,
+    field: commandName === undefined ? field : phrases.command.replace('{{method}}', commandName),
+    change:
+      commandName !== undefined ? outcomeLabel(transition.outcome, phrases) : `${from} → ${to}`,
     actor,
+    actorHref,
     outcome: transition.outcome,
   }
 }
@@ -376,4 +405,46 @@ export function addonNamesFromList(data: unknown): ReadonlyMap<string, string> {
     if (named !== null) names.set(named.id, named.name)
   }
   return names
+}
+
+function blockHref(blockId: string): string {
+  return `/automations?tab=automations&block=${encodeURIComponent(blockId)}` // hub-path-ok: react-router path
+}
+
+/** The device ids a linked trigger watches, from its stored values. */
+function triggerSourceIds(instance: TemplateInstance): readonly number[] {
+  const params = linkedTriggerParamsOf(instance.values)
+  if (params === null) return []
+  return params.sources.flatMap((source) =>
+    source.kind === 'detection' ? source.deviceIds : [source.deviceId],
+  )
+}
+
+/**
+ * Readable actors for `core-block-<id>` runner ids: a linked trigger is
+ * "Trigger: <source device>" (its stored name when no source is known yet),
+ * any other block is its own name. Ids the lists do not hold are absent.
+ */
+export function blockActorsFrom(
+  blocks: unknown,
+  triggers: readonly TemplateInstance[],
+  sourceLabel: (deviceId: number) => string | undefined,
+  triggerPhrase: string,
+): ReadonlyMap<string, ActuationBlockActor> {
+  const actors = new Map<string, ActuationBlockActor>()
+  for (const [id, name] of actionNamesFromList(blocks)) {
+    actors.set(`${CORE_BLOCK_ADDON_PREFIX}${id}`, { label: name, href: blockHref(id) })
+  }
+  for (const instance of triggers) {
+    const labels = triggerSourceIds(instance)
+      .map(sourceLabel)
+      .filter((label): label is string => label !== undefined)
+    const label =
+      labels.length > 0 ? triggerPhrase.replace('{{source}}', labels.join(', ')) : instance.name
+    actors.set(`${CORE_BLOCK_ADDON_PREFIX}${instance.blockId}`, {
+      label,
+      href: blockHref(instance.blockId),
+    })
+  }
+  return actors
 }

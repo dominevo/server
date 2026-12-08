@@ -16,7 +16,13 @@ describe('formatRelativeTime', () => {
   it('returns "just now" for very recent timestamps', () => {
     vi.useFakeTimers().setSystemTime(NOW)
     expect(formatRelativeTime(at(0))).toBe('just now')
-    expect(formatRelativeTime(at(5_000))).toBe('just now')
+    expect(formatRelativeTime(at(4_999))).toBe('just now')
+  })
+
+  it('counts seconds from 5 s up to a minute', () => {
+    vi.useFakeTimers().setSystemTime(NOW)
+    expect(formatRelativeTime(at(5_000))).toBe('5s ago')
+    expect(formatRelativeTime(at(45_000))).toBe('45s ago')
   })
 
   it('formats minutes for sub-hour deltas', () => {

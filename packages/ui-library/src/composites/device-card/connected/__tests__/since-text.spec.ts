@@ -13,4 +13,11 @@ describe('sinceText', () => {
     expect(sinceText(NOW + 60_000, NOW, t)).toBeUndefined()
     expect(sinceText(NOW - 2 * 60_000, NOW, t)).toBe('2 min')
   })
+
+  it('counts seconds under a minute: just now under 5 s, then N s', () => {
+    expect(sinceText(NOW - 2_000, NOW, t)).toBe('just now')
+    expect(sinceText(NOW - 5_000, NOW, t)).toBe('5 s')
+    expect(sinceText(NOW - 59_000, NOW, t)).toBe('59 s')
+    expect(sinceText(NOW - 60_000, NOW, t)).toBe('1 min')
+  })
 })
