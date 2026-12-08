@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A node with no available accelerator now enables its best CPU inference device by default (openvino:cpu, else cpu), so a fresh CPU-only hub starts detecting; a stored choice still wins
 - Address search on the places map defaults to OpenStreetMap Nominatim; clearing the field still turns it off
 
+
 ## [0.1.69] - 2026-12-08
 
 ### Changed
