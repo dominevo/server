@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Info callouts in settings forms wrap long code and URLs instead of widening the dialog, and a table no longer shows a spurious horizontal scrollbar caused by a hidden tooltip
+
 ## [0.1.47] - 2026-12-08
 
 ### Changed
@@ -15,7 +19,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ToggleChipRow: allLabel is optional; without it the row has no All chip
 - DeviceItem and DeviceFleetTable show a device's last seen time (LastSeen component, sortable column); DeviceItemDevice gains lastSeenAt.
 - Generated hooks for the new personal-device-app capability
-- Info callouts in settings forms wrap long code and URLs instead of widening the dialog, and a table no longer shows a spurious horizontal scrollbar caused by a hidden tooltip
 
 ## [0.1.46] - 2026-12-08
 
