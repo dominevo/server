@@ -12,10 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Long code spans in settings-form info callouts wrap instead of overflowing the dialog
 - Add device dialog: the search field's focus ring is no longer clipped and the device table has spacing below the filters
 - The trigger dialog reads the new condition tree; a condition beyond a window and a device state shows read-only
-
-
 - Relative times count seconds: 'just now' under 5 s, then 'N s ago', in the device hero
 - Device card interactions and ages have English and Italian text for linked-trigger names, command rows and 'just now' / 'N s'; the device hero's relative times are unchanged
+
+
+
 
 ## [0.1.82] - 2026-12-08
 
