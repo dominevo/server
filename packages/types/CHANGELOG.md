@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Personal-device app capability gains registerPush, updatePush and unregisterPush for relay-based push, plus a personal-device.push-changed event
+
 ## [0.1.63] - 2026-12-08
 
 ### Changed
@@ -15,7 +19,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A Customize trigger's limit is now one condition tree (time, device states, any mix); existing time-window and device-state limits are migrated at start
 - A shared same-origin path rule for post-login next targets.
 - stream-broker lists the recent WebRTC connect failures with their cause (listRecentWebrtcConnectFailures)
-- Personal-device app capability gains registerPush, updatePush and unregisterPush for relay-based push, plus a personal-device.push-changed event
 
 ## [0.1.62] - 2026-12-08
 

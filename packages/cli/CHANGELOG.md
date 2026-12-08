@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API catalogue includes the personal-device push methods
+
 ## [0.1.20] - 2026-12-08
 
 ### Changed

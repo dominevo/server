@@ -7,12 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Personal devices can register for push through the relay: the hub keeps the send credential in the keychain, seals each notification for the phone and revokes the relay device when the phone is removed
+
 ## [0.1.2] - 2026-12-08
 
 ### Changed
 
 - Internal: the hub can now seal a push for a phone with the phone's own public key (not used yet).
-- Personal devices can register for push through the relay: the hub keeps the send credential in the keychain, seals each notification for the phone and revokes the relay device when the phone is removed
 
 ## [0.1.1] - 2026-12-08
 
