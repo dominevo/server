@@ -116,6 +116,18 @@ finish alike. Through the tunnel, the public origin or any trusted proxy
 (loopback included) it never skips. Each skip is an `auth_audit` row
 (`second-factor-skipped`); a skip that cannot be audited does not happen.
 
+## The first administrator (D1141)
+
+A fresh hub has no user: nothing seeds one. While no administrator exists the public
+`auth.onboardingStatus` answers `{ needsAdmin: true }` and the admin UI shows the
+first-administrator form instead of the sign-in. `auth.createFirstAdmin({ username,
+password, refreshable? })` (credential tier) creates an active administrator with a
+password, makes it the break-glass holder and answers a session like `auth.login`.
+It works only while no administrator exists and is atomic (`UserManager.createFirstAdmin`
+serializes the check and the write); a later or concurrent call is refused with
+`auth.onboarding-closed`. A hub seeded before D1141 keeps `admin` and its forced
+first-sign-in change; with any administrator `needsAdmin` is false.
+
 ## The client address and the limits
 
 The tunnel connector dials the hub on loopback, so the socket peer of every
@@ -127,7 +139,7 @@ client. Limits key on that address (D809):
 
 | Bucket | What | Limit |
 |---|---|---|
-| per address, credential | `login`, `loginVerifyTotp`, `loginVerifyPasskey`, `passkeyLoginFinish`, `exchangeSession`, `redeemHandoffCode`, `refreshSession` | 10/min |
+| per address, credential | `login`, `createFirstAdmin`, `loginVerifyTotp`, `loginVerifyPasskey`, `passkeyLoginFinish`, `exchangeSession`, `redeemHandoffCode`, `refreshSession` | 10/min |
 | per address, ceremony | `loginBeginPasskey`, `passkeyLoginBegin`, `beginExternalLink` | 30/min |
 | per address, routes | `/api/auth/sso/finish`; addon routes with `rateLimit: 'auth'` (OIDC `/start`, `/callback`) | 30/min |
 | per account, failures | wrong password / TOTP / passkey / re-authentication | 20 per 15 min, checked before the secret |

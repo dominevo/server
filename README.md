@@ -87,8 +87,8 @@ integration you turned on yourself.
 | **Proxmox** | One-line install script — [guide](https://dominevo.app/docs/installation/proxmox) |
 | **Desktop** | macOS and Linux apps on the [releases page](https://github.com/dominevo/server/releases) |
 
-Then open `https://<your-server>:4443`, sign in as `admin` / `changeme`, and
-pick a new password.
+Then open `https://<your-server>:4443`: a fresh hub asks for the name and
+password of its first administrator.
 
 ## Community
 

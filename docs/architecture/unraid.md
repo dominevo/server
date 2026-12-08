@@ -43,10 +43,12 @@ Run the hub first. One per cluster.
    `https://raw.githubusercontent.com/dominevo/unraid-templates/main/templates/dominevo.xml`.
 2. There is no credential in the template, and none is read from the
    container's environment ([D797](../decisions/adr-0797-no-secret-reaches-a-node-through-its-environment-the-hub-keeps-its-own-in-the-keychain.md)).
-   A fresh hub seeds `admin` / `changeme`; the first sign-in with `changeme`
-   forces a change. To recover a forgotten password, create an empty file
-   `RESET_ADMIN_PASSWORD` in the appdata folder (`/data` in the container) and
-   restart: `admin` goes back to `changeme` once, and the file is deleted. The
+   A fresh hub has no admin: opening it asks for the first administrator's
+   name and password ([D1141](../decisions/adr-1141-a-fresh-hub-has-no-admin-until-the-first-admin-is-created-on-the-public-setup-screen.md)).
+   A hub seeded earlier still forces a change at the first sign-in with
+   `changeme`. To recover a forgotten password of an `admin` account, create an
+   empty file `RESET_ADMIN_PASSWORD` in the appdata folder (`/data` in the
+   container) and restart: `admin` goes back to `changeme` once, and the file is deleted. The
    session signing key is generated on the first boot into the keychain
    (`/data/.keychain/`). There is no cluster secret: a worker joins by being
    paired from the hub ([D857](../decisions/adr-0857-an-agents-identity-is-its-mesh-certificate-there-is-no-cluster-secret-and-a-pairing-is-confirmed-on-both-screens.md)).

@@ -170,6 +170,8 @@ const PRE_AUTH_PATHS: ReadonlySet<string> = new Set([
   'auth.refreshSession',
   'auth.listLoginMethods',
   'auth.getServerName',
+  'auth.onboardingStatus',
+  'auth.createFirstAdmin',
   'auth.login',
   'auth.loginVerifyTotp',
   'auth.loginBeginPasskey',

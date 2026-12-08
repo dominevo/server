@@ -7,6 +7,7 @@ import {
   ADMIN_PASSWORD_RESET_TRIGGER,
   reconcileAdminAccountAtBoot,
 } from '../../builtins/local-auth/admin-account-boot.js'
+import { seedLegacyAdmin } from './legacy-seeded-admin.js'
 import { AuthManager } from '../auth-manager.js'
 import { staticJwtSigningKey } from '../jwt-signing-key.js'
 import {
@@ -16,9 +17,10 @@ import {
 } from '../user-manager.js'
 
 /**
- * The first-boot admin is `admin` / `changeme` — a SEED, never an authority,
- * and never configured: no env variable and no config.yaml key carries an
- * admin credential (D797). The first sign-in with `changeme` forces a change.
+ * NOTHING seeds an admin any more (D1141): a fresh hub waits for the first-admin
+ * screen. A hub seeded earlier holds `admin` / `changeme` — never configured: no
+ * env variable and no config.yaml key carries an admin credential (D797) — and keeps
+ * its forced first-sign-in change. These specs plant that legacy state.
  *
  * The defect D728 fixed still holds: every boot used to compare the stored
  * hash with the configured password and rewrite it — so a password the
@@ -67,7 +69,10 @@ function storeOver(rows: Map<string, Row>): SettingsStoreClient {
   return client as unknown as SettingsStoreClient
 }
 
-function logger(): IScopedLogger & { warn: ReturnType<typeof vi.fn> } {
+function logger(): IScopedLogger & {
+  warn: ReturnType<typeof vi.fn>
+  info: ReturnType<typeof vi.fn>
+} {
   const log = {
     debug: vi.fn(),
     info: vi.fn(),
@@ -77,7 +82,10 @@ function logger(): IScopedLogger & { warn: ReturnType<typeof vi.fn> } {
     child: () => log,
   }
   // Type boundary: the scoped logger's full surface is not exercised here.
-  return log as unknown as IScopedLogger & { warn: ReturnType<typeof vi.fn> }
+  return log as unknown as IScopedLogger & {
+    warn: ReturnType<typeof vi.fn>
+    info: ReturnType<typeof vi.fn>
+  }
 }
 
 /** One hub boot. Nothing about the admin is configurable any more. */
@@ -106,17 +114,25 @@ async function boot(rows: Map<string, Row>) {
   return { users, log, result }
 }
 
+/** A hub seeded before D1141: the `admin` / `changeme` account exists, then it boots. */
+async function bootLegacy(rows: Map<string, Row>) {
+  await seedLegacyAdmin(bootUsers(rows))
+  return boot(rows)
+}
+
 describe('admin password across restarts', () => {
-  it('seeds admin / changeme on first boot', async () => {
+  it('seeds nothing on a fresh hub: no user exists, and boot says it waits for the first admin', async () => {
     const rows = makeUsersTable()
-    const { users, result } = await boot(rows)
-    expect(result.outcome.kind).toBe('seeded')
-    expect(await users.validateCredentials('admin', 'changeme')).not.toBeNull()
+    const { users, result, log } = await boot(rows)
+    expect(result.outcome.kind).toBe('none')
+    expect(await users.listAll()).toEqual([])
+    expect(await users.needsAdmin()).toBe(true)
+    expect(log.info.mock.calls.some((c) => JSON.stringify(c).includes('seeded'))).toBe(false)
   })
 
   it('keeps a password changed in the UI across restarts', async () => {
     const rows = makeUsersTable()
-    const first = await boot(rows)
+    const first = await bootLegacy(rows)
     const admin = await first.users.findByUsername('admin')
     if (!admin) throw new Error('admin not seeded')
     await first.users.resetPassword(admin.id, 'operator-chosen')
@@ -132,12 +148,12 @@ describe('admin password across restarts', () => {
     expect(FIRST_BOOT_ADMIN_PASSWORD).toBe('changeme')
   })
 
-  it('does not seed `admin` when another admin account already exists', async () => {
+  it('does not create `admin` when another admin account already exists', async () => {
     const rows = makeUsersTable()
     const users = bootUsers(rows)
     await users.create({ username: 'operator', password: 'pw', isAdmin: true })
     const outcome = await users.ensureAdminExists()
-    expect(outcome.kind).toBe('other-admin-exists')
+    expect(outcome.kind).toBe('none')
     expect(await users.findByUsername('admin')).toBeNull()
   })
 
@@ -157,9 +173,9 @@ describe('admin password across restarts', () => {
     try {
       const rows = makeUsersTable()
       const { users, result } = await boot(rows)
-      expect(result.outcome).toEqual({ kind: 'seeded', username: 'admin' })
+      expect(result.outcome).toEqual({ kind: 'none' })
       expect(await users.findByUsername('root')).toBeNull()
-      expect(await users.validateCredentials('admin', 'from-env')).toBeNull()
+      expect(await users.findByUsername('admin')).toBeNull()
     } finally {
       vi.unstubAllEnvs()
     }
@@ -169,7 +185,7 @@ describe('admin password across restarts', () => {
 describe('the one-shot reset trigger', () => {
   it('resets `admin` to changeme once, then deletes the trigger', async () => {
     const rows = makeUsersTable()
-    const first = await boot(rows)
+    const first = await bootLegacy(rows)
     const admin = await first.users.findByUsername('admin')
     if (!admin) throw new Error('admin not seeded')
     await first.users.resetPassword(admin.id, 'forgotten')
@@ -192,7 +208,7 @@ describe('the one-shot reset trigger', () => {
 describe('the default-password warning', () => {
   it('warns on every boot while the admin still signs in with the default — by hash', async () => {
     const rows = makeUsersTable()
-    const first = await boot(rows)
+    const first = await bootLegacy(rows)
     expect(first.result.usesDefaultPassword).toBe(true)
     const second = await boot(rows)
     expect(second.result.usesDefaultPassword).toBe(true)
@@ -203,7 +219,7 @@ describe('the default-password warning', () => {
 
   it('stops warning once the password was changed', async () => {
     const rows = makeUsersTable()
-    const first = await boot(rows)
+    const first = await bootLegacy(rows)
     const admin = await first.users.findByUsername('admin')
     if (!admin) throw new Error('admin not seeded')
     await first.users.resetPassword(admin.id, 'operator-chosen')

@@ -142,9 +142,7 @@ change the record — do not quietly work around it.
 - **A branch that fails to produce media names the reason, per kind, on the record.** One capture failure is one cause (no keyFrame implies no keyFrameSmall and no lastFrame `copy`). A promotion attempt that fired is logged next to one that did not. (D400)
 - **An aggregate the system asks of `hub/sqlite-settings` on a schedule is served from an index that carries every column it reads**, proved by `EXPLAIN` on the statement the store prepares (spy `prepare`, not hand-spelled SQL). **A raw HTTP stream reads no chunk the socket has not taken:** honour `write()`'s return, await `drain`, cut the peer that never drains, and log every exit. (D447)
 - **The hub's address is the `local-network` palette, never an env var.** Read it per role through `local-network.getAddresses().roles` (`appConnections`, `notificationTaps`, `publicEndpoint`, `internal` — the address flagged on the Network page, else automatic; meanings in `packages/types/src/capabilities/hub-address.ts`). Never rank the palette yourself and never hand anyone `127.0.0.1`. (D729, D732, D734, guard `check-no-hub-address-env`)
-- **A seed never overwrites.** The first-boot admin (`admin` / `changeme`,
-  no longer configurable) is seeded only when no admin exists; the old
-  `DOMINEVO_ADMIN_PASS` reset a UI-changed password on every boot. (D728, D797)
+- **A fresh hub has no admin; the first one is created on the public setup screen.** `auth.createFirstAdmin` works only while no administrator exists, atomically, and makes the break-glass holder. Nothing seeds `admin` / `changeme` (a hub seeded earlier keeps its forced change); a seed never overwrites, and the old `DOMINEVO_ADMIN_PASS` reset a UI-changed password on every boot. (D1141, D728, D797)
 - **No secret through a node's environment** — not the session signing key,
   not a token. The hub's own secrets live in the keychain (owner `system`); an
   agent's `agent.json` (0600) holds its private mesh key, never a shared secret.

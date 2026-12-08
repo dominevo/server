@@ -240,6 +240,18 @@ export const LoginResultSchema = z.object({
 })
 type LoginResult = z.infer<typeof LoginResultSchema>
 
+/** The public answer to "does this hub still wait for its first administrator?" (D1141). */
+export const OnboardingStatusSchema = z.object({ needsAdmin: z.boolean() })
+export type OnboardingStatus = z.infer<typeof OnboardingStatusSchema>
+
+/** The first administrator: a name as user creation takes it, a password as the forced change does. */
+export const CreateFirstAdminInputSchema = z.object({
+  username: UsernameSchema,
+  password: z.string().min(8),
+  refreshable: RefreshableInput,
+})
+export type CreateFirstAdminInput = z.infer<typeof CreateFirstAdminInputSchema>
+
 // ── Login-method aggregation (login-method cap) ──────────────────────
 //
 // The PUBLIC `listLoginMethods` procedure walks the `login-method`
@@ -653,7 +665,60 @@ export function createAuthRouter(
         : [],
     )
 
+  /** The hub-internal user-management surface, or the refusal that it is not up. */
+  const requireInternal = () => {
+    const internal = registry === null ? null : userManagementInternal(registry)
+    if (internal === null)
+      throw userError(
+        'auth.user-management-capability-unavailable',
+        undefined,
+        'user-management capability not available',
+      )
+    return internal
+  }
+
   return trpcRouter({
+    /**
+     * PUBLIC. True while the hub has no administrator: the admin UI then shows the
+     * first-administrator form instead of the sign-in (D1141). One boolean, nothing else.
+     */
+    onboardingStatus: publicProcedure
+      .input(z.void())
+      .output(OnboardingStatusSchema)
+      .query(async () => ({ needsAdmin: await requireInternal().needsAdmin() })),
+
+    /**
+     * PUBLIC, rate-limited like `login`. Creates the hub's first administrator (the
+     * break-glass holder) and signs them in; refused with `auth.onboarding-closed` once
+     * any administrator exists, and atomic against a concurrent call. The password is
+     * never logged.
+     */
+    createFirstAdmin: credentialProcedure
+      .input(CreateFirstAdminInputSchema)
+      .output(LoginResultSchema)
+      .mutation(async ({ input, ctx }) => {
+        const internal = requireInternal()
+        const clientIp = network.clientAddress(ctx.req).ip
+        const outcome = await internal.createFirstAdmin({
+          username: input.username,
+          password: input.password,
+        })
+        if (outcome.kind === 'refused') {
+          options.logger?.warn('First administrator refused', {
+            meta: { reason: outcome.reason, clientIp },
+          })
+          throw userError(
+            'auth.onboarding-closed',
+            undefined,
+            'This hub already has an administrator',
+          )
+        }
+        options.logger?.info('First administrator created', {
+          meta: { userId: outcome.user.id, username: outcome.user.username, clientIp },
+        })
+        return minter.mintForRecord(outcome.user, issueFor(ctx.req, 'password', input.refreshable))
+      }),
+
     login: credentialProcedure
       .input(
         z.object({ username: z.string(), password: z.string(), refreshable: RefreshableInput }),

@@ -904,6 +904,14 @@ export class LocalAuthAddon extends BaseAddon {
         },
         list: async (input) => (this.auditLog === null ? [] : this.auditLog.list(input)),
       },
+      needsAdmin: async () => {
+        if (!this.userManager) throw new Error('User management not available')
+        return this.userManager.needsAdmin()
+      },
+      createFirstAdmin: async (input) => {
+        if (!this.userManager) throw new Error('User management not available')
+        return this.userManager.createFirstAdmin(input)
+      },
       setPassword: async (input) => {
         if (!this.userManager) throw new Error('User management not available')
         await this.userManager.resetPassword(input.userId, input.newPassword)

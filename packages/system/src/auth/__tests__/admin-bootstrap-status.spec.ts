@@ -1,5 +1,6 @@
 import type { SettingsStoreClient } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
+import { seedLegacyAdmin } from './legacy-seeded-admin.js'
 import { AuthManager } from '../auth-manager.js'
 import { staticJwtSigningKey } from '../jwt-signing-key.js'
 import { UserManager } from '../user-manager.js'
@@ -54,13 +55,13 @@ function users(): UserManager {
 describe('adminBootstrapStatus', () => {
   it('is true while the seeded admin still has the first-boot password', async () => {
     const um = users()
-    await um.ensureAdminExists()
+    await seedLegacyAdmin(um)
     expect(await um.adminBootstrapStatus()).toEqual({ defaultPasswordInUse: true })
   })
 
   it('is false once the password was replaced', async () => {
     const um = users()
-    await um.ensureAdminExists()
+    await seedLegacyAdmin(um)
     const admin = await um.findByUsername('admin')
     if (!admin) throw new Error('admin not seeded')
     await um.resetPassword(admin.id, 'operator-chosen')
@@ -82,7 +83,7 @@ describe('adminBootstrapStatus', () => {
 
   it('never carries a password or a hash', async () => {
     const um = users()
-    await um.ensureAdminExists()
+    await seedLegacyAdmin(um)
     const status = await um.adminBootstrapStatus()
     expect(Object.keys(status)).toEqual(['defaultPasswordInUse'])
   })

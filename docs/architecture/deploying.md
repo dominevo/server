@@ -77,7 +77,7 @@ default, `dominevo-agent` sits behind the `agent` profile because a hub and an
 agent on one host under host networking would collide on every port.
 
 ```bash
-docker compose up -d                                  # the hub (seeds admin / changeme on first boot only)
+docker compose up -d                                  # the hub (no admin yet: the first screen creates it)
 docker compose --profile agent up -d                  # a worker, on another machine
 ```
 

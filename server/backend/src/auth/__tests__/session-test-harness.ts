@@ -127,6 +127,37 @@ export function sessionHarness(users: HarnessUser[], settings: Record<string, un
       record: (event) => auditLog.record(event),
       list: (input) => auditLog.list(input),
     },
+    needsAdmin: async () => !users.some((u) => u.isAdmin),
+    createFirstAdmin: async (input) => {
+      // Same contract as `UserManager.createFirstAdmin`; its atomicity is pinned in the manager's spec.
+      if (users.some((u) => u.isAdmin)) return { kind: 'refused', reason: 'admin-exists' }
+      const now = Date.now()
+      const user: HarnessUser = {
+        id: `u-${input.username}`,
+        username: input.username,
+        isAdmin: true,
+        password: input.password,
+      }
+      users.push(user)
+      return {
+        kind: 'created',
+        user: {
+          id: user.id,
+          username: user.username,
+          passwordHash: null,
+          email: null,
+          displayName: null,
+          disabled: false,
+          breakGlass: true,
+          isAdmin: true,
+          allowedProviders: '*',
+          allowedDevices: {},
+          scopes: [],
+          createdAt: now,
+          updatedAt: now,
+        },
+      }
+    },
     setPassword: async (input) => {
       const user = users.find((u) => u.id === input.userId)
       if (user === undefined) throw new Error('no such user')

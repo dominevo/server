@@ -119,7 +119,7 @@ export async function spawnHub(opts: SpawnHubOptions = {}): Promise<SpawnedHub> 
     DOMINEVO_PORT: String(port),
     PORT: String(port),
     HTTPS_PORT: String(port),
-    // No admin credentials in env (D797): a fresh hub seeds admin / changeme.
+    // No admin credentials in env (D797): a fresh hub has no admin until the first-admin call (`loginAsAdmin` makes it).
     ...opts.env,
   }
 

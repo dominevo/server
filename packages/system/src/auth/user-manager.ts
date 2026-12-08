@@ -41,10 +41,10 @@ type UpdatableUserFields = Partial<
 const USERS_COLLECTION = 'users'
 
 /**
- * The account a fresh hub seeds on its first boot (D797). Not configurable —
- * no env variable, no config.yaml key: the first sign-in with this password
- * forces a change (admin-ui `mustChangePassword`), and an existing user is
- * never overwritten (D728).
+ * The name and password a hub that was SEEDED before the first-admin screen
+ * still carries (D728, D797, superseded by D1141): such a hub keeps its forced
+ * first-sign-in password change. Nothing seeds this account any more — a fresh
+ * hub creates its first admin through `createFirstAdmin`.
  */
 export const FIRST_BOOT_ADMIN_USERNAME = 'admin'
 export const FIRST_BOOT_ADMIN_PASSWORD = 'changeme'
@@ -54,12 +54,22 @@ export interface EnsureAdminOptions {
   readonly resetPassword?: boolean
 }
 
-/** What `ensureAdminExists` did — every branch is named so the caller can log it. */
-export type AdminSeedOutcome =
-  | { readonly kind: 'seeded'; readonly username: string }
+/** What the boot step did to the `admin` account — every branch is named so the caller can log it. */
+export type AdminBootOutcome =
+  | { readonly kind: 'none' }
   | { readonly kind: 'exists'; readonly username: string }
-  | { readonly kind: 'other-admin-exists'; readonly username: string }
   | { readonly kind: 'reset'; readonly username: string }
+
+/** What `createFirstAdmin` is given: the fields user creation validates. */
+export interface CreateFirstAdminInput {
+  readonly username: string
+  readonly password: string
+}
+
+/** The first-admin creation either made the user, or was refused because an administrator exists. */
+export type FirstAdminOutcome =
+  | { readonly kind: 'created'; readonly user: UserRecord }
+  | { readonly kind: 'refused'; readonly reason: 'admin-exists' }
 
 export interface UserStorageAccess {
   getStore(): SettingsStoreClient
@@ -558,38 +568,53 @@ export class UserManager {
   }
 
   /**
-   * Seed {@link FIRST_BOOT_ADMIN_USERNAME} / {@link FIRST_BOOT_ADMIN_PASSWORD}
-   * — on FIRST boot only, i.e. when no admin account exists.
+   * Boot: the operator's one-shot password reset of a hub's `admin` account, then the
+   * break-glass repair. Never creates an account — a fresh hub waits for `createFirstAdmin`.
    */
-  async ensureAdminExists(options: EnsureAdminOptions = {}): Promise<AdminSeedOutcome> {
-    const outcome = await this.seedAdmin(options)
+  async ensureAdminExists(options: EnsureAdminOptions = {}): Promise<AdminBootOutcome> {
+    const outcome = await this.resetBootAdmin(options)
     await this.repairBreakGlass()
     return outcome
   }
 
-  private async seedAdmin(options: EnsureAdminOptions): Promise<AdminSeedOutcome> {
+  private async resetBootAdmin(options: EnsureAdminOptions): Promise<AdminBootOutcome> {
     const username = FIRST_BOOT_ADMIN_USERNAME
     const existing = await this.findByUsername(username)
-    if (existing) {
-      if (options.resetPassword === true) {
-        await this.resetPassword(existing.id, FIRST_BOOT_ADMIN_PASSWORD)
-        return { kind: 'reset', username }
-      }
-      return { kind: 'exists', username }
+    if (!existing) return { kind: 'none' }
+    if (options.resetPassword === true) {
+      await this.resetPassword(existing.id, FIRST_BOOT_ADMIN_PASSWORD)
+      return { kind: 'reset', username }
     }
-    const users = await this.listAll()
-    if (users.some((u) => u.isAdmin)) {
-      return { kind: 'other-admin-exists', username }
-    }
-    await this.create({
-      username,
-      password: FIRST_BOOT_ADMIN_PASSWORD,
-      isAdmin: true,
-      breakGlass: true,
-      allowedProviders: '*',
-      allowedDevices: {},
+    return { kind: 'exists', username }
+  }
+
+  /** No administrator exists yet: the onboarding screen is open. */
+  async needsAdmin(): Promise<boolean> {
+    return !(await this.listAll()).some((u) => u.isAdmin)
+  }
+
+  private firstAdminQueue: Promise<unknown> = Promise.resolve()
+
+  /**
+   * Create the hub's first administrator — the break-glass holder — and ONLY while no
+   * administrator exists. Calls run one after another, so of two concurrent calls the
+   * second sees the first's admin and is refused: the check and the write are one step.
+   */
+  createFirstAdmin(input: CreateFirstAdminInput): Promise<FirstAdminOutcome> {
+    const run = this.firstAdminQueue.then(async (): Promise<FirstAdminOutcome> => {
+      if (!(await this.needsAdmin())) return { kind: 'refused', reason: 'admin-exists' }
+      const user = await this.create({
+        username: input.username,
+        password: input.password,
+        isAdmin: true,
+        breakGlass: true,
+        allowedProviders: '*',
+        allowedDevices: {},
+      })
+      return { kind: 'created', user }
     })
-    return { kind: 'seeded', username }
+    this.firstAdminQueue = run.catch(() => undefined)
+    return run
   }
 
   /**

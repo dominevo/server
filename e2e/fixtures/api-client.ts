@@ -138,8 +138,20 @@ export async function loginAs(port: number, username: string, password: string):
   return result.token
 }
 
-/** Convenience: log in with the seeded admin. */
+/**
+ * Convenience: the `admin` account of the test hub. A fresh hub has none (D1141), so
+ * the first call creates it through the public first-administrator procedure, which
+ * signs it in; later calls sign in.
+ */
 export async function loginAsAdmin(port: number, password = 'changeme'): Promise<AuthorizedClient> {
+  const status = await trpcQuery<{ needsAdmin: boolean }>(port, 'auth.onboardingStatus', undefined)
+  if (status.needsAdmin) {
+    const created = await trpcMutation<LoginResult>(port, 'auth.createFirstAdmin', {
+      username: 'admin',
+      password,
+    })
+    return { port, token: created.token }
+  }
   const token = await loginAs(port, 'admin', password)
   return { port, token }
 }

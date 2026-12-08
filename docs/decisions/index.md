@@ -4,7 +4,7 @@
 
 # Decisions
 
-1106 architecture decision records. One file per decision, never
+1107 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1120,6 +1120,7 @@ that rots.
 | D1138 | [Every device selector is content inside one of two shells, and it lists only what is compatible](adr-1138-selection-shells.md) | ✅ accepted | 2026-12-07 |
 | D1139 | [The admin UI plays recordings and clips only over the WebRTC session; HLS stays a server-side export format](adr-1139-the-admin-ui-plays-recordings-and-clips-only-over-the-webrtc-session.md) | ✅ accepted | 2026-12-07 |
 | D1140 | [The desktop shell frames hub apps in a hub-session view through the bridge, and apps ask for platform capabilities, never for a platform](adr-1140-the-desktop-shell-frames-hub-apps-in-a-hub-session-view.md) | ✅ accepted | 2026-12-08 |
+| D1141 | [A fresh hub has no admin until the first administrator is created on the public setup screen](adr-1141-a-fresh-hub-has-no-admin-until-the-first-admin-is-created-on-the-public-setup-screen.md) | ✅ accepted | 2026-12-08 |
 | DNNN | [A rule groups system events that arrive within a few seconds into one summary](adr-DNNN-a-rule-groups-system-events-arriving-together.md) | 💭 proposed | 2026-11-12 |
 
 Conventions, and why the numbering looks the way it does:

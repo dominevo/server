@@ -14,6 +14,7 @@
  * {@link getUserManagementInternal} answers `null` (the caller fails closed).
  */
 
+import type { CreateFirstAdminInput, FirstAdminOutcome } from './user-manager.js'
 import type { UserLanguageAccess } from './user-language-access.js'
 import type { AuthAuditEvent, AuthAuditRecord } from './auth-audit-log.js'
 import type { DeviceCredentialManager } from './device-credential-manager.js'
@@ -86,6 +87,13 @@ export interface UserManagementInternal {
   linkExternalIdentity(input: LinkExternalIdentityInput): Promise<{ readonly success: true }>
   /** Server-side login sessions: create, refresh, check, revoke, list. */
   readonly sessions: LoginSessionsInternal
+  /** No administrator exists: the public first-administrator screen is open (D1141). */
+  needsAdmin(): Promise<boolean>
+  /**
+   * Create the first administrator (break-glass holder), only while none exists; atomic
+   * against a concurrent call. Public through `auth.createFirstAdmin`, so never a cap method.
+   */
+  createFirstAdmin(input: CreateFirstAdminInput): Promise<FirstAdminOutcome>
   /** Change a password and end the user's other sessions (and pre-session tokens). */
   setPassword(input: SetPasswordInput): Promise<void>
   /**

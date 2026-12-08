@@ -14,6 +14,7 @@
  * the taken-name case resolves; make `seedAdmin` ignore other admins -> the reboot case seeds a
  * second `admin`.
  */
+import { seedLegacyAdmin } from './legacy-seeded-admin.js'
 import { makeInMemoryRecords, readErrorI18n } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setAccountFailureGuard } from '../account-failure-guard.js'
@@ -48,9 +49,7 @@ async function codeOf(p: Promise<unknown>): Promise<string | null> {
 
 async function twoAdmins() {
   const w = await world()
-  await w.users.ensureAdminExists()
-  const seeded = await w.users.findByUsername(FIRST_BOOT_ADMIN_USERNAME)
-  if (seeded === null) throw new Error('seed missing')
+  const seeded = await seedLegacyAdmin(w.users)
   const ann = await w.users.create({ username: 'ann', password: 'secret1', isAdmin: true })
   return { ...w, seeded, ann }
 }
@@ -211,11 +210,11 @@ describe('rename', () => {
     expect((await users.findById(seeded.id))?.username).toBe(FIRST_BOOT_ADMIN_USERNAME)
   })
 
-  it('a renamed first-boot admin is not reseeded at the next boot', async () => {
+  it('a renamed legacy admin is not recreated at the next boot', async () => {
     const { users, seeded } = await twoAdmins()
     await users.rename(seeded.id, 'boss', seeded.id)
     const outcome = await users.ensureAdminExists()
-    expect(outcome.kind).toBe('other-admin-exists')
+    expect(outcome.kind).toBe('none')
     expect(await users.findByUsername(FIRST_BOOT_ADMIN_USERNAME)).toBeNull()
     expect((await users.listAll()).filter((u) => u.isAdmin)).toHaveLength(2)
   })

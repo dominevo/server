@@ -131,7 +131,7 @@ export const COMPOSE_MARKERS_BY_ACCELERATOR: Readonly<Record<Accelerator, readon
 export function firstRunHub(host: string): readonly string[] {
   return [
     `Open https://${host}:4443 (a self-signed certificate: accept the browser warning).`,
-    'Sign in as admin / changeme; Dominevo asks for a new password at once. Change it now.',
+    'A fresh hub asks for the first administrator right there: type a name and a password (no default account exists).',
     `Then, where your MCP client runs: dominevo login ${host}`,
   ]
 }

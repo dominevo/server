@@ -118,7 +118,8 @@ describe('setup_install_guide — routes', () => {
     expect(g.edits.join('\n')).not.toContain('/config')
     expect(body).not.toContain(':/config')
     expect(g.mustNotOmit.join('\n')).toContain('pids')
-    expect(g.steps.join('\n')).toContain('admin / changeme')
+    expect(g.steps.join('\n')).toContain('first administrator')
+    expect(g.steps.join('\n')).not.toContain('changeme')
     expect(g.steps.join('\n')).toContain('dominevo login')
   })
 

@@ -1,12 +1,12 @@
 /**
- * The admin account at boot: seed it once, reset it only on the operator's
- * explicit one-shot request, and say so when it still has the default password.
+ * The admin account at boot: reset it only on the operator's explicit one-shot
+ * request, and say so when it still has the default password. Nothing is seeded:
+ * a fresh hub creates its first admin through `auth.createFirstAdmin` (D1141).
  *
  * ## Why a trigger FILE, not a variable
  *
- * A fresh hub seeds `admin` / `changeme` on its first boot (D797) and never
- * applies it again — a password the operator changes in the admin UI survives
- * every restart. Recovering a forgotten
+ * A hub seeded before D1141 holds `admin` / `changeme` until the first sign-in
+ * changes it — a password the operator sets in the admin UI survives every restart. Recovering a forgotten
  * password therefore needs an explicit request, and that request must be
  * ONE-SHOT: an environment flag stays set in a container template until someone
  * remembers to remove it, and while it is set it reverts the password on every
@@ -18,7 +18,7 @@
 import * as path from 'node:path'
 import type { IScopedLogger } from '@dominevo/types'
 import {
-  type AdminSeedOutcome,
+  type AdminBootOutcome,
   type EnsureAdminOptions,
   // Compared by HASH at boot, to warn while the admin still signs in with it.
   FIRST_BOOT_ADMIN_PASSWORD,
@@ -35,7 +35,7 @@ export interface TriggerFs {
 
 /** The slice of `UserManager` the boot step drives. */
 export interface AdminAccountManager {
-  ensureAdminExists(options?: EnsureAdminOptions): Promise<AdminSeedOutcome>
+  ensureAdminExists(options?: EnsureAdminOptions): Promise<AdminBootOutcome>
   hasPassword(username: string, password: string): Promise<boolean>
 }
 
@@ -48,7 +48,7 @@ export interface AdminAccountBootInput {
 }
 
 export interface AdminAccountBootResult {
-  readonly outcome: AdminSeedOutcome
+  readonly outcome: AdminBootOutcome
   /** The admin still signs in with {@link FIRST_BOOT_ADMIN_PASSWORD}. */
   readonly usesDefaultPassword: boolean
 }
@@ -76,25 +76,15 @@ export async function reconcileAdminAccountAtBoot(
   return { outcome, usesDefaultPassword }
 }
 
-function logOutcome(outcome: AdminSeedOutcome, logger: IScopedLogger): void {
+function logOutcome(outcome: AdminBootOutcome, logger: IScopedLogger): void {
   switch (outcome.kind) {
-    case 'seeded':
-      logger.info(
-        'Admin account seeded (first boot) — sign in as admin / changeme and set a password',
-        {
-          meta: { username: outcome.username },
-        },
-      )
-      return
     case 'reset':
       logger.warn('Admin password reset to the first-boot password, as requested', {
         meta: { username: outcome.username },
       })
       return
-    case 'other-admin-exists':
-      logger.info('First-boot admin not seeded: another admin account already exists', {
-        meta: { username: outcome.username },
-      })
+    case 'none':
+      logger.info('No administrator yet — the hub waits for the first-admin screen')
       return
     case 'exists':
       return
@@ -104,7 +94,7 @@ function logOutcome(outcome: AdminSeedOutcome, logger: IScopedLogger): void {
 /** Delete the trigger after acting on it — a reset must never repeat by itself. */
 function consumeTrigger(
   triggerPath: string,
-  outcome: AdminSeedOutcome,
+  outcome: AdminBootOutcome,
   input: AdminAccountBootInput,
 ): void {
   if (outcome.kind !== 'reset') {

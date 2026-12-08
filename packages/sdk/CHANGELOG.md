@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The sign-in-free procedure list includes auth.onboardingStatus and auth.createFirstAdmin
+
 ## [0.1.2] - 2026-12-01
 
 ### Added
