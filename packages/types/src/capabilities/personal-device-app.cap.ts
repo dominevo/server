@@ -1,0 +1,180 @@
+import { z } from 'zod'
+import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
+import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
+
+/**
+ * `personal-device-app` — what the Dominevo app calls about its OWN device (a phone, a tablet,
+ * a watch). Every method runs as the caller: the app holds no credential other than the
+ * signed-in user's session, so there is no secret and no token here. A device belongs to the
+ * user who registered it and to the installation that registered it.
+ *
+ * The device kind is detected by the app, never picked. Approach and leave are not reported:
+ * the app only sends where it is now; a place verdict is derived on the hub.
+ */
+
+/** What the app detects about the hardware it runs on. */
+export const PERSONAL_DEVICE_KINDS = ['phone', 'tablet', 'e-reader', 'watch', 'other'] as const
+export const PersonalDeviceKindSchema = z.enum(PERSONAL_DEVICE_KINDS)
+export type PersonalDeviceKind = z.infer<typeof PersonalDeviceKindSchema>
+
+export const PERSONAL_DEVICE_APP_STATES = ['foreground', 'background'] as const
+export const PersonalDeviceAppStateSchema = z.enum(PERSONAL_DEVICE_APP_STATES)
+export type PersonalDeviceAppState = z.infer<typeof PersonalDeviceAppStateSchema>
+
+export const PERSONAL_DEVICE_LINK_TYPES = ['wifi', 'cellular', 'none'] as const
+export const PersonalDeviceLinkTypeSchema = z.enum(PERSONAL_DEVICE_LINK_TYPES)
+export type PersonalDeviceLinkType = z.infer<typeof PersonalDeviceLinkTypeSchema>
+
+/** The shortest gap between two accepted reports of one device. */
+export const PERSONAL_DEVICE_MIN_REPORT_SPACING_MS = 10_000
+
+const InstallationIdSchema = z.string().min(1).max(128)
+
+export const PersonalDeviceRegisterInputSchema = z.object({
+  /** Random id the app generated at install; a reinstall makes a new one. */
+  installationId: InstallationIdSchema,
+  name: z.string().min(1).max(120),
+  kind: PersonalDeviceKindSchema,
+  model: z.string().max(120),
+  osName: z.string().max(60),
+  osVersion: z.string().max(60),
+  appVersion: z.string().max(60),
+})
+export type PersonalDeviceRegisterInput = z.infer<typeof PersonalDeviceRegisterInputSchema>
+
+export const PersonalDeviceRefSchema = z.object({ deviceId: z.number().int().positive() })
+export type PersonalDeviceRef = z.infer<typeof PersonalDeviceRefSchema>
+
+/** One of the caller's own devices, for the pick after a reinstall. */
+export const PersonalDeviceSummarySchema = z.object({
+  deviceId: z.number().int().positive(),
+  installationId: z.string(),
+  name: z.string(),
+  kind: PersonalDeviceKindSchema,
+  model: z.string(),
+  /** Ms epoch of the last accepted report; null = it never reported. */
+  lastReportAt: z.number().nullable(),
+})
+export type PersonalDeviceSummary = z.infer<typeof PersonalDeviceSummarySchema>
+
+export const PersonalDeviceAdoptInputSchema = z.object({
+  deviceId: z.number().int().positive(),
+  /** The installation the app runs as now. */
+  installationId: InstallationIdSchema,
+})
+export type PersonalDeviceAdoptInput = z.infer<typeof PersonalDeviceAdoptInputSchema>
+
+export const PersonalDeviceLocationReportSchema = z.object({
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+  accuracy: z.number().nonnegative().optional(),
+  heading: z.number().min(0).max(360).optional(),
+  speed: z.number().nonnegative().optional(),
+  /** Ms epoch the fix was taken on the phone. */
+  fixAt: z.number(),
+})
+export type PersonalDeviceLocationReport = z.infer<typeof PersonalDeviceLocationReportSchema>
+
+export const PersonalDeviceBatteryReportSchema = z.object({
+  level: z.number().min(0).max(100),
+  charging: z.boolean(),
+})
+export type PersonalDeviceBatteryReport = z.infer<typeof PersonalDeviceBatteryReportSchema>
+
+export const PersonalDeviceNetworkReportSchema = z.object({
+  type: PersonalDeviceLinkTypeSchema,
+  ssid: z.string().max(64).optional(),
+})
+export type PersonalDeviceNetworkReport = z.infer<typeof PersonalDeviceNetworkReportSchema>
+
+/** Optional readings; each becomes an accessory child on the first report that carries it. */
+export const PersonalDeviceReadingsSchema = z.object({
+  steps: z.number().int().nonnegative().optional(),
+  /** Free storage, bytes. */
+  freeStorage: z.number().nonnegative().optional(),
+  /** Barometric pressure, hPa. */
+  pressure: z.number().positive().optional(),
+  /** Ambient illuminance, lux. */
+  ambientLight: z.number().nonnegative().optional(),
+})
+export type PersonalDeviceReadings = z.infer<typeof PersonalDeviceReadingsSchema>
+
+export const PersonalDeviceReportInputSchema = z.object({
+  deviceId: z.number().int().positive(),
+  installationId: InstallationIdSchema,
+  /** Ms epoch the report was taken on the phone. */
+  at: z.number(),
+  location: PersonalDeviceLocationReportSchema.optional(),
+  battery: PersonalDeviceBatteryReportSchema.optional(),
+  network: PersonalDeviceNetworkReportSchema.optional(),
+  appState: PersonalDeviceAppStateSchema.optional(),
+  readings: PersonalDeviceReadingsSchema.optional(),
+})
+export type PersonalDeviceReportInput = z.infer<typeof PersonalDeviceReportInputSchema>
+
+/** Why a report that was understood was not applied. */
+export const PERSONAL_DEVICE_REPORT_DROP_REASONS = ['too-soon'] as const
+export const PersonalDeviceReportResultSchema = z.object({
+  accepted: z.boolean(),
+  /** Set when `accepted` is false. */
+  reason: z.enum(PERSONAL_DEVICE_REPORT_DROP_REASONS).optional(),
+})
+export type PersonalDeviceReportResult = z.infer<typeof PersonalDeviceReportResultSchema>
+
+/** Typed refusals; the call fails with the matching `personal-device.<code>` error. */
+export const PERSONAL_DEVICE_ERROR_CODES = [
+  'not-found',
+  'not-owner',
+  'installation-mismatch',
+] as const
+export type PersonalDeviceErrorCode = (typeof PERSONAL_DEVICE_ERROR_CODES)[number]
+
+export const personalDeviceAppCapability = {
+  name: 'personal-device-app',
+  scope: 'system',
+  mode: 'singleton',
+  methods: {
+    /** Register the caller's device for this installation. Idempotent per (installation, user). */
+    register: method(PersonalDeviceRegisterInputSchema, PersonalDeviceRefSchema, {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'mutation',
+      access: 'create',
+      caller: 'required',
+    }),
+    /** The caller's own registered devices. */
+    listMine: method(z.object({}), z.array(PersonalDeviceSummarySchema), {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'query',
+      caller: 'required',
+    }),
+    /** Take over one of the caller's own devices from a new installation (after a reinstall). */
+    adopt: method(PersonalDeviceAdoptInputSchema, PersonalDeviceRefSchema, {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'mutation',
+      access: 'create',
+      caller: 'required',
+    }),
+    /** Send what the device knows now. The caller must own the device and run its installation. */
+    report: method(PersonalDeviceReportInputSchema, PersonalDeviceReportResultSchema, {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'mutation',
+      access: 'create',
+      caller: 'required',
+    }),
+    /** Remove the device. Its owner or an admin. */
+    unregister: method(PersonalDeviceRefSchema, z.object({ removed: z.boolean() }), {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'mutation',
+      access: 'delete',
+      caller: 'required',
+    }),
+  },
+  vocabulary: { notOperatorFacing: NOT_A_DEVICE.IDENTITY },
+} as const satisfies CapabilityDefinition
+
+export type IPersonalDeviceAppProvider = InferProvider<typeof personalDeviceAppCapability>

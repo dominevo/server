@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1660 of 1672 methods.
+ * Coverage: 1665 of 1677 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -939,6 +939,11 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "permissions.getCatalog": "Every declared feature and app root of the installed addons.",
   "permissions.getRoleOverrides": "The viewer role's stored overrides.",
   "permissions.setRoleOverrides": "Replace the viewer role's overrides; a feature absent from the map is at its default.",
+  "personalDeviceApp.adopt": "Take over one of the caller's own devices from a new installation (after a reinstall).",
+  "personalDeviceApp.listMine": "The caller's own registered devices.",
+  "personalDeviceApp.register": "Register the caller's device for this installation. Idempotent per (installation, user).",
+  "personalDeviceApp.report": "Send what the device knows now. The caller must own the device and run its installation.",
+  "personalDeviceApp.unregister": "Remove the device. Its owner or an admin.",
   "petFeeder.callPet": "Call the pet with the recorded prompt (D3).",
   "petFeeder.cancelFeed": "Cancel an in-progress manual feed.",
   "petFeeder.feed": "Dispense food now. Single-hopper feeders take grams; dual-hopper feeders (D4S/D4SH) accept hopper1/hopper2 to target one or both hoppers. All portions honour the 4–200 g hardware range. At least one of the three must be present — the provider rejects an empty request.",

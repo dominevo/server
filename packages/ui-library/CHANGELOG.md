@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - DeviceItem and DeviceFleetTable show a device's last seen time (LastSeen component, sortable column); DeviceItemDevice gains lastSeenAt.
 
 
+- Generated hooks for the new personal-device-app capability
 
 ## [0.1.46] - 2026-12-08
 

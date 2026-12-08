@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1672 method paths across 230 capabilities.
+ * Coverage: 1677 method paths across 231 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -966,6 +966,11 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'permissions.getCatalog': { capName: "permissions", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'permissions.getRoleOverrides': { capName: "permissions", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'permissions.setRoleOverrides': { capName: "permissions", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'personalDeviceApp.adopt': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
+  'personalDeviceApp.listMine': { capName: "personal-device-app", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
+  'personalDeviceApp.register': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
+  'personalDeviceApp.report': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
+  'personalDeviceApp.unregister': { capName: "personal-device-app", capScope: "system", addonId: null, access: "delete", role: "baseline", featureId: null } as const,
   'petFeeder.callPet': { capName: "pet-feeder", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'petFeeder.cancelFeed': { capName: "pet-feeder", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'petFeeder.feed': { capName: "pet-feeder", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
@@ -1849,6 +1854,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "osd",
   "osd-manager",
   "permissions",
+  "personal-device-app",
   "pet-feeder",
   "pet-fountain",
   "pipeline-analytics",
@@ -2130,6 +2136,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "oauth-integration",
   "osd-manager",
   "permissions",
+  "personal-device-app",
   "pipeline-executor",
   "pipeline-orchestrator",
   "pipeline-runner",

@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1248 shared schemas.**
+**1261 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -6162,6 +6162,88 @@ Enum: `"f32le" \| "s16le"`
 - `byClass`: `Record<string, number>`
 - `standingObjects?`: `number`
 - `transientObjects?`: `number`
+
+### `PersonalDeviceAdoptInputSchema`
+
+- `deviceId`: `number`
+- `installationId`: `string`
+
+### `PersonalDeviceAppStateSchema`
+
+Enum: `"foreground" \| "background"`
+
+### `PersonalDeviceBatteryReportSchema`
+
+- `level`: `number`
+- `charging`: `boolean`
+
+### `PersonalDeviceKindSchema`
+
+Enum: `"phone" \| "tablet" \| "e-reader" \| "watch" \| "other"`
+
+### `PersonalDeviceLinkTypeSchema`
+
+Enum: `"wifi" \| "cellular" \| "none"`
+
+### `PersonalDeviceLocationReportSchema`
+
+- `latitude`: `number`
+- `longitude`: `number`
+- `accuracy?`: `number`
+- `heading?`: `number`
+- `speed?`: `number`
+- `fixAt`: `number`
+
+### `PersonalDeviceNetworkReportSchema`
+
+- `type`: `PersonalDeviceLinkTypeSchema`
+- `ssid?`: `string`
+
+### `PersonalDeviceReadingsSchema`
+
+- `steps?`: `number`
+- `freeStorage?`: `number`
+- `pressure?`: `number`
+- `ambientLight?`: `number`
+
+### `PersonalDeviceRefSchema`
+
+- `deviceId`: `number`
+
+### `PersonalDeviceRegisterInputSchema`
+
+- `installationId`: `string`
+- `name`: `string`
+- `kind`: `PersonalDeviceKindSchema`
+- `model`: `string`
+- `osName`: `string`
+- `osVersion`: `string`
+- `appVersion`: `string`
+
+### `PersonalDeviceReportInputSchema`
+
+- `deviceId`: `number`
+- `installationId`: `string`
+- `at`: `number`
+- `location?`: `PersonalDeviceLocationReportSchema`
+- `battery?`: `PersonalDeviceBatteryReportSchema`
+- `network?`: `PersonalDeviceNetworkReportSchema`
+- `appState?`: `PersonalDeviceAppStateSchema`
+- `readings?`: `PersonalDeviceReadingsSchema`
+
+### `PersonalDeviceReportResultSchema`
+
+- `accepted`: `boolean`
+- `reason?`: `"too-soon"`
+
+### `PersonalDeviceSummarySchema`
+
+- `deviceId`: `number`
+- `installationId`: `string`
+- `name`: `string`
+- `kind`: `PersonalDeviceKindSchema`
+- `model`: `string`
+- `lastReportAt`: `number \| null`
 
 ### `PetFeederStatusSchema`
 

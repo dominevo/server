@@ -3950,6 +3950,43 @@ export {
   UpdateStatusSchema,
   updateCapability,
 } from './update.cap.js'
+export {
+  type IPersonalDeviceAppProvider,
+  PERSONAL_DEVICE_APP_STATES,
+  PERSONAL_DEVICE_ERROR_CODES,
+  PERSONAL_DEVICE_KINDS,
+  PERSONAL_DEVICE_LINK_TYPES,
+  PERSONAL_DEVICE_MIN_REPORT_SPACING_MS,
+  PERSONAL_DEVICE_REPORT_DROP_REASONS,
+  type PersonalDeviceAdoptInput,
+  PersonalDeviceAdoptInputSchema,
+  personalDeviceAppCapability,
+  type PersonalDeviceAppState,
+  PersonalDeviceAppStateSchema,
+  type PersonalDeviceBatteryReport,
+  PersonalDeviceBatteryReportSchema,
+  type PersonalDeviceErrorCode,
+  type PersonalDeviceKind,
+  PersonalDeviceKindSchema,
+  type PersonalDeviceLinkType,
+  PersonalDeviceLinkTypeSchema,
+  type PersonalDeviceLocationReport,
+  PersonalDeviceLocationReportSchema,
+  type PersonalDeviceNetworkReport,
+  PersonalDeviceNetworkReportSchema,
+  type PersonalDeviceReadings,
+  PersonalDeviceReadingsSchema,
+  type PersonalDeviceRef,
+  PersonalDeviceRefSchema,
+  type PersonalDeviceRegisterInput,
+  PersonalDeviceRegisterInputSchema,
+  type PersonalDeviceReportInput,
+  PersonalDeviceReportInputSchema,
+  type PersonalDeviceReportResult,
+  PersonalDeviceReportResultSchema,
+  type PersonalDeviceSummary,
+  PersonalDeviceSummarySchema,
+} from './personal-device-app.cap.js'
 // ── Sharing ─────────────────────────────────────────────────────────
 export {
   type ISharingProvider,
@@ -4345,6 +4382,7 @@ import type { turnProviderCapability } from './turn-provider.cap.js'
 import type { updateCapability } from './update.cap.js'
 import type { placesCapability } from './places.cap.js'
 import type { sharingCapability } from './sharing.cap.js'
+import type { personalDeviceAppCapability } from './personal-device-app.cap.js'
 import type { userManagementCapability } from './user-management.cap.js'
 import type { userPasskeysCapability } from './user-passkeys.cap.js'
 import type { vacuumControlCapability } from './vacuum-control.cap.js'
@@ -4545,6 +4583,7 @@ type AnyCapability =
   | typeof meshNetworkCapability
   | typeof placesCapability
   | typeof sharingCapability
+  | typeof personalDeviceAppCapability
   | typeof userManagementCapability
   | typeof systemCapability
   | typeof networkQualityCapability

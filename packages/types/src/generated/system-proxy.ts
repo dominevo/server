@@ -54,6 +54,7 @@ import type { notificationOutputCapability } from '../capabilities/notification-
 import type { notificationRulesCapability } from '../capabilities/notification-rules.cap.js'
 import type { osdManagerCapability } from '../capabilities/osd-manager.cap.js'
 import type { permissionsCapability } from '../capabilities/permissions.cap.js'
+import type { personalDeviceAppCapability } from '../capabilities/personal-device-app.cap.js'
 import type { pipelineExecutorCapability } from '../capabilities/pipeline-executor.cap.js'
 import type { pipelineOrchestratorCapability } from '../capabilities/pipeline-orchestrator.cap.js'
 import type { pipelineRunnerCapability } from '../capabilities/pipeline-runner.cap.js'
@@ -139,6 +140,7 @@ export interface SystemProxy {
   readonly notificationRules: Pick<InferProvider<typeof notificationRulesCapability>, 'listRules' | 'getRule' | 'createRule' | 'updateRule' | 'deleteRule' | 'setRuleEnabled' | 'listRuleTags' | 'setRuleTags' | 'getClipRetentionAsks' | 'listDeviceMutes' | 'testRule' | 'previewStateSummary' | 'getConditionCatalog' | 'getTemplateCatalog' | 'previewTemplate' | 'getHistory' | 'getRuleLastRuns' | 'resolveArtifactUrl' | 'listSnoozes' | 'createSnooze' | 'cancelSnooze' | 'getAlarmConfig' | 'setAlarmConfig' | 'createAlarmProfile' | 'renameAlarmProfile' | 'deleteAlarmProfile' | 'activateAlarmProfile' | 'getAlarmSensors'>
   readonly osdManager: Pick<InferProvider<typeof osdManagerCapability>, 'getConditionSupport' | 'copyDeviceConfiguration' | 'listTemplates' | 'upsertTemplate' | 'deleteTemplate'>
   readonly permissions: Pick<InferProvider<typeof permissionsCapability>, 'getCatalog' | 'getRoleOverrides' | 'setRoleOverrides'>
+  readonly personalDeviceApp: Pick<InferProvider<typeof personalDeviceAppCapability>, 'register' | 'listMine' | 'adopt' | 'report' | 'unregister'>
   readonly pipelineExecutor: Pick<InferProvider<typeof pipelineExecutorCapability>, 'getAvailableEngines' | 'getSelectedEngine' | 'getEngineProvisioning' | 'getVideoPipelineSteps' | 'setVideoPipelineSteps' | 'getInferenceDeviceHealth' | 'rearmInferenceDevice' | 'getSchema' | 'getOrchestratorConfigSchema' | 'validatePipeline' | 'getCapabilities' | 'getAddonModels' | 'downloadModel' | 'deleteModel' | 'cacheFrameInPool' | 'inferCached' | 'uncacheFrame' | 'getEffectiveTuning' | 'listLoadedEngines' | 'spinEngine' | 'killEngine' | 'listReferenceImages' | 'getReferenceImage' | 'getReferenceAudioFiles' | 'getReferenceAudio' | 'getAudioCapabilities' | 'runAudioTest' | 'getDetectionConfigSchema'>
   readonly pipelineOrchestrator: Pick<InferProvider<typeof pipelineOrchestratorCapability>, 'requestOccupancyLook' | 'pauseForStorageMigration' | 'resumeForStorageMigration' | 'rebalance' | 'getPipelineAssignments' | 'getAgentLoad' | 'getClusterModelChoice' | 'getGlobalMetrics' | 'getCapabilityBindings' | 'setCapabilityBinding' | 'getIngestOwner' | 'getAudioNodeLoad' | 'getAudioAssignments' | 'getAgentSettings' | 'listAgentSettings' | 'removeAgentSettings' | 'setAgentMaxCameras' | 'setAgentCapabilities' | 'setAgentDecodeLimits' | 'setAgentReachableHost' | 'setAgentInferenceDevices' | 'setNodeStepSettings' | 'setClusterStepMode' | 'setNodeStepEnabled' | 'setDeviceStepEnabled' | 'getStepSwitches' | 'getNodeInferenceDevices' | 'forgetInferenceDevice' | 'resetNodePipelineDefaults' | 'planAutoTune' | 'applyAutoTune' | 'setLoadBalancingShares' | 'getPlacementStats' | 'getHealthDigest' | 'suggestShares' | 'getEffectiveShares' | 'setShareSource' | 'getNodeBenchmarkPreflight' | 'startNodeBenchmark' | 'getNodeBenchmarkStatus' | 'abortNodeBenchmark' | 'getNodeBenchmarkCandidates' | 'listNodeBenchmarkResults' | 'getNodeCapacityVerdict' | 'planDetectionDefaults' | 'applyDetectionDefaults' | 'setClusterDetectionDefaults' | 'deleteNodeBenchmarkResult' | 'getCameraStatuses' | 'setCameraSensors' | 'reconcileFromDisk' | 'getReconcileFromDiskStatus'>
   readonly pipelineRunner: Pick<InferProvider<typeof pipelineRunnerCapability>, 'attachCamera' | 'reportMotion' | 'getLocalLoad' | 'getLocalMetrics' | 'getAllCameraMetrics' | 'getLocalCameras' | 'getNativeCrop' | 'runStatelessStep' | 'startNodeBench' | 'getNodeBenchStatus' | 'abortNodeBench'>
@@ -849,6 +851,14 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     setRoleOverrides: (input?: unknown) => dispatch('permissions', 'setRoleOverrides', 'mutation', input),
   }
 
+  const personalDeviceAppInterface = {
+    register: (input?: unknown) => dispatch('personalDeviceApp', 'register', 'mutation', input),
+    listMine: (input?: unknown) => dispatch('personalDeviceApp', 'listMine', 'query', input),
+    adopt: (input?: unknown) => dispatch('personalDeviceApp', 'adopt', 'mutation', input),
+    report: (input?: unknown) => dispatch('personalDeviceApp', 'report', 'mutation', input),
+    unregister: (input?: unknown) => dispatch('personalDeviceApp', 'unregister', 'mutation', input),
+  }
+
   const pipelineExecutorInterface = {
     getAvailableEngines: (input?: unknown) => dispatch('pipelineExecutor', 'getAvailableEngines', 'query', input),
     getSelectedEngine: (input?: unknown) => dispatch('pipelineExecutor', 'getSelectedEngine', 'query', input),
@@ -1304,6 +1314,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     notificationRules: notificationRulesInterface,
     osdManager: osdManagerInterface,
     permissions: permissionsInterface,
+    personalDeviceApp: personalDeviceAppInterface,
     pipelineExecutor: pipelineExecutorInterface,
     pipelineOrchestrator: pipelineOrchestratorInterface,
     pipelineRunner: pipelineRunnerInterface,

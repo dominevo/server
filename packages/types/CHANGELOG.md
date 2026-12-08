@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+- New personal-device-app capability: the Dominevo app registers its own device and reports its position, battery and network as the signed-in user
 
 ## [0.1.61] - 2026-12-08
 

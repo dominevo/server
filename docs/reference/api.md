@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**230 capabilities · 1672 methods.**
+**231 capabilities · 1677 methods.**
 
 ## Method index
 
@@ -955,6 +955,11 @@
 | `permissions.getCatalog` | query | admin | permissions |
 | `permissions.getRoleOverrides` | query | admin | permissions |
 | `permissions.setRoleOverrides` | mutation | admin | permissions |
+| `personalDeviceApp.register` | mutation | protected | personal-device-app |
+| `personalDeviceApp.listMine` | query | protected | personal-device-app |
+| `personalDeviceApp.adopt` | mutation | protected | personal-device-app |
+| `personalDeviceApp.report` | mutation | protected | personal-device-app |
+| `personalDeviceApp.unregister` | mutation | protected | personal-device-app |
 | `petFeeder.getStatus` | query | protected | pet-feeder (auto) |
 | `petFeeder.feed` | mutation | protected | pet-feeder |
 | `petFeeder.cancelFeed` | mutation | protected | pet-feeder |
@@ -4197,6 +4202,21 @@
 | getCatalog | `permissions.getCatalog` | query | admin | `void` | `PermissionsCatalogSchema` |
 | getRoleOverrides | `permissions.getRoleOverrides` | query | admin | `void` | `PermissionsRoleOverridesSchema` |
 | setRoleOverrides | `permissions.setRoleOverrides` | mutation | admin | `PermissionsRoleOverridesSchema` | `void` |
+
+### `personal-device-app` → `personalDeviceApp.*`
+
+- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:132`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
+- **Archetypes:** —
+- **Provider interface:** `IPersonalDeviceAppProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| register | `personalDeviceApp.register` | mutation | protected | `PersonalDeviceRegisterInputSchema` | `PersonalDeviceRefSchema` |
+| listMine | `personalDeviceApp.listMine` | query | protected | `{}` | `PersonalDeviceSummarySchema[]` |
+| adopt | `personalDeviceApp.adopt` | mutation | protected | `PersonalDeviceAdoptInputSchema` | `PersonalDeviceRefSchema` |
+| report | `personalDeviceApp.report` | mutation | protected | `PersonalDeviceReportInputSchema` | `PersonalDeviceReportResultSchema` |
+| unregister | `personalDeviceApp.unregister` | mutation | protected | `PersonalDeviceRefSchema` | `{ removed: boolean }` |
 
 ### `pet-feeder` → `petFeeder.*`
 

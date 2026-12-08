@@ -2543,6 +2543,21 @@ export const usePermissionsGetRoleOverrides: typeof trpc.permissions.getRoleOver
 /** Generated alias around `trpc.permissions.setRoleOverrides.useMutation`. */
 export const usePermissionsSetRoleOverrides: typeof trpc.permissions.setRoleOverrides.useMutation = /*#__PURE__*/ alias(() => trpc.permissions.setRoleOverrides.useMutation)
 
+/** Generated alias around `trpc.personalDeviceApp.register.useMutation`. */
+export const usePersonalDeviceAppRegister: typeof trpc.personalDeviceApp.register.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.register.useMutation)
+
+/** Generated alias around `trpc.personalDeviceApp.listMine.useQuery`. */
+export const usePersonalDeviceAppListMine: typeof trpc.personalDeviceApp.listMine.useQuery = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.listMine.useQuery)
+
+/** Generated alias around `trpc.personalDeviceApp.adopt.useMutation`. */
+export const usePersonalDeviceAppAdopt: typeof trpc.personalDeviceApp.adopt.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.adopt.useMutation)
+
+/** Generated alias around `trpc.personalDeviceApp.report.useMutation`. */
+export const usePersonalDeviceAppReport: typeof trpc.personalDeviceApp.report.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.report.useMutation)
+
+/** Generated alias around `trpc.personalDeviceApp.unregister.useMutation`. */
+export const usePersonalDeviceAppUnregister: typeof trpc.personalDeviceApp.unregister.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.unregister.useMutation)
+
 /** Generated alias around `trpc.petFeeder.feed.useMutation`. */
 export const usePetFeederFeed: typeof trpc.petFeeder.feed.useMutation = /*#__PURE__*/ alias(() => trpc.petFeeder.feed.useMutation)
 
