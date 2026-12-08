@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - MCP: the setup wizard and host check label their hardware figures as this computer, never the hub; update status and ops_update_apply now agree on which addon updates are pending
 
+
+
+
+
 ## [0.1.18] - 2026-12-08
 
 ### Changed

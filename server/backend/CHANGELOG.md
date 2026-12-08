@@ -7,10 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-
-- The cluster update's addon list uses the shared applicable-update rule from @dominevo/types
-
 ### Fixed
 
 - Adding an integration through a broker no longer fails with CAP_METHOD_NOT_IMPLEMENTED for addons that cannot redirect a device
@@ -18,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A new hub no longer seeds an admin / changeme account: the first administrator is created on a public setup screen (auth.onboardingStatus, auth.createFirstAdmin); hubs that already have an admin are unchanged
+- The cluster update's addon list uses the shared applicable-update rule from @dominevo/types
+
 
 ## [0.1.101] - 2026-12-08
 
