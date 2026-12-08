@@ -441,6 +441,8 @@ export abstract class BaseDevice<
   markSeen(at: number = Date.now()): void {
     if (this.statusIsExternal) return
     if (!Number.isFinite(at) || at <= 0) return
+    const prior = this.runtimeState.getCapState<DeviceStatus>('device-status')?.lastSeenAt
+    if (prior !== undefined && at <= prior) return // never backwards
     const now = Date.now()
     if (this.lastSeenWrittenAt !== null && now - this.lastSeenWrittenAt < SEEN_WRITE_INTERVAL_MS)
       return

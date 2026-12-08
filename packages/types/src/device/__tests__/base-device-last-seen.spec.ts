@@ -84,6 +84,14 @@ describe('device-status lastSeenAt (planning#1040)', () => {
     expect(device.status()?.lastSeenAt).toBe(1_000_000 + SEEN_WRITE_INTERVAL_MS)
   })
 
+  it('never moves backwards, even after the throttle window', () => {
+    const device = new PlainDevice(makeCtx())
+    device.markSeen(900_000)
+    vi.setSystemTime(1_000_000 + SEEN_WRITE_INTERVAL_MS)
+    device.markSeen(800_000)
+    expect(device.status()?.lastSeenAt).toBe(900_000)
+  })
+
   it('survives markOnline, which rewrites the rest of the slice', () => {
     const device = new PlainDevice(makeCtx())
     device.markSeen(900_000)
