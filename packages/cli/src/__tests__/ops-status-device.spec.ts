@@ -32,7 +32,9 @@ describe('ops_status', () => {
         { severity: 'critical', title: 'c', status: 'active' },
         { severity: 'info', title: 'old', status: 'resolved' },
       ],
-      'addons.listUpdates': [{ name: 'x', currentVersion: '1', latestVersion: '2' }],
+      'addons.listUpdates': [
+        { name: 'x', currentVersion: '1', latestVersion: '2', category: 'addon', isSystem: false },
+      ],
     })
     const out = await opsStatus(ctx)
     if (out.status !== 'ok') throw new Error('expected ok')

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The cluster update's addon list uses the shared applicable-update rule from @dominevo/types
+
 ### Fixed
 
 - Adding an integration through a broker no longer fails with CAP_METHOD_NOT_IMPLEMENTED for addons that cannot redirect a device

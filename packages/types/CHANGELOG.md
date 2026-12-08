@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+- isClusterApplicableAddonUpdate: the one rule for which addon updates the cluster update applies
 
 ## [0.1.61] - 2026-12-08
 

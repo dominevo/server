@@ -203,3 +203,26 @@ export {
   ClusterUpdatePlanSchema,
   StartClusterUpdateResultSchema,
 }
+
+/** The fields of an addon update entry that decide whether the cluster job applies it. */
+export interface ClusterAddonUpdateCandidate {
+  readonly name: string
+  readonly category?: string
+  readonly blockedBy?: readonly unknown[]
+}
+
+/**
+ * The ONE rule for which addon updates the one-job cluster update applies: an
+ * ordinary addon (`category === 'addon'`, so a missing category is not one),
+ * never the server package itself (the framework travels with its closure) and
+ * never one held for a server minimum (`blockedBy` present, even empty).
+ * The hub's plan and every read-only tool that reports "pending" call this.
+ */
+export function isClusterApplicableAddonUpdate(
+  update: ClusterAddonUpdateCandidate,
+  systemPackage: string,
+): boolean {
+  return (
+    update.category === 'addon' && update.name !== systemPackage && update.blockedBy === undefined
+  )
+}

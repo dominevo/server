@@ -31,12 +31,14 @@ import { noSessionResult, readQuery, reasonOf, type NoSessionResult } from './op
 import { z } from 'zod'
 import {
   AddonUpdateShape,
+  type AddonUpdate,
   readNodeStatus,
   readTopology,
   wrapperVerdict,
 } from './ops-update-model.js'
 import {
   partitionAddonUpdates,
+  heldReasonOf,
   splitClusterApplicable,
   type HeldAddonUpdate,
 } from './addon-update-partition.js'
@@ -149,6 +151,29 @@ type PlanRead =
     }
   | { readonly ok: false; readonly problem: string }
 
+/**
+ * Hub addon updates the plan does NOT carry: read off the hub's own plan (its
+ * `addons` step lists what the job will update), so this never recomputes the
+ * hub's filter. A plan with no addon list (addons opted out) falls back to the
+ * shared predicate.
+ */
+function heldFromPlan(
+  plan: ClusterUpdatePlan,
+  listed: readonly AddonUpdate[],
+): readonly HeldAddonUpdate[] {
+  const planned = plan.steps.find((s) => s.kind === 'addons')?.packages
+  if (planned === undefined) return splitClusterApplicable(listed).held
+  const carried = new Set(planned)
+  return listed
+    .filter((u) => !carried.has(`${u.name} ${u.currentVersion} -> ${u.latestVersion}`))
+    .map((u) => ({
+      name: u.name,
+      from: u.currentVersion,
+      to: u.latestVersion,
+      reason: heldReasonOf(u) ?? 'ships-with-server',
+    }))
+}
+
 async function readPlan(
   client: HubClient,
   args: UpdateApplyArgs,
@@ -168,7 +193,7 @@ async function readPlan(
       : await cliVerdict(ctx.cliVersion, ctx.fetch, deps.entryPath ?? process.argv[1] ?? '')
   const listed = await readQuery(client, 'addons.listUpdates', {}, z.array(AddonUpdateShape))
   const held = listed.ok
-    ? splitClusterApplicable(partitionAddonUpdates(listed.value).offer).held
+    ? heldFromPlan(plan.value, partitionAddonUpdates(listed.value).offer)
     : null
   return { ok: true, plan: plan.value, cli, wrappers: await wrapperReport(client), held }
 }

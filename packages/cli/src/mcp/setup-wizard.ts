@@ -17,12 +17,17 @@ import { z } from 'zod'
 import { hostOf, manifestOf } from '../onboarding/context.js'
 import {
   STEP_EVALUATORS,
+  benchmarkLines,
   hubCapacity,
   type StepJudgement,
   type StepStatus,
 } from '../onboarding/evaluators.js'
 import { gatherFacts, type OnboardingFacts } from '../onboarding/facts.js'
-import { hardwareReportLink, type HardwareReportLink } from '../onboarding/hardware-report.js'
+import {
+  hardwareReportLink,
+  hubHardwareReportLink,
+  type HardwareReportLink,
+} from '../onboarding/hardware-report.js'
 import {
   isManualText,
   isToolRendering,
@@ -260,10 +265,16 @@ function reportOf(
   manifest: OnboardingManifest,
   facts: OnboardingFacts,
 ): HardwareReportLink | null {
+  // A hub answers: the link is built from the HUB benchmark alone; nothing is
+  // read from the machine the assistant runs on.
+  if (facts.session.ok) {
+    if (facts.remembered?.measured === true) return null
+    const lines = facts.session.hub.capacity.ok
+      ? benchmarkLines(facts.session.hub.capacity.value)
+      : []
+    return lines.length === 0 ? null : hubHardwareReportLink(manifest.hardwareReport, lines)
+  }
   if (facts.remembered === null || facts.remembered.measured) return null
-  // The link carries this computer's hardware; with a hub answering it would
-  // describe the wrong machine.
-  if (facts.session.ok) return null
   const host = hostOf(ctx)
   const check = host.check()
   const machine = host.facts(null)

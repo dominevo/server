@@ -52,6 +52,28 @@ export function hostSummary(facts: HardwareReportFacts): string {
   return lines.join('\n')
 }
 
+/**
+ * The report link for a HUB that answered: its host section says it is the
+ * hub's benchmark and carries nothing read from the machine the assistant runs
+ * on, so the maintainers are never handed the wrong hardware.
+ */
+export function hubHardwareReportLink(
+  spec: HardwareReport,
+  benchmark: readonly string[],
+): HardwareReportLink {
+  const title = 'Hardware report: hub (hardware outside the measured tables)'
+  const params = new URLSearchParams()
+  if (spec.template !== undefined) params.set('template', spec.template)
+  if (spec.labels.length > 0) params.set('labels', spec.labels.join(','))
+  params.set('title', title)
+  params.set(
+    'host-check',
+    'Source: the hub node benchmark below. The hub machine itself was not inspected here; add its CPU, memory and accelerators.',
+  )
+  params.set('benchmark', clip(benchmark.join('\n')))
+  return { url: `${spec.issuesUrl}?${params.toString()}`, title, text: spec.text, page: spec.page }
+}
+
 export function hardwareReportLink(
   spec: HardwareReport,
   facts: HardwareReportFacts,

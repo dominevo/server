@@ -11,6 +11,7 @@ import {
   ServerUpdateActionResultSchema,
   type IBackupProvider,
   type IClusterUpdateProvider,
+  isClusterApplicableAddonUpdate,
 } from '@dominevo/types'
 import type { AddonPackageService } from '../../core/addon/addon-package.service.js'
 import { SYSTEM_PACKAGE } from '../../core/addon/addon-package.service.js'
@@ -135,8 +136,8 @@ export function buildClusterUpdateSeams(deps: ClusterUpdateSeamDeps): ClusterUpd
     // Framework packages travel with the server closure, and an update held
     // for a server minimum (D989) is not offered: it waits for that server.
     listAddonUpdates: async () =>
-      (await deps.addonPackages.checkUpdates()).filter(
-        (u) => u.category === 'addon' && u.name !== SYSTEM_PACKAGE && u.blockedBy === undefined,
+      (await deps.addonPackages.checkUpdates()).filter((u) =>
+        isClusterApplicableAddonUpdate(u, SYSTEM_PACKAGE),
       ),
     updateAddon: async (name, version) => {
       // The cap declares its output `unknown`; the provider answers this shape.

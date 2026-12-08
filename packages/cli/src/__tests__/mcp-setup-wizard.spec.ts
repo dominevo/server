@@ -730,7 +730,7 @@ describe('setup_wizard: hardware outside the measured tables', () => {
     cpuModel: UNMEASURED_CPU,
   }
 
-  it('offers no link while a hub answers: the hardware read here is not the hub hardware', async () => {
+  it('offers the link from the hub benchmark alone, never the hardware of this computer', async () => {
     const { ctx } = fakeHub(
       {
         ...HEALTHY,
@@ -746,8 +746,14 @@ describe('setup_wizard: hardware outside the measured tables', () => {
 
     const answer = await wizard(ctx)
 
-    // a hub answers: the link would carry THIS computer's hardware beside the hub's benchmark
-    expect(answer.hardwareReport).toBeNull()
+    // a hub answers: the link carries the HUB benchmark only, nothing from this computer
+    const url = new URL(answer.hardwareReport?.url ?? '')
+    expect(url.searchParams.get('benchmark')).toContain('decodes 6 stream(s) at 3840x2160@15 h265')
+    expect(url.searchParams.get('host-check')).not.toContain('i5-8500')
+    expect(url.searchParams.get('host-check')).toContain('hub node benchmark')
+    expect(url.toString()).not.toContain('hub-secret-name')
+    expect(url.toString()).not.toContain('hub.example.test')
+    expect(answer.notices.join(' ')).toMatch(/submit it themselves/)
   })
 
   it('measured hardware gets no link', async () => {

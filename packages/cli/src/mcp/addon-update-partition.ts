@@ -1,6 +1,8 @@
 /**
  * An addon update list never offers an older version over a newer dev build (D942 follow-up).
  */
+import { NC_SERVER_PACKAGE_NAME, isClusterApplicableAddonUpdate } from '@dominevo/types'
+
 const SEMVER = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/
 
 /**
@@ -64,25 +66,22 @@ export interface HeldAddonUpdate {
 }
 
 export interface ClusterApplicability {
+  readonly name: string
   readonly category?: string
   readonly isSystem?: boolean
   readonly blockedBy?: readonly unknown[]
 }
 
 /**
- * Why the hub's one-job cluster update (`clusterUpdate.*`) will NOT update this
- * addon, or `null` when it will. Mirrors the hub's own filter: only
- * `category: 'addon'`, never the system package (framework and core packages
- * travel with the server closure) and never one held for a server minimum.
- * `ops_status`, `ops_update_check`, the version banner and `ops_update_apply`
- * all read this one rule, so they cannot disagree about what is pending.
+ * Why the hub's one-job cluster update will NOT update this addon, or `null`
+ * when it will. The yes/no is the hub's own predicate
+ * (`isClusterApplicableAddonUpdate`, shared from `@dominevo/types`); this only
+ * names the reason. `ops_status`, `ops_update_check`, the version banner and
+ * `ops_update_apply` all read it, so they cannot disagree about what is pending.
  */
 export function heldReasonOf(update: ClusterApplicability): HeldReason | null {
-  if (update.blockedBy !== undefined && update.blockedBy.length > 0) return 'blocked-by-requirement'
-  if (update.isSystem === true || (update.category !== undefined && update.category !== 'addon')) {
-    return 'ships-with-server'
-  }
-  return null
+  if (isClusterApplicableAddonUpdate(update, NC_SERVER_PACKAGE_NAME)) return null
+  return update.blockedBy !== undefined ? 'blocked-by-requirement' : 'ships-with-server'
 }
 
 /** Split real addon updates into those the cluster job applies and those it holds back. */

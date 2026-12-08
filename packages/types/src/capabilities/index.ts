@@ -1918,6 +1918,8 @@ export {
   type ClusterUpdateBlocker,
   ClusterUpdateBlockerSchema,
   clusterUpdateCapability,
+  type ClusterAddonUpdateCandidate,
+  isClusterApplicableAddonUpdate,
   type ClusterUpdateFailureReason,
   ClusterUpdateFailureReasonSchema,
   type ClusterUpdateJob,

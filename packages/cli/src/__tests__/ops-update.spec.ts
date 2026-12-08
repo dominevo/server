@@ -461,6 +461,40 @@ describe('ops_update_apply', () => {
     expect(JSON.stringify(r)).toContain('addon-admin-ui')
   })
 
+  it('held is read off the hub plan: what its addons step carries is not held', async () => {
+    const carried = {
+      name: 'addon-x',
+      currentVersion: '1.0.0',
+      latestVersion: '1.0.1',
+      category: 'addon',
+      isSystem: false,
+    }
+    const other = { ...carried, name: 'addon-y' }
+    const { ctx } = clusterHub(
+      {
+        plan: plan({
+          steps: [
+            {
+              kind: 'addons',
+              status: 'pending',
+              detail: '1 addon(s) behind',
+              packages: ['addon-x 1.0.0 -> 1.0.1'],
+            },
+          ],
+          blocker: 'nothing-to-do',
+          blockerDetail: 'x',
+        }),
+        start: STARTED,
+        reads: [null],
+      },
+      NPM_OK,
+      world({ versions: { hub: '2.0.0', a1: '2.0.0' }, hubAddons: [carried, other] }),
+    )
+    const body = JSON.stringify(await opsUpdateApply(ctx, { cli: false }, undefined, FAST))
+    expect(body).toContain('addon-y')
+    expect(body).not.toMatch(/"name":"addon-x"/)
+  })
+
   it('an unknown CLI install method yields instructions and runs no command', async () => {
     const { ctx, calls } = clusterHub(
       {
