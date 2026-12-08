@@ -21,4 +21,16 @@ describe('parseDataPlaneEndpoints', () => {
       /share kind/,
     )
   })
+
+  it('keeps the websocket and frameable flags an addon declared (only boolean true)', () => {
+    const [on] = parseDataPlaneEndpoints([{ ...base, websocket: true, frameable: true }])
+    expect(on?.websocket).toBe(true)
+    expect(on?.frameable).toBe(true)
+    const [off] = parseDataPlaneEndpoints([{ ...base, websocket: 'yes', frameable: 1 }])
+    expect(off).not.toHaveProperty('websocket')
+    expect(off).not.toHaveProperty('frameable')
+    const [none] = parseDataPlaneEndpoints([base])
+    expect(none).not.toHaveProperty('websocket')
+    expect(none).not.toHaveProperty('frameable')
+  })
 })

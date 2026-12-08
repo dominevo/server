@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- ESPHome Builder and other addon pages that open a WebSocket connect again: the hub kept the WebSocket flag an addon declares.
+
 ## [0.1.104] - 2026-12-08
 
 ### Changed
