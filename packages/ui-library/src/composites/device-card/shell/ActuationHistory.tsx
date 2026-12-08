@@ -147,7 +147,7 @@ function ActuationRow({ row }: { readonly row: ActuationRowView }): ReactElement
           {row.time}
         </time>
         <div className="min-w-0 flex-1" data-testid="dc-actuation-line">
-          <p className="truncate text-sm text-foreground">
+          <p className="break-words text-sm text-foreground">
             <span className="font-medium">{row.field}</span>
             {row.change.length > 0 ? (
               <>
@@ -156,21 +156,26 @@ function ActuationRow({ row }: { readonly row: ActuationRowView }): ReactElement
               </>
             ) : null}
           </p>
-          <p className="truncate text-xs text-foreground-muted" data-testid="dc-actuation-actor">
-            {row.actorHref === null ? (
-              row.actor
-            ) : (
-              <a
-                href={hubPath(row.actorHref)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline-offset-2 hover:underline"
-                data-testid="dc-actuation-actor-link"
-              >
-                {row.actor}
-              </a>
-            )}
-            {row.result === null ? null : <span> · {row.result}</span>}
+          <p
+            className="flex min-w-0 gap-1 text-xs text-foreground-muted"
+            data-testid="dc-actuation-actor"
+          >
+            {row.result === null ? null : <span className="shrink-0">{row.result} ·</span>}
+            <span className="min-w-0 truncate">
+              {row.actorHref === null ? (
+                row.actor
+              ) : (
+                <a
+                  href={hubPath(row.actorHref)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline-offset-2 hover:underline"
+                  data-testid="dc-actuation-actor-link"
+                >
+                  {row.actor}
+                </a>
+              )}
+            </span>
           </p>
         </div>
         <IconButton
@@ -259,11 +264,19 @@ export function ActuationHistory({ deviceId }: ActuationHistoryProps): ReactElem
   )
   const blocksQuery = useCoreBlocksList(
     {},
-    { enabled: presence === 'present' && hasBlock, retry: false, staleTime: 60_000 },
+    {
+      enabled: presence === 'present' && hasBlock,
+      retry: false,
+      staleTime: 60_000,
+    },
   )
   const triggersQuery = useCoreBlocksListTemplateInstances(
     { templateId: LINKED_TRIGGER_TEMPLATE_ID, deviceId },
-    { enabled: presence === 'present' && hasBlock, retry: false, staleTime: 60_000 },
+    {
+      enabled: presence === 'present' && hasBlock,
+      retry: false,
+      staleTime: 60_000,
+    },
   )
   const fleet = useDeviceNameIndex()
   const nouns = useDeviceNameNouns()
