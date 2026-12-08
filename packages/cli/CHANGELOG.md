@@ -12,10 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MCP: creating a notification target no longer fails with "Unknown instance kind 'notify-…'" (the kind is read from what the addon describes), and a secret field still to fill names the target to open in the admin UI
 - The setup guide for a new hub names the first-administrator screen instead of admin / changeme
 - Benchmark, Auto tune and setup_pipeline now name the exact step to enable an inference device when every available device is disabled
-
-
 - The MCP can take a secret (a webhook URL, a password) without it entering the conversation: configure_secret_request opens a private local file to paste into, configure_secret_apply sends it to the hub
 - The MCP can take a secret (a webhook URL, a password) without it entering the conversation: configure_secret_request opens a private local file to paste into, configure_secret_apply sends it to the hub (integration instances only; a device secret is still set in the admin UI)
+
+
+
 
 ## [0.1.18] - 2026-12-08
 
