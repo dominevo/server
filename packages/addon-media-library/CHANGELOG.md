@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Cast names show in Latin script when TMDB has one, and an age rating falls back to the US one when your region has none
+
 ## [0.1.29] - 2026-12-07
 
 ### Changed

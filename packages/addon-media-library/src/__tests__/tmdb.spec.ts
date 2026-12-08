@@ -475,6 +475,133 @@ describe('tmdb provider', () => {
       })
     })
 
+    async function detailsOf(kind: 'movie' | 'series', language: string, body: unknown) {
+      const path = kind === 'movie' ? '/3/movie/603' : '/3/tv/1399'
+      const { fetch } = fake({ [path]: body })
+      const match = await createTmdbProvider({
+        fetch,
+        token: TOKEN,
+        language,
+      }).lookup?.(kind, {
+        tvdbId: null,
+        imdbId: null,
+        tmdbId: kind === 'movie' ? 603 : 1399,
+      })
+      return match?.details
+    }
+
+    it('keeps the rating of the requested region when it has one', async () => {
+      const series = await detailsOf('series', 'it', SHOW_FULL)
+      expect(series?.certification).toBe('14')
+    })
+
+    it('falls back to the US rating of a series when the region has none', async () => {
+      const body = {
+        ...SHOW_FULL,
+        content_ratings: {
+          results: [
+            { iso_3166_1: 'US', rating: 'TV-MA' },
+            { iso_3166_1: 'IT', rating: '' },
+          ],
+        },
+      }
+      expect((await detailsOf('series', 'it', body))?.certification).toBe('TV-MA')
+      const noRegion = {
+        ...SHOW_FULL,
+        content_ratings: { results: [{ iso_3166_1: 'US', rating: 'TV-14' }] },
+      }
+      expect((await detailsOf('series', 'it', noRegion))?.certification).toBe('TV-14')
+    })
+
+    it('falls back to the US rating of a movie when the region has none', async () => {
+      const body = {
+        ...MOVIE_FULL,
+        release_dates: {
+          results: [
+            { iso_3166_1: 'DE', release_dates: [{ certification: '16' }] },
+            {
+              iso_3166_1: 'US',
+              release_dates: [{ certification: '' }, { certification: 'PG' }],
+            },
+            { iso_3166_1: 'IT', release_dates: [{ certification: '' }] },
+          ],
+        },
+      }
+      expect((await detailsOf('movie', 'it', body))?.certification).toBe('PG')
+    })
+
+    it('has no rating when neither the region nor the US has one', async () => {
+      const series = {
+        ...SHOW_FULL,
+        content_ratings: { results: [{ iso_3166_1: 'DE', rating: '16' }] },
+      }
+      expect((await detailsOf('series', 'it', series))?.certification).toBeNull()
+      const movie = {
+        ...MOVIE_FULL,
+        release_dates: {
+          results: [{ iso_3166_1: 'DE', release_dates: [{ certification: '16' }] }],
+        },
+      }
+      expect((await detailsOf('movie', 'it', movie))?.certification).toBeNull()
+    })
+
+    it('keeps a Latin-script name and swaps a non-Latin one for the Latin original name', async () => {
+      const body = {
+        ...MOVIE_FULL,
+        credits: {
+          cast: [
+            {
+              id: 1,
+              name: 'Zoë Müller',
+              original_name: 'ゾエ',
+              character: 'A',
+              order: 0,
+            },
+            {
+              id: 2,
+              name: 'ミラ・サンプル',
+              original_name: 'Mira Sample',
+              character: 'B',
+              order: 1,
+            },
+          ],
+          crew: [
+            {
+              id: 3,
+              name: 'ディレクタ',
+              original_name: 'Dee Rector',
+              job: 'Director',
+            },
+          ],
+        },
+      }
+      const details = await detailsOf('movie', 'it', body)
+      expect(details?.cast.map((person) => person.name)).toEqual(['Zoë Müller', 'Mira Sample'])
+      expect(details?.directors.map((person) => person.name)).toEqual(['Dee Rector'])
+    })
+
+    it('keeps a non-Latin name, and the person, when the payload has no Latin alternative', async () => {
+      const body = {
+        ...MOVIE_FULL,
+        credits: {
+          cast: [
+            {
+              id: 2,
+              name: 'ミラ・サンプル',
+              original_name: 'ミラ・サンプル',
+              character: 'B',
+              order: 1,
+            },
+            { id: 4, name: 'ミラ', character: 'C', order: 2 },
+          ],
+          crew: [{ id: 3, name: 'ディレクタ', job: 'Director' }],
+        },
+      }
+      const details = await detailsOf('movie', 'it', body)
+      expect(details?.cast.map((person) => person.name)).toEqual(['ミラ・サンプル', 'ミラ'])
+      expect(details?.directors.map((person) => person.name)).toEqual(['ディレクタ'])
+    })
+
     it('gives an episode its guest stars and crew from the season call it already makes', async () => {
       const { fetch, calls } = fake({
         '/3/tv/1399': SHOW,

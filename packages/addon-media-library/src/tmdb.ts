@@ -60,6 +60,8 @@ function lenientArray<T extends z.ZodType>(schema: T) {
 const PersonSchema = z.object({
   id: z.number().int(),
   name: z.string().nullish(),
+  /** The name in the person's original script; the only alternative a credits payload carries. */
+  original_name: z.string().nullish(),
   profile_path: z.string().nullish(),
 })
 /** A cast entry: a movie's `character`, a series' `roles[]` (aggregate credits), a guest star's `character`. */
@@ -107,7 +109,12 @@ const DetailsSchema = z.object({
     })
     .nullish(),
   seasons: z
-    .array(z.object({ season_number: z.number().int(), poster_path: z.string().nullish() }))
+    .array(
+      z.object({
+        season_number: z.number().int(),
+        poster_path: z.string().nullish(),
+      }),
+    )
     .nullish(),
   translations: TranslationsSchema.nullish(),
   genres: z.array(z.object({ name: z.string().nullish() })).nullish(),
@@ -237,6 +244,18 @@ const photoOf = (path: string | null | undefined): string | null => image('w185'
 const positive = (value: number | null | undefined): number | null =>
   value !== null && value !== undefined && value > 0 ? Math.round(value) : null
 
+const LATIN_LETTER = /\p{Script=Latin}/u
+/** Whether a name has at least one Latin letter (a name in another script alone does not). */
+const hasLatinLetters = (name: string): boolean => LATIN_LETTER.test(name)
+
+/** A person's name, in Latin script when the payload offers it (`original_name`); never an extra call. */
+function displayNameOf(entry: z.infer<typeof PersonSchema>): string | null {
+  const name = text(entry.name)
+  if (name === null || hasLatinLetters(name)) return name
+  const original = text(entry.original_name)
+  return original !== null && hasLatinLetters(original) ? original : name
+}
+
 function personsOf(
   crew: readonly z.infer<typeof CrewEntrySchema>[] | null | undefined,
   jobs: readonly string[],
@@ -244,7 +263,7 @@ function personsOf(
   const out: ItemDetails['directors'] = []
   for (const entry of crew ?? []) {
     const held = [entry.job, ...(entry.jobs ?? []).map((job) => job.job)]
-    const name = text(entry.name)
+    const name = displayNameOf(entry)
     if (
       name === null ||
       !held.some((job) => job !== null && job !== undefined && jobs.includes(job))
@@ -261,7 +280,7 @@ function castOf(
 ): ItemDetails['cast'] {
   const out: ItemDetails['cast'] = []
   for (const [index, entry] of (cast ?? []).entries()) {
-    const name = text(entry.name)
+    const name = displayNameOf(entry)
     if (name === null) continue
     out.push({
       id: entry.id,
@@ -277,6 +296,21 @@ function castOf(
 const DIRECTOR_JOBS = ['Director']
 const WRITER_JOBS = ['Writer', 'Screenplay', 'Story', 'Teleplay']
 
+/** The region whose rating stands in when the requested one has none. */
+const FALLBACK_RATING_REGION = 'US'
+
+/** The age rating of one region, from a series' content ratings or a movie's release dates. */
+function ratingFor(details: Details, region: string): string | null {
+  return (
+    text(details.content_ratings?.results.find((entry) => entry.iso_3166_1 === region)?.rating) ??
+    details.release_dates?.results
+      .find((entry) => entry.iso_3166_1 === region)
+      ?.release_dates.map((release) => text(release.certification))
+      .find((value) => value !== null) ??
+    null
+  )
+}
+
 /** Genres, runtime, rating, crew and cast of a details answer, all from the one call (`append_to_response`). */
 function itemDetailsOf(details: Details, language: string, region: string): ItemDetails {
   const credits = details.credits ?? details.aggregate_credits
@@ -285,19 +319,13 @@ function itemDetailsOf(details: Details, language: string, region: string): Item
     return name === null ? [] : [name]
   })
   const key = languageKey(language)
-  const certification =
-    text(details.content_ratings?.results.find((entry) => entry.iso_3166_1 === region)?.rating) ??
-    details.release_dates?.results
-      .find((entry) => entry.iso_3166_1 === region)
-      ?.release_dates.map((release) => text(release.certification))
-      .find((value) => value !== null) ??
-    null
+  const certification = ratingFor(details, region) ?? ratingFor(details, FALLBACK_RATING_REGION)
   return {
     genres: key === undefined || names.length === 0 ? {} : { [key]: names },
     runtimeMinutes: positive(details.runtime ?? details.episode_run_time?.[0]),
     certification,
     creators: (details.created_by ?? []).flatMap((entry) => {
-      const name = text(entry.name)
+      const name = displayNameOf(entry)
       return name === null ? [] : [{ id: entry.id, name, photo: photoOf(entry.profile_path) }]
     }),
     directors: personsOf(credits?.crew, DIRECTOR_JOBS),
@@ -374,7 +402,9 @@ export function createTmdbClient(deps: TmdbDeps): TmdbClient {
 }
 
 /** The `YYYY-MM-DD` air date of an episode, left out (not `null`) when TMDB gives none, so a list read before the field existed is unchanged. */
-function airDateOf(raw: string | null | undefined): { readonly airDate?: string } {
+function airDateOf(raw: string | null | undefined): {
+  readonly airDate?: string
+} {
   const day = text(raw)
   return day !== null && /^\d{4}-\d{2}-\d{2}$/.test(day) ? { airDate: day } : {}
 }
