@@ -35,6 +35,11 @@
       "import": "./dist/headless/index.js",
       "require": "./dist/headless/index.cjs"
     },
+    "./playback": {
+      "types": "./dist/playback/index.d.ts",
+      "import": "./dist/playback/index.js",
+      "require": "./dist/playback/index.cjs"
+    },
     "./testing": {
       "types": "./src/testing/select-option.ts",
       "import": "./src/testing/select-option.ts"

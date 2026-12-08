@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- New ./playback entry: the recorded-playback core (playback machine, drag mapping, presented clock) is importable without the DOM, so the mobile app shares it
+
 ## [0.1.45] - 2026-12-08
 
 ### Changed

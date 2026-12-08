@@ -13,6 +13,7 @@ const base = buildLibPreset({
     'theme/index': 'src/theme/index.ts',
     'theme/tokens': 'src/theme/tokens.ts',
     'headless/index': 'src/headless/index.ts',
+    'playback/index': 'src/playback/index.ts',
   },
   externals: 'framework+ui',
 })
