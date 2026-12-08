@@ -535,6 +535,47 @@ describe('setup_wizard: onboarding audit fixes', () => {
     expect(step(dedicated, 'storage').status).toBe('done')
   })
 
+  it('storage: warns, in plain words, when recordings have little free space or share a disk with backups', async () => {
+    const small = { totalBytes: 67_049_664_512, availableBytes: 7_756_345_344 }
+    const tight = await wizard(
+      healthy({
+        'storage.listLocations': [
+          location('recordings:default', { isSystem: true, capacity: small }),
+          location('backups:default', { isSystem: true, capacity: small }),
+        ],
+      }),
+    )
+    const detail = step(tight, 'storage').detail
+    expect(step(tight, 'storage').status).toBe('suggested')
+    expect(detail).toContain('only 7.2 GiB free')
+    expect(detail).toContain('backups are on the same disk as the recordings')
+
+    // Roomy dedicated disk, backups elsewhere: no warning.
+    const roomy = await wizard(
+      healthy({
+        'storage.listLocations': [
+          location('recordings:disk2', {
+            capacity: { totalBytes: 8_000_000_000_000, availableBytes: 7_000_000_000_000 },
+          }),
+          location('backups:nas', { capacity }),
+        ],
+      }),
+    )
+    expect(step(roomy, 'storage').status).toBe('done')
+    expect(step(roomy, 'storage').detail).not.toContain('Warning')
+
+    // Plenty of free space but backups on the recordings disk: still warned.
+    const sharedBackups = await wizard(
+      healthy({
+        'storage.listLocations': [
+          location('recordings:disk2', { capacity }),
+          location('backups:default', { capacity }),
+        ],
+      }),
+    )
+    expect(step(sharedBackups, 'storage').detail).toContain('same disk as the recordings')
+  })
+
   it('cameras: recording off and a missing sub stream are not done, and the cameras are named', async () => {
     const answer = await wizard(
       healthy({

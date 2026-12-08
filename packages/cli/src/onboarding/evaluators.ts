@@ -40,6 +40,9 @@ export type StepEvaluator = (facts: OnboardingFacts) => StepJudgement
 const UNCOVERED_LIMIT = 10
 const ADMIN_ALERT_KINDS: readonly NcRuleKind[] = ['system', 'device-events', 'alarm', 'mixed']
 const RECORDINGS_TYPE = 'recordings'
+const BACKUPS_TYPE = 'backups'
+/** Below this much free space, the volume recordings go to cannot hold even a day or two of footage. */
+export const LOW_RECORDINGS_FREE_BYTES = 50 * 1024 ** 3
 
 const unknown = (reason: string): StepJudgement => ({
   status: 'unknown',
@@ -209,6 +212,40 @@ const agents: StepEvaluator = onHub((hub, facts) => {
   }
 })
 
+const gib = (bytes: number): string => `${(bytes / 1024 ** 3).toFixed(1)} GiB`
+
+type StorageLocationFact = Extract<HubFacts['locations'], { ok: true }>['value'][number]
+
+/** Warnings the operator should hear even when a recordings location exists and accepts writes. */
+function storageWarnings(locations: readonly StorageLocationFact[]): readonly string[] {
+  const warnings: string[] = []
+  const writable = locations.filter((l) => l.type === RECORDINGS_TYPE && mayWriteToLocation(l))
+  const measured = writable.flatMap((l) => (l.capacity == null ? [] : [l.capacity.availableBytes]))
+  // A volume that could not be measured is not a warning: unknown is never "low".
+  if (measured.length > 0 && Math.max(...measured) < LOW_RECORDINGS_FREE_BYTES) {
+    warnings.push(
+      `only ${gib(Math.max(...measured))} free where recordings go (under ${gib(LOW_RECORDINGS_FREE_BYTES)}): video fills that fast, so add a location on a larger disk`,
+    )
+  }
+  const recordingVolumes = new Set(
+    writable.map((l) => volumeKey(l.nodeId ?? null, l.capacity ?? null)).filter((k) => k !== null),
+  )
+  const backupsShare = locations.some((l) => {
+    if (l.type !== BACKUPS_TYPE) return false
+    const key = volumeKey(l.nodeId ?? null, l.capacity ?? null)
+    return key !== null && recordingVolumes.has(key)
+  })
+  if (backupsShare) {
+    warnings.push(
+      'backups are on the same disk as the recordings: one disk failure or a full disk loses both, so point backups at another disk or machine',
+    )
+  }
+  return warnings
+}
+
+const withWarnings = (detail: string, warnings: readonly string[]): string =>
+  warnings.length === 0 ? detail : `${detail}. Warning: ${warnings.join('; ')}`
+
 const storage: StepEvaluator = onHub((hub) => {
   if (!hub.locations.ok) return unknown(hub.locations.reason)
   const recordings = hub.locations.value.filter((l) => l.type === RECORDINGS_TYPE)
@@ -236,18 +273,27 @@ const storage: StepEvaluator = onHub((hub) => {
     const key = volumeKey(l.nodeId ?? null, l.capacity ?? null)
     return key === null || !sharedVolumes.has(key)
   })
+  const warnings = storageWarnings(hub.locations.value)
   if (dedicated.length === 0) {
     return {
       status: 'suggested',
-      detail:
+      detail: withWarnings(
         'recordings go to the default data folder of the install, or to a volume the other locations already use; add a location to put them on a dedicated disk',
+        warnings,
+      ),
       focusAction: 'add-location',
     }
   }
-  return {
-    status: 'done',
-    detail: `${recordings.length} recordings location(s), ${hub.locations.value.length} location(s) in all`,
+  const summary = `${recordings.length} recordings location(s), ${hub.locations.value.length} location(s) in all`
+  // A warned disk is not "done": the operator is told what to change.
+  if (warnings.length > 0) {
+    return {
+      status: 'suggested',
+      detail: withWarnings(summary, warnings),
+      focusAction: 'add-location',
+    }
   }
+  return { status: 'done', detail: summary }
 })
 
 const coreAddons: StepEvaluator = onHub((hub) => {
