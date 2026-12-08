@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.62] - 2026-12-08
+
 ### Changed
 
 - Viewer bridge API 3: appVersion, updateStatus, onUpdateStatus and installUpdate for the desktop viewer
@@ -15,11 +17,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - getNodeInferenceDevices rows carry an optional stored flag: whether the enabled bit comes from a stored entry or only from the derived default
 - isClusterApplicableAddonUpdate: the one rule for which addon updates the cluster update applies
 - The daylight sensor rule needs the new condition to hold for the whole dwell (minDwellMin), so a single stray 0 lx reading no longer flips day to night.
-
-
-
-
-
 - New personal-device-app capability: the Dominevo app registers its own device and reports its position, battery and network as the signed-in user
 - Personal devices: network-link also applies to a personal device, and a personal-device-app error code for an installation that already has a device.
 

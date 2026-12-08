@@ -7,11 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.23] - 2026-12-08
+
 ### Changed
 
 - A device renamed in zigbee2mqtt takes the new name in Dominevo, unless you renamed it in Dominevo
 - Zigbee devices report the last time they were seen
-
 
 ## [0.1.22] - 2026-12-07
 

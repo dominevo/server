@@ -7,9 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-
-- Adding an integration through a broker no longer fails with CAP_METHOD_NOT_IMPLEMENTED for addons that cannot redirect a device
+## [0.1.102] - 2026-12-08
 
 ### Changed
 
@@ -18,8 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - No more 'TLS certificate changed' alert on the first boot of a new hub
 - Devices can report when they were last heard from (device-status lastSeenAt, at most once a minute); Zigbee2MQTT devices fill it from last_seen or the last message
 
+### Fixed
 
-
+- Adding an integration through a broker no longer fails with CAP_METHOD_NOT_IMPLEMENTED for addons that cannot redirect a device
 
 ## [0.1.101] - 2026-12-08
 

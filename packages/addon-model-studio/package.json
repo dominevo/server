@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-model-studio",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Custom detection model registry, conversion & distribution for Dominevo",
   "keywords": [
     "dominevo",
@@ -78,9 +78,9 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.89",
+      "server": ">=0.1.102",
       "addons": {
-        "@dominevo/addon-admin-ui": ">=0.1.69"
+        "@dominevo/addon-admin-ui": ">=0.1.82"
       }
     }
   },
