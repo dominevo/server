@@ -18,6 +18,8 @@ import { pathToFileURL } from 'node:url'
 import { VIEWER_IPC, type DesktopBrowseHubsResult } from '@dominevo/viewer-bridge'
 import type { IpcMainEvent, IpcMainInvokeEvent, Session } from 'electron'
 import { BrowserWindow, ipcMain, nativeImage, net, protocol, session, shell } from 'electron'
+import { AppViewManager } from './app-view'
+import { createElectronAppViewHost } from './app-view-electron'
 import { openAuthSessionWindow } from './auth-session-window'
 import { CertRejectionMemory, installCertificateTrust } from './cert-trust'
 import { httpStatus } from './http-probe'
@@ -104,6 +106,13 @@ export class ViewerAppWindow {
   private readonly rejections = new CertRejectionMemory()
   private started = false
   private readonly preparedOrigins = new Set<string>()
+  private readonly appViews = new AppViewManager(
+    createElectronAppViewHost({
+      window: () => this.win,
+      pinFor: (hostname) => this.deps.pinFor(hostname),
+      log: (message) => this.deps.log(message),
+    }),
+  )
 
   constructor(private readonly deps: ViewerAppDeps) {}
 
@@ -194,6 +203,7 @@ export class ViewerAppWindow {
       win.hide()
     })
     win.on('closed', () => {
+      this.appViews.closeAll()
       this.win = null
     })
     win.loadURL(VIEWER_ENTRY_URL).catch((err: unknown) => {
@@ -241,8 +251,22 @@ export class ViewerAppWindow {
         },
         log: this.deps.log,
       })
-      if (result.status === 'ready') this.preparedOrigins.add(result.origin)
+      if (result.status === 'ready') {
+        this.preparedOrigins.add(result.origin)
+        this.appViews.markPrepared(result.origin)
+      }
       return result
+    })
+    ipcMain.handle(VIEWER_IPC.openAppView, (event, request: unknown) => {
+      if (!this.trusted(event))
+        return { status: 'refused' as const, reason: 'invalid-request' as const }
+      return this.appViews.open(request)
+    })
+    ipcMain.handle(VIEWER_IPC.setAppViewBounds, (event, viewId: unknown, bounds: unknown) =>
+      this.trusted(event) ? this.appViews.setBounds(viewId, bounds) : 'invalid-request',
+    )
+    ipcMain.handle(VIEWER_IPC.closeAppView, (event, viewId: unknown): void => {
+      if (this.trusted(event)) this.appViews.close(viewId)
     })
     ipcMain.handle(VIEWER_IPC.openAuthSession, async (event, startUrl: unknown) => {
       if (!this.trusted(event) || typeof startUrl !== 'string') {

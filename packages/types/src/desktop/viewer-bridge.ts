@@ -12,7 +12,7 @@
  */
 
 /** Bumped when the bridge changes shape; a viewer bundle names the one it needs (`viewer-manifest.json`). */
-export const DESKTOP_BRIDGE_API = 1
+export const DESKTOP_BRIDGE_API = 2
 
 /** The property the preload defines on `window`. */
 export const VIEWER_BRIDGE_GLOBAL = 'dominevoDesktop'
@@ -26,6 +26,10 @@ export const VIEWER_BRIDGE_KEYS = [
   'openAuthSession',
   'migratedHubUrls',
   'ackMigratedHubUrls',
+  'openAppView',
+  'setAppViewBounds',
+  'closeAppView',
+  'onAppViewState',
 ] as const
 
 export type ViewerBridgeKey = (typeof VIEWER_BRIDGE_KEYS)[number]
@@ -38,6 +42,10 @@ export const VIEWER_IPC = {
   migratedHubUrls: 'dominevo:viewer:migrated-hub-urls',
   ackMigratedHubUrls: 'dominevo:viewer:ack-migrated-hub-urls',
   shellVersion: 'dominevo:viewer:shell-version-sync',
+  openAppView: 'dominevo:viewer:open-app-view',
+  setAppViewBounds: 'dominevo:viewer:set-app-view-bounds',
+  closeAppView: 'dominevo:viewer:close-app-view',
+  appViewState: 'dominevo:viewer:app-view-state',
 } as const
 
 /** One hub found on the LAN (mDNS). */
@@ -83,6 +91,48 @@ export type DesktopAuthSessionResult =
   | { readonly status: 'cancelled' }
   | { readonly status: 'failed'; readonly reason: string }
 
+/** A rectangle in the viewer window's content area, CSS pixels from its top-left. */
+export interface DesktopAppViewBounds {
+  readonly x: number
+  readonly y: number
+  readonly width: number
+  readonly height: number
+}
+
+/**
+ * Ask the shell to frame a hub app in a hub-session view over the viewer window.
+ * `hubOrigin` must be an origin `prepareHub` answered `ready` for; `handoffUrl` is
+ * the hub's one-time sign-in landing (`/api/auth/browser-handoff?…`) on that origin,
+ * loaded first so the view's own session is signed in; `loadAfter` is the hub path
+ * (`/…`) shown once the handoff landed, or `null` to stay on the landing.
+ */
+export interface DesktopOpenAppViewRequest {
+  readonly hubOrigin: string
+  readonly handoffUrl: string
+  readonly loadAfter: string | null
+  readonly bounds: DesktopAppViewBounds
+}
+
+/** Why the shell refused to open or resize a view. Also written to the shell log. */
+export type DesktopAppViewRefusal =
+  | 'invalid-request'
+  | 'origin-not-prepared'
+  | 'handoff-outside-origin'
+  | 'invalid-bounds'
+  | 'view-limit'
+  | 'no-window'
+  | 'unknown-view'
+
+export type DesktopOpenAppViewResult =
+  | { readonly status: 'open'; readonly viewId: string }
+  | { readonly status: 'refused'; readonly reason: DesktopAppViewRefusal }
+
+/** `loaded`: the app page finished loading; `failed`: the handoff or the page did not load; `closed`: the view is gone. */
+export interface DesktopAppViewState {
+  readonly kind: 'loaded' | 'failed' | 'closed'
+  readonly reason?: string
+}
+
 export interface DesktopViewerBridge {
   readonly bridgeApi: number
   readonly shellVersion: string
@@ -96,4 +146,15 @@ export interface DesktopViewerBridge {
   migratedHubUrls(): Promise<readonly string[]>
   /** The picker holds the migrated addresses: the shell may forget them. */
   ackMigratedHubUrls(): Promise<void>
+  /** Frame a hub app in a hub-session view (bridge API 2). The view never gets the bridge, and the page never sees a token or cookie. */
+  openAppView(request: DesktopOpenAppViewRequest): Promise<DesktopOpenAppViewResult>
+  /** Move the view to the placeholder's new rectangle; resolves with a refusal reason, or `null`. */
+  setAppViewBounds(
+    viewId: string,
+    bounds: DesktopAppViewBounds,
+  ): Promise<DesktopAppViewRefusal | null>
+  /** Close the view and free it. Idempotent. */
+  closeAppView(viewId: string): Promise<void>
+  /** Subscribe to view state changes; returns the unsubscribe. */
+  onAppViewState(listener: (viewId: string, state: DesktopAppViewState) => void): () => void
 }

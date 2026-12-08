@@ -12,8 +12,13 @@ import {
   DESKTOP_BRIDGE_API,
   VIEWER_BRIDGE_GLOBAL,
   VIEWER_IPC,
+  type DesktopAppViewBounds,
+  type DesktopAppViewRefusal,
+  type DesktopAppViewState,
   type DesktopAuthSessionResult,
   type DesktopBrowseHubsResult,
+  type DesktopOpenAppViewRequest,
+  type DesktopOpenAppViewResult,
   type DesktopPrepareHubResult,
   type DesktopViewerBridge,
 } from '@dominevo/viewer-bridge'
@@ -31,6 +36,25 @@ const bridge: DesktopViewerBridge = {
     ipcRenderer.invoke(VIEWER_IPC.openAuthSession, startUrl),
   migratedHubUrls: (): Promise<readonly string[]> => ipcRenderer.invoke(VIEWER_IPC.migratedHubUrls),
   ackMigratedHubUrls: (): Promise<void> => ipcRenderer.invoke(VIEWER_IPC.ackMigratedHubUrls),
+  openAppView: (request: DesktopOpenAppViewRequest): Promise<DesktopOpenAppViewResult> =>
+    ipcRenderer.invoke(VIEWER_IPC.openAppView, request),
+  setAppViewBounds: (
+    viewId: string,
+    bounds: DesktopAppViewBounds,
+  ): Promise<DesktopAppViewRefusal | null> =>
+    ipcRenderer.invoke(VIEWER_IPC.setAppViewBounds, viewId, bounds),
+  closeAppView: (viewId: string): Promise<void> =>
+    ipcRenderer.invoke(VIEWER_IPC.closeAppView, viewId),
+  onAppViewState: (
+    listener: (viewId: string, state: DesktopAppViewState) => void,
+  ): (() => void) => {
+    const handler = (_event: unknown, viewId: string, state: DesktopAppViewState): void =>
+      listener(viewId, state)
+    ipcRenderer.on(VIEWER_IPC.appViewState, handler)
+    return () => {
+      ipcRenderer.removeListener(VIEWER_IPC.appViewState, handler)
+    }
+  },
 }
 
 contextBridge.exposeInMainWorld(VIEWER_BRIDGE_GLOBAL, bridge)

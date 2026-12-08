@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The desktop app icon is now the light Dominevo mark.
 - The viewer app suggests the hubs it finds on the local network on the page where you pick a hub; one click fills the address, and a Search again button re-runs the search
 - The desktop viewer serves its own bundled viewer from a privileged scheme, with a shell-run sign-in window and per-hostname certificate pins; old hub lists migrate once.
+- Framed hub apps (Admin, ESPHome Builder, addon pages) can open inside the desktop shell in a hub-session view, one sign-in session per hub
 
 ### Fixed
 

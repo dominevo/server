@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { VIEWER_BRIDGE_GLOBAL, VIEWER_BRIDGE_KEYS, VIEWER_IPC } from '@dominevo/viewer-bridge'
+import {
+  DESKTOP_BRIDGE_API,
+  VIEWER_BRIDGE_GLOBAL,
+  VIEWER_BRIDGE_KEYS,
+  VIEWER_IPC,
+} from '@dominevo/viewer-bridge'
 
 const exposed: { name: string; api: Record<string, unknown> }[] = []
 const invoke = vi.fn(async (_channel: string, ..._args: unknown[]) => undefined)
@@ -33,9 +38,13 @@ describe('the bridge the bundled viewer sees (preload-viewer)', () => {
       'ackMigratedHubUrls',
       'bridgeApi',
       'browseHubs',
+      'closeAppView',
       'migratedHubUrls',
+      'onAppViewState',
+      'openAppView',
       'openAuthSession',
       'prepareHub',
+      'setAppViewBounds',
       'shellVersion',
     ])
     expect([...VIEWER_BRIDGE_KEYS].sort()).toEqual(Object.keys(exposed[0]?.api ?? {}).sort())
@@ -59,12 +68,19 @@ describe('the bridge the bundled viewer sees (preload-viewer)', () => {
     await (api['openAuthSession'] as (u: string) => Promise<unknown>)('https://hub.lan/login')
     await (api['migratedHubUrls'] as () => Promise<unknown>)()
     await (api['ackMigratedHubUrls'] as () => Promise<unknown>)()
+    await (api['openAppView'] as (r: unknown) => Promise<unknown>)({ a: 1 })
+    await (api['setAppViewBounds'] as (v: string, b: unknown) => Promise<unknown>)('v1', { x: 0 })
+    await (api['closeAppView'] as (v: string) => Promise<unknown>)('v1')
+    expect(DESKTOP_BRIDGE_API).toBe(2)
     expect(invoke.mock.calls.map((c) => c[0])).toEqual([
       VIEWER_IPC.browseHubs,
       VIEWER_IPC.prepareHub,
       VIEWER_IPC.openAuthSession,
       VIEWER_IPC.migratedHubUrls,
       VIEWER_IPC.ackMigratedHubUrls,
+      VIEWER_IPC.openAppView,
+      VIEWER_IPC.setAppViewBounds,
+      VIEWER_IPC.closeAppView,
     ])
     expect(invoke.mock.calls[1]?.[1]).toBe('https://hub.lan')
   })
