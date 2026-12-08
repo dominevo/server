@@ -25442,9 +25442,9 @@
         },
         {
           "name": "renderRow",
-          "type": "(row: Row) => React.ReactElement",
+          "type": "(row: Row, fold: { readonly detail: string }) => React.ReactElement",
           "optional": false,
-          "doc": ""
+          "doc": "`fold.detail` (host API 4) is the muted second line the `detail` columns make on a phone: hand it to the row as its `subtitle`. Empty when n"
         },
         {
           "name": "keyExtractor",
@@ -25475,6 +25475,66 @@
           "type": "string",
           "optional": true,
           "doc": ""
+        },
+        {
+          "name": "mode",
+          "type": "'auto' | 'rows' | 'columns'",
+          "optional": true,
+          "doc": "Host API 4 — `auto` (default): rows under 720 px, real columns from 720 px."
+        },
+        {
+          "name": "columns",
+          "type": "readonly KitColumn<Row>[]",
+          "optional": true,
+          "doc": "The column roles and cells; draws the pinned column header and the columns mode."
+        },
+        {
+          "name": "state",
+          "type": "'loading' | 'error' | 'ready'",
+          "optional": true,
+          "doc": "`loading` draws skeleton rows of the final shape, `error` the retry state; default `ready`."
+        },
+        {
+          "name": "error",
+          "type": "{ readonly message: string; readonly onRetry?: () => void }",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "empty",
+          "type": "{ readonly icon: string; readonly title: string; readonly body?: string; readonly action?:",
+          "optional": true,
+          "doc": "The state of a source with no rows at all (not a filtered-out list)."
+        },
+        {
+          "name": "onEndReached",
+          "type": "() => void",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "loadingMore",
+          "type": "boolean",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "groupBy",
+          "type": "KitGroupBy<Row>",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "defaultOrder",
+          "type": "(row: Row) => string",
+          "optional": true,
+          "doc": "The row's name: with no sort picked, rows are ordered by it, ties broken by the key (name → id)."
+        },
+        {
+          "name": "onRowPress",
+          "type": "(row: Row) => void",
+          "optional": true,
+          "doc": "Columns mode: a row tap. (Rows mode: the row from `renderRow` owns its press.)"
         }
       ]
     },
@@ -25543,6 +25603,164 @@
           "name": "testID",
           "type": "string",
           "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "titleLines",
+          "type": "1 | 2",
+          "optional": true,
+          "doc": "Lines the title may take (a name wraps to two on the phone); default 1."
+        },
+        {
+          "name": "control",
+          "type": "DataListRowControl",
+          "optional": true,
+          "doc": "One instant control; its press never reaches `onPress`."
+        },
+        {
+          "name": "badges",
+          "type": "readonly DataListRowBadge[]",
+          "optional": true,
+          "doc": "Small chips on the second line, at most three, then \"+N\"."
+        },
+        {
+          "name": "menu",
+          "type": "readonly DataListMenuItem[]",
+          "optional": true,
+          "doc": "The `⋯` menu; absent = no trigger."
+        },
+        {
+          "name": "dimmed",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Drawn at reduced emphasis (a rule that is off)."
+        }
+      ]
+    },
+    {
+      "name": "DataListRowMenu",
+      "kind": "component",
+      "area": "viewer",
+      "file": "viewer/src/components/ui/DataListRowMenu.tsx",
+      "summary": "DataListRowMenu — the `⋯` of a {@link DataListRow}: an anchored menu on a wide layout, a sheet on the phone (planning#960 §5.3). The trigger is a 44×44 hit area and never reaches the row's tap."
+    },
+    {
+      "name": "DateTimePicker",
+      "kind": "component",
+      "area": "viewer",
+      "file": "viewer/src/components/ui/DateTimePicker.tsx",
+      "summary": "DateTimePicker — THE date (and time) picker of the viewer: the camera page's \"go to\" and the Library's date filter are this one component (planning#965; `mode=\"datetime\"` and `mode=\"date\"`).",
+      "props": [
+        {
+          "name": "mode",
+          "type": "'date' | 'datetime'",
+          "optional": false,
+          "doc": "`date`: a day (the Library). `datetime`: a day and a time (the camera timeline)."
+        },
+        {
+          "name": "dayMs",
+          "type": "number | null",
+          "optional": false,
+          "doc": "The day on show (a local midnight), or `null` for \"all dates\" (`allDates`)."
+        },
+        {
+          "name": "referenceMs",
+          "type": "number",
+          "optional": false,
+          "doc": "The playhead: \"Same time\" is ITS time of day, and its month opens first."
+        },
+        {
+          "name": "nowMs",
+          "type": "number",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "footageDays",
+          "type": "ReadonlySet<number> | null",
+          "optional": false,
+          "doc": "Local midnights with footage; `null` = not answered (nothing dimmed, no dots)."
+        },
+        {
+          "name": "coverage",
+          "type": "readonly TimeRange[] | null",
+          "optional": true,
+          "doc": "Coverage of the staged day for the hour histogram; `null` = not answered."
+        },
+        {
+          "name": "onStageDay",
+          "type": "(dayMs: number) => void",
+          "optional": true,
+          "doc": "The staged day changed: the caller reads coverage for it."
+        },
+        {
+          "name": "monthsBack",
+          "type": "number",
+          "optional": true,
+          "doc": "How far the month strip reaches (default 12)."
+        },
+        {
+          "name": "onReachOldest",
+          "type": "() => void",
+          "optional": true,
+          "doc": "The month strip was scrolled to its oldest month: the host may read further back."
+        },
+        {
+          "name": "loading",
+          "type": "boolean",
+          "optional": true,
+          "doc": "A spinner over the strips while the footage answer loads."
+        },
+        {
+          "name": "notice",
+          "type": "ReactNode",
+          "optional": true,
+          "doc": "A line above the strips (a failed or partial footage read)."
+        },
+        {
+          "name": "allDates",
+          "type": "{ readonly label: string }",
+          "optional": true,
+          "doc": "A page that can show every day: an \"All dates\" choice that commits `null`."
+        },
+        {
+          "name": "onCommit",
+          "type": "(epochMs: number | null) => void",
+          "optional": false,
+          "doc": "Commit: the exact instant (`datetime`), the day's midnight (`date`), or `null` for all dates."
+        },
+        {
+          "name": "testID",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        }
+      ]
+    },
+    {
+      "name": "DateTimePickerSheet",
+      "kind": "component",
+      "area": "viewer",
+      "file": "viewer/src/components/ui/DateTimePicker.tsx",
+      "summary": "The picker in the kit's sheet (a bottom sheet on a phone, a dialog on the web).",
+      "propsExtends": ["DateTimePickerProps"],
+      "props": [
+        {
+          "name": "visible",
+          "type": "boolean",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "onClose",
+          "type": "() => void",
+          "optional": false,
           "doc": ""
         }
       ]
@@ -26517,75 +26735,6 @@
       ]
     },
     {
-      "name": "MonthCalendar",
-      "kind": "component",
-      "area": "viewer",
-      "file": "viewer/src/components/ui/MonthCalendar.tsx",
-      "summary": "MonthCalendar — THE month calendar of the viewer: `‹ Month YYYY ›`, a \"Today\" row, the weekday initials and a 6×7 grid of days, Monday first.",
-      "props": [
-        {
-          "name": "monthAnchorMs",
-          "type": "number",
-          "optional": false,
-          "doc": "Any ms within the month to display."
-        },
-        {
-          "name": "onChangeMonth",
-          "type": "(deltaMonths: number) => void",
-          "optional": false,
-          "doc": ""
-        },
-        {
-          "name": "selectedDayMs",
-          "type": "number | null",
-          "optional": false,
-          "doc": "The highlighted day (a local midnight), or none."
-        },
-        {
-          "name": "nowMs",
-          "type": "number",
-          "optional": false,
-          "doc": "Wall-clock now: flags future (disabled) cells and today's border."
-        },
-        {
-          "name": "onSelectDay",
-          "type": "(dayMs: number) => void",
-          "optional": false,
-          "doc": "A day was tapped (or the Today row): its local midnight."
-        },
-        {
-          "name": "markedDays",
-          "type": "ReadonlySet<number> | null",
-          "optional": true,
-          "doc": "Days drawn with a dot; `null` = the month is unanswered (no dots at all)."
-        },
-        {
-          "name": "loading",
-          "type": "boolean",
-          "optional": true,
-          "doc": "Overlay a spinner on the grid while `markedDays` loads."
-        },
-        {
-          "name": "allDates",
-          "type": "{ readonly label: string; readonly onSelect: () => void }",
-          "optional": true,
-          "doc": "A page that can show EVERY day (the Library's People and Plates) gets an \"All dates\" button beside Today; it reads as picked while `selected"
-        },
-        {
-          "name": "notice",
-          "type": "ReactNode",
-          "optional": true,
-          "doc": "A line between the weekday row and the grid."
-        },
-        {
-          "name": "testID",
-          "type": "string",
-          "optional": true,
-          "doc": ""
-        }
-      ]
-    },
-    {
       "name": "PickerSearchRow",
       "kind": "component",
       "area": "viewer",
@@ -26841,6 +26990,57 @@
           "type": "boolean",
           "optional": true,
           "doc": "Carry the top safe-area inset (default). `false` for a bar placed under a `ScreenHeader`, which already clears the notch — a stacked alias o"
+        }
+      ]
+    },
+    {
+      "name": "ScreenToolbar",
+      "kind": "component",
+      "area": "viewer",
+      "file": "viewer/src/components/ui/ScreenToolbar.tsx",
+      "summary": "ScreenToolbar — a section's toolbar drawn as a ROW at the top of the content, for the places where the shell draws no bar of its own (a modal, a route the frame does not cover; planning#964). Under the shell bar a scr…",
+      "props": [
+        {
+          "name": "title",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "subtitle",
+          "type": "string",
+          "optional": true,
+          "doc": "A second, quieter line under the title (a count, a camera name, the network's channel)."
+        },
+        {
+          "name": "onBack",
+          "type": "() => void",
+          "optional": true,
+          "doc": "What Back does; absent = no Back (a section root)."
+        },
+        {
+          "name": "actions",
+          "type": "readonly ShellActionDecl[]",
+          "optional": true,
+          "doc": "Actions after the title; the ones that do not fit the width go behind `⋯`."
+        },
+        {
+          "name": "overflowActions",
+          "type": "readonly ShellActionDecl[]",
+          "optional": true,
+          "doc": "Actions the caller already fitted behind `⋯` (a bar with priorities and captions measures its own room, `shell/bar-fit.ts`). When given, `ac"
+        },
+        {
+          "name": "right",
+          "type": "React.ReactNode",
+          "optional": true,
+          "doc": "Non-button content after the actions (a text label, a status)."
+        },
+        {
+          "name": "leftActions",
+          "type": "readonly ShellActionDecl[]",
+          "optional": true,
+          "doc": "Actions right after Back (a picture's navigation / context)."
         }
       ]
     },
