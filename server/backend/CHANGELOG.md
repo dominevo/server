@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
+### Fixed
+
+- Adding an integration through a broker no longer fails with CAP_METHOD_NOT_IMPLEMENTED for addons that cannot redirect a device
 
 ## [0.1.100] - 2026-12-08
 

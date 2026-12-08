@@ -217,6 +217,37 @@ describe('createInstance of a kind that brings devices', () => {
     expect(await kit.registry.listIntegrations()).toHaveLength(1)
   })
 
+  it('a forked provider that refuses the optional redirect as not implemented still creates the integration', async () => {
+    kit.redirect.fn = vi.fn(async () => {
+      throw new Error(
+        "CAP_METHOD_NOT_IMPLEMENTED: 'integration-instances.redirectInstance' is declared optional and this provider does not serve it",
+      )
+    })
+    const created = await kit.wrapped.createInstance({
+      name: 'Home',
+      kind: 'connection',
+      values: { host: '192.0.2.10' },
+    })
+    expect(created.redirected).toBeUndefined()
+    expect(kit.calls).toContain('createInstance')
+    expect(await kit.registry.listIntegrations()).toHaveLength(1)
+  })
+
+  it('a redirect that fails for any other reason fails the create and leaves nothing behind', async () => {
+    kit.redirect.fn = vi.fn(async () => {
+      throw new Error('upstream unreachable')
+    })
+    await expect(
+      kit.wrapped.createInstance({
+        name: 'Home',
+        kind: 'connection',
+        values: { host: '192.0.2.10' },
+      }),
+    ).rejects.toThrow('upstream unreachable')
+    expect(kit.calls).not.toContain('createInstance')
+    expect(await kit.registry.listIntegrations()).toHaveLength(0)
+  })
+
   it('is refused when the connection test rejects, before any row exists', async () => {
     kit.testInstance.mockResolvedValueOnce({ success: false, status: 'rejected', error: 'bad key' })
     await expect(

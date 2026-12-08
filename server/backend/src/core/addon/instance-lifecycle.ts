@@ -31,6 +31,7 @@ import {
   createEvent,
   EventCategory,
   errMsg,
+  isCapMethodAbsent,
   SERVICE_INSTANCE_INFO_KEY,
 } from '@dominevo/types'
 import { TRPCError } from '@trpc/server'
@@ -99,6 +100,26 @@ async function findBrokerOwner(
       return { addonId: candidateId, provider: candidate }
   }
   return null
+}
+
+type RedirectInstanceFn = NonNullable<IIntegrationInstancesProvider['redirectInstance']>
+
+/**
+ * Ask the addon whether the values name a device of another of its integrations. `redirectInstance`
+ * is an optional method, and a forked addon's provider is a proxy that defines every method, so an
+ * addon that does not serve it answers with a refusal: that is "no redirect", the normal path for
+ * every addon but the one that redirects. Any other failure still fails the create.
+ */
+async function askRedirect(
+  redirectInstance: RedirectInstanceFn,
+  input: Parameters<RedirectInstanceFn>[0],
+): Promise<Awaited<ReturnType<RedirectInstanceFn>>> {
+  try {
+    return await redirectInstance(input)
+  } catch (err) {
+    if (isCapMethodAbsent(err)) return null
+    throw err
+  }
 }
 
 /**
@@ -611,7 +632,7 @@ export function withInstanceLifecycle(
     // The addon may say the values name a device of ANOTHER of its integrations (a single camera
     // typed into the NVR form): it adds the device there, and NO row or record is made here.
     if (provider.redirectInstance !== undefined && input.values !== undefined) {
-      const redirected = await provider.redirectInstance({
+      const redirected = await askRedirect(provider.redirectInstance, {
         values: input.values,
         ...(input.kind !== undefined ? { kind: input.kind } : {}),
       })
