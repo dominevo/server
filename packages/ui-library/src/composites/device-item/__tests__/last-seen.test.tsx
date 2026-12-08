@@ -43,6 +43,33 @@ describe('LastSeen', () => {
   })
 })
 
+describe('LastSeen shared ticker', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(NOW)
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('runs exactly one interval for N instances and clears it when all unmount', () => {
+    const setSpy = vi.spyOn(globalThis, 'setInterval')
+    const clearSpy = vi.spyOn(globalThis, 'clearInterval')
+    const view = render(
+      <>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <LastSeen key={n} lastSeenAt={NOW - n * 60_000} />
+        ))}
+      </>,
+    )
+    expect(setSpy).toHaveBeenCalledTimes(1)
+    expect(clearSpy).not.toHaveBeenCalled()
+    view.unmount()
+    expect(clearSpy).toHaveBeenCalledTimes(1)
+    expect(vi.getTimerCount()).toBe(0)
+    setSpy.mockRestore()
+    clearSpy.mockRestore()
+  })
+})
+
 describe('lastSeenSortValue', () => {
   it('keeps real stamps and maps unknown / implausible to null (sorted last by DataTable)', () => {
     expect(lastSeenSortValue(NOW)).toBe(NOW)

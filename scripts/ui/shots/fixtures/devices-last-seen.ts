@@ -45,17 +45,17 @@ const EXTRA = [
 
 const base = (path: string): ((i: unknown) => unknown) => {
   const h = family.handlers[path]
-  return typeof h === 'function' ? (i: unknown) => (h as (x: unknown) => unknown)(i) : () => h
+  return typeof h === 'function' ? (i: unknown): unknown => h(i) : (): unknown => h
 }
 
 export default defineFixtures({
   area: 'devices-last-seen',
   description: 'Devices list and a Zigbee device page whose rows carry lastSeenAt (or none)',
   handlers: {
-    'deviceManager.listAll': (i: unknown) => [
-      ...(base('deviceManager.listAll')(i) as unknown[]),
-      ...EXTRA,
-    ],
+    'deviceManager.listAll': (i: unknown) => {
+      const rows = base('deviceManager.listAll')(i)
+      return [...(Array.isArray(rows) ? rows : []), ...EXTRA]
+    },
     'deviceManager.getDevice': (i: { deviceId?: number }) =>
       EXTRA.find((d) => d.id === i.deviceId) ?? base('deviceManager.getDevice')(i),
   },

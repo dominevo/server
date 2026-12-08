@@ -6,7 +6,7 @@
  * "0", never "1970". The relative text refreshes once a minute; the hover
  * tooltip carries the exact local date and time.
  */
-import { useEffect, useState, type ReactElement } from 'react'
+import { useSyncExternalStore, type ReactElement } from 'react'
 import { useUiText } from '../../contexts/ui-text'
 import { cn } from '../../lib/cn'
 import { formatLastSeen } from '../../lib/format-last-seen'
@@ -16,14 +16,37 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '../../primitives/toolti
 /** The relative text is minute-coarse, so one tick a minute is all it needs. */
 export const LAST_SEEN_REFRESH_MS = 60_000
 
-/** A counter that changes once a minute; re-renders the caller so Date.now() is re-read. */
+const subscribers = new Set<() => void>()
+let tickCount = 0
+let timer: ReturnType<typeof setInterval> | null = null
+
+/** One interval for every LastSeen on the page: the first subscriber starts it, the last stops it. */
+function subscribeMinute(onTick: () => void): () => void {
+  subscribers.add(onTick)
+  if (timer === null) {
+    timer = setInterval(() => {
+      tickCount += 1
+      for (const notify of [...subscribers]) notify()
+    }, LAST_SEEN_REFRESH_MS)
+  }
+  return () => {
+    subscribers.delete(onTick)
+    if (subscribers.size === 0 && timer !== null) {
+      clearInterval(timer)
+      timer = null
+    }
+  }
+}
+
+const minuteSnapshot = (): number => tickCount
+
+/** Changes once a minute; re-renders the caller so Date.now() is re-read. */
 function useMinuteTick(active: boolean): void {
-  const [, setTick] = useState(0)
-  useEffect(() => {
-    if (!active) return undefined
-    const handle = setInterval(() => setTick((n) => n + 1), LAST_SEEN_REFRESH_MS)
-    return () => clearInterval(handle)
-  }, [active])
+  useSyncExternalStore(active ? subscribeMinute : noopSubscribe, minuteSnapshot, minuteSnapshot)
+}
+
+function noopSubscribe(): () => void {
+  return () => undefined
 }
 
 export interface LastSeenProps {
