@@ -1705,7 +1705,7 @@ Enum: `"settings" \| "events" \| "history"`
 
 ### `DaylightStatusSchema`
 
-- `phase`: `{ phase: "day" \| "night"; since: number; source: "sun" \| "sensor" } \| null`
+- `phase`: `{ phase: "day" \| "night"; since: number; source: "sun" \| "sensor"; pendingSince?: number } \| null`
 - `configured`: `{ source: "sun" } \| { source: "sensor"; deviceId: number; cap: string; fieldPath: string; darkBelow: number; hysteresis: number; minDwellMin: number }`
 - `fallbackReason`: `string \| null`
 - `checkedAt`: `number`

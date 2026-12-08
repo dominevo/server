@@ -22,7 +22,7 @@ every consumer its own threshold, its own flapping and its own failure mode.
 
 The `daylight-phase` capability (singleton, provided by core-blocks) is the one
 answer. Its source is the sun (the default, byte-identical to before) or a sensor
-reading with a dark threshold, a hysteresis band and a minimum dwell, judged by the
+reading with a dark threshold, a hysteresis band and a minimum dwell (the new condition must hold continuously for it, so one stray reading flips nothing, planning#1041), judged by the
 pure `advanceSensorPhase` in `@dominevo/types`. The pure evaluators never call it:
 a site carries an optional `phase`, and only a `sensor` phase changes a verdict
 (`siteWithPhase`). A sensor that cannot be read is not a measurement: the sun

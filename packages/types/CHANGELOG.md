@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+- The daylight sensor rule needs the new condition to hold for the whole dwell (minDwellMin), so a single stray 0 lx reading no longer flips day to night.
 
 ## [0.1.61] - 2026-12-08
 

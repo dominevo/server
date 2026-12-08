@@ -73,11 +73,13 @@ describe('DaylightPhaseService', () => {
 
     h.lux.value = 5
     h.clock.t = t + 5 * MIN
-    // Dark, but the day has not lasted the minimum dwell yet.
+    // Dark, but it has not held for the minimum dwell yet (pending since +5).
     expect((await h.service.getPhase({})).phase?.phase).toBe('day')
     h.clock.t = t + 11 * MIN
+    expect((await h.service.getPhase({})).phase?.phase).toBe('day')
+    h.clock.t = t + 15 * MIN
     const night = await h.service.getPhase({})
-    expect(night.phase).toEqual({ phase: 'night', since: t + 11 * MIN, source: 'sensor' })
+    expect(night.phase).toEqual({ phase: 'night', since: t + 15 * MIN, source: 'sensor' })
     expect(h.emitted.at(-1)).toEqual(night.phase)
 
     // 35 lux is inside the band: the night stays. 60 lifts it, after the dwell.
@@ -86,7 +88,22 @@ describe('DaylightPhaseService', () => {
     expect((await h.service.getPhase({})).phase?.phase).toBe('night')
     h.lux.value = 60
     h.clock.t = t + 40 * MIN
+    expect((await h.service.getPhase({})).phase?.phase).toBe('night')
+    h.clock.t = t + 50 * MIN
     expect((await h.service.getPhase({})).phase).toMatchObject({ phase: 'day', source: 'sensor' })
+  })
+
+  it('a single dark reading in an old day does not switch, and does not announce', async () => {
+    const t = Date.parse('2026-01-14T11:00:00Z')
+    const h = await build(t)
+    await h.service.setSettings(SENSOR) // 500 lux: day
+    h.clock.t = t + 60 * MIN
+    h.lux.value = 0
+    expect((await h.service.getPhase({})).phase?.phase).toBe('day')
+    h.lux.value = 212
+    h.clock.t = t + 61 * MIN
+    expect((await h.service.getPhase({})).phase?.phase).toBe('day')
+    expect(h.emitted).toHaveLength(0)
   })
 
   it('falls back to the sun when the sensor cannot be read, and logs why with the device', async () => {
@@ -110,6 +127,8 @@ describe('DaylightPhaseService', () => {
     const h = await build(t)
     await h.service.setSettings(SENSOR)
     h.lux.value = 5
+    h.clock.t = t + MIN
+    expect((await h.service.getPhase({})).phase?.phase).toBe('day')
     h.clock.t = t + 11 * MIN
     expect((await h.service.getPhase({})).phase?.phase).toBe('night')
     const emitted = h.emitted.length
@@ -185,6 +204,8 @@ describe('DaylightPhaseService', () => {
     const h = await build(t)
     await h.service.setSettings(SENSOR)
     h.lux.value = 1
+    h.clock.t = t + 10 * MIN
+    await h.service.getPhase({}) // the dark condition starts here
     h.clock.t = t + 30 * MIN
     await h.service.onDeviceState(77, 'illuminance-sensor')
     expect(h.emitted).toHaveLength(0)

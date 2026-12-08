@@ -33,12 +33,13 @@ describe('advanceSensorPhase', () => {
 
   it('goes dark below the threshold and light only above threshold + hysteresis', () => {
     const day = reading('day', 0)
-    const dark = advanceSensorPhase(day, SENSOR, 19, 20 * MIN)
+    const instant = { ...SENSOR, minDwellMin: 0 }
+    const dark = advanceSensorPhase(day, instant, 19, 20 * MIN)
     expect(dark).toEqual(reading('night', 20 * MIN))
     // Between 20 and 50 the night stays: the hysteresis band.
-    expect(advanceSensorPhase(dark, SENSOR, 35, 40 * MIN)).toBe(dark)
-    expect(advanceSensorPhase(dark, SENSOR, 49, 40 * MIN)).toBe(dark)
-    expect(advanceSensorPhase(dark, SENSOR, 50, 40 * MIN)).toEqual(reading('day', 40 * MIN))
+    expect(advanceSensorPhase(dark, instant, 35, 40 * MIN)).toBe(dark)
+    expect(advanceSensorPhase(dark, instant, 49, 40 * MIN)).toBe(dark)
+    expect(advanceSensorPhase(dark, instant, 50, 40 * MIN)).toEqual(reading('day', 40 * MIN))
   })
 
   it('keeps the day inside the band too', () => {
@@ -47,12 +48,45 @@ describe('advanceSensorPhase', () => {
     expect(advanceSensorPhase(day, SENSOR, 35, 30 * MIN)).toBe(day)
   })
 
-  it('holds a change back until the minimum dwell has passed', () => {
+  it('switches only after the TARGET held continuously for the dwell (pending-since)', () => {
     const night = reading('night', 100 * MIN)
-    // Bright after 5 min: too soon.
-    expect(advanceSensorPhase(night, SENSOR, 900, 105 * MIN)).toBe(night)
-    // Still bright after 10 min: the dwell is over, the phase flips and starts NOW.
-    expect(advanceSensorPhase(night, SENSOR, 900, 110 * MIN)).toEqual(reading('day', 110 * MIN))
+    // Bright for the first time at 200 min: pending, not a switch.
+    const pending = advanceSensorPhase(night, SENSOR, 900, 200 * MIN)
+    expect(pending).toEqual({ ...night, pendingSince: 200 * MIN })
+    // 5 min later still bright: too soon; the pending start is kept.
+    const still = advanceSensorPhase(pending, SENSOR, 900, 205 * MIN)
+    expect(still).toEqual({ ...night, pendingSince: 200 * MIN })
+    // 10 min after it started: the phase flips and starts NOW, with no pending left.
+    expect(advanceSensorPhase(still, SENSOR, 900, 210 * MIN)).toEqual(reading('day', 210 * MIN))
+  })
+
+  it('a dark dip shorter than the dwell in an old day never switches', () => {
+    const day = reading('day', 0)
+    const dip = advanceSensorPhase(day, SENSOR, 0, 500 * MIN) // 0 lx at 08:20
+    expect(dip.phase).toBe('day')
+    const back = advanceSensorPhase(dip, SENSOR, 212, 501 * MIN)
+    expect(back).toEqual(day) // the pending start is dropped
+    // A later dark sample starts a NEW pending period: still no switch.
+    expect(advanceSensorPhase(back, SENSOR, 0, 508 * MIN).phase).toBe('day')
+  })
+
+  it('the hysteresis band keeps the phase and resets the pending start', () => {
+    const day = reading('day', 0)
+    const pending = advanceSensorPhase(day, SENSOR, 0, 100 * MIN)
+    const band = advanceSensorPhase(pending, SENSOR, 35, 106 * MIN)
+    expect(band).toEqual(day)
+    // Dark again at 108: pending restarts at 108, so 112 is not yet a switch.
+    const again = advanceSensorPhase(band, SENSOR, 0, 108 * MIN)
+    expect(advanceSensorPhase(again, SENSOR, 0, 112 * MIN).phase).toBe('day')
+    expect(advanceSensorPhase(again, SENSOR, 0, 118 * MIN)).toEqual(reading('night', 118 * MIN))
+  })
+
+  it('a stored reading without pendingSince (older shape) still advances', () => {
+    const old: DaylightPhaseReading = { phase: 'day', since: 0, source: 'sensor' }
+    expect(advanceSensorPhase(old, SENSOR, 0, 500 * MIN).phase).toBe('day')
+    expect(advanceSensorPhase(old, { ...SENSOR, minDwellMin: 0 }, 0, 500 * MIN)).toEqual(
+      reading('night', 500 * MIN),
+    )
   })
 
   it('treats a previous sun reading as no history (recovering from the fallback)', () => {

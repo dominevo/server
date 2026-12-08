@@ -29,6 +29,11 @@ export const DaylightPhaseReadingSchema = z.object({
   /** Epoch ms the phase began. */
   since: z.number(),
   source: DaylightSourceSchema,
+  /**
+   * Epoch ms the OPPOSITE condition was first seen and has held without a break since; absent when
+   * nothing is pending (and in every reading stored before this field existed).
+   */
+  pendingSince: z.number().optional(),
 })
 export type DaylightPhaseReading = z.infer<typeof DaylightPhaseReadingSchema>
 
@@ -42,7 +47,7 @@ export const DaylightSensorSettingsSchema = z.object({
   darkBelow: z.number(),
   /** Day begins when the reading reaches `darkBelow + hysteresis`. */
   hysteresis: z.number().min(0),
-  /** A phase must have lasted this long before it may change, in minutes. */
+  /** The opposite condition must have held continuously this long before the phase changes, in minutes. */
   minDwellMin: z.number().int().min(0).max(1440),
 })
 export type DaylightSensorSettings = z.infer<typeof DaylightSensorSettingsSchema>
@@ -74,6 +79,11 @@ export function sensorPhaseOf(site: TimeSite): DaylightPhaseReading | undefined 
  * The next phase after one sensor value. `prev` is the phase so far (null at
  * the first reading). A previous `sun` reading is no history: the sensor is
  * back from a fallback and decides at once.
+ *
+ * A change needs the TARGET condition to hold continuously for `minDwellMin`:
+ * the first reading toward it stamps `pendingSince` on the returned reading, a
+ * reading on the current side or in the hysteresis band drops it, and the phase
+ * flips (starting at that reading) once `nowMs - pendingSince` reaches the dwell.
  */
 export function advanceSensorPhase(
   prev: DaylightPhaseReading | null,
@@ -88,8 +98,14 @@ export function advanceSensorPhase(
     return { phase: dark ? 'night' : 'day', since: nowMs, source: 'sensor' }
   }
   const target: DaylightPhase = dark ? 'night' : bright ? 'day' : prev.phase
-  if (target === prev.phase) return prev
-  if (nowMs - prev.since < settings.minDwellMin * MINUTE_MS) return prev
+  if (target === prev.phase) {
+    if (prev.pendingSince === undefined) return prev
+    return { phase: prev.phase, since: prev.since, source: 'sensor' }
+  }
+  const pendingSince = prev.pendingSince ?? nowMs
+  if (nowMs - pendingSince < settings.minDwellMin * MINUTE_MS) {
+    return { phase: prev.phase, since: prev.since, source: 'sensor', pendingSince }
+  }
   return { phase: target, since: nowMs, source: 'sensor' }
 }
 
