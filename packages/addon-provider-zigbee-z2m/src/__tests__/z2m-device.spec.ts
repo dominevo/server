@@ -718,7 +718,7 @@ function seenOf(h: Harness): number | undefined {
 describe('ZigbeeDevice last seen (planning#1040)', () => {
   it('takes the ISO last_seen the server published', async () => {
     const h = await setup(DeviceType.Sensor, '0x1', 'weather', weatherSensorExposes)
-    h.net.last.push('weather', { temperature: 20, last_seen: '2026-12-01T10:00:00.000Z' })
+    h.net.last.push('weather', { temperature: 20, last_seen: '2026-12-01T10:00:00.000Z' }) // even a replay
     expect(seenOf(h)).toBe(Date.parse('2026-12-01T10:00:00.000Z'))
   })
 
@@ -730,9 +730,16 @@ describe('ZigbeeDevice last seen (planning#1040)', () => {
 
   it('falls back to the time the message arrived when the server publishes no last_seen', async () => {
     const h = await setup(DeviceType.Sensor, '0x1', 'weather', weatherSensorExposes)
+    h.net.last.push('weather', { temperature: 19 }) // the replay after connect
     const before = Date.now()
     h.net.last.push('weather', { temperature: 20 })
     expect(seenOf(h)).toBeGreaterThanOrEqual(before)
+  })
+
+  it('never stamps now for the state the server replays on connect (a dead device is not seen)', async () => {
+    const h = await setup(DeviceType.Sensor, '0x1', 'weather', weatherSensorExposes)
+    h.net.last.push('weather', { temperature: 20 }) // the replay
+    expect(seenOf(h)).toBeUndefined()
   })
 
   it('stays unknown, never 0, when last_seen is "disable" and no message arrived', async () => {

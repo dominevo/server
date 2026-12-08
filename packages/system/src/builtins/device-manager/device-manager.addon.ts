@@ -314,6 +314,7 @@ export class DeviceManagerAddon extends BaseAddon {
       },
       resolveDeviceOnline: (deviceId, fallbackOnline) =>
         this.stateMirror.resolveDeviceOnline(deviceId, fallbackOnline),
+      resolveDeviceLastSeen: (deviceId) => this.stateMirror.resolveDeviceLastSeen(deviceId),
       resolveDeviceProbed: (deviceId) => this.stateMirror.resolveDeviceProbed(deviceId),
       waitDeviceProvider: (addonId, timeoutMs) => this.waitDeviceProvider(addonId, timeoutMs),
       requireDeviceProvider: (addonId) => this.requireDeviceProvider(addonId),

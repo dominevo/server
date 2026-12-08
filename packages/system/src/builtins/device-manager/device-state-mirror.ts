@@ -1069,6 +1069,18 @@ export class DeviceStateMirror {
   }
 
   /**
+   * The device's `lastSeenAt` from the mirrored `device-status` slice
+   * (planning#1040). Absent means unknown — no slice, an unparsable slice or
+   * a provider that never reports it — never 0 (D393).
+   */
+  resolveDeviceLastSeen(deviceId: number): number | undefined {
+    const raw = this.stateMirror.get(deviceId)?.get(deviceStatusCapability.name)
+    if (!raw) return undefined
+    const parsed = DeviceStatusSchema.safeParse(raw)
+    return parsed.success ? parsed.data.lastSeenAt : undefined
+  }
+
+  /**
    * Derive the `probed` flag for an offline-view (forked-worker, not
    * live in the hub registry) device projection. Reads the mirrored
    * `feature-probe` slice the owning worker publishes. Mirrors the

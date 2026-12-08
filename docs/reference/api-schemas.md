@@ -1971,6 +1971,7 @@ Enum: `"raw" \| "5m" \| "1h" \| "1d"`
 - `parentDeviceId`: `number \| null`
 - `role?`: `string \| null`
 - `online`: `boolean`
+- `lastSeenAt?`: `number`
 - `probed?`: `boolean`
 - `features`: `string[]`
 - `isCamera`: `boolean`

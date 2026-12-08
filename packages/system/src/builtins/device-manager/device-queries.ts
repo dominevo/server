@@ -57,6 +57,13 @@ type IDeviceProviderCap = InferProvider<typeof deviceProviderCapability>
  * reaches a browser client. Only ever present on a call the parent itself
  * routed from a registered UDS child, never client-suppliable.
  */
+/** `lastSeenAt` as a spreadable field: absent means unknown, never 0 (D393). */
+function lastSeenField(lastSeenAt: number | undefined): {
+  lastSeenAt?: number
+} {
+  return lastSeenAt === undefined ? {} : { lastSeenAt }
+}
+
 function extractCallerAddonId(input: object): string | undefined {
   const raw: unknown = Reflect.get(input, 'callerAddonId')
   return typeof raw === 'string' && raw.length > 0 ? raw : undefined
@@ -99,7 +106,10 @@ export async function listPersistedByAddon(
       if (Object.keys(reserved ?? {}).length === 0) {
         pctx.host.ctx.logger.warn(
           'Skipping an unregistered device reservation with no configuration — not a device, not restored',
-          { tags: { deviceId: m.id }, meta: { addonId, stableId: m.stableId, type: m.type } },
+          {
+            tags: { deviceId: m.id },
+            meta: { addonId, stableId: m.stableId, type: m.type },
+          },
         )
         continue
       }
@@ -245,7 +255,13 @@ export async function listAll(
     for (const { addonId: aid, device } of liveEntries) {
       const key = String(device.id)
       const row = rowById.get(device.id)
-      const info = toDeviceInfo(aid, device, row?.metadata ?? null, row?.meta ?? null)
+      const info = toDeviceInfo(
+        aid,
+        device,
+        row?.metadata ?? null,
+        row?.meta ?? null,
+        pctx.host.resolveDeviceLastSeen(device.id),
+      )
       seen.add(key)
       if (idFilter !== null && !idFilter.has(device.id)) continue
       if (camerasOnly && !info.isCamera) continue
@@ -317,6 +333,7 @@ export async function listAll(
           config: persistedConfig,
         }),
       ),
+      ...lastSeenField(pctx.host.resolveDeviceLastSeen(m.id)),
       probed: pctx.host.resolveDeviceProbed(m.id),
       features: persistedFeatures(m.features),
       // Live IDevice isn't reachable from the hub, so infer
@@ -376,7 +393,13 @@ export async function getDevice(
       // One row: identity and hardware metadata are columns of it. This was
       // two whole-fleet blob reads issued in parallel.
       const row = await pctx.metaStore.getRow(found.device.id)
-      return toDeviceInfo(found.addonId, found.device, row?.metadata ?? null, row?.meta ?? null)
+      return toDeviceInfo(
+        found.addonId,
+        found.device,
+        row?.metadata ?? null,
+        row?.meta ?? null,
+        pctx.host.resolveDeviceLastSeen(found.device.id),
+      )
     }
   }
   const row = await pctx.metaStore.getRow(deviceId)
@@ -414,6 +437,7 @@ export async function getDevice(
         config: persistedConfig,
       }),
     ),
+    ...lastSeenField(pctx.host.resolveDeviceLastSeen(deviceId)),
     probed: pctx.host.resolveDeviceProbed(deviceId),
     features: persistedFeatures(m.features),
     isCamera: persistedIsCamera(m.type),
@@ -501,7 +525,15 @@ function projectChildren(
   for (const device of liveChildren) {
     const key = String(device.id)
     const row = rowById.get(device.id)
-    results.push(toDeviceInfo(ownerAddonId, device, row?.metadata ?? null, row?.meta ?? null))
+    results.push(
+      toDeviceInfo(
+        ownerAddonId,
+        device,
+        row?.metadata ?? null,
+        row?.meta ?? null,
+        pctx.host.resolveDeviceLastSeen(device.id),
+      ),
+    )
     seen.add(key)
   }
 
@@ -540,6 +572,7 @@ function projectChildren(
       // preserves legacy behaviour (registry===null → offline view;
       // present registry with no slice yet → online).
       online: pctx.host.resolveDeviceOnline(m.id, pctx.registry !== null),
+      ...lastSeenField(pctx.host.resolveDeviceLastSeen(m.id)),
       probed: pctx.host.resolveDeviceProbed(m.id),
       features: persistedFeatures(m.features),
       isCamera: persistedIsCamera(m.type),

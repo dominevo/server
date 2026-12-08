@@ -27,8 +27,9 @@
  * round trips*, so that is the only number here.
  */
 
-import type {
-  AddonContext,
+import {
+  deviceStateCapability,
+  type AddonContext,
   IDeviceManagerProvider,
   IEventBus,
   IScopedLogger,
@@ -122,6 +123,12 @@ function countingDoor(inner: ISettingsStoreProvider): CountingDoor {
 
 interface Harness {
   readonly provider: IDeviceManagerProvider
+  /** Writes a runtime-state slice the way a provider does. */
+  readonly writeSlice: (
+    deviceId: number,
+    capName: string,
+    slice: Record<string, unknown>,
+  ) => Promise<void>
   readonly store: FakeSettingsStore
   readonly settings: AddonSettingsView
   readonly registry: DeviceRegistry
@@ -162,7 +169,16 @@ async function setup(): Promise<Harness> {
   const first = providers?.[0]
   if (!first) throw new Error('no provider registrations')
 
+  const stateReg = providers?.find((r) => r.capability.name === deviceStateCapability.name)
+  const stateProvider = stateReg?.provider
+  const setCapSlice: unknown =
+    stateProvider === undefined ? undefined : Reflect.get(stateProvider, 'setCapSlice')
+  if (stateProvider === undefined || typeof setCapSlice !== 'function')
+    throw new Error('no device-state provider')
   return {
+    writeSlice: async (deviceId, capName, slice) => {
+      await Reflect.apply(setCapSlice, stateProvider, [{ deviceId, capName, slice }])
+    },
     provider: first.provider as IDeviceManagerProvider,
     store,
     settings,
@@ -185,7 +201,11 @@ async function seedTree(h: Harness): Promise<void> {
   for (const parentId of PARENT_IDS) {
     await seedDeviceRow(h.store, { deviceId: parentId, type: 'container' })
     for (const childId of childIdsOf(parentId)) {
-      await seedDeviceRow(h.store, { deviceId: childId, type: 'sensor', parentDeviceId: parentId })
+      await seedDeviceRow(h.store, {
+        deviceId: childId,
+        type: 'sensor',
+        parentDeviceId: parentId,
+      })
       // A real child's settings row: HA accessory children persist
       // `entityId` + `system`, which `buildSourceInfoFromConfig` reads back
       // into `sourceInfo`. Config that is DROPPED must be visible as a
@@ -246,7 +266,9 @@ describe('projectChildren — persisted child configs are ONE door read for the 
   it('derives sourceInfo from the batched config exactly as the per-device read did', async () => {
     const answer = await h.provider.getChildren({ parentDeviceId: 801 })
     for (const child of answer) {
-      expect(child.sourceInfo).toMatchObject({ id: `sensor.child_${child.id}` })
+      expect(child.sourceInfo).toMatchObject({
+        id: `sensor.child_${child.id}`,
+      })
     }
   })
 })
@@ -255,11 +277,32 @@ describe('projectChildren — the batched answer', () => {
   it('single-parent and batch still answer the same thing, config included', async () => {
     const h = await setup()
     await seedTree(h)
-    const batch = await h.provider.getChildrenBatch({ parentDeviceIds: [...PARENT_IDS] })
+    const batch = await h.provider.getChildrenBatch({
+      parentDeviceIds: [...PARENT_IDS],
+    })
     for (const parentId of PARENT_IDS) {
       expect(batch[String(parentId)]).toEqual(
         await h.provider.getChildren({ parentDeviceId: parentId }),
       )
     }
+  })
+})
+
+describe('projectChildren — lastSeenAt from the device-status slice (planning#1040)', () => {
+  it('carries the mirrored lastSeenAt on a persisted child, and leaves it absent when unknown', async () => {
+    const h = await setup()
+    await seedTree(h)
+    const seen = 8001
+    const unseen = 8002
+    await h.writeSlice(seen, 'device-status', {
+      online: true,
+      lastChangedAt: 1,
+      lastSeenAt: 1_700_000_000_000,
+    })
+    const answer = await h.provider.getChildren({ parentDeviceId: 800 })
+    expect(answer.find((c) => c.id === seen)?.lastSeenAt).toBe(1_700_000_000_000)
+    const other = answer.find((c) => c.id === unseen)
+    expect(other).toBeDefined()
+    expect(other && 'lastSeenAt' in other).toBe(false)
   })
 })

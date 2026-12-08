@@ -45,7 +45,7 @@ export interface Z2mSessionSink {
   readonly bridge: (info: Z2mBridgeInfo | null, online: boolean | null) => void
   readonly devices: (devices: ReadonlyMap<string, Z2mDevice>) => void
   /** `state` is the merged picture; `delta` is what this message carried. */
-  readonly state: (ieee: string, state: Z2mState, delta: Z2mState) => void
+  readonly state: (ieee: string, state: Z2mState, delta: Z2mState, replay: boolean) => void
   readonly availability: (ieee: string, online: boolean) => void
 }
 
@@ -269,7 +269,7 @@ export class Z2mSession {
     const snapshot = !this.snapshotSeen.has(ieee)
     this.snapshotSeen.add(ieee)
     const { action: _replayed, ...rest } = parsed.data
-    this.opts.sink.state(ieee, merged, snapshot ? rest : parsed.data)
+    this.opts.sink.state(ieee, merged, snapshot ? rest : parsed.data, snapshot)
   }
 
   private onAvailability(name: string, payload: unknown): void {

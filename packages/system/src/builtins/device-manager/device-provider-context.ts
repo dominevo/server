@@ -95,6 +95,8 @@ export interface ProviderHost {
   readonly fieldClaims: FieldClaimsIndex
   /** Resolve a device's real `online` flag from the mirrored device-status slice. */
   resolveDeviceOnline(deviceId: number, fallbackOnline: boolean): boolean
+  /** Resolve a device's `lastSeenAt` from the mirrored device-status slice; undefined = unknown. */
+  resolveDeviceLastSeen(deviceId: number): number | undefined
   /** Resolve a device's `probed` flag from the mirrored feature-probe slice. */
   resolveDeviceProbed(deviceId: number): boolean
   /** Wait for a device-provider by addonId, returning null on timeout. */

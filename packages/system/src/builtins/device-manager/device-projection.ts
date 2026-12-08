@@ -225,6 +225,7 @@ export function toDeviceInfo(
   device: IDevice,
   metadata: Record<string, unknown> | null = null,
   metaRow: PersistedDeviceMeta | null = null,
+  lastSeenAt?: number,
 ): DeviceInfo {
   const configValues: Record<string, unknown> = {}
   for (const entry of device.config.entries()) {
@@ -275,6 +276,7 @@ export function toDeviceInfo(
     // provider's `deviceClasses` map.
     role: device.role ?? null,
     online: device.online,
+    ...(lastSeenAt !== undefined ? { lastSeenAt } : {}),
     probed,
     // Prefer the live device's features, but fall back to the persisted meta
     // when the live array is empty. The hub-registry entry for a forked-worker

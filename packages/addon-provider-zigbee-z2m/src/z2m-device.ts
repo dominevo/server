@@ -238,7 +238,7 @@ export class ZigbeeDevice extends BaseDevice<typeof zigbeeDeviceSchema> {
     })
     const unsubDevice = z2mHub.subscribeDevice(integrationId, equipment, {
       device: (entry) => this.onEntry(entry),
-      state: (state, delta) => this.onState(state, delta),
+      state: (state, delta, replay) => this.onState(state, delta, replay),
       availability: (online) => {
         this.available = online
         this.syncOnline()
@@ -356,9 +356,9 @@ export class ZigbeeDevice extends BaseDevice<typeof zigbeeDeviceSchema> {
     })
   }
 
-  private onState(state: Z2mState, delta: Z2mState): void {
+  private onState(state: Z2mState, delta: Z2mState, replay: boolean): void {
     this.lastState = state
-    const seenAt = seenAtOf(state, delta, Date.now())
+    const seenAt = seenAtOf(state, replay, Date.now())
     if (seenAt !== null) this.markSeen(seenAt)
     this.fireAction(delta)
     this.refresh()

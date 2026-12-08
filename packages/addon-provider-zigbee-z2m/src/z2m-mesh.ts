@@ -68,12 +68,13 @@ export function lastSeenOf(value: unknown): number | null {
 /**
  * When the device was last heard from: the server's own `last_seen` (epoch or ISO, per its
  * `advanced.last_seen`; `disable` publishes none), else the arrival time of a message that carried
- * something. A state delivered with an empty delta is a subscribe-time replay, not a message: null.
+ * something. A replay (the retained state the server re-sends on connect, or handed at subscribe)
+ * is not a message: without the server's own `last_seen` it says nothing about now, so null.
  */
-export function seenAtOf(state: Z2mState, delta: Z2mState, now: number): number | null {
+export function seenAtOf(state: Z2mState, replay: boolean, now: number): number | null {
   const published = lastSeenOf(state['last_seen'])
   if (published !== null) return published
-  return Object.keys(delta).length > 0 ? now : null
+  return replay ? null : now
 }
 
 export function linkQualityOf(state: Z2mState | null): number | null {

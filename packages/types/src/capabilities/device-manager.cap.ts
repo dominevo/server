@@ -169,6 +169,9 @@ export const DeviceInfoSchema = z.object({
   /** Optional semantic role — `DeviceRole` string. null for top-level devices. */
   role: z.string().nullable().optional(),
   online: z.boolean(),
+  /** Ms epoch of the last time the device itself was heard from, read from its
+   *  `device-status` slice (planning#1040). Absent = unknown, never 0 (D393). */
+  lastSeenAt: z.number().optional(),
   /** True when the device's initial feature-probe has completed (or it has
    *  no probe) — exported shape is stable; exporters gate advertise on this.
    *  Optional for deploy-order resilience: a record produced by an older

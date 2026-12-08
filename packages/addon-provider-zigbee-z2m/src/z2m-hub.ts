@@ -18,7 +18,7 @@ export interface Z2mDeviceListener {
   /** The device's entry in the server's table; null when the server no longer lists it. */
   readonly device: (device: Z2mDevice | null) => void
   /** `delta` is what the message carried (empty on a replay); an event is read from it, never from `state`. */
-  readonly state: (state: Z2mState, delta: Z2mState) => void
+  readonly state: (state: Z2mState, delta: Z2mState, replay: boolean) => void
   readonly availability: (online: boolean) => void
 }
 
@@ -204,9 +204,9 @@ export class Z2mHub {
           for (const l of this.linkListeners.get(integrationId) ?? []) l.bridge(info, online)
         },
         devices: (table) => this.onTable(integrationId, table),
-        state: (ieee, state, delta) => {
+        state: (ieee, state, delta, replay) => {
           for (const l of this.deviceListeners.get(key(integrationId, ieee)) ?? []) {
-            l.state(state, delta)
+            l.state(state, delta, replay)
           }
         },
         availability: (ieee, online) => {
@@ -242,7 +242,7 @@ export class Z2mHub {
       const device = session.deviceOf(ieee)
       if (session.deviceTable().size > 0) listener.device(device)
       const state = session.stateOf(ieee)
-      if (state !== null) listener.state(state, {})
+      if (state !== null) listener.state(state, {}, true)
       const online = session.availabilityOf(ieee)
       if (online !== null) listener.availability(online)
     }
