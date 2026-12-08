@@ -111,7 +111,7 @@ import {
 } from './storage-orchestrator.service.js'
 import { createNodeRemovalHook } from './node-removal.js'
 import type { DrainPlanEntry } from './storage-pressure-manager.js'
-import { StoragePressureManager } from './storage-pressure-manager.js'
+import { drainCompletionOf, StoragePressureManager } from './storage-pressure-manager.js'
 import {
   StorageWritabilityMonitor,
   type WritabilityEmission,
@@ -285,12 +285,9 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
     // can and cannot see — and note that everything it cannot see answers
     // `unknown`, which REFUSES, rather than looking empty.
     service.setOccupancyProbe((location) => this.locationOccupancy(location))
-    service.setDrainCompletionProbe((locationId) => {
-      const progress = this.drainProgress().find((p) => p.locationId === locationId)
-      return progress === undefined
-        ? null
-        : { drained: progress.drained, bytesRemaining: progress.bytesRemaining }
-    })
+    service.setDrainCompletionProbe((locationId) =>
+      drainCompletionOf(this.pressureManager, locationId, Date.now()),
+    )
 
     // Hydrate persisted locations BEFORE seeding so re-seeds skip
     // already-persisted defaults (the seed step's

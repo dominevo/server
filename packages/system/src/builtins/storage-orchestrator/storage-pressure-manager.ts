@@ -1,6 +1,7 @@
 import type { IScopedLogger, IStorageEvictableProvider } from '@dominevo/types'
 import type { DrainProgress, DrainState } from './drain-ratchet.js'
 import { drainProgressOf, stepDrain } from './drain-ratchet.js'
+import type { DrainCompletion } from './storage-orchestrator.service.js'
 
 /**
  * One draining location and the ACTIVE locations of its class the drain is
@@ -88,9 +89,27 @@ export interface PressureManagerDeps {
 const DEFAULT_MAX_ROUNDS = 8
 const DEFAULT_HYSTERESIS_PERCENT = 1
 
+/**
+ * What the drain sweeps CONFIRMED about a location, as opposed to what they
+ * summed. A sum over zero providers is also 0, and "nobody answered" is not
+ * "nothing is there" (D49) — so a zero only counts when at least one provider
+ * answered, and the streak only grows across consecutive sweeps.
+ */
+export interface DrainConfirmation {
+  readonly locationId: string
+  /** Providers that answered the last sweep's usage read for this location. */
+  readonly providersAnswered: number
+  /** Bytes the answering providers reported on the last sweep. */
+  readonly bytes: number
+  /** Consecutive sweeps, ending at the last, where >=1 provider answered and all said 0. */
+  readonly consecutiveZeroSweeps: number
+  readonly measuredAtMs: number
+}
+
 export class StoragePressureManager {
   /** Last sweep's drain progress, by location. Read-only surface for the UI. */
   private drainProgress = new Map<string, DrainProgress>()
+  private drainConfirmations = new Map<string, DrainConfirmation>()
 
   constructor(private readonly deps: PressureManagerDeps) {}
 
@@ -161,6 +180,7 @@ export class StoragePressureManager {
         )
       }
       this.drainProgress = new Map()
+      this.drainConfirmations = new Map()
       return
     }
 
@@ -180,9 +200,21 @@ export class StoragePressureManager {
 
     const nowMs = Date.now()
     const progress = new Map<string, DrainProgress>()
+    const confirmations = new Map<string, DrainConfirmation>()
     for (const entry of plan) {
       try {
-        const usedBytes = await this.evictableUsageOf(entry.locationId)
+        const reading = await this.evictableReading(entry.locationId)
+        const usedBytes = reading.bytes
+        const previousStreak =
+          this.drainConfirmations.get(entry.locationId)?.consecutiveZeroSweeps ?? 0
+        confirmations.set(entry.locationId, {
+          locationId: entry.locationId,
+          providersAnswered: reading.answered,
+          bytes: reading.bytes,
+          consecutiveZeroSweeps:
+            reading.answered > 0 && reading.bytes <= 0 ? previousStreak + 1 : 0,
+          measuredAtMs: nowMs,
+        })
         const peerUsedBytes =
           entry.activePeerLocationIds.length === 0
             ? null
@@ -221,6 +253,12 @@ export class StoragePressureManager {
       }
     }
     this.drainProgress = progress
+    this.drainConfirmations = confirmations
+  }
+
+  /** The last sweep's confirmation for a draining location, or `null`. */
+  drainConfirmationOf(locationId: string): DrainConfirmation | null {
+    return this.drainConfirmations.get(locationId) ?? null
   }
 
   /** Progress for every draining location, as of the last sweep. The read a UI
@@ -229,13 +267,21 @@ export class StoragePressureManager {
     return [...this.drainProgress.values()]
   }
 
-  /** Evictable bytes on one location, summed across every provider. */
-  private async evictableUsageOf(locationId: string): Promise<number> {
+  /** Evictable bytes on one location, summed across every provider, and how
+   *  many providers answered. A provider that throws fails the whole read. */
+  private async evictableReading(
+    locationId: string,
+  ): Promise<{ readonly bytes: number; readonly answered: number }> {
     const providers = this.deps.getEvictableProviders()
     const usages = await Promise.all(
       providers.map(async (p) => (await p.getEvictableUsage({ locationId })).bytes),
     )
-    return usages.reduce((sum, bytes) => sum + bytes, 0)
+    return { bytes: usages.reduce((sum, bytes) => sum + bytes, 0), answered: usages.length }
+  }
+
+  /** Evictable bytes on one location, summed across every provider. */
+  private async evictableUsageOf(locationId: string): Promise<number> {
+    return (await this.evictableReading(locationId)).bytes
   }
 
   /** Evictable bytes across a set of locations. */
@@ -337,4 +383,21 @@ export class StoragePressureManager {
     }
     return reclaimedAny
   }
+}
+
+/** The delete gate's view of a sweep's confirmation. The one mapping, shared by the addon and its specs. */
+export function drainCompletionOf(
+  manager: StoragePressureManager | null,
+  locationId: string,
+  nowMs: number,
+): DrainCompletion | null {
+  const confirmed = manager?.drainConfirmationOf(locationId) ?? null
+  return confirmed === null
+    ? null
+    : {
+        providersAnswered: confirmed.providersAnswered,
+        bytesRemaining: confirmed.bytes,
+        consecutiveZeroSweeps: confirmed.consecutiveZeroSweeps,
+        ageMs: nowMs - confirmed.measuredAtMs,
+      }
 }

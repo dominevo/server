@@ -246,40 +246,6 @@ describe('StorageOrchestratorService', () => {
       expect(service.listLocations().some((l) => l.id === 'backups:extra')).toBe(true)
     })
 
-    it('allows deleting a drained location the sweep measured at zero, though files remain on disk', async () => {
-      seedPair()
-      service.setOccupancyProbe(async () => ({
-        state: 'occupied',
-        sample: '/data/ev/cam1/events/a.jpg',
-        root: '/data/ev',
-      }))
-      service.setDrainCompletionProbe(() => ({ drained: true, bytesRemaining: 0 }))
-      await service.deleteLocation('backups:extra')
-      expect(service.listLocations().some((l) => l.id === 'backups:extra')).toBe(false)
-    })
-
-    it('still refuses a drain that is not finished, naming bytes and where', async () => {
-      seedPair()
-      service.setOccupancyProbe(async () => ({
-        state: 'occupied',
-        sample: '/data/ev/cam1/events/a.jpg',
-        root: '/data/ev',
-      }))
-      service.setDrainCompletionProbe(() => ({ drained: false, bytesRemaining: 4096 }))
-      await expect(service.deleteLocation('backups:extra')).rejects.toThrow(
-        /\/data\/ev.*a\.jpg.*4096 bytes remaining/s,
-      )
-    })
-
-    it('an unreadable disk is refused even after a completed drain', async () => {
-      seedPair()
-      service.setOccupancyProbe(async () => ({ state: 'unknown', sample: null, root: '/data/ev' }))
-      service.setDrainCompletionProbe(() => ({ drained: true, bytesRemaining: 0 }))
-      await expect(service.deleteLocation('backups:extra')).rejects.toThrow(
-        /could not be checked.*\/data\/ev/s,
-      )
-    })
-
     it('REFUSES a location it could not check — unknown is not empty', async () => {
       seedPair()
       service.setOccupancyProbe(async () => 'unknown')

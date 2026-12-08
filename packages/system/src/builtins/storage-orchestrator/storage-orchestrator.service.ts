@@ -124,16 +124,22 @@ export type LocationOccupancyProbe = (
 ) => Promise<LocationOccupancy | LocationOccupancyFinding>
 
 /**
- * What the drain sweep last MEASURED for a draining location, or `null` when
- * the location is not draining / has not been swept. `bytesRemaining` is the
- * sweep's own figure (what the providers hold and would evict), so the delete
- * gate can read the same authority the drain reports `drained` from.
+ * What the drain sweeps CONFIRMED for a draining location (see
+ * `DrainConfirmation`), or `null` when it has not been swept. `ageMs` is the
+ * age of the snapshot, so the gate can refuse a stale one.
  */
 export interface DrainCompletion {
-  readonly drained: boolean
+  readonly providersAnswered: number
   readonly bytesRemaining: number
+  readonly consecutiveZeroSweeps: number
+  readonly ageMs: number
 }
 export type DrainCompletionProbe = (locationId: string) => DrainCompletion | null
+
+/** Consecutive confirmed-zero sweeps a drain needs before its location may be deleted. */
+export const DRAIN_CONFIRMED_SWEEPS = 2
+/** A drain snapshot older than this is not evidence (sweep interval 60 s, so >2 missed sweeps). */
+export const DRAIN_EVIDENCE_MAX_AGE_MS = 150_000
 
 export interface DeleteLocationOptions {
   /** Override an `occupied` or `unknown` verdict. See the cap docblock. */
@@ -886,24 +892,25 @@ export class StorageOrchestratorService {
       // record strands no row. `unknown` never takes this path — a probe that
       // could not read the disk has not shown that anything is orphaned.
       const drain = this.drainCompletionProbe?.(id) ?? null
-      if (
-        occupancy === 'occupied' &&
-        drain !== null &&
-        drain.drained &&
-        drain.bytesRemaining <= 0
-      ) {
+      const drainRefusal =
+        occupancy === 'occupied' ? this.drainRefusalReason(loc, drain) : 'not applicable'
+      if (occupancy === 'occupied' && drainRefusal === null && drain !== null) {
         this.logger.warn(
           'storage-orchestrator: deleting a drained location; files on its root are not held by any provider',
-          { meta: { id, type: loc.type, drainBytesRemaining: drain.bytesRemaining, where } },
+          {
+            meta: {
+              id,
+              type: loc.type,
+              providersAnswered: drain.providersAnswered,
+              confirmedSweeps: drain.consecutiveZeroSweeps,
+              where,
+            },
+          },
         )
       } else if (options?.force !== true) {
         throw new Error(
           occupancy === 'occupied'
-            ? `Storage location "${id}" still holds data on disk (${where}); ` +
-                (drain === null
-                  ? 'it is not draining — drain it first (storage migration / relocate)'
-                  : `the drain sweep reports ${drain.bytesRemaining} bytes remaining${drain.drained ? ' (drained, but files remain on disk that the providers do not account for)' : ' — wait for the drain to finish'}`) +
-                ', or pass force to delete the record anyway and strand what is on it'
+            ? `Storage location "${id}" still holds data on disk (${where}); ${drainRefusal ?? ''} — or pass force to delete the record anyway and strand what is on it`
             : `Storage location "${id}" could not be checked for remaining data (${where}): unreachable provider, another node, or an unmounted root — pass force to delete the record anyway`,
         )
       } else {
@@ -922,6 +929,31 @@ export class StorageOrchestratorService {
         })
       })
     }
+  }
+
+  /**
+   * Why a drain does NOT yet prove a location empty, or `null` when it does.
+   * "Drained" is a confirmed zero: the mode is `drain` (D385), the snapshot is
+   * fresh, at least one provider answered, and every answer was 0 on
+   * {@link DRAIN_CONFIRMED_SWEEPS} consecutive sweeps. An empty provider set
+   * sums to 0 too, and that is unknown, not empty (D49).
+   */
+  private drainRefusalReason(loc: StorageLocation, drain: DrainCompletion | null): string | null {
+    if (resolveLocationMode(loc) !== 'drain') {
+      return `it is in mode "${resolveLocationMode(loc)}", not draining — drain it first (storage migration / relocate)`
+    }
+    if (drain === null) return 'its drain has not been swept yet — retry after the next sweep'
+    if (drain.ageMs > DRAIN_EVIDENCE_MAX_AGE_MS) {
+      return `drain status is stale (${Math.round(drain.ageMs / 1000)} s old) — retry in ${Math.ceil(DRAIN_EVIDENCE_MAX_AGE_MS / 2000)} s`
+    }
+    if (drain.providersAnswered === 0) return 'no storage provider has reported yet'
+    if (drain.bytesRemaining > 0) {
+      return `the drain sweep reports ${drain.bytesRemaining} bytes remaining across ${drain.providersAnswered} provider(s) — wait for the drain to finish`
+    }
+    if (drain.consecutiveZeroSweeps < DRAIN_CONFIRMED_SWEEPS) {
+      return `the drain reads zero but only ${drain.consecutiveZeroSweeps} of ${DRAIN_CONFIRMED_SWEEPS} confirming sweeps have passed — retry after the next sweep`
+    }
+    return null
   }
 
   /**
