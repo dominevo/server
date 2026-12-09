@@ -99,6 +99,8 @@ export class MatterMeshService {
   readonly #nodes: MeshNodeSource
   #logger: IScopedLogger | null = null
   #reader: MeshReader | null = null
+  /** The last read error per `brokerId\0nodeId`; a later successful read clears it. */
+  readonly #readFailures = new Map<string, string>()
   #remover: MeshRemover | null = null
   #timer: ReturnType<typeof setInterval> | null = null
   /** When the pass now running started (ms), or `null` when none is in flight. */
@@ -162,6 +164,7 @@ export class MatterMeshService {
   detach(): void {
     this.#linkSinks.clear()
     this.#pendingBrokers.clear()
+    this.#readFailures.clear()
     this.#stopListeningForLinks()
     this.stopPeriodic()
     this.#reader = null
@@ -245,7 +248,23 @@ export class MatterMeshService {
     const inputs = this.#inputs(brokerId)
     const node = inputs.find((n) => n.nodeId === nodeId)
     if (node === undefined) throw new MatterMeshNodeNotFoundError(brokerId, nodeId)
-    return { ...this.#diagnosticsOf(inputs, node), nodeKey: node.nodeId }
+    return {
+      ...this.#diagnosticsOf(inputs, node),
+      nodeKey: node.nodeId,
+      unreadReason: this.#unreadReason(brokerId, node),
+    }
+  }
+
+  /** Why a node has no figures: its last failed read, else why it is not read; `null` = it was read. */
+  #unreadReason(brokerId: string, node: MeshNodeInput): string | null {
+    const failure = this.#readFailures.get(`${brokerId}\0${node.nodeId}`)
+    if (failure !== undefined) return `the last read failed: ${failure}`
+    if (node.facts.readAt !== null) return null
+    if (!node.online) return 'the node is offline and nothing was cached from it'
+    if (node.facts.power !== 'mains') {
+      return 'a battery node is not read unasked and its subscription delivered no diagnostics'
+    }
+    return 'no diagnostics were read from the node yet'
   }
 
   #diagnosticsOf(inputs: readonly MeshNodeInput[], node: MeshNodeInput): MeshNodeDiagnostics {
@@ -353,9 +372,11 @@ export class MatterMeshService {
     try {
       const reports = await reader(brokerId, node.nodeId, requests)
       for (const report of reports) this.#nodes.recordAttribute(brokerId, report)
+      this.#readFailures.delete(`${brokerId}\0${node.nodeId}`)
       return null
     } catch (err: unknown) {
       const error = errMsg(err)
+      this.#readFailures.set(`${brokerId}\0${node.nodeId}`, error)
       this.#logger?.warn('matter mesh: node read failed', {
         tags,
         meta: { nodeId: node.nodeId, error, requests: requests.length },

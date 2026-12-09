@@ -130,6 +130,34 @@ describe('Matter mesh page actions', () => {
     ).rejects.toBeInstanceOf(MatterMeshNodeNotFoundError)
   })
 
+  it('meshNodeDiagnostics says WHY a node has no figures, and clears the reason once it was read (D393)', async () => {
+    const { handlers } = setup()
+    const lock = await handlers.meshNodeDiagnostics({ networkId: BROKER, nodeKey: '2' })
+    expect(lock.readAt).toBeNull()
+    expect(lock.uptimeS).toBeNull()
+    expect(lock.unreadReason).toMatch(/battery/)
+
+    await handlers.meshScanStart({ networkId: BROKER })
+    await vi.waitFor(async () => {
+      const router = await handlers.meshNodeDiagnostics({ networkId: BROKER, nodeKey: '1' })
+      expect(router.readAt).not.toBeNull()
+      expect(router.unreadReason).toBeNull()
+    })
+  })
+
+  it('meshNodeDiagnostics carries the error of a failed read', async () => {
+    const mesh = new MatterMeshService(fabric())
+    mesh.attach(
+      SILENT,
+      async () => {
+        throw new Error('node timed out')
+      },
+      async () => undefined,
+    )
+    await mesh.refresh(BROKER)
+    expect(mesh.diagnosticsOfNode(BROKER, '1').unreadReason).toContain('node timed out')
+  })
+
   it('meshOpenJoin is refused by name: Matter commissions from its own flow', async () => {
     const { handlers } = setup()
     await expect(

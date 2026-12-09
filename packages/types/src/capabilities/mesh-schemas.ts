@@ -184,6 +184,12 @@ export const MeshNodeDiagnosticsSchema = z.object({
   nodeKey: z.string().min(1).optional(),
   /** Ms epoch of the newest read behind this answer; `null` = never read. */
   readAt: z.number().nullable(),
+  /**
+   * Why the figures below are empty (D393): the failed read's error, or why the node is not read
+   * (battery, offline, never read). `null` = the figures were read; absent = the provider does
+   * not say.
+   */
+  unreadReason: z.string().nullable().optional(),
   vendor: z.string().nullable(),
   product: z.string().nullable(),
   hardwareVersion: z.string().nullable(),
