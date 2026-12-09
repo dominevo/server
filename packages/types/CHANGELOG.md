@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Desktop viewer bridge gains cancelAuthSession; a sign-in timeout reports failed with reason timeout
 - An addon manifest can declare its data folders with a backup policy (never, optional, always); backup.listLocations lists the optional ones and backup.trigger takes dataFolders to carry them.
 
+
+
+
+
 ## [0.1.64] - 2026-12-08
 
 ### Added
