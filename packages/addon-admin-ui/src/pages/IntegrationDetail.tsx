@@ -92,6 +92,7 @@ function AddonIntegrationsView({ addonId }: AddonIntegrationsViewProps): ReactEl
   const configModal = useModalUrlFlag('config')
   const logsModal = useModalUrlFlag('logs')
   const showAddDevice = addDeviceModal.open
+  const { openModal: openAddDeviceModal } = addDeviceModal
   const showConfig = configModal.open
   const showLogs = logsModal.open
   const setShowAddDevice = (next: boolean): void =>
@@ -271,16 +272,10 @@ function AddonIntegrationsView({ addonId }: AddonIntegrationsViewProps): ReactEl
   useEffect(() => {
     if (searchParams.get('add') !== '1') return
     if (!fabReady) return
-    setShowAddDevice(true)
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev)
-        next.delete('add')
-        return next
-      },
-      { replace: true },
-    )
-  }, [searchParams, fabReady, setSearchParams])
+    // ONE writer: consume `add` and push the modal's entry together. A router `setSearchParams`
+    // here would rewrite the entry from its own stale `prev` and drop the modal's param.
+    openAddDeviceModal('1', { consume: ['add'] })
+  }, [searchParams, fabReady, openAddDeviceModal])
 
   // The form of THIS instance is the instance record's own schema. Nothing else is offered.
   const { data: configSchema } = useQuery({

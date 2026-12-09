@@ -97,12 +97,24 @@ vi.mock('../../hooks/useEventInvalidation', () => ({
 }))
 
 vi.mock('../../components/integrations/IntegrationWizard', () => ({
-  IntegrationWizard: ({ open, onClose }: { open: boolean; onClose: () => void }) =>
-    open ? (
-      <button type="button" data-testid="wizard-open" onClick={onClose}>
-        wizard
-      </button>
-    ) : null,
+  IntegrationWizard: ({
+    open,
+    onClose,
+    seed,
+  }: {
+    open: boolean
+    onClose: () => void
+    seed: { addonId: string } | null
+  }) => (
+    <>
+      <span data-testid="wizard-seed">{seed?.addonId ?? 'none'}</span>
+      {open ? (
+        <button type="button" data-testid="wizard-open" onClick={onClose}>
+          wizard
+        </button>
+      ) : null}
+    </>
+  ),
 }))
 
 vi.mock('../../components/integrations/DiscoveredProposalsSection', () => ({
@@ -165,5 +177,15 @@ describe('Integrations catalog modals live in the URL history', () => {
     window.history.replaceState(null, '', '/integrations?scan=1')
     render(renderPage())
     expect(screen.getByTestId('scan-open')).toBeTruthy()
+  })
+
+  it('a Back-close of a seeded wizard clears the seed too', async () => {
+    window.history.replaceState(null, '', '/integrations?setup=provider-x')
+    render(renderPage())
+    await waitFor(() => expect(screen.getByTestId('wizard-open')).toBeTruthy())
+    expect(screen.getByTestId('wizard-seed').textContent).toBe('provider-x')
+    window.history.back()
+    await waitFor(() => expect(screen.queryByTestId('wizard-open')).toBeNull())
+    await waitFor(() => expect(screen.getByTestId('wizard-seed').textContent).toBe('none'))
   })
 })

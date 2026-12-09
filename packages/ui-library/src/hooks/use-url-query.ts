@@ -88,13 +88,32 @@ function ensureHistoryPatched(): void {
   const originalReplace = window.history.replaceState.bind(window.history)
   const originalPush = window.history.pushState.bind(window.history)
   window.history.replaceState = (...args: Parameters<History['replaceState']>): void => {
-    originalReplace(...args)
+    const [data, unused, url] = args
+    // Rewriting the SAME page's entry (another param changed, or react-router's own replace)
+    // must not erase the marker that says an editor is open on it.
+    const keep = isFormOpenEntry() && stayOnSamePath(url)
+    originalReplace(keep ? withOpenMarker(data) : data, unused, url)
     notifyUrlQuery()
   }
   window.history.pushState = (...args: Parameters<History['pushState']>): void => {
     originalPush(...args)
     notifyUrlQuery()
   }
+}
+
+function stayOnSamePath(url: string | URL | null | undefined): boolean {
+  if (url === undefined || url === null) return true
+  try {
+    return new URL(url, window.location.href).pathname === window.location.pathname
+  } catch {
+    return false
+  }
+}
+
+function withOpenMarker(data: unknown): unknown {
+  if (data === null || data === undefined) return FORM_OPEN_ROUTER_STATE
+  if (isRecord(data)) return { ...data, [FORM_OPEN_STATE_KEY]: true }
+  return data
 }
 
 /**

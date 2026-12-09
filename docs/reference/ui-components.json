@@ -23898,6 +23898,20 @@
       "summary": "A modal owned by `?<key>=1` (a wizard, a scan, a log viewer) or by `?<key>=<id>` when the modal has a subject (the device quick-detail). Same mechanism as `useItemFormUrl({ push: true })`: opening pushes an entry, Bac…"
     },
     {
+      "name": "useModalUrlOpenState",
+      "kind": "hook",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/use-item-form-url.ts",
+      "summary": "`useModalUrlSlot` shaped like `useState<boolean>`: `[open, setOpen]`, so a row's `const [open, setOpen] = useState(false)` converts in one line."
+    },
+    {
+      "name": "useModalUrlSlot",
+      "kind": "hook",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/use-item-form-url.ts",
+      "summary": "One of many same-looking modals (a row's dialog, one per field) sharing ONE query key: the param's value names which instance is open (`?dlg=<id>`), so only that one renders open. Same history behaviour as `useModalUr…"
+    },
+    {
       "name": "useNavigation",
       "kind": "hook",
       "area": "hooks",

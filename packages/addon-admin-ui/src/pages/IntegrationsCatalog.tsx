@@ -127,10 +127,12 @@ export function IntegrationsCatalogPage({ nav }: IntegrationsCatalogPageProps = 
     setWizardSeed(null)
     openWizardModal()
   }, [openWizardModal])
-  const handleCloseWizard = useCallback(() => {
-    closeWizardModal()
-    setWizardSeed(null)
-  }, [closeWizardModal])
+  const handleCloseWizard = closeWizardModal
+  // The seed belongs to an open wizard: derived from the URL state, so a Back-close (which never
+  // runs a close handler) clears it too.
+  useEffect(() => {
+    if (!wizardOpen) setWizardSeed(null)
+  }, [wizardOpen])
   // The scan modal hands over to the wizard: the scan entry is replaced, so Back from the wizard
   // returns to the page rather than to a scan the operator already left.
   const handleSetupIntegration = useCallback(
