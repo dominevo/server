@@ -287,7 +287,7 @@ export function withRowSource(
 ): LinkedTriggerActionParams | null {
   const params = linkedTriggerActionParamsOf(instance.values)
   if (params === null) return null
-  if (from === to) return params
+  if (from === to && fromKind === toKind) return params
   if (fromKind === toKind) {
     const sources = params.sources.map((source): LinkedTriggerSource => {
       if (source.kind === 'detection') {

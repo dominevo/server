@@ -613,6 +613,19 @@ describe('moving a row to another source device', () => {
     expect(rowSourceKindOf({ kind: 'custom', of: 'camera' })).toBe('camera')
   })
 
+  it('the same device with another kind is rebuilt for that kind', () => {
+    const stored = instance('k', {
+      ...linkedTriggerActionValues({
+        targetDeviceId: 4,
+        action: { actionId: 'switch.on' },
+        sources: [{ kind: 'detection', deviceIds: [9], subjects: [{ macro: 'person' }] }],
+      }),
+    })
+    expect(withRowSource(stored, 9, 9, 'camera', 'emitter')?.sources).toEqual([
+      { kind: 'device-fired', deviceId: 9 },
+    ])
+  })
+
   it('a stored custom state source is a State row, and a same-kind swap keeps its value', () => {
     const contact = {
       kind: 'device-becomes' as const,

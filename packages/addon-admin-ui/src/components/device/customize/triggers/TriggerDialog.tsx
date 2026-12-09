@@ -159,7 +159,10 @@ export function TriggerDialog({
   // A new link names the events it fires on: with none picked it cannot be saved. A device
   // that declares no events at all has nothing to pick, so its link is on any.
   const noEventPicked =
-    initial === null && kind === 'emitter' && firedShown.events.length === 0 && eventsDeclared !== 0
+    (initial === null || !sameKind) &&
+    kind === 'emitter' &&
+    firedShown.events.length === 0 &&
+    eventsDeclared !== 0
   const eventsMissing = noEventPicked && eventsDeclared !== null
   const eventsLoading = noEventPicked && eventsDeclared === null
 
@@ -250,7 +253,7 @@ export function TriggerDialog({
                       deviceId={deviceId}
                       pick={firedShown}
                       onChange={setFired}
-                      fresh={initial === null}
+                      fresh={initial === null || !sameKind}
                       onEventsDeclared={setEventsDeclared}
                     />
                     {eventsMissing && (

@@ -1,5 +1,6 @@
 import {
   type DeviceInfo,
+  type LinkedTriggerSource,
   DeviceType,
   linkedTriggerActionParamsOf,
   linkedTriggerActionValues,
@@ -1004,7 +1005,7 @@ describe('Triggered by rows', () => {
       expect(JSON.stringify(params?.sources)).not.toContain('PRESS_SHORT')
     })
 
-    const oneSource = (source: object, action: { actionId: string }) => ({
+    const oneSource = (source: LinkedTriggerSource, action: { actionId: string }) => ({
       blockId: 'src1',
       updatedAt: 5,
       name: 'Termometro → Luce studio',
@@ -1013,7 +1014,7 @@ describe('Triggered by rows', () => {
       values: linkedTriggerActionValues({
         targetDeviceId: 5767,
         action,
-        sources: [source as never],
+        sources: [source],
       }),
     })
 
@@ -1053,7 +1054,7 @@ describe('Triggered by rows', () => {
     })
 
     it('a state source with another value reopens as State and keeps its value', async () => {
-      const contact = {
+      const contact: LinkedTriggerSource = {
         kind: 'device-becomes',
         deviceId: 14,
         cap: 'contact',
@@ -1084,6 +1085,72 @@ describe('Triggered by rows', () => {
       const params = await writtenParams()
       expect(params?.sources).toEqual([contact])
       expect(params?.action).toEqual({ actionId: 'switch.off' })
+    })
+
+    it('switching a row on its own device from Detection to Event saves the Event source', async () => {
+      instances.current = {
+        status: 'success',
+        data: {
+          instances: [
+            oneSource(
+              { kind: 'detection', deviceIds: [15], subjects: [{ macro: 'person' }] },
+              { actionId: 'switch.on' },
+            ),
+          ],
+        },
+      }
+      capsOf.current = new Map([
+        [5767, ['switch']],
+        [15, ['event-emitter']],
+      ])
+      withCamera.current = true
+      declareEvents()
+      renderTable()
+      fireEvent.click(screen.getByRole('button', { name: /Edit the trigger from .*Telecamera/i }))
+      fireEvent.click(
+        within(screen.getByRole('radiogroup', { name: 'Kind of trigger' })).getByRole('radio', {
+          name: 'Event',
+        }),
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'Short press' }))
+      await saveDialog()
+      const params = await writtenParams()
+      expect(params?.sources).toMatchObject([{ kind: 'device-fired', deviceId: 15 }])
+    })
+
+    it('switching a state row to Event without picking an event keeps Save off', () => {
+      instances.current = {
+        status: 'success',
+        data: {
+          instances: [
+            oneSource(
+              {
+                kind: 'device-becomes',
+                deviceId: 14,
+                cap: 'contact',
+                fieldPath: 'open',
+                becomes: true,
+              },
+              { actionId: 'switch.on' },
+            ),
+          ],
+        },
+      }
+      capsOf.current = new Map([
+        [5767, ['switch']],
+        [14, ['contact', 'event-emitter']],
+      ])
+      declareEvents()
+      renderTable()
+      fireEvent.click(screen.getByRole('button', { name: /Edit the trigger from .*Termometro/i }))
+      fireEvent.click(
+        within(screen.getByRole('radiogroup', { name: 'Kind of trigger' })).getByRole('radio', {
+          name: 'Event',
+        }),
+      )
+      const dialog = within(screen.getByRole('dialog'))
+      expect(dialog.getByRole('button', { name: /^Save$/i })).toHaveProperty('disabled', true)
+      expect(dialog.getByTestId('trigger-missing')).toBeTruthy()
     })
 
     it('says it is loading while a new link has not heard the events, and keeps Save off', () => {
