@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Brightness gains stepBrightness (brighter, dimmer, change by) and fan-control gains toggleOscillating; a refused step names the unknown state instead of guessing
+
 ### Changed
 
 - Notification rule templates now offer the climate window-open event to the viewer (viewer 0.1.58 understands it).
@@ -19,9 +23,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - setLocation is documented as legacy over areas
 - Mesh node diagnostics carry unreadReason, saying why a node has no figures
 - A linked trigger can send the commanded device any vocabulary action it offers, with its args (a button press, a fan oscillating, a brightness level); only switch.on can be held on for a time
-
-
-
 
 
 

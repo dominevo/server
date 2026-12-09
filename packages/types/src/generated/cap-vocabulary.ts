@@ -399,6 +399,48 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         ],
         effect: { field: 'level', fromArg: 'level' },
       },
+      {
+        id: 'brightness.step',
+        method: 'stepBrightness',
+        label: { key: 'caps:brightness.actions.brightness.step.label', en: 'Change brightness by' },
+        phrase: {
+          key: 'caps:brightness.actions.brightness.step.phrase',
+          en: 'Change the brightness of {device} by {delta}',
+        },
+        icon: 'sun-medium',
+        openArgs: [
+          {
+            key: 'delta',
+            label: {
+              key: 'caps:brightness.actions.brightness.step.openArgs.delta.label',
+              en: 'Change (percentage points)',
+            },
+            offer: { kind: 'number', min: -100, max: 100, step: 5, unit: '%' },
+          },
+        ],
+      },
+      {
+        id: 'brightness.up',
+        method: 'stepBrightness',
+        label: { key: 'caps:brightness.actions.brightness.up.label', en: 'Brighter' },
+        phrase: {
+          key: 'caps:brightness.actions.brightness.up.phrase',
+          en: 'Make {device} brighter',
+        },
+        icon: 'sun',
+        args: { delta: 10 },
+      },
+      {
+        id: 'brightness.down',
+        method: 'stepBrightness',
+        label: { key: 'caps:brightness.actions.brightness.down.label', en: 'Dimmer' },
+        phrase: {
+          key: 'caps:brightness.actions.brightness.down.phrase',
+          en: 'Make {device} dimmer',
+        },
+        icon: 'sun-dim',
+        args: { delta: -10 },
+      },
     ],
     state: [
       {
@@ -1503,6 +1545,20 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         icon: 'move-horizontal',
         args: { oscillating: false },
         effect: { field: 'oscillating', value: false },
+      },
+      {
+        id: 'fan.oscillateToggle',
+        method: 'toggleOscillating',
+        label: {
+          key: 'caps:fan-control.actions.fan.oscillateToggle.label',
+          en: 'Toggle oscillation',
+        },
+        phrase: {
+          key: 'caps:fan-control.actions.fan.oscillateToggle.phrase',
+          en: 'Toggle the oscillation of {device}',
+        },
+        icon: 'move-horizontal',
+        sideEffects: [{ field: 'oscillating', negate: true }],
       },
       {
         id: 'fan.horizontalOscillateOn',

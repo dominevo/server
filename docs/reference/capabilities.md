@@ -32,7 +32,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `automation-control` | 4 | ✓ | ✓ | none | — | — |
 | `battery` | 1 | ✓ | ✓ | 5 series | — | — |
 | `binary` | 1 | ✓ | ✓ | 1 series | — | — |
-| `brightness` | 2 | ✓ | ✓ | 1 series | — | — |
+| `brightness` | 3 | ✓ | ✓ | 1 series | — | — |
 | `button` | 1 | — | — | — | — | — |
 | `camera-credentials` | 2 | ✓ | — | — | — | — |
 | `camera-grid-layout` | 5 | — | — | — | — | `camera-grid` |
@@ -62,7 +62,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `enum-sensor` | 1 | ✓ | ✓ | 1 series | — | — |
 | `error` | 3 | ✓ | ✓ | none | — | `provider-dreame` |
 | `event-emitter` | 1 | ✓ | ✓ | none | — | — |
-| `fan-control` | 6 | ✓ | ✓ | 2 series | — | — |
+| `fan-control` | 7 | ✓ | ✓ | 2 series | — | — |
 | `feature-probe` | 1 | ✓ | ✓ | none | — | — |
 | `flood` | 1 | ✓ | ✓ | 1 series | — | — |
 | `gas` | 1 | ✓ | ✓ | 1 series | — | — |
