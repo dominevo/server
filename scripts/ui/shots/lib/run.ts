@@ -4,6 +4,7 @@
  */
 import { execFileSync } from 'node:child_process'
 import * as fs from 'node:fs'
+import * as net from 'node:net'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import type { Browser, Page } from 'playwright'
@@ -203,6 +204,19 @@ function readBefore(dir: string): ShotsReport {
   return parseShotsReport(fs.readFileSync(file, 'utf8'))
 }
 
+/** A port the OS just handed out (Vite reads port 0 as "its default", so ask the OS ourselves). */
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const probe = net.createServer()
+    probe.once('error', reject)
+    probe.listen(0, '127.0.0.1', () => {
+      const address = probe.address()
+      const port = typeof address === 'object' && address !== null ? address.port : 0
+      probe.close(() => (port > 0 ? resolve(port) : reject(new Error('ui:shots: no free port'))))
+    })
+  })
+}
+
 export async function runShots(
   args: ShotsArgs,
   root: string,
@@ -216,13 +230,15 @@ export async function runShots(
   // `node_modules` through a symlink) re-optimising one shared directory
   // deleted each other's chunks, and the page failed with "Failed to fetch
   // dynamically imported module" after minutes.
-  const cacheDir = path.join(os.tmpdir(), `ui-shots-vite-${process.pid}-${args.port}`)
+  const port = args.port === 0 ? await freePort() : args.port
+  const cacheDir = path.join(os.tmpdir(), `ui-shots-vite-${process.pid}-${Date.now()}`)
   const server = await createServer({
     configFile: path.join(HARNESS, 'vite.config.ts'),
     cacheDir,
-    server: { port: args.port },
+    server: { port },
   })
   await server.listen()
+  const bound: ShotsArgs = { ...args, port }
   // Transform the entry and wait for the dependency optimiser BEFORE the first
   // navigation, so the browser never races a re-optimise reload.
   await server.warmupRequest('/main.tsx')
@@ -235,7 +251,7 @@ export async function runShots(
     for (const route of args.routes) {
       for (const viewport of args.viewports) {
         for (const theme of args.themes) {
-          const s = await shoot(browser, args, route, viewport, theme, first)
+          const s = await shoot(browser, bound, route, viewport, theme, first)
           first = false
           const m = s.measurement
           log(

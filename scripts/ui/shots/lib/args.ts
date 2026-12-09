@@ -8,7 +8,7 @@
  *   --compare <dir>       an earlier run's directory: side-by-side paths + regression flags
  *   --theme light|dark    only this theme (default: both)
  *   --viewport WxH        only these viewports (repeatable; default 1440x900 + 390x844)
- *   --port <n>            harness dev-server port (default 3967)
+ *   --port <n>            harness dev-server port (default 0: the OS picks a free one, so runs never collide)
  *   --wait <ms>           settle time after load (default 2500)
  *   --step <action>       an interaction before the shot (repeatable, in order):
  *                           click:<selector> | fill:<selector>:<text> | wait:<ms> | key:<Key> |
@@ -43,7 +43,7 @@ export const DEFAULT_VIEWPORTS: readonly Viewport[] = [
   { name: 'phone', width: 390, height: 844 },
 ]
 export const DEFAULT_OUT_ROOT = 'scratchpad/ui-shots'
-const DEFAULT_PORT = 3967
+const DEFAULT_PORT = 0
 const DEFAULT_WAIT_MS = 2500
 const VALUE_FLAGS = new Set([
   'route',
@@ -130,7 +130,8 @@ export function parseShotsArgs(
   const compareArg = last('compare')
   const port = Number(last('port') ?? DEFAULT_PORT)
   const wait = Number(last('wait') ?? DEFAULT_WAIT_MS)
-  if (!Number.isInteger(port) || port <= 0) return { error: '--port must be a positive integer' }
+  if (!Number.isInteger(port) || port < 0)
+    return { error: '--port must be a non-negative integer (0 = a free port)' }
   if (!Number.isFinite(wait) || wait < 0) return { error: '--wait must be a number of ms' }
 
   return {

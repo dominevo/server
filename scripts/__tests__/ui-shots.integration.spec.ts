@@ -41,8 +41,6 @@ describe.skipIf(!hasChromium)('ui:shots against the harness', () => {
         'dark',
         '--viewport',
         '390x844',
-        '--port',
-        '3968',
       ],
       ROOT,
     )
