@@ -17,6 +17,7 @@ import type { Read } from '../mcp/ops-hub.js'
 import { volumeKey } from '../mcp/setup-locations.js'
 import {
   NO_REMOTE_ACCESS_ADDON_WORDS,
+  PASSKEY_NEEDS_HTTPS_WORDS,
   remoteAccessAbsent,
   remoteReachable,
   type CameraSetupFact,
@@ -160,9 +161,11 @@ const firstLogin: StepEvaluator = (facts) => {
   if (hub.passkeysFailed > 0) return unknown(`${hub.passkeysFailed} passkey read(s) failed`)
   const skipped =
     hub.passkeysSkipped > 0 ? ` (${hub.passkeysSkipped} admin(s) not checked for passkeys)` : ''
+  const plainHttp =
+    hub.plainHttpEndpoint.ok && hub.plainHttpEndpoint.value ? `; ${PASSKEY_NEEDS_HTTPS_WORDS}` : ''
   return {
     status: 'missing',
-    detail: `no admin has 2FA or a passkey${skipped}`,
+    detail: `no admin has 2FA or a passkey${skipped}${plainHttp}`,
     focusAction: 'secure-admin',
   }
 }

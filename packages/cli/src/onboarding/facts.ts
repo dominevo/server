@@ -26,6 +26,7 @@ import {
   readCameraSetup,
   readDefaultPasswordInUse,
   readPasskeyCount,
+  readPlainHttpEndpoint,
   readPublicEndpoint,
   readRemoteAccessStatus,
   readRules,
@@ -92,6 +93,8 @@ export interface HubFacts {
   /** Whether an admin still has the first-boot password (D728, D797). */
   readonly defaultPassword: Read<boolean>
   readonly publicEndpoint: Read<boolean>
+  /** The public endpoint the hub hands out is plain http: no passkey can be added on it. */
+  readonly plainHttpEndpoint: Read<boolean>
   readonly remoteAccess: Read<RemoteAccessFact>
   readonly backups: Read<readonly BackupFact[]>
   readonly cameras: Read<readonly CameraRef[]>
@@ -146,6 +149,7 @@ async function gatherHub(
     rules,
     topology,
     publicEndpoint,
+    plainHttpEndpoint,
     remote,
     cameras,
     cameraSetup,
@@ -165,6 +169,7 @@ async function gatherHub(
       ? readQuery(client, 'nodes.topology', undefined, TopologySchema)
       : refused<z.infer<typeof TopologySchema>>('nodes.topology'),
     readPublicEndpoint(client),
+    readPlainHttpEndpoint(client),
     readRemoteAccessStatus(client),
     readCameras(client),
     readCameraSetup(client),
@@ -226,6 +231,7 @@ async function gatherHub(
     passkeysSkipped,
     defaultPassword,
     publicEndpoint,
+    plainHttpEndpoint,
     remoteAccess: remote,
     backups,
     cameras,

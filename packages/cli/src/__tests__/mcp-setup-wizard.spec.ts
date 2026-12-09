@@ -415,6 +415,24 @@ describe('setup_wizard: against a hub', () => {
     expect(answer.unavailable[id]).toContain('exploded')
   })
 
+  it('says to open the https address before adding a passkey when the public endpoint is plain http', async () => {
+    const plain: HubAnswers = {
+      'userManagement.listUsers': [
+        { id: 'u1', username: 'root', isAdmin: true, totpEnabled: false },
+      ],
+      'localNetwork.getAddresses': {
+        roles: { publicEndpoint: { resolved: 'http://192.0.2.10:4480' } },
+      },
+    }
+    const detail = step(await wizard(healthy(plain)), 'first-login').detail
+    expect(detail).toContain('https')
+    expect(detail).toContain('passkey')
+    expect(detail).toContain('secure')
+
+    const secure: HubAnswers = { ...plain, 'localNetwork.getAddresses': { roles: {} } }
+    expect(step(await wizard(healthy(secure)), 'first-login').detail).not.toContain('secure origin')
+  })
+
   it('keep-current is suggested, not done, while the wrapper image is behind its contract', async () => {
     const answer = await wizard(
       healthy({

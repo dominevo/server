@@ -132,6 +132,22 @@ export function isPublicEndpoint(resolved: unknown): boolean {
   return host.includes('.')
 }
 
+/** True for an address a browser will not treat as a secure origin (plain http, a passkey needs https). */
+export function isPlainHttpEndpoint(resolved: unknown): boolean {
+  return typeof resolved === 'string' && /^http:\/\//i.test(resolved)
+}
+
+/** Whether the address the hub hands out as its public endpoint is plain http (the address itself is not kept). */
+export async function readPlainHttpEndpoint(client: HubClient): Promise<Read<boolean>> {
+  const read = await readQuery(client, 'localNetwork.getAddresses', {}, AddressesSchema)
+  if (!read.ok) return read
+  return { ok: true, value: isPlainHttpEndpoint(read.value.roles?.publicEndpoint?.resolved) }
+}
+
+/** What to tell the operator before a passkey is added on a plain-http address. */
+export const PASSKEY_NEEDS_HTTPS_WORDS =
+  'the hub address in use is plain http, and a passkey needs a secure origin: open the hub at its https address (Network page, Addresses) before adding the passkey'
+
 /** Whether the hub has a genuinely public endpoint (the address itself is not kept). */
 export async function readPublicEndpoint(client: HubClient): Promise<Read<boolean>> {
   const read = await readQuery(client, 'localNetwork.getAddresses', {}, AddressesSchema)
