@@ -111,6 +111,7 @@ import {
 } from './rule-summary-guard.js'
 import { guardPatchSensorTransition, guardRuleSensorTransition } from './sensor-transition-guard.js'
 import { guardPatchDetectionAudio, guardRuleDetectionAudio } from './detection-audio-guard.js'
+import { guardPatchPackageDelivery, guardRulePackageDelivery } from './package-delivery-guard.js'
 import { guardPatchGrouping, guardRuleGrouping } from './grouping-guard.js'
 import { guardPatchMedia, guardRuleMedia } from './media-guard.js'
 import { type NcRuleStatus, NcRuleStatusSchema } from './rule-status.js'
@@ -1632,6 +1633,7 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
       guardRuleFamily(parsed, { logger: deps.logger, by: c.userId })
       guardRuleSensorTransition(parsed, { logger: deps.logger, by: c.userId })
       guardRuleDetectionAudio(parsed, { logger: deps.logger, by: c.userId })
+      guardRulePackageDelivery(parsed, { logger: deps.logger, by: c.userId })
       guardRuleGrouping(parsed, { logger: deps.logger, by: c.userId })
       guardRuleMedia(parsed, { logger: deps.logger, by: c.userId })
       guardRuleDevicesExclude(parsed, { logger: deps.logger, by: c.userId })
@@ -1671,6 +1673,11 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
         ruleId: input.ruleId,
       })
       guardPatchDetectionAudio(existing, patch, {
+        logger: deps.logger,
+        by: c.userId,
+        ruleId: input.ruleId,
+      })
+      guardPatchPackageDelivery(existing, patch, {
         logger: deps.logger,
         by: c.userId,
         ruleId: input.ruleId,

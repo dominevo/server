@@ -19,6 +19,7 @@ import {
   systemEventFamilyProblems,
   systemEventKindsOfFamily,
   systemEventClassOf,
+  ncPackageDeliveryProblem,
   withStoredSystemEventForm,
   type NcSystemEventDelivery,
   type NcRuleInput,
@@ -373,13 +374,11 @@ async function interviewDetectionRule(
       problem: 'packagePhase applies only to delivery "package-event"',
     })
   }
-  if (!isPackage && (answers.classes ?? []).includes('package')) {
-    problems.push({
-      field: 'classes',
-      problem:
-        'a parcel is told by delivery "package-event" (with packagePhase), not by the class "package" with an immediate or track-end delivery',
-    })
-  }
+  const packageProblem = ncPackageDeliveryProblem({
+    delivery: answers.delivery ?? '',
+    conditions: { classes: answers.classes ?? [] },
+  })
+  if (packageProblem !== null) problems.push({ field: 'classes', problem: packageProblem })
   if (answers.cameras === undefined) {
     questions.push({
       field: 'cameras',

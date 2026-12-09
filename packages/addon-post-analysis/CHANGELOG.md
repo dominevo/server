@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The rule store writes a system rule through the shared stored-form composition (no behaviour change)
+- A notification rule can no longer name the class package on an immediate or track-end delivery (a parcel is a package-event rule); stored rules keep loading and are reported once
 
 ## [0.1.33] - 2026-12-08
 

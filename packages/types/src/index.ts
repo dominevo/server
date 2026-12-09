@@ -2575,6 +2575,10 @@ export {
   withSystemEventClasses,
   withStoredSystemEventForm,
 } from './notification/system-event-classes.js'
+export {
+  ncPackageDeliveryProblem,
+  type NcPackageDeliverySubject,
+} from './notification/package-delivery.js'
 // ── The delivery modes of a system rule (D1019) ──
 export {
   type NcSystemEventDeliveryModes,

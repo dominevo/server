@@ -52,6 +52,7 @@ import {
   withStoredSystemEventForm,
 } from '@dominevo/types'
 import { warnLegacyAudioClassRules } from './detection-audio-guard.js'
+import { warnPackageClassTrackRules } from './package-delivery-guard.js'
 import { type NcRereadResult, rereadRecordRow } from './durable-reread.js'
 import {
   type NcGroupingRepair,
@@ -256,6 +257,7 @@ export class NcRuleStore {
   private loaded = false
   /** Legacy detection rules naming sounds already reported (D690) — once each. */
   private readonly audioClassWarned = new Set<string>()
+  private readonly packageTrackWarned = new Set<string>()
   /**
    * Projections made since the last {@link load} drained them, latest per rule.
    * Bounded by the rule set: it is keyed by rule id and emptied on every load.
@@ -364,6 +366,13 @@ export class NcRuleStore {
       this.logger,
     )) {
       this.audioClassWarned.add(id)
+    }
+    for (const id of warnPackageClassTrackRules(
+      [...this.byId.values()],
+      this.packageTrackWarned,
+      this.logger,
+    )) {
+      this.packageTrackWarned.add(id)
     }
     this.logger.debug('notification rules loaded', { meta: { rules: this.byId.size } })
   }

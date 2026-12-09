@@ -6,6 +6,7 @@
 import { requireCapCaller } from './cap-caller.js'
 import { buildClipRetentionPlan } from './clip-retention-ask.js'
 import { guardPatchDetectionAudio, guardRuleDetectionAudio } from './detection-audio-guard.js'
+import { guardPatchPackageDelivery, guardRulePackageDelivery } from './package-delivery-guard.js'
 import {
   NcDeviceCompatWarnSampler,
   guardPatchDeviceCompat,
@@ -275,6 +276,7 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
       guardRuleSensorTransition(rule, { logger: host.logger, by: caller.userId })
       // D690: a detection rule names no sound (shared with nc.createRule).
       guardRuleDetectionAudio(rule, { logger: host.logger, by: caller.userId })
+      guardRulePackageDelivery(rule, { logger: host.logger, by: caller.userId })
       // D692: only an immediate detection rule may be grouped (shared with nc.createRule).
       guardRuleGrouping(rule, { logger: host.logger, by: caller.userId })
       // D897: the picture mode and the trigger-zone flag the rule can honour.
@@ -317,6 +319,11 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
         ruleId,
       })
       guardPatchDetectionAudio(existing, patch, {
+        logger: host.logger,
+        by: caller.userId,
+        ruleId,
+      })
+      guardPatchPackageDelivery(existing, patch, {
         logger: host.logger,
         by: caller.userId,
         ruleId,
