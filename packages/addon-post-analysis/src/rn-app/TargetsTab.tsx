@@ -17,7 +17,7 @@ import {
   type KitColumn,
 } from '@dominevo/viewer-kit'
 import { useDataTable } from '@dominevo/ui-library/headless'
-import { definitionText } from './wide-text.js'
+import { targetPlainColumns } from './plain-columns.js'
 import { errorText, type NcTargetInstance } from './nc-model.js'
 import { switchShown, toggleSwitch } from './optimistic-switch.js'
 import { useSwitchOverlay } from './use-switch-overlay.js'
@@ -147,14 +147,9 @@ export function TargetsTab({
   }
   const menuOf = (row: TargetRow): readonly RowMenuItem[] => targetMenuItems(row, actionDeps)
 
+  const plain = targetPlainColumns(definition, labels)
   const columns: readonly KitColumn<TargetRow>[] = [
-    {
-      id: 'name',
-      label: labels.name,
-      mobile: 'primary',
-      width: 'flex',
-      text: definitionText(definition, 'name'),
-    },
+    plain.name,
     {
       id: 'on',
       label: labels.on,
@@ -173,13 +168,7 @@ export function TargetsTab({
           <View />
         ),
     },
-    {
-      id: 'kind',
-      label: labels.kind,
-      mobile: 'detail',
-      width: 180,
-      text: definitionText(definition, 'kind'),
-    },
+    plain.kind,
     {
       id: 'menu',
       label: t('app.rules.col.actions'),

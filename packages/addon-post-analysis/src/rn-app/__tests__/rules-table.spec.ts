@@ -25,6 +25,7 @@ import {
   type RuleRow,
   type RuleTableLabels,
 } from '../rules-table.js'
+import { rulePlainColumns } from '../plain-columns.js'
 import {
   deleteCall,
   deleteConfirm,
@@ -323,16 +324,25 @@ describe('the Rules tab asks the hub for its own scope', () => {
   })
 })
 
+function must<T>(value: T | undefined): T {
+  if (value === undefined) throw new Error('fixture row missing')
+  return value
+}
+
 describe('the wide (columns) layout draws text for every plain column', () => {
-  const row = allRows()[0] as RuleRow
-  const timelapseRow = allRows().find((r) => r.ruleId === 'tl') as RuleRow
-  it('Name, Kind and Targets are not blank', () => {
-    expect(ruleColumnText(labels, 'name', row)).toBe('Front door')
-    expect(ruleColumnText(labels, 'kind', row)).toBe(labels.kindName('detection'))
-    expect(ruleColumnText(labels, 'targets', row)).toBe('1 targets')
+  const row = must(allRows()[0])
+  const timelapseRow = must(allRows().find((r) => r.ruleId === 'tl'))
+  const plain = rulePlainColumns(labels, 'en')
+  it('the tab columns carry Name, Kind and Targets text (an empty cell otherwise)', () => {
+    expect(plain.name.text?.(row)).toBe('Front door')
+    expect(plain.kind.text?.(row)).toBe(labels.kindName('detection'))
+    expect(plain.targets.text?.(row)).toBe('1 targets')
   })
   it('Last fired is the date when the rule has one, else a dash', () => {
-    expect(ruleColumnText(labels, 'lastFired', row, 'en')).toBe('\u2014')
-    expect(ruleColumnText(labels, 'lastFired', timelapseRow, 'en')).not.toBe('\u2014')
+    expect(plain.lastFired.text?.(row)).toBe('\u2014')
+    expect(plain.lastFired.text?.(timelapseRow)).not.toBe('\u2014')
+  })
+  it('the helper agrees', () => {
+    expect(ruleColumnText(labels, 'name', row)).toBe('Front door')
   })
 })

@@ -32,6 +32,7 @@ import {
 import { callNcAction, useNcAction, type NcData } from './nc-api.js'
 import { Muted, SectionRoot } from './NcUi.js'
 import { PickerSheet } from './ui/PickerSheet.js'
+import { rulePlainColumns } from './plain-columns.js'
 import { RowMenuButton, RowMenuSheet } from './RowMenu.js'
 import { RuleEditorHost, type EditingRule } from './RuleEditorHost.js'
 import { useRuleRowActions } from './use-rule-row-actions.js'
@@ -54,7 +55,6 @@ import {
   RULE_OWNER_GLOBAL,
   RULE_SCOPE_CAMERA_PREFIX,
   RULE_STATE_ON,
-  ruleColumnText,
   switchValue,
   type RuleRow,
   type RuleTableLabels,
@@ -379,14 +379,9 @@ function RulesTable({
     return items.length === 0 ? undefined : items
   }
 
+  const plain = rulePlainColumns(labels, language)
   const columns: readonly KitColumn<RuleRow>[] = [
-    {
-      id: 'name',
-      label: labels.name,
-      mobile: 'primary',
-      width: 'flex',
-      text: (row) => ruleColumnText(labels, 'name', row),
-    },
+    plain.name,
     {
       id: 'on',
       label: labels.on,
@@ -403,13 +398,7 @@ function RulesTable({
         />
       ),
     },
-    {
-      id: 'kind',
-      label: labels.kind,
-      mobile: 'detail',
-      width: 140,
-      text: (row) => ruleColumnText(labels, 'kind', row),
-    },
+    plain.kind,
     {
       id: 'scope',
       label: labels.scope,
@@ -418,13 +407,7 @@ function RulesTable({
       text: (row) => (row.cameraIds === null ? null : scopeText(row, t, cameraName)),
       cell: (row) => <ScopeCell row={row} text={scopeText(row, t, cameraName)} />,
     },
-    {
-      id: 'targets',
-      label: labels.targets,
-      mobile: 'detail',
-      width: 110,
-      text: (row) => ruleColumnText(labels, 'targets', row),
-    },
+    plain.targets,
     ...(isAdmin
       ? [
           {
@@ -437,13 +420,7 @@ function RulesTable({
           },
         ]
       : []),
-    {
-      id: 'lastFired',
-      label: labels.lastFired,
-      mobile: 'hidden',
-      width: 110,
-      text: (row) => ruleColumnText(labels, 'lastFired', row, language),
-    },
+    plain.lastFired,
     {
       id: 'menu',
       label: t('app.rules.col.actions'),
