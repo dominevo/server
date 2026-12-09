@@ -36,7 +36,7 @@
       {
         "id": "provider-esphome",
         "dataFolders": [
-          { "path": "builder", "policy": "never", "label": "ESPHome Builder workspace (toolchains and build output)" }
+          { "path": "builder/envs", "policy": "never", "label": "ESPHome Builder toolchain environments (reinstalled on demand)" }
         ],
         "integrationRole": "devices",
         "category": "providers",
