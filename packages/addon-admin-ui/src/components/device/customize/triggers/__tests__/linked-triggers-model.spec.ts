@@ -9,14 +9,11 @@ import {
   newTriggerParams,
   offeredActions,
   triggerRows,
-  withActiveLimits,
-  limitsOfCondition,
+  withCondition,
   actionChoiceOf,
   offeredChoices,
   sourceKindOf,
   rowSourceKindOf,
-  withActiveWhen,
-  withActiveWindow,
   withRowAction,
   withRowClasses,
   withRowFilter,
@@ -71,9 +68,7 @@ describe('triggerRows', () => {
         action: 'toggle',
         capability: 'switch',
         onForSeconds: null,
-        activeWindow: null,
-        activeWhen: null,
-        customCondition: null,
+        condition: null,
         enabled: true,
         flagged: false,
         filter: { kind: 'fired', events: ['PRESS_SHORT'], parts: ['1', '2'] },
@@ -293,9 +288,7 @@ describe('on for a time, motion and cameras', () => {
       deviceId: 8,
       action: 'on',
       onForSeconds: 300,
-      activeWindow: null,
-      activeWhen: null,
-      customCondition: null,
+      condition: null,
       filter: { kind: 'motion' },
     })
     expect(row === undefined ? null : actionChoiceOf(row)).toBe('on-for')
@@ -346,8 +339,11 @@ describe('on for a time, motion and cameras', () => {
   it('changes the time, the window and the classes of an instance', () => {
     expect(withRowOnFor(held, 3_600)?.onForSeconds).toBe(3_600)
     const window = { days: ['sat' as const, 'sun' as const] }
-    expect(withActiveWindow(held, window)?.condition).toEqual({ kind: 'time-is', ...window })
-    const cleared = withActiveWindow(
+    expect(withCondition(held, { kind: 'time-is', ...window })?.condition).toEqual({
+      kind: 'time-is',
+      ...window,
+    })
+    const cleared = withCondition(
       instance(
         'w',
         linkedTriggerValues({
@@ -357,7 +353,7 @@ describe('on for a time, motion and cameras', () => {
           sources: [MOTION],
         }),
       ),
-      null,
+      undefined,
     )
     expect(cleared === null ? null : 'condition' in cleared).toBe(false)
     expect(withRowClasses(camera, 9, ['person', 'vehicle'])?.sources).toEqual([
@@ -402,7 +398,7 @@ describe('on for a time, motion and cameras', () => {
   })
 })
 
-describe('the device-state limit of a row', () => {
+describe('the condition limit of a row', () => {
   const MOTION = {
     kind: 'device-becomes' as const,
     deviceId: 3,
@@ -421,36 +417,43 @@ describe('the device-state limit of a row', () => {
     'n',
     linkedTriggerValues({ targetDeviceId: 4, action: 'on', sources: [MOTION] }),
   )
+  // any tree, whatever its shape: window or state under a NOT, an ANY, nested
+  const tree = {
+    kind: 'any' as const,
+    children: [
+      { kind: 'time-is' as const, preset: 'night' as const },
+      {
+        kind: 'all' as const,
+        children: [
+          { kind: 'device-is' as const, ...night },
+          { kind: 'not' as const, child: { kind: 'time-is' as const, days: ['sat' as const] } },
+        ],
+      },
+    ],
+  }
 
-  it('a row reads the limit and an instance takes and drops it', () => {
-    const withNight = withActiveWhen(base, night)
-    expect(withNight?.condition).toEqual({ kind: 'device-is', ...night })
+  it('an instance takes any tree as stored and drops it with undefined', () => {
+    const limited = withCondition(base, tree)
+    expect(limited?.condition).toEqual(tree)
     const read = triggerRows([
       instance(
         'n',
-        linkedTriggerValues({
-          ...(withNight ?? {
-            targetDeviceId: 4,
-            action: 'on',
-            sources: [MOTION],
-          }),
-        }),
+        linkedTriggerValues(limited ?? { targetDeviceId: 4, action: 'on', sources: [MOTION] }),
       ),
     ])
-    expect(read.rows[0]?.activeWhen).toEqual(night)
-    const cleared = withActiveWhen(
+    expect(read.rows[0]?.condition).toEqual(tree)
+    const cleared = withCondition(
       instance(
         'n',
-        linkedTriggerValues({
-          targetDeviceId: 4,
-          action: 'on',
-          condition: { kind: 'device-is' as const, ...night },
-          sources: [MOTION],
-        }),
+        linkedTriggerValues(limited ?? { targetDeviceId: 4, action: 'on', sources: [MOTION] }),
       ),
-      null,
+      undefined,
     )
     expect(cleared === null ? null : 'condition' in cleared).toBe(false)
+  })
+
+  it('a row without a condition reads null', () => {
+    expect(triggerRows([base]).rows[0]?.condition).toBeNull()
   })
 })
 
@@ -541,44 +544,5 @@ describe('moving a row to another source device', () => {
     expect(rowSourceKindOf({ kind: 'detection', classes: ['person'] })).toBe('camera')
     expect(rowSourceKindOf({ kind: 'category', categories: ['doorbell'] })).toBe('emitter')
     expect(rowSourceKindOf({ kind: 'custom' })).toBe('emitter')
-  })
-})
-
-describe('a condition the two controls cannot say (D1143)', () => {
-  const MOTION = {
-    kind: 'device-becomes' as const,
-    deviceId: 3,
-    cap: 'motion',
-    fieldPath: 'detected',
-    becomes: true,
-  }
-  const either = {
-    kind: 'any' as const,
-    children: [
-      { kind: 'time-is' as const, preset: 'night' as const },
-      { kind: 'time-is' as const, days: ['sat' as const] },
-    ],
-  }
-  const custom = instance(
-    'c',
-    linkedTriggerValues({
-      targetDeviceId: 4,
-      action: 'on',
-      condition: either,
-      sources: [MOTION],
-    }),
-  )
-
-  it('reads as a custom condition, with no limits on the controls', () => {
-    expect(limitsOfCondition(either)).toBeNull()
-    const [row] = triggerRows([custom]).rows
-    expect(row?.customCondition).toEqual(either)
-    expect(row?.activeWindow).toBeNull()
-    expect(row?.activeWhen).toBeNull()
-  })
-
-  it('an edit of the limits leaves it exactly as stored', () => {
-    const edited = withActiveLimits(custom, { preset: 'day' }, null)
-    expect(edited?.condition).toEqual(either)
   })
 })

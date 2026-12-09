@@ -4,26 +4,18 @@
  * Else list that runs when the condition reads false. A state that cannot be
  * read runs neither side.
  */
-import {
-  isLeaf,
-  validateWhenTree,
-  type AutomationAction,
-  type AutomationRecipe,
-  type AutomationWhen,
-} from '@dominevo/types'
-import { ErrorBox, Switch, type DeviceListState } from '@dominevo/ui-library'
+import type { AutomationAction, AutomationWhen } from '@dominevo/types'
+import { Switch, type DeviceListState } from '@dominevo/ui-library'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ScopeVariable } from '../flow/ArgField'
 import { ActionList } from './ActionList'
 import type { AutomationDevice } from './automation-data'
-import { WhenTree } from './WhenTree'
+import { ConditionEditor, EMPTY_CONDITION } from './ConditionEditor'
 
 /** A step that can carry an `if`: a wait or a cap step. */
 export type GuardableStep = Extract<AutomationAction, { kind: 'wait' | 'command' }>
 type ElseStep = NonNullable<GuardableStep['else']>[number]
-
-const EMPTY_TREE: AutomationWhen = { kind: 'all', children: [] }
 
 function isElseStep(action: AutomationAction): action is ElseStep {
   return action.kind === 'wait' || action.kind === 'command'
@@ -37,16 +29,7 @@ export interface StepGuardProps {
   readonly onChange: (next: GuardableStep) => void
 }
 
-/**
- * Why this IF can never be read true, or null. Nothing refuses an IF at save
- * (`validateRecipeBounds` reads only the WHEN), so this note is its only
- * feedback. The seed state — an empty root just switched on — is not a
- * mistake yet and says nothing.
- */
-export function guardProblem(when: AutomationWhen): string | null {
-  if (!isLeaf(when) && when.kind !== 'not' && when.children.length === 0) return null
-  return validateWhenTree(when)
-}
+export { guardProblem } from './ConditionEditor'
 
 function withoutGuard(step: GuardableStep): GuardableStep {
   const { if: _if, else: _else, ...rest } = step
@@ -68,27 +51,18 @@ export interface StepIfProps {
 /** The "Only if…" switch and its condition tree, for any step that carries an `if`. */
 export function StepIf({ when, devices, hint, onChange, children }: StepIfProps) {
   const { t } = useTranslation()
-  const recipe: AutomationRecipe | null = when === undefined ? null : { when, actions: [] }
-  const problem = when === undefined ? null : guardProblem(when)
   return (
     <div className="space-y-2 border-t border-border-subtle pt-2">
       <Switch
         checked={when !== undefined}
         label={t('automation.stepGuard.if', 'Only if…')}
         aria-label={t('automation.stepGuard.if', 'Only if…')}
-        onCheckedChange={(on) => onChange(on ? EMPTY_TREE : undefined)}
+        onCheckedChange={(on) => onChange(on ? EMPTY_CONDITION : undefined)}
       />
-      {recipe !== null && (
+      {when !== undefined && (
         <>
           <p className="text-xs text-foreground-subtle">{hint}</p>
-          <WhenTree
-            hideRule
-            context="guard"
-            recipe={recipe}
-            devices={devices}
-            onChange={(next) => onChange(next.when)}
-          />
-          {problem !== null && <ErrorBox variant="warning" message={problem} />}
+          <ConditionEditor value={when} devices={devices} onChange={onChange} />
           {children}
         </>
       )}

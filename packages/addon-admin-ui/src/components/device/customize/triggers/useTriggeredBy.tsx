@@ -348,9 +348,7 @@ export function useTriggeredBy(device: DeviceInfo): TriggeredByState {
     filter: row.filter,
     pick: editPickOf(instanceOf(row.blockId), row.deviceId),
     classes: row.filter.kind === 'detection' ? row.filter.classes : [],
-    activeWindow: row.activeWindow,
-    activeWhen: row.activeWhen,
-    customCondition: row.customCondition !== null,
+    condition: row.condition,
   })
 
   /** A new trigger from the dialog: the source's defaults, then what the operator changed. */

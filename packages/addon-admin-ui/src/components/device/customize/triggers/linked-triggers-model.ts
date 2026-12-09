@@ -19,61 +19,7 @@ import {
   onForActionOf,
   type AutomationWhen,
   type TemplateInstance,
-  type TemplateDeviceStateValue,
-  type TemplateTimeWindowValue,
 } from '@dominevo/types'
-
-/**
- * The two limits the dialog's controls say (a time window, a device state),
- * and the condition tree they are stored as: exactly a `time-is` leaf, a
- * `device-is` leaf, or `all` of those two. Any other tree is `null`: the dialog
- * shows it read-only and never rewrites it (phase 2 brings the shared editor).
- */
-export interface TriggerLimits {
-  readonly activeWindow: TemplateTimeWindowValue | null
-  readonly activeWhen: TemplateDeviceStateValue | null
-}
-
-export function limitsOfCondition(condition: AutomationWhen | undefined): TriggerLimits | null {
-  const none: TriggerLimits = { activeWindow: null, activeWhen: null }
-  if (condition === undefined) return none
-  const leaves = condition.kind === 'all' ? condition.children : [condition]
-  if (leaves.length === 0 || leaves.length > 2) return null
-  let limits = none
-  for (const leaf of leaves) {
-    if (leaf.kind === 'time-is' && limits.activeWindow === null) {
-      const { kind: _kind, ...window } = leaf
-      limits = { ...limits, activeWindow: window }
-    } else if (leaf.kind === 'device-is' && limits.activeWhen === null) {
-      const { kind: _kind, ...state } = leaf
-      limits = { ...limits, activeWhen: state }
-    } else return null
-  }
-  return limits
-}
-
-/** The condition the two limits are stored as; undefined: no limit. */
-export function conditionOfLimits(limits: TriggerLimits): AutomationWhen | undefined {
-  const leaves: AutomationWhen[] = [
-    ...(limits.activeWindow === null ? [] : [{ kind: 'time-is' as const, ...limits.activeWindow }]),
-    ...(limits.activeWhen === null ? [] : [{ kind: 'device-is' as const, ...limits.activeWhen }]),
-  ]
-  const [only] = leaves
-  if (only === undefined) return undefined
-  return leaves.length === 1 ? only : { kind: 'all', children: leaves }
-}
-
-/** The params with the limits applied; a condition the controls cannot say is left as stored. */
-function withLimits(
-  params: LinkedTriggerParams,
-  change: (current: TriggerLimits) => TriggerLimits,
-): LinkedTriggerParams {
-  const current = limitsOfCondition(params.condition)
-  if (current === null) return params
-  const { condition: _dropped, ...rest } = params
-  const next = conditionOfLimits(change(current))
-  return next === undefined ? rest : { ...rest, condition: next }
-}
 
 /** What the action column offers: the template's actions, plus "on" held for a time. */
 export const ON_FOR_CHOICE = 'on-for'
@@ -115,12 +61,8 @@ export interface TriggerRow {
   readonly capability: string
   /** With `on`: held on for this long, then turned off. Null: a plain action. */
   readonly onForSeconds: number | null
-  /** The limit on when the trigger runs; null: always. It belongs to the whole automation. */
-  readonly activeWindow: TemplateTimeWindowValue | null
-  /** Only while a device reads a value (a derived night); null: no such limit. */
-  readonly activeWhen: TemplateDeviceStateValue | null
-  /** A condition the two controls cannot say: shown read-only, kept as stored. Null otherwise. */
-  readonly customCondition: AutomationWhen | null
+  /** The condition tree that limits when the trigger runs; null: always. It belongs to the whole automation. */
+  readonly condition: AutomationWhen | null
   readonly enabled: boolean
   /** The last re-expansion refused the stored values. */
   readonly flagged: boolean
@@ -245,7 +187,6 @@ export function triggerRows(instances: readonly TemplateInstance[]): TriggerRows
       unreadable.push({ blockId: instance.blockId, name: instance.name })
       continue
     }
-    const limits = limitsOfCondition(params.condition)
     const deviceIds = [...new Set(params.sources.flatMap(sourceDeviceIds))]
     for (const deviceId of deviceIds) {
       rows.push({
@@ -255,9 +196,7 @@ export function triggerRows(instances: readonly TemplateInstance[]): TriggerRows
         action: params.action,
         capability: params.capability,
         onForSeconds: params.onForSeconds ?? null,
-        activeWindow: limits?.activeWindow ?? null,
-        activeWhen: limits?.activeWhen ?? null,
-        customCondition: limits === null ? (params.condition ?? null) : null,
+        condition: params.condition ?? null,
         enabled: instance.enabled,
         flagged: instance.problems !== undefined && instance.problems.length > 0,
         filter: filterOf(params.sources.filter((s) => sourceDeviceIds(s).includes(deviceId))),
@@ -300,38 +239,15 @@ export function withRowOnFor(
   return params === null ? null : { ...params, action: 'on', onForSeconds: seconds }
 }
 
-/** The instance limited to a time window, or with the limit removed. */
-export function withActiveWindow(
+/** The instance limited by a condition tree, or with the limit removed (undefined). */
+export function withCondition(
   instance: TemplateInstance,
-  window: TemplateTimeWindowValue | null,
+  condition: AutomationWhen | undefined,
 ): LinkedTriggerParams | null {
   const params = linkedTriggerParamsOf(instance.values)
-  return params === null
-    ? null
-    : withLimits(params, (current) => ({ ...current, activeWindow: window }))
-}
-
-/** The instance limited to while a device reads a value, or with that limit removed. */
-export function withActiveWhen(
-  instance: TemplateInstance,
-  state: TemplateDeviceStateValue | null,
-): LinkedTriggerParams | null {
-  const params = linkedTriggerParamsOf(instance.values)
-  return params === null
-    ? null
-    : withLimits(params, (current) => ({ ...current, activeWhen: state }))
-}
-
-/** The instance with both limits set at once: the time window and the device state (null drops one). */
-export function withActiveLimits(
-  instance: TemplateInstance,
-  window: TemplateTimeWindowValue | null,
-  state: TemplateDeviceStateValue | null,
-): LinkedTriggerParams | null {
-  const params = linkedTriggerParamsOf(instance.values)
-  return params === null
-    ? null
-    : withLimits(params, () => ({ activeWindow: window, activeWhen: state }))
+  if (params === null) return null
+  const { condition: _dropped, ...rest } = params
+  return condition === undefined ? rest : { ...rest, condition }
 }
 
 /** The instance with one camera's source firing on these classes. */
@@ -426,11 +342,11 @@ export function withRowSource(
 export interface TriggerConditions {
   readonly fired: FiredPick | null
   readonly classes: readonly DetectionClass[] | null
-  readonly activeWindow: TemplateTimeWindowValue | null
-  readonly activeWhen: TemplateDeviceStateValue | null
+  /** The condition tree the dialog ended with; undefined: no limit. Always applied. */
+  readonly condition: AutomationWhen | undefined
 }
 
-/** The instance's params with one source's touched conditions and both run limits applied. */
+/** The instance's params with one source's touched conditions and the run limit applied. */
 export function withConditions(
   instance: TemplateInstance,
   deviceId: number,
@@ -447,9 +363,7 @@ export function withConditions(
   if (params !== null && conditions.classes !== null) {
     params = withRowClasses(asInstance(params), deviceId, conditions.classes)
   }
-  return params === null
-    ? null
-    : withActiveLimits(asInstance(params), conditions.activeWindow, conditions.activeWhen)
+  return params === null ? null : withCondition(asInstance(params), conditions.condition)
 }
 
 /** Removing a row: the instance without that device, or its deletion when nothing is left. */

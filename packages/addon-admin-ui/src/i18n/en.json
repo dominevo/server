@@ -3235,7 +3235,7 @@
         "package": "Package"
       },
       "classesLabel": "Detected classes",
-      "windowSet": "Only at certain times",
+      "windowSet": "Only under a condition",
       "windowShared": "The limit applies to every source of this trigger.",
       "anyClass": "Any class",
       "replacesNote": "This trigger is narrowed in a way a pick cannot show. Saving replaces it with the events and parts chosen here.",
@@ -3244,7 +3244,7 @@
       "addTitle": "Add a trigger",
       "notRead": "This trigger changed since the list was loaded. Reload and apply your edit again.",
       "eventsRequired": "Pick at least one event this link fires on.",
-      "conditionCustom": "This trigger has a custom condition. It keeps working as saved; editing it comes with the condition editor."
+      "conditionLabel": "Only while this holds"
     },
     "usedBy": {
       "section": "Used by",

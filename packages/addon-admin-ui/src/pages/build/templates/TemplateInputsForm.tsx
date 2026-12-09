@@ -26,6 +26,7 @@ import {
   type TemplateNestedRow,
   type TemplateScalarInput,
   type TemplateScalarValue,
+  TemplateConditionValueSchema,
   TemplateDeviceStateValueSchema,
   TemplateTimeWindowValueSchema,
 } from '@dominevo/types'
@@ -46,6 +47,7 @@ import { Plus, Trash2, X } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { type AutomationDevice, useAutomationDevices } from '../automation/automation-data'
+import { ConditionEditor, EMPTY_CONDITION, isEmptyCondition } from '../automation/ConditionEditor'
 import { PickerLabel } from '../automation/FieldPicker'
 import { TimeIsFields } from '../automation/TimeIsFields'
 import { withWindow } from '../automation/time-is-model'
@@ -791,11 +793,14 @@ function ScalarControl({
         />
       )
     case 'condition':
-      // The shared condition editor lands in phase 2 (planning#1052); until then the value is kept as stored.
       return (
-        <p className="text-xs text-foreground-subtle" data-testid={`template-input-${address}`}>
-          {t('customize.triggers.conditionCustom')}
-        </p>
+        <ConditionControl
+          testId={`template-input-${address}`}
+          value={value}
+          disabled={disabled}
+          devices={devices}
+          onChange={onChange}
+        />
       )
     case 'time-window':
       return (
@@ -807,6 +812,37 @@ function ScalarControl({
         />
       )
   }
+}
+
+export interface ConditionControlProps {
+  readonly testId: string
+  readonly value: TemplateInputValue | undefined
+  readonly disabled: boolean
+  readonly devices: readonly AutomationDevice[]
+  readonly onChange: (next: TemplateScalarValue | undefined) => void
+}
+
+/**
+ * A `condition` input: the automation editor's own condition tree. An empty
+ * tree limits nothing, so it leaves the input without a value.
+ */
+export function ConditionControl({
+  testId,
+  value,
+  disabled,
+  devices,
+  onChange,
+}: ConditionControlProps): ReactNode {
+  const parsed = TemplateConditionValueSchema.safeParse(value)
+  return (
+    <fieldset disabled={disabled} className="contents" data-testid={testId}>
+      <ConditionEditor
+        value={parsed.success ? parsed.data : EMPTY_CONDITION}
+        devices={devices}
+        onChange={(next) => onChange(isEmptyCondition(next) ? undefined : next)}
+      />
+    </fieldset>
+  )
 }
 
 export interface DeviceStateControlProps {

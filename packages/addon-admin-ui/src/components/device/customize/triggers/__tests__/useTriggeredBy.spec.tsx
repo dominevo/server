@@ -172,22 +172,33 @@ vi.mock('../../assignments/use-source-candidates', () => ({
     ],
   }),
 }))
-/** The limit controls need a tRPC client of their own (a device picker); the trigger spec does not. */
-vi.mock('../../../../../pages/build/templates/TemplateInputsForm', () => ({
-  TimeWindowControl: (p: { onChange: (value: unknown) => void }) => (
-    <button type="button" onClick={() => p.onChange({ preset: 'night' })}>
-      set-window
-    </button>
-  ),
-  DeviceStateControl: (p: { onChange: (value: unknown) => void }) => (
-    <button
-      type="button"
-      onClick={() =>
-        p.onChange({ deviceId: 5767, cap: 'switch', fieldPath: 'on', operator: 'eq', value: true })
-      }
-    >
-      set-state
-    </button>
+/** The condition editor needs a tRPC client of its own (a device picker); the trigger spec does not. */
+const NIGHT_AND_SWITCH = {
+  kind: 'all',
+  children: [
+    { kind: 'time-is', preset: 'night' },
+    {
+      kind: 'device-is',
+      deviceId: 5767,
+      cap: 'switch',
+      fieldPath: 'on',
+      operator: 'eq',
+      value: true,
+    },
+  ],
+} as const
+vi.mock('../../../../../pages/build/automation/automation-data', () => ({
+  useAutomationDevices: () => [],
+}))
+vi.mock('../../../../../pages/build/automation/ConditionEditor', async (importActual) => ({
+  ...(await importActual<typeof import('../../../../../pages/build/automation/ConditionEditor')>()),
+  ConditionEditor: (p: { value: unknown; onChange: (value: unknown) => void }) => (
+    <div>
+      <span data-testid="shown-condition">{JSON.stringify(p.value)}</span>
+      <button type="button" onClick={() => p.onChange(NIGHT_AND_SWITCH)}>
+        set-condition
+      </button>
+    </div>
   ),
 }))
 function dialogRadios(): HTMLInputElement[] {
@@ -771,26 +782,32 @@ describe('Triggered by rows', () => {
       openAdd()
       fireEvent.click(pickRadio(/Pulsante ingresso/))
       fireEvent.click(screen.getByRole('button', { name: 'Short press' }))
-      fireEvent.click(screen.getByRole('button', { name: 'set-window' }))
-      fireEvent.click(screen.getByRole('button', { name: 'set-state' }))
+      fireEvent.click(screen.getByRole('button', { name: 'set-condition' }))
       saveDialog()
       const params = await writtenParams()
-      expect(params?.condition).toMatchObject({
-        kind: 'all',
-        children: [
-          { kind: 'time-is', preset: 'night' },
-          { kind: 'device-is', cap: 'switch', fieldPath: 'on', value: true },
-        ],
-      })
+      expect(params?.condition).toEqual(NIGHT_AND_SWITCH)
+    })
+
+    it('an empty tree writes no condition', async () => {
+      declareEvents()
+      instances.current = { status: 'success', data: { instances: [] } }
+      renderTable()
+      openAdd()
+      fireEvent.click(pickRadio(/Pulsante ingresso/))
+      fireEvent.click(screen.getByRole('button', { name: 'Short press' }))
+      expect(screen.getByTestId('shown-condition').textContent).toBe('{"kind":"all","children":[]}')
+      saveDialog()
+      const params = await writtenParams()
+      expect(params !== null && params !== undefined && 'condition' in params).toBe(false)
     })
 
     it('an edit keeps the stored conditions of the source it does not change and adds a limit', async () => {
       renderTable()
       openEdit()
-      fireEvent.click(screen.getByRole('button', { name: 'set-window' }))
+      fireEvent.click(screen.getByRole('button', { name: 'set-condition' }))
       saveDialog()
       const params = await writtenParams()
-      expect(params?.condition).toEqual({ kind: 'time-is', preset: 'night' })
+      expect(params?.condition).toEqual(NIGHT_AND_SWITCH)
       expect(params?.sources).toEqual(
         paramsIn(String(update.mock.calls[0]?.[0].block.code))?.sources,
       )
@@ -821,10 +838,10 @@ describe('Triggered by rows', () => {
       expect(screen.getByTestId('trigger-conditions')).toBeTruthy()
       const save = within(screen.getByRole('dialog')).getByRole('button', { name: /^Save$/i })
       expect((save as HTMLButtonElement).disabled).toBe(false)
-      fireEvent.click(screen.getByRole('button', { name: 'set-state' }))
+      fireEvent.click(screen.getByRole('button', { name: 'set-condition' }))
       saveDialog()
       const params = await writtenParams()
-      expect(params?.condition).toMatchObject({ kind: 'device-is', cap: 'switch' })
+      expect(params?.condition).toEqual(NIGHT_AND_SWITCH)
     })
   })
 })

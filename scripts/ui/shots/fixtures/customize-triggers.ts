@@ -101,8 +101,31 @@ const INSTANCES = [
         },
       ],
       onFor: 5430,
-      active: {
-        between: { from: { kind: 'clock', hh: 22, mm: 0 }, to: { kind: 'clock', hh: 6, mm: 30 } },
+      condition: {
+        kind: 'any',
+        children: [
+          {
+            kind: 'time-is',
+            between: {
+              from: { kind: 'clock', hh: 22, mm: 0 },
+              to: { kind: 'clock', hh: 6, mm: 30 },
+            },
+          },
+          {
+            kind: 'all',
+            children: [
+              {
+                kind: 'device-is',
+                deviceId: 422,
+                cap: 'binary',
+                fieldPath: 'on',
+                operator: 'eq',
+                value: false,
+              },
+              { kind: 'not', child: { kind: 'time-is', days: ['sat', 'sun'] } },
+            ],
+          },
+        ],
       },
     },
   },

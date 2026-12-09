@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The trigger dialog on a device's Customize tab limits a trigger with the same condition editor automations use (any mix of times and device states under all / any / not), and a template's condition input uses it too
+
 ## [0.1.84] - 2026-12-08
 
 ### Changed

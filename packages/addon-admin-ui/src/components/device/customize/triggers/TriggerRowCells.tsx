@@ -77,7 +77,7 @@ function EventSummary({ row }: { readonly row: TriggerTableRow }): ReactNode {
                   ? []
                   : [t('customize.triggers.partsNamed', { parts: summary.parts.join(', ') })]),
               ].join(' · ')}
-      {(row.activeWindow !== null || row.activeWhen !== null || row.customCondition !== null) && (
+      {row.condition !== null && (
         <span className="ml-1 text-caption text-foreground-muted">
           {t('customize.triggers.windowSet')}
         </span>

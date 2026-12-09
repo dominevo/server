@@ -1,16 +1,11 @@
 /**
  * The one dialog "Triggered by" opens, to add a trigger and to edit one: the source
  * device through the library's `OneItemPicker`, then the conditions of that source (its
- * events and parts, or a camera's classes) and when the trigger may run (a time
- * window, and a device that must read a value). It owns a local draft and hands
+ * events and parts, or a camera's classes) and when the trigger may run (the
+ * automation editor's own condition tree). It owns a local draft and hands
  * the result to the section on Save; it writes nothing.
  */
-import {
-  type TemplateDeviceStateValue,
-  TemplateDeviceStateValueSchema,
-  type TemplateTimeWindowValue,
-  TemplateTimeWindowValueSchema,
-} from '@dominevo/types'
+import type { AutomationWhen } from '@dominevo/types'
 import {
   Button,
   Dialog,
@@ -23,10 +18,12 @@ import {
 } from '@dominevo/ui-library'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useAutomationDevices } from '../../../../pages/build/automation/automation-data'
 import {
-  DeviceStateControl,
-  TimeWindowControl,
-} from '../../../../pages/build/templates/TemplateInputsForm'
+  ConditionEditor,
+  EMPTY_CONDITION,
+  isEmptyCondition,
+} from '../../../../pages/build/automation/ConditionEditor'
 import type { AssignmentCandidate } from '../assignments/assignment-candidates'
 import type { Known } from '../known'
 import { useCandidateListing } from '../source-selector/use-candidate-listing'
@@ -47,10 +44,8 @@ export interface TriggerDialogInitial {
   readonly filter: TriggerFilter
   readonly pick: FiredPick
   readonly classes: readonly DetectionClass[]
-  readonly activeWindow: TemplateTimeWindowValue | null
-  readonly activeWhen: TemplateDeviceStateValue | null
-  /** A stored condition the two controls cannot say: shown read-only, never rewritten here. */
-  readonly customCondition: boolean
+  /** The stored condition tree, as the editor shows it; null: always active. */
+  readonly condition: AutomationWhen | null
 }
 
 /**
@@ -92,10 +87,8 @@ export function TriggerDialog({
   )
   const [fired, setFired] = useState<FiredPick | null>(null)
   const [classes, setClasses] = useState<readonly DetectionClass[] | null>(null)
-  const [activeWindow, setActiveWindow] = useState<TemplateTimeWindowValue | null>(
-    initial?.activeWindow ?? null,
-  )
-  const [state, setState] = useState<TemplateDeviceStateValue | null>(initial?.activeWhen ?? null)
+  const [condition, setCondition] = useState<AutomationWhen>(initial?.condition ?? EMPTY_CONDITION)
+  const devices = useAutomationDevices()
   const [eventsDeclared, setEventsDeclared] = useState<number | null>(null)
   const deviceId = picked[0] ?? null
   const listing = useCandidateListing(true, candidates, [], null)
@@ -174,38 +167,12 @@ export function TriggerDialog({
                   {t('customize.triggers.motionDetected')}
                 </p>
               )}
-              {initial?.customCondition === true ? (
-                <p
-                  className="text-xs text-foreground-subtle"
-                  data-testid="trigger-custom-condition"
-                >
-                  {t('customize.triggers.conditionCustom')}
-                </p>
-              ) : (
-                <>
-                  <TimeWindowControl
-                    testId="trigger-window"
-                    value={activeWindow ?? undefined}
-                    disabled={busy}
-                    onChange={(next) => {
-                      const parsed = TemplateTimeWindowValueSchema.safeParse(next)
-                      setActiveWindow(parsed.success ? parsed.data : null)
-                    }}
-                  />
-                  <p className="text-xs text-foreground-subtle">
-                    {t('build.templates.deviceState.only')}
-                  </p>
-                  <DeviceStateControl
-                    testId="trigger-state"
-                    value={state ?? undefined}
-                    disabled={busy}
-                    onChange={(next) => {
-                      const parsed = TemplateDeviceStateValueSchema.safeParse(next)
-                      setState(parsed.success ? parsed.data : null)
-                    }}
-                  />
-                </>
-              )}
+              <p className="text-xs font-medium text-foreground">
+                {t('customize.triggers.conditionLabel')}
+              </p>
+              <fieldset disabled={busy} className="contents" data-testid="trigger-condition">
+                <ConditionEditor value={condition} devices={devices} onChange={setCondition} />
+              </fieldset>
               <p className="text-xs text-foreground-subtle">
                 {t('customize.triggers.windowShared')}
               </p>
@@ -226,8 +193,7 @@ export function TriggerDialog({
                 kind,
                 fired,
                 classes,
-                activeWindow,
-                activeWhen: state,
+                condition: isEmptyCondition(condition) ? undefined : condition,
               })
             }}
           >

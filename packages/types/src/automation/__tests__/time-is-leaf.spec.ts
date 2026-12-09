@@ -120,3 +120,32 @@ describe('time-is in a step guard', () => {
     expect((await evaluateStepCondition(nightWeekdays, fetchers, now)).result).toBe('unknown')
   })
 })
+
+describe('a time window as a condition leaf of a linked trigger (D1143)', () => {
+  const overnight: AutomationWhen = {
+    kind: 'time-is',
+    between: { from: { kind: 'clock', hh: 22, mm: 0 }, to: { kind: 'clock', hh: 6, mm: 0 } },
+  }
+  const NEW_YORK: TimeSite = { lat: 40.7128, lon: -74.006, timeZone: 'America/New_York' }
+
+  it('an overnight window holds on both sides of midnight and not at noon', () => {
+    const judge = (iso: string): boolean =>
+      evaluateWhenTree(overnight, mirror, at(iso), { site: ROME }).pass
+    expect(judge('2026-01-13T21:30:00Z')).toBe(true) // 22:30 Rome
+    expect(judge('2026-01-14T02:00:00Z')).toBe(true) // 03:00 Rome, after midnight
+    expect(judge('2026-01-14T11:00:00Z')).toBe(false) // 12:00 Rome
+  })
+
+  it('the same instant is judged in the site zone, not in the host zone', () => {
+    const instant = at('2026-01-14T02:00:00Z') // 03:00 in Rome, 21:00 the evening before in New York
+    expect(evaluateWhenTree(overnight, mirror, instant, { site: ROME }).pass).toBe(true)
+    expect(evaluateWhenTree(overnight, mirror, instant, { site: NEW_YORK }).pass).toBe(false)
+  })
+
+  it('under an all or a not, the window still bounds when the tree can change', () => {
+    const now = at('2026-01-13T21:30:00Z') // 22:30 Rome; the window ends 06:00 Rome = 05:00Z
+    const end = at('2026-01-14T05:00:00Z') - now
+    expect(nextTimeBoundaryInMs({ kind: 'all', children: [overnight] }, now, ROME)).toBe(end)
+    expect(nextTimeBoundaryInMs({ kind: 'not', child: overnight }, now, ROME)).toBe(end)
+  })
+})
