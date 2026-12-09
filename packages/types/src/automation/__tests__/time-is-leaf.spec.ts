@@ -121,7 +121,7 @@ describe('time-is in a step guard', () => {
   })
 })
 
-describe('a time window as a condition leaf of a linked trigger (D1143)', () => {
+describe('a time window as a condition leaf of a linked trigger (D1144)', () => {
   const overnight: AutomationWhen = {
     kind: 'time-is',
     between: { from: { kind: 'clock', hh: 22, mm: 0 }, to: { kind: 'clock', hh: 6, mm: 0 } },
