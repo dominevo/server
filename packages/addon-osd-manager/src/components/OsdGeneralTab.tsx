@@ -1,9 +1,15 @@
 import type { ReactNode } from 'react'
-import { MultiSelectDropdown } from '@dominevo/ui-library'
+import { MultiSelectDropdown, useConfirm } from '@dominevo/ui-library'
 import type { OsdVirtualLayer } from '@dominevo/types'
 import { Loader2 } from 'lucide-react'
 import { useT } from '../i18n/index.js'
-import { setPositionTicked, tickedPositions, VIRTUAL_ANCHORS } from '../ui/osd-page-model.js'
+import {
+  droppedLayers,
+  isConfiguredLayer,
+  setPositionTicked,
+  tickedPositions,
+  VIRTUAL_ANCHORS,
+} from '../ui/osd-page-model.js'
 
 interface OsdGeneralTabProps {
   /** `undefined` while the query has not answered: never rendered as "no layers". */
@@ -18,20 +24,37 @@ interface OsdGeneralTabProps {
  */
 export function OsdGeneralTab({ layers, onChange }: OsdGeneralTabProps): ReactNode {
   const { t } = useT()
+  const confirm = useConfirm()
   const options = VIRTUAL_ANCHORS.map((anchor) => ({
     id: anchor,
     label: t(`virtual.anchor.${anchor}`),
   }))
 
-  const apply = (selected: readonly string[]): void => {
+  const apply = async (selected: readonly string[]): Promise<void> => {
     if (layers === undefined) return
     const wanted = new Set(selected)
-    onChange(
-      VIRTUAL_ANCHORS.reduce(
-        (draft, anchor) => setPositionTicked(draft, anchor, wanted.has(anchor)),
-        layers,
-      ),
+    const next = VIRTUAL_ANCHORS.reduce(
+      (draft, anchor) => setPositionTicked(draft, anchor, wanted.has(anchor)),
+      layers,
     )
+    const dropped = droppedLayers(layers, next)
+    const [first] = dropped
+    // A layer the operator set up is not removed unasked; a fresh one is.
+    if (first !== undefined && dropped.some(isConfiguredLayer)) {
+      const count = dropped.length
+      const ok = await confirm({
+        title: t('general.removeTitle', {
+          count,
+          position: t(`virtual.anchor.${first.position}`),
+        }),
+        message: t('general.removeBody', { count }),
+        confirmLabel: t('general.removeConfirm'),
+        cancelLabel: t('common.cancel'),
+        variant: 'danger',
+      })
+      if (!ok) return
+    }
+    onChange(next)
   }
 
   return (
@@ -50,7 +73,7 @@ export function OsdGeneralTab({ layers, onChange }: OsdGeneralTabProps): ReactNo
           label={t('general.positions')}
           options={options}
           selected={tickedPositions(layers)}
-          onChange={apply}
+          onChange={(selected) => void apply(selected)}
         />
       )}
     </div>

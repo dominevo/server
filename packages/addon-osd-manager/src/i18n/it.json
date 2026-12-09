@@ -115,11 +115,17 @@
     "readOnly": "sola lettura",
     "cameraOff": "telecamera spenta",
     "ownedByCamera": "Questo slot appartiene alla telecamera e non può essere associato da Dominevo.",
-    "currently": "Attualmente “{{text}}”."
+    "currently": "Attualmente “{{text}}”.",
+    "loadingSlots": "Caricamento degli slot overlay…"
   },
   "general": {
     "tab": "Generale",
-    "positions": "Posizioni"
+    "positions": "Posizioni",
+    "removeTitle_one": "Rimuovere il livello {{position}}?",
+    "removeTitle_other": "Rimuovere {{count}} livelli?",
+    "removeBody_one": "La riga sparisce dai viewer quando salvi.",
+    "removeBody_other": "Questi livelli spariscono dai viewer quando salvi.",
+    "removeConfirm": "Rimuovi"
   },
   "pick": {
     "noDevice": "Nessun dispositivo",

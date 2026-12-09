@@ -278,6 +278,14 @@ export function CameraOsdDetail({
   )
 
   const slotsNotice = ((): ReactNode => {
+    if (camera.supportsOsd && osdQuery.isLoading) {
+      return (
+        <div className="flex items-center gap-2 text-xs text-foreground-subtle">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          {t('row.loadingSlots')}
+        </div>
+      )
+    }
     if (!camera.supportsOsd) {
       return <p className="text-xs text-foreground-subtle">{t('row.noSlotsSupport')}</p>
     }

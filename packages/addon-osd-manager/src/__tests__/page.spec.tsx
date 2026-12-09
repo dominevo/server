@@ -55,6 +55,8 @@ VIRTUAL_LAYERS_BY_DEVICE[2] = [
     position: 'top-left',
   },
 ]
+const mockConfirm = vi.fn()
+const LOADING_DEVICES = new Set<number>()
 const mockClearSlotBinding = vi.fn().mockResolvedValue({ success: true })
 const mockPreviewSlot = vi.fn().mockResolvedValue({
   slotId: 'text-1',
@@ -172,7 +174,7 @@ vi.mock('@dominevo/ui-library', async () => {
         onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => onChange(e.target.value),
       })
     },
-    useConfirm: () => vi.fn().mockResolvedValue(true),
+    useConfirm: () => mockConfirm,
     useDeviceManagerListAll: () => ({
       data: CAMERAS,
       isLoading: false,
@@ -184,6 +186,14 @@ vi.mock('@dominevo/ui-library', async () => {
       error: null,
     }),
     useOsdManagerGetDeviceOsd: (input: { deviceId: number }, opts: { enabled: boolean }) => {
+      if (opts.enabled && LOADING_DEVICES.has(input.deviceId)) {
+        return {
+          data: undefined,
+          isLoading: true,
+          error: null,
+          refetch: refetchFor(input.deviceId),
+        }
+      }
       if (!opts.enabled) {
         return {
           data: undefined,
@@ -303,6 +313,9 @@ beforeEach(() => {
   mockPreviewTemplate.mockClear()
   mockUpsertTemplate.mockClear()
   mockCopyConfiguration.mockClear()
+  mockConfirm.mockReset()
+  mockConfirm.mockResolvedValue(true)
+  LOADING_DEVICES.clear()
   refetchSpies.clear()
 })
 
@@ -627,8 +640,61 @@ describe('OsdManagerPage — virtual layers', () => {
     )
     expect(layer.queryByText(/characters/i)).toBeNull()
     expect(layer.queryByRole('radiogroup')).toBeNull()
-    expect(screen.queryByTestId('osd-virtual-layers')).toBeNull()
-    expect(screen.queryByTestId('osd-virtual-add')).toBeNull()
+    // The editor lives inside the open tab's panel, and nowhere else.
+    expect(within(screen.getByRole('tabpanel')).getByTestId('osd-virtual-layer-vl-1')).toBeTruthy()
+    expect(screen.getAllByTestId(/^osd-virtual-layer-/)).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Add layer' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Remove layer' })).toBeNull()
+    // On General (or any other tab) no virtual-layer editor is rendered.
+    await openTab('General')
+    expect(screen.queryAllByTestId(/^osd-virtual-layer-/)).toHaveLength(0)
+    await openTab('text-1')
+    expect(screen.queryAllByTestId(/^osd-virtual-layer-/)).toHaveLength(0)
+  })
+
+  it('asks before unticking a configured layer, and keeps it when the operator declines', async () => {
+    mockConfirm.mockResolvedValue(false)
+    render(<OsdManagerPage {...pageProps} />)
+    await openCameraEditor('Front Door')
+    await openPositions()
+    fireEvent.click(await screen.findByRole('option', { name: 'Top left' }))
+    await waitFor(() => expect(mockConfirm).toHaveBeenCalledTimes(1))
+    expect(mockConfirm.mock.calls[0]?.[0].title).toBe('Remove the Top left layer?')
+    expect(screen.getByRole('tab', { name: 'Top left' })).toBeTruthy()
+    expect((screen.getByTestId('osd-camera-save') as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('says how many layers go when the position holds a stored duplicate', async () => {
+    render(<OsdManagerPage {...pageProps} />)
+    await revealAllCameras()
+    await openCameraEditor('Back Yard')
+    await openPositions()
+    fireEvent.click(await screen.findByRole('option', { name: 'Top left' }))
+    await waitFor(() => expect(mockConfirm).toHaveBeenCalledTimes(1))
+    expect(mockConfirm.mock.calls[0]?.[0].title).toBe('Remove 2 layers?')
+    await waitFor(() => expect(screen.queryByRole('tab', { name: 'Top left' })).toBeNull())
+    expect(screen.queryByRole('tab', { name: 'Top left (2)' })).toBeNull()
+  })
+
+  it('does not ask before unticking a layer that was just added and never edited', async () => {
+    render(<OsdManagerPage {...pageProps} />)
+    await openCameraEditor('Front Door')
+    await openPositions()
+    fireEvent.click(await screen.findByRole('option', { name: 'Bottom right' }))
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Bottom right' })).toBeTruthy())
+    fireEvent.click(await screen.findByRole('option', { name: 'Bottom right' }))
+    await waitFor(() => expect(screen.queryByRole('tab', { name: 'Bottom right' })).toBeNull())
+    expect(mockConfirm).not.toHaveBeenCalled()
+  })
+
+  it('shows a loading row while the slots load, with General already there', async () => {
+    LOADING_DEVICES.add(1)
+    render(<OsdManagerPage {...pageProps} />)
+    await openCameraEditor('Front Door')
+    const dialog = screen.getByTestId('osd-camera-editor')
+    expect(within(dialog).getByText('Loading overlay slots…')).toBeTruthy()
+    expect(within(dialog).getByRole('tab', { name: 'General' })).toBeTruthy()
+    expect(within(dialog).queryByRole('tab', { name: 'text-1' })).toBeNull()
   })
 
   it('General marks the held positions ticked', async () => {

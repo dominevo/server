@@ -3,6 +3,8 @@ import { describe, it, expect } from 'vitest'
 import type { OsdVirtualAnchor } from '@dominevo/types'
 import {
   dirtyVirtualLayers,
+  droppedLayers,
+  isConfiguredLayer,
   newVirtualLayer,
   setPositionTicked,
   tickedPositions,
@@ -52,6 +54,28 @@ describe('virtual layer positions', () => {
       { id: 'b', position: 'top-right', nth: 1 },
       { id: 'c', position: 'top-left', nth: 2 },
     ])
+  })
+
+  it('a fresh layer is not configured; a source, schedule or conditions make it so', () => {
+    const fresh = newVirtualLayer([], 'top-left')
+    expect(isConfiguredLayer(fresh)).toBe(false)
+    expect(isConfiguredLayer({ ...fresh, source: { kind: 'static', text: 'x' } })).toBe(true)
+    expect(isConfiguredLayer({ ...fresh, source: { kind: 'template', templateId: 't' } })).toBe(
+      true,
+    )
+    expect(isConfiguredLayer({ ...fresh, conditions: { devices: [1] } })).toBe(true)
+    expect(
+      isConfiguredLayer({
+        ...fresh,
+        schedule: { windows: [{ days: [1], startMinute: 0, endMinute: 60 }], timezone: 'UTC' },
+      }),
+    ).toBe(true)
+  })
+
+  it('lists the layers a draft change dropped', () => {
+    const layers = [at('a', 'top-left'), at('b', 'top-right')]
+    expect(droppedLayers(layers, [layers[1]!]).map((l) => l.id)).toEqual(['a'])
+    expect(droppedLayers(layers, layers)).toEqual([])
   })
 
   it('unticking a duplicated position removes every layer stored there', () => {

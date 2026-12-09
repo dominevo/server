@@ -305,6 +305,21 @@ export function setPositionTicked(
   return held ? layers.filter((layer) => layer.position !== position) : layers
 }
 
+/** A layer the operator set up: any source but blank text, or a schedule, or conditions. */
+export function isConfiguredLayer(layer: OsdVirtualLayer): boolean {
+  const blank = layer.source.kind === 'static' && layer.source.text === ''
+  return !blank || layer.schedule !== undefined || layer.conditions !== undefined
+}
+
+/** The layers of `before` that `after` no longer holds. */
+export function droppedLayers(
+  before: readonly OsdVirtualLayer[],
+  after: readonly OsdVirtualLayer[],
+): readonly OsdVirtualLayer[] {
+  const kept = new Set(after.map((layer) => layer.id))
+  return before.filter((layer) => !kept.has(layer.id))
+}
+
 /** One tab of a virtual layer; `nth` is above 1 for a stored duplicate position. */
 export interface VirtualLayerTab {
   readonly id: string

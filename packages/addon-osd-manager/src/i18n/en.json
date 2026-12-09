@@ -115,11 +115,17 @@
     "readOnly": "read-only",
     "cameraOff": "camera off",
     "ownedByCamera": "This slot is owned by the camera and cannot be bound from Dominevo.",
-    "currently": "Currently “{{text}}”."
+    "currently": "Currently “{{text}}”.",
+    "loadingSlots": "Loading overlay slots…"
   },
   "general": {
     "tab": "General",
-    "positions": "Positions"
+    "positions": "Positions",
+    "removeTitle_one": "Remove the {{position}} layer?",
+    "removeTitle_other": "Remove {{count}} layers?",
+    "removeBody_one": "The line disappears from the viewers when you save.",
+    "removeBody_other": "These layers disappear from the viewers when you save.",
+    "removeConfirm": "Remove"
   },
   "pick": {
     "noDevice": "No device",
