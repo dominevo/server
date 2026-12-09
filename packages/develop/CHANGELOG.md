@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - MCP secret scan no longer flags identifier keys such as deviceKey
+- api_call: pipelineOrchestrator.startNodeBenchmark is owned by support_node_benchmark_start
 
 ## [0.1.8] - 2026-12-08
 

@@ -33,7 +33,7 @@ export interface IncompleteNodeBenchmark {
 }
 
 const NODE_BENCHMARK_HOW =
-  'Run it in Admin UI → Benchmark → Node benchmark; no MCP tool starts it. support_benchmark_run measures detector latency only and does not complete it.'
+  'Start it with support_node_benchmark_start (preview, then confirm), or in Admin UI → Benchmark → Node benchmark. support_benchmark_run measures detector latency only and does not complete it.'
 
 export interface SetupBenchmarkResult {
   readonly status: 'ok'

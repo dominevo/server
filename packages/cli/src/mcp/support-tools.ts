@@ -15,6 +15,7 @@ import {
   supportBenchmarkRun,
   supportBenchmarkStatus,
 } from './support-benchmark.js'
+import { NODE_BENCHMARK_START_TOOL, supportNodeBenchmarkStart } from './support-node-benchmark.js'
 import { registerNetworkDoctor } from './network-doctor.js'
 import { registerRemotePlayback } from './support-remote-playback.js'
 import { supportDiagnoseCamera } from './support-camera.js'
@@ -113,6 +114,23 @@ export function registerSupportTools(
             ...(warmRuns !== undefined ? { warmRuns } : {}),
             ...(contributor === true ? { contributor } : {}),
           },
+          confirm_token,
+        ),
+      ),
+  )
+  server.tool(
+    NODE_BENCHMARK_START_TOOL,
+    "Start the hub's NODE benchmark on a node: the capacity ramp (decode, detection, pipeline) whose result the capacity verdict and Auto tune read. LOADS THE NODE for several minutes: live cameras on it move off it and the rest slow down. Two steps: call without confirm_token for the hub's own preflight (devices, estimated time, cameras that move) and a one-shot token, then again with the SAME arguments and that token. Progress: support_benchmark_status. Needs an admin `dominevo login`.",
+    {
+      nodeId: z.string().min(1).max(100),
+      deviceKey: z.string().min(1).max(60).optional(),
+      confirm_token: z.string().optional(),
+    },
+    async ({ nodeId, deviceKey, confirm_token }): Promise<ToolTextResult> =>
+      text(
+        await supportNodeBenchmarkStart(
+          ctx,
+          { nodeId, ...(deviceKey !== undefined ? { deviceKey } : {}) },
           confirm_token,
         ),
       ),

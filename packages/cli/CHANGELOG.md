@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The notification-rule questionnaire now covers parcel rules (package-event with a phase), active hours, and the recovery of a device or node alert, previews a rule as it will be stored, and adds a read-only rules list tool
 - MCP benchmark flow: setup_benchmark lists nodes whose node benchmark is incomplete, the wizard no longer calls a half-measured hub 'hub only', support_benchmark_run lists the int8 models and says it does not change Auto tune, and a stored cell that held no stream says why
+- New support_node_benchmark_start tool: preview (the hub's own preflight) then confirm to start the node benchmark; setup_benchmark points to it
 
 ## [0.1.21] - 2026-12-08
 

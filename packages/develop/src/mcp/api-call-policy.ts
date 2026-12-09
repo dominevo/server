@@ -64,6 +64,7 @@ export const CURATED_OWNERS: ReadonlyMap<string, string> = new Map([
   ['pipelineExecutor.downloadModel', 'support_benchmark_run'],
   ['pipelineExecutor.rearmInferenceDevice', 'support_benchmark_run'],
   ['pipelineOrchestrator.applyAutoTune', 'configure_setup_pipeline'],
+  ['pipelineOrchestrator.startNodeBenchmark', 'support_node_benchmark_start'],
   ['recordingArchive.setDeviceConfig', 'configure_setup_recording'],
   ['streamBroker.assignProfile', 'configure_setup_streams'],
   ['streamBroker.unassignProfile', 'configure_setup_streams'],

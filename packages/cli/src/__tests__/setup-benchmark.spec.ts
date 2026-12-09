@@ -19,7 +19,7 @@ describe('proposeBenchmarks: the node benchmark', () => {
       {
         nodeId: 'hub',
         missing: ['decode'],
-        how: expect.stringContaining('Node benchmark'),
+        how: expect.stringContaining('support_node_benchmark_start'),
       },
     ])
   })
