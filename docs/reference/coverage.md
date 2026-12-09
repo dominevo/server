@@ -14,7 +14,7 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**267 units · 10079 source files · 261 units claimed by at least one document (10060 files).**
+**267 units · 10081 source files · 261 units claimed by at least one document (10062 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
@@ -34,7 +34,7 @@ it never describes how the thing works, and it is never re-verified.
 | `server/backend/src/core` | 117 | `api-surface`, `auth`, `capabilities`, `device-model`, `logging`, `notification-center`, `remote-access`, `storage`, `stream-broker`, `transport`, `update-and-release` | `architecture/update-and-release.md`, `decisions/adr-0175-an-update-notification-is-polled-on-its-own-clock-and-remembered-across-restarts.md`, `architecture/addon-lifecycle.md`, +58 more, 7 ADRs | 2026-12-07 |
 | `server/backend/src/api` | 102 | `api-surface` | `architecture/authentication.md`, `decisions/adr-0892-one-token-format-permissions-are-scopes-and-one-verifier-and-one-matcher-decide-every-request.md`, `decisions/adr-0895-there-is-one-token-and-no-other-bearer-format-a-share-link-is-a-token-and-only-a-login-session-becomes-a-session.md`, +75 more, 9 ADRs | 2026-12-06 |
 | `packages/types/src/device` | 98 | `device-model` | `architecture/device-model.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-1023-a-device-hero-is-one-model-with-a-look-per-type-and-role.md`, +46 more, 1 ADR | 2026-12-06 |
-| `packages/cli/src/mcp` | 90 | `tooling` | `decisions/adr-0974-the-public-mcp-ships-inside-the-cli-as-toolsets-and-every-write-is-preview-then-confirm.md`, `architecture/assisted-setup-mcp.md`, `decisions/adr-1077-the-onboarding-flow-is-written-once-in-the-public-docs-and-the-mcp-reads-it.md`, +6 more | 2026-12-07 |
+| `packages/cli/src/mcp` | 91 | `tooling` | `decisions/adr-0974-the-public-mcp-ships-inside-the-cli-as-toolsets-and-every-write-is-preview-then-confirm.md`, `architecture/assisted-setup-mcp.md`, `decisions/adr-1077-the-onboarding-flow-is-written-once-in-the-public-docs-and-the-mcp-reads-it.md`, +6 more | 2026-12-07 |
 | `packages/addon-pipeline-orchestrator` | 87 | `pipeline-orchestration`, `zones` | `decisions/adr-1013-one-instance-model.md`, `architecture/inference-devices.md`, `decisions/adr-0650-a-detail-step-the-elected-device-cannot-run-is-delegated-within-the-node.md`, +60 more, 13 ADRs | 2026-12-07 |
 | `packages/addon-provider-reolink` | 78 | `device-providers` | `addons/addon-provider-reolink.md` _(covers)_, `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, +23 more, 2 ADRs | 2026-11-26 |
 | `packages/addon-admin-ui/src/lib` | 77 | `admin-ui` | `architecture/ui.md`, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +21 more, 1 ADR | 2026-12-06 |
@@ -162,12 +162,12 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/ui-library/src/playback` | 9 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `ui/common-components.md` _(covers)_, +2 more | 2026-12-06 |
 | `packages/ui-library/src/theme` | 9 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `ui/common-components.md`, +2 more | 2026-12-06 |
 | `packages/addon-provider-onvif` | 8 | `device-providers` | `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0522-home-is-a-stored-choice-not-a-vendor-convention.md`, +1 more | 2026-11-26 |
+| `packages/cli/src/onboarding` | 8 | `tooling` | `architecture/assisted-setup-mcp.md` _(covers)_, `decisions/adr-1077-the-onboarding-flow-is-written-once-in-the-public-docs-and-the-mcp-reads-it.md` | 2026-12-07 |
 | `packages/system/src/http` | 8 | `api-surface` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-1115-an-addon-reaches-a-users-own-backend-through-ctx-dataplane-proxy-the-framework-judges-and-pins-the-target-address.md` _(covers)_, +3 more | 2026-08-29 |
 | `packages/addon-model-studio/src/plugin-catalog` | 7 | `tooling` | `decisions/adr-1013-one-instance-model.md`, `design/2026-10-05-detector-classifier-label-link.md` _(covers)_, `design/2026-10-05-model-training-playback.md` _(covers)_ | — |
 | `packages/addon-model-studio/src/plus-catalog` | 7 | `tooling` | `decisions/adr-1013-one-instance-model.md`, `design/2026-10-05-detector-classifier-label-link.md` _(covers)_, `design/2026-10-05-model-training-playback.md` _(covers)_, +2 more | — |
 | `packages/addon-post-analysis` | 7 | `post-analysis` | `decisions/adr-1013-one-instance-model.md` | — |
 | `packages/addon-provider-bosch/src/shared` | 7 | `device-providers` | `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `addons/addon-provider-bosch-homecom.md` _(covers)_, +2 more | 2026-11-26 |
-| `packages/cli/src/onboarding` | 7 | `tooling` | `architecture/assisted-setup-mcp.md` _(covers)_, `decisions/adr-1077-the-onboarding-flow-is-written-once-in-the-public-docs-and-the-mcp-reads-it.md` | 2026-12-07 |
 | `packages/desktop/src/setup` | 7 | `tooling` | `decisions/adr-0943-the-product-release-is-not-the-npm-version.md`, `decisions/adr-0402-a-certificate-bypass-is-scoped-to-the-role-that-needs-it.md` | 2026-09-09 |
 | `packages/desktop/src/windows-service` | 7 | `tooling` | `decisions/adr-0846-the-windows-agent-service-is-a-pinned-winsw-around-a-supervisor-and-never-runs-user-writable-code.md`, `decisions/adr-0943-the-product-release-is-not-the-npm-version.md`, `architecture/windows-agent.md` | 2026-10-13 |
 | `packages/types/src/time` | 7 | — | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-1035-a-time-window-is-a-state-leaf-days-bind-to-the-start-day-and-the-site-is-held-in-memory.md`, `decisions/adr-1103-daylight-phase-authority.md` | — |
