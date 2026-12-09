@@ -65,31 +65,5 @@ export function parseSelectEntries(
   return out
 }
 
-/** Index of the next enabled row from `from` in `step` direction, wrapping; -1 when none. */
-export function nextEnabled(entries: readonly SelectEntry[], from: number, step: 1 | -1): number {
-  const n = entries.length
-  for (let i = 1; i <= n; i += 1) {
-    const idx = (((from + step * i) % n) + n) % n
-    if (!entries[idx]?.disabled) return idx
-  }
-  return -1
-}
-
-/** Type-ahead: the first enabled row after `from` whose label starts with `prefix` (wraps). */
-export function findByPrefix(
-  entries: readonly SelectEntry[],
-  prefix: string,
-  from: number,
-): number {
-  const needle = prefix.toLowerCase()
-  const n = entries.length
-  // A single repeated letter cycles through the matches, like a native list.
-  const start = prefix.length > 1 && new Set(prefix.toLowerCase()).size === 1 ? from + 1 : from
-  const probe = prefix.length > 1 && new Set(needle).size === 1 ? (needle[0] ?? needle) : needle
-  for (let i = 0; i < n; i += 1) {
-    const idx = (((start + i) % n) + n) % n
-    const e = entries[idx]
-    if (e !== undefined && !e.disabled && e.label.toLowerCase().startsWith(probe)) return idx
-  }
-  return -1
-}
+// The keyboard helpers live in the DOM-free selector core; kept importable from here.
+export { findByPrefix, nextEnabled } from '../selector/core/selector-keyboard'

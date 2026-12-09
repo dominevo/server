@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+- Selector behaviour (filter, toggle, keyboard, the sheet-or-popover rule, accessibility roles) now lives in one shared headless core; no screen changes yet
 
 ## [0.1.49] - 2026-12-08
 
