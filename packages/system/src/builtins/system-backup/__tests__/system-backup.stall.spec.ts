@@ -86,7 +86,11 @@ describe('archive build watchdog', () => {
       },
     )
     // Let the pipeline fill up and stop, then let the clock pass the window.
-    for (let i = 0; i < 40 && outcome === 'pending'; i++) {
+    // No iteration cap: the real file reads and the gzip thread-pool work
+    // take as many macrotasks as the host needs, and a cap ran out before
+    // the pipeline stalled on a loaded runner. The loop ends when the
+    // watchdog fires (the virtual clock advances every turn).
+    while (outcome === 'pending') {
       await new Promise<void>((resolve) => setImmediate(resolve))
       await vi.advanceTimersByTimeAsync(ARCHIVE_STALL_WINDOW_MS / 4)
     }
