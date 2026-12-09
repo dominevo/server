@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The hub's sign-in page (and the other app pages) now spaces its intro, fields and buttons instead of stacking them edge to edge
 
 
+- System backups no longer carry the media library's preview and image caches, the ESPHome build cache or leftover database copies
 
 ## [0.1.105] - 2026-12-09
 

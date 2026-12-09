@@ -338,7 +338,7 @@ describe('SystemBackupService', () => {
       fs.writeFileSync(path.join(legacyStaging, 'old-backup.tar.gz'), 'stale-archive')
       const sqliteDir = path.join(dataDir, 'addons-data', 'sqlite-settings')
       fs.mkdirSync(sqliteDir, { recursive: true })
-      fs.writeFileSync(path.join(sqliteDir, 'dominevo.db'), 'db')
+      fs.writeFileSync(path.join(sqliteDir, 'settings-notes.json'), '{}')
 
       const archivePath = path.join(tmpRoot, 'snap2.tar.gz')
       const result = await service.createArchive({
@@ -349,7 +349,9 @@ describe('SystemBackupService', () => {
       const restoreDir = path.join(tmpRoot, 'restored-excl')
       await extractAll(archivePath, restoreDir)
       expect(
-        fs.existsSync(path.join(restoreDir, 'addons-data', 'sqlite-settings', 'dominevo.db')),
+        fs.existsSync(
+          path.join(restoreDir, 'addons-data', 'sqlite-settings', 'settings-notes.json'),
+        ),
       ).toBe(true)
       expect(fs.existsSync(path.join(restoreDir, 'addons-data', 'recorder', 'state.json'))).toBe(
         true,
@@ -366,6 +368,32 @@ describe('SystemBackupService', () => {
           e.path.startsWith('addons-data/backup-orchestrator/staging'),
         ),
       ).toBe(false)
+    })
+    it('excludes the media library preview and image caches and the ESPHome build cache, keeps the rest of their addons', async () => {
+      const media = path.join(dataDir, 'addons-data', 'media-library')
+      for (const sub of ['trickplay', 'img-cache']) {
+        fs.mkdirSync(path.join(media, sub), { recursive: true })
+        fs.writeFileSync(path.join(media, sub, 'x.bin'), 'cache-bytes')
+      }
+      fs.writeFileSync(path.join(media, 'library.json'), '{}')
+      const builder = path.join(dataDir, 'addons-data', 'provider-esphome', 'builder')
+      fs.mkdirSync(builder, { recursive: true })
+      fs.writeFileSync(path.join(builder, 'firmware.bin'), 'fw')
+      fs.writeFileSync(path.join(dataDir, 'addons-data', 'provider-esphome', 'devices.json'), '{}')
+
+      const result = await service.createArchive({
+        archivePath: path.join(tmpRoot, 'snap-media.tar.gz'),
+        locations: ['addons-data'],
+      })
+      const carried = await archivePaths(path.join(tmpRoot, 'snap-media.tar.gz'))
+      expect(carried.some((p) => p.includes('media-library/trickplay'))).toBe(false)
+      expect(carried.some((p) => p.includes('media-library/img-cache'))).toBe(false)
+      expect(carried).toContain('addons-data/media-library/library.json')
+      expect(carried.some((p) => p.includes('provider-esphome/builder'))).toBe(false)
+      expect(carried).toContain('addons-data/provider-esphome/devices.json')
+      expect(result.manifest.entries.some((e) => e.path.includes('media-library/trickplay'))).toBe(
+        false,
+      )
     })
   })
 
@@ -596,6 +624,44 @@ describe('SystemBackupService', () => {
         } finally {
           restored.close()
         }
+      } finally {
+        live.close()
+      }
+    })
+
+    it('leaves leftover database copies and stray .db files out of the settings tree, and keeps the owner snapshot', async () => {
+      const { live, livePath } = await openLiveDatabase()
+      try {
+        const dir = path.dirname(livePath)
+        fs.writeFileSync(path.join(dir, 'events.db.pre-migration'), 'x'.repeat(2048))
+        fs.writeFileSync(path.join(dir, 'dominevo.db.pre-migration'), 'y'.repeat(1024))
+        fs.writeFileSync(path.join(dir, 'old.db'), 'stray')
+        fs.writeFileSync(path.join(dir, 'notes.json'), '{}')
+        const { logger, lines } = recordingLogger()
+        const recording = new SystemBackupService(dataDir, logger)
+        const archivePath = path.join(tmpRoot, 'stray.tar.gz')
+        const result = await recording.createArchive({
+          archivePath,
+          locations: ['addons-data'],
+          owner: ownerOf(livePath, () => ownerSnapshotOf(livePath)),
+        })
+        const carried = await archivePaths(archivePath)
+        expect(carried).toContain(LIVE_REL + DATABASE_SNAPSHOT_SUFFIX)
+        expect(carried).toContain('addons-data/sqlite-settings/notes.json')
+        expect(carried.some((p) => p.endsWith('.pre-migration'))).toBe(false)
+        expect(carried).not.toContain('addons-data/sqlite-settings/old.db')
+        expect(result.manifest.entries.some((e) => e.path.endsWith('.pre-migration'))).toBe(false)
+        const line = lines.filter((l) => l.message.includes('left out'))
+        expect(line).toHaveLength(1)
+        const [stat] = await recording.statLocations(['addons-data'])
+        const archivedBytes = result.manifest.entries
+          .filter((e) => e.kind === 'file')
+          .reduce((acc, e) => acc + e.sizeBytes, 0)
+        // The sizes the modal shows exclude what the archive leaves out.
+        expect(stat?.sizeBytes ?? 0).toBeLessThan(archivedBytes + 2048 + 1024 + 5 + 1)
+        expect(stat?.sizeBytes ?? 0).not.toBeGreaterThan(archivedBytes + 200_000)
+        expect(JSON.stringify(line[0]?.extras)).toContain('"files":3')
+        expect(JSON.stringify(line[0]?.extras)).toContain(`"bytes":${2048 + 1024 + 5}`)
       } finally {
         live.close()
       }

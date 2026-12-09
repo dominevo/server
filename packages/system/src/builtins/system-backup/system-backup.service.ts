@@ -160,11 +160,39 @@ export const DEFAULT_BACKUP_LOCATIONS = [
  *   never be re-swept into new backups.
  * - `addons-data/recorder/exports` — operator-exported clips (8.4 GB
  *   on the hub). Media, not system state; a restore has no use for it.
+ * - `addons-data/media-library/trickplay` — generated preview sprites (2.5 GB
+ *   on the hub); regenerated on demand.
+ * - `addons-data/media-library/img-cache` — cached images (208 MB on the hub);
+ *   refetched on demand.
+ * - `addons-data/provider-esphome/builder` — the ESPHome firmware build cache
+ *   (333 MB on the hub); rebuilt on demand.
  */
 export const DEFAULT_BACKUP_EXCLUDES = [
   'addons-data/backup-orchestrator/staging',
   'addons-data/recorder/exports',
+  'addons-data/media-library/trickplay',
+  'addons-data/media-library/img-cache',
+  'addons-data/provider-esphome/builder',
 ] as const
+
+/** The settings database's own tree: its only database in an archive is the owner snapshot. */
+const SETTINGS_DATABASE_TREE = 'addons-data/sqlite-settings'
+
+/** `x.db`, `x.db-wal`, `x.db-shm`, `x.db-journal`, or a copy of one (`x.db.pre-migration`). */
+const SQLITE_FILE_NAME = /\.db(-wal|-shm|-journal)?(\.|$)/
+
+/**
+ * A database file under the settings tree that is not carried as the owner
+ * snapshot: a leftover migration copy (3.5 GB on the hub) or a stray file. The
+ * walk must still SEE these (owner detection reads it), so this applies to the
+ * entries and the tar filter, after the owner's files are resolved. The owner
+ * snapshot is exempted by the caller before this is asked.
+ */
+export function isStraySettingsDatabaseFile(relPath: string): boolean {
+  const norm = normalizeArchivePath(relPath)
+  if (!norm.startsWith(`${SETTINGS_DATABASE_TREE}/`)) return false
+  return SQLITE_FILE_NAME.test(path.posix.basename(norm))
+}
 
 /**
  * Directory name excluded wherever it appears in the tree.
@@ -395,7 +423,10 @@ export class SystemBackupService {
     if (!fs.existsSync(abs)) {
       return { name: loc, sizeBytes: 0, fileCount: 0, present: false }
     }
-    const walked = await walkAbs(abs, abs, this.exclusionPredicate())
+    // The size shown is the size archived: stray settings databases are left out there too.
+    const walked = (await walkAbs(abs, abs, this.exclusionPredicate())).filter(
+      (e) => !isStraySettingsDatabaseFile(path.relative(this.dataDir, path.join(abs, e.path))),
+    )
     const totalBytes = walked.reduce((acc, e) => acc + e.sizeBytes, 0)
     const fileCount = walked.filter((e) => e.kind === 'file').length
     return { name: loc, sizeBytes: totalBytes, fileCount, present: true }
@@ -551,7 +582,20 @@ export class SystemBackupService {
         liveFiles.add(db)
         for (const suffix of SQLITE_SIDECAR_SUFFIXES) liveFiles.add(db + suffix)
       }
-      const entries = walked.filter((e) => !liveFiles.has(e.path))
+      const stray = walked.filter(
+        (e) => !liveFiles.has(e.path) && e.kind === 'file' && isStraySettingsDatabaseFile(e.path),
+      )
+      if (stray.length > 0) {
+        this.logger.info('createArchive: database files under the settings tree left out', {
+          meta: {
+            files: stray.length,
+            bytes: stray.reduce((acc, e) => acc + e.sizeBytes, 0),
+            paths: stray.map((e) => e.path).slice(0, 10),
+          },
+        })
+      }
+      const strayPaths = new Set(stray.map((e) => e.path))
+      const entries = walked.filter((e) => !liveFiles.has(e.path) && !strayPaths.has(e.path))
       for (const snapshot of snapshots) entries.push(snapshot.entry)
       const manifest: ArchiveManifest = {
         archiveVersion: 1,
@@ -578,7 +622,7 @@ export class SystemBackupService {
         manifest,
         excluded: (rel) => {
           if (carriedSnapshots.has(rel)) return false
-          return liveFiles.has(rel) || isExcludedFromBackup(rel)
+          return liveFiles.has(rel) || isStraySettingsDatabaseFile(rel) || isExcludedFromBackup(rel)
         },
         ...(opts.signal ? { signal: opts.signal } : {}),
         ...(opts.onArchiveBytes ? { onArchiveBytes: opts.onArchiveBytes } : {}),
