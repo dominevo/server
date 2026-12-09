@@ -4,7 +4,7 @@
 #   scripts/worktree-setup.sh <name> <branch>
 #       git worktree add <main>/.claude/worktrees/<name> -b <branch> origin/main
 #       (fetched first), local user.email / user.name copied from the main
-#       clone, and node_modules SYMLINKED to the main clone's.
+#       clone, and node_modules linked to the main clone's (workspace packages to the worktree's own).
 #
 #   scripts/worktree-setup.sh --prune
 #       `git worktree prune`, then LISTS — never deletes — directories under
@@ -25,9 +25,10 @@
 # install each (gigabytes, and every install a CPU-bound minute on a machine
 # that was already swapping). The symlinked node_modules IS the main clone's
 # directory: an install there rewrites main's dependencies under every other
-# agent. Note what the link means: `@dominevo/*` resolves to the MAIN clone's
-# packages, so a change to a framework package is proven on assembled main by
-# the coordinator's verify:push, not by a run in the worktree.
+# agent. The root node_modules is a real dir of links into main's; the
+# workspace packages (`@dominevo/*`, read from package.json `workspaces`) link
+# to the WORKTREE's own dirs, so a branch that changes a framework package is
+# typechecked and tested against its own build (run the package build there).
 set -euo pipefail
 
 usage() {
@@ -68,30 +69,141 @@ prune() {
   if [[ $found -eq 0 ]]; then echo "worktree-setup: nothing stray under $WT_ROOT"; fi
 }
 
-# Link the main clone's root and workspace node_modules into <dir> where they
-# are missing; prints the number of links added. npm workspaces also install
-# per-package node_modules (a dependency whose version differs from the root's,
-# e.g. nunjucks under packages/system); the root link alone leaves those
-# unresolved and the build fails. A real dir or an existing link stays as is.
-link_node_modules() {
-  local dest="$1" nm rel linked=0
-  if [[ "$dest" == "$MAIN" || ! -d "$MAIN/node_modules" ]]; then
-    echo 0
+# Workspace packages as "name<TAB>relative dir", read from the root package.json
+# `workspaces` (globs "dir/*" or plain dirs) of the main clone.
+workspace_map() {
+  node -e '
+const fs = require("fs"), path = require("path");
+const root = process.argv[1];
+const ws = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).workspaces;
+const globs = Array.isArray(ws) ? ws : (ws && ws.packages) || [];
+for (const g of globs) {
+  const dirs = g.endsWith("/*")
+    ? (fs.existsSync(path.join(root, g.slice(0, -2))) ? fs.readdirSync(path.join(root, g.slice(0, -2))).map((d) => g.slice(0, -2) + "/" + d) : [])
+    : [g];
+  for (const d of dirs) {
+    try {
+      const n = JSON.parse(fs.readFileSync(path.join(root, d, "package.json"), "utf8")).name;
+      if (n) console.log(n + "\t" + d);
+    } catch {}
+  }
+}' "$MAIN"
+}
+
+WS_MAP=""
+DEST_ROOT=""
+CHANGED=0
+CHANGE_LOG=""
+
+ws_dir() { awk -F'\t' -v n="$1" '$1 == n { print $2; exit }' <<<"$WS_MAP"; }
+ws_has_scope() { cut -f1 <<<"$WS_MAP" | grep -qF -- "$1/"; }
+
+# Make <dest> a symlink to <target>; a wrong link is replaced, a real dir stays.
+want_link() {
+  local target="$1" dest="$2"
+  if [[ -L "$dest" ]]; then
+    [[ "$(readlink "$dest")" == "$target" ]] && return 0
+    rm "$dest"
+    CHANGE_LOG="$CHANGE_LOG
+  relinked ${dest#"$DEST_ROOT"/} -> $target"
+  elif [[ -e "$dest" ]]; then
     return 0
   fi
-  for nm in "$MAIN/node_modules" "$MAIN"/packages/*/node_modules "$MAIN"/server/*/node_modules; do
+  ln -s "$target" "$dest"
+  CHANGED=$((CHANGED + 1))
+}
+
+# Mirror main's <src> dir entry by entry into a REAL <dest> dir: workspace
+# packages point at the worktree's own dir, a scope holding workspace packages
+# is mirrored the same way, everything else points at main's entry.
+mirror_dir() {
+  local src="$1" dest="$2" prefix="$3" e name full wsdir
+  if [[ -L "$dest" ]]; then
+    rm "$dest"
+    CHANGE_LOG="$CHANGE_LOG
+  converted ${dest#"$DEST_ROOT"/}: single symlink -> real dir"
+    CHANGED=$((CHANGED + 1))
+  fi
+  mkdir -p "$dest"
+  for e in "$src"/* "$src"/.[!.]*; do
+    [[ -e "$e" || -L "$e" ]] || continue
+    name="${e##*/}"
+    full="$prefix$name"
+    wsdir=$(ws_dir "$full")
+    if [[ -n "$wsdir" && -d "$DEST_ROOT/$wsdir" ]]; then
+      want_link "$DEST_ROOT/$wsdir" "$dest/$name"
+    elif [[ "$name" == @* && -z "$prefix" && -d "$e" ]] && ws_has_scope "$name"; then
+      mirror_dir "$e" "$dest/$name" "$name/"
+      ensure_workspaces "$name/" "$dest/$name"
+    else
+      want_link "$e" "$dest/$name"
+    fi
+  done
+}
+
+# Workspace packages of <prefix> that main's node_modules lacks still resolve.
+ensure_workspaces() {
+  local prefix="$1" dest="$2" name wsdir rest
+  while IFS=$'\t' read -r name wsdir; do
+    [[ -n "$name" && "$name" == "$prefix"* ]] || continue
+    rest="${name#"$prefix"}"
+    [[ "$rest" != */* ]] || continue
+    [[ -d "$DEST_ROOT/$wsdir" ]] || continue
+    want_link "$DEST_ROOT/$wsdir" "$dest/$rest"
+  done <<<"$WS_MAP"
+}
+
+# Does main's <nm> hold a workspace package (directly or inside a scope)?
+holds_workspace() {
+  local nm="$1" e name sub
+  for e in "$nm"/*; do
+    [[ -e "$e" ]] || continue
+    name="${e##*/}"
+    [[ -n "$(ws_dir "$name")" ]] && return 0
+    if [[ "$name" == @* && -d "$e" ]]; then
+      for sub in "$e"/*; do
+        [[ -e "$sub" || -L "$sub" ]] || continue
+        [[ -n "$(ws_dir "$name/${sub##*/}")" ]] && return 0
+      done
+    fi
+  done
+  return 1
+}
+
+# Link the main clone's dependencies into <dest>; sets CHANGED / CHANGE_LOG.
+# The root node_modules is a REAL dir whose entries point at main's, except
+# the workspace packages (@dominevo/types, sdk, ui-library, …), which point at
+# the worktree's OWN packages: a branch that changes a framework package then
+# typechecks and tests against its own types, not main's. npm workspaces also
+# install per-package node_modules (a dependency whose version differs from the
+# root's, e.g. nunjucks under packages/system); those are linked whole, or
+# mirrored when they nest a workspace package. A real installed dir stays.
+link_node_modules() {
+  local dest="$1" nm rel
+  CHANGED=0
+  CHANGE_LOG=""
+  if [[ "$dest" == "$MAIN" || ! -d "$MAIN/node_modules" ]]; then
+    return 0
+  fi
+  DEST_ROOT="$dest"
+  WS_MAP=$(workspace_map)
+  mirror_dir "$MAIN/node_modules" "$dest/node_modules" ""
+  ensure_workspaces "" "$dest/node_modules"
+  for nm in "$MAIN"/packages/*/node_modules "$MAIN"/server/*/node_modules; do
     [[ -d "$nm" ]] || continue
     rel="${nm#"$MAIN"/}"
-    [[ "$rel" == node_modules || -d "$dest/$(dirname "$rel")" ]] || continue
-    if [[ -e "$dest/$rel" || -L "$dest/$rel" ]]; then continue; fi
-    ln -s "$nm" "$dest/$rel"
-    linked=$((linked + 1))
+    [[ -d "$dest/$(dirname "$rel")" ]] || continue
+    if holds_workspace "$nm"; then
+      if [[ -d "$dest/$rel" && ! -L "$dest/$rel" ]]; then continue; fi
+      mirror_dir "$nm" "$dest/$rel" ""
+    else
+      want_link "$nm" "$dest/$rel"
+    fi
   done
-  echo "$linked"
 }
 
 link() {
-  local dir="" quiet=0 arg linked
+  local dir="" quiet=0 arg
   for arg in "$@"; do
     if [[ "$arg" == --quiet ]]; then quiet=1; else dir="$arg"; fi
   done
@@ -101,9 +213,9 @@ link() {
     [[ $quiet -eq 1 ]] || echo "worktree-setup: main clone, nothing to link"
     return 0
   fi
-  linked=$(link_node_modules "$dir")
-  if [[ $quiet -eq 0 || $linked -gt 0 ]]; then
-    echo "worktree-setup: linked $linked node_modules from $MAIN into $dir"
+  link_node_modules "$dir"
+  if [[ $quiet -eq 0 || $CHANGED -gt 0 ]]; then
+    echo "worktree-setup: $CHANGED node_modules link(s) changed in $dir (workspace packages -> this worktree, the rest -> $MAIN)${CHANGE_LOG:+$CHANGE_LOG}"
   fi
 }
 
@@ -138,12 +250,11 @@ create() {
   if [[ -n "$email" ]]; then git -C "$dest" config --local user.email "$email"; fi
   if [[ -n "$username" ]]; then git -C "$dest" config --local user.name "$username"; fi
 
-  local linked
-  linked=$(link_node_modules "$dest")
+  link_node_modules "$dest"
 
   echo "worktree-setup: $dest on $branch (from origin/main)"
   echo "  author:       ${username:-<unset>} <${email:-unset}>"
-  echo "  node_modules: -> $MAIN/node_modules + $linked workspace node_modules (never npm install here)"
+  echo "  node_modules: -> $MAIN/node_modules (workspace packages -> this worktree; $CHANGED links; never npm install here)"
   echo "  tests:        npm run test:related -- <files>   typecheck: npm run typecheck:pkg -- <dir>"
 }
 
