@@ -16,6 +16,7 @@ import { TEXT_SECTION_LABEL } from '../../lib/responsive'
 import { Button } from '../../primitives/button'
 import { Checkbox } from '../../primitives/checkbox'
 import { IconButton } from '../../primitives/icon-button'
+import { InfoHint } from '../../primitives/info-hint'
 import { Radio } from '../../primitives/radio'
 import { type ShellLayout, useContainerLayout } from './use-container-layout'
 
@@ -215,8 +216,12 @@ export function SelectionShell({
           <div className="flex flex-wrap items-center gap-2">
             <div className="min-w-0 flex-1 basis-48">{search}</div>
             {filters}
+            {note !== undefined && (
+              <InfoHint align="end" testId="selection-shell-note">
+                {note}
+              </InfoHint>
+            )}
           </div>
-          {note !== undefined && <p className="text-xs text-foreground-muted">{note}</p>}
         </div>
       )}
 

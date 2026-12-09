@@ -18,6 +18,7 @@ import {
   DropdownTrigger,
   ErrorBox,
   IconButton,
+  InfoHint,
   SectionCard,
   deviceTypeMetaOf,
   useDataTableFilter,
@@ -225,8 +226,6 @@ function lineKey(line: TableLine): string {
       return `device-notice:${line.message}`
     case 'deviceEntry':
       return `device:${line.row.deviceId}:${line.row.orphan ? 'orphan' : 'linked'}`
-    case 'deviceHint':
-      return `device-hint:${line.hint}`
     case 'triggerSection':
       return 'trigger-section'
     case 'triggerPending':
@@ -410,7 +409,13 @@ function PlainCustomizeTable(props: CustomizeTableProps): ReactNode {
   return (
     <CustomizeTableBody
       {...props}
-      kinds={{ actions: null, devices: null, cameras: null, triggers, providers }}
+      kinds={{
+        actions: null,
+        devices: null,
+        cameras: null,
+        triggers,
+        providers,
+      }}
     />
   )
 }
@@ -514,7 +519,12 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
     groups,
     advancedOpen,
     (cap) =>
-      itemFieldRows(featureOf(current, cap)).map((row): TableLine => ({ kind: 'field', row })),
+      itemFieldRows(featureOf(current, cap)).map(
+        (row): TableLine => ({
+          kind: 'field',
+          row,
+        }),
+      ),
     actionLines,
     deviceLines,
     cameraLines,
@@ -560,11 +570,11 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
         }
         if (line.kind === 'capLink') {
           return (
-            <span className="flex flex-col gap-0.5">
+            <span className="flex items-center gap-1">
               <span className="text-xs font-medium text-foreground">
                 {t('customize.table.capLink.sourceDevice')}
               </span>
-              <CapLinkHint offered={line.offered} className="sm:hidden" />
+              <CapLinkHint offered={line.offered} />
             </span>
           )
         }
@@ -585,13 +595,13 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
         const hintKey = line.kind === 'row' ? `customize.scalar.hints.${line.plan.spec.cap}` : ''
         const hint = line.kind === 'row' && i18n.exists(hintKey) ? t(hintKey) : null
         return (
-          <span className="flex flex-col gap-0.5">
+          <span className="flex items-center gap-1">
             <span className="text-xs text-foreground">
               {line.kind === 'row'
                 ? titleOf(line.plan.spec)
                 : fieldRowTitle(i18n.language, line.row)}
             </span>
-            {hint !== null && <span className="text-caption text-foreground-muted">{hint}</span>}
+            {hint !== null && <InfoHint>{hint}</InfoHint>}
           </span>
         )
       },
@@ -846,7 +856,13 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
                 ]
               : []),
             ...(triggers.canAdd
-              ? [{ key: 'trigger', label: t('customize.triggers.add'), onPick: triggers.openAdd }]
+              ? [
+                  {
+                    key: 'trigger',
+                    label: t('customize.triggers.add'),
+                    onPick: triggers.openAdd,
+                  },
+                ]
               : []),
           ]}
         />

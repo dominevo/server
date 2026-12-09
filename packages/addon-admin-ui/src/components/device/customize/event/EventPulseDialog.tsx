@@ -22,6 +22,7 @@ import {
   DialogTitle,
   useDeviceManagerListAll,
   useDeviceStateGetSnapshot,
+  InfoHint,
 } from '@dominevo/ui-library'
 import { type ReactNode, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -106,14 +107,20 @@ function PulseForm(props: EventPulseDialogProps): ReactNode {
   return (
     <>
       <DialogBody className="flex flex-col gap-3 p-2 sm:p-4">
-        <p className="text-caption text-foreground-muted">{t('customize.event.pulseBody')}</p>
+        <div className="flex justify-end">
+          <InfoHint align="end">{t('customize.event.pulseBody')}</InfoHint>
+        </div>
         <SourceSelector
           kind="event"
           shape="pulse"
           enabled={props.open}
           hostId={props.host.id}
           devicePickerTestId="event-pulse-picker"
-          destination={{ cap: props.cap, targetId: props.targetId, title: props.title }}
+          destination={{
+            cap: props.cap,
+            targetId: props.targetId,
+            title: props.title,
+          }}
           device={device}
           picked={picked}
           onDeviceChange={setDevice}

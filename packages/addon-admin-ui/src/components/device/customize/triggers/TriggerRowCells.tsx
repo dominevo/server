@@ -12,7 +12,7 @@ import { LinkedNameCell } from '../kinds/LinkedNameCell'
 import { RowActiveSwitch } from '../table/RowActiveSwitch'
 import { actionChoiceOf, filterSummary, offeredChoices } from './linked-triggers-model'
 import { OnForField } from './OnForField'
-import { EmptyCollectionCell } from '../kinds/EmptyCollectionCell'
+import { EmptyCollectionCell, SectionAddButton } from '../kinds/EmptyCollectionCell'
 import type { TriggeredByState, TriggerTableLine, TriggerTableRow } from './useTriggeredBy'
 
 function Muted({ children }: { readonly children: ReactNode }): ReactNode {
@@ -152,6 +152,11 @@ export function TriggerButtons({
   readonly state: TriggeredByState
 }): ReactNode {
   const { t } = useTranslation()
+  if (line.kind === 'triggerSection') {
+    const empty = state.lines.some((l) => l.kind === 'triggerEmpty')
+    if (!state.canAdd || empty || state.busy) return null
+    return <SectionAddButton onAdd={state.openAdd} testId="trigger-section-add" />
+  }
   if (line.kind !== 'triggerEntry') return null
   const { row } = line
   const who = row.name ?? row.deviceId

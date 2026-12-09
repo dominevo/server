@@ -4,7 +4,7 @@
  * happens when the section is saved, never from here.
  */
 import { ON_FOR_MAX_SECONDS } from '@dominevo/types'
-import { DurationInput } from '@dominevo/ui-library'
+import { DurationInput, InfoHint } from '@dominevo/ui-library'
 import type { ReactNode } from 'react'
 
 export interface OnForFieldProps {
@@ -30,7 +30,7 @@ export function OnForField({
   onChange,
 }: OnForFieldProps): ReactNode {
   return (
-    <span title={hint} className="max-w-full min-w-0">
+    <span className="flex max-w-full min-w-0 items-center gap-1">
       <DurationInput
         value={seconds}
         min={MIN_SECONDS}
@@ -44,6 +44,7 @@ export function OnForField({
           if (next !== seconds && next >= MIN_SECONDS && next <= maxSeconds) onChange(next)
         }}
       />
+      <InfoHint>{hint}</InfoHint>
     </span>
   )
 }

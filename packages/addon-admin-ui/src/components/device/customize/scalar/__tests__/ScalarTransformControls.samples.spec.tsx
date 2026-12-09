@@ -59,4 +59,11 @@ describe('ScalarTransformControls samples', () => {
     fireEvent.change(field, { target: { value: '0' } })
     expect(onChange).not.toHaveBeenCalled()
   })
+
+  it('keeps the explanation in a tooltip behind an info icon, not in the layout', () => {
+    view(threshold(2))
+    const tip = screen.getByRole('tooltip', { hidden: true })
+    expect(tip.textContent).toBe('Consecutive readings needed before the state changes')
+    expect(tip.className).toContain('hidden')
+  })
 })

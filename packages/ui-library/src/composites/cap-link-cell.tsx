@@ -9,6 +9,7 @@ import type { CapLinkState } from '@dominevo/types'
 import type { JSX } from 'react'
 import { useUiText } from '../contexts/ui-text'
 import { Badge } from '../primitives/badge'
+import { InfoHint } from '../primitives/info-hint'
 import { DeviceValuePicker } from './device-value-picker'
 
 /** A link that is not stored yet reads `unlinked`. */
@@ -63,15 +64,14 @@ export function CapLinkCell(props: CapLinkCellProps): JSX.Element {
         <span role="alert" className="text-caption text-danger break-words">
           {props.error}
         </span>
-      ) : (
-        <span className="text-caption text-foreground-muted">
-          {props.hint ??
-            t(
-              'uiLibrary.capLink.hint',
-              'The whole capability follows this device, not single values.',
-            )}
-        </span>
-      )}
+      ) : null}
+      <InfoHint testId={`${props.testId ?? 'cap-link'}-hint`}>
+        {props.hint ??
+          t(
+            'uiLibrary.capLink.hint',
+            'The whole capability follows this device, not single values.',
+          )}
+      </InfoHint>
     </span>
   )
 }

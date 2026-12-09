@@ -7,7 +7,7 @@
  * that would also take a field one of the readings stores is shown on Save.
  */
 import type { DeviceInfo } from '@dominevo/types'
-import { Badge, IconButton, cn } from '@dominevo/ui-library'
+import { Badge, IconButton, InfoHint } from '@dominevo/ui-library'
 import { Pencil, Trash2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -52,7 +52,7 @@ export function CapLinkSourceCell(props: CapLinkCellProps): ReactNode {
   )
 }
 
-/** The state the server reads for the stored link, and the one-line hint. */
+/** The state the server reads for the stored link (a badge only when it is gone or off). */
 export function CapLinkValueCell(props: CapLinkCellProps): ReactNode {
   const { t } = useTranslation()
   const facts = useCapLinkRow(props.device, props.handle, props.offered)
@@ -64,23 +64,19 @@ export function CapLinkValueCell(props: CapLinkCellProps): ReactNode {
       {facts.state === 'disabled' && (
         <Badge variant="neutral">{t('customize.table.capLink.off')}</Badge>
       )}
-      <CapLinkHint offered={props.offered} className="max-sm:hidden" />
     </span>
   )
 }
 
-/** The one-line explanation of the link; on a phone it sits under the row title instead of a squeezed column. */
-export function CapLinkHint(props: {
-  readonly offered: OfferedCapLink
-  readonly className?: string
-}): ReactNode {
+/** What the link means, behind an info icon next to the row title; it takes no layout of its own. */
+export function CapLinkHint(props: { readonly offered: OfferedCapLink }): ReactNode {
   const { t } = useTranslation()
   return (
-    <span className={cn('text-caption text-foreground-muted', props.className)}>
+    <InfoHint testId="cap-link-hint">
       {props.offered.link.mode === 'reference'
         ? t('customize.table.capLink.referenceHint')
         : t('customize.table.capLink.projectHint')}
-    </span>
+    </InfoHint>
   )
 }
 
@@ -133,7 +129,9 @@ export function CapLinkActionsCell(props: CapLinkActionsProps): ReactNode {
           onClick={() => {
             const next = withoutCapLink(current, props.offered)
             void confirmRemove(
-              t('customize.table.capLink.removeWhat', { name: facts.source?.name ?? props.title }),
+              t('customize.table.capLink.removeWhat', {
+                name: facts.source?.name ?? props.title,
+              }),
               next === null,
             ).then((ok) => (ok ? report(next) : undefined))
           }}

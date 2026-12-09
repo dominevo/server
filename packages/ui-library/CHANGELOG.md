@@ -16,10 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Modals can now own a history entry (useModalUrlFlag): Back closes the modal, and closing it leaves no stale entry.
 - Modal history hardening: a close followed by an open no longer loses the open, editing another URL param keeps a modal's Back behaviour, and one modal can hand over to another without a stale entry.
 - useModalUrlSlot and useModalUrlOpenState: several dialogs on one page share the dlg/sub URL params, with a useState-shaped open flag.
-
-
-
-
+- New InfoHint (info icon with a tooltip); the selector note and the cap-link hint now sit in a tooltip instead of taking layout
 
 ## [0.1.49] - 2026-12-08
 

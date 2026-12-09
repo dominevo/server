@@ -15,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
   OneItemPicker,
+  InfoHint,
 } from '@dominevo/ui-library'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -175,9 +176,9 @@ export function TriggerDialog({
               <fieldset disabled={busy} className="contents" data-testid="trigger-condition">
                 <ConditionEditor value={condition} devices={devices} onChange={setCondition} />
               </fieldset>
-              <p className="text-xs text-foreground-subtle">
-                {t('customize.triggers.windowShared')}
-              </p>
+              <div className="flex justify-end">
+                <InfoHint align="end">{t('customize.triggers.windowShared')}</InfoHint>
+              </div>
             </div>
           )}
         </DialogBody>

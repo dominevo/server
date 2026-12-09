@@ -3,7 +3,7 @@
  * and {@link SourceSelector} event kind.
  */
 import type { CameraSensorMode } from '@dominevo/types'
-import { Select } from '@dominevo/ui-library'
+import { InfoHint, Select } from '@dominevo/ui-library'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -22,7 +22,7 @@ export function ModeLine({ mode, modes, name, onChange }: ModeLineProps): ReactN
   const { t } = useTranslation()
   if (modes.length === 0) return null
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex items-center gap-1">
       <Select
         aria-label={t('customize.motion.modeFor', { name })}
         value={mode}
@@ -35,7 +35,7 @@ export function ModeLine({ mode, modes, name, onChange }: ModeLineProps): ReactN
           if (next !== null) onChange(next)
         }}
       />
-      <p className="text-caption text-foreground-muted">{t(`customize.motion.modeLine.${mode}`)}</p>
+      <InfoHint align="end">{t(`customize.motion.modeLine.${mode}`)}</InfoHint>
     </div>
   )
 }

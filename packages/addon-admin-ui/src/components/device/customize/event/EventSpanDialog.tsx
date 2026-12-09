@@ -21,6 +21,7 @@ import {
   DialogHeader,
   DialogTitle,
   useDeviceManagerListAll,
+  InfoHint,
 } from '@dominevo/ui-library'
 import { type ReactNode, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -97,14 +98,20 @@ function SpanForm(props: EventSpanDialogProps): ReactNode {
   return (
     <>
       <DialogBody className="flex flex-col gap-3 p-2 sm:p-4">
-        <p className="text-caption text-foreground-muted">{t('customize.event.spanBody')}</p>
+        <div className="flex justify-end">
+          <InfoHint align="end">{t('customize.event.spanBody')}</InfoHint>
+        </div>
         <SourceSelector
           kind="event"
           shape="span"
           enabled={props.open}
           hostId={props.host.id}
           devicePickerTestId="event-span-picker"
-          destination={{ cap: props.cap, targetId: props.targetId, title: props.title }}
+          destination={{
+            cap: props.cap,
+            targetId: props.targetId,
+            title: props.title,
+          }}
           device={device}
           picked={picked}
           onDeviceChange={setDevice}
@@ -196,7 +203,11 @@ function SpanLevelPreview({
     value.kind === 'value' && typeof value.value === 'boolean'
       ? { kind: 'level', active: value.value, changedAt: null }
       : { kind: 'unread' }
-  const next = stepSpan(INITIAL_SPAN, sample, { timeoutMs, cooldownMs: 0, nowMs: Date.now() })
+  const next = stepSpan(INITIAL_SPAN, sample, {
+    timeoutMs,
+    cooldownMs: 0,
+    nowMs: Date.now(),
+  })
   if (sample.kind === 'unread') return null
   return (
     <p role="status" className="text-caption text-foreground-subtle">

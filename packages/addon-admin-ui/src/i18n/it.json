@@ -12254,6 +12254,9 @@
       "remove": "Rimuovi il dispositivo",
       "removePick": "Rimuovi questo evento",
       "clearEvent": "Rimuovi l'evento"
+    },
+    "infoHint": {
+      "label": "Maggiori informazioni"
     }
   },
   "helpers": {

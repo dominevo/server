@@ -12232,6 +12232,9 @@
       "remove": "Remove the device",
       "removePick": "Remove this event",
       "clearEvent": "Clear the event"
+    },
+    "infoHint": {
+      "label": "More information"
     }
   },
   "helpers": {

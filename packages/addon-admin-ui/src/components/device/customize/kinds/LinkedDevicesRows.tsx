@@ -11,6 +11,7 @@ import {
   Button,
   deviceTypeMetaOf,
   IconButton,
+  InfoHint,
   Switch,
   useDeviceExtensionListCandidates,
   useDeviceExtensionListSlots,
@@ -34,7 +35,7 @@ import { useDraftSection } from '../customize-draft'
 import type { Known } from '../known'
 import { SourceSelectorDevicesDialog } from '../source-selector/SourceSelectorDevicesDialog'
 import { useConfirmRemove } from '../use-confirm-remove'
-import { EmptyCollectionCell } from './EmptyCollectionCell'
+import { EmptyCollectionCell, SectionAddButton } from './EmptyCollectionCell'
 import { LinkedNameCell } from './LinkedNameCell'
 import {
   type LinkedRow,
@@ -60,12 +61,14 @@ export interface LinkedDeviceTableRow extends LinkedRow {
 export type LinkedDeviceHint = 'controls' | 'tracked'
 
 export type LinkedDeviceTableLine =
-  | { readonly kind: 'deviceSection' }
+  | {
+      readonly kind: 'deviceSection'
+      readonly hints: readonly LinkedDeviceHint[]
+    }
   | { readonly kind: 'devicePending' }
   | { readonly kind: 'deviceEmpty'; readonly onAdd?: () => void }
   | { readonly kind: 'deviceNotice'; readonly message: string }
   | { readonly kind: 'deviceEntry'; readonly row: LinkedDeviceTableRow }
-  | { readonly kind: 'deviceHint'; readonly hint: LinkedDeviceHint }
 
 export function isLinkedDeviceLine(line: { readonly kind: string }): line is LinkedDeviceTableLine {
   return (
@@ -73,8 +76,7 @@ export function isLinkedDeviceLine(line: { readonly kind: string }): line is Lin
     line.kind === 'devicePending' ||
     line.kind === 'deviceEmpty' ||
     line.kind === 'deviceNotice' ||
-    line.kind === 'deviceEntry' ||
-    line.kind === 'deviceHint'
+    line.kind === 'deviceEntry'
   )
 }
 
@@ -87,7 +89,10 @@ export interface LinkedDevicesState {
   /** The slot carries a tracked opt-in: each row offers its switch. */
   readonly trackable: boolean
   /** The room's suggestions among the offered devices, drawn on the section line. */
-  readonly suggestion: { readonly count: number; readonly location: string } | null
+  readonly suggestion: {
+    readonly count: number
+    readonly location: string
+  } | null
   readonly openPicker: () => void
   readonly setTracked: (deviceId: number, tracked: boolean) => void
   /** Asks first, then drops the device from the draft. */
@@ -184,7 +189,16 @@ export function useLinkedDevices(device: DeviceInfo): LinkedDevicesState {
           return [
             ...linkedRows(rowSlot, value).map((r) => named(r, false)),
             ...orphanTrackedIds(rowSlot, value).map((deviceId) =>
-              named({ deviceId, name: null, health: 'ok', implied: false, tracked: true }, true),
+              named(
+                {
+                  deviceId,
+                  name: null,
+                  health: 'ok',
+                  implied: false,
+                  tracked: true,
+                },
+                true,
+              ),
             ),
           ]
         })()
@@ -217,22 +231,30 @@ export function useLinkedDevices(device: DeviceInfo): LinkedDevicesState {
     read.kind === 'absent'
       ? []
       : read.kind === 'pending'
-        ? [{ kind: 'deviceSection' }, { kind: 'devicePending' }]
+        ? [{ kind: 'deviceSection', hints: [] }, { kind: 'devicePending' }]
         : read.kind === 'unknown'
           ? [
-              { kind: 'deviceSection' },
+              { kind: 'deviceSection', hints: [] },
               {
                 kind: 'deviceNotice',
                 message: t('customize.assign.unknown', { reason: read.reason }),
               },
             ]
           : [
-              { kind: 'deviceSection' },
+              {
+                kind: 'deviceSection',
+                hints: [
+                  ...(rows.some((r) => !r.orphan) ? ['controls' as const] : []),
+                  ...(trackable ? ['tracked' as const] : []),
+                ],
+              },
               ...(fleet.kind === 'unknown'
                 ? [
                     {
                       kind: 'deviceNotice' as const,
-                      message: t('customize.assign.devicesUnreadable', { reason: fleet.reason }),
+                      message: t('customize.assign.devicesUnreadable', {
+                        reason: fleet.reason,
+                      }),
                     },
                   ]
                 : []),
@@ -246,10 +268,6 @@ export function useLinkedDevices(device: DeviceInfo): LinkedDevicesState {
                     },
                   ]
                 : rows.map((row) => ({ kind: 'deviceEntry' as const, row }))),
-              ...(rows.some((r) => !r.orphan)
-                ? [{ kind: 'deviceHint' as const, hint: 'controls' as const }]
-                : []),
-              ...(trackable ? [{ kind: 'deviceHint' as const, hint: 'tracked' as const }] : []),
             ]
 
   const canAdd = read.kind === 'present' && !busy
@@ -310,8 +328,15 @@ export function LinkedDeviceItem({ line }: { readonly line: LinkedDeviceTableLin
   switch (line.kind) {
     case 'deviceSection':
       return (
-        <span className="text-caption font-medium uppercase tracking-wide text-foreground-muted">
+        <span className="flex items-center gap-1 text-caption font-medium uppercase tracking-wide text-foreground-muted">
           {t('customize.table.section.linked')}
+          {line.hints.map((hint) => (
+            <InfoHint key={hint} testId={`linked-devices-hint-${hint}`}>
+              {hint === 'controls'
+                ? t('customize.linked.controlsAlways')
+                : t('customize.linked.trackedHint')}
+            </InfoHint>
+          ))}
         </span>
       )
     case 'devicePending':
@@ -326,14 +351,6 @@ export function LinkedDeviceItem({ line }: { readonly line: LinkedDeviceTableLin
       return (
         <span role="alert" className="text-xs text-warning break-words">
           {line.message}
-        </span>
-      )
-    case 'deviceHint':
-      return (
-        <span className="text-caption text-foreground-muted">
-          {line.hint === 'controls'
-            ? t('customize.linked.controlsAlways')
-            : t('customize.linked.trackedHint')}
         </span>
       )
     case 'deviceEntry':
@@ -384,7 +401,9 @@ export function LinkedDeviceSource({
       <Switch
         checked={row.tracked}
         disabled={state.busy}
-        aria-label={t('customize.linked.trackFor', { name: row.name ?? row.deviceId })}
+        aria-label={t('customize.linked.trackFor', {
+          name: row.name ?? row.deviceId,
+        })}
         onCheckedChange={(next) => state.setTracked(row.deviceId, next)}
       />
     </label>
@@ -401,12 +420,21 @@ export function LinkedDeviceButtons({
   const { t } = useTranslation()
   if (line.kind === 'deviceSection') {
     const suggestion = state.suggestion
-    if (!state.canAdd || suggestion === null || suggestion.count === 0) return null
+    if (!state.canAdd) return null
+    const empty = state.lines.some((l) => l.kind === 'deviceEmpty')
     return (
-      <Button variant="ghost" size="sm" onClick={state.openPicker}>
-        <Sparkles className="h-3.5 w-3.5" aria-hidden />
-        {t('customize.suggest.hint', { count: suggestion.count, location: suggestion.location })}
-      </Button>
+      <span className="flex items-center justify-end gap-1">
+        {suggestion !== null && suggestion.count > 0 && (
+          <Button variant="ghost" size="sm" onClick={state.openPicker}>
+            <Sparkles className="h-3.5 w-3.5" aria-hidden />
+            {t('customize.suggest.hint', {
+              count: suggestion.count,
+              location: suggestion.location,
+            })}
+          </Button>
+        )}
+        {!empty && <SectionAddButton onAdd={state.openPicker} testId="linked-device-section-add" />}
+      </span>
     )
   }
   if (line.kind !== 'deviceEntry') return null
@@ -417,7 +445,9 @@ export function LinkedDeviceButtons({
       icon={X}
       variant="ghost"
       size="sm"
-      aria-label={t('customize.assign.removeNamed', { name: row.name ?? row.deviceId })}
+      aria-label={t('customize.assign.removeNamed', {
+        name: row.name ?? row.deviceId,
+      })}
       disabled={state.busy}
       onClick={(e) => {
         e.stopPropagation()

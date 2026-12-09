@@ -28,6 +28,7 @@ import {
   useCoreBlocksUpdate,
   useCoreBlocksUpdateComposition,
   useRemoteSetConfig,
+  InfoHint,
 } from '@dominevo/ui-library'
 import { X } from 'lucide-react'
 import { type ReactNode, useRef, useState } from 'react'
@@ -370,11 +371,9 @@ export function UsedByItem({ line }: { readonly line: UsedByTableLine }): ReactN
   switch (line.kind) {
     case 'usedBySection':
       return (
-        <span
-          className="text-caption font-medium uppercase tracking-wide text-foreground-muted"
-          title={t('customize.usedBy.reverseHint')}
-        >
+        <span className="flex items-center gap-1 text-caption font-medium uppercase tracking-wide text-foreground-muted">
           {t('customize.usedBy.section')}
+          <InfoHint>{t('customize.usedBy.reverseHint')}</InfoHint>
         </span>
       )
     case 'usedByPending':

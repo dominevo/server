@@ -12,6 +12,7 @@ import {
   useActionsList,
   useActionsRun,
   useActionsSetLinks,
+  InfoHint,
 } from '@dominevo/ui-library'
 import { useQueryClient } from '@tanstack/react-query'
 import { Play, X } from 'lucide-react'
@@ -171,11 +172,9 @@ export function LinkedActionItem({ line }: { readonly line: LinkedActionTableLin
   switch (line.kind) {
     case 'actionSection':
       return (
-        <span
-          className="text-caption font-medium uppercase tracking-wide text-foreground-muted"
-          title={t('customize.linkedActions.hint')}
-        >
+        <span className="flex items-center gap-1 text-caption font-medium uppercase tracking-wide text-foreground-muted">
           {t('customize.table.section.actions')}
+          <InfoHint>{t('customize.linkedActions.hint')}</InfoHint>
         </span>
       )
     case 'actionPending':

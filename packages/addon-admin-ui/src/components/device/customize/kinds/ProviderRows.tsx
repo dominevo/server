@@ -15,6 +15,7 @@ import {
   useDeviceManagerListBindableCapsForDeviceType,
   useDeviceManagerSetWrapperActive,
   useEventInvalidation,
+  InfoHint,
 } from '@dominevo/ui-library'
 import { type ReactNode, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -153,11 +154,9 @@ export function ProviderItem({ line }: { readonly line: ProviderTableLine }): Re
   switch (line.kind) {
     case 'providerSection':
       return (
-        <span
-          className="text-caption font-medium uppercase tracking-wide text-foreground-muted"
-          title={t('customize.providers.hint')}
-        >
+        <span className="flex items-center gap-1 text-caption font-medium uppercase tracking-wide text-foreground-muted">
           {t('customize.providers.title')}
+          <InfoHint>{t('customize.providers.hint')}</InfoHint>
         </span>
       )
     case 'providerPending':

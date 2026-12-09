@@ -3,8 +3,8 @@
  * with named watt defaults, or linear scale.
  */
 import type { CustomizeCatalogTransform, DeviceType } from '@dominevo/types'
-import { Input, Select, Switch } from '@dominevo/ui-library'
-import type { ReactNode } from 'react'
+import { InfoHint, Input, Select, Switch } from '@dominevo/ui-library'
+import { type ReactNode, useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ScalarTransformKind } from './scalar-fit'
 import {
@@ -208,7 +208,11 @@ function LinearFields({ declared, value, onChange }: LinearFieldsProps): ReactNo
           label={t('customize.scalar.clampMin')}
           value={value.clampMin ?? bounds.min}
           onChange={(clampMin) =>
-            onChange({ ...value, clampMin, clampMax: value.clampMax ?? bounds.max })
+            onChange({
+              ...value,
+              clampMin,
+              clampMax: value.clampMax ?? bounds.max,
+            })
           }
         />
       )}
@@ -217,7 +221,11 @@ function LinearFields({ declared, value, onChange }: LinearFieldsProps): ReactNo
           label={t('customize.scalar.clampMax')}
           value={value.clampMax ?? bounds.max}
           onChange={(clampMax) =>
-            onChange({ ...value, clampMin: value.clampMin ?? bounds.min, clampMax })
+            onChange({
+              ...value,
+              clampMin: value.clampMin ?? bounds.min,
+              clampMax,
+            })
           }
         />
       )}
@@ -235,22 +243,24 @@ interface NumberFieldProps {
 }
 
 function NumberField({ label, value, onChange, hint, min, step }: NumberFieldProps): ReactNode {
+  const inputId = useId()
   return (
     <div className="flex flex-col gap-1">
-      <label className="flex flex-col gap-1">
-        {label}
-        <Input
-          type="number"
-          min={min}
-          step={step}
-          value={Number.isFinite(value) ? value : ''}
-          onChange={(event) => {
-            const next = Number(event.target.value)
-            if (Number.isFinite(next)) onChange(next)
-          }}
-        />
-      </label>
-      {hint !== undefined && <span className="text-foreground-muted">{hint}</span>}
+      <span className="flex items-center gap-1">
+        <label htmlFor={inputId}>{label}</label>
+        {hint !== undefined && <InfoHint>{hint}</InfoHint>}
+      </span>
+      <Input
+        id={inputId}
+        type="number"
+        min={min}
+        step={step}
+        value={Number.isFinite(value) ? value : ''}
+        onChange={(event) => {
+          const next = Number(event.target.value)
+          if (Number.isFinite(next)) onChange(next)
+        }}
+      />
     </div>
   )
 }
