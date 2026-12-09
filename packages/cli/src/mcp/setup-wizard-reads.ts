@@ -214,9 +214,13 @@ export async function readBackupDestinations(
   }
 }
 
-const RuleListSchema = z.looseObject({
+export const RuleListSchema = z.looseObject({
   rules: z.array(
     z.looseObject({
+      id: z.string().optional(),
+      name: z.string().optional(),
+      schedule: z.unknown().optional(),
+      targets: z.array(z.unknown()).optional(),
       enabled: z.boolean().optional(),
       delivery: z.string(),
       conditions: z.looseObject({ devices: z.array(z.number()).optional() }).optional(),

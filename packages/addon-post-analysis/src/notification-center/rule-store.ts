@@ -49,6 +49,7 @@ import {
   normalizeNcMediaPolicy,
   withSystemEventClasses,
   withSystemEventModes,
+  withStoredSystemEventForm,
 } from '@dominevo/types'
 import { warnLegacyAudioClassRules } from './detection-audio-guard.js'
 import { type NcRereadResult, rereadRecordRow } from './durable-reread.js'
@@ -138,7 +139,7 @@ function parseStoredRule(
  * {@link parseStoredRule}, which also says once that it widened a rule.
  */
 function normalizeStoredRule(rule: NcRule): NcRule {
-  return withNormalizedTags(withSystemEventModes(withSystemEventClasses(withNormalizedMedia(rule))))
+  return withNormalizedTags(withStoredSystemEventForm(withNormalizedMedia(rule)))
 }
 
 /**

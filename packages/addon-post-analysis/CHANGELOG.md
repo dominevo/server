@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The rule store writes a system rule through the shared stored-form composition (no behaviour change)
+
 ## [0.1.33] - 2026-12-08
 
 ### Changed

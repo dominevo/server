@@ -1,0 +1,162 @@
+/**
+ * planning#1059: the rule questionnaire covers parcels, active hours and the
+ * recovery of a system alert; the save preview shows the STORED form; a list
+ * tool reads the rules that exist.
+ */
+import type { HubClient } from '@dominevo/develop'
+import { describe, expect, it } from 'vitest'
+import {
+  interviewNcRule,
+  listRules,
+  ncRuleQuestionnaire,
+  saveRule,
+} from '../mcp/configure-nc-rules.js'
+import type { McpContext } from '../mcp/context.js'
+import { notificationTargetAnswers } from './configure-fixtures.js'
+import { withWrites } from './configure-gate-ctx.js'
+import { fakeHub } from './ops-fake-hub.js'
+
+const hubAnswers = {
+  ...notificationTargetAnswers([
+    { id: 'tg-1', name: 'Phone', kind: 'ntfy', enabled: true, config: {} },
+  ]),
+  'deviceManager.listAll': [{ id: 7, name: 'Porch' }],
+  'zones.listZones': [],
+}
+
+const detection = {
+  type: 'detection' as const,
+  cameras: [7],
+  zones: [],
+  quietHours: null,
+  targets: ['Phone'],
+  name: 'r',
+}
+
+async function clientOf(ctx: McpContext): Promise<HubClient> {
+  const conn = await ctx.hub()
+  if (!conn.ok) throw new Error('no hub')
+  return conn.connection.client
+}
+
+describe('parcel rules', () => {
+  it('class package with an immediate delivery is a problem', async () => {
+    const { ctx } = fakeHub(hubAnswers)
+    const out = await ncRuleQuestionnaire(ctx, {
+      ...detection,
+      delivery: 'immediate',
+      classes: ['package'],
+    })
+    if (out.status !== 'need-answers') throw new Error(JSON.stringify(out))
+    expect(JSON.stringify(out.problems)).toMatch(/package-event/)
+  })
+
+  it('package-event with a phase is ready, with no classes', async () => {
+    const { ctx } = fakeHub(hubAnswers)
+    const out = await ncRuleQuestionnaire(ctx, {
+      ...detection,
+      delivery: 'package-event',
+      packagePhase: 'delivered',
+    })
+    if (out.status !== 'ready') throw new Error(JSON.stringify(out))
+    expect(out.rule.delivery).toBe('package-event')
+    expect(out.rule.conditions.packagePhase).toBe('delivered')
+    expect(out.rule.conditions.classes ?? []).toEqual([])
+  })
+})
+
+describe('active hours', () => {
+  it('a plain window, no invert', async () => {
+    const { ctx } = fakeHub(hubAnswers)
+    const out = await ncRuleQuestionnaire(ctx, {
+      ...detection,
+      classes: ['person'],
+      delivery: 'immediate',
+      quietHours: undefined,
+      activeHours: { from: '20:00', to: '07:00' },
+    })
+    if (out.status !== 'ready') throw new Error(JSON.stringify(out))
+    expect(out.rule.schedule?.windows[0]).toMatchObject({ startMinute: 1200, endMinute: 420 })
+    expect(out.rule.schedule?.invert).toBeFalsy()
+  })
+
+  it('quiet and active together is a problem', async () => {
+    const { ctx } = fakeHub(hubAnswers)
+    const out = await ncRuleQuestionnaire(ctx, {
+      ...detection,
+      classes: ['person'],
+      delivery: 'immediate',
+      quietHours: { from: '22:00', to: '06:00' },
+      activeHours: { from: '20:00', to: '07:00' },
+    })
+    if (out.status !== 'need-answers') throw new Error(JSON.stringify(out))
+    expect(JSON.stringify(out.problems)).toMatch(/exclude each other/)
+  })
+})
+
+describe('device-offline recovery: the preview is what is stored', () => {
+  async function preview(recovery: boolean): Promise<string> {
+    const { ctx } = fakeHub(hubAnswers)
+    const out = await interviewNcRule(await clientOf(ctx), {
+      type: 'system',
+      systemEvents: ['device-offline'],
+      name: 'Off',
+      targets: ['Phone'],
+      recovery: recovery ? 'yes' : 'no',
+    })
+    if (out.status !== 'ready') throw new Error(JSON.stringify(out))
+    const result = await saveRule(withWrites(ctx), { rule: out.rule }, undefined)
+    if (result.status !== 'dry-run') throw new Error(JSON.stringify(result))
+    return JSON.stringify(result)
+  }
+
+  it('recovery false: only device-offline', async () => {
+    expect(await preview(false)).toMatch(/"kinds":\["device-offline"\]/)
+  })
+
+  it('recovery true: device-offline and device-online', async () => {
+    expect(await preview(true)).toMatch(/"kinds":\["device-offline","device-online"\]/)
+  })
+
+  it('asks the question when it is unanswered', async () => {
+    const { ctx } = fakeHub(hubAnswers)
+    const out = await ncRuleQuestionnaire(ctx, {
+      type: 'system',
+      systemEvents: ['device-offline'],
+      name: 'Off',
+      targets: ['Phone'],
+    })
+    if (out.status !== 'need-answers') throw new Error(JSON.stringify(out))
+    expect(out.questions.map((q) => q.field)).toContain('recovery')
+  })
+})
+
+describe('the rules list tool', () => {
+  it('prints the rules the hub holds', async () => {
+    const { ctx } = fakeHub({
+      'notificationRules.listRules': {
+        rules: [
+          {
+            id: 'r1',
+            name: 'Night',
+            enabled: true,
+            delivery: 'immediate',
+            conditions: { classes: ['person'] },
+            targets: [{ targetId: 'tg-1' }, { targetId: 'tg-2' }],
+            schedule: {
+              windows: [{ days: [0, 1, 2, 3, 4, 5, 6], startMinute: 1200, endMinute: 420 }],
+            },
+          },
+        ],
+      },
+    })
+    const out = await listRules(await clientOf(ctx))
+    if (out.status !== 'ok') throw new Error(JSON.stringify(out))
+    expect(out.rules[0]).toMatchObject({
+      id: 'r1',
+      name: 'Night',
+      targets: 2,
+      schedule: 'notifies only from 20:00 to 07:00 (every day)',
+    })
+  })
+})

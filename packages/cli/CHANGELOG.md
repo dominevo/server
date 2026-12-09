@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The notification-rule questionnaire now covers parcel rules (package-event with a phase), active hours, and the recovery of a device or node alert, previews a rule as it will be stored, and adds a read-only rules list tool
+
 ## [0.1.21] - 2026-12-08
 
 ### Changed

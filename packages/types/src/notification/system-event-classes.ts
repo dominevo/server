@@ -328,3 +328,14 @@ export function withSystemEventClasses<T extends NcSystemEventClassSubject>(rule
     conditions: { ...rule.conditions, systemEvent: { ...condition, kinds } },
   }
 }
+
+/**
+ * A system rule as the rule store keeps it: the classes completed with both
+ * edges ({@link withSystemEventClasses}), then the delivery in its normalised
+ * `modes` shape ({@link withSystemEventModes}). The ONE composition both the
+ * rule store (load and every write) and a preview of a save use, so a preview
+ * shows what will be stored. A copy, never a mutation.
+ */
+export function withStoredSystemEventForm<T extends NcSystemEventClassSubject>(rule: T): T {
+  return withSystemEventModes(withSystemEventClasses(rule))
+}

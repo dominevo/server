@@ -2573,6 +2573,7 @@ export {
   systemEventClassKinds,
   systemEventClassOf,
   withSystemEventClasses,
+  withStoredSystemEventForm,
 } from './notification/system-event-classes.js'
 // ── The delivery modes of a system rule (D1019) ──
 export {

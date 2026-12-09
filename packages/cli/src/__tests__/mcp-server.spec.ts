@@ -157,6 +157,7 @@ describe('dominevo mcp — toolset selection', () => {
         'configure_ha_guide',
         'configure_notification_rule_questionnaire',
         'configure_notification_rule_save',
+        'configure_notification_rules_list',
         'configure_notification_target_test',
         'configure_notification_target_upsert',
         'configure_notification_targets',

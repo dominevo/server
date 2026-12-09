@@ -608,6 +608,7 @@ describe('configure_notification_rule_questionnaire', () => {
       type: 'system',
       name: 'Node down',
       systemEvents: ['node-offline', 'storage-location-low'],
+      recovery: 'no' as const,
       targets: ['Phone'],
     })
     if (out.status !== 'ready') throw new Error(JSON.stringify(out))

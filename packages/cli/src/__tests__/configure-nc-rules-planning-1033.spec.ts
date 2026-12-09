@@ -31,6 +31,7 @@ describe('the system-rule questionnaire reads the same event kinds as the save',
     const out = await ncRuleQuestionnaire(ctx, {
       type: 'system',
       systemEvents: ['device-offline'],
+      recovery: 'no' as const,
       name: 'Offline',
       targets: ['Phone'],
     })
@@ -61,6 +62,7 @@ describe('the system-rule questionnaire reads the same event kinds as the save',
     const out = await ncRuleQuestionnaire(ctx, {
       type: 'system',
       systemEvents: ['device-offline', 'node-offline'],
+      recovery: 'no' as const,
       name: 'x',
       targets: ['Phone'],
     })

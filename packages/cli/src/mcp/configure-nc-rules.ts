@@ -14,9 +14,13 @@ import {
   MACRO_LABELS,
   NC_SYSTEM_EVENT_FAMILIES,
   NcRuleInputSchema,
+  NcScheduleSchema,
   describeSystemEventFamilyProblem,
   systemEventFamilyProblems,
   systemEventKindsOfFamily,
+  systemEventClassOf,
+  withStoredSystemEventForm,
+  type NcSystemEventDelivery,
   type NcRuleInput,
   type NcSchedule,
   type NcSystemEventKind,
@@ -34,6 +38,7 @@ import {
 import { readTargets, readZones, type TargetRef, type ZoneRef } from './configure-hub-reads.js'
 import type { McpContext, ToolTextResult } from './context.js'
 import { readQuery, withHub, type NoSessionResult } from './ops-hub.js'
+import { RuleListSchema } from './setup-wizard-reads.js'
 import type {
   Choice,
   NeedAnswers,
@@ -61,7 +66,11 @@ export const NcRuleAnswersSchema = z.object({
   /** System rule only: the system event kinds to be told about. */
   systemEvents: z.array(z.string().min(1)).optional(),
   name: z.string().min(1).max(200).optional(),
-  delivery: z.enum(['immediate', 'track-end']).optional(),
+  delivery: z.enum(['immediate', 'track-end', 'package-event']).optional(),
+  /** Package rule only (delivery `package-event`): told when it is delivered, picked up, or both. */
+  packagePhase: z.enum(['delivered', 'picked-up', 'both']).optional(),
+  /** System rule only: also tell when the device or node is back ("yes"), or only when it fails ("no"). */
+  recovery: z.enum(['yes', 'no']).optional(),
   /** Camera ids; `[]` means every camera. */
   cameras: z.array(z.number().int().nonnegative()).optional(),
   classes: z.array(z.string().min(1)).optional(),
@@ -70,6 +79,8 @@ export const NcRuleAnswersSchema = z.object({
   minConfidence: z.number().min(0).max(1).optional(),
   /** `null` states "no quiet hours"; absent means not asked yet. */
   quietHours: QuietHoursAnswerSchema.nullable().optional(),
+  /** Notify ONLY in this window (the opposite of quietHours; send one of the two). `null` = not used. */
+  activeHours: QuietHoursAnswerSchema.nullable().optional(),
   /** Target ids or names. */
   targets: z.array(z.string().min(1)).optional(),
   cooldownSeconds: z.number().int().min(0).max(86_400).optional(),
@@ -115,6 +126,16 @@ const DELIVERY_CHOICES: readonly Choice[] = [
     value: 'track-end',
     label: 'once, when the subject has gone (one notification per visit)',
   },
+  {
+    value: 'package-event',
+    label: 'a parcel: when a package is delivered or picked up (not for people or vehicles)',
+  },
+]
+
+const PACKAGE_PHASE_CHOICES: readonly Choice[] = [
+  { value: 'delivered', label: 'when a package is delivered' },
+  { value: 'picked-up', label: 'when a package is picked up' },
+  { value: 'both', label: 'both' },
 ]
 
 function minuteOf(hhmm: string): number | null {
@@ -124,13 +145,13 @@ function minuteOf(hhmm: string): number | null {
   return hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59 ? hour * 60 + minute : null
 }
 
-function scheduleOf(q: QuietHoursAnswer): NcSchedule | null {
+function scheduleOf(q: QuietHoursAnswer, invert = true): NcSchedule | null {
   const start = minuteOf(q.from)
   const end = minuteOf(q.to)
   if (start === null || end === null || start === end) return null
   return {
     windows: [{ days: [...(q.days ?? ALL_DAYS)], startMinute: start, endMinute: end }],
-    invert: true,
+    ...(invert ? { invert: true } : {}),
   }
 }
 
@@ -237,6 +258,19 @@ async function interviewSystemRule(
         })
     }
   }
+  const hasRecovery = (answers.systemEvents ?? []).some(
+    (kind) => (systemEventClassOf(kind)?.recovery.length ?? 0) > 0,
+  )
+  if (hasRecovery && answers.recovery === undefined) {
+    questions.push({
+      field: 'recovery',
+      ask: 'Also notify when it comes back (the recovery)? Send "yes" or "no".',
+      choices: [
+        { value: 'yes', label: 'yes: tell me when it fails and when it is back' },
+        { value: 'no', label: 'no: only when it fails' },
+      ],
+    })
+  }
   const resolved = await resolveTargets(client, answers, questions, problems)
   if ('status' in resolved) return resolved
   if (answers.name === undefined)
@@ -263,6 +297,12 @@ async function interviewSystemRule(
     enabled: true,
     delivery: 'system-event' as const,
     conditions: { systemEvent: { kinds: [...kinds] } },
+    systemEventDelivery: {
+      mode: 'modes' as const,
+      onActivation: true,
+      onDeactivation: answers.recovery === 'yes',
+    } satisfies NcSystemEventDelivery,
+    media: { image: 'none' as const },
     targets: resolved.refs.map((t) => ({ targetId: t.id })),
     throttle: {
       cooldownSec: answers.cooldownSeconds ?? 300,
@@ -293,6 +333,7 @@ async function interviewSystemRule(
     summary: [
       `Tell the administrator about ${kinds.join(', ')}`,
       `  to ${resolved.refs.map((t) => t.name).join(', ')}`,
+      answers.recovery === 'yes' ? '  and when it is back' : '  not when it is back',
       `  at most once every ${parsed.data.throttle.cooldownSec}s`,
     ],
     rule: parsed.data,
@@ -311,11 +352,32 @@ async function interviewDetectionRule(
   if (!cameras.ok) return { status: 'unavailable', reason: cameras.reason }
   const cameraIds = new Set(cameras.value.map((c) => c.id))
 
+  const isPackage = answers.delivery === 'package-event'
   if (answers.delivery === undefined) {
     questions.push({
       field: 'delivery',
       ask: 'When should it notify?',
       choices: DELIVERY_CHOICES,
+    })
+  }
+  if (isPackage && answers.packagePhase === undefined) {
+    questions.push({
+      field: 'packagePhase',
+      ask: 'Which parcel moment?',
+      choices: PACKAGE_PHASE_CHOICES,
+    })
+  }
+  if (!isPackage && answers.packagePhase !== undefined) {
+    problems.push({
+      field: 'packagePhase',
+      problem: 'packagePhase applies only to delivery "package-event"',
+    })
+  }
+  if (!isPackage && (answers.classes ?? []).includes('package')) {
+    problems.push({
+      field: 'classes',
+      problem:
+        'a parcel is told by delivery "package-event" (with packagePhase), not by the class "package" with an immediate or track-end delivery',
     })
   }
   if (answers.cameras === undefined) {
@@ -333,7 +395,7 @@ async function interviewDetectionRule(
         })
     }
   }
-  if ((answers.classes ?? []).length === 0) {
+  if (!isPackage && (answers.classes ?? []).length === 0) {
     questions.push({
       field: 'classes',
       ask: 'What should it notify about? One or more classes.',
@@ -351,7 +413,9 @@ async function interviewDetectionRule(
       if (!read.ok) return { status: 'unavailable', reason: read.reason }
       zones = [...zones, ...read.value]
     }
-    if (answers.zones === undefined) {
+    if (isPackage) {
+      // A parcel rule is scoped by camera and phase only.
+    } else if (answers.zones === undefined) {
       if (zones.length > 0) {
         questions.push({
           field: 'zones',
@@ -370,16 +434,28 @@ async function interviewDetectionRule(
     }
   }
 
-  if (answers.quietHours === undefined) {
+  if (answers.quietHours && answers.activeHours) {
+    problems.push({
+      field: 'activeHours',
+      problem:
+        'quietHours and activeHours exclude each other: send one window, and null for the other',
+    })
+  } else if (answers.quietHours === undefined && answers.activeHours === undefined) {
     questions.push({
       field: 'quietHours',
-      ask: 'Quiet hours? Send null for none, or { from: "HH:MM", to: "HH:MM", days? }. It stays silent in that window; a window may cross midnight.',
+      ask: 'Quiet hours? Send null for none, or { from: "HH:MM", to: "HH:MM", days? }. It stays silent in that window; a window may cross midnight. To notify ONLY in a window instead, answer activeHours with the same shape (and quietHours null).',
     })
-  } else if (answers.quietHours !== null && scheduleOf(answers.quietHours) === null) {
-    problems.push({
-      field: 'quietHours',
-      problem: 'from and to must be two different times of day (HH:MM)',
-    })
+  } else {
+    if (answers.quietHours && scheduleOf(answers.quietHours) === null)
+      problems.push({
+        field: 'quietHours',
+        problem: 'from and to must be two different times of day (HH:MM)',
+      })
+    if (answers.activeHours && scheduleOf(answers.activeHours, false) === null)
+      problems.push({
+        field: 'activeHours',
+        problem: 'from and to must be two different times of day (HH:MM)',
+      })
   }
 
   const resolved = await resolveTargets(client, answers, questions, problems)
@@ -394,14 +470,18 @@ async function interviewDetectionRule(
 
   const cameraScope = answers.cameras ?? []
   const classes = answers.classes ?? []
-  const schedule = answers.quietHours ? scheduleOf(answers.quietHours) : null
+  const schedule = answers.activeHours
+    ? scheduleOf(answers.activeHours, false)
+    : answers.quietHours
+      ? scheduleOf(answers.quietHours)
+      : null
   const draft = {
     name: answers.name ?? '',
     enabled: true,
     delivery: answers.delivery ?? 'immediate',
     conditions: {
       ...(cameraScope.length > 0 ? { devices: [...cameraScope] } : {}),
-      classes: [...classes],
+      ...(isPackage ? { packagePhase: answers.packagePhase } : { classes: [...classes] }),
       ...(zoneIds.length > 0 ? { zones: { ids: [...zoneIds] } } : {}),
       ...(answers.minConfidence !== undefined ? { minConfidence: answers.minConfidence } : {}),
       source: 'pipeline' as const,
@@ -440,11 +520,15 @@ async function interviewDetectionRule(
       ? ` in ${zoneIds.map((id) => zones.find((zn) => zn.id === id)?.name ?? id).join(', ')}`
       : ''
   const summary = [
-    `Notify ${answers.delivery === 'track-end' ? 'once when the subject has gone' : 'as soon as it is seen'}: ${classes.join(' or ')} on ${where}${inZones}`,
+    isPackage
+      ? `Notify when a package is ${answers.packagePhase === 'both' ? 'delivered or picked up' : answers.packagePhase === 'picked-up' ? 'picked up' : 'delivered'} on ${where}`
+      : `Notify ${answers.delivery === 'track-end' ? 'once when the subject has gone' : 'as soon as it is seen'}: ${classes.join(' or ')} on ${where}${inZones}`,
     `  to ${targetRefs.map((t) => t.name).join(', ')}`,
-    answers.quietHours
-      ? `  silent from ${answers.quietHours.from} to ${answers.quietHours.to}`
-      : '  no quiet hours',
+    answers.activeHours
+      ? `  only from ${answers.activeHours.from} to ${answers.activeHours.to}`
+      : answers.quietHours
+        ? `  silent from ${answers.quietHours.from} to ${answers.quietHours.to}`
+        : '  no quiet hours',
     `  at most once every ${parsed.data.throttle.cooldownSec}s per camera`,
   ]
   return {
@@ -577,14 +661,19 @@ export function saveRuleSpec(client: HubClient): GatedToolSpec<SaveRuleArgs> {
         }
       }
       if (args.ruleId === undefined) {
+        // The STORED form: what the rule store keeps, not what was sent.
+        const stored = withStoredSystemEventForm(parsed.data)
         return {
           confirmable: true,
           describe: {
             action: 'create notification rule',
-            name: parsed.data.name,
-            enabled: parsed.data.enabled,
-            delivery: parsed.data.delivery,
-            conditions: parsed.data.conditions,
+            name: stored.name,
+            enabled: stored.enabled,
+            delivery: stored.delivery,
+            conditions: stored.conditions,
+            ...(stored.systemEventDelivery !== undefined
+              ? { systemEventDelivery: stored.systemEventDelivery }
+              : {}),
             schedule: describeSchedule(parsed.data.schedule),
             targets: parsed.data.targets.length,
             effect:
@@ -651,16 +740,60 @@ export async function saveRule(
   return adminGated(ctx, saveRuleSpec, args, confirmToken)
 }
 
+export const LIST_RULES_TOOL = 'configure_notification_rules_list'
+
+export interface RuleSummary {
+  readonly id: string | null
+  readonly name: string | null
+  readonly enabled: boolean
+  readonly delivery: string
+  readonly conditions: { readonly [key: string]: unknown }
+  readonly schedule: string
+  readonly targets: number
+}
+
+export type RuleListResult =
+  | { readonly status: 'ok'; readonly rules: readonly RuleSummary[] }
+  | Unavailable
+
+/** Read-only: the rules that exist, in operator words. */
+export async function listRules(client: HubClient): Promise<RuleListResult> {
+  const read = await readQuery(client, 'notificationRules.listRules', {}, RuleListSchema)
+  if (!read.ok) return { status: 'unavailable', reason: read.reason }
+  return {
+    status: 'ok',
+    rules: read.value.rules.map((r) => {
+      const schedule = NcScheduleSchema.safeParse(r.schedule)
+      return {
+        id: r.id ?? null,
+        name: r.name ?? null,
+        enabled: r.enabled !== false,
+        delivery: r.delivery,
+        conditions: r.conditions ?? {},
+        schedule: describeSchedule(schedule.success ? schedule.data : undefined),
+        targets: r.targets?.length ?? 0,
+      }
+    }),
+  }
+}
+
 const GATE_HOW =
   'Two steps: call without confirm_token for a preview and a one-shot token, then call again with the SAME arguments and that token. Needs an admin `dominevo login` session.'
 
 export function registerNcRuleTools(server: McpServer, ctx: McpContext): void {
   server.tool(
     'configure_notification_rule_questionnaire',
-    'Interview for a notification rule: a detection rule (cameras, classes, zones, quiet hours, targets) or a system rule (a node or device offline, a disk full: the events, the targets). Start with no `answers`: the first question is which of the two. Stateless: send every answer so far in `answers`; it returns the questions still open, with choices read from the hub, or `ready` with a summary and the rule. Writes nothing.',
+    'Interview for a notification rule: a detection rule (cameras, classes, zones, quiet hours or active hours, targets), a parcel rule (delivery package-event + packagePhase: delivered, picked-up, both) or a system rule (a node or device offline, a disk full: the events, whether to also tell the recovery, the targets). Start with no `answers`: the first question is which of the two. Stateless: send every answer so far in `answers`; it returns the questions still open, with choices read from the hub, or `ready` with a summary and the rule. Writes nothing.',
     { answers: NcRuleAnswersSchema.optional() },
     async ({ answers }): Promise<ToolTextResult> =>
       text(await ncRuleQuestionnaire(ctx, answers ?? {})),
+  )
+  server.tool(
+    LIST_RULES_TOOL,
+    'List the notification rules that exist: name, id, enabled, delivery, conditions, schedule in words, number of targets. Read-only.',
+    {},
+    async (): Promise<ToolTextResult> =>
+      text(await withHub(ctx, ({ client }) => listRules(client))),
   )
   server.tool(
     SAVE_RULE_TOOL,
