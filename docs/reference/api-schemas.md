@@ -121,6 +121,7 @@ Enum: `"operator" \| "auto"`
 
 ### `AdoptionAdoptInputSchema`
 
+- `addonId?`: `string`
 - `integrationId`: `string`
 - `childNativeIds`: `string[]`
 - `filter?`: `string`
@@ -139,11 +140,13 @@ Enum: `"operator" \| "auto"`
 
 ### `AdoptionGetCandidateInputSchema`
 
+- `addonId?`: `string`
 - `integrationId`: `string`
 - `childNativeId`: `string`
 
 ### `AdoptionListCandidatesInputSchema`
 
+- `addonId?`: `string`
 - `integrationId`: `string`
 - `page?`: `number = 1`
 - `pageSize?`: `number = 50`
@@ -174,6 +177,7 @@ Enum: `"operator" \| "auto"`
 
 ### `AdoptionReleaseInputSchema`
 
+- `addonId?`: `string`
 - `integrationId`: `string`
 - `camDeviceId`: `number`
 

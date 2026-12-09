@@ -175,8 +175,19 @@ export const CandidateQueryFilterSchema = z.object({
   unadoptedOnly: z.boolean().optional(),
 })
 
+/** An id is never the empty string: `''` is not "absent", it is a caller bug (planning#1083). */
+const IntegrationIdSchema = z.string().min(1)
+
+/**
+ * The top-level `{ addonId }` provider pin every `deviceAdoption.*` call may carry. The router strips it
+ * before the provider is called; declaring it here makes an empty pin a 400 at the input boundary instead
+ * of a late `provider "" not found`.
+ */
+const AddonPinShape = { addonId: z.string().min(1).optional() }
+
 export const ListCandidatesInputSchema = z.object({
-  integrationId: z.string(),
+  ...AddonPinShape,
+  integrationId: IntegrationIdSchema,
   page: z.number().int().positive().default(1),
   // Pagination is client-side in the adoption UI: the modal fetches the whole
   // candidate set in one page and the shared list paginates locally. The cap
@@ -201,7 +212,8 @@ export const ListCandidatesOutputSchema = z.object({
 })
 
 export const GetCandidateInputSchema = z.object({
-  integrationId: z.string(),
+  ...AddonPinShape,
+  integrationId: IntegrationIdSchema,
   childNativeId: z.string(),
 })
 
@@ -288,7 +300,8 @@ const PerCandidateSchema = z.object({
   hiddenChildIds: z.array(z.string()).optional(),
 })
 export const AdoptInputSchema = z.object({
-  integrationId: z.string(),
+  ...AddonPinShape,
+  integrationId: IntegrationIdSchema,
   /**
    * Candidate native ids to adopt. Their MEANING is filter-relative: under the
    * default `'devices'` granularity these are device-native ids; under a
@@ -322,13 +335,15 @@ export const AdoptResultSchema = z.object({
 })
 
 export const ReleaseInputSchema = z.object({
-  integrationId: z.string(),
+  ...AddonPinShape,
+  integrationId: IntegrationIdSchema,
   /** Parent Dominevo device id (NOT an accessory child id). Removing
    *  the parent cascades into every accessory. */
   camDeviceId: z.number().int().nonnegative(),
 })
 
 export const ResyncInputSchema = z.object({
+  ...AddonPinShape,
   /** Parent Dominevo device id of an adopted device. The provider resolves its
    *  source (integration/broker + native id) and re-aligns the device's
    *  structural spec (type/role/capabilities/units) with the live mapping,
@@ -364,7 +379,7 @@ export const deviceAdoptionCapability = {
   methods: {
     /** The filters an integration offers to narrow its discovered candidates. */
     listCandidateFilters: method(
-      z.object({ integrationId: z.string() }),
+      z.object({ integrationId: IntegrationIdSchema, ...AddonPinShape }),
       z.object({ filters: z.array(AdoptionFilterSchema) }),
       { auth: 'admin' },
     ),
@@ -377,10 +392,14 @@ export const deviceAdoptionCapability = {
       auth: 'admin',
     }),
     /** Rescan an integration for new candidates and report the adoption status. */
-    refresh: method(z.object({ integrationId: z.string() }), AdoptionStatusSchema, {
-      kind: 'mutation',
-      auth: 'admin',
-    }),
+    refresh: method(
+      z.object({ integrationId: IntegrationIdSchema, ...AddonPinShape }),
+      AdoptionStatusSchema,
+      {
+        kind: 'mutation',
+        auth: 'admin',
+      },
+    ),
     /** Adopt a discovered candidate as a device. */
     adopt: method(AdoptInputSchema, AdoptResultSchema, {
       kind: 'mutation',

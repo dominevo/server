@@ -1,4 +1,5 @@
 import type { SignInApprovals } from '../../auth/signin-approvals.js'
+import { createIntegrationAddonResolver } from './integration-addon-resolver'
 import * as path from 'node:path'
 // All capability tRPC routers are built at runtime by `buildRuntimeCapRouters`
 // (from `ALL_CAPABILITY_DEFINITIONS`). This file wires only the `server-provided`
@@ -462,19 +463,15 @@ function buildCapabilityRouters(services: RouterServices, servedProcedures: Proc
   // (`import type`) — its value is never called; the codegen
   // `generated-cap-mounts.ts` / `generated-cap-routers.ts` remain the TYPE
   // source of record.
-  const integrationRegistry = services.addonRegistry.getIntegrationRegistry()
   const deviceRegistry = services.addonRegistry.getDeviceRegistry()
   const dynamicCaps: ReturnType<typeof mountAllCaps> = buildRuntimeCapRouters({
     capabilityRegistry: services.capabilityRegistry,
     moleculer: services.moleculer,
     serverProviders: buildServerProviders(services),
     logger: services.loggingService.createLogger('cap-router'),
-    resolveIntegrationAddonId: integrationRegistry
-      ? async (integrationId) => {
-          const row = await integrationRegistry.getIntegration(integrationId)
-          return row?.addonId ?? null
-        }
-      : undefined,
+    resolveIntegrationAddonId: createIntegrationAddonResolver(() =>
+      services.addonRegistry.getIntegrationRegistry(),
+    ),
     resolveDeviceAddonId: (camDeviceId) => deviceRegistry.getAddonId(camDeviceId),
   }) as ReturnType<typeof mountAllCaps>
 
