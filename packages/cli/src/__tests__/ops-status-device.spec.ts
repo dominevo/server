@@ -12,6 +12,32 @@ const node = (id: string, extra: object = {}): object => ({
 })
 
 describe('ops_status', () => {
+  it('says a wrapper image update is available while the server closure is current', async () => {
+    const { ctx } = fakeHub({
+      'nodes.topology': [node('hub')],
+      'serverManagement.getServerPackageStatus': {
+        runningVersion: '1.2.3',
+        updateAvailable: false,
+        imageContract: {
+          state: 'behind-patch',
+          seedVersion: '0.1.99',
+          contractVersion: '0.1.104',
+        },
+        wrapper: { kind: 'docker' },
+      },
+      'alerts.list': [],
+      'addons.listUpdates': [],
+    })
+    const out = await opsStatus(ctx)
+    if (out.status !== 'ok') throw new Error('expected ok')
+    expect(out.nodes?.[0]).toMatchObject({
+      updateAvailable: false,
+      wrapperUpdateAvailable: true,
+      wrapperFrom: '0.1.99',
+      wrapperTo: '0.1.104',
+    })
+  })
+
   it('answers no-session without a hub', async () => {
     const out = await opsStatus(noSessionContext())
     expect(out).toMatchObject({ status: 'no-session' })
@@ -33,7 +59,13 @@ describe('ops_status', () => {
         { severity: 'info', title: 'old', status: 'resolved' },
       ],
       'addons.listUpdates': [
-        { name: 'x', currentVersion: '1', latestVersion: '2', category: 'addon', isSystem: false },
+        {
+          name: 'x',
+          currentVersion: '1',
+          latestVersion: '2',
+          category: 'addon',
+          isSystem: false,
+        },
       ],
     })
     const out = await opsStatus(ctx)
@@ -86,7 +118,12 @@ describe('ops_status', () => {
     if (out.status !== 'ok') throw new Error('expected ok')
     expect(out.addonsNeedingUpdate?.items.map((i) => i.name)).toEqual(['addon-x'])
     expect(out.addonsNeedingUpdate?.heldWithServer).toEqual([
-      { name: 'addon-admin-ui', from: '0.1.80', to: '0.1.81', reason: 'ships-with-server' },
+      {
+        name: 'addon-admin-ui',
+        from: '0.1.80',
+        to: '0.1.81',
+        reason: 'ships-with-server',
+      },
     ])
   })
 

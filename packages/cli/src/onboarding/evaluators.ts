@@ -22,7 +22,7 @@ import {
   type CameraSetupFact,
   type RuleFact,
 } from '../mcp/setup-wizard-reads.js'
-import type { VersionProbe } from '../mcp/version-probe.js'
+import { wrapperNoun, type VersionProbe } from '../mcp/version-probe.js'
 import type { HubFacts, NodeCapacity, OnboardingFacts } from './facts.js'
 
 export type StepStatus = 'done' | 'missing' | 'suggested' | 'not-needed' | 'unknown'
@@ -523,6 +523,13 @@ const keepCurrent: StepEvaluator = onHub((hub) => {
   const probe = hub.versions
   if (probe === null) return unknown('versions could not be probed')
   const states = [probe.server, probe.addons, probe.cli]
+  if (probe.wrapper != null) {
+    return {
+      status: 'suggested',
+      detail: `a ${wrapperNoun(probe.wrapper.kind)} update is available (${probe.wrapper.from ?? '?'} → ${probe.wrapper.to ?? '?'}): the closure update does not replace it, recreate the container or update the app; ${versionsLine(probe)}`,
+      focusAction: 'updates',
+    }
+  }
   if (states.some((v) => v.state === 'behind')) {
     return {
       status: 'suggested',

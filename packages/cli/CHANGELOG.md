@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+- ops_status and the setup wizard now say when the container image or desktop app is behind, not only ops_update_check
 
 ## [0.1.21] - 2026-12-08
 

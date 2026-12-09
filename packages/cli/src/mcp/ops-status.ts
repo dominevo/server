@@ -13,6 +13,7 @@ import {
   type HeldAddonUpdate,
   type InstalledNewer,
 } from './addon-update-partition.js'
+import { wrapperVerdict } from './ops-update-model.js'
 import {
   ADMIN_ONLY_NOTE,
   cap,
@@ -74,6 +75,13 @@ export interface NodeSummary {
   readonly versionReason?: string
   readonly restartRequired: boolean | null
   readonly updateAvailable: boolean | null
+  /**
+   * The wrapper (image or app) is behind its contract: `updateAvailable` covers the
+   * closure only. `null` when nothing was proved; `ops_update_check` has the steps.
+   */
+  readonly wrapperUpdateAvailable: boolean | null
+  readonly wrapperFrom: string | null
+  readonly wrapperTo: string | null
   readonly capabilityCount: number
   /** `online-but-capless` (D848): the node answers but registered no capability. */
   readonly flags: readonly 'online-but-capless'[]
@@ -130,6 +138,12 @@ export function isCapless(node: z.infer<typeof TopologyNodeSchema>, count: numbe
   )
 }
 
+const NO_WRAPPER = {
+  wrapperUpdateAvailable: null,
+  wrapperFrom: null,
+  wrapperTo: null,
+} as const
+
 async function nodeSummary(
   connection: HubConnection,
   node: z.infer<typeof TopologyNodeSchema>,
@@ -151,6 +165,7 @@ async function nodeSummary(
       versionReason: 'node is offline',
       restartRequired: null,
       updateAvailable: null,
+      ...NO_WRAPPER,
     }
   }
   const input = node.isHub === true ? undefined : { nodeId: node.id }
@@ -167,13 +182,18 @@ async function nodeSummary(
       versionReason: status.reason,
       restartRequired: null,
       updateAvailable: null,
+      ...NO_WRAPPER,
     }
   }
+  const wrapper = wrapperVerdict(status.value)
   return {
     ...base,
     serverVersion: status.value.runningVersion,
     restartRequired: status.value.restartRequired ?? null,
     updateAvailable: status.value.updateAvailable ?? null,
+    wrapperUpdateAvailable: wrapper.behind,
+    wrapperFrom: wrapper.behind === true ? wrapper.from : null,
+    wrapperTo: wrapper.behind === true ? wrapper.to : null,
   }
 }
 

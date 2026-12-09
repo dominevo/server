@@ -415,6 +415,27 @@ describe('setup_wizard: against a hub', () => {
     expect(answer.unavailable[id]).toContain('exploded')
   })
 
+  it('keep-current is suggested, not done, while the wrapper image is behind its contract', async () => {
+    const answer = await wizard(
+      healthy({
+        'serverManagement.getServerPackageStatus': {
+          runningVersion: '1.0.0',
+          latestVersion: '1.0.0',
+          imageContract: {
+            state: 'behind-patch',
+            seedVersion: '0.1.99',
+            contractVersion: '0.1.104',
+            message: 'the image is behind',
+          },
+          wrapper: { kind: 'docker' },
+        },
+      }),
+    )
+
+    expect(step(answer, 'keep-current').status).toBe('suggested')
+    expect(step(answer, 'keep-current').detail).toContain('image')
+  })
+
   it('an admin that still has the default password is missing, even with 2FA', async () => {
     const answer = await wizard(
       healthy({
@@ -743,8 +764,16 @@ describe('setup_wizard: the capacity verdict', () => {
 
   it('both numbers are shown: planned by Auto tune headroom, and the raw measured limit', async () => {
     const { ctx } = fakeHub(
-      { ...HEALTHY, ...alone, 'pipelineOrchestrator.getNodeCapacityVerdict': [node('hub', 8, 9)] },
-      { extra: { onboardingState: memoryStateStore({ feasibility: REMEMBERED }) } },
+      {
+        ...HEALTHY,
+        ...alone,
+        'pipelineOrchestrator.getNodeCapacityVerdict': [node('hub', 8, 9)],
+      },
+      {
+        extra: {
+          onboardingState: memoryStateStore({ feasibility: REMEMBERED }),
+        },
+      },
     )
 
     const answer = await wizard(ctx)

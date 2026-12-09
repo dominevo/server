@@ -11,7 +11,7 @@
 import { z } from 'zod'
 import type { McpContext } from './context.js'
 import { readQuery } from './ops-hub.js'
-import { AddonUpdateShape, readNodeStatus } from './ops-update-model.js'
+import { AddonUpdateShape, readNodeStatus, wrapperVerdict } from './ops-update-model.js'
 import { cliVerdict, isOlder } from './ops-update-cli.js'
 import { partitionAddonUpdates, splitClusterApplicable } from './addon-update-partition.js'
 
@@ -46,6 +46,18 @@ export interface VersionProbe {
   readonly server: Verdict<ServerParts>
   readonly addons: Verdict<AddonsParts>
   readonly cli: Verdict<CliParts>
+  /**
+   * The hub's wrapper (image or app) against its contract. `null` when it was not
+   * read or proved nothing either way; only `behind: true` is a claim.
+   */
+  readonly wrapper?: WrapperParts | null
+}
+
+export interface WrapperParts {
+  readonly kind: string | null
+  readonly from: string | null
+  readonly to: string | null
+  readonly message: string | null
 }
 
 export const ADDON_NAME_LIMIT = 3
@@ -66,6 +78,7 @@ export async function probeVersions(ctx: McpContext, deps: ProbeDeps = {}): Prom
     state: 'not-checked',
     reason: NO_HUB_SESSION,
   }
+  let wrapper: WrapperParts | null = null
   if (hubOutcome.ok) {
     const { client } = hubOutcome.connection
     const [status, updates] = await Promise.all([
@@ -73,6 +86,17 @@ export async function probeVersions(ctx: McpContext, deps: ProbeDeps = {}): Prom
       readQuery(client, 'addons.listUpdates', {}, z.array(AddonUpdateShape)),
     ])
     server = serverVerdictOf(status)
+    if (status.ok) {
+      const verdict = wrapperVerdict(status.value)
+      if (verdict.behind === true) {
+        wrapper = {
+          kind: verdict.kind,
+          from: verdict.from,
+          to: verdict.to,
+          message: verdict.message,
+        }
+      }
+    }
     // Only what ops_update_apply will actually update counts as pending: the
     // banner must not promise a run the cluster job answers "nothing to do" to.
     const applicable = updates.ok
@@ -86,7 +110,10 @@ export async function probeVersions(ctx: McpContext, deps: ProbeDeps = {}): Prom
             names: applicable.applicable.slice(0, ADDON_NAME_LIMIT).map((u) => u.name),
             heldWithServer: applicable.held.length,
           }
-        : { state: 'unknown', reason: `read failed: ${updates.ok ? '' : updates.reason}` }
+        : {
+            state: 'unknown',
+            reason: `read failed: ${updates.ok ? '' : updates.reason}`,
+          }
   }
   const cliResult = await cliPromise
   const cli: Verdict<CliParts> =
@@ -100,7 +127,7 @@ export async function probeVersions(ctx: McpContext, deps: ProbeDeps = {}): Prom
           installed: cliResult.installed,
           latest: cliResult.latest,
         }
-  return { server, addons, cli }
+  return { server, addons, cli, wrapper }
 }
 
 function serverVerdictOf(status: Awaited<ReturnType<typeof readNodeStatus>>): Verdict<ServerParts> {
@@ -119,6 +146,13 @@ function serverVerdictOf(status: Awaited<ReturnType<typeof readNodeStatus>>): Ve
   }
 }
 
+/** What the wrapper is called to an operator: the image of a container, the app of a desktop. */
+export function wrapperNoun(kind: string | null): string {
+  if (kind === 'electron') return 'desktop app'
+  if (kind === 'docker') return 'container image'
+  return 'wrapper (image or app)'
+}
+
 /** The one-line warning, or `null` when nothing is known to be outdated. */
 export function formatWarning(probe: VersionProbe): string | null {
   const parts: string[] = []
@@ -129,6 +163,11 @@ export function formatWarning(probe: VersionProbe): string | null {
     const more = probe.addons.count > probe.addons.names.length ? ', …' : ''
     const noun = probe.addons.count === 1 ? 'addon' : 'addons'
     parts.push(`${probe.addons.count} ${noun} outdated (${probe.addons.names.join(', ')}${more})`)
+  }
+  if (probe.wrapper != null) {
+    parts.push(
+      `${wrapperNoun(probe.wrapper.kind)} ${probe.wrapper.from ?? '?'} → ${probe.wrapper.to ?? '?'}`,
+    )
   }
   if (probe.cli.state === 'behind')
     parts.push(`CLI/MCP ${probe.cli.installed} → ${probe.cli.latest}`)
@@ -164,7 +203,10 @@ export function notChecked(probe: VersionProbe): readonly string[] {
 
 /** True only when EVERY part was measured and none is behind. */
 export function allCurrent(probe: VersionProbe): boolean {
-  return [probe.server, probe.addons, probe.cli].every((v) => v.state === 'current')
+  return (
+    probe.wrapper == null &&
+    [probe.server, probe.addons, probe.cli].every((v) => v.state === 'current')
+  )
 }
 
 /** What is wrong with the probe when nothing is known to be outdated; else `null`. */
