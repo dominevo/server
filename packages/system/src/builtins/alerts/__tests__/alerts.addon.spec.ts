@@ -633,6 +633,25 @@ describe('AlertCenterAddon', () => {
       expect((await addon.listAlerts())[0]!.id).toBe('addon-updated:export-alexa:1.0.1')
     })
 
+    it('merges a repeated update.available for one package, node and version into one alert', async () => {
+      const payload = {
+        timestamp: new Date(),
+        source: { type: 'core' as const, id: 'system' },
+        category: 'update.available' as KnownEventCategory,
+        data: { packageName: '@dominevo/server', latestVersion: '1.2.9', nodeId: 'hub' },
+      }
+      eventBus._fire('update.available', { id: 'evt-a', ...payload })
+      eventBus._fire('update.available', { id: 'evt-b', ...payload })
+      eventBus._fire('update.available', {
+        id: 'evt-c',
+        ...payload,
+        data: { ...payload.data, latestVersion: '1.3.0' },
+      })
+      await vi.waitFor(async () => {
+        expect(await addon.listAlerts()).toHaveLength(2)
+      })
+    })
+
     it('ignores device.registered — adoptions are not operator alerts', async () => {
       eventBus._fire(
         'device.registered',

@@ -232,6 +232,20 @@ const DEFAULT_CONFIG: AlertCenterConfig = {
   jobsMaxPerOwner: 200,
 }
 
+/**
+ * One card per (node, package, version) for "update available": the check repeats on every
+ * poll and each repeat used to stack an identical info card. `null` for any other category,
+ * or an event that names no package or version to key on.
+ */
+function updateAvailableAlertId(category: string, data: Record<string, unknown>): string | null {
+  if (category !== 'update.available') return null
+  const pkg = data['packageName']
+  const latest = data['latestVersion']
+  if (typeof pkg !== 'string' || typeof latest !== 'string') return null
+  const node = typeof data['nodeId'] === 'string' ? data['nodeId'] : 'hub'
+  return `update-available:${node}:${pkg}:${latest}`
+}
+
 const EVENT_SOURCE = { type: 'addon', id: 'alert-center' } as const
 
 /** Where the operator acts on a runner that failed, was refused or is missing. */
@@ -662,7 +676,7 @@ export class AlertCenterAddon extends BaseAddon<AlertCenterConfig> {
       const alertId =
         category === 'addon.updated' && addonIdForKey !== undefined && toVersionForKey !== undefined
           ? `addon-updated:${addonIdForKey}:${toVersionForKey}`
-          : crypto.randomUUID()
+          : (updateAvailableAlertId(category, event.data) ?? crypto.randomUUID())
       const alert: Alert = {
         id: alertId,
         category,
