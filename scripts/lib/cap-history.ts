@@ -12,6 +12,7 @@
  * missed the named-const shape once already (check-runtime-state-durability).
  */
 
+import { readFileSync } from 'node:fs'
 import * as path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { z } from 'zod'
@@ -23,7 +24,7 @@ import {
   type CapabilityHistoryItems,
 } from '../../packages/types/src/capabilities/capability-definition.js'
 import { unitDimension } from '../../packages/types/src/units/convert.js'
-import { parseAllCaps } from './parse-cap.js'
+import { type CapInfo, parseAllCaps } from './parse-cap.js'
 
 type RuntimeStateSchema = z.ZodObject<z.core.$ZodLooseShape>
 
@@ -562,23 +563,38 @@ function isCapModuleShape(value: unknown): value is CapModuleShape {
 
 const CAPS_DIR = path.resolve(import.meta.dirname, '../../packages/types/src/capabilities')
 
-/** Every cap that declares `runtimeState` or `history`, loaded from its module. */
-export async function loadHistoryCaps(): Promise<readonly HistoryCapView[]> {
-  const out: HistoryCapView[] = []
-  for (const info of parseAllCaps(CAPS_DIR)) {
-    const file = info.fileName.replace(/\.js$/, '.ts')
-    const mod: Record<string, unknown> = await import(pathToFileURL(path.join(CAPS_DIR, file)).href)
-    const def = mod[info.exportName]
-    if (!isCapModuleShape(def)) continue
-    const runtimeState = def.runtimeState instanceof z.ZodObject ? def.runtimeState : undefined
-    if (runtimeState === undefined && def.history === undefined) continue
-    out.push({
-      capName: info.capName,
-      runtimeState,
-      history: def.history,
-      vocabularyState: def.vocabulary?.state ?? [],
-      volatileStateFields: info.volatileStateFields,
-    })
+const DECLARES_HISTORY_SOURCE = /\b(?:runtimeState|history)\b/
+
+/** One cap's view, or `undefined` when its module declares neither `runtimeState` nor `history`. */
+async function loadHistoryCap(info: CapInfo): Promise<HistoryCapView | undefined> {
+  const file = info.fileName.replace(/\.js$/, '.ts')
+  // A module whose source never names `runtimeState` or `history` cannot declare either, so it
+  // is not imported at all.
+  if (!DECLARES_HISTORY_SOURCE.test(readFileSync(path.join(CAPS_DIR, file), 'utf8'))) {
+    return undefined
   }
-  return out.toSorted((a, b) => a.capName.localeCompare(b.capName))
+  const mod: Record<string, unknown> = await import(pathToFileURL(path.join(CAPS_DIR, file)).href)
+  const def = mod[info.exportName]
+  if (!isCapModuleShape(def)) return undefined
+  const runtimeState = def.runtimeState instanceof z.ZodObject ? def.runtimeState : undefined
+  if (runtimeState === undefined && def.history === undefined) return undefined
+  return {
+    capName: info.capName,
+    runtimeState,
+    history: def.history,
+    vocabularyState: def.vocabulary?.state ?? [],
+    volatileStateFields: info.volatileStateFields,
+  }
+}
+
+/**
+ * Every cap that declares `runtimeState` or `history`, loaded from its module. The imports run
+ * together: each one is a round trip to the test runner's transform server, and awaiting them one
+ * by one stacked ~100 round trips end to end (47-57 s under a loaded machine).
+ */
+export async function loadHistoryCaps(): Promise<readonly HistoryCapView[]> {
+  const views = await Promise.all(parseAllCaps(CAPS_DIR).map(loadHistoryCap))
+  return views
+    .filter((view): view is HistoryCapView => view !== undefined)
+    .toSorted((a, b) => a.capName.localeCompare(b.capName))
 }
