@@ -34,6 +34,8 @@ export const MatterAttributeId = {
   MeasuredValue: 0x0000,
   /** Global attribute: the cluster FeatureMap (bitmap). PowerSource: bit0 Wired, bit1 Battery. */
   FeatureMap: 0xfffc,
+  /** PowerSource.BatVoltage (uint32, mV). */
+  BatVoltage: 0x000b,
   /** PowerSource.BatPercentRemaining (uint8, half-percent 0..200). */
   BatPercentRemaining: 0x000c,
   /** PowerSource.BatChargeLevel (enum: 0=Ok,1=Warning,2=Critical). Some locks report only this. */
@@ -415,6 +417,14 @@ function decodeBattery(attributeId: number, value: unknown, at: number): Decoded
       cap: 'battery',
       patch: { level: percentage, binary: false, lastUpdated: at },
       detail: 'battery-percent',
+    }
+  }
+  if (attributeId === MatterAttributeId.BatVoltage) {
+    const millivolts = asNumber(value)
+    if (millivolts === null || millivolts < 0) return null
+    return {
+      cap: 'battery',
+      patch: { voltage: millivolts / 1000, lastUpdated: at },
     }
   }
   if (attributeId === MatterAttributeId.BatChargeLevel) {

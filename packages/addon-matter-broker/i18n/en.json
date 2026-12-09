@@ -6,5 +6,16 @@
   "connection.s_matter-fabric.wifiPassword.label": "Wi-Fi password (optional)",
   "connection.s_matter-fabric.reconcileIntervalMs.label": "Node reconcile interval (ms)",
   "manifest.matter-broker.name": "Matter",
-  "manifest.matter-broker.description": "Own a Matter fabric and broker commissioned Matter nodes into Dominevo (commission via QR / pairing code; map endpoints to typed device caps)"
+  "manifest.matter-broker.description": "Own a Matter fabric and broker commissioned Matter nodes into Dominevo (commission via QR / pairing code; map endpoints to typed device caps)",
+  "lock_settings.lockWrongCodeEntryLimit.label": "Wrong code entry limit",
+  "lock_settings.lockWrongCodeEntryLimit.description": "Wrong codes entered in a row before the keypad is disabled.",
+  "lock_settings.lockUserCodeTemporaryDisableTime.label": "Keypad disable time",
+  "lock_settings.lockUserCodeTemporaryDisableTime.description": "How long the keypad stays disabled after too many wrong codes.",
+  "lock_settings.lockOperatingMode.label": "Operating mode",
+  "lock_settings.lockActuatorEnabled.label": "Actuator enabled",
+  "lock_settings.lockAutoRelockTime.label": "Auto-relock time",
+  "lock_settings.lockAutoRelockTime.description": "0 turns auto-relock off.",
+  "lock_settings.lockOneTouchLocking.label": "One-touch locking",
+  "lock_settings.lockSoundVolume.label": "Sound volume",
+  "lockSettings.s_lock-settings.title": "Lock"
 }

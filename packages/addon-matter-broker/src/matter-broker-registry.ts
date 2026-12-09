@@ -11,6 +11,7 @@ import type {
   MatterAttributeReport,
   MatterCommandInvocation,
   MatterNodeSnapshot,
+  MatterAttributeWrite,
   MatterReadRequest,
 } from './matter-controller.js'
 import type { MatterBrokerEntry, MatterConnection } from './config.js'
@@ -32,6 +33,7 @@ export type ManagerLike = Pick<
   | 'reconcile'
   | 'invokeCommand'
   | 'readAttributes'
+  | 'writeAttribute'
   | 'getCommissionProgress'
 >
 
@@ -285,6 +287,13 @@ export class MatterBrokerRegistry {
     const mgr = this.#managers.get(brokerId)
     if (!mgr) throw new Error(`MatterBrokerRegistry: unknown broker id "${brokerId}"`)
     return mgr.readAttributes(nodeId, requests)
+  }
+
+  /** Route an attribute write to the broker's live controller. */
+  async writeAttribute(brokerId: string, write: MatterAttributeWrite): Promise<void> {
+    const mgr = this.#managers.get(brokerId)
+    if (!mgr) throw new Error(`MatterBrokerRegistry: unknown broker id "${brokerId}"`)
+    await mgr.writeAttribute(write)
   }
 
   // ── Read helpers ──────────────────────────────────────────────────────────

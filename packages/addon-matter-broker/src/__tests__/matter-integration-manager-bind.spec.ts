@@ -53,6 +53,7 @@ function failingController(message: string): MatterController {
     withdrawNode: notNeeded,
     reinterviewNode: notNeeded,
     readAttributes: notNeeded,
+    writeAttribute: notNeeded,
     syncSubscriptions: async () => undefined,
   }
 }

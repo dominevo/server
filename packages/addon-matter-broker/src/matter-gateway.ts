@@ -1,5 +1,6 @@
 import type {
   MatterAttributeReport,
+  MatterAttributeWrite,
   MatterCommandInvocation,
   MatterEventReport,
   MatterNodeSnapshot,
@@ -230,6 +231,7 @@ export const matterNodes = new MatterNodeResolver()
  */
 export class MatterCommandSink {
   #invoke: ((brokerId: string, invocation: MatterCommandInvocation) => Promise<void>) | null = null
+  #write: ((brokerId: string, write: MatterAttributeWrite) => Promise<void>) | null = null
 
   /** Wire the sink to the live command dispatcher (set once by the addon). */
   setDispatcher(
@@ -246,9 +248,23 @@ export class MatterCommandSink {
     await this.#invoke(brokerId, invocation)
   }
 
-  /** Drop the dispatcher (full shutdown). */
+  /** Wire the sink to the live attribute writer (set once by the addon). */
+  setWriter(fn: (brokerId: string, write: MatterAttributeWrite) => Promise<void>): void {
+    this.#write = fn
+  }
+
+  /** Write one attribute for a broker. Throws when no writer is wired or the node refuses. */
+  async write(brokerId: string, write: MatterAttributeWrite): Promise<void> {
+    if (this.#write === null) {
+      throw new Error('matter-broker: command sink has no attribute writer wired')
+    }
+    await this.#write(brokerId, write)
+  }
+
+  /** Drop the dispatcher and the writer (full shutdown). */
   clear(): void {
     this.#invoke = null
+    this.#write = null
   }
 }
 

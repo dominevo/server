@@ -20,6 +20,11 @@
 
 import { MatterAttributeId } from './matter-attr-decode.js'
 import { MatterClusterId } from './matter-cluster-mapping.js'
+import {
+  ATTRIBUTE_LIST_ID,
+  LOCK_SETTINGS,
+  SUPPORTED_OPERATING_MODES_ID,
+} from './matter-lock-settings.js'
 
 /** A matter.js Endpoint, viewed through the minimal dynamic surface we use. */
 export interface MatterEndpointView {
@@ -73,6 +78,7 @@ const ATTR_NAME_TO_ID: ReadonlyMap<string, number> = new Map<string, number>([
   ['occupancy', MatterAttributeId.Occupancy],
   ['measuredValue', MatterAttributeId.MeasuredValue],
   ['batPercentRemaining', MatterAttributeId.BatPercentRemaining],
+  ['batVoltage', MatterAttributeId.BatVoltage],
   ['batChargeState', MatterAttributeId.BatChargeState],
   ['localTemperature', MatterAttributeId.LocalTemperature],
   ['occupiedCoolingSetpoint', MatterAttributeId.OccupiedCoolingSetpoint],
@@ -95,6 +101,14 @@ const ATTR_NAME_TO_ID: ReadonlyMap<string, number> = new Map<string, number>([
  * the numeric id is not). Looked up before {@link ATTR_NAME_TO_ID}.
  */
 const CLUSTER_ATTR_NAME_TO_ID: ReadonlyMap<number, ReadonlyMap<string, number>> = new Map([
+  [
+    MatterClusterId.DoorLock,
+    new Map<string, number>([
+      ...LOCK_SETTINGS.map((spec): [string, number] => [spec.attributeName, spec.attributeId]),
+      ['supportedOperatingModes', SUPPORTED_OPERATING_MODES_ID],
+      ['attributeList', ATTRIBUTE_LIST_ID],
+    ]),
+  ],
   [
     MatterClusterId.ValveConfigurationAndControl,
     new Map<string, number>([

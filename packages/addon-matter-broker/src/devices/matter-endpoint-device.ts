@@ -39,6 +39,8 @@ import {
   type DeviceContext,
   type InferNativeProvider,
   type LockControlStatus,
+  type ConfigUISchemaWithValues,
+  hydrateSchema,
   type PowerMeterStatus,
 } from '@dominevo/types'
 import { matterCommands, matterNodes } from '../matter-gateway.js'
@@ -51,6 +53,12 @@ import {
   type MatterEndpointCap,
 } from '../matter-cluster-mapping.js'
 import { planDoorLockCommand } from '../matter-lock-command.js'
+import {
+  buildLockSettingsSchema,
+  lockSettingValues,
+  planLockSettingsWrite,
+  type LockAttributeReader,
+} from '../matter-lock-settings.js'
 
 /** The fastest the core re-reads a lock that has no LockState yet. */
 const LOCK_REFRESH_MIN_INTERVAL_MS = 15_000
@@ -235,6 +243,66 @@ export class MatterEndpointDevice extends BaseDevice<typeof matterEndpointSchema
       ...(this.caps.includes('cover') ? [DeviceFeature.CoverStoppable] : []),
       ...(this.caps.includes('lock-control') && this.lockUnbolting ? [DeviceFeature.LockOpen] : []),
     ]
+  }
+
+  /**
+   * The lock's own settings (wrong-code limit, keypad disable time, operating mode, auto-relock,
+   * one-touch locking, sound volume), offered only where the lock reports the attribute. The
+   * values are read off what the node reported (the lock is the authority, D62); none is stored.
+   */
+  override getSettingsUISchema(): ConfigUISchemaWithValues {
+    if (!this.caps.includes('lock-control')) return super.getSettingsUISchema()
+    const read = this.doorLockReader()
+    const schema = buildLockSettingsSchema(read)
+    return schema === null
+      ? super.getSettingsUISchema()
+      : hydrateSchema(schema, lockSettingValues(read))
+  }
+
+  /**
+   * A lock setting is a Matter attribute write, refused by name when the lock lacks the attribute,
+   * may not write it, or the value is out of range. Nothing is written when any key is refused.
+   */
+  override async applySettingsPatch(patch: Record<string, unknown>): Promise<void> {
+    const plan = this.caps.includes('lock-control')
+      ? planLockSettingsWrite(patch, this.doorLockReader())
+      : null
+    if (plan !== null && plan.refused.length > 0) {
+      const detail = plan.refused.map((r) => `${r.key} (${r.reason})`).join(', ')
+      this.ctx.logger.warn('Matter lock settings write refused', {
+        tags: { deviceId: this.id },
+        meta: { nodeId: this.nodeId, endpointId: this.endpointId, refused: detail },
+      })
+      throw new Error(`matter-broker: lock settings refused: ${detail}`)
+    }
+    for (const write of plan?.writes ?? []) {
+      await matterCommands.write(this.brokerId, {
+        nodeId: this.nodeId,
+        endpointId: this.endpointId,
+        clusterId: MatterClusterId.DoorLock,
+        attributeId: write.attributeId,
+        attributeName: write.attributeName,
+        value: write.value,
+      })
+      this.ctx.logger.info('Matter lock setting written', {
+        tags: { deviceId: this.id },
+        meta: { nodeId: this.nodeId, attribute: write.attributeName },
+      })
+    }
+    const handled = new Set(plan?.handled ?? [])
+    const rest = Object.fromEntries(Object.entries(patch).filter(([key]) => !handled.has(key)))
+    if (Object.keys(rest).length > 0) await super.applySettingsPatch(rest)
+  }
+
+  private doorLockReader(): LockAttributeReader {
+    return (attributeId) =>
+      matterNodes.getAttribute(
+        this.brokerId,
+        this.nodeId,
+        this.endpointId,
+        MatterClusterId.DoorLock,
+        attributeId,
+      )
   }
 
   /** The first LockState reading (live or replayed from the gateway cache) arrived. */

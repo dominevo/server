@@ -164,6 +164,10 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
       this.requireRegistry().invokeCommand(brokerId, invocation),
     )
 
+    matterCommands.setWriter((brokerId, write) =>
+      this.requireRegistry().writeAttribute(brokerId, write),
+    )
+
     // The network page reads go through the same live controllers; a 15-minute pass
     // re-reads MAINS-powered nodes only (battery nodes are read on request, never here).
     matterMesh.attach(

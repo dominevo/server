@@ -26,6 +26,7 @@ import {
   MatterControllerNotWiredError,
   type CommissionResult,
   type MatterAttributeReport,
+  type MatterAttributeWrite,
   type MatterCommandInvocation,
   type MatterController,
   type MatterEventReport,
@@ -47,6 +48,7 @@ import {
 } from './matter-commission-progress.js'
 import { prepareFabricStorage } from './matter-storage-lock.js'
 import { readPeerAttributes } from './matter-peer-read.js'
+import { writePeerAttribute } from './matter-peer-write.js'
 import { toTransportSafe } from './matter-safe-value.js'
 import { dialPeer, refreshPeer, subscribableFromPeer } from './matter-peer-subscribe.js'
 import { attachMatterJsLogger } from './matter-js-logging.js'
@@ -483,6 +485,14 @@ export class MatterJsController implements MatterController {
     const peer = this.#rawPeer(server, nodeId)
     if (peer === null) throw new Error(`matter-broker: node ${nodeId} not commissioned`)
     return readPeerAttributes(peer, nodeId, requests)
+  }
+
+  /** Write one attribute on a commissioned node now. */
+  async writeAttribute(write: MatterAttributeWrite): Promise<void> {
+    const server = this.#requireServer('writeAttribute')
+    const peer = this.#rawPeer(server, write.nodeId)
+    if (peer === null) throw new Error(`matter-broker: node ${write.nodeId} not commissioned`)
+    await writePeerAttribute(peer, write)
   }
 
   /** A real re-interview: dial the node, read all of it again, answer the fresh structure. */

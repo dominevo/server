@@ -23,6 +23,8 @@ import { matterMesh } from '../matter-mesh.js'
 import { endpointsEqual, mappableEndpoints } from '../matter-node-reconcile.js'
 import { endpointLabel, mapMatterEndpointToDominevo } from '../matter-cluster-mapping.js'
 import { MatterEndpointDevice } from './matter-endpoint-device.js'
+import { basicInformationMetadata } from '../matter-basic-information.js'
+import { MatterClusterId } from '../matter-cluster-mapping.js'
 
 /** One endpoint entry persisted on the node container — drives a child spawn. */
 export const matterEndpointEntrySchema = z.object({
@@ -74,6 +76,9 @@ export class MatterNodeDevice extends BaseDevice<typeof matterNodeSchema> {
   private readonly integrationId: string | undefined
   private presenceUnsub: (() => void) | null = null
   private linkSinkUnsub: (() => void) | null = null
+  private infoUnsub: (() => void) | null = null
+  /** The metadata patch last written, so an unchanged report writes nothing. */
+  private lastInfoKey = ''
 
   constructor(ctx: DeviceContext) {
     const cfg = matterNodeSchema.parse(ctx.persistedConfig ?? {})
@@ -109,6 +114,13 @@ export class MatterNodeDevice extends BaseDevice<typeof matterNodeSchema> {
       this.applyNetworkLink(next),
     )
     this.refreshNetworkLink()
+    // The device's own facts (firmware, serial, hardware, vendor, model) from BasicInformation.
+    void this.publishDeviceInfo()
+    this.infoUnsub = matterNodes.onAttributeReport((brokerId, report) => {
+      if (brokerId !== this.brokerId || report.nodeId !== this.nodeId) return
+      if (report.endpointId !== 0 || report.clusterId !== MatterClusterId.BasicInformation) return
+      void this.publishDeviceInfo()
+    })
     this.presenceUnsub = matterNodes.onNodePresence((brokerId, nodeId, online) => {
       if (brokerId !== this.brokerId || nodeId !== this.nodeId) return
       if (online === null) return
@@ -121,8 +133,40 @@ export class MatterNodeDevice extends BaseDevice<typeof matterNodeSchema> {
     this.presenceUnsub = null
     this.linkSinkUnsub?.()
     this.linkSinkUnsub = null
+    this.infoUnsub?.()
+    this.infoUnsub = null
     matterNodes.unbindDevice(this.nodeId)
     await super.removeDevice()
+  }
+
+  /**
+   * Write what BasicInformation reported as the device metadata (the keys every provider uses).
+   * Idempotent: a report that changes nothing writes nothing; a write that failed is tried again
+   * on the next report.
+   */
+  private async publishDeviceInfo(): Promise<void> {
+    const patch = basicInformationMetadata((attributeId) =>
+      matterNodes.getAttribute(
+        this.brokerId,
+        this.nodeId,
+        0,
+        MatterClusterId.BasicInformation,
+        attributeId,
+      ),
+    )
+    const key = JSON.stringify(patch)
+    if (Object.keys(patch).length === 0 || key === this.lastInfoKey) return
+    const action = this.ctx.api.deviceManager?.setMetadata
+    if (action === undefined) return
+    try {
+      await action.mutate({ deviceId: this.id, patch })
+      this.lastInfoKey = key
+    } catch (err: unknown) {
+      this.ctx.logger.warn('Matter node: device info write failed', {
+        tags: { deviceId: this.id },
+        meta: { error: err instanceof Error ? err.message : String(err) },
+      })
+    }
   }
 
   /** Rewrite the `network-link` slice from the cached facts when they say something new. */

@@ -11,6 +11,7 @@
  */
 
 import type { CommissionProgress } from './matter-commission-progress.js'
+import type { LockSettingAttributeName } from './matter-lock-settings.js'
 
 /** A commissioned Matter node as the addon models it (controller-agnostic). */
 export interface MatterNodeSnapshot {
@@ -86,6 +87,17 @@ export interface MatterCommandInvocation {
   readonly args?: Record<string, unknown>
 }
 
+/** An attribute write: one attribute of one cluster of one endpoint, by matter.js name. */
+export interface MatterAttributeWrite {
+  readonly nodeId: string
+  readonly endpointId: number
+  readonly clusterId: number
+  readonly attributeId: number
+  /** The matter.js attribute name the write is addressed by. */
+  readonly attributeName: LockSettingAttributeName
+  readonly value: number | boolean
+}
+
 /** One `(endpoint, cluster)` to read in full. */
 export interface MatterReadRequest {
   readonly endpointId: number
@@ -149,6 +161,11 @@ export interface MatterController {
     nodeId: string,
     requests: readonly MatterReadRequest[],
   ): Promise<readonly MatterAttributeReport[]>
+  /**
+   * Write one attribute on a node NOW. Throws when the node cannot be reached or refuses the
+   * write (a status other than success); never answers success for a write that did not land.
+   */
+  writeAttribute(write: MatterAttributeWrite): Promise<void>
   /**
    * Ensure every commissioned node has a live attribute subscription.
    * Called on start, after commission, and on the reconcile backstop.
@@ -257,6 +274,10 @@ export class StubMatterController implements MatterController {
     _requests: readonly MatterReadRequest[],
   ): Promise<readonly MatterAttributeReport[]> {
     throw new MatterControllerNotWiredError('readAttributes')
+  }
+
+  async writeAttribute(_write: MatterAttributeWrite): Promise<void> {
+    throw new MatterControllerNotWiredError('writeAttribute')
   }
 
   async syncSubscriptions(): Promise<void> {

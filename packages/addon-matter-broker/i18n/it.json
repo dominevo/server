@@ -6,5 +6,16 @@
   "connection.s_matter-fabric.wifiPassword.label": "Password Wi-Fi (facoltativa)",
   "connection.s_matter-fabric.reconcileIntervalMs.label": "Intervallo di riconciliazione dei nodi (ms)",
   "manifest.matter-broker.name": "Matter",
-  "manifest.matter-broker.description": "Gestisce una fabric Matter e porta in Dominevo i nodi Matter già abbinati (abbinamento con QR / codice; gli endpoint diventano cap di dispositivo tipizzate)"
+  "manifest.matter-broker.description": "Gestisce una fabric Matter e porta in Dominevo i nodi Matter già abbinati (abbinamento con QR / codice; gli endpoint diventano cap di dispositivo tipizzate)",
+  "lock_settings.lockWrongCodeEntryLimit.label": "Limite di codici errati",
+  "lock_settings.lockWrongCodeEntryLimit.description": "Codici errati consecutivi prima che la tastiera venga disabilitata.",
+  "lock_settings.lockUserCodeTemporaryDisableTime.label": "Durata blocco tastiera",
+  "lock_settings.lockUserCodeTemporaryDisableTime.description": "Per quanto tempo la tastiera resta disabilitata dopo troppi codici errati.",
+  "lock_settings.lockOperatingMode.label": "Modalità di funzionamento",
+  "lock_settings.lockActuatorEnabled.label": "Attuatore abilitato",
+  "lock_settings.lockAutoRelockTime.label": "Tempo di richiusura automatica",
+  "lock_settings.lockAutoRelockTime.description": "0 disattiva la richiusura automatica.",
+  "lock_settings.lockOneTouchLocking.label": "Chiusura con un tocco",
+  "lock_settings.lockSoundVolume.label": "Volume del suono",
+  "lockSettings.s_lock-settings.title": "Serratura"
 }

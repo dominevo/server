@@ -91,6 +91,7 @@ function fakeController(
       options.onRead?.()
       return []
     },
+    writeAttribute: async () => undefined,
     syncSubscriptions: async () => undefined,
   }
 }

@@ -72,6 +72,7 @@ function fake(
       return interview(nodeId)
     },
     readAttributes: async () => [],
+    writeAttribute: async () => undefined,
     syncSubscriptions: async () => undefined,
   }
 }

@@ -6,6 +6,7 @@ import {
   type MatterController,
   type MatterControllerOptions,
   type MatterNodeSnapshot,
+  type MatterAttributeWrite,
   type MatterReadRequest,
   type Unsubscribe,
   type WithdrawResult,
@@ -426,6 +427,27 @@ export class MatterIntegrationManager {
     requests: readonly MatterReadRequest[],
   ): Promise<readonly MatterAttributeReport[]> {
     return this.requireController().readAttributes(nodeId, requests)
+  }
+
+  /**
+   * Write one attribute through the live controller, then read its cluster back: the node's
+   * own answer, not the value that was sent, is what the settings form shows afterwards. A
+   * failed read-back is logged and leaves the cache to the subscription.
+   */
+  async writeAttribute(write: MatterAttributeWrite): Promise<void> {
+    const controller = this.requireController()
+    await controller.writeAttribute(write)
+    try {
+      const reports = await controller.readAttributes(write.nodeId, [
+        { endpointId: write.endpointId, clusterId: write.clusterId },
+      ])
+      for (const report of reports) matterNodes.recordAttribute(this.#id, report)
+    } catch (err: unknown) {
+      this.#logger.warn('MatterIntegrationManager: read-back after an attribute write failed', {
+        tags: this.#tagsFor(write.nodeId),
+        meta: { nodeId: write.nodeId, attributeName: write.attributeName, error: errMsg(err) },
+      })
+    }
   }
 
   /** Boot the controller, subscribe to reports, seed + schedule reconcile. */
