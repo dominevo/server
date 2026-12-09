@@ -9,6 +9,7 @@ import {
   createDocsIndexProvider,
 } from '../docs-index/provider.js'
 import { readDocs, searchDocs } from '../docs-index/search.js'
+import { bundledManifest } from '../onboarding/manifest.js'
 import type { DocsIndex } from '../docs-index/schema.js'
 import type { FetchFn } from '../mcp/context.js'
 
@@ -181,6 +182,64 @@ describe('docs search and read', () => {
     if (res.status !== 'ok') throw new Error('expected ok')
     expect(res.sections).toHaveLength(1)
     expect(res.sections[0]?.text).toMatch(/Docker bridge/)
+  })
+
+  it('reads the section whose heading carries the anchor, with or without the #', () => {
+    const anchored: DocsIndex = {
+      ...fixture,
+      pages: [
+        {
+          slug: 'get-started',
+          url: 'https://dominevo.app/docs/get-started',
+          title: 'Get started',
+          description: '',
+          headings: ['Keep it current [#keep-current]', 'Other'],
+          sections: [
+            { heading: 'Keep it current [#keep-current]', text: 'Update the hub.' },
+            { heading: 'Other', text: 'Else.' },
+          ],
+        },
+      ],
+    }
+    for (const heading of ['#keep-current', 'keep-current']) {
+      const res = readDocs({
+        index: anchored,
+        source: 'live',
+        note: null,
+        slug: 'get-started',
+        heading,
+      })
+      if (res.status !== 'ok') throw new Error('expected ok')
+      expect(res.sections.map((x) => x.text)).toEqual(['Update the hub.'])
+    }
+  })
+
+  it('a heading nothing carries returns the whole page and says so, never an empty read', () => {
+    const res = readDocs({ ...live, slug: 'network', heading: 'Calibrate and keep it current' })
+    if (res.status !== 'ok') throw new Error('expected ok')
+    expect(res.sections.length).toBeGreaterThan(0)
+    expect(res.bodyNote).toMatch(/no heading matching/)
+  })
+
+  it('every page the wizard names resolves, and reading it by its step anchor returns text or the outline', () => {
+    const index = bundledDocsIndex()
+    for (const step of bundledManifest().steps) {
+      const slug = step.page.replace(/#.*$/, '')
+      const anchor = step.page.includes('#') ? step.page.replace(/^.*#/, '') : undefined
+      const res = readDocs({
+        index,
+        source: 'bundled',
+        note: null,
+        slug,
+        ...(anchor === undefined ? {} : { heading: anchor }),
+      })
+      expect(res.status, `${step.id} -> ${step.page}`).toBe('ok')
+      if (res.status !== 'ok') continue
+      expect(res.headings.length + res.sections.length, step.page).toBeGreaterThan(0)
+      // A step title is what an assistant types when the anchor is not a heading.
+      const byTitle = readDocs({ index, source: 'bundled', note: null, slug, heading: step.title })
+      expect(byTitle.status, `${step.id} by title`).toBe('ok')
+    }
   })
 
   it('names missing pages with suggestions', () => {

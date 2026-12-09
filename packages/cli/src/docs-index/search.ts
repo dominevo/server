@@ -210,12 +210,14 @@ export function readDocs(input: DocsReadInput): DocsReadResult {
   }
   const hasBody = page.sections.some((s) => s.text !== undefined)
   const wanted = input.heading?.trim().toLowerCase()
-  const chosen =
-    wanted === undefined || wanted === ''
-      ? page.sections
-      : page.sections.filter((s) => s.heading.toLowerCase() === wanted).length > 0
-        ? page.sections.filter((s) => s.heading.toLowerCase() === wanted)
-        : page.sections.filter((s) => s.heading.toLowerCase().includes(wanted))
+  const named = wanted !== undefined && wanted !== ''
+  const exact = named ? page.sections.filter((s) => s.heading.toLowerCase() === wanted) : []
+  const partial = named ? page.sections.filter((s) => s.heading.toLowerCase().includes(wanted)) : []
+  const matched = exact.length > 0 ? exact : partial
+  // A name no heading carries (a step title, an anchor the page never defined) is not a reason to
+  // answer with nothing: the page itself is what was asked for.
+  const noHeading = named && matched.length === 0
+  const chosen = named && !noHeading ? matched : page.sections
   let budget = READ_MAX_CHARS
   let truncated = false
   const sections: { heading: string; text: string }[] = []
@@ -240,8 +242,8 @@ export function readDocs(input: DocsReadInput): DocsReadResult {
     sections,
     truncated,
     bodyNote: hasBody
-      ? wanted !== undefined && wanted !== '' && chosen.length === 0
-        ? `no heading matching "${input.heading ?? ''}"; the headings are listed`
+      ? noHeading
+        ? `no heading matching "${input.heading ?? ''}"; the whole page is returned and its headings are listed`
         : null
       : `the page text needs the live docs index (${input.note ?? 'the live read has not answered'}); the outline and the url are here`,
   }

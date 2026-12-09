@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - ops_status and the setup wizard now say when the container image or desktop app is behind, not only ops_update_check
 - the setup wizard tells you to open the hub at its https address before adding a passkey when the hub address in use is plain http
+- docs_read with a heading the page does not carry (a wizard step title or anchor) now returns the whole page and says so, instead of nothing
 
 ## [0.1.21] - 2026-12-08
 
