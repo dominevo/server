@@ -20,8 +20,9 @@
 import { z } from 'zod'
 import { EventVocabularyKindSchema } from '../capabilities/event-vocabulary.js'
 import { DetectionSubjectSchema } from '../automation/detection-subject.js'
-import type { LooseVocabAction } from '../device/cap-vocabulary/types.js'
+import type { LooseVocabAction, LooseVocabOpenArg } from '../device/cap-vocabulary/types.js'
 import { findVocabAction } from '../device/cap-vocabulary/action-index.js'
+import { unitDimension, unitsForDimension, unitsForQuantity } from '../units/index.js'
 import { ON_FOR_MAX_SECONDS, onForActionOf } from '../automation/on-for.js'
 import {
   TemplateActionValueSchema,
@@ -90,6 +91,31 @@ export const LINKED_TRIGGER_CONDITION_INPUT = 'condition'
 const LEGACY_WINDOW_INPUT = 'active'
 const LEGACY_STATE_INPUT = 'activeWhen'
 
+/** The units a number arg may be picked in: its own, those of its dimension, those of its quantity. */
+function unitsOfArg(arg: LooseVocabOpenArg): readonly string[] {
+  if (arg.offer.kind !== 'number') return []
+  const own = arg.offer.unit
+  const dimension = own === undefined ? undefined : unitDimension(own)
+  return [
+    ...(own === undefined ? [] : [own]),
+    ...(dimension === undefined ? [] : unitsForDimension(dimension)),
+    ...(arg.offer.quantity === undefined ? [] : unitsForQuantity(arg.offer.quantity)),
+  ]
+}
+
+/** Why `argUnits` name an arg or a unit the action does not declare, or null when they fit. */
+function argUnitsProblem(
+  action: LooseVocabAction,
+  argUnits: Readonly<Record<string, string>> | undefined,
+): string | null {
+  for (const [key, unit] of Object.entries(argUnits ?? {})) {
+    const arg = (action.openArgs ?? []).find((o) => o.key === key)
+    if (arg === undefined) return `"${action.id}" takes no "${key}"`
+    if (!unitsOfArg(arg).includes(unit)) return `"${key}" is not picked in "${unit}"`
+  }
+  return null
+}
+
 /** Why `args` do not fit what the action's vocabulary entry opens, or null when they fit. */
 function actionArgsProblem(
   action: LooseVocabAction,
@@ -148,6 +174,9 @@ export const LinkedTriggerParamsSchema = z
     const problem = actionArgsProblem(found.action, params.action.args)
     if (problem !== null)
       ctx.addIssue({ code: 'custom', message: problem, path: ['action', 'args'] })
+    const unitProblem = argUnitsProblem(found.action, params.action.argUnits)
+    if (unitProblem !== null)
+      ctx.addIssue({ code: 'custom', message: unitProblem, path: ['action', 'argUnits'] })
     if (params.onForSeconds !== undefined && onForActionOf(params.action.actionId) === null) {
       ctx.addIssue({
         code: 'custom',

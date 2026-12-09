@@ -26,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A linked trigger can send the commanded device any vocabulary action it offers, with its args (a button press, a fan oscillating, a brightness level); only switch.on can be held on for a time
 
+
+
+
 ## [0.1.64] - 2026-12-08
 
 ### Added

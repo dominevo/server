@@ -3284,14 +3284,7 @@
       "parts": "Parti del dispositivo",
       "partsNamed": "parti {{parts}}",
       "customFilter": "Filtro personalizzato",
-      "actionFor": "Azione quando {{name}} scatta",
       "activeFor": "Trigger da {{name}} attivo",
-      "actions": {
-        "on": "Accendi",
-        "off": "Spegni",
-        "toggle": "Inverti",
-        "on-for": "Accendi per"
-      },
       "removeWhat": "il trigger da {{name}}",
       "flagged": "Il trigger salvato non è più valido; continua a funzionare com'era.",
       "unreadable": "Questi trigger non possono essere mostrati qui: {{names}}",

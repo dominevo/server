@@ -3209,14 +3209,7 @@
       "parts": "Parts of the device",
       "partsNamed": "parts {{parts}}",
       "customFilter": "Custom filter",
-      "actionFor": "Action when {{name}} fires",
       "activeFor": "Trigger from {{name}} active",
-      "actions": {
-        "on": "Turn on",
-        "off": "Turn off",
-        "toggle": "Toggle",
-        "on-for": "On for"
-      },
       "removeWhat": "the trigger from {{name}}",
       "flagged": "The stored trigger no longer fits; it keeps running as it was.",
       "unreadable": "These triggers cannot be shown here: {{names}}",

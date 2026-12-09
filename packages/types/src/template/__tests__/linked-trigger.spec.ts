@@ -56,6 +56,20 @@ describe('linkedTriggerParamsOf', () => {
     expect(linkedTriggerParamsOf(values)).toEqual(params)
   })
 
+  it('refuses an argUnits entry for an arg the action lacks or a unit it does not declare', () => {
+    const base = {
+      targetDeviceId: 1,
+      sources: [{ kind: 'device-event' as const, deviceId: 3, category: 'doorbell' }],
+    }
+    const action = { actionId: 'brightness.set', args: { level: 40 } }
+    expect(() =>
+      linkedTriggerValues({ ...base, action: { ...action, argUnits: { nope: '%' } } }),
+    ).toThrow(/takes no .*nope/)
+    expect(() =>
+      linkedTriggerValues({ ...base, action: { ...action, argUnits: { level: 'furlong' } } }),
+    ).toThrow(/is not picked in .*furlong/)
+  })
+
   it('refuses an action the vocabulary lacks and args that do not fit it', () => {
     const base = {
       targetDeviceId: 1,
