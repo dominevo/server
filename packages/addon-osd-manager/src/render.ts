@@ -15,6 +15,7 @@ import type {
   OsdSlotBinding,
   OsdVirtualLayer,
   OsdVirtualLine,
+  TimeSite,
 } from '@dominevo/types'
 import { limitText } from './format.js'
 import { evaluateGate, type OsdDeviceStateLookup } from './gate.js'
@@ -22,6 +23,8 @@ import type { TemplateOutcome } from './template-context.js'
 
 export interface OsdFacts {
   readonly atMs: number
+  /** The site a schedule's sun times resolve against; absent = clock only. */
+  readonly site?: TimeSite
   /** Resolves the gate's `deviceState` condition. */
   readonly deviceState: OsdDeviceStateLookup
   /** Rendered named templates by id — present for every template a slot uses. */
@@ -56,6 +59,7 @@ export function renderSlot(
     cameraDeviceId,
     atMs: facts.atMs,
     schedule: binding.schedule,
+    ...(facts.site !== undefined ? { site: facts.site } : {}),
     conditions: binding.conditions,
     deviceState: facts.deviceState,
   })

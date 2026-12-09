@@ -164,3 +164,40 @@ describe('isScheduleActive: pinned semantics', () => {
     })
   })
 })
+
+describe('isScheduleActive: sun-relative windows (between)', () => {
+  // Berlin, 2026-06-15: sunrise ~05:00 local, sunset ~21:30 local.
+  const SITE = { lat: 52.52, lon: 13.405, timeZone: BERLIN }
+  const nightWindow: NcSchedule['windows'] = [
+    {
+      days: [0, 1, 2, 3, 4, 5, 6],
+      // clock fallback deliberately disjoint from the sun range
+      startMinute: 600,
+      endMinute: 660,
+      between: {
+        from: { kind: 'sun', event: 'sunset', offsetMin: 0 },
+        to: { kind: 'sun', event: 'sunrise', offsetMin: 0 },
+      },
+    },
+  ]
+
+  it('sunset to sunrise is active at 23:00 and inactive at 12:00', () => {
+    const s = sched(nightWindow)
+    expect(isScheduleActive(s, berlin(23, 0), SITE)).toBe(true)
+    expect(isScheduleActive(s, berlin(12, 0), SITE)).toBe(false)
+  })
+
+  it('without a site the clock minutes decide', () => {
+    const s = sched(nightWindow)
+    expect(isScheduleActive(s, berlin(23, 0))).toBe(false)
+    expect(isScheduleActive(s, berlin(10, 30))).toBe(true)
+  })
+
+  it('a polar day with no sunset falls back to the clock minutes', () => {
+    const polar = { lat: 78.2, lon: 15.6, timeZone: 'Arctic/Longyearbyen' }
+    const s = sched(nightWindow, { timezone: 'Arctic/Longyearbyen' })
+    // 2026-06-15 10:30 local (UTC+2) is inside the 10:00-11:00 clock fallback
+    expect(isScheduleActive(s, Date.UTC(2026, 5, 15, 8, 30), polar)).toBe(true)
+    expect(isScheduleActive(s, Date.UTC(2026, 5, 15, 21, 0), polar)).toBe(false)
+  })
+})

@@ -3781,6 +3781,7 @@ export default class PipelineAnalyticsAddon
       // camera, taken now. `force` is deliberately NOT set — a background
       // caller must never walk past a battery camera's sleep gate, and an
       // operator pressing Test is not a reason to wake a doorbell.
+      scheduleSite: () => center.scheduleSite(),
       injectTestEvent: (input) =>
         center.injectTestEvent(input, {
           getSnapshot: (deviceId) => api.snapshot.getSnapshot.query({ deviceId }),

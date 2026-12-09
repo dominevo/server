@@ -35,13 +35,14 @@ import {
   isCoolingDown,
   isLinkedSetSubject,
   ruleShipsNoStill,
+  siteOption,
 } from './rule-engine.js'
 import { NcRuleStore } from './rule-store.js'
 import { NcSceneStateCache } from './scene-state-cache.js'
 import type { NcActionCatalog } from './rule-actions.js'
 import { NcStillShelf } from './still-shelf.js'
 import { NcZoneOwnershipCache } from './zone-owner-cache.js'
-import type { IScopedLogger, NcRule, NcRuleTarget } from '@dominevo/types'
+import type { IScopedLogger, NcRule, NcRuleTarget, TimeSite } from '@dominevo/types'
 import {
   instantKindsOf,
   isSystemDelivery,
@@ -91,6 +92,8 @@ export function groupedRuleOutcome(
 
 export interface EvaluateAndEnqueueHost {
   readonly actionStepsOf: ActionStepsOf
+  /** The cached site a schedule's sun times resolve against (undefined: clock only). */
+  scheduleSite(): TimeSite | undefined
   alarmPushVerdict(rule: NcRule, deviceId: number, phase: NcAlarmMatchPhase): NcAlarmPushVerdict
   buildEntries(
     rule: NcRule,
@@ -284,7 +287,7 @@ export async function evaluateAndEnqueue(
       host.deviceStateLookup((id) => host.deviceStates.get(id)),
       (id) => host.zoneOwners.get(id),
       (sceneId) => host.sceneStates.get(sceneId),
-      { actionStepsOf: host.actionStepsOf },
+      { actionStepsOf: host.actionStepsOf, ...siteOption(host.scheduleSite()) },
     )
     if (!evaluation.matched) {
       host.reportRuleNonMatch(rule, subject, kind, evaluation, outcomes, rejections)

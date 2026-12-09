@@ -80,6 +80,51 @@ describe('evaluateGate', () => {
     expect(result.open).toBe(true)
   })
 
+  describe('sun-relative schedule', () => {
+    const BERLIN_SITE = { lat: 52.52, lon: 13.405, timeZone: 'Europe/Berlin' }
+    const nightOnly = {
+      windows: [
+        {
+          days: [0, 1, 2, 3, 4, 5, 6],
+          // clock fallback disjoint from the sun range
+          startMinute: 600,
+          endMinute: 660,
+          between: {
+            from: { kind: 'sun' as const, event: 'sunset' as const, offsetMin: 0 },
+            to: { kind: 'sun' as const, event: 'sunrise' as const, offsetMin: 0 },
+          },
+        },
+      ],
+      timezone: 'Europe/Berlin',
+    }
+    // 2026-06-15 23:00 / 12:00 Berlin (UTC+2)
+    const night = Date.UTC(2026, 5, 15, 21, 0)
+    const noon = Date.UTC(2026, 5, 15, 10, 0)
+
+    it('opens at night and closes at noon when the site is known', () => {
+      const at = (atMs: number) =>
+        evaluateGate({
+          cameraDeviceId: 1,
+          atMs,
+          schedule: nightOnly,
+          site: BERLIN_SITE,
+          deviceState: NEVER,
+        })
+      expect(at(night).open).toBe(true)
+      expect(at(noon)).toEqual({ open: false, failedCondition: 'schedule' })
+    })
+
+    it('reads the clock minutes when no site is known', () => {
+      const result = evaluateGate({
+        cameraDeviceId: 1,
+        atMs: night,
+        schedule: nightOnly,
+        deviceState: NEVER,
+      })
+      expect(result).toEqual({ open: false, failedCondition: 'schedule' })
+    })
+  })
+
   it('closes when the camera is out of the device scope', () => {
     expect(
       evaluateGate({

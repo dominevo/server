@@ -8,8 +8,14 @@ import { RECONCILE_SCAN_LIMIT } from './drain-snooze.js'
 import { incomingFromTrack } from './event-intake.js'
 import { packagePhaseOf } from './live-intake.js'
 import { occupancyProbeLabel, probeOccupancyNow } from './occupancy-dry-run.js'
+import type { TimeSite } from '@dominevo/types'
 import type { NcDeviceStateLookup, NcRuleSubject, NcSceneStateLookup } from './rule-engine.js'
-import { evaluateRule, subjectFromObjectEvent, subjectFromPackageEvent } from './rule-engine.js'
+import {
+  evaluateRule,
+  siteOption,
+  subjectFromObjectEvent,
+  subjectFromPackageEvent,
+} from './rule-engine.js'
 import { NcSceneStateCache } from './scene-state-cache.js'
 import { NcZoneOwnershipCache } from './zone-owner-cache.js'
 import type { NcZoneOwnerLookup } from './zone-ownership.js'
@@ -30,6 +36,7 @@ import type { ActionStepsOf } from './snooze-exempt.js'
 const TEST_RULE_MAX_RESULTS = 200
 
 export interface DryRunHost {
+  scheduleSite(): TimeSite | undefined
   readonly deps: NotificationCenterDeps
   readonly actionStepsOf: ActionStepsOf
   deviceStateLookup(read: (deviceId: number) => string | undefined): NcDeviceStateLookup
@@ -149,6 +156,7 @@ export async function dryRun(
     if (results.length >= TEST_RULE_MAX_RESULTS) break
     const evaluation = evaluateRule(rule, subject, lookup, zoneLookup, sceneLookup, {
       actionStepsOf: host.actionStepsOf,
+      ...siteOption(host.scheduleSite()),
     })
     results.push({
       recordId: subject.recordId,
@@ -243,6 +251,7 @@ export async function occupancyDryRun(
     }
     const evaluation = evaluateRule(rule, probe.subject, lookup, zoneLookup, sceneLookup, {
       actionStepsOf: host.actionStepsOf,
+      ...siteOption(host.scheduleSite()),
     })
     results.push({
       ...common,

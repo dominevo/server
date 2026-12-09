@@ -27,6 +27,9 @@ import {
   type OsdStatus,
   type PipelineAnalyticsTrackLifecyclePayload,
   readDeviceStateFrom,
+  siteFor,
+  type SiteReading,
+  type TimeSite,
 } from '@dominevo/types'
 import type { BindingsHandle, OsdDeviceBindings } from './bindings-store.js'
 import { EMPTY_BINDINGS, withBinding, withoutBinding } from './bindings-store.js'
@@ -83,6 +86,8 @@ export interface OsdManagerDeps {
   readonly readOsdStatus: OsdCameraStatusReader
   /** `osd.setOverlay`. */
   readonly writeOverlay: OsdOverlayWriter
+  /** `system.getSiteLocation` — places the sun times of a binding schedule. Absent or failing: clock minutes. */
+  readonly readSiteReading?: () => Promise<SiteReading>
   /** `deviceState.getSnapshot` — the whole cap-keyed state blob for a device. */
   readonly readDeviceSnapshot: (deviceId: number) => Promise<Record<string, unknown>>
   /** CAMERAS only — the reconcile's work list. Only a camera can carry an
@@ -135,6 +140,7 @@ export const DEPENDENCY_CACHE_MAX = 256
 
 /** How long what a template reads (`checkDeviceTemplates`) is trusted before it is asked again. */
 const TEMPLATE_DEPENDENCY_TTL_MS = 5 * 60_000
+const SITE_TTL_MS = 10 * 60_000
 
 interface TemplateDependencies {
   readonly deviceIds: ReadonlySet<number>
@@ -202,6 +208,8 @@ export class OsdManager implements IOsdManagerProvider {
    *  cannot overlap the first — two concurrent passes would race on the index
    *  write and could persist the older of the two answers. */
   private reconcile: Promise<void> | null = null
+  /** The site last read, with when; a failed read keeps it (D49) and waits out the TTL. */
+  private siteCache: { readonly site: TimeSite | undefined; readonly at: number } | null = null
 
   constructor(private readonly deps: OsdManagerDeps) {
     this.logger = deps.logger
@@ -1175,11 +1183,32 @@ export class OsdManager implements IOsdManagerProvider {
       }
     }
 
+    const site = await this.siteOf()
     return {
       atMs: this.now(),
+      ...(site !== undefined ? { site } : {}),
       deviceState: (id) => gateState.get(id),
       rendered,
       renderedStatic,
+    }
+  }
+
+  /** The site for sun-relative schedules, cached; a failed read changes nothing (D49). */
+  private async siteOf(): Promise<TimeSite | undefined> {
+    const read = this.deps.readSiteReading
+    if (read === undefined) return undefined
+    const now = this.now()
+    if (this.siteCache !== null && now - this.siteCache.at < SITE_TTL_MS) return this.siteCache.site
+    try {
+      const site = siteFor(await read()) ?? undefined
+      this.siteCache = { site, at: now }
+      return site
+    } catch (err) {
+      this.logger.warn('osd-manager: site location read failed; sun schedules keep the last site', {
+        meta: { error: String(err) },
+      })
+      this.siteCache = { site: this.siteCache?.site, at: now }
+      return this.siteCache.site
     }
   }
 

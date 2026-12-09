@@ -15,6 +15,7 @@ import {
   NC_SYSTEM_EVENT_FAMILIES,
   NcRuleInputSchema,
   NcScheduleSchema,
+  SunEventSchema,
   describeSystemEventFamilyProblem,
   systemEventFamilyProblems,
   systemEventKindsOfFamily,
@@ -25,6 +26,8 @@ import {
   type NcRuleInput,
   type NcSchedule,
   type NcSystemEventKind,
+  type SunEvent,
+  type TimeSpec,
 } from '@dominevo/types'
 import type { DryRunOutcome, GatedToolSpec, HubClient } from '@dominevo/develop'
 import { z } from 'zod'
@@ -48,7 +51,8 @@ import type {
   Unavailable,
 } from './configure-automations.js'
 
-const TIME = /^\d{1,2}:\d{2}$/
+const TIME = /^(?:\d{1,2}:\d{2}|(?:sunrise|sunset|dawn|dusk)(?:[+-]\d{1,3})?)$/
+const SUN_TIME = /^(sunrise|sunset|dawn|dusk)([+-]\d{1,3})?$/
 const ALL_DAYS: readonly number[] = [0, 1, 2, 3, 4, 5, 6]
 
 export const QuietHoursAnswerSchema = z.object({
@@ -146,12 +150,55 @@ function minuteOf(hhmm: string): number | null {
   return hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59 ? hour * 60 + minute : null
 }
 
-function scheduleOf(q: QuietHoursAnswer, invert = true): NcSchedule | null {
-  const start = minuteOf(q.from)
-  const end = minuteOf(q.to)
+/** Where a sun event sits on the clock when the site location is unknown (minute of day). */
+const SUN_FALLBACK_MINUTE: Readonly<Record<SunEvent, number>> = {
+  sunrise: 6 * 60,
+  dawn: 5 * 60 + 30,
+  sunset: 20 * 60,
+  dusk: 20 * 60 + 30,
+}
+const MINUTES_PER_DAY = 1440
+
+/** "HH:MM", "sunset", "sunrise+30", "dusk-15" as a TimeSpec; null when it is none of them. */
+export function timeSpecOf(text: string): TimeSpec | null {
+  const sun = SUN_TIME.exec(text)
+  if (sun !== null) {
+    const parsed = SunEventSchema.safeParse(sun[1])
+    if (!parsed.success) return null
+    const offsetMin = sun[2] === undefined ? 0 : Number(sun[2])
+    return { kind: 'sun', event: parsed.data, offsetMin }
+  }
+  const minute = minuteOf(text)
+  return minute === null ? null : { kind: 'clock', hh: Math.floor(minute / 60), mm: minute % 60 }
+}
+
+/** The clock minute a spec reads as when the site is unknown. */
+function fallbackMinuteOf(spec: TimeSpec): number | null {
+  if (spec.kind === 'clock') return spec.hh * 60 + spec.mm
+  if (spec.kind !== 'sun') return null
+  return (
+    (((SUN_FALLBACK_MINUTE[spec.event] + spec.offsetMin) % MINUTES_PER_DAY) + MINUTES_PER_DAY) %
+    MINUTES_PER_DAY
+  )
+}
+
+export function scheduleOf(q: QuietHoursAnswer, invert = true): NcSchedule | null {
+  const from = timeSpecOf(q.from)
+  const to = timeSpecOf(q.to)
+  if (from === null || to === null) return null
+  const start = fallbackMinuteOf(from)
+  const end = fallbackMinuteOf(to)
   if (start === null || end === null || start === end) return null
+  const sunRelative = from.kind === 'sun' || to.kind === 'sun'
   return {
-    windows: [{ days: [...(q.days ?? ALL_DAYS)], startMinute: start, endMinute: end }],
+    windows: [
+      {
+        days: [...(q.days ?? ALL_DAYS)],
+        startMinute: start,
+        endMinute: end,
+        ...(sunRelative ? { between: { from, to } } : {}),
+      },
+    ],
     ...(invert ? { invert: true } : {}),
   }
 }
@@ -448,12 +495,14 @@ async function interviewDetectionRule(
     if (answers.quietHours && scheduleOf(answers.quietHours) === null)
       problems.push({
         field: 'quietHours',
-        problem: 'from and to must be two different times of day (HH:MM)',
+        problem:
+          'from and to must be two different times of day (HH:MM, or sunrise / sunset / dawn / dusk with an optional +/-minutes)',
       })
     if (answers.activeHours && scheduleOf(answers.activeHours, false) === null)
       problems.push({
         field: 'activeHours',
-        problem: 'from and to must be two different times of day (HH:MM)',
+        problem:
+          'from and to must be two different times of day (HH:MM, or sunrise / sunset / dawn / dusk with an optional +/-minutes)',
       })
   }
 
@@ -563,8 +612,18 @@ export function describeSchedule(schedule: NcSchedule | undefined): string {
   const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
   const daysOf = (days: readonly number[]): string =>
     days.length === 7 ? 'every day' : days.map((d) => dayNames[d] ?? String(d)).join(' ')
+  const specText = (spec: TimeSpec): string => {
+    if (spec.kind === 'clock') return hhmm(spec.hh * 60 + spec.mm)
+    if (spec.kind !== 'sun') return spec.kind
+    const offset = spec.offsetMin === 0 ? '' : `${spec.offsetMin > 0 ? '+' : ''}${spec.offsetMin}`
+    return `${spec.event}${offset}`
+  }
   const windows = schedule.windows
-    .map((w) => `${hhmm(w.startMinute)} to ${hhmm(w.endMinute)} (${daysOf(w.days)})`)
+    .map((w) =>
+      w.between === undefined
+        ? `${hhmm(w.startMinute)} to ${hhmm(w.endMinute)} (${daysOf(w.days)})`
+        : `${specText(w.between.from)} → ${specText(w.between.to)} (${daysOf(w.days)})`,
+    )
     .join(', ')
   return schedule.invert === true ? `silent from ${windows}` : `notifies only from ${windows}`
 }

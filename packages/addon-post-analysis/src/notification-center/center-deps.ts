@@ -6,6 +6,7 @@ import type {
   AcknowledgeFaultResult,
   ListedAddonEventKind,
   RetrainVerdictSubject,
+  SiteReading,
 } from '@dominevo/types'
 import type { NcAddonUpdateOutcome } from './addon-update-apply.js'
 import type { NcDeviceAccess } from './device-access.js'
@@ -599,6 +600,12 @@ export interface NotificationCenterDeps {
    * `rule-broken` / `rule-repaired` system kinds. Absent ⇒ logged only.
    */
   readonly emitBusEvent?: (event: SystemEvent) => void
+  /**
+   * `system.getSiteLocation` — places the sun times of a rule schedule window
+   * (`between`). Read at start and on the reload tick, never on the event path; absent
+   * or failing ⇒ every window reads its clock minutes.
+   */
+  readonly readSiteReading?: () => Promise<SiteReading>
   readonly alertReconcileIntervalMs?: number
   readonly drainIntervalMs?: number
   readonly ruleReloadIntervalMs?: number

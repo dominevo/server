@@ -5525,6 +5525,7 @@ Enum: `"detection" \| "sensor" \| "occupancy" \| "sound" \| "device-events" \| "
 - `days`: `number[]`
 - `startMinute`: `number`
 - `endMinute`: `number`
+- `between?`: `{ from: { kind: "clock"; hh: number; mm: number } \| { kind: "sun"; event: "sunrise" \| "sunset" \| "dawn" \| "dusk"; offsetMin: number } \| { kind: "date"; local: string } \| { kind: "phase"; phase: "day" \| "night"; offsetMin: number }; to: { kind: "clock"; hh: number; mm: number } \| { kind: "sun"; event: "sunrise" \| "sunset" \| "dawn" \| "dusk"; offsetMin: number } \| { kind: "date"; local: string } \| { kind: "phase"; phase: "day" \| "night"; offsetMin: number } }`
 
 ### `NcSensorTransitionSchema`
 

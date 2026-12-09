@@ -42,6 +42,7 @@ import type {
   NcRule,
   NcSchedule,
   NcSystemEventKind,
+  TimeSite,
 } from '@dominevo/types'
 import {
   instantKindsOf,
@@ -108,6 +109,8 @@ export interface NcRuleTestPlanInput {
    * but a still needs a real one, and only the caller knows which exist.
    */
   readonly fallbackDeviceId?: number
+  /** The cached site a schedule's sun times resolve against; absent = clock only. */
+  readonly site?: TimeSite
 }
 
 /** Reserved device id for an event with no camera (mirrors the engine's). */
@@ -140,12 +143,16 @@ function justAbove(floor: number): number {
  * `null` when the schedule has no active minute in the lookback — a rule that
  * is currently unfireable, which is a note rather than a silent failure.
  */
-export function scheduleActiveAt(schedule: NcSchedule | undefined, now: number): number | null {
+export function scheduleActiveAt(
+  schedule: NcSchedule | undefined,
+  now: number,
+  site?: TimeSite,
+): number | null {
   if (schedule === undefined) return now
-  if (isScheduleActive(schedule, now)) return now
+  if (isScheduleActive(schedule, now, site)) return now
   const floor = now - SCHEDULE_SCAN_LOOKBACK_MS
   for (let t = now - SCHEDULE_SCAN_STEP_MS; t >= floor; t -= SCHEDULE_SCAN_STEP_MS) {
-    if (isScheduleActive(schedule, t)) return t
+    if (isScheduleActive(schedule, t, site)) return t
   }
   return null
 }
@@ -448,7 +455,7 @@ export function planRuleTest(input: NcRuleTestPlanInput): NcRuleTestPlan {
     })
   }
 
-  const scheduledAt = scheduleActiveAt(rule.schedule, now)
+  const scheduledAt = scheduleActiveAt(rule.schedule, now, input.site)
   if (scheduledAt === null) {
     notes.push({
       conditionId: 'schedule',

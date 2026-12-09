@@ -1,0 +1,40 @@
+/**
+ * The site a rule schedule reads its sun times from.
+ *
+ * A schedule window may name `sunset` / `sunrise` (`NcScheduleWindow.between`);
+ * placing one needs the site location, which lives behind `system.getSiteLocation`.
+ * That read is async and the rule evaluation is a hot synchronous path, so the
+ * answer is held here and refreshed OFF the event path (boot, rule-reload tick).
+ *
+ * A failed read changes nothing (D49): the last good site stays, and a centre
+ * that never read one has none, so every sun window reads its clock minutes.
+ */
+import type { IScopedLogger, SiteReading, TimeSite } from '@dominevo/types'
+import { siteFor } from '@dominevo/types'
+
+export class ScheduleSiteCache {
+  private site: TimeSite | undefined
+
+  constructor(
+    private readonly read: (() => Promise<SiteReading>) | undefined,
+    private readonly logger: IScopedLogger,
+  ) {}
+
+  /** The cached site, or undefined (unread, no location set, or no reader). */
+  current(): TimeSite | undefined {
+    return this.site
+  }
+
+  /** Re-read the site. Never throws; a failure keeps what was there. */
+  async refresh(): Promise<void> {
+    if (this.read === undefined) return
+    try {
+      const reading = await this.read()
+      this.site = siteFor(reading) ?? undefined
+    } catch (err: unknown) {
+      this.logger.warn('site location read failed; sun-relative schedules keep the last site', {
+        meta: { error: String(err) },
+      })
+    }
+  }
+}

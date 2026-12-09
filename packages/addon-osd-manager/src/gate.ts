@@ -16,7 +16,12 @@
  *
  * Pure: no I/O, no clock. State comes in as a lookup function.
  */
-import { isScheduleActive, type NcConditions, type NcSchedule } from '@dominevo/types'
+import {
+  isScheduleActive,
+  type NcConditions,
+  type NcSchedule,
+  type TimeSite,
+} from '@dominevo/types'
 
 /**
  * Condition ids from `NC_CONDITION_CATALOG` this gate can evaluate.
@@ -34,6 +39,8 @@ export interface OsdGateInput {
   readonly cameraDeviceId: number
   readonly atMs: number
   readonly schedule?: NcSchedule
+  /** The cached site a schedule's sun times resolve against; absent = clock minutes only. */
+  readonly site?: TimeSite
   readonly conditions?: NcConditions
   readonly deviceState: OsdDeviceStateLookup
 }
@@ -81,7 +88,7 @@ export function assertSupportedConditions(conditions: NcConditions | undefined):
  * editor can explain both.
  */
 export function evaluateGate(input: OsdGateInput): OsdGateResult {
-  if (!isScheduleActive(input.schedule, input.atMs)) {
+  if (!isScheduleActive(input.schedule, input.atMs, input.site)) {
     return { open: false, failedCondition: 'schedule' }
   }
 

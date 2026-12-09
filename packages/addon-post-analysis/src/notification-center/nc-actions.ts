@@ -77,6 +77,7 @@ import {
   isScheduleOnlySystemRule,
   isSystemEventSummaryRule,
   type RecordingConfig,
+  type TimeSite,
   type TimelapseRule,
   TimelapseRuleInputSchema,
   TimelapseRulePatchSchema,
@@ -1019,6 +1020,8 @@ export interface NcActionDeps {
    * result an operator would read as "the rule did not match".
    */
   readonly injectTestEvent?: (input: NcTestEventInput) => Promise<NcTestEventResult>
+  /** The cached site the rule test reads a schedule's sun times against (clock only when absent). */
+  readonly scheduleSite?: () => TimeSite | undefined
   /**
    * The TEST of a state-summary rule (D698): the summary built now, enqueued.
    * A summary rule sends nothing per event, so the injection above could
@@ -1934,9 +1937,11 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
         }
         return testSummaryRule(rule, c.userId)
       }
+      const site = deps.scheduleSite?.()
       const plan = planRuleTest({
         rule,
         now: Date.now(),
+        ...(site !== undefined ? { site } : {}),
         ...(input.deviceId !== undefined ? { fallbackDeviceId: input.deviceId } : {}),
       })
       deps.logger.info('rule test requested', {

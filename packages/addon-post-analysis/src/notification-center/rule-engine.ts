@@ -30,6 +30,7 @@ import type {
   AlertEpisodeAction,
   ObjectEvent,
   SensorEvent,
+  TimeSite,
   Track,
   TrackEnvelope,
   ZoneCrossing,
@@ -1148,6 +1149,16 @@ export interface NcEvaluateOptions {
    * same lookup the snooze exemption uses.
    */
   readonly actionStepsOf?: ActionStepsOf
+  /**
+   * The site a schedule window's sun times resolve against (cached off the event path,
+   * see `ScheduleSiteCache`). Absent: every window reads its clock minutes.
+   */
+  readonly site?: TimeSite
+}
+
+/** `{ site }` when a site is known, else nothing (exactOptionalPropertyTypes-safe spread). */
+export function siteOption(site: TimeSite | undefined): Pick<NcEvaluateOptions, 'site'> {
+  return site === undefined ? {} : { site }
 }
 
 /**
@@ -1992,7 +2003,7 @@ export function evaluateRule(
     if (subject.packagePhase !== c.packagePhase) return fail('packagePhase')
   }
 
-  if (!isScheduleActive(rule.schedule, subject.timestamp)) return fail('schedule')
+  if (!isScheduleActive(rule.schedule, subject.timestamp, options?.site)) return fail('schedule')
 
   const firstPending = pendingOn[0]
   if (firstPending !== undefined) {

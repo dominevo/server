@@ -165,6 +165,8 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
       // reaches the operator through a system-event rule, and this read is the
       // reconcile that covers a dropped `alert.episode` announcement (D11).
       readAlerts: () => api.alerts.list.query({ limit: 5000 }),
+      // Sun-relative schedule windows: read at start and on the reload tick, never per event.
+      readSiteReading: () => api.system.getSiteLocation.query(),
       emitBusEvent: (event) => this.ctx.eventBus.emit(event),
       // The picture for a subject that is an ABSENCE. A confirmed audio match
       // owns no frame, and an occupancy edge that emptied its scope owns no

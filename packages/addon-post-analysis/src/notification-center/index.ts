@@ -27,6 +27,7 @@ import type {
   ObjectEvent,
   SensorEvent,
   SystemEvent,
+  TimeSite,
   TimelapseRule,
   Track,
 } from '@dominevo/types'
@@ -153,6 +154,7 @@ import {
 } from './outbox.js'
 import { NcActionCatalog, NcRuleActionRunner, type NcActionsPort } from './rule-actions.js'
 import type { ActionStepsOf } from './snooze-exempt.js'
+import { ScheduleSiteCache } from './schedule-site.js'
 import { NcRuleAiAnalyst } from './rule-ai-analyst.js'
 import { NcRuleAiStore } from './rule-ai-store.js'
 import {
@@ -981,9 +983,18 @@ export class NotificationCenter implements NcEventConsumer {
     return runRunGrantedRunAction(this.grantedActionsHost(), grant)
   }
 
+  /** The site a rule schedule's sun times resolve against; refreshed off the event path. */
+  private readonly scheduleSiteCache: ScheduleSiteCache
+
+  /** The cached site for schedule evaluation; undefined = every window reads its clock minutes. */
+  scheduleSite(): TimeSite | undefined {
+    return this.scheduleSiteCache.current()
+  }
+
   constructor(deps: NotificationCenterDeps) {
     this.deps = deps
     this.logger = deps.logger
+    this.scheduleSiteCache = new ScheduleSiteCache(deps.readSiteReading, deps.logger)
     this.now = deps.now ?? ((): number => Date.now())
     const durableStore = { records: deps.records }
     const getSnapshot = deps.getSnapshot
@@ -1772,6 +1783,8 @@ export class NotificationCenter implements NcEventConsumer {
   }
 
   async start(opts: { readonly evaluation: boolean }): Promise<void> {
+    // Off the event path and never awaited: a failed read keeps the clock fallback (D49).
+    void this.scheduleSiteCache.refresh()
     return runStart(this.bootLifecycleHost(), opts)
   }
 
@@ -3293,6 +3306,7 @@ export class NotificationCenter implements NcEventConsumer {
   private evaluateAndEnqueueHost(): EvaluateAndEnqueueHost {
     const self = this
     return {
+      scheduleSite: () => self.scheduleSite(),
       get actionStepsOf() {
         return self.actionStepsOf
       },
@@ -3723,6 +3737,7 @@ export class NotificationCenter implements NcEventConsumer {
     )
   }
   private async reloadRules(): Promise<void> {
+    void this.scheduleSiteCache.refresh()
     return runReloadRules(this.systemEventsHost())
   }
 
@@ -3857,6 +3872,7 @@ export class NotificationCenter implements NcEventConsumer {
   private dryRunHost(): DryRunHost {
     const self = this
     return {
+      scheduleSite: () => self.scheduleSite(),
       get actionStepsOf() {
         return self.actionStepsOf
       },

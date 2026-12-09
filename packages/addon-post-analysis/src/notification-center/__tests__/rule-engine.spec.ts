@@ -595,6 +595,42 @@ describe('schedules', () => {
       failedCondition: 'schedule',
     })
   })
+
+  describe('sunset to sunrise window (planning#1059)', () => {
+    const site = { lat: 52.52, lon: 13.405, timeZone: 'Europe/Berlin' }
+    const rule = makeRule({
+      schedule: {
+        windows: [
+          {
+            days: [0, 1, 2, 3, 4, 5, 6],
+            startMinute: 600, // clock fallback, disjoint from the sun range
+            endMinute: 660,
+            between: {
+              from: { kind: 'sun', event: 'sunset', offsetMin: 0 },
+              to: { kind: 'sun', event: 'sunrise', offsetMin: 0 },
+            },
+          },
+        ],
+        timezone: 'Europe/Berlin',
+      },
+    })
+    const night = makeSubject({ timestamp: Date.UTC(2026, 5, 15, 21, 0) }) // 23:00 Berlin
+    const noon = makeSubject({ timestamp: Date.UTC(2026, 5, 15, 10, 0) }) // 12:00 Berlin
+
+    it('is active at night and inactive at noon when the site is passed', () => {
+      expect(evaluateRule(rule, night, undefined, undefined, undefined, { site }).matched).toBe(
+        true,
+      )
+      expect(evaluateRule(rule, noon, undefined, undefined, undefined, { site })).toEqual({
+        matched: false,
+        failedCondition: 'schedule',
+      })
+    })
+
+    it('without a site the clock minutes decide', () => {
+      expect(evaluateRule(rule, night)).toEqual({ matched: false, failedCondition: 'schedule' })
+    })
+  })
 })
 
 // ── B2: device-event trigger ────────────────────────────────────────

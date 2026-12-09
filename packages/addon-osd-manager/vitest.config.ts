@@ -8,6 +8,12 @@ const catalogue = fileURLToPath(
 )
 
 /**
+ * Package runs do not load the root config, whose alias sends `@dominevo/types` at
+ * this checkout's dist; without it a worktree loads the main checkout's types.
+ */
+const typesEntry = fileURLToPath(new URL('../types/dist/index.mjs', import.meta.url))
+
+/**
  * Vitest config for `@dominevo/addon-osd-manager`.
  *
  * The package's `vite.config.ts` is the shared Node-side lib preset
@@ -20,7 +26,10 @@ const catalogue = fileURLToPath(
 export default defineConfig({
   plugins: [react()],
   resolve: {
-    alias: [{ find: /^@dominevo\/types\/device-template-catalogue$/, replacement: catalogue }],
+    alias: [
+      { find: /^@dominevo\/types\/device-template-catalogue$/, replacement: catalogue },
+      { find: /^@dominevo\/types$/, replacement: typesEntry },
+    ],
   },
   test: {
     ...vitestWorkers(),

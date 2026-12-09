@@ -7,6 +7,7 @@ import { MaskPolygonShapeSchema } from './mask-shape.js'
 import { NotificationActionIconSchema } from './notification-output.cap.js'
 import { CamProfileSchema } from './schemas/streaming-shared.js'
 import { TagIdsFieldSchema, TagsFieldSchema } from '../tags/tag.js'
+import { TimeSpecSchema } from '../time/time-spec.js'
 
 /**
  * notification-rules — the Notification Center rule surface (P1 core).
@@ -586,6 +587,12 @@ export const NcScheduleWindowSchema = z.object({
   days: z.array(z.number().int().min(0).max(6)).min(1),
   startMinute: z.number().int().min(0).max(1439),
   endMinute: z.number().int().min(0).max(1439),
+  /**
+   * Sun-aware range (e.g. sunset to sunrise+30). When present and the caller knows the
+   * site location it decides; `startMinute`/`endMinute` stay as the clock fallback (site
+   * unknown, polar day, or a consumer that is clock-only).
+   */
+  between: z.object({ from: TimeSpecSchema, to: TimeSpecSchema }).optional(),
 })
 export type NcScheduleWindow = z.infer<typeof NcScheduleWindowSchema>
 

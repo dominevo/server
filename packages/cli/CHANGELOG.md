@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MCP: configure_secret_request always returns the file path and describes its input; the secret refusal links the hub address you configured and names configure_secret_request
 
 
+- The notification-rule questionnaire accepts sunrise, sunset, dawn and dusk (with +/- minutes) for active and quiet hours.
 
 ## [0.1.21] - 2026-12-08
 
