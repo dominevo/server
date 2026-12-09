@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1278 shared schemas.**
+**1280 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -2328,6 +2328,19 @@ Enum: `"idle" \| "running" \| "paused" \| "finished" \| "error" \| "unavailable"
 
 - `lastPressedAt`: `number \| null`
 - `pressCountSinceStart`: `number`
+
+### `DoublePressOptionsSchema`
+
+- `supported`: `boolean`
+- `enabled`: `boolean`
+- `windowMs`: `number`
+- `minWindowMs`: `number`
+- `maxWindowMs`: `number`
+
+### `DoublePressSettingsPatchSchema`
+
+- `enabled?`: `boolean`
+- `windowMs?`: `number`
 
 ### `EffectiveTuningSchema`
 
