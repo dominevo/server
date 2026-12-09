@@ -34,6 +34,7 @@ import {
   type NcActionHandlers,
 } from '../nc-actions.js'
 import { NcDetectionAudioRefusal } from '../detection-audio-guard.js'
+import { NcPackageDeliveryRefusal } from '../package-delivery-guard.js'
 import { NcRuleAiStore } from '../rule-ai-store.js'
 import { NcRuleStore } from '../rule-store.js'
 import { NcTextCatalog } from '../text-catalog.js'
@@ -1090,5 +1091,47 @@ describe('nc rule actions — a detection rule names no sound (D690, bridge rout
       ADMIN,
     )
     expect(res.rule.conditions.minConfidence).toBe(0.5)
+  })
+})
+
+// ── planning#1059: the bridge route refuses the class package on a track delivery ──
+
+describe('nc rule actions — a parcel is a package-event rule (bridge route)', () => {
+  let ctx: Ctx
+  beforeEach(async () => {
+    ctx = await makeCtx()
+  })
+
+  it('nc.createRule refuses the class package on immediate, and stores nothing', async () => {
+    await expect(
+      ctx.handlers['nc.createRule'](
+        { rule: input({ conditions: { classes: ['package'] } }) },
+        ADMIN,
+      ),
+    ).rejects.toThrow(NcPackageDeliveryRefusal)
+    expect(ctx.store.list()).toHaveLength(0)
+  })
+
+  it('nc.updateRule refuses a patch that ADDS the class package', async () => {
+    await ctx.store.create(input({ conditions: { classes: ['person'] } }), 'admin1')
+    await expect(
+      ctx.handlers['nc.updateRule'](
+        { ruleId: 'r1', patch: { conditions: { classes: ['package'] } } },
+        ADMIN,
+      ),
+    ).rejects.toThrow(NcPackageDeliveryRefusal)
+  })
+
+  it('a stored package+immediate rule can still be renamed and disabled', async () => {
+    await ctx.store.create(input({ conditions: { classes: ['package'] } }), 'admin1')
+    const res = await ctx.handlers['nc.updateRule'](
+      {
+        ruleId: 'r1',
+        patch: { name: 'renamed', enabled: false, conditions: { classes: ['package'] } },
+      },
+      ADMIN,
+    )
+    expect(res.rule.name).toBe('renamed')
+    expect(res.rule.enabled).toBe(false)
   })
 })
