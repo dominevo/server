@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Source pickers use the new device, value and conversion columns; the compact source card and the unsupported-devices link are gone
 - Automation triggers, Customize event sources and template event inputs use the new event selector columns; picked devices and events can be removed
 
+
+
 ## [0.1.84] - 2026-12-08
 
 ### Changed
