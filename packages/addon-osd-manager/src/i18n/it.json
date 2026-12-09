@@ -107,7 +107,6 @@
     "noActiveSources": "Nessuna sorgente attiva",
     "renderNow": "Genera ora",
     "noSlotsSupport": "Questa telecamera non espone slot di overlay di testo scrivibili.",
-    "loadingSlots": "Caricamento degli slot overlay…",
     "loadFailed": "Impossibile caricare {{name}}",
     "noSlotsReported": "Nessuno slot overlay segnalato.",
     "noWritableLayers": "Nessun livello overlay scrivibile su questa telecamera.",
@@ -117,6 +116,10 @@
     "cameraOff": "telecamera spenta",
     "ownedByCamera": "Questo slot appartiene alla telecamera e non può essere associato da Dominevo.",
     "currently": "Attualmente “{{text}}”."
+  },
+  "general": {
+    "tab": "Generale",
+    "positions": "Posizioni"
   },
   "pick": {
     "noDevice": "Nessun dispositivo",
@@ -175,15 +178,7 @@
     "title": "Livelli virtuali",
     "hint": "Testo che l'hub disegna sull'immagine live nei viewer. Non viene scritto sulla telecamera, quindi non ha limite di lunghezza.",
     "loading": "Caricamento dei livelli virtuali...",
-    "empty": "Nessun livello virtuale su questa telecamera.",
-    "add": "Aggiungi livello",
-    "remove": "Rimuovi livello",
-    "removeConfirm": "Rimuovi",
-    "removeTitle": "Rimuovere questo livello virtuale?",
-    "removeBody": "La riga sparisce dai viewer al salvataggio.",
-    "layerTitle": "Livello {{n}}",
     "enabled": "Mostra questo livello",
-    "position": "Posizione",
     "anchor": {
       "top-left": "In alto a sinistra",
       "top-center": "In alto al centro",

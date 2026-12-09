@@ -18,7 +18,8 @@ import { Loader2, Monitor } from 'lucide-react'
 import type { OsdNamedTemplate, OsdSlotBinding, OsdVirtualLayer } from '@dominevo/types'
 import { useT } from '../i18n/index.js'
 import { OsdCameraSection } from './OsdCameraSection.js'
-import { VirtualLayersSection } from './VirtualLayersSection.js'
+import { OsdGeneralTab } from './OsdGeneralTab.js'
+import { VirtualLayerEditor } from './VirtualLayerEditor.js'
 import {
   activeSourceChips,
   cameraOsdStatus,
@@ -29,6 +30,7 @@ import {
   draftForSlot,
   type OsdCameraRow,
   sourceSummary,
+  virtualLayerTabs,
 } from '../ui/osd-page-model.js'
 
 interface CameraOsdStatusCellProps {
@@ -138,7 +140,11 @@ interface CameraOsdDetailProps {
   readonly onClose: () => void
 }
 
-/** Camera OSD dialog — one section per layer. */
+const GENERAL_TAB = 'general'
+const slotTab = (slotId: string): string => `slot:${slotId}`
+const virtualTab = (layerId: string): string => `virtual:${layerId}`
+
+/** Camera OSD dialog — General, then one tab per onboard slot and per virtual layer. */
 export function CameraOsdDetail({
   camera,
   templates,
@@ -153,7 +159,7 @@ export function CameraOsdDetail({
   const [drafts, setDrafts] = useState<Readonly<Record<string, OsdSlotBinding>>>({})
   const [baselines, setBaselines] = useState<Readonly<Record<string, OsdSlotBinding>>>({})
   const [saveError, setSaveError] = useState<string | null>(null)
-  const [activeSlot, setActiveSlot] = useState<string | null>(null)
+  const [activeTab, setActiveTab] = useState<string>(GENERAL_TAB)
   const [virtualDrafts, setVirtualDrafts] = useState<readonly OsdVirtualLayer[] | undefined>(
     undefined,
   )
@@ -271,110 +277,107 @@ export function CameraOsdDetail({
     [templates],
   )
 
-  const slotsBody = ((): ReactNode => {
+  const slotsNotice = ((): ReactNode => {
     if (!camera.supportsOsd) {
       return <p className="text-xs text-foreground-subtle">{t('row.noSlotsSupport')}</p>
     }
-
-    if (osdQuery.isLoading) {
-      return (
-        <div className="flex items-center gap-2 text-xs text-foreground-subtle">
-          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          {t('row.loadingSlots')}
-        </div>
-      )
-    }
-
-    if (loadError) {
-      return (
-        <ErrorBox message={loadError.message} title={t('row.loadFailed', { name: camera.name })} />
-      )
-    }
-
     if (osdQuery.data?.supported && slots.length === 0) {
       return <p className="text-xs text-foreground-subtle">{t('row.noSlotsReported')}</p>
     }
+    return null
+  })()
 
-    const renderLayer = (slot: (typeof slots)[number]): ReactNode => {
-      const draft = drafts[slot.slotId]
-      if (slot.readOnly || draft === undefined) {
-        return (
-          <div data-testid="osd-slot-readonly">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge>{slot.kind}</Badge>
-              <Badge variant="warning">{t('row.readOnly')}</Badge>
-            </div>
-            <p className="text-xs text-foreground-subtle">
-              {t('row.ownedByCamera')}
-              {slot.cameraText ? ` ${t('row.currently', { text: slot.cameraText })}` : ''}
-            </p>
-            <p className="text-xs text-foreground-subtle">
-              {sourceSummary(slot.binding, templateNameById)}
-            </p>
+  const renderSlot = (slot: (typeof slots)[number]): ReactNode => {
+    const draft = drafts[slot.slotId]
+    if (slot.readOnly || draft === undefined) {
+      return (
+        <div data-testid="osd-slot-readonly">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge>{slot.kind}</Badge>
+            <Badge variant="warning">{t('row.readOnly')}</Badge>
           </div>
-        )
-      }
-      return (
-        <OsdCameraSection
-          deviceId={camera.id}
-          slot={slot}
-          binding={draft}
-          onBindingChange={(next) => setDrafts((current) => ({ ...current, [slot.slotId]: next }))}
-          templates={templates}
-          refreshingCurrent={osdQuery.isFetching}
-          onRefreshCurrent={() => osdQuery.refetch()}
-        />
-      )
-    }
-
-    // One layer: no tab strip (a control with one option is not rendered).
-    const [onlySlot] = slots
-    if (slots.length === 1 && onlySlot !== undefined) {
-      return (
-        <div data-testid="osd-camera-layers">
-          <div data-testid={`osd-layer-${onlySlot.slotId}`}>{renderLayer(onlySlot)}</div>
+          <p className="text-xs text-foreground-subtle">
+            {t('row.ownedByCamera')}
+            {slot.cameraText ? ` ${t('row.currently', { text: slot.cameraText })}` : ''}
+          </p>
+          <p className="text-xs text-foreground-subtle">
+            {sourceSummary(slot.binding, templateNameById)}
+          </p>
         </div>
       )
     }
-
-    const activeId = slots.some((slot) => slot.slotId === activeSlot)
-      ? (activeSlot ?? '')
-      : (slots[0]?.slotId ?? '')
     return (
-      <div data-testid="osd-camera-layers">
-        <Tabs value={activeId} onValueChange={setActiveSlot}>
-          <TabsList>
-            {slots.map((slot) => (
-              <TabsTrigger key={slot.slotId} value={slot.slotId}>
-                {slot.slotId}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-          {slots.map((slot) => (
-            <TabsContent
-              key={slot.slotId}
-              value={slot.slotId}
-              data-testid={`osd-layer-${slot.slotId}`}
-            >
-              {renderLayer(slot)}
-            </TabsContent>
-          ))}
-        </Tabs>
-      </div>
+      <OsdCameraSection
+        deviceId={camera.id}
+        slot={slot}
+        binding={draft}
+        onBindingChange={(next) => setDrafts((current) => ({ ...current, [slot.slotId]: next }))}
+        templates={templates}
+        refreshingCurrent={osdQuery.isFetching}
+        onRefreshCurrent={() => osdQuery.refetch()}
+      />
     )
-  })()
+  }
 
-  const body = (
-    <div className="space-y-4">
-      {slotsBody}
-      {loadError === null ? (
-        <VirtualLayersSection
-          deviceId={camera.id}
-          layers={virtualDrafts}
-          templates={templates}
-          onChange={setVirtualDrafts}
-        />
-      ) : null}
+  const virtualTabs = virtualLayerTabs(virtualDrafts ?? [])
+  const virtualLabel = (tab: (typeof virtualTabs)[number]): string => {
+    const name = t(`virtual.anchor.${tab.position}`)
+    return tab.nth > 1 ? `${name} (${String(tab.nth)})` : name
+  }
+  const replaceVirtualLayer = (next: OsdVirtualLayer): void => {
+    if (virtualDrafts === undefined) return
+    setVirtualDrafts(virtualDrafts.map((layer) => (layer.id === next.id ? next : layer)))
+  }
+
+  const tabIds = [
+    GENERAL_TAB,
+    ...slots.map((slot) => slotTab(slot.slotId)),
+    ...virtualTabs.map((tab) => virtualTab(tab.id)),
+  ]
+  const activeId = tabIds.includes(activeTab) ? activeTab : GENERAL_TAB
+
+  const body = loadError ? (
+    <ErrorBox message={loadError.message} title={t('row.loadFailed', { name: camera.name })} />
+  ) : (
+    <div className="space-y-4" data-testid="osd-camera-layers">
+      {slotsNotice}
+      <Tabs value={activeId} onValueChange={setActiveTab}>
+        <TabsList>
+          <TabsTrigger value={GENERAL_TAB}>{t('general.tab')}</TabsTrigger>
+          {slots.map((slot) => (
+            <TabsTrigger key={slot.slotId} value={slotTab(slot.slotId)}>
+              {slot.slotId}
+            </TabsTrigger>
+          ))}
+          {virtualTabs.map((tab) => (
+            <TabsTrigger key={tab.id} value={virtualTab(tab.id)}>
+              {virtualLabel(tab)}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <TabsContent value={GENERAL_TAB}>
+          <OsdGeneralTab layers={virtualDrafts} onChange={setVirtualDrafts} />
+        </TabsContent>
+        {slots.map((slot) => (
+          <TabsContent
+            key={slot.slotId}
+            value={slotTab(slot.slotId)}
+            data-testid={`osd-layer-${slot.slotId}`}
+          >
+            {renderSlot(slot)}
+          </TabsContent>
+        ))}
+        {(virtualDrafts ?? []).map((layer) => (
+          <TabsContent key={layer.id} value={virtualTab(layer.id)}>
+            <VirtualLayerEditor
+              deviceId={camera.id}
+              layer={layer}
+              templates={templates}
+              onChange={replaceVirtualLayer}
+            />
+          </TabsContent>
+        ))}
+      </Tabs>
     </div>
   )
 

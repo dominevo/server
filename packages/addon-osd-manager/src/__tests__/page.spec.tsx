@@ -41,6 +41,20 @@ const VIRTUAL_LAYERS_BY_DEVICE: Record<number, unknown[]> = {
     },
   ],
 }
+VIRTUAL_LAYERS_BY_DEVICE[2] = [
+  {
+    id: 'dup-1',
+    enabled: true,
+    source: { kind: 'static', text: 'DUP-ONE' },
+    position: 'top-left',
+  },
+  {
+    id: 'dup-2',
+    enabled: true,
+    source: { kind: 'static', text: 'DUP-TWO' },
+    position: 'top-left',
+  },
+]
 const mockClearSlotBinding = vi.fn().mockResolvedValue({ success: true })
 const mockPreviewSlot = vi.fn().mockResolvedValue({
   slotId: 'text-1',
@@ -304,6 +318,12 @@ async function revealAllCameras() {
   fireEvent.click(within(camerasRoot()).getByRole('button', { name: 'Clear filters' }))
 }
 
+/** The dialog opens on General: a slot's editor appears once its tab is chosen. */
+async function openTab(name: string) {
+  const tab = await waitFor(() => screen.getByRole('tab', { name }))
+  fireEvent.click(tab)
+}
+
 async function openCameraEditor(name: string) {
   fireEvent.click(within(camerasRoot()).getByRole('button', { name: `Edit ${name}` }))
   await waitFor(() => expect(screen.getByTestId('osd-camera-editor')).toBeTruthy())
@@ -355,6 +375,7 @@ describe('OsdManagerPage — camera editor modal', () => {
   it('opens a dialog with the camera section editor', async () => {
     render(<OsdManagerPage {...pageProps} />)
     await openCameraEditor('Front Door')
+    await openTab('text-1')
     await waitFor(() =>
       expect(screen.getAllByTestId('osd-camera-section').length).toBeGreaterThan(0),
     )
@@ -365,6 +386,7 @@ describe('OsdManagerPage — camera editor modal', () => {
   it('only one camera editor is open at a time', async () => {
     render(<OsdManagerPage {...pageProps} />)
     await openCameraEditor('Front Door')
+    await openTab('text-1')
     await waitFor(() =>
       expect(screen.getAllByTestId('osd-camera-section').length).toBeGreaterThan(0),
     )
@@ -374,12 +396,14 @@ describe('OsdManagerPage — camera editor modal', () => {
       const dialog = screen.getByTestId('osd-camera-editor')
       expect(within(dialog).getByText('Back Yard')).toBeTruthy()
     })
+    await openTab('text-1')
     expect(screen.getAllByTestId('osd-camera-section').length).toBeGreaterThan(0)
   })
 
   it('closing the dialog hides the editor again', async () => {
     render(<OsdManagerPage {...pageProps} />)
     await openCameraEditor('Front Door')
+    await openTab('text-1')
     await waitFor(() =>
       expect(screen.getAllByTestId('osd-camera-section').length).toBeGreaterThan(0),
     )
@@ -403,21 +427,28 @@ describe('OsdManagerPage — camera editor modal', () => {
       ).toBeTruthy(),
     )
     expect(within(dialog).queryByTestId('osd-camera-section')).toBeNull()
+    // General is there even without onboard OSD; with no layers there is nothing to save.
+    expect(within(dialog).getByRole('tab', { name: 'General' })).toBeTruthy()
+    expect(within(dialog).getByTestId('osd-general')).toBeTruthy()
     expect(within(dialog).queryByTestId('osd-camera-save')).toBeNull()
   })
 })
 
 describe('OsdManagerPage — slot editing inside the modal', () => {
-  it('shows one tab per layer, the first open, and saves only the layer that changed', async () => {
+  it('shows General first and open, then one tab per slot and per virtual layer, and saves only the slot that changed', async () => {
     render(<OsdManagerPage {...pageProps} />)
     await openCameraEditor('Front Door')
-    await waitFor(() => expect(screen.getByTestId('osd-layer-text-1')).toBeTruthy())
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'text-1' })).toBeTruthy())
     expect(
       within(screen.getByTestId('osd-camera-layers'))
         .getAllByRole('tab')
         .map((tab) => tab.textContent),
-    ).toEqual(['text-1', 'text-2', 'time-1'])
-    expect(screen.getByRole('tab', { name: 'text-1' }).getAttribute('aria-selected')).toBe('true')
+    ).toEqual(['General', 'text-1', 'text-2', 'time-1', 'Top left'])
+    expect(screen.getByRole('tab', { name: 'General' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByTestId('osd-general')).toBeTruthy()
+    expect(screen.queryByTestId('osd-layer-text-1')).toBeNull()
+    await openTab('text-1')
+    await waitFor(() => expect(screen.getByTestId('osd-layer-text-1')).toBeTruthy())
     expect(screen.queryByTestId('osd-layer-text-2')).toBeNull()
     expect(screen.queryByTestId('osd-layer-time-1')).toBeNull()
     expect(screen.queryByTestId('osd-slot-content-tabs')).toBeNull()
@@ -451,6 +482,7 @@ describe('OsdManagerPage — slot editing inside the modal', () => {
     mockSetSlotBinding.mockClear()
     render(<OsdManagerPage {...pageProps} />)
     await openCameraEditor('Front Door')
+    await openTab('text-1')
     await waitFor(() => expect(screen.getByTestId('osd-layer-text-1')).toBeTruthy())
 
     fireEvent.click(screen.getByRole('tab', { name: 'time-1' }))
@@ -481,6 +513,7 @@ describe('OsdManagerPage — slot editing inside the modal', () => {
     mockSetSlotBinding.mockClear()
     render(<OsdManagerPage {...pageProps} />)
     await openCameraEditor('Front Door')
+    await openTab('text-1')
     await waitFor(() => expect(screen.getByTestId('osd-layer-text-1')).toBeTruthy())
     fireEvent.change(screen.getByTestId('osd-value-text-1-input'), {
       target: { value: 'First edited' },
@@ -579,40 +612,82 @@ describe('OsdManagerPage — template editor', () => {
 })
 
 describe('OsdManagerPage — virtual layers', () => {
-  it('lists the layers of the camera and shows no character counter', async () => {
+  async function openPositions() {
+    const general = await waitFor(() => screen.getByTestId('osd-general'))
+    fireEvent.click(within(general).getByRole('button', { name: /^Positions/ }))
+  }
+
+  it('gives each layer its own tab, named after its position, and no section below the tabs', async () => {
     render(<OsdManagerPage {...pageProps} />)
     await openCameraEditor('Front Door')
-    const section = await waitFor(() => screen.getByTestId('osd-virtual-layers'))
-    expect(within(section).getByTestId('osd-virtual-layer-vl-1')).toBeTruthy()
-    expect(
-      (within(section).getByTestId('osd-virtual-value-vl-1-input') as HTMLTextAreaElement).value,
-    ).toBe('VIRTUAL-TEXT')
-    expect(within(section).queryByText(/characters/i)).toBeNull()
+    await openTab('Top left')
+    const layer = within(await waitFor(() => screen.getByTestId('osd-virtual-layer-vl-1')))
+    expect((layer.getByTestId('osd-virtual-value-vl-1-input') as HTMLTextAreaElement).value).toBe(
+      'VIRTUAL-TEXT',
+    )
+    expect(layer.queryByText(/characters/i)).toBeNull()
+    expect(layer.queryByRole('radiogroup')).toBeNull()
+    expect(screen.queryByTestId('osd-virtual-layers')).toBeNull()
+    expect(screen.queryByTestId('osd-virtual-add')).toBeNull()
   })
 
-  it('saving calls setVirtualLayer with the chosen anchor, and not setSlotBinding', async () => {
+  it('General marks the held positions ticked', async () => {
     render(<OsdManagerPage {...pageProps} />)
     await openCameraEditor('Front Door')
-    const layer = within(await waitFor(() => screen.getByTestId('osd-virtual-layer-vl-1')))
-    fireEvent.click(layer.getByRole('radio', { name: 'Bottom right' }))
+    await openPositions()
+    expect(
+      within(await screen.findByRole('listbox'))
+        .getAllByRole('option')
+        .map((o) => `${o.textContent}:${o.getAttribute('aria-selected')}`),
+    ).toEqual([
+      'Top left:true',
+      'Top center:false',
+      'Top right:false',
+      'Middle left:false',
+      'Middle center:false',
+      'Middle right:false',
+      'Bottom left:false',
+      'Bottom center:false',
+      'Bottom right:false',
+    ])
+  })
+
+  it('ticking a position adds a tab, saves the new layer there, and not setSlotBinding', async () => {
+    render(<OsdManagerPage {...pageProps} />)
+    await openCameraEditor('Front Door')
+    await openPositions()
+    fireEvent.click(await screen.findByRole('option', { name: 'Bottom right' }))
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Bottom right' })).toBeTruthy())
     fireEvent.click(screen.getByTestId('osd-camera-save'))
 
     await waitFor(() => expect(mockSetVirtualLayer).toHaveBeenCalledTimes(1))
-    const call = mockSetVirtualLayer.mock.calls[0]?.[0]
-    expect(call.deviceId).toBe(1)
-    expect(call.layer).toMatchObject({
-      id: 'vl-1',
-      position: 'bottom-right',
-      source: { kind: 'static', text: 'VIRTUAL-TEXT' },
+    expect(mockSetVirtualLayer.mock.calls[0]?.[0]).toMatchObject({
+      deviceId: 1,
+      layer: { id: 'vl-2', enabled: true, position: 'bottom-right' },
     })
+    expect(mockRemoveVirtualLayer).not.toHaveBeenCalled()
     expect(mockSetSlotBinding).not.toHaveBeenCalled()
   })
 
-  it('keeps the schedule and conditions of a layer unchanged when only its anchor or text is edited', async () => {
+  it('unticking a position drops its tab and removes the layer on Save', async () => {
     render(<OsdManagerPage {...pageProps} />)
     await openCameraEditor('Front Door')
+    await openPositions()
+    fireEvent.click(await screen.findByRole('option', { name: 'Top left' }))
+    await waitFor(() => expect(screen.queryByRole('tab', { name: 'Top left' })).toBeNull())
+    fireEvent.click(screen.getByTestId('osd-camera-save'))
+
+    await waitFor(() =>
+      expect(mockRemoveVirtualLayer).toHaveBeenCalledWith({ deviceId: 1, id: 'vl-1' }),
+    )
+    expect(mockSetVirtualLayer).not.toHaveBeenCalled()
+  })
+
+  it('keeps the schedule and conditions of a layer when only its text is edited in its tab', async () => {
+    render(<OsdManagerPage {...pageProps} />)
+    await openCameraEditor('Front Door')
+    await openTab('Top left')
     const layer = within(await waitFor(() => screen.getByTestId('osd-virtual-layer-vl-1')))
-    fireEvent.click(layer.getByRole('radio', { name: 'Middle center' }))
     fireEvent.change(layer.getByTestId('osd-virtual-value-vl-1-input'), {
       target: { value: 'EDITED' },
     })
@@ -624,38 +699,27 @@ describe('OsdManagerPage — virtual layers', () => {
       schedule: unknown
       conditions: unknown
     }
-    expect(saved.position).toBe('middle-center')
+    expect(saved.position).toBe('top-left')
     expect(saved.source).toEqual({ kind: 'static', text: 'EDITED' })
     expect(saved.schedule).toEqual(original.schedule)
     expect(saved.conditions).toEqual(original.conditions)
+    expect(mockRemoveVirtualLayer).not.toHaveBeenCalled()
   })
 
-  it('adds a new layer, saves it, and removes one through removeVirtualLayer', async () => {
+  it('shows a stored duplicate position as its own tab, ticked once, and drops nothing', async () => {
     render(<OsdManagerPage {...pageProps} />)
-    await openCameraEditor('Front Door')
-    await waitFor(() => screen.getByTestId('osd-virtual-layers'))
-    fireEvent.click(screen.getByTestId('osd-virtual-add'))
-    await waitFor(() =>
-      expect(
-        within(screen.getByTestId('osd-virtual-layers')).getAllByRole('radiogroup'),
-      ).toHaveLength(2),
+    await revealAllCameras()
+    await openCameraEditor('Back Yard')
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Top left' })).toBeTruthy())
+    expect(screen.getByRole('tab', { name: 'Top left (2)' })).toBeTruthy()
+    await openTab('Top left (2)')
+    expect((screen.getByTestId('osd-virtual-value-dup-2-input') as HTMLTextAreaElement).value).toBe(
+      'DUP-TWO',
     )
-    fireEvent.click(
-      within(screen.getByTestId('osd-virtual-layer-vl-1')).getByRole('button', {
-        name: 'Remove layer',
-      }),
-    )
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove' }))
-    await waitFor(() => expect(screen.queryByTestId('osd-virtual-layer-vl-1')).toBeNull())
-    fireEvent.click(screen.getByTestId('osd-camera-save'))
-
-    await waitFor(() =>
-      expect(mockRemoveVirtualLayer).toHaveBeenCalledWith({ deviceId: 1, id: 'vl-1' }),
-    )
-    expect(mockSetVirtualLayer).toHaveBeenCalledTimes(1)
-    expect(mockSetVirtualLayer.mock.calls[0]?.[0]).toMatchObject({
-      deviceId: 1,
-      layer: { id: 'vl-2', enabled: true, position: 'top-left' },
-    })
+    await openTab('General')
+    await openPositions()
+    const options = within(await screen.findByRole('listbox')).getAllByRole('option')
+    expect(options.filter((o) => o.getAttribute('aria-selected') === 'true')).toHaveLength(1)
+    expect((screen.getByTestId('osd-camera-save') as HTMLButtonElement).disabled).toBe(true)
   })
 })

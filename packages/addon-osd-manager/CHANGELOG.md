@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The camera OSD dialog opens on a General tab with a position picker for virtual layers; each virtual layer now has its own tab named after its position.
+
 ## [0.1.7] - 2026-12-07
 
 ### Changed

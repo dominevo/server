@@ -6,11 +6,13 @@
  */
 import { translate } from '../i18n/index.js'
 import {
+  OsdVirtualAnchorEnum,
   type NcConditions,
   type OsdRenderOutcome,
   type OsdSlotBinding,
   type OsdSlotView,
   type OsdSource,
+  type OsdVirtualAnchor,
   type OsdVirtualLayer,
 } from '@dominevo/types'
 
@@ -262,4 +264,59 @@ export function dirtyVirtualLayers(
     upserts: drafts.filter((layer) => base.get(layer.id) !== JSON.stringify(layer)),
     removedIds: baseline.filter((layer) => !kept.has(layer.id)).map((layer) => layer.id),
   }
+}
+
+/** The nine anchors of the live picture, in reading order. */
+export const VIRTUAL_ANCHORS: readonly OsdVirtualAnchor[] = OsdVirtualAnchorEnum.options
+
+/** A fresh layer: static text, shown, at the ticked position. */
+export function newVirtualLayer(
+  existing: readonly OsdVirtualLayer[],
+  position: OsdVirtualAnchor = 'top-left',
+): OsdVirtualLayer {
+  const taken = new Set(existing.map((layer) => layer.id))
+  let n = existing.length + 1
+  while (taken.has(`vl-${String(n)}`)) n += 1
+  return {
+    id: `vl-${String(n)}`,
+    enabled: true,
+    source: { kind: 'static', text: '' },
+    position,
+  }
+}
+
+/** The positions that hold at least one layer, in picture order. */
+export function tickedPositions(layers: readonly OsdVirtualLayer[]): readonly OsdVirtualAnchor[] {
+  const held = new Set(layers.map((layer) => layer.position))
+  return VIRTUAL_ANCHORS.filter((anchor) => held.has(anchor))
+}
+
+/**
+ * Tick or untick a position. Ticking an already held position changes nothing;
+ * unticking drops every layer stored there (a stored duplicate included).
+ */
+export function setPositionTicked(
+  layers: readonly OsdVirtualLayer[],
+  position: OsdVirtualAnchor,
+  ticked: boolean,
+): readonly OsdVirtualLayer[] {
+  const held = layers.some((layer) => layer.position === position)
+  if (ticked) return held ? layers : [...layers, newVirtualLayer(layers, position)]
+  return held ? layers.filter((layer) => layer.position !== position) : layers
+}
+
+/** One tab of a virtual layer; `nth` is above 1 for a stored duplicate position. */
+export interface VirtualLayerTab {
+  readonly id: string
+  readonly position: OsdVirtualAnchor
+  readonly nth: number
+}
+
+export function virtualLayerTabs(layers: readonly OsdVirtualLayer[]): readonly VirtualLayerTab[] {
+  const seen = new Map<OsdVirtualAnchor, number>()
+  return layers.map((layer) => {
+    const nth = (seen.get(layer.position) ?? 0) + 1
+    seen.set(layer.position, nth)
+    return { id: layer.id, position: layer.position, nth }
+  })
 }
