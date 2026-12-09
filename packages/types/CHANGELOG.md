@@ -16,13 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Desktop viewer bridge gains cancelAuthSession; a sign-in timeout reports failed with reason timeout
 - An addon manifest can declare its data folders with a backup policy (never, optional, always); backup.listLocations lists the optional ones and backup.trigger takes dataFolders to carry them.
 - media-library capability: follow takes kind series|movie, and listFollowed, wanted and calendar answer series and movies told apart by kind.
-
-
-
-
-
 - setLocation is documented as legacy over areas
 - Mesh node diagnostics carry unreadReason, saying why a node has no figures
+
 
 
 
