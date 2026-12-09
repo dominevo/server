@@ -4,6 +4,7 @@
  */
 import { execFileSync } from 'node:child_process'
 import * as fs from 'node:fs'
+import * as os from 'node:os'
 import * as path from 'node:path'
 import type { Browser, Page } from 'playwright'
 import type { ShotsArgs, Theme, Viewport } from './args.js'
@@ -211,11 +212,21 @@ export async function runShots(
   const { chromium } = await import('playwright')
   if (!fs.existsSync(chromium.executablePath())) throw new Error(INSTALL_HINT)
   const { createServer } = await import('vite')
+  // A private dependency cache per run: two runs (a second worktree shares
+  // `node_modules` through a symlink) re-optimising one shared directory
+  // deleted each other's chunks, and the page failed with "Failed to fetch
+  // dynamically imported module" after minutes.
+  const cacheDir = path.join(os.tmpdir(), `ui-shots-vite-${process.pid}-${args.port}`)
   const server = await createServer({
     configFile: path.join(HARNESS, 'vite.config.ts'),
+    cacheDir,
     server: { port: args.port },
   })
   await server.listen()
+  // Transform the entry and wait for the dependency optimiser BEFORE the first
+  // navigation, so the browser never races a re-optimise reload.
+  await server.warmupRequest('/main.tsx')
+  await server.environments.client.waitForRequestsIdle()
   const browser = await chromium.launch()
   clearRun(args.out)
   const shots: ShotRecord[] = []
@@ -237,6 +248,7 @@ export async function runShots(
   } finally {
     await browser.close()
     await server.close()
+    fs.rmSync(cacheDir, { recursive: true, force: true })
   }
   const report: ShotsReport = {
     label: args.label,
