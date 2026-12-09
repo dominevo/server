@@ -444,6 +444,49 @@ describe('nc.listHistory action', () => {
     expect(many.entries.map((e) => e.targetId)).toEqual(['u1-target', 'u1-target'])
   })
 
+  it("an admin asking for allUsers reads every person's deliveries, newest first", async () => {
+    const h = await handlers()
+    const all = await h['nc.listHistory'](
+      { limit: 100, allUsers: true },
+      { userId: 'admin1', isAdmin: true },
+    )
+    expect(all.entries.map((e) => e.id)).toEqual(['h1', 'h2', 'h3'])
+    expect(all.entries.map((e) => e.targetId).sort()).toEqual([
+      'u1-target',
+      'u1-target',
+      'u2-target',
+    ])
+  })
+
+  it('refuses allUsers from a non-admin by name, never narrowing it to their own', async () => {
+    const h = await handlers()
+    await expect(
+      h['nc.listHistory']({ limit: 100, allUsers: true }, { userId: 'u1', isAdmin: false }),
+    ).rejects.toThrow(/forbidden: allUsers requires an administrator/)
+  })
+
+  it('pages allUsers stably: two pages of two return every row once, in order', async () => {
+    const h = await handlers()
+    const admin = { userId: 'admin1', isAdmin: true }
+    const first = await h['nc.listHistory']({ limit: 2, allUsers: true }, admin)
+    const last = first.entries[first.entries.length - 1]
+    if (last === undefined) throw new Error('empty first page')
+    const second = await h['nc.listHistory'](
+      { limit: 2, allUsers: true, until: last.createdAt, untilId: last.id },
+      admin,
+    )
+    expect([...first.entries, ...second.entries].map((e) => e.id)).toEqual(['h1', 'h2', 'h3'])
+  })
+
+  it('allUsers false keeps the ownership rule, for an admin too', async () => {
+    const h = await handlers()
+    const admin = await h['nc.listHistory'](
+      { limit: 100, allUsers: false },
+      { userId: 'admin1', isAdmin: true },
+    )
+    expect(admin.entries).toEqual([])
+  })
+
   it('refuses more rule x camera x status combinations than the store will ask', async () => {
     const h = await handlers()
     const caller = { userId: 'u1', isAdmin: false }

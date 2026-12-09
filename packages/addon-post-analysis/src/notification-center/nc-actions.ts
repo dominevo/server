@@ -522,8 +522,8 @@ export const ncActions = defineCustomActions({
   ),
   /**
    * The caller's own delivery history: only rows addressed to a target the caller owns, newest first.
-   * Ownership is not negotiable (an admin sees his own targets here too; the whole outbox is the admin
-   * `getHistory`). The paging cursor is the oldest row's `createdAt` as `until` and its `id` as `untilId`
+   * Ownership is not negotiable (an admin sees his own targets here too) unless an ADMIN asks `allUsers`:
+   * then every person's rows come back, on the same cursor. A non-admin asking `allUsers` is refused by name. The paging cursor is the oldest row's `createdAt` as `until` and its `id` as `untilId`
    * (rows of one millisecond are ordered by id), so a page boundary inside a millisecond loses nothing.
    * `truncated` says the scan hit its bound before the page filled: older rows may exist.
    *
@@ -546,6 +546,8 @@ export const ncActions = defineCustomActions({
       since: z.number().optional(),
       until: z.number().optional(),
       untilId: z.string().optional(),
+      /** Every person's rows instead of the caller's own. ADMIN ONLY: anyone else is refused, never narrowed. */
+      allUsers: z.boolean().optional(),
       limit: z.number().int().min(1).max(NC_HISTORY_LIMIT_MAX).default(NC_HISTORY_LIMIT_DEFAULT),
     }),
     z.object({
@@ -1538,6 +1540,9 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
   return {
     'nc.listHistory': async (input, caller) => {
       const c = requireCaller(caller)
+      if (input.allUsers === true && !c.isAdmin) {
+        throw new Error('forbidden: allUsers requires an administrator')
+      }
       if (deps.listOwnHistory === undefined) return { entries: [] }
       const ruleIds = listOf(input.ruleId)
       const deviceIds = listOf(input.deviceId)
@@ -1560,6 +1565,7 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
         ...(input.since !== undefined ? { since: input.since } : {}),
         ...(input.until !== undefined ? { until: input.until } : {}),
         ...(input.untilId !== undefined ? { untilId: input.untilId } : {}),
+        ...(input.allUsers === true ? { allTargets: true } : {}),
         limit: input.limit,
       })
       if (page.truncated) {

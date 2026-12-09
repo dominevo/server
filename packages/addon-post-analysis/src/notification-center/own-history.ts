@@ -32,6 +32,11 @@ export interface OwnHistoryQuery {
    */
   readonly until?: number
   readonly untilId?: string
+  /**
+   * Skip the ownership filter: every person's rows. Only the caller that has proved an administrator sets
+   * it (`nc.listHistory` refuses it from anyone else); a `targetIds` filter still narrows.
+   */
+  readonly allTargets?: boolean
   readonly limit: number
 }
 
@@ -108,8 +113,8 @@ export async function listOwnHistory(
   deps: OwnHistoryDeps,
   query: OwnHistoryQuery,
 ): Promise<OwnHistoryPage> {
-  const own = new Set(await deps.ownTargetIds())
-  if (own.size === 0) return { entries: [], truncated: false }
+  const own = new Set(query.allTargets === true ? [] : await deps.ownTargetIds())
+  if (query.allTargets !== true && own.size === 0) return { entries: [], truncated: false }
   const out: NcHistoryEntry[] = []
   const seen = new Set<string>()
   let until = query.until
@@ -139,7 +144,9 @@ export async function listOwnHistory(
       if (!pastCursor(row, query.until, query.untilId)) continue
       if (query.kinds !== undefined && !query.kinds.includes(row.recordKind)) continue
       if (query.targetIds !== undefined && !query.targetIds.includes(row.targetId)) continue
-      if (own.has(row.targetId) && out.length < query.limit) out.push(row)
+      if ((query.allTargets === true || own.has(row.targetId)) && out.length < query.limit) {
+        out.push(row)
+      }
     }
     if (!full || edge === undefined) {
       exhausted = true
