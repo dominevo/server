@@ -4197,6 +4197,7 @@ Enum: `"guardrail" \| "model"`
 - `sizeBytes`: `number`
 - `fileCount`: `number`
 - `present`: `boolean`
+- `optionalFolders?`: `({ id: string; addonId: string; label: string; sizeBytes: number; fileCount: number; present: boolean })[]`
 
 ### `LocationStatusSchema`
 

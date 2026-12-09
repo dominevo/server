@@ -9,6 +9,7 @@ import type {
   IStorageProvider,
   SystemEvent,
   IScopedLogger,
+  AddonDataFolderDeclarer,
   CapabilityDefinition,
   InferProvider,
   DeviceBinding,
@@ -246,6 +247,8 @@ interface AddonContextOptions {
   readonly listStorageLocationDeclarations?: () => StorageLocationDeclaration[][]
   /** Declarers loaded or not — what the orchestrator's prune consults (D49, D315). */
   readonly listStorageLocationDeclarers?: () => StorageLocationDeclarer[]
+  /** Data folders with a backup policy, per loaded addon (hub: read by the backup orchestrator). */
+  readonly listBackupDataFolders?: () => AddonDataFolderDeclarer[]
 }
 
 /**
@@ -882,6 +885,9 @@ async function buildAddonContext(
           : {}),
         ...(options?.listStorageLocationDeclarers
           ? { listStorageLocationDeclarers: options.listStorageLocationDeclarers }
+          : {}),
+        ...(options?.listBackupDataFolders
+          ? { listBackupDataFolders: options.listBackupDataFolders }
           : {}),
         readinessRegistry: readinessRegistry(),
         // Expose the per-process device registry so worker-side providers

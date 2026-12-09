@@ -1,4 +1,5 @@
 import type {
+  AddonDataFolderDeclarer,
   AddonDeclaration,
   AddonPackageManifest,
   IDominevoAddon,
@@ -6,7 +7,7 @@ import type {
   StorageLocationDeclaration,
   StorageLocationDeclarer,
 } from '@dominevo/types'
-import { asJsonObject, parseJsonUnknown } from '@dominevo/types'
+import { asJsonObject, parseJsonUnknown, validateAddonDataFolders } from '@dominevo/types'
 import { createHash } from 'node:crypto'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
@@ -370,6 +371,11 @@ export class AddonLoader {
     if (!declaration.entry) {
       throw new Error(`Addon "${declaration.id}" has no entry point in package.json`)
     }
+    // A bad `dataFolders` entry would exclude (or leak) the wrong folder from a
+    // system backup: refuse the addon here, with the reason, rather than apply it.
+    if (declaration.dataFolders !== undefined) {
+      validateAddonDataFolders(declaration.id, declaration.dataFolders)
+    }
 
     // An addon id belongs to the first PACKAGE that registered it. The hub
     // loads the closure's builtins before the addons dir, so a package that was
@@ -521,6 +527,19 @@ export class AddonLoader {
         loaded: false,
         declarations: failure.declaration?.storageLocations ?? [],
       })
+    }
+    return result
+  }
+
+  /**
+   * The backup-policy data folders of every loaded addon (those declaring none
+   * are omitted). Read per backup operation, so a later install is honoured.
+   */
+  listBackupDataFolders(): AddonDataFolderDeclarer[] {
+    const result: AddonDataFolderDeclarer[] = []
+    for (const [addonId, addon] of this.addons) {
+      const folders = addon.declaration.dataFolders
+      if (folders !== undefined && folders.length > 0) result.push({ addonId, folders })
     }
     return result
   }

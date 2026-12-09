@@ -14,9 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ncPackageDeliveryProblem states why a package class on a track delivery can never fire
 - A notification-rule schedule window may carry a sunrise/sunset range (between) with its clock minutes as the fallback.
 - Desktop viewer bridge gains cancelAuthSession; a sign-in timeout reports failed with reason timeout
-
-
-
+- An addon manifest can declare its data folders with a backup policy (never, optional, always); backup.listLocations lists the optional ones and backup.trigger takes dataFolders to carry them.
 
 ## [0.1.64] - 2026-12-08
 

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A system backup no longer carries the clip playback scratch and thumbnails (clip-media/, clip-thumbs/).
+
 ## [0.1.8] - 2026-12-07
 
 ### Changed

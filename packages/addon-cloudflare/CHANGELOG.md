@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A system backup no longer carries the downloaded tunnel binary (bin/); it is fetched again on demand.
+
 ## [0.1.5] - 2026-12-04
 
 ### Removed

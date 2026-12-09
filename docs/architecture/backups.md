@@ -34,6 +34,31 @@ tailscaled's node state. The keychain master key is NOT in any location
 (`.keychain/` is outside them), so a plain archive carries keychain ciphertext
 but not the key.
 
+### Addon data folders and their backup policy
+
+An addon declares the folders under its own data dir
+(`addons-data/<addonId>/`) in its manifest, with a policy:
+
+```json
+"dataFolders": [{ "path": "trickplay", "policy": "never", "label": "Trickplay sprites" }]
+```
+
+- `never`: never archived (recreatable bulk: caches, thumbnails, tool builds).
+- `optional`: not archived by default; listed as an extra in Create Backup. The
+  trigger names it in `dataFolders` (ids come from
+  `backup.listLocations[].optionalFolders[].id`, `addons-data/<addonId>/<path>`);
+  an id no installed addon offers is refused before the run is queued.
+- `always`: archived; the default for anything undeclared.
+
+`SystemBackupService` builds its exclusions from the loaded addons' manifests on
+every operation (`ctx.kernel.listBackupDataFolders`) and adds them to the
+hand-written `DEFAULT_BACKUP_EXCLUDES`; the manifest walk, the tar filter and
+`statLocations` share the one rule. Paths are relative, `..`-free and anchored at
+the declaring addon's own dir, so one addon cannot exclude another's folders; a
+bad declaration fails that addon's load with the reason
+(`validateAddonDataFolders`). An optional folder is sized on its own and left
+out of its location's total.
+
 ## Which databases, and how often (D852)
 
 The engine owns several SQLite files (`storage-files.md`). An archive carries the

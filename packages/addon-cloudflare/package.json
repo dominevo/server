@@ -45,6 +45,9 @@
     "addons": [
       {
         "id": "cloudflare-tunnel",
+        "dataFolders": [
+          { "path": "bin", "policy": "never", "label": "Downloaded tunnel binary (re-downloaded on demand)" }
+        ],
         "category": "networking",
         "name": "Cloudflare Tunnel",
         "version": "1.0.0",

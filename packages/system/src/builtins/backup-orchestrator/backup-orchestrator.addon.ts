@@ -56,6 +56,7 @@ import {
   DEFAULT_BACKUP_DATABASES,
   type DatabaseOwner,
   SystemBackupService,
+  UnknownDataFolderError,
 } from '../system-backup/system-backup.service.js'
 import {
   databasesOfSchedule,
@@ -258,6 +259,7 @@ interface OrchestratorProvider {
     locations?: string[]
     label?: string
     retentionCount?: number
+    dataFolders?: string[]
   }): Promise<BackupTriggerResultWire>
   listRuns(): Promise<readonly BackupRunWire[]>
   cancel(input: { runId: string }): Promise<{ cancelled: boolean }>
@@ -375,7 +377,11 @@ export class BackupOrchestratorAddon extends BaseAddon<Record<string, never>> {
     // the `backups` storage location; this is only the local source root.
     this.dataDir = this.ctx.nodeDataDir
     this.stagingDir = resolveStagingDir(this.ctx.nodeDataDir)
-    this.systemBackup = new SystemBackupService(this.dataDir, this.ctx.logger)
+    this.systemBackup = new SystemBackupService(this.dataDir, this.ctx.logger, {
+      // The installed addons' manifests, read per operation (hub-only; absent
+      // on a context that has no loader = nothing declared).
+      dataFolders: () => this.ctx.kernel.listBackupDataFolders?.() ?? [],
+    })
     this.runQueue = new BackupRunQueue((request, signal, progress) =>
       this.runBackupBuild(request, signal, progress),
     )
@@ -824,14 +830,24 @@ export class BackupOrchestratorAddon extends BaseAddon<Record<string, never>> {
     label?: string
     retentionCount?: number
     databases?: DataStoreDatabase[]
+    dataFolders?: string[]
   }): Promise<BackupTriggerResultWire> {
-    if (!this.runQueue) throw new Error('orchestrator not initialized')
+    if (!this.runQueue || !this.systemBackup) throw new Error('orchestrator not initialized')
+    // Refuse a folder no addon offers BEFORE queueing: a run that fails later
+    // would be reported only in listRuns.
+    const offered = new Set(this.systemBackup.listOptionalDataFolders().map((f) => f.id))
+    for (const id of input?.dataFolders ?? []) {
+      if (!offered.has(id)) throw new UnknownDataFolderError(id)
+    }
     const request: BackupRunRequest = {
       ...(input?.destinations ? { destinations: input.destinations } : {}),
       ...(input?.locations ? { locations: input.locations } : {}),
       ...(input?.label !== undefined ? { label: input.label } : {}),
       ...(input?.retentionCount !== undefined ? { retentionCount: input.retentionCount } : {}),
       ...(input?.databases ? { databases: input.databases } : {}),
+      ...(input?.dataFolders && input.dataFolders.length > 0
+        ? { dataFolders: input.dataFolders }
+        : {}),
     }
     const submitted = this.runQueue.submit(request)
     if (submitted.queued) {
@@ -940,6 +956,7 @@ export class BackupOrchestratorAddon extends BaseAddon<Record<string, never>> {
         // verified snapshot, never as a copy of its live files (D693).
         owner: this.databaseOwner(),
         ...(input.databases ? { databases: input.databases } : {}),
+        ...(input.dataFolders ? { dataFolders: [...input.dataFolders] } : {}),
         ...(encryptTo !== null ? { encryptTo: encryptTo.publicKey } : {}),
       })
     } catch (err) {

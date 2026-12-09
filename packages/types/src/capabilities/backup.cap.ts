@@ -185,11 +185,28 @@ const ArchiveManifestSchema = z.object({
   omittedDatabases: z.array(DataStoreDatabaseSchema).optional(),
 })
 
+/**
+ * A folder an addon declared `optional` in its manifest: not archived unless a
+ * trigger names it in `dataFolders`. It lives inside the `addons-data`
+ * location and is NOT counted in that location's own size.
+ */
+const OptionalDataFolderSchema = z.object({
+  /** `addons-data/<addonId>/<path>` — the value `trigger.dataFolders` takes. */
+  id: z.string(),
+  addonId: z.string(),
+  label: z.string(),
+  sizeBytes: z.number(),
+  fileCount: z.number(),
+  present: z.boolean(),
+})
+
 const LocationStatSchema = z.object({
   name: z.string(),
   sizeBytes: z.number(),
   fileCount: z.number(),
   present: z.boolean(),
+  /** Extras the operator may tick inside this location (`addons-data` only). */
+  optionalFolders: z.array(OptionalDataFolderSchema).optional(),
 })
 
 /** Lifecycle of a backup run. Terminal states: succeeded / failed / cancelled. */
@@ -364,6 +381,12 @@ export const backupCapability = {
           retentionCount: z.number().int().min(1).max(1000).optional(),
           /** Database files to carry; omitted = `['settings']`. */
           databases: z.array(DataStoreDatabaseSchema).optional(),
+          /**
+           * Optional addon data folders to carry in addition to the default
+           * set: ids from `listLocations[].optionalFolders[].id`. An id no
+           * installed addon declares `optional` is refused.
+           */
+          dataFolders: z.array(z.string()).optional(),
         })
         .optional(),
       BackupTriggerResultSchema,
@@ -606,6 +629,7 @@ export {
   BackupSubDestinationInfoSchema,
   BackupTriggerResultSchema,
   LocationStatSchema,
+  OptionalDataFolderSchema,
 }
 
 export type BackupArchiveEncryption = z.infer<typeof BackupArchiveEncryptionSchema>

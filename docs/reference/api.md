@@ -2076,7 +2076,7 @@
 
 ### `backup` → `backup.*`
 
-- **Source:** `packages/types/src/capabilities/backup.cap.ts:327`
+- **Source:** `packages/types/src/capabilities/backup.cap.ts:344`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IBackupProvider`
@@ -2084,7 +2084,7 @@
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
 | listDestinations | `backup.listDestinations` | query | admin | `void` | `BackupDestinationInfoSchema[]` |
-| trigger | `backup.trigger` | mutation | admin | `{ destinations?: string[]; locations?: string[]; label?: string; retentionCount?: number; databases?: DataStoreDatabaseSchema[] }?` | `BackupTriggerResultSchema` |
+| trigger | `backup.trigger` | mutation | admin | `{ destinations?: string[]; locations?: string[]; label?: string; retentionCount?: number; databases?: DataStoreDatabaseSchema[]; dataFolders?: string[] }?` | `BackupTriggerResultSchema` |
 | listRuns | `backup.listRuns` | query | admin | `void` | `BackupRunSchema[]` |
 | cancel | `backup.cancel` | mutation | admin | `{ runId: string }` | `{ cancelled: boolean }` |
 | list | `backup.list` | query | admin | `void` | `BackupEntrySchema[]` |

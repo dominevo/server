@@ -36,6 +36,10 @@
     "addons": [
       {
         "id": "provider-reolink",
+        "dataFolders": [
+          { "path": "clip-thumbs", "policy": "never", "label": "Clip thumbnails (re-fetched from the camera)" },
+          { "path": "clip-media", "policy": "never", "label": "Clip playback scratch (re-fetched from the camera)" }
+        ],
         "integrationRole": "devices",
         "category": "providers",
         "name": "Reolink",

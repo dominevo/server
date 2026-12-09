@@ -363,6 +363,17 @@ export {
   StorageLocationTypeSchema,
 } from './interfaces/storage-location.js'
 export type {
+  AddonDataFolder,
+  AddonDataFolderDeclarer,
+  AddonDataFolderPolicy,
+} from './interfaces/addon-data-folder.js'
+export {
+  AddonDataFolderPolicySchema,
+  AddonDataFolderSchema,
+  backupFolderPrefix,
+  validateAddonDataFolders,
+} from './interfaces/addon-data-folder.js'
+export type {
   StorageAccess,
   StorageLocationDeclaration,
   StorageLocationDeclarer,

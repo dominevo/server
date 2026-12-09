@@ -37,6 +37,9 @@
     "addons": [
       {
         "id": "provider-amcrest",
+        "dataFolders": [
+          { "path": "clip-media", "policy": "never", "label": "Clip playback scratch (re-fetched from the camera)" }
+        ],
         "integrationRole": "devices",
         "category": "providers",
         "name": "Amcrest",

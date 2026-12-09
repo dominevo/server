@@ -35,6 +35,9 @@
     "addons": [
       {
         "id": "provider-esphome",
+        "dataFolders": [
+          { "path": "builder", "policy": "never", "label": "ESPHome Builder workspace (toolchains and build output)" }
+        ],
         "integrationRole": "devices",
         "category": "providers",
         "name": "ESPHome",

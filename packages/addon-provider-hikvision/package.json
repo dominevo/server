@@ -36,6 +36,10 @@
     "addons": [
       {
         "id": "provider-hikvision",
+        "dataFolders": [
+          { "path": "clip-media", "policy": "never", "label": "Clip playback scratch (re-fetched from the camera)" },
+          { "path": "clip-thumbs", "policy": "never", "label": "Clip thumbnails (re-fetched from the camera)" }
+        ],
         "integrationRole": "devices",
         "category": "providers",
         "name": "Hikvision",

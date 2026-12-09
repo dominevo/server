@@ -1578,6 +1578,7 @@ async function bootCoreAddons(
         // configured for type addons-data" → fatal crash-loop.
         listStorageLocationDeclarations: () => loader.listStorageLocationDeclarations(),
         listStorageLocationDeclarers: () => loader.listStorageLocationDeclarers(),
+        listBackupDataFolders: () => loader.listBackupDataFolders(),
       })
 
       // Registered with the hub while it starts: its init may already forward to the hub

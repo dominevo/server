@@ -18,7 +18,10 @@ import { Transform, type Writable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import * as zlib from 'node:zlib'
 import {
+  type AddonDataFolderDeclarer,
   type ArchiveSqliteSnapshot,
+  backupFolderPrefix,
+  validateAddonDataFolders,
   DATABASE_SNAPSHOT_PARTIAL_SUFFIX,
   DATABASE_SNAPSHOT_SUFFIX,
   type DatabaseSnapshotWritten,
@@ -84,6 +87,69 @@ export class BackupSnapshotRefusedError extends Error {
     )
     this.name = 'BackupSnapshotRefusedError'
   }
+}
+
+/**
+ * Thrown when a trigger names a data folder no installed addon declares
+ * `optional` — a typo, or an addon that was removed. Nothing is built.
+ */
+export class UnknownDataFolderError extends Error {
+  constructor(readonly folderId: string) {
+    super(
+      `data folder "${folderId}" is not an optional folder of any installed addon — no archive built`,
+    )
+    this.name = 'UnknownDataFolderError'
+  }
+}
+
+/** An optional data folder an addon offers as a backup extra. */
+export interface OptionalDataFolder {
+  /** `addons-data/<addonId>/<path>` — also what a trigger names. */
+  readonly id: string
+  readonly addonId: string
+  readonly label: string
+}
+
+/** Exclusions derived from the installed addons' manifests, for one operation. */
+interface DataFolderPolicy {
+  readonly never: readonly string[]
+  readonly optional: readonly OptionalDataFolder[]
+}
+
+/**
+ * Reduce the declared folders to dataDir-relative prefixes. Every prefix is
+ * anchored under the declaring addon's own `addons-data/<id>/`, so a
+ * declaration cannot name another addon's folder; a declaration that fails
+ * validation (the loader already refused it) is skipped, never half-applied.
+ */
+export function buildDataFolderPolicy(
+  declarers: readonly AddonDataFolderDeclarer[],
+  logger?: IScopedLogger,
+): DataFolderPolicy {
+  const never: string[] = []
+  const optional: OptionalDataFolder[] = []
+  for (const declarer of declarers) {
+    let folders: ReturnType<typeof validateAddonDataFolders>
+    try {
+      folders = validateAddonDataFolders(declarer.addonId, declarer.folders)
+    } catch (err) {
+      logger?.warn('backup: ignoring an invalid dataFolders declaration', {
+        meta: {
+          addonId: declarer.addonId,
+          error: err instanceof Error ? err.message : String(err),
+        },
+      })
+      continue
+    }
+    for (const folder of folders) {
+      const prefix = backupFolderPrefix(declarer.addonId, folder.path)
+      if (folder.policy === 'never') never.push(prefix)
+      else if (folder.policy === 'optional') {
+        optional.push({ id: prefix, addonId: declarer.addonId, label: folder.label })
+      }
+    }
+  }
+  return { never, optional }
 }
 
 /** What `writeArchive` tars, and how it reports and stops. */
@@ -377,12 +443,20 @@ export interface RestoreMarker {
   locations?: readonly string[]
 }
 
+export interface OptionalDataFolderStat extends OptionalDataFolder {
+  readonly sizeBytes: number
+  readonly fileCount: number
+  readonly present: boolean
+}
+
 export interface LocationStat {
   readonly name: string
   readonly sizeBytes: number
   readonly fileCount: number
   /** False when the location doesn't exist under dataDir. */
   readonly present: boolean
+  /** Optional addon folders inside this location, with their own sizes. */
+  readonly optionalFolders?: readonly OptionalDataFolderStat[]
 }
 
 export interface SystemBackupServiceOptions {
@@ -392,6 +466,12 @@ export interface SystemBackupServiceOptions {
    * admin-UI visit re-walks it.
    */
   readonly statCacheTtlMs?: number
+  /**
+   * The data folders the installed addons declared with a backup policy
+   * (`dominevo.addons[].dataFolders`). Read on every operation, so an addon
+   * installed after boot is honoured; absent = nothing declared.
+   */
+  readonly dataFolders?: () => readonly AddonDataFolderDeclarer[]
 }
 
 interface CachedLocationStat {
@@ -407,6 +487,7 @@ const DEFAULT_STAT_CACHE_TTL_MS = 60_000
  */
 export class SystemBackupService {
   private readonly statCacheTtlMs: number
+  private readonly declaredDataFolders: () => readonly AddonDataFolderDeclarer[]
   private readonly statCache = new Map<string, CachedLocationStat>()
 
   constructor(
@@ -415,6 +496,47 @@ export class SystemBackupService {
     opts?: SystemBackupServiceOptions,
   ) {
     this.statCacheTtlMs = opts?.statCacheTtlMs ?? DEFAULT_STAT_CACHE_TTL_MS
+    this.declaredDataFolders = opts?.dataFolders ?? (() => [])
+  }
+
+  /** The optional addon folders an operator may tick, from the current manifests. */
+  listOptionalDataFolders(): readonly OptionalDataFolder[] {
+    return this.dataFolderPolicy().optional
+  }
+
+  private dataFolderPolicy(): DataFolderPolicy {
+    return buildDataFolderPolicy(this.declaredDataFolders(), this.logger)
+  }
+
+  /** Folder ids a run may carry; throws on one no addon declared optional. */
+  private resolveIncludedFolders(
+    policy: DataFolderPolicy,
+    requested: readonly string[] | undefined,
+  ): ReadonlySet<string> {
+    const known = new Set(policy.optional.map((f) => f.id))
+    for (const id of requested ?? []) {
+      if (!known.has(normalizeArchivePath(id))) throw new UnknownDataFolderError(id)
+    }
+    return new Set((requested ?? []).map(normalizeArchivePath))
+  }
+
+  /**
+   * The one exclusion rule: the fixed rules of {@link isExcludedFromBackup},
+   * plus the manifests' `never` folders and the `optional` ones not ticked.
+   */
+  private makeExcluder(
+    policy: DataFolderPolicy,
+    included: ReadonlySet<string>,
+  ): (rel: string) => boolean {
+    const prefixes = [
+      ...policy.never,
+      ...policy.optional.map((f) => f.id).filter((id) => !included.has(id)),
+    ]
+    return (rel) => {
+      if (isExcludedFromBackup(rel)) return true
+      const norm = normalizeArchivePath(rel)
+      return prefixes.some((prefix) => norm === prefix || norm.startsWith(`${prefix}/`))
+    }
   }
 
   /**
@@ -431,32 +553,81 @@ export class SystemBackupService {
    */
   statLocations(
     locations: readonly string[] = DEFAULT_BACKUP_LOCATIONS,
+    dataFolders?: readonly string[],
   ): Promise<readonly LocationStat[]> {
-    return Promise.all(locations.map((loc) => this.statLocationCached(loc)))
+    const policy = this.dataFolderPolicy()
+    const included = this.resolveIncludedFolders(policy, dataFolders)
+    const signature = JSON.stringify([
+      policy.never,
+      policy.optional.map((f) => f.id),
+      [...included],
+    ])
+    return Promise.all(
+      locations.map((loc) => this.statLocationCached(loc, policy, included, signature)),
+    )
   }
 
-  private statLocationCached(loc: string): Promise<LocationStat> {
+  private statLocationCached(
+    loc: string,
+    policy: DataFolderPolicy,
+    included: ReadonlySet<string>,
+    signature: string,
+  ): Promise<LocationStat> {
     const now = Date.now()
-    const hit = this.statCache.get(loc)
+    const key = `${loc}\0${signature}`
+    const hit = this.statCache.get(key)
     if (hit && now - hit.at < this.statCacheTtlMs) return hit.value
-    const value = this.statLocation(loc)
-    this.statCache.set(loc, { at: now, value })
-    value.catch(() => this.statCache.delete(loc))
+    const value = this.statLocation(loc, policy, included)
+    this.statCache.set(key, { at: now, value })
+    value.catch(() => this.statCache.delete(key))
     return value
   }
 
-  private async statLocation(loc: string): Promise<LocationStat> {
+  private async statLocation(
+    loc: string,
+    policy: DataFolderPolicy,
+    included: ReadonlySet<string>,
+  ): Promise<LocationStat> {
     const abs = path.isAbsolute(loc) ? loc : path.join(this.dataDir, loc)
     if (!fs.existsSync(abs)) {
       return { name: loc, sizeBytes: 0, fileCount: 0, present: false }
     }
+    const excluded = this.makeExcluder(policy, included)
     // The size shown is the size archived: stray settings databases are left out there too.
-    const walked = (await walkAbs(abs, abs, this.exclusionPredicate())).filter(
+    const walked = (await walkAbs(abs, abs, this.exclusionPredicate(excluded))).filter(
       (e) => !isStraySettingsDatabaseFile(path.relative(this.dataDir, path.join(abs, e.path))),
     )
     const totalBytes = walked.reduce((acc, e) => acc + e.sizeBytes, 0)
     const fileCount = walked.filter((e) => e.kind === 'file').length
-    return { name: loc, sizeBytes: totalBytes, fileCount, present: true }
+    const optionalFolders = await this.statOptionalFolders(loc, policy)
+    return {
+      name: loc,
+      sizeBytes: totalBytes,
+      fileCount,
+      present: true,
+      ...(optionalFolders.length > 0 ? { optionalFolders } : {}),
+    }
+  }
+
+  /** The optional folders that live inside `loc`, sized on their own. */
+  private async statOptionalFolders(
+    loc: string,
+    policy: DataFolderPolicy,
+  ): Promise<readonly OptionalDataFolderStat[]> {
+    const inside = policy.optional.filter((f) => f.id === loc || f.id.startsWith(`${loc}/`))
+    return Promise.all(
+      inside.map(async (folder): Promise<OptionalDataFolderStat> => {
+        const abs = path.join(this.dataDir, folder.id)
+        if (!fs.existsSync(abs)) return { ...folder, sizeBytes: 0, fileCount: 0, present: false }
+        const walked = await walkAbs(abs, abs, this.exclusionPredicate(isExcludedFromBackup))
+        return {
+          ...folder,
+          sizeBytes: walked.reduce((acc, e) => acc + e.sizeBytes, 0),
+          fileCount: walked.filter((e) => e.kind === 'file').length,
+          present: true,
+        }
+      }),
+    )
   }
 
   /**
@@ -514,8 +685,19 @@ export class SystemBackupService {
      * before any work — a bad key builds nothing.
      */
     encryptTo?: string
+    /**
+     * Optional addon folders to carry on top of the default set — ids from
+     * {@link listOptionalDataFolders}. Anything else is refused
+     * ({@link UnknownDataFolderError}) before work starts.
+     */
+    dataFolders?: readonly string[]
   }): Promise<CreateArchiveResult> {
     throwIfCancelled(opts.signal)
+    const folderPolicy = this.dataFolderPolicy()
+    const excludes = this.makeExcluder(
+      folderPolicy,
+      this.resolveIncludedFolders(folderPolicy, opts.dataFolders),
+    )
     const recipient = opts.encryptTo !== undefined ? parseBackupPublicKey(opts.encryptTo) : null
     const requested = opts.locations ?? DEFAULT_BACKUP_LOCATIONS
     const selection = new Set<DataStoreDatabase>(opts.databases ?? DEFAULT_BACKUP_DATABASES)
@@ -561,10 +743,15 @@ export class SystemBackupService {
       const abs = path.join(this.dataDir, loc)
       const stat = await fsp.stat(abs)
       if (stat.isDirectory()) {
-        for (const e of await walkAbs(abs, this.dataDir, this.exclusionPredicate(), opts.signal)) {
+        for (const e of await walkAbs(
+          abs,
+          this.dataDir,
+          this.exclusionPredicate(excludes),
+          opts.signal,
+        )) {
           walked.push(e)
         }
-      } else if (!isExcludedFromBackup(path.relative(this.dataDir, abs))) {
+      } else if (!excludes(path.relative(this.dataDir, abs))) {
         walked.push(toArchiveEntry(abs, this.dataDir, stat))
       }
     }
@@ -649,7 +836,7 @@ export class SystemBackupService {
         manifest,
         excluded: (rel) => {
           if (carriedSnapshots.has(rel)) return false
-          return liveFiles.has(rel) || isStraySettingsDatabaseFile(rel) || isExcludedFromBackup(rel)
+          return liveFiles.has(rel) || isStraySettingsDatabaseFile(rel) || excludes(rel)
         },
         ...(opts.signal ? { signal: opts.signal } : {}),
         ...(opts.onArchiveBytes ? { onArchiveBytes: opts.onArchiveBytes } : {}),
@@ -1201,8 +1388,8 @@ export class SystemBackupService {
    * this service's dataDir. Shared by the manifest walk and the location
    * stats so both agree with the tar filter about what a backup contains.
    */
-  private exclusionPredicate(): (abs: string) => boolean {
-    return (abs) => isExcludedFromBackup(path.relative(this.dataDir, abs))
+  private exclusionPredicate(excluded: (rel: string) => boolean): (abs: string) => boolean {
+    return (abs) => excluded(path.relative(this.dataDir, abs))
   }
 }
 

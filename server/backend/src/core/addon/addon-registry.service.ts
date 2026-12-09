@@ -3922,6 +3922,7 @@ export class AddonRegistryService {
         // storage-orchestrator builtin can aggregate them and seed defaults.
         listStorageLocationDeclarations: () => this.addonLoader.listStorageLocationDeclarations(),
         listStorageLocationDeclarers: () => this.addonLoader.listStorageLocationDeclarers(),
+        listBackupDataFolders: () => this.addonLoader.listBackupDataFolders(),
         readinessRegistry: this.moleculer.readinessRegistry,
         // D3: handshake-fed native-cap view of the whole cluster. Backed by
         // `HubNodeRegistry.listNativeCapEntries()` populated by every

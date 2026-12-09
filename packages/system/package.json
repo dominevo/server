@@ -273,6 +273,9 @@
       },
       {
         "id": "snapshot",
+        "dataFolders": [
+          { "path": "last-frame", "policy": "never", "label": "Last captured frame per camera (recaptured on demand)" }
+        ],
         "category": "system",
         "name": "Snapshot",
         "icon": "assets/snapshot/icon.svg",

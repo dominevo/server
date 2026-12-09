@@ -19,6 +19,7 @@ import type { IScopedLogger } from './logging.js'
 import type { AcceleratorCompute } from '../pipeline/auto-tune/accelerator-compute.js'
 import type { CoralInfo, NvidiaInfo } from './platform.js'
 import type { ICapabilityHandle } from './readiness.js'
+import type { AddonDataFolder, AddonDataFolderDeclarer } from './addon-data-folder.js'
 import type {
   StorageLocationDeclaration,
   StorageLocationDeclarer,
@@ -366,6 +367,15 @@ export interface IKernelServices {
    * Hub-only, like {@link listStorageLocationDeclarations}.
    */
   readonly listStorageLocationDeclarers?: () => StorageLocationDeclarer[]
+
+  /**
+   * The data folders every loaded addon declared with a backup policy
+   * (`dominevo.addons[].dataFolders`); addons declaring none are omitted.
+   * Read by the backup orchestrator on every run, so an addon installed or
+   * updated after boot is honoured. Hub-only, like
+   * {@link listStorageLocationDeclarations}.
+   */
+  readonly listBackupDataFolders?: () => AddonDataFolderDeclarer[]
 
   /**
    * D3 handshake-fed native-cap view of the whole cluster. Returns every
@@ -1453,6 +1463,17 @@ export interface AddonDeclaration {
    * declaration. Ids are global (shared across addons).
    */
   readonly storageLocations?: readonly StorageLocationDeclaration[]
+  /**
+   * Folders under this addon's own data dir (`addons-data/<id>/`) with the
+   * backup policy the system backup applies: `never` (not archived),
+   * `optional` (an extra the operator may tick) or `always` (the default for
+   * anything undeclared). Paths are relative, without `..`; a bad entry fails
+   * the addon's load.
+   * ```json
+   * "dataFolders": [{ "path": "trickplay", "policy": "never", "label": "Trickplay sprites" }]
+   * ```
+   */
+  readonly dataFolders?: readonly AddonDataFolder[]
 }
 
 /**

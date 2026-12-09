@@ -39,6 +39,8 @@ export interface BackupRunRequest {
   readonly retentionCount?: number
   /** Database files to carry; absent = settings only. */
   readonly databases?: readonly DataStoreDatabase[]
+  /** Optional addon data folders to carry; absent = none. */
+  readonly dataFolders?: readonly string[]
 }
 
 /** Immutable snapshot of one run — the wire shape of `backup.listRuns`. */
@@ -367,5 +369,6 @@ function requestSignature(request: BackupRunRequest): string {
     label: request.label ?? null,
     retentionCount: request.retentionCount ?? null,
     databases: [...(request.databases ?? [])].toSorted(),
+    dataFolders: [...(request.dataFolders ?? [])].toSorted(),
   })
 }

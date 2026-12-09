@@ -35,6 +35,10 @@
     "addons": [
       {
         "id": "media-library",
+        "dataFolders": [
+          { "path": "trickplay", "policy": "never", "label": "Trickplay sprites (rebuilt on demand)" },
+          { "path": "img-cache", "policy": "never", "label": "Resized image cache (rebuilt on demand)" }
+        ],
         "category": "system",
         "name": "Media Library",
         "description": "The series and movies on the hub's disks as a catalogue (from the arr apps and plain folders), with per-user progress, direct play and a native Media app in the viewer.",

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A system backup no longer carries the trickplay sprites and the image cache; both are rebuilt on demand.
+
 ## [0.1.31] - 2026-12-08
 
 ### Changed
