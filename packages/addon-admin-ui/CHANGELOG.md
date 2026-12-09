@@ -13,11 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Source pickers use the new device, value and conversion columns; the compact source card and the unsupported-devices link are gone
 - Automation triggers, Customize event sources and template event inputs use the new event selector columns; picked devices and events can be removed
 - The notification rule schedule editor accepts sunrise and sunset ends; other schedules keep a stored sun range untouched when edited
-
-
-
 - Integrations wizard, network scan, integration dialogs, provider-instance dialogs and the device quick-detail modal now open on a history entry: Back (browser or phone) closes the modal and stays on the page; a reload or shared link reopens it.
 - Dialogs on the Devices page, device customize, remote editor, detection people/plates/faces, Add-ons, Cluster, Identity, Users and Notification rules now own a history entry: Back closes the dialog instead of leaving the page.
+
+
+
+
 
 ## [0.1.84] - 2026-12-08
 

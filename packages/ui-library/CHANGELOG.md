@@ -13,12 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Event selector: one EventField (device | event | options, with a device/event toggle and removable picks) replaces DeviceEventPicker; new DeviceFiredField for device-fired inputs
 - A select control's card now shows its current option, and its parent's expanded rows offer an inline select; an unread value shows as unknown
 - TimeWindowInput gains a sunEnds option so a clock-only window can end at sunrise or sunset, and the schedule window converters keep a stored sun range through an edit
-
-
-
 - Modals can now own a history entry (useModalUrlFlag): Back closes the modal, and closing it leaves no stale entry.
 - Modal history hardening: a close followed by an open no longer loses the open, editing another URL param keeps a modal's Back behaviour, and one modal can hand over to another without a stale entry.
 - useModalUrlSlot and useModalUrlOpenState: several dialogs on one page share the dlg/sub URL params, with a useState-shaped open flag.
+
+
+
+
 
 ## [0.1.49] - 2026-12-08
 
