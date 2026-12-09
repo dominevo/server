@@ -103,6 +103,21 @@ export default defineFixtures({
             zones: { ids: ['zone-door'] },
             devices: [201, 203, 206, 999],
           },
+          // A window from sunset to sunrise + 30 min, with its clock fallback beside it (planning#1059).
+          schedule: {
+            windows: [
+              {
+                days: [1, 2, 3, 4, 5],
+                startMinute: 1200,
+                endMinute: 390,
+                between: {
+                  from: { kind: 'sun', event: 'sunset', offsetMin: 0 },
+                  to: { kind: 'sun', event: 'sunrise', offsetMin: 30 },
+                },
+              },
+            ],
+            timezone: 'Europe/Rome',
+          },
           // The legacy triple rides along so the pre-D897 editor (the 'before' shot) shows the same choice.
           media: {
             image: 'scene-boxes',
@@ -127,6 +142,16 @@ export default defineFixtures({
     },
     'notificationRules.getConditionCatalog': {
       catalog: [
+        {
+          id: 'schedule',
+          group: 'schedule',
+          label: 'Schedule',
+          valueType: 'schedule',
+          operator: 'withinSchedule',
+          appliesTo: ['immediate', 'track-end', 'device-event', 'package-event', 'system-event'],
+          phase: 'P1',
+          description: 'Weekly activation windows (invertible); absent = always active.',
+        },
         {
           id: 'sensorKinds',
           group: 'device',

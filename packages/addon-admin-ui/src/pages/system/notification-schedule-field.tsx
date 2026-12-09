@@ -40,6 +40,7 @@ import {
   ncWindowOfTimeWindow,
   TimeWindowInput,
   timeWindowOfNcWindow,
+  useSystemGetSiteLocation,
 } from '@dominevo/ui-library'
 
 export type ScheduleFieldMode = 'windows' | 'times'
@@ -56,6 +57,12 @@ interface ScheduleFieldProps {
   readonly defaultMinute?: number
   /** Shown when there are no windows (default: rule-firing copy). */
   readonly emptyHint?: string
+  /**
+   * Let a window end at sunrise / sunset / dawn / dusk. Only a consumer that evaluates the
+   * schedule against the site location sets it (the notification-rule schedule); the others
+   * read clock minutes only, and keep a stored sun range untouched when they edit the window.
+   */
+  readonly allowSunTimes?: boolean
 }
 
 function newWindow(): NcScheduleWindow {
@@ -74,6 +81,7 @@ export function ScheduleField({
   mode = 'windows',
   defaultMinute = DEFAULT_SEND_TIME.minute,
   emptyHint,
+  allowSunTimes = false,
 }: ScheduleFieldProps) {
   if (mode === 'times') {
     return <TimesScheduleField value={value} onChange={onChange} defaultMinute={defaultMinute} />
@@ -83,6 +91,7 @@ export function ScheduleField({
       value={value}
       onChange={onChange}
       emptyHint={emptyHint ?? DEFAULT_WINDOWS_EMPTY_HINT}
+      allowSunTimes={allowSunTimes}
     />
   )
 }
@@ -91,10 +100,12 @@ function WindowsScheduleField({
   value,
   onChange,
   emptyHint,
+  allowSunTimes,
 }: {
   readonly value: NcSchedule | undefined
   readonly onChange: (next: NcSchedule | undefined) => void
   readonly emptyHint: string
+  readonly allowSunTimes: boolean
 }) {
   const { t } = useTranslation()
   const windows = value?.windows ?? []
@@ -133,6 +144,7 @@ function WindowsScheduleField({
           <ScheduleWindowRow
             key={i}
             window={win}
+            allowSunTimes={allowSunTimes}
             onChange={(w) => replaceAt(i, w)}
             onRemove={() => removeAt(i)}
           />
@@ -193,6 +205,7 @@ function TimesScheduleField({
           value={value}
           onChange={onChange}
           emptyHint={DEFAULT_WINDOWS_EMPTY_HINT}
+          allowSunTimes={false}
         />
       </div>
     )
@@ -250,28 +263,63 @@ function TimesScheduleField({
   )
 }
 
+/**
+ * The window input of a schedule whose ends may be sun times. Only a site that ANSWERED with no
+ * location disables them; while the read is pending nothing is disabled.
+ */
+function SunAwareWindowInput({
+  window: win,
+  onChange,
+}: {
+  readonly window: NcScheduleWindow
+  readonly onChange: (next: TimeWindow) => void
+}) {
+  const reading = useSystemGetSiteLocation().data
+  return (
+    <TimeWindowInput
+      clockOnly
+      sunEnds
+      siteHasNoLocation={reading !== undefined && reading.location === null}
+      value={timeWindowOfNcWindow(win, { sunEnds: true })}
+      onChange={onChange}
+      testIdPrefix="schedule-window"
+    />
+  )
+}
+
 interface ScheduleWindowRowProps {
+  readonly allowSunTimes: boolean
   readonly window: NcScheduleWindow
   readonly onChange: (win: NcScheduleWindow) => void
   readonly onRemove: () => void
 }
 
-function ScheduleWindowRow({ window: win, onChange, onRemove }: ScheduleWindowRowProps) {
+function ScheduleWindowRow({
+  window: win,
+  allowSunTimes,
+  onChange,
+  onRemove,
+}: ScheduleWindowRowProps) {
   const { t } = useTranslation()
   const setWindow = (next: TimeWindow): void => {
-    // A draft the schedule cannot store (the last day released) keeps the stored window.
-    const stored = ncWindowOfTimeWindow(next)
+    // A draft the schedule cannot store (the last day released) keeps the stored window. A sun
+    // range the editor cannot show (no opt-in) is carried through the edit, never dropped.
+    const stored = ncWindowOfTimeWindow(next, win, { sunEnds: allowSunTimes })
     if (stored !== null) onChange(stored)
   }
   return (
     <div className="space-y-1.5 rounded-md border border-border p-2">
       <div className="flex items-start gap-2 text-xs">
-        <TimeWindowInput
-          clockOnly
-          value={timeWindowOfNcWindow(win)}
-          onChange={setWindow}
-          testIdPrefix="schedule-window"
-        />
+        {allowSunTimes ? (
+          <SunAwareWindowInput window={win} onChange={setWindow} />
+        ) : (
+          <TimeWindowInput
+            clockOnly
+            value={timeWindowOfNcWindow(win)}
+            onChange={setWindow}
+            testIdPrefix="schedule-window"
+          />
+        )}
         <Button
           variant="unstyled"
           type="button"

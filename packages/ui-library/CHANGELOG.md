@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A select control's card now shows its current option, and its parent's expanded rows offer an inline select; an unread value shows as unknown
 
 
+- TimeWindowInput gains a sunEnds option so a clock-only window can end at sunrise or sunset, and the schedule window converters keep a stored sun range through an edit
 
 ## [0.1.49] - 2026-12-08
 

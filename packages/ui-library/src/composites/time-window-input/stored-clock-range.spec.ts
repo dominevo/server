@@ -43,6 +43,57 @@ const CLOCK_1_TO_2: TimeWindow = {
   between: { from: { kind: 'clock', hh: 1, mm: 0 }, to: { kind: 'clock', hh: 2, mm: 0 } },
 }
 
+describe('a stored sun range (between) beside its clock fallback', () => {
+  const SUN: NcScheduleWindow = {
+    days: [1, 2],
+    startMinute: 1200,
+    endMinute: 360,
+    between: {
+      from: { kind: 'sun', event: 'sunset', offsetMin: 0 },
+      to: { kind: 'sun', event: 'sunrise', offsetMin: 30 },
+    },
+  }
+
+  it('survives an edit made by an editor that cannot show it', () => {
+    const edited = timeWindowOfNcWindow(SUN)
+    const stored = ncWindowOfTimeWindow({ ...edited, days: ['mon'] }, SUN)
+    expect(stored?.between).toEqual(SUN.between)
+    expect(stored?.days).toEqual([1])
+  })
+
+  it('is what a sun-aware editor shows, and is stored back with the previous clock minutes', () => {
+    const shown = timeWindowOfNcWindow(SUN, { sunEnds: true })
+    expect(shown.between).toEqual(SUN.between)
+    const to = { kind: 'sun' as const, event: 'sunrise' as const, offsetMin: 45 }
+    const next = { ...shown, between: { from: SUN.between?.from ?? to, to } }
+    expect(ncWindowOfTimeWindow(next, SUN, { sunEnds: true })).toEqual({
+      ...SUN,
+      between: next.between,
+    })
+  })
+
+  it('a sun-aware editor set back to two clock times drops the range', () => {
+    const clock = ncWindowOfTimeWindow(CLOCK_1_TO_2, SUN, { sunEnds: true })
+    expect(clock?.between).toBeUndefined()
+    expect(clock?.startMinute).toBe(60)
+  })
+
+  it('a new sun end starts its clock fallback at the usual time of the event', () => {
+    const stored = ncWindowOfTimeWindow(
+      {
+        between: {
+          from: { kind: 'sun', event: 'sunset', offsetMin: 0 },
+          to: { kind: 'clock', hh: 6, mm: 0 },
+        },
+      },
+      undefined,
+      { sunEnds: true },
+    )
+    expect(stored?.startMinute).toBe(1200)
+    expect(stored?.endMinute).toBe(360)
+  })
+})
+
 describe('notification schedule window <-> TimeWindow', () => {
   for (const { name, w } of NC_CASES) {
     it(`round-trips: ${name}`, () => {

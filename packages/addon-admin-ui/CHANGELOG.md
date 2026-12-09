@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Automation triggers, Customize event sources and template event inputs use the new event selector columns; picked devices and events can be removed
 
 
+- The notification rule schedule editor accepts sunrise and sunset ends; other schedules keep a stored sun range untouched when edited
 
 ## [0.1.84] - 2026-12-08
 

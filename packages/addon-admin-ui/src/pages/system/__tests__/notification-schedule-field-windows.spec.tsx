@@ -33,6 +33,24 @@ describe('ScheduleField windows', () => {
     })
   })
 
+  it('a stored sun range survives an edit made in a field that does not offer sun times', () => {
+    const between = {
+      from: { kind: 'sun' as const, event: 'sunset' as const, offsetMin: 0 },
+      to: { kind: 'sun' as const, event: 'sunrise' as const, offsetMin: 30 },
+    }
+    const onChange = vi.fn()
+    const sun: NcSchedule = {
+      ...SCHEDULE,
+      windows: [{ days: [5, 6], startMinute: 1200, endMinute: 390, between }],
+    }
+    render(<ScheduleField value={sun} onChange={onChange} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Sat' }))
+    expect(onChange).toHaveBeenCalledWith({
+      ...sun,
+      windows: [{ days: [5], startMinute: 1200, endMinute: 390, between }],
+    })
+  })
+
   it('a pressed day is stored as its number, and the last day cannot be released', () => {
     const onChange = vi.fn()
     render(<ScheduleField value={SCHEDULE} onChange={onChange} />)

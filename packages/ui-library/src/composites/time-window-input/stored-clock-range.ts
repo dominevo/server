@@ -69,15 +69,65 @@ function between(from: number, to: number): NonNullable<TimeWindow['between']> {
   return { from: clockOfMinute(from), to: clockOfMinute(to) }
 }
 
-export function timeWindowOfNcWindow(window: NcScheduleWindow): TimeWindow {
-  return { days: keysOf(window.days), between: between(window.startMinute, window.endMinute) }
+/**
+ * A schedule window as the input edits it. With `sunEnds` the window's sun range (`between`), when
+ * it has one, is what the input shows; otherwise the clock minutes are, and the sun range stays
+ * behind them (see {@link ncWindowOfTimeWindow}).
+ */
+export function timeWindowOfNcWindow(
+  window: NcScheduleWindow,
+  options: { readonly sunEnds?: boolean } = {},
+): TimeWindow {
+  const range =
+    options.sunEnds === true && window.between !== undefined
+      ? window.between
+      : between(window.startMinute, window.endMinute)
+  return { days: keysOf(window.days), between: range }
 }
 
-export function ncWindowOfTimeWindow(window: TimeWindow): NcScheduleWindow | null {
-  const ends = clockEnds(window)
+/** Where a sun end sits on the clock when the window had no minute for it yet. */
+const SUN_FALLBACK_MINUTE = { sunrise: 360, dawn: 330, sunset: 1200, dusk: 1230 } as const
+const MINUTES_PER_DAY = 1440
+
+function fallbackMinute(end: TimeSpec, kept: number | undefined): number | null {
+  if (end.kind === 'clock') return end.hh * MINUTES_PER_HOUR + end.mm
+  if (end.kind !== 'sun') return null
+  if (kept !== undefined) return kept
+  const at = SUN_FALLBACK_MINUTE[end.event] + end.offsetMin
+  return ((at % MINUTES_PER_DAY) + MINUTES_PER_DAY) % MINUTES_PER_DAY
+}
+
+/**
+ * The stored window of an edited value; `null` when it cannot be stored (the caller keeps the
+ * previous one). `previous` is the window being edited. With `sunEnds` a sun end is stored as
+ * `between` beside clock minutes (the previous ones, else the event's usual time); without it the
+ * previous window's `between` is carried through, so an editor that cannot show a sun range does
+ * not drop it.
+ */
+export function ncWindowOfTimeWindow(
+  window: TimeWindow,
+  previous?: NcScheduleWindow,
+  options: { readonly sunEnds?: boolean } = {},
+): NcScheduleWindow | null {
   const days = daysOfWindow(window, EVERY_DAY)
-  if (ends === null || days === null || window.preset !== undefined) return null
-  return { days: [...days], startMinute: ends.from, endMinute: ends.to }
+  const range = window.between
+  if (days === null || window.preset !== undefined || range === undefined) return null
+  const sunEnds = options.sunEnds === true
+  if (!(sunEnds && (range.from.kind === 'sun' || range.to.kind === 'sun'))) {
+    const ends = clockEnds(window)
+    if (ends === null) return null
+    const carried = sunEnds ? undefined : previous?.between
+    return {
+      days: [...days],
+      startMinute: ends.from,
+      endMinute: ends.to,
+      ...(carried !== undefined ? { between: carried } : {}),
+    }
+  }
+  const startMinute = fallbackMinute(range.from, previous?.startMinute)
+  const endMinute = fallbackMinute(range.to, previous?.endMinute)
+  if (startMinute === null || endMinute === null) return null
+  return { days: [...days], startMinute, endMinute, between: range }
 }
 
 function minuteOfHhmm(text: string): number | null {

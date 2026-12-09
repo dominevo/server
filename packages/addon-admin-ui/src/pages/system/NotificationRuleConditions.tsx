@@ -721,7 +721,7 @@ function ConditionWidget({
     }
     case 'schedule':
       // Rule-level, not an `NcConditions` key — its own callback.
-      return <ScheduleField value={schedule} onChange={onScheduleChange} />
+      return <ScheduleField value={schedule} onChange={onScheduleChange} allowSunTimes />
     default:
       break
   }

@@ -14634,7 +14634,7 @@
       "kind": "function",
       "area": "composites",
       "file": "packages/ui-library/src/composites/time-window-input/stored-clock-range.ts",
-      "summary": "The editor boundary between two STORED clock ranges and `TimeWindowInput`'s value. Neither stored shape changes: a notification schedule window (`days` 0-6, `startMinute`, `endMinute`) and a recording band (`days` 0-6…"
+      "summary": "The stored window of an edited value; `null` when it cannot be stored (the caller keeps the previous one). `previous` is the window being edited. With `sunEnds` a sun end is stored as `between` beside clock minutes (t…"
     },
     {
       "name": "nearestRangeHandle",
@@ -22706,6 +22706,12 @@
           "doc": "Only what a stored clock range can hold: two clock times and the weekdays. No whole-day choice, no Day / Night presets, no sun times, and no"
         },
         {
+          "name": "sunEnds",
+          "type": "boolean",
+          "optional": true,
+          "doc": "With `clockOnly`: an end may also be a sunrise / sunset / dawn / dusk time (with an offset), for a stored shape that keeps a sun range besid"
+        },
+        {
           "name": "siteHasNoLocation",
           "type": "boolean",
           "optional": true,
@@ -22737,7 +22743,7 @@
       "kind": "function",
       "area": "composites",
       "file": "packages/ui-library/src/composites/time-window-input/stored-clock-range.ts",
-      "summary": "The editor boundary between two STORED clock ranges and `TimeWindowInput`'s value. Neither stored shape changes: a notification schedule window (`days` 0-6, `startMinute`, `endMinute`) and a recording band (`days` 0-6…"
+      "summary": "A schedule window as the input edits it. With `sunEnds` the window's sun range (`between`), when it has one, is what the input shows; otherwise the clock minutes are, and the sun range stays behind them (see )."
     },
     {
       "name": "TimezoneSelector",

@@ -40,6 +40,11 @@ export interface TimeWindowInputProps {
    * no Day / Night presets, no sun times, and no mode select (it would have one option).
    */
   readonly clockOnly?: boolean
+  /**
+   * With `clockOnly`: an end may also be a sunrise / sunset / dawn / dusk time (with an offset), for a
+   * stored shape that keeps a sun range beside its clock fallback. Day / night phases stay out.
+   */
+  readonly sunEnds?: boolean
   /** The site has no location: sun choices are disabled with a reason. */
   readonly siteHasNoLocation?: boolean
   readonly disabled?: boolean
@@ -70,6 +75,7 @@ export function TimeWindowInput({
   presets = true,
   weekdays = true,
   clockOnly = false,
+  sunEnds = false,
   siteHasNoLocation = false,
   disabled = false,
   testIdPrefix = 'time-window',
@@ -136,7 +142,8 @@ export function TimeWindowInput({
                 testId={`${testIdPrefix}-from`}
                 disabled={disabled}
                 siteHasNoLocation={siteHasNoLocation}
-                allowSun={!clockOnly}
+                allowSun={!clockOnly || sunEnds}
+                allowPhase={!clockOnly}
                 value={editableWindowEnd(between.from)}
                 onChange={(end) => {
                   if (end.kind !== 'date') onChange(withWindowEnd(value, 'from', end))
@@ -152,7 +159,8 @@ export function TimeWindowInput({
                 testId={`${testIdPrefix}-to`}
                 disabled={disabled}
                 siteHasNoLocation={siteHasNoLocation}
-                allowSun={!clockOnly}
+                allowSun={!clockOnly || sunEnds}
+                allowPhase={!clockOnly}
                 value={editableWindowEnd(between.to)}
                 onChange={(end) => {
                   if (end.kind !== 'date') onChange(withWindowEnd(value, 'to', end))

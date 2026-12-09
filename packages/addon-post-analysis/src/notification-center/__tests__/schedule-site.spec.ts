@@ -8,6 +8,7 @@ const logger: IScopedLogger = {
   warn: vi.fn(),
   error: vi.fn(),
   child: () => logger,
+  withTags: () => logger,
 }
 
 const BERLIN: SiteReading = {
