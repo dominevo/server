@@ -27,6 +27,7 @@ import type {
   CapacitySource,
   EffectiveShares,
   PlacementStats,
+  ShareSource,
   SuggestSharesResult,
 } from '@dominevo/types'
 import {
@@ -52,6 +53,7 @@ import {
   usePipelineOrchestratorSetPipelineDevicePin,
   usePipelineOrchestratorSetShareSource,
   usePipelineOrchestratorSuggestShares,
+  ViewSwitch,
 } from '@dominevo/ui-library'
 import { keepPreviousData, useQueryClient } from '@tanstack/react-query'
 import { Cpu, Lightbulb, PinOff, Scale, Sparkles, Zap } from 'lucide-react'
@@ -213,28 +215,19 @@ export function ClusterLoadBalancingTab({
         icon={Scale}
         actions={
           <div className="flex flex-wrap items-center gap-1.5">
-            <div
-              role="radiogroup"
-              aria-label={t('pipeline.clusterLoadBalancingTab.shareSource', 'Share source')}
-              className="flex items-center gap-1"
-            >
-              {SHARE_SOURCE_OPTIONS.map((option) => (
-                <Button
-                  key={option.value}
-                  role="radio"
-                  aria-checked={source === option.value}
-                  variant={source === option.value ? 'primary' : 'outline'}
-                  size="sm"
-                  title={option.hint}
-                  disabled={setSource.isPending || effective === undefined}
-                  onClick={() => {
-                    if (source !== option.value) setSource.mutate({ source: option.value })
-                  }}
-                >
-                  {option.label}
-                </Button>
-              ))}
-            </div>
+            <ViewSwitch<ShareSource>
+              ariaLabel={t('pipeline.clusterLoadBalancingTab.shareSource', 'Share source')}
+              value={source}
+              disabled={setSource.isPending || effective === undefined}
+              options={SHARE_SOURCE_OPTIONS.map((option) => ({
+                id: option.value,
+                label: option.label,
+                title: option.hint,
+              }))}
+              onChange={(next) => {
+                if (source !== next) setSource.mutate({ source: next })
+              }}
+            />
             <Button
               variant="outline"
               size="sm"

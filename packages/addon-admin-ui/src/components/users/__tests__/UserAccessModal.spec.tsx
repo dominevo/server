@@ -152,14 +152,17 @@ describe('UserAccessModal', () => {
   it('offers exactly two roles', () => {
     renderModal(makeUser([]))
     const roles = screen.getByRole('radiogroup', { name: 'Role' })
-    const radios = [...roles.querySelectorAll('input[type="radio"]')]
-    expect(radios.map((radio) => (radio as HTMLInputElement).value)).toEqual(['admin', 'viewer'])
+    expect(
+      within(roles)
+        .getAllByRole('radio')
+        .map((radio) => radio.textContent),
+    ).toEqual([expect.stringMatching(/^Admin/), expect.stringMatching(/^Viewer/)])
   })
 
   it('opens a new non-admin as all-devices and says it has no access yet', () => {
     const { onSubmit } = renderModal(makeUser([]))
     expect(screen.getByText('No access yet')).toBeDefined()
-    expect((screen.getByRole('radio', { name: /^Viewer/ }) as HTMLInputElement).checked).toBe(true)
+    expect(screen.getByRole('radio', { name: /^Viewer/ }).getAttribute('aria-checked')).toBe('true')
     expect(screen.getByRole('radio', { name: 'All devices' }).getAttribute('aria-checked')).toBe(
       'true',
     )
@@ -231,7 +234,7 @@ describe('UserAccessModal', () => {
 
   it('does not let the operator demote themself', () => {
     renderModal(makeUser([], true), { isSelf: true })
-    expect((screen.getByRole('radio', { name: /^Viewer/ }) as HTMLInputElement).disabled).toBe(true)
+    expect(screen.getByRole('radio', { name: /^Viewer/ }).hasAttribute('disabled')).toBe(true)
     expect(screen.getByText('You cannot remove your own admin role.')).toBeDefined()
   })
 })

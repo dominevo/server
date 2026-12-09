@@ -10,7 +10,7 @@
  * (it proves the person at this page is at the agent). On the agent's own
  * machine (the status view then carries the PIN) the field is hidden.
  */
-import { Badge, Button, ErrorBox, FormField, Input } from '@dominevo/ui-library'
+import { Badge, Button, ErrorBox, FormField, Input, ViewSwitch } from '@dominevo/ui-library'
 import { Check, ShieldQuestion, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Trans, useT } from './i18n'
@@ -156,26 +156,20 @@ export function PairingRequests({ pending, onChanged }: PairingRequestsProps) {
   return (
     <div className="space-y-3">
       {pending.length > 1 && (
-        <div className="space-y-1" role="radiogroup" aria-label={t('requests.pendingGroup')}>
+        <div className="space-y-1">
           <div className="text-[10px] uppercase tracking-wider text-foreground-subtle font-medium">
             {t('requests.pickOne', { count: pending.length })}
           </div>
-          {pending.map((p) => (
-            <Button
-              key={keyOf(p)}
-              type="button"
-              role="radio"
-              aria-checked={keyOf(p) === selectedId}
-              variant={keyOf(p) === selectedId ? 'primary' : 'outline'}
-              size="sm"
-              className="w-full justify-start text-left h-auto py-1.5"
-              onClick={() => select(keyOf(p))}
-            >
-              <span className="min-w-0 truncate">
-                {p.hub.nodeId} · {p.hub.url}
-              </span>
-            </Button>
-          ))}
+          <ViewSwitch<string>
+            appearance="cards"
+            ariaLabel={t('requests.pendingGroup')}
+            value={selectedId}
+            onChange={select}
+            options={pending.map((p) => ({
+              id: keyOf(p),
+              label: `${p.hub.nodeId} · ${p.hub.url}`,
+            }))}
+          />
         </div>
       )}
 

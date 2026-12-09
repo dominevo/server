@@ -11,7 +11,7 @@
  * rewrites where it runs.
  */
 import type { LlmRuntimeNode } from '@dominevo/types'
-import { Badge, useSystem, Button } from '@dominevo/ui-library'
+import { Badge, useSystem, ViewSwitch } from '@dominevo/ui-library'
 import { useQuery } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -55,38 +55,23 @@ export function AppleNodePicker({ value, onChange }: AppleNodePickerProps) {
         </p>
       )}
       {nodesQuery.isSuccess && nodesQuery.data.length > 0 && (
-        <div role="radiogroup" className="space-y-1.5">
-          {nodesQuery.data.map((node) => {
+        <ViewSwitch<string>
+          appearance="cards"
+          allowSingle
+          ariaLabel={t('ai.appleNode', 'Node running Apple Foundation Models')}
+          value={value ?? undefined}
+          onChange={onChange}
+          options={nodesQuery.data.map((node) => {
             const view = describeAppleNode(node)
-            const selected = view.nodeId === value
-            return (
-              <Button
-                variant="unstyled"
-                key={view.nodeId}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                disabled={!view.selectable && !selected}
-                onClick={() => onChange(view.nodeId)}
-                className={`flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
-                  selected
-                    ? 'border-primary bg-primary/10'
-                    : 'border-border bg-surface hover:bg-surface-hover'
-                }`}
-              >
-                <span className="min-w-0">
-                  <span className="block font-medium text-foreground">{view.nodeId}</span>
-                  {view.detail !== null && (
-                    <span className="block truncate text-caption text-foreground-subtle">
-                      {view.detail}
-                    </span>
-                  )}
-                </span>
-                <Badge variant={view.tone}>{t(view.labelKey, view.labelDefault)}</Badge>
-              </Button>
-            )
+            return {
+              id: view.nodeId,
+              label: view.nodeId,
+              ...(view.detail !== null ? { description: view.detail } : {}),
+              disabled: !view.selectable && view.nodeId !== value,
+              trailing: <Badge variant={view.tone}>{t(view.labelKey, view.labelDefault)}</Badge>,
+            }
           })}
-        </div>
+        />
       )}
       <p className="mt-1.5 text-caption leading-relaxed text-foreground-subtle">
         {t(

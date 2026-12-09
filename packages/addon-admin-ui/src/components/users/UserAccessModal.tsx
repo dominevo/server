@@ -29,7 +29,7 @@ import {
   useDeviceManagerListAll,
   usePermissionsGetCatalog,
   usePermissionsGetRoleOverrides,
-  Radio,
+  ViewSwitch,
 } from '@dominevo/ui-library'
 import { useTranslation } from 'react-i18next'
 
@@ -159,31 +159,28 @@ export function UserAccessModal({
 
           <section className="space-y-2">
             <h3 className={SECTION_HEADING}>{t('users.userAccessModal.role')}</h3>
-            <div
-              role="radiogroup"
-              aria-label={t('users.userAccessModal.role')}
-              className="grid gap-1.5 sm:grid-cols-2"
-            >
-              <RoleOption
-                name="admin"
-                checked={draft.role === 'admin'}
-                label={t('users.userAccessModal.admin')}
-                description={t('users.userAccessModal.adminDescription')}
-                onPick={() => pickRole('admin')}
-              />
-              <RoleOption
-                name="viewer"
-                checked={draft.role === 'viewer'}
-                disabled={isSelf}
-                label={t('users.userAccessModal.viewer')}
-                description={
-                  isSelf
+            <ViewSwitch<'admin' | 'viewer'>
+              appearance="cards"
+              ariaLabel={t('users.userAccessModal.role')}
+              className="grid sm:grid-cols-2"
+              value={draft.role}
+              onChange={pickRole}
+              options={[
+                {
+                  id: 'admin',
+                  label: t('users.userAccessModal.admin'),
+                  description: t('users.userAccessModal.adminDescription'),
+                },
+                {
+                  id: 'viewer',
+                  label: t('users.userAccessModal.viewer'),
+                  disabled: isSelf,
+                  description: isSelf
                     ? t('users.userAccessModal.cannotDemoteSelf')
-                    : t('users.userAccessModal.viewerDescription')
-                }
-                onPick={() => pickRole('viewer')}
-              />
-            </div>
+                    : t('users.userAccessModal.viewerDescription'),
+                },
+              ]}
+            />
           </section>
 
           {draft.role === 'viewer' && (
@@ -256,45 +253,5 @@ export function UserAccessModal({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  )
-}
-
-interface RoleOptionProps {
-  readonly name: string
-  readonly checked: boolean
-  readonly disabled?: boolean
-  readonly label: string
-  readonly description: string
-  readonly onPick: () => void
-}
-
-/** One role as a radio card. */
-function RoleOption({
-  name,
-  checked,
-  disabled = false,
-  label,
-  description,
-  onPick,
-}: RoleOptionProps): React.ReactElement {
-  return (
-    <label
-      className={`flex items-start gap-2 rounded-lg border p-2.5 transition-colors ${
-        checked ? 'border-primary bg-primary/5' : 'border-border hover:bg-surface-hover'
-      } ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
-    >
-      <Radio
-        name="user-role"
-        value={name}
-        checked={checked}
-        disabled={disabled}
-        onChange={onPick}
-        className="mt-0.5"
-      />
-      <span className="min-w-0">
-        <span className="block text-label font-medium text-foreground">{label}</span>
-        <span className="block text-caption text-foreground-subtle">{description}</span>
-      </span>
-    </label>
   )
 }

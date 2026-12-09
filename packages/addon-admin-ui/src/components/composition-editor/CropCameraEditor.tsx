@@ -17,7 +17,7 @@ import {
   resizeCropRect,
   seedCropRect,
 } from '@dominevo/types'
-import { Button, SourceCropCanvas, type SourceCropDrag } from '@dominevo/ui-library'
+import { SourceCropCanvas, type SourceCropDrag, ViewSwitch } from '@dominevo/ui-library'
 import { type ReactNode, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DEFAULT_SOURCE_ASPECT } from './helper-form-model'
@@ -87,30 +87,22 @@ export function CropCameraEditor({
 
   return (
     <div className="flex max-w-xl flex-col gap-2" data-testid="crop-camera-editor">
-      <div
-        role="radiogroup"
-        aria-label={t('helper.crop.ratio')}
-        className="flex flex-wrap items-center gap-1"
-        data-testid="crop-ratio"
-      >
+      <div className="flex flex-wrap items-center gap-1">
         <span className="mr-1 text-caption text-foreground-muted">{t('helper.crop.ratio')}</span>
-        {CROP_ASPECTS.map((aspect) => (
-          <Button
-            key={aspect}
-            size="sm"
-            role="radio"
-            aria-checked={value.aspect === aspect}
-            variant={value.aspect === aspect ? 'primary' : 'ghost'}
-            disabled={disabled}
-            data-testid={`crop-ratio-${aspect}`}
-            onClick={() => {
-              touched.current = true
-              onChange({ aspect, rect: seedCropRect(aspect, sourceAspect) })
-            }}
-          >
-            {aspect === 'free' ? t('helper.crop.free') : aspect}
-          </Button>
-        ))}
+        <ViewSwitch<CropAspect>
+          ariaLabel={t('helper.crop.ratio')}
+          value={value.aspect}
+          disabled={disabled}
+          testId="crop-ratio"
+          options={CROP_ASPECTS.map((aspect) => ({
+            id: aspect,
+            label: aspect === 'free' ? t('helper.crop.free') : aspect,
+          }))}
+          onChange={(aspect) => {
+            touched.current = true
+            onChange({ aspect, rect: seedCropRect(aspect, sourceAspect) })
+          }}
+        />
       </div>
       <SourceCropCanvas
         deviceId={sourceDeviceId}

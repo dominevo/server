@@ -4,7 +4,6 @@ import type { ReactNode } from 'react'
 import { useUiText } from '../../contexts/ui-text'
 import { Button } from '../../primitives/button'
 import { IconButton } from '../../primitives/icon-button'
-import { Radio } from '../../primitives/radio'
 import { ColumnsShell, type ColumnsShellColumn } from '../columns-shell'
 import { DeviceListColumn } from '../device-value-field/device-value-field'
 import { useRecentDevices } from '../device-value-picker/use-recent-devices'
@@ -249,8 +248,6 @@ export interface EventOptionListProps {
   readonly onChange: (value: string) => void
   /** Draw a "clear" control that writes back the empty value (a radio cannot be unselected). */
   readonly clearable?: boolean
-  /** One list per screen. */
-  readonly name?: string
   readonly testId?: string
 }
 
@@ -260,38 +257,37 @@ export function EventOptionList({
   value,
   onChange,
   clearable = false,
-  name = 'event-option',
   testId,
 }: EventOptionListProps): ReactNode {
   const t = useUiText()
   return (
-    <ul data-testid={testId} role="radiogroup" className="flex flex-col gap-1">
-      {options.map((option) => (
-        <li key={option.value}>
-          <label className="flex items-center gap-2 text-caption text-foreground">
-            <Radio
-              name={name}
-              checked={option.value === value}
-              data-testid={testId === undefined ? undefined : `${testId}-${option.value}`}
-              onChange={() => onChange(option.value)}
-            />
-            <span>{option.label}</span>
-            {option.flag !== undefined && <span className="text-warning">{option.flag}</span>}
-          </label>
-        </li>
-      ))}
+    <div className="flex flex-col gap-1">
+      <ViewSwitch<string>
+        appearance="cards"
+        allowSingle
+        ariaLabel={t('uiLibrary.eventField.eventColumn', 'Event')}
+        testId={testId}
+        value={value === '' ? undefined : value}
+        onChange={onChange}
+        options={options.map((option) => ({
+          id: option.value,
+          label: option.label,
+          ...(option.flag !== undefined
+            ? { trailing: <span className="text-warning">{option.flag}</span> }
+            : {}),
+        }))}
+      />
       {clearable && value !== '' && (
-        <li>
-          <Button
-            variant="ghost"
-            size="sm"
-            data-testid={testId === undefined ? undefined : `${testId}-clear`}
-            onClick={() => onChange('')}
-          >
-            {t('uiLibrary.eventField.clearEvent', 'Clear the event')}
-          </Button>
-        </li>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="self-start"
+          data-testid={testId === undefined ? undefined : `${testId}-clear`}
+          onClick={() => onChange('')}
+        >
+          {t('uiLibrary.eventField.clearEvent', 'Clear the event')}
+        </Button>
       )}
-    </ul>
+    </div>
   )
 }

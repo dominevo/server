@@ -99,7 +99,6 @@ function EventCategoryColumn({
   return (
     <EventOptionList
       testId="trigger-event-options"
-      name="trigger-event"
       value={category}
       onChange={onCategoryChange}
       clearable={category !== ''}

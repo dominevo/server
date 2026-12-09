@@ -9701,12 +9701,6 @@
           "doc": "Draw a \"clear\" control that writes back the empty value (a radio cannot be unselected)."
         },
         {
-          "name": "name",
-          "type": "string",
-          "optional": true,
-          "doc": "One list per screen."
-        },
-        {
           "name": "testId",
           "type": "string",
           "optional": true,
@@ -24624,9 +24618,9 @@
         },
         {
           "name": "value",
-          "type": "T",
+          "type": "T | undefined",
           "optional": false,
-          "doc": ""
+          "doc": "`undefined` while the choice is not known yet: no option is shown as picked."
         },
         {
           "name": "onChange",
@@ -24645,6 +24639,24 @@
           "type": "string",
           "optional": true,
           "doc": ""
+        },
+        {
+          "name": "allowSingle",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Render even one option: the row carries information of its own (a node and its status)."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Every option is inert (a write is in flight, the data is not loaded)."
+        },
+        {
+          "name": "appearance",
+          "type": "'segments' | 'cards'",
+          "optional": true,
+          "doc": "`segments` (default): one compact inline strip. `cards`: a column of full-width rows carrying `description` / `trailing`; pass a `className`"
         },
         {
           "name": "testId",

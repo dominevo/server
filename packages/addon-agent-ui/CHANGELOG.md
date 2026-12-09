@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The pending pairing request picker uses the shared segmented control
+
 ## [0.1.46] - 2026-12-08
 
 ### Changed
