@@ -157,6 +157,10 @@ describe('retire allowedDevices migration', () => {
     expect(report).toContain('-> device 1, device 2')
     expect(report).toContain('unresolved other/ghost')
     expect(report).toContain('keeps its own device grants')
+    expect(report).toContain(
+      'wildcard for cams frozen at 2 devices; later devices need a new grant',
+    )
+    expect(report).toContain("the map's devices were NOT added")
   })
 
   it('fails loudly, and changes nothing, when a device list needs a device mirror that is empty', async () => {

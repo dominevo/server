@@ -96,15 +96,26 @@ function hasDeviceGrant(scopes: readonly unknown[]): boolean {
 interface Resolved {
   readonly ids: readonly number[]
   readonly unresolved: readonly string[]
+  /** `{addon: '*'}` entries: no addon-wide grant item exists, so each froze at today's devices. */
+  readonly frozen: readonly string[]
 }
 
 /** The device ids a legacy `allowedDevices` map names, and the entries that name none. */
 function resolveLegacy(legacy: Record<string, unknown>, rows: readonly DeviceRow[]): Resolved {
   const ids = new Set<number>()
   const unresolved: string[] = []
+  const frozen: string[] = []
   for (const [addonId, grant] of Object.entries(legacy)) {
     if (grant === '*') {
-      for (const row of rows) if (row.addonId === addonId) ids.add(row.deviceId)
+      let count = 0
+      for (const row of rows) {
+        if (row.addonId !== addonId) continue
+        ids.add(row.deviceId)
+        count++
+      }
+      frozen.push(
+        `wildcard for ${addonId} frozen at ${count} devices; later devices need a new grant`,
+      )
       continue
     }
     for (const stableId of strings(grant)) {
@@ -113,7 +124,7 @@ function resolveLegacy(legacy: Record<string, unknown>, rows: readonly DeviceRow
       else ids.add(row.deviceId)
     }
   }
-  return { ids: [...ids].sort((a, b) => a - b), unresolved }
+  return { ids: [...ids].sort((a, b) => a - b), unresolved, frozen }
 }
 
 function withDeviceItems(scopes: readonly unknown[], ids: readonly number[]): readonly unknown[] {
@@ -205,7 +216,7 @@ export function retireAllowedDevices(db: MigrationDatabase): MigrationNote | und
     if (hasDeviceGrant(scopes)) {
       write.run(JSON.stringify(rest), now, user.rid)
       report.push(
-        `${user.id}: allowedDevices ${legacyText} dropped, keeps its own device grants${providers}`,
+        `${user.id}: allowedDevices ${legacyText} dropped, keeps its own device grants [the map's devices were NOT added: the existing scopes decide; a device only the map allowed needs a new grant]${providers}`,
       )
       continue
     }
@@ -219,7 +230,10 @@ export function retireAllowedDevices(db: MigrationDatabase): MigrationNote | und
       resolved.ids.length === 0 ? 'no devices' : resolved.ids.map((i) => `device ${i}`).join(', ')
     const lost =
       resolved.unresolved.length === 0 ? '' : ` [unresolved ${resolved.unresolved.join(', ')}]`
-    report.push(`${user.id}: allowedDevices ${legacyText} -> ${granted}${lost}${providers}`)
+    const frozen = resolved.frozen.length === 0 ? '' : ` [${resolved.frozen.join('; ')}]`
+    report.push(
+      `${user.id}: allowedDevices ${legacyText} -> ${granted}${lost}${frozen}${providers}`,
+    )
   }
   return { users: report }
 }

@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment -- mock factories cross typed boundaries */
 /**
  * `auth.usersWhoSeeDevice` — the one answer the notification centre asks ("which of these
  * users may see device D"), decided by the SAME matcher the API enforces (`deviceAccessOf`,
@@ -7,11 +6,12 @@
  * Disarm: answer from anything but `deviceAccessOf(...).view` (for instance read the retired
  * `allowedDevices`) and the "outside the grant" case fails.
  */
+import { CapabilityRegistry, staticJwtSigningKey } from '@dominevo/server/system'
 import type { DeviceScopeLookup } from '@dominevo/server/system'
+import { userManagementCapability } from '@dominevo/types'
 import type { UserScope } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { AuthService } from '../../../core/auth/auth.service.js'
-import { staticJwtSigningKey } from '@dominevo/server/system'
 import type { AuthenticatedAgent, TrpcContext } from '../../trpc/trpc.context.js'
 import { createAuthLimiters } from '../auth-limits.js'
 import { createAuthRouter } from '../auth.router.js'
@@ -37,17 +37,18 @@ const USERS = [
 ]
 
 function caller(admin = true) {
-  const registry = {
-    getSingleton: (cap: string) =>
-      cap === 'user-management' ? { listUsers: async () => USERS } : null,
-  }
+  const registry = new CapabilityRegistry({
+    debug: () => {},
+    info: () => {},
+    warn: () => {},
+    error: () => {},
+  })
+  registry.ready()
+  registry.declareCapability(userManagementCapability)
+  registry.registerProvider('user-management', 'local-auth', { listUsers: async () => USERS })
   const router = createAuthRouter(
-    new AuthService(
-      { get: () => undefined, update: () => undefined } as never,
-      undefined,
-      staticJwtSigningKey('unit-test-secret'),
-    ),
-    registry as never,
+    new AuthService({ get: () => undefined }, undefined, staticJwtSigningKey('unit-test-secret')),
+    registry,
     null,
     undefined,
     undefined,
