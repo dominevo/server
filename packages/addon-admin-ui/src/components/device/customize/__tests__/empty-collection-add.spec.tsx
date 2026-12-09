@@ -2,6 +2,7 @@
  * An EMPTY collection section (linked devices, linked cameras, triggers) carries an Add button that
  * runs the opener the "+ Add customization" menu entry runs; one that cannot take one shows none.
  */
+import { type DeviceInfo, DeviceType } from '@dominevo/types'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import '../../../../i18n'
@@ -10,18 +11,75 @@ import {
   LinkedCameraItem,
   type LinkedCamerasState,
 } from '../kinds/LinkedCamerasRows'
-import { LinkedDeviceItem } from '../kinds/LinkedDevicesRows'
-import { TriggerItem } from '../triggers/TriggerRowCells'
+import {
+  LinkedDeviceButtons,
+  LinkedDeviceItem,
+  type LinkedDevicesState,
+} from '../kinds/LinkedDevicesRows'
+import { TriggerButtons, TriggerItem } from '../triggers/TriggerRowCells'
+import type { TriggeredByState } from '../triggers/useTriggeredBy'
+
+const DEVICE: DeviceInfo = {
+  id: 32,
+  name: 'Stove',
+  stableId: 'stove',
+  addonId: 'provider-test',
+  type: DeviceType.Switch,
+  location: null,
+  disabled: false,
+  parentDeviceId: null,
+  online: true,
+  features: [],
+  isCamera: false,
+  config: {},
+  integrationId: 'int_test',
+}
 
 function camerasState(over: Partial<LinkedCamerasState>): LinkedCamerasState {
-  const base = {
+  return {
+    device: DEVICE,
     lines: [{ kind: 'cameraSection' }],
     canAdd: true,
     busy: false,
     openPicker: vi.fn(),
+    slotOf: () => ({ kind: 'pending' }),
+    isPendingAdd: () => false,
+    unlink: vi.fn(),
+    dialog: null,
+    ...over,
   }
-  // The section button reads only these four fields.
-  return Object.assign(base, over) as LinkedCamerasState
+}
+
+function devicesState(over: Partial<LinkedDevicesState>): LinkedDevicesState {
+  return {
+    lines: [{ kind: 'deviceSection', hints: [] }],
+    canAdd: true,
+    busy: false,
+    trackable: false,
+    suggestion: null,
+    openPicker: vi.fn(),
+    setTracked: vi.fn(),
+    unlink: vi.fn(),
+    dialog: null,
+    ...over,
+  }
+}
+
+function triggersState(over: Partial<TriggeredByState>): TriggeredByState {
+  return {
+    lines: [{ kind: 'triggerSection' }],
+    canAdd: true,
+    busy: false,
+    maxOnForSeconds: 600,
+    openAdd: vi.fn(),
+    openEdit: vi.fn(),
+    setAction: vi.fn(),
+    setOnFor: vi.fn(),
+    setEnabled: vi.fn(),
+    unlink: vi.fn(),
+    dialog: null,
+    ...over,
+  }
 }
 
 describe('an empty collection section', () => {
@@ -69,5 +127,37 @@ describe('a section that already lists entries', () => {
       />,
     )
     expect(screen.queryByTestId('linked-camera-section-add')).toBeNull()
+  })
+  it('a linked-devices section adds through the section Add, and shows none while empty or busy', () => {
+    const openPicker = vi.fn()
+    const line = { kind: 'deviceSection', hints: [] } as const
+    const { unmount } = render(
+      <LinkedDeviceButtons line={line} state={devicesState({ openPicker })} />,
+    )
+    fireEvent.click(screen.getByTestId('linked-device-section-add'))
+    expect(openPicker).toHaveBeenCalledTimes(1)
+    unmount()
+    render(
+      <LinkedDeviceButtons
+        line={line}
+        state={devicesState({ lines: [line, { kind: 'deviceEmpty', onAdd: vi.fn() }] })}
+      />,
+    )
+    expect(screen.queryByTestId('linked-device-section-add')).toBeNull()
+  })
+  it('a triggers section adds through the section Add, and shows none while empty', () => {
+    const openAdd = vi.fn()
+    const line = { kind: 'triggerSection' } as const
+    const { unmount } = render(<TriggerButtons line={line} state={triggersState({ openAdd })} />)
+    fireEvent.click(screen.getByTestId('trigger-section-add'))
+    expect(openAdd).toHaveBeenCalledTimes(1)
+    unmount()
+    render(
+      <TriggerButtons
+        line={line}
+        state={triggersState({ lines: [line, { kind: 'triggerEmpty', onAdd: vi.fn() }] })}
+      />,
+    )
+    expect(screen.queryByTestId('trigger-section-add')).toBeNull()
   })
 })

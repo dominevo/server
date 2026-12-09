@@ -174,7 +174,7 @@ export function LinkedActionItem({ line }: { readonly line: LinkedActionTableLin
       return (
         <span className="flex items-center gap-1 text-caption font-medium uppercase tracking-wide text-foreground-muted">
           {t('customize.table.section.actions')}
-          <InfoHint>{t('customize.linkedActions.hint')}</InfoHint>
+          <InfoHint side="top">{t('customize.linkedActions.hint')}</InfoHint>
         </span>
       )
     case 'actionPending':

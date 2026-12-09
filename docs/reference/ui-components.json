@@ -12441,7 +12441,7 @@
       "kind": "component",
       "area": "primitives",
       "file": "packages/ui-library/src/primitives/info-hint.tsx",
-      "summary": "An info icon whose tooltip carries an explanatory sentence, so the sentence does not take layout space beside its label or row. Hover, keyboard focus and a tap open it. A warning or an error is NOT a hint: it stays vi…",
+      "summary": "An info icon whose tooltip carries an explanatory sentence, so the sentence does not take layout space beside its label or row. Hover and keyboard focus open it; a tap toggles it and a tap outside (or Escape) closes i…",
       "props": [
         {
           "name": "children",
@@ -12460,6 +12460,12 @@
           "type": "'start' | 'end'",
           "optional": true,
           "doc": "Which edge of the icon the tooltip hangs from; `end` for an icon at the right edge."
+        },
+        {
+          "name": "side",
+          "type": "'top' | 'bottom'",
+          "optional": true,
+          "doc": "Where the tooltip opens; `top` inside a scrolling table, whose wrapper would clip a box below its last row."
         },
         {
           "name": "className",

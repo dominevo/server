@@ -44,7 +44,7 @@ export function OnForField({
           if (next !== seconds && next >= MIN_SECONDS && next <= maxSeconds) onChange(next)
         }}
       />
-      <InfoHint>{hint}</InfoHint>
+      <InfoHint side="top">{hint}</InfoHint>
     </span>
   )
 }

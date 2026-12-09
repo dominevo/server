@@ -373,7 +373,7 @@ export function UsedByItem({ line }: { readonly line: UsedByTableLine }): ReactN
       return (
         <span className="flex items-center gap-1 text-caption font-medium uppercase tracking-wide text-foreground-muted">
           {t('customize.usedBy.section')}
-          <InfoHint>{t('customize.usedBy.reverseHint')}</InfoHint>
+          <InfoHint side="top">{t('customize.usedBy.reverseHint')}</InfoHint>
         </span>
       )
     case 'usedByPending':

@@ -409,13 +409,7 @@ function PlainCustomizeTable(props: CustomizeTableProps): ReactNode {
   return (
     <CustomizeTableBody
       {...props}
-      kinds={{
-        actions: null,
-        devices: null,
-        cameras: null,
-        triggers,
-        providers,
-      }}
+      kinds={{ actions: null, devices: null, cameras: null, triggers, providers }}
     />
   )
 }
@@ -519,12 +513,7 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
     groups,
     advancedOpen,
     (cap) =>
-      itemFieldRows(featureOf(current, cap)).map(
-        (row): TableLine => ({
-          kind: 'field',
-          row,
-        }),
-      ),
+      itemFieldRows(featureOf(current, cap)).map((row): TableLine => ({ kind: 'field', row })),
     actionLines,
     deviceLines,
     cameraLines,
@@ -601,7 +590,7 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
                 ? titleOf(line.plan.spec)
                 : fieldRowTitle(i18n.language, line.row)}
             </span>
-            {hint !== null && <InfoHint>{hint}</InfoHint>}
+            {hint !== null && <InfoHint side="top">{hint}</InfoHint>}
           </span>
         )
       },
@@ -856,13 +845,7 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
                 ]
               : []),
             ...(triggers.canAdd
-              ? [
-                  {
-                    key: 'trigger',
-                    label: t('customize.triggers.add'),
-                    onPick: triggers.openAdd,
-                  },
-                ]
+              ? [{ key: 'trigger', label: t('customize.triggers.add'), onPick: triggers.openAdd }]
               : []),
           ]}
         />

@@ -61,10 +61,7 @@ export interface LinkedDeviceTableRow extends LinkedRow {
 export type LinkedDeviceHint = 'controls' | 'tracked'
 
 export type LinkedDeviceTableLine =
-  | {
-      readonly kind: 'deviceSection'
-      readonly hints: readonly LinkedDeviceHint[]
-    }
+  | { readonly kind: 'deviceSection'; readonly hints: readonly LinkedDeviceHint[] }
   | { readonly kind: 'devicePending' }
   | { readonly kind: 'deviceEmpty'; readonly onAdd?: () => void }
   | { readonly kind: 'deviceNotice'; readonly message: string }
@@ -89,10 +86,7 @@ export interface LinkedDevicesState {
   /** The slot carries a tracked opt-in: each row offers its switch. */
   readonly trackable: boolean
   /** The room's suggestions among the offered devices, drawn on the section line. */
-  readonly suggestion: {
-    readonly count: number
-    readonly location: string
-  } | null
+  readonly suggestion: { readonly count: number; readonly location: string } | null
   readonly openPicker: () => void
   readonly setTracked: (deviceId: number, tracked: boolean) => void
   /** Asks first, then drops the device from the draft. */
@@ -189,16 +183,7 @@ export function useLinkedDevices(device: DeviceInfo): LinkedDevicesState {
           return [
             ...linkedRows(rowSlot, value).map((r) => named(r, false)),
             ...orphanTrackedIds(rowSlot, value).map((deviceId) =>
-              named(
-                {
-                  deviceId,
-                  name: null,
-                  health: 'ok',
-                  implied: false,
-                  tracked: true,
-                },
-                true,
-              ),
+              named({ deviceId, name: null, health: 'ok', implied: false, tracked: true }, true),
             ),
           ]
         })()
@@ -252,9 +237,7 @@ export function useLinkedDevices(device: DeviceInfo): LinkedDevicesState {
                 ? [
                     {
                       kind: 'deviceNotice' as const,
-                      message: t('customize.assign.devicesUnreadable', {
-                        reason: fleet.reason,
-                      }),
+                      message: t('customize.assign.devicesUnreadable', { reason: fleet.reason }),
                     },
                   ]
                 : []),
@@ -331,7 +314,7 @@ export function LinkedDeviceItem({ line }: { readonly line: LinkedDeviceTableLin
         <span className="flex items-center gap-1 text-caption font-medium uppercase tracking-wide text-foreground-muted">
           {t('customize.table.section.linked')}
           {line.hints.map((hint) => (
-            <InfoHint key={hint} testId={`linked-devices-hint-${hint}`}>
+            <InfoHint side="top" key={hint} testId={`linked-devices-hint-${hint}`}>
               {hint === 'controls'
                 ? t('customize.linked.controlsAlways')
                 : t('customize.linked.trackedHint')}
@@ -401,9 +384,7 @@ export function LinkedDeviceSource({
       <Switch
         checked={row.tracked}
         disabled={state.busy}
-        aria-label={t('customize.linked.trackFor', {
-          name: row.name ?? row.deviceId,
-        })}
+        aria-label={t('customize.linked.trackFor', { name: row.name ?? row.deviceId })}
         onCheckedChange={(next) => state.setTracked(row.deviceId, next)}
       />
     </label>
@@ -445,9 +426,7 @@ export function LinkedDeviceButtons({
       icon={X}
       variant="ghost"
       size="sm"
-      aria-label={t('customize.assign.removeNamed', {
-        name: row.name ?? row.deviceId,
-      })}
+      aria-label={t('customize.assign.removeNamed', { name: row.name ?? row.deviceId })}
       disabled={state.busy}
       onClick={(e) => {
         e.stopPropagation()

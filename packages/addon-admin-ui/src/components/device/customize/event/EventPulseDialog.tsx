@@ -116,11 +116,7 @@ function PulseForm(props: EventPulseDialogProps): ReactNode {
           enabled={props.open}
           hostId={props.host.id}
           devicePickerTestId="event-pulse-picker"
-          destination={{
-            cap: props.cap,
-            targetId: props.targetId,
-            title: props.title,
-          }}
+          destination={{ cap: props.cap, targetId: props.targetId, title: props.title }}
           device={device}
           picked={picked}
           onDeviceChange={setDevice}

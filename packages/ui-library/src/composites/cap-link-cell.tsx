@@ -65,7 +65,7 @@ export function CapLinkCell(props: CapLinkCellProps): JSX.Element {
           {props.error}
         </span>
       ) : null}
-      <InfoHint testId={`${props.testId ?? 'cap-link'}-hint`}>
+      <InfoHint side="top" testId={`${props.testId ?? 'cap-link'}-hint`}>
         {props.hint ??
           t(
             'uiLibrary.capLink.hint',

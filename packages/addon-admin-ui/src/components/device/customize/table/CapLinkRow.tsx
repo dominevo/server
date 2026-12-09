@@ -72,7 +72,7 @@ export function CapLinkValueCell(props: CapLinkCellProps): ReactNode {
 export function CapLinkHint(props: { readonly offered: OfferedCapLink }): ReactNode {
   const { t } = useTranslation()
   return (
-    <InfoHint testId="cap-link-hint">
+    <InfoHint side="top" testId="cap-link-hint">
       {props.offered.link.mode === 'reference'
         ? t('customize.table.capLink.referenceHint')
         : t('customize.table.capLink.projectHint')}
@@ -129,9 +129,7 @@ export function CapLinkActionsCell(props: CapLinkActionsProps): ReactNode {
           onClick={() => {
             const next = withoutCapLink(current, props.offered)
             void confirmRemove(
-              t('customize.table.capLink.removeWhat', {
-                name: facts.source?.name ?? props.title,
-              }),
+              t('customize.table.capLink.removeWhat', { name: facts.source?.name ?? props.title }),
               next === null,
             ).then((ok) => (ok ? report(next) : undefined))
           }}

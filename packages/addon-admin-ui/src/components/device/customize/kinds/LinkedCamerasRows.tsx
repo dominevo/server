@@ -201,9 +201,7 @@ export function useLinkedCameras(device: DeviceInfo): LinkedCamerasState {
   const refresh = async (written: readonly number[]): Promise<void> => {
     await Promise.all([
       ...written.map((deviceId) => utils.deviceExtension.listSlots.invalidate({ deviceId })),
-      queryClient.invalidateQueries({
-        queryKey: [LINKED_SLOTS_KEY, device.id],
-      }),
+      queryClient.invalidateQueries({ queryKey: [LINKED_SLOTS_KEY, device.id] }),
       linkage.refetch(),
     ])
   }
@@ -276,20 +274,13 @@ export function useLinkedCameras(device: DeviceInfo): LinkedCamerasState {
           kind: 'cameraError',
           message:
             fleet.kind === 'unknown'
-              ? t('customize.assign.devicesUnreadable', {
-                  reason: linkedCameras.reason,
-                })
-              : t('customize.linked.camerasUnreadable', {
-                  reason: linkedCameras.reason,
-                }),
+              ? t('customize.assign.devicesUnreadable', { reason: linkedCameras.reason })
+              : t('customize.linked.camerasUnreadable', { reason: linkedCameras.reason }),
         }
       : null
   const entries: readonly LinkedCameraTableLine[] =
     linkedCameras.kind === 'known'
-      ? linkedCameras.value.map((camera) => ({
-          kind: 'cameraEntry' as const,
-          camera,
-        }))
+      ? linkedCameras.value.map((camera) => ({ kind: 'cameraEntry' as const, camera }))
       : linkedCameras.kind === 'pending'
         ? [{ kind: 'cameraPending' }]
         : []
@@ -352,7 +343,7 @@ export function LinkedCameraItem({ line }: { readonly line: LinkedCameraTableLin
       return (
         <span className="flex items-center gap-1 text-caption font-medium uppercase tracking-wide text-foreground-muted">
           {t('customize.table.section.linkedCameras')}
-          <InfoHint>{t('customize.linked.reverseHint')}</InfoHint>
+          <InfoHint side="top">{t('customize.linked.reverseHint')}</InfoHint>
         </span>
       )
     case 'cameraPending':
@@ -398,10 +389,7 @@ function CameraUnlink({ camera, state }: CameraUnlinkProps): ReactNode {
   const unlink = async (): Promise<void> => {
     if (state.busy) return
     const accepted = await confirmRemove(
-      t('customize.linked.removeFromCamera', {
-        camera: camera.name,
-        device: state.device.name,
-      }),
+      t('customize.linked.removeFromCamera', { camera: camera.name, device: state.device.name }),
       false,
     )
     if (accepted) state.unlink(camera.id)
@@ -433,9 +421,7 @@ function CameraUnlink({ camera, state }: CameraUnlinkProps): ReactNode {
       )}
       {!pendingAdd && read.kind === 'absent' && (
         <span role="alert" className="text-caption text-warning break-words text-right">
-          {t('customize.assign.unknown', {
-            reason: t('customize.assign.none'),
-          })}
+          {t('customize.assign.unknown', { reason: t('customize.assign.none') })}
         </span>
       )}
       {implied && (
