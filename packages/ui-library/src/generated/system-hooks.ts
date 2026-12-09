@@ -413,6 +413,9 @@ export const useBoardKeySourceGetBoardKey: typeof trpc.boardKeySource.getBoardKe
 /** Generated alias around `trpc.brightness.setBrightness.useMutation`. */
 export const useBrightnessSetBrightness: typeof trpc.brightness.setBrightness.useMutation = /*#__PURE__*/ alias(() => trpc.brightness.setBrightness.useMutation)
 
+/** Generated alias around `trpc.brightness.stepBrightness.useMutation`. */
+export const useBrightnessStepBrightness: typeof trpc.brightness.stepBrightness.useMutation = /*#__PURE__*/ alias(() => trpc.brightness.stepBrightness.useMutation)
+
 /** Generated alias around `trpc.brightness.getStatus.useQuery`. */
 export const useBrightnessGetStatus: typeof trpc.brightness.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.brightness.getStatus.useQuery)
 
@@ -1534,6 +1537,9 @@ export const useFanControlSetDirection: typeof trpc.fanControl.setDirection.useM
 
 /** Generated alias around `trpc.fanControl.setOscillating.useMutation`. */
 export const useFanControlSetOscillating: typeof trpc.fanControl.setOscillating.useMutation = /*#__PURE__*/ alias(() => trpc.fanControl.setOscillating.useMutation)
+
+/** Generated alias around `trpc.fanControl.toggleOscillating.useMutation`. */
+export const useFanControlToggleOscillating: typeof trpc.fanControl.toggleOscillating.useMutation = /*#__PURE__*/ alias(() => trpc.fanControl.toggleOscillating.useMutation)
 
 /** Generated alias around `trpc.fanControl.setOscillationAxis.useMutation`. */
 export const useFanControlSetOscillationAxis: typeof trpc.fanControl.setOscillationAxis.useMutation = /*#__PURE__*/ alias(() => trpc.fanControl.setOscillationAxis.useMutation)

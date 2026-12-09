@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1670 of 1682 methods.
+ * Coverage: 1672 of 1684 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -149,6 +149,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "boardKeySource.listSources": "List the sources that can provide board keys.",
   "brightness.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "brightness.setBrightness": "Set the light's brightness level from 0 to 100.",
+  "brightness.stepBrightness": "Move the level by a signed number of percentage points, clamped to 0..100.",
   "broker.getBrokerConfig": "Returns the kind-specific connection config the consumer needs to open its own client (MQTT pattern: {url, username, password, clientIdPrefix}). HA providers MAY return the auth envelope but typical HA consumers use publish / subscribe instead. Returns null when the broker id is unknown to the provider.",
   "broker.getState": "Read the broker's cached state for a key. Returns null when unknown to the broker (never published / unknown entity).",
   "broker.getStatus": "Status method — explicit registration with a z.void() input so the codegen-generated tRPC router types its input as {addonId?: string, nodeId?: string} (system-scoped collection shape) instead of the device-scoped {deviceId} fallback.",
@@ -556,6 +557,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "fanControl.setOscillationAxis": "Sets one oscillation axis: its switch, fixed angle and/or sweep bounds. Fields left out are untouched. A field linked in Customize is forwarded to its linked source (D1034); otherwise the native provider serves it; neither → axis-not-linked. Ranges are checked against the axis limits before anything is written; writes run in order and stop at the first failure, which the result names.",
   "fanControl.setPercentage": "Set the fan speed from 0 to 100.",
   "fanControl.setPreset": "Set the fan preset mode.",
+  "fanControl.toggleOscillating": "Flip oscillation to the opposite of its current state.",
   "fanPresets.applyPreset": "Apply a saved preset to the fan.",
   "fanPresets.capturePreset": "The fan's CURRENT fan-control state as a preset: the fields named in fields (all when absent), read from its merged slice — a field linked in Customize reads its link. A reading that is unknown is left out and named in omitted, never captured as 0. Nothing is saved.",
   "fanPresets.getPresets": "The fan's saved presets.",

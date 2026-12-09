@@ -20,6 +20,7 @@
 
 import { randomUUID } from 'node:crypto'
 import { implementedMethodsOf } from '@dominevo/types/node'
+import { withDefaultRelativeActions } from './relative-actions.js'
 import { withDefaultSwitchToggle } from './switch-toggle.js'
 import type {
   AddonApi,
@@ -810,9 +811,16 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
         // `switch.toggle` for every driver that did not write one. Same
         // registration site as the default `getStatus`: one body, every
         // dispatcher then finds the method on the provider.
-        const finalProvider = withDefaultSwitchToggle(cap.name, withStatus, {
+        const withToggle = withDefaultSwitchToggle(cap.name, withStatus, {
           deviceId: id,
           readSlice: () => runtimeStateRef?.getCapState('switch'),
+          logger: opts.logger,
+        })
+        // The relative actions of `brightness` and `fan-control` (D1146): one
+        // body, reading the cap's own slice.
+        const finalProvider = withDefaultRelativeActions(cap.name, withToggle, {
+          deviceId: id,
+          readSlice: () => runtimeStateRef?.getCapState(cap.name),
           logger: opts.logger,
         })
         if (opts.capabilityRegistry) {
