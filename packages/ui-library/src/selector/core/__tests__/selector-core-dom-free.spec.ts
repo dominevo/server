@@ -32,6 +32,7 @@ describe('selector core is DOM-free', () => {
       [
         'index.ts',
         'selector-a11y.ts',
+        'selector-date.ts',
         'selector-keyboard.ts',
         'selector-model.ts',
         'selector-presentation.ts',

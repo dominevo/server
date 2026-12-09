@@ -15,7 +15,7 @@ import {
   useState,
 } from 'react'
 import { cn } from '../lib/cn'
-import { useIsMobile } from '../hooks/use-is-mobile'
+import { useSelectorPresentation } from '../hooks/use-selector-presentation'
 import { BottomSheet } from './bottom-sheet'
 import { TopLayerPortal } from './top-layer-portal'
 import { isScrollInside } from '../lib/listbox-position'
@@ -149,7 +149,8 @@ export function PopoverContent({
   ...props
 }: PopoverContentProps): JSX.Element | null {
   const { open, setOpen, contentId, triggerId, triggerRef } = usePopoverContext()
-  const isMobile = useIsMobile()
+  // One rule for every overlay anchored to a control: by window size, in the selector core.
+  const isMobile = useSelectorPresentation() === 'sheet'
   const ref = useRef<HTMLDivElement>(null)
   const sheetRef = useRef<HTMLDivElement>(null)
   const [coords, setCoords] = useState<PopoverContentCoords | null>(null)
@@ -235,7 +236,7 @@ export function PopoverContent({
         surfaceRef={sheetRef}
         className="pointer-events-none fixed inset-0 h-dvh w-dvw max-w-none overflow-visible border-0 bg-transparent p-0 [&>*]:pointer-events-auto"
       >
-        <BottomSheet open={open} onClose={() => setOpen(false)}>
+        <BottomSheet open={open} onClose={() => setOpen(false)} ariaLabel={props['aria-label']}>
           {children}
         </BottomSheet>
       </TopLayerPortal>

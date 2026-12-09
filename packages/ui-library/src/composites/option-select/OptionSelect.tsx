@@ -22,7 +22,7 @@ import {
 } from '../../lib/listbox-position'
 import { EventKindGlyph } from '../event-kind-visuals'
 import { INPUT_SHELL, SelectedChip } from '../device-picker/SelectedChip'
-import type { OptionSelectOption } from './option-select-model'
+import type { OptionSelectOption } from './option-select-options'
 import {
   draftFromQuery,
   filterOptions,
@@ -30,7 +30,7 @@ import {
   resolveSearchable,
   shouldShowAddNewFooter,
   shouldShowUseQueryRow,
-} from './option-select-model'
+} from './option-select-options'
 
 const LABEL_CLASS = 'block text-caption font-medium text-foreground mb-1 break-words'
 const DESC_CLASS = 'text-caption text-foreground-subtle mt-0.5 break-words'

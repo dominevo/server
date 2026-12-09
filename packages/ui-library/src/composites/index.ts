@@ -643,12 +643,29 @@ export {
   catalogHasDraft,
   draftFromQuery,
   filterOptions as filterOptionSelectOptions,
-  optionSearchText as optionSelectSearchText,
   partitionSelected as partitionOptionSelectSelected,
   resolveSearchable as resolveOptionSelectSearchable,
   shouldShowAddNewFooter,
   shouldShowUseQueryRow,
 } from './option-select/index.js'
+
+// --- Selector (the one value picker: single, multi, menu, date; sheet on compact, popover on regular) ---
+export {
+  Selector,
+  SelectorDate,
+  SelectorList,
+  SelectorSurface,
+  DEFAULT_SELECTOR_DATE_LABELS,
+  DEFAULT_SELECTOR_LABELS,
+} from '../selector/index.js'
+export type {
+  SelectorDateLabels,
+  SelectorDateProps,
+  SelectorListProps,
+  SelectorProps,
+  SelectorSurfaceProps,
+  SelectorTrigger,
+} from '../selector/index.js'
 
 // --- Device picker (shared with admin-ui + addon MFEs; D636) ---
 export * from './device-picker/index.js'

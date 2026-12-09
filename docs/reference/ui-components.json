@@ -116,6 +116,12 @@
       "light": "#1d4ed8"
     },
     {
+      "name": "scrim",
+      "viewerKey": "scrim",
+      "dark": "#00000099",
+      "light": "#00000066"
+    },
+    {
       "name": "success-fill",
       "viewerKey": "successFill",
       "dark": "#4ade80",
@@ -2409,6 +2415,12 @@
           "doc": ""
         },
         {
+          "name": "ariaLabel",
+          "type": "string | undefined",
+          "optional": true,
+          "doc": "Accessible name when there is no visible `title`."
+        },
+        {
           "name": "children",
           "type": "ReactNode",
           "optional": false,
@@ -3238,8 +3250,8 @@
       "name": "catalogHasDraft",
       "kind": "function",
       "area": "composites",
-      "file": "packages/ui-library/src/composites/option-select/option-select-model.ts",
-      "summary": "True when an existing catalog option already represents this draft (value or label, case-insensitive). Used to hide the “Use «query»” row when redundant."
+      "file": "packages/ui-library/src/composites/option-select/option-select-options.ts",
+      "summary": "True when an existing catalog option already represents this draft (value or label, case-insensitive)."
     },
     {
       "name": "CENTER",
@@ -5908,6 +5920,20 @@
       "area": "playback",
       "file": "packages/ui-library/src/playback/presented-clock.ts",
       "summary": "The RTP video clock when the message does not state one."
+    },
+    {
+      "name": "DEFAULT_SELECTOR_DATE_LABELS",
+      "kind": "constant",
+      "area": "selector",
+      "file": "packages/ui-library/src/selector/web/selector-labels.ts",
+      "summary": ""
+    },
+    {
+      "name": "DEFAULT_SELECTOR_LABELS",
+      "kind": "constant",
+      "area": "selector",
+      "file": "packages/ui-library/src/selector/web/selector-labels.ts",
+      "summary": "English defaults: this package has no i18n, a host passes `labels` to translate."
     },
     {
       "name": "DEFAULT_TIME_WINDOW_RANGE",
@@ -8747,7 +8773,7 @@
       "name": "draftFromQuery",
       "kind": "function",
       "area": "composites",
-      "file": "packages/ui-library/src/composites/option-select/option-select-model.ts",
+      "file": "packages/ui-library/src/composites/option-select/option-select-options.ts",
       "summary": "Trimmed non-empty draft from the search box, or null when absent."
     },
     {
@@ -10150,8 +10176,8 @@
       "name": "filterOptionSelectOptions",
       "kind": "function",
       "area": "composites",
-      "file": "packages/ui-library/src/composites/option-select/option-select-model.ts",
-      "summary": "Filter options by a free-text query. An empty / whitespace-only query returns every option (identity, preserving order)."
+      "file": "packages/ui-library/src/composites/option-select/option-select-options.ts",
+      "summary": "Filter by a free-text query (core filter: multi-word AND, accent-insensitive, fuzzy). Empty query: the same array."
     },
     {
       "name": "filterPickerDevices",
@@ -15283,7 +15309,7 @@
       "name": "OPTION_SELECT_SEARCH_MIN_OPTIONS",
       "kind": "constant",
       "area": "composites",
-      "file": "packages/ui-library/src/composites/option-select/option-select-model.ts",
+      "file": "packages/ui-library/src/composites/option-select/option-select-options.ts",
       "summary": "Number of options at/above which search is enabled by default (unless creatable)."
     },
     {
@@ -15292,13 +15318,6 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/option-select/OptionSelect.tsx",
       "summary": ""
-    },
-    {
-      "name": "optionSelectSearchText",
-      "kind": "function",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/option-select/option-select-model.ts",
-      "summary": "Fold an option into a single lower-cased haystack (value + label + description)."
     },
     {
       "name": "orphanDeviceLabel",
@@ -15634,8 +15653,8 @@
       "name": "partitionOptionSelectSelected",
       "kind": "function",
       "area": "composites",
-      "file": "packages/ui-library/src/composites/option-select/option-select-model.ts",
-      "summary": "Split options into the currently-selected set (in selection order) and the rest. Selected values with no matching option are surfaced as synthetic options whose label falls back to the raw value."
+      "file": "packages/ui-library/src/composites/option-select/option-select-options.ts",
+      "summary": "Selected options (selection order, unknown values surfaced with their raw value) and the rest."
     },
     {
       "name": "partitionSuggested",
@@ -17767,8 +17786,8 @@
       "name": "resolveOptionSelectSearchable",
       "kind": "function",
       "area": "composites",
-      "file": "packages/ui-library/src/composites/option-select/option-select-model.ts",
-      "summary": "Superseded by `selector/core/selector-model` (a superset of this file): the `OptionSelect` rewire happens in batch W1 of planning#1093. Do not extend."
+      "file": "packages/ui-library/src/composites/option-select/option-select-options.ts",
+      "summary": "The `OptionSelect` option shape and its few adapters onto the shared selector core (`selector/core/selector-model`): filtering, partitioning and the search / create rules all live there, once."
     },
     {
       "name": "resolveParentNames",
@@ -19441,6 +19460,317 @@
       ]
     },
     {
+      "name": "Selector",
+      "kind": "component",
+      "area": "selector",
+      "file": "packages/ui-library/src/selector/web/Selector.tsx",
+      "summary": "The one control that picks a value: single, multi, menu, date, datetime. Compact windows open a bottom sheet, regular ones a popover anchored to the trigger (`selectorPresentation`); the behaviour is the shared core's."
+    },
+    {
+      "name": "SelectorDate",
+      "kind": "component",
+      "area": "selector",
+      "file": "packages/ui-library/src/selector/web/SelectorDate.tsx",
+      "summary": "Months first, then days: the date jump shared by `kind=\"date\"` and `kind=\"datetime\"`.",
+      "propsExtends": ["SelectorDateBounds"],
+      "props": [
+        {
+          "name": "kind",
+          "type": "'date' | 'datetime'",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "value",
+          "type": "number | null",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "onChange",
+          "type": "(epochMs: number | null) => void",
+          "optional": false,
+          "doc": "`date`: a day tap commits. `datetime`: Done commits the composed instant."
+        },
+        {
+          "name": "onDone",
+          "type": "() => void",
+          "optional": false,
+          "doc": "Close the surface after a commit."
+        },
+        {
+          "name": "allowAll",
+          "type": "boolean",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "locale",
+          "type": "string | undefined",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "presentation",
+          "type": "SelectorPresentation",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "labels",
+          "type": "SelectorDateLabels",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "doneLabel",
+          "type": "string",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "optional": false,
+          "doc": ""
+        }
+      ]
+    },
+    {
+      "name": "SelectorList",
+      "kind": "component",
+      "area": "selector",
+      "file": "packages/ui-library/src/selector/web/SelectorList.tsx",
+      "summary": "",
+      "props": [
+        {
+          "name": "kind",
+          "type": "Extract<SelectorKind, 'single' | 'multi' | 'menu'>",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "rows",
+          "type": "readonly SelectorRow[]",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "selected",
+          "type": "readonly string[]",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "presentation",
+          "type": "SelectorPresentation",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "labels",
+          "type": "SelectorLabels",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "listId",
+          "type": "string",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "searchable",
+          "type": "boolean",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "query",
+          "type": "string",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "onQueryChange",
+          "type": "(query: string) => void",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "activeIndex",
+          "type": "number",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "onActiveChange",
+          "type": "(index: number) => void",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "onActivate",
+          "type": "(option: SelectorOption) => void",
+          "optional": false,
+          "doc": "A row was chosen (click, Enter, Space)."
+        },
+        {
+          "name": "onTab",
+          "type": "() => void",
+          "optional": false,
+          "doc": "Tab leaves the control: the host closes the surface."
+        },
+        {
+          "name": "state",
+          "type": "'ready' | 'loading' | 'failed'",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "onRetry",
+          "type": "(() => void) | undefined",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "emptyMessage",
+          "type": "string",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "renderOption",
+          "type": "((option: SelectorOption) => ReactNode) | undefined",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "renderIcon",
+          "type": "((iconId: string) => ReactNode) | undefined",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "ariaLabel",
+          "type": "string",
+          "optional": false,
+          "doc": ""
+        }
+      ]
+    },
+    {
+      "name": "SelectorSurface",
+      "kind": "component",
+      "area": "selector",
+      "file": "packages/ui-library/src/selector/web/SelectorSurface.tsx",
+      "summary": "The one overlay of every selector: `Popover` decides sheet or popover from the window size (`selectorPresentation`), this adds the title row, the header action, the Done button and the footer, identical in both.",
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "optional": false,
+          "doc": "Title of the sheet and accessible name of the popover."
+        },
+        {
+          "name": "open",
+          "type": "boolean",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "onOpenChange",
+          "type": "(open: boolean) => void",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "presentation",
+          "type": "SelectorPresentation",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "trigger",
+          "type": "ReactNode",
+          "optional": false,
+          "doc": "The trigger's content; the trigger button itself is the surface's."
+        },
+        {
+          "name": "triggerClassName",
+          "type": "string",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "triggerTestId",
+          "type": "string | undefined",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "triggerRole",
+          "type": "SelectorWebRole | undefined",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "popupRole",
+          "type": "SelectorWebRole",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "triggerLabel",
+          "type": "string | undefined",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "disabled",
+          "type": "boolean | undefined",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "wrapperClassName",
+          "type": "string",
+          "optional": false,
+          "doc": "Classes of the wrapper around the trigger (`block w-full` to stretch it)."
+        },
+        {
+          "name": "align",
+          "type": "'start' | 'end'",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "headerAction",
+          "type": "ReactNode",
+          "optional": true,
+          "doc": "The header action (All / Clear), shown in both presentations."
+        },
+        {
+          "name": "doneLabel",
+          "type": "string | undefined",
+          "optional": true,
+          "doc": "Compact only: the primary button that closes a live multi selection."
+        },
+        {
+          "name": "children",
+          "type": "ReactNode",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "footer",
+          "type": "ReactNode",
+          "optional": true,
+          "doc": ""
+        }
+      ]
+    },
+    {
       "name": "selectPickerGroup",
       "kind": "function",
       "area": "composites",
@@ -19981,15 +20311,15 @@
       "name": "shouldShowAddNewFooter",
       "kind": "function",
       "area": "composites",
-      "file": "packages/ui-library/src/composites/option-select/option-select-model.ts",
-      "summary": "Show the footer “Add new…” action only when creatable AND the caller provided `onCreateRequest` (e.g. open a dedicated create dialog)."
+      "file": "packages/ui-library/src/composites/option-select/option-select-options.ts",
+      "summary": "The footer “Add new…” action shows only when creatable AND the caller gave `onCreateRequest`; free-form create already works through the “Use «query»” row."
     },
     {
       "name": "shouldShowUseQueryRow",
       "kind": "function",
       "area": "composites",
-      "file": "packages/ui-library/src/composites/option-select/option-select-model.ts",
-      "summary": "Show the “Use «query»” commit row: creatable, a non-empty draft, and no catalog option that already matches the draft."
+      "file": "packages/ui-library/src/composites/option-select/option-select-options.ts",
+      "summary": "The “Use «query»” commit row: creatable, a non-empty draft, no option already named like it."
     },
     {
       "name": "shouldUseSingleNode",
