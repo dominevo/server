@@ -20,6 +20,7 @@ const Answer = z.object({
   report: z.object({
     verdict: z.string(),
     provisional: z.boolean(),
+    request: z.object({ cameras: z.number() }),
     hardware: z.object({ measured: z.boolean(), hardwareClass: z.string() }),
   }),
   hardwareReport: z.object({ url: z.string(), title: z.string() }).nullable(),
@@ -68,6 +69,18 @@ describe('setup_feasibility', () => {
       cameras: 6,
       measured: true,
     })
+  })
+
+  it('without a camera count sizes for none and remembers that no count was given', async () => {
+    const store = memoryStateStore()
+    const client = await connectPublic(context(N100, store))
+    const { cameras: _given, ...askNoCount } = ASK
+
+    const answer = Answer.parse(await callJson(client, 'setup_feasibility', askNoCount))
+
+    expect(answer.status).toBe('ok')
+    expect(answer.report.request.cameras).toBe(0)
+    expect(store.read().feasibility).toMatchObject({ cameras: null })
   })
 
   it('hardware outside the measured tables gets the prefilled report link', async () => {

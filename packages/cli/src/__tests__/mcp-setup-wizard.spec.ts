@@ -433,6 +433,17 @@ describe('setup_wizard: against a hub', () => {
     expect(step(await wizard(healthy(secure)), 'first-login').detail).not.toContain('secure origin')
   })
 
+  it('the feasibility step says no camera count was given instead of inventing one', async () => {
+    const answer = await wizard(
+      noHub({
+        onboardingState: memoryStateStore({ feasibility: { ...REMEMBERED, cameras: null } }),
+      }),
+    )
+    const detail = step(answer, 'feasibility').detail
+    expect(detail).toContain('no camera')
+    expect(detail).not.toContain('null')
+  })
+
   it('keep-current is suggested, not done, while the wrapper image is behind its contract', async () => {
     const answer = await wizard(
       healthy({

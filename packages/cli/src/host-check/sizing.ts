@@ -234,7 +234,7 @@ export function renderFeasibility(report: FeasibilityReport): string {
   const have = (n: number | null, unit: string): string =>
     n === null ? 'unknown' : `${String(n)} ${unit}`
   const lines = [
-    `Sizing for ${String(report.request.cameras)} camera(s), ${report.request.mainStream} ${report.request.codec}, recording ${report.request.recording}, ${String(report.request.retentionDays)} day(s)`,
+    `Sizing for ${report.request.cameras === 0 ? 'no cameras yet (base load only)' : `${String(report.request.cameras)} camera(s)`}, ${report.request.mainStream} ${report.request.codec}, recording ${report.request.recording}, ${String(report.request.retentionDays)} day(s)`,
     `  Memory   needs ${range(report.ram.needGb, 'GB')}, has ${have(report.ram.haveGb, 'GB')} — ${report.ram.fit}`,
     `  CPU      ${range(report.cpu.typicalCores, 'cores')} typical, ${range(report.cpu.busyCores, 'cores')} busy, has ${have(report.cpu.haveCores, 'cores')} — ${report.cpu.fit}`,
     report.disk.gbPerDay === null || report.disk.forRetentionGb === null

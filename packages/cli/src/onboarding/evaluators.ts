@@ -71,7 +71,7 @@ const feasibility: StepEvaluator = (facts) => {
   if (r !== null) {
     return {
       status: 'done',
-      detail: `this computer (where the assistant runs) was checked for ${r.cameras} camera(s): ${r.verdict} (provisional${r.measured ? '' : ', hardware not in the measured tables'})`,
+      detail: `this computer (where the assistant runs) was checked ${r.cameras === null ? 'with no cameras yet (no count was given; ask how many to size for them)' : `for ${r.cameras} camera(s)`}: ${r.verdict} (provisional${r.measured ? '' : ', hardware not in the measured tables'})`,
     }
   }
   if (facts.session.ok) {

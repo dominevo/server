@@ -14,7 +14,8 @@ import { z } from 'zod'
 export const RememberedFeasibilitySchema = z.object({
   atMs: z.number(),
   verdict: z.enum(['hub-only', 'hub-plus-agents', 'not-a-hub']),
-  cameras: z.number().int().positive(),
+  /** `null`: the person gave no count, so only the base load was sized. */
+  cameras: z.number().int().positive().nullable(),
   hardwareClass: z.string(),
   /** Whether the hardware class has a column in the measured tables. */
   measured: z.boolean(),

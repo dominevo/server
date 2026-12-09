@@ -25,7 +25,15 @@ import { THIS_COMPUTER, type McpContext } from './context.js'
 export const FEASIBILITY_TOOL = 'setup_feasibility'
 
 export const FeasibilityArgsShape = {
-  cameras: z.number().int().min(1).max(200).describe('How many cameras the install will hold.'),
+  cameras: z
+    .number()
+    .int()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe(
+      'How many cameras the install will hold. Ask the person; if they have not said, leave it out (the check then sizes the base load with no cameras) and never guess a number.',
+    ),
   mainStream: z.enum(MAIN_STREAMS).describe('The resolution class of the main streams.'),
   codec: z.enum(CODECS),
   recording: z
@@ -77,14 +85,16 @@ export async function setupFeasibility(
   const host = hostOf(ctx)
   const check = host.check()
   const facts = host.facts(args.recordingsPath ?? null)
-  const { recordingsPath: _path, ...request } = args
+  const { recordingsPath: _path, cameras, ...rest } = args
+  // No count given is "no cameras yet": the base load is sized, never a number the assistant made up.
+  const request = { ...rest, cameras: cameras ?? 0 }
   const report = assessFeasibility(request, facts, check, manifest.sizing)
   const remembered = stateOf(ctx).write({
     ...stateOf(ctx).read(),
     feasibility: {
       atMs: Date.now(),
       verdict: report.verdict,
-      cameras: request.cameras,
+      cameras: cameras ?? null,
       hardwareClass: report.hardware.hardwareClass,
       measured: report.hardware.measured,
       cpuModel: report.hardware.cpuModel,

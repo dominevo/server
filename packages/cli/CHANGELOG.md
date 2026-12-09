@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - docs_read with a heading the page does not carry (a wizard step title or anchor) now returns the whole page and says so, instead of nothing
 - the backup schedule preview lists next runs as local date and time with the time zone instead of epoch milliseconds
 - the 'outdated' version banner clears as soon as ops_update_apply has answered, instead of lingering for up to 15 minutes
+- The setup check no longer assumes a camera count: with none given it sizes the base load and says no cameras yet
 
 ## [0.1.21] - 2026-12-08
 
