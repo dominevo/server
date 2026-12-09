@@ -15,10 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The notification rule schedule editor accepts sunrise and sunset ends; other schedules keep a stored sun range untouched when edited
 - Integrations wizard, network scan, integration dialogs, provider-instance dialogs and the device quick-detail modal now open on a history entry: Back (browser or phone) closes the modal and stays on the page; a reload or shared link reopens it.
 - Dialogs on the Devices page, device customize, remote editor, detection people/plates/faces, Add-ons, Cluster, Identity, Users and Notification rules now own a history entry: Back closes the dialog instead of leaving the page.
-
-
-
-
+- Back up now lists the optional addon folders as unchecked extras with their size, and the ticked ones are added to the backup
 
 ## [0.1.84] - 2026-12-08
 

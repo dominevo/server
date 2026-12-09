@@ -136,10 +136,18 @@ export function isSnapshotsOnly(databases: readonly DataStoreDatabase[]): boolea
 /** The `backup.trigger` input of a manual run: the selection, nothing else. */
 export interface BackupTriggerSelection {
   readonly databases: DataStoreDatabase[]
+  /** Ticked optional addon folders (`addons-data/<addonId>/<path>`); absent when none. */
+  readonly dataFolders?: string[]
 }
 
-export function triggerInputFor(selected: ReadonlySet<DataStoreDatabase>): BackupTriggerSelection {
-  return { databases: [...databasesPayload(selected)] }
+export function triggerInputFor(
+  selected: ReadonlySet<DataStoreDatabase>,
+  dataFolders?: string[],
+): BackupTriggerSelection {
+  return {
+    databases: [...databasesPayload(selected)],
+    ...(dataFolders !== undefined && dataFolders.length > 0 ? { dataFolders } : {}),
+  }
 }
 
 /** The slice of an archive manifest that names its database snapshots. */

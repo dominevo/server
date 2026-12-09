@@ -5412,7 +5412,10 @@
     },
     "backupNowDialog": {
       "backUpNow": "Back up now",
-      "runsOnceAndWritesThe": "Runs once and writes the archive to every enabled backup location."
+      "runsOnceAndWritesThe": "Runs once and writes the archive to every enabled backup location.",
+      "optionalExtras": "Optional extras",
+      "optionalExtrasHint": "Addon folders that are left out of a backup unless you tick them.",
+      "extrasAdd": "The extras add about {{size}} to this backup."
     },
     "backupRunsPanel": {
       "cancelQueuedBackupRun": "Cancel queued backup run?",

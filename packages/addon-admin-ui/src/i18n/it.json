@@ -5487,7 +5487,10 @@
     },
     "backupNowDialog": {
       "backUpNow": "Esegui backup ora",
-      "runsOnceAndWritesThe": "Viene eseguito una volta e scrive l'archivio in ogni posizione di backup abilitata."
+      "runsOnceAndWritesThe": "Viene eseguito una volta e scrive l'archivio in ogni posizione di backup abilitata.",
+      "optionalExtras": "Extra opzionali",
+      "optionalExtrasHint": "Cartelle degli addon escluse dal backup se non le selezioni.",
+      "extrasAdd": "Gli extra aggiungono circa {{size}} a questo backup."
     },
     "backupRunsPanel": {
       "cancelQueuedBackupRun": "Annullare l'esecuzione di backup in coda?",

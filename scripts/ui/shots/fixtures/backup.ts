@@ -96,7 +96,52 @@ export default defineFixtures({
       },
     ],
     // `history` is not open yet on this fixture hub: shown disabled, not hidden.
-    'backup.listAvailableDatabases': { answered: true, databases: ['settings', 'events'] },
+    'backup.listAvailableDatabases': {
+      answered: true,
+      databases: ['settings', 'events'],
+    },
+    // `addons-data` with two folders an addon declared `optional` (sizes are not in the
+    // location total) and one that is declared but absent on disk (not listed).
+    'backup.listLocations': [
+      {
+        name: 'addons',
+        sizeBytes: 412_000_000,
+        fileCount: 18_400,
+        present: true,
+      },
+      {
+        name: 'addons-data',
+        sizeBytes: 96_000_000,
+        fileCount: 2_150,
+        present: true,
+        optionalFolders: [
+          {
+            id: 'addons-data/example-recorder/clips',
+            addonId: 'example-recorder',
+            label: 'Recorded clips',
+            sizeBytes: 3_400_000_000,
+            fileCount: 940,
+            present: true,
+          },
+          {
+            id: 'addons-data/example-models/cache',
+            addonId: 'example-models',
+            label: 'Downloaded model cache',
+            sizeBytes: 780_000_000,
+            fileCount: 12,
+            present: true,
+          },
+          {
+            id: 'addons-data/example-recorder/tmp',
+            addonId: 'example-recorder',
+            label: 'Scratch files',
+            sizeBytes: 0,
+            fileCount: 0,
+            present: false,
+          },
+        ],
+      },
+    ],
     'backup.listArchives': archives,
     'backup.listRuns': [
       {
