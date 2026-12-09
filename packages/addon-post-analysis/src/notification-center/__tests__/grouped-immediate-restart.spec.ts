@@ -502,7 +502,7 @@ describe('a grouped window survives a respawn — review T10 fix round 1', () =>
         if (hang) await gate
         return []
       },
-      getDeviceRoute: async () => ({ stableId: 'cam', addonId: 'provider' }),
+      usersWhoSeeDevice: async () => [],
     })
     await boot(a, rule({ ...NO_COOLDOWN, targetUsers: ['someone'] }))
     const e1 = event({ trackId: 'trk-1', timestamp: T0 })

@@ -30,11 +30,10 @@ import { NcRuleStore } from './rule-store.js'
 import type { IScopedLogger, NcConditions, NcRule, NcRuleTarget } from '@dominevo/types'
 import type { NotificationCenterDeps } from './index.js'
 
-/** The user slice the rule→user fan-out needs. */
+/** The user slice the rule→user fan-out needs (what a user may SEE is asked of the hub per device). */
 export interface NcUserGrant {
   readonly id: string
   readonly isAdmin: boolean
-  readonly allowedDevices: Readonly<Record<string, readonly string[] | '*'>>
 }
 /** The media half of an outbox payload — what a rule's media policy freezes. */
 export type NcMediaPolicyFields = Pick<
@@ -153,7 +152,6 @@ export function matchedTriggerZoneIds(
 export interface BuildEntriesHost {
   readonly deps: NotificationCenterDeps
   readonly deviceMutes: NcDeviceMuteStore
-  readonly deviceRouteCache: Map<number, { stableId: string; addonId: string } | null>
   readonly lastMutedReportAt: Map<string, number>
   readonly lastNoMatchReportAt: Map<string, number>
   readonly logger: IScopedLogger
@@ -406,7 +404,6 @@ export function buildEntries(
 export interface UserTargetsHost
   extends Pick<
     BuildEntriesHost,
-    | 'deviceRouteCache'
     | 'logger'
     | 'now'
     | 'ownedTargetsAt'
@@ -417,7 +414,7 @@ export interface UserTargetsHost
   > {
   readonly deps: Pick<
     NotificationCenterDeps,
-    'listUsers' | 'getDeviceRoute' | 'getDeviceAccess' | 'getSharedTargetIds'
+    'listUsers' | 'usersWhoSeeDevice' | 'getDeviceAccess' | 'getSharedTargetIds'
   > & {
     readonly dispatcher: Pick<
       NotificationCenterDeps['dispatcher'],
@@ -429,8 +426,8 @@ export interface UserTargetsHost
 /**
  * The personal targets a rule's `targetUsers` resolve to for THIS device:
  * each addressed user contributes the enabled targets they own — but only
- * when their `allowedDevices` grant covers the firing camera (admin users
- * always pass). A user must never be notified about a device they cannot
+ * when the hub's access model says they may see the firing camera (the same
+ * matcher the API enforces, `auth.usersWhoSeeDevice`; admin users always pass). A user must never be notified about a device they cannot
  * open.
  */
 export async function resolveUserTargets(
@@ -440,8 +437,8 @@ export async function resolveUserTargets(
 ): Promise<readonly NcRuleTarget[]> {
   const users = rule.targetUsers
   if (users === undefined || users.length === 0) return []
-  const { listUsers, getDeviceRoute } = host.deps
-  if (listUsers === undefined || getDeviceRoute === undefined) {
+  const { listUsers, usersWhoSeeDevice } = host.deps
+  if (listUsers === undefined || usersWhoSeeDevice === undefined) {
     if (!host.userFanoutUnavailableLogged) {
       host.userFanoutUnavailableLogged = true
       host.logger.warn('rule addresses users but the user fan-out deps are not wired', {
@@ -480,10 +477,20 @@ export async function resolveUserTargets(
       host.ownedTargetsAt = now
     }
   }
-  if (!host.deviceRouteCache.has(deviceId)) {
-    host.deviceRouteCache.set(deviceId, await getDeviceRoute(deviceId))
+  // What each user may see is read FRESH for every fire, like the ownership: a changed
+  // grant must take effect at once. A failed read fails closed (admins only).
+  let visibleTo: ReadonlySet<string> | null = null
+  try {
+    visibleTo = new Set(await usersWhoSeeDevice(deviceId, users))
+  } catch (error: unknown) {
+    host.logger.warn(
+      'who may see the device could not be read — non-admin users are not notified',
+      {
+        tags: { deviceId },
+        meta: { error: error instanceof Error ? error.message : String(error) },
+      },
+    )
   }
-  const route = host.deviceRouteCache.get(deviceId) ?? null
 
   // Ownership is read FRESH for every fire: a revoked share must stop the
   // notification at once, so nothing here is cached (planning#946).
@@ -521,7 +528,7 @@ export async function resolveUserTargets(
     grants: host.userGrantsCache,
     ownedTargets: host.ownedTargetsCache,
     sharedTargets,
-    route,
+    visibleTo,
     access,
     accessUnreadable,
     logger: host.logger,

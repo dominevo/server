@@ -223,7 +223,7 @@ describe('grouped window record and shutdown — review T9b round 1', () => {
       listUsers: async () => {
         throw new Error('users unavailable')
       },
-      getDeviceRoute: async () => ({ stableId: 'cam', addonId: 'provider' }),
+      usersWhoSeeDevice: async () => [],
     })
     const ruleId = await boot(h, rule({ targetUsers: ['someone'] }))
     seen(h, 'trk-1')

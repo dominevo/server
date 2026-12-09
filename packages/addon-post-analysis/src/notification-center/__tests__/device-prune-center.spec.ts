@@ -53,7 +53,7 @@ async function makeCenter(listed: readonly number[], reloadMs = 3_600_000): Prom
       summaryMosaicMs: null,
     }),
     listUsers: async () => [],
-    getDeviceRoute: async () => null,
+    usersWhoSeeDevice: async () => [],
     dispatcher: {
       listTargets: async () => {
         catalogReads.count += 1

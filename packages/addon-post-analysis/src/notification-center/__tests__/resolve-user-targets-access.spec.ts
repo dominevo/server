@@ -13,8 +13,8 @@ import type { NcDeviceAccess } from '../device-access.js'
 import type { NcTargetRef } from '../dispatcher.js'
 
 const GRANTS: readonly NcUserGrant[] = [
-  { id: 'owner', isAdmin: false, allowedDevices: { cams: '*' } },
-  { id: 'root', isAdmin: true, allowedDevices: {} },
+  { id: 'owner', isAdmin: false },
+  { id: 'root', isAdmin: true },
 ]
 
 function target(id: string, ownerUserId: string): NcTargetRef {
@@ -26,7 +26,13 @@ interface Logged {
   readonly tags: unknown
 }
 
-function host(getDeviceAccess: (deviceId: number) => Promise<NcDeviceAccess | null>): {
+function host(
+  getDeviceAccess: (deviceId: number) => Promise<NcDeviceAccess | null>,
+  usersWhoSeeDevice: (
+    deviceId: number,
+    userIds: readonly string[],
+  ) => Promise<readonly string[]> = async () => ['owner'],
+): {
   readonly host: UserTargetsHost
   readonly warns: Logged[]
 } {
@@ -42,7 +48,6 @@ function host(getDeviceAccess: (deviceId: number) => Promise<NcDeviceAccess | nu
   return {
     warns,
     host: {
-      deviceRouteCache: new Map(),
       logger,
       now: () => 1_000,
       ownedTargetsAt: Number.NEGATIVE_INFINITY,
@@ -52,7 +57,7 @@ function host(getDeviceAccess: (deviceId: number) => Promise<NcDeviceAccess | nu
       userGrantsCache: null,
       deps: {
         listUsers: async () => GRANTS,
-        getDeviceRoute: async () => ({ addonId: 'cams', stableId: 'cam-1' }),
+        usersWhoSeeDevice,
         getDeviceAccess,
         dispatcher: {
           listTargets: async () => [target('t-owner', 'owner'), target('t-root', 'root')],
@@ -90,10 +95,32 @@ describe('resolveUserTargets with an ownership read', () => {
     expect(h.warns[0]?.tags).toEqual({ deviceId: 42 })
   })
 
-  it('a readable unowned device keeps the allowedDevices rule', async () => {
+  it('a readable unowned device is decided by the access model', async () => {
     const h = host(async () => null)
     const targets = await resolveUserTargets(h.host, RULE, 42)
     expect(targets.map((t) => t.targetId)).toEqual(['t-owner', 't-root'])
     expect(h.warns).toEqual([])
+  })
+
+  it('a user the access model does not list is not notified, an admin still is', async () => {
+    const h = host(
+      async () => null,
+      async () => [],
+    )
+    const targets = await resolveUserTargets(h.host, RULE, 42)
+    expect(targets.map((t) => t.targetId)).toEqual(['t-root'])
+  })
+
+  it('an access answer that cannot be read notifies admins only, and logs it for the device', async () => {
+    const h = host(
+      async () => null,
+      async () => {
+        throw new Error('hub unreachable')
+      },
+    )
+    const targets = await resolveUserTargets(h.host, RULE, 42)
+    expect(targets.map((t) => t.targetId)).toEqual(['t-root'])
+    expect(h.warns.length).toBe(1)
+    expect(h.warns[0]?.tags).toEqual({ deviceId: 42 })
   })
 })

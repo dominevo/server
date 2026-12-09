@@ -156,7 +156,7 @@ export interface HarnessOptions {
   readonly resolveTrackAlias?: (trackId: string) => Promise<string | null>
   /** The user fan-out reads (default: absent — a user-only rule resolves no target). */
   readonly listUsers?: NotificationCenterDeps['listUsers']
-  readonly getDeviceRoute?: NotificationCenterDeps['getDeviceRoute']
+  readonly usersWhoSeeDevice?: NotificationCenterDeps['usersWhoSeeDevice']
   /** The persisted (closed) tracks read (default: none — every track reads as still open). */
   readonly listRecentTracks?: NotificationCenterDeps['listRecentTracks']
   /** A stand-in for the AI confirm gate (the centre builds a real one only with a vision LLM). */
@@ -205,7 +205,9 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
       ? { resolveTrackAlias: options.resolveTrackAlias }
       : {}),
     ...(options.listUsers !== undefined ? { listUsers: options.listUsers } : {}),
-    ...(options.getDeviceRoute !== undefined ? { getDeviceRoute: options.getDeviceRoute } : {}),
+    ...(options.usersWhoSeeDevice !== undefined
+      ? { usersWhoSeeDevice: options.usersWhoSeeDevice }
+      : {}),
     now: () => now,
     // Never fires on its own: `tick` drives the drain.
     drainIntervalMs: 3_600_000,

@@ -2,7 +2,7 @@
  * Who a rule's `targetUsers` may notify about an OWNED device (planning#946):
  * its owner, admins and `sharing` grantees only, read fresh per fire — a revoked
  * grantee stops receiving at once, rules intact. An unowned device keeps the
- * `allowedDevices` rule exactly.
+ * access model alone (the users the hub says may see it).
  *
  * Disarm: make `userMayBeToldAbout` skip the `access !== null` branch —
  * `revoked grantee gets no notification` and the owned-stranger row flip.
@@ -17,13 +17,14 @@ import {
   readDeviceAccess,
 } from '../device-access.js'
 
-const ROUTE = { addonId: 'cams', stableId: 'cam-1' }
+/** The hub's answer for the device: the API's own matcher says these may see it. */
+const SEES = new Set(['stranger', 'legacy'])
 const GRANTS: readonly NcUserGrant[] = [
-  { id: 'owner', isAdmin: false, allowedDevices: {} },
-  { id: 'grantee', isAdmin: false, allowedDevices: {} },
-  { id: 'stranger', isAdmin: false, allowedDevices: { cams: '*' } },
-  { id: 'root', isAdmin: true, allowedDevices: {} },
-  { id: 'legacy', isAdmin: false, allowedDevices: { cams: ['cam-1'] } },
+  { id: 'owner', isAdmin: false },
+  { id: 'grantee', isAdmin: false },
+  { id: 'stranger', isAdmin: false },
+  { id: 'root', isAdmin: true },
+  { id: 'legacy', isAdmin: false },
 ]
 const TARGETS = new Map<string, readonly string[]>(GRANTS.map((g) => [g.id, [`t-${g.id}`]]))
 
@@ -39,7 +40,7 @@ function pick(access: NcDeviceAccess | null, users: readonly string[], unreadabl
     users,
     grants: GRANTS,
     ownedTargets: TARGETS,
-    route: ROUTE,
+    visibleTo: SEES,
     access,
     accessUnreadable: unreadable,
     logger: { info: (message, context) => lines.push({ message, tags: context?.tags }) },
@@ -74,7 +75,7 @@ describe('owned device notification targets', () => {
     expect(pick(owned([]), ['legacy']).ids).toEqual([])
   })
 
-  it('unowned device keeps the allowedDevices rule exactly', () => {
+  it('unowned device is decided by the access model alone', () => {
     expect(pick(null, EVERYONE).ids).toEqual(['t-stranger', 't-root', 't-legacy'])
   })
 

@@ -77,7 +77,7 @@ import { createCliLoginProcedures } from './auth-cli-login.procedures.js'
 import { createSignInApprovalProcedures } from './auth-signin-approval.procedures.js'
 import { SignInApprovals } from '../../auth/signin-approvals.js'
 import type { MoleculerService } from '../../core/moleculer/moleculer.service.js'
-import type { TrpcRequest } from '../trpc/trpc.context.js'
+import type { AuthenticatedAgent, TrpcRequest } from '../trpc/trpc.context.js'
 import { deviceAccessOf } from '../trpc/device-access.js'
 import {
   adminProcedure,
@@ -1300,6 +1300,46 @@ export function createAuthRouter(
       .query(({ ctx, input }) => {
         if (!ctx.user) return { view: false, command: false }
         return deviceAccessOf(ctx.user, input.deviceId, ctx.deviceScopeLookup)
+      }),
+
+    /**
+     * Which of `userIds` may SEE `deviceId` — the notification centre's question, answered by
+     * the SAME matcher the API enforces (`deviceAccessOf` over each stored user's grants), so a
+     * notification can never reach a user the API would refuse (planning#1067). An unknown or
+     * disabled user is simply not in the answer.
+     */
+    usersWhoSeeDevice: adminProcedure
+      .input(z.object({ deviceId: z.number().int(), userIds: z.array(z.string()) }))
+      .output(z.object({ userIds: z.array(z.string()) }))
+      .query(async ({ ctx, input }) => {
+        const userMgmt = registry?.getSingleton('user-management')
+        if (!userMgmt) {
+          throw userError(
+            'auth.user-management-capability-unavailable',
+            undefined,
+            'user-management capability not available',
+          )
+        }
+        const asked = new Set(input.userIds)
+        const seen: string[] = []
+        for (const user of await userMgmt.listUsers()) {
+          if (!asked.has(user.id) || user.disabled) continue
+          const principal: AuthenticatedAgent = {
+            id: user.id,
+            username: user.username,
+            isAdmin: user.isAdmin,
+            permissions: { isAdmin: user.isAdmin, allowedProviders: '*', allowedDevices: {} },
+            isApiKey: false,
+            interactive: true,
+            userDelegated: true,
+            // An admin keeps no stored rows; its session carries the wildcard.
+            scopes: user.isAdmin ? ['*'] : user.scopes,
+          }
+          if (deviceAccessOf(principal, input.deviceId, ctx.deviceScopeLookup).view) {
+            seen.push(user.id)
+          }
+        }
+        return { userIds: seen }
       }),
 
     /**

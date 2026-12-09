@@ -140,7 +140,7 @@ function makeHarness(now: () => number = () => NOW): Harness {
     logger: completeLoggerStub(logger),
     pruneWindows: ncPruneWindowsPort(),
     listUsers: async () => [],
-    getDeviceRoute: async () => null,
+    usersWhoSeeDevice: async () => [],
     dispatcher: {
       // The bounded still poll (NC_STILL_WAIT_MS) paces itself through this seam; a real
       // 3 s per text-only delivery was this file's whole runtime.

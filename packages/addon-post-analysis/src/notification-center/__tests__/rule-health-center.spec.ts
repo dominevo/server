@@ -39,7 +39,7 @@ function makeCenter(deleted: (deviceId: number) => Promise<boolean>): Harness {
       summaryMosaicMs: null,
     }),
     listUsers: async () => [],
-    getDeviceRoute: async () => null,
+    usersWhoSeeDevice: async () => [],
     dispatcher: {
       listTargets: async () => [
         { id: 'tgt-1', addonId: 'notifiers', name: 'phone', kind: 'ntfy', enabled: true },

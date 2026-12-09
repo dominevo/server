@@ -66,8 +66,8 @@ export interface PickUserTargetsInput {
   readonly ownedTargets: ReadonlyMap<string, readonly string[]>
   /** User id -> the ids of the targets shared with that user (any owner, read fresh per fire). */
   readonly sharedTargets?: ReadonlyMap<string, readonly string[]>
-  /** The device's routing identity for the `allowedDevices` rule; `null` = unresolvable. */
-  readonly route: { readonly stableId: string; readonly addonId: string } | null
+  /** The users the hub says may see the device (the API's own matcher); `null` = unreadable. */
+  readonly visibleTo: ReadonlySet<string> | null
   /** `null` = nothing in the device's chain is owned. */
   readonly access: NcDeviceAccess | null
   /** The ownership read failed: a non-admin is not told (fail closed). */
@@ -78,7 +78,7 @@ export interface PickUserTargetsInput {
 /**
  * The personal targets a rule's `targetUsers` resolve to for ONE device. An
  * OWNED device is decided by ownership alone (owner, admins, grantees); an
- * unowned one keeps the `allowedDevices` rule exactly. Every user dropped for a
+ * unowned one is decided by the hub's access model (what the API enforces). Every user dropped for a
  * device says so, tagged with the device.
  */
 export function pickUserTargets(input: PickUserTargetsInput): readonly NcRuleTarget[] {
@@ -125,8 +125,12 @@ function userMayBeToldAbout(input: PickUserTargetsInput, user: NcUserGrant): boo
     })
     return false
   }
-  // No resolvable route => the grant cannot be verified => do NOT send.
-  if (input.route === null) return false
-  const grant = user.allowedDevices[input.route.addonId]
-  return grant === '*' || (Array.isArray(grant) && grant.includes(input.route.stableId))
+  // The access answer could not be read => the grant cannot be verified => do NOT send.
+  if (input.visibleTo === null) return false
+  if (input.visibleTo.has(user.id)) return true
+  input.logger.info('user not notified: the device is outside their access', {
+    tags: { deviceId },
+    meta: { userId: user.id },
+  })
+  return false
 }

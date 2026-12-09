@@ -133,7 +133,7 @@ export interface NotificationCenterDeps {
   /**
    * Who owns the device (or one of its ancestors) and who it is shared with
    * (planning#946). Read fresh per fire. Absent on an older wiring: every
-   * device then reads as unowned and the `allowedDevices` rule applies.
+   * device then reads as unowned and the access model alone decides.
    */
   readonly getDeviceAccess?: (deviceId: number) => Promise<NcDeviceAccess | null>
   /**
@@ -141,10 +141,15 @@ export interface NotificationCenterDeps {
    * a revoked share must stop the fan-out at once. Absent on an older wiring: only owned targets.
    */
   readonly getSharedTargetIds?: (userId: string) => Promise<readonly string[]>
-  /** Routing identity of a device for the allowedDevices check. */
-  readonly getDeviceRoute?: (
+  /**
+   * Which of `userIds` may see the device — the hub's own access model, the one the API
+   * enforces (`auth.usersWhoSeeDevice`). Read fresh per fire. Absent on an older wiring:
+   * user-addressed rules fan out to nothing, logged once.
+   */
+  readonly usersWhoSeeDevice?: (
     deviceId: number,
-  ) => Promise<{ stableId: string; addonId: string } | null>
+    userIds: readonly string[],
+  ) => Promise<readonly string[]>
   /**
    * Which device ids carry ANY of the given capability names
    * (`deviceManager.listDeviceIdsByCaps`) — the save-time device-compatibility

@@ -117,11 +117,12 @@ function makeHarness(): Harness {
     logger: makeSilentLogger(),
     pruneWindows: ncPruneWindowsPort(),
     listUsers: async (): Promise<readonly NcUserGrant[]> => [
-      { id: 'user-bob', isAdmin: false, allowedDevices: { 'provider-x': ['stable-104'] } },
-      { id: 'user-ann', isAdmin: false, allowedDevices: {} },
+      { id: 'user-bob', isAdmin: false },
+      { id: 'user-ann', isAdmin: false },
     ],
-    getDeviceRoute: async (deviceId) =>
-      deviceId === 104 ? { stableId: 'stable-104', addonId: 'provider-x' } : null,
+    // The hub's access model: bob may see the driveway camera (104), ann nothing.
+    usersWhoSeeDevice: async (deviceId, userIds) =>
+      deviceId === 104 ? userIds.filter((id) => id === 'user-bob') : [],
     dispatcher: {
       listTargets: async () => targets,
       send: async (input) => {
@@ -233,7 +234,7 @@ describe('NotificationCenter', () => {
       expect(ids.some((id) => id.endsWith(':tgt-user-1'))).toBe(true)
     })
 
-    it('a user WITHOUT an allowedDevices grant for the camera gets nothing', async () => {
+    it('a user the access model does not let see the camera gets nothing', async () => {
       h = makeHarness()
       await h.center.start({ evaluation: true })
       await h.center.buildProvider().createRule({

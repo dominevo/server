@@ -12,9 +12,9 @@ import { type NcUserGrant, resolveUserTargets, type UserTargetsHost } from '../b
 import type { NcTargetRef } from '../dispatcher.js'
 
 const GRANTS: readonly NcUserGrant[] = [
-  { id: 'bob', isAdmin: false, allowedDevices: { cams: '*' } },
-  { id: 'blind', isAdmin: false, allowedDevices: {} },
-  { id: 'root', isAdmin: true, allowedDevices: {} },
+  { id: 'bob', isAdmin: false },
+  { id: 'blind', isAdmin: false },
+  { id: 'root', isAdmin: true },
 ]
 
 function target(id: string, ownerUserId: string, enabled = true): NcTargetRef {
@@ -45,7 +45,6 @@ function world(shares: Record<string, string[]>): {
   return {
     shares,
     host: {
-      deviceRouteCache: new Map(),
       logger,
       now: () => 1_000,
       ownedTargetsAt: Number.NEGATIVE_INFINITY,
@@ -55,7 +54,7 @@ function world(shares: Record<string, string[]>): {
       userGrantsCache: null,
       deps: {
         listUsers: async () => GRANTS,
-        getDeviceRoute: async () => ({ addonId: 'cams', stableId: 'cam-1' }),
+        usersWhoSeeDevice: async () => ['bob'],
         getDeviceAccess: async () => null,
         getSharedTargetIds: async (userId) => shares[userId] ?? [],
         dispatcher: {

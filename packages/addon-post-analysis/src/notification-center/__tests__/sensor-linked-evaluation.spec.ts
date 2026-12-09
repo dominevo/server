@@ -96,7 +96,7 @@ function makeHarness(
     // The production windows (every setting at its default), read as the addon does.
     pruneWindows: async () => resolvePruneWindows({}),
     listUsers: async () => [],
-    getDeviceRoute: async () => null,
+    usersWhoSeeDevice: async () => [],
     ...(options.snapshotWired === false
       ? {}
       : {

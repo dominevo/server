@@ -113,8 +113,8 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
       records,
       deviceSettings,
       logger: logger.child('NotificationCenter'),
-      // Phase 4 rule→user fan-out: user grants + the device's routing identity
-      // for the allowedDevices check.
+      // Phase 4 rule→user fan-out: the users, and per device which of them the hub's
+      // access model lets see it (the API's own matcher, planning#1067).
       listUsers: async () => {
         const users = await api.userManagement.listUsers.query()
         return userGrantsOf(users)
@@ -136,10 +136,8 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
       // Targets other users shared with a user: fresh per fire (planning#946).
       getSharedTargetIds: (userId: string) =>
         api.sharing.resourcesSharedWith.query({ userId, kind: 'notification-target' }),
-      getDeviceRoute: async (deviceId: number) => {
-        const device = await api.deviceManager.getDevice.query({ deviceId })
-        return device === null ? null : { stableId: device.stableId, addonId: device.addonId }
-      },
+      usersWhoSeeDevice: async (deviceId: number, userIds: readonly string[]) =>
+        (await api.auth.usersWhoSeeDevice.query({ deviceId, userIds: [...userIds] })).userIds,
       // The save-time device-compatibility guard's ONE capability read
       // (`device-compat-guard.ts`, operator ruling 2026-10-01) — which ids
       // carry ANY of the asked caps, never a hard-coded device list.

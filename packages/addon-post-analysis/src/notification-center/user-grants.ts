@@ -5,11 +5,8 @@ export function userGrantsOf(
   users: readonly {
     readonly id: string
     readonly isAdmin: boolean
-    readonly allowedDevices: NcUserGrant['allowedDevices']
     readonly disabled?: boolean
   }[],
 ): readonly NcUserGrant[] {
-  return users
-    .filter((u) => u.disabled !== true)
-    .map((u) => ({ id: u.id, isAdmin: u.isAdmin, allowedDevices: u.allowedDevices }))
+  return users.filter((u) => u.disabled !== true).map((u) => ({ id: u.id, isAdmin: u.isAdmin }))
 }

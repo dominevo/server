@@ -333,7 +333,7 @@ function makeHarness(
     logger: completeLoggerStub(logger),
     pruneWindows: ncPruneWindowsPort(),
     listUsers: async () => [],
-    getDeviceRoute: async () => null,
+    usersWhoSeeDevice: async () => [],
     ...(getSnapshot !== undefined
       ? {
           getSnapshot: async (deviceId: number) => {

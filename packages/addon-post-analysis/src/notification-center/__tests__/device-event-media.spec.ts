@@ -141,7 +141,7 @@ function makeHarness(mediaByOwner: ReadonlyMap<string, readonly MediaFile[]>): H
     logger: completeLoggerStub(logger),
     pruneWindows: ncPruneWindowsPort(),
     listUsers: async () => [],
-    getDeviceRoute: async () => null,
+    usersWhoSeeDevice: async () => [],
     dispatcher: {
       listTargets: async () => targets,
       send: async (input) => {

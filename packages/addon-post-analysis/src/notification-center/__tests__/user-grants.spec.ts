@@ -6,15 +6,15 @@ import { userGrantsOf } from '../user-grants.js'
  * Disarm: drop the `disabled` filter -> the disabled user is still notified.
  */
 describe('userGrantsOf', () => {
-  it('keeps enabled users with their grants and drops a disabled one', () => {
+  it('keeps enabled users and drops a disabled one', () => {
     const grants = userGrantsOf([
-      { id: 'a', isAdmin: false, allowedDevices: { cam: ['1'] } },
-      { id: 'b', isAdmin: true, allowedDevices: {}, disabled: true },
-      { id: 'c', isAdmin: true, allowedDevices: {}, disabled: false },
+      { id: 'a', isAdmin: false },
+      { id: 'b', isAdmin: true, disabled: true },
+      { id: 'c', isAdmin: true, disabled: false },
     ])
     expect(grants).toEqual([
-      { id: 'a', isAdmin: false, allowedDevices: { cam: ['1'] } },
-      { id: 'c', isAdmin: true, allowedDevices: {} },
+      { id: 'a', isAdmin: false },
+      { id: 'c', isAdmin: true },
     ])
   })
 })

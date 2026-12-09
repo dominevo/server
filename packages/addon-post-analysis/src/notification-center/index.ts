@@ -3231,9 +3231,6 @@ export class NotificationCenter implements NcEventConsumer {
       get deviceMutes() {
         return self.deviceMutes
       },
-      get deviceRouteCache() {
-        return self.deviceRouteCache
-      },
       get lastMutedReportAt() {
         return self.lastMutedReportAt
       },
@@ -3552,10 +3549,6 @@ export class NotificationCenter implements NcEventConsumer {
   private userGrantsAt = 0
   private ownedTargetsCache: ReadonlyMap<string, readonly string[]> | null = null
   private ownedTargetsAt = 0
-  private readonly deviceRouteCache = new Map<
-    number,
-    { stableId: string; addonId: string } | null
-  >()
   private userFanoutUnavailableLogged = false
 
   private async resolveUserTargets(
