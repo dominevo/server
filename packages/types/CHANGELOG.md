@@ -13,9 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - One exported composition, withStoredSystemEventForm, gives a system rule its stored form (recovery classes and delivery modes)
 - ncPackageDeliveryProblem states why a package class on a track delivery can never fire
 - A notification-rule schedule window may carry a sunrise/sunset range (between) with its clock minutes as the fallback.
-
-
 - Desktop viewer bridge gains cancelAuthSession; a sign-in timeout reports failed with reason timeout
+
 
 
 
