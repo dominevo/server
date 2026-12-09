@@ -18,6 +18,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Back up now lists the optional addon folders as unchecked extras with their size, and the ticked ones are added to the backup
 - Device-page buttons that call an addon action (e.g. Homematic button events) now work instead of failing with an unknown-action error
 
+
+
+
+
+
+
 ## [0.1.84] - 2026-12-08
 
 ### Changed
