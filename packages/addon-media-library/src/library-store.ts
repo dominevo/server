@@ -419,19 +419,36 @@ export class LibraryStore {
   ): Promise<MediaRecentEntry[]> {
     const wanted = limit ?? RECENT_DEFAULT_LIMIT
     const blocked = await this.blockedItemIds(userId)
-    // At most `blocked.size` of the newest rows are hidden, so that many more are read: the row is never short.
-    const rows = await this.queryItems({
-      where: { topLevel: true },
-      orderBy: { field: 'recentAt', direction: 'desc' },
-      limit: wanted + blocked.size,
-    })
-    const shown = rows.filter((row) => !LibraryStore.isHidden(row, blocked)).slice(0, wanted)
+    // Newest first, read in pages: a row with nothing to play (an arr movie without a file, a series
+    // whose episodes have none) is skipped, and the next page fills the row so it is never short.
+    const page = wanted + blocked.size
+    const shown: ItemRow[] = []
+    for (let offset = 0; shown.length < wanted; offset += page) {
+      const rows = await this.queryItems({
+        where: { topLevel: true },
+        orderBy: { field: 'recentAt', direction: 'desc' },
+        limit: page,
+        offset,
+      })
+      for (const row of rows) {
+        if (shown.length >= wanted) break
+        if (LibraryStore.isHidden(row, blocked) || !(await this.hasPlayable(row))) continue
+        shown.push(row)
+      }
+      if (rows.length < page) break
+    }
     const summaries = await this.summaries(shown, userId, language)
     return Promise.all(
       shown.map(async (row, index) =>
         recentEntry(row, summaries[index], await this.latestBatch(row)),
       ),
     )
+  }
+
+  /** A movie or video has a file; a series or album has at least one child with one. */
+  private async hasPlayable(row: ItemRow): Promise<boolean> {
+    if (!isParentKind(row)) return row.filePath !== null
+    return (await this.episodesOf(row.id)).some((child) => child.filePath !== null)
   }
 
   /** The episodes a series gained in its latest batch; empty when the series is itself the newest thing. */

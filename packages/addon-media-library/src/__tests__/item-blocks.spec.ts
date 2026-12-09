@@ -61,11 +61,12 @@ describe('item blocks over the real SQLite store', () => {
   })
 
   it('recently added keeps its length when the newest are blocked', async () => {
-    const all = ids(await store.listRecentlyAdded('ann', 2))
-    expect(all).toHaveLength(2)
+    // Only the movie and the first series have a file: one is blocked, the other still fills the row.
+    const all = ids(await store.listRecentlyAdded('ann', 1))
+    expect(all).toHaveLength(1)
     await store.setItemBlocks(all[0] ?? '', ['ann'])
-    const after = ids(await store.listRecentlyAdded('ann', 2))
-    expect(after).toHaveLength(2)
+    const after = ids(await store.listRecentlyAdded('ann', 1))
+    expect(after).toHaveLength(1)
     expect(after).not.toContain(all[0])
   })
 

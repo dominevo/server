@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A system backup no longer carries the trickplay sprites and the image cache; both are rebuilt on demand.
 - Sonarr and Radarr each get a source switch separate from the connection: turn the source off and keep the URL and key for the follow import.
+- Recently added lists only what can be played: a movie without a file, or a series with no playable episode, no longer ranks first.
 
 ## [0.1.31] - 2026-12-08
 

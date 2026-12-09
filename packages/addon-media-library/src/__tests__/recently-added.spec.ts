@@ -33,7 +33,7 @@ function itemRow(
     posterSource: null,
     fanartSource: null,
     sourceId: 'folder',
-    filePath: null,
+    filePath: `/library/${id.replace(/:/g, '_')}.mkv`,
     topLevel: true,
     addedAt: 1,
     seenAt: 1,
@@ -42,7 +42,14 @@ function itemRow(
   }
 }
 
-function episode(id: string, parentId: string, s: number, e: number, addedAt: number) {
+function episode(
+  id: string,
+  parentId: string,
+  s: number,
+  e: number,
+  addedAt: number,
+  over: Record<string, unknown> = {},
+) {
   return itemRow(id, {
     kind: 'episode',
     parentId,
@@ -50,6 +57,7 @@ function episode(id: string, parentId: string, s: number, e: number, addedAt: nu
     seasonNumber: s,
     episodeNumber: e,
     addedAt,
+    ...over,
   })
 }
 
@@ -65,14 +73,18 @@ describe('recently added: movies and series with new episodes', () => {
   afterEach(() => real.close())
 
   it('a series with an old addedAt and an episode added now comes first as newEpisodes, opening on the batch start', async () => {
-    await real.db.upsertMany(ITEMS, ['id'], [
-      itemRow('m:new', { title: 'Fresh movie', addedAt: NOW - DAY }, NOW - DAY),
-      itemRow('s:old', { kind: 'series', title: 'Old show', addedAt: 100 }, NOW),
-      episode('s:old:e1', 's:old', 1, 1, 100),
-      episode('s:old:e2', 's:old', 3, 4, NOW - 1000),
-      episode('s:old:e3', 's:old', 3, 2, NOW),
-      episode('s:old:e4', 's:old', 3, 3, NOW - 2 * DAY),
-    ])
+    await real.db.upsertMany(
+      ITEMS,
+      ['id'],
+      [
+        itemRow('m:new', { title: 'Fresh movie', addedAt: NOW - DAY }, NOW - DAY),
+        itemRow('s:old', { kind: 'series', title: 'Old show', addedAt: 100 }, NOW),
+        episode('s:old:e1', 's:old', 1, 1, 100),
+        episode('s:old:e2', 's:old', 3, 4, NOW - 1000),
+        episode('s:old:e3', 's:old', 3, 2, NOW),
+        episode('s:old:e4', 's:old', 3, 3, NOW - 2 * DAY),
+      ],
+    )
     const rows = await store.listRecentlyAdded('ann')
     expect(rows.map((r) => [r.id, r.reason])).toEqual([
       ['s:old', 'newEpisodes'],
@@ -87,11 +99,48 @@ describe('recently added: movies and series with new episodes', () => {
     expect(RECENT_EPISODE_BATCH_MS).toBe(DAY)
   })
 
-  it('a brand-new series (own addedAt is recentAt) is new', async () => {
-    await real.db.upsertMany(ITEMS, ['id'], [
-      itemRow('s:fresh', { kind: 'series', addedAt: NOW }, NOW),
-      episode('s:fresh:e1', 's:fresh', 1, 1, NOW),
+  it('lists only what can be played: no arr movie without a file, no series without a playable episode', async () => {
+    await real.db.upsertMany(
+      ITEMS,
+      ['id'],
+      [
+        itemRow('arr:movie:nofile', { sourceId: 'arr-movies', filePath: null }, NOW),
+        itemRow('m:filed', {}, NOW - DAY),
+        itemRow('s:empty', { kind: 'series', sourceId: 'arr-series', filePath: null }, NOW),
+        episode('s:empty:e1', 's:empty', 1, 1, NOW, { filePath: null }),
+        itemRow('s:one', { kind: 'series', filePath: null }, NOW - 2 * DAY),
+        episode('s:one:e1', 's:one', 1, 1, NOW - 2 * DAY, { filePath: null }),
+        episode('s:one:e2', 's:one', 1, 2, NOW - 2 * DAY),
+      ],
+    )
+    const out = await store.listRecentlyAdded('ann')
+    expect(out.map((r) => r.id)).toEqual(['m:filed', 's:one'])
+  })
+
+  it('fills the row past unplayable rows that rank first', async () => {
+    const dead = Array.from({ length: 5 }, (_, i) =>
+      itemRow(`d:${i}`, { sourceId: 'arr-movies', filePath: null, addedAt: 5000 + i }, 5000 + i),
+    )
+    const live = Array.from({ length: 3 }, (_, i) =>
+      itemRow(`l:${i}`, { addedAt: 100 + i }, 100 + i),
+    )
+    await real.db.upsertMany(ITEMS, ['id'], [...dead, ...live])
+    expect((await store.listRecentlyAdded('ann', 3)).map((r) => r.id)).toEqual([
+      'l:2',
+      'l:1',
+      'l:0',
     ])
+  })
+
+  it('a brand-new series (own addedAt is recentAt) is new', async () => {
+    await real.db.upsertMany(
+      ITEMS,
+      ['id'],
+      [
+        itemRow('s:fresh', { kind: 'series', addedAt: NOW }, NOW),
+        episode('s:fresh:e1', 's:fresh', 1, 1, NOW),
+      ],
+    )
     const [entry] = await store.listRecentlyAdded('ann')
     expect(entry?.reason).toBe('new')
   })
@@ -101,10 +150,14 @@ describe('recently added: movies and series with new episodes', () => {
       itemRow(`m:${String(i).padStart(2, '0')}`, { addedAt: 1000 + i }, 1000 + i),
     )
     await real.db.upsertMany(ITEMS, ['id'], rows)
-    await real.db.upsertMany('media-library:blocks', ['userId', 'itemId'], [
-      { userId: 'ann', itemId: 'm:29', blockedAt: 1 },
-      { userId: 'ann', itemId: 'm:28', blockedAt: 1 },
-    ])
+    await real.db.upsertMany(
+      'media-library:blocks',
+      ['userId', 'itemId'],
+      [
+        { userId: 'ann', itemId: 'm:29', blockedAt: 1 },
+        { userId: 'ann', itemId: 'm:28', blockedAt: 1 },
+      ],
+    )
     const out = await store.listRecentlyAdded('ann')
     expect(out).toHaveLength(20)
     expect(out[0]?.id).toBe('m:27')
@@ -112,13 +165,17 @@ describe('recently added: movies and series with new episodes', () => {
   })
 
   it('the migration backfill keeps the old order for rows that have no recentAt', async () => {
-    await real.db.upsertMany(ITEMS, ['id'], [
-      itemRow('m:a', { addedAt: 500 }),
-      itemRow('s:b', { kind: 'series', addedAt: 100 }),
-      episode('s:b:e1', 's:b', 1, 1, 700),
-      itemRow('m:c', { addedAt: 600 }),
-      itemRow('m:kept', { addedAt: 10 }, 9999),
-    ])
+    await real.db.upsertMany(
+      ITEMS,
+      ['id'],
+      [
+        itemRow('m:a', { addedAt: 500 }),
+        itemRow('s:b', { kind: 'series', addedAt: 100 }),
+        episode('s:b:e1', 's:b', 1, 1, 700),
+        itemRow('m:c', { addedAt: 600 }),
+        itemRow('m:kept', { addedAt: 10 }, 9999),
+      ],
+    )
     await new LibraryStore(real.db, recordingLogger()).init()
     const stored = new Map(
       (await store.queryItems({ where: { topLevel: true } })).map((r) => [r.id, r.recentAt]),
@@ -188,13 +245,22 @@ describe('the scan maintains recentAt', () => {
       if (url.includes('/api/v3/episode?seriesId=1') && Array.isArray(base))
         return [
           ...base,
-          { id: 102, title: 'Two', seasonNumber: 1, episodeNumber: 2, episodeFile: null, images: [] },
+          {
+            id: 102,
+            title: 'Two',
+            seasonNumber: 1,
+            episodeNumber: 2,
+            episodeFile: null,
+            images: [],
+          },
         ]
       return base
     }
     await scanLibrary({ ...scanRig(real.db, logger, more).deps, now: () => NOW }, ARR_SOURCES)
     const recentOf = async (): Promise<Map<string, number | null | undefined>> =>
-      new Map((await store.queryItems({ where: { topLevel: true } })).map((r) => [r.id, r.recentAt]))
+      new Map(
+        (await store.queryItems({ where: { topLevel: true } })).map((r) => [r.id, r.recentAt]),
+      )
     const afterNew = await recentOf()
     expect([...afterNew.values()]).toContain(NOW)
 
@@ -202,16 +268,24 @@ describe('the scan maintains recentAt', () => {
     await scanLibrary({ ...scanRig(real.db, logger, more).deps, now: () => NOW + DAY }, ARR_SOURCES)
     expect(await recentOf()).toEqual(afterNew)
 
-    // The episode list comes back empty: the series keeps its place and reason.
+    expect((await store.listRecentlyAdded('ann'))[0]).toMatchObject({
+      title: 'The Alpha Show',
+      reason: 'newEpisodes',
+    })
+
+    // The episode list comes back empty: the series keeps its recentAt, and has nothing to play.
     const none: ArrFetch = async (url, apiKey) => {
       const base = await arrAnswers()(url, apiKey)
       return url.includes('/api/v3/episode?seriesId=1') ? [] : base
     }
-    await scanLibrary({ ...scanRig(real.db, logger, none).deps, now: () => NOW + 2 * DAY }, ARR_SOURCES)
+    await scanLibrary(
+      { ...scanRig(real.db, logger, none).deps, now: () => NOW + 2 * DAY },
+      ARR_SOURCES,
+    )
     expect(await recentOf()).toEqual(afterNew)
-    const [first] = await store.listRecentlyAdded('ann')
-    expect(first?.title).toBe('The Alpha Show')
-    expect(first?.reason).toBe('newEpisodes')
+    expect((await store.listRecentlyAdded('ann')).map((r) => r.title)).not.toContain(
+      'The Alpha Show',
+    )
   })
 
   it('a backfilled database does no backfill work, and a large backfill is written in batches', async () => {

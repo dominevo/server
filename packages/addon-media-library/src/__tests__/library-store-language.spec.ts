@@ -51,7 +51,7 @@ describe('library reads in the reader language', () => {
       ITEMS,
       ['id'],
       [
-        row('movie', { translations: TRANSLATIONS }),
+        row('movie', { translations: TRANSLATIONS, filePath: '/library/movie.mkv' }),
         row('show', {
           kind: 'series',
           title: 'The Show',

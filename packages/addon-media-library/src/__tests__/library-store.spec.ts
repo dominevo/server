@@ -204,7 +204,7 @@ describe('LibraryStore progress and reads over the real SQLite store', () => {
     expect(await store.getItem('ann', 'nope:m:9')).toBeNull()
     expect((await store.listRecentlyAdded('ann', 2)).map((item) => item.id)).toEqual([
       MOVIE,
-      'arr-series:s:2',
+      'arr-series:s:1',
     ])
     // a playable item without a cover still has a poster: a frame cut from its file
     expect((await store.getItem('ann', MOVIE))?.posterPath).toBe(
