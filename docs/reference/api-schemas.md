@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1278 shared schemas.**
+**1280 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -1995,6 +1995,14 @@ Enum: `"raw" \| "5m" \| "1h" \| "1d"`
 - `streams`: `Record<string, StreamNetworkStatsSchema>`
 - `client?`: `ClientNetworkStatsSchema`
 
+### `DeviceReferenceSchema`
+
+- `kind`: `"automation" \| "action" \| "composition" \| "template-instance" \| "notification-rule" \| "notification-mute" \| "device-link" \| "export"`
+- `owner`: `string`
+- `refId`: `string`
+- `label`: `string`
+- `effect`: `"blocks-delete" \| "rewritten" \| "deleted-with-device" \| "dropped"`
+
 ### `DeviceRemovedInputSchema`
 
 - `deviceId`: `number`
@@ -2143,6 +2151,12 @@ Enum: `"open" \| "closed"`
 - `deviceId`: `number`
 - `deletedAt`: `number`
 - `providerAddonId`: `string`
+
+### `DeviceUseResultSchema`
+
+- `read`: `"ok" \| "failed"`
+- `error`: `string \| null`
+- `references`: `DeviceReferenceSchema[]`
 
 ### `DeviceValueOptionSchema`
 
