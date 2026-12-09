@@ -168,6 +168,14 @@ describe('a Control row edits its primary control', () => {
     await waitFor(() => expect(h.refetch).toHaveBeenCalled())
   })
 
+  it('a choice with no value read shows it is unknown, never the first option', () => {
+    answer([controlRow({ kind: 'select', value: '', options: ['Eco', 'Comfort'] })])
+    render(<ModelRowControl device={device()} />)
+    const select = screen.getByRole('combobox')
+    expect(select.textContent).not.toContain('Eco')
+    expect(select.textContent).toBe('—')
+  })
+
   it('a text field sends what was typed', async () => {
     answer([controlRow({ kind: 'text', value: 'Back on Monday' })])
     render(<ModelRowControl device={device()} />)

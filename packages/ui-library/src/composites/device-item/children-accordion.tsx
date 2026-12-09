@@ -23,6 +23,8 @@ import { RunningBadge } from '../running-badge'
 import { useDeviceState } from '../../hooks/use-device-proxy'
 import { deviceLeadIcon, hasMotionTriggerFeature, maySupportSwitch } from './helpers'
 import { DeviceName } from '../device-name'
+import { DeviceType } from '@dominevo/types'
+import { ModelRowControl } from './model-row-value'
 import { useRoleDisplayDefaults } from './role-display-defaults-context'
 
 interface ChildrenAccordionProps {
@@ -170,6 +172,9 @@ function ChildRow({ trpc, child, onNavigate, parentName }: ChildRowProps): React
           <ChildMotionTriggerToggle trpc={trpc} deviceId={child.id} features={child.features} />
         )}
         {showSwitch && <ChildSwitchToggle trpc={trpc} deviceId={child.id} />}
+        {enabled && child.type === DeviceType.Control && (
+          <ModelRowControl device={child} kinds={['picker']} />
+        )}
         <span
           className={cn(
             'h-1.5 w-1.5 rounded-full flex-shrink-0',

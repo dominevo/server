@@ -11469,7 +11469,6 @@
         "ready": "Ready"
       },
       "control": {
-        "change": "Change",
         "datetime": "date and time",
         "decrease": "Decrease",
         "increase": "Increase",
@@ -11477,6 +11476,7 @@
         "save": "Save",
         "select": "choice",
         "text": "text",
+        "unknown": "Unknown",
         "value": "Value"
       },
       "event": {

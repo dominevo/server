@@ -53,7 +53,7 @@ commits. A generated page may not.
 | Admin UI and the shared component library | 2055 | `architecture/ui.md`, `ui/conventions.md`, `decisions/adr-1013-one-instance-model.md`, +187 more, 15 ADRs | 2026-12-06 | ✅ |
 | Device-facing surfaces — snapshots, OSD, terminal, camera grids, autotrack | 107 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-1013-one-instance-model.md`, +25 more, 7 ADRs | 2026-11-26 | ⚠️ |
 | Cloud training | 158 | `architecture/cloud-training.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0790-a-machine-proposed-retrain-box-is-a-draft-until-the-operator-confirms-it.md`, +17 more, 2 ADRs | 2026-10-14 | ✅ |
-| Benchmarks, model studio and developer tooling | 1066 | `decisions/adr-0974-the-public-mcp-ships-inside-the-cli-as-toolsets-and-every-write-is-preview-then-confirm.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-10-05-detector-classifier-label-link.md` _(covers)_, +203 more, 14 ADRs | 2026-12-07 | ⚠️ |
+| Benchmarks, model studio and developer tooling | 1067 | `decisions/adr-0974-the-public-mcp-ships-inside-the-cli-as-toolsets-and-every-write-is-preview-then-confirm.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-10-05-detector-classifier-label-link.md` _(covers)_, +203 more, 14 ADRs | 2026-12-07 | ⚠️ |
 
 ## What each subsystem is, and what is uncovered inside it
 
@@ -333,8 +333,8 @@ Everything that measures or builds Dominevo rather than running it — the bench
 
 - **Owner doc**: `docs/reference/guards.md`
 - **Code**: `packages/addon-benchmark/**`, `packages/addon-model-studio/**`, `packages/cli/**`, `packages/sdk/**`, `packages/desktop/**`, `packages/nx-plugin/**`, `scripts/**`, `e2e/**`, `packages/addon-pipeline/scripts/**`
-- **Files**: 1066 (528 claimed by some document)
-- **Uncovered**: `scripts` (212), `scripts/ui/shots/fixtures` (195), `scripts/lib` (30), `scripts/ui/shots/harness` (19), `packages/cli/src/commands` (13), `scripts/ui/shots/lib` (10), +19 more directories
+- **Files**: 1067 (528 claimed by some document)
+- **Uncovered**: `scripts` (212), `scripts/ui/shots/fixtures` (196), `scripts/lib` (30), `scripts/ui/shots/harness` (19), `packages/cli/src/commands` (13), `scripts/ui/shots/lib` (10), +19 more directories
 
 ## Claimed by no subsystem
 

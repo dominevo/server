@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Device-and-value pickers (Customize sources, fill from a device, template insert, automation value) are three numbered columns, device, value, conversion; the list scrolls inside its box and the picked source stays on top with a remove button. Devices that do not support the value are never listed and the show-unsupported link is gone
 - Event selector: one EventField (device | event | options, with a device/event toggle and removable picks) replaces DeviceEventPicker; new DeviceFiredField for device-fired inputs
-
+- A select control's card now shows its current option, and its parent's expanded rows offer an inline select; an unread value shows as unknown
 
 ## [0.1.49] - 2026-12-08
 

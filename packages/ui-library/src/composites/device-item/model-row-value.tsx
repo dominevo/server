@@ -205,7 +205,6 @@ function RowControl({
       return (
         <Select
           aria-label={t('uiLibrary.controlPanel.value', 'Control value')}
-          bare
           wrapperClassName="w-full"
           value={typeof optimistic === 'string' ? optimistic : (control.current ?? '')}
           onChange={(e) => {
@@ -217,8 +216,13 @@ function RowControl({
               value,
             })
           }}
-          className="w-full max-w-full min-w-0 truncate rounded bg-transparent px-0.5 py-0.5 text-xs"
+          className="h-6 w-full max-w-full min-w-0 truncate text-xs"
         >
+          {(typeof optimistic === 'string' ? optimistic : (control.current ?? '')) === '' && (
+            <option value="" disabled>
+              —
+            </option>
+          )}
           {control.options.map((option) => (
             <option key={option} value={option}>
               {option}
@@ -315,6 +319,8 @@ function readoutText(device: RowValueDevice, text: string): string {
 
 export interface ModelRowControlProps {
   readonly device: RowValueDevice
+  /** Draw only these kinds of control (a child row offers a choice, nothing wider). */
+  readonly kinds?: readonly HeroControl['kind'][]
 }
 
 /**
@@ -323,7 +329,7 @@ export interface ModelRowControlProps {
  * keeps the control live (no lock while it travels), as the control panel does; a
  * refused write is reported and the read-back value returns.
  */
-export function ModelRowControl({ device }: ModelRowControlProps): ReactNode {
+export function ModelRowControl({ device, kinds }: ModelRowControlProps): ReactNode {
   const t = useUiText()
   const lang = useHeroLang()
   const client = useTrpcClient()
@@ -378,8 +384,10 @@ export function ModelRowControl({ device }: ModelRowControlProps): ReactNode {
   )
   if (stage.status !== 'ok') return null
   const { primary, extras, statusLine } = stage.row
-  const controls = [...(primary === null ? [] : [primary]), ...(extras ?? [])]
+  const all = [...(primary === null ? [] : [primary]), ...(extras ?? [])]
+  const controls = kinds === undefined ? all : all.filter((c) => kinds.includes(c.kind))
   if (controls.length === 0) {
+    if (kinds !== undefined) return null
     const head = statusLine[0]
     if (head === undefined || !READOUT_TYPES.has(device.type)) return null
     return (
@@ -388,19 +396,18 @@ export function ModelRowControl({ device }: ModelRowControlProps): ReactNode {
       </span>
     )
   }
-  return (
-    <>
-      {controls.map((control) => (
-        <RowControl
-          key={controlKeyOf(control)}
-          control={control}
-          device={device}
-          pending={pending}
-          write={write}
-          run={run}
-          canConfirm={confirm !== undefined}
-        />
-      ))}
-    </>
-  )
+  const rows = controls.map((control) => (
+    <RowControl
+      key={controlKeyOf(control)}
+      control={control}
+      device={device}
+      pending={pending}
+      write={write}
+      run={run}
+      canConfirm={confirm !== undefined}
+    />
+  ))
+  // A child row (`kinds`) sizes the control itself: a compact slot only when there is one.
+  if (kinds === undefined) return <>{rows}</>
+  return <span className="w-28 min-w-0 flex-shrink-0">{rows}</span>
 }

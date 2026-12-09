@@ -133,10 +133,12 @@ function editorZones(
                   <MenuButton
                     layout="stacked"
                     options={control.options.map((option) => ({ id: option, label: option }))}
-                    value={control.value}
+                    value={control.value === '' ? null : control.value}
                     onChange={onSet}
                     ariaLabel={label}
-                    triggerLabel={t('uiLibrary.deviceCard.control.change', 'Change')}
+                    {...(control.value === ''
+                      ? { triggerLabel: t('uiLibrary.deviceCard.control.unknown', 'Unknown') }
+                      : {})}
                     testId="dc-control-select"
                   />
                 ),
