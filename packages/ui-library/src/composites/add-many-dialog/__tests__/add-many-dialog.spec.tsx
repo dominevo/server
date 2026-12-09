@@ -387,3 +387,48 @@ describe('AddManyDialog empty states', () => {
     expect(screen.getByText('Everything is already linked.')).toBeTruthy()
   })
 })
+
+describe('AddManyDialog filter row on a phone', () => {
+  beforeEach(() => {
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      value: (query: string) => ({
+        matches: query.includes('max-width: 639px'),
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }),
+    })
+  })
+
+  it('shows compact triggers in a grid, no inline Group by segments', () => {
+    open({ items: ROWS })
+    const row = screen.getByTestId('shell-filter-row')
+    expect(row.getAttribute('data-layout')).toBe('phone')
+    expect(row.className).not.toContain('overflow-x-auto')
+    expect(screen.queryByRole('button', { name: 'None', pressed: false })).toBeNull()
+    expect(screen.getByTestId('shell-group-by').textContent).toContain('Device type')
+    // caption and value are two truncating lines, so a long value ellipsises the same in every theme
+    expect(screen.getByTestId('shell-group-by-value').className).toContain('truncate')
+    expect(screen.getByTestId('shell-group-by-value').textContent).toBe('Device type')
+    expect(screen.getByTestId('shell-facet-type')).toBeTruthy()
+    expect(screen.getByTestId('shell-facet-role')).toBeTruthy()
+  })
+
+  it('regroups from the Group by sheet', () => {
+    open({ items: ROWS })
+    fireEvent.click(screen.getByTestId('shell-group-by'))
+    const list = screen.getByRole('list', { name: 'Group by' })
+    fireEvent.click(within(list).getByRole('button', { name: 'Area' }))
+    expect(headings()).toEqual(['Cellar · 1', 'Hall · 2', 'Porch · 1'])
+  })
+
+  it('filters from a facet sheet with a count on its trigger', () => {
+    open({ items: ROWS })
+    fireEvent.click(screen.getByTestId('shell-facet-type'))
+    const list = screen.getByRole('list', { name: 'Device type' })
+    fireEvent.click(within(list).getAllByRole('checkbox')[0]!)
+    expect(screen.getByTestId('shell-facet-type').textContent).toContain('1')
+    expect(names().length).toBeLessThan(4)
+  })
+})
