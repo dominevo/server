@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - An Alexa link now honours area grants, including sub-areas.
+- The Alexa account-link page follows the sign-in page's new spacing
 
 ## [0.1.8] - 2026-12-05
 
