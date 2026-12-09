@@ -60,6 +60,9 @@ if (window.location.pathname === '/sso-complete') {
 } else if (window.location.pathname.startsWith('/hero-476-preview')) {
   const { Hero476Preview } = await import('./hero-476-preview')
   createRoot(root).render(<Hero476Preview />)
+} else if (window.location.pathname.startsWith('/selector-gallery-preview')) {
+  const { SelectorGalleryPreview } = await import('./selector-gallery-preview')
+  createRoot(root).render(<SelectorGalleryPreview />)
 } else if (window.location.pathname.startsWith('/command-picker-preview')) {
   const { CommandPickerPreview } = await import('./command-picker-preview')
   createRoot(root).render(<CommandPickerPreview />)

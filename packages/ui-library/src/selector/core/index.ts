@@ -45,3 +45,14 @@ export type {
   SelectorUiAction,
   SelectorUiState,
 } from './use-selector'
+export {
+  clampToBounds,
+  isDayEnabled,
+  isMonthEnabled,
+  isSameDay,
+  monthGrid,
+  shiftMonth,
+  startOfDay,
+  withTime,
+} from './selector-date'
+export type { SelectorDateBounds, SelectorDayCell } from './selector-date'

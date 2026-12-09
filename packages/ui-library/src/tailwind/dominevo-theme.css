@@ -38,6 +38,7 @@
   --color-warning: #fbbf24;
   --color-danger: #f87171;
   --color-info: #60a5fa;
+  --color-scrim: #00000099;
   /* Filled status chips: *-fill is the background, *-on the text ON it (WCAG AA >= 4.5:1) */
   --color-success-fill: #4ade80;
   --color-success-on: #0c0a09;
@@ -170,6 +171,7 @@ option:checked {
   --color-warning: #fbbf24;
   --color-danger: #f87171;
   --color-info: #60a5fa;
+  --color-scrim: #00000099;
   /* Filled status chips: *-fill is the background, *-on the text ON it (WCAG AA >= 4.5:1) */
   --color-success-fill: #4ade80;
   --color-success-on: #0c0a09;
@@ -229,6 +231,7 @@ option:checked {
   --color-warning: #b45309;
   --color-danger: #b91c1c;
   --color-info: #1d4ed8;
+  --color-scrim: #00000066;
   --color-success-fill: #15803d;
   --color-success-on: #ffffff;
   --color-warning-fill: #b45309;
@@ -288,6 +291,7 @@ option:checked {
     --color-warning: #b45309;
     --color-danger: #b91c1c;
     --color-info: #1d4ed8;
+    --color-scrim: #00000066;
     --color-success-fill: #15803d;
     --color-success-on: #ffffff;
     --color-warning-fill: #b45309;

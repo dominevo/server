@@ -1,15 +1,14 @@
-export type { OptionSelectOption } from './option-select-model'
+export type { OptionSelectOption } from './option-select-options'
 export {
   OPTION_SELECT_SEARCH_MIN_OPTIONS,
   catalogHasDraft,
   draftFromQuery,
   filterOptions,
-  optionSearchText,
   partitionSelected,
   resolveSearchable,
   shouldShowAddNewFooter,
   shouldShowUseQueryRow,
-} from './option-select-model'
+} from './option-select-options'
 export type {
   OptionSelectMultiProps,
   OptionSelectProps,

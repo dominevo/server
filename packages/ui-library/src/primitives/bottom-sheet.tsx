@@ -1,4 +1,12 @@
-import { type CSSProperties, type PointerEvent, type ReactNode, useEffect, useRef, useState, type JSX } from 'react'
+import {
+  type CSSProperties,
+  type PointerEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+  type JSX,
+} from 'react'
 import { X } from 'lucide-react'
 import { cn } from '../lib/cn'
 
@@ -6,6 +14,8 @@ export interface BottomSheetProps {
   open: boolean
   onClose: () => void
   title?: string
+  /** Accessible name when there is no visible `title`. */
+  ariaLabel?: string | undefined
   children: ReactNode
   className?: string
 }
@@ -17,6 +27,7 @@ export function BottomSheet({
   open,
   onClose,
   title,
+  ariaLabel,
   children,
   className,
 }: BottomSheetProps): JSX.Element | null {
@@ -61,7 +72,7 @@ export function BottomSheet({
     <>
       {/* Backdrop */}
       <div
-        className="fixed inset-0 z-40 bg-black/50 animate-in fade-in duration-200"
+        className="fixed inset-0 z-40 bg-scrim animate-in fade-in duration-200"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -70,8 +81,11 @@ export function BottomSheet({
       <div
         role="dialog"
         aria-modal="true"
+        aria-label={title === undefined ? ariaLabel : undefined}
         // ui-check-ok: the sheet follows the dragged handle; a transform is geometry, not a token
-        style={dragY > 0 ? ({ transform: `translateY(${dragY}px)` } satisfies CSSProperties) : undefined}
+        style={
+          dragY > 0 ? ({ transform: `translateY(${dragY}px)` } satisfies CSSProperties) : undefined
+        }
         className={cn(
           // `bottom-0` is the VIEWPORT bottom, which under `viewport-fit=cover`
           // sits behind the iOS home indicator. The sheet must stay flush with

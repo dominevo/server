@@ -1,16 +1,15 @@
 import { describe, it, expect } from 'vitest'
-import type { OptionSelectOption } from './option-select-model'
+import type { OptionSelectOption } from './option-select-options'
 import {
   OPTION_SELECT_SEARCH_MIN_OPTIONS,
   catalogHasDraft,
   draftFromQuery,
   filterOptions,
-  optionSearchText,
   partitionSelected,
   resolveSearchable,
   shouldShowAddNewFooter,
   shouldShowUseQueryRow,
-} from './option-select-model'
+} from './option-select-options'
 
 const options: readonly OptionSelectOption[] = [
   { value: '10', label: 'Hall Cam (Hall)' },
@@ -19,18 +18,13 @@ const options: readonly OptionSelectOption[] = [
   { value: 'rai1', label: 'Rai 1' },
 ]
 
-describe('optionSearchText', () => {
-  it('folds value + label + description into one lower-cased haystack', () => {
-    const text = optionSearchText({
-      value: '10',
-      label: 'Hall Cam (Hall)',
-      description: 'RTSP',
-    })
-    expect(text).toBe('10 hall cam (hall) rtsp')
-  })
-})
-
 describe('filterOptions', () => {
+  it('folds accents and ANDs the words, via the core', () => {
+    const accented = [{ value: 'c', label: 'Café del Mar', description: 'terrace' }]
+    expect(filterOptions(accented, 'cafe mar').map((o) => o.value)).toEqual(['c'])
+    expect(filterOptions(accented, 'cafe garden')).toEqual([])
+  })
+
   it('returns every option (identity) for an empty query', () => {
     expect(filterOptions(options, '')).toBe(options)
     expect(filterOptions(options, '   ')).toBe(options)
