@@ -158,7 +158,7 @@ describe('the device-state limit ("only while night")', () => {
   })
 })
 
-describe('migrateLinkedTriggerValues (D1143)', () => {
+describe('migrateLinkedTriggerValues (D1144)', () => {
   const night = {
     deviceId: 77,
     cap: 'binary',

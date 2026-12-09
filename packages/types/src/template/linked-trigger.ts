@@ -86,7 +86,7 @@ export type LinkedTriggerAction = z.infer<typeof LinkedTriggerActionSchema>
 /** The template input keys of the optional duration and condition. */
 export const LINKED_TRIGGER_ON_FOR_INPUT = 'onFor'
 export const LINKED_TRIGGER_CONDITION_INPUT = 'condition'
-/** The retired inputs the condition replaced (D1143): read only by the migration. */
+/** The retired inputs the condition replaced (D1144): read only by the migration. */
 const LEGACY_WINDOW_INPUT = 'active'
 const LEGACY_STATE_INPUT = 'activeWhen'
 
@@ -173,7 +173,7 @@ export interface LinkedTriggerValuesMigration {
 }
 
 /**
- * The stored values of a linked trigger made before D1143 (`active` time window,
+ * The stored values of a linked trigger made before D1144 (`active` time window,
  * `activeWhen` device state) in the one shape: a `condition` tree. Pure and
  * idempotent: a second pass over its own output is `unchanged`. A legacy value
  * that does not parse is `unreadable` and the values come back as they were.

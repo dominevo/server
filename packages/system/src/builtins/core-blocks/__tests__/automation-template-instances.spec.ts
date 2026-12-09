@@ -340,7 +340,7 @@ describe('built-in automation templates in the store', () => {
   })
 })
 
-describe('a linked trigger made before D1143 (active / activeWhen) moves to a condition', () => {
+describe('a linked trigger made before D1144 (active / activeWhen) moves to a condition', () => {
   const window = { days: ['sat' as const, 'sun' as const] }
   const night = {
     deviceId: 77,

@@ -55,7 +55,7 @@ export interface ReexpandReport {
   readonly updated: number
   readonly flagged: number
   readonly failed: number
-  /** Instances whose stored values moved to the current shape (D1143); also counted in `updated`. */
+  /** Instances whose stored values moved to the current shape (D1144); also counted in `updated`. */
   readonly migrated: number
 }
 
@@ -95,7 +95,7 @@ function flaggedAsEdited(code: string, recipe: AutomationRecipe): string | null 
 }
 
 /**
- * A linked trigger made before D1143 stores its limits as `active` / `activeWhen`;
+ * A linked trigger made before D1144 stores its limits as `active` / `activeWhen`;
  * the one shape is a `condition`. Returns the recipe carrying the migrated values,
  * `null` when the stored values are unreadable (the row is then left untouched), and
  * the recipe itself when there is nothing to migrate.

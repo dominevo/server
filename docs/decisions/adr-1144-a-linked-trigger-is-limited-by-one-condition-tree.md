@@ -1,5 +1,5 @@
 ---
-id: D1143
+id: D1144
 title: A linked trigger is limited by one condition tree, not by two fixed gates
 status: accepted
 date: 2026-12-08
