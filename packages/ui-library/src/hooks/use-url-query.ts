@@ -55,12 +55,12 @@ export function isFormOpenEntry(): boolean {
   return isRecord(usr) && usr[FORM_OPEN_STATE_KEY] === true
 }
 
-export type UrlWriteMode = 'replace' | 'push'
+export type UrlWriteMode = 'replace' | 'push' | 'replace-open'
 
 /**
  * Several params in ONE history write. `push` adds an entry (marked as an
  * editor-open entry) so Back returns to the previous view; `replace` rewrites
- * the current one.
+ * the current one; `replace-open` rewrites it and keeps it an editor-open entry (one modal handing over to another).
  */
 export function writeUrlParams(
   changes: Readonly<Record<string, string | null>>,
@@ -75,6 +75,7 @@ export function writeUrlParams(
   const url = qs ? `${window.location.pathname}?${qs}` : window.location.pathname
   ensureHistoryPatched()
   if (mode === 'push') window.history.pushState(FORM_OPEN_ROUTER_STATE, '', url)
+  else if (mode === 'replace-open') window.history.replaceState(FORM_OPEN_ROUTER_STATE, '', url)
   else window.history.replaceState(null, '', url)
 }
 

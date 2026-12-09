@@ -9,7 +9,7 @@ import { ConfirmDialogProvider, useDeviceQuickDetailOpen } from '@dominevo/ui-li
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { type ReactNode, useEffect } from 'react'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { BrowserRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../../i18n'
 
@@ -139,12 +139,12 @@ function renderModal(): ReturnType<typeof render> {
   return render(
     <QueryClientProvider client={client}>
       <ConfirmDialogProvider>
-        <MemoryRouter initialEntries={['/devices']}>
+        <BrowserRouter>
           <LocationProbe />
           <DeviceQuickDetailHost>
             <Open />
           </DeviceQuickDetailHost>
-        </MemoryRouter>
+        </BrowserRouter>
       </ConfirmDialogProvider>
     </QueryClientProvider>,
   )
@@ -156,6 +156,7 @@ function openModal(): void {
 
 describe('DeviceQuickDetail modal', () => {
   beforeEach(() => {
+    window.history.replaceState(null, '', '/devices')
     presence.series = { presence: 'pending', list: { status: 'pending' } }
     presence.transitions = 'pending'
     presence.bound = ['device-transitions']
@@ -224,6 +225,34 @@ describe('DeviceQuickDetail modal', () => {
     expect(screen.queryByText('Discard unsaved changes?')).toBeNull()
     expect(screen.getByTestId('loc').textContent).toBe('/devices/7')
     expect(screen.queryByRole('heading', { name: 'Driveway' })).toBeNull()
+  })
+
+  it('opening pushes a history entry and Back closes the modal, staying on the page', async () => {
+    renderModal()
+    const start = window.history.length
+    openModal()
+    expect(screen.getByRole('heading', { name: 'Driveway' })).toBeTruthy()
+    expect(window.history.length).toBe(start + 1)
+    expect(window.location.search).toBe('?device=7')
+    fireEvent(window, new PopStateEvent('popstate'))
+    window.history.back()
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Driveway' })).toBeNull())
+    expect(window.location.pathname).toBe('/devices')
+    expect(window.location.search).toBe('')
+  })
+
+  it('closing with the X goes back over the entry it pushed', async () => {
+    renderModal()
+    openModal()
+    fireEvent.click(screen.getByRole('button', { name: /close/i }))
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Driveway' })).toBeNull())
+    expect(window.location.search).toBe('')
+  })
+
+  it('a link with ?device=<id> shows the modal on load', () => {
+    window.history.replaceState(null, '', '/devices?device=7')
+    renderModal()
+    expect(screen.getByRole('heading', { name: 'Driveway' })).toBeTruthy()
   })
 
   it('shows the card and the details together in the first section, with no Detail tab', () => {

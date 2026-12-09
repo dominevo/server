@@ -270,7 +270,7 @@ export function InstancesTable({
   const system = useSystem()
   const queryClient = useQueryClient()
   const data = useInstancesData(functionCap)
-  const form = useItemFormUrl({ editKey: EDIT_KEY, newKey: `${EDIT_KEY}-new` })
+  const form = useItemFormUrl({ editKey: EDIT_KEY, newKey: `${EDIT_KEY}-new`, push: true })
   const [testing, setTesting] = useState<string | null>(null)
   const [lastTest, setLastTest] = useState<{
     readonly name: string

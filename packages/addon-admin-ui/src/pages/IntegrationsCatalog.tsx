@@ -36,6 +36,7 @@ import {
   useDeviceManagerListAll,
   useIntegrationsGetAvailableTypes,
   useIntegrationsList,
+  useModalUrlFlag,
   useSystem,
   ViewSwitch,
   type ViewSwitchOption,
@@ -115,39 +116,47 @@ export function IntegrationsCatalogPage({ nav }: IntegrationsCatalogPageProps = 
   const [searchParams] = useSearchParams()
 
   const [view, setView] = useIntegrationsView()
-  const [wizardOpen, setWizardOpen] = useState(false)
+  const wizardModal = useModalUrlFlag('wizard')
+  const scanModal = useModalUrlFlag('scan')
+  const wizardOpen = wizardModal.open
+  const scanOpen = scanModal.open
+  const { openModal: openWizardModal, close: closeWizardModal } = wizardModal
+  const { openModal: openScanModal, close: closeScanModal, swapTo: swapScanTo } = scanModal
   const [wizardSeed, setWizardSeed] = useState<IntegrationFormSeed | null>(null)
   const handleOpenWizard = useCallback(() => {
     setWizardSeed(null)
-    setWizardOpen(true)
-  }, [])
+    openWizardModal()
+  }, [openWizardModal])
   const handleCloseWizard = useCallback(() => {
-    setWizardOpen(false)
+    closeWizardModal()
     setWizardSeed(null)
-  }, [])
-  const handleSetupIntegration = useCallback((seed: IntegrationFormSeed) => {
-    setScanOpen(false)
-    setWizardSeed(seed)
-    setWizardOpen(true)
-  }, [])
-  const [scanOpen, setScanOpen] = useState(false)
+  }, [closeWizardModal])
+  // The scan modal hands over to the wizard: the scan entry is replaced, so Back from the wizard
+  // returns to the page rather than to a scan the operator already left.
+  const handleSetupIntegration = useCallback(
+    (seed: IntegrationFormSeed) => {
+      setWizardSeed(seed)
+      swapScanTo('wizard')
+    },
+    [swapScanTo],
+  )
   const { count: proposalCount, refresh: refreshProposals } = useDiscoveryProposals()
 
   useEffect(() => {
     const routeSeed = readIntegrationSeed(location.state)
     if (routeSeed === null) return
     setWizardSeed(routeSeed)
-    setWizardOpen(true)
     navigate('/integrations', { replace: true, state: null })
-  }, [location.state, navigate])
+    openWizardModal()
+  }, [location.state, navigate, openWizardModal])
   const setupAddonId = searchParams.get('setup')
   useEffect(() => {
     if (setupAddonId === null || setupAddonId.length === 0) return
     setWizardSeed({ addonId: setupAddonId, name: setupAddonId, config: {} })
-    setWizardOpen(true)
-  }, [setupAddonId])
-  const handleOpenScan = useCallback(() => setScanOpen(true), [])
-  const handleCloseScan = useCallback(() => setScanOpen(false), [])
+    openWizardModal()
+  }, [setupAddonId, openWizardModal])
+  const handleOpenScan = useCallback(() => openScanModal(), [openScanModal])
+  const handleCloseScan = closeScanModal
 
   useEventInvalidation(
     ['integrations'],

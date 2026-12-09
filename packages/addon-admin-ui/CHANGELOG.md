@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+- Integrations wizard, network scan, integration dialogs, provider-instance dialogs and the device quick-detail modal now open on a history entry: Back (browser or phone) closes the modal and stays on the page; a reload or shared link reopens it.
 
 ## [0.1.84] - 2026-12-08
 

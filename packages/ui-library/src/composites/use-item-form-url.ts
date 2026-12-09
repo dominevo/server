@@ -30,6 +30,76 @@ export interface UseItemFormUrlResult {
   readonly close: () => void
 }
 
+let backInFlight = false
+
+/**
+ * Closes an editor by going back over the entry that opened it. A second call
+ * before the first `popstate` is ignored (Esc and the X in one tick), so two
+ * closes never walk off the page.
+ */
+function goBackOverFormEntry(): void {
+  if (backInFlight) return
+  backInFlight = true
+  const release = (): void => {
+    backInFlight = false
+    window.removeEventListener('popstate', release)
+  }
+  window.addEventListener('popstate', release)
+  // A back that never lands (no previous entry) must not wedge later closes.
+  window.setTimeout(release, 1000)
+  window.history.back()
+}
+
+function hasAnyParam(keys: readonly string[]): boolean {
+  const params = new URLSearchParams(window.location.search)
+  return keys.some((key) => params.has(key))
+}
+
+export interface UseModalUrlFlagResult {
+  readonly open: boolean
+  /** The param's value while open (`1` for a plain flag, a subject id otherwise); null when shut. */
+  readonly value: string | null
+  /** Pushes one history entry carrying `?<key>=<value>` (default `1`); Back closes the modal. */
+  readonly openModal: (value?: string) => void
+  /** Goes back over the entry `openModal` pushed; replaces the param on a deep link. */
+  readonly close: () => void
+  /** Hands over to another modal (`?<otherKey>=1`) on the SAME history entry: no push, no stale entry. */
+  readonly swapTo: (otherKey: string) => void
+}
+
+/**
+ * A modal owned by `?<key>=1` (a wizard, a scan, a log viewer) or by `?<key>=<id>` when the
+ * modal has a subject (the device quick-detail). Same
+ * mechanism as `useItemFormUrl({ push: true })`: opening pushes an entry,
+ * Back closes, closing goes back over it, a reload or deep link opens it.
+ */
+export function useModalUrlFlag(key: string): UseModalUrlFlagResult {
+  const [param, setParam] = useUrlQueryParam(key)
+  const openModal = useCallback(
+    (value: string = '1'): void => {
+      if (new URLSearchParams(window.location.search).get(key) === value) return
+      writeUrlParams({ [key]: value }, 'push')
+    },
+    [key],
+  )
+  const close = useCallback((): void => {
+    if (!hasAnyParam([key])) return
+    if (isFormOpenEntry()) {
+      goBackOverFormEntry()
+      return
+    }
+    setParam(null)
+  }, [key, setParam])
+  const swapTo = useCallback(
+    (otherKey: string): void => {
+      writeUrlParams({ [key]: null, [otherKey]: '1' }, isFormOpenEntry() ? 'replace-open' : 'push')
+    },
+    [key],
+  )
+  const value = param !== null && param !== '' ? param : null
+  return { open: value !== null, value, openModal, close, swapTo }
+}
+
 export function useItemFormUrl(options: UseItemFormUrlOptions = {}): UseItemFormUrlResult {
   const newKey = options.newKey ?? 'new'
   const editKey = options.editKey ?? 'edit'
@@ -65,13 +135,13 @@ export function useItemFormUrl(options: UseItemFormUrlOptions = {}): UseItemForm
   )
 
   const close = useCallback((): void => {
-    if (push && isFormOpenEntry()) {
-      window.history.back()
+    if (push && isFormOpenEntry() && hasAnyParam([newKey, editKey])) {
+      goBackOverFormEntry()
       return
     }
     setNewParam(null)
     setEditParam(null)
-  }, [push, setEditParam, setNewParam])
+  }, [push, newKey, editKey, setEditParam, setNewParam])
 
   return { state, openNew, openEdit, close }
 }

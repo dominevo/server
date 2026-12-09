@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+- Modals can now own a history entry (useModalUrlFlag): Back closes the modal, and closing it leaves no stale entry.
 
 ## [0.1.49] - 2026-12-08
 

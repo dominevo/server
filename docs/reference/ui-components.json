@@ -23891,6 +23891,13 @@
       "summary": ""
     },
     {
+      "name": "useModalUrlFlag",
+      "kind": "hook",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/use-item-form-url.ts",
+      "summary": "A modal owned by `?<key>=1` (a wizard, a scan, a log viewer) or by `?<key>=<id>` when the modal has a subject (the device quick-detail). Same mechanism as `useItemFormUrl({ push: true })`: opening pushes an entry, Bac…"
+    },
+    {
       "name": "useNavigation",
       "kind": "hook",
       "area": "hooks",

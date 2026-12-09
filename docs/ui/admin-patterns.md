@@ -148,6 +148,14 @@ URL via `useItemFormUrl` (`?new=1` or `?edit=<id>`, replace). Reference shell:
 Notification Center Rules (`pages/system/NotificationRules.tsx`). Delete uses
 `useConfirm`.
 
+**A modal opened from a page pushes a history entry** (planning#1069): Back (browser or phone)
+closes it and stays on the page; X / Esc / Cancel go back over the entry, so none stacks up; a
+reload or a link with the param shows it. Use `useItemFormUrl({ push: true })` for a named item and
+`useModalUrlFlag(key)` for any other modal (`?wizard=1`, or `?device=<id>` with a subject:
+`openModal(id)`, `value`). Never a bare `useState` for a modal's open state on a page. A modal
+that hands over to another uses `swapTo(otherKey)` (same entry), never close-then-open (the back is
+asynchronous and would undo the push).
+
 **Provider entries.** Selection may still use a pill strip; **editing** an
 entry is a full `ItemFormDialog`. Informational fields belong in that
 provider’s config schema inside the modal. **Add** is case-by-case: e.g.

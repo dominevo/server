@@ -30,6 +30,7 @@ import {
   useIntegrationsDelete,
   useIntegrationsList,
   useIntegrationsUpdate,
+  useModalUrlFlag,
   useSystem,
   Button,
 } from '@dominevo/ui-library'
@@ -87,9 +88,17 @@ function AddonIntegrationsView({ addonId }: AddonIntegrationsViewProps): ReactEl
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const system = useSystem()
-  const [showAddDevice, setShowAddDevice] = useState(false)
-  const [showConfig, setShowConfig] = useState(false)
-  const [showLogs, setShowLogs] = useState(false)
+  const addDeviceModal = useModalUrlFlag('add-device')
+  const configModal = useModalUrlFlag('config')
+  const logsModal = useModalUrlFlag('logs')
+  const showAddDevice = addDeviceModal.open
+  const showConfig = configModal.open
+  const showLogs = logsModal.open
+  const setShowAddDevice = (next: boolean): void =>
+    next ? addDeviceModal.openModal() : addDeviceModal.close()
+  const setShowConfig = (next: boolean): void =>
+    next ? configModal.openModal() : configModal.close()
+  const setShowLogs = (next: boolean): void => (next ? logsModal.openModal() : logsModal.close())
 
   // The addon's instances, and which one the page shows (`?instance=`; none
   // named → the first). Every action on the page — settings, enable/disable,

@@ -32,6 +32,7 @@ import {
   useDeviceManagerGetBindings,
   useDeviceManagerGetDevice,
   useDeviceSeriesList,
+  useModalUrlFlag,
 } from '@dominevo/ui-library'
 import { useCallback, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -215,9 +216,13 @@ export interface DeviceQuickDetailHostProps {
 
 /** App-shell host: context for every DeviceItem + the modal when open. */
 export function DeviceQuickDetailHost({ children }: DeviceQuickDetailHostProps): ReactNode {
-  const [deviceId, setDeviceId] = useState<number | null>(null)
-  const open = useCallback((id: number) => setDeviceId(id), [])
-  const close = useCallback(() => setDeviceId(null), [])
+  // The open device lives in `?device=<id>` and opening pushes a history entry: Back closes the
+  // modal and stays on the page; a reload or a shared link opens it.
+  const modal = useModalUrlFlag('device')
+  const { openModal, close } = modal
+  const parsed = modal.value === null ? Number.NaN : Number(modal.value)
+  const deviceId = Number.isInteger(parsed) && parsed > 0 ? parsed : null
+  const open = useCallback((id: number) => openModal(String(id)), [openModal])
 
   return (
     <DeviceQuickDetailProvider open={open}>
