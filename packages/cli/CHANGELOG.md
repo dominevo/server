@@ -15,9 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Capacity is shown as two numbers: planned N cameras (what Auto tune puts on the node, with its headroom) and the measured limit M
 - Hub-only vs hub-plus-agents is judged against the planned cameras (Auto tune headroom), not the raw measured limit
 - MCP: configure_secret_request always returns the file path and describes its input; the secret refusal links the hub address you configured and names configure_secret_request
-
-
 - The notification-rule questionnaire accepts sunrise, sunset, dawn and dusk (with +/- minutes) for active and quiet hours.
+
+
+
 
 ## [0.1.21] - 2026-12-08
 
