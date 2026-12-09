@@ -630,7 +630,7 @@ export function noProviderError(capName: string, nodeId: string | undefined): TR
       {
         reason: 'no-provider',
         ...(onNode ? { nodeId } : {}),
-        rejected: [{ kind: 'hub-in-process', why: 'no provider bound for this cap' }],
+        rejected: [],
       },
       userError('cap.provider-not-available', { cap: capName }, message),
     ),

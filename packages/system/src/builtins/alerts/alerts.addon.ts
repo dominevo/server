@@ -233,17 +233,33 @@ const DEFAULT_CONFIG: AlertCenterConfig = {
 }
 
 /**
- * One card per (node, package, version) for "update available": the check repeats on every
- * poll and each repeat used to stack an identical info card. `null` for any other category,
- * or an event that names no package or version to key on.
+ * One card per (node, target, package set with versions) for "update available": the check
+ * repeats on every poll and each repeat used to stack an identical info card. The emitter
+ * announces a scope's WHOLE list in `data.packages`, so a new version of any package in it is
+ * a new card; a payload with no list falls back to its head package and version. `null` for
+ * any other category, or an event that names nothing to key on.
  */
 function updateAvailableAlertId(category: string, data: Record<string, unknown>): string | null {
   if (category !== 'update.available') return null
-  const pkg = data['packageName']
-  const latest = data['latestVersion']
-  if (typeof pkg !== 'string' || typeof latest !== 'string') return null
+  const names: string[] = []
+  const rows = data['packages']
+  if (Array.isArray(rows)) {
+    for (const row of rows) {
+      if (typeof row !== 'object' || row === null) continue
+      const pkg: unknown = Reflect.get(row, 'packageName')
+      const latest: unknown = Reflect.get(row, 'latestVersion')
+      if (typeof pkg === 'string' && typeof latest === 'string') names.push(`${pkg}@${latest}`)
+    }
+  }
+  if (names.length === 0) {
+    const pkg = data['packageName']
+    const latest = data['latestVersion']
+    if (typeof pkg !== 'string' || typeof latest !== 'string') return null
+    names.push(`${pkg}@${latest}`)
+  }
   const node = typeof data['nodeId'] === 'string' ? data['nodeId'] : 'hub'
-  return `update-available:${node}:${pkg}:${latest}`
+  const target = typeof data['target'] === 'string' ? data['target'] : 'package'
+  return `update-available:${node}:${target}:${names.toSorted().join(',')}`
 }
 
 const EVENT_SOURCE = { type: 'addon', id: 'alert-center' } as const

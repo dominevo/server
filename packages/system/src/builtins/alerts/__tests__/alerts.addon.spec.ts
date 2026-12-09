@@ -652,6 +652,49 @@ describe('AlertCenterAddon', () => {
       })
     })
 
+    it('keys a scope list on every package version, node and target', async () => {
+      const base = {
+        timestamp: new Date(),
+        source: { type: 'core' as const, id: 'system' },
+        category: 'update.available' as KnownEventCategory,
+      }
+      const server = { packageName: '@dominevo/server', latestVersion: '1.2.9' }
+      const list = (addonVersion: string, nodeId: string, target: string) => ({
+        ...server,
+        nodeId,
+        target,
+        packages: [server, { packageName: 'addon-a', latestVersion: addonVersion }],
+      })
+      eventBus._fire('update.available', {
+        id: 'e1',
+        ...base,
+        data: list('2.0.0', 'hub', 'package'),
+      })
+      eventBus._fire('update.available', {
+        id: 'e2',
+        ...base,
+        data: list('2.0.0', 'hub', 'package'),
+      })
+      eventBus._fire('update.available', {
+        id: 'e3',
+        ...base,
+        data: list('3.0.0', 'hub', 'package'),
+      })
+      eventBus._fire('update.available', {
+        id: 'e4',
+        ...base,
+        data: list('3.0.0', 'agent-1', 'package'),
+      })
+      eventBus._fire('update.available', {
+        id: 'e5',
+        ...base,
+        data: list('3.0.0', 'hub', 'wrapper'),
+      })
+      await vi.waitFor(async () => {
+        expect(await addon.listAlerts()).toHaveLength(4)
+      })
+    })
+
     it('ignores device.registered — adoptions are not operator alerts', async () => {
       eventBus._fire(
         'device.registered',

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CapRouteError } from '@dominevo/server/system'
+import { formatTrpcError } from '../../api/trpc/cap-route-error-formatter.js'
 import { noProviderError } from '../../api/trpc/cap-router-runtime.js'
 
 function routeCause(err: Error): CapRouteError | null {
@@ -19,5 +20,19 @@ describe('the live no-provider refusal', () => {
       reason: 'no-provider',
       nodeId: 'agent-1',
     })
+  })
+
+  it('reaches the wire as capRouteReason no-provider, with no invented rejection', () => {
+    const error = noProviderError('network-access', undefined)
+    const shape = formatTrpcError({
+      error,
+      shape: {
+        message: error.message,
+        code: -32002,
+        data: { code: 'PRECONDITION_FAILED', httpStatus: 412, path: 'x' },
+      },
+    })
+    expect(shape.data.capRouteReason).toBe('no-provider')
+    expect(shape.data.capRouteRejected ?? []).toEqual([])
   })
 })
