@@ -133,11 +133,14 @@ const PROVIDERS_GUIDE_EN =
 export const MediaLibrarySettingsSchema = z.object({
   seriesArrUrl: BaseUrlSchema.default(''),
   seriesArrKey: z.string().default(''),
+  /** The source switch, separate from the connection: off keeps the URL and key for an import. */
+  seriesArrSourceEnabled: z.boolean().default(true),
   /** Where the series app sees the library, and where this node mounts it. */
   seriesPathFrom: z.string().default(''),
   seriesPathTo: z.string().default(''),
   moviesArrUrl: BaseUrlSchema.default(''),
   moviesArrKey: z.string().default(''),
+  moviesArrSourceEnabled: z.boolean().default(true),
   moviesPathFrom: z.string().default(''),
   moviesPathTo: z.string().default(''),
   /** Plain folders walked for files the arr apps do not know, one absolute path per line. */
@@ -186,6 +189,9 @@ export interface ArrSourceSettings {
 export interface ResolvedSources {
   readonly series: ArrSourceSettings | null
   readonly movies: ArrSourceSettings | null
+  /** URL and key set, enabled or not: what a read-only import of the arr apps needs. */
+  readonly seriesConnection?: ArrSourceSettings | null
+  readonly moviesConnection?: ArrSourceSettings | null
   readonly folderRoots: readonly string[]
   /** Videos folders (the Videos section); absent means none. */
   readonly videoRoots?: readonly string[]
@@ -206,7 +212,10 @@ function rootLines(text: string): string[] {
     .filter((line) => line !== '')
 }
 
-/** A source is on only when both its URL and key are set; a half-filled one is off, not guessed. */
+/**
+ * A source is ON only when both its URL and key are set AND it is enabled; a half-filled one is off, not
+ * guessed. The `*Connection` fields ignore the switch: a read-only import needs the connection, not the source.
+ */
 export function resolveSources(settings: MediaLibrarySettings): ResolvedSources {
   const pick = (
     baseUrl: string,
@@ -217,19 +226,23 @@ export function resolveSources(settings: MediaLibrarySettings): ResolvedSources 
     baseUrl === '' || apiKey === ''
       ? null
       : { baseUrl, apiKey, pathFrom: pathFrom.trim(), pathTo: pathTo.trim() }
+  const seriesConnection = pick(
+    settings.seriesArrUrl,
+    settings.seriesArrKey,
+    settings.seriesPathFrom,
+    settings.seriesPathTo,
+  )
+  const moviesConnection = pick(
+    settings.moviesArrUrl,
+    settings.moviesArrKey,
+    settings.moviesPathFrom,
+    settings.moviesPathTo,
+  )
   return {
-    series: pick(
-      settings.seriesArrUrl,
-      settings.seriesArrKey,
-      settings.seriesPathFrom,
-      settings.seriesPathTo,
-    ),
-    movies: pick(
-      settings.moviesArrUrl,
-      settings.moviesArrKey,
-      settings.moviesPathFrom,
-      settings.moviesPathTo,
-    ),
+    series: settings.seriesArrSourceEnabled ? seriesConnection : null,
+    movies: settings.moviesArrSourceEnabled ? moviesConnection : null,
+    seriesConnection,
+    moviesConnection,
     folderRoots: rootLines(settings.folderRoots),
     videoRoots: rootLines(settings.videoRoots),
     metadataSteps: resolveMetadataSteps(settings),
@@ -313,6 +326,17 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
       titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_series.title',
       fields: [
         {
+          type: 'boolean',
+          key: 'seriesArrSourceEnabled',
+          label: 'Use Sonarr as a source',
+          labelKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_series.seriesArrSourceEnabled.label',
+          description:
+            'Off keeps the URL and key (the follow import still reads Sonarr) but stops scanning it.',
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_series.seriesArrSourceEnabled.description',
+        },
+        {
           type: 'text',
           key: 'seriesArrUrl',
           label: 'Sonarr URL',
@@ -353,6 +377,17 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
       title: 'Movies source',
       titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_movies.title',
       fields: [
+        {
+          type: 'boolean',
+          key: 'moviesArrSourceEnabled',
+          label: 'Use Radarr as a source',
+          labelKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_movies.moviesArrSourceEnabled.label',
+          description:
+            'Off keeps the URL and key (the follow import still reads Radarr) but stops scanning it.',
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_movies.moviesArrSourceEnabled.description',
+        },
         {
           type: 'text',
           key: 'moviesArrUrl',

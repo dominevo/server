@@ -375,7 +375,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         refused: result.reason,
         message:
           result.reason === 'arr-source-on'
-            ? `Clear the ${result.sources.join(' and ')} source (URL and key) and rescan first: the import only runs once the source is off`
+            ? `Switch off the ${result.sources.join(' and ')} source (or clear its URL and key) and rescan first: the import only runs once the source is off`
             : 'A Sonarr/Radarr import is already running',
       }
     }

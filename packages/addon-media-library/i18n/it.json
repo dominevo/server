@@ -82,5 +82,9 @@
   "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-import-preview.label": "Anteprima dell'importazione da Sonarr/Radarr",
   "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-import-preview.description": "Prima aggiungi le cartelle delle librerie arr (come le vede questo hub) a Cartelle, svuota URL e chiave di Sonarr e Radarr e riesegui la scansione. L'anteprima collega ogni elemento Sonarr/Radarr all'elemento cartella con lo stesso file e conta cosa verrebbe spostato: stato di visione, watchlist, blocchi, pin, marcatori. Non scrive nulla.",
   "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-import-run.label": "Importa da Sonarr/Radarr",
-  "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-import-run.description": "Sposta lo stato di ogni elemento collegato sul suo elemento cartella, poi rimuove l'elemento Sonarr/Radarr. Gli elementi senza file corrispondente restano. Si può rieseguire: una seconda esecuzione non sposta nulla. Esegui prima l'anteprima."
+  "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-import-run.description": "Sposta lo stato di ogni elemento collegato sul suo elemento cartella, poi rimuove l'elemento Sonarr/Radarr. Gli elementi senza file corrispondente restano. Si può rieseguire: una seconda esecuzione non sposta nulla. Esegui prima l'anteprima.",
+  "mediaLibraryAddon.clusterSettings.s_series.seriesArrSourceEnabled.label": "Usa Sonarr come sorgente",
+  "mediaLibraryAddon.clusterSettings.s_series.seriesArrSourceEnabled.description": "Disattivata mantiene URL e chiave (l'importazione dei seguiti legge ancora Sonarr) ma smette di scansionarlo.",
+  "mediaLibraryAddon.clusterSettings.s_movies.moviesArrSourceEnabled.label": "Usa Radarr come sorgente",
+  "mediaLibraryAddon.clusterSettings.s_movies.moviesArrSourceEnabled.description": "Disattivata mantiene URL e chiave (l'importazione dei seguiti legge ancora Radarr) ma smette di scansionarlo."
 }
