@@ -16,15 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Hub-only vs hub-plus-agents is judged against the planned cameras (Auto tune headroom), not the raw measured limit
 - MCP: configure_secret_request always returns the file path and describes its input; the secret refusal links the hub address you configured and names configure_secret_request
 - The notification-rule questionnaire accepts sunrise, sunset, dawn and dusk (with +/- minutes) for active and quiet hours.
-
-
-
 - ops_status and the setup wizard now say when the container image or desktop app is behind, not only ops_update_check
 - the setup wizard tells you to open the hub at its https address before adding a passkey when the hub address in use is plain http
 - docs_read with a heading the page does not carry (a wizard step title or anchor) now returns the whole page and says so, instead of nothing
 - the backup schedule preview lists next runs as local date and time with the time zone instead of epoch milliseconds
 - the 'outdated' version banner clears as soon as ops_update_apply has answered, instead of lingering for up to 15 minutes
 - The setup check no longer assumes a camera count: with none given it sizes the base load and says no cameras yet
+
 
 
 
