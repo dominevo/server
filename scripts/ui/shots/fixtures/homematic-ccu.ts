@@ -82,7 +82,7 @@ function dp(
   }
 }
 
-const ACTIONS: Readonly<Record<string, unknown>> = {
+export const ACTIONS: Readonly<Record<string, unknown>> = {
   getCcuDeviceState: {
     address: '00315F298E5093',
     name: 'Bagno',

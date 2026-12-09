@@ -229,6 +229,29 @@ describe('HomematicCcuPage devices', () => {
     expect(await screen.findByText('The CCU has no devices')).toBeTruthy()
   })
 
+  function mountRead(answer: Record<string, unknown>) {
+    window.history.replaceState(null, '', '/?tab=devices')
+    const { trpc } = fakeTrpc({
+      listCcus: () => [{ integrationId: 'hm_1', name: 'Casa', connected: true }],
+      listCcuDevices: () => answer,
+    })
+    mountPage(trpc)
+  }
+
+  it('names the error and offers a retry when the device read failed, never "no devices"', async () => {
+    mountRead({ devices: [], devicesRead: 'failed', devicesError: 'XML-RPC timeout' })
+    expect(await screen.findByText('Could not read the CCU devices')).toBeTruthy()
+    expect(screen.getByText('XML-RPC timeout')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /retry|try again/i })).toBeTruthy()
+    expect(screen.queryByText('The CCU has no devices')).toBeNull()
+  })
+
+  it('says the devices are not read yet when nothing was asked, never "no devices"', async () => {
+    mountRead({ devices: [], devicesRead: 'not-read', devicesError: 'not connected' })
+    expect(await screen.findByText('Devices not read yet')).toBeTruthy()
+    expect(screen.queryByText('The CCU has no devices')).toBeNull()
+  })
+
   it('links an adopted device to its Dominevo page and puts Open device page first', async () => {
     const navigate = vi.fn()
     window.history.replaceState(null, '', '/?tab=devices')

@@ -117,7 +117,8 @@ export function CcuPairingTab(props: { readonly trpc: CcuTrpc; readonly integrat
   const [confirmed, setConfirmed] = useState<ReadonlySet<string>>(() => new Set())
 
   useEffect(() => {
-    if (baseline === null && devices.data !== undefined) {
+    // A baseline taken from a read that failed would list every device as newly found.
+    if (baseline === null && devices.data !== undefined && devices.data.devicesRead === 'ok') {
       setBaseline(new Set(devices.data.devices.map((device) => device.address)))
     }
   }, [baseline, devices.data])
@@ -212,6 +213,14 @@ export function CcuPairingTab(props: { readonly trpc: CcuTrpc; readonly integrat
       <SectionCard headingId="hm-pairing-found" title={t('pairing.foundTitle')}>
         {devices.error !== null && baseline === null ? (
           <p className="p-3 text-xs text-danger">{devices.error}</p>
+        ) : devices.data?.devicesRead === 'failed' && baseline === null ? (
+          <p className="p-3 text-xs text-danger">
+            {devices.data.devicesError ?? t('devices.readFailed')}
+          </p>
+        ) : baseline === null ? (
+          <p className="p-3 text-sm text-foreground-subtle" data-testid="hm-pairing-unknown">
+            {t('devices.notRead')}
+          </p>
         ) : found.length === 0 ? (
           <p className="p-3 text-sm text-foreground-subtle" data-testid="hm-pairing-none">
             {anyOpen ? t('pairing.foundWaiting') : t('pairing.foundNone')}

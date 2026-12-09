@@ -367,6 +367,30 @@ export function CcuDevicesTab(props: {
     )
   }
 
+  // A read that failed or never happened is not "the CCU has no devices" (only `ok` may reach the table).
+  if (devices.data !== undefined && devices.data.devicesRead === 'failed') {
+    return (
+      <ErrorBox
+        title={t('devices.readFailed')}
+        message={devices.data.devicesError ?? t('devices.loadFailed')}
+        onRetry={devices.reload}
+      />
+    )
+  }
+  if (devices.data !== undefined && devices.data.devicesRead === 'not-read') {
+    return (
+      <EmptyState
+        title={t('devices.notRead')}
+        description={devices.data.devicesError ?? t('devices.notReadHint')}
+        action={
+          <Button type="button" variant="outline" size="sm" onClick={devices.reload}>
+            {t('devices.retry')}
+          </Button>
+        }
+      />
+    )
+  }
+
   const selection = resolveDeviceSelection(deviceParam, devices.data?.devices)
   const groupLabel: Readonly<Record<string, string>> = {
     issue: t('devices.groupIssue'),

@@ -136,7 +136,11 @@
     "eventsOk": "Eventi: ok",
     "eventsMissing": "Eventi: nessun programma",
     "eventsInactive": "Eventi: programma spento",
-    "eventsUnknown": "Eventi: sconosciuto"
+    "eventsUnknown": "Eventi: sconosciuto",
+    "readFailed": "Impossibile leggere i dispositivi della CCU",
+    "notRead": "Dispositivi non ancora letti",
+    "notReadHint": "La CCU non è collegata, quindi i suoi dispositivi non sono stati richiesti.",
+    "retry": "Riprova"
   },
   "heating": {
     "loadFailed": "Impossibile leggere il riscaldamento",
