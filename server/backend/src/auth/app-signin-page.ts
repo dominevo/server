@@ -217,7 +217,7 @@ export function appSignInPage(input: AppSignInPageInput): string {
     )
     .join('')
   const credsStep =
-    `<div id="creds-step">` +
+    `<div id="creds-step" class="stack">` +
     appParagraph(t.signin.body) +
     `<form id="creds" autocomplete="on">` +
     field(
@@ -234,9 +234,9 @@ export function appSignInPage(input: AppSignInPageInput): string {
     sso +
     `</div>`
   const factorStep =
-    `<div id="factor-step" hidden>` +
+    `<div id="factor-step" class="stack" hidden>` +
     appParagraph(t.signin.factorHeading) +
-    `<form id="totp"><div id="factor-totp">` +
+    `<form id="totp"><div id="factor-totp" class="stack">` +
     field(
       'code',
       t.signin.codeLabel,

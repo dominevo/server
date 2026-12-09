@@ -72,6 +72,7 @@ const COMPONENT_CSS = [
   `[hidden]{display:none!important}`,
   `a.btn{box-sizing:border-box}`,
   `.actions{display:flex;flex-direction:column;gap:var(--spacing-md)}`,
+  `.stack{display:flex;flex-direction:column;gap:var(--spacing-xl)}`,
 ].join('')
 
 /** The one stylesheet, as served: the generated tokens followed by the component rules. */
