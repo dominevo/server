@@ -393,7 +393,7 @@ describe('AddManyDialog filter row on a phone', () => {
     Object.defineProperty(window, 'matchMedia', {
       writable: true,
       value: (query: string) => ({
-        matches: query.includes('max-width: 639px'),
+        matches: query.includes('max-width: 639px') || query.includes('max-width: 767px'),
         media: query,
         addEventListener: () => {},
         removeEventListener: () => {},
@@ -421,6 +421,15 @@ describe('AddManyDialog filter row on a phone', () => {
     const list = screen.getByRole('list', { name: 'Group by' })
     fireEvent.click(within(list).getByRole('button', { name: 'Area' }))
     expect(headings()).toEqual(['Cellar · 1', 'Hall · 2', 'Porch · 1'])
+    // a single-choice pick closes the sheet
+    expect(screen.queryByRole('list', { name: 'Group by' })).toBeNull()
+  })
+
+  it('opens the choice as a bottom sheet dialog', () => {
+    open({ items: ROWS })
+    fireEvent.click(screen.getByTestId('shell-group-by'))
+    const list = screen.getByRole('list', { name: 'Group by' })
+    expect(list.closest('[role="dialog"]')).not.toBeNull()
   })
 
   it('filters from a facet sheet with a count on its trigger', () => {
@@ -430,5 +439,7 @@ describe('AddManyDialog filter row on a phone', () => {
     fireEvent.click(within(list).getAllByRole('checkbox')[0]!)
     expect(screen.getByTestId('shell-facet-type').textContent).toContain('1')
     expect(names().length).toBeLessThan(4)
+    // a multi-choice facet sheet stays open for further ticks
+    expect(screen.getByRole('list', { name: 'Device type' })).toBeTruthy()
   })
 })

@@ -7,7 +7,7 @@
  * on a phone, with a single-choice or a multi-choice list.
  */
 import { ChevronDown } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useUiText } from '../../contexts/ui-text'
 import { cn } from '../../lib/cn'
 import { Button } from '../../primitives/button'
@@ -142,10 +142,11 @@ function PhoneChoice({
   readonly valueText: string
   readonly active: boolean
   readonly testId: string
-  readonly children: ReactNode
+  readonly children: (close: () => void) => ReactNode
 }): ReactNode {
+  const [open, setOpen] = useState(false)
   return (
-    <Popover className="block min-w-0">
+    <Popover className="block min-w-0" open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         aria-label={title}
         data-testid={testId}
@@ -168,7 +169,7 @@ function PhoneChoice({
       </PopoverTrigger>
       <PopoverContent className="max-h-[70dvh] overscroll-contain p-2">
         <p className="px-2 pb-1 text-xs font-medium text-foreground-muted">{title}</p>
-        {children}
+        {children(() => setOpen(false))}
       </PopoverContent>
     </Popover>
   )
@@ -224,18 +225,21 @@ function PhoneFilterRow(props: ShellFilterRowProps): ReactNode {
           active={false}
           testId="shell-group-by"
         >
-          <SingleList
-            title={groupTitle}
-            options={groupModes.map((mode) => ({
-              id: mode,
-              label: groupModeLabel(mode),
-            }))}
-            selected={groupBy}
-            onPick={(id) => {
-              const mode = groupModes.find((m) => m === id)
-              if (mode) onGroupBy(mode)
-            }}
-          />
+          {(close) => (
+            <SingleList
+              title={groupTitle}
+              options={groupModes.map((mode) => ({
+                id: mode,
+                label: groupModeLabel(mode),
+              }))}
+              selected={groupBy}
+              onPick={(id) => {
+                const mode = groupModes.find((m) => m === id)
+                if (mode) onGroupBy(mode)
+                close()
+              }}
+            />
+          )}
         </PhoneChoice>
       )}
       {facets.map((choice) => {
@@ -248,12 +252,14 @@ function PhoneFilterRow(props: ShellFilterRowProps): ReactNode {
             active={ticked.length > 0}
             testId={`shell-facet-${choice.facet}`}
           >
-            <FacetList
-              choice={choice}
-              ticked={ticked}
-              onToggle={(value) => props.onToggleFacetValue(choice.facet, value)}
-              onClear={() => props.onClearFacet(choice.facet)}
-            />
+            {() => (
+              <FacetList
+                choice={choice}
+                ticked={ticked}
+                onToggle={(value) => props.onToggleFacetValue(choice.facet, value)}
+                onClear={() => props.onClearFacet(choice.facet)}
+              />
+            )}
           </PhoneChoice>
         )
       })}
@@ -264,12 +270,17 @@ function PhoneFilterRow(props: ShellFilterRowProps): ReactNode {
           active={false}
           testId="shell-show"
         >
-          <SingleList
-            title={showTitle}
-            options={shows}
-            selected={props.activeShowId}
-            onPick={props.onShow}
-          />
+          {(close) => (
+            <SingleList
+              title={showTitle}
+              options={shows}
+              selected={props.activeShowId}
+              onPick={(id) => {
+                props.onShow(id)
+                close()
+              }}
+            />
+          )}
         </PhoneChoice>
       )}
     </div>
