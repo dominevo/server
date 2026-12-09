@@ -1,4 +1,8 @@
 /**
+ * Superseded by `selector/core/selector-model` (a superset of this file): the
+ * `OptionSelect` rewire happens in batch W1 of planning#1093. Do not extend.
+ */
+/**
  * Pure filter/partition helpers for OptionSelect.
  *
  * Search is a case-insensitive substring match folded over each option's

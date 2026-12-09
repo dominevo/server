@@ -1,4 +1,4 @@
-import { fuzzyMatch, normalizeForSearch } from '../../composites/fuzzy-match'
+import { fuzzyMatch } from '../../composites/fuzzy-match'
 import type { SelectorEmptyMeans, SelectorHeaderAction, SelectorOption } from './selector-types'
 
 /** Number of options at/above which search is shown by default. */
@@ -9,43 +9,66 @@ function foldAccents(text: string): string {
   return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 }
 
-function optionMatches(option: SelectorOption, query: string): boolean {
-  const folded = foldAccents(query)
-  return [option.label, option.detail, option.value].some(
-    (text) => text !== undefined && fuzzyMatch(folded, foldAccents(text)),
-  )
+/** Does one word of the query hit the option's folded text (plain, or ignoring hyphens/spaces)? */
+function tokenHits(token: string, haystack: string): boolean {
+  return haystack.includes(token) || fuzzyMatch(token, haystack)
+}
+
+function optionMatches(option: SelectorOption, tokens: readonly string[]): boolean {
+  const haystack = foldAccents(
+    [option.value, option.label, option.detail]
+      .filter((t): t is string => typeof t === 'string' && t.length > 0)
+      .join(' '),
+  ).toLowerCase()
+  return tokens.every((t) => tokenHits(t, haystack))
 }
 
 /**
- * Filter by a free-text query (fuzzy, accent-insensitive). An empty query
- * returns the same array. A parent stays when it or a child matches; it then
+ * Filter by a free-text query (fuzzy, accent-insensitive). Every word of the
+ * query must hit the option's value, label or detail (AND, any order), as the
+ * old OptionSelect filter did. An empty query returns the same array. A parent stays when it or a child matches; it then
  * carries only the matching children, unless the parent itself matched.
  */
 export function filterSelectorOptions(
   options: readonly SelectorOption[],
   query: string,
 ): readonly SelectorOption[] {
-  if (normalizeForSearch(query).length === 0) return options
+  const tokens = foldAccents(query).toLowerCase().split(/\s+/).filter(Boolean)
+  if (tokens.length === 0) return options
   const out: SelectorOption[] = []
   for (const option of options) {
-    if (optionMatches(option, query)) {
+    if (optionMatches(option, tokens)) {
       out.push(option)
       continue
     }
-    const children = option.children?.filter((child) => optionMatches(child, query))
+    const children = option.children?.filter((child) => optionMatches(child, tokens))
     if (children !== undefined && children.length > 0) out.push({ ...option, children })
   }
   return out
 }
 
-/** Search shows at 8 options or more, and always for an async source; an explicit flag wins. */
+export interface SearchableFlags {
+  /** A creatable selector needs the box to type the new value into. */
+  readonly creatable?: boolean
+  /** An async source is searched on the server, so the box is always there. */
+  readonly asyncSource?: boolean
+}
+
+/**
+ * Search shows at 8 options or more, for a creatable or async selector; an
+ * explicit flag wins (the superset of the old `resolveSearchable`).
+ */
 export function isSearchable(
   optionCount: number,
   override: boolean | 'auto' | undefined,
-  asyncSource = false,
+  flags: SearchableFlags = {},
 ): boolean {
   if (typeof override === 'boolean') return override
-  return asyncSource || optionCount >= SELECTOR_SEARCH_MIN_OPTIONS
+  return (
+    flags.asyncSource === true ||
+    flags.creatable === true ||
+    optionCount >= SELECTOR_SEARCH_MIN_OPTIONS
+  )
 }
 
 /** Toggle a value in a multi selection; adding past `maxItems` is refused, removing never is. */

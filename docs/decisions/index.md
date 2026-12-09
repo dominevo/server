@@ -1125,7 +1125,7 @@ that rots.
 | D1143 | [A secret reaches the hub through a local owner-only drop file the user pastes into, never through the assistant conversation](adr-1143-a-secret-reaches-the-hub-through-a-local-owner-only-drop-file-never-through-the-conversation.md) | ✅ accepted | 2026-12-08 |
 | D1144 | [A linked trigger is limited by one condition tree, not by two fixed gates](adr-1144-a-linked-trigger-is-limited-by-one-condition-tree.md) | ✅ accepted | 2026-12-08 |
 | D1145 | [A Zigbee device's firmware is its accessory child, not a sibling adoption candidate](adr-1145-a-zigbee-devices-firmware-is-its-accessory-child-not-a-sibling-candidate.md) | ✅ accepted | 2026-12-09 |
-| D1146 | [A selector's presentation is decided by window size, in one function](adr-1146-a-selector-opens-by-window-size-in-one-function-never-by-kind-page-or-os.md) | ✅ accepted | 2026-12-09 |
+| D1146 | [A selector's presentation is decided by window size, in one function](adr-1146-a-selectors-presentation-is-decided-by-window-size-in-one-function.md) | ✅ accepted | 2026-12-09 |
 | DNNN | [A rule groups system events that arrive within a few seconds into one summary](adr-DNNN-a-rule-groups-system-events-arriving-together.md) | 💭 proposed | 2026-11-12 |
 
 Conventions, and why the numbering looks the way it does:

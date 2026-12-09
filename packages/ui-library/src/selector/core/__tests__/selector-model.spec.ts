@@ -29,6 +29,11 @@ describe('filterSelectorOptions', () => {
     expect(filterSelectorOptions(cams, 'hikv').map((o) => o.value)).toEqual(['c1'])
     expect(filterSelectorOptions(cams, 'c2').map((o) => o.value)).toEqual(['c2'])
   })
+  it('requires every word of the query, in any order', () => {
+    expect(filterSelectorOptions(cams, 'door front').map((o) => o.value)).toEqual(['c1'])
+    expect(filterSelectorOptions(cams, 'front garage')).toEqual([])
+    expect(filterSelectorOptions(cams, 'hikvision door').map((o) => o.value)).toEqual(['c1'])
+  })
   it('keeps a parent whose child matches, with only the matching children', () => {
     const tree: readonly SelectorOption[] = [
       {
@@ -52,7 +57,12 @@ describe('isSearchable', () => {
     expect(SELECTOR_SEARCH_MIN_OPTIONS).toBe(8)
     expect(isSearchable(7, 'auto')).toBe(false)
     expect(isSearchable(8, undefined)).toBe(true)
-    expect(isSearchable(2, 'auto', true)).toBe(true)
+    expect(isSearchable(2, 'auto', { asyncSource: true })).toBe(true)
+  })
+  it('a creatable selector is searchable whatever the count', () => {
+    expect(isSearchable(2, 'auto', { creatable: true })).toBe(true)
+    expect(isSearchable(2, undefined, { creatable: true })).toBe(true)
+    expect(isSearchable(2, false, { creatable: true })).toBe(false)
   })
   it('an explicit flag wins', () => {
     expect(isSearchable(50, false)).toBe(false)

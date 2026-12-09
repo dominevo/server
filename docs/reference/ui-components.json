@@ -17759,7 +17759,7 @@
       "kind": "function",
       "area": "composites",
       "file": "packages/ui-library/src/composites/option-select/option-select-model.ts",
-      "summary": "Pure filter/partition helpers for OptionSelect."
+      "summary": "Superseded by `selector/core/selector-model` (a superset of this file): the `OptionSelect` rewire happens in batch W1 of planning#1093. Do not extend."
     },
     {
       "name": "resolveParentNames",

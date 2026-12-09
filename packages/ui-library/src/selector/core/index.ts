@@ -28,11 +28,7 @@ export {
   nextEnabled,
 } from './selector-keyboard'
 export type { SelectorKeyboardEntry } from './selector-keyboard'
-export {
-  COMPACT_MAX_HEIGHT,
-  COMPACT_MAX_WIDTH,
-  selectorPresentation,
-} from './selector-presentation'
+export { selectorPresentation } from './selector-presentation'
 export { selectorA11y } from './selector-a11y'
 export type {
   SelectorA11y,
