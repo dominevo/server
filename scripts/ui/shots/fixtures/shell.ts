@@ -121,6 +121,9 @@ export default defineFixtures({
     'deviceManager.getRoleDisplayDefaults': {},
     'deviceManager.listAll': [],
     'integrations.list': [],
+    // The Devices page mounts the Add device picker on desktop; unanswered it
+    // reads `null` where the real API returns an array.
+    'integrations.getAvailableTypes': [],
     'logs.query': {
       entries: [],
       nextBefore: null,
