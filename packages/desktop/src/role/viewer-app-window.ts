@@ -25,7 +25,7 @@ import type { IpcMainEvent, IpcMainInvokeEvent, Session } from 'electron'
 import { BrowserWindow, ipcMain, nativeImage, net, protocol, session, shell } from 'electron'
 import { AppViewManager } from './app-view'
 import { closeViewsWhenViewerResets, createElectronAppViewHost } from './app-view-electron'
-import { openAuthSessionWindow } from './auth-session-window'
+import { cancelAuthSession, openAuthSessionWindow } from './auth-session-window'
 import { CertRejectionMemory, installCertificateTrust } from './cert-trust'
 import { httpStatus } from './http-probe'
 import { prepareHub, type TrustPrompt } from './hub-prepare'
@@ -299,6 +299,9 @@ export class ViewerAppWindow {
     )
     ipcMain.handle(VIEWER_IPC.closeAppView, (event, viewId: unknown): void => {
       if (this.trusted(event)) this.appViews.close(viewId)
+    })
+    ipcMain.handle(VIEWER_IPC.cancelAuthSession, (event): void => {
+      if (this.trusted(event)) cancelAuthSession()
     })
     ipcMain.handle(VIEWER_IPC.openAuthSession, async (event, startUrl: unknown) => {
       if (!this.trusted(event) || typeof startUrl !== 'string') {

@@ -3,7 +3,7 @@ import type { DesktopAuthSessionResult } from '@dominevo/viewer-bridge'
 /**
  * A sign-in session that nobody finishes (the page hangs, the window is left open behind another)
  * still has to answer: the viewer's "Sign in" button waits on this promise. After this long the
- * session resolves `cancelled` and its window is closed. Five minutes covers a passkey or an SSO
+ * session resolves `failed` (reason `timeout`) and its window is closed. Five minutes covers a passkey or an SSO
  * round trip with a slow second factor, and no more.
  */
 export const AUTH_SESSION_TIMEOUT_MS = 5 * 60_000
@@ -23,7 +23,7 @@ export function createAuthSessionSettler(
   const timer = setTimeout(() => {
     if (done) return
     done = true
-    resolve({ status: 'cancelled' })
+    resolve({ status: 'failed', reason: 'timeout' })
     onTimeout()
   }, timeoutMs)
   return {

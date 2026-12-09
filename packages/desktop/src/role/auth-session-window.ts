@@ -22,6 +22,15 @@ export interface AuthSessionDeps {
   readonly log: (message: string) => void
 }
 
+/** The one sign-in in flight, so the viewer can cancel it. */
+let pending: { readonly win: BrowserWindow } | null = null
+
+/** Close the pending sign-in window, if any; its session settles `cancelled`. Idempotent. */
+export function cancelAuthSession(): void {
+  const current = pending
+  if (current !== null && !current.win.isDestroyed()) current.win.close()
+}
+
 export function openAuthSessionWindow(
   startUrl: string,
   deps: AuthSessionDeps,
@@ -38,7 +47,7 @@ export function openAuthSessionWindow(
     return Promise.resolve({ status: 'failed', reason: 'the sign-in address carries no state' })
   }
   return new Promise((resolve) => {
-    // Always settles: closed, completed, failed, or `cancelled` after AUTH_SESSION_TIMEOUT_MS.
+    // Always settles: closed, completed, failed, or `failed`/`timeout` after AUTH_SESSION_TIMEOUT_MS.
     const settler = createAuthSessionSettler(resolve, () => {
       deps.log('[viewer] auth session timed out; closing the sign-in window')
       if (!win.isDestroyed()) win.close()
@@ -47,7 +56,9 @@ export function openAuthSessionWindow(
     const win = new BrowserWindow({
       width: 520,
       height: 760,
-      modal: deps.parent !== null,
+      // macOS draws a modal child as a sheet with no title bar and no close button; a sign-in
+      // that hangs could then never be dismissed. There it is a normal, closable child window.
+      modal: deps.parent !== null && process.platform !== 'darwin',
       ...(deps.parent === null ? {} : { parent: deps.parent }),
       title: 'Sign in',
       backgroundColor: '#0c0a09',
@@ -59,6 +70,7 @@ export function openAuthSessionWindow(
       },
     })
     win.setMenuBarVisibility(false)
+    pending = { win }
 
     wireAuthNavigation(win.webContents, expectedState, {
       onCallback: (callbackUrl) => {
@@ -78,6 +90,7 @@ export function openAuthSessionWindow(
     })
     win.on('closed', () => {
       deps.log('[viewer] auth session window closed')
+      if (pending?.win === win) pending = null
       settle({ status: 'cancelled' })
     })
     win.loadURL(startUrl).catch((err: unknown) => {

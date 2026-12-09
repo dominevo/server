@@ -37,6 +37,7 @@ const bridge: DesktopViewerBridge = {
     ipcRenderer.invoke(VIEWER_IPC.prepareHub, url),
   openAuthSession: (startUrl: string): Promise<DesktopAuthSessionResult> =>
     ipcRenderer.invoke(VIEWER_IPC.openAuthSession, startUrl),
+  cancelAuthSession: (): Promise<void> => ipcRenderer.invoke(VIEWER_IPC.cancelAuthSession),
   migratedHubUrls: (): Promise<readonly string[]> => ipcRenderer.invoke(VIEWER_IPC.migratedHubUrls),
   ackMigratedHubUrls: (): Promise<void> => ipcRenderer.invoke(VIEWER_IPC.ackMigratedHubUrls),
   openAppView: (request: DesktopOpenAppViewRequest): Promise<DesktopOpenAppViewResult> =>

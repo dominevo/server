@@ -43,6 +43,7 @@ describe('the bridge the bundled viewer sees (preload-viewer)', () => {
       'appVersion',
       'bridgeApi',
       'browseHubs',
+      'cancelAuthSession',
       'closeAppView',
       'forgetHubCertificate',
       'installUpdate',

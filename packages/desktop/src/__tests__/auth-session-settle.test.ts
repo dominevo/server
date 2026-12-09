@@ -5,14 +5,14 @@ describe('auth session settler', () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())
 
-  it('resolves cancelled and closes the window when nobody finishes the sign-in', () => {
+  it('resolves failed/timeout and closes the window when nobody finishes the sign-in', () => {
     const resolve = vi.fn()
     const onTimeout = vi.fn()
     createAuthSessionSettler(resolve, onTimeout)
     vi.advanceTimersByTime(AUTH_SESSION_TIMEOUT_MS - 1)
     expect(resolve).not.toHaveBeenCalled()
     vi.advanceTimersByTime(1)
-    expect(resolve).toHaveBeenCalledWith({ status: 'cancelled' })
+    expect(resolve).toHaveBeenCalledWith({ status: 'failed', reason: 'timeout' })
     expect(onTimeout).toHaveBeenCalledTimes(1)
   })
 

@@ -24,6 +24,7 @@ export const VIEWER_BRIDGE_KEYS = [
   'browseHubs',
   'prepareHub',
   'openAuthSession',
+  'cancelAuthSession',
   'migratedHubUrls',
   'ackMigratedHubUrls',
   'openAppView',
@@ -44,6 +45,7 @@ export const VIEWER_IPC = {
   browseHubs: 'dominevo:viewer:browse-hubs',
   prepareHub: 'dominevo:viewer:prepare-hub',
   openAuthSession: 'dominevo:viewer:open-auth-session',
+  cancelAuthSession: 'dominevo:viewer:cancel-auth-session',
   migratedHubUrls: 'dominevo:viewer:migrated-hub-urls',
   ackMigratedHubUrls: 'dominevo:viewer:ack-migrated-hub-urls',
   shellVersion: 'dominevo:viewer:shell-version-sync',
@@ -102,7 +104,7 @@ export type DesktopPrepareHubResult =
  * - `completed`: the flow ended at the app callback (`dominevo://auth-callback`);
  *   `callbackUrl` is that URL with its query, for the viewer to redeem.
  * - `cancelled`: the operator closed the window.
- * - `failed`: the window could not load the start page.
+ * - `failed`: the window could not load the start page, or the sign-in timed out (`reason: 'timeout'`).
  */
 export type DesktopAuthSessionResult =
   | { readonly status: 'completed'; readonly callbackUrl: string }
@@ -188,6 +190,8 @@ export interface DesktopViewerBridge {
   prepareHub(url: string): Promise<DesktopPrepareHubResult>
   /** Run a hub sign-in page in a shell window until it returns to the app callback. */
   openAuthSession(startUrl: string): Promise<DesktopAuthSessionResult>
+  /** Close the pending sign-in window, if any; its session settles `cancelled`. Idempotent. */
+  cancelAuthSession(): Promise<void>
   /** Hub addresses carried over from the pre-bundle viewer, to prefill the picker. Kept until acknowledged. */
   migratedHubUrls(): Promise<readonly string[]>
   /** The picker holds the migrated addresses: the shell may forget them. */
