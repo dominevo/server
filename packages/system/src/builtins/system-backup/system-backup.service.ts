@@ -51,7 +51,7 @@ export class BackupCancelledError extends Error {
  * a large file; a pipeline that lost a drain wakeup sits idle forever and holds
  * the whole run queue behind it.
  */
-export const ARCHIVE_STALL_WINDOW_MS = 5 * 60_000
+export const ARCHIVE_STALL_WINDOW_MS: number = 5 * 60_000
 
 /**
  * Thrown when the archive build stopped moving bytes for
@@ -190,15 +190,16 @@ export const DEFAULT_BACKUP_LOCATIONS = [
  *   on the hub); regenerated on demand.
  * - `addons-data/media-library/img-cache` — cached images (208 MB on the hub);
  *   refetched on demand.
- * - `addons-data/provider-esphome/builder` — the ESPHome firmware build cache
- *   (333 MB on the hub); rebuilt on demand.
+ * - `addons-data/provider-esphome/builder/envs` — the ESPHome firmware build
+ *   environments (333 MB on the hub); rebuilt on demand. `builder/config`
+ *   (operator YAML) stays in the archive.
  */
 export const DEFAULT_BACKUP_EXCLUDES = [
   'addons-data/backup-orchestrator/staging',
   'addons-data/recorder/exports',
   'addons-data/media-library/trickplay',
   'addons-data/media-library/img-cache',
-  'addons-data/provider-esphome/builder',
+  'addons-data/provider-esphome/builder/envs',
 ] as const
 
 /** The settings database's own tree: its only database in an archive is the owner snapshot. */

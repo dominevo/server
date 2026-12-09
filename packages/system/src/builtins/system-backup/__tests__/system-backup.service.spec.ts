@@ -377,8 +377,10 @@ describe('SystemBackupService', () => {
       }
       fs.writeFileSync(path.join(media, 'library.json'), '{}')
       const builder = path.join(dataDir, 'addons-data', 'provider-esphome', 'builder')
-      fs.mkdirSync(builder, { recursive: true })
-      fs.writeFileSync(path.join(builder, 'firmware.bin'), 'fw')
+      fs.mkdirSync(path.join(builder, 'envs'), { recursive: true })
+      fs.writeFileSync(path.join(builder, 'envs', 'firmware.bin'), 'fw')
+      fs.mkdirSync(path.join(builder, 'config'), { recursive: true })
+      fs.writeFileSync(path.join(builder, 'config', 'node.yaml'), 'esphome: {}')
       fs.writeFileSync(path.join(dataDir, 'addons-data', 'provider-esphome', 'devices.json'), '{}')
 
       const result = await service.createArchive({
@@ -389,7 +391,8 @@ describe('SystemBackupService', () => {
       expect(carried.some((p) => p.includes('media-library/trickplay'))).toBe(false)
       expect(carried.some((p) => p.includes('media-library/img-cache'))).toBe(false)
       expect(carried).toContain('addons-data/media-library/library.json')
-      expect(carried.some((p) => p.includes('provider-esphome/builder'))).toBe(false)
+      expect(carried.some((p) => p.includes('provider-esphome/builder/envs'))).toBe(false)
+      expect(carried).toContain('addons-data/provider-esphome/builder/config/node.yaml')
       expect(carried).toContain('addons-data/provider-esphome/devices.json')
       expect(result.manifest.entries.some((e) => e.path.includes('media-library/trickplay'))).toBe(
         false,
