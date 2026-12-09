@@ -158,7 +158,10 @@ asynchronous and would undo the push).
 
 Several dialogs on one page share two keys, one value naming the instance: `dlg` for a top-level
 dialog, `sub` for one opened from inside another (a different key, so Back pops only the top
-one). `useModalUrlOpenState(key, id)` is a `useState<boolean>`-shaped `[open, setOpen]` for a
+one), and `sub2` for a third level. A dialog that can render inside another one (a card editor in
+a table dialog, a formula dialog in a card editor) must take the key one level down, never the
+parent's: the same key would replace the parent's value and unmount it. Closing a parent also
+removes the entries of the nested dialogs open above it. `useModalUrlOpenState(key, id)` is a `useState<boolean>`-shaped `[open, setOpen]` for a
 dialog that already has an `open` prop; `useModalUrlSlot(key, id)` adds `openModal` / `close`.
 Large state (a seed, a target list) stays in React state, only a flag is in the URL.
 

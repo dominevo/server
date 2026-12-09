@@ -57,7 +57,7 @@ export function EventSpanCard({
     deviceId: device.id,
     nodeId: 'hub',
   })
-  const [open, setOpen] = useModalUrlOpenState('dlg', `span:${cap}:${view.id}`)
+  const [open, setOpen] = useModalUrlOpenState('sub', `span:${cap}:${view.id}`)
   const [error, setError] = useState<string | null>(null)
   const inFlight = useRef(false)
   const [holding, setHolding] = useState(false)

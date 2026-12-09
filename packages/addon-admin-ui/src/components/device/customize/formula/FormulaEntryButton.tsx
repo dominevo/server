@@ -41,7 +41,7 @@ export function FormulaEntryButton({
   const { t, i18n } = useTranslation()
   const fieldLabel = vocabularyFieldLabel(cap, fieldPath, i18n.language)
   const [open, setOpen] = useModalUrlOpenState(
-    'sub',
+    'sub2',
     `formula:${cap}:${itemKey ?? ''}:${fieldPath}`,
   )
   const current = currentComposition(handle.state)

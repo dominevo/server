@@ -98,7 +98,7 @@ export function useLinkedCameras(device: DeviceInfo): LinkedCamerasState {
   const queryClient = useQueryClient()
   const utils = trpc.useUtils()
   const setSlot = useDeviceExtensionSetSlot()
-  const [picking, setPicking] = useModalUrlOpenState('dlg', 'linked-cameras')
+  const [picking, setPicking] = useModalUrlOpenState('sub', 'linked-cameras')
   const [busy, setBusy] = useState(false)
   const fleet = useCandidateDevices(true)
   const cameras: readonly CandidateDevice[] =

@@ -74,8 +74,8 @@ export interface KeyedArrayCardProps {
 export function KeyedArrayCard(props: KeyedArrayCardProps): ReactNode {
   const { t, i18n } = useTranslation()
   const confirmRemove = useConfirmRemove()
-  // URL-owned (`?dlg=keyed:<cap>:add|<itemKey>`): Back closes the dialog.
-  const dialogModal = useModalUrlFlag('dlg')
+  // URL-owned (`?sub=keyed:<cap>:add|<itemKey>`): Back closes the dialog.
+  const dialogModal = useModalUrlFlag('sub')
   const dialogPrefix = `keyed:${props.cap}:`
   const dialogValue = dialogModal.value
   const dialog: 'add' | string | null =

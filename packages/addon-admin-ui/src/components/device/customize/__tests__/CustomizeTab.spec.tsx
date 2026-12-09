@@ -766,6 +766,31 @@ describe('CustomizeTab — layout (spec §5)', () => {
     expect(screen.getAllByText(heading).length).toBeGreaterThan(0)
   })
 
+  it('a dialog opened inside another keeps both open; Back closes only the inner one (planning#1069)', async () => {
+    const { cap, manage, feature } = ANOTHER_FORMULA[0]
+    device.current = CAMERA
+    composable.current = { status: 'success', data: { caps: [{ cap }] } }
+    bindings.current = { status: 'success', data: { entries: [] } }
+    customization.current = {
+      ...PRESENT,
+      data: loadedRead({ addonId: CAMERA.addonId, stableId: CAMERA.stableId }, [feature()]),
+    }
+    renderTab()
+    fireEvent.click(screen.getByTestId(manage))
+    expect(window.location.search).toContain('dlg=')
+    const outerOpen = screen.getAllByRole('dialog').length
+    fireEvent.click(screen.getAllByRole('button', { name: /^Formula$/ })[0] as HTMLElement)
+    expect(await screen.findByTestId('formula-dialog')).toBeTruthy()
+    expect(window.location.search).toContain('dlg=')
+    expect(window.location.search).toContain('sub2=')
+    expect(screen.getAllByRole('dialog').length).toBeGreaterThan(outerOpen)
+    act(() => window.history.back())
+    await waitFor(() => expect(screen.queryByTestId('formula-dialog')).toBeNull())
+    expect(window.location.search).toContain('dlg=')
+    expect(window.location.search).not.toContain('sub2=')
+    expect(screen.getAllByRole('dialog').length).toBe(outerOpen)
+  })
+
   it('a customize dialog owns a history entry: Back closes it, the page stays (planning#1069)', async () => {
     const { heading, cap, feature } =
       ANOTHER_FORMULA.find((c) => c.manage === null) ?? ANOTHER_FORMULA[0]!
@@ -780,7 +805,7 @@ describe('CustomizeTab — layout (spec §5)', () => {
     renderTab()
     fireEvent.click(screen.getByRole('button', { name: `Edit ${heading}` }))
     expect(await screen.findByTestId('formula-dialog')).toBeTruthy()
-    expect(window.location.search).toContain('sub=formula')
+    expect(window.location.search).toContain('sub2=formula')
     act(() => window.history.back())
     await waitFor(() => expect(screen.queryByTestId('formula-dialog')).toBeNull())
     expect(window.location.search).toBe('')

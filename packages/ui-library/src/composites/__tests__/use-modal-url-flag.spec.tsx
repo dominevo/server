@@ -293,3 +293,42 @@ describe('use-modal-url-flag review fixes', () => {
     act(() => window.history.back())
   })
 })
+
+describe('a parent close with a nested modal open (planning#1069)', () => {
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/page')
+  })
+
+  it('closing the parent removes the nested entry too', async () => {
+    const parent = renderHook(() => useModalUrlFlag('dlg'))
+    const child = renderHook(() => useModalUrlFlag('sub'))
+    act(() => parent.result.current.openModal('a'))
+    act(() => child.result.current.openModal('b'))
+    act(() => parent.result.current.close())
+    await waitFor(() => expect(parent.result.current.open).toBe(false))
+    expect(child.result.current.open).toBe(false)
+    expect(window.location.pathname).toBe('/page')
+    expect(window.location.search).toBe('')
+  })
+
+  it('a child close then a parent close in the same tick closes both', async () => {
+    const parent = renderHook(() => useModalUrlFlag('dlg'))
+    const child = renderHook(() => useModalUrlFlag('sub'))
+    act(() => parent.result.current.openModal('a'))
+    act(() => child.result.current.openModal('b'))
+    act(() => {
+      child.result.current.close()
+      parent.result.current.close()
+    })
+    await waitFor(() => expect(parent.result.current.open).toBe(false))
+    expect(child.result.current.open).toBe(false)
+    expect(window.location.search).toBe('')
+  })
+
+  it('on a deep link the parent close drops the nested param as well', () => {
+    window.history.replaceState(null, '', '/deep-link?dlg=a&sub=b')
+    const parent = renderHook(() => useModalUrlFlag('dlg'))
+    act(() => parent.result.current.close())
+    expect(window.location.search).toBe('')
+  })
+})

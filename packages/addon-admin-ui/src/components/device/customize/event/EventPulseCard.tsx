@@ -67,7 +67,7 @@ export function EventPulseCard({
 }: EventPulseCardProps): ReactNode {
   const { t, i18n } = useTranslation()
   const confirmRemove = useConfirmRemove()
-  const [open, setOpen] = useModalUrlOpenState('dlg', `pulse:${cap}:${view.id}`)
+  const [open, setOpen] = useModalUrlOpenState('sub', `pulse:${cap}:${view.id}`)
   const [error, setError] = useState<string | null>(null)
   const current = currentComposition(handle.state)
   const storedFeature = featureOf(current, cap)

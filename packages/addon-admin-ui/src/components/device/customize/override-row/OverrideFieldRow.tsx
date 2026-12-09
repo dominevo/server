@@ -83,8 +83,8 @@ export function OverrideFieldRow({
 }: OverrideFieldRowProps): ReactNode {
   const { t, i18n } = useTranslation()
   const confirmRemove = useConfirmRemove()
-  // URL-owned (`?dlg=override:<cap>:<field>:<kind>`): Back closes the dialog.
-  const dialogModal = useModalUrlFlag('dlg')
+  // URL-owned (`?sub=override:<cap>:<field>:<kind>`): Back closes the dialog.
+  const dialogModal = useModalUrlFlag('sub')
   const dialogPrefix = `override:${cap}:${fieldPath}:`
   const dialogValue = dialogModal.value
   const dialogRaw =

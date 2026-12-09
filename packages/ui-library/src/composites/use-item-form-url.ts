@@ -31,8 +31,23 @@ export interface UseItemFormUrlResult {
 }
 
 let backInFlight = false
-/** The one open a caller asked for while a back was still landing; it runs once the back has. */
+/** Which modal key the back in flight is closing; a second close of the SAME key is a double click. */
+let backInFlightKey: string | null = null
+/**
+ * The one open a caller asked for while a back was still landing; it runs once the back has.
+ * One slot only: the last request wins, which is what a human sees (two opens in one tick are
+ * one intent, and a close after an open cancels it).
+ */
 let queuedAfterBack: (() => void) | null = null
+
+/** Nested dialog keys, shallowest first: a modal owns every deeper key open above it. */
+const NESTED_KEYS: readonly string[] = ['sub', 'sub2']
+
+/** The nested keys sitting above `key` (a parent close removes them too). */
+function nestedAbove(key: string): readonly string[] {
+  const at = NESTED_KEYS.indexOf(key)
+  return at === -1 ? NESTED_KEYS : NESTED_KEYS.slice(at + 1)
+}
 
 /**
  * Runs `fn` now, or, when a `history.back()` is still landing, right after it: a push made in
@@ -47,20 +62,30 @@ function runAfterPendingBack(fn: () => void): void {
 }
 
 /**
- * Closes an editor by going back over the entry that opened it. A second call
- * before the first `popstate` is ignored (Esc and the X in one tick), so two
- * closes never walk off the page.
+ * Closes a modal by going back over the entry that opened it, and over every nested modal's
+ * entry open above it (a parent close removes its children too). A second call for the SAME
+ * key before the first `popstate` is ignored (Esc and the X in one tick), so two closes never
+ * walk off the page; a close of ANOTHER key (a child saved, then its parent closed in the
+ * same tick) runs once the first back has landed.
  */
-function goBackOverFormEntry(): void {
+function goBackOverFormEntry(key: string): void {
   if (backInFlight) {
-    // A close after a queued open cancels it: the last word wins.
-    queuedAfterBack = null
+    if (key === backInFlightKey) {
+      // A close after a queued open cancels it: the last word wins.
+      queuedAfterBack = null
+      return
+    }
+    queuedAfterBack = () => goBackOverFormEntry(key)
     return
   }
+  const params = new URLSearchParams(window.location.search)
+  const steps = 1 + nestedAbove(key).filter((nested) => params.has(nested)).length
   backInFlight = true
+  backInFlightKey = key
   const release = (): void => {
     if (!backInFlight) return
     backInFlight = false
+    backInFlightKey = null
     window.removeEventListener('popstate', release)
     const queued = queuedAfterBack
     queuedAfterBack = null
@@ -69,7 +94,7 @@ function goBackOverFormEntry(): void {
   window.addEventListener('popstate', release)
   // A back that never lands (no previous entry) must not wedge later closes.
   window.setTimeout(release, 1000)
-  window.history.back()
+  window.history.go(-steps)
 }
 
 function hasAnyParam(keys: readonly string[]): boolean {
@@ -101,7 +126,7 @@ export interface UseModalUrlFlagResult {
  * Back closes, closing goes back over it, a reload or deep link opens it.
  */
 export function useModalUrlFlag(key: string): UseModalUrlFlagResult {
-  const [param, setParam] = useUrlQueryParam(key)
+  const [param] = useUrlQueryParam(key)
   const openModal = useCallback(
     (value: string = '1', options: OpenModalOptions = {}): void => {
       runAfterPendingBack(() => {
@@ -118,11 +143,15 @@ export function useModalUrlFlag(key: string): UseModalUrlFlagResult {
   const close = useCallback((): void => {
     if (!hasAnyParam([key])) return
     if (isFormOpenEntry()) {
-      goBackOverFormEntry()
+      goBackOverFormEntry(key)
       return
     }
-    setParam(null)
-  }, [key, setParam])
+    // A deep link has no entry of its own to go back over: drop the param and its children.
+    writeUrlParams(
+      Object.fromEntries([key, ...nestedAbove(key)].map((name) => [name, null])),
+      'replace',
+    )
+  }, [key])
   const swapTo = useCallback(
     (otherKey: string): void => {
       writeUrlParams(
@@ -214,7 +243,7 @@ export function useItemFormUrl(options: UseItemFormUrlOptions = {}): UseItemForm
 
   const close = useCallback((): void => {
     if (push && isFormOpenEntry() && hasAnyParam([newKey, editKey])) {
-      goBackOverFormEntry()
+      goBackOverFormEntry(newKey)
       return
     }
     setNewParam(null)
