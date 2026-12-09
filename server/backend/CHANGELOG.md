@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 - System backups no longer carry the media library's preview and image caches, the ESPHome build cache or leftover database copies
+- A system backup whose archive build stops moving bytes for 5 minutes now fails with a named stall error instead of blocking the backup queue; the archive is gzipped in its own stage
 
 ## [0.1.105] - 2026-12-09
 

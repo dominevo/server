@@ -14,7 +14,7 @@
 import * as fs from 'node:fs'
 import * as fsp from 'node:fs/promises'
 import * as path from 'node:path'
-import { Transform } from 'node:stream'
+import { Transform, type Writable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import * as zlib from 'node:zlib'
 import {
@@ -42,6 +42,32 @@ export class BackupCancelledError extends Error {
   constructor(message = 'backup run cancelled') {
     super(message)
     this.name = 'BackupCancelledError'
+  }
+}
+
+/**
+ * How long the archive build may go without a single byte reaching the sink
+ * before it is aborted. A healthy build moves bytes every few seconds even over
+ * a large file; a pipeline that lost a drain wakeup sits idle forever and holds
+ * the whole run queue behind it.
+ */
+export const ARCHIVE_STALL_WINDOW_MS = 5 * 60_000
+
+/**
+ * Thrown when the archive build stopped moving bytes for
+ * {@link ARCHIVE_STALL_WINDOW_MS}. A failure, unlike {@link BackupCancelledError}:
+ * nobody asked for it.
+ */
+export class BackupStalledError extends Error {
+  constructor(
+    readonly bytesWritten: number,
+    readonly lastEntry: string | null,
+    readonly windowMs: number,
+  ) {
+    super(
+      `archive build stalled at ${bytesWritten} bytes after ${lastEntry ?? 'no entry'} (no progress for ${windowMs} ms)`,
+    )
+    this.name = 'BackupStalledError'
   }
 }
 
@@ -705,6 +731,11 @@ export class SystemBackupService {
     }
   }
 
+  /** The file the archive is written to; overridable so a spec can supply a sink that stops draining. */
+  protected openArchiveSink(archivePath: string): Writable {
+    return fs.createWriteStream(archivePath, { mode: 0o600 })
+  }
+
   /**
    * Tar `present` (filtered by `excluded`) plus the staged manifest into
    * `archivePath`.
@@ -757,34 +788,82 @@ export class SystemBackupService {
         // progress) and ABORTS mid-write on `signal` — destroying the
         // pack, the counter and the file sink together. tar.create with
         // `file` offers neither. (D342)
+        //
+        // tar emits the plain tar stream and gzip is its own pipeline stage:
+        // tar's built-in zip stage lost a drain wakeup mid-archive and stalled
+        // a production run for good.
+        let lastEntry: string | null = null
         const pack = tar.create(
           {
-            gzip: true,
             cwd: this.dataDir,
             follow: true,
             portable: true,
             filter: (entryPath) => {
               const norm = normalizeArchivePath(entryPath)
               if (opts.excluded(norm)) return false
-              if (!excludePrefix) return true
-              return norm !== excludePrefix && !norm.startsWith(`${excludePrefix}/`)
+              if (
+                excludePrefix &&
+                (norm === excludePrefix || norm.startsWith(`${excludePrefix}/`))
+              ) {
+                return false
+              }
+              lastEntry = norm
+              return true
             },
           },
           [ARCHIVE_MANIFEST_NAME, ...(opts.tarRoots ?? present)],
         )
-        const sink = fs.createWriteStream(opts.archivePath, { mode: 0o600 })
+        const sink = this.openArchiveSink(opts.archivePath)
+        // No-progress watchdog: re-armed by every byte count the sink side reports.
+        const stall = new AbortController()
+        let bytesSoFar = 0
+        const stallState: { error: BackupStalledError | null } = { error: null }
+        let timer: NodeJS.Timeout | undefined
+        const arm = (): void => {
+          clearTimeout(timer)
+          timer = setTimeout(() => {
+            stallState.error = new BackupStalledError(
+              bytesSoFar,
+              lastEntry,
+              ARCHIVE_STALL_WINDOW_MS,
+            )
+            this.logger.error('createArchive: archive build stalled — aborting the run', {
+              meta: {
+                archivePath: opts.archivePath,
+                bytesWritten: bytesSoFar,
+                lastEntry,
+                windowMs: ARCHIVE_STALL_WINDOW_MS,
+              },
+            })
+            stall.abort()
+          }, ARCHIVE_STALL_WINDOW_MS)
+        }
+        const onBytes = (total: number): void => {
+          bytesSoFar = total
+          arm()
+          opts.onArchiveBytes?.(total)
+        }
         try {
-          const streamOpts = opts.signal ? { signal: opts.signal } : {}
+          const signal = opts.signal ? AbortSignal.any([opts.signal, stall.signal]) : stall.signal
+          const streamOpts = { signal }
+          arm()
           if (opts.encryptTo !== undefined) {
             await pipeline(
               pack,
+              zlib.createGzip(),
               createBackupEncryptStream(opts.encryptTo),
-              byteCountingPassthrough(opts.onArchiveBytes),
+              byteCountingPassthrough(onBytes),
               sink,
               streamOpts,
             )
           } else {
-            await pipeline(pack, byteCountingPassthrough(opts.onArchiveBytes), sink, streamOpts)
+            await pipeline(
+              pack,
+              zlib.createGzip(),
+              byteCountingPassthrough(onBytes),
+              sink,
+              streamOpts,
+            )
           }
         } catch (err) {
           // Never leave a half-written archive behind — on abort OR on a
@@ -794,8 +873,11 @@ export class SystemBackupService {
           } catch {
             /* best-effort */
           }
+          if (stallState.error !== null) throw stallState.error
           if (opts.signal?.aborted) throw new BackupCancelledError()
           throw err
+        } finally {
+          clearTimeout(timer)
         }
       } finally {
         try {
