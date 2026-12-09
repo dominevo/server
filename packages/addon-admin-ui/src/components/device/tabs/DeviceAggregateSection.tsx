@@ -8,6 +8,7 @@ import {
   useDeviceManagerUpdateDeviceFieldsBatch,
   useStreamBrokerProbeStream,
   useStreamBrokerRegenerateRtspToken,
+  useSystem,
 } from '@dominevo/ui-library'
 import { useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
@@ -22,6 +23,7 @@ import type {
 } from '../../../types/config-ui'
 import { TabbedSettingsForm, type LeadingSettingsTab } from '../../form-builder/TabbedSettingsForm'
 import { useQuickDetailSave } from '../quick-detail-save'
+import { findAddonActionTarget } from './addon-action-dispatch'
 import { isDeviceExportSection } from './device-export-tab'
 import { isConfigTabSection } from './config-tab-sections'
 import { buildVisibilityContext } from './visibility-context'
@@ -288,6 +290,7 @@ export function DeviceAggregateSection({
 }: DeviceAggregateSectionProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
+  const system = useSystem()
   const { user } = useAuth()
   const isAdmin = user?.isAdmin === true
   // Ref for editingPaused — set by useFormSaveController, read by the query's refetchInterval.
@@ -598,6 +601,21 @@ export function DeviceAggregateSection({
       })
       queryClient.invalidateQueries({ queryKey: [['deviceManager', 'getDeviceAggregate']] })
       return actionResult
+    }
+    // An `addon-action-button` field names its owning addon; the form layer
+    // reports only (action, key), so resolve the field from the schema and
+    // dispatch through the generic addon custom-action path. Errors propagate
+    // to the button's status line.
+    const addonTarget = findAddonActionTarget(enforced?.sections ?? [], action, key)
+    if (addonTarget) {
+      const addonResult: unknown = await system.trpcClient.addons.custom.mutate({
+        addonId: addonTarget.addonId,
+        action: addonTarget.action,
+        input: value,
+      })
+      queryClient.invalidateQueries({ queryKey: [['deviceManager', 'getDeviceAggregate']] })
+      queryClient.invalidateQueries({ queryKey: [['deviceManager', 'getDeviceSettingsAggregate']] })
+      return addonResult
     }
     throw new Error(`[device-aggregate] unknown action "${action}"`)
   }
