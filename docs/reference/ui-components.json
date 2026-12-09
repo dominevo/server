@@ -9695,6 +9695,12 @@
           "doc": ""
         },
         {
+          "name": "clearable",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Draw a \"clear\" control that writes back the empty value (a radio cannot be unselected)."
+        },
+        {
           "name": "name",
           "type": "string",
           "optional": true,

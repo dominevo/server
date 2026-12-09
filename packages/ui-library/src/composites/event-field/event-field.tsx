@@ -2,6 +2,7 @@ import type { DeviceSearchRequires } from '@dominevo/types'
 import { X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useUiText } from '../../contexts/ui-text'
+import { Button } from '../../primitives/button'
 import { IconButton } from '../../primitives/icon-button'
 import { Radio } from '../../primitives/radio'
 import { ColumnsShell, type ColumnsShellColumn } from '../columns-shell'
@@ -246,6 +247,8 @@ export interface EventOptionListProps {
   readonly options: readonly EventOptionRow[]
   readonly value: string
   readonly onChange: (value: string) => void
+  /** Draw a "clear" control that writes back the empty value (a radio cannot be unselected). */
+  readonly clearable?: boolean
   /** One list per screen. */
   readonly name?: string
   readonly testId?: string
@@ -256,9 +259,11 @@ export function EventOptionList({
   options,
   value,
   onChange,
+  clearable = false,
   name = 'event-option',
   testId,
 }: EventOptionListProps): ReactNode {
+  const t = useUiText()
   return (
     <ul data-testid={testId} role="radiogroup" className="flex flex-col gap-1">
       {options.map((option) => (
@@ -275,6 +280,18 @@ export function EventOptionList({
           </label>
         </li>
       ))}
+      {clearable && value !== '' && (
+        <li>
+          <Button
+            variant="ghost"
+            size="sm"
+            data-testid={testId === undefined ? undefined : `${testId}-clear`}
+            onClick={() => onChange('')}
+          >
+            {t('uiLibrary.eventField.clearEvent', 'Clear the event')}
+          </Button>
+        </li>
+      )}
     </ul>
   )
 }

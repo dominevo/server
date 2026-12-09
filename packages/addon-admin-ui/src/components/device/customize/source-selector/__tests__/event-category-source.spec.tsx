@@ -141,6 +141,8 @@ describe('event category source — a stored category stays', () => {
     const text = checkedText()
     expect(text).toContain('motion.on-motion-changed')
     expect(text).toMatch(/not declared/i)
+    const flag = within(screen.getByTestId('trigger-event-options')).getByText(/not declared/i)
+    expect(flag.className).toContain('text-warning')
   })
 })
 
@@ -154,6 +156,25 @@ describe('event category source — the event field', () => {
     if (row === undefined) throw new Error('no doorbell row')
     fireEvent.click(row)
     expect(seen).toEqual(['doorbell.onPressed'])
+  })
+
+  it('a picked event can be cleared: the empty event is written back', () => {
+    const seen: string[] = []
+    mount(null, '', (next) => seen.push(next))
+    const row = screen
+      .getAllByRole('radio')
+      .find((o) => o.closest('label')?.textContent === labelOf('doorbell.onPressed'))
+    if (row === undefined) throw new Error('no doorbell row')
+    fireEvent.click(row)
+    cleanup()
+    mount(null, 'doorbell.onPressed', (next) => seen.push(next))
+    fireEvent.click(screen.getByTestId('trigger-event-options-clear'))
+    expect(seen).toEqual(['doorbell.onPressed', ''])
+  })
+
+  it('offers no clear control while no event is picked', () => {
+    mount(null, '')
+    expect(screen.queryByTestId('trigger-event-options-clear')).toBeNull()
   })
 
   it('the picked device can be removed, which means any device', () => {

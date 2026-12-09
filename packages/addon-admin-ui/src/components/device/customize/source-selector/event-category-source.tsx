@@ -87,11 +87,8 @@ function EventCategoryColumn({
       </p>
     )
   }
-  const options = eventSelectOptions(
-    declared.options,
-    category,
-    t('automation.triggerEditor.eventNotDeclared'),
-  )
+  const notDeclared = t('automation.triggerEditor.eventNotDeclared')
+  const options = eventSelectOptions(declared.options, category, notDeclared)
   if (options.length === 0) {
     return (
       <p className="text-xs text-foreground-subtle" data-testid="trigger-event-none">
@@ -105,7 +102,12 @@ function EventCategoryColumn({
       name="trigger-event"
       value={category}
       onChange={onCategoryChange}
-      options={options.map((option) => ({ value: option.value, label: option.label }))}
+      clearable={category !== ''}
+      options={options.map((option) =>
+        declared.options.some((own) => own.value === option.value)
+          ? { value: option.value, label: option.label }
+          : { value: option.value, label: option.value, flag: `(${notDeclared})` },
+      )}
     />
   )
 }

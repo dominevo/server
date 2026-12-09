@@ -12249,7 +12249,8 @@
       "byDevice": "Per dispositivo",
       "byEvent": "Per evento",
       "remove": "Rimuovi il dispositivo",
-      "removePick": "Rimuovi questo evento"
+      "removePick": "Rimuovi questo evento",
+      "clearEvent": "Rimuovi l'evento"
     }
   },
   "helpers": {
