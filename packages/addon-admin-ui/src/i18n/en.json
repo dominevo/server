@@ -3247,7 +3247,15 @@
         "events": "an event",
         "action": "an action",
         "condition": "a valid condition"
-      }
+      },
+      "kind": {
+        "emitter": "Event",
+        "motion": "State",
+        "camera": "Detection"
+      },
+      "kindLabel": "Kind of trigger",
+      "eventsLoading": "Loading the events of this device…",
+      "stateKept": "Reacts to the stored state change; it is kept as it is."
     },
     "usedBy": {
       "section": "Used by",

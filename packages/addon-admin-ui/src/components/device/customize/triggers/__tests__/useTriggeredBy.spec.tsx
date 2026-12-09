@@ -277,8 +277,16 @@ function declareEvents(): void {
     data: {
       eventTypes: ['PRESS_SHORT', 'PRESS_LONG'],
       vocabulary: [
-        { id: 'PRESS_SHORT', label: 'Short press', source: { id: '1', label: 'Top' } },
-        { id: 'PRESS_LONG', label: 'Long press', source: { id: '1', label: 'Top' } },
+        {
+          id: 'PRESS_SHORT',
+          label: 'Short press',
+          source: { id: '1', label: 'Top' },
+        },
+        {
+          id: 'PRESS_LONG',
+          label: 'Long press',
+          source: { id: '1', label: 'Top' },
+        },
       ],
       lastEvent: null,
       eventCountSinceStart: 0,
@@ -373,7 +381,10 @@ describe('Triggered by rows', () => {
     await screen.findByRole('button', { name: /^Save$/i })
     pressSave()
     await waitFor(() =>
-      expect(remove).toHaveBeenCalledWith({ blockId: '4864c0cc', expectedUpdatedAt: 111 }),
+      expect(remove).toHaveBeenCalledWith({
+        blockId: '4864c0cc',
+        expectedUpdatedAt: 111,
+      }),
     )
     expect(update).not.toHaveBeenCalled()
   })
@@ -470,7 +481,9 @@ describe('Triggered by rows', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Short press' }))
     await waitFor(() => expect(screen.queryByTestId('trigger-missing')).toBeNull())
     expect(
-      within(screen.getByRole('dialog')).getByRole('button', { name: /^Save$/i }),
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: /^Save$/i,
+      }),
     ).toHaveProperty('disabled', false)
   })
 
@@ -757,10 +770,34 @@ describe('Triggered by rows', () => {
 
   describe('the one dialog writes what it shows', () => {
     const FLEET = [
-      { id: 5767, name: 'Luce studio', type: 'light', stableId: 'l', parentDeviceId: null },
-      { id: 12, name: 'Pulsante studio', type: 'button', stableId: 'b12', parentDeviceId: null },
-      { id: 13, name: 'Pulsante ingresso', type: 'button', stableId: 'b13', parentDeviceId: null },
-      { id: 15, name: 'Telecamera', type: 'camera', stableId: 'c15', parentDeviceId: null },
+      {
+        id: 5767,
+        name: 'Luce studio',
+        type: 'light',
+        stableId: 'l',
+        parentDeviceId: null,
+      },
+      {
+        id: 12,
+        name: 'Pulsante studio',
+        type: 'button',
+        stableId: 'b12',
+        parentDeviceId: null,
+      },
+      {
+        id: 13,
+        name: 'Pulsante ingresso',
+        type: 'button',
+        stableId: 'b13',
+        parentDeviceId: null,
+      },
+      {
+        id: 15,
+        name: 'Telecamera',
+        type: 'camera',
+        stableId: 'c15',
+        parentDeviceId: null,
+      },
     ]
     const renderTable = (): void => {
       render(
@@ -773,7 +810,9 @@ describe('Triggered by rows', () => {
     }
     const openEdit = (): void => {
       fireEvent.click(
-        screen.getByRole('button', { name: /Edit the trigger from .*Pulsante studio/i }),
+        screen.getByRole('button', {
+          name: /Edit the trigger from .*Pulsante studio/i,
+        }),
       )
     }
     const openAdd = (): void => {
@@ -792,10 +831,26 @@ describe('Triggered by rows', () => {
         data: {
           eventTypes: ['PRESS_SHORT', 'PRESS_LONG'],
           vocabulary: [
-            { id: 'PRESS_SHORT', label: 'Short press', source: { id: '1', label: 'Top' } },
-            { id: 'PRESS_LONG', label: 'Long press', source: { id: '1', label: 'Top' } },
-            { id: 'PRESS_SHORT', label: 'Short press', source: { id: '2', label: 'Bottom' } },
-            { id: 'PRESS_LONG', label: 'Long press', source: { id: '2', label: 'Bottom' } },
+            {
+              id: 'PRESS_SHORT',
+              label: 'Short press',
+              source: { id: '1', label: 'Top' },
+            },
+            {
+              id: 'PRESS_LONG',
+              label: 'Long press',
+              source: { id: '1', label: 'Top' },
+            },
+            {
+              id: 'PRESS_SHORT',
+              label: 'Short press',
+              source: { id: '2', label: 'Bottom' },
+            },
+            {
+              id: 'PRESS_LONG',
+              label: 'Long press',
+              source: { id: '2', label: 'Bottom' },
+            },
           ],
           lastEvent: null,
           eventCountSinceStart: 0,
@@ -850,7 +905,9 @@ describe('Triggered by rows', () => {
       const chips = within(events).getAllByRole('button')
       expect(chips.map((c) => c.textContent)).toEqual(['Short press', 'Long press'])
       expect(chips.every((c) => c.getAttribute('aria-pressed') === 'false')).toBe(true)
-      const save = within(screen.getByRole('dialog')).getByRole('button', { name: /^Save$/i })
+      const save = within(screen.getByRole('dialog')).getByRole('button', {
+        name: /^Save$/i,
+      })
       expect((save as HTMLButtonElement).disabled).toBe(true)
       expect(screen.getByRole('alert').textContent).toContain('Pick at least one event')
       fireEvent.click(chips[1] as HTMLElement)
@@ -895,7 +952,9 @@ describe('Triggered by rows', () => {
       openAdd()
       fireEvent.click(pickRadio(/Pulsante ingresso/))
       fireEvent.click(screen.getByRole('button', { name: 'Short press' }))
-      const save = within(screen.getByRole('dialog')).getByRole('button', { name: /^Save$/i })
+      const save = within(screen.getByRole('dialog')).getByRole('button', {
+        name: /^Save$/i,
+      })
       fireEvent.click(screen.getByRole('button', { name: 'set-broken' }))
       expect((save as HTMLButtonElement).disabled).toBe(true)
       fireEvent.click(screen.getByRole('button', { name: 'set-condition' }))
@@ -945,12 +1004,135 @@ describe('Triggered by rows', () => {
       expect(JSON.stringify(params?.sources)).not.toContain('PRESS_SHORT')
     })
 
+    const oneSource = (source: object, action: { actionId: string }) => ({
+      blockId: 'src1',
+      updatedAt: 5,
+      name: 'Termometro → Luce studio',
+      enabled: true,
+      templateId: 'builtin:linked-trigger',
+      values: linkedTriggerActionValues({
+        targetDeviceId: 5767,
+        action,
+        sources: [source as never],
+      }),
+    })
+
+    it('a device with several kinds of source picks one: event, state or detection', async () => {
+      instances.current = { status: 'success', data: { instances: [] } }
+      withCamera.current = true
+      capsOf.current = new Map([
+        [5767, ['switch']],
+        [15, ['event-emitter']],
+      ])
+      declareEvents()
+      renderTable()
+      openAdd()
+      fireEvent.click(pickRadio(/Telecamera/))
+      const kinds = screen.getByRole('radiogroup', { name: 'Kind of trigger' })
+      expect(
+        within(kinds)
+          .getAllByRole('radio')
+          .map((r) => r.textContent),
+      ).toEqual(['Event', 'Detection'])
+      expect(screen.getByRole('group', { name: 'Events' })).toBeTruthy()
+      fireEvent.click(within(kinds).getByRole('radio', { name: 'Detection' }))
+      expect(screen.queryByRole('group', { name: 'Events' })).toBeNull()
+      expect(screen.getByRole('group', { name: 'Detected classes' })).toBeTruthy()
+      await saveDialog()
+      const params = await writtenParams()
+      expect(params?.sources).toMatchObject([{ kind: 'detection', deviceIds: [15] }])
+    })
+
+    it('a device with one kind of source shows no kind control', () => {
+      instances.current = { status: 'success', data: { instances: [] } }
+      declareEvents()
+      renderTable()
+      openAdd()
+      fireEvent.click(pickRadio(/Pulsante ingresso/))
+      expect(screen.queryByRole('radiogroup', { name: 'Kind of trigger' })).toBeNull()
+    })
+
+    it('a state source with another value reopens as State and keeps its value', async () => {
+      const contact = {
+        kind: 'device-becomes',
+        deviceId: 14,
+        cap: 'contact',
+        fieldPath: 'open',
+        becomes: true,
+      }
+      instances.current = {
+        status: 'success',
+        data: { instances: [oneSource(contact, { actionId: 'switch.on' })] },
+      }
+      capsOf.current = new Map([
+        [5767, ['switch']],
+        [14, ['contact']],
+      ])
+      renderTable()
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: /Edit the trigger from .*Termometro/i,
+        }),
+      )
+      expect(
+        within(screen.getByRole('radiogroup', { name: 'Kind of trigger' }))
+          .getByRole('radio', { name: 'State' })
+          .getAttribute('aria-checked'),
+      ).toBe('true')
+      await pickAction(/turn off/i)
+      await saveDialog()
+      const params = await writtenParams()
+      expect(params?.sources).toEqual([contact])
+      expect(params?.action).toEqual({ actionId: 'switch.off' })
+    })
+
+    it('says it is loading while a new link has not heard the events, and keeps Save off', () => {
+      instances.current = { status: 'success', data: { instances: [] } }
+      renderTable()
+      openAdd()
+      fireEvent.click(pickRadio(/Pulsante ingresso/))
+      const dialog = within(screen.getByRole('dialog'))
+      expect(dialog.getByTestId('trigger-missing').textContent).toMatch(/loading the events/i)
+      expect(dialog.getByRole('button', { name: /^Save$/i })).toHaveProperty('disabled', true)
+    })
+
+    it('an action the device no longer offers is shown as not offered, and Save keeps it', async () => {
+      instances.current = {
+        status: 'success',
+        data: {
+          instances: [
+            {
+              ...LIVE,
+              values: linkedTriggerActionValues({
+                targetDeviceId: 5767,
+                action: { actionId: 'lock.unlock' },
+                sources: [{ kind: 'device-fired', deviceId: 12 }],
+              }),
+            },
+          ],
+        },
+      }
+      renderTable()
+      openEdit()
+      const dialog = within(screen.getByRole('dialog'))
+      expect(dialog.getByTestId('trigger-action').textContent).toMatch(
+        /lock\.unlock \(not offered\)/,
+      )
+      expect(dialog.getByRole('button', { name: /^Save$/i })).toHaveProperty('disabled', false)
+      fireEvent.click(screen.getByRole('button', { name: 'set-condition' }))
+      await saveDialog()
+      const params = await writtenParams()
+      expect(params?.action).toEqual({ actionId: 'lock.unlock' })
+    })
+
     it('a source whose kind is not answered keeps its conditions, the limits and Save', async () => {
       capsOf.current = new Map([[5767, ['switch']]])
       renderTable()
       openEdit()
       expect(screen.getByTestId('trigger-conditions')).toBeTruthy()
-      const save = within(screen.getByRole('dialog')).getByRole('button', { name: /^Save$/i })
+      const save = within(screen.getByRole('dialog')).getByRole('button', {
+        name: /^Save$/i,
+      })
       expect((save as HTMLButtonElement).disabled).toBe(false)
       fireEvent.click(screen.getByRole('button', { name: 'set-condition' }))
       await saveDialog()

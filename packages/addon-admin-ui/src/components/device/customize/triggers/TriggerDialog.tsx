@@ -23,6 +23,7 @@ import {
   Checkbox,
   OneItemPicker,
   InfoHint,
+  ViewSwitch,
 } from '@dominevo/ui-library'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -84,7 +85,8 @@ export interface TriggerDialogProps {
   readonly title: string
   /** The devices that may be the source; on an edit it includes the current one. */
   readonly candidates: Known<readonly AssignmentCandidate[]>
-  readonly kindOf: (deviceId: number) => TriggerSourceKind | null
+  /** Every kind of source the device is; empty while unanswered. */
+  readonly kindsOf: (deviceId: number) => readonly TriggerSourceKind[]
   /** The device of the page, as the action picker's target list. */
   readonly targetDevices: readonly AutomationDevice[]
   /** The action a new link starts with for a source kind; null when the device offers none. */
@@ -99,12 +101,14 @@ export interface TriggerDialogProps {
 }
 
 const NO_PICK: FiredPick = { events: [], parts: [] }
+/** The order the kinds are offered in. */
+const KIND_ORDER: readonly TriggerSourceKind[] = ['emitter', 'motion', 'camera']
 const DEFAULT_CLASSES: readonly DetectionClass[] = ['person']
 
 export function TriggerDialog({
   title,
   candidates,
-  kindOf,
+  kindsOf,
   targetDevices,
   defaultActionFor,
   maxOnForSeconds,
@@ -118,6 +122,7 @@ export function TriggerDialog({
     initial === null ? [] : [initial.deviceId],
   )
   const [fired, setFired] = useState<FiredPick | null>(null)
+  const [kindPicked, setKindPicked] = useState<TriggerSourceKind | null>(null)
   const [classes, setClasses] = useState<readonly DetectionClass[] | null>(null)
   const [condition, setCondition] = useState<AutomationWhen>(initial?.condition ?? EMPTY_CONDITION)
   const [actionPicked, setActionPicked] = useState<TemplateActionValue | null | undefined>(
@@ -131,12 +136,19 @@ export function TriggerDialog({
   const listing = useCandidateListing(true, candidates, [], null)
   // The row's own source keeps its stored kind: the live lookup can be unanswered
   // (offline, removed, caps pending) and must not hide what is already stored.
-  const kind =
+  const ownRow = initial !== null && deviceId === initial.deviceId
+  const kinds: readonly TriggerSourceKind[] =
     deviceId === null
-      ? null
-      : initial !== null && deviceId === initial.deviceId
+      ? []
+      : ownRow
+        ? KIND_ORDER.filter((k) => k === initial.kind || kindsOf(deviceId).includes(k))
+        : kindsOf(deviceId)
+  const kind =
+    kindPicked !== null && kinds.includes(kindPicked)
+      ? kindPicked
+      : ownRow
         ? initial.kind
-        : kindOf(deviceId)
+        : (kinds[0] ?? null)
   // A condition the stored source cannot carry over to another kind starts from "any".
   const sameKind = initial !== null && kind === initial.kind
   const firedShown = fired ?? (sameKind ? initial.pick : NO_PICK)
@@ -149,6 +161,7 @@ export function TriggerDialog({
   const noEventPicked =
     initial === null && kind === 'emitter' && firedShown.events.length === 0 && eventsDeclared !== 0
   const eventsMissing = noEventPicked && eventsDeclared !== null
+  const eventsLoading = noEventPicked && eventsDeclared === null
 
   // The action starts from the stored one, or the device's default for this kind of source.
   const action =
@@ -175,12 +188,15 @@ export function TriggerDialog({
     deviceId,
     kind,
     eventsMissing,
+    eventsLoading,
     action,
     conditionBroken,
   })
 
   const pick = (ids: readonly number[]): void => {
     setPicked(ids)
+    setKindPicked(null)
+    setEventsDeclared(null)
     setFired(null)
     setClasses(null)
   }
@@ -213,6 +229,15 @@ export function TriggerDialog({
             />
             {deviceId !== null && (
               <div className="flex flex-col gap-3" data-testid="trigger-conditions">
+                {kind !== null && (
+                  <ViewSwitch<TriggerSourceKind>
+                    options={kinds.map((id) => ({ id, label: t(`customize.triggers.kind.${id}`) }))}
+                    value={kind}
+                    onChange={setKindPicked}
+                    ariaLabel={t('customize.triggers.kindLabel')}
+                    testId="trigger-kind"
+                  />
+                )}
                 {kind === 'emitter' && (
                   <>
                     {replaces && (
@@ -238,7 +263,9 @@ export function TriggerDialog({
                 {kind === 'camera' && <ClassFields classes={classesShown} onChange={setClasses} />}
                 {kind === 'motion' && (
                   <p className="text-xs text-foreground-subtle">
-                    {t('customize.triggers.motionDetected')}
+                    {sameKind && initial.filter.kind === 'custom'
+                      ? t('customize.triggers.stateKept')
+                      : t('customize.triggers.motionDetected')}
                   </p>
                 )}
                 <p className="text-xs font-medium text-foreground">
@@ -309,9 +336,11 @@ export function TriggerDialog({
         <DialogFooter>
           {missing.length > 0 && (
             <p className="mr-auto text-xs text-foreground-subtle" data-testid="trigger-missing">
-              {t('customize.triggers.missing', {
-                what: missing.map((m) => t(`customize.triggers.missingWhat.${m}`)).join(', '),
-              })}
+              {missing.includes('eventsLoading')
+                ? t('customize.triggers.eventsLoading')
+                : t('customize.triggers.missing', {
+                    what: missing.map((m) => t(`customize.triggers.missingWhat.${m}`)).join(', '),
+                  })}
             </p>
           )}
           <Button variant="ghost" type="button" onClick={onClose}>

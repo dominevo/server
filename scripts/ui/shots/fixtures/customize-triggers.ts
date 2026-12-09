@@ -165,7 +165,8 @@ export default defineFixtures({
     'deviceManager.listDeviceIdsByCaps': (i: { capNames?: readonly string[] }) => {
       const cap = i.capNames?.[0] ?? ''
       if (cap === 'switch') return [910, 911, 410]
-      if (cap === 'event-emitter') return [420, 421]
+      // the garden camera is a doorbell: it detects AND fires a button event
+      if (cap === 'event-emitter') return [420, 421, 423]
       if (cap === 'motion') return [422]
       return get('deviceManager.listDeviceIdsByCaps')(i)
     },

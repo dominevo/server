@@ -17,7 +17,7 @@ import {
   newTriggerParams,
   triggerRows,
   withCondition,
-  sourceKindOf,
+  sourceKindsOf,
   rowSourceKindOf,
   withRowClasses,
   withRowFilter,
@@ -207,12 +207,18 @@ describe('what a device can be commanded with', () => {
   const offered = (caps: readonly string[]) => deviceActions({ id: 1, caps })
 
   it('a switch starts toggled by a button and turned on by a state source', () => {
-    expect(defaultActionOf(offered(['switch']), 'emitter')).toEqual({ actionId: 'switch.toggle' })
-    expect(defaultActionOf(offered(['switch']), 'motion')).toEqual({ actionId: 'switch.on' })
+    expect(defaultActionOf(offered(['switch']), 'emitter')).toEqual({
+      actionId: 'switch.toggle',
+    })
+    expect(defaultActionOf(offered(['switch']), 'motion')).toEqual({
+      actionId: 'switch.on',
+    })
   })
 
   it('a device that is no switch starts from its first action that asks for nothing', () => {
-    expect(defaultActionOf(offered(['button']), 'emitter')).toEqual({ actionId: 'button.press' })
+    expect(defaultActionOf(offered(['button']), 'emitter')).toEqual({
+      actionId: 'button.press',
+    })
     // brightness.set asks for a level: never picked on the operator's behalf
     expect(defaultActionOf(offered(['brightness']), 'emitter')?.actionId).not.toBe('brightness.set')
   })
@@ -343,7 +349,7 @@ describe('on for a time, motion and cameras', () => {
         ],
       }),
     )
-    expect(triggerRows([named]).rows[0]?.filter).toEqual({ kind: 'custom' })
+    expect(triggerRows([named]).rows[0]?.filter).toEqual({ kind: 'custom', of: 'camera' })
   })
 
   it('another held-capable action keeps the time; one that cannot be held drops it', () => {
@@ -362,7 +368,10 @@ describe('on for a time, motion and cameras', () => {
       { actionId: 'brightness.set', args: { level: 30 } },
       null,
     )
-    expect(next.action).toEqual({ actionId: 'brightness.set', args: { level: 30 } })
+    expect(next.action).toEqual({
+      actionId: 'brightness.set',
+      args: { level: 30 },
+    })
   })
 
   it('changes the time, the window and the classes of an instance', () => {
@@ -424,11 +433,14 @@ describe('on for a time, motion and cameras', () => {
     )
   })
 
-  it('knows what a picked device is', () => {
-    expect(sourceKindOf('camera', ['motion'])).toBe('camera')
-    expect(sourceKindOf('sensor', ['motion'])).toBe('motion')
-    expect(sourceKindOf('button', ['event-emitter'])).toBe('emitter')
-    expect(sourceKindOf('sensor', [])).toBeNull()
+  it('knows every kind of source a picked device is, in the dialog order', () => {
+    expect(sourceKindsOf('camera', ['motion'])).toEqual(['camera'])
+    expect(sourceKindsOf('sensor', ['motion'])).toEqual(['motion'])
+    expect(sourceKindsOf('button', ['event-emitter'])).toEqual(['emitter'])
+    expect(sourceKindsOf('sensor', [])).toEqual([])
+    // a doorbell camera detects and has a button; a PIR reports motion and a tamper event
+    expect(sourceKindsOf('camera', ['event-emitter'])).toEqual(['emitter', 'camera'])
+    expect(sourceKindsOf('sensor', ['motion', 'event-emitter'])).toEqual(['emitter', 'motion'])
   })
 })
 
@@ -464,7 +476,10 @@ describe('the condition limit of a row', () => {
         kind: 'all' as const,
         children: [
           { kind: 'device-is' as const, ...night },
-          { kind: 'not' as const, child: { kind: 'time-is' as const, days: ['sat' as const] } },
+          {
+            kind: 'not' as const,
+            child: { kind: 'time-is' as const, days: ['sat' as const] },
+          },
         ],
       },
     ],
@@ -477,7 +492,11 @@ describe('the condition limit of a row', () => {
       instance(
         'n',
         linkedTriggerActionValues(
-          limited ?? { targetDeviceId: 4, action: { actionId: 'switch.on' }, sources: [MOTION] },
+          limited ?? {
+            targetDeviceId: 4,
+            action: { actionId: 'switch.on' },
+            sources: [MOTION],
+          },
         ),
       ),
     ])
@@ -486,7 +505,11 @@ describe('the condition limit of a row', () => {
       instance(
         'n',
         linkedTriggerActionValues(
-          limited ?? { targetDeviceId: 4, action: { actionId: 'switch.on' }, sources: [MOTION] },
+          limited ?? {
+            targetDeviceId: 4,
+            action: { actionId: 'switch.on' },
+            sources: [MOTION],
+          },
         ),
       ),
       undefined,
@@ -586,6 +609,31 @@ describe('moving a row to another source device', () => {
     expect(rowSourceKindOf({ kind: 'detection', classes: ['person'] })).toBe('camera')
     expect(rowSourceKindOf({ kind: 'category', categories: ['doorbell'] })).toBe('emitter')
     expect(rowSourceKindOf({ kind: 'custom' })).toBe('emitter')
+    expect(rowSourceKindOf({ kind: 'custom', of: 'motion' })).toBe('motion')
+    expect(rowSourceKindOf({ kind: 'custom', of: 'camera' })).toBe('camera')
+  })
+
+  it('a stored custom state source is a State row, and a same-kind swap keeps its value', () => {
+    const contact = {
+      kind: 'device-becomes' as const,
+      deviceId: 21,
+      cap: 'contact',
+      fieldPath: 'open',
+      becomes: true,
+    }
+    const stored = instance('s', {
+      ...linkedTriggerActionValues({
+        targetDeviceId: 4,
+        action: { actionId: 'switch.on' },
+        sources: [contact],
+      }),
+    })
+    const [row] = triggerRows([stored]).rows
+    expect(row?.filter).toEqual({ kind: 'custom', of: 'motion' })
+    expect(rowSourceKindOf(row?.filter ?? { kind: 'custom' })).toBe('motion')
+    expect(withRowSource(stored, 21, 22, 'motion', 'motion')?.sources).toEqual([
+      { ...contact, deviceId: 22 },
+    ])
   })
   describe('the link dialog', () => {
     const params = {
@@ -613,7 +661,9 @@ describe('moving a row to another source device', () => {
       )
       expect(generic.action.args).toEqual({ level: 40 })
       const plain = withActionHold(params, { actionId: 'switch.off' }, null)
-      expect(linkedTriggerActionValues(plain)['action']).toEqual({ actionId: 'switch.off' })
+      expect(linkedTriggerActionValues(plain)['action']).toEqual({
+        actionId: 'switch.off',
+      })
     })
 
     it('names what a link still needs before it can be saved', () => {
@@ -621,12 +671,14 @@ describe('moving a row to another source device', () => {
         deviceId: 12,
         kind: 'emitter' as const,
         eventsMissing: false,
+        eventsLoading: false,
         action: { actionId: 'switch.toggle' },
         conditionBroken: false,
       }
       expect(dialogMissing(ok)).toEqual([])
       expect(dialogMissing({ ...ok, deviceId: null, kind: null })).toEqual(['source'])
       expect(dialogMissing({ ...ok, eventsMissing: true })).toEqual(['events'])
+      expect(dialogMissing({ ...ok, eventsLoading: true })).toEqual(['eventsLoading'])
       expect(dialogMissing({ ...ok, action: null })).toEqual(['action'])
       expect(dialogMissing({ ...ok, conditionBroken: true })).toEqual(['condition'])
       expect(dialogMissing({ ...ok, action: null, eventsMissing: true })).toEqual([

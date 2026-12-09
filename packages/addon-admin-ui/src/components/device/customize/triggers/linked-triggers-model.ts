@@ -34,6 +34,7 @@ export type DetectionClass = (typeof DETECTION_CLASSES)[number]
 /** What kind of source a picked device is, from what it can report. */
 export type TriggerSourceKind = 'emitter' | 'motion' | 'camera'
 export const MOTION_CAP = 'motion'
+const EVENT_EMITTER_CAP = 'event-emitter'
 const MOTION_FIELD = 'detected'
 
 /** What a row fires on. Empty `events` / `parts` mean any. */
@@ -49,7 +50,7 @@ export type TriggerFilter =
   /** A camera detecting one of these classes. */
   | { readonly kind: 'detection'; readonly classes: readonly DetectionClass[] }
   /** Narrowed in a way one event-and-part pick cannot say; shown, never rewritten from here. */
-  | { readonly kind: 'custom' }
+  | { readonly kind: 'custom'; readonly of?: TriggerSourceKind }
 
 export interface TriggerRow {
   readonly key: string
@@ -111,14 +112,14 @@ function stateFilterOf(sources: readonly LinkedTriggerSource[]): TriggerFilter |
   if (only.kind === 'device-becomes') {
     const motion =
       only.cap === MOTION_CAP && only.fieldPath === MOTION_FIELD && only.becomes === true
-    return motion ? { kind: 'motion' } : { kind: 'custom' }
+    return motion ? { kind: 'motion' } : { kind: 'custom', of: 'motion' }
   }
   if (only.kind === 'detection') {
     const classes = only.subjects.map(classOf)
     const plain = classes.flatMap((c) => (c === null ? [] : [c]))
     return plain.length === classes.length
       ? { kind: 'detection', classes: plain }
-      : { kind: 'custom' }
+      : { kind: 'custom', of: 'camera' }
   }
   return null
 }
@@ -169,7 +170,8 @@ export function editPickOf(instance: TemplateInstance | undefined, deviceId: num
 /** What kind of source a stored row has, read from its filter. */
 export function rowSourceKindOf(filter: TriggerFilter): TriggerSourceKind {
   if (filter.kind === 'motion') return 'motion'
-  return filter.kind === 'detection' ? 'camera' : 'emitter'
+  if (filter.kind === 'detection') return 'camera'
+  return filter.kind === 'custom' && filter.of !== undefined ? filter.of : 'emitter'
 }
 
 /** Whether saving the filter dialog drops something the dialog cannot show. */
@@ -346,14 +348,24 @@ export function withoutRow(instance: TemplateInstance, deviceId: number): RowRem
     : { kind: 'update', params: { ...params, sources } }
 }
 
-/** What a picked device is as a source: a camera detects, a motion sensor reports, the rest fire events. */
-export function sourceKindOf(
+/**
+ * Every kind of source a picked device is, in the order the dialog offers them (event,
+ * state, detection): a camera detects, a motion sensor reports a state, a device with the
+ * event-emitter cap fires events, and one device can be several (a doorbell camera, a PIR
+ * with a tamper event). A device with only other caps still fires events.
+ */
+export function sourceKindsOf(
   type: string | null,
   caps: readonly string[],
-): TriggerSourceKind | null {
-  if (type === 'camera') return 'camera'
-  if (caps.includes(MOTION_CAP)) return 'motion'
-  return caps.length > 0 ? 'emitter' : null
+): readonly TriggerSourceKind[] {
+  const camera = type === 'camera'
+  const state = !camera && caps.includes(MOTION_CAP)
+  const emits = caps.includes(EVENT_EMITTER_CAP) || (!camera && !state && caps.length > 0)
+  return [
+    ...(emits ? (['emitter'] as const) : []),
+    ...(state ? (['motion'] as const) : []),
+    ...(camera ? (['camera'] as const) : []),
+  ]
 }
 
 /** An action with no arg the operator must fill: it can be stored as picked. */
@@ -465,13 +477,15 @@ export function withActionHold(
 }
 
 /** What the link dialog still needs, in the order it shows them. */
-export type DialogMissing = 'source' | 'events' | 'action' | 'condition'
+export type DialogMissing = 'source' | 'events' | 'eventsLoading' | 'action' | 'condition'
 
 export interface DialogMissingInput {
   readonly deviceId: number | null
   readonly kind: TriggerSourceKind | null
   /** A new event link with the device's events known and none picked. */
   readonly eventsMissing: boolean
+  /** A new event link whose device has not yet answered which events it declares. */
+  readonly eventsLoading: boolean
   readonly action: TemplateActionValue | null
   readonly conditionBroken: boolean
 }
@@ -480,6 +494,7 @@ export function dialogMissing(input: DialogMissingInput): readonly DialogMissing
   return [
     ...(input.deviceId === null || input.kind === null ? (['source'] as const) : []),
     ...(input.eventsMissing ? (['events'] as const) : []),
+    ...(input.eventsLoading ? (['eventsLoading'] as const) : []),
     ...(input.action === null ? (['action'] as const) : []),
     ...(input.conditionBroken ? (['condition'] as const) : []),
   ]

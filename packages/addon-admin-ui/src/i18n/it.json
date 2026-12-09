@@ -3322,7 +3322,15 @@
         "events": "un evento",
         "action": "un'azione",
         "condition": "una condizione valida"
-      }
+      },
+      "kind": {
+        "emitter": "Evento",
+        "motion": "Stato",
+        "camera": "Rilevamento"
+      },
+      "kindLabel": "Tipo di attivazione",
+      "eventsLoading": "Caricamento degli eventi del dispositivo…",
+      "stateKept": "Reagisce al cambio di stato salvato; resta com'è."
     },
     "usedBy": {
       "section": "Usato da",

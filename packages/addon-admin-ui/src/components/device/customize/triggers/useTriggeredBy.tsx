@@ -58,7 +58,7 @@ import {
   MOTION_CAP,
   newTriggerParams,
   rowSourceKindOf,
-  sourceKindOf,
+  sourceKindsOf,
   type TriggerRow,
   triggerRows,
   type TriggerSourceKind,
@@ -298,7 +298,7 @@ export function useTriggeredBy(device: DeviceInfo): TriggeredByState {
                 (d) =>
                   d.id !== device.id &&
                   !sourceIds.has(d.id) &&
-                  sourceKindOf(d.type, sourceCaps.value.get(d.id) ?? []) !== null,
+                  sourceKindsOf(d.type, sourceCaps.value.get(d.id) ?? []).length > 0,
               )
               .map((d) => ({
                 deviceId: d.id,
@@ -395,8 +395,8 @@ export function useTriggeredBy(device: DeviceInfo): TriggeredByState {
     setDraft((d) => withParams(d, instance, params))
   }
 
-  const kindOf = (deviceId: number): TriggerSourceKind | null =>
-    sourceKindOf(
+  const kindsOf = (deviceId: number): readonly TriggerSourceKind[] =>
+    sourceKindsOf(
       fleetById.get(deviceId)?.type ?? null,
       sourceCaps.kind === 'known' ? (sourceCaps.value.get(deviceId) ?? []) : [],
     )
@@ -563,7 +563,7 @@ export function useTriggeredBy(device: DeviceInfo): TriggeredByState {
                 })
           }
           candidates={candidates}
-          kindOf={kindOf}
+          kindsOf={kindsOf}
           targetDevices={targetDevices}
           defaultActionFor={(kind) => (offered === null ? null : defaultActionOf(offered, kind))}
           maxOnForSeconds={maxOnForSeconds}
