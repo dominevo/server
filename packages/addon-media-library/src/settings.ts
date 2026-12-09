@@ -784,7 +784,7 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
           labelKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_arrimport.__arr-import-preview.label',
           description:
-            'First add the arr library folders (as this hub sees them) to Folders, clear the Sonarr and Radarr URL and key, and rescan. Preview links each Sonarr/Radarr item to the folder item with the same file and counts what would move: watch state, watchlist, blocks, pins, markers. Writes nothing.',
+            'First add the arr library folders (as this hub sees them) to Folders, switch off the Sonarr and Radarr sources (or clear their URL and key), and rescan. Preview links each Sonarr/Radarr item to the folder item with the same file and counts what would move: watch state, watchlist, blocks, pins, markers. Writes nothing.',
           descriptionKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_arrimport.__arr-import-preview.description',
           buttonLabel: 'Preview',
@@ -807,6 +807,37 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
           variant: 'primary',
           confirmMessage:
             'Move watch state and the other per-item state from Sonarr/Radarr items onto the folder items now?',
+          successMessage: '{message}',
+        },
+        {
+          type: 'addon-action-button',
+          addonId: 'media-library',
+          key: '__arr-follow-preview',
+          label: 'Preview importing follows',
+          labelKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_arrimport.__arr-follow-preview.label',
+          description:
+            'Lists the series and movies Sonarr and Radarr monitor that would be followed here, and the ones already followed. Needs only their URL and API key; the source switch may be off. Writes nothing.',
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_arrimport.__arr-follow-preview.description',
+          buttonLabel: 'Preview',
+          action: 'arrFollowImportPreview',
+          successMessage: '{message}',
+        },
+        {
+          type: 'addon-action-button',
+          addonId: 'media-library',
+          key: '__arr-follow-run',
+          label: 'Import follows from Sonarr/Radarr',
+          labelKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_arrimport.__arr-follow-run.label',
+          description:
+            'Follows every monitored series and movie by its TMDB id. A series follows all seasons, or from its first monitored season. Titles already followed are left as they are. Safe to run again. Read the report with the import status.',
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_arrimport.__arr-follow-run.description',
+          buttonLabel: 'Import follows',
+          action: 'arrFollowImportRun',
+          variant: 'primary',
           successMessage: '{message}',
         },
       ],

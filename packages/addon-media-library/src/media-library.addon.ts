@@ -38,6 +38,7 @@ import { walkFolder } from './folder-walker.js'
 import { mediaLibraryActions } from './custom-actions.js'
 import { createItemBlockHandlers } from './item-blocks.js'
 import { arrSourcesOn } from './arr-import.js'
+import { ArrFollowImportController } from './arr-follow-import-controller.js'
 import { ArrImportController } from './arr-import-controller.js'
 import { PlexClient } from './plex-client.js'
 import { PlexImportController, type PlexImportDeps } from './plex-import.js'
@@ -347,6 +348,41 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       }
     }
 
+    // Follow what Sonarr and Radarr monitor. It only READS the apps, so the connection (URL and key) is
+    // enough: the source switch may be off.
+    const arrFollowImports = new ArrFollowImportController(logger, () => Date.now())
+    const startArrFollow = async (
+      mode: 'preview' | 'run',
+    ): Promise<{
+      started: boolean
+      message: string
+      refused: 'no-arr-connection' | 'already-running' | null
+    }> => {
+      const sources = resolveSources(await this.readSettings())
+      const result = arrFollowImports.start(mode, {
+        series: sources.seriesConnection ?? null,
+        movies: sources.moviesConnection ?? null,
+        get: httpArrFetch,
+        follows,
+        logger,
+        now: () => Date.now(),
+      })
+      if (result.started)
+        return {
+          started: true,
+          message: `Follow import ${mode === 'run' ? 'run' : 'preview'} started: read the report with arrFollowImportStatus`,
+          refused: null,
+        }
+      return {
+        started: false,
+        refused: result.reason,
+        message:
+          result.reason === 'no-arr-connection'
+            ? 'Set the Sonarr or Radarr URL and API key first: the import reads them'
+            : 'A follow import is already running',
+      }
+    }
+
     const arrImports = new ArrImportController(logger, () => Date.now())
     const startArr = async (
       mode: 'preview' | 'run',
@@ -474,6 +510,9 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         arrImportPreview: async () => startArr('preview'),
         arrImportRun: async () => startArr('run'),
         arrImportStatus: async () => arrImports.status(),
+        arrFollowImportPreview: async () => startArrFollow('preview'),
+        arrFollowImportRun: async () => startArrFollow('run'),
+        arrFollowImportStatus: async () => arrFollowImports.status(),
       },
     }
   }

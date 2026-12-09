@@ -10,7 +10,18 @@ describe('media-library custom actions', () => {
     'arrImportPreview',
     'arrImportRun',
     'arrImportStatus',
+    'arrFollowImportPreview',
+    'arrFollowImportRun',
+    'arrFollowImportStatus',
   ] as const)('%s accepts the {} a settings button sends', (name) => {
     expect(mediaLibraryActions[name].input.safeParse({}).success).toBe(true)
+  })
+
+  it.each([
+    'arrFollowImportPreview',
+    'arrFollowImportRun',
+    'arrFollowImportStatus',
+  ] as const)('%s is admin only', (name) => {
+    expect(mediaLibraryActions[name].auth).toBe('admin')
   })
 })

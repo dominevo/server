@@ -1,0 +1,231 @@
+import type { Followed, IScopedLogger } from '@dominevo/types'
+import { z } from 'zod'
+import {
+  fetchMonitoredMovies,
+  fetchMonitoredSeries,
+  type ArrFetch,
+  type ArrMonitoredSeason,
+  type ArrMonitoredSeries,
+} from './arr-client.js'
+import type { ArrSourceSettings } from './settings.js'
+
+/** Titles a bucket of the report names; the count is always the whole bucket. */
+export const ARR_FOLLOW_LISTED = 50
+
+export const FollowBucketSchema = z.object({
+  count: z.number().int(),
+  listed: z.array(z.object({ title: z.string(), detail: z.string() })),
+})
+export type FollowBucket = z.infer<typeof FollowBucketSchema>
+
+const KindReportSchema = z.object({
+  /** Monitored titles the app answered. */
+  read: z.number().int(),
+  /** Followed now (a preview: would be). */
+  followed: FollowBucketSchema,
+  alreadyFollowed: FollowBucketSchema,
+  /** Titles that could not be followed, each with the reason. */
+  unresolved: FollowBucketSchema,
+})
+
+export const ArrFollowReportSchema = z.object({
+  mode: z.enum(['preview', 'run']),
+  startedAt: z.number().int(),
+  finishedAt: z.number().int(),
+  sources: z.object({
+    series: z.enum(['read', 'not-configured']),
+    movies: z.enum(['read', 'not-configured']),
+  }),
+  series: KindReportSchema,
+  movies: KindReportSchema,
+})
+export type ArrFollowReport = z.infer<typeof ArrFollowReportSchema>
+
+export type MonitorRule = 'all' | 'from-season' | 'future-only'
+
+export interface MonitorChoice {
+  readonly rule: MonitorRule
+  readonly fromSeason: number
+  /** Said in the report when the season flags are not exactly what a follow can hold. */
+  readonly note: string | null
+}
+
+/**
+ * Sonarr's per-season flags as the follow's one `fromSeason` (specials, season 0, never count):
+ * every season monitored, or none to look at: `all` (1); the first monitored season N: `from season N`
+ * (a monitored season after a hole is still followed, and the note names the unmonitored ones);
+ * no season monitored: `future only`, from the season after the last one, so only a season TMDB
+ * has not listed yet is picked up.
+ */
+export function monitorRuleOf(seasons: readonly ArrMonitoredSeason[]): MonitorChoice {
+  const regular = seasons.filter((season) => season.seasonNumber >= 1)
+  const monitored = regular
+    .filter((season) => season.monitored)
+    .map((season) => season.seasonNumber)
+    .toSorted((a, b) => a - b)
+  if (regular.length === 0 || monitored.length === regular.length)
+    return { rule: 'all', fromSeason: 1, note: null }
+  const first = monitored[0]
+  if (first === undefined) {
+    const last = Math.max(...regular.map((season) => season.seasonNumber))
+    return { rule: 'future-only', fromSeason: last + 1, note: null }
+  }
+  const holes = regular
+    .filter((season) => season.seasonNumber > first && !season.monitored)
+    .map((season) => season.seasonNumber)
+    .toSorted((a, b) => a - b)
+  return {
+    rule: first === 1 ? 'all' : 'from-season',
+    fromSeason: first,
+    note:
+      holes.length === 0
+        ? null
+        : `season ${holes.join(', ')} unmonitored in Sonarr, followed anyway`,
+  }
+}
+
+function describeChoice(choice: MonitorChoice): string {
+  const base =
+    choice.rule === 'all'
+      ? 'all seasons'
+      : choice.rule === 'future-only'
+        ? 'future seasons only'
+        : `from season ${choice.fromSeason}`
+  return choice.note === null ? base : `${base} (${choice.note})`
+}
+
+/** What the import needs of the follow list: `FollowService` satisfies it. */
+export interface FollowImportTarget {
+  listFollowed(): Promise<readonly Pick<Followed, 'kind' | 'tmdbId'>[]>
+  follow(input: { readonly tmdbId: number; readonly fromSeason: number }): Promise<unknown>
+  followMovie(input: { readonly tmdbId: number }): Promise<unknown>
+  lookupSeries(input: { readonly tvdbId: number }): Promise<{
+    readonly tmdbId: number
+    readonly title: string
+    readonly year: number | null
+    readonly followed: boolean
+  }>
+}
+
+export interface ArrFollowDeps {
+  /** The connections, enabled or not: a read-only import needs the URL and key, not the source switch. */
+  readonly series: ArrSourceSettings | null
+  readonly movies: ArrSourceSettings | null
+  readonly get: ArrFetch
+  readonly follows: FollowImportTarget
+  readonly logger: IScopedLogger
+  readonly now: () => number
+}
+
+class Bucket {
+  count = 0
+  readonly listed: { title: string; detail: string }[] = []
+  add(title: string, detail: string): void {
+    this.count += 1
+    if (this.listed.length < ARR_FOLLOW_LISTED) this.listed.push({ title, detail })
+  }
+}
+
+interface KindBuckets {
+  read: number
+  readonly followed: Bucket
+  readonly alreadyFollowed: Bucket
+  readonly unresolved: Bucket
+}
+
+const buckets = (read: number): KindBuckets => ({
+  read,
+  followed: new Bucket(),
+  alreadyFollowed: new Bucket(),
+  unresolved: new Bucket(),
+})
+
+const reasonOf = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error)
+
+/**
+ * Follow what Sonarr and Radarr monitor. Both apps are read BEFORE anything is written (a bad answer
+ * follows nothing); a title already followed is counted and never touched; a preview resolves ids
+ * read-only and writes nothing.
+ */
+export async function runArrFollowImport(
+  deps: ArrFollowDeps,
+  mode: 'preview' | 'run',
+): Promise<ArrFollowReport> {
+  const startedAt = deps.now()
+  const monitoredSeries =
+    deps.series === null ? [] : await fetchMonitoredSeries(deps.series, deps.get)
+  const monitoredMovies =
+    deps.movies === null ? [] : await fetchMonitoredMovies(deps.movies, deps.get)
+  const held = await deps.follows.listFollowed()
+  const heldSeries = new Set(held.flatMap((f) => (f.kind === 'series' ? [f.tmdbId] : [])))
+  const heldMovies = new Set(held.flatMap((f) => (f.kind === 'movie' ? [f.tmdbId] : [])))
+
+  const series = buckets(monitoredSeries.length)
+  for (const entry of monitoredSeries) await importSeries(deps, mode, entry, heldSeries, series)
+  const movies = buckets(monitoredMovies.length)
+  for (const entry of monitoredMovies) {
+    if (entry.tmdbId === null) {
+      movies.unresolved.add(entry.title, 'Radarr gave no TMDB id')
+      continue
+    }
+    if (heldMovies.has(entry.tmdbId)) {
+      movies.alreadyFollowed.add(entry.title, 'already followed')
+      continue
+    }
+    try {
+      if (mode === 'run') await deps.follows.followMovie({ tmdbId: entry.tmdbId })
+      heldMovies.add(entry.tmdbId)
+      movies.followed.add(entry.title, entry.year === null ? 'movie' : `movie (${entry.year})`)
+    } catch (error) {
+      deps.logger.warn('follow import: a movie could not be followed', {
+        meta: { tmdbId: entry.tmdbId, error: reasonOf(error) },
+      })
+      movies.unresolved.add(entry.title, reasonOf(error))
+    }
+  }
+  return {
+    mode,
+    startedAt,
+    finishedAt: deps.now(),
+    sources: {
+      series: deps.series === null ? 'not-configured' : 'read',
+      movies: deps.movies === null ? 'not-configured' : 'read',
+    },
+    series,
+    movies,
+  }
+}
+
+async function importSeries(
+  deps: ArrFollowDeps,
+  mode: 'preview' | 'run',
+  entry: ArrMonitoredSeries,
+  held: Set<number>,
+  out: KindBuckets,
+): Promise<void> {
+  try {
+    let tmdbId = entry.tmdbId
+    if (tmdbId === null) {
+      if (entry.tvdbId === null) {
+        out.unresolved.add(entry.title, 'Sonarr gave no TMDB or TVDB id')
+        return
+      }
+      // The same resolution `follow` does, read-only; it also says whether the series is followed.
+      tmdbId = (await deps.follows.lookupSeries({ tvdbId: entry.tvdbId })).tmdbId
+    }
+    if (held.has(tmdbId)) {
+      out.alreadyFollowed.add(entry.title, 'already followed')
+      return
+    }
+    const choice = monitorRuleOf(entry.seasons)
+    if (mode === 'run') await deps.follows.follow({ tmdbId, fromSeason: choice.fromSeason })
+    held.add(tmdbId)
+    out.followed.add(entry.title, describeChoice(choice))
+  } catch (error) {
+    deps.logger.warn('follow import: a series could not be followed', {
+      meta: { title: entry.title, error: reasonOf(error) },
+    })
+    out.unresolved.add(entry.title, reasonOf(error))
+  }
+}

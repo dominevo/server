@@ -80,11 +80,15 @@
   "mediaLibraryAddon.clusterSettings.s_folders.analysisPauseEnd.description": "Optional: the end of the pause. Both fields empty means no pause.",
   "mediaLibraryAddon.clusterSettings.s_arrimport.title": "Import from Sonarr/Radarr",
   "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-import-preview.label": "Preview the Sonarr/Radarr import",
-  "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-import-preview.description": "First add the arr library folders (as this hub sees them) to Folders, clear the Sonarr and Radarr URL and key, and rescan. Preview links each Sonarr/Radarr item to the folder item with the same file and counts what would move: watch state, watchlist, blocks, pins, markers. Writes nothing.",
+  "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-import-preview.description": "First add the arr library folders (as this hub sees them) to Folders, switch off the Sonarr and Radarr sources (or clear their URL and key), and rescan. Preview links each Sonarr/Radarr item to the folder item with the same file and counts what would move: watch state, watchlist, blocks, pins, markers. Writes nothing.",
   "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-import-run.label": "Import from Sonarr/Radarr",
   "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-import-run.description": "Moves the state of every linked item onto its folder item, then removes the Sonarr/Radarr item. Items with no matching file are kept. Safe to run again: a second run moves nothing. Run the preview first.",
   "mediaLibraryAddon.clusterSettings.s_series.seriesArrSourceEnabled.label": "Use Sonarr as a source",
   "mediaLibraryAddon.clusterSettings.s_series.seriesArrSourceEnabled.description": "Off keeps the URL and key (the follow import still reads Sonarr) but stops scanning it.",
   "mediaLibraryAddon.clusterSettings.s_movies.moviesArrSourceEnabled.label": "Use Radarr as a source",
-  "mediaLibraryAddon.clusterSettings.s_movies.moviesArrSourceEnabled.description": "Off keeps the URL and key (the follow import still reads Radarr) but stops scanning it."
+  "mediaLibraryAddon.clusterSettings.s_movies.moviesArrSourceEnabled.description": "Off keeps the URL and key (the follow import still reads Radarr) but stops scanning it.",
+  "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-follow-preview.label": "Preview importing follows",
+  "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-follow-preview.description": "Lists the series and movies Sonarr and Radarr monitor that would be followed here, and the ones already followed. Needs only their URL and API key; the source switch may be off. Writes nothing.",
+  "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-follow-run.label": "Import follows from Sonarr/Radarr",
+  "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-follow-run.description": "Follows every monitored series and movie by its TMDB id. A series follows all seasons, or from its first monitored season. Titles already followed are left as they are. Safe to run again. Read the report with the import status."
 }

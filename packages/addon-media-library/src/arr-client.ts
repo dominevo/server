@@ -155,3 +155,68 @@ export const httpArrFetch: ArrFetch = async (url, apiKey) => {
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
   return response.json()
 }
+
+const FollowSeriesSchema = z.object({
+  title: z.string(),
+  year: z.number().int().nullish(),
+  tvdbId: z.number().int().nullish(),
+  tmdbId: z.number().int().nullish(),
+  monitored: z.boolean().default(false),
+  seasons: z
+    .array(z.object({ seasonNumber: z.number().int(), monitored: z.boolean().default(false) }))
+    .default([]),
+})
+const FollowMovieSchema = z.object({
+  title: z.string(),
+  year: z.number().int().nullish(),
+  tmdbId: z.number().int().nullish(),
+  monitored: z.boolean().default(false),
+})
+
+export interface ArrMonitoredSeason {
+  readonly seasonNumber: number
+  readonly monitored: boolean
+}
+
+/** A series the app monitors, as the follow import reads it: ids and the per-season flags, no episodes. */
+export interface ArrMonitoredSeries {
+  readonly title: string
+  readonly year: number | null
+  readonly tvdbId: number | null
+  readonly tmdbId: number | null
+  readonly seasons: readonly ArrMonitoredSeason[]
+}
+
+export interface ArrMonitoredMovie {
+  readonly title: string
+  readonly year: number | null
+  readonly tmdbId: number | null
+}
+
+/** The series with `monitored: true`. Throws when the app answers badly: nothing is followed on a partial read. */
+export async function fetchMonitoredSeries(
+  source: ArrSourceSettings,
+  get: ArrFetch,
+): Promise<ArrMonitoredSeries[]> {
+  const list = z.array(FollowSeriesSchema).parse(await get(api(source, 'series'), source.apiKey))
+  return list
+    .filter((raw) => raw.monitored)
+    .map((raw) => ({
+      title: raw.title,
+      year: raw.year ?? null,
+      tvdbId: raw.tvdbId ?? null,
+      tmdbId: raw.tmdbId ?? null,
+      seasons: raw.seasons,
+    }))
+}
+
+/** The movies with `monitored: true`. */
+export async function fetchMonitoredMovies(
+  source: ArrSourceSettings,
+  get: ArrFetch,
+): Promise<ArrMonitoredMovie[]> {
+  const list = z.array(FollowMovieSchema).parse(await get(api(source, 'movie'), source.apiKey))
+  return list
+    .filter((raw) => raw.monitored)
+    .map((raw) => ({ title: raw.title, year: raw.year ?? null, tmdbId: raw.tmdbId ?? null }))
+}

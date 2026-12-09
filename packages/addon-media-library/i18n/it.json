@@ -80,11 +80,15 @@
   "mediaLibraryAddon.clusterSettings.s_folders.analysisPauseEnd.description": "Facoltativo: la fine della pausa. Entrambi i campi vuoti significano nessuna pausa.",
   "mediaLibraryAddon.clusterSettings.s_arrimport.title": "Importa da Sonarr/Radarr",
   "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-import-preview.label": "Anteprima dell'importazione da Sonarr/Radarr",
-  "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-import-preview.description": "Prima aggiungi le cartelle delle librerie arr (come le vede questo hub) a Cartelle, svuota URL e chiave di Sonarr e Radarr e riesegui la scansione. L'anteprima collega ogni elemento Sonarr/Radarr all'elemento cartella con lo stesso file e conta cosa verrebbe spostato: stato di visione, watchlist, blocchi, pin, marcatori. Non scrive nulla.",
+  "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-import-preview.description": "Prima aggiungi le cartelle delle librerie arr (come le vede questo hub) a Cartelle, spegni le sorgenti Sonarr e Radarr (o svuota URL e chiave) e riesegui la scansione. L'anteprima collega ogni elemento Sonarr/Radarr all'elemento cartella con lo stesso file e conta cosa verrebbe spostato: stato di visione, watchlist, blocchi, pin, marcatori. Non scrive nulla.",
   "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-import-run.label": "Importa da Sonarr/Radarr",
   "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-import-run.description": "Sposta lo stato di ogni elemento collegato sul suo elemento cartella, poi rimuove l'elemento Sonarr/Radarr. Gli elementi senza file corrispondente restano. Si può rieseguire: una seconda esecuzione non sposta nulla. Esegui prima l'anteprima.",
   "mediaLibraryAddon.clusterSettings.s_series.seriesArrSourceEnabled.label": "Usa Sonarr come sorgente",
   "mediaLibraryAddon.clusterSettings.s_series.seriesArrSourceEnabled.description": "Disattivata mantiene URL e chiave (l'importazione dei seguiti legge ancora Sonarr) ma smette di scansionarlo.",
   "mediaLibraryAddon.clusterSettings.s_movies.moviesArrSourceEnabled.label": "Usa Radarr come sorgente",
-  "mediaLibraryAddon.clusterSettings.s_movies.moviesArrSourceEnabled.description": "Disattivata mantiene URL e chiave (l'importazione dei seguiti legge ancora Radarr) ma smette di scansionarlo."
+  "mediaLibraryAddon.clusterSettings.s_movies.moviesArrSourceEnabled.description": "Disattivata mantiene URL e chiave (l'importazione dei seguiti legge ancora Radarr) ma smette di scansionarlo.",
+  "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-follow-preview.label": "Anteprima dell'importazione dei seguiti",
+  "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-follow-preview.description": "Elenca le serie e i film monitorati da Sonarr e Radarr che verrebbero seguiti qui e quelli già seguiti. Servono solo URL e chiave API; l'interruttore della sorgente può essere spento. Non scrive nulla.",
+  "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-follow-run.label": "Importa i seguiti da Sonarr/Radarr",
+  "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-follow-run.description": "Segue ogni serie e film monitorato tramite l'id TMDB. Una serie segue tutte le stagioni, o dalla prima stagione monitorata. I titoli già seguiti restano come sono. Si può rilanciare senza rischi. Leggi il report con lo stato dell'importazione."
 }

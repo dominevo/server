@@ -1,5 +1,6 @@
 import { customAction, defineCustomActions, MediaItemKindSchema } from '@dominevo/types'
 import { z } from 'zod'
+import { ArrFollowReportSchema } from './arr-follow-import.js'
 import { ArrImportReportSchema } from './arr-import.js'
 import { PlexImportReportSchema } from './plex-import.js'
 
@@ -11,6 +12,12 @@ const ArrStarted = z.object({
   started: z.boolean(),
   message: z.string(),
   refused: z.enum(['arr-source-on', 'already-running']).nullable(),
+})
+
+const ArrFollowStarted = z.object({
+  started: z.boolean(),
+  message: z.string(),
+  refused: z.enum(['no-arr-connection', 'already-running']).nullable(),
 })
 
 /**
@@ -57,6 +64,23 @@ export const mediaLibraryActions = defineCustomActions({
       startedAt: z.number().int().nullable(),
       error: z.string().nullable(),
       report: ArrImportReportSchema.nullable(),
+    }),
+    { kind: 'query', auth: 'admin' },
+  ),
+  // Follow what Sonarr and Radarr monitor: reads the apps (connection only, the source switch may be off).
+  arrFollowImportPreview: customAction(NoInput, ArrFollowStarted, {
+    kind: 'mutation',
+    auth: 'admin',
+  }),
+  arrFollowImportRun: customAction(NoInput, ArrFollowStarted, { kind: 'mutation', auth: 'admin' }),
+  arrFollowImportStatus: customAction(
+    NoInput,
+    z.object({
+      running: z.boolean(),
+      mode: z.enum(['preview', 'run']).nullable(),
+      startedAt: z.number().int().nullable(),
+      error: z.string().nullable(),
+      report: ArrFollowReportSchema.nullable(),
     }),
     { kind: 'query', auth: 'admin' },
   ),
