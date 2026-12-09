@@ -18,6 +18,7 @@ import { ConfirmTokenSchema, adminGated, type AdminGatedResult } from './configu
 import type { McpContext, ToolTextResult } from './context.js'
 import { ADMIN_ONLY_NOTE, noSessionResult, readQuery, type NoSessionResult } from './ops-hub.js'
 import { text } from './tool-result.js'
+import { formatLocalTime } from './local-time.js'
 
 export const BACKUP_SCHEDULE_SET_TOOL = 'configure_backup_schedule_set'
 const RECENT_RUNS = 3
@@ -102,6 +103,7 @@ export async function readBackups(
           retentionCount: d.retentionCount,
           schedule: d.cron ?? null,
           nextRunAt: d.nextRunAt ?? null,
+          nextRun: d.nextRunAt === undefined ? null : formatLocalTime(d.nextRunAt),
           lastSuccessAt: d.lastSuccessAt ?? null,
           lastAttemptAt: d.lastAttemptAt ?? null,
           lastError: d.lastError ?? null,
@@ -180,7 +182,7 @@ async function planSchedule(client: HubClient, args: BackupScheduleSetArgs): Pro
     }
   }
   const enabled = args.enabled ?? true
-  const nextRuns = preview.value.nextRuns
+  const nextRuns = preview.value.nextRuns.map((ms) => formatLocalTime(ms))
   if (chosen.kind === 'existing') {
     const { id, label, locationIds, retentionCount, dataSources, databases } = chosen.schedule
     return {

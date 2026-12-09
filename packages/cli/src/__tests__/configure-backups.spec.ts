@@ -105,6 +105,19 @@ describe('configure_backup_schedule_set', () => {
     })
   })
 
+  it('previews the next runs as local date-time with the time zone, not epoch ms', async () => {
+    const { ctx } = fakeHub(reads)
+    const preview = await backupScheduleSet(
+      withWrites(ctx),
+      { destinationId: DEST, cron: '30 2 * * *' },
+      undefined,
+    )
+    if (preview.status !== 'dry-run') throw new Error(JSON.stringify(preview))
+    const shown = JSON.stringify(preview)
+    expect(shown).not.toContain('[1000]')
+    expect(shown).toMatch(/\d{4}-\d{2}-\d{2} \d{2}:\d{2} [^"]+ \([^"]+\)/)
+  })
+
   it('creates a schedule for a destination that has none', async () => {
     const { ctx, calls } = fakeHub(reads)
     const w = withWrites(ctx)
