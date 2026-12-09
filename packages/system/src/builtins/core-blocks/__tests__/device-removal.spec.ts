@@ -280,6 +280,38 @@ describe('core-blocks device-removal-hook', () => {
       expect(w.saved.size).toBe(0)
     })
 
+    it('a trigger whose params are unreadable is reported as a possible reference, never as nothing', async () => {
+      const payload = builtinAutomationTemplate(LINKED_TRIGGER_TEMPLATE_ID)?.payload
+      if (payload === undefined) throw new Error('setup: no linked-trigger built-in')
+      const made = instantiateAutomationTemplate(
+        LINKED_TRIGGER_TEMPLATE_ID,
+        payload,
+        linkedTriggerValues({ targetDeviceId: 5, action: 'on', sources: [motion(8)] }),
+      )
+      if (!made.ok || made.recipe.template === undefined) throw new Error('setup: no expansion')
+      const template = {
+        ...made.recipe.template,
+        values: { ...made.recipe.template.values, when: 'not a source list' },
+      }
+      const code = generateAutomationBlock({
+        name: 'broken',
+        recipe: { ...made.recipe, template },
+      })
+      const read = readRecipeLiteral(code)
+      if (read.status !== 'recipe') throw new Error('setup: no recipe')
+      expect(linkedTriggerParamsOf(read.recipe.template?.values ?? {})).toBeNull()
+      const w = world([block('t-bad', 'broken', code)])
+      const result = await use(w)
+      expect(result.read).toBe('ok')
+      expect(result.references).toEqual([
+        expect.objectContaining({
+          refId: 't-bad',
+          effect: 'dropped',
+          label: expect.stringContaining('unreadable trigger params'),
+        }),
+      ])
+    })
+
     it('a device nothing refers to answers ok with no references', async () => {
       const w = world([trigger('t1', 5, [motion(8)])])
       expect(await use(w)).toEqual({ read: 'ok', error: null, references: [] })

@@ -55,4 +55,22 @@ describe('onvif device-removal-hook', () => {
     ])
     expect((await hook.describeDeviceUse?.({ deviceId: 99 }))?.references).toEqual([])
   })
+
+  it('describeDeviceUse is failed, not empty, when the book cannot be read', async () => {
+    const { book } = await world()
+    const hook = createOnvifRemovalHook({
+      logger: new RecordingLogger(),
+      book: Object.assign(Object.create(book), {
+        listAll: () => {
+          throw new Error('book unreadable')
+        },
+      }),
+      stop: async () => {},
+    })
+    expect(await hook.describeDeviceUse?.({ deviceId: 11 })).toEqual({
+      read: 'failed',
+      error: 'book unreadable',
+      references: [],
+    })
+  })
 })

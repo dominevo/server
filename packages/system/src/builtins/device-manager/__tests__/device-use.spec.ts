@@ -4,7 +4,8 @@
  * silence is never an empty list (D315, D393).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEVICE_USE_TIMEOUT_MS } from '../device-use.js'
+import { DEVICE_USE_TIMEOUT_MS, getDeviceUse } from '../device-use.js'
+import type { RemovalHookApi } from '../device-removal-hooks.js'
 import { fakeHook, registerCamera, setup } from './device-manager-harness.js'
 
 const REFERENCE = {
@@ -87,5 +88,31 @@ describe('getDeviceUse', () => {
     const use = await h.provider.getDeviceUse({ deviceId })
 
     expect(use.providers).toEqual([{ addonId: 'old-addon', read: 'not-implemented', error: null }])
+  })
+
+  it('the timeoutMs override bounds a provider that never answers', async () => {
+    const api: RemovalHookApi = {
+      addons: { listCapabilityProviders: { query: async () => [{ addonId: 'slow' }] } },
+      deviceRemovalHook: {
+        onDeviceRemoved: { mutate: async () => ({ counts: {} }) },
+        listDeviceData: { query: async () => [] },
+        describeDeviceUse: { query: () => new Promise<never>(() => {}) },
+      },
+    }
+    const logger = {
+      info: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
+      debug: vi.fn(),
+      child: vi.fn(),
+      withTags: vi.fn(),
+    }
+    const pending = getDeviceUse({ api, logger, timeoutMs: 40 }, 7)
+    await vi.advanceTimersByTimeAsync(41)
+    const use = await pending
+    expect(use.providers).toEqual([
+      { addonId: 'slow', read: 'failed', error: 'no answer within 40 ms' },
+    ])
+    expect(40).toBeLessThan(DEVICE_USE_TIMEOUT_MS)
   })
 })

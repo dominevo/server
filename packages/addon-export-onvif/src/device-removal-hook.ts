@@ -31,20 +31,30 @@ export function createOnvifRemovalHook(deps: OnvifRemovalDeps): IDeviceRemovalHo
         log.info('ONVIF endpoints released: the device was removed', { meta: { released } })
       return { counts: { 'onvif-endpoints': released } }
     },
-    describeDeviceUse: async ({ deviceId }): Promise<DeviceUseResult> => ({
-      read: 'ok',
-      error: null,
-      references: deps.book
-        .listAll()
-        .filter((e) => e.deviceId === deviceId)
-        .map((e) => ({
-          kind: 'export' as const,
-          owner: 'export-onvif',
-          refId: `${e.instanceId}:${e.deviceId}`,
-          label: `ONVIF endpoint of instance ${e.instanceId}`,
-          effect: 'deleted-with-device' as const,
-        })),
-    }),
+    describeDeviceUse: async ({ deviceId }): Promise<DeviceUseResult> => {
+      try {
+        return {
+          read: 'ok',
+          error: null,
+          references: deps.book
+            .listAll()
+            .filter((e) => e.deviceId === deviceId)
+            .map((e) => ({
+              kind: 'export' as const,
+              owner: 'export-onvif',
+              refId: `${e.instanceId}:${e.deviceId}`,
+              label: `ONVIF endpoint of instance ${e.instanceId}`,
+              effect: 'deleted-with-device' as const,
+            })),
+        }
+      } catch (err: unknown) {
+        return {
+          read: 'failed',
+          error: err instanceof Error ? err.message : String(err),
+          references: [],
+        }
+      }
+    },
     listDeviceData: async (): Promise<readonly DeviceDataEntry[]> =>
       deps.book.listAll().map((e) => ({ store: 'onvif-endpoint', deviceId: e.deviceId, count: 1 })),
   }

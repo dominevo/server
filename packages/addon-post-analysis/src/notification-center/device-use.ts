@@ -10,7 +10,9 @@
  *    prune writes nothing and the reference is `dropped` (left as it was);
  *  - the permanent per-camera mute is `deleted-with-device` (the unmute).
  *
- * The alarm panel's lists are not reported here.
+ * The alarm panel's lists are reported as one `notification-rule` reference
+ * (`alarm-panel`) when the snapshot carries them (the node that serves the panel);
+ * on another node the snapshot has none and they are a documented gap.
  */
 import type { DeviceReference } from '@dominevo/types'
 import { type NcPruneNote, type NcPruneSnapshot, planDevicePrune } from './device-prune.js'
@@ -40,6 +42,15 @@ export function describeNcDeviceUse(
     label: names.get(edit.ruleId) ?? edit.ruleId,
     effect: effectOf(edit.notes),
   }))
+  if (plan.alarm !== null) {
+    references.push({
+      kind: 'notification-rule',
+      owner,
+      refId: 'alarm-panel',
+      label: 'Alarm panel lists',
+      effect: 'rewritten',
+    })
+  }
   if (plan.unmute.includes(deviceId)) {
     references.push({
       kind: 'notification-mute',

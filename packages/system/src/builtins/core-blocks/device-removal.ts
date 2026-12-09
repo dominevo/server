@@ -346,6 +346,17 @@ export function createCoreBlocksRemovalHook(
         }
         for (const ref of linkedTriggers(deps.blocks())) {
           const fate = triggerFate(ref, deviceId)
+          if (fate.kind === 'untouched' && ref.sources === null) {
+            // Unreadable params: whether it names the device is unknown, never "no".
+            references.push({
+              kind: 'automation',
+              owner: CORE_BLOCKS_ADDON_ID,
+              refId: ref.block.id,
+              label: `${ref.block.name} (unreadable trigger params: may name this device)`,
+              effect: 'dropped',
+            })
+            continue
+          }
           if (fate.kind === 'untouched') continue
           references.push({
             kind: 'automation',
