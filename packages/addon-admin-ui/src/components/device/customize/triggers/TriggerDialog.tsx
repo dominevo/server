@@ -22,6 +22,7 @@ import { useAutomationDevices } from '../../../../pages/build/automation/automat
 import {
   ConditionEditor,
   EMPTY_CONDITION,
+  guardProblem,
   isEmptyCondition,
 } from '../../../../pages/build/automation/ConditionEditor'
 import type { AssignmentCandidate } from '../assignments/assignment-candidates'
@@ -90,6 +91,7 @@ export function TriggerDialog({
   const [condition, setCondition] = useState<AutomationWhen>(initial?.condition ?? EMPTY_CONDITION)
   const devices = useAutomationDevices()
   const [eventsDeclared, setEventsDeclared] = useState<number | null>(null)
+  const conditionBroken = guardProblem(condition) !== null
   const deviceId = picked[0] ?? null
   const listing = useCandidateListing(true, candidates, [], null)
   // The row's own source keeps its stored kind: the live lookup can be unanswered
@@ -185,7 +187,9 @@ export function TriggerDialog({
           </Button>
           <Button
             type="button"
-            disabled={busy || deviceId === null || kind === null || noEventPicked}
+            disabled={
+              busy || deviceId === null || kind === null || noEventPicked || conditionBroken
+            }
             onClick={() => {
               if (deviceId === null || kind === null) return
               onSave({

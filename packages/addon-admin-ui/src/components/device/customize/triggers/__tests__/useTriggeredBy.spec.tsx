@@ -187,6 +187,14 @@ const NIGHT_AND_SWITCH = {
     },
   ],
 } as const
+/** Two events under ALL: the engine refuses it, so the tree can never be true. */
+const TWO_EVENTS = {
+  kind: 'all',
+  children: [
+    { kind: 'device-fired', deviceId: 1 },
+    { kind: 'device-fired', deviceId: 2 },
+  ],
+} as const
 vi.mock('../../../../../pages/build/automation/automation-data', () => ({
   useAutomationDevices: () => [],
 }))
@@ -197,6 +205,9 @@ vi.mock('../../../../../pages/build/automation/ConditionEditor', async (importAc
       <span data-testid="shown-condition">{JSON.stringify(p.value)}</span>
       <button type="button" onClick={() => p.onChange(NIGHT_AND_SWITCH)}>
         set-condition
+      </button>
+      <button type="button" onClick={() => p.onChange(TWO_EVENTS)}>
+        set-broken
       </button>
     </div>
   ),
@@ -786,6 +797,20 @@ describe('Triggered by rows', () => {
       saveDialog()
       const params = await writtenParams()
       expect(params?.condition).toEqual(NIGHT_AND_SWITCH)
+    })
+
+    it('a condition that can never hold disables Save until it is fixed', async () => {
+      declareEvents()
+      instances.current = { status: 'success', data: { instances: [] } }
+      renderTable()
+      openAdd()
+      fireEvent.click(pickRadio(/Pulsante ingresso/))
+      fireEvent.click(screen.getByRole('button', { name: 'Short press' }))
+      const save = within(screen.getByRole('dialog')).getByRole('button', { name: /^Save$/i })
+      fireEvent.click(screen.getByRole('button', { name: 'set-broken' }))
+      expect((save as HTMLButtonElement).disabled).toBe(true)
+      fireEvent.click(screen.getByRole('button', { name: 'set-condition' }))
+      expect((save as HTMLButtonElement).disabled).toBe(false)
     })
 
     it('an empty tree writes no condition', async () => {

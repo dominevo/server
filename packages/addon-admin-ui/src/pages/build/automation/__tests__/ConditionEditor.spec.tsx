@@ -49,6 +49,9 @@ describe('ConditionEditor', () => {
     expect(guardProblem(EMPTY_CONDITION)).toBeNull()
     expect(isEmptyCondition(EMPTY_CONDITION)).toBe(true)
     expect(isEmptyCondition({ kind: 'any', children: [] })).toBe(true)
+    expect(
+      isEmptyCondition({ kind: 'all', children: [{ kind: 'all', children: [] }, EMPTY_CONDITION] }),
+    ).toBe(true)
     expect(isEmptyCondition({ kind: 'time-is', preset: 'day' })).toBe(false)
     expect(isEmptyCondition({ kind: 'not', child: { kind: 'time-is', preset: 'day' } })).toBe(false)
   })
