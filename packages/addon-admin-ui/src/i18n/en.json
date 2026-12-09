@@ -10798,12 +10798,9 @@
     "deviceValueField": {
       "loading": "Reading the values…",
       "failed": "The values could not be read.",
-      "tokenTitle": "Insert a device value",
       "pickDevice": "Pick a device",
       "noDevice": "Pick a device to see its values.",
-      "noValues": "This device has no value that fits.",
       "cancel": "Cancel",
-      "use": "Use this value",
       "valueColumn": "Value",
       "conversionColumn": "Conversion",
       "noConversion": "Pick a value to see how it is used.",
