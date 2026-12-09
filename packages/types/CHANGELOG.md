@@ -52,6 +52,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - event-emitter gains the double-press opt-in (getOptions and setSettings, shown as a device setting)
 - Device runtime state accepts a write filter per cap, used to keep a held press out of the event-emitter slice
 
+
+
+
+
+- createUser and updateUser refuse the retired allowedDevices and allowedProviders fields with an error naming userManagement.setUserAccess; a user record no longer carries them
+
 ## [0.1.64] - 2026-12-08
 
 ### Added

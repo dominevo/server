@@ -29,14 +29,10 @@ interface CreateUserInput {
   /** Set by the first-boot seed only; no cap method sets it. */
   breakGlass?: boolean
   isAdmin?: boolean
-  allowedProviders?: string[] | '*'
-  allowedDevices?: Record<string, string[] | '*'>
   scopes?: UserScope[]
 }
 
-type UpdatableUserFields = Partial<
-  Pick<UserRecord, 'isAdmin' | 'allowedProviders' | 'allowedDevices' | 'scopes'>
->
+type UpdatableUserFields = Partial<Pick<UserRecord, 'isAdmin' | 'scopes'>>
 
 const USERS_COLLECTION = 'users'
 
@@ -175,8 +171,6 @@ export class UserManager {
       disabled: false,
       breakGlass: input.breakGlass ?? false,
       isAdmin: input.isAdmin ?? false,
-      allowedProviders: input.allowedProviders ?? '*',
-      allowedDevices: input.allowedDevices ?? {},
       scopes: input.scopes ?? [],
       createdAt: now,
       updatedAt: now,
@@ -613,8 +607,6 @@ export class UserManager {
         password: input.password,
         isAdmin: true,
         breakGlass: true,
-        allowedProviders: '*',
-        allowedDevices: {},
       })
       return { kind: 'created', user }
     })

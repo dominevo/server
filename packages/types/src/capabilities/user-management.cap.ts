@@ -15,8 +15,6 @@ const UserSummarySchema = z.object({
   id: z.string(),
   username: z.string(),
   isAdmin: z.boolean().default(false),
-  allowedProviders: z.union([z.array(z.string()), z.literal('*')]),
-  allowedDevices: z.record(z.string(), z.union([z.array(z.string()), z.literal('*')])),
   /** The stored rows: nothing for an admin, or ONE grants row (D1130) — see `UserScopeSchema`. */
   scopes: z.array(UserScopeSchema).default([]),
   /**
@@ -49,6 +47,17 @@ export const UsernameSchema = z
   // eslint-disable-next-line no-control-regex -- a control character in a name is the thing refused
   .regex(/^[^\u0000-\u001f\u007f]+$/)
 
+/**
+ * A field that no longer exists on a user. A caller that still sends it gets this message, not a
+ * silent drop: access is the scope model, set with `userManagement.setUserAccess` (planning#1067).
+ */
+const retiredAccessField = (name: string) =>
+  z
+    .undefined({
+      error: `'${name}' was retired: grant access with userManagement.setUserAccess (scopes)`,
+    })
+    .optional()
+
 const CreateUserInputSchema = z.object({
   username: UsernameSchema,
   /** Absent only together with `forIdpLinking`: the record exists for an identity provider to link. */
@@ -58,16 +67,16 @@ const CreateUserInputSchema = z.object({
   email: z.string().nullable().optional(),
   displayName: z.string().nullable().optional(),
   isAdmin: z.boolean().default(false),
-  allowedProviders: z.union([z.array(z.string()), z.literal('*')]).optional(),
-  allowedDevices: z.record(z.string(), z.union([z.array(z.string()), z.literal('*')])).optional(),
+  allowedProviders: retiredAccessField('allowedProviders'),
+  allowedDevices: retiredAccessField('allowedDevices'),
   scopes: z.array(UserScopeSchema).optional(),
 })
 
 const UpdateUserInputSchema = z.object({
   id: z.string(),
   isAdmin: z.boolean().optional(),
-  allowedProviders: z.union([z.array(z.string()), z.literal('*')]).optional(),
-  allowedDevices: z.record(z.string(), z.union([z.array(z.string()), z.literal('*')])).optional(),
+  allowedProviders: retiredAccessField('allowedProviders'),
+  allowedDevices: retiredAccessField('allowedDevices'),
   scopes: z.array(UserScopeSchema).optional(),
 })
 

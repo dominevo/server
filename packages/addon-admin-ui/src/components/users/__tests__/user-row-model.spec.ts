@@ -12,8 +12,6 @@ function user(over: Partial<SafeUser> & { id: string }): SafeUser {
   return {
     username: over.id,
     isAdmin: false,
-    allowedProviders: '*',
-    allowedDevices: {},
     scopes: [],
     totpEnabled: false,
     hasPassword: true,

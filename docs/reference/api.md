@@ -5622,7 +5622,7 @@
 
 ### `user-management` → `userManagement.*`
 
-- **Source:** `packages/types/src/capabilities/user-management.cap.ts:145`
+- **Source:** `packages/types/src/capabilities/user-management.cap.ts:154`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IUserManagementProvider`
@@ -5640,7 +5640,7 @@
 | deleteUser | `userManagement.deleteUser` | mutation | admin | `{ id: string }` | `{ success: true }` |
 | resetPassword | `userManagement.resetPassword` | mutation | admin | `{ id: string; newPassword: string }` | `{ success: true }` |
 | setUserAccess | `userManagement.setUserAccess` | mutation | admin | `{ userId: string; access: { kind: "admin" } \| { kind: "grants"; items: ({ kind: "all-devices" } \| { kind: "device"; deviceId: number } \| { kind: "feature"; featureId: string; effect: "grant" \| "revoke" })[] } }` | `{ success: true }` |
-| validateCredentials | `userManagement.validateCredentials` | mutation | protected | `{ username: string; password: string }` | `{ id: string; username: string; isAdmin?: boolean = false; allowedProviders: string[] \| "*"; allowedDevices: Record<string, string[] \| "*">; scopes?: ({ type: "grants"; items: ({ kind: "all-devices" } \| { kind: "device"; deviceId: number } \| { kind: "feature"; featureId: string; effect: "grant" \| "revoke" })[] } \| pipe)[] = []; totpEnabled?: boolean = false; hasPassword?: boolean = true; email?: string \| null = null; displayName?: string \| null = null; disabled?: boolean = false; breakGlass?: boolean = false; createdAt: number; updatedAt: number; passwordHash: string } \| null` |
+| validateCredentials | `userManagement.validateCredentials` | mutation | protected | `{ username: string; password: string }` | `{ id: string; username: string; isAdmin?: boolean = false; scopes?: ({ type: "grants"; items: ({ kind: "all-devices" } \| { kind: "device"; deviceId: number } \| { kind: "feature"; featureId: string; effect: "grant" \| "revoke" })[] } \| pipe)[] = []; totpEnabled?: boolean = false; hasPassword?: boolean = true; email?: string \| null = null; displayName?: string \| null = null; disabled?: boolean = false; breakGlass?: boolean = false; createdAt: number; updatedAt: number; passwordHash: string } \| null` |
 | setupTotp | `userManagement.setupTotp` | mutation | admin | `{ userId: string }` | `{ secret: string; otpauthUrl: string }` |
 | confirmTotp | `userManagement.confirmTotp` | mutation | admin | `{ userId: string; code: string }` | `{ success: true }` |
 | disableTotp | `userManagement.disableTotp` | mutation | admin | `{ userId: string }` | `{ success: true }` |

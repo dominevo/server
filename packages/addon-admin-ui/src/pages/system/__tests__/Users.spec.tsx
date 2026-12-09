@@ -78,8 +78,6 @@ const row = (id: string, over: Record<string, unknown> = {}) => ({
   id,
   username: id,
   isAdmin: false,
-  allowedProviders: '*',
-  allowedDevices: {},
   scopes: [],
   totpEnabled: false,
   hasPassword: true,

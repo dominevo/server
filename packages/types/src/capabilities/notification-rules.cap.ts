@@ -1588,7 +1588,7 @@ export const NcRuleInputSchema = z.object({
   /**
    * USERS this rule addresses in addition to `targets` (Phase 4). At fire
    * time each user fans out to the personal targets they own
-   * (`config.ownerUserId`), filtered by that user's `allowedDevices` for the
+   * (`config.ownerUserId`), filtered by that user's device access (`auth.usersWhoSeeDevice`) for the
    * firing camera — a user is never notified about a device they cannot open.
    * Per-user opt-outs (`disabledTargetIds`) still apply to the fanned-out
    * targets.

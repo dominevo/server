@@ -101,8 +101,6 @@ const USERS = [
   },
 ].map((u) => ({
   ...u,
-  allowedProviders: '*',
-  allowedDevices: {},
   scopes: SCOPES_BY_USER[u.id] ?? [],
 }))
 

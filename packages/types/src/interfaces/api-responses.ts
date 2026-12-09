@@ -49,8 +49,6 @@ export interface SafeUser {
   readonly id: string
   readonly username: string
   readonly isAdmin: boolean
-  readonly allowedProviders: string[] | '*'
-  readonly allowedDevices: Record<string, string[] | '*'>
   /**
    * Granted scopes — empty for admins (who bypass the check anyway) and
    * for non-admins until an admin assigns scopes via `setUserAccess`.

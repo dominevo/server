@@ -57,8 +57,6 @@ export type MethodAccess = z.infer<typeof MethodAccessSchema>
  * `access` is REQUIRED with min 1 element. `admin` bypass is the
  * "give me everything" escape; there is no wildcard scope.
  */
-const AllowedProviderSchema = z.union([z.literal('*'), z.array(z.string())])
-const AllowedDevicesSchema = z.record(z.string(), z.union([z.literal('*'), z.array(z.string())]))
 
 export const CapScopeSchema = z.enum(['device', 'system'])
 export type CapScope = z.infer<typeof CapScopeSchema>
@@ -210,8 +208,6 @@ export const UserRecordSchema = z.object({
    * role enum collapsed onto this boolean in v2.
    */
   isAdmin: z.boolean().default(false),
-  allowedProviders: AllowedProviderSchema,
-  allowedDevices: AllowedDevicesSchema,
   /**
    * Scopes granted to this user. Admins bypass; their `scopes` is
    * ignored. Non-admins without scopes are locked out of every

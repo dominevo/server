@@ -368,6 +368,13 @@ item is `device` (the device and its children), `all-devices` (also devices adde
   capability rows, cut to the live grant (D895).
 - **Migration:** `hub/2026-12-04-person-access-grants` converted every D921 viewer row once;
   its ledger note lists each user before and after.
+- **Retired per-user fields:** `allowedDevices` / `allowedProviders` no longer exist on a user.
+  `hub/2026-12-09-retire-allowed-devices` turned each legacy `allowedDevices` map into `device`
+  grant items once (a user who already had grants keeps them; unresolvable entries are named in
+  the ledger note; `allowedProviders` was never enforced and is dropped). `createUser` /
+  `updateUser` refuse either field with an error naming `setUserAccess`. The notification centre
+  asks `auth.usersWhoSeeDevice` — the same `deviceAccessOf` matcher the API enforces — and an
+  unreadable answer notifies admins only, never everyone.
 
 Grant sets without a grants row are decided as before: the HA, Alexa and Google links, share
 links and tokens. `auth.me` reports `scope.role` (`admin | grants | scoped`) and `scope.apps`.

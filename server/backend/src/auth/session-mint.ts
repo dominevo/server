@@ -32,8 +32,6 @@ export interface SessionUserRecord {
   readonly id: string
   readonly username: string
   readonly isAdmin: boolean
-  readonly allowedProviders?: TokenPayload['allowedProviders']
-  readonly allowedDevices?: TokenPayload['allowedDevices']
   readonly scopes?: readonly UserScope[]
   /** A disabled person is never given a session (their sessions end when they are disabled). */
   readonly disabled?: boolean
@@ -226,8 +224,9 @@ export function createSessionMinter(deps: {
     userId: record.id,
     username: record.username,
     isAdmin: record.isAdmin,
-    allowedProviders: record.allowedProviders ?? '*',
-    allowedDevices: record.allowedDevices ?? {},
+    // Retired per-user fields (planning#1067): a token carries the neutral values.
+    allowedProviders: '*' as const,
+    allowedDevices: {},
     scopes: record.scopes ?? [],
   })
   const user = (record: SessionUserRecord) => ({

@@ -16,7 +16,5 @@ export function seedLegacyAdmin(users: UserManager): Promise<UserRecord> {
     password: FIRST_BOOT_ADMIN_PASSWORD,
     isAdmin: true,
     breakGlass: true,
-    allowedProviders: '*',
-    allowedDevices: {},
   })
 }

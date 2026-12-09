@@ -113,8 +113,6 @@ function makeUser(scopes: readonly UserScope[], isAdmin = false): SafeUser {
     id: 'u-1',
     username: 'alice',
     isAdmin,
-    allowedProviders: '*',
-    allowedDevices: {},
     scopes: [...scopes],
     totpEnabled: false,
     hasPassword: true,

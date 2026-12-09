@@ -24,8 +24,6 @@ const STALE_BODY: UserBody = JSON.parse(
     username: 'ann',
     passwordHash: 'x',
     isAdmin: false,
-    allowedProviders: '*',
-    allowedDevices: {},
     scopes: [
       {
         type: 'grants',

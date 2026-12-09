@@ -15,8 +15,6 @@ const USERS = [
   ...u,
   totpEnabled: false,
   createdAt: Date.UTC(2026, 5, 1),
-  allowedProviders: '*',
-  allowedDevices: {},
   scopes: [],
 }))
 

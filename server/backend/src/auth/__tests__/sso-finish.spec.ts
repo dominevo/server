@@ -132,8 +132,6 @@ const ALICE: SessionUserRecord = {
   id: 'u-alice',
   username: 'alice',
   isAdmin: false,
-  allowedProviders: '*',
-  allowedDevices: { 'provider-hikvision': ['101'] },
   scopes: SCOPES,
 }
 
@@ -194,7 +192,7 @@ describe('SSO finish — an OIDC login (explicit linking, D782)', () => {
     expect(payload.userId).toBe(ALICE.id)
     expect(payload.isAdmin).toBe(false)
     expect(payload.scopes).toEqual(SCOPES)
-    expect(payload.allowedDevices).toEqual(ALICE.allowedDevices)
+    expect(payload.allowedDevices).toEqual({})
   })
 
   it('user-management not registered is a 500, never a session', async () => {

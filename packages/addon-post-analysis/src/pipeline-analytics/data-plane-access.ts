@@ -36,7 +36,7 @@
  * ## What this does NOT change
  *
  * Per-DEVICE authorization. Neither this plane nor the `view` cap methods
- * filter by a user's `allowedDevices` — that model is enforced only on the
+ * filter by a user's device scope — that model is enforced only on the
  * live-event stream today. Making event-media `viewer` therefore
  * exposes nothing that `getTrackMedia` did not already expose to the same
  * caller; it does not close the per-device gap either. Closing it needs the

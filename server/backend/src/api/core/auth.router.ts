@@ -433,7 +433,7 @@ export function createAuthRouter(
   /**
    * THE session mint (`auth/session-mint.ts`, D712) — the single shared tail
    * of every successful login leg, including `/api/auth/sso/finish`. It
-   * re-reads the user record so scopes / allowedDevices / isAdmin reflect any
+   * re-reads the user record so scopes / isAdmin reflect any
    * admin change made mid-flow; signing from stale claims could mint a
    * stale-scope session.
    */

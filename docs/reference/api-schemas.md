@@ -1661,8 +1661,8 @@ Enum: `"open" \| "opening" \| "closing" \| "closed" \| "stopped"`
 - `email?`: `string \| null`
 - `displayName?`: `string \| null`
 - `isAdmin?`: `boolean = false`
-- `allowedProviders?`: `string[] \| "*"`
-- `allowedDevices?`: `Record<string, string[] \| "*">`
+- `allowedProviders?`: `undefined`
+- `allowedDevices?`: `undefined`
 - `scopes?`: `({ type: "grants"; items: ({ kind: "all-devices" } \| { kind: "device"; deviceId: number } \| { kind: "feature"; featureId: string; effect: "grant" \| "revoke" })[] } \| pipe)[]`
 
 ### `CustomActionInputSchema`
@@ -9330,8 +9330,8 @@ Enum: `"uninstalled" \| "not-installed" \| "refused" \| "failed" \| "pending-rec
 
 - `id`: `string`
 - `isAdmin?`: `boolean`
-- `allowedProviders?`: `string[] \| "*"`
-- `allowedDevices?`: `Record<string, string[] \| "*">`
+- `allowedProviders?`: `undefined`
+- `allowedDevices?`: `undefined`
 - `scopes?`: `({ type: "grants"; items: ({ kind: "all-devices" } \| { kind: "device"; deviceId: number } \| { kind: "feature"; featureId: string; effect: "grant" \| "revoke" })[] } \| pipe)[]`
 
 ### `UserSummarySchema`
@@ -9339,8 +9339,6 @@ Enum: `"uninstalled" \| "not-installed" \| "refused" \| "failed" \| "pending-rec
 - `id`: `string`
 - `username`: `string`
 - `isAdmin?`: `boolean = false`
-- `allowedProviders`: `string[] \| "*"`
-- `allowedDevices`: `Record<string, string[] \| "*">`
 - `scopes?`: `({ type: "grants"; items: ({ kind: "all-devices" } \| { kind: "device"; deviceId: number } \| { kind: "feature"; featureId: string; effect: "grant" \| "revoke" })[] } \| pipe)[] = []`
 - `totpEnabled?`: `boolean = false`
 - `hasPassword?`: `boolean = true`
