@@ -16,6 +16,18 @@ function openTrigger(): void {
   fireEvent.click(screen.getByTestId('sel'))
 }
 
+function optionAt(index: number): HTMLElement {
+  const el = screen.getAllByRole('option')[index]
+  if (el === undefined) throw new Error(`no option at ${index}`)
+  return el
+}
+
+function rowByValue(value: string): HTMLElement {
+  const el = document.querySelector<HTMLElement>(`[data-value="${value}"]`)
+  if (el === null) throw new Error(`no row ${value}`)
+  return el
+}
+
 describe('Selector presentation, by window size', () => {
   it('opens an anchored popover on a regular window', () => {
     setWindowSize(DESKTOP.width, DESKTOP.height)
@@ -169,6 +181,35 @@ describe('Selector single', () => {
     openTrigger()
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('listbox')).toBeNull()
+  })
+
+  it.each([
+    ['popover', DESKTOP],
+    ['sheet', PHONE],
+  ])('returns focus to the trigger after Escape and after a pick (%s)', (_name, size) => {
+    setWindowSize(size.width, size.height)
+    render(
+      <Selector
+        kind="single"
+        label="Camera"
+        options={CAMERAS}
+        value={null}
+        onChange={vi.fn()}
+        testId="sel"
+      />,
+    )
+    const trigger = screen.getByTestId('sel')
+    openTrigger()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(document.activeElement).toBe(trigger)
+
+    trigger.blur()
+    openTrigger()
+    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'ArrowDown' })
+    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Enter' })
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(document.activeElement).toBe(trigger)
   })
 
   it('type-ahead jumps to the row starting with the typed letters', () => {
@@ -423,7 +464,7 @@ describe('Selector multi', () => {
       />,
     )
     openTrigger()
-    expect(screen.getAllByRole('option')[0].getAttribute('data-value')).toBe('o9')
+    expect(optionAt(0).getAttribute('data-value')).toBe('o9')
     rerender(
       <Selector
         kind="multi"
@@ -435,7 +476,7 @@ describe('Selector multi', () => {
         testId="sel"
       />,
     )
-    expect(screen.getAllByRole('option')[1].getAttribute('data-value')).not.toBe('o2')
+    expect(optionAt(1).getAttribute('data-value')).not.toBe('o2')
   })
 
   it('a parent row ticks its children and shows mixed when only some are ticked', () => {
@@ -463,9 +504,7 @@ describe('Selector multi', () => {
       />,
     )
     openTrigger()
-    expect(document.querySelector('[data-value="motion"]').getAttribute('aria-checked')).toBe(
-      'mixed',
-    )
+    expect(rowByValue('motion').getAttribute('aria-checked')).toBe('mixed')
     fireEvent.click(document.querySelector('[data-value="motion"]') as Element)
     expect(onChange).toHaveBeenCalledWith(['m1', 'm2'])
   })

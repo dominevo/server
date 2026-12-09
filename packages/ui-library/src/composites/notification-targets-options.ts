@@ -4,7 +4,7 @@
 
 import { notificationTargetKindOf } from '@dominevo/types'
 import type { LinkableInstance } from '../hooks/use-instances-of-cap'
-import type { OptionSelectOption } from './option-select/option-select-model'
+import type { OptionSelectOption } from './option-select/option-select-options'
 
 export type NotificationTargetOption = {
   readonly id: string

@@ -19,7 +19,7 @@ import { useUiText } from '../contexts/ui-text'
 import { useDebouncedString } from '../hooks/use-debounced-string'
 import { Input } from '../primitives/input'
 import { OptionSelect } from './option-select/OptionSelect'
-import type { OptionSelectOption } from './option-select/option-select-model'
+import type { OptionSelectOption } from './option-select/option-select-options'
 import { findAdoptedTarget, type AdoptedTarget } from './discovered-adoption'
 
 const TYPING_DEBOUNCE_MS = 500
