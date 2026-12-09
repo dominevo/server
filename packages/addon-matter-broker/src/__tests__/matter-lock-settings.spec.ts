@@ -74,18 +74,54 @@ describe('lock settings', () => {
   it('shows the attributes the lock reports, with the reported values', async () => {
     seed(U200)
     const fields = fieldsOf(await lock())
-    expect(fields['lockWrongCodeEntryLimit']).toMatchObject({ type: 'number', value: 10 })
-    expect(fields['lockUserCodeTemporaryDisableTime']).toMatchObject({ type: 'number', value: 60 })
-    expect(fields['lockOperatingMode']).toMatchObject({ type: 'select', value: '0' })
-    expect(fields['lockOneTouchLocking']).toMatchObject({ type: 'boolean', value: false })
+    expect(fields['lockWrongCodeEntryLimit']).toMatchObject({
+      type: 'number',
+      value: 10,
+    })
+    expect(fields['lockUserCodeTemporaryDisableTime']).toMatchObject({
+      type: 'number',
+      value: 60,
+    })
+    expect(fields['lockOperatingMode']).toMatchObject({
+      type: 'select',
+      value: '0',
+    })
+    expect(fields['lockOneTouchLocking']).toMatchObject({
+      type: 'boolean',
+      value: false,
+    })
     // read-only by the spec: shown, not editable
-    expect(fields['lockActuatorEnabled']).toMatchObject({ disabled: true, value: true })
+    expect(fields['lockActuatorEnabled']).toMatchObject({
+      disabled: true,
+      value: true,
+    })
   })
 
-  it('offers only the operating modes the lock supports', async () => {
+  it('shows the operating mode as the current mode only, locked', async () => {
     seed(U200)
     const mode = fieldsOf(await lock())['lockOperatingMode']
-    expect(mode).toMatchObject({ options: [{ value: '0' }, { value: '3' }] })
+    expect(mode).toMatchObject({ disabled: true, options: [{ value: '0' }] })
+  })
+
+  it('carries the translation keys of the fields and of the select options', async () => {
+    seed({
+      ...U200,
+      0x0024: 3,
+      0xfffb: [0x0, 0x2, 0x25, 0x26, 0x29, 0x30, 0x31, 0x33, 0x24],
+    })
+    const fields = fieldsOf(await lock())
+    expect(fields['lockWrongCodeEntryLimit']).toMatchObject({
+      labelKey: 'matter-broker:lock_settings.lockWrongCodeEntryLimit.label',
+      descriptionKey: 'matter-broker:lock_settings.lockWrongCodeEntryLimit.description',
+    })
+    expect(fields['lockSoundVolume']).toMatchObject({
+      options: expect.arrayContaining([
+        expect.objectContaining({
+          value: '3',
+          labelKey: 'matter-broker:lock_settings.soundVolumeOption.3.label',
+        }),
+      ]),
+    })
   })
 
   it('does not offer an attribute the lock does not have', async () => {
@@ -103,8 +139,14 @@ describe('lock settings', () => {
       0xfffb: [0x0, 0x2, 0x25, 0x26, 0x29, 0x30, 0x31, 0x33, 0x23, 0x24],
     })
     const fields = fieldsOf(await lock())
-    expect(fields['lockAutoRelockTime']).toMatchObject({ type: 'number', value: 0 })
-    expect(fields['lockSoundVolume']).toMatchObject({ type: 'select', value: '3' })
+    expect(fields['lockAutoRelockTime']).toMatchObject({
+      type: 'number',
+      value: 0,
+    })
+    expect(fields['lockSoundVolume']).toMatchObject({
+      type: 'select',
+      value: '3',
+    })
   })
 
   it('has no lock section on a node that reported none of them', async () => {
@@ -131,23 +173,52 @@ describe('lock settings', () => {
   it('writes a switch and an enum as the attribute values', async () => {
     seed(U200)
     const fixture = await lock()
-    await fixture.device.applySettingsPatch({ lockOneTouchLocking: true, lockOperatingMode: '3' })
-    expect(writes.map((w) => [w.attributeName, w.value])).toEqual([
-      ['operatingMode', 3],
-      ['enableOneTouchLocking', true],
-    ])
+    await fixture.device.applySettingsPatch({ lockOneTouchLocking: true })
+    expect(writes.map((w) => [w.attributeName, w.value])).toEqual([['enableOneTouchLocking', true]])
+  })
+
+  it('writes only what changed when the form posts every field', async () => {
+    seed({
+      ...U200,
+      0x0023: 0,
+      0xfffb: [0x0, 0x2, 0x25, 0x26, 0x29, 0x30, 0x31, 0x33, 0x23],
+    })
+    const fixture = await lock()
+    await fixture.device.applySettingsPatch({
+      lockWrongCodeEntryLimit: 10,
+      lockUserCodeTemporaryDisableTime: 60,
+      lockOperatingMode: '0',
+      lockActuatorEnabled: true,
+      lockAutoRelockTime: 30,
+      lockOneTouchLocking: false,
+    })
+    expect(writes.map((w) => [w.attributeName, w.value])).toEqual([['autoRelockTime', 30]])
+  })
+
+  it('never writes the operating mode: a patch carrying a different one is refused by name', async () => {
+    seed(U200)
+    const fixture = await lock()
+    for (const mode of ['1', '2', '3', '4']) {
+      await expect(fixture.device.applySettingsPatch({ lockOperatingMode: mode })).rejects.toThrow(
+        /lockOperatingMode/,
+      )
+    }
+    expect(writes).toEqual([])
   })
 
   it('refuses a field the lock does not have, and writes nothing', async () => {
     seed(U200)
     const fixture = await lock()
     await expect(
-      fixture.device.applySettingsPatch({ lockWrongCodeEntryLimit: 5, lockAutoRelockTime: 30 }),
+      fixture.device.applySettingsPatch({
+        lockWrongCodeEntryLimit: 5,
+        lockAutoRelockTime: 30,
+      }),
     ).rejects.toThrow(/lockAutoRelockTime/)
     expect(writes).toEqual([])
   })
 
-  it('refuses a read-only field, an out-of-range value and an unsupported mode', async () => {
+  it('refuses a read-only field and an out-of-range value', async () => {
     seed(U200)
     const fixture = await lock()
     await expect(
@@ -156,7 +227,6 @@ describe('lock settings', () => {
     await expect(
       fixture.device.applySettingsPatch({ lockWrongCodeEntryLimit: 0 }),
     ).rejects.toThrow()
-    await expect(fixture.device.applySettingsPatch({ lockOperatingMode: '2' })).rejects.toThrow()
     expect(writes).toEqual([])
   })
 
@@ -183,7 +253,7 @@ describe('lock settings plan (pure)', () => {
     )
   })
 
-  it('shows the current mode only, locked, when the mask was never reported', () => {
+  it('shows the current mode only, locked, whether or not the mask was reported', () => {
     const { 0x0026: _mask, ...noMask } = U200
     const field = buildLockSettingsSchema(read(noMask))?.sections[0]?.fields.find(
       (f) => 'key' in f && f.key === 'lockOperatingMode',

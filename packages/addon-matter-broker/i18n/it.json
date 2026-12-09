@@ -17,5 +17,15 @@
   "lock_settings.lockAutoRelockTime.description": "0 disattiva la richiusura automatica.",
   "lock_settings.lockOneTouchLocking.label": "Chiusura con un tocco",
   "lock_settings.lockSoundVolume.label": "Volume del suono",
-  "lockSettings.s_lock-settings.title": "Serratura"
+  "lock_settings.lockOperatingMode.description": "Solo visualizzazione. Cambiala dalla serratura: alcune modalità disattivano il controllo remoto o lasciano la porta aperta.",
+  "lock_settings.section.title": "Serratura",
+  "lock_settings.soundVolumeOption.0.label": "Silenzioso",
+  "lock_settings.soundVolumeOption.1.label": "Basso",
+  "lock_settings.soundVolumeOption.3.label": "Medio",
+  "lock_settings.soundVolumeOption.2.label": "Alto",
+  "lock_settings.operatingModeOption.0.label": "Normale",
+  "lock_settings.operatingModeOption.1.label": "Vacanza",
+  "lock_settings.operatingModeOption.2.label": "Privacy",
+  "lock_settings.operatingModeOption.3.label": "Nessun blocco / sblocco remoto",
+  "lock_settings.operatingModeOption.4.label": "Passaggio libero"
 }

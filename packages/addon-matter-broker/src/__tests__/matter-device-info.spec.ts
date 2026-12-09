@@ -34,11 +34,24 @@ function put(attributeId: number, value: unknown): void {
   })
 }
 
-function nodeDevice(patches: Array<Record<string, unknown>>): MatterNodeDevice {
+interface Warning {
+  readonly message: string
+  readonly tags: unknown
+}
+
+function nodeDevice(
+  patches: Array<Record<string, unknown>>,
+  options: {
+    readonly withoutDeviceManager?: boolean
+    readonly warnings?: Warning[]
+  } = {},
+): MatterNodeDevice {
   const logger = {
     debug: () => {},
     info: () => {},
-    warn: () => {},
+    warn: (message: string, extra?: { tags?: unknown }) => {
+      options.warnings?.push({ message, tags: extra?.tags })
+    },
     error: () => {},
     child: () => logger,
     withTags: () => logger,
@@ -61,7 +74,11 @@ function nodeDevice(patches: Array<Record<string, unknown>>): MatterNodeDevice {
     },
     persistedConfig: { brokerId: BROKER, nodeId: NODE },
     initialRuntimeState: {},
-    eventBus: { emit: () => {}, subscribe: () => () => {}, getRecent: () => [] },
+    eventBus: {
+      emit: () => {},
+      subscribe: () => () => {},
+      getRecent: () => [],
+    },
     persistConfig: async () => {},
     bindRuntimeState: (rs: IDeviceRuntimeState) => {
       runtime = rs
@@ -76,14 +93,16 @@ function nodeDevice(patches: Array<Record<string, unknown>>): MatterNodeDevice {
     },
     logger,
     api: {
-      deviceManager: {
-        setMetadata: {
-          mutate: async (input: { patch: Record<string, unknown> }) => {
-            // the base device also writes its sourceInfo through here: not device info
-            if (!('sourceInfo' in input.patch)) patches.push(input.patch)
+      deviceManager: options.withoutDeviceManager
+        ? undefined
+        : {
+            setMetadata: {
+              mutate: async (input: { patch: Record<string, unknown> }) => {
+                // the base device also writes its sourceInfo through here: not device info
+                if (!('sourceInfo' in input.patch)) patches.push(input.patch)
+              },
+            },
           },
-        },
-      },
       deviceState: { getCapSlice: { query: async () => null } },
     },
   } as unknown as DeviceContext
@@ -105,7 +124,9 @@ describe('BasicInformation → device metadata', () => {
   })
 
   it('falls back to the numeric version and leaves out what was not reported', () => {
-    expect(basicInformationMetadata((id) => ({ 9: 85 })[id])).toEqual({ firmware: '85' })
+    expect(basicInformationMetadata((id) => ({ 9: 85 })[id])).toEqual({
+      firmware: '85',
+    })
   })
 
   it('writes the node device metadata on activate and again when a report changes it', async () => {
@@ -115,7 +136,10 @@ describe('BasicInformation → device metadata', () => {
     await device.onActivate()
     await Promise.resolve()
     expect(patches).toHaveLength(1)
-    expect(patches[0]).toMatchObject({ firmware: '085', serialNumber: '54EF441000E634A3' })
+    expect(patches[0]).toMatchObject({
+      firmware: '085',
+      serialNumber: '54EF441000E634A3',
+    })
 
     put(10, '086')
     await new Promise((r) => setTimeout(r, 0))
@@ -124,6 +148,19 @@ describe('BasicInformation → device metadata', () => {
     put(10, '086')
     await new Promise((r) => setTimeout(r, 0))
     expect(patches).toHaveLength(2)
+    await device.removeDevice()
+  })
+
+  it('logs the drop, per device, when the context has no deviceManager', async () => {
+    for (const [id, value] of Object.entries(U200_BASIC)) put(Number(id), value)
+    const warnings: Warning[] = []
+    const device = nodeDevice([], { withoutDeviceManager: true, warnings })
+    await device.onActivate()
+    await Promise.resolve()
+    expect(warnings.some((w) => /dropped/.test(w.message))).toBe(true)
+    expect(warnings.find((w) => /dropped/.test(w.message))?.tags).toEqual({
+      deviceId: DEVICE_ID,
+    })
     await device.removeDevice()
   })
 

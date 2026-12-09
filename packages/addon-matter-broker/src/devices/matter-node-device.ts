@@ -157,7 +157,13 @@ export class MatterNodeDevice extends BaseDevice<typeof matterNodeSchema> {
     const key = JSON.stringify(patch)
     if (Object.keys(patch).length === 0 || key === this.lastInfoKey) return
     const action = this.ctx.api.deviceManager?.setMetadata
-    if (action === undefined) return
+    if (action === undefined) {
+      this.ctx.logger.warn('Matter node: device info dropped, no deviceManager on this context', {
+        tags: { deviceId: this.id },
+        meta: { keys: Object.keys(patch) },
+      })
+      return
+    }
     try {
       await action.mutate({ deviceId: this.id, patch })
       this.lastInfoKey = key

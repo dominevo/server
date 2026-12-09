@@ -37,7 +37,9 @@ interface LockSettingBase {
   readonly attributeId: number
   readonly attributeName: LockSettingAttributeName
   readonly label: string
+  readonly labelKey: string
   readonly description?: string
+  readonly descriptionKey?: string
   /** False = shown, never written (the spec makes the attribute read-only). */
   readonly writable: boolean
 }
@@ -57,19 +59,55 @@ export type LockSettingSpec =
 
 /** DoorLock.SoundVolume enum. */
 const SOUND_VOLUME_OPTIONS: readonly ConfigOption[] = [
-  { value: '0', label: 'Silent' },
-  { value: '1', label: 'Low' },
-  { value: '3', label: 'Medium' },
-  { value: '2', label: 'High' },
+  {
+    value: '0',
+    label: 'Silent',
+    labelKey: 'matter-broker:lock_settings.soundVolumeOption.0.label',
+  },
+  {
+    value: '1',
+    label: 'Low',
+    labelKey: 'matter-broker:lock_settings.soundVolumeOption.1.label',
+  },
+  {
+    value: '3',
+    label: 'Medium',
+    labelKey: 'matter-broker:lock_settings.soundVolumeOption.3.label',
+  },
+  {
+    value: '2',
+    label: 'High',
+    labelKey: 'matter-broker:lock_settings.soundVolumeOption.2.label',
+  },
 ]
 
 /** DoorLock.OperatingModeEnum, with the bit its SupportedOperatingModes mask uses. */
 const OPERATING_MODES: readonly ConfigOption[] = [
-  { value: '0', label: 'Normal' },
-  { value: '1', label: 'Vacation' },
-  { value: '2', label: 'Privacy' },
-  { value: '3', label: 'No remote lock / unlock' },
-  { value: '4', label: 'Passage' },
+  {
+    value: '0',
+    label: 'Normal',
+    labelKey: 'matter-broker:lock_settings.operatingModeOption.0.label',
+  },
+  {
+    value: '1',
+    label: 'Vacation',
+    labelKey: 'matter-broker:lock_settings.operatingModeOption.1.label',
+  },
+  {
+    value: '2',
+    label: 'Privacy',
+    labelKey: 'matter-broker:lock_settings.operatingModeOption.2.label',
+  },
+  {
+    value: '3',
+    label: 'No remote lock / unlock',
+    labelKey: 'matter-broker:lock_settings.operatingModeOption.3.label',
+  },
+  {
+    value: '4',
+    label: 'Passage',
+    labelKey: 'matter-broker:lock_settings.operatingModeOption.4.label',
+  },
 ]
 
 export const LOCK_SETTINGS: readonly LockSettingSpec[] = [
@@ -107,7 +145,10 @@ export const LOCK_SETTINGS: readonly LockSettingSpec[] = [
     attributeName: 'operatingMode',
     label: 'Operating mode',
     labelKey: 'matter-broker:lock_settings.lockOperatingMode.label',
-    writable: true,
+    description:
+      'Shown only. Change it from the lock itself: some modes disable remote control or leave the door unlocked.',
+    descriptionKey: 'matter-broker:lock_settings.lockOperatingMode.description',
+    writable: false,
     kind: 'select',
     options: OPERATING_MODES,
   },
@@ -177,22 +218,6 @@ export function supportedLockSettings(read: LockAttributeReader): readonly LockS
   return LOCK_SETTINGS.filter((spec) => isLockAttributeSupported(read, spec.attributeId))
 }
 
-/**
- * The operating modes the lock supports. `SupportedOperatingModes` is a bitmap where a
- * SET bit means NOT supported; matter.js may hand it over as a number or as named flags.
- * `null` = the mask has not been reported, so no mode can be offered but the current one.
- */
-function supportedOperatingModes(read: LockAttributeReader): readonly ConfigOption[] | null {
-  const mask = read(SUPPORTED_OPERATING_MODES_ID)
-  const bits = asFiniteNumber(mask)
-  if (bits !== null) return OPERATING_MODES.filter((o) => (bits & (1 << Number(o.value))) === 0)
-  if (typeof mask === 'object' && mask !== null) {
-    const names = ['normal', 'vacation', 'privacy', 'noRemoteLockUnlock', 'passage']
-    return OPERATING_MODES.filter((o) => Reflect.get(mask, names[Number(o.value)] ?? '') !== true)
-  }
-  return null
-}
-
 /** The value a settings field shows: numbers as numbers, an enum as its option value. */
 export function lockSettingValue(spec: LockSettingSpec, read: LockAttributeReader): unknown {
   const raw = read(spec.attributeId)
@@ -206,6 +231,8 @@ function fieldFor(spec: LockSettingSpec, read: LockAttributeReader): ConfigField
   const base = {
     key: spec.key,
     label: spec.label,
+    labelKey: spec.labelKey,
+    ...(spec.descriptionKey !== undefined ? { descriptionKey: spec.descriptionKey } : {}),
     ...(spec.description !== undefined ? { description: spec.description } : {}),
     ...(spec.writable ? {} : { disabled: true }),
   }
@@ -221,15 +248,12 @@ function fieldFor(spec: LockSettingSpec, read: LockAttributeReader): ConfigField
     }
   }
   if (spec.attributeName === 'operatingMode') {
-    const supported = supportedOperatingModes(read)
+    // Display only: the current mode is the one option, so nothing here is one click away.
     const current = lockSettingValue(spec, read)
-    const options = supported ?? spec.options.filter((o) => o.value === current)
-    // Without the mask the lock is not asked to change mode: only its current one is shown.
     return {
       type: 'select',
-      options,
+      options: spec.options.filter((o) => o.value === current),
       ...base,
-      ...(supported === null ? { disabled: true } : {}),
     }
   }
   return { type: 'select', options: spec.options, ...base }
@@ -245,7 +269,7 @@ export function buildLockSettingsSchema(read: LockAttributeReader): ConfigUISche
         id: 'lock-settings',
         tab: 'general',
         title: 'Lock',
-        titleKey: 'matter-broker:lockSettings.s_lock-settings.title',
+        titleKey: 'matter-broker:lock_settings.section.title',
         columns: 2,
         fields: specs.map((spec) => fieldFor(spec, read)),
       },
@@ -279,10 +303,16 @@ export interface LockSettingsPlan {
   }[]
 }
 
+/** The value the lock holds now, in the shape `valueFor` returns. */
+function currentValue(spec: LockSettingSpec, read: LockAttributeReader): number | boolean | null {
+  const raw = read(spec.attributeId)
+  if (spec.kind === 'boolean') return typeof raw === 'boolean' ? raw : null
+  return asFiniteNumber(raw)
+}
+
 function valueFor(
   spec: LockSettingSpec,
   value: unknown,
-  read: LockAttributeReader,
 ):
   | { readonly ok: true; readonly value: number | boolean }
   | { readonly ok: false; reason: string } {
@@ -299,11 +329,9 @@ function valueFor(
       ? { ok: true, value: n }
       : { ok: false, reason: `outside ${spec.min}..${spec.max}` }
   }
-  const allowed =
-    spec.attributeName === 'operatingMode' ? (supportedOperatingModes(read) ?? []) : spec.options
-  return allowed.some((o) => o.value === String(n))
+  return spec.options.some((o) => o.value === String(n))
     ? { ok: true, value: n }
-    : { ok: false, reason: 'not a mode the lock supports' }
+    : { ok: false, reason: 'not one of the offered values' }
 }
 
 /** Turn a settings patch into the attribute writes it asks for; refuse by name, never skip. */
@@ -323,10 +351,15 @@ export function planLockSettingsWrite(
         reason: 'this lock does not have the attribute',
       })
     } else if (!spec.writable) {
-      refused.push({ key: spec.key, reason: 'read-only' })
+      // A form echoes the value it shows; only a DIFFERENT value is an attempt to write.
+      if (String(patch[spec.key]) !== String(currentValue(spec, read))) {
+        refused.push({ key: spec.key, reason: 'read-only' })
+      }
     } else {
-      const checked = valueFor(spec, patch[spec.key], read)
-      if (checked.ok) {
+      const checked = valueFor(spec, patch[spec.key])
+      if (checked.ok && checked.value === currentValue(spec, read)) {
+        // A form posts every field: only what differs from the lock is written.
+      } else if (checked.ok) {
         writes.push({
           key: spec.key,
           attributeId: spec.attributeId,
