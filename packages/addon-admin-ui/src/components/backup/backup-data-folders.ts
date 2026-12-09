@@ -37,3 +37,29 @@ export function dataFoldersPayload(
   const ids = folders.filter((f) => checked.has(f.id)).map((f) => f.id)
   return ids.length > 0 ? ids : undefined
 }
+
+/** The slice of an `addons.list` entry the name lookup reads. */
+interface AddonNameSource {
+  readonly manifest?: {
+    readonly id?: string
+    readonly name?: string
+    readonly packageDisplayName?: string
+  }
+}
+
+/**
+ * addonId → display name from `addons.list` (manifest name, else the bundle's
+ * display name), the same rule the node addon panel uses. An id the list does
+ * not carry is absent, so the caller falls back to the id.
+ */
+export function addonDisplayNames(
+  list: readonly AddonNameSource[] | undefined,
+): ReadonlyMap<string, string> {
+  const out = new Map<string, string>()
+  for (const entry of list ?? []) {
+    const id = entry.manifest?.id
+    const name = entry.manifest?.name ?? entry.manifest?.packageDisplayName
+    if (id !== undefined && id !== '' && name !== undefined && name !== '') out.set(id, name)
+  }
+  return out
+}

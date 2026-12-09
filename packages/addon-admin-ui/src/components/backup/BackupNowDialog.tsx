@@ -12,6 +12,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  useAddonsList,
   useBackupListLocations,
   useBackupTrigger,
 } from '@dominevo/ui-library'
@@ -22,6 +23,7 @@ import { useState } from 'react'
 import { BackupDatabasePicker } from './BackupDatabasePicker'
 import { BackupDataFolderPicker } from './BackupDataFolderPicker'
 import {
+  addonDisplayNames,
   checkedFoldersBytes,
   dataFoldersPayload,
   selectableDataFolders,
@@ -43,6 +45,7 @@ export function BackupNowDialog({ onClose }: BackupNowDialogProps) {
   const [checkedFolders, setCheckedFolders] = useState<ReadonlySet<string>>(new Set())
   const locations = useBackupListLocations()
   const folders = selectableDataFolders(locations.data)
+  const addons = useAddonsList(undefined)
 
   const trigger = useBackupTrigger({
     onMutate: () => {
@@ -93,6 +96,7 @@ export function BackupNowDialog({ onClose }: BackupNowDialogProps) {
               folders={folders}
               checked={checkedFolders}
               onChange={setCheckedFolders}
+              addonNames={addonDisplayNames(addons.data)}
               extrasBytes={checkedFoldersBytes(folders, checkedFolders)}
               disabled={trigger.isPending}
             />

@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mutate = vi.fn()
 let optionalFolders: unknown[] | undefined
+let addonList: unknown[] | undefined
 let triggerError: { message: string } | null = null
 
 vi.mock('@dominevo/ui-library', async (importOriginal) => {
@@ -30,6 +31,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
         },
       ],
     }),
+    useAddonsList: () => ({ data: addonList }),
     useBackupTrigger: () => ({ mutate, isPending: false, error: triggerError }),
   }
 })
@@ -70,6 +72,7 @@ describe('BackupNowDialog optional extras', () => {
   beforeEach(() => {
     mutate.mockReset()
     triggerError = null
+    addonList = [{ manifest: { id: 'rec', name: 'Recorder' } }]
     optionalFolders = [clips, cache, gone]
   })
   afterEach(cleanup)
@@ -82,6 +85,19 @@ describe('BackupNowDialog optional extras', () => {
     expect(
       (screen.getByTestId('backup-now-extra-addons-data/rec/clips') as HTMLInputElement).checked,
     ).toBe(false)
+  })
+
+  it('shows the addon display name and falls back to the id', () => {
+    open()
+    expect(screen.getByText('Recorder')).toBeTruthy()
+    expect(screen.queryByText('rec')).toBeNull()
+    expect(screen.getByText('models')).toBeTruthy()
+  })
+
+  it('shows the addon id while the name query has not answered', () => {
+    addonList = undefined
+    open()
+    expect(screen.getByText('rec')).toBeTruthy()
   })
 
   it('sends the ticked ids as dataFolders and totals their sizes', async () => {

@@ -14,6 +14,8 @@ export interface BackupDataFolderPickerProps {
   readonly checked: ReadonlySet<string>
   readonly onChange: (next: ReadonlySet<string>) => void
   readonly extrasBytes: number
+  /** addonId → display name; an addon missing here (or a pending query) shows its id. */
+  readonly addonNames?: ReadonlyMap<string, string>
   readonly disabled?: boolean
 }
 
@@ -22,6 +24,7 @@ export function BackupDataFolderPicker({
   checked,
   onChange,
   extrasBytes,
+  addonNames,
   disabled = false,
 }: BackupDataFolderPickerProps) {
   const { t } = useTranslation()
@@ -57,7 +60,9 @@ export function BackupDataFolderPicker({
               />
               <span className="min-w-0 flex-1">
                 <span className="block text-foreground">{folder.label}</span>
-                <span className="block text-caption text-foreground-subtle">{folder.addonId}</span>
+                <span className="block text-caption text-foreground-subtle">
+                  {addonNames?.get(folder.addonId) ?? folder.addonId}
+                </span>
               </span>
               <span className="shrink-0 text-foreground-muted">
                 {formatBytes(folder.sizeBytes)}
