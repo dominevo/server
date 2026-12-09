@@ -202,7 +202,19 @@ export const CcuDeviceRowSchema = z.object({
 })
 export type CcuDeviceRow = z.infer<typeof CcuDeviceRowSchema>
 
-export const CcuDevicesResultSchema = z.object({ devices: z.array(CcuDeviceRowSchema) })
+/**
+ * Whether the device list was READ: `ok` (an empty list is then the CCU's own answer), `failed` (the read
+ * threw: `devicesError` says why) or `not-read` (the integration is not connected, nothing was asked).
+ */
+export const CcuDevicesReadSchema = z.enum(['ok', 'failed', 'not-read'])
+export type CcuDevicesRead = z.infer<typeof CcuDevicesReadSchema>
+
+export const CcuDevicesResultSchema = z.object({
+  devices: z.array(CcuDeviceRowSchema),
+  devicesRead: CcuDevicesReadSchema.default('ok'),
+  devicesError: z.string().nullable().default(null),
+})
+export type CcuDevicesResult = z.infer<typeof CcuDevicesResultSchema>
 
 // ── Heating groups ─────────────────────────────────────────────────────────
 

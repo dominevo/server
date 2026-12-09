@@ -105,9 +105,50 @@ describe('listCcuDevices', () => {
     expect(out.devices).toHaveLength(1)
     expect(out.devices[0]?.unreach).toBe(true)
     expect(out.devices[0]?.deviceId).toBeNull()
+    expect(out.devicesRead).toBe('ok')
+    expect(out.devicesError).toBeNull()
     await expect(handlers.listCcuDevices({ integrationId: 'nope' })).rejects.toThrow(
       /not connected/,
     )
+  })
+
+  it('a failing device read says failed with its reason, never an empty list that reads as ok', async () => {
+    const { deps, logger } = fakeDeps({
+      devices: () => {
+        throw new Error('registry unavailable')
+      },
+    })
+    const out = await buildCcuDevicesHandlers(deps).listCcuDevices({ integrationId: 'hm_1' })
+    expect(out.devices).toEqual([])
+    expect(out.devicesRead).toBe('failed')
+    expect(out.devicesError).toBe('registry unavailable')
+    expect(logger.lines.some((r) => r.level === 'warn')).toBe(true)
+  })
+
+  it('an integration that is known but not connected is not-read, not an empty answer', async () => {
+    const { deps } = fakeDeps(null, {
+      integrations: [{ integrationId: 'hm_1', name: 'Casa', connected: false }],
+    })
+    const out = await buildCcuDevicesHandlers(deps).listCcuDevices({ integrationId: 'hm_1' })
+    expect(out.devices).toEqual([])
+    expect(out.devicesRead).toBe('not-read')
+    expect(out.devicesError).toMatch(/not connected/)
+  })
+
+  it('a CCU that answered with no devices is ok and empty', async () => {
+    const { deps } = fakeDeps({ devices: () => [] })
+    const out = await buildCcuDevicesHandlers(deps).listCcuDevices({ integrationId: 'hm_1' })
+    expect(out).toMatchObject({ devices: [], devicesRead: 'ok', devicesError: null })
+  })
+
+  it('lists HmIP devices (WRCC2, BRC2, BSM, DLD) next to classic ones', async () => {
+    const types = ['HmIP-WRCC2', 'HmIP-BRC2', 'HmIP-BSM', 'HmIP-DLD', 'HM-LC-Sw1-FM']
+    const { deps } = fakeDeps({
+      devices: () => types.map((type, i) => device({ address: `A${i}`, type }, {})),
+    })
+    const out = await buildCcuDevicesHandlers(deps).listCcuDevices({ integrationId: 'hm_1' })
+    expect(out.devices.map((row) => row.type)).toEqual(types)
+    expect(out.devicesRead).toBe('ok')
   })
 
   it('attaches the Dominevo device id for an adopted address', async () => {
