@@ -69,7 +69,7 @@ afterEach(async () => {
   centers.length = 0
 })
 
-async function makeHarness(snoozeKey: string | undefined) {
+async function makeHarness(snoozeKey: string | undefined, owned = true) {
   const world = makeNcRecords()
   const targets: readonly NcTargetRef[] = [
     {
@@ -78,7 +78,7 @@ async function makeHarness(snoozeKey: string | undefined) {
       name: 'phone',
       kind: 'zentik',
       enabled: true,
-      ownerUserId: 'alice',
+      ...(owned ? { ownerUserId: 'alice' } : {}),
     },
   ]
   const sends: NcSendInput[] = []
@@ -129,7 +129,7 @@ async function makeHarness(snoozeKey: string | undefined) {
       media: { attach: 'none' },
       groupWithinSec: 0,
       throttle: { cooldownSec: 0, scope: 'rule' },
-      snoozeOptions: [60],
+      snoozeOptions: [180, 1440],
     }),
   })
   const plane = new NcActionPlane({
@@ -171,11 +171,34 @@ function snoozeButtons(sends: readonly NcSendInput[]) {
 }
 
 describe('an addon event whose kind names its subject', () => {
-  it('carries ONE subject-named snooze button per duration, replacing the whole-rule one', async () => {
+  it('carries the subject windows first, then the whole-rule ones (planning#1096)', async () => {
     const h = await makeHarness('series')
     await h.deliver('Black Clover', 1)
     const buttons = snoozeButtons(h.sends)
-    expect(buttons.map((b) => b.label)).toEqual(['Silence Black Clover 1 h'])
+    expect(buttons.map((b) => b.label)).toEqual([
+      'Silence Black Clover 3 h',
+      'Silence Black Clover 24 h',
+      'Snooze 3 hours',
+      'Snooze 24 hours',
+    ])
+    expect(new Set(buttons.map((b) => b.id)).size).toBe(4)
+  })
+
+  it('a whole-rule button silences every series of the rule', async () => {
+    const h = await makeHarness('series')
+    await h.deliver('Black Clover', 1)
+    const rule = snoozeButtons(h.sends).find((b) => b.label === 'Snooze 3 hours')
+    expect(await h.tap(rule?.url ?? '')).toContain('Silenced')
+    const before = h.sends.length
+    await h.deliver('One Piece', 1)
+    expect(h.sends.length).toBe(before)
+  })
+
+  it('a non-owned target gets no snooze button at all', async () => {
+    const h = await makeHarness('series', false)
+    await h.deliver('Black Clover', 1)
+    expect(h.sends.length).toBe(1)
+    expect(snoozeButtons(h.sends)).toEqual([])
   })
 
   it('silences that series and NOT another series of the same rule', async () => {
@@ -190,7 +213,7 @@ describe('an addon event whose kind names its subject', () => {
 
     await h.deliver('One Piece', 1)
     expect(h.sends.length).toBe(before + 1)
-    expect(snoozeButtons(h.sends)[0]?.label).toBe('Silence One Piece 1 h')
+    expect(snoozeButtons(h.sends)[0]?.label).toBe('Silence One Piece 3 h')
   })
 })
 
@@ -200,7 +223,7 @@ describe('a long subject', () => {
     const long = 'A Very Long Series Title That Goes On And On'
     await h.deliver(long, 1)
     const button = snoozeButtons(h.sends)[0]
-    expect(button?.label).toBe('Silence A Very Long Series Title… 1 h')
+    expect(button?.label).toBe('Silence A Very Long Series Title… 3 h')
     await h.tap(button?.url ?? '')
     const before = h.sends.length
     await h.deliver(long, 2)
@@ -212,6 +235,9 @@ describe('without a snoozeKey nothing changes', () => {
   it('keeps the whole-rule button', async () => {
     const h = await makeHarness(undefined)
     await h.deliver('Black Clover', 1)
-    expect(snoozeButtons(h.sends).map((b) => b.label)).toEqual(['Snooze 1 hour'])
+    expect(snoozeButtons(h.sends).map((b) => b.label)).toEqual([
+      'Snooze 3 hours',
+      'Snooze 24 hours',
+    ])
   })
 })

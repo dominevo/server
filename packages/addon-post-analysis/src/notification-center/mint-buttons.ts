@@ -511,16 +511,20 @@ export async function mintButtons(
   //    anybody), so a shared destination has nobody to silence — and
   //    minting a button that would open a window for nobody is the armed-
   //    looking-and-inert shape this file exists to refuse.
-  //    On an addon event whose kind names its subject, the button silences THAT
-  //    value only and replaces the whole-rule one (planning#907).
+  //    On an addon event whose kind names its subject (planning#907) the
+  //    notification carries BOTH windows (planning#1096): this subject, then
+  //    the whole rule. ORDER IS DELIBERATE: notifiers keep the first
+  //    `maxActions` buttons, so subject buttons (shortest window first) come
+  //    before the rule-wide ones and a tight budget keeps the per-subject ones.
   const snoozeSubject = addonSnoozeSubject(host.addonEventKinds, input.systemEvent)
-  const snoozeButtons =
+  const snoozeFor = (scope: 'rule' | 'subject', subject: NcSnoozeSubject | undefined) =>
     input.ownerUserId === undefined || stored === null
       ? []
       : buildSnoozeButtons({
           rule: stored,
+          scope,
           actionStepsOf: host.actionStepsOf,
-          label: (minutes) => host.snoozeButtonLabel(minutes, snoozeSubject?.value),
+          label: (minutes) => host.snoozeButtonLabel(minutes, subject?.value),
           mintUrl: ({ actionId, minutes }) => {
             const id = randomUUID()
             const owner = input.ownerUserId ?? ''
@@ -534,8 +538,10 @@ export async function mintButtons(
                 ruleName: input.ruleName,
                 userId: owner,
                 minutes,
-                ...(snoozeSubject !== undefined
-                  ? { payloadMatch: { [snoozeSubject.key]: snoozeSubject.value } }
+                // A rule-wide grant keeps what the whole-rule button always
+                // carried: the class when the event has one, else nothing.
+                ...(subject !== undefined
+                  ? { payloadMatch: { [subject.key]: subject.value } }
                   : input.className !== undefined
                     ? { classes: [input.className] }
                     : {}),
@@ -548,6 +554,10 @@ export async function mintButtons(
             return id
           },
         })
+  const snoozeButtons = [
+    ...(snoozeSubject === undefined ? [] : snoozeFor('subject', snoozeSubject)),
+    ...snoozeFor('rule', undefined),
+  ]
 
   // 3. The panel, from the notification that reports it. A node with no
   //    panel simply gets none — see `alarmButtonKind`.

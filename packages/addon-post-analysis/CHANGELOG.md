@@ -15,9 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A notification-center history read can now list every person's deliveries for an administrator (allUsers); anyone else asking is refused
 - Notifications Rules tab: on the wide desktop table Name, Kind, Targets and Last fired are filled in, and the filter bar is one multi-select per dimension (Kind, State, Target, Scope)
 - Notifications Targets and Snooze tabs: Name, Type, Scope and Until are filled in on the wide desktop table
-
-
-
+- A notification for an addon event with a subject (e.g. one series) now offers both snooze windows: silence this subject, or the whole rule
 
 ## [0.1.33] - 2026-12-08
 

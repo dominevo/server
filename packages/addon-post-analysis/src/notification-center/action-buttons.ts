@@ -125,8 +125,8 @@ const MAX_SNOOZE_BUTTONS = 4
 
 /** The id a snooze button travels under. Stable and derived from the window it
  *  opens, so the audit line says WHICH choice was tapped. */
-function snoozeButtonId(minutes: number): string {
-  return `snooze-${minutes}`
+function snoozeButtonId(minutes: number, scope: 'rule' | 'subject'): string {
+  return scope === 'subject' ? `snooze-subject-${minutes}` : `snooze-${minutes}`
 }
 
 /** Mint the callback URL for one snooze choice. */
@@ -144,6 +144,9 @@ export interface BuildSnoozeButtonsInput {
   /** How a choice is worded, in the hub's language. Injected so this stays
    *  pure and the text catalog stays the one place words live. */
   readonly label: (minutes: number) => string
+  /** `subject` = the buttons silence one subject of the rule, not the rule; their
+   *  ids differ so both sets travel on one notification. Default `rule`. */
+  readonly scope?: 'rule' | 'subject'
   /** Resolve an Action's steps so an Action that actuates the alarm panel is exempt. */
   readonly actionStepsOf?: ActionStepsOf
 }
@@ -191,7 +194,7 @@ export function buildSnoozeButtons(input: BuildSnoozeButtonsInput): readonly Not
   if (isSnoozeExempt(input.rule, input.actionStepsOf)) return []
   const choices = snoozeChoices(input.rule.snoozeOptions)
   return choices.map((minutes) => {
-    const actionId = snoozeButtonId(minutes)
+    const actionId = snoozeButtonId(minutes, input.scope ?? 'rule')
     return {
       id: actionId,
       label: input.label(minutes),
