@@ -47,7 +47,7 @@ beforeEach(() => {
   git(main, 'add', 'README')
   git(main, 'commit', '--quiet', '-m', 'init')
   git(main, 'push', '--quiet', 'origin', 'main')
-  mkdirSync(join(main, 'node_modules'))
+  mkdirSync(join(main, 'node_modules/dep'), { recursive: true })
 })
 
 afterEach(() => {
@@ -61,12 +61,15 @@ describe('worktree-setup', () => {
     const wt = join(main, '.claude/worktrees/feat-x')
     expect(git(wt, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('feat-x')
     expect(git(wt, 'config', 'user.email')).toBe('dev@example.com')
-    expect(lstatSync(join(wt, 'node_modules')).isSymbolicLink()).toBe(true)
-    expect(readlinkSync(join(wt, 'node_modules'))).toBe(join(main, 'node_modules'))
+    // the root node_modules is a real dir of links into main's entries
+    expect(lstatSync(join(wt, 'node_modules')).isSymbolicLink()).toBe(false)
+    expect(readlinkSync(join(wt, 'node_modules/dep'))).toBe(join(main, 'node_modules/dep'))
   })
 
   it('links every workspace node_modules of the main clone, not only the root one', () => {
-    mkdirSync(join(main, 'packages/system/node_modules/nunjucks'), { recursive: true })
+    mkdirSync(join(main, 'packages/system/node_modules/nunjucks'), {
+      recursive: true,
+    })
     writeFileSync(join(main, 'packages/system/package.json'), '{}')
     mkdirSync(join(main, 'server/backend/node_modules'), { recursive: true })
     writeFileSync(join(main, 'server/backend/package.json'), '{}')
@@ -86,7 +89,9 @@ describe('worktree-setup', () => {
 
   it('--link heals a harness-made worktree: missing links added, idempotent, a real dir untouched', () => {
     for (const pkg of ['a', 'b']) {
-      mkdirSync(join(main, `packages/${pkg}/node_modules/dep`), { recursive: true })
+      mkdirSync(join(main, `packages/${pkg}/node_modules/dep`), {
+        recursive: true,
+      })
       writeFileSync(join(main, `packages/${pkg}/package.json`), '{}')
       git(main, 'add', `packages/${pkg}/package.json`)
     }
@@ -101,8 +106,8 @@ describe('worktree-setup', () => {
 
     const first = setup(wt, '--link')
     expect(first.code).toBe(0)
-    expect(first.out).toContain('linked 2 node_modules')
-    expect(readlinkSync(join(wt, 'node_modules'))).toBe(join(main, 'node_modules'))
+    expect(first.out).toMatch(/2 node_modules link\(s\) changed/)
+    expect(readlinkSync(join(wt, 'node_modules/dep'))).toBe(join(main, 'node_modules/dep'))
     expect(readlinkSync(join(wt, 'packages/a/node_modules'))).toBe(
       join(main, 'packages/a/node_modules'),
     )
@@ -110,7 +115,7 @@ describe('worktree-setup', () => {
     expect(existsSync(join(wt, 'packages/b/node_modules/own'))).toBe(true)
 
     const again = setup(wt, '--link')
-    expect(again.out).toContain('linked 0 node_modules')
+    expect(again.out).toMatch(/0 node_modules link\(s\) changed/)
     expect(setup(wt, '--link', '--quiet').out).toBe('')
     // the main clone is a no-op
     expect(setup(main, '--link').out).toContain('main clone, nothing to link')
@@ -125,8 +130,8 @@ describe('worktree-setup', () => {
     expect(setup(main, 'ok', 'ok').code).toBe(0)
     expect(setup(main, 'heavy', 'heavy').code).toBe(0)
     const heavy = join(main, '.claude/worktrees/heavy/node_modules')
-    rmSync(heavy)
-    mkdirSync(heavy)
+    // a real installed package inside it: no longer just a dir of links
+    mkdirSync(join(heavy, 'real-pkg'))
     const stray = join(main, '.claude/worktrees/leftover')
     mkdirSync(stray)
     const r = setup(main, '--prune')

@@ -72,16 +72,23 @@ describe('ui:check --root', () => {
     expect(r.text).toContain('dropped scripts/tool.tsx')
   })
 
-  it('a directory expands silently; a named file and an unsplit list are explained', () => {
+  // One tsx spawn per spec: three sequential spawns in one test outgrew the
+  // per-test budget on a loaded machine without any of them being slow alone.
+  it('a directory expands silently', () => {
     const root = externalRoot()
     write(path.join(root, 'src/a.spec.ts'), 'export {}\n')
     write(path.join(root, 'src/notes.md'), 'x\n')
-    const dir = uiCheck(['src', '--root', root])
-    expect(dir.text).not.toContain('dropped')
-    const named = uiCheck(['scripts/tool.tsx', '--root', root])
-    expect(named.text).toContain('dropped scripts/tool.tsx')
-    const list = uiCheck(['src/Page.tsx src/b.tsx', '--root', root])
-    expect(list.text).toContain('contains spaces')
+    expect(uiCheck(['src', '--root', root]).text).not.toContain('dropped')
+  })
+
+  it('a named file outside src/** is explained', () => {
+    const root = externalRoot()
+    expect(uiCheck(['scripts/tool.tsx', '--root', root]).text).toContain('dropped scripts/tool.tsx')
+  })
+
+  it('an unsplit list says so', () => {
+    const root = externalRoot()
+    expect(uiCheck(['src/Page.tsx src/b.tsx', '--root', root]).text).toContain('contains spaces')
   })
 
   it('falls back to the workspace catalogue with a printed note', () => {
@@ -198,7 +205,10 @@ describe('typecheck:root honours the addon tsconfig and its node_modules', () =>
     const pkg = path.join(root, 'node_modules/@dominevo/ui-library')
     write(
       path.join(pkg, 'package.json'),
-      JSON.stringify({ name: '@dominevo/ui-library', types: 'dist/index.d.ts' }),
+      JSON.stringify({
+        name: '@dominevo/ui-library',
+        types: 'dist/index.d.ts',
+      }),
     )
     write(path.join(pkg, 'dist/index.d.ts'), 'export declare function FixtureWidget(): null\n')
     write(path.join(root, 'src/Page.tsx'), "export const c = '#123abc'\n")

@@ -61,7 +61,9 @@ prune() {
   fi
   while IFS= read -r dir; do
     [[ -n "$dir" && "$dir" != "$MAIN" ]] || continue
-    if [[ -d "$dir/node_modules" && ! -L "$dir/node_modules" ]]; then
+    # the root node_modules is a real dir of links; "installed" = it holds a real entry
+    if [[ -d "$dir/node_modules" && ! -L "$dir/node_modules" ]] \
+      && [[ -n "$(find "$dir/node_modules" -mindepth 1 -maxdepth 1 ! -type l -print -quit)" ]]; then
       echo "installed node_modules (not a link to main, not deleted): $dir/node_modules"
       found=1
     fi
@@ -75,7 +77,8 @@ workspace_map() {
   node -e '
 const fs = require("fs"), path = require("path");
 const root = process.argv[1];
-const ws = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).workspaces;
+let ws;
+try { ws = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).workspaces; } catch { ws = []; }
 const globs = Array.isArray(ws) ? ws : (ws && ws.packages) || [];
 for (const g of globs) {
   const dirs = g.endsWith("/*")
