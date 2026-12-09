@@ -476,6 +476,21 @@ describe('CommandPicker — by area/type is a mode of the devices column', () =>
     expect(commands()).not.toContain('switch.on')
   })
 
+  it('by command, retargeting the domain drops a command the new domain does not offer', () => {
+    mount({
+      domain: true,
+      initial: {
+        target: { kind: 'domain', deviceType: DeviceType.Cover },
+        actionId: 'cover.open',
+      },
+    })
+    fireEvent.click(screen.getByRole('radio', { name: /By command/ }))
+    fireEvent.click(screen.getByLabelText('Device type'))
+    fireEvent.click(screen.getByRole('option', { name: 'Light' }))
+    expect(draft().target).toEqual({ kind: 'domain', deviceType: DeviceType.Light })
+    expect(draft().actionId).toBeNull()
+  })
+
   it('going back to devices drops the domain and the command that came with it', () => {
     mount({
       domain: true,

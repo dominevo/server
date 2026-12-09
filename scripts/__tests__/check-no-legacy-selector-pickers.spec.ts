@@ -24,4 +24,15 @@ describe('check-no-legacy-selector-pickers', () => {
       expect(findViolations([{ path: 'packages/addon-admin-ui/src/b.tsx', text }])).toHaveLength(1)
     }
   })
+
+  it('refuses a re-export and a dynamic import of a deleted picker', () => {
+    const texts = [
+      "export { DeviceActionPicker } from '@dominevo/ui-library'\n",
+      "export * from './ActionPicker'\n",
+      "const lazy = () => import('./source-selector-columns')\n",
+    ]
+    for (const text of texts) {
+      expect(findViolations([{ path: 'packages/addon-admin-ui/src/c.tsx', text }])).toHaveLength(1)
+    }
+  })
 })

@@ -22,7 +22,10 @@ import { fileURLToPath } from 'node:url'
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
-const IMPORT_RE = /import\s+(?:type\s+)?([^;'"]*?)\s+from\s+['"]([^'"]+)['"]/g
+/** `import … from 'x'` and `export … from 'x'` (names, module). */
+const IMPORT_RE = /(?:import|export)\s+(?:type\s+)?([^;'"]*?)\s+from\s+['"]([^'"]+)['"]/g
+/** `import('x')` and `import 'x'`: only the module. */
+const DYNAMIC_IMPORT_RE = /\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g
 const LEGACY_MODULE_RE =
   /(?:^|\/)(?:DeviceActionPicker|ActionPicker|source-selector-columns|source-selector-steps)$/
 const LEGACY_NAME_RE = /\b(?:DeviceActionPicker|ActionPicker)\b/
@@ -38,17 +41,23 @@ export interface Violation {
   readonly message: string
 }
 
+const LEGACY_MESSAGE = (from: string): string =>
+  `imports a deleted picker ("${from}"): pick a command through CommandPicker / CommandField, a value through DeviceValueField, an event through EventField`
+
 export function findViolations(sources: readonly SourceFile[]): Violation[] {
   const out: Violation[] = []
   for (const source of sources) {
+    for (const m of source.text.matchAll(DYNAMIC_IMPORT_RE)) {
+      const from = m[1] ?? ''
+      if (LEGACY_MODULE_RE.test(from)) {
+        out.push({ where: source.path, message: LEGACY_MESSAGE(from) })
+      }
+    }
     for (const m of source.text.matchAll(IMPORT_RE)) {
       const names = m[1] ?? ''
       const from = m[2] ?? ''
       if (LEGACY_MODULE_RE.test(from) || LEGACY_NAME_RE.test(names)) {
-        out.push({
-          where: source.path,
-          message: `imports a deleted picker ("${from}"): pick a command through CommandPicker / CommandField, a value through DeviceValueField, an event through EventField`,
-        })
+        out.push({ where: source.path, message: LEGACY_MESSAGE(from) })
       }
     }
   }

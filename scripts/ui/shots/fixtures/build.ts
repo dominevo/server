@@ -259,6 +259,24 @@ const TRACES = [
   },
 ]
 
+function bindingsOf(deviceId: number) {
+  return {
+    deviceId,
+    entries:
+      deviceId === 201
+        ? [
+            {
+              capName: 'pet-feeder',
+              kind: 'native',
+              providerAddonId: 'provider-homeassistant',
+              providerNodeId: 'hub',
+              nativeAddonId: 'provider-homeassistant',
+            },
+          ]
+        : [],
+  }
+}
+
 export default defineFixtures({
   area: 'build',
   description: 'Build page: Actions tab, simplified automation editor, camera Linked actions',
@@ -266,21 +284,9 @@ export default defineFixtures({
     'deviceManager.listAll': [KITCHEN, GARAGE, FEEDER],
     'deviceManager.getDevice': (input: { deviceId?: number }) =>
       [KITCHEN, GARAGE, FEEDER].find((d) => d.id === input.deviceId) ?? null,
-    'deviceManager.getBindings': (input: { deviceId?: number }) => ({
-      deviceId: input.deviceId ?? 0,
-      entries:
-        input.deviceId === 201
-          ? [
-              {
-                capName: 'pet-feeder',
-                kind: 'native',
-                providerAddonId: 'provider-homeassistant',
-                providerNodeId: 'hub',
-                nativeAddonId: 'provider-homeassistant',
-              },
-            ]
-          : [],
-    }),
+    'deviceManager.getBindings': (input: { deviceId?: number }) => bindingsOf(input.deviceId ?? 0),
+    'deviceManager.getBindingsBatch': (input: { deviceIds?: readonly number[] }) =>
+      (input.deviceIds ?? []).map(bindingsOf),
     'deviceManager.listSiteZones': [],
     'deviceManager.getWireableFields': (input: { deviceId?: number }) =>
       input.deviceId === 201

@@ -277,9 +277,12 @@ export function CommandPicker({
   const pickedAction = everyAction.find((a) => a.id === value.actionId)
   const setTarget = (picked: ActionTarget | null): void => {
     const target = oneDeviceForDynamic(picked, mode === 'by-action' ? pickedAction : undefined)
-    // By device: a new target keeps the command only if it still offers it.
-    // By command: the device list already offers only the picked command.
-    const actionId = mode === 'by-device' ? keepActionFor(target, value.actionId) : value.actionId
+    // By device, or any domain: a new target keeps the command only if it still offers it.
+    // By command over devices: the device list already offers only the picked command.
+    const actionId =
+      mode === 'by-device' || target?.kind === 'domain'
+        ? keepActionFor(target, value.actionId)
+        : value.actionId
     onChange({ target, actionId })
   }
   const setAction = (actionId: string | null): void => {
