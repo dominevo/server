@@ -22,6 +22,7 @@
 import {
   ALL_CAPABILITY_DEFINITIONS,
   buildCapRouters,
+  CapRouteError,
   getCommandFollowUpRegistry,
   getCommandObserverRegistry,
   type CapabilityRegistry,
@@ -36,6 +37,7 @@ import {
   type CapabilityMountKind,
   type IScopedLogger,
   PROVIDER_PIN_FIELD,
+  userError,
   resolveCapMount,
 } from '@dominevo/types'
 import { TRPCError } from '@trpc/server'
@@ -400,7 +402,9 @@ export async function pinnedCollectionCall(
   // already does: a provider destructures the fields it needs and ignores the
   // selector. Stripping it here would diverge from that for no gain.
   // `call(provider, …)`: a class-instance provider reads `this`.
-  return { value: typeof fn === 'function' ? await fn.call(provider, args) : undefined }
+  return {
+    value: typeof fn === 'function' ? await fn.call(provider, args) : undefined,
+  }
 }
 
 /**
@@ -607,6 +611,32 @@ async function userScopedAdmission(
   )
 }
 
+/**
+ * The refusal for a cap nothing serves. It carries the typed `CapRouteError`, so the error
+ * formatter puts `capRouteReason: 'no-provider'` on the wire: a client (the MCP wizard) tells
+ * "no addon installed" from a failed read by that field, never by the message.
+ */
+export function noProviderError(capName: string, nodeId: string | undefined): TRPCError {
+  const onNode = nodeId !== undefined && nodeId !== 'hub'
+  const message = onNode
+    ? `Capability "${capName}" not available on node "${nodeId}"`
+    : `Capability "${capName}" provider not available`
+  return new TRPCError({
+    code: 'PRECONDITION_FAILED',
+    message,
+    cause: new CapRouteError(
+      capName,
+      undefined,
+      {
+        reason: 'no-provider',
+        ...(onNode ? { nodeId } : {}),
+        rejected: [{ kind: 'hub-in-process', why: 'no provider bound for this cap' }],
+      },
+      userError('cap.provider-not-available', { cap: capName }, message),
+    ),
+  })
+}
+
 /** Build the `services` half of `buildCapRouters(primitives, services)`. */
 export function createCapRouterServices(deps: CapRouterRuntimeDeps): CapRouterServices {
   const reg = deps.capabilityRegistry
@@ -723,16 +753,7 @@ export function createCapRouterServices(deps: CapRouterRuntimeDeps): CapRouterSe
     rejectUnresolvedAddonPin,
     inferCollectionAddonPin,
     noProvider: (capName, nodeId): never => {
-      if (nodeId !== undefined && nodeId !== 'hub') {
-        throw new TRPCError({
-          code: 'PRECONDITION_FAILED',
-          message: `Capability "${capName}" not available on node "${nodeId}"`,
-        })
-      }
-      throw new TRPCError({
-        code: 'PRECONDITION_FAILED',
-        message: `Capability "${capName}" provider not available`,
-      })
+      throw noProviderError(capName, nodeId)
     },
     noNodeRouting: (capName): never => {
       throw new TRPCError({

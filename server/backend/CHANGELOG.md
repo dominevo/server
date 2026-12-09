@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- a capability nothing serves now answers with a typed no-provider reason, so the MCP wizard says no remote-access addon is installed instead of showing an error
+
 ## [0.1.105] - 2026-12-09
 
 ### Fixed
