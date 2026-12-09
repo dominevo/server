@@ -13,7 +13,6 @@ applies-to:
   - packages/addon-post-analysis/src/notification-center/device-prune-runner.ts
   - packages/system/src/builtins/device-manager/device-bindings-store.ts
   - packages/addon-admin-ui/src/pages/system/device-picker-model.ts
-  - packages/addon-admin-ui/src/pages/system/DevicePicker.tsx
   - packages/addon-admin-ui/src/pages/system/alarm-nonblocking.helpers.ts
   - packages/addon-admin-ui/src/pages/system/notification-system-events.ts
   - scripts/check-device-selection-in-sync.ts

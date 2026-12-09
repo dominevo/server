@@ -11,7 +11,7 @@ applies-to:
   - packages/desktop/src/role/effective-role.ts
   - packages/desktop/src/product/desktop-product.ts
   - packages/desktop/src/setup/render-setup-html.ts
-  - packages/desktop/src/setup/render-viewer-setup.ts
+  - packages/desktop/src/setup/setup-policy.ts
   - packages/desktop/src/setup/render-node-setup.ts
 ---
 
