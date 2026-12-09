@@ -161,7 +161,7 @@ describe('ViewSwitch', () => {
     key('A', 'ArrowRight')
     expect(onChange).not.toHaveBeenCalled()
     expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'C' }))
-    fireEvent.click(document.activeElement as Element)
+    fireEvent.click(screen.getByRole('radio', { name: 'C' }))
     expect(onChange).toHaveBeenCalledWith('c')
   })
 })
