@@ -29,6 +29,18 @@ describe('sun-relative active hours', () => {
     })
   })
 
+  it('two different specs that share a fallback minute are a valid window', () => {
+    const schedule = scheduleOf({ from: 'sunset', to: '20:00' }, false)
+    expect(schedule?.windows[0]?.startMinute).toBe(1200)
+    expect(schedule?.windows[0]?.endMinute).toBe(1200)
+    expect(schedule?.windows[0]?.between?.from.kind).toBe('sun')
+  })
+
+  it('refuses only two identical specs', () => {
+    expect(scheduleOf({ from: 'sunset', to: 'sunset' }, false)).toBeNull()
+    expect(scheduleOf({ from: '22:00', to: '22:00' }, false)).toBeNull()
+  })
+
   it('a plain clock window stays clock-only', () => {
     const schedule = scheduleOf({ from: '22:00', to: '06:00' })
     expect(schedule?.windows[0]?.between).toBeUndefined()

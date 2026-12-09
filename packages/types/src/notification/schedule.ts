@@ -78,6 +78,10 @@ function isWindowInside(
  * `site` (optional) lets a window that carries `between` resolve sun times; the
  * schedule's own timezone still places the wall clock. Without a site, or when
  * the sun does not cross that day, the window reads its clock minutes.
+ *
+ * Only a caller that passes `site` reads the sun times. The timelapse, state-summary and
+ * target-settings windows do not: they read the clock fallback minutes (`startMinute` /
+ * `endMinute`) of a window that carries `between`, never its sun times.
  */
 export function isScheduleActive(
   schedule: NcSchedule | undefined,

@@ -182,13 +182,23 @@ function fallbackMinuteOf(spec: TimeSpec): number | null {
   )
 }
 
+function sameSpec(a: TimeSpec, b: TimeSpec): boolean {
+  if (a.kind === 'clock' && b.kind === 'clock') return a.hh === b.hh && a.mm === b.mm
+  if (a.kind === 'sun' && b.kind === 'sun') {
+    return a.event === b.event && a.offsetMin === b.offsetMin
+  }
+  return false
+}
+
 export function scheduleOf(q: QuietHoursAnswer, invert = true): NcSchedule | null {
   const from = timeSpecOf(q.from)
   const to = timeSpecOf(q.to)
   if (from === null || to === null) return null
   const start = fallbackMinuteOf(from)
   const end = fallbackMinuteOf(to)
-  if (start === null || end === null || start === end) return null
+  // Only two identical specs are refused: a sun end and a clock end that share a fallback minute
+  // (sunset and 20:00) are two different times and a valid window.
+  if (start === null || end === null || sameSpec(from, to)) return null
   const sunRelative = from.kind === 'sun' || to.kind === 'sun'
   return {
     windows: [

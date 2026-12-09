@@ -847,6 +847,12 @@ one (`rule-engine.ts:evaluateRule`): subject-kind/delivery gate, then `devices`,
 timestamp**, with `invert` giving quiet-hours semantics. The cooldown is not a
 condition; it runs in the center after a match.
 
+A schedule window may end at a sun time (`between`, beside its clock minutes). Only the rule
+evaluation and the OSD gate read the sun times, from the site location the centre caches
+(`ScheduleSiteCache`; until its first answer, and when no location is set, a window reads its
+clock minutes). The timelapse, state-summary and target-settings windows never take a site: they
+read the clock fallback minutes of such a window, not its sun times.
+
 The outbox then owns delivery: retry with exponential backoff (5 s doubling to
 a 300 s cap, 8 attempts), and a dead-letter row for a genuine misconfig.
 

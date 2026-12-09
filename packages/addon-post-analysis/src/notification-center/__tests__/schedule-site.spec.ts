@@ -39,6 +39,24 @@ describe('ScheduleSiteCache', () => {
     expect(cache.current()).toBeUndefined()
   })
 
+  it('refreshWithin returns at the bound while a slow read still lands afterwards', async () => {
+    let release: (reading: SiteReading) => void = () => {}
+    const cache = new ScheduleSiteCache(
+      () => new Promise<SiteReading>((resolve) => (release = resolve)),
+      logger,
+    )
+    await cache.refreshWithin(5)
+    expect(cache.current()).toBeUndefined()
+    release(BERLIN)
+    await vi.waitFor(() => expect(cache.current()?.timeZone).toBe('Europe/Berlin'))
+  })
+
+  it('refreshWithin holds the site of a prompt read', async () => {
+    const cache = new ScheduleSiteCache(async () => BERLIN, logger)
+    await cache.refreshWithin(1000)
+    expect(cache.current()?.timeZone).toBe('Europe/Berlin')
+  })
+
   it('a failed read keeps the last good site (D49)', async () => {
     let fail = false
     const cache = new ScheduleSiteCache(async () => {

@@ -472,6 +472,8 @@ export const NC_DEVICE_ALERT_FALLBACK_FOR_TEST: NcDeviceAlertSettings = NC_DEVIC
 
 /** How long a render waits for a cold device directory before it words "unnamed". */
 const NC_DEVICE_NAMES_WARM_MS = 3_000
+/** How long `start()` waits for the first site-location read before rules evaluate. */
+const SCHEDULE_SITE_FIRST_READ_MS = 3_000
 
 export class NotificationCenter implements NcEventConsumer {
   private readonly logger: IScopedLogger
@@ -1783,8 +1785,10 @@ export class NotificationCenter implements NcEventConsumer {
   }
 
   async start(opts: { readonly evaluation: boolean }): Promise<void> {
-    // Off the event path and never awaited: a failed read keeps the clock fallback (D49).
-    void this.scheduleSiteCache.refresh()
+    // The first answer is awaited under a short bound so rules do not start on the clock
+    // fallback by default; a slow or failed read changes nothing (D49) and the periodic
+    // refresh (off the event path) fills the site in later.
+    await this.scheduleSiteCache.refreshWithin(SCHEDULE_SITE_FIRST_READ_MS)
     return runStart(this.bootLifecycleHost(), opts)
   }
 

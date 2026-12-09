@@ -6,6 +6,9 @@
  * That read is async and the rule evaluation is a hot synchronous path, so the
  * answer is held here and refreshed OFF the event path (boot, rule-reload tick).
  *
+ * `start()` waits a short bound (a few seconds) for the first answer; UNTIL that first answer
+ * lands, every sun window reads its clock fallback minutes.
+ *
  * A failed read changes nothing (D49): the last good site stays, and a centre
  * that never read one has none, so every sun window reads its clock minutes.
  */
@@ -23,6 +26,22 @@ export class ScheduleSiteCache {
   /** The cached site, or undefined (unread, no location set, or no reader). */
   current(): TimeSite | undefined {
     return this.site
+  }
+
+  /**
+   * Re-read the site, waiting at most `ms` for the answer. The read keeps running past the bound
+   * and still lands in the cache; this only stops `start()` waiting on a slow one.
+   */
+  async refreshWithin(ms: number): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const bound = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, ms)
+    })
+    try {
+      await Promise.race([this.refresh(), bound])
+    } finally {
+      if (timer !== undefined) clearTimeout(timer)
+    }
   }
 
   /** Re-read the site. Never throws; a failure keeps what was there. */
