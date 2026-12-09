@@ -6,11 +6,13 @@
  * `firstSeenAt`. What the operator already owns is filtered at READ time, so an
  * adoption done by any other path hides the proposal without a write.
  */
-import type {
-  DiscoveryProposal,
-  DiscoveryProposalBody,
-  RecordKindHandle,
-  RecordsAccess,
+import {
+  canonicalStoredDeviceType,
+  DiscoveryProposalBodySchema,
+  type DiscoveryProposal,
+  type DiscoveryProposalBody,
+  type RecordKindHandle,
+  type RecordsAccess,
 } from '@dominevo/types'
 import { readAllRows } from '../../records/read-all-rows.js'
 import { deviceManagerRecordKinds } from './record-kinds.js'
@@ -21,6 +23,37 @@ type CandidateOf = DiscoveryProposalBody['candidate']
 export interface ProposalOwnership {
   readonly deviceStableIds: ReadonlySet<string>
   readonly integrationOriginIds: ReadonlySet<string>
+}
+
+/** Told about a stored proposal a read could not offer, and why. */
+export type UnofferableProposalSink = (proposalId: string, reason: string) => void
+
+/**
+ * A stored proposal as the CURRENT schema reads it, or the reason it cannot be.
+ * The records layer does not re-validate on read, so a candidate written before
+ * its device type was retired (`hub`) would reach the adopt call and fail its
+ * input schema there. A retired type that has a live alias is read as it
+ * (`canonicalStoredDeviceType`); one without stays unknown and is not offered —
+ * the provider writes a live candidate the next time it sees the device.
+ */
+function readStoredProposal(
+  data: DiscoveryProposalBody,
+):
+  | { readonly ok: true; readonly body: DiscoveryProposalBody }
+  | { readonly ok: false; readonly reason: string } {
+  const parsed = DiscoveryProposalBodySchema.safeParse({
+    ...data,
+    candidate: {
+      ...data.candidate,
+      type: canonicalStoredDeviceType(data.candidate.type),
+    },
+  })
+  if (parsed.success) return { ok: true, body: parsed.data }
+  const issue = parsed.error.issues[0]
+  return {
+    ok: false,
+    reason: issue === undefined ? 'invalid body' : `${issue.path.join('.')}: ${issue.message}`,
+  }
 }
 
 export function proposalId(addonId: string, stableId: string): string {
@@ -64,16 +97,27 @@ export class DiscoveryProposalStore {
     return created
   }
 
-  /** Not dismissed, not already a device, not an integration the operator owns. */
-  async listVisible(owned: ProposalOwnership): Promise<readonly DiscoveryProposal[]> {
+  /**
+   * Not dismissed, not already a device, not an integration the operator owns,
+   * and readable by the current schema — a row that is not goes to `unofferable`.
+   */
+  async listVisible(
+    owned: ProposalOwnership,
+    unofferable?: UnofferableProposalSink,
+  ): Promise<readonly DiscoveryProposal[]> {
     const rows = await readAllRows(this.kind, { order: 'at' })
     const out: DiscoveryProposal[] = []
     for (const row of rows) {
-      const { candidate, dismissed } = row.data
-      if (dismissed) continue
+      if (row.data.dismissed) continue
+      const read = readStoredProposal(row.data)
+      if (!read.ok) {
+        unofferable?.(row.id, read.reason)
+        continue
+      }
+      const { candidate } = read.body
       if (owned.deviceStableIds.has(candidate.stableId)) continue
       if (owned.integrationOriginIds.has(candidate.stableId)) continue
-      out.push({ id: row.id, ...row.data })
+      out.push({ id: row.id, ...read.body })
     }
     return out
   }

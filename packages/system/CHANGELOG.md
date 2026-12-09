@@ -176,6 +176,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Personal device error messages (English and Italian).
 - A Customize trigger's limit is now one condition tree; existing triggers are migrated at start
 - a repeated 'update available' for the same package, node and version now stays one alert card instead of stacking
+- A discovered device saved before its device type was retired (ESPHome boards seen as 'hub') is no longer offered for adoption with that type, which failed the adopt; it is offered again, correctly typed, as soon as the device is seen on the network.
 
 ### Removed
 
@@ -206,8 +207,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An addon that shares a process with others (waste collections, Home Assistant export, Google export) can again adopt its own integration instance rows; its migration no longer fails and leaves the addon stopped
 - A notifier group test is never skipped as already delivered, and the test panel lists every member's outcome (sent, skipped with the reason, failed with the error)
 - Wireable fields of a device carry its declared fault codes and event vocabulary as enumValues
-
-
 
 ## [1.2.537] - 2026-11-01
 

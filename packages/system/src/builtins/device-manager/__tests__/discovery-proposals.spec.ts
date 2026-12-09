@@ -28,10 +28,18 @@ class QuietLogger implements IScopedLogger {
 }
 
 function candidate(stableId: string) {
-  return { stableId, type: DeviceType.Container, suggestedName: stableId, prefilledConfig: {} }
+  return {
+    stableId,
+    type: DeviceType.Container,
+    suggestedName: stableId,
+    prefilledConfig: {},
+  }
 }
 
-const mdnsMode: DiscoveryMode = { kind: 'mdns', serviceType: '_esphomelib._tcp' }
+const mdnsMode: DiscoveryMode = {
+  kind: 'mdns',
+  serviceType: '_esphomelib._tcp',
+}
 
 const sighting: DiscoveryObservation = {
   kind: 'mdns',
@@ -68,15 +76,15 @@ async function openWorld() {
     await records.declare(deviceManagerRecordKinds)
     return records
   }
-  return { open }
+  return { open, transport: world.transportFor('device-manager') }
 }
 
 function service(
   store: DiscoveryProposalStore,
   owned: () => Promise<ProposalOwnership>,
   served: DiscoveryProvider = provider(),
+  logger: QuietLogger = new QuietLogger(),
 ) {
-  const logger = new QuietLogger()
   return new DiscoveryProposalService({
     store,
     orchestrator: {
@@ -175,16 +183,74 @@ describe('discovery proposals', () => {
     expect(await svc.reportObservations([sighting])).toEqual({ proposed: 1 })
     expect((await svc.list()).map((p) => p.candidate.stableId)).toEqual(['esp-192.0.2.10'])
 
-    const other: DiscoveryObservation = { ...sighting, serviceType: '_hap._tcp' }
+    const other: DiscoveryObservation = {
+      ...sighting,
+      serviceType: '_hap._tcp',
+    }
     expect(await svc.reportObservations([other])).toEqual({ proposed: 0 })
   })
 
   it('a sweep records the providers candidates as proposals', async () => {
     const { open } = await openWorld()
-    const legacy: DiscoveryProvider = { ...provider(), getDiscoveryModes: async () => [] }
+    const legacy: DiscoveryProvider = {
+      ...provider(),
+      getDiscoveryModes: async () => [],
+    }
     const svc = service(DiscoveryProposalStore.of(await open()), async () => nothingOwned, legacy)
     expect(await svc.runSweep()).toEqual({ providers: 1, proposed: 1 })
     expect((await svc.list()).map((p) => p.candidate.stableId)).toEqual(['swept-device'])
+  })
+
+  it('a proposal stored under a device type that no longer exists is not offered until the device is seen again', async () => {
+    const { open, transport } = await openWorld()
+    const records = await open()
+    // Rows written by an older build: the read path does not re-validate, so a
+    // retired type reached the adopt call and failed its input schema.
+    const stale = (stableId: string, type: string) =>
+      transport.put({
+        kind: 'discovery-proposals',
+        record: {
+          id: `provider-esphome::${stableId}`,
+          at: 1_000,
+          data: {
+            addonId: 'provider-esphome',
+            candidate: {
+              stableId,
+              type,
+              suggestedName: stableId,
+              prefilledConfig: {},
+            },
+            firstSeenAt: 1_000,
+            lastSeenAt: 1_000,
+            dismissed: false,
+          },
+        },
+      })
+    await stale('esphome:fan', 'hub')
+    await stale('esphome:valve', 'thermostat')
+    const logger = new QuietLogger()
+    const store = DiscoveryProposalStore.of(records, () => 2_000)
+    const svc = service(store, async () => nothingOwned, provider(), logger)
+
+    const listed = await svc.list()
+    expect(listed.map((p) => [p.candidate.stableId, p.candidate.type])).toEqual([
+      ['esphome:valve', DeviceType.Climate],
+    ])
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('not offered'),
+      expect.objectContaining({
+        meta: expect.objectContaining({
+          proposalId: 'provider-esphome::esphome:fan',
+        }),
+      }),
+    )
+
+    // Seen again: the provider writes a live candidate and the proposal returns.
+    await store.observe('provider-esphome', [candidate('esphome:fan')])
+    expect((await svc.list()).map((p) => [p.candidate.stableId, p.candidate.type])).toEqual([
+      ['esphome:valve', DeviceType.Climate],
+      ['esphome:fan', DeviceType.Container],
+    ])
   })
 
   it('hitsForObservation honours the instance pattern', () => {

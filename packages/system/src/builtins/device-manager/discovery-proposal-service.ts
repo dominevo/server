@@ -87,7 +87,9 @@ export class DiscoveryProposalService {
 
   async runSweep(): Promise<{ providers: number; proposed: number }> {
     const addonIds = await this.deps.providerIds()
-    const outcomes = await discoverProviders(this.deps.orchestrator, { addonIds })
+    const outcomes = await discoverProviders(this.deps.orchestrator, {
+      addonIds,
+    })
     let proposed = 0
     for (const outcome of outcomes) {
       if (outcome.error !== null) continue
@@ -123,7 +125,12 @@ export class DiscoveryProposalService {
   }
 
   async list(): Promise<readonly DiscoveryProposal[]> {
-    return this.deps.store.listVisible(await this.deps.ownership())
+    return this.deps.store.listVisible(await this.deps.ownership(), (proposalId, reason) => {
+      this.deps.logger.warn(
+        'discovery proposal not offered: its stored candidate no longer reads (written by an older build); it returns when the device is seen again',
+        { meta: { proposalId, reason } },
+      )
+    })
   }
 
   dismiss(id: string): Promise<boolean> {
