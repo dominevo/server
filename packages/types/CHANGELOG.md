@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Notification rule templates now offer the climate window-open event to the viewer (viewer 0.1.58 understands it).
+
 ## [0.1.64] - 2026-12-08
 
 ### Added

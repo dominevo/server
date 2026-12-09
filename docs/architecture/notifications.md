@@ -2427,8 +2427,8 @@ the D47 token plane, grant kind `device-command` (frozen device + vocabulary act
 15 min window, one tap). A tap resolves the id through the action index (D983) at run time and
 actuates the climate's `setMode off`; the cap, method and arguments never travel in the URL. Offered
 on an OWNED target, when the node wires `actuate`. Turning the climate back on after the windows close
-is the watch's own restore, not a second button. The kind is held back from the served template catalog
-until the viewer mirrors it (`NC_TEMPLATE_HELD_BACK_SYSTEM_EVENT_KINDS`).
+is the watch's own restore, not a second button. The kind was held back from the served template catalog
+until the viewer mirrored it (`NC_TEMPLATE_HELD_BACK_SYSTEM_EVENT_KINDS`); viewer 0.1.58 does, so it is served.
 
 ### A device fault notification carries a Confirm button (planning#829)
 

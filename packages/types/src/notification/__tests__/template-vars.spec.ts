@@ -74,8 +74,8 @@ describe('NC_TEMPLATE_VARS', () => {
  * (`scripts/check-nc-mirrors-in-sync.ts` expires the list when it does).
  */
 describe('the SERVED template catalog holds back kinds the viewer cannot parse', () => {
-  it('holds back only the climate window kind until the viewer mirrors it (planning#975)', () => {
-    expect([...NC_TEMPLATE_HELD_BACK_SYSTEM_EVENT_KINDS]).toEqual(['climate-window-open'])
+  it('holds back nothing: viewer 0.1.58 mirrors the climate window kind (planning#975)', () => {
+    expect([...NC_TEMPLATE_HELD_BACK_SYSTEM_EVENT_KINDS]).toEqual([])
   })
 
   it('serves the kinds that were held back until the viewer OTA', () => {
