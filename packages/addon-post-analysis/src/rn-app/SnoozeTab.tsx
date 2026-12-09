@@ -10,6 +10,7 @@ import React, { useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { DataList, DataListRow, SelectRow, type KitColumn } from '@dominevo/viewer-kit'
 import { useDataTable } from '@dominevo/ui-library/headless'
+import { definitionText } from './wide-text.js'
 import {
   canOfferGlobal,
   cameraOptions,
@@ -136,9 +137,27 @@ export function SnoozeTab({
   const compose = (): void => setComposing(true)
 
   const columns: readonly KitColumn<SnoozeRow>[] = [
-    { id: 'name', label: labels.name, mobile: 'primary', width: 'flex' },
-    { id: 'scope', label: labels.scope, mobile: 'detail', width: 120 },
-    { id: 'until', label: labels.until, mobile: 'detail', width: 160 },
+    {
+      id: 'name',
+      label: labels.name,
+      mobile: 'primary',
+      width: 'flex',
+      text: definitionText(definition, 'name'),
+    },
+    {
+      id: 'scope',
+      label: labels.scope,
+      mobile: 'detail',
+      width: 120,
+      text: definitionText(definition, 'scope'),
+    },
+    {
+      id: 'until',
+      label: labels.until,
+      mobile: 'detail',
+      width: 160,
+      text: definitionText(definition, 'until'),
+    },
     {
       id: 'menu',
       label: t('app.rules.col.actions'),
