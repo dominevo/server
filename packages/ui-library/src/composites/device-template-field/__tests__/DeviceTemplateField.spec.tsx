@@ -334,18 +334,12 @@ describe('DeviceTemplateField: help and layout', () => {
 })
 
 describe('DeviceTemplateField: insert dialog columns', () => {
-  it('lays filters, devices and values out as resizable columns at 15 / 65 / 20', () => {
-    window.localStorage.clear()
+  it('lays device, value and conversion out as three numbered columns', () => {
     renderUi(<Harness initial="hello" />)
     fireEvent.click(screen.getByTestId('device-template-field-insert'))
-    const basis = (id: string) =>
-      screen.getByTestId(`device-value-field-columns-${id}`).style.flexBasis
-    expect([basis('filters'), basis('devices'), basis('values')]).toEqual(['15%', '65%', '20%'])
-    expect(screen.getAllByRole('separator')).toHaveLength(2)
-    fireEvent.keyDown(screen.getByTestId('device-value-field-columns-handle-0'), {
-      key: 'ArrowRight',
-    })
-    expect(basis('filters')).toBe('17%')
-    expect(window.localStorage.getItem('dominevo.columns.device-template-insert.3')).toContain('17')
+    expect(screen.getByText(/^1 · /)).toBeTruthy()
+    expect(screen.getByText('2 · Value')).toBeTruthy()
+    expect(screen.getByText('3 · Conversion')).toBeTruthy()
+    expect(screen.queryAllByRole('separator')).toHaveLength(0)
   })
 })

@@ -10864,8 +10864,6 @@
       "searchLabel": "Search devices",
       "devicesCount_one": "{{count}} device",
       "devicesCount_other": "{{count}} devices",
-      "hideIncompatible": "hide the ones that don’t support it",
-      "showIncompatible": "show the {{count}} that don’t support it",
       "browseAll": "Browse all…",
       "gone": "Device #{{id}} not found",
       "moreChips": "+{{count}}",
@@ -11820,9 +11818,6 @@
           "isohms": "ISO date and time (2026-12-31 14:05:09)"
         }
       }
-    },
-    "resizableColumns": {
-      "handle": "Resize columns"
     },
     "tags": {
       "styleNamed": "Colour and icon of {{name}}",

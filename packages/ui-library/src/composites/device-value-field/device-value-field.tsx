@@ -1,16 +1,13 @@
 import type { DeviceSearchRequires } from '@dominevo/types'
-import { type ReactNode, useState } from 'react'
+import { X } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { useUiText } from '../../contexts/ui-text'
-import { useIsPhone } from '../../hooks/use-is-mobile'
-import { cn } from '../../lib/cn'
-import { Button } from '../../primitives/button'
+import { Badge } from '../../primitives/badge'
+import { IconButton } from '../../primitives/icon-button'
 import { Radio } from '../../primitives/radio'
-import { ResizableColumns } from '../resizable-columns'
+import { ColumnsShell } from '../columns-shell'
 import { DeviceValuePanel } from '../device-value-picker/device-value-panel'
 import { useRecentDevices } from '../device-value-picker/use-recent-devices'
-
-/** Filters / device list / values, in percent: the split before the viewer drags a handle. */
-const RESIZABLE_DEFAULTS: readonly number[] = [15, 65, 20]
 
 /** One value a device offers. Only values that FIT are ever passed in. */
 export interface DeviceValueRow {
@@ -40,7 +37,8 @@ export type DeviceValuesState = 'ready' | 'loading' | 'failed'
 export interface DeviceValueFieldProps {
   /**
    * The capabilities a fitting value comes from: only devices providing one
-   * are listed (`deviceManager.search`). Absent = every device.
+   * are listed (`deviceManager.search`). Absent = every device. A device that
+   * cannot supply it is never offered.
    */
   readonly requires?: DeviceSearchRequires | undefined
   /** The device the field belongs to: never listed, and its room is suggested first. */
@@ -51,8 +49,9 @@ export interface DeviceValueFieldProps {
   /** Above the device list: same-room suggestions. */
   readonly suggestions?: ReactNode
   readonly deviceId: number | null
+  /** `null` = the picked device was removed from the selection. */
   readonly onDeviceChange: (id: number | null) => void
-  /** The picked device's name, for the values heading and the way back. */
+  /** The picked device's name, for the selection line. */
   readonly deviceLabel: ReactNode
   readonly valuesState: DeviceValuesState
   /** Only fitting values; empty groups are not drawn. */
@@ -62,246 +61,182 @@ export interface DeviceValueFieldProps {
   /** Replaces the value list (a declared, not chosen, value). */
   readonly valuesOverride?: ReactNode
   /**
-   * `with-device` (absent): the value column waits for a device. On a phone
-   * it is not drawn until one is picked, and `valuesOverride` replaces the
-   * list only then.
-   * `always`: `valuesOverride` is the column even when no device is picked,
-   * on every width. A device-event trigger lists the fleet's events first.
+   * `with-device` (absent): the value column waits for a device.
+   * `always`: `valuesOverride` is the column even when no device is picked.
+   * A device-event trigger lists the fleet's events first.
    */
   readonly valueColumn?: 'with-device' | 'always'
   /** Above the value list (what is already picked). */
   readonly valuesBefore?: ReactNode
+  /**
+   * Draw the third column, conversion and preview. It exists from the first
+   * paint (it never appears when a value is picked), so the host decides.
+   */
+  readonly conversionColumn?: boolean
   /** Transform (as is / scale / threshold / map) and its parameters. */
   readonly transform?: ReactNode
   /** The suggestion line under the transform (a proposed threshold with its Apply). */
   readonly proposal?: ReactNode
   /** The pre-save "would read" line. */
   readonly preview?: ReactNode
-  /** Show the transform/preview region before a value is chosen (a declared value is never chosen). */
+  /** Show the conversion column's content before a value is chosen (a declared value is never chosen). */
   readonly alwaysShowPreview?: boolean
+  /** `none`: the host draws its own way to clear the device (the selection line is left out). */
+  readonly selection?: 'tray' | 'none'
   readonly heading: string
   readonly noDeviceText: string
   readonly noValuesText: string
   readonly rowTestId?: (row: DeviceValueRow) => string
   readonly deviceListTestId?: string
   readonly testId?: string
-  /** The host gives a definite height: the columns scroll on their own. */
+  /** The host gives a definite height: the columns take it and scroll on their own. */
   readonly fillHeight?: boolean
-  /**
-   * The host IS the picker (a dialog opened to choose): always the two
-   * columns, never the compact card with its Change button.
-   */
-  readonly pickerOnly?: boolean
-  /**
-   * From `sm` up, lay the filters, the device list and the values out as three columns the
-   * viewer resizes by dragging (15 / 65 / 20 to begin with); the split is remembered under
-   * this key. A phone keeps the stacked layout.
-   */
-  readonly resizableColumns?: string
 }
 
 /**
- * A device → value SOURCE editor (a Customize source, a fill, a formula input). With a
- * source already chosen (a device AND a value) it is one compact card at every width: the
- * source row with a Change button, the transform slot, the proposal slot and the "would
- * read" line. Without one, or after Change, it is two columns from `sm`: the device list
- * (the `DeviceValuePicker` panel over `deviceManager.search`, narrowed to `requires`) and
- * the picked device's fitting values, each with its fit; on a phone the values follow the
- * list. A value that does not fit is never offered. Adapters decide what fits and what is
- * done with the pick.
+ * A device → value SOURCE editor (a Customize source, a fill, a formula input, a template
+ * insert): numbered columns, device | value | conversion + preview. Each column scrolls inside
+ * its own box, never the page, and what is picked stays on top with a remove button. On a
+ * narrow container or a phone the columns are steps with Back / Next. A device or value that
+ * does not fit is never offered, and there is no way to list them. Adapters decide what fits
+ * and what is done with the pick (D1138).
  */
 export function DeviceValueField(props: DeviceValueFieldProps): ReactNode {
   const t = useUiText()
-  const phone = useIsPhone()
-  const [changing, setChanging] = useState(false)
   const testId = props.testId ?? 'device-value-field'
   const chosenRow = props.groups
     .flatMap((group) => group.rows)
     .find((row) => row.cap === props.value?.cap && row.path === props.value.path)
-  const cardMode =
-    props.pickerOnly !== true &&
-    props.deviceId !== null &&
-    props.value !== null &&
-    props.valuesOverride === undefined
   const recents = useRecentDevices(props.deviceListTestId ?? testId)
   const pickDevice = (id: number): void => {
     recents.push(id)
     if (id !== props.deviceId) props.onDeviceChange(id)
   }
-  const pickValue = (pick: DeviceValuePick): void => {
-    props.onValueChange(pick)
-    setChanging(false)
-  }
-  if (cardMode && !changing) {
-    return (
-      <div
-        data-testid={testId}
-        data-mode="card"
-        className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-3"
-      >
-        <div className="flex items-center gap-2" data-testid={`${testId}-source`}>
-          <p className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5 text-xs text-foreground">
-            <span className="font-medium">{props.deviceLabel}</span>
-            <span className="text-foreground-subtle">·</span>
-            <span>{chosenRow?.label ?? props.value?.path}</span>
-            {chosenRow !== undefined && (
-              <span className="text-foreground-muted">{chosenRow.valueText}</span>
-            )}
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            data-testid={`${testId}-change`}
-            onClick={() => setChanging(true)}
+  const valuesReachable = props.deviceId !== null || props.valueColumn === 'always'
+  const conversionShown = props.alwaysShowPreview === true || props.value !== null
+  const fitText = chosenRow?.fitText
+  const columns = [
+    {
+      id: 'device',
+      title: props.heading,
+      scroll: 'self' as const,
+      content: (
+        <div data-testid={`${testId}-devices`} className="flex min-h-0 flex-1 flex-col gap-2 p-1">
+          {props.suggestions}
+          <div
+            data-testid={props.deviceListTestId ?? `${testId}-device-picker`}
+            className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-border"
           >
-            {t('uiLibrary.deviceValueField.change', 'Change')}
-          </Button>
+            <DeviceValuePanel
+              requires={props.requires}
+              contextDeviceId={props.contextDeviceId}
+              fixedTypes={props.fixedTypes}
+              excludeIds={[
+                ...(props.excludeIds ?? []),
+                ...(props.contextDeviceId === undefined ? [] : [props.contextDeviceId]),
+              ]}
+              excludeTypes={props.excludeTypes}
+              kind="device"
+              multiple={false}
+              picked={props.deviceId === null ? [] : [{ deviceId: props.deviceId }]}
+              onSelect={(picked) => pickDevice(picked.deviceId)}
+              railFirst={false}
+              filterPlacement="above"
+              recentIds={recents.ids}
+              autoFocus={false}
+              fill
+            />
+          </div>
         </div>
-        {props.transform != null && (
-          <div data-testid={`${testId}-transform`}>{props.transform}</div>
-        )}
-        {props.proposal}
-        {props.preview != null && <div data-testid={`${testId}-preview`}>{props.preview}</div>}
-      </div>
-    )
-  }
-  const hasPreviewContent = props.transform != null || props.preview != null
-  const showLegacyPreview =
-    props.valuesOverride !== undefined && hasPreviewContent && props.alwaysShowPreview === true
-  const values = (
-    <>
-      {props.valuesBefore}
-      {props.deviceId !== null && !phone && (
-        <div className="text-caption font-medium text-foreground">{props.deviceLabel}</div>
-      )}
-      <ValuesBody {...props} onPick={pickValue} noDeviceText={props.noDeviceText} />
-    </>
-  )
-  if (props.resizableColumns !== undefined && !phone) {
-    return (
-      <div data-testid={testId} data-mode="picker" className="flex min-h-0 flex-col gap-2">
-        <h3 className="text-caption font-medium text-foreground-muted">{props.heading}</h3>
-        {props.suggestions}
-        <div
-          data-testid={props.deviceListTestId ?? `${testId}-device-picker`}
-          className={cn(
-            'overflow-hidden rounded-md border border-border',
-            props.fillHeight === true && 'flex min-h-0 flex-1 flex-col',
-          )}
-        >
-          <DeviceValuePanel
-            requires={props.requires}
-            contextDeviceId={props.contextDeviceId}
-            fixedTypes={props.fixedTypes}
-            excludeIds={[
-              ...(props.excludeIds ?? []),
-              ...(props.contextDeviceId === undefined ? [] : [props.contextDeviceId]),
-            ]}
-            excludeTypes={props.excludeTypes}
-            kind="device"
-            multiple={false}
-            picked={props.deviceId === null ? [] : [{ deviceId: props.deviceId }]}
-            onSelect={(picked) => pickDevice(picked.deviceId)}
-            railFirst={false}
-            recentIds={recents.ids}
-            autoFocus={false}
-            fill={props.fillHeight === true}
-            columns={({ rail, list }) => (
-              <ResizableColumns
-                storageKey={props.resizableColumns ?? ''}
-                defaultSizes={rail === null ? RESIZABLE_DEFAULTS.slice(1) : RESIZABLE_DEFAULTS}
-                className="flex-1"
-                testId={`${testId}-columns`}
-                columns={[
-                  ...(rail === null
-                    ? []
-                    : [{ id: 'filters', content: rail, className: 'overflow-y-auto' }]),
-                  { id: 'devices', content: list },
-                  {
-                    id: 'values',
-                    content: (
-                      <div
-                        data-testid={`${testId}-values`}
-                        className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2"
-                      >
-                        {values}
+      ),
+    },
+    {
+      id: 'value',
+      title: t('uiLibrary.deviceValueField.valueColumn', 'Value'),
+      content: (
+        <div data-testid={`${testId}-values`} className="flex flex-col gap-2 py-1">
+          {props.valuesBefore}
+          <ValuesBody {...props} onPick={props.onValueChange} />
+        </div>
+      ),
+    },
+    ...(props.conversionColumn === true
+      ? [
+          {
+            id: 'conversion',
+            title: t('uiLibrary.deviceValueField.conversionColumn', 'Conversion'),
+            content: (
+              <div data-testid={`${testId}-conversion`} className="flex flex-col gap-3 py-1">
+                {conversionShown ? (
+                  <>
+                    {fitText !== undefined && fitText !== '' && (
+                      <div>
+                        <Badge variant="success" data-testid={`${testId}-fit`}>
+                          {fitText}
+                        </Badge>
                       </div>
-                    ),
-                  },
-                ]}
-              />
-            )}
-          />
-        </div>
+                    )}
+                    {props.transform != null && (
+                      <div data-testid={`${testId}-transform`}>{props.transform}</div>
+                    )}
+                    {props.proposal}
+                    {props.preview != null && (
+                      <div data-testid={`${testId}-preview`}>{props.preview}</div>
+                    )}
+                  </>
+                ) : (
+                  <p className="text-caption text-foreground-subtle">
+                    {t(
+                      'uiLibrary.deviceValueField.noConversion',
+                      'Pick a value to see how it is used.',
+                    )}
+                  </p>
+                )}
+              </div>
+            ),
+          },
+        ]
+      : []),
+  ]
+  const selection =
+    props.selection !== 'none' && props.deviceId !== null ? (
+      <div
+        data-testid={`${testId}-selected`}
+        className="flex items-center gap-2 border-b border-border-subtle px-3 py-1.5"
+      >
+        <p className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5 text-xs text-foreground">
+          <span className="font-medium">{props.deviceLabel}</span>
+          {chosenRow !== undefined && (
+            <>
+              <span className="text-foreground-subtle">·</span>
+              <span>{chosenRow.label}</span>
+              <span className="text-foreground-muted">{chosenRow.valueText}</span>
+            </>
+          )}
+        </p>
+        <IconButton
+          variant="ghost"
+          icon={X}
+          aria-label={t('uiLibrary.deviceValueField.remove', 'Remove the selection')}
+          data-testid={`${testId}-remove`}
+          onClick={() => props.onDeviceChange(null)}
+        />
       </div>
-    )
-  }
+    ) : undefined
   return (
     <div
       data-testid={testId}
-      data-mode="picker"
-      className={
-        props.fillHeight === true
-          ? 'flex min-h-0 flex-1 flex-col gap-3 sm:grid sm:grid-cols-2 sm:grid-rows-[minmax(0,1fr)] sm:gap-4'
-          : 'flex flex-col gap-3 sm:grid sm:grid-cols-2 sm:gap-4'
-      }
+      className={props.fillHeight === true ? 'flex min-h-0 flex-1 flex-col' : undefined}
     >
-      <div data-testid={`${testId}-devices`} className="flex min-h-0 flex-col gap-2">
-        <h3 className="text-caption font-medium text-foreground-muted">{props.heading}</h3>
-        {props.suggestions}
-        <div
-          data-testid={props.deviceListTestId ?? `${testId}-device-picker`}
-          className={cn(
-            'overflow-hidden rounded-md border border-border',
-            props.fillHeight === true && 'flex min-h-0 flex-1 flex-col',
-          )}
-        >
-          <DeviceValuePanel
-            requires={props.requires}
-            contextDeviceId={props.contextDeviceId}
-            fixedTypes={props.fixedTypes}
-            excludeIds={[
-              ...(props.excludeIds ?? []),
-              ...(props.contextDeviceId === undefined ? [] : [props.contextDeviceId]),
-            ]}
-            excludeTypes={props.excludeTypes}
-            kind="device"
-            multiple={false}
-            picked={props.deviceId === null ? [] : [{ deviceId: props.deviceId }]}
-            onSelect={(picked) => pickDevice(picked.deviceId)}
-            railFirst={false}
-            recentIds={recents.ids}
-            autoFocus={false}
-          />
-        </div>
-        {phone && (props.deviceId !== null || props.valueColumn === 'always') && (
-          <div data-testid={`${testId}-values`} className="flex flex-col gap-2">
-            {values}
-          </div>
-        )}
-        {cardMode && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="self-start"
-            data-testid={`${testId}-cancel`}
-            onClick={() => setChanging(false)}
-          >
-            {t('uiLibrary.deviceValueField.cancel', 'Cancel')}
-          </Button>
-        )}
-      </div>
-      {!phone && (
-        <div data-testid={`${testId}-values`} className="flex min-h-0 flex-col gap-2">
-          {values}
-        </div>
-      )}
-      {showLegacyPreview && (
-        <div data-testid={`${testId}-preview`} className="flex flex-col gap-2 sm:col-span-2">
-          {props.transform}
-          {props.preview}
-        </div>
-      )}
+      <ColumnsShell
+        columns={columns}
+        summary={selection}
+        initialStep={props.value !== null ? columns.length - 1 : 0}
+        fill={props.fillHeight === true}
+        canAdvance={(index) =>
+          index === 0 ? valuesReachable : props.value !== null || props.alwaysShowPreview === true
+        }
+      />
     </div>
   )
 }

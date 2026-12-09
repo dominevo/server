@@ -151,7 +151,6 @@ function FieldPickerDialog({ value, onCancel, onConfirm }: FieldPickerDialogProp
     >
       <SourceSelector
         kind="formula"
-        intent="value"
         enabled
         fillHeight
         hostId={-1}

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   groupSourceValues,
   judgeSourceCompatibility,
-  partitionSourceDevices,
+  compatibleSourceDevices,
   type SourceCandidateDevice,
   type SourceDestination,
   type SourceWireableField,
@@ -171,23 +171,20 @@ describe('judgeSourceCompatibility', () => {
   })
 })
 
-describe('partitionSourceDevices', () => {
-  it('doorbell: motion compatible, light incompatible, host excluded', () => {
+describe('compatibleSourceDevices', () => {
+  it('doorbell: only the compatible, the host excluded', () => {
     const hostId = 1
     const devices = [device(1, ['motion']), device(2, ['motion']), device(3, ['light'])]
-    const { compatible, incompatible } = partitionSourceDevices(devices, doorbellDest, hostId)
-    expect(compatible.map((d) => d.id)).toEqual([2])
-    expect(incompatible.map((d) => d.id)).toEqual([3])
+    expect(compatibleSourceDevices(devices, doorbellDest, hostId).map((d) => d.id)).toEqual([2])
   })
 
   it('battery: binary incompatible; battery or power-meter compatible', () => {
-    const { compatible, incompatible } = partitionSourceDevices(
+    const compatible = compatibleSourceDevices(
       [device(10, ['binary']), device(11, ['battery']), device(12, ['power-meter'])],
       batteryDest,
       99,
     )
     expect(compatible.map((d) => d.id)).toEqual([11, 12])
-    expect(incompatible.map((d) => d.id)).toEqual([10])
   })
 })
 

@@ -278,22 +278,13 @@ function deviceIsCompatible(
   return sources.some((source) => deviceMatchesSource(device.caps, source))
 }
 
-export function partitionSourceDevices(
+/** The devices that can feed the destination, the host left out. An unsupported device is never listed. */
+export function compatibleSourceDevices(
   devices: readonly SourceCandidateDevice[],
   destination: SourceDestination,
   hostId: number,
-): {
-  readonly compatible: readonly SourceCandidateDevice[]
-  readonly incompatible: readonly SourceCandidateDevice[]
-} {
-  const compatible: SourceCandidateDevice[] = []
-  const incompatible: SourceCandidateDevice[] = []
-  for (const device of devices) {
-    if (device.id === hostId) continue
-    if (deviceIsCompatible(device, destination)) compatible.push(device)
-    else incompatible.push(device)
-  }
-  return { compatible, incompatible }
+): readonly SourceCandidateDevice[] {
+  return devices.filter((device) => device.id !== hostId && deviceIsCompatible(device, destination))
 }
 
 export function groupSourceValues(

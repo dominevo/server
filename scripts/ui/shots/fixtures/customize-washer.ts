@@ -5,6 +5,7 @@
  * Load alone (`--fixtures customize-washer`).
  */
 import appliancesArea from './appliances'
+import pickerArea from './device-value-picker'
 import { defineFixtures } from './_define'
 import { NOW } from './_time'
 
@@ -100,6 +101,14 @@ export default defineFixtures({
   description: 'Customize tab of a washer running from a metered plug (change dialog)',
   handlers: {
     ...base,
+    ...pickerArea.handlers,
+    'coreBlocks.list': [],
+    'coreBlocks.listCompositions': [],
+    'coreBlocks.listTemplateInstances': [],
+    'deviceManager.listAreas': [],
+    'deviceHistory.listSeries': [],
+    'remote.listCommands': { commands: [], layoutTemplateId: null },
+    'userManagement.listUsers': [],
     'deviceManager.listAll': [...devices, PLUG],
     'coreBlocks.getCustomization': (i: { stableId?: string }) =>
       i.stableId === 'appliance-505'

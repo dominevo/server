@@ -702,7 +702,6 @@ export {
 } from './timeline-slider'
 export { CommandSlider, type CommandSliderProps } from './command-slider'
 export * from './device-value-field/index.js'
-export * from './resizable-columns/index.js'
 export * from './device-value-picker/index.js'
 export * from './condition-kind-picker/index.js'
 export * from './device-template-field/index.js'

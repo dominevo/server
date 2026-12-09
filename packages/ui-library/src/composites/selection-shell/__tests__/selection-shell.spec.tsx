@@ -224,6 +224,34 @@ describe('ColumnsShell', () => {
     expect(screen.getByTestId('columns-shell-b').className).toContain('overflow-y-auto')
   })
 
+  it('narrow: opens on the step it is given', () => {
+    render(<ColumnsShell columns={columns} initialStep={1} layout="narrow" />)
+    expect(screen.getByText('two')).toBeTruthy()
+    expect(screen.queryByText('one')).toBeNull()
+  })
+
+  it('a summary stays above the columns in both layouts', () => {
+    render(<ColumnsShell columns={columns} summary={<p>picked thing</p>} />)
+    resizeTo(1000)
+    expect(screen.getByText('picked thing')).toBeTruthy()
+    resizeTo(400)
+    expect(screen.getByText('picked thing')).toBeTruthy()
+  })
+
+  it('a column that scrolls itself is not wrapped in a scrolling box', () => {
+    render(
+      <ColumnsShell
+        layout="wide"
+        columns={[
+          { id: 'a', title: 'Device', content: <p>one</p>, scroll: 'self' },
+          { id: 'b', title: 'Value', content: <p>two</p> },
+        ]}
+      />,
+    )
+    expect(screen.getByTestId('columns-shell-a').className).not.toContain('overflow-y-auto')
+    expect(screen.getByTestId('columns-shell-b').className).toContain('overflow-y-auto')
+  })
+
   it('narrow: steps with Back', () => {
     render(<ColumnsShell columns={columns} />)
     resizeTo(400)

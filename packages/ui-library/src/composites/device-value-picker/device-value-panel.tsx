@@ -1,6 +1,6 @@
 import type { DeviceSearchRequires } from '@dominevo/types'
 import { ListFilter, Search } from 'lucide-react'
-import { type JSX, type ReactNode, type UIEvent, useMemo, useState } from 'react'
+import { type JSX, type UIEvent, useMemo, useState } from 'react'
 import { useUiText } from '../../contexts/ui-text'
 import { capabilityListLabel } from '../../lib/capability-label'
 import { cn } from '../../lib/cn'
@@ -59,10 +59,6 @@ export interface DeviceValuePanelProps {
    */
   readonly stableHeight?: boolean
   /**
-   * Lay the filter rail and the device list out yourself (a resizable split). The rail is
-   * null while the facets are not known. The panel keeps its own box and height cap.
-   */
-  /**
    * Where the filter facets (Location, Integration, Type) sit. `side` (default): a rail beside
    * the list, a third column in a split dialog. `above`: a compact "Filters" toggle in the
    * search row that opens the facets over the list, so the list keeps the whole width.
@@ -73,7 +69,6 @@ export interface DeviceValuePanelProps {
    * in the reader's language. Defaults to the humanised capability / action ids.
    */
   readonly requiresLabel?: string
-  readonly columns?: (parts: { readonly rail: ReactNode; readonly list: ReactNode }) => ReactNode
 }
 
 /**
@@ -88,7 +83,6 @@ export function DeviceValuePanel(props: DeviceValuePanelProps): JSX.Element {
   const above = props.filterPlacement === 'above'
   const [railOpen, setRailOpen] = useState(props.railFirst)
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const [showIncompatible, setShowIncompatible] = useState(false)
   const [drilled, setDrilled] = useState<number | null>(null)
   const debounced = useDebouncedValue(text.trim(), SEARCH_DEBOUNCE_MS)
 
@@ -106,7 +100,6 @@ export function DeviceValuePanel(props: DeviceValuePanelProps): JSX.Element {
       text: debounced === '' ? undefined : debounced,
       requires: props.requires,
       filters: toSearchFilters(facets, props.fixedTypes),
-      includeIncompatible: showIncompatible || undefined,
       contextDeviceId: props.contextDeviceId,
     },
     true,
@@ -170,7 +163,6 @@ export function DeviceValuePanel(props: DeviceValuePanelProps): JSX.Element {
           facets={first.facets}
           selection={facets}
           onToggle={(key, value) => setFacets((f) => toggleFacet(f, key, value))}
-          fluid={props.columns !== undefined}
         />
       </DeviceValueRailFrame>
     )
@@ -249,27 +241,6 @@ export function DeviceValuePanel(props: DeviceValuePanelProps): JSX.Element {
                     { count: first.total },
                   )}
             </span>
-            {first.hiddenIncompatible > 0 && (
-              <Button
-                variant="unstyled"
-                type="button"
-                className="text-primary hover:underline"
-                onClick={() => setShowIncompatible((v) => !v)}
-              >
-                {showIncompatible
-                  ? t(
-                      'uiLibrary.deviceValuePicker.hideIncompatible',
-                      'hide the ones that don’t support it',
-                    )
-                  : t(
-                      'uiLibrary.deviceValuePicker.showIncompatible',
-                      'show the {{count}} that don’t support it',
-                      {
-                        count: first.hiddenIncompatible,
-                      },
-                    )}
-              </Button>
-            )}
           </div>
         )}
       </div>
@@ -328,14 +299,8 @@ export function DeviceValuePanel(props: DeviceValuePanelProps): JSX.Element {
             : 'flex max-h-[min(70vh,34rem)] min-h-0 flex-col sm:flex-row'
       }
     >
-      {props.columns === undefined ? (
-        <>
-          {rail}
-          {list}
-        </>
-      ) : (
-        props.columns({ rail, list })
-      )}
+      {rail}
+      {list}
     </div>
   )
 }

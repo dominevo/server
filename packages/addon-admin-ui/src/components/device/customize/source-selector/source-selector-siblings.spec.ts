@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 import {
   type SourceCandidateDevice,
   type SourceDestination,
-  partitionSourceDevices,
+  compatibleSourceDevices,
 } from './source-selector-model'
 import { siblingSuggestions } from './source-selector-siblings'
 
@@ -40,7 +40,7 @@ const WATTS: SourceDestination = {
 }
 
 function suggest(fleet: readonly SourceCandidateDevice[], destination = WATTS) {
-  const { compatible } = partitionSourceDevices(fleet, destination, HOST.id)
+  const compatible = compatibleSourceDevices(fleet, destination, HOST.id)
   return siblingSuggestions(compatible, fleet, HOST.id)
 }
 
@@ -79,7 +79,7 @@ describe('siblingSuggestions', () => {
 
   it('suggests nothing for a host that lives in no container', () => {
     const loose = row(2, { type: 'switch', caps: ['switch'] })
-    const { compatible } = partitionSourceDevices([loose, row(3)], WATTS, 2)
+    const compatible = compatibleSourceDevices([loose, row(3)], WATTS, 2)
     expect(siblingSuggestions(compatible, [loose, row(3)], 2)).toBeNull()
   })
 

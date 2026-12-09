@@ -52,7 +52,7 @@ import { wireableFieldsForDestination } from './source-selector-fields'
 import {
   groupSourceValues,
   indexCapsForDestination,
-  partitionSourceDevices,
+  compatibleSourceDevices,
   type SourceCandidateDevice,
   type SourceCompatibility,
   type SourceDestination,
@@ -102,12 +102,6 @@ export interface SourceSelectorKeyedProps {
 
 export interface SourceSelectorFormulaProps {
   readonly kind: 'formula'
-  /**
-   * `'value'`: the host is a dialog opened to PICK a device value (an
-   * automation field), so the selector is always the two columns, never the
-   * compact card of an already chosen source. Absent = today's behaviour.
-   */
-  readonly intent?: 'value'
   readonly destination: SourceDestination
   readonly hostId: number
   readonly enabled: boolean
@@ -218,7 +212,7 @@ function SourceSelectorSingle(props: SingleSelectorProps): ReactNode {
   const siblings = useMemo(() => {
     if (capIndex.kind !== 'known') return null
     const candidates = toCandidates(fleet, capIndex.value)
-    const { compatible } = partitionSourceDevices(candidates, props.destination, props.hostId)
+    const compatible = compatibleSourceDevices(candidates, props.destination, props.hostId)
     return siblingSuggestions(compatible, candidates, props.hostId)
   }, [capIndex, fleet, props.destination, props.hostId])
   const hostDeviceType = deviceTypeOf(fleet.find((row) => row.id === props.hostId)?.type)
@@ -407,7 +401,7 @@ function SourceSelectorSingle(props: SingleSelectorProps): ReactNode {
       testId="source-selector"
       deviceListTestId={devicePickerTestId}
       fillHeight={fillHeight}
-      pickerOnly={props.kind === 'formula' && props.intent === 'value'}
+      conversionColumn={props.kind !== 'formula' || props.preview !== undefined}
       heading={t('customize.sourceSelector.pickDevice', {
         title: props.destination.title,
       })}

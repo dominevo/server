@@ -3994,6 +3994,18 @@
           "doc": "Whether a step may be left forward (steps layout). Absent = always."
         },
         {
+          "name": "summary",
+          "type": "ReactNode",
+          "optional": true,
+          "doc": "Always visible above the columns, in every layout: what is picked, with its remove button."
+        },
+        {
+          "name": "initialStep",
+          "type": "number",
+          "optional": true,
+          "doc": "The step a narrow layout opens on (a choice already made opens on its last step). Default 0."
+        },
+        {
           "name": "layout",
           "type": "ShellLayout",
           "optional": true,
@@ -7987,13 +7999,13 @@
       "kind": "component",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-value-field/device-value-field.tsx",
-      "summary": "A device → value SOURCE editor (a Customize source, a fill, a formula input). With a source already chosen (a device AND a value) it is one compact card at every width: the source row with a Change button, the transfo…",
+      "summary": "A device → value SOURCE editor (a Customize source, a fill, a formula input, a template insert): numbered columns, device | value | conversion + preview. Each column scrolls inside its own box, never the page, and wha…",
       "props": [
         {
           "name": "requires",
           "type": "DeviceSearchRequires | undefined",
           "optional": true,
-          "doc": "The capabilities a fitting value comes from: only devices providing one are listed (`deviceManager.search`). Absent = every device."
+          "doc": "The capabilities a fitting value comes from: only devices providing one are listed (`deviceManager.search`). Absent = every device. A device"
         },
         {
           "name": "contextDeviceId",
@@ -8035,13 +8047,13 @@
           "name": "onDeviceChange",
           "type": "(id: number | null) => void",
           "optional": false,
-          "doc": ""
+          "doc": "`null` = the picked device was removed from the selection."
         },
         {
           "name": "deviceLabel",
           "type": "ReactNode",
           "optional": false,
-          "doc": "The picked device's name, for the values heading and the way back."
+          "doc": "The picked device's name, for the selection line."
         },
         {
           "name": "valuesState",
@@ -8077,13 +8089,19 @@
           "name": "valueColumn",
           "type": "'with-device' | 'always'",
           "optional": true,
-          "doc": "`with-device` (absent): the value column waits for a device. On a phone it is not drawn until one is picked, and `valuesOverride` replaces t"
+          "doc": "`with-device` (absent): the value column waits for a device. `always`: `valuesOverride` is the column even when no device is picked. A devic"
         },
         {
           "name": "valuesBefore",
           "type": "ReactNode",
           "optional": true,
           "doc": "Above the value list (what is already picked)."
+        },
+        {
+          "name": "conversionColumn",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Draw the third column, conversion and preview. It exists from the first paint (it never appears when a value is picked), so the host decides"
         },
         {
           "name": "transform",
@@ -8107,7 +8125,13 @@
           "name": "alwaysShowPreview",
           "type": "boolean",
           "optional": true,
-          "doc": "Show the transform/preview region before a value is chosen (a declared value is never chosen)."
+          "doc": "Show the conversion column's content before a value is chosen (a declared value is never chosen)."
+        },
+        {
+          "name": "selection",
+          "type": "'tray' | 'none'",
+          "optional": true,
+          "doc": "`none`: the host draws its own way to clear the device (the selection line is left out)."
         },
         {
           "name": "heading",
@@ -8149,19 +8173,7 @@
           "name": "fillHeight",
           "type": "boolean",
           "optional": true,
-          "doc": "The host gives a definite height: the columns scroll on their own."
-        },
-        {
-          "name": "pickerOnly",
-          "type": "boolean",
-          "optional": true,
-          "doc": "The host IS the picker (a dialog opened to choose): always the two columns, never the compact card with its Change button."
-        },
-        {
-          "name": "resizableColumns",
-          "type": "string",
-          "optional": true,
-          "doc": "From `sm` up, lay the filters, the device list and the values out as three columns the viewer resizes by dragging (15 / 65 / 20 to begin wit"
+          "doc": "The host gives a definite height: the columns take it and scroll on their own."
         }
       ]
     },
@@ -8306,12 +8318,6 @@
           "type": "string",
           "optional": true,
           "doc": "What the requirement is called in the count line (\"15 devices support “Open”\"), already in the reader's language. Defaults to the humanised "
-        },
-        {
-          "name": "columns",
-          "type": "(parts: { readonly rail: ReactNode; readonly list: ReactNode }) => ReactNode",
-          "optional": true,
-          "doc": ""
         }
       ]
     },
@@ -17386,45 +17392,6 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-picker/device-picker-model.ts",
       "summary": "Reset clears search, Type, Area and Location — never \"Group by\"."
-    },
-    {
-      "name": "ResizableColumns",
-      "kind": "component",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/resizable-columns/ResizableColumns.tsx",
-      "summary": "A row of columns the viewer can resize by dragging the handle between two of them (or with the arrow keys on the focused handle). The split is remembered per viewer.",
-      "props": [
-        {
-          "name": "columns",
-          "type": "readonly ResizableColumn[]",
-          "optional": false,
-          "doc": ""
-        },
-        {
-          "name": "defaultSizes",
-          "type": "readonly number[]",
-          "optional": false,
-          "doc": "Starting shares in percent, one per column; scaled to 100."
-        },
-        {
-          "name": "storageKey",
-          "type": "string",
-          "optional": false,
-          "doc": "Where this viewer's split is remembered (localStorage), per column count."
-        },
-        {
-          "name": "className",
-          "type": "string",
-          "optional": true,
-          "doc": ""
-        },
-        {
-          "name": "testId",
-          "type": "string",
-          "optional": true,
-          "doc": ""
-        }
-      ]
     },
     {
       "name": "resizeButton",

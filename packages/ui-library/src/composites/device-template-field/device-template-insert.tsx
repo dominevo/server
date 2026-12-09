@@ -101,6 +101,28 @@ export function DeviceTemplateInsert(props: DeviceTemplateInsertProps): ReactNod
     props.onInsert(tokenForInsert(alias, pick, caps, { withUnit, unit: fieldUnit }))
     close()
   }
+  const withUnitControl = showWithUnit ? (
+    <div className="flex items-center gap-2">
+      <Switch
+        id="device-template-insert-with-unit"
+        checked={withUnit}
+        onCheckedChange={setWithUnit}
+        data-testid="device-template-insert-with-unit"
+      />
+      <Label htmlFor="device-template-insert-with-unit" className="text-xs font-normal">
+        {t('uiLibrary.deviceTemplateField.withUnit', 'With unit')}
+      </Label>
+    </div>
+  ) : undefined
+  const previewLine =
+    previewToken !== '' ? (
+      <p
+        className="font-mono text-xs text-foreground-muted"
+        data-testid="device-template-insert-preview"
+      >
+        {previewToken}
+      </p>
+    ) : undefined
   return (
     <Dialog open={props.open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
       <DialogContent width="xl" placement="sheet-on-mobile" scroll="body">
@@ -120,7 +142,9 @@ export function DeviceTemplateInsert(props: DeviceTemplateInsertProps): ReactNod
             deviceLabel={device?.name ?? ''}
             value={pick}
             onValueChange={setPick}
-            resizableColumns="device-template-insert"
+            conversionColumn
+            transform={withUnitControl}
+            preview={previewLine}
             heading={t('uiLibrary.deviceValueField.pickDevice', 'Pick a device')}
             noDeviceText={t(
               'uiLibrary.deviceValueField.noDevice',
@@ -139,27 +163,6 @@ export function DeviceTemplateInsert(props: DeviceTemplateInsertProps): ReactNod
               )}
             </p>
           )}
-          {showWithUnit ? (
-            <div className="mt-3 flex items-center gap-2">
-              <Switch
-                id="device-template-insert-with-unit"
-                checked={withUnit}
-                onCheckedChange={setWithUnit}
-                data-testid="device-template-insert-with-unit"
-              />
-              <Label htmlFor="device-template-insert-with-unit" className="text-xs font-normal">
-                {t('uiLibrary.deviceTemplateField.withUnit', 'With unit')}
-              </Label>
-            </div>
-          ) : null}
-          {previewToken !== '' ? (
-            <p
-              className="mt-2 font-mono text-xs text-foreground-muted"
-              data-testid="device-template-insert-preview"
-            >
-              {previewToken}
-            </p>
-          ) : null}
         </DialogBody>
         <DialogFooter>
           <Button variant="ghost" onClick={close}>

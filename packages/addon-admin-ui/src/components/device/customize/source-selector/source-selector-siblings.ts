@@ -2,7 +2,7 @@
  * The host's siblings offered first in every Customize source selector (D951).
  *
  * The input is the candidates the destination ALREADY accepts (its type, cap
- * and quantity fit — `partitionSourceDevices`), so this function holds no
+ * and quantity fit — `compatibleSourceDevices`), so this function holds no
  * knowledge of any extension: it only asks which of them live in the host's
  * container. A plug's switch, power sensor and energy sensor are siblings; a
  * fitting sensor in another room is not. A suggestion is a presentation, never

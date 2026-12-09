@@ -136,7 +136,6 @@ const TWO_GROUPS = [
     ],
   },
 ]
-const mode = () => screen.getByTestId('device-value-field').getAttribute('data-mode')
 
 describe.each([
   ['phone', true],
@@ -148,71 +147,71 @@ describe.each([
     search.isError = false
   })
 
-  it('create mode starts with the device list, no card', () => {
-    renderField(<DeviceValueField {...props()} />)
-    expect(mode()).toBe('picker')
+  it('starts with the numbered device list and no selection line', () => {
+    renderField(<DeviceValueField {...props({ conversionColumn: true })} />)
+    expect(screen.getByText('1 · Source')).toBeTruthy()
+    expect(screen.getByText('2 · Value')).toBeTruthy()
+    expect(screen.getByText('3 · Conversion')).toBeTruthy()
     expect(screen.getByText('Porch meter')).toBeTruthy()
-    expect(screen.queryByTestId('device-value-field-change')).toBeNull()
+    expect(screen.queryByTestId('device-value-field-selected')).toBeNull()
   })
 
-  it('pickerOnly keeps the two columns with the chosen value selected, never the card', () => {
-    renderField(<DeviceValueField {...props({ deviceId: 1, value: PICK, pickerOnly: true })} />)
-    expect(mode()).toBe('picker')
-    expect(screen.queryByTestId('device-value-field-change')).toBeNull()
-    const row = screen.getByTestId('device-value-power-meter.power')
-    expect(row instanceof HTMLInputElement && row.checked).toBe(true)
-  })
-
-  it('a chosen source is one compact card with the transform, proposal and preview, no back button', () => {
+  it('a chosen source keeps all columns: the value selected, the conversion beside it', () => {
     renderField(
       <DeviceValueField
         {...props({
           deviceId: 1,
           value: PICK,
+          conversionColumn: true,
           transform: <i data-testid="tf">t</i>,
           proposal: <i data-testid="pr">p</i>,
           preview: <i data-testid="pv">v</i>,
         })}
       />,
     )
-    expect(mode()).toBe('card')
-    expect(screen.getByTestId('device-value-field-source').textContent).toBe(
-      'Porch meter·Power8.4 WChange',
-    )
+    const row = screen.getByTestId('device-value-power-meter.power')
+    expect(row instanceof HTMLInputElement && row.checked).toBe(true)
     expect(screen.getByTestId('tf')).toBeTruthy()
     expect(screen.getByTestId('pr')).toBeTruthy()
     expect(screen.getByTestId('pv')).toBeTruthy()
-    expect(screen.queryByTestId('device-value-field-back')).toBeNull()
+    expect(screen.queryByTestId('device-value-field-change')).toBeNull()
   })
 
-  it('the card appears when the device resolves after mount', () => {
-    const { rerender } = renderField(
-      <DeviceValueField {...props({ value: PICK, transform: <i data-testid="tf">t</i> })} />,
+  it('the picked source stays on top and its remove button clears the device', () => {
+    const onDevice = vi.fn()
+    renderField(
+      <DeviceValueField {...props({ deviceId: 1, value: PICK, onDeviceChange: onDevice })} />,
     )
-    expect(mode()).toBe('picker')
-    rerender(
-      <DeviceValueField
-        {...props({
-          deviceId: 1,
-          value: PICK,
-          transform: <i data-testid="tf">t</i>,
-        })}
-      />,
+    expect(screen.getByTestId('device-value-field-selected').textContent).toBe(
+      'Porch meter·Power8.4 W',
     )
-    expect(mode()).toBe('card')
-    expect(screen.getByTestId('tf')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('device-value-field-remove'))
+    expect(onDevice).toHaveBeenCalledWith(null)
   })
 
-  it('Change opens the picker, a pick returns to the card with the new value', () => {
+  it('a host with its own clear leaves the selection line out', () => {
+    renderField(<DeviceValueField {...props({ deviceId: 1, selection: 'none' })} />)
+    expect(screen.queryByTestId('device-value-field-selected')).toBeNull()
+  })
+
+  it('without a conversion column there are two columns, and no incompatible switch', () => {
+    renderField(<DeviceValueField {...props()} />)
+    expect(screen.queryByText('3 · Conversion')).toBeNull()
+    expect(screen.queryByText(/don.t support it/)).toBeNull()
+  })
+
+  it('a pick in the value column is reported and shows beside its conversion', () => {
     const onValue = vi.fn()
     function Host() {
-      const [value, setValue] = useState<DeviceValueFieldProps['value']>(PICK)
+      const [value, setValue] = useState<DeviceValueFieldProps['value']>(null)
       return (
         <DeviceValueField
           {...props({
             deviceId: 1,
             value,
             groups: TWO_GROUPS,
+            conversionColumn: true,
+            preview: <i data-testid="pv">v</i>,
             onValueChange: (pick) => {
               onValue(pick)
               setValue(pick)
@@ -222,22 +221,10 @@ describe.each([
       )
     }
     renderField(<Host />)
-    fireEvent.click(screen.getByTestId('device-value-field-change'))
-    expect(mode()).toBe('picker')
+    expect(screen.queryByTestId('pv')).toBeNull()
     fireEvent.click(screen.getByTestId('device-value-numeric-sensor.voltage'))
-    expect(onValue).toHaveBeenCalledWith({
-      cap: 'numeric-sensor',
-      path: 'voltage',
-    })
-    expect(mode()).toBe('card')
-    expect(screen.getByTestId('device-value-field-source').textContent).toContain('231 V')
-  })
-
-  it('Cancel returns to the unchanged card', () => {
-    renderField(<DeviceValueField {...props({ deviceId: 1, value: PICK })} />)
-    fireEvent.click(screen.getByTestId('device-value-field-change'))
-    fireEvent.click(screen.getByTestId('device-value-field-cancel'))
-    expect(mode()).toBe('card')
+    expect(onValue).toHaveBeenCalledWith({ cap: 'numeric-sensor', path: 'voltage' })
+    expect(screen.getByTestId('pv')).toBeTruthy()
   })
 
   it('keeps a value override behind a picked device', () => {
@@ -250,11 +237,7 @@ describe.each([
       />,
     )
     expect(screen.queryByTestId('fleet-events')).toBeNull()
-    if (phone) {
-      expect(screen.queryByTestId('device-value-field-values')).toBeNull()
-    } else {
-      expect(screen.getByText('Pick a device')).toBeTruthy()
-    }
+    expect(screen.getByText('Pick a device')).toBeTruthy()
   })
 
   it('shows the override before a device is picked when the column is always on', () => {
@@ -326,7 +309,6 @@ describe('DeviceValueField device column', () => {
     fireEvent.click(screen.getByRole('option', { name: /Porch meter/ }))
     fireEvent.click(screen.getByTestId('device-value-power-meter.power'))
     expect(onValue).toHaveBeenCalledWith(PICK)
-    expect(mode()).toBe('card')
   })
 
   it('a failed device search is not an empty list: it offers Retry (D315)', () => {

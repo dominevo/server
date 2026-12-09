@@ -14,6 +14,11 @@ export interface ColumnsShellColumn {
   readonly id: string
   readonly title: string
   readonly content: ReactNode
+  /**
+   * `column` (default): the shell scrolls the column. `self`: the content is
+   * a flex child that owns its scroll (a searchable list with its own header).
+   */
+  readonly scroll?: 'column' | 'self'
 }
 
 export interface ColumnsShellProps {
@@ -21,6 +26,10 @@ export interface ColumnsShellProps {
   readonly columns: readonly ColumnsShellColumn[]
   /** Whether a step may be left forward (steps layout). Absent = always. */
   readonly canAdvance?: (columnIndex: number) => boolean
+  /** Always visible above the columns, in every layout: what is picked, with its remove button. */
+  readonly summary?: ReactNode
+  /** The step a narrow layout opens on (a choice already made opens on its last step). Default 0. */
+  readonly initialStep?: number
   readonly layout?: ShellLayout
   readonly fill?: boolean
   readonly testId?: string
@@ -29,6 +38,8 @@ export interface ColumnsShellProps {
 export function ColumnsShell({
   columns,
   canAdvance,
+  summary,
+  initialStep = 0,
   layout: forcedLayout,
   fill = false,
   testId,
@@ -36,7 +47,7 @@ export function ColumnsShell({
   const t = useUiText()
   const rootRef = useRef<HTMLDivElement>(null)
   const layout = useContainerLayout(rootRef, forcedLayout)
-  const [step, setStep] = useState(0)
+  const [step, setStep] = useState(initialStep)
   const last = columns.length - 1
   const at = Math.min(step, last)
   const frame = cn(
@@ -52,9 +63,10 @@ export function ColumnsShell({
         data-layout={layout}
         className={frame}
       >
+        {summary}
         <div
           className={cn(
-            'grid min-h-0 flex-1 divide-x divide-border-subtle',
+            'grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] divide-x divide-border-subtle',
             columns.length === 3 ? 'grid-cols-3' : 'grid-cols-2',
           )}
         >
@@ -65,7 +77,11 @@ export function ColumnsShell({
               </h3>
               <div
                 data-testid={`columns-shell-${column.id}`}
-                className="min-h-0 flex-1 overflow-y-auto px-2 pb-2"
+                className={
+                  column.scroll === 'self'
+                    ? 'flex min-h-0 flex-1 flex-col'
+                    : 'min-h-0 flex-1 overflow-y-auto px-2 pb-2'
+                }
               >
                 {column.content}
               </div>
@@ -84,6 +100,7 @@ export function ColumnsShell({
       data-layout={layout}
       className={frame}
     >
+      {summary}
       <h3 className="border-b border-border-subtle px-3 py-2 text-sm font-semibold text-foreground">
         {t('uiLibrary.columnsShell.step', 'Step {{current}} of {{total}}', {
           current: at + 1,
@@ -91,7 +108,14 @@ export function ColumnsShell({
         })}{' '}
         · {current?.title}
       </h3>
-      <div data-testid="columns-shell-step" className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
+      <div
+        data-testid="columns-shell-step"
+        className={
+          current?.scroll === 'self'
+            ? 'flex min-h-0 flex-1 flex-col'
+            : 'min-h-0 flex-1 overflow-y-auto px-2 py-2'
+        }
+      >
         {current?.content}
       </div>
       <div className="flex items-center justify-between gap-2 border-t border-border-subtle p-2">

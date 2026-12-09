@@ -136,6 +136,7 @@ export function EventCategorySource(props: SourceSelectorEventCategoryProps): Re
       value={null}
       onValueChange={() => undefined}
       valueColumn="always"
+      selection="none"
       valuesOverride={
         <EventCategoryColumn
           deviceId={props.deviceId}

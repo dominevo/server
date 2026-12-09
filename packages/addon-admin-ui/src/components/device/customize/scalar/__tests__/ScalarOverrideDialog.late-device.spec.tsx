@@ -76,7 +76,7 @@ vi.mock('../../assignments/use-cap-index', () => ({
   }),
 }))
 
-// The REAL DeviceValueField runs here (the compact card is the subject);
+// The REAL DeviceValueField runs here (its selected line and conversion column are the subject);
 // only the system provider their zone grouping reads is faked.
 vi.mock('../../../../../../../ui-library/src/contexts/system-context', () => ({
   useSystem: () => ({
@@ -175,22 +175,21 @@ function renderPhone(ui: ReactElement) {
   return { rerender: (node: ReactElement) => view.rerender(wrap(node)) }
 }
 
-const mode = () => screen.getByTestId('source-selector').getAttribute('data-mode')
-
 describe('ScalarOverrideDialog change mode on a phone, fleet answering after mount', () => {
-  it('shows the compact card with the editable threshold fields once the seeded device resolves', () => {
+  it('shows the selected source and the editable threshold fields once the seeded device resolves', () => {
     proposalResult.current = { status: 'pending' }
     fleet.current = { status: 'pending' }
     const { rerender } = renderPhone(dialog())
     fleet.current = { status: 'success', data: [HOST, METER] }
     rerender(dialog())
-    expect(mode()).toBe('card')
     expect(screen.getAllByRole('spinbutton').length).toBeGreaterThan(0)
     expect(screen.queryByTestId('source-selector-back')).toBeNull()
-    expect(screen.getByTestId('source-selector-source').textContent).toContain('Porch power meter')
+    expect(screen.getByTestId('source-selector-selected').textContent).toContain(
+      'Porch power meter',
+    )
   })
 
-  it('draws the proposal inside the card and Apply fills the threshold field', () => {
+  it('draws the proposal in the conversion column and Apply fills the threshold field', () => {
     proposalResult.current = {
       status: 'success',
       data: {
@@ -217,11 +216,11 @@ describe('ScalarOverrideDialog change mode on a phone, fleet answering after mou
     ).toBe(true)
   })
 
-  it('create mode starts with the device list, not a card', async () => {
+  it('create mode starts with the device list and no selected source', async () => {
     proposalResult.current = { status: 'pending' }
     fleet.current = { status: 'success', data: [HOST, METER] }
     renderPhone(dialog(false))
-    expect(mode()).toBe('picker')
+    expect(screen.queryByTestId('source-selector-selected')).toBeNull()
     expect(await screen.findByText('Porch power meter')).toBeTruthy()
   })
 })
