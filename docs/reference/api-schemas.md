@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1272 shared schemas.**
+**1278 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -3025,6 +3025,7 @@ Enum: `"replace" \| "add"`
 
 ### `FollowCalendarEntrySchema`
 
+- `kind`: `"series"`
 - `followId`: `string`
 - `seriesTitle`: `string`
 - `season`: `number`
@@ -3032,14 +3033,46 @@ Enum: `"replace" \| "add"`
 - `title`: `string \| null`
 - `airDate`: `string`
 
+### `FollowCalendarItemSchema`
+
+- `FollowCalendarEntrySchema`
+- `FollowCalendarMovieSchema`
+
+### `FollowCalendarMovieSchema`
+
+- `kind`: `"movie"`
+- `followId`: `string`
+- `title`: `string`
+- `year`: `number \| null`
+- `releaseDate`: `string`
+
 ### `FollowDestinationSchema`
 
 - `path`: `string`
 - `seriesFolder`: `string`
 - `existing`: `boolean`
 
+### `FollowedMovieSchema`
+
+- `kind`: `"movie"`
+- `id`: `string`
+- `tmdbId`: `number`
+- `title`: `string`
+- `year`: `number \| null`
+- `createdAt`: `number`
+- `libraryItemId`: `string \| null`
+- `releaseDate`: `string \| null`
+- `hasFile`: `boolean`
+- `catalogRefreshedAt`: `number \| null`
+
+### `FollowedSchema`
+
+- `FollowedSeriesSchema`
+- `FollowedMovieSchema`
+
 ### `FollowedSeriesSchema`
 
+- `kind`: `"series"`
 - `id`: `string`
 - `tmdbId`: `number`
 - `title`: `string`
@@ -9195,6 +9228,7 @@ Enum: `"not-supported" \| "budget-exhausted" \| "in-progress" \| "too-soon" \| "
 
 ### `WantedEpisodeSchema`
 
+- `kind`: `"series"`
 - `followId`: `string`
 - `tmdbId`: `number`
 - `seriesTitle`: `string`
@@ -9203,6 +9237,20 @@ Enum: `"not-supported" \| "budget-exhausted" \| "in-progress" \| "too-soon" \| "
 - `title`: `string \| null`
 - `airDate`: `string`
 - `absolute`: `number \| null`
+
+### `WantedMovieSchema`
+
+- `kind`: `"movie"`
+- `followId`: `string`
+- `tmdbId`: `number`
+- `title`: `string`
+- `year`: `number \| null`
+- `releaseDate`: `string`
+
+### `WantedSchema`
+
+- `WantedEpisodeSchema`
+- `WantedMovieSchema`
 
 ### `WaterHeaterStatusSchema`
 

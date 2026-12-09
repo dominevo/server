@@ -154,6 +154,14 @@ describe('followed series', () => {
     vi.useRealTimers()
   })
 
+  /** The series half of `wanted` / `calendar` / `listFollowed`: these specs are about series. */
+  const wantedEpisodes = async (input: { limit?: number } = {}) =>
+    (await service.wanted(input)).flatMap((entry) => (entry.kind === 'series' ? [entry] : []))
+  const calendarEpisodes = async (input: { days: number }) =>
+    (await service.calendar(input)).flatMap((entry) => (entry.kind === 'series' ? [entry] : []))
+  const followedSeries = async () =>
+    (await service.listFollowed()).flatMap((entry) => (entry.kind === 'series' ? [entry] : []))
+
   const library = async (rows: readonly Record<string, unknown>[]): Promise<void> => {
     await real.db.upsertMany(ITEMS, ['id'], rows)
   }
@@ -208,9 +216,9 @@ describe('followed series', () => {
       seriesRow('folder:s:new', 'Remote 500', 500, 2021),
       episodeRow('folder:s:new', 1, 1, `${TV_ROOT}/Remote 500 (2021)/Season 01/a.mkv`),
     ])
-    const [now] = await service.listFollowed()
+    const [now] = await followedSeries()
     expect(now).toMatchObject({ id: 'tmdb:500', libraryItemId: 'folder:s:new', missingCount: 1 })
-    expect((await service.wanted({})).map((entry) => `${entry.season}x${entry.episode}`)).toEqual([
+    expect((await wantedEpisodes()).map((entry) => `${entry.season}x${entry.episode}`)).toEqual([
       '1x2',
     ])
   })
@@ -247,12 +255,12 @@ describe('followed series', () => {
       ep(2, 2, day(-20)),
     ])
     await service.follow({ seriesId: SERIES, fromSeason: 2 })
-    expect((await service.wanted({})).map((entry) => `${entry.season}x${entry.episode}`)).toEqual([
+    expect((await wantedEpisodes()).map((entry) => `${entry.season}x${entry.episode}`)).toEqual([
       '2x1',
       '2x2',
     ])
     await service.follow({ seriesId: SERIES, fromSeason: 1 })
-    const all = await service.wanted({})
+    const all = await wantedEpisodes()
     expect(all.map((entry) => `${entry.season}x${entry.episode}`)).toEqual([
       '1x2',
       '2x1',
@@ -260,6 +268,7 @@ describe('followed series', () => {
       '1x3',
     ])
     expect(all[0]).toEqual({
+      kind: 'series',
       followId: SERIES,
       tmdbId: 1399,
       seriesTitle: 'Alpha',
@@ -271,35 +280,35 @@ describe('followed series', () => {
       absolute: 2,
     })
     expect(all.map((entry) => entry.absolute)).toEqual([2, 6, 7, 3])
-    expect(await service.wanted({ limit: 2 })).toHaveLength(2)
+    expect(await wantedEpisodes({ limit: 2 })).toHaveLength(2)
   })
 
   it('follows by TVDB id through TMDB find, and refuses an unknown one', async () => {
     world.tmdbEpisodes.set(5042, [ep(1, 1, day(-10))])
     const followed = await service.follow({ tvdbId: 42 })
     expect(followed).toMatchObject({ id: 'tmdb:5042', tmdbId: 5042 })
-    expect(await service.wanted({})).toHaveLength(1)
+    expect(await wantedEpisodes()).toHaveLength(1)
     await expect(service.follow({ tvdbId: 999 })).rejects.toThrow(/tvdb-not-found/)
     world.tmdbOn = false
     await expect(service.follow({ tvdbId: 42 })).rejects.toThrow(/tmdb-not-configured/)
-    expect(await service.listFollowed()).toHaveLength(1)
+    expect(await followedSeries()).toHaveLength(1)
   })
 
   it('lookupSeries resolves a TVDB id read-only, reports followed, and refuses an unknown one', async () => {
     world.tmdbEpisodes.set(5042, [ep(1, 1, day(-10))])
-    const before = await service.listFollowed()
+    const before = await followedSeries()
     expect(before).toHaveLength(0)
     const first = await service.lookupSeries({ tvdbId: 42 })
     expect(first).toMatchObject({ tmdbId: 5042, followed: false })
     // Nothing was written: no follow row, no catalog row.
-    expect(await service.listFollowed()).toHaveLength(0)
-    expect(await service.wanted({})).toHaveLength(0)
+    expect(await followedSeries()).toHaveLength(0)
+    expect(await wantedEpisodes()).toHaveLength(0)
     await service.follow({ tvdbId: 42 })
     expect(await service.lookupSeries({ tvdbId: 42 })).toMatchObject({
       tmdbId: 5042,
       followed: true,
     })
-    expect(await service.listFollowed()).toHaveLength(1)
+    expect(await followedSeries()).toHaveLength(1)
     await expect(service.lookupSeries({ tvdbId: 999 })).rejects.toThrow(/tvdb-not-found/)
   })
 
@@ -348,7 +357,7 @@ describe('followed series', () => {
       [1, 2, 3, 4, 5, 6, 7, 8, 21].map((episode) => ep(1, episode, day(-5))),
     )
     await service.follow({ seriesId: SERIES })
-    expect((await service.wanted({})).map((entry) => entry.episode)).toEqual([8, 21])
+    expect((await wantedEpisodes()).map((entry) => entry.episode)).toEqual([8, 21])
   })
 
   it('calendar lists what airs after today and within the days asked, soonest first', async () => {
@@ -359,9 +368,9 @@ describe('followed series', () => {
       ep(0, 1, day(2)),
     ])
     await service.follow({ tmdbId: 1399, fromSeason: 1 })
-    const entries = await service.calendar({ days: 7 })
+    const entries = await calendarEpisodes({ days: 7 })
     expect(entries.map((entry) => entry.airDate)).toEqual([day(3)])
-    expect((await service.calendar({ days: 10 })).map((entry) => entry.episode)).toEqual([2, 3])
+    expect((await calendarEpisodes({ days: 10 })).map((entry) => entry.episode)).toEqual([2, 3])
   })
 
   it('unfollow drops the follow and its catalog, and is idempotent', async () => {

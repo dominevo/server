@@ -156,6 +156,12 @@ export const FollowedRowSchema = z.object({
   /** The first season wanted; 1 is every season. */
   fromSeason: z.number().int(),
   createdAt: z.number().int(),
+  /** `movie` for a followed movie; absent or `series` (a row written before movies) is a series. */
+  kind: z.enum(['series', 'movie']).nullish(),
+  /** Movies: `YYYY-MM-DD` the movie counts as released, `null` while TMDB holds none. */
+  releaseDate: z.string().nullish(),
+  /** Movies: when the release date was last fetched, ms since epoch. */
+  releaseCheckedAt: z.number().int().nullish(),
 })
 export type FollowedRow = z.infer<typeof FollowedRowSchema>
 
@@ -314,6 +320,9 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
       int('year'),
       int('fromSeason', true),
       int('createdAt', true),
+      text('kind'),
+      text('releaseDate'),
+      int('releaseCheckedAt'),
     ],
     indexes: [
       // One follow per TMDB series: tmdbId = ?.

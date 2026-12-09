@@ -3692,7 +3692,7 @@
 
 ### `media-library` → `mediaLibrary.*`
 
-- **Source:** `packages/types/src/capabilities/media-library.cap.ts:443`
+- **Source:** `packages/types/src/capabilities/media-library.cap.ts:507`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IMediaLibraryProvider`
@@ -3720,13 +3720,13 @@
 | fetchSubtitle | `mediaLibrary.fetchSubtitle` | mutation | protected | `{ itemId: string; fileId: number; language?: string }` | `ExternalSubtitleSchema` |
 | subtitleQuota | `mediaLibrary.subtitleQuota` | query | protected | `{}` | `{ configured: boolean; remaining: number \| null; resetAt: number \| null }` |
 | rescan | `mediaLibrary.rescan` | mutation | admin | `{}` | `{ started: boolean }` |
-| follow | `mediaLibrary.follow` | mutation | admin | `{ seriesId?: string; tmdbId?: number; tvdbId?: number; fromSeason?: number }` | `FollowedSeriesSchema` |
+| follow | `mediaLibrary.follow` | mutation | admin | `{ kind?: "series" \| "movie"; seriesId?: string; tmdbId?: number; tvdbId?: number; fromSeason?: number }` | `FollowedSchema` |
 | lookupSeries | `mediaLibrary.lookupSeries` | query | admin | `{ tvdbId: number }` | `{ tmdbId: number; title: string; year: number \| null; followed: boolean }` |
 | unfollow | `mediaLibrary.unfollow` | mutation | admin | `{ id: string }` | `{ removed: boolean }` |
-| listFollowed | `mediaLibrary.listFollowed` | query | admin | `{}` | `FollowedSeriesSchema[]` |
-| wanted | `mediaLibrary.wanted` | query | admin | `{ limit?: number }` | `WantedEpisodeSchema[]` |
+| listFollowed | `mediaLibrary.listFollowed` | query | admin | `{}` | `FollowedSchema[]` |
+| wanted | `mediaLibrary.wanted` | query | admin | `{ limit?: number }` | `WantedSchema[]` |
 | followEpisodes | `mediaLibrary.followEpisodes` | query | admin | `{ followId: string }` | `FollowEpisodeSchema[]` |
-| calendar | `mediaLibrary.calendar` | query | admin | `{ days: number }` | `FollowCalendarEntrySchema[]` |
+| calendar | `mediaLibrary.calendar` | query | admin | `{ days: number }` | `FollowCalendarItemSchema[]` |
 | destination | `mediaLibrary.destination` | query | admin | `{ followId: string; season: number }` | `FollowDestinationSchema` |
 | rescanPath | `mediaLibrary.rescanPath` | mutation | admin | `{ path: string }` | `RescanPathResultSchema` |
 | getScanStatus | `mediaLibrary.getScanStatus` | query | admin | `{}` | `MediaScanStatusSchema` |

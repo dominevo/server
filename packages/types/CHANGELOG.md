@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+- media-library capability: follow takes kind series|movie, and listFollowed, wanted and calendar answer series and movies told apart by kind.
 
 ## [0.1.64] - 2026-12-08
 

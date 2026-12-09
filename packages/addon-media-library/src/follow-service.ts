@@ -1,12 +1,14 @@
 import { realpathSync } from 'node:fs'
 import { basename, dirname, join, resolve, sep } from 'node:path'
 import type {
-  FollowCalendarEntry,
+  Followed,
+  FollowCalendarItem,
   FollowDestination,
+  FollowedMovie,
   FollowedSeries,
   IScopedLogger,
   RescanPathResult,
-  WantedEpisode,
+  Wanted,
   FollowEpisode,
 } from '@dominevo/types'
 import { LaneQueue, type BacklogGate } from './analysis-lanes.js'
@@ -76,6 +78,7 @@ export interface FollowInput {
 }
 
 const TMDB_KEY_PREFIX = 'tmdb:'
+const TMDB_MOVIE_KEY_PREFIX = 'tmdb-movie:'
 
 /** `YYYY-MM-DD` of a moment in the server's own time zone: the day a series "airs" on. */
 function dayOf(ms: number): string {
@@ -172,8 +175,8 @@ export class FollowService {
     for (const row of await this.catalogRows())
       latest.set(row.followId, Math.max(latest.get(row.followId) ?? 0, row.refreshedAt))
     for (const follow of follows) {
-      const last = latest.get(follow.id)
-      if (last === undefined || now - last >= FOLLOW_REFRESH_MS)
+      const last = isMovie(follow) ? follow.releaseCheckedAt : latest.get(follow.id)
+      if (last === undefined || last === null || now - last >= FOLLOW_REFRESH_MS)
         this.lanes.add(follow.id, 'backlog')
     }
   }
@@ -205,6 +208,7 @@ export class FollowService {
       this.deps.logger.warn('catalog refresh skipped: TMDB is not configured', { tags })
       return false
     }
+    if (isMovie(follow)) return this.refreshMovieNow(follow, tmdb)
     let listed
     try {
       listed = await tmdb.episodes(matchOf(follow))
@@ -247,13 +251,80 @@ export class FollowService {
     return true
   }
 
+  /**
+   * Fetch the release date of one followed movie. A fetch that fails, or a provider that cannot answer,
+   * changes nothing and is logged; a `null` answer is kept as "no date yet" and asked again tomorrow.
+   */
+  private async refreshMovieNow(follow: FollowedRow, tmdb: MetadataProvider): Promise<boolean> {
+    const tags = { seriesId: follow.id }
+    if (tmdb.movieReleaseDate === undefined) {
+      this.deps.logger.warn('movie refresh skipped: the provider knows no release dates', { tags })
+      return false
+    }
+    let releaseDate: string | null
+    try {
+      releaseDate = await tmdb.movieReleaseDate(matchOf(follow))
+    } catch (error) {
+      this.deps.logger.warn('movie refresh failed: the held release date is kept', {
+        tags,
+        meta: { error: error instanceof Error ? error.message : String(error) },
+      })
+      return false
+    }
+    await this.deps.db.upsertMany(
+      FOLLOWED,
+      ['id'],
+      [{ ...follow, releaseDate, releaseCheckedAt: this.deps.now() }],
+    )
+    return true
+  }
+
   // ── follow / unfollow ────────────────────────────────────────────────
+
+  /**
+   * Follow one movie by TMDB id (idempotent: the same movie is followed once and keeps its first follow),
+   * and fetch its release date now.
+   */
+  followMovie(input: { readonly tmdbId: number }): Promise<FollowedMovie> {
+    return this.locked(async () => {
+      const id = `${TMDB_MOVIE_KEY_PREFIX}${input.tmdbId}`
+      const held = (await this.movieRows()).find((row) => row.id === id)
+      if (held === undefined) {
+        const tmdb = await this.deps.tmdb()
+        if (tmdb === null) throw new FollowError('tmdb-not-configured', 'set the TMDB token first')
+        const match = await tmdb.lookup?.('movie', {
+          tmdbId: input.tmdbId,
+          tvdbId: null,
+          imdbId: null,
+        })
+        if (match === null || match === undefined)
+          throw new FollowError('tmdb-not-found', `TMDB knows no movie ${input.tmdbId}`)
+        const row: FollowedRow = {
+          id,
+          tmdbId: input.tmdbId,
+          title: match.title,
+          year: match.year,
+          fromSeason: 1,
+          createdAt: this.deps.now(),
+          kind: 'movie',
+          releaseDate: null,
+          releaseCheckedAt: null,
+        }
+        await this.deps.db.upsertMany(FOLLOWED, ['id'], [row])
+        await this.refreshNow(id)
+      }
+      const [entry] = await this.movieEntries((await this.movieRows()).filter((r) => r.id === id))
+      if (entry === undefined)
+        throw new Error('a followed movie vanished while it was being followed')
+      return entry
+    })
+  }
 
   /** Follow one series (idempotent: the same TMDB series is followed once), and fetch its catalog now. */
   follow(input: FollowInput): Promise<FollowedSeries> {
     return this.locked(async () => {
       const target = await this.resolveTarget(input)
-      const held = (await this.followRows()).find((row) => row.tmdbId === target.tmdbId)
+      const held = (await this.seriesRows()).find((row) => row.tmdbId === target.tmdbId)
       const row: FollowedRow = {
         id: target.id,
         tmdbId: target.tmdbId,
@@ -261,6 +332,7 @@ export class FollowService {
         year: target.year,
         fromSeason: input.fromSeason ?? held?.fromSeason ?? 1,
         createdAt: held?.createdAt ?? this.deps.now(),
+        kind: 'series',
       }
       // The library id wins over a TMDB key once the series is on disk: re-key, the catalog is fetched again.
       if (held !== undefined && held.id !== row.id) await this.removeNow(held.id)
@@ -284,7 +356,7 @@ export class FollowService {
     readonly followed: boolean
   }> {
     const target = await this.resolveTarget({ tvdbId: input.tvdbId })
-    const held = (await this.followRows()).find((row) => row.tmdbId === target.tmdbId)
+    const held = (await this.seriesRows()).find((row) => row.tmdbId === target.tmdbId)
     return {
       tmdbId: target.tmdbId,
       title: target.title,
@@ -348,18 +420,40 @@ export class FollowService {
 
   // ── reads ────────────────────────────────────────────────────────────
 
-  async listFollowed(): Promise<FollowedSeries[]> {
+  async listFollowed(): Promise<Followed[]> {
     const rows = (await this.followRows()).toSorted((a, b) =>
       foldTitle(a.title).localeCompare(foldTitle(b.title)),
     )
-    return this.entriesOf(rows)
+    const series = new Map(
+      (await this.entriesOf(rows.filter((r) => !isMovie(r)))).map((e) => [e.id, e]),
+    )
+    const movies = new Map((await this.movieEntries(rows.filter(isMovie))).map((e) => [e.id, e]))
+    return rows.flatMap((row) => {
+      const entry = series.get(row.id) ?? movies.get(row.id)
+      return entry === undefined ? [] : [entry]
+    })
   }
 
-  /** Aired, followed, from `fromSeason`, no file for that series, season and episode; the oldest air date first. */
-  async wanted(input: { readonly limit?: number }): Promise<WantedEpisode[]> {
+  /**
+   * Aired, followed, from `fromSeason`, no file for that series, season and episode; and every followed
+   * movie whose release date is today or earlier and whose TMDB id has no file in the library. The oldest
+   * date first.
+   */
+  async wanted(input: { readonly limit?: number }): Promise<Wanted[]> {
     const today = dayOf(this.deps.now())
-    const out: WantedEpisode[] = []
-    for (const follow of await this.followRows()) {
+    const out: Wanted[] = []
+    for (const movie of await this.movieEntries(await this.movieRows())) {
+      if (movie.releaseDate === null || movie.releaseDate > today || movie.hasFile) continue
+      out.push({
+        kind: 'movie',
+        followId: movie.id,
+        tmdbId: movie.tmdbId,
+        title: movie.title,
+        year: movie.year,
+        releaseDate: movie.releaseDate,
+      })
+    }
+    for (const follow of await this.seriesRows()) {
       const onDisk = await this.filedEpisodes(await this.libraryOf(follow))
       const catalog = await this.catalogRows(follow.id)
       const absolutes = absoluteNumbers(catalog)
@@ -367,6 +461,7 @@ export class FollowService {
         if (!isWantedSeason(row, follow) || row.airDate === null || row.airDate > today) continue
         if (onDisk.has(episodeKey(row.season, row.episode))) continue
         out.push({
+          kind: 'series',
           followId: follow.id,
           tmdbId: follow.tmdbId,
           seriesTitle: follow.title,
@@ -378,14 +473,13 @@ export class FollowService {
         })
       }
     }
-    const ordered = out.toSorted(byAirDate)
+    const ordered = out.toSorted(byDate)
     return input.limit === undefined ? ordered : ordered.slice(0, input.limit)
   }
 
   /** The whole catalog of one follow (aired or not), with absolute numbers and whether a file is on disk. */
   async followEpisodes(followId: string): Promise<FollowEpisode[]> {
-    const follow = (await this.followRows()).find((row) => row.id === followId)
-    if (follow === undefined) throw new FollowError('unknown-follow', `${followId} is not followed`)
+    const follow = await this.seriesFollow(followId)
     const onDisk = await this.filedEpisodes(await this.libraryOf(follow))
     const catalog = await this.catalogRows(follow.id)
     const absolutes = absoluteNumbers(catalog)
@@ -403,16 +497,26 @@ export class FollowService {
   }
 
   /** What airs after today and up to `days` days ahead, soonest first. */
-  async calendar(input: { readonly days: number }): Promise<FollowCalendarEntry[]> {
+  async calendar(input: { readonly days: number }): Promise<FollowCalendarItem[]> {
     const now = this.deps.now()
     const today = dayOf(now)
     const last = dayOf(now + input.days * 86_400_000)
-    const out: FollowCalendarEntry[] = []
-    for (const follow of await this.followRows())
+    const out: FollowCalendarItem[] = []
+    for (const movie of await this.movieRows())
+      if (movie.releaseDate != null && movie.releaseDate > today && movie.releaseDate <= last)
+        out.push({
+          kind: 'movie',
+          followId: movie.id,
+          title: movie.title,
+          year: movie.year,
+          releaseDate: movie.releaseDate,
+        })
+    for (const follow of await this.seriesRows())
       for (const row of await this.catalogRows(follow.id)) {
         if (!isWantedSeason(row, follow) || row.airDate === null) continue
         if (row.airDate <= today || row.airDate > last) continue
         out.push({
+          kind: 'series',
           followId: follow.id,
           seriesTitle: follow.title,
           season: row.season,
@@ -421,7 +525,7 @@ export class FollowService {
           airDate: row.airDate,
         })
       }
-    return out.toSorted(byAirDate)
+    return out.toSorted(byDate)
   }
 
   /**
@@ -432,8 +536,7 @@ export class FollowService {
    *  4. `<first series root>/<Title (Year)>/Season NN` when no file of the series is known.
    */
   async destination(followId: string, season: number): Promise<FollowDestination> {
-    const follow = (await this.followRows()).find((row) => row.id === followId)
-    if (follow === undefined) throw new FollowError('unknown-follow', `${followId} is not followed`)
+    const follow = await this.seriesFollow(followId)
     const files = (await this.libraryEpisodes(await this.libraryOf(follow))).flatMap((entry) =>
       entry.filePath === null ? [] : [{ season: entry.season, path: entry.filePath }],
     )
@@ -501,7 +604,13 @@ export class FollowService {
         .flatMap((row) => (row.airDate !== null && row.airDate > today ? [row.airDate] : []))
         .toSorted()[0]
       out.push({
-        ...follow,
+        kind: 'series',
+        id: follow.id,
+        tmdbId: follow.tmdbId,
+        title: follow.title,
+        year: follow.year,
+        fromSeason: follow.fromSeason,
+        createdAt: follow.createdAt,
         libraryItemId: library?.id ?? null,
         missingCount: wanted.filter(
           (row) =>
@@ -515,6 +624,46 @@ export class FollowService {
       })
     }
     return out
+  }
+
+  /** What a followed movie reads of the library: its file, by TMDB id (an arr row without one is no file). */
+  private async movieEntries(rows: readonly FollowedRow[]): Promise<FollowedMovie[]> {
+    const out: FollowedMovie[] = []
+    for (const follow of rows) {
+      const inLibrary = (await this.itemRows({ tmdbId: follow.tmdbId })).filter(
+        (row) => row.kind === 'movie' && row.topLevel,
+      )
+      const filed = inLibrary.find((row) => row.filePath !== null)
+      out.push({
+        kind: 'movie',
+        id: follow.id,
+        tmdbId: follow.tmdbId,
+        title: follow.title,
+        year: follow.year,
+        createdAt: follow.createdAt,
+        libraryItemId: (filed ?? inLibrary[0])?.id ?? null,
+        releaseDate: follow.releaseDate ?? null,
+        hasFile: filed !== undefined,
+        catalogRefreshedAt: follow.releaseCheckedAt ?? null,
+      })
+    }
+    return out
+  }
+
+  private async seriesFollow(followId: string): Promise<FollowedRow> {
+    const all = await this.followRows()
+    const follow = all.find((row) => row.id === followId)
+    if (follow === undefined) throw new FollowError('unknown-follow', `${followId} is not followed`)
+    if (isMovie(follow)) throw new FollowError('not-a-series', `${followId} is a followed movie`)
+    return follow
+  }
+
+  private async seriesRows(): Promise<FollowedRow[]> {
+    return (await this.followRows()).filter((row) => !isMovie(row))
+  }
+
+  private async movieRows(): Promise<FollowedRow[]> {
+    return (await this.followRows()).filter(isMovie)
   }
 
   private async followRows(): Promise<FollowedRow[]> {
@@ -610,16 +759,27 @@ function realOrResolved(path: string): string {
   }
 }
 
-/** Oldest air date first, then by title and episode so the order is the same every time. */
-function byAirDate(
-  a: Pick<WantedEpisode, 'airDate' | 'seriesTitle' | 'season' | 'episode'>,
-  b: Pick<WantedEpisode, 'airDate' | 'seriesTitle' | 'season' | 'episode'>,
-): number {
+function isMovie(row: FollowedRow): boolean {
+  return row.kind === 'movie'
+}
+
+/** The day and the title an entry sorts by: a movie's release date, an episode's air date. */
+function sortKeyOf(entry: Wanted | FollowCalendarItem): { date: string; title: string } {
+  return entry.kind === 'movie'
+    ? { date: entry.releaseDate, title: entry.title }
+    : { date: entry.airDate, title: entry.seriesTitle }
+}
+
+/** Oldest date first, then by title and episode so the order is the same every time. */
+function byDate(a: Wanted | FollowCalendarItem, b: Wanted | FollowCalendarItem): number {
+  const left = sortKeyOf(a)
+  const right = sortKeyOf(b)
   return (
-    a.airDate.localeCompare(b.airDate) ||
-    a.seriesTitle.localeCompare(b.seriesTitle) ||
-    a.season - b.season ||
-    a.episode - b.episode
+    left.date.localeCompare(right.date) ||
+    left.title.localeCompare(right.title) ||
+    (a.kind === 'series' && b.kind === 'series'
+      ? a.season - b.season || a.episode - b.episode
+      : a.kind.localeCompare(b.kind))
   )
 }
 

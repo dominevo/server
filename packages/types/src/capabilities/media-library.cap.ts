@@ -321,6 +321,7 @@ export type MediaScanStatus = z.infer<typeof MediaScanStatusSchema>
  * that was not on disk when followed gets one once its first episode lands).
  */
 export const FollowedSeriesSchema = z.object({
+  kind: z.literal('series'),
   id: z.string(),
   tmdbId: z.number().int().positive(),
   title: z.string(),
@@ -338,8 +339,38 @@ export const FollowedSeriesSchema = z.object({
 })
 export type FollowedSeries = z.infer<typeof FollowedSeriesSchema>
 
+/**
+ * One movie the household follows. The id is `tmdb-movie:<tmdbId>`; `libraryItemId` is the library movie
+ * with that TMDB id NOW. A movie counts as released from `releaseDate` (its home release, else the
+ * theatrical date, `null` while TMDB holds none) and is wanted while the library holds no file for it.
+ */
+export const FollowedMovieSchema = z.object({
+  kind: z.literal('movie'),
+  id: z.string(),
+  tmdbId: z.number().int().positive(),
+  title: z.string(),
+  year: z.number().int().nullable(),
+  createdAt: z.number().int().nonnegative(),
+  libraryItemId: z.string().nullable(),
+  /** `YYYY-MM-DD`, or `null` when TMDB has no date yet. */
+  releaseDate: z.string().nullable(),
+  /** The library holds a file for this movie. */
+  hasFile: z.boolean(),
+  /** When the release date was last fetched, ms since epoch; `null` before the first fetch. */
+  catalogRefreshedAt: z.number().int().nullable(),
+})
+export type FollowedMovie = z.infer<typeof FollowedMovieSchema>
+
+/** A follow, series or movie, told apart by `kind`. */
+export const FollowedSchema = z.discriminatedUnion('kind', [
+  FollowedSeriesSchema,
+  FollowedMovieSchema,
+])
+export type Followed = z.infer<typeof FollowedSchema>
+
 /** One aired episode of a followed series that the library holds no file for. */
 export const WantedEpisodeSchema = z.object({
+  kind: z.literal('series'),
   followId: z.string(),
   tmdbId: z.number().int().positive(),
   seriesTitle: z.string(),
@@ -355,6 +386,22 @@ export const WantedEpisodeSchema = z.object({
   absolute: z.number().int().positive().nullable(),
 })
 export type WantedEpisode = z.infer<typeof WantedEpisodeSchema>
+
+/** One released, followed movie the library holds no file for. */
+export const WantedMovieSchema = z.object({
+  kind: z.literal('movie'),
+  followId: z.string(),
+  tmdbId: z.number().int().positive(),
+  title: z.string(),
+  year: z.number().int().nullable(),
+  /** `YYYY-MM-DD`: the day the movie counts as released. */
+  releaseDate: z.string(),
+})
+export type WantedMovie = z.infer<typeof WantedMovieSchema>
+
+/** What a downloader should fetch: an episode or a movie, told apart by `kind`. */
+export const WantedSchema = z.discriminatedUnion('kind', [WantedEpisodeSchema, WantedMovieSchema])
+export type Wanted = z.infer<typeof WantedSchema>
 
 /** One catalog row of a followed series. */
 export const FollowEpisodeSchema = z.object({
@@ -372,6 +419,7 @@ export type FollowEpisode = z.infer<typeof FollowEpisodeSchema>
 
 /** One episode of a followed series that airs after today. */
 export const FollowCalendarEntrySchema = z.object({
+  kind: z.literal('series'),
   followId: z.string(),
   seriesTitle: z.string(),
   season: z.number().int().min(1),
@@ -380,6 +428,22 @@ export const FollowCalendarEntrySchema = z.object({
   airDate: z.string(),
 })
 export type FollowCalendarEntry = z.infer<typeof FollowCalendarEntrySchema>
+
+/** One followed movie whose release date is after today. */
+export const FollowCalendarMovieSchema = z.object({
+  kind: z.literal('movie'),
+  followId: z.string(),
+  title: z.string(),
+  year: z.number().int().nullable(),
+  releaseDate: z.string(),
+})
+export type FollowCalendarMovie = z.infer<typeof FollowCalendarMovieSchema>
+
+export const FollowCalendarItemSchema = z.discriminatedUnion('kind', [
+  FollowCalendarEntrySchema,
+  FollowCalendarMovieSchema,
+])
+export type FollowCalendarItem = z.infer<typeof FollowCalendarItemSchema>
 
 /** Where a downloaded episode of one season of a followed series belongs on disk. */
 export const FollowDestinationSchema = z.object({
@@ -618,7 +682,9 @@ export const mediaLibraryCapability = {
       role: 'admin',
     }),
     /**
-     * Follow a series, household-wide (series only). Give the library `seriesId`, or a `tmdbId` for one
+     * Follow a series or a movie, household-wide. `kind` defaults to `series`. A movie is followed by `tmdbId`
+     * alone (nothing else is accepted with `kind: 'movie'`), and is wanted once its release date has come and
+     * the library holds no file for it. Series: give the library `seriesId`, or a `tmdbId` for one
      * not on disk, or a `tvdbId` (resolved to TMDB; `tvdb-not-found` when TMDB has none). `fromSeason` (default 1, every season) is the first season wanted. Idempotent: following
      * again updates `fromSeason`. Fetches the aired-episode catalog at once. Refused with a code-prefixed
      * message: `not-a-series`, `no-tmdb-id`, `tmdb-not-configured`, `tmdb-not-found`, `tvdb-not-found`.
@@ -626,6 +692,7 @@ export const mediaLibraryCapability = {
     follow: method(
       z
         .object({
+          kind: z.enum(['series', 'movie']).optional(),
           seriesId: z.string().min(1).optional(),
           tmdbId: z.number().int().positive().optional(),
           tvdbId: z.number().int().positive().optional(),
@@ -633,11 +700,16 @@ export const mediaLibraryCapability = {
         })
         .refine(
           (input) =>
-            [input.seriesId, input.tmdbId, input.tvdbId].filter((key) => key !== undefined)
-              .length === 1,
-          { message: 'give exactly one of seriesId, tmdbId and tvdbId' },
+            input.kind === 'movie'
+              ? input.tmdbId !== undefined &&
+                input.seriesId === undefined &&
+                input.tvdbId === undefined &&
+                input.fromSeason === undefined
+              : [input.seriesId, input.tmdbId, input.tvdbId].filter((key) => key !== undefined)
+                  .length === 1,
+          { message: 'give exactly one of seriesId, tmdbId and tvdbId (a movie: tmdbId alone)' },
         ),
-      FollowedSeriesSchema,
+      FollowedSchema,
       { kind: 'mutation', auth: 'admin', role: 'admin' },
     ),
     /**
@@ -661,8 +733,8 @@ export const mediaLibraryCapability = {
       auth: 'admin',
       role: 'admin',
     }),
-    /** The followed series, by title, each with how many aired episodes are missing and the next air date. */
-    listFollowed: method(z.object({}), z.array(FollowedSeriesSchema).readonly(), {
+    /** The followed series and movies, by title; a series with how many aired episodes are missing and the next air date, a movie with its release date and whether a file exists. */
+    listFollowed: method(z.object({}), z.array(FollowedSchema).readonly(), {
       auth: 'admin',
       role: 'admin',
     }),
@@ -671,11 +743,12 @@ export const mediaLibraryCapability = {
      * series, from `fromSeason` on (never season 0), with no episode file in the library for that
      * series, season and episode (a multi-episode file covers its range). Oldest air date first. Matching is by
      * TMDB season and episode numbers: a library numbered differently (absolute numbering, split seasons)
-     * shows as wanted.
+     * shows as wanted. A followed movie is listed as `kind: 'movie'` once its release date is today or earlier
+     * and the library holds no file for its TMDB id; `limit` applies to the merged list, oldest date first.
      */
     wanted: method(
       z.object({ limit: z.number().int().positive().max(1000).optional() }),
-      z.array(WantedEpisodeSchema).readonly(),
+      z.array(WantedSchema).readonly(),
       { auth: 'admin', role: 'admin' },
     ),
     /** The whole catalog of one follow (aired or not, specials excluded). Refused with `unknown-follow`. */
@@ -684,10 +757,10 @@ export const mediaLibraryCapability = {
       z.array(FollowEpisodeSchema).readonly(),
       { auth: 'admin', role: 'admin' },
     ),
-    /** Episodes of followed series airing after today and within `days` days, soonest first. */
+    /** Episodes of followed series airing, and followed movies releasing, after today and within `days` days, soonest first. */
     calendar: method(
       z.object({ days: z.number().int().positive().max(366) }),
-      z.array(FollowCalendarEntrySchema).readonly(),
+      z.array(FollowCalendarItemSchema).readonly(),
       { auth: 'admin', role: 'admin' },
     ),
     /**

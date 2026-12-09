@@ -92,6 +92,11 @@ export interface MetadataProvider {
   /** Optional: the match for ids already known (a pin), so the provider is not asked to guess by title. */
   lookup?(kind: IdentifyKind, ids: LookupIds): Promise<ProviderMatch | null>
   episodes(match: ProviderMatch): Promise<readonly ProviderEpisode[]>
+  /**
+   * Movies: `YYYY-MM-DD` of when the match counts as released (the home release, else the theatrical date),
+   * `null` when the provider holds none. Absent for a provider that knows no release dates.
+   */
+  movieReleaseDate?(match: ProviderMatch): Promise<string | null>
 }
 
 /** The pictures an image-only provider holds for one known title; either may be absent. */

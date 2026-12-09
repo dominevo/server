@@ -45,7 +45,10 @@ export function createMediaLibraryProvider(
     fetchSubtitle: ({ itemId, fileId, language }) => subtitles.fetch(itemId, fileId, language),
     subtitleQuota: () => subtitles.quota(),
     rescan: async () => ({ started: scans.start('manual') }),
-    follow: (input) => follows.follow(input),
+    follow: ({ kind, ...input }) =>
+      kind === 'movie' && input.tmdbId !== undefined
+        ? follows.followMovie({ tmdbId: input.tmdbId })
+        : follows.follow(input),
     lookupSeries: (input) => follows.lookupSeries(input),
     unfollow: ({ id }) => follows.unfollow(id),
     listFollowed: () => follows.listFollowed(),

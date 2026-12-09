@@ -86,7 +86,14 @@ const ReleaseDatesSchema = z.object({
   results: z.array(
     z.object({
       iso_3166_1: z.string(),
-      release_dates: z.array(z.object({ certification: z.string().nullish() })),
+      release_dates: z.array(
+        z.object({
+          certification: z.string().nullish(),
+          /** 1 premiere, 2 limited, 3 theatrical, 4 digital, 5 physical, 6 TV. */
+          type: z.number().int().nullish(),
+          release_date: z.string().nullish(),
+        }),
+      ),
     }),
   ),
 })
@@ -552,6 +559,29 @@ export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
     }
   }
 
+  /**
+   * When a movie counts as released: the earliest digital (4) or physical (5) release in any country, else
+   * TMDB's own (theatrical) release date. `null` when TMDB holds none.
+   */
+  const movieReleaseDateOf = async (match: ProviderMatch): Promise<string | null> => {
+    const details = DetailsSchema.parse(
+      await call(`/movie/${encodeURIComponent(match.remoteId)}`, {
+        append_to_response: 'release_dates',
+      }),
+    )
+    const home = (details.release_dates?.results ?? [])
+      .flatMap((country) => country.release_dates)
+      .flatMap((entry) =>
+        (entry.type === 4 || entry.type === 5) && (entry.release_date ?? '').length >= 10
+          ? [(entry.release_date ?? '').slice(0, 10)]
+          : [],
+      )
+      .toSorted()[0]
+    if (home !== undefined) return home
+    const theatrical = (details.release_date ?? '').slice(0, 10)
+    return theatrical.length === 10 ? theatrical : null
+  }
+
   const detailsOf = async (kind: IdentifyKind, id: number): Promise<ProviderMatch | null> => {
     try {
       const details = DetailsSchema.parse(
@@ -623,6 +653,7 @@ export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
       const id = (kind === 'movie' ? found.movie_results : found.tv_results)[0]?.id
       return id === undefined ? null : detailsOf(kind, id)
     },
+    movieReleaseDate: movieReleaseDateOf,
     async episodes(match) {
       // Asked in the server's default language only: a season answer carries no per-episode translations.
       const base = `/tv/${encodeURIComponent(match.remoteId)}`
