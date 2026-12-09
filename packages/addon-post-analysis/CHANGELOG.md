@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notification-rule schedules resolve sunrise/sunset against the site location, falling back to the clock when it is unknown.
 - A notification-center history read can now list every person's deliveries for an administrator (allUsers); anyone else asking is refused
 
+
+
 ## [0.1.33] - 2026-12-08
 
 ### Changed
