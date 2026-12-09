@@ -36,7 +36,7 @@ export class RelativeActionRefusedError extends Error {
 export interface RelativeActionRead {
   readonly deviceId: number
   readSlice(): unknown
-  readonly logger: Pick<IScopedLogger, 'warn'>
+  readonly logger: Pick<IScopedLogger, 'warn' | 'info'>
 }
 
 type FieldRead<T> =
@@ -111,7 +111,12 @@ function clampPercent(value: number): number {
 function withStepBrightness<P extends object>(provider: P, read: RelativeActionRead): P {
   if (typeof Reflect.get(provider, 'stepBrightness') === 'function') return provider
   const setBrightness = setterOf<{ deviceId: number; level: number }>(provider, 'setBrightness')
-  if (setBrightness === undefined) return provider
+  if (setBrightness === undefined) {
+    read.logger.info('stepBrightness is not offered: the provider has no setBrightness', {
+      tags: { deviceId: read.deviceId },
+    })
+    return provider
+  }
   const stepBrightness = async (input: StepBrightnessInput): Promise<void> => {
     const deviceId = targetOf(input, read)
     const level = readField(sliceFor(deviceId, read), 'level', isFiniteNumber)
@@ -127,7 +132,13 @@ function withToggleOscillating<P extends object>(provider: P, read: RelativeActi
     provider,
     'setOscillating',
   )
-  if (setOscillating === undefined) return provider
+  if (setOscillating === undefined) {
+    // Registration runs once per (cap, device): a provider that cannot be set offers no toggle.
+    read.logger.info('toggleOscillating is not offered: the provider has no setOscillating', {
+      tags: { deviceId: read.deviceId },
+    })
+    return provider
+  }
   const toggleOscillating = async (input: ToggleOscillatingInput | undefined): Promise<void> => {
     const deviceId = targetOf(input, read)
     const state = readField(sliceFor(deviceId, read), 'oscillating', isBoolean)

@@ -9,7 +9,9 @@ import { describe, it, expect, vi } from 'vitest'
 import { z } from 'zod'
 import {
   type AddonApi,
+  brightnessCapability,
   DeviceRuntimeState,
+  fanControlCapability,
   method,
   switchCapability,
   type CapabilityDefinition,
@@ -189,5 +191,54 @@ describe('registerNativeCap — default switch.toggle', () => {
     if (stored?.toggle === undefined) throw new Error('toggle was not installed')
     await stored.toggle({ deviceId: 5767 })
     expect(setState).toHaveBeenCalledWith({ deviceId: 5767, on: false })
+  })
+})
+
+describe('registerNativeCap — default relative actions (D1146)', () => {
+  it('steps a brightness provider that only wrote setBrightness, from the brightness slice', async () => {
+    const h = hubContexts()
+    const ctx = h.contextFor('addon-a', 5768)
+    const state = DeviceRuntimeState.fromInitial({}, async () => {})
+    state.installCapSchema(brightnessCapability.name, brightnessCapability.runtimeState)
+    state.setCapState(brightnessCapability.name, { level: 95, lastChangedAt: 1 })
+    ctx.bindRuntimeState?.(state)
+    const setBrightness = vi.fn(async () => {})
+    ctx.registerNativeCap(brightnessCapability, {
+      setBrightness,
+      getStatus: async () => ({ level: 95, lastChangedAt: 1 }),
+    })
+    const stored = h.reg.getNativeProvider<{
+      stepBrightness?: (input: { deviceId: number; delta: number }) => Promise<void>
+    }>('brightness', 5768)
+    if (stored?.stepBrightness === undefined) throw new Error('stepBrightness was not installed')
+    await stored.stepBrightness({ deviceId: 5768, delta: 10 })
+    expect(setBrightness).toHaveBeenCalledWith({ deviceId: 5768, level: 100 })
+  })
+
+  it('toggles a fan-control provider that only wrote setOscillating, from the fan-control slice', async () => {
+    const h = hubContexts()
+    const ctx = h.contextFor('addon-a', 5769)
+    const status = {
+      speed: null,
+      preset: '',
+      availablePresets: [],
+      direction: null,
+      oscillating: true,
+      lastChangedAt: 1,
+    }
+    const state = DeviceRuntimeState.fromInitial({}, async () => {})
+    state.installCapSchema(fanControlCapability.name, fanControlCapability.runtimeState)
+    state.setCapState(fanControlCapability.name, status)
+    ctx.bindRuntimeState?.(state)
+    const setOscillating = vi.fn(async () => {})
+    ctx.registerNativeCap(fanControlCapability, { setOscillating, getStatus: async () => status })
+    const stored = h.reg.getNativeProvider<{
+      toggleOscillating?: (input: { deviceId: number }) => Promise<void>
+    }>('fan-control', 5769)
+    if (stored?.toggleOscillating === undefined) {
+      throw new Error('toggleOscillating was not installed')
+    }
+    await stored.toggleOscillating({ deviceId: 5769 })
+    expect(setOscillating).toHaveBeenCalledWith({ deviceId: 5769, oscillating: false })
   })
 })

@@ -15,7 +15,7 @@ import {
 const DEVICE_ID = 77
 
 function read(slice: unknown, warn: IScopedLogger['warn'] = () => {}): RelativeActionRead {
-  return { deviceId: DEVICE_ID, readSlice: () => slice, logger: { warn } }
+  return { deviceId: DEVICE_ID, readSlice: () => slice, logger: { warn, info: () => {} } }
 }
 
 function method(provider: object, name: string): (input: object) => Promise<void> {
@@ -118,8 +118,20 @@ describe('fan-control.toggleOscillating', () => {
     }
   })
 
-  it('adds nothing when the provider has no absolute setter', () => {
+  it('adds nothing, and says so for the device, when the provider has no absolute setter', () => {
     const p = { getStatus: vi.fn() }
-    expect(withDefaultRelativeActions('fan-control', p, read({ oscillating: true }))).toBe(p)
+    const warn = vi.fn<IScopedLogger['warn']>()
+    const info = vi.fn<IScopedLogger['info']>()
+    const r: RelativeActionRead = {
+      deviceId: 4242,
+      readSlice: () => ({ oscillating: true }),
+      logger: { warn, info },
+    }
+    expect(withDefaultRelativeActions('fan-control', p, r)).toBe(p)
+    expect(info).toHaveBeenCalledTimes(1)
+    expect(info).toHaveBeenCalledWith(
+      expect.stringContaining('toggleOscillating is not offered'),
+      expect.objectContaining({ tags: { deviceId: 4242 } }),
+    )
   })
 })
