@@ -90,13 +90,48 @@ for (const g of globs) {
 }' "$MAIN"
 }
 
+# Dirs of <root> whose workspace package is ready to resolve: it has no build
+# step, or its build output exists (dist/, or its package.json main/module/types
+# target).
+built_workspaces() {
+  node -e '
+const fs = require("fs"), path = require("path");
+const root = process.argv[1];
+for (const line of process.argv[2].split("\n")) {
+  const d = line.split("\t")[1];
+  if (!d) continue;
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, d, "package.json"), "utf8"));
+    const ok = !(pkg.scripts && pkg.scripts.build)
+      || fs.existsSync(path.join(root, d, "dist"))
+      || [pkg.main, pkg.module, pkg.types].some((t) => typeof t === "string" && fs.existsSync(path.join(root, d, t)));
+    if (ok) console.log(d);
+  } catch {}
+}' "$1" "$WS_MAP"
+}
+
 WS_MAP=""
+BUILT_MAP=""
+FALLBACKS=""
+TARGET=""
 DEST_ROOT=""
 CHANGED=0
 CHANGE_LOG=""
 
 ws_dir() { awk -F'\t' -v n="$1" '$1 == n { print $2; exit }' <<<"$WS_MAP"; }
 ws_has_scope() { cut -f1 <<<"$WS_MAP" | grep -qF -- "$1/"; }
+
+# The package dir a workspace link points at: the worktree's own when it is
+# built, else main's (an unbuilt package would resolve to nothing).
+ws_target() {
+  local wsdir="$1"
+  if grep -qxF -- "$wsdir" <<<"$BUILT_MAP"; then
+    TARGET="$DEST_ROOT/$wsdir"
+  else
+    case "$FALLBACKS" in *" $wsdir "*) ;; *) FALLBACKS="$FALLBACKS $wsdir " ;; esac
+    TARGET="$MAIN/$wsdir"
+  fi
+}
 
 # Make <dest> a symlink to <target>; a wrong link is replaced, a real dir stays.
 want_link() {
@@ -131,7 +166,8 @@ mirror_dir() {
     full="$prefix$name"
     wsdir=$(ws_dir "$full")
     if [[ -n "$wsdir" && -d "$DEST_ROOT/$wsdir" ]]; then
-      want_link "$DEST_ROOT/$wsdir" "$dest/$name"
+      ws_target "$wsdir"
+      want_link "$TARGET" "$dest/$name"
     elif [[ "$name" == @* && -z "$prefix" && -d "$e" ]] && ws_has_scope "$name"; then
       mirror_dir "$e" "$dest/$name" "$name/"
       ensure_workspaces "$name/" "$dest/$name"
@@ -149,7 +185,8 @@ ensure_workspaces() {
     rest="${name#"$prefix"}"
     [[ "$rest" != */* ]] || continue
     [[ -d "$DEST_ROOT/$wsdir" ]] || continue
-    want_link "$DEST_ROOT/$wsdir" "$dest/$rest"
+    ws_target "$wsdir"
+    want_link "$TARGET" "$dest/$rest"
   done <<<"$WS_MAP"
 }
 
@@ -182,11 +219,13 @@ link_node_modules() {
   local dest="$1" nm rel
   CHANGED=0
   CHANGE_LOG=""
+  FALLBACKS=""
   if [[ "$dest" == "$MAIN" || ! -d "$MAIN/node_modules" ]]; then
     return 0
   fi
   DEST_ROOT="$dest"
   WS_MAP=$(workspace_map)
+  BUILT_MAP=$(built_workspaces "$dest")
   mirror_dir "$MAIN/node_modules" "$dest/node_modules" ""
   ensure_workspaces "" "$dest/node_modules"
   for nm in "$MAIN"/packages/*/node_modules "$MAIN"/server/*/node_modules; do
@@ -216,6 +255,7 @@ link() {
   link_node_modules "$dir"
   if [[ $quiet -eq 0 || $CHANGED -gt 0 ]]; then
     echo "worktree-setup: $CHANGED node_modules link(s) changed in $dir (workspace packages -> this worktree, the rest -> $MAIN)${CHANGE_LOG:+$CHANGE_LOG}"
+    [[ -z "$FALLBACKS" ]] || echo "  unbuilt here, linked to main's copy (build then --link to flip):$FALLBACKS"
   fi
 }
 
