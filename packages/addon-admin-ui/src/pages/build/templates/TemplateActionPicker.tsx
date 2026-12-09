@@ -1,37 +1,36 @@
 /**
- * The "Actions" field of a template: the shared device picker in its action
- * mode. The library draws the field and its two pages; this file supplies what
- * only the admin UI knows — the actions the chosen devices all offer, their
- * args, and the name of an entry.
+ * The "Actions" field of a template: a list of entries (one chip each, editable,
+ * removable) and "Add action…", which opens the shared command picker (the
+ * library's `CommandField`) in a dialog; the same dialog edits an entry. This
+ * file supplies what only the admin UI knows — the actions the chosen devices
+ * all offer, their args, and the name of an entry.
  *
  * What the devices offer is unknown until their bindings answer: the select
  * then offers nothing rather than claiming the devices can do nothing (D315).
  */
+import { type ActionTarget, type AutomationCommandStep, vocabTextFor } from '@dominevo/types'
 import {
-  type Area,
-  type ActionTarget,
-  type AutomationCommandStep,
-  areaIncludes,
-  vocabTextFor,
-} from '@dominevo/types'
-import {
-  type DeviceActionEditorProps,
-  type DeviceActionEntryLabel,
-  DeviceActionPicker,
+  Button,
+  cn,
+  INPUT_SHELL,
   Select,
+  SelectedChip,
   useActionTargetLabel,
   useDeviceManagerListAreas,
 } from '@dominevo/ui-library'
+import { ChevronDown } from 'lucide-react'
+import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   type ActionFleetDevice,
+  domainDeviceIds,
   fleetActions,
   hasDynamicArg,
   targetActions,
 } from '../../../components/device-do-action/action-picker-model'
 import { useDevicesBoundCaps } from '../../../components/device-do-action/use-device-bound-caps'
 import type { AutomationDevice } from '../automation/automation-data'
-import { CommandArgs } from '../flow/CommandStep'
+import { CommandArgs, CommandPickerDialog } from '../flow/CommandStep'
 import {
   buildCommandStep,
   defaultArgValues,
@@ -41,30 +40,6 @@ import {
 } from '../flow/command-vocab'
 
 const NONE = ''
-
-/**
- * The ids of the devices a domain target covers: its type and its area (descendant
- * areas included, through `areaIncludes`), each optional. An unread area list is
- * `null`; an area id that is no area covers nothing.
- */
-export function domainDeviceIds(
-  devices: readonly AutomationDevice[],
-  areas: readonly Area[] | undefined,
-  target: Extract<ActionTarget, { kind: 'domain' }>,
-): readonly number[] | null {
-  if (areas === undefined) return null
-  // A legacy room label selects nothing (the server does the same), never every device of the type.
-  if (target.roomId !== undefined && target.areaId === undefined) return []
-  const inArea = target.areaId === undefined ? null : areaIncludes(areas, target.areaId)
-  return devices
-    .filter(
-      (device) =>
-        (target.deviceType === undefined || device.type === target.deviceType) &&
-        (inArea === null ||
-          (device.areaId !== undefined && device.areaId !== null && inArea.has(device.areaId))),
-    )
-    .map((device) => device.id)
-}
 
 const NO_IDS: readonly number[] = []
 
@@ -94,7 +69,10 @@ function useOfferedActions(target: ActionTarget, devices: readonly AutomationDev
   return { known: answered, actions }
 }
 
-export interface ActionEditorProps extends DeviceActionEditorProps {
+export interface ActionEditorProps {
+  readonly target: ActionTarget
+  readonly value: AutomationCommandStep | undefined
+  readonly onChange: (next: AutomationCommandStep | undefined) => void
   readonly devices: readonly AutomationDevice[]
   readonly disabled?: boolean
   readonly testId?: string
@@ -174,27 +152,107 @@ export interface TemplateActionPickerProps {
   readonly devices: readonly AutomationDevice[]
   readonly maxItems?: number
   readonly disabled?: boolean
-  readonly recentKey?: string
   readonly testId?: string
 }
 
-export function TemplateActionPicker({ devices, ...props }: TemplateActionPickerProps) {
+const NEW_ENTRY: AutomationCommandStep = {
+  kind: 'command',
+  target: { kind: 'devices', ids: [] },
+  actionId: '',
+}
+
+interface EntryProps {
+  readonly step: AutomationCommandStep
+  readonly devices: readonly AutomationDevice[]
+  readonly onEdit?: () => void
+  readonly onRemove?: () => void
+}
+
+/** One entry as a chip: "<action> · <target>", an action the hub no longer offers in warning. */
+function Entry({ step, devices, onEdit, onRemove }: EntryProps): ReactNode {
   const { i18n } = useTranslation()
   const locale = vocabLocale(i18n.language)
-  const useEntryLabel = (step: AutomationCommandStep): DeviceActionEntryLabel => {
-    const where = useActionTargetLabel(step.target)
-    const { known, actions } = useOfferedActions(step.target, devices)
-    const offered = actions.find((a) => a.id === step.actionId)
-    return {
-      label: `${offered === undefined ? step.actionId : vocabTextFor(locale).text(offered.label)} · ${where}`,
-      warning: known && offered === undefined,
-    }
-  }
+  const where = useActionTargetLabel(step.target)
+  const { known, actions } = useOfferedActions(step.target, devices)
+  const offered = actions.find((a) => a.id === step.actionId)
   return (
-    <DeviceActionPicker
-      {...props}
-      useEntryLabel={useEntryLabel}
-      renderEditor={(editor) => <ActionEditor {...editor} devices={devices} />}
+    <SelectedChip
+      label={`${offered === undefined ? step.actionId : vocabTextFor(locale).text(offered.label)} · ${where}`}
+      warning={known && offered === undefined}
+      testId="dap-entry"
+      {...(onEdit === undefined ? {} : { onSelect: onEdit })}
+      {...(onRemove === undefined ? {} : { onRemove })}
     />
+  )
+}
+
+export function TemplateActionPicker({
+  devices,
+  value,
+  onChange,
+  maxItems,
+  disabled = false,
+  testId,
+}: TemplateActionPickerProps): ReactNode {
+  const { t } = useTranslation()
+  // The entry being edited (its index), `null` = a new one, `undefined` = the dialog is closed.
+  const [editing, setEditing] = useState<number | null | undefined>(undefined)
+  const full = maxItems !== undefined && value.length >= maxItems
+  const editedStep =
+    editing === undefined || editing === null ? NEW_ENTRY : (value[editing] ?? NEW_ENTRY)
+  return (
+    <div data-testid={testId} className="flex flex-col gap-1.5">
+      {value.length > 0 && (
+        <div className="flex flex-col items-start gap-1">
+          {value.map((step, index) => (
+            <Entry
+              // The index is the entry's address (`buttons.0.do.1`); a step has no other identity.
+              key={index}
+              step={step}
+              devices={devices}
+              {...(disabled
+                ? {}
+                : {
+                    onEdit: () => setEditing(index),
+                    onRemove: () => onChange(value.filter((_, i) => i !== index)),
+                  })}
+            />
+          ))}
+        </div>
+      )}
+      <Button
+        variant="unstyled"
+        type="button"
+        data-testid="dap-add"
+        disabled={disabled || full}
+        className={cn(
+          INPUT_SHELL,
+          'h-7 w-full justify-between py-0 text-left text-xs text-foreground-subtle disabled:opacity-50',
+        )}
+        onClick={() => setEditing(null)}
+      >
+        <span className="truncate">{t('build.templates.addAction', 'Add action…')}</span>
+        <ChevronDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      </Button>
+      {editing !== undefined && (
+        <CommandPickerDialog
+          step={editedStep}
+          devices={devices}
+          variables={[]}
+          singleTarget={false}
+          allowTriggerDevice={false}
+          confirmLabel={
+            editing === null ? t('build.templates.addEntry', 'Add') : t('common.save', 'Save')
+          }
+          onCancel={() => setEditing(undefined)}
+          onConfirm={(next) => {
+            onChange(
+              editing === null ? [...value, next] : value.map((v, i) => (i === editing ? next : v)),
+            )
+            setEditing(undefined)
+          }}
+        />
+      )}
+    </div>
   )
 }

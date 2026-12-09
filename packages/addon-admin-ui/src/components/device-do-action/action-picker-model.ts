@@ -8,8 +8,9 @@
  * offers an action when one of its bindings provides the action's cap.
  */
 
-import type { ActionTarget, Locale, ResolvedVocabAction } from '@dominevo/types'
+import type { ActionTarget, Area, Locale, ResolvedVocabAction } from '@dominevo/types'
 import {
+  areaIncludes,
   deviceOffersActions,
   REPEAT_ITEM_VAR,
   vocabTextFor,
@@ -189,4 +190,35 @@ export function keepOfferingDevices(
   const offering = new Set(devicesOffering(fleet, actionId).map((d) => d.id))
   const ids = target.ids.filter((id) => offering.has(id))
   return ids.length === 0 ? null : { kind: 'devices', ids }
+}
+
+/** A device as the domain target reads it: its type and the area it sits in. */
+export interface DomainDevice {
+  readonly id: number
+  readonly type?: string
+  readonly areaId?: string | null
+}
+
+/**
+ * The ids of the devices a domain target covers: its type and its area (descendant
+ * areas included, through `areaIncludes`), each optional. An unread area list is
+ * `null`; an area id that is no area covers nothing.
+ */
+export function domainDeviceIds(
+  devices: readonly DomainDevice[],
+  areas: readonly Area[] | undefined,
+  target: Extract<ActionTarget, { kind: 'domain' }>,
+): readonly number[] | null {
+  if (areas === undefined) return null
+  // A legacy room label selects nothing (the server does the same), never every device of the type.
+  if (target.roomId !== undefined && target.areaId === undefined) return []
+  const inArea = target.areaId === undefined ? null : areaIncludes(areas, target.areaId)
+  return devices
+    .filter(
+      (device) =>
+        (target.deviceType === undefined || device.type === target.deviceType) &&
+        (inArea === null ||
+          (device.areaId !== undefined && device.areaId !== null && inArea.has(device.areaId))),
+    )
+    .map((device) => device.id)
 }

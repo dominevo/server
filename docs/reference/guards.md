@@ -4,12 +4,12 @@
 
 # Guards
 
-284 repository guards: 279 in `scripts/`,
+285 repository guards: 280 in `scripts/`,
 5 as tests inside the package they judge. A guard is the only
 durable form of a convention: a rule nothing checks is a rule that has already
 been broken somewhere. Prefer adding one over adding a paragraph.
 
-## Enforced by CI checks (271)
+## Enforced by CI checks (272)
 
 Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.yml`.
 
@@ -175,6 +175,7 @@ Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.ym
 | `scripts/check-no-inline-l10n.ts` | A second language is catalog data, not source (D1111, D1112). |
 | `scripts/check-no-integration-settings.ts` | The legacy integration settings store stays deleted (planning#416, D1007). |
 | `scripts/check-no-legacy-name.ts` | No tracked file carries the previous product name, in any case (planning#910). |
+| `scripts/check-no-legacy-selector-pickers.ts` | The selector families stay unified (planning#1006 P8). |
 | `scripts/check-no-legacy-token-prefix.ts` | No source names a pre-D892 opaque token format (D895). |
 | `scripts/check-no-legacy-tracker.ts` | The old tracker stays deleted (D683). |
 | `scripts/check-no-literal-addon-process-mode.ts` | Addon-process guard (D877) - `addons.list` never reports a LITERAL process mode. |

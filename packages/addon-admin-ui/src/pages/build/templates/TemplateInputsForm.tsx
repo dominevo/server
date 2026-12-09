@@ -570,7 +570,6 @@ function entriesPicker(
   return (
     <TemplateActionPicker
       testId={`template-input-${address}`}
-      recentKey={`template-input-${input.key}`}
       disabled={disabled}
       devices={devices}
       {...(max === undefined ? {} : { maxItems: max })}

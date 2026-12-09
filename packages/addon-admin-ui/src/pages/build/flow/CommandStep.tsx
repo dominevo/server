@@ -16,8 +16,8 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   type ActionPickDraft,
-  ActionPicker,
-} from '../../../components/device-do-action/ActionPicker'
+  CommandPicker,
+} from '../../../components/device-do-action/CommandPicker'
 import type { AutomationDevice } from '../automation/automation-data'
 import { ArgField, type ScopeVariable } from './ArgField'
 import { BUILD_EXCLUDED_TYPES } from './build-device-filters'
@@ -118,6 +118,7 @@ function deviceTypeOf(
   target: ActionTarget | null,
   devices: readonly AutomationDevice[],
 ): string | undefined {
+  if (target?.kind === 'domain') return target.deviceType
   if (target?.kind !== 'devices') return undefined
   const first = target.ids[0]
   return devices.find((d) => d.id === first)?.type
@@ -129,6 +130,10 @@ interface CommandPickerDialogProps {
   readonly variables: readonly ScopeVariable[]
   readonly roundDevices?: readonly number[]
   readonly singleTarget: boolean
+  /** "The device that triggered this run" is a target (default: unless `singleTarget`). */
+  readonly allowTriggerDevice?: boolean
+  /** The primary button's text (default: the flow's "Use this command"). */
+  readonly confirmLabel?: string
   readonly onCancel: () => void
   readonly onConfirm: (next: CommandStepValue) => void
 }
@@ -148,6 +153,8 @@ export function CommandPickerDialog({
   variables,
   roundDevices,
   singleTarget,
+  allowTriggerDevice,
+  confirmLabel,
   onCancel,
   onConfirm,
 }: CommandPickerDialogProps) {
@@ -194,16 +201,17 @@ export function CommandPickerDialog({
               onConfirm(buildCommandStep(action, draft.target, values))
             }}
           >
-            {t('flow.command.use')}
+            {confirmLabel ?? t('flow.command.use')}
           </Button>
         </>
       }
     >
-      <ActionPicker
+      <CommandPicker
         value={draft}
         onChange={change}
-        allowTriggerDevice={!singleTarget}
+        allowTriggerDevice={allowTriggerDevice ?? !singleTarget}
         multiple={!singleTarget}
+        {...(singleTarget ? {} : { domainDevices: devices })}
         excludeTypes={BUILD_EXCLUDED_TYPES}
         fillHeight
         {...(roundDevices === undefined ? {} : { roundDevices })}

@@ -4046,6 +4046,93 @@
       "summary": "One short reading in a side column."
     },
     {
+      "name": "CommandField",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/command-field/command-field.tsx",
+      "summary": "A COMMAND editor: numbered columns, device | command | value (or command | device | value with the toggle). Each column scrolls inside its own box, never the page; what is picked stays on top with a remove button; a n…",
+      "props": [
+        {
+          "name": "order",
+          "type": "CommandOrder",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "onOrderChange",
+          "type": "(order: CommandOrder) => void",
+          "optional": true,
+          "doc": "Given: the device ⇄ command toggle is drawn."
+        },
+        {
+          "name": "targetLabel",
+          "type": "ReactNode | null",
+          "optional": false,
+          "doc": "What the command goes to; null = nothing picked."
+        },
+        {
+          "name": "onClearTarget",
+          "type": "() => void",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "commandLabel",
+          "type": "ReactNode | null",
+          "optional": false,
+          "doc": "The picked command; null = nothing picked."
+        },
+        {
+          "name": "onClearCommand",
+          "type": "() => void",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "devices",
+          "type": "ReactNode",
+          "optional": false,
+          "doc": "The device column (targets, and the \"by area/type\" mode when the host offers it)."
+        },
+        {
+          "name": "commands",
+          "type": "ReactNode",
+          "optional": false,
+          "doc": "The command column."
+        },
+        {
+          "name": "value",
+          "type": "ReactNode",
+          "optional": false,
+          "doc": "The value column: the picked command's open args."
+        },
+        {
+          "name": "hasTarget",
+          "type": "boolean",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "hasCommand",
+          "type": "boolean",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "fillHeight",
+          "type": "boolean",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "testId",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        }
+      ]
+    },
+    {
       "name": "CommandSlider",
       "kind": "component",
       "area": "composites",
@@ -6316,81 +6403,6 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-name/device-name-nouns.ts",
       "summary": "Short nouns and the stock words they replace."
-    },
-    {
-      "name": "DeviceActionPicker",
-      "kind": "component",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-value-picker/DeviceActionPicker.tsx",
-      "summary": "The device picker's action mode: one field picks WHICH action goes to WHICH target. The closed field lists the entries one per line (\"action · target\", a × each); \"Add action…\" opens the shared device panel (or, besid…",
-      "props": [
-        {
-          "name": "value",
-          "type": "readonly AutomationCommandStep[]",
-          "optional": false,
-          "doc": "Whole `command` steps, as the automation stores them."
-        },
-        {
-          "name": "onChange",
-          "type": "(next: readonly AutomationCommandStep[]) => void",
-          "optional": false,
-          "doc": ""
-        },
-        {
-          "name": "renderEditor",
-          "type": "(props: DeviceActionEditorProps) => ReactNode",
-          "optional": false,
-          "doc": "The action select and its args for the chosen target (the library knows no action vocabulary)."
-        },
-        {
-          "name": "useEntryLabel",
-          "type": "(step: AutomationCommandStep) => DeviceActionEntryLabel",
-          "optional": false,
-          "doc": "A hook: names one entry through the shared resolvers. Called once per entry."
-        },
-        {
-          "name": "maxItems",
-          "type": "number",
-          "optional": true,
-          "doc": ""
-        },
-        {
-          "name": "disabled",
-          "type": "boolean",
-          "optional": true,
-          "doc": ""
-        },
-        {
-          "name": "placeholder",
-          "type": "string",
-          "optional": true,
-          "doc": ""
-        },
-        {
-          "name": "recentKey",
-          "type": "string",
-          "optional": true,
-          "doc": ""
-        },
-        {
-          "name": "id",
-          "type": "string",
-          "optional": true,
-          "doc": ""
-        },
-        {
-          "name": "testId",
-          "type": "string",
-          "optional": true,
-          "doc": ""
-        },
-        {
-          "name": "className",
-          "type": "string",
-          "optional": true,
-          "doc": ""
-        }
-      ]
     },
     {
       "name": "DeviceActivityPanel",
@@ -8694,6 +8706,27 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/step-inspector/step-detail-dock.tsx",
       "summary": "The dock's viewport box, from its scroll container's box."
+    },
+    {
+      "name": "DomainTargetForm",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/command-field/domain-target-form.tsx",
+      "summary": "The \"By area/type\" form: a type and an area, each optional.",
+      "props": [
+        {
+          "name": "value",
+          "type": "DomainTarget",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "onChange",
+          "type": "(next: DomainTarget) => void",
+          "optional": false,
+          "doc": ""
+        }
+      ]
     },
     {
       "name": "DoorbellRecentPanel",
@@ -22293,6 +22326,27 @@
         {
           "name": "onToggle",
           "type": "() => void",
+          "optional": false,
+          "doc": ""
+        }
+      ]
+    },
+    {
+      "name": "TargetModeSwitch",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/command-field/domain-target-form.tsx",
+      "summary": "Devices | By area/type: the two ways to name what a command goes to.",
+      "props": [
+        {
+          "name": "value",
+          "type": "TargetMode",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "onChange",
+          "type": "(next: TargetMode) => void",
           "optional": false,
           "doc": ""
         }

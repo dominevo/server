@@ -27,9 +27,3 @@ export {
   type DeviceFiredEntry,
   type PickedDeviceEvent,
 } from './device-event-model'
-export {
-  DeviceActionPicker,
-  type DeviceActionEditorProps,
-  type DeviceActionEntryLabel,
-  type DeviceActionPickerProps,
-} from './DeviceActionPicker'

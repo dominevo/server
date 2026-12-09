@@ -44,8 +44,6 @@ export const DeviceSearchInputSchema = z.object({
   text: z.string().optional(),
   requires: DeviceSearchRequiresSchema.optional(),
   filters: DeviceSearchFiltersSchema.optional(),
-  /** List the devices that do not provide the required cap too (greyed, not pickable). */
-  includeIncompatible: z.boolean().optional(),
   /** The device the field belongs to: its location drives `suggested`. */
   contextDeviceId: z.number().optional(),
   /**
@@ -110,7 +108,7 @@ export type DeviceSearchFacets = z.infer<typeof DeviceSearchFacetsSchema>
 export const DeviceSearchResultSchema = z.object({
   items: z.array(DeviceSearchItemSchema).readonly(),
   nextCursor: z.string().nullable(),
-  /** Devices listed by this query across all pages (filters + text applied; incompatible counted only when `includeIncompatible`). */
+  /** Devices listed by this query across all pages (filters + text applied). */
   total: z.number(),
   /** Compatible devices after filters + text. */
   compatibleTotal: z.number(),

@@ -2080,7 +2080,6 @@ Enum: `"open" \| "closed"`
 - `text?`: `string`
 - `requires?`: `DeviceSearchRequiresSchema`
 - `filters?`: `DeviceSearchFiltersSchema`
-- `includeIncompatible?`: `boolean`
 - `contextDeviceId?`: `number`
 - `ids?`: `number[]`
 - `cursor?`: `string \| null`

@@ -4,16 +4,17 @@
  *  - one device lists its own commands, grouped by cap;
  *  - several devices list only the commands ALL of them offer;
  *  - "the device that triggered this run" is a target of its own;
- *  - By action lists the fleet's commands and then only the devices offering
+ *  - By command lists the fleet's commands and then only the devices offering
  *    the picked one; switching mode keeps a compatible pick.
  */
 import { DeviceType } from '@dominevo/types'
+import { DeviceFleetProvider } from '@dominevo/ui-library'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { withDeviceSearchHub, type SearchHubDevice } from '../../../test-setup/device-search-hub'
 import '../../../i18n'
-import { ActionPicker, type ActionPickDraft } from '../ActionPicker'
+import { CommandPicker, type ActionPickDraft } from '../CommandPicker'
 
 const sirenRead = vi.hoisted(() => ({
   playChoices: (): Promise<unknown> => Promise.resolve([]),
@@ -71,6 +72,7 @@ const CAPS = new Map<number, readonly string[]>([
 vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@dominevo/ui-library')>()),
   useDeviceManagerListAll: () => ({ status: 'success', data: fleet }),
+  useDeviceManagerListAreas: () => ({ data: [] }),
 }))
 
 vi.mock('../use-device-bound-caps', () => ({
@@ -85,12 +87,15 @@ beforeEach(() => {
   }
 })
 
+const DOMAIN_DEVICES = fleet.map((row) => ({ id: row.id, type: row.type, areaId: null }))
+
 function Harness(props: {
   readonly initial?: ActionPickDraft
   readonly round?: readonly number[]
   readonly excludeTypes?: readonly string[]
   readonly multiple?: boolean
   readonly withArgs?: boolean
+  readonly domain?: boolean
 }) {
   const [draft, setDraft] = useState<ActionPickDraft>(
     props.initial ?? { target: null, actionId: null },
@@ -98,11 +103,12 @@ function Harness(props: {
   return (
     <>
       <output data-testid="draft">{JSON.stringify(draft)}</output>
-      <ActionPicker
+      <CommandPicker
         value={draft}
         onChange={setDraft}
         allowTriggerDevice
         {...(props.multiple === undefined ? {} : { multiple: props.multiple })}
+        {...(props.domain === true ? { domainDevices: DOMAIN_DEVICES } : {})}
         {...(props.withArgs === true ? { args: <p data-testid="args-slot">args</p> } : {})}
         {...(props.round === undefined ? {} : { roundDevices: props.round })}
         {...(props.excludeTypes === undefined ? {} : { excludeTypes: props.excludeTypes })}
@@ -164,7 +170,14 @@ const SEARCH_FLEET: readonly SearchHubDevice[] = [
 ]
 
 function mount(props: Parameters<typeof Harness>[0] = {}) {
-  render(withDeviceSearchHub(<Harness {...props} />, SEARCH_FLEET))
+  render(
+    withDeviceSearchHub(
+      <DeviceFleetProvider devices={fleet}>
+        <Harness {...props} />
+      </DeviceFleetProvider>,
+      SEARCH_FLEET,
+    ),
+  )
 }
 
 const draft = (): ActionPickDraft => JSON.parse(screen.getByTestId('draft').textContent ?? '{}')
@@ -176,7 +189,7 @@ const pickDevice = async (name: RegExp | string): Promise<void> => {
   fireEvent.click(await screen.findByRole('checkbox', { name }))
 }
 
-describe('ActionPicker — by device', () => {
+describe('CommandPicker — by device', () => {
   it('one device lists its own commands, grouped under the cap title', async () => {
     mount()
     await pickDevice(/Kitchen blind/)
@@ -245,10 +258,10 @@ describe('ActionPicker — by device', () => {
   })
 })
 
-describe('ActionPicker — by action', () => {
+describe('CommandPicker — by command', () => {
   it('lists the fleet’s commands, then only the devices that offer the picked one', async () => {
     mount()
-    fireEvent.click(screen.getByRole('radio', { name: /By action|byAction/ }))
+    fireEvent.click(screen.getByRole('radio', { name: /By command/ }))
     expect(commands()).toEqual(
       expect.arrayContaining(['cover.open', 'switch.on', 'petFeeder.feed']),
     )
@@ -264,7 +277,7 @@ describe('ActionPicker — by action', () => {
 
   it('searches the commands', () => {
     mount()
-    fireEvent.click(screen.getByRole('radio', { name: /By action|byAction/ }))
+    fireEvent.click(screen.getByRole('radio', { name: /By command/ }))
     fireEvent.change(screen.getByTestId('action-search'), {
       target: { value: 'open' },
     })
@@ -279,12 +292,12 @@ describe('ActionPicker — by action', () => {
         actionId: 'switch.on',
       },
     })
-    fireEvent.click(screen.getByRole('radio', { name: /By action|byAction/ }))
+    fireEvent.click(screen.getByRole('radio', { name: /By command/ }))
     expect(draft()).toEqual({
       target: { kind: 'devices', ids: [2, 3] },
       actionId: 'switch.on',
     })
-    fireEvent.click(screen.getByRole('radio', { name: /By device|byDevice/ }))
+    fireEvent.click(screen.getByRole('radio', { name: /By device/ }))
     expect(draft()).toEqual({
       target: { kind: 'devices', ids: [2, 3] },
       actionId: 'switch.on',
@@ -292,8 +305,8 @@ describe('ActionPicker — by action', () => {
   })
 })
 
-describe('ActionPicker — behaviours the command step relies on', () => {
-  it('draws the host\u2019s args under the columns only once a target and a command are picked', async () => {
+describe('CommandPicker — behaviours the command step relies on', () => {
+  it('draws the host\u2019s args in the value column only once a target and a command are picked', async () => {
     mount({ withArgs: true })
     expect(screen.queryByTestId('action-args')).toBeNull()
     await pickDevice(/Kitchen blind/)
@@ -317,9 +330,9 @@ describe('ActionPicker — behaviours the command step relies on', () => {
     expect(commands()).not.toContain('fan.preset')
   })
 
-  it('by action, a dynamic command keeps one device: the last one picked', async () => {
+  it('by command, a dynamic command keeps one device: the last one picked', async () => {
     mount()
-    fireEvent.click(screen.getByRole('radio', { name: /By action|byAction/ }))
+    fireEvent.click(screen.getByRole('radio', { name: /By command/ }))
     fireEvent.click(screen.getByTestId('action-row-fan.preset'))
     await pickDevice(/^Fan(?! 2)/)
     await pickDevice(/^Fan 2/)
@@ -329,9 +342,9 @@ describe('ActionPicker — behaviours the command step relies on', () => {
     })
   })
 
-  it('by action, devices wait for a command and the trigger device waits with them', () => {
+  it('by command, devices wait for a command and the trigger device waits with them', () => {
     mount()
-    fireEvent.click(screen.getByRole('radio', { name: /By action|byAction/ }))
+    fireEvent.click(screen.getByRole('radio', { name: /By command/ }))
     expect(
       screen.getByTestId('action-device-column').querySelector('input[type="checkbox"]'),
     ).toBeNull()
@@ -340,11 +353,11 @@ describe('ActionPicker — behaviours the command step relies on', () => {
     expect(screen.getByTestId('action-target-var-deviceId')).toBeTruthy()
   })
 
-  it('by action, a picked device that does not offer the command leaves the target', () => {
+  it('by command, a picked device that does not offer the command leaves the target', () => {
     mount({
       initial: { target: { kind: 'devices', ids: [1, 2] }, actionId: null },
     })
-    fireEvent.click(screen.getByRole('radio', { name: /By action|byAction/ }))
+    fireEvent.click(screen.getByRole('radio', { name: /By command/ }))
     fireEvent.click(screen.getByTestId('action-row-switch.on'))
     expect(draft()).toEqual({
       target: { kind: 'devices', ids: [2] },
@@ -358,7 +371,7 @@ function cleanupAndMount(props: Parameters<typeof Harness>[0]): void {
   mount(props)
 }
 
-describe('ActionPicker — a command whose argument the device answers', () => {
+describe('CommandPicker — a command whose argument the device answers', () => {
   it('a siren that answers no play counts is not offered "sound N times"', async () => {
     sirenRead.playChoices = () => Promise.resolve([])
     mount()
@@ -383,7 +396,7 @@ describe('ActionPicker — a command whose argument the device answers', () => {
   })
 })
 
-describe('ActionPicker — a switch that only reports (D1058)', () => {
+describe('CommandPicker — a switch that only reports (D1058)', () => {
   const ON_OFF = ['switch.on', 'switch.off', 'switch.toggle']
 
   it('a switch that ANSWERED supportsSetState: false is offered no on, off or toggle', async () => {
@@ -410,5 +423,65 @@ describe('ActionPicker — a switch that only reports (D1058)', () => {
     await pickDevice(/^Lamp/)
     await waitFor(() => expect(commands()).toContain('switch.on'))
     for (const id of ON_OFF) expect(commands()).toContain(id)
+  })
+})
+
+describe('CommandPicker — the summary and the value column', () => {
+  it('names the picked device and command on top, each with its remove button', async () => {
+    mount()
+    await pickDevice(/Kitchen blind/)
+    fireEvent.click(screen.getByTestId('action-row-cover.open'))
+    expect(screen.getByTestId('command-field-target').textContent).toContain('Kitchen blind')
+    fireEvent.click(screen.getByTestId('command-field-command-remove'))
+    expect(draft()).toEqual({ target: { kind: 'devices', ids: [1] }, actionId: null })
+    fireEvent.click(screen.getByTestId('command-field-target-remove'))
+    expect(draft()).toEqual({ target: null, actionId: null })
+  })
+
+  it('the value column waits for both picks, then says when the command takes no value', async () => {
+    mount()
+    expect(screen.getByTestId('action-value-wait')).toBeTruthy()
+    await pickDevice(/Kitchen blind/)
+    fireEvent.click(screen.getByTestId('action-row-cover.open'))
+    expect(screen.getByTestId('action-value-none')).toBeTruthy()
+  })
+})
+
+describe('CommandPicker — by area/type is a mode of the devices column', () => {
+  it('is offered only when the host gives the devices to read it over', () => {
+    mount()
+    expect(screen.queryByTestId('command-target-mode')).toBeNull()
+    cleanupAndMount({ domain: true })
+    expect(screen.getByTestId('command-target-mode')).toBeTruthy()
+  })
+
+  it('switching to it targets a domain and offers what its devices offer, never the per-device commands', () => {
+    mount({ domain: true })
+    fireEvent.click(screen.getByRole('radio', { name: /By area\/type/ }))
+    expect(draft().target).toEqual({ kind: 'domain' })
+    expect(commands()).toEqual(
+      expect.arrayContaining(['cover.open', 'switch.on', 'petFeeder.feed']),
+    )
+    expect(commands()).not.toContain('fan.preset')
+    fireEvent.click(screen.getByTestId('action-row-cover.open'))
+    expect(draft()).toEqual({ target: { kind: 'domain' }, actionId: 'cover.open' })
+  })
+
+  it('a domain of one type offers only that type’s commands', () => {
+    mount({
+      domain: true,
+      initial: { target: { kind: 'domain', deviceType: DeviceType.Cover }, actionId: null },
+    })
+    expect(commands()).toContain('cover.open')
+    expect(commands()).not.toContain('switch.on')
+  })
+
+  it('going back to devices drops the domain and the command that came with it', () => {
+    mount({
+      domain: true,
+      initial: { target: { kind: 'domain' }, actionId: 'cover.open' },
+    })
+    fireEvent.click(screen.getByRole('radio', { name: /^Devices$/ }))
+    expect(draft()).toEqual({ target: null, actionId: null })
   })
 })

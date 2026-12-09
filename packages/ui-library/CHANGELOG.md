@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+- The command picker is one column field: device, command and value side by side (steps on a phone), by device or by command
 
 ## [0.1.49] - 2026-12-08
 

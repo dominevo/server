@@ -85,7 +85,7 @@ function makeDeps(o: FakeOpts): DeviceSearchDeps {
 const smallFleet = Array.from({ length: 60 }, (_, i) => device(i + 1))
 
 describe('searchDevices', () => {
-  it('lists only compatible devices, counts the hidden ones, and reveals them on request', async () => {
+  it('lists only compatible devices and counts the hidden ones', async () => {
     const deps = makeDeps({ fleet: smallFleet })
     const hidden = await searchDevices(deps, { requires: { caps: ['temperature'] }, limit: 200 })
     expect(hidden.compatibleTotal).toBe(30)
@@ -93,18 +93,6 @@ describe('searchDevices', () => {
     expect(hidden.fleetTotal).toBe(60)
     expect(hidden.total).toBe(30)
     expect(hidden.items.every((i) => i.compatible)).toBe(true)
-
-    const shown = await searchDevices(deps, {
-      requires: { caps: ['temperature'] },
-      includeIncompatible: true,
-      limit: 200,
-    })
-    expect(shown.total).toBe(60)
-    const incompatible = shown.items.filter((i) => !i.compatible)
-    expect(incompatible).toHaveLength(30)
-    expect(incompatible.every((i) => i.values.length === 0)).toBe(true)
-    // compatible devices sort ahead of the greyed ones
-    expect(shown.items.slice(0, 30).every((i) => i.compatible)).toBe(true)
   })
 
   it('returns only the required caps values, each with its live reading', async () => {
@@ -131,13 +119,11 @@ describe('searchDevices', () => {
     })
     const one = await searchDevices(deps, {
       requires: { actions: ['cover.open'] },
-      includeIncompatible: true,
       limit: 20,
     })
-    const byId = new Map(one.items.map((item) => [item.id, item]))
-    expect(byId.get(1)?.compatible).toBe(false)
-    expect(byId.get(2)?.compatible).toBe(true)
-    expect(byId.get(3)?.compatible).toBe(true)
+    // A device that cannot do it is never listed, only counted.
+    expect(one.items.map((item) => item.id)).toEqual([2, 3])
+    expect(one.items.every((item) => item.compatible)).toBe(true)
     expect(one.items.every((item) => item.values.length === 0)).toBe(true)
     expect(one.hiddenIncompatible).toBe(1)
 
@@ -448,7 +434,6 @@ describe('searchDevices', () => {
         text: 'device',
         requires: { caps: ['temperature'] },
         filters: { locations: ['Garage', 'Hall'], types: ['light'] },
-        includeIncompatible: true,
         contextDeviceId: 10,
         limit: 50,
       })

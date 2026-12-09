@@ -17,8 +17,8 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   ),
 }))
 
-vi.mock('../../device-do-action/ActionPicker', () => ({
-  ActionPicker: () => <div />,
+vi.mock('../../device-do-action/CommandPicker', () => ({
+  CommandPicker: () => <div />,
 }))
 
 import { BindingPanel } from '../BindingPanel'

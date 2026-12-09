@@ -3034,10 +3034,8 @@
       "pickDevice": "Pick the source for {{title}}",
       "direct": "fits as is",
       "withConversion": "convertible, {{name}}",
-      "backToDevices": "Back to devices",
       "noDevice": "Pick a device on the left.",
       "noStateField": "This device has no on/off reading this extension can use.",
-      "done": "Done",
       "pickedCount_one": "{{count}} selected",
       "pickedCount_other": "{{count}} selected",
       "sourceReads": "Reads {{value}} now",
@@ -3045,18 +3043,15 @@
       "action": {
         "triggerDevice": "The device that triggered this run",
         "roundDevice": "The device of this round",
-        "devicesHeading": "Devices",
         "pickActionFirst": "Pick a command first",
-        "actionsHeading": "Commands",
         "search": "Search commands",
         "pickDeviceFirst": "Pick a device first",
         "loading": "Loading commands…",
         "noMatch": "No command matches “{{query}}”",
         "noCommon": "These devices share no command",
         "none": "This device has no command",
-        "mode": "Pick by",
-        "byDevice": "By device",
-        "byAction": "By action"
+        "pickBothFirst": "Pick a device and a command to set its value.",
+        "noValue": "This command takes no value."
       }
     },
     "linkedActions": {
@@ -6837,7 +6832,9 @@
         "on": "is on",
         "off": "is off",
         "only": "Only while a device reads"
-      }
+      },
+      "addAction": "Add action…",
+      "addEntry": "Add"
     },
     "quickEdit": {
       "title": "Quick edit",
@@ -11648,17 +11645,12 @@
       "none": "This device declares no event."
     },
     "deviceActionPicker": {
-      "add": "Add action…",
       "allDevices": "all devices",
       "allOfType": "all {{type}}",
       "anyType": "Any type",
       "byDevice": "Devices",
       "byDomain": "By area/type",
-      "confirmAdd": "Add",
-      "confirmSave": "Save",
-      "devices": "{{count}} device(s)",
       "inRoom": "{{what}} in {{room}}",
-      "next": "Next",
       "type": "Device type",
       "area": "Area",
       "anyArea": "Any area",
@@ -12229,6 +12221,19 @@
       "remove": "Remove the device",
       "removePick": "Remove this event",
       "clearEvent": "Clear the event"
+    },
+    "commandField": {
+      "deviceColumn": "Devices",
+      "commandColumn": "Command",
+      "valueColumn": "Value",
+      "orderLabel": "Pick by",
+      "byDevice": "By device",
+      "byCommand": "By command",
+      "noTarget": "No device picked yet",
+      "noCommand": "No command picked yet",
+      "removeTarget": "Remove the device",
+      "removeCommand": "Remove the command",
+      "targetMode": "Target"
     }
   },
   "helpers": {

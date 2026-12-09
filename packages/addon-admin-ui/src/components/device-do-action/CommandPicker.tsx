@@ -1,29 +1,36 @@
 /**
- * The action picker of the shared action block (`CommandStep` mounts it): the device
- * modal asking "what should it DO" instead of "which value". Two ways in, one toggle:
+ * The command picker of the shared action block (`CommandStep` mounts it): "what should it
+ * DO" as the library's `CommandField` — three numbered columns that read left to right, each
+ * scrolling on its own, steps on a narrow container (D1138). Two ways in, one toggle:
  *
- *  - By device: devices left (one or several, plus "the device that triggered
- *    this run" / "the device of this round"), the commands they ALL offer right;
- *  - By action: every command at least one device offers left, grouped by cap
- *    and searchable; the devices that offer the picked one right.
+ *  - By device: devices (one or several, plus "the device that triggered this run" / "the
+ *    device of this round", or an area/type when the host offers it), then the commands they
+ *    ALL offer, then the value of the picked command;
+ *  - By command: every command at least one device offers, grouped by cap and searchable,
+ *    then the devices that offer the picked one, then its value.
  *
- * The host renders the command's open args (`args`) under the columns and
- * decides when Confirm is allowed. Controlled: the value is the draft target
- * and action id; the output step is `{ target, actionId, args }`.
+ * The host supplies the command's open args (`args`, the value column) and decides when
+ * Confirm is allowed. Controlled: the value is the draft target and action id.
  */
 
 import type { ActionTarget, Locale, ResolvedVocabAction } from '@dominevo/types'
 import { offeredActionsWith, REPEAT_ITEM_VAR, vocabTextFor } from '@dominevo/types'
 import {
+  CommandField,
+  type CommandOrder,
   type DeviceListState,
   type DeviceValueGroup,
   DeviceValueGroupList,
   DeviceValuePanel,
+  DomainTargetForm,
   Input,
   type PickedValue,
   Radio,
-  SegmentedChoice,
+  type TargetMode,
+  TargetModeSwitch,
+  useActionTargetLabel,
   useDeviceManagerListAll,
+  useDeviceManagerListAreas,
   useRecentDevices,
 } from '@dominevo/ui-library'
 import { type ReactNode, useMemo, useState } from 'react'
@@ -33,18 +40,15 @@ import {
   useDynamicOfferAnswers,
 } from '../../pages/build/flow/use-dynamic-choices'
 import { type PickerDevice, toPickerDevices } from '../device/customize/source-picker-model'
-import { SourceSelectorColumns } from '../device/customize/source-selector/source-selector-columns'
-import {
-  type SourceSelectorStep,
-  stepAfterBack,
-  stepAfterDone,
-} from '../device/customize/source-selector/source-selector-steps'
 import { vocabularyCapTitle } from '../device/customize/vocabulary-field-label'
 import {
   type ActionFleetDevice,
   type ActionPickMode,
+  type DomainDevice,
+  domainDeviceIds,
   fleetActions,
   groupActionsByCap,
+  hasDynamicArg,
   keepCompatibleAction,
   keepOfferingDevices,
   matchesActionQuery,
@@ -60,7 +64,7 @@ export interface ActionPickDraft {
   readonly actionId: string | null
 }
 
-export interface ActionPickerProps {
+export interface CommandPickerProps {
   readonly value: ActionPickDraft
   readonly onChange: (next: ActionPickDraft) => void
   /** Offer "the device that triggered this run" (`{ $var: 'deviceId' }`). */
@@ -71,14 +75,14 @@ export interface ActionPickerProps {
   readonly multiple?: boolean
   /** Device types this surface never offers. */
   readonly excludeTypes?: readonly string[]
-  /** Step 3: the picked command's open args, drawn under the columns. */
+  /** Given: the devices column also offers "By area/type" (a domain target), read over these devices. */
+  readonly domainDevices?: readonly DomainDevice[]
+  /** The value column: the picked command's open args. */
   readonly args?: ReactNode
   readonly fillHeight?: boolean
 }
 
-type VocabLocaleKey = Locale
-
-function localeOf(language: string): VocabLocaleKey {
+function localeOf(language: string): Locale {
   return language.toLowerCase().startsWith('it') ? 'it' : 'en'
 }
 
@@ -90,12 +94,11 @@ function listStateOf(devices: string, caps: string): DeviceListState {
 
 /** The same fleet, with the binding answer folded in. */
 function useActionFleet(excludeTypes: readonly string[] | undefined): {
-  readonly rows: readonly PickerDevice[]
   readonly fleet: readonly ActionFleetDevice[]
   readonly listState: DeviceListState
 } {
   const devices = useDeviceManagerListAll({ projection: 'slim' })
-  const rows = useMemo(() => {
+  const rows = useMemo<readonly PickerDevice[]>(() => {
     const all = devices.status === 'success' ? toPickerDevices(devices.data) : []
     const excluded = new Set(excludeTypes ?? [])
     return all.filter((row) => !excluded.has(row.type))
@@ -111,16 +114,12 @@ function useActionFleet(excludeTypes: readonly string[] | undefined): {
     [rows, caps.data],
   )
   const capsStatus = rows.length === 0 && devices.status === 'success' ? 'success' : caps.status
-  return {
-    rows,
-    fleet,
-    listState: listStateOf(devices.status, capsStatus),
-  }
+  return { fleet, listState: listStateOf(devices.status, capsStatus) }
 }
 
 function actionGroups(
   actions: readonly ResolvedVocabAction[],
-  locale: VocabLocaleKey,
+  locale: Locale,
   language: string,
 ): readonly DeviceValueGroup[] {
   return groupActionsByCap(actions).map((group) => ({
@@ -152,20 +151,10 @@ function PseudoTargets({
   const { t } = useTranslation()
   const entries = [
     ...(allowTriggerDevice
-      ? [
-          {
-            name: TRIGGER_DEVICE_VAR,
-            label: t('customize.sourceSelector.action.triggerDevice'),
-          },
-        ]
+      ? [{ name: TRIGGER_DEVICE_VAR, label: t('customize.sourceSelector.action.triggerDevice') }]
       : []),
     ...(round
-      ? [
-          {
-            name: REPEAT_ITEM_VAR,
-            label: t('customize.sourceSelector.action.roundDevice'),
-          },
-        ]
+      ? [{ name: REPEAT_ITEM_VAR, label: t('customize.sourceSelector.action.roundDevice') }]
       : []),
   ]
   if (entries.length === 0) return null
@@ -188,6 +177,20 @@ function PseudoTargets({
   )
 }
 
+/** The picked target, named through the shared resolvers; a variable by its sentence. */
+function TargetName({ target }: { readonly target: ActionTarget }): ReactNode {
+  const { t } = useTranslation()
+  const named = useActionTargetLabel(target)
+  if (target.kind === 'var') {
+    return target.name === TRIGGER_DEVICE_VAR
+      ? t('customize.sourceSelector.action.triggerDevice')
+      : target.name === REPEAT_ITEM_VAR
+        ? t('customize.sourceSelector.action.roundDevice')
+        : named
+  }
+  return named
+}
+
 /**
  * A command whose argument the device answers (a `dynamic` offer: its presets)
  * can be sent to one device only: picking another replaces the first.
@@ -202,29 +205,56 @@ function oneDeviceForDynamic(
   return last === undefined ? target : { kind: 'devices', ids: [last] }
 }
 
-export function ActionPicker({
+export function CommandPicker({
   value,
   onChange,
   allowTriggerDevice = false,
   roundDevices,
   multiple = true,
   excludeTypes,
+  domainDevices,
   args,
   fillHeight = false,
-}: ActionPickerProps): ReactNode {
+}: CommandPickerProps): ReactNode {
   const { t, i18n } = useTranslation()
   const locale = localeOf(i18n.language)
   const [mode, setMode] = useState<ActionPickMode>('by-device')
-  const [step, setStep] = useState<SourceSelectorStep>('devices')
   const [query, setQuery] = useState('')
   const { fleet, listState } = useActionFleet(excludeTypes)
+  const { data: areas } = useDeviceManagerListAreas(undefined, {
+    enabled: domainDevices !== undefined,
+  })
   const recents = useRecentDevices('command-devices')
   const context = useMemo(
     () => (roundDevices === undefined ? {} : { roundDevices }),
     [roundDevices],
   )
+  const targetMode: TargetMode = value.target?.kind === 'domain' ? 'domain' : 'devices'
+  const [domainOpen, setDomainOpen] = useState(targetMode === 'domain')
+  const domainMode = domainDevices !== undefined && (domainOpen || targetMode === 'domain')
+
+  // A domain offers what the devices it covers offer, minus the commands answered per device;
+  // until the areas and the bindings answered it offers nothing, and drops nothing (D315).
+  const domainKnown = areas !== undefined && listState === 'answered'
+  const domainActions = (target: ActionTarget | null): readonly ResolvedVocabAction[] => {
+    if (target?.kind !== 'domain' || domainDevices === undefined || !domainKnown) return []
+    const covered = new Set(domainDeviceIds(domainDevices, areas, target) ?? [])
+    return fleetActions(fleet.filter((device) => covered.has(device.id))).filter(
+      (action) => !hasDynamicArg(action),
+    )
+  }
+  const offeredFor = (target: ActionTarget | null): readonly ResolvedVocabAction[] =>
+    target?.kind === 'domain' ? domainActions(target) : targetActions(fleet, target, context)
+  const keepActionFor = (target: ActionTarget | null, actionId: string | null): string | null => {
+    if (target?.kind === 'domain') {
+      if (actionId === null || !domainKnown) return actionId
+      return domainActions(target).some((a) => a.id === actionId) ? actionId : null
+    }
+    return keepCompatibleAction(fleet, target, actionId, context)
+  }
+
   const targeted = useMemo(
-    () => targetActions(fleet, value.target, context),
+    () => (value.target?.kind === 'domain' ? [] : targetActions(fleet, value.target, context)),
     [fleet, value.target, context],
   )
   // One device: a command whose list that device ANSWERED empty is withdrawn
@@ -237,22 +267,26 @@ export function ActionPicker({
       : null
   const answerOf = useDynamicOfferAnswers(oneDevice, targeted)
   const gateOf = useActionGateAnswers(oneDevice, targeted)
-  const offered = oneDevice === null ? targeted : offeredActionsWith(targeted, answerOf, gateOf)
+  const offered =
+    value.target?.kind === 'domain'
+      ? domainActions(value.target)
+      : oneDevice === null
+        ? targeted
+        : offeredActionsWith(targeted, answerOf, gateOf)
   const everyAction = useMemo(() => fleetActions(fleet), [fleet])
   const pickedAction = everyAction.find((a) => a.id === value.actionId)
   const setTarget = (picked: ActionTarget | null): void => {
     const target = oneDeviceForDynamic(picked, mode === 'by-action' ? pickedAction : undefined)
     // By device: a new target keeps the command only if it still offers it.
-    // By action: the device list already offers only the picked command.
-    const actionId =
-      mode === 'by-device'
-        ? keepCompatibleAction(fleet, target, value.actionId, context)
-        : value.actionId
+    // By command: the device list already offers only the picked command.
+    const actionId = mode === 'by-device' ? keepActionFor(target, value.actionId) : value.actionId
     onChange({ target, actionId })
   }
-  const setAction = (actionId: string): void => {
+  const setAction = (actionId: string | null): void => {
     const target =
-      mode === 'by-action' ? keepOfferingDevices(fleet, value.target, actionId) : value.target
+      mode === 'by-action' && actionId !== null
+        ? keepOfferingDevices(fleet, value.target, actionId)
+        : value.target
     onChange({ target, actionId })
   }
 
@@ -271,41 +305,54 @@ export function ActionPicker({
         : [next.deviceId]
     setTarget(nextIds.length === 0 ? null : { kind: 'devices', ids: nextIds })
   }
-  const deviceList = (
-    <div
-      className={fillHeight ? 'flex min-h-0 flex-1 flex-col gap-2' : 'flex min-h-0 flex-col gap-2'}
-      data-testid="action-device-column"
-    >
-      <h3 className="text-caption font-medium text-foreground-muted">
-        {t('customize.sourceSelector.action.devicesHeading')}
-      </h3>
-      <PseudoTargets
-        target={value.target}
-        allowTriggerDevice={allowTriggerDevice && (mode === 'by-device' || value.actionId !== null)}
-        round={roundDevices !== undefined}
-        onPick={setTarget}
-      />
-      {mode === 'by-action' && value.actionId === null ? (
-        <p className="text-caption text-foreground-subtle">
-          {t('customize.sourceSelector.action.pickActionFirst')}
-        </p>
+  const switchTargetMode = (next: TargetMode): void => {
+    setDomainOpen(next === 'domain')
+    setTarget(next === 'domain' ? { kind: 'domain' } : null)
+  }
+
+  const waitsForAction = mode === 'by-action' && value.actionId === null
+  const deviceColumn = (
+    <div className="flex min-h-0 flex-1 flex-col gap-2" data-testid="action-device-column">
+      {domainDevices !== undefined && (
+        <TargetModeSwitch value={domainMode ? 'domain' : 'devices'} onChange={switchTargetMode} />
+      )}
+      {domainMode && value.target?.kind === 'domain' ? (
+        <DomainTargetForm value={value.target} onChange={setTarget} />
       ) : (
-        <DeviceValuePanel
-          requires={deviceRequires}
-          excludeTypes={excludeTypes}
-          kind="device"
-          multiple={multiple}
-          picked={pickedDevices}
-          onSelect={onSelectDevice}
-          railFirst={false}
-          filterPlacement="above"
-          requiresLabel={
-            pickedAction === undefined ? undefined : vocabTextFor(locale).text(pickedAction.label)
-          }
-          recentIds={recents.ids}
-          autoFocus={mode === 'by-device'}
-          fill={fillHeight}
-        />
+        <>
+          <PseudoTargets
+            target={value.target}
+            allowTriggerDevice={
+              allowTriggerDevice && (mode === 'by-device' || value.actionId !== null)
+            }
+            round={roundDevices !== undefined}
+            onPick={setTarget}
+          />
+          {waitsForAction ? (
+            <p className="text-caption text-foreground-subtle">
+              {t('customize.sourceSelector.action.pickActionFirst')}
+            </p>
+          ) : (
+            <DeviceValuePanel
+              requires={deviceRequires}
+              excludeTypes={excludeTypes}
+              kind="device"
+              multiple={multiple}
+              picked={pickedDevices}
+              onSelect={onSelectDevice}
+              railFirst={false}
+              filterPlacement="above"
+              requiresLabel={
+                pickedAction === undefined
+                  ? undefined
+                  : vocabTextFor(locale).text(pickedAction.label)
+              }
+              recentIds={recents.ids}
+              autoFocus={mode === 'by-device'}
+              fill
+            />
+          )}
+        </>
       )}
     </div>
   )
@@ -314,11 +361,8 @@ export function ActionPicker({
   const filtered = listed.filter((action) =>
     matchesActionQuery(action, locale, vocabularyCapTitle(action.cap, i18n.language), query),
   )
-  const actionList = (
+  const commandColumn = (
     <div className="flex min-h-0 flex-col gap-2" data-testid="action-command-column">
-      <h3 className="text-caption font-medium text-foreground-muted">
-        {t('customize.sourceSelector.action.actionsHeading')}
-      </h3>
       {(mode === 'by-action' || listed.length >= 8) && (
         <Input
           type="search"
@@ -364,77 +408,52 @@ export function ActionPicker({
     </div>
   )
 
-  const leftPicked = mode === 'by-device' ? value.target !== null : value.actionId !== null
-  const leftCount =
-    mode === 'by-device'
-      ? value.target?.kind === 'devices'
-        ? value.target.ids.length
-        : value.target === null
-          ? 0
-          : 1
-      : value.actionId === null
-        ? 0
-        : 1
+  const hasArgs = args !== undefined && args !== null
+  const valueColumn =
+    value.actionId === null || value.target === null ? (
+      <p className="text-caption text-foreground-subtle" data-testid="action-value-wait">
+        {t('customize.sourceSelector.action.pickBothFirst')}
+      </p>
+    ) : hasArgs ? (
+      <div data-testid="action-args" className="flex flex-col gap-2">
+        {args}
+      </div>
+    ) : (
+      <p className="text-caption text-foreground-subtle" data-testid="action-value-none">
+        {t('customize.sourceSelector.action.noValue')}
+      </p>
+    )
+
+  const order: CommandOrder = mode === 'by-device' ? 'device-first' : 'command-first'
+  const labelled = listed.find((a) => a.id === value.actionId) ?? pickedAction
+  const commandLabel =
+    value.actionId === null
+      ? null
+      : labelled === undefined
+        ? value.actionId
+        : vocabTextFor(locale).text(labelled.label)
   return (
-    <div className={fillHeight ? 'flex min-h-0 flex-1 flex-col gap-3' : 'flex flex-col gap-3'}>
-      <SegmentedChoice<ActionPickMode>
-        label={t('customize.sourceSelector.action.mode')}
-        value={mode}
-        options={[
-          {
-            value: 'by-device',
-            label: t('customize.sourceSelector.action.byDevice'),
-          },
-          {
-            value: 'by-action',
-            label: t('customize.sourceSelector.action.byAction'),
-          },
-        ]}
-        onChange={(next) => {
-          if (next === 'by-device') {
-            const actionId = keepCompatibleAction(fleet, value.target, value.actionId, context)
-            if (actionId !== value.actionId) onChange({ target: value.target, actionId })
-          }
-          setMode(next)
-          setStep('devices')
-          setQuery('')
-        }}
-      />
-      <SourceSelectorColumns
-        step={step}
-        devices={mode === 'by-device' ? deviceList : actionList}
-        values={mode === 'by-device' ? actionList : deviceList}
-        back={
-          leftPicked
-            ? {
-                label: t('customize.sourceSelector.backToDevices'),
-                ariaLabel: t('customize.sourceSelector.backToDevices'),
-              }
-            : null
+    <CommandField
+      order={order}
+      onOrderChange={(next) => {
+        const nextMode: ActionPickMode = next === 'device-first' ? 'by-device' : 'by-action'
+        if (nextMode === 'by-device') {
+          const actionId = keepActionFor(value.target, value.actionId)
+          if (actionId !== value.actionId) onChange({ target: value.target, actionId })
         }
-        onBack={() => setStep(stepAfterBack())}
-        done={{
-          countLabel: t('customize.sourceSelector.pickedCount', {
-            count: leftCount,
-          }),
-          label: t('customize.sourceSelector.done'),
-          disabled: !leftPicked,
-        }}
-        onDone={() => {
-          const next = stepAfterDone(leftCount)
-          if (next !== null) setStep(next)
-        }}
-        fillHeight={fillHeight}
-        balanced
-      />
-      {args !== undefined && args !== null && value.actionId !== null && value.target !== null && (
-        <div
-          data-testid="action-args"
-          className="flex max-h-[40%] shrink-0 flex-col gap-2 overflow-y-auto border-t border-border pt-3"
-        >
-          {args}
-        </div>
-      )}
-    </div>
+        setMode(nextMode)
+        setQuery('')
+      }}
+      targetLabel={value.target === null ? null : <TargetName target={value.target} />}
+      onClearTarget={() => setTarget(null)}
+      commandLabel={commandLabel}
+      onClearCommand={() => setAction(null)}
+      devices={deviceColumn}
+      commands={commandColumn}
+      value={valueColumn}
+      hasTarget={value.target !== null}
+      hasCommand={value.actionId !== null}
+      fillHeight={fillHeight}
+    />
   )
 }

@@ -312,6 +312,7 @@ jobs:
             scripts/check-no-customize-device-picker-dialog.ts \
             scripts/check-one-instance-create-door.ts \
             scripts/check-action-block-importers.ts \
+            scripts/check-no-legacy-selector-pickers.ts \
             scripts/check-no-addon-level-settings.ts \
             scripts/check-no-integration-settings.ts \
             scripts/check-hub-settings-ready-before-forks.ts \

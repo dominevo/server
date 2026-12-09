@@ -341,7 +341,6 @@ export async function searchDevices(
       listed.push(c)
     } else {
       hiddenIncompatible += 1
-      if (input.includeIncompatible === true) listed.push(c)
     }
   }
 

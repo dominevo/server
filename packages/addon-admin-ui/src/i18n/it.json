@@ -3109,10 +3109,8 @@
       "pickDevice": "Scegli la sorgente per {{title}}",
       "direct": "va bene così",
       "withConversion": "convertibile, {{name}}",
-      "backToDevices": "Torna ai dispositivi",
       "noDevice": "Scegli un dispositivo a sinistra.",
       "noStateField": "Questo dispositivo non ha una lettura acceso/spento che questa estensione possa usare.",
-      "done": "Fatto",
       "pickedCount_one": "{{count}} selezionato",
       "pickedCount_other": "{{count}} selezionati",
       "sourceReads": "Legge {{value}} adesso",
@@ -3120,18 +3118,15 @@
       "action": {
         "triggerDevice": "Il dispositivo che ha avviato questa esecuzione",
         "roundDevice": "Il dispositivo di questo giro",
-        "devicesHeading": "Dispositivi",
         "pickActionFirst": "Scegli prima un comando",
-        "actionsHeading": "Comandi",
         "search": "Cerca comandi",
         "pickDeviceFirst": "Scegli prima un dispositivo",
         "loading": "Caricamento comandi…",
         "noMatch": "Nessun comando corrisponde a “{{query}}”",
         "noCommon": "Questi dispositivi non hanno comandi in comune",
         "none": "Questo dispositivo non ha comandi",
-        "mode": "Scegli per",
-        "byDevice": "Per dispositivo",
-        "byAction": "Per azione"
+        "pickBothFirst": "Scegli un dispositivo e un comando per impostarne il valore.",
+        "noValue": "Questo comando non ha valori da impostare."
       }
     },
     "linkedActions": {
@@ -6912,7 +6907,9 @@
         "on": "è acceso",
         "off": "è spento",
         "only": "Solo mentre un dispositivo risulta"
-      }
+      },
+      "addAction": "Aggiungi azione…",
+      "addEntry": "Aggiungi"
     },
     "quickEdit": {
       "title": "Modifica rapida",
@@ -11670,17 +11667,12 @@
       "none": "Questo dispositivo non dichiara eventi."
     },
     "deviceActionPicker": {
-      "add": "Aggiungi azione…",
       "allDevices": "tutti i dispositivi",
       "allOfType": "tutti: {{type}}",
       "anyType": "Qualsiasi tipo",
       "byDevice": "Dispositivi",
       "byDomain": "Per area/tipo",
-      "confirmAdd": "Aggiungi",
-      "confirmSave": "Salva",
-      "devices": "{{count}} dispositivo/i",
       "inRoom": "{{what}} in {{room}}",
-      "next": "Avanti",
       "type": "Tipo di dispositivo",
       "area": "Area",
       "anyArea": "Qualsiasi area",
@@ -12251,6 +12243,19 @@
       "remove": "Rimuovi il dispositivo",
       "removePick": "Rimuovi questo evento",
       "clearEvent": "Rimuovi l'evento"
+    },
+    "commandField": {
+      "deviceColumn": "Dispositivi",
+      "commandColumn": "Comando",
+      "valueColumn": "Valore",
+      "orderLabel": "Scegli per",
+      "byDevice": "Per dispositivo",
+      "byCommand": "Per comando",
+      "noTarget": "Nessun dispositivo scelto",
+      "noCommand": "Nessun comando scelto",
+      "removeTarget": "Rimuovi il dispositivo",
+      "removeCommand": "Rimuovi il comando",
+      "targetMode": "Destinazione"
     }
   },
   "helpers": {

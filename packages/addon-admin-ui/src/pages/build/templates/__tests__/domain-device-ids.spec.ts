@@ -7,7 +7,7 @@
 import { type Area, DeviceType } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import type { AutomationDevice } from '../../automation/automation-data'
-import { domainDeviceIds } from '../TemplateActionPicker'
+import { domainDeviceIds } from '../../../../components/device-do-action/action-picker-model'
 
 const area = (id: string, parentId: string | null): Area => ({ id, name: id, parentId })
 const AREAS: readonly Area[] = [area('home', null), area('kitchen', 'home'), area('garden', null)]
