@@ -44,6 +44,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Device runtime state accepts a write filter per cap, used to keep a held press out of the event-emitter slice
 - Device adoption refuses an empty integrationId or addonId
 
+
+
+
+
+
 ## [0.1.64] - 2026-12-08
 
 ### Added

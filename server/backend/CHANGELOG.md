@@ -39,6 +39,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added a read-only "what refers to this device" query (deviceManager.getDeviceUse), answered by each addon that holds references to a device
 - Adoption calls that name only an integration id now resolve its addon, and an empty addonId or integrationId is refused at the input
 
+
+
+
+
+
 ## [0.1.105] - 2026-12-09
 
 ### Fixed
