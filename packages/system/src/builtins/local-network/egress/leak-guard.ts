@@ -3,11 +3,19 @@ import * as tls from 'node:tls'
 import type { RouteVerdict } from '@dominevo/types'
 import type { FrontUpstream } from './upstreams.js'
 
-/** Two independent echo services: a single one failing, or lying, must not decide a verdict. */
+/**
+ * Two independent echo services: a single one failing, or lying, must not decide a verdict. Both
+ * answer over IPv4 ONLY (an A record, no AAAA): the through-tunnel and the direct lookup compare
+ * like with like whichever way each side resolves, and a node with global IPv6 can never get an
+ * IPv4 answer from one service and an IPv6 one from the other (`icanhazip.com` does that).
+ */
 export const DEFAULT_ECHO_URLS: readonly [string, string] = [
   'https://api.ipify.org',
-  'https://icanhazip.com',
+  'https://ipv4.icanhazip.com',
 ]
+
+/** Receives the reason a lookup produced no address. */
+export type LookupReport = (reason: string) => void
 
 const MAX_ECHO_BYTES = 4096
 
@@ -19,11 +27,13 @@ export async function lookupIp(
   upstream: FrontUpstream,
   echoUrl: string,
   timeoutMs = 10_000,
+  report: LookupReport = () => undefined,
 ): Promise<string | null> {
   let url: URL
   try {
     url = new URL(echoUrl)
   } catch {
+    report(`${echoUrl}: not a URL`)
     return null
   }
   const secure = url.protocol === 'https:'
@@ -32,6 +42,7 @@ export async function lookupIp(
   let socket: net.Socket | undefined
   const timer = new Promise<null>((resolve) => {
     setTimeout(() => {
+      report(`${echoUrl}: timed out after ${timeoutMs} ms`)
       socket?.destroy()
       raw?.destroy()
       resolve(null)
@@ -49,14 +60,27 @@ export async function lookupIp(
       const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk))
       chunks.push(buf)
       size += buf.length
-      if (size > MAX_ECHO_BYTES) return null
+      if (size > MAX_ECHO_BYTES) {
+        report(`${echoUrl}: answer larger than ${MAX_ECHO_BYTES} bytes`)
+        return null
+      }
     }
     const text = Buffer.concat(chunks).toString('latin1')
     const split = text.indexOf('\r\n\r\n')
-    if (split < 0 || !/^HTTP\/1\.[01] 200/.test(text)) return null
+    if (split < 0 || !/^HTTP\/1\.[01] 200/.test(text)) {
+      report(`${echoUrl}: answered "${text.split('\r\n')[0]?.slice(0, 60) ?? ''}", not a 200`)
+      return null
+    }
     const body = text.slice(split + 4).trim()
-    return net.isIP(body) === 0 ? null : body
-  })().catch(() => null)
+    if (net.isIP(body) === 0) {
+      report(`${echoUrl}: the body is not an address`)
+      return null
+    }
+    return body
+  })().catch((err: unknown) => {
+    report(`${echoUrl}: ${err instanceof Error ? err.message : String(err)}`)
+    return null
+  })
   try {
     return await Promise.race([work, timer])
   } finally {
@@ -73,11 +97,17 @@ export async function agreedIp(
   upstream: FrontUpstream,
   urls: readonly [string, string],
   timeoutMs?: number,
+  report: LookupReport = () => undefined,
 ): Promise<string | null> {
   const [a, b] = await Promise.all([
-    lookupIp(upstream, urls[0], timeoutMs),
-    lookupIp(upstream, urls[1], timeoutMs),
+    lookupIp(upstream, urls[0], timeoutMs, report),
+    lookupIp(upstream, urls[1], timeoutMs, report),
   ])
+  if (a !== null && b !== null && a !== b) {
+    report(
+      `the two services disagree: ${urls[0]} said ${a} (IPv${net.isIP(a)}), ${urls[1]} said ${b} (IPv${net.isIP(b)})`,
+    )
+  }
   return a !== null && a === b ? a : null
 }
 

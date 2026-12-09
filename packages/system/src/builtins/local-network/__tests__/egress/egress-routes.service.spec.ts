@@ -119,6 +119,21 @@ describe('acquire', () => {
 })
 
 describe('storage', () => {
+  it('stores the node, never the runner id a forked addon calls with', async () => {
+    const { service, mem } = await build('hub')
+    const viaUpsert = await service.upsertRoute(homeRoute('a', 'hub/series-scraper'))
+    const viaImport = await service.importRoute({
+      externalKey: 'k1',
+      route: homeRoute('b', 'hub/series-scraper'),
+    })
+    const store = RouteStore.of(mem.records)
+    expect((await store.get(viaUpsert.id))?.route.nodeId).toBe('hub')
+    expect((await store.get(viaImport.id))?.route.nodeId).toBe('hub')
+    expect(await service.acquire({ routeId: viaUpsert.id, purpose: 'p' })).not.toMatchObject({
+      reason: 'wrong-node',
+    })
+  })
+
   it('keeps a secret in the keychain: the row holds a marker, the view only a flag', async () => {
     const { service, mem } = await build('hub')
     const { id } = await service.upsertRoute({

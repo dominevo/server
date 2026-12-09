@@ -208,6 +208,30 @@ describe('RouteController fail-closed front (VPN)', () => {
     expect(runtime.directIp).toBeNull()
   })
 
+  it('logs WHY a check gave no address, tagged with the route id', async () => {
+    const lines: { msg: string; meta: unknown }[] = []
+    const logged = {
+      ...logger,
+      warn: (msg: string, extras?: { meta?: unknown }) => lines.push({ msg, meta: extras?.meta }),
+    }
+    controller = new RouteController(
+      vpnRoute(),
+      deps({
+        logger: logged,
+        lookup: async (up: FrontUpstream, _urls, report) => {
+          if (up === directUpstream) return '203.0.113.5'
+          report('https://a.example: connection refused')
+          return null
+        },
+      }),
+    )
+    await controller.start()
+    await until(() => controller?.getRuntime().lastCheckedAt !== null)
+    const line = lines.find((l) => l.msg.includes('leak check: no exit address'))
+    expect(line?.msg).toContain('https://a.example: connection refused')
+    expect(line?.meta).toEqual({ routeId: 'r1' })
+  })
+
   it('deletes the 0600 config once the route is healthy', async () => {
     controller = new RouteController(vpnRoute(), deps())
     await controller.start()

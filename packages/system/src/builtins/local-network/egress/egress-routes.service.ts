@@ -7,6 +7,7 @@ import type {
   RouteRuntime,
   RouteView,
 } from '@dominevo/types'
+import { toNodeId } from '@dominevo/types'
 import type { EgressLogger } from './egress-logger.js'
 import { RouteController, type ControllerDeps } from './route-controller.js'
 import { type RouteStore, type SkippedRoute, viewOf } from './route-store.js'
@@ -38,6 +39,15 @@ const DEFAULT_RECONCILE_MS = 60_000
 function callerOf(input: object): string {
   const stamped: unknown = Reflect.get(input, 'callerAddonId')
   return typeof stamped === 'string' && stamped.length > 0 ? stamped : 'unknown'
+}
+
+/**
+ * A route runs on a NODE. A forked addon's caller id is its runner id (`<nodeId>/<addonId>`), which
+ * no node answers to: the route would be stored as wrong-node forever. Store the node.
+ */
+function withNodeId(route: RouteInput): RouteInput {
+  const nodeId = toNodeId(route.nodeId)
+  return nodeId === route.nodeId ? route : { ...route, nodeId }
 }
 
 /**
@@ -185,7 +195,8 @@ export class EgressRoutesService implements IEgressRoutesProvider {
     )
   }
 
-  async upsertRoute(input: RouteInput): Promise<{ id: string }> {
+  async upsertRoute(raw: RouteInput): Promise<{ id: string }> {
+    const input = withNodeId(raw)
     if (input.kind === 'vpn-wireguard') assertValidWireguardConfig(input.config)
     if (input.kind === 'proxy') assertValidProxyConfig(input.config)
     const before = input.id === undefined ? null : await this.deps.store.get(input.id)
@@ -269,14 +280,15 @@ export class EgressRoutesService implements IEgressRoutesProvider {
     externalKey: string
     route: RouteInput
   }): Promise<{ id: string; created: boolean }> {
+    const route = withNodeId(input.route)
     const existing = await this.deps.store.findByExternalKey(input.externalKey)
     if (existing !== null) return { id: existing, created: false }
-    if (input.route.kind === 'vpn-wireguard') assertValidWireguardConfig(input.route.config)
-    if (input.route.kind === 'proxy') assertValidProxyConfig(input.route.config)
-    const id = await this.deps.store.upsert(input.route, {
+    if (route.kind === 'vpn-wireguard') assertValidWireguardConfig(route.config)
+    if (route.kind === 'proxy') assertValidProxyConfig(route.config)
+    const id = await this.deps.store.upsert(route, {
       externalKey: input.externalKey,
     })
-    await this.push([input.route.nodeId])
+    await this.push([route.nodeId])
     return { id, created: true }
   }
 }

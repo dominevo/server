@@ -6,7 +6,13 @@ import type {
   RouteVerdict,
 } from '@dominevo/types'
 import type { EgressLogger } from './egress-logger.js'
-import { agreedIp, DEFAULT_ECHO_URLS, evaluateLeak, nextVerdict } from './leak-guard.js'
+import {
+  agreedIp,
+  DEFAULT_ECHO_URLS,
+  evaluateLeak,
+  type LookupReport,
+  nextVerdict,
+} from './leak-guard.js'
 import { type FrontDecision, RouteFront } from './route-front.js'
 import type { StoredRoute } from './route-store.js'
 import {
@@ -43,6 +49,7 @@ export interface ControllerDeps {
   readonly lookup?: (
     upstream: FrontUpstream,
     urls: readonly [string, string],
+    report: LookupReport,
   ) => Promise<string | null>
   /** Specs shorten the supervisor's timings. */
   readonly supervisor?: Partial<SupervisorOptions>
@@ -281,12 +288,20 @@ export class RouteController {
     if (route.kind === 'direct' || route.kind === 'home') return
     if (route.kind === 'vpn-wireguard' && this.state !== 'ready') return
     const instance = this.instance
-    const lookup = this.deps.lookup ?? ((up, urls) => agreedIp(up, urls))
+    const lookup = this.deps.lookup ?? ((up, urls, report) => agreedIp(up, urls, undefined, report))
     const urls = this.deps.echoUrls ?? DEFAULT_ECHO_URLS
+    const why = { exit: [] as string[], direct: [] as string[] }
     const [exitIp, directIp] = await Promise.all([
-      lookup(this.upstream(), urls),
-      lookup(directUpstream, urls),
+      lookup(this.upstream(), urls, (r) => why.exit.push(r)),
+      lookup(directUpstream, urls, (r) => why.direct.push(r)),
     ])
+    for (const side of ['exit', 'direct'] as const) {
+      if ((side === 'exit' ? exitIp : directIp) !== null) continue
+      this.deps.logger.warn(
+        `route "${route.name}" (${route.id}) leak check: no ${side} address (${why[side].join('; ') || 'no reason reported'})`,
+        { meta: { routeId: route.id } },
+      )
+    }
     if (this.stopped || instance !== this.instance) return
     this.lastCheckedAt = this.now()
     this.exitIp = exitIp
