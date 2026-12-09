@@ -26,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - the 'outdated' version banner clears as soon as ops_update_apply has answered, instead of lingering for up to 15 minutes
 - The setup check no longer assumes a camera count: with none given it sizes the base load and says no cameras yet
 
+
+
+
 ## [0.1.21] - 2026-12-08
 
 ### Changed
