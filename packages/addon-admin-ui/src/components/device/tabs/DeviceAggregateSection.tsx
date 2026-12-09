@@ -23,7 +23,7 @@ import type {
 } from '../../../types/config-ui'
 import { TabbedSettingsForm, type LeadingSettingsTab } from '../../form-builder/TabbedSettingsForm'
 import { useQuickDetailSave } from '../quick-detail-save'
-import { findAddonActionTarget } from './addon-action-dispatch'
+import { dispatchAddonAction, findAddonActionTarget } from './addon-action-dispatch'
 import { isDeviceExportSection } from './device-export-tab'
 import { isConfigTabSection } from './config-tab-sections'
 import { buildVisibilityContext } from './visibility-context'
@@ -608,11 +608,7 @@ export function DeviceAggregateSection({
     // to the button's status line.
     const addonTarget = findAddonActionTarget(enforced?.sections ?? [], action, key)
     if (addonTarget) {
-      const addonResult: unknown = await system.trpcClient.addons.custom.mutate({
-        addonId: addonTarget.addonId,
-        action: addonTarget.action,
-        input: value,
-      })
+      const addonResult: unknown = await dispatchAddonAction(system.trpcClient, addonTarget, value)
       queryClient.invalidateQueries({ queryKey: [['deviceManager', 'getDeviceAggregate']] })
       queryClient.invalidateQueries({ queryKey: [['deviceManager', 'getDeviceSettingsAggregate']] })
       return addonResult

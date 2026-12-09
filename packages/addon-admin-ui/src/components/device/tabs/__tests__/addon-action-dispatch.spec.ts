@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { ConfigSectionWithValues } from '../../../../types/config-ui'
-import { findAddonActionTarget } from '../addon-action-dispatch'
+import { dispatchAddonAction, findAddonActionTarget } from '../addon-action-dispatch'
 
-const sections = [
+const sections: ConfigSectionWithValues[] = [
   {
     id: 'buttons',
     title: 'Buttons',
@@ -24,7 +24,7 @@ const sections = [
       },
     ],
   },
-] as unknown as ConfigSectionWithValues[]
+]
 
 describe('findAddonActionTarget (planning#1086)', () => {
   it('resolves the owning addon of a nested addon-action-button', () => {
@@ -36,5 +36,26 @@ describe('findAddonActionTarget (planning#1086)', () => {
   it('returns null for an unknown key or action', () => {
     expect(findAddonActionTarget(sections, 'setButtonEvents', 'nope')).toBeNull()
     expect(findAddonActionTarget(sections, 'other', 'buttonEvents_A:1')).toBeNull()
+  })
+})
+
+describe('dispatchAddonAction (planning#1086)', () => {
+  const target = { addonId: 'provider-homematic', action: 'setButtonEvents' }
+  it('calls addons.custom with addonId, action and input', async () => {
+    const mutate = vi.fn().mockResolvedValue({ ok: true })
+    const input = { address: 'A:1', enabled: true }
+    const result = await dispatchAddonAction({ addons: { custom: { mutate } } }, target, input)
+    expect(result).toEqual({ ok: true })
+    expect(mutate).toHaveBeenCalledWith({
+      addonId: 'provider-homematic',
+      action: 'setButtonEvents',
+      input,
+    })
+  })
+  it('lets an error reach the caller', async () => {
+    const mutate = vi.fn().mockRejectedValue(new Error('ccu refused'))
+    await expect(
+      dispatchAddonAction({ addons: { custom: { mutate } } }, target, {}),
+    ).rejects.toThrow('ccu refused')
   })
 })

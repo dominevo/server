@@ -19,11 +19,3 @@ describe('device-action-button wiring', () => {
     expect(field).toMatch(/onAction\('device-custom-action', field\.action/)
   })
 })
-
-describe('addon-action-button on the device page (planning#1086)', () => {
-  it('handleAction dispatches through addons.custom before giving up', () => {
-    expect(agg).toMatch(/findAddonActionTarget\(/)
-    expect(agg).toMatch(/trpcClient\.addons\.custom\.mutate\(/)
-    expect(agg.indexOf('findAddonActionTarget(')).toBeLessThan(agg.indexOf('unknown action'))
-  })
-})
