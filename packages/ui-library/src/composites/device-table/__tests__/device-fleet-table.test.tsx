@@ -19,6 +19,15 @@ import type { DeviceItemDevice } from '../../device-item/helpers'
 import { DeviceFleetTable, type DeviceFleetTableProps } from '../device-fleet-table'
 import { deviceIntegrationResolver } from '../device-integration'
 
+// The delete confirm asks what the device is used by; here it answers "nothing".
+vi.mock('../../../generated/system-hooks', () => ({
+  useDeviceManagerGetDeviceUse: () => ({
+    isLoading: false,
+    data: { references: [], providers: [] },
+  }),
+  useAddonsList: () => ({ data: [] }),
+}))
+
 beforeAll(() => {
   class RO {
     observe() {}

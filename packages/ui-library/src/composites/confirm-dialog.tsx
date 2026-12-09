@@ -70,6 +70,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -82,9 +83,24 @@ import { createSharedContext } from '../lib/shared-context'
 
 export type DialogVariant = 'danger' | 'warning' | 'default'
 
+/**
+ * What a confirm's `renderBody` content can ask of its dialog: `block(reason)`
+ * disables the affirmative button until `block(null)` (a check that is still
+ * running, or one that found the action must not proceed). The body owns the
+ * wording of the reason; the dialog only keeps the button off.
+ */
+export interface ConfirmGate {
+  readonly block: (reason: string | null) => void
+}
+
 export interface ConfirmOptions {
   readonly title: string
   readonly message: string
+  /**
+   * Live content under the message (a query's answer). It is a component
+   * boundary, so it may call hooks; it reaches the dialog through `gate`.
+   */
+  readonly renderBody?: (gate: ConfirmGate) => ReactNode
   readonly confirmLabel?: string
   readonly cancelLabel?: string
   readonly variant?: DialogVariant
@@ -327,6 +343,8 @@ function DialogSurface({ state, onClose }: DialogSurfaceProps) {
   )
   const [error, setError] = useState<string | null>(null)
   const [running, setRunning] = useState(false)
+  const [blocked, setBlocked] = useState<string | null>(null)
+  const gate = useMemo<ConfirmGate>(() => ({ block: setBlocked }), [])
 
   // Open, then focus; restore focus on close. No trap — see the file docblock.
   useEffect(() => {
@@ -358,7 +376,7 @@ function DialogSurface({ state, onClose }: DialogSurfaceProps) {
   }, [state, onClose, running])
 
   const accept = useCallback(() => {
-    if (settled.current || running) return
+    if (settled.current || running || blocked !== null) return
     if (state.kind === 'confirm' && state.options.action !== undefined) {
       const action = state.options.action
       setError(null)
@@ -399,7 +417,7 @@ function DialogSurface({ state, onClose }: DialogSurfaceProps) {
     settled.current = true
     state.resolve(state.options.readOnly === true ? null : value)
     onClose()
-  }, [state, onClose, value, running])
+  }, [state, onClose, value, running, blocked])
 
   // Escape cancels, Enter takes the DEFAULT action. `stopPropagation` keeps the
   // key from also reaching the window listener of a modal underneath.
@@ -453,6 +471,7 @@ function DialogSurface({ state, onClose }: DialogSurfaceProps) {
         <p className="mt-2 text-xs text-foreground-subtle leading-relaxed whitespace-pre-line">
           {state.options.message}
         </p>
+        {state.kind === 'confirm' && state.options.renderBody?.(gate)}
         {error !== null && (
           <p
             role="alert"
@@ -490,7 +509,7 @@ function DialogSurface({ state, onClose }: DialogSurfaceProps) {
             type={state.kind === 'prompt' ? 'submit' : 'button'}
             ref={affirmativeIsDefault(state) ? defaultButtonRef : null}
             onClick={state.kind === 'prompt' ? undefined : accept}
-            disabled={running}
+            disabled={running || blocked !== null}
             aria-busy={running ? true : undefined}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors disabled:opacity-70 ${style.button}`}
           >

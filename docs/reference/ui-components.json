@@ -8001,6 +8001,27 @@
       "summary": "Runtime-string-safe lookup: device data crosses process / network boundaries as plain strings, so an unrecognised value falls back to the `Generic` meta instead of throwing."
     },
     {
+      "name": "DeviceUseSummary",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-use-summary.tsx",
+      "summary": "DeviceUseSummary — \"What happens when you delete this device\", shown inside the delete confirmation. It asks `deviceManager.getDeviceUse` and lists what refers to the device, grouped by what the delete will do to it.",
+      "props": [
+        {
+          "name": "deviceId",
+          "type": "number",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "gate",
+          "type": "ConfirmGate",
+          "optional": false,
+          "doc": ""
+        }
+      ]
+    },
+    {
       "name": "DeviceValueField",
       "kind": "component",
       "area": "composites",

@@ -12235,6 +12235,21 @@
     },
     "infoHint": {
       "label": "More information"
+    },
+    "deviceUse": {
+      "title": "What happens when you delete this device",
+      "checking": "Checking what uses this device…",
+      "blocked": "Remove what blocks the delete first",
+      "unknown": "What uses this device could not be checked, so it is unknown. You can still delete it.",
+      "none": "Nothing else uses this device.",
+      "partial": "The list above may be incomplete",
+      "couldNotCheck": "Couldn't check {{addon}}",
+      "effect": {
+        "blocksDelete": "Blocks the delete — remove or change these first",
+        "deleted": "Deleted together with the device",
+        "rewritten": "Kept, without this device",
+        "dropped": "Left as it is — only the link to this device is forgotten"
+      }
     }
   },
   "helpers": {
