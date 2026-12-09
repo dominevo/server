@@ -28,18 +28,10 @@ class QuietLogger implements IScopedLogger {
 }
 
 function candidate(stableId: string) {
-  return {
-    stableId,
-    type: DeviceType.Container,
-    suggestedName: stableId,
-    prefilledConfig: {},
-  }
+  return { stableId, type: DeviceType.Container, suggestedName: stableId, prefilledConfig: {} }
 }
 
-const mdnsMode: DiscoveryMode = {
-  kind: 'mdns',
-  serviceType: '_esphomelib._tcp',
-}
+const mdnsMode: DiscoveryMode = { kind: 'mdns', serviceType: '_esphomelib._tcp' }
 
 const sighting: DiscoveryObservation = {
   kind: 'mdns',
@@ -183,19 +175,13 @@ describe('discovery proposals', () => {
     expect(await svc.reportObservations([sighting])).toEqual({ proposed: 1 })
     expect((await svc.list()).map((p) => p.candidate.stableId)).toEqual(['esp-192.0.2.10'])
 
-    const other: DiscoveryObservation = {
-      ...sighting,
-      serviceType: '_hap._tcp',
-    }
+    const other: DiscoveryObservation = { ...sighting, serviceType: '_hap._tcp' }
     expect(await svc.reportObservations([other])).toEqual({ proposed: 0 })
   })
 
   it('a sweep records the providers candidates as proposals', async () => {
     const { open } = await openWorld()
-    const legacy: DiscoveryProvider = {
-      ...provider(),
-      getDiscoveryModes: async () => [],
-    }
+    const legacy: DiscoveryProvider = { ...provider(), getDiscoveryModes: async () => [] }
     const svc = service(DiscoveryProposalStore.of(await open()), async () => nothingOwned, legacy)
     expect(await svc.runSweep()).toEqual({ providers: 1, proposed: 1 })
     expect((await svc.list()).map((p) => p.candidate.stableId)).toEqual(['swept-device'])
@@ -214,12 +200,7 @@ describe('discovery proposals', () => {
           at: 1_000,
           data: {
             addonId: 'provider-esphome',
-            candidate: {
-              stableId,
-              type,
-              suggestedName: stableId,
-              prefilledConfig: {},
-            },
+            candidate: { stableId, type, suggestedName: stableId, prefilledConfig: {} },
             firstSeenAt: 1_000,
             lastSeenAt: 1_000,
             dismissed: false,
@@ -236,12 +217,13 @@ describe('discovery proposals', () => {
     expect(listed.map((p) => [p.candidate.stableId, p.candidate.type])).toEqual([
       ['esphome:valve', DeviceType.Climate],
     ])
+    // The UI polls the list: the unreadable row is named once, not on every read.
+    await svc.list()
+    expect(logger.warn).toHaveBeenCalledTimes(1)
     expect(logger.warn).toHaveBeenCalledWith(
       expect.stringContaining('not offered'),
       expect.objectContaining({
-        meta: expect.objectContaining({
-          proposalId: 'provider-esphome::esphome:fan',
-        }),
+        meta: expect.objectContaining({ proposalId: 'provider-esphome::esphome:fan' }),
       }),
     )
 

@@ -61,6 +61,9 @@ export function proposalId(addonId: string, stableId: string): string {
 }
 
 export class DiscoveryProposalStore {
+  /** Proposals already reported unofferable: the UI polls the list, so each is named once. */
+  private readonly reportedUnofferable = new Set<string>()
+
   constructor(
     private readonly kind: RecordKindHandle<DiscoveryProposalBody>,
     private readonly now: () => number = (): number => Date.now(),
@@ -99,7 +102,8 @@ export class DiscoveryProposalStore {
 
   /**
    * Not dismissed, not already a device, not an integration the operator owns,
-   * and readable by the current schema — a row that is not goes to `unofferable`.
+   * and readable by the current schema — a row that is not goes to `unofferable`,
+   * once per proposal id for the life of this store.
    */
   async listVisible(
     owned: ProposalOwnership,
@@ -111,7 +115,10 @@ export class DiscoveryProposalStore {
       if (row.data.dismissed) continue
       const read = readStoredProposal(row.data)
       if (!read.ok) {
-        unofferable?.(row.id, read.reason)
+        if (!this.reportedUnofferable.has(row.id)) {
+          this.reportedUnofferable.add(row.id)
+          unofferable?.(row.id, read.reason)
+        }
         continue
       }
       const { candidate } = read.body
