@@ -2184,12 +2184,21 @@ async function bootstrap() {
           warn: (message, meta) => backfillLogger.warn(message, { meta }),
         },
       })
+    } else {
+      // Silence reads as "never happened": the registry is wired asynchronously, so a skip here is
+      // a backfill that did not run this boot.
+      loggingService.createLogger('integration-backfill').warn('integrationId backfill skipped', {
+        meta: {
+          deviceManager: dmForBackfill !== null,
+          integrationRegistry: integrationRegistry !== null,
+          reason: addonRegistry.getIntegrationRegistryUnavailableReason(),
+        },
+      })
     }
   } catch (err) {
-    console.warn(
-      '[bootstrap] integrationId backfill skipped:',
-      err instanceof Error ? err.message : err,
-    )
+    loggingService.createLogger('integration-backfill').warn('integrationId backfill failed', {
+      meta: { error: err instanceof Error ? err.message : String(err) },
+    })
   }
 }
 
