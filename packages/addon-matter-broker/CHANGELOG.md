@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Matter locks now show their firmware, serial and hardware version and offer the lock settings the lock reports (wrong-code limit, code-disable time, operating mode, auto-relock, sound volume, one-touch locking); battery voltage is reported.
 - A Matter node's diagnostics now say why they are empty (battery node not read, offline, or the last read error)
 
+
 ## [0.1.14] - 2026-12-06
 
 ### Changed
