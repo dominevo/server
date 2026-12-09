@@ -167,7 +167,7 @@ export default defineFixtures({
       if (cap === 'switch') return [910, 911, 410]
       // the garden camera is a doorbell: it detects AND fires a button event
       if (cap === 'event-emitter') return [420, 421, 423]
-      if (cap === 'motion') return [422]
+      if (cap === 'motion') return [422, 423]
       return get('deviceManager.listDeviceIdsByCaps')(i)
     },
     // The action picker of a row asks which caps the commanded device binds (one batch read).

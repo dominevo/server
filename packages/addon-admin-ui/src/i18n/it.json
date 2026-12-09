@@ -3326,7 +3326,8 @@
       "kind": {
         "emitter": "Evento",
         "motion": "Stato",
-        "camera": "Rilevamento"
+        "camera": "Rilevamento",
+        "cameraMotion": "Movimento"
       },
       "kindLabel": "Tipo di attivazione",
       "eventsLoading": "Caricamento degli eventi del dispositivo…",

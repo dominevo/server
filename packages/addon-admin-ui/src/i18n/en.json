@@ -3251,7 +3251,8 @@
       "kind": {
         "emitter": "Event",
         "motion": "State",
-        "camera": "Detection"
+        "camera": "Detection",
+        "cameraMotion": "Motion"
       },
       "kindLabel": "Kind of trigger",
       "eventsLoading": "Loading the events of this device…",

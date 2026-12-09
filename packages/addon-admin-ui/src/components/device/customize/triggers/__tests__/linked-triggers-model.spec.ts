@@ -18,6 +18,7 @@ import {
   triggerRows,
   withCondition,
   sourceKindsOf,
+  defaultKindOf,
   rowSourceKindOf,
   withRowClasses,
   withRowFilter,
@@ -434,7 +435,12 @@ describe('on for a time, motion and cameras', () => {
   })
 
   it('knows every kind of source a picked device is, in the dialog order', () => {
-    expect(sourceKindsOf('camera', ['motion'])).toEqual(['camera'])
+    expect(sourceKindsOf('camera', ['motion'])).toEqual(['motion', 'camera'])
+    expect(sourceKindsOf('camera', ['motion', 'event-emitter'])).toEqual([
+      'emitter',
+      'motion',
+      'camera',
+    ])
     expect(sourceKindsOf('sensor', ['motion'])).toEqual(['motion'])
     expect(sourceKindsOf('button', ['event-emitter'])).toEqual(['emitter'])
     expect(sourceKindsOf('sensor', [])).toEqual([])
@@ -611,6 +617,14 @@ describe('moving a row to another source device', () => {
     expect(rowSourceKindOf({ kind: 'custom' })).toBe('emitter')
     expect(rowSourceKindOf({ kind: 'custom', of: 'motion' })).toBe('motion')
     expect(rowSourceKindOf({ kind: 'custom', of: 'camera' })).toBe('camera')
+  })
+
+  it('a new link on a camera starts on motion, any other device on its first kind', () => {
+    expect(defaultKindOf(['emitter', 'motion', 'camera'])).toBe('motion')
+    expect(defaultKindOf(['motion', 'camera'])).toBe('motion')
+    expect(defaultKindOf(['emitter', 'camera'])).toBe('emitter')
+    expect(defaultKindOf(['emitter', 'motion'])).toBe('emitter')
+    expect(defaultKindOf([])).toBeNull()
   })
 
   it('the same device with another kind is rebuilt for that kind', () => {

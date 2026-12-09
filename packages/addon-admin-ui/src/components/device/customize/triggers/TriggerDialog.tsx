@@ -47,6 +47,7 @@ import {
   canHold,
   DEFAULT_ON_FOR_SECONDS,
   type DetectionClass,
+  defaultKindOf,
   dialogMissing,
   type FiredPick,
   replacesFilter,
@@ -148,7 +149,7 @@ export function TriggerDialog({
       ? kindPicked
       : ownRow
         ? initial.kind
-        : (kinds[0] ?? null)
+        : defaultKindOf(kinds)
   // A condition the stored source cannot carry over to another kind starts from "any".
   const sameKind = initial !== null && kind === initial.kind
   const firedShown = fired ?? (sameKind ? initial.pick : NO_PICK)
@@ -234,7 +235,14 @@ export function TriggerDialog({
               <div className="flex flex-col gap-3" data-testid="trigger-conditions">
                 {kind !== null && (
                   <ViewSwitch<TriggerSourceKind>
-                    options={kinds.map((id) => ({ id, label: t(`customize.triggers.kind.${id}`) }))}
+                    options={kinds.map((id) => ({
+                      id,
+                      label: t(
+                        id === 'motion' && kinds.includes('camera')
+                          ? 'customize.triggers.kind.cameraMotion'
+                          : `customize.triggers.kind.${id}`,
+                      ),
+                    }))}
                     value={kind}
                     onChange={setKindPicked}
                     ariaLabel={t('customize.triggers.kindLabel')}

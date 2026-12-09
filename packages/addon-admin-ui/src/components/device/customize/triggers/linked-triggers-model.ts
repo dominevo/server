@@ -348,6 +348,11 @@ export function withoutRow(instance: TemplateInstance, deviceId: number): RowRem
     : { kind: 'update', params: { ...params, sources } }
 }
 
+/** The kind a new link starts on: a camera that reports motion starts there, any other device on its first. */
+export function defaultKindOf(kinds: readonly TriggerSourceKind[]): TriggerSourceKind | null {
+  return kinds.includes('camera') && kinds.includes('motion') ? 'motion' : (kinds[0] ?? null)
+}
+
 /**
  * Every kind of source a picked device is, in the order the dialog offers them (event,
  * state, detection): a camera detects, a motion sensor reports a state, a device with the
@@ -359,7 +364,7 @@ export function sourceKindsOf(
   caps: readonly string[],
 ): readonly TriggerSourceKind[] {
   const camera = type === 'camera'
-  const state = !camera && caps.includes(MOTION_CAP)
+  const state = caps.includes(MOTION_CAP)
   const emits = caps.includes(EVENT_EMITTER_CAP) || (!camera && !state && caps.length > 0)
   return [
     ...(emits ? (['emitter'] as const) : []),

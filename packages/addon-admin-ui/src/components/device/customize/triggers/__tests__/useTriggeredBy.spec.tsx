@@ -1087,6 +1087,84 @@ describe('Triggered by rows', () => {
       expect(params?.action).toEqual({ actionId: 'switch.off' })
     })
 
+    describe('a camera with motion, events and detection', () => {
+      const kindRadio = (name: string): HTMLElement =>
+        within(screen.getByRole('radiogroup', { name: 'Kind of trigger' })).getByRole('radio', {
+          name,
+        })
+      beforeEach(() => {
+        withCamera.current = true
+        capsOf.current = new Map([
+          [5767, ['switch']],
+          [15, ['event-emitter', 'motion']],
+        ])
+        declareEvents()
+      })
+
+      it('offers Event, Motion and Detection, and a new link starts on Motion', async () => {
+        instances.current = { status: 'success', data: { instances: [] } }
+        renderTable()
+        openAdd()
+        fireEvent.click(pickRadio(/Telecamera/))
+        expect(
+          within(screen.getByRole('radiogroup', { name: 'Kind of trigger' }))
+            .getAllByRole('radio')
+            .map((r) => r.textContent),
+        ).toEqual(['Event', 'Motion', 'Detection'])
+        expect(kindRadio('Motion').getAttribute('aria-checked')).toBe('true')
+        await saveDialog()
+        const params = await writtenParams()
+        expect(params?.sources).toEqual([
+          {
+            kind: 'device-becomes',
+            deviceId: 15,
+            cap: 'motion',
+            fieldPath: 'detected',
+            becomes: true,
+          },
+        ])
+      })
+
+      it('a stored motion row reopens as Motion and keeps it', async () => {
+        const motion: LinkedTriggerSource = {
+          kind: 'device-becomes',
+          deviceId: 15,
+          cap: 'motion',
+          fieldPath: 'detected',
+          becomes: true,
+        }
+        instances.current = {
+          status: 'success',
+          data: { instances: [oneSource(motion, { actionId: 'switch.on' })] },
+        }
+        renderTable()
+        fireEvent.click(screen.getByRole('button', { name: /Edit the trigger from .*Telecamera/i }))
+        expect(kindRadio('Motion').getAttribute('aria-checked')).toBe('true')
+        await pickAction(/turn off/i)
+        await saveDialog()
+        const params = await writtenParams()
+        expect(params?.sources).toEqual([motion])
+      })
+
+      it('a stored detection row still reopens as Detection', () => {
+        instances.current = {
+          status: 'success',
+          data: {
+            instances: [
+              oneSource(
+                { kind: 'detection', deviceIds: [15], subjects: [{ macro: 'person' }] },
+                { actionId: 'switch.on' },
+              ),
+            ],
+          },
+        }
+        renderTable()
+        fireEvent.click(screen.getByRole('button', { name: /Edit the trigger from .*Telecamera/i }))
+        expect(kindRadio('Detection').getAttribute('aria-checked')).toBe('true')
+        expect(screen.getByRole('group', { name: 'Detected classes' })).toBeTruthy()
+      })
+    })
+
     it('switching a row on its own device from Detection to Event saves the Event source', async () => {
       instances.current = {
         status: 'success',
