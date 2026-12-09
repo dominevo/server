@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - the setup wizard tells you to open the hub at its https address before adding a passkey when the hub address in use is plain http
 - docs_read with a heading the page does not carry (a wizard step title or anchor) now returns the whole page and says so, instead of nothing
 - the backup schedule preview lists next runs as local date and time with the time zone instead of epoch milliseconds
+- the 'outdated' version banner clears as soon as ops_update_apply has answered, instead of lingering for up to 15 minutes
 
 ## [0.1.21] - 2026-12-08
 

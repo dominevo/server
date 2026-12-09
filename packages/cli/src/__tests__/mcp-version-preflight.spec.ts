@@ -119,6 +119,19 @@ describe('version preflight', () => {
     expect(h.probeCalls()).toBe(2)
   })
 
+  it('drops the cached verdict once ops_update_apply has answered, so the banner does not outlive the update', async () => {
+    let probe = OUTDATED
+    const h = await harness(async () => probe)
+    expect(texts(await call(h))[0]).toContain('Dominevo versions')
+    probe = CURRENT
+    // Within the TTL the cached verdict still stands ...
+    expect(texts(await call(h))[0]).toContain('Dominevo versions')
+    await call(h, 'ops_update_apply')
+    // ... until an apply has answered: the next call re-probes.
+    expect(texts(await call(h))).toEqual(['real answer'])
+    expect(h.probeCalls()).toBe(2)
+  })
+
   it('shares one in-flight probe between concurrent calls', async () => {
     let release: (p: VersionProbe) => void = () => undefined
     const h = await harness(() => new Promise<VersionProbe>((r) => (release = r)))

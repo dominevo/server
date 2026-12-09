@@ -19,6 +19,7 @@ import {
   type MessageExtraInfo,
   type RequestId,
 } from '@modelcontextprotocol/sdk/types.js'
+import { UPDATE_APPLY_TOOL } from './ops-update-apply.js'
 import { failureReason, formatWarning, type VersionProbe } from './version-probe.js'
 
 export const VERSION_CHECK_TOOL = 'version_check'
@@ -80,6 +81,11 @@ export class VersionPreflight {
     return started
   }
 
+  /** Forget the cached verdict: the next call probes again (after an update was applied). */
+  invalidate(): void {
+    this.cache = null
+  }
+
   /** The probe, skipping the TTL (for `version_check`). */
   refresh(): Promise<VersionProbe> {
     return this.run()
@@ -130,6 +136,7 @@ function prependLine(message: JSONRPCMessage, line: string): JSONRPCMessage {
 class PreflightTransport implements Transport {
   onmessage?: Transport['onmessage']
   private readonly lines = new Map<RequestId, string>()
+  private readonly applies = new Set<RequestId>()
 
   constructor(
     private readonly inner: Transport,
@@ -148,6 +155,7 @@ class PreflightTransport implements Transport {
     message: JSONRPCMessage & { id: RequestId; params?: { name?: unknown } },
     extra?: MessageExtraInfo,
   ): Promise<void> {
+    if (message.params?.name === UPDATE_APPLY_TOOL) this.applies.add(message.id)
     if (message.params?.name !== VERSION_CHECK_TOOL) {
       const line = await this.preflight.lineForCall().catch((err: unknown) => {
         process.stderr.write(`dominevo mcp: version preflight failed: ${errorText(err)}\n`)
@@ -163,6 +171,13 @@ class PreflightTransport implements Transport {
   }
 
   send(message: JSONRPCMessage, options?: Parameters<Transport['send']>[1]): Promise<void> {
+    // An update that was just applied makes the cached "outdated" line a lie: it would linger for the whole TTL.
+    if (
+      (isJSONRPCResultResponse(message) || isJSONRPCErrorResponse(message)) &&
+      message.id !== undefined
+    ) {
+      if (this.applies.delete(message.id)) this.preflight.invalidate()
+    }
     if (isJSONRPCResultResponse(message)) {
       const line = this.lines.get(message.id)
       if (line !== undefined) {
