@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The hub's sign-in page (and the other app pages) now spaces its intro, fields and buttons instead of stacking them edge to edge
 
+
 ## [0.1.105] - 2026-12-09
 
 ### Fixed
