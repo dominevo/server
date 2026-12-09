@@ -21,6 +21,7 @@ const Answer = z.object({
     verdict: z.string(),
     provisional: z.boolean(),
     request: z.object({ cameras: z.number() }),
+    disk: z.object({ gbPerDay: z.array(z.number()).nullable() }),
     hardware: z.object({ measured: z.boolean(), hardwareClass: z.string() }),
   }),
   hardwareReport: z.object({ url: z.string(), title: z.string() }).nullable(),
@@ -81,6 +82,17 @@ describe('setup_feasibility', () => {
     expect(answer.status).toBe('ok')
     expect(answer.report.request.cameras).toBe(0)
     expect(store.read().feasibility).toMatchObject({ cameras: null })
+  })
+
+  it('without a camera count the verdict is unknown and no disk figure is given', async () => {
+    const client = await connectPublic(context(N100, memoryStateStore()))
+    const { cameras: _given, ...askNoCount } = ASK
+
+    const answer = Answer.parse(await callJson(client, 'setup_feasibility', askNoCount))
+
+    expect(answer.report.verdict).toBe('unknown')
+    expect(answer.report.disk.gbPerDay).toBeNull()
+    expect(answer.next).toContain('how many cameras')
   })
 
   it('hardware outside the measured tables gets the prefilled report link', async () => {

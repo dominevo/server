@@ -73,6 +73,8 @@ const NEXT: Readonly<Record<FeasibilityReport['verdict'], string>> = {
   'hub-only': 'Install the hub on this machine: call setup_install_guide.',
   'hub-plus-agents':
     'Install the hub on this machine with setup_install_guide, then add an agent with setup_add_node. Run the node benchmark after install: it measures what this machine really carries and may lift this verdict.',
+  unknown:
+    'Ask the person how many cameras they plan to run, then call setup_feasibility again with that count.',
   'not-a-hub':
     'Do not install the hub here. Run this check on a machine with more memory, or use this one as an agent of a hub installed elsewhere.',
 }

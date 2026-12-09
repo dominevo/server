@@ -125,7 +125,7 @@ export type CapacityVerdict =
       readonly kind: 'provisional'
       /** Which machine the estimate describes: the one the assistant runs on, never a hub. */
       readonly machine: typeof THIS_COMPUTER
-      readonly answer: 'hub-only' | 'hub-plus-agents' | 'not-a-hub'
+      readonly answer: 'hub-only' | 'hub-plus-agents' | 'not-a-hub' | 'unknown'
       /** `null`: no camera count was given, only the base load was sized. */
       readonly cameras: number | null
       readonly reasons: readonly string[]

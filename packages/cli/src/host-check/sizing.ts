@@ -44,7 +44,8 @@ export interface HostFacts {
 }
 
 export type Fit = 'ok' | 'tight' | 'short' | 'unknown'
-export type FeasibilityVerdict = 'hub-only' | 'hub-plus-agents' | 'not-a-hub'
+/** `unknown`: no camera count was given, so there is nothing to judge the machine against. */
+export type FeasibilityVerdict = 'hub-only' | 'hub-plus-agents' | 'not-a-hub' | 'unknown'
 
 export type Range = readonly [number, number]
 
@@ -94,6 +95,8 @@ function fitOf(have: number | null, need: number, comfortable: number): Fit {
 }
 
 function diskPerDay(request: SizingRequest, sizing: Sizing): Range | null {
+  // No camera count: any figure would be a made-up GB/day.
+  if (request.cameras === 0) return null
   if (request.recording === 'off') return [0, 0]
   if (request.recording === 'events') {
     const [low, high] = sizing.eventsOnlyGbPerDay
@@ -187,9 +190,18 @@ export function assessFeasibility(
       `${String(host.cores)} core(s) is below the ${String(busyCores[1])} cores this load takes when busy`,
     )
   }
+  if (request.cameras === 0) {
+    // Only a machine too small for the hub alone is decided without a count.
+    if (verdict !== 'not-a-hub') verdict = 'unknown'
+    reasons.unshift(
+      'no camera count was given, so the machine is not judged until you say how many cameras it will hold',
+    )
+  }
   if (ramFit === 'unknown') limits.push('the memory of this machine could not be read')
   if (cpuFit === 'unknown') limits.push('the core count of this machine could not be read')
-  if (gbPerDay === null) {
+  if (gbPerDay === null && request.cameras === 0) {
+    limits.push('the disk is not sized without a camera count')
+  } else if (gbPerDay === null) {
     limits.push(
       `no bitrate was measured for ${request.mainStream} ${request.codec}: pass the bitrate your cameras send (bitrateMbit) to size the disk`,
     )
@@ -227,6 +239,7 @@ const VERDICT_TEXT: Readonly<Record<FeasibilityVerdict, string>> = {
   'hub-only': 'this machine can be the hub on its own',
   'hub-plus-agents': 'use this machine as the hub and add an agent for detection',
   'not-a-hub': 'this machine is too small to be the hub',
+  unknown: 'unknown until you say how many cameras it will hold',
 }
 
 /** The plain-text form `dominevo host-check --cameras …` prints. */
