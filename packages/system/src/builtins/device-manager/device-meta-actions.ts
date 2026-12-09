@@ -632,10 +632,16 @@ export async function registerDevice(
           await pctx.metaStore.rows.patch(descendant.id, { areaId: inheritedAreaId })
           areaFilledIds.push(descendant.id)
         } catch (err) {
-          pctx.host.ctx.logger.error('registerDevice: inherited-area fill failed for a descendant', {
-            tags: { deviceId: descendant.id },
-            meta: { areaId: inheritedAreaId, error: err instanceof Error ? err.message : String(err) },
-          })
+          pctx.host.ctx.logger.error(
+            'registerDevice: inherited-area fill failed for a descendant',
+            {
+              tags: { deviceId: descendant.id },
+              meta: {
+                areaId: inheritedAreaId,
+                error: err instanceof Error ? err.message : String(err),
+              },
+            },
+          )
         }
       }
     }
@@ -1393,6 +1399,13 @@ export async function setLocation(
   input: Parameters<IDeviceManagerProvider['setLocation']>[0],
 ): ReturnType<IDeviceManagerProvider['setLocation']> {
   const { deviceId } = input
+  // Areas replaced rooms (planning#961): an id or a name that is an area goes through the
+  // area write (`setDeviceArea`). Only a name or id no area owns falls to the legacy room.
+  const areaId = areaIdNamedBy(pctx, input)
+  if (areaId !== undefined) {
+    await setDeviceArea(pctx, { deviceId, areaId })
+    if (areaId !== null) return
+  }
   const locationId = await resolveRoomId(pctx, input)
   if (locationId === undefined) {
     throw new Error('[device-manager] setLocation: name `location` or `locationId`')
@@ -1454,6 +1467,7 @@ export async function setLocation(
 
 export { resolveRoomId } from './room-actions.js'
 import { resolveRoomId } from './room-actions.js'
+import { areaIdNamedBy, setDeviceArea } from './area-actions.js'
 
 /** The current names of tag ids; an id with no tag record is left out, never shown raw. */
 function tagNamesOf(pctx: ProviderContext, ids: readonly string[] | null): string[] | null {

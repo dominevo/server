@@ -284,6 +284,22 @@ describe('areas: assignment and delete', () => {
     expect(await storedAreaId(store, child)).toBeNull()
   })
 
+  it('setLocation with an area id (or an area name) sets the device areaId', async () => {
+    const { provider, store } = await setup()
+    const casa = await provider.ensureArea({ name: 'Casa', parentId: null })
+    const cucina = await provider.ensureArea({ name: 'Cucina', parentId: casa.id })
+    const lamp = await registerDevice(provider, 'lamp', DeviceType.Light, null)
+
+    await provider.setLocation({ deviceId: lamp, locationId: casa.id })
+    expect(await storedAreaId(store, lamp)).toBe(casa.id)
+
+    await provider.setLocation({ deviceId: lamp, location: 'cucina' })
+    expect(await storedAreaId(store, lamp)).toBe(cucina.id)
+
+    await provider.setLocation({ deviceId: lamp, locationId: null })
+    expect(await storedAreaId(store, lamp)).toBeNull()
+  })
+
   it('DeviceInfo carries areaId', async () => {
     const { provider } = await setup()
     const casa = await provider.ensureArea({ name: 'Casa', parentId: null })

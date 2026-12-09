@@ -835,7 +835,8 @@ export const deviceManagerCapability = {
     ),
 
     /** Update the operator-organisational location label. `null`
-     *  clears it. */
+     *  clears it. Legacy: an id or name that is an area sets the device's `areaId`
+     *  (use `setDeviceArea`); only a name no area owns falls to the legacy room. */
     setLocation: method(
       z.object({
         deviceId: z.number(),

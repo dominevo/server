@@ -239,3 +239,20 @@ async function setDeviceAreaLocked(
     )
   }
 }
+
+/**
+ * The area a legacy `setLocation` input names: the id when `locationId` is an area id, the
+ * area with that folded name for `location` text, `null` when the input clears, `undefined`
+ * when no area owns it (the legacy room path decides).
+ */
+export function areaIdNamedBy(
+  pctx: ProviderContext,
+  input: { readonly location?: string | null; readonly locationId?: string | null },
+): string | null | undefined {
+  if (input.locationId !== undefined) {
+    if (input.locationId === null) return null
+    return pctx.areas.areas.get(input.locationId)?.id
+  }
+  if (input.location === undefined || input.location === null) return undefined
+  return pctx.areas.areas.findByName(input.location.trim())?.id
+}

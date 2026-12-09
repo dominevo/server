@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+- setLocation is documented as legacy over areas
 
 ## [0.1.64] - 2026-12-08
 
