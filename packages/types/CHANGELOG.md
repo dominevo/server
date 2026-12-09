@@ -7,10 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-
-- Brightness gains stepBrightness (brighter, dimmer, change by) and fan-control gains toggleOscillating; a refused step names the unknown state instead of guessing
-
 ### Changed
 
 - Notification rule templates now offer the climate window-open event to the viewer (viewer 0.1.58 understands it).
@@ -29,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - event-emitter gains the double-press opt-in (getOptions and setSettings, shown as a device setting)
 - Device runtime state accepts a write filter per cap, used to keep a held press out of the event-emitter slice
+
+### Added
+
+- Brightness gains stepBrightness (brighter, dimmer, change by) and fan-control gains toggleOscillating; a refused step names the unknown state instead of guessing
 
 ## [0.1.64] - 2026-12-08
 
