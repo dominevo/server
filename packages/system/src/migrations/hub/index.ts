@@ -14,6 +14,7 @@ import { FEATURE_GRANTS_MIGRATION } from './2026-12-05-feature-grants.js'
 import { NOTIFICATION_TARGET_OWNER_MIGRATION } from './2026-12-05-notification-target-owner.js'
 import { PERSON_ACCESS_GRANTS_MIGRATION } from './2026-12-04-person-access-grants.js'
 import { RECURSIVE_AREAS_MIGRATION } from './2026-12-06-recursive-areas.js'
+import { RETIRE_ALLOWED_DEVICES_MIGRATION } from './2026-12-09-retire-allowed-devices.js'
 
 export const HUB_MIGRATIONS: readonly HubMigration[] = [
   PERSON_ACCESS_GRANTS_MIGRATION,
@@ -21,4 +22,5 @@ export const HUB_MIGRATIONS: readonly HubMigration[] = [
   BREAK_GLASS_ADMIN_MIGRATION,
   NOTIFICATION_TARGET_OWNER_MIGRATION,
   RECURSIVE_AREAS_MIGRATION,
+  RETIRE_ALLOWED_DEVICES_MIGRATION,
 ]
