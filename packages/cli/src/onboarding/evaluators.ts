@@ -11,6 +11,7 @@
  * `missing` means the READ ANSWERED and the thing is not there. A read that
  * failed is `unknown` with its reason, never `missing` (D315).
  */
+import { capacityLabel, capacityLabelOf, plannedCameras } from './capacity-label.js'
 import { mayWriteToLocation, ruleKindOf, type NcRuleKind } from '@dominevo/types'
 import type { Read } from '../mcp/ops-hub.js'
 import { volumeKey } from '../mcp/setup-locations.js'
@@ -199,11 +200,11 @@ const agents: StepEvaluator = onHub((hub, facts) => {
     return cameras > measured.capacity
       ? {
           status: 'missing',
-          detail: `the hub was measured at ${measured.capacity} camera(s) (limited by ${measured.limitedBy ?? 'an unmeasured plane'}) and holds ${cameras}: the rest need an agent`,
+          detail: `the hub was measured at ${capacityLabel(measured.capacity)} (limited by ${measured.limitedBy ?? 'an unmeasured plane'}) and holds ${cameras}: the rest need an agent`,
         }
       : {
           status: 'not-needed',
-          detail: `the hub was measured at ${measured.capacity} camera(s) and holds ${cameras}: hub only`,
+          detail: `the hub was measured at ${capacityLabel(measured.capacity)} and holds ${cameras}: hub only`,
         }
   }
   if (facts.remembered?.verdict === 'hub-plus-agents' && !facts.session.ok) {
@@ -381,7 +382,7 @@ function capacityLine(node: NodeCapacity): string {
   const limit =
     node.capacity === null
       ? 'capacity unknown until both are measured'
-      : `carries ${node.capacity} camera(s), limited by ${node.limitedBy ?? 'neither'}`
+      : `carries ${capacityLabel(node.capacity)}, limited by ${node.limitedBy ?? 'neither'}`
   return `${decode}; ${detection}; ${limit}`
 }
 
@@ -412,7 +413,10 @@ const detection: StepEvaluator = onHub((hub) => {
   if (held !== null && held > total) {
     return {
       status: 'missing',
-      detail: `measured capacity is ${total} camera(s) and the install holds ${held}: ${lines}`,
+      detail: `measured capacity is ${capacityLabelOf(
+        nodes.reduce((sum, n) => sum + plannedCameras(n.capacity ?? 0), 0),
+        total,
+      )} and the install holds ${held}: ${lines}`,
       focusAction: 'read-pipeline',
     }
   }

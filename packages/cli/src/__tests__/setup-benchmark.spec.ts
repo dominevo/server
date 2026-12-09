@@ -37,6 +37,15 @@ describe('proposeBenchmarks: the node benchmark', () => {
       limitedBy: 'decode',
       complete: true,
     }
-    expect(proposeBenchmarks([], [complete]).nodeBenchmarkIncomplete).toEqual([])
+    const proposal = proposeBenchmarks([], [complete])
+    expect(proposal.nodeBenchmarkIncomplete).toEqual([])
+    expect(proposal.nodeCapacity).toEqual([
+      {
+        nodeId: 'hub',
+        plannedCameras: 2,
+        measuredLimit: 4,
+        label: 'planned 2 camera(s) (measured limit 4)',
+      },
+    ])
   })
 })

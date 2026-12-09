@@ -7,6 +7,7 @@
  * itself is `support_benchmark_run`, already gated; there is no second writer.
  */
 import { z } from 'zod'
+import { capacityLabel, plannedCameras } from '../onboarding/capacity-label.js'
 import { NodeCapacitySchema, type NodeCapacity } from '../onboarding/facts.js'
 import type { McpContext } from './context.js'
 import type { NoSessionResult, RefusedResult } from './ops-hub.js'
@@ -35,6 +36,14 @@ export interface IncompleteNodeBenchmark {
 const NODE_BENCHMARK_HOW =
   'Start it with support_node_benchmark_start (preview, then confirm), or in Admin UI → Benchmark → Node benchmark. support_benchmark_run measures detector latency only and does not complete it.'
 
+/** A node whose benchmark measured both planes: what Auto tune plans next to the raw limit. */
+export interface NodeCapacityLine {
+  readonly nodeId: string
+  readonly plannedCameras: number
+  readonly measuredLimit: number
+  readonly label: string
+}
+
 export interface SetupBenchmarkResult {
   readonly status: 'ok'
   readonly run: BenchmarkStatusResult['run']
@@ -42,6 +51,8 @@ export interface SetupBenchmarkResult {
   readonly nodes: readonly NodeAccelerators[]
   readonly proposal: {
     readonly measure: readonly BenchmarkTarget[]
+    /** Measured capacity per complete node, both numbers. */
+    readonly nodeCapacity: readonly NodeCapacityLine[]
     /** Nodes whose node benchmark is incomplete (capacity verdict `complete: false`). */
     readonly nodeBenchmarkIncomplete: readonly IncompleteNodeBenchmark[]
     readonly notes: readonly string[]
@@ -54,6 +65,18 @@ export function proposeBenchmarks(
   nodes: readonly NodeAccelerators[],
   capacity: readonly NodeCapacity[] = [],
 ): SetupBenchmarkResult['proposal'] {
+  const nodeCapacity: NodeCapacityLine[] = capacity.flatMap((c) =>
+    c.complete && c.capacity !== null
+      ? [
+          {
+            nodeId: c.nodeId,
+            plannedCameras: plannedCameras(c.capacity),
+            measuredLimit: c.capacity,
+            label: capacityLabel(c.capacity),
+          },
+        ]
+      : [],
+  )
   const nodeBenchmarkIncomplete: IncompleteNodeBenchmark[] = capacity
     .filter((c) => !c.complete)
     .map((c) => ({
@@ -95,7 +118,7 @@ export function proposeBenchmarks(
       })
     }
   }
-  return { measure, nodeBenchmarkIncomplete, notes }
+  return { measure, nodeCapacity, nodeBenchmarkIncomplete, notes }
 }
 
 export async function setupBenchmark(

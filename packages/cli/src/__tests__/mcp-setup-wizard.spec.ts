@@ -58,6 +58,8 @@ const Answer = z.object({
         answer: z.string().nullable().optional(),
         cameras: z.number().nullable().optional(),
         note: z.string().optional(),
+        plannedCameras: z.number().optional(),
+        label: z.string().optional(),
         hubCapacity: z.number().optional(),
         limitedBy: z.string().nullable().optional(),
       })
@@ -728,6 +730,8 @@ describe('setup_wizard: the capacity verdict', () => {
     expect(answer.state.verdict).toEqual({
       kind: 'measured',
       hubCapacity: 4,
+      plannedCameras: 2,
+      label: 'planned 2 camera(s) (measured limit 4)',
       limitedBy: 'decode',
       cameras: 6,
       answer: 'hub-plus-agents',
@@ -735,6 +739,22 @@ describe('setup_wizard: the capacity verdict', () => {
     expect(step(answer, 'agents').status).toBe('missing')
     expect(step(answer, 'agents').detail).toMatch(/limited by decode/)
     expect(answer.nextStep?.id).toBe('agents')
+  })
+
+  it('both numbers are shown: planned by Auto tune headroom, and the raw measured limit', async () => {
+    const { ctx } = fakeHub(
+      { ...HEALTHY, ...alone, 'pipelineOrchestrator.getNodeCapacityVerdict': [node('hub', 8, 9)] },
+      { extra: { onboardingState: memoryStateStore({ feasibility: REMEMBERED }) } },
+    )
+
+    const answer = await wizard(ctx)
+
+    expect(answer.state.verdict).toMatchObject({
+      hubCapacity: 8,
+      plannedCameras: 4,
+      label: 'planned 4 camera(s) (measured limit 8)',
+    })
+    expect(step(answer, 'agents').detail).toContain('planned 4 camera(s) (measured limit 8)')
   })
 
   it('a hub measured above its cameras needs no agent, whatever the estimate said', async () => {

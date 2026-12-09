@@ -37,6 +37,7 @@ import {
   type OnboardingStep,
   type UiLocation,
 } from '../onboarding/manifest-schema.js'
+import { capacityLabel, plannedCameras } from '../onboarding/capacity-label.js'
 import type { ManifestSource } from '../onboarding/manifest.js'
 import { THIS_COMPUTER, type McpContext } from './context.js'
 
@@ -106,6 +107,10 @@ export type CapacityVerdict =
       readonly kind: 'measured'
       /** Cameras the hub itself carries. */
       readonly hubCapacity: number
+      /** What Auto tune plans on the hub (headroom kept free); `hubCapacity` is the raw measured limit. */
+      readonly plannedCameras: number
+      /** `planned N camera(s) (measured limit M)`: show this, never one number alone. */
+      readonly label: string
       readonly limitedBy: 'decode' | 'detection' | null
       readonly cameras: number | null
       readonly answer: 'hub-only' | 'hub-plus-agents' | null
@@ -248,6 +253,8 @@ function verdictOf(facts: OnboardingFacts): CapacityVerdict | null {
       return {
         kind: 'measured',
         hubCapacity: measured.capacity,
+        plannedCameras: plannedCameras(measured.capacity),
+        label: capacityLabel(measured.capacity),
         limitedBy: measured.limitedBy,
         cameras,
         answer:
