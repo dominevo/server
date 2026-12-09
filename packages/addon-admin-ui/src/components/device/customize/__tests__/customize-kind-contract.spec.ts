@@ -154,8 +154,7 @@ const TRIGGER: TemplateInstance = {
   templateId: LINKED_TRIGGER_TEMPLATE_ID,
   values: linkedTriggerValues({
     targetDeviceId: 3,
-    action: 'toggle',
-    capability: 'switch',
+    action: { actionId: 'switch.toggle' },
     sources: [
       { kind: 'device-fired', deviceId: SOURCE_ID },
       { kind: 'device-fired', deviceId: 8 },

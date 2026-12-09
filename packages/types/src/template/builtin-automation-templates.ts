@@ -59,7 +59,7 @@ const linkedTrigger: BuiltinAutomationTemplate = {
   payload: {
     version: AUTOMATION_TEMPLATE_VERSION,
     description:
-      'Commands one device (on, off, toggle, or on for a time) when a device fires an event, reports a state or a camera detects a class.',
+      'Sends one device a vocabulary action (a switch on for a time, a button press, a fan oscillating, a brightness level) when a device fires an event, reports a state or a camera detects a class.',
     body: {
       when: { kind: 'any', children: [] },
       actions: [{ kind: 'command' }],

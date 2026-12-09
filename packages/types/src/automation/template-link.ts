@@ -33,6 +33,8 @@ export type TemplateEventValue = z.infer<typeof TemplateEventValueSchema>
 export const TemplateActionValueSchema = z.object({
   actionId: z.string().min(1),
   args: z.record(z.string(), z.unknown()).optional(),
+  /** The unit each quantity arg was picked in (`args` holds the bare number). */
+  argUnits: z.record(z.string(), z.string()).optional(),
 })
 export type TemplateActionValue = z.infer<typeof TemplateActionValueSchema>
 

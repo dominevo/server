@@ -3318,7 +3318,9 @@
       "addTitle": "Aggiungi un comando",
       "notRead": "Questo trigger e cambiato dopo il caricamento dell'elenco. Ricarica e ripeti la modifica.",
       "eventsRequired": "Scegli almeno un evento che attiva questo collegamento.",
-      "conditionLabel": "Solo mentre vale questo"
+      "conditionLabel": "Solo mentre vale questo",
+      "holdOff": "Spegni dopo",
+      "holdOffFor": "Spegni {{name}} dopo il tempo"
     },
     "usedBy": {
       "section": "Usato da",

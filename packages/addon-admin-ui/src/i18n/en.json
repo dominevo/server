@@ -3243,7 +3243,9 @@
       "addTitle": "Add a trigger",
       "notRead": "This trigger changed since the list was loaded. Reload and apply your edit again.",
       "eventsRequired": "Pick at least one event this link fires on.",
-      "conditionLabel": "Only while this holds"
+      "conditionLabel": "Only while this holds",
+      "holdOff": "Turn off again after",
+      "holdOffFor": "Turn {{name}} off again after the time"
     },
     "usedBy": {
       "section": "Used by",

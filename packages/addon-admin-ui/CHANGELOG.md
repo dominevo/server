@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+- The Triggered by section of a device's Customize tab picks any action the device offers, not only on, off and toggle; holding a switch on for a time is a checkbox on switch.on
 
 ## [0.1.84] - 2026-12-08
 

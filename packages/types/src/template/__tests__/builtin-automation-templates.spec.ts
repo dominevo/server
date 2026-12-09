@@ -25,7 +25,7 @@ const FIRED = {
 }
 const LINKED_MOTION: TemplateInputValues = linkedTriggerValues({
   targetDeviceId: 4,
-  action: 'on',
+  action: { actionId: 'switch.on' },
   onForSeconds: 300,
   sources: [
     {

@@ -9,7 +9,7 @@ describe('linkedTriggerParamsOf', () => {
   it('reads back what linkedTriggerValues wrote', () => {
     const values = linkedTriggerValues({
       targetDeviceId: 5767,
-      action: 'toggle',
+      action: { actionId: 'switch.toggle' },
       sources: [
         {
           kind: 'device-fired',
@@ -27,8 +27,7 @@ describe('linkedTriggerParamsOf', () => {
     })
     expect(linkedTriggerParamsOf(values)).toEqual({
       targetDeviceId: 5767,
-      action: 'toggle',
-      capability: 'switch',
+      action: { actionId: 'switch.toggle' },
       sources: [
         {
           kind: 'device-fired',
@@ -46,21 +45,46 @@ describe('linkedTriggerParamsOf', () => {
     })
   })
 
-  it('keeps a capability whose name has a dot-free id and a non-default cap', () => {
-    const values = linkedTriggerValues({
+  it('carries any vocabulary action with its typed args', () => {
+    const params = {
       targetDeviceId: 1,
-      action: 'off',
-      capability: 'light',
-      sources: [{ kind: 'device-event', deviceId: 3, category: 'doorbell' }],
-    })
-    expect(linkedTriggerParamsOf(values)?.capability).toBe('light')
-    expect(linkedTriggerParamsOf(values)?.action).toBe('off')
+      action: { actionId: 'brightness.set', args: { level: 40 } },
+      sources: [{ kind: 'device-event' as const, deviceId: 3, category: 'doorbell' }],
+    }
+    const values = linkedTriggerValues(params)
+    expect(values['action']).toEqual({ actionId: 'brightness.set', args: { level: 40 } })
+    expect(linkedTriggerParamsOf(values)).toEqual(params)
+  })
+
+  it('refuses an action the vocabulary lacks and args that do not fit it', () => {
+    const base = {
+      targetDeviceId: 1,
+      sources: [{ kind: 'device-event' as const, deviceId: 3, category: 'doorbell' }],
+    }
+    expect(() => linkedTriggerValues({ ...base, action: { actionId: 'nope.go' } })).toThrow(
+      /not a vocabulary action/,
+    )
+    expect(() =>
+      linkedTriggerValues({
+        ...base,
+        action: { actionId: 'brightness.set', args: { level: 400 } },
+      }),
+    ).toThrow(/does not fit/)
+    expect(() => linkedTriggerValues({ ...base, action: { actionId: 'brightness.set' } })).toThrow(
+      /required/,
+    )
+    expect(() =>
+      linkedTriggerValues({
+        ...base,
+        action: { actionId: 'switch.toggle', args: { level: 1 } },
+      }),
+    ).toThrow(/takes no/)
   })
 
   it('carries "on for a time", a state source, a detection source and the time window', () => {
     const params = {
       targetDeviceId: 4,
-      action: 'on' as const,
+      action: { actionId: 'switch.on' },
       onForSeconds: 300,
       condition: {
         kind: 'time-is' as const,
@@ -87,30 +111,42 @@ describe('linkedTriggerParamsOf', () => {
       kind: 'time-is',
       days: ['sat', 'sun'],
     })
-    expect(linkedTriggerParamsOf(values)).toEqual({
-      ...params,
-      capability: 'switch',
-    })
+    expect(linkedTriggerParamsOf(values)).toEqual(params)
   })
 
   it('a plain trigger writes neither a duration nor a window', () => {
     const values = linkedTriggerValues({
       targetDeviceId: 4,
-      action: 'on',
+      action: { actionId: 'switch.on' },
       sources: [{ kind: 'device-event', deviceId: 3, category: 'doorbell' }],
     })
     expect(Object.keys(values).sort()).toEqual(['action', 'target', 'when'])
   })
 
-  it('refuses a duration on anything but "on"', () => {
+  it.each([
+    'switch.toggle',
+    'switch.off',
+    'fan.oscillateOn',
+    'button.press',
+  ])('refuses a duration on %s: only switch.on can be held', (actionId) => {
     expect(() =>
       linkedTriggerValues({
         targetDeviceId: 4,
-        action: 'toggle',
+        action: { actionId },
         onForSeconds: 60,
         sources: [{ kind: 'device-event', deviceId: 3, category: 'doorbell' }],
       }),
     ).toThrow(/can be held for a time/)
+  })
+
+  it('reads what a release before this one stored: the plain action id', () => {
+    expect(
+      linkedTriggerParamsOf({
+        target: 4,
+        action: { actionId: 'switch.toggle' },
+        when: [{ kind: 'device-event', deviceId: 3, category: 'doorbell' }],
+      })?.action,
+    ).toEqual({ actionId: 'switch.toggle' })
   })
 
   it('answers null for values it cannot read rather than guessing', () => {
@@ -142,7 +178,7 @@ describe('the device-state limit ("only while night")', () => {
   }
   const base = {
     targetDeviceId: 4,
-    action: 'on' as const,
+    action: { actionId: 'switch.on' },
     sources: [{ kind: 'device-event' as const, deviceId: 3, category: 'doorbell' }],
   }
 

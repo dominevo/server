@@ -154,6 +154,14 @@ export default defineFixtures({
       if (cap === 'motion') return [422]
       return get('deviceManager.listDeviceIdsByCaps')(i)
     },
+    // The action picker of a row asks which caps the commanded device binds (one batch read).
+    'deviceManager.getBindingsBatch': (i: { deviceIds: readonly number[] }) =>
+      i.deviceIds.map((deviceId) => {
+        const answer: unknown = get('deviceManager.getBindings')({ deviceId })
+        const entries =
+          typeof answer === 'object' && answer !== null && 'entries' in answer ? answer.entries : []
+        return { deviceId, entries }
+      }),
     'tags.list': [],
     'heroLayout.getHeroModel': null,
     'coreBlocks.list': { blocks: [] },

@@ -37,7 +37,7 @@ const LIVE = {
   templateId: 'builtin:linked-trigger',
   values: linkedTriggerValues({
     targetDeviceId: 5767,
-    action: 'toggle',
+    action: { actionId: 'switch.toggle' },
     sources: [
       {
         kind: 'device-fired',
@@ -64,7 +64,7 @@ const MOTION_HOLD = {
   templateId: 'builtin:linked-trigger',
   values: linkedTriggerValues({
     targetDeviceId: 5767,
-    action: 'on',
+    action: { actionId: 'switch.on' },
     onForSeconds: 300,
     sources: [
       {
@@ -110,6 +110,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
   return {
     ...actual,
     useDeviceStateGetCapSlice: () => slice.current,
+    useDeviceManagerListAreas: () => ({ data: [] }),
     useCoreBlocksListTemplateInstances: () => ({
       ...instances.current,
       refetch: vi.fn(async () => undefined),
@@ -120,6 +121,9 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     useCoreBlocksSetEnabled: () => ({ mutateAsync: setEnabled }),
   }
 })
+vi.mock('../../../../device-do-action/use-device-bound-caps', () => ({
+  useDevicesBoundCaps: () => ({ data: capsOf.current }),
+}))
 vi.mock('../../assignments/use-cap-index', () => ({
   useCapIndex: () => ({ kind: 'known', value: capsOf.current }),
 }))
@@ -352,8 +356,7 @@ describe('Triggered by rows', () => {
     const block = create.mock.calls[0]?.[0].block
     expect(paramsIn(block?.code ?? '')).toEqual({
       targetDeviceId: 5767,
-      action: 'toggle',
-      capability: 'switch',
+      action: { actionId: 'switch.toggle' },
       sources: [{ kind: 'device-fired', deviceId: 13, eventIds: ['PRESS_SHORT'] }],
     })
   })
@@ -375,14 +378,14 @@ describe('Triggered by rows', () => {
     expect(update).not.toHaveBeenCalled()
   })
 
+  const pickAction = async (rowKey: string, name: RegExp): Promise<void> => {
+    fireEvent.click(screen.getByTestId(`trigger-action-${rowKey}`))
+    fireEvent.click(await screen.findByRole('option', { name }))
+  }
+
   it('changing the action writes only the code, so the fields it does not own stay on the block', async () => {
     render(wrap(<Harness device={LIGHT} />))
-    fireEvent.click(
-      screen.getByRole('combobox', {
-        name: /Action when Pulsante studio fires/i,
-      }),
-    )
-    fireEvent.click(await screen.findByRole('option', { name: /off/i }))
+    await pickAction('4864c0cc:12', /turn off/i)
     expect(update).not.toHaveBeenCalled()
     pressSave()
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
@@ -393,20 +396,42 @@ describe('Triggered by rows', () => {
     expect(String(Reflect.get(Object(block), 'code'))).toContain('switch.off')
   })
 
-  it('choosing "On for" holds the device on for five minutes, written with the same partial update', async () => {
+  it('the action picker offers what the commanded device offers, and only that', async () => {
     render(wrap(<Harness device={LIGHT} />))
-    fireEvent.click(
-      screen.getByRole('combobox', {
-        name: /Action when Pulsante studio fires/i,
-      }),
-    )
-    fireEvent.click(await screen.findByRole('option', { name: 'On for' }))
+    fireEvent.click(screen.getByTestId('trigger-action-4864c0cc:12'))
+    const names = (await screen.findAllByRole('option')).map((o) => o.textContent)
+    expect(names).toEqual(expect.arrayContaining(['Turn on', 'Turn off', 'Toggle']))
+    expect(names).not.toContain('Press')
+  })
+
+  it('a device that is no switch is sent its own action: a button is pressed', async () => {
+    capsOf.current = new Map([
+      [5767, ['button']],
+      [13, ['event-emitter']],
+    ])
+    render(wrap(<Harness device={LIGHT} />))
+    fireEvent.click(screen.getByRole('button', { name: /Add trigger/i }))
+    fireEvent.click(pickRadio(/Pulsante ingresso/))
+    await saveDialog()
+    pressSave()
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1))
+    expect(paramsIn(create.mock.calls[0]?.[0].block.code ?? '')).toMatchObject({
+      action: { actionId: 'button.press' },
+    })
+  })
+
+  it('holding a turned-on device for five minutes is a checkbox of switch.on only, written with the same partial update', async () => {
+    render(wrap(<Harness device={LIGHT} />))
+    // a toggle cannot be held: no checkbox
+    expect(screen.queryByTestId('trigger-hold-4864c0cc:12')).toBeNull()
+    await pickAction('4864c0cc:12', /turn on/i)
+    fireEvent.click(screen.getByTestId('trigger-hold-4864c0cc:12'))
     pressSave()
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
     const block = update.mock.calls[0]?.[0].block
     expect(Object.keys(Object(block))).toEqual(['code'])
     expect(paramsIn(block?.code ?? '')).toMatchObject({
-      action: 'on',
+      action: { actionId: 'switch.on' },
       onForSeconds: 300,
     })
   })
@@ -426,7 +451,7 @@ describe('Triggered by rows', () => {
     pressSave()
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
     expect(paramsIn(update.mock.calls[0]?.[0].block.code ?? '')).toMatchObject({
-      action: 'on',
+      action: { actionId: 'switch.on' },
       onForSeconds: 600,
     })
   })
@@ -473,8 +498,7 @@ describe('Triggered by rows', () => {
     await waitFor(() => expect(create).toHaveBeenCalledTimes(1))
     expect(paramsIn(create.mock.calls[0]?.[0].block.code ?? '')).toEqual({
       targetDeviceId: 5767,
-      action: 'on',
-      capability: 'switch',
+      action: { actionId: 'switch.on' },
       onForSeconds: 300,
       sources: [
         {
@@ -560,7 +584,7 @@ describe('Triggered by rows', () => {
       ...LIVE,
       values: linkedTriggerValues({
         targetDeviceId: 5767,
-        action: 'toggle',
+        action: { actionId: 'switch.toggle' },
         sources: [
           {
             kind: 'device-fired',
@@ -654,7 +678,7 @@ describe('Triggered by rows', () => {
             ...LIVE,
             values: linkedTriggerValues({
               targetDeviceId: 5767,
-              action: 'toggle',
+              action: { actionId: 'switch.toggle' },
               sources: [{ kind: 'device-event', deviceId: 12, category: 'doorbell' }],
             }),
           },

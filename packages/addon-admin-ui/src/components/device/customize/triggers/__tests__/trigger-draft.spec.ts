@@ -12,8 +12,7 @@ import {
 
 const PARAMS = {
   targetDeviceId: 1,
-  action: 'toggle' as const,
-  capability: 'switch',
+  action: { actionId: 'switch.toggle' },
   sources: [{ kind: 'device-fired' as const, deviceId: 12 }],
 }
 const STORED: TemplateInstance = {
@@ -32,7 +31,10 @@ describe('trigger draft', () => {
   })
 
   it('an edit and an enable toggle are two writes, both against the stored block', () => {
-    const edited = withParams(EMPTY_DRAFT, STORED, { ...PARAMS, action: 'off' })
+    const edited = withParams(EMPTY_DRAFT, STORED, {
+      ...PARAMS,
+      action: { actionId: 'switch.off' },
+    })
     const working = workingInstances([STORED], edited)[0] ?? STORED
     const d = withEnabled(edited, working, false)
     expect(draftOps([STORED], d).map((o) => o.kind)).toEqual(['update', 'enable'])

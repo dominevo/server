@@ -8,8 +8,9 @@
  * A source is something that HAPPENS: a device that fired (`device-fired`,
  * optionally one part, event, shared kind and payload predicates), a device
  * event of a category, a device field taking a value (`device-becomes`: motion
- * detected), or a camera detecting a class (`detection`). The action is a plain
- * on, off or toggle of one capability of the target. "On" may be held for a
+ * detected), or a camera detecting a class (`detection`). The action is any
+ * vocabulary action the target offers, with its typed args (`switch.toggle`,
+ * `fan.oscillateOn`, `brightness.set`). `switch.on` may be held for a
  * time (`onForSeconds`): the engine turns the target on only if it is off and
  * off again when the time is up, each new event restarting the time
  * (`automation/on-for.ts`). An optional condition tree (time, device states, any mix) limits when it runs. A
@@ -19,8 +20,11 @@
 import { z } from 'zod'
 import { EventVocabularyKindSchema } from '../capabilities/event-vocabulary.js'
 import { DetectionSubjectSchema } from '../automation/detection-subject.js'
+import type { LooseVocabAction } from '../device/cap-vocabulary/types.js'
+import { findVocabAction } from '../device/cap-vocabulary/action-index.js'
 import { ON_FOR_MAX_SECONDS, onForActionOf } from '../automation/on-for.js'
 import {
+  TemplateActionValueSchema,
   TemplateConditionValueSchema,
   TemplateDeviceStateValueSchema,
   TemplateTimeWindowValueSchema,
@@ -79,10 +83,6 @@ export const LinkedTriggerSourceSchema = z.discriminatedUnion('kind', [
 ])
 export type LinkedTriggerSource = z.infer<typeof LinkedTriggerSourceSchema>
 
-export const LINKED_TRIGGER_ACTIONS = ['on', 'off', 'toggle'] as const
-export const LinkedTriggerActionSchema = z.enum(LINKED_TRIGGER_ACTIONS)
-export type LinkedTriggerAction = z.infer<typeof LinkedTriggerActionSchema>
-
 /** The template input keys of the optional duration and condition. */
 export const LINKED_TRIGGER_ON_FOR_INPUT = 'onFor'
 export const LINKED_TRIGGER_CONDITION_INPUT = 'condition'
@@ -90,24 +90,68 @@ export const LINKED_TRIGGER_CONDITION_INPUT = 'condition'
 const LEGACY_WINDOW_INPUT = 'active'
 const LEGACY_STATE_INPUT = 'activeWhen'
 
+/** Why `args` do not fit what the action's vocabulary entry opens, or null when they fit. */
+function actionArgsProblem(
+  action: LooseVocabAction,
+  args: Readonly<Record<string, unknown>> | undefined,
+): string | null {
+  const open = action.openArgs ?? []
+  const given = args ?? {}
+  const unknown = Object.keys(given).find((key) => !open.some((o) => o.key === key))
+  if (unknown !== undefined) return `"${action.id}" takes no "${unknown}"`
+  for (const arg of open) {
+    const value = given[arg.key]
+    if (value === undefined) {
+      if (arg.optional !== true) return `"${arg.key}" is required`
+      continue
+    }
+    const offer = arg.offer
+    const fits =
+      offer.kind === 'enum'
+        ? offer.values.some((v) => v.value === value)
+        : offer.kind === 'number'
+          ? typeof value === 'number' &&
+            Number.isFinite(value) &&
+            (offer.min === undefined || value >= offer.min) &&
+            (offer.max === undefined || value <= offer.max)
+          : offer.kind === 'boolean'
+            ? typeof value === 'boolean'
+            : offer.kind === 'text'
+              ? typeof value === 'string'
+              : typeof value === 'string' || typeof value === 'number'
+    if (!fits) return `"${arg.key}" does not fit what ${action.id} offers`
+  }
+  return null
+}
+
 export const LinkedTriggerParamsSchema = z
   .object({
     targetDeviceId: deviceId,
-    action: LinkedTriggerActionSchema,
-    /** The capability the action is sent to (`switch.on`); a vocabulary action must exist for it. */
-    capability: z.string().min(1).default('switch'),
-    /** With `on`: on only if it is off, and off again after this long. */
+    /** Any vocabulary action the target offers, with its open args (`switch.toggle`, `fan.oscillateOn`). */
+    action: TemplateActionValueSchema,
+    /** With `switch.on`: on only if it is off, and off again after this long. */
     onForSeconds: z.number().int().min(1).max(ON_FOR_MAX_SECONDS).optional(),
     /** Only while this condition tree holds; absent is always active. */
     condition: TemplateConditionValueSchema.optional(),
     sources: z.array(LinkedTriggerSourceSchema).min(1).max(LINKED_TRIGGER_SOURCES_MAX),
   })
   .superRefine((params, ctx) => {
-    if (params.onForSeconds === undefined) return
-    if (onForActionOf(`${params.capability}.${params.action}`) === null) {
+    const found = findVocabAction(params.action.actionId)
+    if (found === undefined) {
       ctx.addIssue({
         code: 'custom',
-        message: 'only "on" can be held for a time',
+        message: `"${params.action.actionId}" is not a vocabulary action`,
+        path: ['action', 'actionId'],
+      })
+      return
+    }
+    const problem = actionArgsProblem(found.action, params.action.args)
+    if (problem !== null)
+      ctx.addIssue({ code: 'custom', message: problem, path: ['action', 'args'] })
+    if (params.onForSeconds !== undefined && onForActionOf(params.action.actionId) === null) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'only "switch.on" can be held for a time',
         path: ['onForSeconds'],
       })
     }
@@ -125,7 +169,7 @@ export function linkedTriggerValues(params: LinkedTriggerParams): TemplateInputV
   const parsed = LinkedTriggerParamsSchema.parse(params)
   return {
     [LINKED_TRIGGER_TARGET_INPUT]: parsed.targetDeviceId,
-    action: { actionId: `${parsed.capability}.${parsed.action}` },
+    action: parsed.action,
     when: parsed.sources.map((source) => ({ ...source })),
     ...(parsed.onForSeconds === undefined
       ? {}
@@ -136,25 +180,19 @@ export function linkedTriggerValues(params: LinkedTriggerParams): TemplateInputV
   }
 }
 
-const ActionValueSchema = z.object({ actionId: z.string().min(1) })
-
 /**
  * The parameters stored values describe, or null when they are not a linked
- * trigger this release can read (an unknown action, a source kind it does not
- * know). The Customize tab shows such an instance as unreadable; it never
- * rewrites what it could not read.
+ * trigger this release can read (an action this release's vocabulary does not
+ * have, args that do not fit it, a source kind it does not know). The
+ * Customize tab shows such an instance as unreadable; it never rewrites what
+ * it could not read.
  */
 export function linkedTriggerParamsOf(
   values: TemplateInputValues,
 ): z.output<typeof LinkedTriggerParamsSchema> | null {
-  const action = ActionValueSchema.safeParse(values['action'])
-  if (!action.success) return null
-  const dot = action.data.actionId.lastIndexOf('.')
-  if (dot <= 0) return null
   const parsed = LinkedTriggerParamsSchema.safeParse({
     targetDeviceId: values[LINKED_TRIGGER_TARGET_INPUT],
-    capability: action.data.actionId.slice(0, dot),
-    action: action.data.actionId.slice(dot + 1),
+    action: values['action'],
     sources: values['when'],
     ...(values[LINKED_TRIGGER_ON_FOR_INPUT] === undefined
       ? {}
