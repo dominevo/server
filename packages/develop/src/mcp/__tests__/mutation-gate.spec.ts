@@ -97,6 +97,14 @@ describe('MutationGate — dry run then confirm', () => {
     expect(h.dryRuns).toHaveLength(0)
   })
 
+  it('hands the token out with its lifetime in minutes, five by default', async () => {
+    const h = harness()
+    const dry = await runGated(h.gate, h.spec, { a: 1 }, undefined)
+    if (dry.status !== 'dry-run') throw new Error('no dry run')
+    expect(CONFIRM_TTL_MS).toBe(5 * 60_000)
+    expect(dry.next).toContain('expires in 5 minutes')
+  })
+
   it('refuses an expired token', async () => {
     const h = harness()
     const dry = await runGated(h.gate, h.spec, { a: 1 }, undefined)

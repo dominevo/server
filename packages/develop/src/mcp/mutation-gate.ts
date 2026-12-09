@@ -84,6 +84,7 @@ export interface MutationGateOptions {
 export interface IssuedToken {
   readonly confirmToken: string
   readonly expiresAt: number
+  readonly ttlMs: number
 }
 
 export const MUTATIONS_DISABLED_REASON =
@@ -136,7 +137,7 @@ export class MutationGate {
       digest: digestArgs(tool, args),
       expiresAt,
     })
-    return { confirmToken, expiresAt }
+    return { confirmToken, expiresAt, ttlMs: this.ttlMs }
   }
 
   /** Check and CONSUME a presented token. */
@@ -234,12 +235,14 @@ export async function runGated<A>(
     }
     const issued = gate.issue(tool, args)
     gate.record(tool, 'dry-run', args, 'token issued')
+    const expiresAtIso = new Date(issued.expiresAt).toISOString()
+    const minutes = Math.max(1, Math.round(issued.ttlMs / 60_000))
     return {
       status: 'dry-run',
       confirm_token: issued.confirmToken,
-      expiresAt: new Date(issued.expiresAt).toISOString(),
+      expiresAt: expiresAtIso,
       dryRun: outcome.describe,
-      next: `Nothing was changed. To execute, call ${tool} again with the SAME arguments and confirm_token. The token is single-use and expires.`,
+      next: `Nothing was changed. To execute, call ${tool} again with the SAME arguments and confirm_token. The token is single-use and expires in ${minutes} minute${minutes === 1 ? '' : 's'} (at ${expiresAtIso}).`,
     }
   }
   const decision = gate.confirm(tool, args, confirmToken)

@@ -241,7 +241,12 @@ export function secretRequired(
       `Preferred: once this is confirmed, call configure_secret_request for "${field.key}" (the confirmed answer gives the exact call). It opens a private local file to paste the value into.`,
     )
   }
-  const alternative = request === undefined ? '' : 'Or, in the admin UI: '
+  if (request === undefined) {
+    how.push(
+      `Preferred: once the entry exists, call configure_secret_request (kind "instance", the addonId and instanceId of the entry, field "${field.key}"). It creates a private local file and returns its path; paste the value there and save, then call configure_secret_apply. The value never enters this chat.`,
+    )
+  }
+  const alternative = 'Or, in the admin UI: '
   if (link !== null) {
     how.push(`${alternative}Open ${link} in the admin UI${where} and type "${field.label}" there.`)
   } else {

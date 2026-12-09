@@ -81,6 +81,7 @@ function webhookConfigSchema(): ConfigUISchema {
             // that leaves it untouched keeps the stored one.
             type: 'password',
             key: 'url',
+            required: true,
             label: 'Endpoint URL',
             labelKey: 'notifiers:webhookConfig.s_webhook.url.label',
             showToggle: true,

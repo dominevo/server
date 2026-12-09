@@ -130,18 +130,44 @@ describe('configure_secret_request', () => {
     expect(r.opened).toEqual([drop.path])
   })
 
-  it('does not return the file path when the tool opened the editor, and does when nothing opened', async () => {
+  it('always returns the absolute file path, and claims the editor only when one was launched', async () => {
     const r = await rig()
-    const out = await requestSecret(r.ctx, REQUEST)
-    expect(out).toMatchObject({ status: 'ok', opened: true })
-    expect(JSON.stringify(out)).not.toContain(r.opened[0])
-    expect(out).not.toHaveProperty('path')
+    const out = z
+      .object({ path: z.string(), opened: z.boolean(), next: z.string() })
+      .parse(await requestSecret(r.ctx, REQUEST))
+    expect(out.path).toBe(r.opened[0])
+    expect(out.opened).toBe(true)
+    expect(out.next).toContain('was opened in your editor')
     const closed: McpContext = {
       ...r.ctx,
       secretDrop: { ...r.ctx.secretDrop, open: async () => false },
     }
-    const shown = z.object({ path: z.string() }).parse(await requestSecret(closed, REQUEST))
+    const shown = z
+      .object({ path: z.string(), opened: z.boolean(), next: z.string() })
+      .parse(await requestSecret(closed, REQUEST))
     expect(shown.path).toContain('.txt')
+    expect(shown.opened).toBe(false)
+    expect(shown.next).not.toContain('opened in your editor')
+    expect(shown.next).toContain(shown.path)
+  })
+
+  it('describes the input shape and every parameter in the tool listing', async () => {
+    const { McpServer } = await import('@modelcontextprotocol/sdk/server/mcp.js')
+    const { registerSecretDropTools } = await import('../mcp/configure-secret-drop.js')
+    const server = new McpServer({ name: 't', version: '0' })
+    const r = await rig()
+    registerSecretDropTools(server, r.ctx)
+    const tools = Reflect.get(server, '_registeredTools') as {
+      [name: string]: { description?: string; inputSchema?: z.ZodType }
+    }
+    const tool = tools['configure_secret_request']
+    expect(tool?.description).toContain('"instance" | "device"')
+    expect(tool?.description).toContain('addonId')
+    const schema = z.toJSONSchema(tool?.inputSchema ?? z.never())
+    const props = Reflect.get(schema, 'properties') as { [k: string]: { description?: string } }
+    for (const key of ['kind', 'addonId', 'instanceId', 'deviceId', 'field']) {
+      expect(props[key]?.description, key).toBeTruthy()
+    }
   })
 
   it('points a device secret to the admin UI and writes nothing', async () => {
@@ -478,5 +504,12 @@ describe('secret-required points to the drop first', () => {
     })
     expect(need.how[0]).toContain('configure_secret_request')
     expect(need.how[1]).toContain('Or, in the admin UI')
+  })
+
+  it('a secret refusal with no entry yet still names configure_secret_request', () => {
+    const need = secretRequired(field, 'https://hub.example.test:4443/notifications', 'Hook')
+    const text = need.how.join('\n')
+    expect(text).toContain('configure_secret_request')
+    expect(text).toContain('https://hub.example.test:4443/notifications')
   })
 })

@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - MCP secret scan no longer flags identifier keys such as deviceKey
 - api_call: pipelineOrchestrator.startNodeBenchmark is owned by support_node_benchmark_start
+- MCP confirm tokens state their lifetime (5 minutes) in the message that hands them out; HubClient exposes its base address
 
 ## [0.1.8] - 2026-12-08
 

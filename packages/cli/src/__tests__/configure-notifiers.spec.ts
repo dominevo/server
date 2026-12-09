@@ -187,6 +187,41 @@ describe('configure_notification_target_upsert', () => {
     expect(writes(hub.calls)).toHaveLength(0)
   })
 
+  it('builds the admin link from the address the CLI is configured with, never the hub palette port', async () => {
+    const hub = gatedHub(
+      answers({
+        'localNetwork.getAddresses': {
+          roles: { appConnections: { resolved: ['http://192.0.2.9:4480'] } },
+        },
+      }),
+    )
+    const outcome = await hub.ctx.hub()
+    if (!outcome.ok) throw new Error('no connection')
+    const inner = outcome.connection.client
+    const ctx = {
+      ...hub.ctx,
+      hub: async () => ({
+        ...outcome,
+        connection: {
+          ...outcome.connection,
+          client: {
+            baseUrl: 'https://hub.example.test:4443/',
+            call: (...a: Parameters<typeof inner.call>) => inner.call(...a),
+          },
+        },
+      }),
+    }
+    const out = await upsertNotificationTarget(
+      ctx,
+      { ...create, config: { serverUrl: 'https://x.example.test', topic: 'hunter2-topic' } },
+      undefined,
+    )
+    const shown = JSON.stringify(out)
+    expect(shown).toContain('https://hub.example.test:4443/notifications')
+    expect(shown).not.toContain('4480')
+    expect(shown).toContain('configure_secret_request')
+  })
+
   it('a credential-named key the form does not know is treated as secret too', async () => {
     const hub = gatedHub(answers())
     const out = await upsertNotificationTarget(

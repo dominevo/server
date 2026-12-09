@@ -192,11 +192,11 @@ export async function requestSecret(
     status: 'ok',
     dropId: drop.id,
     opened,
-    ...(opened ? {} : { path: drop.path }),
+    path: drop.path,
     expiresAt: new Date(drop.expiresAt).toISOString(),
     entry: drop.entryLabel,
     field: drop.field,
-    next: `${opened ? 'The file is open in your editor' : `Open ${drop.path} yourself`}: paste the value below the marker line and save. Then call ${SECRET_APPLY_TOOL} with this dropId. The value never passes through this conversation.`,
+    next: `${opened ? `The file ${drop.path} was opened in your editor` : `No editor could be launched; open ${drop.path} yourself`}: paste the value below the marker line and save the file. Then call ${SECRET_APPLY_TOOL} with this dropId. The value never passes through this conversation.`,
   }
 }
 
@@ -310,13 +310,28 @@ export async function applySecret(
 export function registerSecretDropTools(server: McpServer, ctx: McpContext): void {
   server.tool(
     SECRET_REQUEST_TOOL,
-    'Ask for a secret field (a webhook URL, a password, a key) WITHOUT typing it here. Creates a private local file and opens it in your editor (its path is not returned unless nothing could be opened); you paste the value below the marker line and save. The assistant never sees the value. kind=instance needs addonId + instanceId (a notification target is an instance of its notifier addon); kind=device is answered with the admin UI page to use (a device secret is not set from here). `field` is the field key, which must be a secret field. Needs an admin `dominevo login`. Then call configure_secret_apply.',
+    'Ask for a secret field (a webhook URL, a password, a key) WITHOUT typing it here. Creates a private local file (0600) and returns its absolute path as `path`; it also tries to open it in your editor and says `opened: true` only when one was launched (a terminal or headless session opens nothing: open the path yourself). Paste the value below the marker line, save, then call configure_secret_apply with the returned dropId. The assistant never sees the value. Input: { kind: "instance" | "device", addonId, instanceId, field } — for a notification target use kind="instance", addonId = its notifier addon (e.g. "notifiers"), instanceId = the target id (from configure_notification_targets), field = the secret field key (e.g. "url"). kind="device" (with deviceId) is answered with the admin UI page to use, a device secret is not set from here. Needs an admin `dominevo login`.',
     {
-      kind: z.enum(['instance', 'device']),
-      addonId: z.string().min(1).optional(),
-      instanceId: z.string().min(1).optional(),
-      deviceId: z.number().int().optional(),
-      field: z.string().min(1),
+      kind: z
+        .enum(['instance', 'device'])
+        .describe(
+          '"instance" for an addon instance such as a notification target (needs addonId + instanceId); "device" for a device secret (needs deviceId; answered with the admin UI page).',
+        ),
+      addonId: z
+        .string()
+        .min(1)
+        .optional()
+        .describe('kind=instance: the addon that owns the instance, e.g. "notifiers".'),
+      instanceId: z
+        .string()
+        .min(1)
+        .optional()
+        .describe('kind=instance: the instance id, e.g. the id of a notification target.'),
+      deviceId: z.number().int().optional().describe('kind=device: the numeric device id.'),
+      field: z
+        .string()
+        .min(1)
+        .describe('The key of a secret field of that entry, e.g. "url" for a webhook target.'),
     },
     async (args): Promise<ToolTextResult> => text(await requestSecret(ctx, args)),
   )

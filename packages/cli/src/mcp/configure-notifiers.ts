@@ -126,6 +126,9 @@ async function readKinds(client: HubClient): Promise<Read<readonly KindForm[]>> 
 }
 
 async function notificationsPage(client: HubClient): Promise<string | null> {
+  // The address this CLI is configured with is the one the operator can reach (https, the real
+  // port); the hub's own palette is only the fallback when the client does not know its address.
+  if (client.baseUrl !== undefined) return `${client.baseUrl.replace(/\/+$/, '')}/notifications`
   const link = await resolveLinkBase(client)
   return link.base === null ? null : `${link.base}/notifications`
 }

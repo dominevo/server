@@ -149,6 +149,8 @@ export interface HubClientOptions {
 }
 
 export interface HubClient {
+  /** The address this client talks to, when known: the one the operator's CLI is configured with. */
+  readonly baseUrl?: string
   call(method: HubHttpMethod, path: string, input?: unknown): Promise<unknown>
 }
 
@@ -248,6 +250,7 @@ export function createHubClient(options: HubClientOptions): HubClient {
   }
 
   return {
+    baseUrl: base,
     async call(method, path, input) {
       try {
         return await attempt(method, path, input)

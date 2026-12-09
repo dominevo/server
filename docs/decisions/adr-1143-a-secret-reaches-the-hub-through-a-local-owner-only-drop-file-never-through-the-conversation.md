@@ -44,8 +44,8 @@ deletes the file.
   `set`, `empty`, `unreadable` or `rejected`. A rejected write answers with the
   hub's error code, HTTP status and a fixed sentence, never the hub's message
   (it may repeat or transform the request).
-- The path is not returned when the tool opened the editor itself; it is
-  returned only when nothing could be opened and the user must find the file.
+- The path is always returned (a terminal or headless session opens nothing, and
+  the user must find the file); `opened` says whether an editor was launched.
   The agent process runs as the same user and could still read the file with its
   own tools. The guarantee is narrower and exact: the MCP never returns the
   value. It is not a defence against an agent that reads local files.
