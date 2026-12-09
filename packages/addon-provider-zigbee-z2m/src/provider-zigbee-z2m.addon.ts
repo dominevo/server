@@ -415,18 +415,14 @@ export class ProviderZigbeeZ2mAddon extends BaseDeviceProvider {
           integrationId,
           system: Z2M_SYSTEM,
           ...(plan !== null ? { plan } : {}),
-          ...(type !== DeviceType.Gateway && type !== DeviceType.Update
-            ? { friendlyName: name }
-            : {}),
+          ...(type !== DeviceType.Gateway ? { friendlyName: name } : {}),
         }
         const stableId = this.generateStableId(type, config)
         const meta = initialMeta(type, name, integrationId, plan)
         const device =
           type === DeviceType.Gateway
             ? await devices.create(stableId, ZigbeeGatewayDevice, config, null, meta)
-            : type === DeviceType.Update
-              ? await devices.create(stableId, ZigbeeUpdateDevice, config, null, meta)
-              : await devices.create(stableId, ZigbeeDevice, config, null, meta)
+            : await devices.create(stableId, ZigbeeDevice, config, null, meta)
         this.ctx.logger.info('zigbee2mqtt: device adopted', {
           tags: { deviceId: device.id },
           meta: {

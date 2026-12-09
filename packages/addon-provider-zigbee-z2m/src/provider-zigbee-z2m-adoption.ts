@@ -1,7 +1,9 @@
 /**
  * Discovery and adoption for Zigbee2MQTT. The Gateway and every sensor are offered as
  * SIBLING candidates (the Gateway is never the parent of the sensors); adopting one creates a
- * top-level device carrying the integration id. Replace `discover` with a real read of the remote.
+ * top-level device carrying the integration id. A device whose server can update its firmware
+ * lists that firmware as a preview child of its candidate: it is not adopted on its own, the
+ * device creates it as an accessory child (`ZigbeeDevice.getAccessoryChildren`).
  */
 import {
   DeviceType,
@@ -42,6 +44,24 @@ export interface ProviderZigbeeZ2mAdoptionDeps {
   readonly logger: IScopedLogger
 }
 
+/** The firmware the device gets as an accessory child, shown under its candidate (never adopted alone). */
+function firmwarePreview(
+  remote: RemoteZigbeeDevice,
+  adopted: ReadonlyMap<string, number>,
+): DiscoveredChildDevice {
+  const updateId = updateEquipmentOf(remote.id)
+  return {
+    childNativeId: updateId,
+    name: `${remote.name} firmware`,
+    type: DeviceType.Update,
+    status: remote.online === false ? 'offline' : 'online',
+    metadata: {},
+    alreadyAdopted: adopted.has(updateId),
+    adoptedDeviceId: adopted.get(updateId) ?? null,
+    capabilities: ['update'],
+  }
+}
+
 export function buildProviderZigbeeZ2mAdoptionProvider(
   deps: ProviderZigbeeZ2mAdoptionDeps,
 ): IDeviceAdoptionProvider {
@@ -70,18 +90,7 @@ export function buildProviderZigbeeZ2mAdoptionProvider(
         alreadyAdopted: adopted.has(remote.id),
         adoptedDeviceId: adopted.get(remote.id) ?? null,
         capabilities: remote.plan.capabilities,
-      })
-      if (!remote.firmware) continue
-      const updateId = updateEquipmentOf(remote.id)
-      offered.push({
-        childNativeId: updateId,
-        name: `${remote.name} firmware`,
-        type: DeviceType.Update,
-        status: remote.online === false ? 'offline' : 'online',
-        metadata: {},
-        alreadyAdopted: adopted.has(updateId),
-        adoptedDeviceId: adopted.get(updateId) ?? null,
-        capabilities: ['update'],
+        ...(remote.firmware ? { children: [firmwarePreview(remote, adopted)] } : {}),
       })
     }
     return offered

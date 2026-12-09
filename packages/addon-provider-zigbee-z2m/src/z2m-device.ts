@@ -7,6 +7,8 @@
  */
 import {
   type AccessoryChildSpec,
+  type AccessoryChildrenAnswer,
+  accessoryChildrenUnknown,
   airQualitySensorCapability,
   ambientLightSensorCapability,
   BaseDevice,
@@ -57,11 +59,14 @@ import {
 import { networkLinkOfZigbee } from './z2m-network-link.js'
 import {
   selectEquipmentOf,
+  updateEquipmentOf,
+  Z2M_UPDATE_SUFFIX,
   zigbeeDeviceSchema,
   type ZigbeeDeviceConfig,
   Z2M_SYSTEM,
 } from './z2m-device-config.js'
 import { ZigbeeSelectDevice } from './z2m-select-device.js'
+import { ZigbeeUpdateDevice } from './z2m-update-device.js'
 import {
   type Z2mCap,
   type Z2mPlan,
@@ -192,6 +197,10 @@ export class ZigbeeDevice extends BaseDevice<typeof zigbeeDeviceSchema> {
   private friendlyName: string | null
   private nameSync: Promise<void> = Promise.resolve()
   private lastState: Z2mState = {}
+  /** The server can update this device's firmware: stored once seen, or read live. */
+  private firmware: boolean
+  /** A flat `<ieee>#update` device adopted before the firmware became a child; null = not read. */
+  private legacyUpdate: boolean | null = null
   private unsubs: Array<() => void> = []
   private entry: Z2mDevice | null = null
   private linkOnline = false
@@ -208,10 +217,33 @@ export class ZigbeeDevice extends BaseDevice<typeof zigbeeDeviceSchema> {
     this.persisted = persisted
     this.plan = persisted.plan ?? null
     this.friendlyName = persisted.friendlyName ?? null
+    this.firmware = persisted.firmware === true
     void this.updateSourceInfo({
       id: persisted.equipment,
       system: 'zigbee2mqtt',
     })
+  }
+
+  /**
+   * Before the kernel asks for the accessory children: is there a flat firmware device of this
+   * Zigbee device already (adopted as a sibling, before the firmware became a child)? Declaring a
+   * child beside it would be a second device for the same firmware.
+   */
+  override async onProbe(): Promise<void> {
+    await super.onProbe()
+    try {
+      const rows = await this.ctx.api.deviceManager.listPersistedByAddon.query({
+        addonId: this.ctx.deviceMeta.addonId,
+      })
+      const legacy = this.stableId + Z2M_UPDATE_SUFFIX
+      this.legacyUpdate = rows.some((row) => row.stableId === legacy)
+    } catch (err: unknown) {
+      this.legacyUpdate = null
+      this.ctx.logger.warn('zigbee2mqtt: could not tell whether a flat firmware device exists', {
+        tags: { deviceId: this.id },
+        meta: { error: errMsg(err) },
+      })
+    }
   }
 
   override async onActivate(): Promise<void> {
@@ -285,6 +317,7 @@ export class ZigbeeDevice extends BaseDevice<typeof zigbeeDeviceSchema> {
       return
     }
     this.nameSync = this.nameSync.then(() => this.syncFriendlyName(entry.friendly_name))
+    if (entry.definition?.supports_ota === true) this.learnFirmware()
     const exposes = entry.definition?.exposes
     if (exposes === undefined) return
     const planned = planZ2mDevice(exposes)
@@ -319,6 +352,19 @@ export class ZigbeeDevice extends BaseDevice<typeof zigbeeDeviceSchema> {
     })
   }
 
+  /** The server offers firmware for this device: keep it, and ask the kernel to spawn the child. */
+  private learnFirmware(): void {
+    if (this.firmware) return
+    this.firmware = true
+    void this.config.set('firmware', true).catch((err: unknown) => {
+      this.ctx.logger.warn('zigbee2mqtt: the firmware flag was not persisted', {
+        tags: { deviceId: this.id },
+        meta: { error: errMsg(err) },
+      })
+    })
+    void this.reprobe().catch((err: unknown) => this.warnReprobe(err))
+  }
+
   private warnReprobe(err: unknown): void {
     this.ctx.logger.warn('zigbee2mqtt: select children were not reconciled', {
       tags: { deviceId: this.id },
@@ -327,10 +373,40 @@ export class ZigbeeDevice extends BaseDevice<typeof zigbeeDeviceSchema> {
   }
 
   /**
-   * One child `Control` (select) device per writable enum of the plan. An old plan carries none, so
-   * a device adopted before selects existed gets them on the re-plan from its live exposes.
+   * One child `Control` (select) device per writable enum of the plan, and the firmware Update
+   * device when the server can update this one. An old plan carries no selects, so a device
+   * adopted before selects existed gets them on the re-plan from its live exposes; the firmware
+   * comes the same way, from the stored flag or the first live listing, so an already adopted
+   * device gains it on its next start. Beside a flat firmware device adopted earlier, no second
+   * one is declared; while that is not known, the answer is `unknown` and nothing is pruned.
    */
-  override getAccessoryChildren(): readonly AccessoryChildSpec[] {
+  override getAccessoryChildren(): AccessoryChildrenAnswer {
+    const children = [...this.selectChildren(), ...this.firmwareChildren()]
+    if (this.firmware && this.legacyUpdate === null) {
+      return accessoryChildrenUnknown('flat firmware device not read', children)
+    }
+    return children
+  }
+
+  private firmwareChildren(): readonly AccessoryChildSpec[] {
+    if (!this.firmware || this.legacyUpdate !== false) return []
+    const { integrationId, equipment } = this.persisted
+    return [
+      {
+        stableIdSuffix: 'update',
+        meta: {
+          type: DeviceType.Update,
+          name: `${this.friendlyName ?? equipment} firmware`,
+          linkDeviceId: this.id,
+          integrationId,
+        },
+        config: { equipment: updateEquipmentOf(equipment), integrationId, system: Z2M_SYSTEM },
+        factory: (childCtx: DeviceContext) => new ZigbeeUpdateDevice(childCtx),
+      },
+    ]
+  }
+
+  private selectChildren(): readonly AccessoryChildSpec[] {
     const { integrationId, equipment } = this.persisted
     return (this.plan?.selects ?? []).map((select) => {
       const config: Record<string, unknown> = {
@@ -358,6 +434,7 @@ export class ZigbeeDevice extends BaseDevice<typeof zigbeeDeviceSchema> {
 
   private onState(state: Z2mState, delta: Z2mState, replay: boolean): void {
     this.lastState = state
+    if (state['update'] !== undefined) this.learnFirmware()
     const seenAt = seenAtOf(state, replay, Date.now())
     if (seenAt !== null) this.markSeen(seenAt)
     this.fireAction(delta)

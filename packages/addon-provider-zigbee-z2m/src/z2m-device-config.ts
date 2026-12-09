@@ -23,10 +23,16 @@ export const zigbeeDeviceSchema = z.object({
   plan: Z2mPlanSchema.nullish(),
   /** The last `friendly_name` this device saw: the base a remote rename is detected against. */
   friendlyName: z.string().min(1).optional(),
+  /**
+   * The server offers firmware updates for this device: its Update child is declared from this
+   * flag until the server lists the device again, so a boot before the first listing never reads
+   * as "no firmware child any more".
+   */
+  firmware: z.boolean().optional(),
 })
 export type ZigbeeDeviceConfig = z.infer<typeof zigbeeDeviceSchema>
 
-/** The suffix of the equipment id of a device's firmware Update device: `<ieee>#update`. */
+/** The suffix of the equipment id of a device's firmware Update child: `<ieee>#update`. */
 export const Z2M_UPDATE_SUFFIX = '#update'
 
 export function updateEquipmentOf(ieee: string): string {

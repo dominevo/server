@@ -91,11 +91,15 @@ business.
 
 ### Firmware as a device
 
-A device the server can update (`supports_ota`, or an `update` block in its state) is offered as a
-second adoption candidate: `<ieee>#update`, a `DeviceType.Update` device implementing `update`. It is a
-sibling of the device, never its child. Its status is the pushed `update` block (installed and latest
-version, updating or scheduled as in progress); `installUpdate` starts the over-the-air update. The
-integration actions stay.
+A device the server can update (`supports_ota`, or an `update` block in its state) gets a child
+`DeviceType.Update` device implementing `update`, `<ieee>#update`, declared by the device itself
+(`getAccessoryChildren`, like the select children) and created with it on adoption. It is not an
+adoption candidate: the picker lists it as a preview child of the device. A device adopted before this
+gains it on its next start, once the server lists it (the flag is stored in the device's config, so a
+boot before the first listing never reads as "no firmware any more", D49). Its status is the pushed
+`update` block (installed and latest version, updating or scheduled as in progress); `installUpdate`
+starts the over-the-air update. A flat `<ieee>#update` device adopted earlier, as a sibling, is kept
+as it is and no second child is declared beside it (D1145). The integration actions stay.
 
 ## Teardown
 

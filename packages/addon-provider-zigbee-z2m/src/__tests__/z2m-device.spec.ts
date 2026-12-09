@@ -1,4 +1,5 @@
 import {
+  type AccessoryChildSpec,
   type DeviceContext,
   DeviceRole,
   DeviceType,
@@ -47,13 +48,19 @@ interface Harness {
   readonly warn: ReturnType<typeof vi.fn>
   readonly debug: ReturnType<typeof vi.fn>
   readonly reprobe: ReturnType<typeof vi.fn>
-  readonly persist: ReturnType<typeof vi.fn>
+  readonly persist: ReturnType<typeof vi.fn<(saved?: { firmware?: boolean }) => Promise<void>>>
   readonly setName: ReturnType<typeof vi.fn>
 }
 
 /** What the device-manager holds for the device under test, and the name its config stored last. */
 interface NameSetup {
   readonly storedFriendlyName?: string
+  /** The device's stored config already says its server offers firmware updates. */
+  readonly storedFirmware?: boolean
+  /** The device-manager rows of the addon (a flat `#update` device adopted earlier), or a failing read. */
+  readonly persistedRows?: readonly { readonly stableId: string }[] | 'fail'
+  /** The server lists the device with `supports_ota`. */
+  readonly supportsOta?: boolean
   readonly meta?: { readonly name: string; readonly userNamed?: boolean }
 }
 
@@ -75,7 +82,7 @@ async function setup(
   const emitted: unknown[] = []
   const providers: Harness['providers'] = new Map()
   const setRole = vi.fn(async () => {})
-  const persist = vi.fn(async () => {})
+  const persist = vi.fn<(saved?: { firmware?: boolean }) => Promise<void>>(async () => {})
   const setName = vi.fn(async (_input: unknown) => ({}))
   const warn = vi.fn()
   const debug = vi.fn()
@@ -97,6 +104,7 @@ async function setup(
       integrationId: INTEGRATION,
       plan,
       ...(names.storedFriendlyName !== undefined ? { friendlyName: names.storedFriendlyName } : {}),
+      ...(names.storedFirmware === true ? { firmware: true } : {}),
     },
     initialRuntimeState: {},
     eventBus: {
@@ -130,6 +138,12 @@ async function setup(
           query: vi.fn(async () => names.meta ?? { name: 'T', userNamed: true }),
         },
         setName: { mutate: setName },
+        listPersistedByAddon: {
+          query: vi.fn(async () => {
+            if (names.persistedRows === 'fail') throw new Error('device-manager down')
+            return names.persistedRows ?? []
+          }),
+        },
       },
     },
     logger: {
@@ -153,10 +167,18 @@ async function setup(
   )
   net.last.open()
   net.last.push('bridge/state', { state: 'online' })
-  net.last.push('bridge/devices', [listing(ieee, name, exposes)])
+  net.last.push('bridge/devices', [
+    names.supportsOta === true
+      ? {
+          ...listing(ieee, name, exposes),
+          definition: { ...listing(ieee, name, exposes).definition, supports_ota: true },
+        }
+      : listing(ieee, name, exposes),
+  ])
   const device = new ZigbeeDevice(ctx)
   const reprobe = vi.fn(async () => {})
   device._kernelReprobe = reprobe
+  await device.onProbe()
   await device.onActivate()
   return {
     device,
@@ -244,6 +266,13 @@ describe('ZigbeeDevice readings', () => {
   })
 })
 
+/** The specs of an answer, whichever shape (a plain list, or a typed read's children). */
+function childrenOf(h: Harness): readonly AccessoryChildSpec[] {
+  const answer = h.device.getAccessoryChildren()
+  if ('kind' in answer) return answer.kind === 'complete' ? answer.children : (answer.known ?? [])
+  return answer
+}
+
 describe('ZigbeeDevice select children', () => {
   const OLD_PLAN = (() => {
     const { selects: _selects, ...rest } = planZ2mDevice(knobExposes) ?? {
@@ -254,7 +283,7 @@ describe('ZigbeeDevice select children', () => {
 
   it('declares one Control select child per writable enum, linked to the device', async () => {
     const h = await setup(DeviceType.EventEmitter, '0x6', 'knob', knobExposes)
-    const [child, ...rest] = h.device.getAccessoryChildren()
+    const [child, ...rest] = childrenOf(h)
     expect(rest).toEqual([])
     expect(child?.stableIdSuffix).toBe('select-operation_mode')
     expect(child?.meta).toMatchObject({
@@ -271,7 +300,7 @@ describe('ZigbeeDevice select children', () => {
 
   it('a device stored before selects existed is re-planned from its live exposes, and reconciles its children', async () => {
     const h = await setup(DeviceType.EventEmitter, '0x6', 'knob', knobExposes, null, OLD_PLAN)
-    expect(h.device.getAccessoryChildren()).toHaveLength(1)
+    expect(childrenOf(h)).toHaveLength(1)
     expect(h.reprobe).toHaveBeenCalledTimes(1)
   })
 
@@ -282,7 +311,64 @@ describe('ZigbeeDevice select children', () => {
 
   it('a device with no writable enum has no child', async () => {
     const h = await setup(DeviceType.Sensor, '0x1', 'weather', weatherSensorExposes)
-    expect(h.device.getAccessoryChildren()).toEqual([])
+    expect(childrenOf(h)).toEqual([])
+  })
+})
+
+describe('ZigbeeDevice firmware child', () => {
+  const STABLE = `provider-zigbee-z2m:${INTEGRATION}:0x1`
+
+  function firmwareSpec(h: Harness) {
+    return childrenOf(h).find((c) => c.stableIdSuffix === 'update')
+  }
+
+  it('declares an Update child, linked to the device, when the server lists firmware support', async () => {
+    const h = await setup(DeviceType.Sensor, '0x1', 'door', contactSensorExposes, null, undefined, {
+      supportsOta: true,
+    })
+    const child = firmwareSpec(h)
+    expect(child?.meta).toMatchObject({ type: DeviceType.Update, linkDeviceId: 9 })
+    expect(child?.config).toMatchObject({ equipment: '0x1#update', integrationId: INTEGRATION })
+  })
+
+  it('learns the firmware from the live listing, persists it and reconciles', async () => {
+    const h = await setup(DeviceType.Sensor, '0x1', 'door', contactSensorExposes, null, undefined, {
+      supportsOta: true,
+    })
+    expect(h.reprobe).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() =>
+      expect(h.persist.mock.calls.map(([saved]) => saved?.firmware)).toContain(true),
+    )
+  })
+
+  it('keeps the child declared from the stored flag before the server has listed the device', async () => {
+    const h = await setup(DeviceType.Sensor, '0x1', 'door', contactSensorExposes, null, undefined, {
+      storedFirmware: true,
+    })
+    expect(firmwareSpec(h)).toBeDefined()
+  })
+
+  it('declares none for a device without firmware updates', async () => {
+    const h = await setup(DeviceType.Sensor, '0x1', 'door', contactSensorExposes)
+    expect(firmwareSpec(h)).toBeUndefined()
+  })
+
+  it('does not duplicate a flat #update device adopted earlier', async () => {
+    const h = await setup(DeviceType.Sensor, '0x1', 'door', contactSensorExposes, null, undefined, {
+      supportsOta: true,
+      persistedRows: [{ stableId: `${STABLE}#update` }],
+    })
+    expect(firmwareSpec(h)).toBeUndefined()
+  })
+
+  it('answers unknown, never a shrinking list, when the device-manager read fails', async () => {
+    const h = await setup(DeviceType.Sensor, '0x1', 'door', contactSensorExposes, null, undefined, {
+      supportsOta: true,
+      persistedRows: 'fail',
+    })
+    const answer = h.device.getAccessoryChildren()
+    expect(Array.isArray(answer)).toBe(false)
+    expect(answer).toMatchObject({ kind: 'unknown' })
   })
 })
 

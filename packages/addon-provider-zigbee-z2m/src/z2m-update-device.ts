@@ -1,8 +1,9 @@
 /**
  * The firmware of one Zigbee device as a `DeviceType.Update` device implementing `update`. Its status
  * is the `update` block the server pushes with the device's state (D224: nothing is polled), and
- * `installUpdate` starts the over-the-air update through the server. It is a sibling of the device
- * it updates, adopted on its own, never its parent.
+ * `installUpdate` starts the over-the-air update through the server. It is an accessory child of the
+ * device it updates (`ZigbeeDevice.getAccessoryChildren`), created with it, never adopted on its own.
+ * A flat one adopted before that stays as it is: the device declares no second child beside it.
  */
 import {
   BaseDevice,

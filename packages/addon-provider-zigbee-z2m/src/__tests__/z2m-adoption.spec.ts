@@ -28,26 +28,31 @@ function provider(firmware: boolean) {
 }
 
 describe('Zigbee2MQTT adoption candidates', () => {
-  it('offers a firmware Update device beside a device the server can update', async () => {
+  it('offers no separate firmware candidate; the device lists its firmware as a preview child', async () => {
     const page = await provider(true).listCandidates({
       integrationId: 'z2m-1',
       page: 1,
       pageSize: 50,
     })
-    const update = page.candidates.find((c) => c.childNativeId === '0x1#update')
-    expect(update).toMatchObject({
-      type: DeviceType.Update,
-      name: 'door firmware',
-      capabilities: ['update'],
-    })
+    expect(page.candidates.some((c) => c.type === DeviceType.Update)).toBe(false)
+    const door = page.candidates.find((c) => c.childNativeId === '0x1')
+    expect(door?.children).toEqual([
+      expect.objectContaining({
+        childNativeId: '0x1#update',
+        name: 'door firmware',
+        type: DeviceType.Update,
+        capabilities: ['update'],
+      }),
+    ])
   })
 
-  it('offers none for a device without firmware updates', async () => {
+  it('lists no firmware child for a device without firmware updates', async () => {
     const page = await provider(false).listCandidates({
       integrationId: 'z2m-1',
       page: 1,
       pageSize: 50,
     })
     expect(page.candidates.some((c) => c.type === DeviceType.Update)).toBe(false)
+    expect(page.candidates.find((c) => c.childNativeId === '0x1')?.children ?? []).toEqual([])
   })
 })
