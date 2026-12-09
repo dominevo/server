@@ -24641,6 +24641,12 @@
           "doc": ""
         },
         {
+          "name": "activation",
+          "type": "'auto' | 'manual'",
+          "optional": true,
+          "doc": "`auto` (default): an arrow key selects the option it lands on. `manual`: arrows only move focus and a click / Enter / Space selects; use it "
+        },
+        {
           "name": "allowSingle",
           "type": "boolean",
           "optional": true,

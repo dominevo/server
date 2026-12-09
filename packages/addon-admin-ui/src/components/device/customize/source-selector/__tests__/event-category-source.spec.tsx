@@ -65,14 +65,14 @@ function mount(
 function optionLabels(): readonly string[] {
   return within(screen.getByTestId('trigger-event-options'))
     .getAllByRole('radio')
-    .map((o) => o.closest('label')?.textContent ?? '')
+    .map((o) => o.textContent ?? '')
 }
 
 function checkedText(): string {
   const checked = within(screen.getByTestId('trigger-event-options'))
     .getAllByRole('radio')
-    .find((o) => (o as HTMLInputElement).checked)
-  return checked?.closest('label')?.textContent ?? ''
+    .find((o) => o.getAttribute('aria-checked') === 'true')
+  return checked?.textContent ?? ''
 }
 
 const labelOf = (category: string): string => {
@@ -152,7 +152,7 @@ describe('event category source — the event field', () => {
     mount(null, '', (next) => seen.push(next))
     const row = screen
       .getAllByRole('radio')
-      .find((o) => o.closest('label')?.textContent === labelOf('doorbell.onPressed'))
+      .find((o) => o.textContent === labelOf('doorbell.onPressed'))
     if (row === undefined) throw new Error('no doorbell row')
     fireEvent.click(row)
     expect(seen).toEqual(['doorbell.onPressed'])
@@ -163,7 +163,7 @@ describe('event category source — the event field', () => {
     mount(null, '', (next) => seen.push(next))
     const row = screen
       .getAllByRole('radio')
-      .find((o) => o.closest('label')?.textContent === labelOf('doorbell.onPressed'))
+      .find((o) => o.textContent === labelOf('doorbell.onPressed'))
     if (row === undefined) throw new Error('no doorbell row')
     fireEvent.click(row)
     cleanup()

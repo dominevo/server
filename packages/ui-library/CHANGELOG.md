@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 - ViewSwitch gains disabled, per-option title/description/trailing, a cards layout and arrow-key navigation; the event option list uses it
+- ViewSwitch gains disabled, per-option title/description/trailing, a cards layout, an activation mode (auto or manual) and arrow, Home and End key navigation; the event option list uses it
 
 ## [0.1.49] - 2026-12-08
 

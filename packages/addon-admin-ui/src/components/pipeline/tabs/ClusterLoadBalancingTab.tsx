@@ -216,6 +216,7 @@ export function ClusterLoadBalancingTab({
         actions={
           <div className="flex flex-wrap items-center gap-1.5">
             <ViewSwitch<ShareSource>
+              activation="manual"
               ariaLabel={t('pipeline.clusterLoadBalancingTab.shareSource', 'Share source')}
               value={source}
               disabled={setSource.isPending || effective === undefined}

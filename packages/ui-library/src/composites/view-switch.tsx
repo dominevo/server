@@ -30,6 +30,11 @@ export interface ViewSwitchProps<T extends string> {
   /** Names the group for assistive tech ("Layout"). */
   readonly ariaLabel: string
   readonly className?: string
+  /**
+   * `auto` (default): an arrow key selects the option it lands on. `manual`: arrows only
+   * move focus and a click / Enter / Space selects; use it when a pick has a cost (a write).
+   */
+  readonly activation?: 'auto' | 'manual'
   /** Render even one option: the row carries information of its own (a node and its status). */
   readonly allowSingle?: boolean
   /** Every option is inert (a write is in flight, the data is not loaded). */
@@ -51,6 +56,7 @@ export function ViewSwitch<T extends string>({
   className,
   disabled = false,
   allowSingle = false,
+  activation = 'auto',
   appearance = 'segments',
   testId,
 }: ViewSwitchProps<T>): JSX.Element | null {
@@ -59,18 +65,25 @@ export function ViewSwitch<T extends string>({
   const enabled = options.filter((o) => !disabled && o.disabled !== true)
   const tabStop = enabled.find((o) => o.id === value) ?? enabled[0]
 
-  // Arrow keys move the choice to the next enabled option, as a native radio group does.
+  // Arrow keys (and Home / End) move through the enabled options, as a native radio group
+  // does. `auto` selects as focus moves; `manual` only moves focus, a click / Enter / Space picks.
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
     const forward = event.key === 'ArrowRight' || event.key === 'ArrowDown'
     const backward = event.key === 'ArrowLeft' || event.key === 'ArrowUp'
-    if (!forward && !backward) return
-    const at = enabled.findIndex((o) => o.id === value)
-    const next = enabled[(at + (forward ? 1 : enabled.length - 1)) % enabled.length]
-    if (next === undefined) return
-    event.preventDefault()
-    onChange(next.id)
+    if (!forward && !backward && event.key !== 'Home' && event.key !== 'End') return
     const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')
-    buttons[options.findIndex((o) => o.id === next.id)]?.focus()
+    const focused = options.findIndex((o) => buttons[options.indexOf(o)] === document.activeElement)
+    const anchorId = activation === 'manual' && focused >= 0 ? options[focused]?.id : value
+    const at = enabled.findIndex((o) => o.id === anchorId)
+    let target: ViewSwitchOption<T> | undefined
+    if (event.key === 'Home') target = enabled[0]
+    else if (event.key === 'End') target = enabled[enabled.length - 1]
+    else if (at < 0) target = forward ? enabled[0] : enabled[enabled.length - 1]
+    else target = enabled[(at + (forward ? 1 : enabled.length - 1)) % enabled.length]
+    if (target === undefined) return
+    event.preventDefault()
+    if (activation === 'auto' && target.id !== value) onChange(target.id)
+    buttons[options.findIndex((o) => o.id === target.id)]?.focus()
   }
 
   return (
@@ -100,7 +113,9 @@ export function ViewSwitch<T extends string>({
             title={option.title}
             tabIndex={tabStop?.id === option.id ? 0 : -1}
             data-testid={testId === undefined ? undefined : `${testId}-${option.id}`}
-            onClick={() => onChange(option.id)}
+            onClick={() => {
+              if (!active) onChange(option.id)
+            }}
             className={cn(
               cards
                 ? 'flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-xs transition-colors'
@@ -117,10 +132,10 @@ export function ViewSwitch<T extends string>({
           >
             {cards ? (
               <>
-                <span className="min-w-0">
+                <span className="min-w-0 flex-1">
                   <span className="block font-medium">{option.label}</span>
                   {option.description !== undefined && (
-                    <span className="block text-caption text-foreground-subtle">
+                    <span className="block truncate text-caption text-foreground-subtle">
                       {option.description}
                     </span>
                   )}

@@ -90,6 +90,7 @@ export function CropCameraEditor({
       <div className="flex flex-wrap items-center gap-1">
         <span className="mr-1 text-caption text-foreground-muted">{t('helper.crop.ratio')}</span>
         <ViewSwitch<CropAspect>
+          activation="manual"
           ariaLabel={t('helper.crop.ratio')}
           value={value.aspect}
           disabled={disabled}
