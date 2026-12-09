@@ -17,13 +17,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dialogs on the Devices page, device customize, remote editor, detection people/plates/faces, Add-ons, Cluster, Identity, Users and Notification rules now own a history entry: Back closes the dialog instead of leaving the page.
 - Back up now lists the optional addon folders as unchecked extras with their size, and the ticked ones are added to the backup
 - Device-page buttons that call an addon action (e.g. Homematic button events) now work instead of failing with an unknown-action error
-
-
-
-
-
-
 - Customize: explanatory sentences moved from the layout into info tooltips, and linked devices, cameras and triggers get an Add button on their section once they list entries
+
+
+
+
+
+
+
 
 ## [0.1.84] - 2026-12-08
 

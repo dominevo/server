@@ -18,6 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - useModalUrlSlot and useModalUrlOpenState: several dialogs on one page share the dlg/sub URL params, with a useState-shaped open flag.
 - New InfoHint (info icon with a tooltip); the selector note and the cap-link hint now sit in a tooltip instead of taking layout
 
+
+
+
+
+
 ## [0.1.49] - 2026-12-08
 
 ### Changed
