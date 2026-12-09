@@ -409,9 +409,11 @@ describe('Triggered by rows', () => {
       [5767, ['button']],
       [13, ['event-emitter']],
     ])
+    declareEvents()
     render(wrap(<Harness device={LIGHT} />))
     fireEvent.click(screen.getByRole('button', { name: /Add trigger/i }))
     fireEvent.click(pickRadio(/Pulsante ingresso/))
+    fireEvent.click(screen.getByRole('button', { name: 'Short press' }))
     await saveDialog()
     pressSave()
     await waitFor(() => expect(create).toHaveBeenCalledTimes(1))
