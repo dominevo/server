@@ -78,22 +78,30 @@ export function registerSupportTools(
   registerRemotePlayback(server, ctx)
   server.tool(
     'support_benchmark_status',
-    "The hub's own node-benchmark state: the active or last run and the per-device latency cells it stored. Read-only. The Auto-tune latency table is filled with support_benchmark_run. Needs an admin `dominevo login`.",
+    "The hub's own node-benchmark state: the active or last run and the per-device latency cells it stored. Read-only. support_benchmark_run measures and compares; it does not change Auto tune, the node benchmark does. Needs an admin `dominevo login`.",
     { nodeId: z.string().max(100).optional() },
     async ({ nodeId }): Promise<ToolTextResult> =>
       text(await supportBenchmarkStatus(ctx, nodeId !== undefined ? { nodeId } : {})),
   )
   server.tool(
     BENCHMARK_RUN_TOOL,
-    'Measure detector latency on a node x device (cold run, then warm median per model, via runPipelineTest) and return it next to the Auto-tune table cell for the same hardware, plus how to contribute it. LOADS THE NODE: the detection pool restarts between models. Pick the node and deviceKey from ops_accelerators. Two steps: call without confirm_token for the plan and a one-shot token, then again with the SAME arguments and that token. Needs an admin `dominevo login`.',
+    'Measure detector latency on a node x device (cold run, then warm median per model, via runPipelineTest) and return it next to the Auto-tune table cell for the same hardware. It measures and compares; it does not change Auto tune, the node benchmark does. Set contributor to also get how to contribute the cells. LOADS THE NODE: the detection pool restarts between models. Pick the node and deviceKey from ops_accelerators. Two steps: call without confirm_token for the plan and a one-shot token, then again with the SAME arguments and that token. Needs an admin `dominevo login`.',
     {
       nodeId: z.string().min(1).max(100),
       deviceKey: z.string().min(1).max(60),
       models: z.array(ModelId).min(1).max(MAX_MODELS).optional(),
       warmRuns: z.number().int().min(1).max(MAX_WARM_RUNS).optional(),
+      contributor: z.boolean().optional(),
       confirm_token: z.string().optional(),
     },
-    async ({ nodeId, deviceKey, models, warmRuns, confirm_token }): Promise<ToolTextResult> =>
+    async ({
+      nodeId,
+      deviceKey,
+      models,
+      warmRuns,
+      contributor,
+      confirm_token,
+    }): Promise<ToolTextResult> =>
       text(
         await supportBenchmarkRun(
           ctx,
@@ -103,6 +111,7 @@ export function registerSupportTools(
             deviceKey,
             ...(models !== undefined ? { models } : {}),
             ...(warmRuns !== undefined ? { warmRuns } : {}),
+            ...(contributor === true ? { contributor } : {}),
           },
           confirm_token,
         ),

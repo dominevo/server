@@ -6,8 +6,11 @@
  * holds) — and adds the proposal: which cells to measure next. The measurement
  * itself is `support_benchmark_run`, already gated; there is no second writer.
  */
+import { z } from 'zod'
+import { NodeCapacitySchema, type NodeCapacity } from '../onboarding/facts.js'
 import type { McpContext } from './context.js'
 import type { NoSessionResult, RefusedResult } from './ops-hub.js'
+import { readQuery, withHub } from './ops-hub.js'
 import { opsAccelerators, type NodeAccelerators } from './ops-accelerators.js'
 import {
   supportBenchmarkStatus,
@@ -22,6 +25,16 @@ export interface BenchmarkTarget {
   readonly reason: string
 }
 
+/** A node whose node benchmark did not measure both planes: the Admin UI runs it, no tool does. */
+export interface IncompleteNodeBenchmark {
+  readonly nodeId: string
+  readonly missing: readonly ('decode' | 'detection')[]
+  readonly how: string
+}
+
+const NODE_BENCHMARK_HOW =
+  'Run it in Admin UI → Benchmark → Node benchmark; no MCP tool starts it. support_benchmark_run measures detector latency only and does not complete it.'
+
 export interface SetupBenchmarkResult {
   readonly status: 'ok'
   readonly run: BenchmarkStatusResult['run']
@@ -29,6 +42,8 @@ export interface SetupBenchmarkResult {
   readonly nodes: readonly NodeAccelerators[]
   readonly proposal: {
     readonly measure: readonly BenchmarkTarget[]
+    /** Nodes whose node benchmark is incomplete (capacity verdict `complete: false`). */
+    readonly nodeBenchmarkIncomplete: readonly IncompleteNodeBenchmark[]
     readonly notes: readonly string[]
   }
   readonly unavailable: { readonly [part: string]: string }
@@ -37,7 +52,18 @@ export interface SetupBenchmarkResult {
 /** Pure: the cells worth measuring — a usable device whose latency row is not measured. */
 export function proposeBenchmarks(
   nodes: readonly NodeAccelerators[],
+  capacity: readonly NodeCapacity[] = [],
 ): SetupBenchmarkResult['proposal'] {
+  const nodeBenchmarkIncomplete: IncompleteNodeBenchmark[] = capacity
+    .filter((c) => !c.complete)
+    .map((c) => ({
+      nodeId: c.nodeId,
+      missing: [
+        ...(c.decode === null ? (['decode'] as const) : []),
+        ...(c.detection === null ? (['detection'] as const) : []),
+      ],
+      how: NODE_BENCHMARK_HOW,
+    }))
   const measure: BenchmarkTarget[] = []
   const notes: string[] = []
   for (const node of nodes) {
@@ -69,17 +95,29 @@ export function proposeBenchmarks(
       })
     }
   }
-  return { measure, notes }
+  return { measure, nodeBenchmarkIncomplete, notes }
 }
 
 export async function setupBenchmark(
   ctx: McpContext,
   args: { readonly nodeId?: string },
 ): Promise<SetupBenchmarkResult | NoSessionResult | RefusedResult> {
-  const [status, accelerators] = await Promise.all([
+  const [status, accelerators, capacity] = await Promise.all([
     supportBenchmarkStatus(ctx, args.nodeId !== undefined ? { nodeId: args.nodeId } : {}),
     opsAccelerators(ctx),
+    withHub(ctx, async (connection) =>
+      readQuery(
+        connection.client,
+        'pipelineOrchestrator.getNodeCapacityVerdict',
+        {},
+        z.array(NodeCapacitySchema),
+      ),
+    ),
   ])
+  const verdicts =
+    'ok' in capacity && capacity.ok === true
+      ? capacity.value.filter((c) => args.nodeId === undefined || c.nodeId === args.nodeId)
+      : []
   if (status.status !== 'ok') return status
   if (accelerators.status !== 'ok') return accelerators
   const nodes =
@@ -91,7 +129,7 @@ export async function setupBenchmark(
     run: status.run,
     storedResults: status.storedResults,
     nodes,
-    proposal: proposeBenchmarks(nodes),
+    proposal: proposeBenchmarks(nodes, verdicts),
     unavailable: { ...status.unavailable, ...accelerators.unavailable },
   }
 }

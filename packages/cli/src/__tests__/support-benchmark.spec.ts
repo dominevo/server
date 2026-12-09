@@ -109,8 +109,30 @@ describe('support_benchmark_run', () => {
       models: ['yolov9t-320', 'yolov9s-320'],
       currentTableRow: { state: 'measured' },
     })
-    expect(JSON.stringify(view.describe)).toContain('detector-latency.json')
     expect(writes(hub.calls)).toEqual([])
+  })
+
+  it('dry run: the default model list is the keys of the table column, int8 variants included', async () => {
+    const s = script([])
+    const hub = gatedHub(s.answers)
+    const { models: _omit, ...noModels } = ARGS
+    const view = dryRunOf(await supportBenchmarkRun(hub.ctx, s.deps, noModels, undefined))
+    expect(view.describe).toMatchObject({
+      models: expect.arrayContaining(['yolov9t-320', 'yolov9t-320-int8', 'yolov9m-640-int8']),
+    })
+  })
+
+  it('dry run: the contribution how-to appears only for a contributor, and nothing claims Auto tune changes', async () => {
+    const s = script([])
+    const hub = gatedHub(s.answers)
+    const plain = dryRunOf(await supportBenchmarkRun(hub.ctx, s.deps, ARGS, undefined))
+    expect(JSON.stringify(plain.describe)).not.toContain('detector-latency.json')
+    expect(JSON.stringify(plain.describe)).toContain('does not change Auto tune')
+    const hub2 = gatedHub(s.answers)
+    const contrib = dryRunOf(
+      await supportBenchmarkRun(hub2.ctx, s.deps, { ...ARGS, contributor: true }, undefined),
+    )
+    expect(JSON.stringify(contrib.describe)).toContain('detector-latency.json')
   })
 
   it('dry run refuses a device that is not enabled (no token)', async () => {
@@ -166,7 +188,7 @@ describe('support_benchmark_run', () => {
       ],
       omitted: [{ modelId: 'yolov9s-320', status: 'shed' }],
     })
-    expect(JSON.stringify(done.result)).toContain('support_draft_pr')
+    expect(JSON.stringify(done.result)).not.toContain('support_draft_pr')
     // the pool is recycled once per model, and we waited for it each time
     expect(hub.calls.filter((c) => c.path === 'nodes.restartAddon')).toHaveLength(2)
     expect(s.sleeps).toEqual([123, 123])
@@ -211,6 +233,41 @@ describe('support_benchmark_run', () => {
 })
 
 describe('support_benchmark_status', () => {
+  it('a stored device cell that held no stream says why instead of fps 0', async () => {
+    const { ctx } = fakeHub({
+      'pipelineOrchestrator.getNodeBenchmarkStatus': { run: null },
+      'pipelineOrchestrator.listNodeBenchmarkResults': [
+        {
+          nodeId: 'hub',
+          cell: {
+            phase: 'device',
+            deviceKey: 'cpu',
+            modelId: 'yolov9m-640',
+            p50Ms: 400,
+            fps: 0,
+            kMax: 0,
+            ramp: [
+              {
+                load: 1,
+                pass: false,
+                failReasons: ['p95 over the frame interval'],
+              },
+            ],
+          },
+        },
+      ],
+    })
+    const out = await supportBenchmarkStatus(ctx, {})
+    expect(out).toMatchObject({
+      storedResults: [
+        {
+          fps: null,
+          note: 'did not sustain one stream: p95 over the frame interval',
+        },
+      ],
+    })
+  })
+
   it('reports the run and the stored device cells, read-only', async () => {
     const { ctx, calls } = fakeHub({
       'pipelineOrchestrator.getNodeBenchmarkStatus': {
@@ -259,7 +316,13 @@ describe('support_benchmark_status', () => {
       'pipelineOrchestrator.listNodeBenchmarkResults': [
         {
           nodeId: 'hub',
-          cell: { phase: 'device', deviceKey: 'openvino:npu', modelId: 'm', p50Ms: 3, fps: 300 },
+          cell: {
+            phase: 'device',
+            deviceKey: 'openvino:npu',
+            modelId: 'm',
+            p50Ms: 3,
+            fps: 300,
+          },
         },
         {
           nodeId: 'hub',

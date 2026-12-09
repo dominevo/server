@@ -187,6 +187,13 @@ const agents: StepEvaluator = onHub((hub, facts) => {
     }
   }
   const measured = hubCapacity(hub)
+  if (measured !== null && !measured.complete) {
+    return {
+      status: 'missing',
+      detail: `the hub's node benchmark is incomplete (${measured.decode === null ? 'decode' : 'detection'} not measured): whether it needs an agent is not known yet`,
+      focusAction: 'read-benchmark',
+    }
+  }
   if (measured !== null && measured.capacity !== null && hub.cameras.ok) {
     const cameras = hub.cameras.value.length
     return cameras > measured.capacity

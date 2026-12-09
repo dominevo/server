@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- MCP secret scan no longer flags identifier keys such as deviceKey
+
 ## [0.1.8] - 2026-12-08
 
 ### Changed

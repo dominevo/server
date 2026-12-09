@@ -111,6 +111,12 @@ export type CapacityVerdict =
       readonly answer: 'hub-only' | 'hub-plus-agents' | null
     }
   | {
+      /** A node benchmark that measured only one plane: the number is not a verdict. */
+      readonly kind: 'partial'
+      readonly hubCapacity: number | null
+      readonly note: string
+    }
+  | {
       readonly kind: 'provisional'
       /** Which machine the estimate describes: the one the assistant runs on, never a hub. */
       readonly machine: typeof THIS_COMPUTER
@@ -230,6 +236,13 @@ function verdictOf(facts: OnboardingFacts): CapacityVerdict | null {
   if (facts.session.ok) {
     const hub = facts.session.hub
     const measured = hubCapacity(hub)
+    if (measured !== null && !measured.complete) {
+      return {
+        kind: 'partial',
+        hubCapacity: measured.capacity,
+        note: measured.decode === null ? 'decode not measured' : 'detection not measured',
+      }
+    }
     if (measured !== null && measured.capacity !== null) {
       const cameras = hub.cameras.ok ? hub.cameras.value.length : null
       return {

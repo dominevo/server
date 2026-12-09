@@ -114,10 +114,36 @@ describe('key heuristics', () => {
     expect(isSecretKey('hash')).toBe(false)
   })
 
+  it.each([
+    'deviceKey',
+    'cacheKey',
+    'sortKey',
+    'modelKey',
+    'nodeKey',
+    'deviceKeys',
+  ])('passes the identifier key %s, input scan and output redaction alike', (key) => {
+    expect(isSecretKey(key)).toBe(false)
+    expect(findSecretField({ [key]: 'cam-1' })).toBeNull()
+    expect(redactSecretLike({ [key]: 'cam-1' })).toEqual({ [key]: 'cam-1' })
+  })
+
+  it.each(['licenseKey', 'encryptionKey', 'apiKey'])('still flags the credential key %s', (key) => {
+    expect(isSecretKey(key)).toBe(true)
+    expect(findSecretField({ [key]: 'abc' })).toBe(key)
+    expect(redactSecretLike({ [key]: 'abc' })).toEqual({
+      [key]: REDACTED_VALUE,
+    })
+  })
+
   it('applies the hash judgement through the input scan and the output redaction', () => {
     expect(findSecretField({ frame: { hash: 'b'.repeat(40) } })).toBeNull()
     expect(findSecretField({ user: { hash: '$argon2id$v=19$m=65536' } })).toBe('user.hash')
-    expect(redactSecretLike({ hash: 'b'.repeat(40), other: { hash: 'not-a-digest' } })).toEqual({
+    expect(
+      redactSecretLike({
+        hash: 'b'.repeat(40),
+        other: { hash: 'not-a-digest' },
+      }),
+    ).toEqual({
       hash: 'b'.repeat(40),
       other: { hash: REDACTED_VALUE },
     })
@@ -135,7 +161,9 @@ describe('key heuristics', () => {
     expect(isSecretKey('hash', '', ['a'.repeat(64), opaque])).toBe(true)
     expect(isSecretKey('hash', '', { sha: 'a'.repeat(64) })).toBe(false)
     expect(findSecretField({ file: { hash: { v: opaque } } })).toBe('file.hash')
-    expect(redactSecretLike({ hash: [opaque] })).toEqual({ hash: REDACTED_VALUE })
+    expect(redactSecretLike({ hash: [opaque] })).toEqual({
+      hash: REDACTED_VALUE,
+    })
   })
 
   it('accepts base64 and SRI digests as content hashes under a hash key', () => {
@@ -166,13 +194,19 @@ describe('key heuristics', () => {
 
 describe('redactSecretLike keeps flags that merely mention a secret', () => {
   it('leaves a boolean under a credential-named key, still redacts a string under it', () => {
-    expect(redactSecretLike({ hasSecret: true, tokenSet: false, passwordIsDefault: true })).toEqual(
-      {
+    expect(
+      redactSecretLike({
         hasSecret: true,
         tokenSet: false,
         passwordIsDefault: true,
-      },
-    )
-    expect(redactSecretLike({ hasSecret: 'hunter2' })).toEqual({ hasSecret: REDACTED_VALUE })
+      }),
+    ).toEqual({
+      hasSecret: true,
+      tokenSet: false,
+      passwordIsDefault: true,
+    })
+    expect(redactSecretLike({ hasSecret: 'hunter2' })).toEqual({
+      hasSecret: REDACTED_VALUE,
+    })
   })
 })

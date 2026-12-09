@@ -7,7 +7,8 @@
  * the warm `inferMs`. It loads the node (the pool restarts between models and
  * a model may be downloaded), so it is gated. The measured medians come back
  * next to the DETECTOR_PERF cell for the same hardware class, accelerator and
- * model, and say how to contribute them.
+ * model. It measures and compares; it does not change Auto tune (the node
+ * benchmark does). A contributor flag adds how to contribute the cells.
  *
  * A model whose warm runs were all shed, or that failed, is OMITTED with its
  * reason — never reported as a latency (D393).
@@ -44,7 +45,8 @@ import type { SupportDeps } from './support-deps.js'
 export const BENCHMARK_RUN_TOOL = 'support_benchmark_run'
 
 /** The Auto-tune family (D745): YOLOv9 t/s/m at 320 and 640, in the device's native format. */
-export const AUTO_TUNE_MODELS: readonly string[] = [
+/** Fallback list when the table holds no column for the hardware: the fp32 family. */
+const AUTO_TUNE_FP32: readonly string[] = [
   'yolov9t-320',
   'yolov9t-640',
   'yolov9s-320',
@@ -52,6 +54,7 @@ export const AUTO_TUNE_MODELS: readonly string[] = [
   'yolov9m-320',
   'yolov9m-640',
 ]
+export const AUTO_TUNE_MODELS: readonly string[] = AUTO_TUNE_FP32
 /** What a Coral runs by default; the only model Auto tune sizes it at (D912). */
 export const CORAL_MODELS: readonly string[] = ['yolov9s-320-edgetpu']
 
@@ -64,6 +67,10 @@ export const MAX_WARM_RUNS = 10
 export const MAX_MODELS = 8
 const ACTIVE_RUN_STATES: readonly string[] = ['draining', 'measuring', 'restoring']
 
+/** What a run is for: it persists nothing and Auto tune reads only stored node-benchmark cells. */
+export const BENCHMARK_SCOPE =
+  'This measures and compares; it does not change Auto tune. The node benchmark does (Admin UI, Benchmark, Node benchmark).'
+
 export const CONTRIBUTE_HOW: readonly string[] = [
   'The measured medians belong in the Auto-tune latency table: docs/benchmarks/detector-latency.json and packages/types/src/pipeline/auto-tune/detector-performance.ts, changed together (detector-performance.spec.ts fails until they agree), in the dominevo/server repository.',
   'Use support_draft_pr with kind "benchmark", the column ("<hardwareClass>/<accelerator>") and these cells to get the branch plan and the `gh pr create` command.',
@@ -74,6 +81,8 @@ export interface BenchmarkRunArgs {
   readonly deviceKey: string
   readonly models?: readonly string[]
   readonly warmRuns?: number
+  /** Adds how to contribute the cells to the repository table; off by default. */
+  readonly contributor?: boolean
 }
 
 const HardwareSchema = z.looseObject({
@@ -228,7 +237,7 @@ export interface BenchmarkRunResult {
   }
   readonly comparison: readonly ModelComparison[]
   readonly omitted: readonly ModelFailure[]
-  readonly contribute: readonly string[]
+  readonly contribute?: readonly string[]
 }
 
 interface NodeFacts {
@@ -297,9 +306,16 @@ async function readFacts(client: HubClient, args: BenchmarkRunArgs): Promise<Fac
   }
 }
 
-function modelsFor(args: BenchmarkRunArgs, kind: AcceleratorKind | null): readonly string[] {
+function modelsFor(
+  args: BenchmarkRunArgs,
+  facts: NodeFacts,
+  format: string | null,
+): readonly string[] {
   if (args.models !== undefined && args.models.length > 0) return args.models
-  return kind === 'coral' ? CORAL_MODELS : AUTO_TUNE_MODELS
+  if (facts.kind === 'coral') return CORAL_MODELS
+  const column = facts.kind === null ? undefined : DETECTOR_PERF[facts.hardwareClass]?.[facts.kind]
+  if (column !== undefined) return Object.keys(column)
+  return format === 'openvino' ? AUTO_TUNE_FP32.flatMap((id) => [id, `${id}-int8`]) : AUTO_TUNE_FP32
 }
 
 function warmRunsOf(args: BenchmarkRunArgs): number {
@@ -322,7 +338,7 @@ export interface BenchmarkPlan {
   readonly warmRuns: number
   readonly currentTableRow: BenchmarkRow | null
   readonly impact: readonly string[]
-  readonly contribute: readonly string[]
+  readonly contribute?: readonly string[]
 }
 
 function planOf(args: BenchmarkRunArgs, facts: NodeFacts, format: string | null): BenchmarkPlan {
@@ -334,15 +350,16 @@ function planOf(args: BenchmarkRunArgs, facts: NodeFacts, format: string | null)
     acceleratorKind: facts.kind,
     column: columnOf(facts),
     format,
-    models: modelsFor(args, facts.kind),
+    models: modelsFor(args, facts, format),
     warmRuns: warmRunsOf(args),
     currentTableRow: benchmarkRowFor(facts.hardwareClass, facts.kind),
     impact: [
       'The detection pool on that node is restarted before every model, so cameras detected there lose detection for a few seconds each time.',
       'A model that is not downloaded for this format is downloaded first.',
       'Run it when the node is quiet; it takes about a minute per model.',
+      BENCHMARK_SCOPE,
     ],
-    contribute: CONTRIBUTE_HOW,
+    ...(args.contributor === true ? { contribute: CONTRIBUTE_HOW } : {}),
   }
 }
 
@@ -525,7 +542,7 @@ export async function benchmarkExecute(
   } = {}
   const comparison: ModelComparison[] = []
   const omitted: ModelFailure[] = []
-  for (const modelId of modelsFor(args, outcome.facts.kind)) {
+  for (const modelId of modelsFor(args, outcome.facts, format)) {
     const result = await measureModel(call, deps, args, modelId, format, warmRuns)
     if (result.ok) {
       cells[modelId] = { p50Ms: result.p50Ms, fps: result.fps, measured: true }
@@ -542,7 +559,7 @@ export async function benchmarkExecute(
     cells,
     comparison,
     omitted,
-    contribute: CONTRIBUTE_HOW,
+    ...(args.contributor === true ? { contribute: CONTRIBUTE_HOW } : {}),
   }
 }
 
@@ -597,6 +614,15 @@ const ResultsSchema = z.array(
       modelId: z.string().optional(),
       p50Ms: z.number().optional(),
       fps: z.number().optional(),
+      kMax: z.number().optional(),
+      ramp: z
+        .array(
+          z.looseObject({
+            pass: z.boolean().optional(),
+            failReasons: z.array(z.string()).optional(),
+          }),
+        )
+        .optional(),
       profile: DecodeProfileSchema.optional(),
       maxStreams: z.number().optional(),
       limitedBy: z.string().optional(),
@@ -651,6 +677,8 @@ export interface BenchmarkStatusResult {
     readonly modelId: string
     readonly p50Ms: number | null
     readonly fps: number | null
+    /** Set when the device did not sustain even one stream; fps is then null, never 0. */
+    readonly note?: string
   }[]
   /** Decode cells of the same benchmark: camera streams decoded at full rate, per profile. */
   readonly storedDecode: readonly StoredDecodeResult[]
@@ -659,6 +687,13 @@ export interface BenchmarkStatusResult {
 }
 
 const MAX_STORED = 60
+
+function didNotSustain(
+  ramp: readonly { readonly failReasons?: readonly string[] }[] | undefined,
+): string {
+  const reasons = [...new Set((ramp ?? []).flatMap((step) => step.failReasons ?? []))]
+  return `did not sustain one stream: ${reasons.length > 0 ? reasons.join('; ') : 'no reason recorded'}`
+}
 
 export async function supportBenchmarkStatus(
   ctx: McpContext,
@@ -712,7 +747,8 @@ export async function supportBenchmarkStatus(
                       deviceKey: r.cell.deviceKey,
                       modelId: r.cell.modelId,
                       p50Ms: r.cell.p50Ms ?? null,
-                      fps: r.cell.fps ?? null,
+                      fps: r.cell.kMax === 0 ? null : (r.cell.fps ?? null),
+                      ...(r.cell.kMax === 0 ? { note: didNotSustain(r.cell.ramp) } : {}),
                     },
                   ]
                 : [],
@@ -721,7 +757,7 @@ export async function supportBenchmarkStatus(
         : [],
       storedDecode: results.ok ? results.value.flatMap(storedDecodeOf).slice(0, MAX_STORED) : [],
       unavailable,
-      note: "This is the hub's own node benchmark (capacity ramp). The Auto-tune latency table is filled with support_benchmark_run.",
+      note: "This is the hub's own node benchmark (capacity ramp). support_benchmark_run measures and compares; it does not change Auto tune, the node benchmark does.",
     }
   })
 }

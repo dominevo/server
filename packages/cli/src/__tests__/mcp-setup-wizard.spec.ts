@@ -55,8 +55,9 @@ const Answer = z.object({
       .object({
         kind: z.string(),
         machine: z.string().optional(),
-        answer: z.string().nullable(),
-        cameras: z.number().nullable(),
+        answer: z.string().nullable().optional(),
+        cameras: z.number().nullable().optional(),
+        note: z.string().optional(),
         hubCapacity: z.number().optional(),
         limitedBy: z.string().nullable().optional(),
       })
@@ -114,7 +115,14 @@ const node = (nodeId: string, decode: number, detection: number): { [k: string]:
 
 const EVENTS_EVERY_DAY = {
   enabled: true,
-  bands: [{ days: [0, 1, 2, 3, 4, 5, 6], start: '00:00', end: '23:59', mode: 'events' }],
+  bands: [
+    {
+      days: [0, 1, 2, 3, 4, 5, 6],
+      start: '00:00',
+      end: '23:59',
+      mode: 'events',
+    },
+  ],
 }
 
 const nativeStream = (deviceId: number, id: string, width: number): { [k: string]: unknown } => ({
@@ -509,7 +517,10 @@ describe('setup_wizard: against a hub', () => {
 })
 
 describe('setup_wizard: onboarding audit fixes', () => {
-  const capacity = { totalBytes: 2_000_000_000_000, availableBytes: 1_000_000_000_000 }
+  const capacity = {
+    totalBytes: 2_000_000_000_000,
+    availableBytes: 1_000_000_000_000,
+  }
 
   it('storage: recordings on the same volume as the data default are not a dedicated disk', async () => {
     const shared = await wizard(
@@ -527,7 +538,10 @@ describe('setup_wizard: onboarding audit fixes', () => {
         'storage.listLocations': [
           location('data:default', { capacity }),
           location('recordings:disk2', {
-            capacity: { totalBytes: 8_000_000_000_000, availableBytes: 7_000_000_000_000 },
+            capacity: {
+              totalBytes: 8_000_000_000_000,
+              availableBytes: 7_000_000_000_000,
+            },
           }),
         ],
       }),
@@ -555,7 +569,10 @@ describe('setup_wizard: onboarding audit fixes', () => {
       healthy({
         'storage.listLocations': [
           location('recordings:disk2', {
-            capacity: { totalBytes: 8_000_000_000_000, availableBytes: 7_000_000_000_000 },
+            capacity: {
+              totalBytes: 8_000_000_000_000,
+              availableBytes: 7_000_000_000_000,
+            },
           }),
           location('backups:nas', { capacity }),
         ],
@@ -622,8 +639,13 @@ describe('setup_wizard: onboarding audit fixes', () => {
   ])('remote access: %s is not a public endpoint', async (_name, resolved) => {
     const answer = await wizard(
       healthy({
-        'localNetwork.getAddresses': { roles: { publicEndpoint: { resolved } } },
-        'networkAccess.getStatus': { connected: false, endpoint: { stable: true } },
+        'localNetwork.getAddresses': {
+          roles: { publicEndpoint: { resolved } },
+        },
+        'networkAccess.getStatus': {
+          connected: false,
+          endpoint: { stable: true },
+        },
       }),
     )
     expect(step(answer, 'remote-access').status).toBe('suggested')
@@ -632,7 +654,9 @@ describe('setup_wizard: onboarding audit fixes', () => {
   it('remote access and the core addons remote group read one public-endpoint judgement', async () => {
     const remoteGroup = async (resolved: string): Promise<string | undefined> => {
       const hub = healthy({
-        'localNetwork.getAddresses': { roles: { publicEndpoint: { resolved } } },
+        'localNetwork.getAddresses': {
+          roles: { publicEndpoint: { resolved } },
+        },
         'networkAccess.getStatus': { connected: false, endpoint: null },
         'addons.list': SEEDED.map((a) => ({
           manifest: { id: a.id, packageName: a.package, packageVersion: '1' },
@@ -769,6 +793,37 @@ describe('setup_wizard: the capacity verdict', () => {
     })
     // the only 'hub plus agents' on record sized this computer, so it no longer suggests agents
     expect(step(answer, 'agents').status).toBe('not-needed')
+  })
+
+  it('a node that measured detection but not decode is a partial verdict, never "hub only"', async () => {
+    const half = {
+      ...node('hub', 4, 9),
+      decode: null,
+      capacity: 9,
+      limitedBy: null,
+      complete: false,
+    }
+    const { ctx } = fakeHub(
+      {
+        ...HEALTHY,
+        ...alone,
+        'pipelineOrchestrator.getNodeCapacityVerdict': [half],
+      },
+      {
+        extra: {
+          onboardingState: memoryStateStore({ feasibility: REMEMBERED }),
+        },
+      },
+    )
+
+    const answer = await wizard(ctx)
+
+    expect(answer.state.verdict).toMatchObject({
+      kind: 'partial',
+      note: 'decode not measured',
+    })
+    expect(step(answer, 'agents').status).not.toBe('not-needed')
+    expect(step(answer, 'agents').detail).not.toMatch(/hub only/)
   })
 
   it('a hub too old to report a measured capacity leaves the verdict provisional and says why', async () => {

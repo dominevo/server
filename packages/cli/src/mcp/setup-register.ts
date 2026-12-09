@@ -63,7 +63,7 @@ export function registerSetupReadTools(server: McpServer, ctx: McpContext): void
   )
   server.tool(
     'setup_benchmark',
-    'Read-only. Node benchmark status plus accelerators, and which devices still lack a measured latency. The writer is support_benchmark_run.',
+    'Read-only. Node benchmark status plus accelerators, and which devices still lack a measured latency. support_benchmark_run measures and compares; it does not change Auto tune, the node benchmark does (Admin UI, Benchmark, Node benchmark).',
     { nodeId: z.string().min(1).optional() },
     async ({ nodeId }): Promise<ToolTextResult> =>
       text(await setupBenchmark(ctx, nodeId !== undefined ? { nodeId } : {})),

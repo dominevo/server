@@ -45,6 +45,13 @@ const SRI_DIGEST =
 /** A trailing word that makes a key describe a credential rather than hold one (`signatureAlgorithm`). */
 const DESCRIPTOR_WORDS: ReadonlySet<string> = new Set(['algorithm', 'alg', 'type', 'version'])
 
+/** Keys ending in `key` that name an identifier, never a credential (`deviceKey`). */
+const IDENTIFIER_KEYS: ReadonlySet<string> = new Set(
+  ['deviceKey', 'deviceKeys', 'cacheKey', 'sortKey', 'modelKey', 'nodeKey', 'groupKey'].map((k) =>
+    k.toLowerCase(),
+  ),
+)
+
 /** The one key that is the gate's own handle, bound to the arguments. */
 const GATE_HANDLE_KEY = 'confirm_token'
 
@@ -67,6 +74,7 @@ function words(key: string): readonly string[] {
  */
 export function isSecretKey(key: string, methodPath = '', value?: unknown): boolean {
   if (key === GATE_HANDLE_KEY) return false
+  if (IDENTIFIER_KEYS.has(key.toLowerCase())) return false
   const parts = words(key)
   if (DESCRIPTOR_WORDS.has(parts.at(-1) ?? '')) return false
   if (SECRET_SUBSTRING.test(key) || SECRET_SUBSTRING.test(parts.join(''))) return true
@@ -100,8 +108,14 @@ export interface ValuePattern {
 
 /** String values that carry a credential whatever key they sit under. */
 export const VALUE_PATTERNS: readonly ValuePattern[] = [
-  { name: 'url-with-credentials', pattern: /[a-z][a-z0-9+.-]*:\/\/[^\s/:@]+:[^\s/@]+@/i },
-  { name: 'jwt', pattern: /\beyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]*/ },
+  {
+    name: 'url-with-credentials',
+    pattern: /[a-z][a-z0-9+.-]*:\/\/[^\s/:@]+:[^\s/@]+@/i,
+  },
+  {
+    name: 'jwt',
+    pattern: /\beyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]*/,
+  },
   { name: 'bearer', pattern: /\bBearer\s+\S+/i },
   { name: 'basic', pattern: /\bBasic\s+[A-Za-z0-9+/]{8,}={0,2}/ },
   { name: 'bcrypt', pattern: /\$2[aby]\$\d{2}\$[./A-Za-z0-9]{20,}/ },
@@ -109,10 +123,16 @@ export const VALUE_PATTERNS: readonly ValuePattern[] = [
   { name: 'pem', pattern: /-----BEGIN [A-Z ]*(?:KEY|CERTIFICATE)-----/ },
   { name: 'anthropic-key', pattern: /\bsk-ant-[A-Za-z0-9_-]{8,}/ },
   { name: 'sk-key', pattern: /\bsk-[A-Za-z0-9]{16,}/ },
-  { name: 'github-token', pattern: /\b(?:gh[po]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,})/ },
+  {
+    name: 'github-token',
+    pattern: /\b(?:gh[po]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,})/,
+  },
   { name: 'aws-access-key', pattern: /\bAKIA[0-9A-Z]{16}\b/ },
   { name: 'slack-token', pattern: /\bxox[abpr]-[A-Za-z0-9-]{8,}/ },
-  { name: 'slack-webhook', pattern: /hooks\.slack\.com\/services\/[A-Za-z0-9/]+/i },
+  {
+    name: 'slack-webhook',
+    pattern: /hooks\.slack\.com\/services\/[A-Za-z0-9/]+/i,
+  },
   {
     name: 'url-secret-param',
     pattern: /[?&](?:token|key|sig|signature|access_token|api_key|apikey)=[^&\s]+/i,
