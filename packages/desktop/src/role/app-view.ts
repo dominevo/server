@@ -151,7 +151,11 @@ export class AppViewManager {
       },
       onFailed: (reason) => this.failWith(viewId, reason),
     })
-    handle.load(request.handoffUrl).catch((err: unknown) => this.fail(viewId, err))
+    handle.load(request.handoffUrl).catch((err: unknown) => {
+      // Once the sign-in page finished, the follow-up load is under way and Electron
+      // rejects this still-pending promise with ERR_ABORTED (superseded): not a failure.
+      if (live.stage === 'handoff') this.fail(viewId, err)
+    })
     this.host.log(`[viewer] app view ${viewId} opened for ${request.hubOrigin}`)
     return { status: 'open', viewId }
   }

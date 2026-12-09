@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dominevo Viewer tells a changed hub certificate apart from a cancelled trust dialog
 - The agent app no longer freezes behind a modal dialog (update-ready and start failures are notifications), installs a downloaded update when it quits, and the viewer sign-in always finishes (cancelled after 5 minutes).
 - The macOS sign-in window is a normal closable window, a hung sign-in times out as failed, and the viewer can cancel a pending sign-in
+- Shell app views that open a second page after sign-in (ESPHome Builder, series scraper) no longer close with ERR_ABORTED
 
 ### Fixed
 

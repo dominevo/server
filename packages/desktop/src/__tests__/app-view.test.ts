@@ -18,8 +18,14 @@ class FakeView implements AppViewHandle {
   readonly bounds: unknown[] = []
   destroyed = 0
   constructor(readonly partition: string) {}
+  readonly pending: Array<{ reject: (err: Error) => void }> = []
+  /** When true, load() stays pending until rejected through `pending`, like loadURL. */
+  holdLoads = false
   async load(url: string): Promise<void> {
     this.loads.push(url)
+    if (this.holdLoads) {
+      await new Promise<void>((_resolve, reject) => this.pending.push({ reject }))
+    }
   }
   setBounds(b: unknown): void {
     this.bounds.push(b)
@@ -176,6 +182,48 @@ describe('framed hub app view', () => {
     manager.closeAll()
     expect(views.map((v) => v.destroyed)).toEqual([1, 1])
     expect(manager.openCount).toBe(0)
+  })
+
+  function holdingSetup() {
+    const view = new FakeView('p')
+    view.holdLoads = true
+    const notify = vi.fn()
+    const log = vi.fn()
+    const host: AppViewHost = {
+      contentSize: () => CONTENT,
+      createView: () => view,
+      openExternal: vi.fn(),
+      notify,
+      log,
+    }
+    const manager = new AppViewManager(host)
+    manager.markPrepared(ORIGIN)
+    return { manager, view, notify, log }
+  }
+  const settle = () => new Promise((resolve) => setImmediate(resolve))
+
+  it('a sign-in load superseded by the follow-up load (ERR_ABORTED) does not fail the view', async () => {
+    const { manager, view, notify, log } = holdingSetup()
+    expect(manager.open(request).status).toBe('open')
+    // did-finish-load of the sign-in page starts the follow-up load; Electron then
+    // rejects the still-pending sign-in promise naming the new URL.
+    view.events?.onLoaded(HANDOFF)
+    view.pending[0]?.reject(new Error(`ERR_ABORTED (-3) loading '${ORIGIN}/admin'`))
+    await settle()
+    expect(notify).not.toHaveBeenCalled()
+    expect(log).not.toHaveBeenCalledWith(expect.stringContaining('failed to load'))
+    expect(manager.openCount).toBe(1)
+  })
+
+  it('a sign-in load that really fails while still in the handoff fails the view', async () => {
+    const { manager, view, notify } = holdingSetup()
+    manager.open(request)
+    view.pending[0]?.reject(new Error('ERR_CONNECTION_REFUSED (-102)'))
+    await settle()
+    expect(notify).toHaveBeenCalledWith('app-view-1', {
+      kind: 'failed',
+      reason: 'ERR_CONNECTION_REFUSED (-102)',
+    })
   })
 
   it('a handoff that leaves the origin (navigation or redirect) reports failed, not a blank view', () => {
