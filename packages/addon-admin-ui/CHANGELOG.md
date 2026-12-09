@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 - Customize: a Triggered by link is edited in one dialog with a Source and an Action section; the table row shows only a summary, the switch, edit and delete.
+- Customize: a camera used as a Triggered by source can also trigger on Motion, and a new camera link starts on Motion.
 
 
 - The Triggered by section of a device's Customize tab picks any action the device offers, not only on, off and toggle; holding a switch on for a time is a checkbox on switch.on
