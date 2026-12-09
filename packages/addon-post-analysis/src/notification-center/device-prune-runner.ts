@@ -42,8 +42,15 @@
  * never plan against the same snapshot and write twice.
  */
 
-import type { IScopedLogger, LogTags, NcAlarmSettings, NcAlarmSettingsPatch } from '@dominevo/types'
+import type {
+  DeviceReference,
+  IScopedLogger,
+  LogTags,
+  NcAlarmSettings,
+  NcAlarmSettingsPatch,
+} from '@dominevo/types'
 import type { NcDeviceDirectory } from './device-directory.js'
+import { describeNcDeviceUse } from './device-use.js'
 import type { NcDeviceMuteStore } from './device-mute-store.js'
 import {
   isEmptyPlan,
@@ -157,6 +164,18 @@ export class NcDeletedSubjectPruner {
   private readonly unprunableSaid = new Set<string>()
 
   constructor(private readonly deps: NcDeletedSubjectPrunerDeps) {}
+
+  /**
+   * What the centre's rules and mutes would do for `deviceId`, read from the
+   * same snapshot the prune plans against. Throws when the rules are not
+   * loaded on this node: an unloaded mirror is unknown, never "unused".
+   */
+  describeDeviceUse(deviceId: number, owner: string): readonly DeviceReference[] {
+    if (!this.deps.rules.isLoaded()) {
+      throw new Error('notification rules are not loaded on this node')
+    }
+    return describeNcDeviceUse(this.snapshot(), deviceId, owner)
+  }
 
   /** `nc.listPrunes` — every recorded prune, newest first. */
   listPrunes(): readonly NcPruneRecord[] {

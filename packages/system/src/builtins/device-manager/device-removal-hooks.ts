@@ -16,6 +16,7 @@ import {
   type DeviceDataEntry,
   type DeviceRemovedInput,
   type DeviceRemovedResult,
+  type DeviceUseResult,
   errMsg,
   type IScopedLogger,
   type OrphanDeviceData,
@@ -39,6 +40,9 @@ export interface RemovalHookApi {
     }
     readonly listDeviceData: {
       query(input: { addonId: string }): Promise<readonly DeviceDataEntry[]>
+    }
+    readonly describeDeviceUse: {
+      query(input: { deviceId: number; addonId: string }): Promise<DeviceUseResult>
     }
   }
 }

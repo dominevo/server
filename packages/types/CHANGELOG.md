@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+- Added a read-only "what refers to this device" query (deviceManager.getDeviceUse), answered by each addon that holds references to a device
 
 ## [0.1.64] - 2026-12-08
 

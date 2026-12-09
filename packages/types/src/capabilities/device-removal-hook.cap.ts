@@ -45,7 +45,12 @@
  */
 
 import { z } from 'zod'
-import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
+import {
+  method,
+  optionalMethod,
+  type CapabilityDefinition,
+  type InferProvider,
+} from './capability-definition.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 
 /** What a hook is told about the deletion. */
@@ -76,6 +81,53 @@ export const DeviceDataEntrySchema = z.object({
 
 export type DeviceDataEntry = z.infer<typeof DeviceDataEntrySchema>
 
+/** What kind of thing refers to a device. */
+export const DEVICE_REFERENCE_KINDS = [
+  'automation',
+  'action',
+  'composition',
+  'template-instance',
+  'notification-rule',
+  'notification-mute',
+  'device-link',
+  'export',
+] as const
+
+/**
+ * What the provider's own `onDeviceRemoved` does to the reference:
+ * `blocks-delete` stops the delete, `rewritten` keeps the thing without the
+ * device, `deleted-with-device` deletes it, `dropped` only forgets the reference
+ * and leaves the thing as it was.
+ */
+export const DEVICE_REFERENCE_EFFECTS = [
+  'blocks-delete',
+  'rewritten',
+  'deleted-with-device',
+  'dropped',
+] as const
+
+export const DeviceReferenceSchema = z.object({
+  kind: z.enum(DEVICE_REFERENCE_KINDS),
+  /** The addon that holds the reference. */
+  owner: z.string(),
+  refId: z.string(),
+  label: z.string(),
+  effect: z.enum(DEVICE_REFERENCE_EFFECTS),
+})
+
+export type DeviceReference = z.infer<typeof DeviceReferenceSchema>
+
+export const DeviceUseInputSchema = z.object({ deviceId: z.number().int().positive() })
+
+/** `read: 'failed'` is never an empty list: the references are unknown. */
+export const DeviceUseResultSchema = z.object({
+  read: z.enum(['ok', 'failed']),
+  error: z.string().nullable(),
+  references: z.array(DeviceReferenceSchema),
+})
+
+export type DeviceUseResult = z.infer<typeof DeviceUseResultSchema>
+
 export const deviceRemovalHookCapability = {
   name: 'device-removal-hook',
   scope: 'system',
@@ -89,6 +141,14 @@ export const deviceRemovalHookCapability = {
     }),
     /** Which devices this addon holds data for, per store. Reads only. */
     listDeviceData: method(z.void(), z.array(DeviceDataEntrySchema).readonly(), {
+      auth: 'admin',
+    }),
+    /**
+     * What this addon holds that refers to the device, and what its
+     * `onDeviceRemoved` would do to each. Reads only; optional — an addon that
+     * does not answer is reported `not-implemented` by the caller.
+     */
+    describeDeviceUse: optionalMethod(DeviceUseInputSchema, DeviceUseResultSchema, {
       auth: 'admin',
     }),
   },

@@ -1091,6 +1091,9 @@ export const useDeviceManagerListDeletedSince: typeof trpc.deviceManager.listDel
 /** Generated alias around `trpc.deviceManager.cleanupDeletedDevicesData.useMutation`. */
 export const useDeviceManagerCleanupDeletedDevicesData: typeof trpc.deviceManager.cleanupDeletedDevicesData.useMutation = /*#__PURE__*/ alias(() => trpc.deviceManager.cleanupDeletedDevicesData.useMutation)
 
+/** Generated alias around `trpc.deviceManager.getDeviceUse.useQuery`. */
+export const useDeviceManagerGetDeviceUse: typeof trpc.deviceManager.getDeviceUse.useQuery = /*#__PURE__*/ alias(() => trpc.deviceManager.getDeviceUse.useQuery)
+
 /** Generated alias around `trpc.deviceManager.removeByIntegration.useMutation`. */
 export const useDeviceManagerRemoveByIntegration: typeof trpc.deviceManager.removeByIntegration.useMutation = /*#__PURE__*/ alias(() => trpc.deviceManager.removeByIntegration.useMutation)
 

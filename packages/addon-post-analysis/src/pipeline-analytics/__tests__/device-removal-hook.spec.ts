@@ -42,6 +42,7 @@ function hook(overrides: Partial<Parameters<typeof createAnalyticsRemovalHook>[0
     trackDeviceIds: async () => [4483, 12],
     removeNotificationRows: async () => ({ 'nc-liveness': 1, 'nc-device-alerts': 2 }),
     listNotificationData: async () => [{ store: 'occupancy', deviceId: 4483, count: 3 }],
+    describeNotificationUse: async () => [],
     ...overrides,
   })
   return { provider, deleteDeviceEvents, wipeAllAnalytics, evictSensorEvents, log }
@@ -115,5 +116,37 @@ describe('pipeline-analytics device-removal-hook', () => {
       { store: 'tracks', deviceId: 12, count: 1 },
       { store: 'notification-occupancy', deviceId: 4483, count: 3 },
     ])
+  })
+
+  describe('describeDeviceUse', () => {
+    const REFERENCE = {
+      kind: 'notification-rule',
+      owner: 'pipeline-analytics',
+      refId: 'rule-1',
+      label: 'Front door',
+      effect: 'rewritten',
+    } as const
+
+    it('reports the notification centre references of the device', async () => {
+      const h = hook({ describeNotificationUse: async () => [REFERENCE] })
+      expect(await h.provider.describeDeviceUse?.({ deviceId: 4483 })).toEqual({
+        read: 'ok',
+        error: null,
+        references: [REFERENCE],
+      })
+    })
+
+    it('a centre that cannot answer is failed with its error, never an empty ok', async () => {
+      const h = hook({
+        describeNotificationUse: async () => {
+          throw new Error('notification rules are not loaded on this node')
+        },
+      })
+      expect(await h.provider.describeDeviceUse?.({ deviceId: 4483 })).toEqual({
+        read: 'failed',
+        error: 'notification rules are not loaded on this node',
+        references: [],
+      })
+    })
   })
 })

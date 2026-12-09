@@ -4796,6 +4796,16 @@ export function createCapRouter_deviceManager(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.cleanupDeletedDevicesData(methodInput as any)
       }),
+    getDeviceUse: adminProcedure
+      .input(deviceManagerCapability.methods.getDeviceUse.input.loose())
+      .output(deviceManagerCapability.methods.getDeviceUse.output)
+      .query(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-manager', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getDeviceUse(methodInput as any)
+      }),
     removeByIntegration: adminProcedure
       .input(deviceManagerCapability.methods.removeByIntegration.input.loose())
       .output(deviceManagerCapability.methods.removeByIntegration.output)
@@ -5507,6 +5517,24 @@ export function createCapRouter_deviceRemovalHook(
       .query(async ({ input, ctx }) => {
         const p = resolveProvider('device-removal-hook', input?.nodeId, () => getProvider(ctx, input?.addonId), createRemoteProxy)
         return p.listDeviceData()
+      }),
+    describeDeviceUse: adminProcedure
+      .input(deviceRemovalHookCapability.methods.describeDeviceUse.input.loose())
+      .output(deviceRemovalHookCapability.methods.describeDeviceUse.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, addonId, ...methodInput } = input as { nodeId?: string; addonId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-removal-hook', nodeId, () => getProvider(ctx, addonId), createRemoteProxy)
+        const fn = p.describeDeviceUse
+        if (typeof fn !== 'function') {
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'device-removal-hook', method: 'describeDeviceUse' },
+            'Capability "device-removal-hook" provider does not implement "describeDeviceUse"',
+          )
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return fn.call(p, methodInput as any)
       }),
   })
 }

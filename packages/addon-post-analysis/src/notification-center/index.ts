@@ -17,6 +17,7 @@ import type {
   NcHistoryEntry,
   NcConditions,
   NcOccupancyCondition,
+  DeviceReference,
   NcRule,
   NcRuleInput,
   NcRuleTarget,
@@ -32,6 +33,9 @@ import type {
   Track,
 } from '@dominevo/types'
 import { DETECTION_MACRO_CLASSES, ruleGroupingApplies } from '@dominevo/types'
+
+/** The addon that hosts the centre and its `device-removal-hook`. */
+const NC_OWNER_ADDON_ID = 'pipeline-analytics'
 import {
   actionTtlMs,
   type NcActionGrant,
@@ -3751,6 +3755,11 @@ export class NotificationCenter implements NcEventConsumer {
 
   onDeviceDeleted(deviceId: number): Promise<void> {
     return runOnDeviceDeleted(this.bootHydrationHost(), deviceId)
+  }
+
+  /** What the centre's rules and mutes would do for a device (planning#1078). */
+  describeDeviceUse(deviceId: number): readonly DeviceReference[] {
+    return this.pruner.describeDeviceUse(deviceId, NC_OWNER_ADDON_ID)
   }
 
   removeDeviceData(deviceId: number): Promise<Record<string, number>> {

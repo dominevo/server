@@ -44,4 +44,15 @@ describe('onvif device-removal-hook', () => {
     const entries = await hook.listDeviceData()
     expect(entries.filter((e) => e.deviceId === 11)).toHaveLength(2)
   })
+
+  it('describeDeviceUse names the endpoints of the device only', async () => {
+    const { hook } = await world()
+    const use = await hook.describeDeviceUse?.({ deviceId: 11 })
+    expect(use?.read).toBe('ok')
+    expect(use?.references.map((r) => [r.kind, r.refId, r.effect]).sort()).toEqual([
+      ['export', 'a:11', 'deleted-with-device'],
+      ['export', 'b:11', 'deleted-with-device'],
+    ])
+    expect((await hook.describeDeviceUse?.({ deviceId: 99 }))?.references).toEqual([])
+  })
 })

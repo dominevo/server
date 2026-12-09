@@ -6330,6 +6330,13 @@ export default class PipelineAnalyticsAddon
       removeNotificationRows: async (deviceId) =>
         (await this.notificationCenter?.removeDeviceData(deviceId)) ?? {},
       listNotificationData: async () => (await this.notificationCenter?.listDeviceData()) ?? [],
+      describeNotificationUse: async (deviceId) => {
+        const center = this.notificationCenter
+        if (center === null) {
+          throw new Error('the notification centre is not running on this node')
+        }
+        return center.describeDeviceUse(deviceId)
+      },
     })
     return this.removalHookImpl
   }

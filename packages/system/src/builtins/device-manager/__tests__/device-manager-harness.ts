@@ -12,6 +12,7 @@ import { makeFakeTagsApi } from './fake-tags-api.js'
 import type {
   DeviceDataEntry,
   DeviceRemovedInput,
+  DeviceUseResult,
   AddonContext,
   AddonStoreRead,
   ClaimOutcome,
@@ -47,6 +48,12 @@ export interface FakeHook {
   listFails: boolean
   data: DeviceDataEntry[]
   readonly calls: DeviceRemovedInput[]
+  /** What `describeDeviceUse` answers; `undefined` = the provider lacks the method. */
+  use?: DeviceUseResult
+  /** Make `describeDeviceUse` throw this. */
+  useThrows?: Error
+  /** Make `describeDeviceUse` never answer. */
+  useHangs?: boolean
 }
 
 export function fakeHook(addonId: string, data: readonly DeviceDataEntry[] = []): FakeHook {
@@ -376,6 +383,20 @@ export async function setup(opts: SetupOptions = {}): Promise<Harness> {
             }
             hook.data = hook.data.filter((d) => d.deviceId !== input.deviceId)
             return { counts }
+          },
+        },
+        describeDeviceUse: {
+          query: async (input: { addonId: string; deviceId: number }) => {
+            const hook = (opts.hooks ?? []).find((h) => h.addonId === input.addonId)
+            if (hook === undefined) throw new Error(`no hook ${input.addonId}`)
+            if (hook.useHangs === true) return new Promise<never>(() => {})
+            if (hook.useThrows !== undefined) throw hook.useThrows
+            if (hook.use === undefined) {
+              throw new Error(
+                'Capability "device-removal-hook" provider does not implement "describeDeviceUse"',
+              )
+            }
+            return hook.use
           },
         },
         listDeviceData: {

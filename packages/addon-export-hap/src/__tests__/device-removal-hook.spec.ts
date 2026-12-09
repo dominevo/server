@@ -71,4 +71,50 @@ describe('export-hap device-removal-hook', () => {
     const result = await hook.onDeviceRemoved(removal(702))
     expect(result.counts).toEqual({ 'pairing-stores': 0, 'paired-controllers': 0 })
   })
+
+  it('describeDeviceUse names the bridges that expose the device and the pairing a plain unexpose kept', async () => {
+    const hook = createHapRemovalHook({
+      logger,
+      exposures: async () =>
+        new Map([
+          [
+            'hap-home',
+            {
+              ...EMPTY,
+              devices: [{ deviceId: '700', displayName: 'Garage', mapperKind: 'camera' }],
+            },
+          ],
+          [
+            'hap-guest',
+            {
+              ...EMPTY,
+              devices: [{ deviceId: '701', displayName: 'Yard', mapperKind: 'camera' }],
+              keptPairings: [{ deviceId: '700', mapperKind: 'camera' }],
+            },
+          ],
+        ]),
+      forgetDevice: async () => {},
+    })
+    const use = await hook.describeDeviceUse?.({ deviceId: 700 })
+    expect(use?.read).toBe('ok')
+    expect(use?.references.map((r) => [r.kind, r.refId, r.effect])).toEqual([
+      ['export', 'hap-home:700', 'deleted-with-device'],
+      ['export', 'hap-guest:700:pairing', 'deleted-with-device'],
+    ])
+  })
+
+  it('describeDeviceUse is failed, not empty, when the exposures cannot be read', async () => {
+    const hook = createHapRemovalHook({
+      logger,
+      exposures: async () => {
+        throw new Error('records unreadable')
+      },
+      forgetDevice: async () => {},
+    })
+    expect(await hook.describeDeviceUse?.({ deviceId: 700 })).toEqual({
+      read: 'failed',
+      error: 'records unreadable',
+      references: [],
+    })
+  })
 })
