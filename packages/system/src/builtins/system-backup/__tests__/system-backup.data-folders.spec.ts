@@ -43,7 +43,7 @@ describe('addon data folders — backup policy from the manifest', () => {
     dataDir = path.join(tmpRoot, 'data')
     put('addons-data/media-library/state.json')
     put('addons-data/media-library/trickplay/a.jpg')
-    put('addons-data/media-library/img-cache/b.jpg')
+    put('addons-data/media-library/thumb-cache/b.jpg')
     put('addons-data/media-library/keep/c.json')
     put('addons-data/other/trickplay/mine.jpg')
     put('addons-data/other/state.json')
@@ -52,7 +52,7 @@ describe('addon data folders — backup policy from the manifest', () => {
         addonId: 'media-library',
         folders: [
           { path: 'trickplay', policy: 'never', label: 'Trickplay' },
-          { path: 'img-cache', policy: 'optional', label: 'Image cache' },
+          { path: 'thumb-cache', policy: 'optional', label: 'Thumbnail cache' },
           { path: 'keep', policy: 'always', label: 'Kept' },
         ],
       },
@@ -84,19 +84,19 @@ describe('addon data folders — backup policy from the manifest', () => {
       archivePath: path.join(tmpRoot, 'no.tar.gz'),
       locations: ['addons-data'],
     })
-    expect((await archivePaths(without.archivePath)).some((p) => p.includes('img-cache'))).toBe(
+    expect((await archivePaths(without.archivePath)).some((p) => p.includes('thumb-cache'))).toBe(
       false,
     )
     const withIt = await service.createArchive({
       archivePath: path.join(tmpRoot, 'yes.tar.gz'),
       locations: ['addons-data'],
-      dataFolders: ['addons-data/media-library/img-cache'],
+      dataFolders: ['addons-data/media-library/thumb-cache'],
     })
     expect(await archivePaths(withIt.archivePath)).toContain(
-      'addons-data/media-library/img-cache/b.jpg',
+      'addons-data/media-library/thumb-cache/b.jpg',
     )
     expect(withIt.manifest.entries.map((e) => e.path)).toContain(
-      'addons-data/media-library/img-cache/b.jpg',
+      'addons-data/media-library/thumb-cache/b.jpg',
     )
     // naming it never un-excludes a never folder
     expect(
@@ -122,9 +122,9 @@ describe('addon data folders — backup policy from the manifest', () => {
     expect(stat?.fileCount).toBe(4)
     expect(stat?.optionalFolders).toEqual([
       {
-        id: 'addons-data/media-library/img-cache',
+        id: 'addons-data/media-library/thumb-cache',
         addonId: 'media-library',
-        label: 'Image cache',
+        label: 'Thumbnail cache',
         sizeBytes: 100,
         fileCount: 1,
         present: true,
@@ -132,7 +132,7 @@ describe('addon data folders — backup policy from the manifest', () => {
     ])
     const [ticked] = await service.statLocations(
       ['addons-data'],
-      ['addons-data/media-library/img-cache'],
+      ['addons-data/media-library/thumb-cache'],
     )
     expect(ticked?.fileCount).toBe(5)
   })

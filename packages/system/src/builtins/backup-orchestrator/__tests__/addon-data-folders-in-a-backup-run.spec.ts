@@ -83,7 +83,7 @@ const DECLARED: AddonDataFolderDeclarer[] = [
     addonId: 'media-library',
     folders: [
       { path: 'trickplay', policy: 'never', label: 'Trickplay' },
-      { path: 'img-cache', policy: 'optional', label: 'Image cache' },
+      { path: 'thumb-cache', policy: 'optional', label: 'Thumbnail cache' },
     ],
   },
 ]
@@ -100,7 +100,7 @@ describe('addon data folders in a backup run', () => {
       'config.yaml',
       'addons-data/media-library/state.json',
       'addons-data/media-library/trickplay/a.jpg',
-      'addons-data/media-library/img-cache/b.jpg',
+      'addons-data/media-library/thumb-cache/b.jpg',
     ]) {
       fs.mkdirSync(path.dirname(path.join(dataDir, rel)), { recursive: true })
       fs.writeFileSync(path.join(dataDir, rel), 'content')
@@ -185,15 +185,15 @@ describe('addon data folders in a backup run', () => {
     await provider.trigger({ destinations: [DEST.id], locations: ['addons-data'] })
     let paths = await lastArchivePaths()
     expect(paths).toContain('addons-data/media-library/state.json')
-    expect(paths.some((p) => p.includes('trickplay') || p.includes('img-cache'))).toBe(false)
+    expect(paths.some((p) => p.includes('trickplay') || p.includes('thumb-cache'))).toBe(false)
 
     await provider.trigger({
       destinations: [DEST.id],
       locations: ['addons-data'],
-      dataFolders: ['addons-data/media-library/img-cache'],
+      dataFolders: ['addons-data/media-library/thumb-cache'],
     })
     paths = await lastArchivePaths()
-    expect(paths).toContain('addons-data/media-library/img-cache/b.jpg')
+    expect(paths).toContain('addons-data/media-library/thumb-cache/b.jpg')
     expect(paths.some((p) => p.includes('trickplay'))).toBe(false)
   })
 
@@ -213,8 +213,8 @@ describe('addon data folders in a backup run', () => {
     expect(addonsData?.fileCount).toBe(1)
     expect(addonsData?.optionalFolders).toEqual([
       expect.objectContaining({
-        id: 'addons-data/media-library/img-cache',
-        label: 'Image cache',
+        id: 'addons-data/media-library/thumb-cache',
+        label: 'Thumbnail cache',
         fileCount: 1,
       }),
     ])
