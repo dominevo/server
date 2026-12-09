@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Node benchmark: the first ramp step settles for as long as the model compile took (at most 10 s) before frames are counted, so compile-time drops no longer fail it; the 1% drop threshold is unchanged
+
 ## [0.1.13] - 2026-12-08
 
 ### Changed

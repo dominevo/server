@@ -84,6 +84,13 @@ export interface NodeBenchDriverDeps {
 export const PIPELINE_CPU_MAX_PCT = 85
 export const PIPELINE_RAM_FREE_MIN_PCT = 15
 const WARMUP_CALLS = 3
+/**
+ * The first ramp step starts right after the model compiled; its frames in the
+ * first seconds are not a steady state. The extra settle is as long as the
+ * measured first call (`warmupMs`), at most this long. The drop threshold is
+ * unchanged.
+ */
+const FIRST_STEP_SETTLE_MAX_MS = 10_000
 
 const DETECTOR_STEP = 'object-detection'
 
@@ -167,6 +174,7 @@ export class NodeBenchDriver {
     readonly deviceKey: string
     readonly plane: 'frame' | 'full'
     readonly withSystemGate: boolean
+    readonly warmupMs: number
     readonly onStepsRan?: (ran: readonly string[]) => void
     readonly label: Omit<NodeBenchProgress, 'cellsDone' | 'cellsTotal' | 'load' | 'message'>
   }): Promise<{
@@ -192,6 +200,7 @@ export class NodeBenchDriver {
       ramp: opts.loads,
       fpsPerCamera: input.fpsPerStream,
       settleMs: input.settleSec * 1000,
+      firstStepExtraSettleMs: Math.min(Math.max(0, opts.warmupMs), FIRST_STEP_SETTLE_MAX_MS),
       measureMs: input.measureSec * 1000,
       drainTimeoutMs: Math.max(5000, frameIntervalMs * 20),
       slo: { dropRatioMax: 0.01, e2eP95MsMax: frameIntervalMs, stallsMax: 0 },
@@ -247,6 +256,7 @@ export class NodeBenchDriver {
       deviceKey,
       plane: 'frame',
       withSystemGate: false,
+      warmupMs,
       label,
     })
     if (aborted) return null
@@ -292,6 +302,7 @@ export class NodeBenchDriver {
       deviceKey,
       plane: 'full',
       withSystemGate: true,
+      warmupMs,
       onStepsRan: (ran) => {
         for (const s of ran) fired.add(s)
       },

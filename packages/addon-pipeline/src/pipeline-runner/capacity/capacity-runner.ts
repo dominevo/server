@@ -405,6 +405,11 @@ export interface CapacityRampOptions {
   readonly ramp: readonly number[]
   readonly fpsPerCamera: number
   readonly settleMs: number
+  /**
+   * Extra settle on the FIRST step only: the frames right after the model
+   * compile are uncounted like any settle frame; the SLO is unchanged.
+   */
+  readonly firstStepExtraSettleMs?: number
   readonly measureMs: number
   readonly drainTimeoutMs: number
   readonly slo: CapacitySlo
@@ -473,7 +478,8 @@ export async function executeCapacityRamp(opts: CapacityRampOptions): Promise<Ca
     const raw = await runCapacityStep({
       cameras,
       fpsPerCamera: opts.fpsPerCamera,
-      settleMs: opts.settleMs,
+      settleMs:
+        opts.settleMs + (stepIndex === 0 ? Math.max(0, opts.firstStepExtraSettleMs ?? 0) : 0),
       measureMs: opts.measureMs,
       drainTimeoutMs: opts.drainTimeoutMs,
       dispatch: opts.dispatch,

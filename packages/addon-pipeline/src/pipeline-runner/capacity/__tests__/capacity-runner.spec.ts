@@ -370,6 +370,46 @@ describe('executeCapacityRamp', () => {
     expect(outcome.aborted).toBe(false)
   })
 
+  describe('first-step settle extension (model compile)', () => {
+    async function firstStep(shedUntilMs: number, firstStepExtraSettleMs: number) {
+      const clock = new VirtualClock()
+      const promise = executeCapacityRamp({
+        ramp: [1],
+        fpsPerCamera: 10,
+        settleMs: 1000,
+        firstStepExtraSettleMs,
+        measureMs: 1000,
+        drainTimeoutMs: 200,
+        slo: DEFAULT_CAPACITY_SLO,
+        stopOnFirstFail: true,
+        dispatch: async () =>
+          clock.now() < shedUntilMs ? { kind: 'shed', shedSignal: 'first-class' } : OK,
+        now: clock.now,
+        sleepUntil: clock.sleepUntil,
+        shouldStop: () => false,
+        stallSnapshot: () => NO_STALLS,
+        rssMb: () => 100,
+      })
+      await clock.run(10_000)
+      return promise
+    }
+
+    it('drops only inside the extended settle window do not fail the first step', async () => {
+      const outcome = await firstStep(2500, 2000)
+      expect(outcome.steps[0]?.verdict.pass).toBe(true)
+    })
+
+    it('drops after the settle window still fail it', async () => {
+      const outcome = await firstStep(3500, 2000)
+      expect(outcome.steps[0]?.verdict.pass).toBe(false)
+    })
+
+    it('without the extension the same compile-time drops fail the step', async () => {
+      const outcome = await firstStep(2500, 0)
+      expect(outcome.steps[0]?.verdict.pass).toBe(false)
+    })
+  })
+
   it('reports the aggregate shed signal across steps', async () => {
     const clock = new VirtualClock()
     let n = 0
