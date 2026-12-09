@@ -4,7 +4,10 @@
  * tool reads the rules that exist.
  */
 import type { HubClient } from '@dominevo/develop'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { describe, expect, it } from 'vitest'
+import { createPublicServer } from '../mcp/server.js'
 import {
   interviewNcRule,
   listRules,
@@ -76,7 +79,10 @@ describe('active hours', () => {
       activeHours: { from: '20:00', to: '07:00' },
     })
     if (out.status !== 'ready') throw new Error(JSON.stringify(out))
-    expect(out.rule.schedule?.windows[0]).toMatchObject({ startMinute: 1200, endMinute: 420 })
+    expect(out.rule.schedule?.windows[0]).toMatchObject({
+      startMinute: 1200,
+      endMinute: 420,
+    })
     expect(out.rule.schedule?.invert).toBeFalsy()
   })
 
@@ -109,6 +115,24 @@ describe('device-offline recovery: the preview is what is stored', () => {
     if (result.status !== 'dry-run') throw new Error(JSON.stringify(result))
     return JSON.stringify(result)
   }
+
+  it('recovery false: the ready rule says no recovery and no picture', async () => {
+    const { ctx } = fakeHub(hubAnswers)
+    const out = await interviewNcRule(await clientOf(ctx), {
+      type: 'system',
+      systemEvents: ['device-offline'],
+      name: 'Off',
+      targets: ['Phone'],
+      recovery: 'no',
+    })
+    if (out.status !== 'ready') throw new Error(JSON.stringify(out))
+    expect(out.rule.systemEventDelivery).toMatchObject({
+      mode: 'modes',
+      onActivation: true,
+      onDeactivation: false,
+    })
+    expect(out.rule.media?.image).toBe('none')
+  })
 
   it('recovery false: only device-offline', async () => {
     expect(await preview(false)).toMatch(/"kinds":\["device-offline"\]/)
@@ -144,7 +168,13 @@ describe('the rules list tool', () => {
             conditions: { classes: ['person'] },
             targets: [{ targetId: 'tg-1' }, { targetId: 'tg-2' }],
             schedule: {
-              windows: [{ days: [0, 1, 2, 3, 4, 5, 6], startMinute: 1200, endMinute: 420 }],
+              windows: [
+                {
+                  days: [0, 1, 2, 3, 4, 5, 6],
+                  startMinute: 1200,
+                  endMinute: 420,
+                },
+              ],
             },
           },
         ],
@@ -158,5 +188,40 @@ describe('the rules list tool', () => {
       targets: 2,
       schedule: 'notifies only from 20:00 to 07:00 (every day)',
     })
+  })
+})
+
+describe('the REGISTERED rules list tool', () => {
+  it('answers through the server registration', async () => {
+    const { ctx } = fakeHub({
+      'notificationRules.listRules': {
+        rules: [
+          {
+            id: 'r9',
+            name: 'Door',
+            enabled: false,
+            delivery: 'package-event',
+            targets: [],
+          },
+        ],
+      },
+    })
+    const server = createPublicServer({
+      toolsets: ['configure'],
+      context: ctx,
+      versionPreflight: false,
+    })
+    const [a, b] = InMemoryTransport.createLinkedPair()
+    await server.connect(a)
+    const client = new Client({ name: 'test', version: '0.0.0' })
+    await client.connect(b)
+    const res = await client.callTool({
+      name: 'configure_notification_rules_list',
+      arguments: {},
+    })
+    const body = JSON.stringify(res)
+    expect(body).toContain('Door')
+    expect(body).toContain('package-event')
+    expect(body).toContain('always active')
   })
 })
