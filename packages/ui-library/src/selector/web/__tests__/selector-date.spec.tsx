@@ -6,6 +6,10 @@ import { DESKTOP, PHONE, setWindowSize } from './selector-test-utils'
 afterEach(cleanup)
 const at = (y: number, m: number, d: number): number => new Date(y, m, d).getTime()
 
+function isDisabledButton(el: HTMLElement): boolean {
+  return el instanceof HTMLButtonElement && el.disabled
+}
+
 describe('Selector kind="date"', () => {
   beforeEach(() => setWindowSize(DESKTOP.width, DESKTOP.height))
 
@@ -44,14 +48,8 @@ describe('Selector kind="date"', () => {
       />,
     )
     fireEvent.click(screen.getByTestId('sel'))
-    expect(
-      screen.getByRole('gridcell', { name: /Oct/ }) instanceof HTMLButtonElement &&
-        screen.getByRole('gridcell', { name: /Oct/ }).disabled,
-    ).toBe(true)
-    expect(
-      screen.getByRole('gridcell', { name: /Nov/ }) instanceof HTMLButtonElement &&
-        screen.getByRole('gridcell', { name: /Nov/ }).disabled,
-    ).toBe(false)
+    expect(isDisabledButton(screen.getByRole('gridcell', { name: /Oct/ }))).toBe(true)
+    expect(isDisabledButton(screen.getByRole('gridcell', { name: /Nov/ }))).toBe(false)
     fireEvent.click(screen.getByRole('gridcell', { name: /Dec/ }))
     fireEvent.click(screen.getByRole('gridcell', { name: '25' }))
     expect(onChange).not.toHaveBeenCalled()

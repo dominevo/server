@@ -66,6 +66,17 @@ export function Popover({
     [controlledOpen, onOpenChange],
   )
 
+  // Focus returns to the trigger when the surface closes (WAI-ARIA), unless the user already
+  // moved it to another control: an unmounted surface leaves focus on the body.
+  const wasOpen = useRef(false)
+  useEffect(() => {
+    if (wasOpen.current && !open) {
+      const active = document.activeElement
+      if (active === null || active === document.body) triggerRef.current?.focus()
+    }
+    wasOpen.current = open
+  }, [open])
+
   return (
     <PopoverContext.Provider value={{ open, setOpen, triggerId, contentId, triggerRef }}>
       <div className={cn('relative', className ?? 'inline-block')}>{children}</div>

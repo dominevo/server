@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 - New Selector component: one control for single, multi, menu and date choices that opens a bottom sheet on a phone and a popover on a desktop; popovers anchored to a control now follow the same window-size rule (a phone in landscape gets a sheet).
+- OptionSelect search now matches fuzzily and ignores accents, so it finds more rows than the old plain substring match
 
 ## [0.1.49] - 2026-12-08
 
