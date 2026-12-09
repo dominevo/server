@@ -137,14 +137,6 @@ jobs:
           done
           du -sh "$DEST"/* | sed 's/^/native bundle: /'
 
-      # changelog-add.ts imports only node built-ins, so tsx alone runs it; a
-      # root `npm ci` of the whole workspace is not needed for one line.
-      - name: Record the changelog line
-        if: steps.pin.outputs.changed == 'true'
-        env:
-          VERSION: ${{ steps.pin.outputs.version }}
-        run: npx --yes tsx@4.22.4 scripts/changelog-add.ts @dominevo/addon-pipeline-orchestrator "The web viewer ships ${VERSION}." --type changed
-
       - name: Commit and push the pin
         if: steps.pin.outputs.changed == 'true'
         env:
@@ -154,12 +146,28 @@ jobs:
           set -euo pipefail
           git config user.name "GitHub Actions"
           git config user.email "actions@github.com"
-          git add viewer "$ORCHESTRATOR/assets/viewer" "$ORCHESTRATOR/CHANGELOG.md"
+          CHANGELOG="$ORCHESTRATOR/CHANGELOG.md"
+          git add viewer "$ORCHESTRATOR/assets/viewer"
           if [ -d "$ORCHESTRATOR/assets/viewer-native" ]; then git add "$ORCHESTRATOR/assets/viewer-native"; fi
           git commit -m "chore: viewer v${VERSION} (${SHORT})"
+          # The changelog line is written AFTER each rebase, on the tree being pushed. Written
+          # before it, a publish that landed meanwhile (its release commit renames [Unreleased]
+          # to the version it shipped) leaves the rebased line under that released heading and
+          # the next publish's changelog gate refuses it (planning#1095).
+          # changelog-add.ts imports only node built-ins, so tsx alone runs it.
           for i in 1 2 3; do
-            git pull --rebase origin main || { git rebase --abort || true; }
-            if git push origin HEAD:main; then exit 0; fi
+            git fetch origin main
+            if git rebase origin/main; then
+              npx --yes tsx@4.22.4 scripts/changelog-add.ts @dominevo/addon-pipeline-orchestrator "The web viewer ships ${VERSION}." --type changed
+              git add "$CHANGELOG"
+              git commit --amend --no-edit
+              if git push origin HEAD:main; then exit 0; fi
+              # Drop the line again so the next rebase carries none.
+              git checkout HEAD~1 -- "$CHANGELOG"
+              git commit --amend --no-edit
+            else
+              git rebase --abort || true
+            fi
             echo "push failed on attempt $i, retrying..."
             sleep 3
           done
