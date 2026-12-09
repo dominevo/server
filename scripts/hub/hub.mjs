@@ -21,6 +21,7 @@
 //
 // Needs the develop package built once: `npm run build -w packages/develop`.
 import { fileURLToPath } from 'node:url'
+import { isRetryable } from './retry.mjs'
 
 // A removed flag is refused before anything loads, so the refusal does not
 // depend on the develop package being built.
@@ -146,12 +147,8 @@ for (let attempt = 1; ; attempt += 1) {
       console.error(withAuthHint(`ERROR ${err.message}`, err.status, credentials.source))
       process.exit(1)
     }
-    // A TLS explanation or an oversized response is not transient.
-    const transient =
-      err instanceof Error &&
-      !err.message.startsWith('TLS verification') &&
-      !err.message.includes('response larger than')
-    if (!transient || attempt >= 4) {
+    // A POST is never re-sent after a timeout or once its body went out (retry.mjs).
+    if (!isRetryable(method, err) || attempt >= 4) {
       console.error(err instanceof Error ? err.message : String(err))
       process.exit(1)
     }
