@@ -6269,6 +6269,42 @@ export function createCapRouter_eventEmitter(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.getStatus(methodInput as any)
       }),
+    getOptions: protectedProcedure
+      .input(eventEmitterCapability.methods.getOptions.input.loose())
+      .output(eventEmitterCapability.methods.getOptions.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('event-emitter', nodeId, () => getProvider(ctx), createRemoteProxy)
+        const fn = p.getOptions
+        if (typeof fn !== 'function') {
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'event-emitter', method: 'getOptions' },
+            'Capability "event-emitter" provider does not implement "getOptions"',
+          )
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return fn.call(p, methodInput as any)
+      }),
+    setSettings: adminProcedure
+      .input(eventEmitterCapability.methods.setSettings.input.loose())
+      .output(eventEmitterCapability.methods.setSettings.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('event-emitter', nodeId, () => getProvider(ctx), createRemoteProxy)
+        const fn = p.setSettings
+        if (typeof fn !== 'function') {
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'event-emitter', method: 'setSettings' },
+            'Capability "event-emitter" provider does not implement "setSettings"',
+          )
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return fn.call(p, methodInput as any)
+      }),
   })
 }
 

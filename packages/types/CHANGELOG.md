@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+- event-emitter gains the double-press opt-in (getOptions and setSettings, shown as a device setting)
 
 ## [0.1.64] - 2026-12-08
 

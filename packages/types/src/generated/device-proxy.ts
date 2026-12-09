@@ -706,6 +706,8 @@ export function createDeviceProxy(
   }
 
   const eventEmitterInterface = {
+    getOptions: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('event-emitter', 'eventEmitter', 'getOptions', 'query', input, undefined, options),
+    setSettings: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('event-emitter', 'eventEmitter', 'setSettings', 'mutation', input, undefined, options),
     getStatus: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('event-emitter', 'eventEmitter', 'getStatus', 'query', input, undefined, options),
   }
 

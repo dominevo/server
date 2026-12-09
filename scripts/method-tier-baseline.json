@@ -486,6 +486,8 @@
   "embeddingEncoder.resetFailedModels": "admin",
   "error.acknowledgeFault": "admin",
   "error.listFaultTypes": "protected",
+  "eventEmitter.getOptions": "protected",
+  "eventEmitter.setSettings": "admin",
   "faceGallery.assignFace": "admin",
   "faceGallery.assignFaces": "admin",
   "faceGallery.auditIdentitySamples": "admin",

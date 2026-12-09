@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**231 capabilities · 1684 methods.**
+**231 capabilities · 1686 methods.**
 
 ## Method index
 
@@ -541,6 +541,8 @@
 | `error.listFaultTypes` | query | protected | error |
 | `error.acknowledgeFault` | mutation | admin | error |
 | `eventEmitter.getStatus` | query | protected | event-emitter (auto) |
+| `eventEmitter.getOptions` | query | protected | event-emitter |
+| `eventEmitter.setSettings` | mutation | admin | event-emitter |
 | `faceGallery.listIdentities` | query | protected | face-gallery |
 | `faceGallery.createIdentity` | mutation | admin | face-gallery |
 | `faceGallery.renameIdentity` | mutation | admin | face-gallery |
@@ -3076,9 +3078,9 @@
 
 ### `event-emitter` → `eventEmitter.*`
 
-- **Source:** `packages/types/src/capabilities/event-emitter.cap.ts:45`
+- **Source:** `packages/types/src/capabilities/event-emitter.cap.ts:78`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `event-emitter`
-- **Archetypes:** status(push) · runtimeState
+- **Archetypes:** status(push) · runtimeState · deviceConfig(derived-form)
 - **Provider interface:** `IEventEmitterProvider`
 - **runtimeState:** `EventEmitterStatusSchema`
 - **Events:** `onEvent` → `EventFireSchema`
@@ -3086,6 +3088,8 @@
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
 | getStatus _(auto)_ | `eventEmitter.getStatus` | query | protected | `{ deviceId: number }` | `EventEmitterStatusSchema` |
+| getOptions | `eventEmitter.getOptions` | query | protected | `{ deviceId: number }` | `DoublePressOptionsSchema` |
+| setSettings | `eventEmitter.setSettings` | mutation | admin | `{ deviceId: number; settings: DoublePressSettingsPatchSchema }` | `void` |
 
 ### `face-gallery` → `faceGallery.*`
 

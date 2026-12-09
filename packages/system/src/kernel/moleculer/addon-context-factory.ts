@@ -911,6 +911,7 @@ async function buildAddonContext(
           registry: workerDeviceRegistry,
           capabilityRegistry: options?.capabilityRegistry,
           streamProbe,
+          deviceSettings: settingsView,
           // Native-cap registration sink for `registerNativeCap`:
           //   hub:    capabilityRegistry (direct registration)
           //   broker: the broker (mounts the `<addon>.native-provider.*`

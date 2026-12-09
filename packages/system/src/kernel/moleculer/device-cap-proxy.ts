@@ -20,6 +20,7 @@
 
 import { randomUUID } from 'node:crypto'
 import { implementedMethodsOf } from '@dominevo/types/node'
+import { DoublePressDevice } from './double-press-settings.js'
 import { withDefaultRelativeActions } from './relative-actions.js'
 import { withDefaultSwitchToggle } from './switch-toggle.js'
 import type {
@@ -146,6 +147,15 @@ export interface WorkerDeviceManagerOptions {
    */
   readonly udsMode?: boolean
   readonly streamProbe?: IKernelStreamProbe
+  /**
+   * The per-device settings store of this process (`ctx.settings`). The
+   * double-press opt-in of an `event-emitter` device is kept there (D1147);
+   * without it no device can opt in and every press passes through.
+   */
+  readonly deviceSettings?: {
+    readDeviceStore(deviceId: number): Promise<Record<string, unknown>>
+    writeDeviceStore(deviceId: number, patch: Record<string, unknown>): Promise<void>
+  }
   /** Retry delays for a failed accessory spawn; defaults to the D347 schedule. */
   readonly accessorySpawnRetryDelaysMs?: readonly number[]
 }
@@ -668,6 +678,30 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
     // `registerNativeCap` below to attach each cap's runtime-state
     // schema to the device's `runtimeState` instance.
     let runtimeStateRef: import('@dominevo/types').IDeviceRuntimeState | null = null
+    // The double-press gate sits on the bus this device's driver emits through
+    // (D1147); it holds nothing until the device opts in.
+    const deviceSettings = opts.deviceSettings
+    const doublePress = new DoublePressDevice({
+      deviceId: id,
+      logger: opts.logger,
+      eventBus,
+      store:
+        deviceSettings === undefined
+          ? undefined
+          : {
+              read: (deviceId) => deviceSettings.readDeviceStore(deviceId),
+              write: (deviceId, patch) => deviceSettings.writeDeviceStore(deviceId, { ...patch }),
+            },
+      slice: () => {
+        const state = runtimeStateRef
+        if (state === null) return null
+        return {
+          get: () => state.getCapState('event-emitter'),
+          patch: (partial) => state.patchCapState('event-emitter', partial),
+          subscribe: (cb) => state.subscribeCap('event-emitter', () => cb()),
+        }
+      },
+    })
     return {
       id,
       stableId,
@@ -687,7 +721,7 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
         )
       })(),
       api,
-      eventBus,
+      eventBus: doublePress.eventBus,
       streamProbe: opts.streamProbe,
       bindRuntimeState: (state) => {
         runtimeStateRef = state
@@ -818,11 +852,22 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
         })
         // The relative actions of `brightness` and `fan-control` (D1146): one
         // body, reading the cap's own slice.
-        const finalProvider = withDefaultRelativeActions(cap.name, withToggle, {
+        const withRelative = withDefaultRelativeActions(cap.name, withToggle, {
           deviceId: id,
           readSlice: () => runtimeStateRef?.getCapState(cap.name),
           logger: opts.logger,
         })
+        // The double-press opt-in of an `event-emitter` (D1147): its two
+        // device-setting methods, and the stored value read back.
+        const finalProvider = doublePress.wrapProvider(cap.name, withRelative)
+        if (cap.name === 'event-emitter') {
+          void doublePress.attach().catch((err: unknown) => {
+            opts.logger.warn('double-press: attaching failed, presses pass through', {
+              tags: { deviceId: id },
+              meta: { error: err instanceof Error ? err.message : String(err) },
+            })
+          })
+        }
         if (opts.capabilityRegistry) {
           opts.capabilityRegistry.registerNativeProvider(
             cap.name,

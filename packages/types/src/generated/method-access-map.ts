@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1684 method paths across 231 capabilities.
+ * Coverage: 1686 method paths across 231 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -551,7 +551,9 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'error.acknowledgeFault': { capName: "error", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'error.getStatus': { capName: "error", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'error.listFaultTypes': { capName: "error", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
+  'eventEmitter.getOptions': { capName: "event-emitter", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'eventEmitter.getStatus': { capName: "event-emitter", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
+  'eventEmitter.setSettings': { capName: "event-emitter", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'faceGallery.assignFace': { capName: "face-gallery", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "analytics.faces" } as const,
   'faceGallery.assignFaces': { capName: "face-gallery", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "analytics.faces" } as const,
   'faceGallery.auditIdentitySamples': { capName: "face-gallery", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "analytics.faces" } as const,
