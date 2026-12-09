@@ -40,8 +40,12 @@ export interface DoublePressGateDeps {
   kindOf(fire: EventFire): EventVocabularyKind | undefined
   /** The real emission: the bus underneath the gate. */
   emit(event: SystemEvent): void
-  /** Told of each derived double, to keep the slice's `lastEvent` in step. */
-  onDouble(fire: EventFire): void
+  /**
+   * Told of each fire of an opted-in device the moment it is RELEASED to the
+   * bus (a pass-through, the single after the window, a double), so the
+   * slice's `lastEvent` only ever names what the bus has carried.
+   */
+  onRelease(fire: EventFire): void
 }
 
 interface HeldPress {
@@ -77,13 +81,13 @@ export class DoublePressGate {
   offer(event: SystemEvent): void {
     const config = this.#config
     const fire = this.ownFire(event)
-    if (
-      config === null ||
-      !config.enabled ||
-      fire === null ||
-      this.#deps.kindOf(fire) !== 'press'
-    ) {
+    if (config === null || !config.enabled || fire === null) {
       this.#deps.emit(event)
+      return
+    }
+    if (this.#deps.kindOf(fire) !== 'press') {
+      this.#deps.emit(event)
+      this.#deps.onRelease(fire)
       return
     }
     const key = fire.sourceId ?? ''
@@ -120,6 +124,7 @@ export class DoublePressGate {
     }
     try {
       this.#deps.emit(held.event)
+      this.#deps.onRelease(held.fire)
     } catch (err) {
       this.#deps.logger.warn('double-press: releasing a held press failed', {
         tags: { deviceId: this.#deps.deviceId },
@@ -138,7 +143,7 @@ export class DoublePressGate {
       data: { ...fire.data, derivedFrom: fire.eventType },
     }
     this.#deps.emit(createEvent(EventCategory.EventEmitted, second.source, derived))
-    this.#deps.onDouble(derived)
+    this.#deps.onRelease(derived)
   }
 }
 

@@ -1613,6 +1613,7 @@ export type {
   IDeviceRuntimeState,
   RuntimeStateWriteFailed,
   RuntimeStateWriter,
+  RuntimeWriteFilter,
 } from './device/device-runtime-state.js'
 export { DeviceRuntimeState } from './device/device-runtime-state.js'
 export {

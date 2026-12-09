@@ -9,6 +9,7 @@ import {
   createEvent,
   type EventFire,
   type IEventBus,
+  type RuntimeWriteFilter,
   type SystemEvent,
 } from '@dominevo/types'
 import {
@@ -34,11 +35,16 @@ function harness(stored: Record<string, unknown>) {
     eventCountSinceStart: 0,
   }
   const listeners = new Set<() => void>()
+  let filter: RuntimeWriteFilter | null = null
+  const commit = (composed: Record<string, unknown>): void => {
+    state = filter === null ? composed : filter(composed, state)
+    for (const l of [...listeners]) l()
+  }
   const slice: DoublePressSlice = {
     get: () => state,
-    patch: (partial) => {
-      state = { ...state, ...partial }
-      for (const l of [...listeners]) l()
+    patch: (partial) => commit({ ...state, ...partial }),
+    filterWrites: (f) => {
+      filter = f
     },
     subscribe: (cb) => {
       listeners.add(cb)
@@ -65,11 +71,19 @@ function harness(stored: Record<string, unknown>) {
     },
     slice: () => slice,
   })
-  return { device, rows, emitted, state: () => state }
+  /** A driver's write: the whole slice replaced, as the real drivers do. */
+  const driverWrites = (lastEvent: EventFire, count: number): void =>
+    commit({
+      eventTypes: ['press_short', 'press_long'],
+      vocabulary: VOCABULARY,
+      lastEvent,
+      eventCountSinceStart: count,
+    })
+  return { device, rows, emitted, state: () => state, driverWrites }
 }
 
-function press(seq: number, sourceId: string): SystemEvent {
-  const fire: EventFire = {
+function fireAt(seq: number, sourceId: string): EventFire {
+  return {
     deviceId: DEVICE_ID,
     eventType: 'press_short',
     sourceId,
@@ -77,6 +91,10 @@ function press(seq: number, sourceId: string): SystemEvent {
     timestamp: seq,
     seq,
   }
+}
+
+function press(seq: number, sourceId: string): SystemEvent {
+  const fire = fireAt(seq, sourceId)
   return createEvent(
     EventCategory.EventEmitted,
     { type: 'device', id: 'd', deviceId: DEVICE_ID, addonId: 'a' },
@@ -92,6 +110,21 @@ describe('withDoublePressEntries', () => {
     expect(twins.every((e) => e.kind === 'double-press')).toBe(true)
     expect(withDoublePressEntries(on, false)).toEqual(VOCABULARY)
     expect(withDoublePressEntries(on, true)).toEqual(on)
+  })
+})
+
+describe('a provider that already implements the methods', () => {
+  it('keeps its own getOptions and setSettings and still gets the rest', async () => {
+    const { device } = harness({})
+    const own = { getOptions: async () => 'mine', setSettings: async () => 'mine-set' }
+    const wrapped = device.wrapProvider('event-emitter', { ...own, getStatus: () => 'x' })
+    expect(Reflect.get(wrapped, 'getOptions')).toBe(own.getOptions)
+    expect(Reflect.get(wrapped, 'setSettings')).toBe(own.setSettings)
+    expect(Reflect.get(wrapped, 'getStatus')).toBeTypeOf('function')
+    const partial = device.wrapProvider('event-emitter', { getOptions: own.getOptions })
+    expect(Reflect.get(partial, 'getOptions')).toBe(own.getOptions)
+    expect(Reflect.get(partial, 'setSettings')).not.toBe(own.setSettings)
+    expect(typeof Reflect.get(partial, 'setSettings')).toBe('function')
   })
 })
 
@@ -142,6 +175,47 @@ describe('DoublePressDevice', () => {
     await device.setSettings({ enabled: false })
     expect(emitted).toHaveLength(1)
     expect(Reflect.get(state(), 'eventTypes')).not.toContain('double-press')
+  })
+
+  it('a held press is not in the slice: a driver write inside the window changes nothing', async () => {
+    const { device, emitted, state, driverWrites } = harness({ doublePressEnabled: true })
+    await device.attach()
+    const first = fireAt(1, '1')
+    device.eventBus.emit(press(1, '1'))
+    driverWrites(first, 1)
+    // what a recovery poll reads while the press is held
+    expect(Reflect.get(state(), 'lastEvent')).toBeNull()
+    expect(Reflect.get(state(), 'eventCountSinceStart')).toBe(0)
+    vi.advanceTimersByTime(399)
+    expect(Reflect.get(state(), 'lastEvent')).toBeNull()
+    expect(emitted).toHaveLength(0)
+    // the window ends: the single is released and only now named
+    vi.advanceTimersByTime(1)
+    expect(emitted).toHaveLength(1)
+    expect(Reflect.get(state(), 'lastEvent')).toMatchObject({ seq: 1, eventType: 'press_short' })
+    expect(Reflect.get(state(), 'eventCountSinceStart')).toBe(1)
+  })
+
+  it('a double replaces the first press in the slice, never the single', async () => {
+    const { device, state, driverWrites } = harness({ doublePressEnabled: true })
+    await device.attach()
+    device.eventBus.emit(press(1, '1'))
+    driverWrites(fireAt(1, '1'), 1)
+    device.eventBus.emit(press(2, '1'))
+    driverWrites(fireAt(2, '1'), 2)
+    expect(Reflect.get(state(), 'lastEvent')).toMatchObject({
+      eventType: 'double-press',
+      seq: 2,
+    })
+    expect(Reflect.get(state(), 'eventCountSinceStart')).toBe(1)
+  })
+
+  it('a device that did not opt in keeps the slice exactly as the driver wrote it', async () => {
+    const { device, state, driverWrites } = harness({})
+    await device.attach()
+    driverWrites(fireAt(1, '1'), 1)
+    expect(Reflect.get(state(), 'lastEvent')).toMatchObject({ seq: 1 })
+    expect(Reflect.get(state(), 'eventCountSinceStart')).toBe(1)
   })
 
   it('refuses a window outside the bounds', async () => {

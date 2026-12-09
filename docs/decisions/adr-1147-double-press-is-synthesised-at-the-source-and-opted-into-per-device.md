@@ -47,8 +47,10 @@ Every `event-emitter` provider gets the feature with no code. The price of the
 opt-in is a delayed single press, which is why it is per device and off by
 default. A held press lost to a crash is one missed press (events are telemetry,
 D8). Turning the opt-in off releases what is held and logs it (D391). The slice's
-`lastEvent` still carries the first press for up to the window; the double
-rewrites it.
+`lastEvent` and the event count change only when the gate RELEASES an event (a
+pass-through, the single after the window, the double): while opted in, a write
+filter on the slice (`installWriteFilter`) keeps a driver's write from moving
+them, so a reader of the slice never sees a press that is still held.
 
 ## Enforcement
 

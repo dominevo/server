@@ -37,7 +37,7 @@ function eventOf(fire: EventFire): SystemEvent {
 
 function setup(config: { enabled: boolean; windowMs: number } | null) {
   const emitted: SystemEvent[] = []
-  const doubles: EventFire[] = []
+  const released: EventFire[] = []
   const warn = vi.fn<IScopedLogger['warn']>()
   const info = vi.fn<IScopedLogger['info']>()
   const gate = new DoublePressGate({
@@ -45,10 +45,10 @@ function setup(config: { enabled: boolean; windowMs: number } | null) {
     logger: { warn, info },
     kindOf: (fire) => (fire.eventType.startsWith('press_short') ? 'press' : 'long-press'),
     emit: (event) => emitted.push(event),
-    onDouble: (fire) => doubles.push(fire),
+    onRelease: (fire) => released.push(fire),
   })
   gate.setConfig(config)
-  return { gate, emitted, doubles, warn, info }
+  return { gate, emitted, released, warn, info }
 }
 
 describe('DoublePressGate', () => {
@@ -56,7 +56,7 @@ describe('DoublePressGate', () => {
   afterEach(() => vi.useRealTimers())
 
   it('two presses of one button in the window make one double and no single', () => {
-    const { gate, emitted, doubles } = setup({ enabled: true, windowMs: 400 })
+    const { gate, emitted, released } = setup({ enabled: true, windowMs: 400 })
     gate.offer(eventOf(fireOf({ seq: 1, sourceId: '1' })))
     vi.advanceTimersByTime(200)
     gate.offer(eventOf(fireOf({ seq: 2, sourceId: '1' })))
@@ -69,18 +69,21 @@ describe('DoublePressGate', () => {
       sourceId: '1',
       seq: 2,
     })
-    expect(doubles).toHaveLength(1)
-    expect(doubles[0]?.eventType).toBe('double-press')
+    expect(released).toHaveLength(1)
+    expect(released[0]?.eventType).toBe('double-press')
   })
 
   it('one press is released as the single, delayed by the window', () => {
-    const { gate, emitted } = setup({ enabled: true, windowMs: 400 })
+    const { gate, emitted, released } = setup({ enabled: true, windowMs: 400 })
     gate.offer(eventOf(fireOf({ seq: 1, sourceId: '1' })))
     expect(emitted).toHaveLength(0)
+    expect(released).toHaveLength(0)
     vi.advanceTimersByTime(399)
     expect(emitted).toHaveLength(0)
+    expect(released).toHaveLength(0)
     vi.advanceTimersByTime(1)
     expect(emitted).toHaveLength(1)
+    expect(released.map((f) => f.seq)).toEqual([1])
     expect(emitted[0]?.data).toMatchObject({
       eventType: 'press_short',
       seq: 1,
@@ -97,17 +100,19 @@ describe('DoublePressGate', () => {
 
   it('a device that did not opt in emits at once, whatever the press', () => {
     for (const config of [null, { enabled: false, windowMs: 400 }]) {
-      const { gate, emitted } = setup(config)
+      const { gate, emitted, released } = setup(config)
       gate.offer(eventOf(fireOf({ seq: 1, sourceId: '1' })))
       gate.offer(eventOf(fireOf({ seq: 2, sourceId: '1' })))
       expect(emitted).toHaveLength(2)
+      expect(released).toHaveLength(0)
     }
   })
 
   it('a press that is not a press kind passes through at once', () => {
-    const { gate, emitted } = setup({ enabled: true, windowMs: 400 })
+    const { gate, emitted, released } = setup({ enabled: true, windowMs: 400 })
     gate.offer(eventOf(fireOf({ seq: 1, sourceId: '1', eventType: 'press_long' })))
     expect(emitted).toHaveLength(1)
+    expect(released.map((f) => f.seq)).toEqual([1])
   })
 
   it('turning the opt-in off releases a held press and logs it', () => {

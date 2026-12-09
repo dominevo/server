@@ -699,6 +699,7 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
           get: () => state.getCapState('event-emitter'),
           patch: (partial) => state.patchCapState('event-emitter', partial),
           subscribe: (cb) => state.subscribeCap('event-emitter', () => cb()),
+          filterWrites: (filter) => state.installWriteFilter?.('event-emitter', filter),
         }
       },
     })

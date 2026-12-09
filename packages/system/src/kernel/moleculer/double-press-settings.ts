@@ -29,6 +29,7 @@ import {
   type EventVocabularyKind,
   type IEventBus,
   type IScopedLogger,
+  type RuntimeWriteFilter,
 } from '@dominevo/types'
 import { DoublePressGate, gateEventBus, type DoublePressConfig } from './double-press-gate.js'
 
@@ -47,6 +48,8 @@ export interface DoublePressSlice {
   get(): unknown
   patch(partial: Record<string, unknown>): void
   subscribe(cb: () => void): () => void
+  /** Put `filter` in front of the driver's writes of the slice (when the state supports it). */
+  filterWrites?(filter: RuntimeWriteFilter): void
 }
 
 export interface DoublePressDeviceDeps {
@@ -117,6 +120,8 @@ export class DoublePressDevice {
     windowMs: DOUBLE_PRESS_DEFAULT_WINDOW_MS,
   }
   #unsubscribe: (() => void) | null = null
+  #releasing = false
+  #filterInstalled = false
 
   constructor(deps: DoublePressDeviceDeps) {
     this.#deps = deps
@@ -125,9 +130,40 @@ export class DoublePressDevice {
       logger: deps.logger,
       kindOf: (fire) => this.#kindOf(fire),
       emit: (event) => deps.eventBus.emit(event),
-      onDouble: (fire) => deps.slice()?.patch({ lastEvent: fire }),
+      onRelease: (fire) => this.#released(fire),
     })
     this.eventBus = gateEventBus(deps.eventBus, this.#gate)
+  }
+
+  /** The slice now names `fire` as the last event: the bus has just carried it. */
+  #released(fire: EventFire): void {
+    const slice = this.#deps.slice()
+    if (slice === null) return
+    const count = Reflect.get(slice.get() ?? {}, 'eventCountSinceStart')
+    this.#releasing = true
+    try {
+      slice.patch({
+        lastEvent: fire,
+        eventCountSinceStart: typeof count === 'number' ? count + 1 : 1,
+      })
+    } finally {
+      this.#releasing = false
+    }
+  }
+
+  /**
+   * While opted in, a driver's write keeps the slice's `lastEvent` and count
+   * as they are: a press the gate still holds must not be visible there, or a
+   * reader that re-emits from the slice would fire the single early. Only the
+   * gate moves them, when it releases (`#released`).
+   */
+  readonly #writeFilter: RuntimeWriteFilter = (next, current) => {
+    if (this.#releasing || !this.#config.enabled) return next
+    return {
+      ...next,
+      lastEvent: current?.['lastEvent'] ?? null,
+      eventCountSinceStart: current?.['eventCountSinceStart'] ?? 0,
+    }
   }
 
   #kindOf(fire: EventFire): EventVocabularyKind | undefined {
@@ -153,6 +189,11 @@ export class DoublePressDevice {
       }
     }
     this.#gate.setConfig(this.#config)
+    const slice = this.#deps.slice()
+    if (!this.#filterInstalled && slice?.filterWrites !== undefined) {
+      slice.filterWrites(this.#writeFilter)
+      this.#filterInstalled = true
+    }
     this.#unsubscribe?.()
     this.#unsubscribe = this.#deps.slice()?.subscribe(() => this.syncVocabulary()) ?? null
     this.syncVocabulary()

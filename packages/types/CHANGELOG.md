@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 - event-emitter gains the double-press opt-in (getOptions and setSettings, shown as a device setting)
+- Device runtime state accepts a write filter per cap, used to keep a held press out of the event-emitter slice
 
 ## [0.1.64] - 2026-12-08
 
