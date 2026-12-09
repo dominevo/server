@@ -13,8 +13,8 @@ import {
   type CustomizeCatalog,
   type CustomizeKind,
   LINKED_TRIGGER_TEMPLATE_ID,
-  type LinkedTriggerParams,
-  linkedTriggerParamsOf,
+  type LinkedTriggerActionParams,
+  linkedTriggerActionParamsOf,
   type TemplateInstance,
   withoutUsage,
 } from '@dominevo/types'
@@ -92,7 +92,7 @@ export function triggerEntries(
   return read.rows
     .filter((row) => row.deviceId === deviceId)
     .map((row): UsedByEntry => {
-      const params = linkedTriggerParamsOf(
+      const params = linkedTriggerActionParamsOf(
         instances.find((i) => i.blockId === row.blockId)?.values ?? {},
       )
       return {
@@ -100,7 +100,7 @@ export function triggerEntries(
         kind: 'triggered-by',
         blockId: row.blockId,
         ownerName: params === null ? row.blockId : nameOf(params.targetDeviceId),
-        detail: `${row.capability}.${row.action}`,
+        detail: row.action.actionId,
         ...(params === null ? {} : { ownerDeviceId: params.targetDeviceId }),
       }
     })
@@ -137,7 +137,7 @@ export function planCompositionRemoval(
 export type TriggerRemovalPlan =
   | { readonly kind: 'gone' }
   | { readonly kind: 'delete' }
-  | { readonly kind: 'update'; readonly params: LinkedTriggerParams }
+  | { readonly kind: 'update'; readonly params: LinkedTriggerActionParams }
 
 /** The linked trigger without this device as a source, or its deletion when it watched only it. */
 export function planTriggerRemoval(
@@ -147,7 +147,7 @@ export function planTriggerRemoval(
   if (instance === undefined || instance.templateId !== LINKED_TRIGGER_TEMPLATE_ID) {
     return { kind: 'gone' }
   }
-  const params = linkedTriggerParamsOf(instance.values)
+  const params = linkedTriggerActionParamsOf(instance.values)
   if (params === null) return { kind: 'gone' }
   if (!params.sources.some((s) => sourceDeviceIds(s).includes(deviceId))) return { kind: 'gone' }
   return withoutRow(instance, deviceId)

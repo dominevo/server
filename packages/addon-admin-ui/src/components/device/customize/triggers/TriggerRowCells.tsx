@@ -1,17 +1,17 @@
 /**
  * The cells of a "Triggered by" row in the Customize table, in the table's four
- * columns: the source (item), the event it fires on (value), the action and
- * its "on for" time (source column), and the active switch with edit and
- * remove (actions). Every control edits the hook's draft; none of them writes.
+ * columns: the source (item), the event it fires on (value), the action as text with
+ * its "off again after" time (source column), and the active switch with edit and
+ * remove (actions). The row is a summary: the dialog edits it, and nothing here writes.
  */
-import { IconButton, Select } from '@dominevo/ui-library'
+import { IconButton } from '@dominevo/ui-library'
 import { Pencil, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { LinkedNameCell } from '../kinds/LinkedNameCell'
 import { RowActiveSwitch } from '../table/RowActiveSwitch'
-import { actionChoiceOf, filterSummary, offeredChoices } from './linked-triggers-model'
-import { OnForField } from './OnForField'
+import { formatSeconds } from '../../../../pages/system/notification-digest.helpers'
+import { canHold, filterSummary } from './linked-triggers-model'
 import { EmptyCollectionCell, SectionAddButton } from '../kinds/EmptyCollectionCell'
 import type { TriggeredByState, TriggerTableLine, TriggerTableRow } from './useTriggeredBy'
 
@@ -91,45 +91,24 @@ export function TriggerValue({ line }: { readonly line: TriggerTableLine }): Rea
   return <EventSummary row={line.row} />
 }
 
-interface TriggerActionProps {
+function TriggerAction({
+  row,
+  state,
+}: {
   readonly row: TriggerTableRow
   readonly state: TriggeredByState
-}
-
-function TriggerAction({ row, state }: TriggerActionProps): ReactNode {
+}): ReactNode {
   const { t } = useTranslation()
-  const who = row.name ?? row.deviceId
-  const choice = actionChoiceOf(row)
-  const choices = offeredChoices(row.capability)
+  const hold = row.onForSeconds !== null && canHold(row.action.actionId)
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <div className="w-28 shrink-0">
-        <Select
-          aria-label={t('customize.triggers.actionFor', { name: who })}
-          value={choice}
-          disabled={state.busy}
-          options={choices.map((option) => ({
-            value: option,
-            label: t(`customize.triggers.actions.${option}`),
-          }))}
-          onChange={(e) => {
-            const next = choices.find((option) => option === e.target.value)
-            if (next !== undefined && next !== choice) state.setAction(row, next)
-          }}
-        />
-      </div>
-      {row.onForSeconds !== null && choice === 'on-for' && (
-        <OnForField
-          seconds={row.onForSeconds}
-          label={t('customize.triggers.onForFor', { name: who })}
-          hint={t('customize.triggers.onForHint')}
-          disabled={state.busy}
-          testId={`trigger-on-for-${row.key}`}
-          maxSeconds={state.maxOnForSeconds}
-          onChange={(seconds) => state.setOnFor(row, seconds)}
-        />
+    <span className="min-w-0 break-words text-xs text-foreground-muted">
+      {state.actionLabelOf(row.action)}
+      {row.onForSeconds !== null && hold && (
+        <span className="ml-1 text-foreground-subtle">
+          · {t('customize.triggers.heldFor', { time: formatSeconds(row.onForSeconds) })}
+        </span>
       )}
-    </div>
+    </span>
   )
 }
 

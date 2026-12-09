@@ -10,7 +10,7 @@ import {
   DeviceType,
   generateAutomationBlock,
   LINKED_TRIGGER_TEMPLATE_ID,
-  linkedTriggerValues,
+  linkedTriggerActionValues,
 } from '@dominevo/types'
 import { renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -70,9 +70,9 @@ function linkedTriggerBlock() {
   const out = expandInstance(
     LINKED_TRIGGER_TEMPLATE_ID,
     template.payload,
-    linkedTriggerValues({
+    linkedTriggerActionValues({
       targetDeviceId: 5,
-      action: 'toggle',
+      action: { actionId: 'switch.toggle' },
       sources: [{ kind: 'device-fired', deviceId: 7, eventIds: ['PRESS_SHORT'] }],
     }),
     'Plug to light',

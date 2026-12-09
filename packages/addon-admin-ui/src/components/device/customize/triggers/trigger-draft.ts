@@ -5,8 +5,8 @@
  * Discard is dropping the draft.
  */
 import {
-  type LinkedTriggerParams,
-  linkedTriggerValues,
+  type LinkedTriggerActionParams,
+  linkedTriggerActionValues,
   type TemplateInstance,
 } from '@dominevo/types'
 import type { RowRemoval } from './linked-triggers-model'
@@ -61,9 +61,9 @@ function withInstance(draft: TriggerDraft, instance: TemplateInstance): TriggerD
 export function withParams(
   draft: TriggerDraft,
   instance: TemplateInstance,
-  params: LinkedTriggerParams,
+  params: LinkedTriggerActionParams,
 ): TriggerDraft {
-  return withInstance(draft, { ...instance, values: linkedTriggerValues(params) })
+  return withInstance(draft, { ...instance, values: linkedTriggerActionValues(params) })
 }
 
 export function withEnabled(

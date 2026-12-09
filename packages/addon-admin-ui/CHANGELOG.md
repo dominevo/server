@@ -19,6 +19,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Device-page buttons that call an addon action (e.g. Homematic button events) now work instead of failing with an unknown-action error
 - Customize: explanatory sentences moved from the layout into info tooltips, and linked devices, cameras and triggers get an Add button on their section once they list entries
 - Load-balancing share source, crop ratio, user role and Apple node choices share one segmented control with arrow-key navigation
+
+
+
+
+
+- Customize: a Triggered by link is edited in one dialog with a Source and an Action section; the table row shows only a summary, the switch, edit and delete.
+
+
 - The Triggered by section of a device's Customize tab picks any action the device offers, not only on, off and toggle; holding a switch on for a time is a checkbox on switch.on
 
 

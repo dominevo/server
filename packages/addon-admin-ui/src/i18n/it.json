@@ -3284,14 +3284,7 @@
       "parts": "Parti del dispositivo",
       "partsNamed": "parti {{parts}}",
       "customFilter": "Filtro personalizzato",
-      "actionFor": "Azione quando {{name}} scatta",
       "activeFor": "Trigger da {{name}} attivo",
-      "actions": {
-        "on": "Accendi",
-        "off": "Spegni",
-        "toggle": "Inverti",
-        "on-for": "Accendi per"
-      },
       "removeWhat": "il trigger da {{name}}",
       "flagged": "Il trigger salvato non è più valido; continua a funzionare com'era.",
       "unreadable": "Questi trigger non possono essere mostrati qui: {{names}}",
@@ -3299,7 +3292,6 @@
       "notCommandable": "Questo dispositivo non ha nulla che un trigger possa comandare.",
       "templateMissing": "I trigger collegati non sono disponibili su questo hub.",
       "blockName": "{{source}} → {{target}}",
-      "onForFor": "Per quanto resta acceso quando {{name}} scatta",
       "onForHint": "Acceso solo se è spento, e spento di nuovo allo scadere del tempo. Un nuovo evento fa ripartire il tempo.",
       "motionDetected": "Movimento rilevato",
       "classes": {
@@ -3318,7 +3310,19 @@
       "addTitle": "Aggiungi un comando",
       "notRead": "Questo trigger e cambiato dopo il caricamento dell'elenco. Ricarica e ripeti la modifica.",
       "eventsRequired": "Scegli almeno un evento che attiva questo collegamento.",
-      "conditionLabel": "Solo mentre vale questo"
+      "conditionLabel": "Solo mentre vale questo",
+      "holdOff": "Spegni dopo",
+      "sourceSection": "Sorgente",
+      "actionSection": "Azione",
+      "actionIntro": "Cosa fa questo dispositivo quando la sorgente scatta.",
+      "heldFor": "poi si spegne dopo {{time}}",
+      "missing": "Manca ancora: {{what}}",
+      "missingWhat": {
+        "source": "un dispositivo sorgente",
+        "events": "un evento",
+        "action": "un'azione",
+        "condition": "una condizione valida"
+      }
     },
     "usedBy": {
       "section": "Usato da",

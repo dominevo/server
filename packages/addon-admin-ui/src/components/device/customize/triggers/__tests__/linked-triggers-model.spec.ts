@@ -1,26 +1,36 @@
-import { linkedTriggerValues, type TemplateInstance } from '@dominevo/types'
+import {
+  linkedTriggerActionParamsOf,
+  linkedTriggerActionValues,
+  type TemplateInstance,
+} from '@dominevo/types'
+import { deviceActions } from '../../../../device-do-action/action-picker-model'
 import { describe, expect, it } from 'vitest'
 import {
   chipIds,
   chipsOff,
-  commandCapOf,
+  canHold,
+  dialogMissing,
+  withActionHold,
+  defaultActionOf,
   filterSummary,
   pickedOf,
   newTriggerParams,
-  offeredActions,
   triggerRows,
   withCondition,
-  actionChoiceOf,
-  offeredChoices,
   sourceKindOf,
   rowSourceKindOf,
-  withRowAction,
   withRowClasses,
   withRowFilter,
-  withRowOnFor,
   withRowSource,
   withoutRow,
 } from '../linked-triggers-model'
+
+/** The parameters of a stored instance, which the specs know to be readable. */
+function paramsOf(i: TemplateInstance) {
+  const params = linkedTriggerActionParamsOf(i.values)
+  if (params === null) throw new Error('unreadable fixture')
+  return params
+}
 
 function instance(blockId: string, values: TemplateInstance['values']): TemplateInstance {
   return {
@@ -36,9 +46,9 @@ function instance(blockId: string, values: TemplateInstance['values']): Template
 /** The instance that runs on the hub: one button, short press, channels 1 and 2, toggles a light. */
 const live = instance(
   '4864c0cc',
-  linkedTriggerValues({
+  linkedTriggerActionValues({
     targetDeviceId: 5767,
-    action: 'toggle',
+    action: { actionId: 'switch.toggle' },
     sources: [
       {
         kind: 'device-fired',
@@ -65,8 +75,7 @@ describe('triggerRows', () => {
         key: '4864c0cc:12',
         blockId: '4864c0cc',
         deviceId: 12,
-        action: 'toggle',
-        capability: 'switch',
+        action: { actionId: 'switch.toggle' },
         onForSeconds: null,
         condition: null,
         enabled: true,
@@ -80,9 +89,9 @@ describe('triggerRows', () => {
     const read = triggerRows([
       instance(
         'b',
-        linkedTriggerValues({
+        linkedTriggerActionValues({
           targetDeviceId: 1,
-          action: 'on',
+          action: { actionId: 'switch.on' },
           sources: [
             { kind: 'device-fired', deviceId: 7 },
             { kind: 'device-event', deviceId: 8, category: 'doorbell' },
@@ -100,9 +109,9 @@ describe('triggerRows', () => {
     const read = triggerRows([
       instance(
         'c',
-        linkedTriggerValues({
+        linkedTriggerActionValues({
           targetDeviceId: 1,
-          action: 'on',
+          action: { actionId: 'switch.on' },
           sources: [
             {
               kind: 'device-fired',
@@ -121,9 +130,9 @@ describe('triggerRows', () => {
       ),
       instance(
         'd',
-        linkedTriggerValues({
+        linkedTriggerActionValues({
           targetDeviceId: 1,
-          action: 'on',
+          action: { actionId: 'switch.on' },
           sources: [{ kind: 'device-fired', deviceId: 9, kinds: ['press'] }],
         }),
       ),
@@ -140,17 +149,17 @@ describe('triggerRows', () => {
 
 describe('row edits', () => {
   it('changes the action of the instance', () => {
-    const next = withRowAction(live, 'off')
-    expect(next?.action).toBe('off')
-    expect(next?.sources).toHaveLength(2)
+    const next = withActionHold(paramsOf(live), { actionId: 'switch.off' }, null)
+    expect(next.action).toEqual({ actionId: 'switch.off' })
+    expect(next.sources).toHaveLength(2)
   })
 
   it('rewrites one device’s sources as a single source and keeps the others', () => {
     const two = instance(
       'b',
-      linkedTriggerValues({
+      linkedTriggerActionValues({
         targetDeviceId: 1,
-        action: 'on',
+        action: { actionId: 'switch.on' },
         sources: [
           { kind: 'device-fired', deviceId: 7, sourceIds: ['1'] },
           { kind: 'device-fired', deviceId: 8 },
@@ -170,9 +179,9 @@ describe('row edits', () => {
   it('removing one of two source devices keeps the instance', () => {
     const two = instance(
       'b',
-      linkedTriggerValues({
+      linkedTriggerActionValues({
         targetDeviceId: 1,
-        action: 'on',
+        action: { actionId: 'switch.on' },
         sources: [
           { kind: 'device-fired', deviceId: 7 },
           { kind: 'device-fired', deviceId: 8 },
@@ -186,23 +195,38 @@ describe('row edits', () => {
   })
 
   it('a new trigger is any event of the picked device, toggling when the cap can', () => {
-    expect(newTriggerParams(5767, 12, 'switch')).toEqual({
+    expect(newTriggerParams(5767, 12, { actionId: 'switch.toggle' })).toEqual({
       targetDeviceId: 5767,
-      action: 'toggle',
-      capability: 'switch',
+      action: { actionId: 'switch.toggle' },
       sources: [{ kind: 'device-fired', deviceId: 12 }],
     })
   })
 })
 
 describe('what a device can be commanded with', () => {
-  it('offers on, off and toggle for a switch', () => {
-    expect(offeredActions('switch')).toEqual(['on', 'off', 'toggle'])
+  const offered = (caps: readonly string[]) => deviceActions({ id: 1, caps })
+
+  it('a switch starts toggled by a button and turned on by a state source', () => {
+    expect(defaultActionOf(offered(['switch']), 'emitter')).toEqual({ actionId: 'switch.toggle' })
+    expect(defaultActionOf(offered(['switch']), 'motion')).toEqual({ actionId: 'switch.on' })
   })
 
-  it('picks the first commandable cap the device carries, null when none', () => {
-    expect(commandCapOf(['motion', 'switch'])).toBe('switch')
-    expect(commandCapOf(['motion'])).toBeNull()
+  it('a device that is no switch starts from its first action that asks for nothing', () => {
+    expect(defaultActionOf(offered(['button']), 'emitter')).toEqual({ actionId: 'button.press' })
+    // brightness.set asks for a level: never picked on the operator's behalf
+    expect(defaultActionOf(offered(['brightness']), 'emitter')?.actionId).not.toBe('brightness.set')
+  })
+
+  it('offers nothing to start from when the device offers nothing', () => {
+    expect(defaultActionOf(offered(['motion']), 'emitter')).toBeNull()
+    expect(defaultActionOf([], 'emitter')).toBeNull()
+  })
+
+  it('only switch.on can be held', () => {
+    expect(canHold('switch.on')).toBe(true)
+    expect(['switch.off', 'switch.toggle', 'fan.oscillateOn', 'button.press'].some(canHold)).toBe(
+      false,
+    )
   })
 })
 
@@ -259,18 +283,18 @@ describe('on for a time, motion and cameras', () => {
   } as const
   const held = instance(
     'hall',
-    linkedTriggerValues({
+    linkedTriggerActionValues({
       targetDeviceId: 4,
-      action: 'on',
+      action: { actionId: 'switch.on' },
       onForSeconds: 300,
       sources: [MOTION],
     }),
   )
   const camera = instance(
     'porch',
-    linkedTriggerValues({
+    linkedTriggerActionValues({
       targetDeviceId: 4,
-      action: 'on',
+      action: { actionId: 'switch.on' },
       onForSeconds: 120,
       sources: [
         {
@@ -286,12 +310,11 @@ describe('on for a time, motion and cameras', () => {
     const [row] = triggerRows([held]).rows
     expect(row).toMatchObject({
       deviceId: 8,
-      action: 'on',
+      action: { actionId: 'switch.on' },
       onForSeconds: 300,
       condition: null,
       filter: { kind: 'motion' },
     })
-    expect(row === undefined ? null : actionChoiceOf(row)).toBe('on-for')
   })
 
   it('reads a camera source as one row per camera, with its classes', () => {
@@ -303,9 +326,9 @@ describe('on for a time, motion and cameras', () => {
   it('a camera source narrowed to a named person is shown, never rewritten', () => {
     const named = instance(
       'named',
-      linkedTriggerValues({
+      linkedTriggerActionValues({
         targetDeviceId: 4,
-        action: 'on',
+        action: { actionId: 'switch.on' },
         sources: [
           {
             kind: 'detection',
@@ -323,21 +346,27 @@ describe('on for a time, motion and cameras', () => {
     expect(triggerRows([named]).rows[0]?.filter).toEqual({ kind: 'custom' })
   })
 
-  it('choosing "on for" keeps the time it had, or starts at five minutes; a plain action drops it', () => {
-    expect(withRowAction(held, 'on-for')?.onForSeconds).toBe(300)
-    expect(withRowAction(live, 'on-for')).toMatchObject({
-      action: 'on',
-      onForSeconds: 300,
-    })
-    const plain = withRowAction(held, 'toggle')
-    expect(plain?.action).toBe('toggle')
-    expect(plain === null ? null : 'onForSeconds' in plain).toBe(false)
+  it('another held-capable action keeps the time; one that cannot be held drops it', () => {
+    const time = paramsOf(held).onForSeconds ?? null
+    expect(withActionHold(paramsOf(held), { actionId: 'switch.on' }, time).onForSeconds).toBe(300)
+    const plain = withActionHold(paramsOf(held), { actionId: 'switch.toggle' }, time)
+    expect(plain.action).toEqual({ actionId: 'switch.toggle' })
+    expect('onForSeconds' in plain).toBe(false)
     // the values the template takes agree: no duration is written for a toggle
-    expect(plain === null ? null : 'onFor' in linkedTriggerValues(plain)).toBe(false)
+    expect('onFor' in linkedTriggerActionValues(plain)).toBe(false)
+  })
+
+  it('the args of an action travel with it', () => {
+    const next = withActionHold(
+      paramsOf(live),
+      { actionId: 'brightness.set', args: { level: 30 } },
+      null,
+    )
+    expect(next.action).toEqual({ actionId: 'brightness.set', args: { level: 30 } })
   })
 
   it('changes the time, the window and the classes of an instance', () => {
-    expect(withRowOnFor(held, 3_600)?.onForSeconds).toBe(3_600)
+    expect(withActionHold(paramsOf(held), paramsOf(held).action, 3_600).onForSeconds).toBe(3_600)
     const window = { days: ['sat' as const, 'sun' as const] }
     expect(withCondition(held, { kind: 'time-is', ...window })?.condition).toEqual({
       kind: 'time-is',
@@ -346,9 +375,9 @@ describe('on for a time, motion and cameras', () => {
     const cleared = withCondition(
       instance(
         'w',
-        linkedTriggerValues({
+        linkedTriggerActionValues({
           targetDeviceId: 4,
-          action: 'on',
+          action: { actionId: 'switch.on' },
           condition: { kind: 'time-is' as const, ...window },
           sources: [MOTION],
         }),
@@ -376,21 +405,26 @@ describe('on for a time, motion and cameras', () => {
   })
 
   it('a new motion or camera trigger is "on for five minutes"; a button still toggles', () => {
-    expect(newTriggerParams(4, 8, 'switch', 'motion')).toEqual({
+    const on = { actionId: 'switch.on' }
+    expect(newTriggerParams(4, 8, on, 'motion')).toEqual({
       targetDeviceId: 4,
-      action: 'on',
-      capability: 'switch',
+      action: on,
       onForSeconds: 300,
       sources: [MOTION],
     })
-    expect(newTriggerParams(4, 9, 'switch', 'camera')?.sources).toEqual([
+    expect(newTriggerParams(4, 9, on, 'camera')?.sources).toEqual([
       { kind: 'detection', deviceIds: [9], subjects: [{ macro: 'person' }] },
     ])
-    expect(newTriggerParams(4, 12, 'switch', 'emitter')?.action).toBe('toggle')
+    expect(newTriggerParams(4, 12, { actionId: 'switch.toggle' }, 'emitter')?.action).toEqual({
+      actionId: 'switch.toggle',
+    })
+    // an action that cannot be held starts no timer
+    expect(newTriggerParams(4, 8, { actionId: 'button.press' }, 'motion')).not.toHaveProperty(
+      'onForSeconds',
+    )
   })
 
-  it('offers "on for" where on can be held, and knows what a picked device is', () => {
-    expect(offeredChoices('switch')).toEqual(['on', 'off', 'toggle', 'on-for'])
+  it('knows what a picked device is', () => {
     expect(sourceKindOf('camera', ['motion'])).toBe('camera')
     expect(sourceKindOf('sensor', ['motion'])).toBe('motion')
     expect(sourceKindOf('button', ['event-emitter'])).toBe('emitter')
@@ -415,7 +449,11 @@ describe('the condition limit of a row', () => {
   }
   const base = instance(
     'n',
-    linkedTriggerValues({ targetDeviceId: 4, action: 'on', sources: [MOTION] }),
+    linkedTriggerActionValues({
+      targetDeviceId: 4,
+      action: { actionId: 'switch.on' },
+      sources: [MOTION],
+    }),
   )
   // any tree, whatever its shape: window or state under a NOT, an ANY, nested
   const tree = {
@@ -438,14 +476,18 @@ describe('the condition limit of a row', () => {
     const read = triggerRows([
       instance(
         'n',
-        linkedTriggerValues(limited ?? { targetDeviceId: 4, action: 'on', sources: [MOTION] }),
+        linkedTriggerActionValues(
+          limited ?? { targetDeviceId: 4, action: { actionId: 'switch.on' }, sources: [MOTION] },
+        ),
       ),
     ])
     expect(read.rows[0]?.condition).toEqual(tree)
     const cleared = withCondition(
       instance(
         'n',
-        linkedTriggerValues(limited ?? { targetDeviceId: 4, action: 'on', sources: [MOTION] }),
+        linkedTriggerActionValues(
+          limited ?? { targetDeviceId: 4, action: { actionId: 'switch.on' }, sources: [MOTION] },
+        ),
       ),
       undefined,
     )
@@ -460,9 +502,9 @@ describe('the condition limit of a row', () => {
 describe('moving a row to another source device', () => {
   const perPart = instance(
     'pp',
-    linkedTriggerValues({
+    linkedTriggerActionValues({
       targetDeviceId: 5767,
-      action: 'toggle',
+      action: { actionId: 'switch.toggle' },
       sources: [
         {
           kind: 'device-fired',
@@ -498,15 +540,15 @@ describe('moving a row to another source device', () => {
       },
       { kind: 'device-fired', deviceId: 30, eventIds: ['PRESS_SHORT'] },
     ])
-    expect(params?.action).toBe('toggle')
+    expect(params?.action).toEqual({ actionId: 'switch.toggle' })
   })
 
   it('a camera keeps its classes and its other cameras', () => {
     const cameras = instance(
       'cam',
-      linkedTriggerValues({
+      linkedTriggerActionValues({
         targetDeviceId: 5767,
-        action: 'on',
+        action: { actionId: 'switch.on' },
         sources: [
           {
             kind: 'detection',
@@ -544,5 +586,53 @@ describe('moving a row to another source device', () => {
     expect(rowSourceKindOf({ kind: 'detection', classes: ['person'] })).toBe('camera')
     expect(rowSourceKindOf({ kind: 'category', categories: ['doorbell'] })).toBe('emitter')
     expect(rowSourceKindOf({ kind: 'custom' })).toBe('emitter')
+  })
+  describe('the link dialog', () => {
+    const params = {
+      targetDeviceId: 5,
+      action: { actionId: 'switch.on' },
+      onForSeconds: 300,
+      sources: [{ kind: 'device-fired' as const, deviceId: 12 }],
+    }
+
+    it('keeps the hold only for an action that can be held', () => {
+      expect(withActionHold(params, { actionId: 'switch.on' }, 60).onForSeconds).toBe(60)
+      expect(withActionHold(params, { actionId: 'switch.on' }, null)).not.toHaveProperty(
+        'onForSeconds',
+      )
+      const toggled = withActionHold(params, { actionId: 'switch.toggle' }, 60)
+      expect(toggled.action).toEqual({ actionId: 'switch.toggle' })
+      expect(toggled).not.toHaveProperty('onForSeconds')
+    })
+
+    it('carries the args of a generic action, and stays a valid plain form', () => {
+      const generic = withActionHold(
+        params,
+        { actionId: 'light.setBrightness', args: { level: 40 } },
+        null,
+      )
+      expect(generic.action.args).toEqual({ level: 40 })
+      const plain = withActionHold(params, { actionId: 'switch.off' }, null)
+      expect(linkedTriggerActionValues(plain)['action']).toEqual({ actionId: 'switch.off' })
+    })
+
+    it('names what a link still needs before it can be saved', () => {
+      const ok = {
+        deviceId: 12,
+        kind: 'emitter' as const,
+        eventsMissing: false,
+        action: { actionId: 'switch.toggle' },
+        conditionBroken: false,
+      }
+      expect(dialogMissing(ok)).toEqual([])
+      expect(dialogMissing({ ...ok, deviceId: null, kind: null })).toEqual(['source'])
+      expect(dialogMissing({ ...ok, eventsMissing: true })).toEqual(['events'])
+      expect(dialogMissing({ ...ok, action: null })).toEqual(['action'])
+      expect(dialogMissing({ ...ok, conditionBroken: true })).toEqual(['condition'])
+      expect(dialogMissing({ ...ok, action: null, eventsMissing: true })).toEqual([
+        'events',
+        'action',
+      ])
+    })
   })
 })

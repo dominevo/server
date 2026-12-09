@@ -1,8 +1,8 @@
 import {
   type DeviceInfo,
   DeviceType,
-  linkedTriggerParamsOf,
-  linkedTriggerValues,
+  linkedTriggerActionParamsOf,
+  linkedTriggerActionValues,
   readRecipeLiteral,
 } from '@dominevo/types'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -35,9 +35,9 @@ const LIVE = {
   name: 'Pulsante studio → Luce studio',
   enabled: true,
   templateId: 'builtin:linked-trigger',
-  values: linkedTriggerValues({
+  values: linkedTriggerActionValues({
     targetDeviceId: 5767,
-    action: 'toggle',
+    action: { actionId: 'switch.toggle' },
     sources: [
       {
         kind: 'device-fired',
@@ -62,9 +62,9 @@ const MOTION_HOLD = {
   name: 'Termometro → Luce studio',
   enabled: true,
   templateId: 'builtin:linked-trigger',
-  values: linkedTriggerValues({
+  values: linkedTriggerActionValues({
     targetDeviceId: 5767,
-    action: 'on',
+    action: { actionId: 'switch.on' },
     onForSeconds: 300,
     sources: [
       {
@@ -110,6 +110,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
   return {
     ...actual,
     useDeviceStateGetCapSlice: () => slice.current,
+    useDeviceManagerListAreas: () => ({ data: [] }),
     useCoreBlocksListTemplateInstances: () => ({
       ...instances.current,
       refetch: vi.fn(async () => undefined),
@@ -120,6 +121,9 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     useCoreBlocksSetEnabled: () => ({ mutateAsync: setEnabled }),
   }
 })
+vi.mock('../../../../device-do-action/use-device-bound-caps', () => ({
+  useDevicesBoundCaps: () => ({ data: capsOf.current }),
+}))
 vi.mock('../../assignments/use-cap-index', () => ({
   useCapIndex: () => ({ kind: 'known', value: capsOf.current }),
 }))
@@ -297,7 +301,7 @@ async function saveDialog(): Promise<void> {
 function paramsIn(code: string) {
   const read = readRecipeLiteral(code)
   const link = read.status === 'recipe' ? read.recipe.template : undefined
-  return link === undefined ? null : linkedTriggerParamsOf(link.values)
+  return link === undefined ? null : linkedTriggerActionParamsOf(link.values)
 }
 
 beforeEach(() => {
@@ -352,8 +356,7 @@ describe('Triggered by rows', () => {
     const block = create.mock.calls[0]?.[0].block
     expect(paramsIn(block?.code ?? '')).toEqual({
       targetDeviceId: 5767,
-      action: 'toggle',
-      capability: 'switch',
+      action: { actionId: 'switch.toggle' },
       sources: [{ kind: 'device-fired', deviceId: 13, eventIds: ['PRESS_SHORT'] }],
     })
   })
@@ -375,14 +378,43 @@ describe('Triggered by rows', () => {
     expect(update).not.toHaveBeenCalled()
   })
 
-  it('changing the action writes only the code, so the fields it does not own stay on the block', async () => {
-    render(wrap(<Harness device={LIGHT} />))
+  const editRow = (who: RegExp = /Pulsante studio/i): void => {
     fireEvent.click(
-      screen.getByRole('combobox', {
-        name: /Action when Pulsante studio fires/i,
+      screen.getByRole('button', {
+        name: new RegExp(`Edit the trigger from .*${who.source}`, 'i'),
       }),
     )
-    fireEvent.click(await screen.findByRole('option', { name: /off/i }))
+  }
+
+  /** Picks an action in the dialog's own Action section. */
+  const pickAction = async (name: RegExp): Promise<void> => {
+    const section = within(screen.getByTestId('trigger-action'))
+    fireEvent.click(section.getByTestId('trigger-action-select'))
+    fireEvent.click(await screen.findByRole('option', { name }))
+  }
+
+  it('the table row is a summary: the action as text, no picker in the row', () => {
+    render(wrap(<Harness device={LIGHT} />))
+    expect(screen.getByText('Toggle')).toBeTruthy()
+    expect(screen.queryByTestId('trigger-action-4864c0cc:12')).toBeNull()
+    expect(screen.queryByRole('combobox')).toBeNull()
+  })
+
+  it('the dialog has a Source and an Action section, and the target is always this device', async () => {
+    render(wrap(<Harness device={LIGHT} />))
+    editRow()
+    expect(screen.getByTestId('trigger-source')).toBeTruthy()
+    expect(screen.getByTestId('trigger-action')).toBeTruthy()
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    // the one device picker is the source's: there is no target selector
+    expect(screen.getAllByTestId('customize-device-picker')).toHaveLength(1)
+  })
+
+  it('changing the action in the dialog writes only the code, so the fields it does not own stay on the block', async () => {
+    render(wrap(<Harness device={LIGHT} />))
+    editRow()
+    await pickAction(/turn off/i)
+    await saveDialog()
     expect(update).not.toHaveBeenCalled()
     pressSave()
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
@@ -393,69 +425,123 @@ describe('Triggered by rows', () => {
     expect(String(Reflect.get(Object(block), 'code'))).toContain('switch.off')
   })
 
-  it('choosing "On for" holds the device on for five minutes, written with the same partial update', async () => {
+  it('the action picker offers what the commanded device offers, and only that', async () => {
     render(wrap(<Harness device={LIGHT} />))
+    editRow()
     fireEvent.click(
-      screen.getByRole('combobox', {
-        name: /Action when Pulsante studio fires/i,
-      }),
+      within(screen.getByTestId('trigger-action')).getByTestId('trigger-action-select'),
     )
-    fireEvent.click(await screen.findByRole('option', { name: 'On for' }))
+    const names = (await screen.findAllByRole('option')).map((o) => o.textContent)
+    expect(names).toEqual(expect.arrayContaining(['Turn on', 'Turn off', 'Toggle']))
+    expect(names).not.toContain('Press')
+  })
+
+  it('a device that is no switch is sent its own action: a button is pressed', async () => {
+    capsOf.current = new Map([
+      [5767, ['button']],
+      [13, ['event-emitter']],
+    ])
+    declareEvents()
+    render(wrap(<Harness device={LIGHT} />))
+    fireEvent.click(screen.getByRole('button', { name: /Add trigger/i }))
+    fireEvent.click(pickRadio(/Pulsante ingresso/))
+    fireEvent.click(screen.getByRole('button', { name: 'Short press' }))
+    await saveDialog()
+    pressSave()
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1))
+    expect(paramsIn(create.mock.calls[0]?.[0].block.code ?? '')).toMatchObject({
+      action: { actionId: 'button.press' },
+    })
+  })
+
+  it('a new link is saved only when both sections are complete, and says what is missing', async () => {
+    declareEvents()
+    render(wrap(<Harness device={LIGHT} />))
+    fireEvent.click(screen.getByRole('button', { name: /Add trigger/i }))
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getByTestId('trigger-missing').textContent).toMatch(/source device/i)
+    expect(dialog.getByRole('button', { name: /^Save$/i })).toHaveProperty('disabled', true)
+    fireEvent.click(pickRadio(/Pulsante ingresso/))
+    await waitFor(() =>
+      expect(within(screen.getByRole('dialog')).getByTestId('trigger-missing').textContent).toMatch(
+        /an event/i,
+      ),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Short press' }))
+    await waitFor(() => expect(screen.queryByTestId('trigger-missing')).toBeNull())
+    expect(
+      within(screen.getByRole('dialog')).getByRole('button', { name: /^Save$/i }),
+    ).toHaveProperty('disabled', false)
+  })
+
+  it('holding a turned-on device for five minutes is a checkbox of switch.on only, written with the same partial update', async () => {
+    render(wrap(<Harness device={LIGHT} />))
+    editRow()
+    // a toggle cannot be held: no checkbox
+    expect(screen.queryByTestId('trigger-hold')).toBeNull()
+    await pickAction(/turn on/i)
+    fireEvent.click(screen.getByTestId('trigger-hold'))
+    await saveDialog()
     pressSave()
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
     const block = update.mock.calls[0]?.[0].block
     expect(Object.keys(Object(block))).toEqual(['code'])
     expect(paramsIn(block?.code ?? '')).toMatchObject({
-      action: 'on',
+      action: { actionId: 'switch.on' },
       onForSeconds: 300,
     })
   })
 
-  it('a motion trigger shows its time one field per unit, and writes it only when saved', async () => {
+  it('a motion trigger shows its time one field per unit in the dialog, and writes it only when saved', async () => {
     instances.current = {
       status: 'success',
       data: { instances: [MOTION_HOLD] },
     }
     render(wrap(<Harness device={LIGHT} />))
     expect(screen.getByText('Motion detected')).toBeTruthy()
-    const minutes = screen.getByTestId('trigger-on-for-hall:14-minutes')
+    expect(screen.getByText(/off again after 5m/)).toBeTruthy()
+    editRow(/Termometro/i)
+    const minutes = screen.getByTestId('trigger-on-for-minutes')
     expect(minutes).toHaveProperty('value', '5')
     fireEvent.change(minutes, { target: { value: '10' } })
     fireEvent.blur(minutes)
+    await saveDialog()
     expect(update).not.toHaveBeenCalled()
     pressSave()
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
     expect(paramsIn(update.mock.calls[0]?.[0].block.code ?? '')).toMatchObject({
-      action: 'on',
+      action: { actionId: 'switch.on' },
       onForSeconds: 600,
     })
   })
 
-  it('a time outside one second to one day is not written', async () => {
+  it('a time outside one second to one day is not kept', async () => {
     instances.current = {
       status: 'success',
       data: { instances: [MOTION_HOLD] },
     }
     render(wrap(<Harness device={LIGHT} />))
-    const minutes = screen.getByTestId('trigger-on-for-hall:14-minutes')
+    editRow(/Termometro/i)
+    const minutes = screen.getByTestId('trigger-on-for-minutes')
     fireEvent.change(minutes, { target: { value: '0' } })
     fireEvent.blur(minutes)
-    await Promise.resolve()
+    await saveDialog()
     expect(screen.queryByRole('button', { name: /^Save$/i })).toBeNull()
     expect(update).not.toHaveBeenCalled()
   })
 
-  it("a time above the device's run limit is never drafted, so Save cannot write it", async () => {
+  it("a time above the device's run limit is never kept, so Save cannot write it", async () => {
     instances.current = {
       status: 'success',
       data: { instances: [MOTION_HOLD] },
     }
     // A siren may be held on for ten minutes at most.
     render(wrap(<Harness device={{ ...LIGHT, role: 'siren' }} />))
-    const minutes = screen.getByTestId('trigger-on-for-hall:14-minutes')
+    editRow(/Termometro/i)
+    const minutes = screen.getByTestId('trigger-on-for-minutes')
     fireEvent.change(minutes, { target: { value: '30' } })
     fireEvent.blur(minutes)
-    await Promise.resolve()
+    await saveDialog()
     expect(screen.queryByRole('button', { name: /^Save$/i })).toBeNull()
     expect(update).not.toHaveBeenCalled()
   })
@@ -473,8 +559,7 @@ describe('Triggered by rows', () => {
     await waitFor(() => expect(create).toHaveBeenCalledTimes(1))
     expect(paramsIn(create.mock.calls[0]?.[0].block.code ?? '')).toEqual({
       targetDeviceId: 5767,
-      action: 'on',
-      capability: 'switch',
+      action: { actionId: 'switch.on' },
       onForSeconds: 300,
       sources: [
         {
@@ -558,9 +643,9 @@ describe('Triggered by rows', () => {
   it('an edit that changes only the source device keeps every condition and writes only the code', async () => {
     const perPart = {
       ...LIVE,
-      values: linkedTriggerValues({
+      values: linkedTriggerActionValues({
         targetDeviceId: 5767,
-        action: 'toggle',
+        action: { actionId: 'switch.toggle' },
         sources: [
           {
             kind: 'device-fired',
@@ -652,9 +737,9 @@ describe('Triggered by rows', () => {
         instances: [
           {
             ...LIVE,
-            values: linkedTriggerValues({
+            values: linkedTriggerActionValues({
               targetDeviceId: 5767,
-              action: 'toggle',
+              action: { actionId: 'switch.toggle' },
               sources: [{ kind: 'device-event', deviceId: 12, category: 'doorbell' }],
             }),
           },
