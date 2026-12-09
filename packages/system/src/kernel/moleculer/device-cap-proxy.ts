@@ -665,6 +665,10 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
       { deviceId, stableId, phase },
     )
 
+  // Every double-press gate this worker built, by device: a teardown disposes
+  // them (the held timer, the slice subscription). A device can have several
+  // contexts, so a set.
+  const doublePressByDevice = new Map<number, Set<DoublePressDevice>>()
   const buildContext = (
     stableId: string,
     id: number,
@@ -703,6 +707,9 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
         }
       },
     })
+    const gates = doublePressByDevice.get(id) ?? new Set<DoublePressDevice>()
+    gates.add(doublePress)
+    doublePressByDevice.set(id, gates)
     return {
       id,
       stableId,
@@ -1310,6 +1317,8 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
     for (const child of children) {
       await teardownLocal(child.id, runLifecycle)
     }
+    for (const gate of doublePressByDevice.get(deviceId) ?? []) gate.dispose()
+    doublePressByDevice.delete(deviceId)
     const capsToUnregister = opts.capabilityRegistry
       ? [...opts.capabilityRegistry.getNativeCapsForDevice(deviceId)]
       : [...getWorkerNativeCapsForDevice(deviceId)]

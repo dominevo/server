@@ -57,7 +57,8 @@ interface HeldPress {
 export class DoublePressGate {
   readonly #deps: DoublePressGateDeps
   readonly #held = new Map<string, HeldPress>()
-  #config: DoublePressConfig | null = null
+  /** `undefined`: the opt-in is not read yet. `null`: read, and the device is not opted in. */
+  #config: DoublePressConfig | null | undefined = undefined
 
   constructor(deps: DoublePressGateDeps) {
     this.#deps = deps
@@ -67,6 +68,15 @@ export class DoublePressGate {
   setConfig(config: DoublePressConfig | null): void {
     if (config === null || !config.enabled) this.releaseAll('opt-in turned off')
     this.#config = config
+  }
+
+  /**
+   * Whether the gate has anything to do with this device's fires. A device
+   * that is read and not opted in is never touched, and costs a field read.
+   */
+  get engaged(): boolean {
+    const config = this.#config
+    return config === undefined || (config !== null && config.enabled)
   }
 
   /** Whether `event` is a fire of THIS device, parsed; `null` for anything else. */
@@ -81,6 +91,16 @@ export class DoublePressGate {
   offer(event: SystemEvent): void {
     const config = this.#config
     const fire = this.ownFire(event)
+    if (config === undefined) {
+      if (fire !== null) {
+        this.#deps.logger.info('double-press: event passed through, the opt-in is not read yet', {
+          tags: { deviceId: this.#deps.deviceId },
+          meta: { eventType: fire.eventType, sourceId: fire.sourceId ?? '' },
+        })
+      }
+      this.#deps.emit(event)
+      return
+    }
     if (config === null || !config.enabled || fire === null) {
       this.#deps.emit(event)
       return
@@ -105,6 +125,21 @@ export class DoublePressGate {
   /** Release every hold now (opt-in off, device gone). Nothing is dropped. */
   releaseAll(reason: string): void {
     for (const key of [...this.#held.keys()]) this.#release(key, reason)
+  }
+
+  /**
+   * The device is gone: nothing may be emitted for it any more. Every hold is
+   * dropped, and each one is logged (D391).
+   */
+  dropAll(reason: string): void {
+    for (const [key, held] of [...this.#held]) {
+      clearTimeout(held.timer)
+      this.#held.delete(key)
+      this.#deps.logger.warn('double-press: held press dropped', {
+        tags: { deviceId: this.#deps.deviceId },
+        meta: { reason, eventType: held.fire.eventType, sourceId: key },
+      })
+    }
   }
 
   #release(key: string, abandonedBecause?: string): void {
@@ -156,7 +191,7 @@ export function gateEventBus(inner: IEventBus, gate: DoublePressGate): IEventBus
     get(target, prop) {
       if (prop === 'emit') {
         return (event: SystemEvent): void => {
-          if (gate.ownFire(event) === null) target.emit(event)
+          if (!gate.engaged || gate.ownFire(event) === null) target.emit(event)
           else gate.offer(event)
         }
       }

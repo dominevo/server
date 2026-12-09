@@ -121,6 +121,7 @@ export class DoublePressDevice {
   }
   #unsubscribe: (() => void) | null = null
   #releasing = false
+  #disposed = false
   #filterInstalled = false
 
   constructor(deps: DoublePressDeviceDeps) {
@@ -174,7 +175,12 @@ export class DoublePressDevice {
     return declared?.kind ?? conventionalEventVocabulary([fire.eventType])[0]?.kind
   }
 
-  /** Read the opt-in from the store and start keeping the vocabulary in step. */
+  /**
+   * Read the opt-in from the store and start keeping the vocabulary in step.
+   * A store that does not answer leaves the device not opted in (its presses
+   * go out at once, and the failure is logged); the write filter and the
+   * subscription are installed either way, so a later `setSettings` works.
+   */
   async attach(): Promise<void> {
     const { store, deviceId, logger } = this.#deps
     if (store !== undefined) {
@@ -185,9 +191,9 @@ export class DoublePressDevice {
           tags: { deviceId },
           meta: { error: err instanceof Error ? err.message : String(err) },
         })
-        return
       }
     }
+    if (this.#disposed) return
     this.#gate.setConfig(this.#config)
     const slice = this.#deps.slice()
     if (!this.#filterInstalled && slice?.filterWrites !== undefined) {
@@ -195,7 +201,7 @@ export class DoublePressDevice {
       this.#filterInstalled = true
     }
     this.#unsubscribe?.()
-    this.#unsubscribe = this.#deps.slice()?.subscribe(() => this.syncVocabulary()) ?? null
+    this.#unsubscribe = slice?.subscribe(() => this.syncVocabulary()) ?? null
     this.syncVocabulary()
   }
 
@@ -239,23 +245,49 @@ export class DoublePressDevice {
     this.syncVocabulary()
   }
 
-  /** The provider, plus the two methods it did not write. Other caps pass unchanged. */
+  /**
+   * The provider, plus the two methods it did not write. A plain object whose
+   * every method is the provider's own: a class instance's PROTOTYPE methods
+   * are copied across too, bound to the instance (a spread would drop them,
+   * and its private fields with them). Other caps pass unchanged.
+   */
   wrapProvider<P extends object>(capName: string, provider: P): P {
     if (capName !== CAP) return provider
-    const hasOwn = (name: string): boolean => typeof Reflect.get(provider, name) === 'function'
-    return {
-      ...provider,
-      ...(hasOwn('getOptions') ? {} : { getOptions: async () => this.getOptions() }),
-      ...(hasOwn('setSettings')
-        ? {}
-        : {
-            setSettings: async (input: { settings: unknown }) => this.setSettings(input.settings),
-          }),
+    const wrapped: P = { ...provider }
+    const define = (name: string, value: unknown): void => {
+      Object.defineProperty(wrapped, name, {
+        value,
+        enumerable: true,
+        configurable: true,
+        writable: true,
+      })
     }
+    for (
+      let proto: object | null = Object.getPrototypeOf(provider);
+      proto !== null && proto !== Object.prototype;
+      proto = Object.getPrototypeOf(proto)
+    ) {
+      for (const name of Object.getOwnPropertyNames(proto)) {
+        if (name === 'constructor' || Object.hasOwn(wrapped, name)) continue
+        const value: unknown = Reflect.get(provider, name)
+        if (typeof value === 'function') define(name, value.bind(provider))
+      }
+    }
+    const has = (name: string): boolean => typeof Reflect.get(wrapped, name) === 'function'
+    if (!has('getOptions')) define('getOptions', async () => this.getOptions())
+    if (!has('setSettings')) {
+      define('setSettings', async (input: { settings: unknown }) =>
+        this.setSettings(input.settings),
+      )
+    }
+    return wrapped
   }
 
+  /** The device is gone: no more writes to filter, nothing held may emit. */
   dispose(): void {
+    this.#disposed = true
     this.#unsubscribe?.()
-    this.#gate.releaseAll('device gone')
+    this.#unsubscribe = null
+    this.#gate.dropAll('device removed')
   }
 }

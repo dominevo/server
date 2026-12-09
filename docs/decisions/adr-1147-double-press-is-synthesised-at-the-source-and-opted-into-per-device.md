@@ -50,7 +50,16 @@ D8). Turning the opt-in off releases what is held and logs it (D391). The slice'
 `lastEvent` and the event count change only when the gate RELEASES an event (a
 pass-through, the single after the window, the double): while opted in, a write
 filter on the slice (`installWriteFilter`) keeps a driver's write from moving
-them, so a reader of the slice never sees a press that is still held.
+them, so a reader of the slice never sees a press that is still held. The gate moves
+them on what the bus carries, so a driver that patches the slice WITHOUT
+emitting on the bus keeps `lastEvent` frozen while the device is opted in.
+
+Removing the device (`teardownLocal`, which the removal, a rebuild and the
+runner shutdown all pass through) disposes its gate: held presses are dropped
+and logged with the device tag, never emitted for a device that is gone, and the
+slice subscription is released. Before the opt-in is read at registration, a
+press goes out at once and the pass-through is logged; a store that does not
+answer leaves the device off, logged.
 
 ## Enforcement
 

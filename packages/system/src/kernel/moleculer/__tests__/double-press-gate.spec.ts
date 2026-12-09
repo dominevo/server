@@ -156,4 +156,16 @@ describe('gateEventBus', () => {
     expect(forwarded).toHaveLength(1)
     expect(forwarded[0]?.data['deviceId']).toBe(99)
   })
+
+  it('a device that is not opted in is never parsed', () => {
+    const inner: IEventBus = {
+      emit: () => {},
+      subscribe: () => () => {},
+      getRecent: () => [],
+    }
+    const { gate } = setup({ enabled: false, windowMs: 400 })
+    const parse = vi.spyOn(gate, 'ownFire')
+    gateEventBus(inner, gate).emit(eventOf(fireOf({ seq: 1, sourceId: '1' })))
+    expect(parse).not.toHaveBeenCalled()
+  })
 })
