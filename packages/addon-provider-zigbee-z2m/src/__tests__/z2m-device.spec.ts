@@ -58,6 +58,7 @@ interface NameSetup {
   /** The device's stored config already says its server offers firmware updates. */
   readonly storedFirmware?: boolean
   /** The device-manager rows of the addon (a flat `#update` device adopted earlier), or a failing read. */
+  readonly onListPersisted?: () => void
   readonly persistedRows?: readonly { readonly stableId: string }[] | 'fail'
   /** The server lists the device with `supports_ota`. */
   readonly supportsOta?: boolean
@@ -140,6 +141,7 @@ async function setup(
         setName: { mutate: setName },
         listPersistedByAddon: {
           query: vi.fn(async () => {
+            names.onListPersisted?.()
             if (names.persistedRows === 'fail') throw new Error('device-manager down')
             return names.persistedRows ?? []
           }),
@@ -318,6 +320,12 @@ describe('ZigbeeDevice select children', () => {
 describe('ZigbeeDevice firmware child', () => {
   const STABLE = `provider-zigbee-z2m:${INTEGRATION}:0x1`
 
+  /** The kernel's reprobe, which a freshly learned firmware flag asks for. */
+  async function firmwareSpecAfterReprobe(h: Harness) {
+    await h.device.onProbe()
+    return firmwareSpec(h)
+  }
+
   function firmwareSpec(h: Harness) {
     return childrenOf(h).find((c) => c.stableIdSuffix === 'update')
   }
@@ -326,7 +334,7 @@ describe('ZigbeeDevice firmware child', () => {
     const h = await setup(DeviceType.Sensor, '0x1', 'door', contactSensorExposes, null, undefined, {
       supportsOta: true,
     })
-    const child = firmwareSpec(h)
+    const child = await firmwareSpecAfterReprobe(h)
     expect(child?.meta).toMatchObject({ type: DeviceType.Update, linkDeviceId: 9 })
     expect(child?.config).toMatchObject({ equipment: '0x1#update', integrationId: INTEGRATION })
   })
@@ -348,6 +356,19 @@ describe('ZigbeeDevice firmware child', () => {
     expect(firmwareSpec(h)).toBeDefined()
   })
 
+  it('reads the device-manager rows only for a device with firmware', async () => {
+    const reads = vi.fn()
+    await setup(DeviceType.Sensor, '0x1', 'door', contactSensorExposes, null, undefined, {
+      onListPersisted: reads,
+    })
+    expect(reads).not.toHaveBeenCalled()
+    await setup(DeviceType.Sensor, '0x1', 'door', contactSensorExposes, null, undefined, {
+      storedFirmware: true,
+      onListPersisted: reads,
+    })
+    expect(reads).toHaveBeenCalledTimes(1)
+  })
+
   it('declares none for a device without firmware updates', async () => {
     const h = await setup(DeviceType.Sensor, '0x1', 'door', contactSensorExposes)
     expect(firmwareSpec(h)).toBeUndefined()
@@ -358,7 +379,7 @@ describe('ZigbeeDevice firmware child', () => {
       supportsOta: true,
       persistedRows: [{ stableId: `${STABLE}#update` }],
     })
-    expect(firmwareSpec(h)).toBeUndefined()
+    expect(await firmwareSpecAfterReprobe(h)).toBeUndefined()
   })
 
   it('answers unknown, never a shrinking list, when the device-manager read fails', async () => {

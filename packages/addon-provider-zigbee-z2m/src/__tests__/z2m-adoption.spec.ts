@@ -1,6 +1,9 @@
 import { DeviceType } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { buildProviderZigbeeZ2mAdoptionProvider } from '../provider-zigbee-z2m-adoption.js'
+import {
+  assertAdoptableType,
+  buildProviderZigbeeZ2mAdoptionProvider,
+} from '../provider-zigbee-z2m-adoption.js'
 import { planZ2mDevice } from '../z2m-exposes.js'
 import { contactSensorExposes } from './fixtures/z2m-fixtures.js'
 import { recordingLogger } from './fakes.js'
@@ -54,5 +57,15 @@ describe('Zigbee2MQTT adoption candidates', () => {
     })
     expect(page.candidates.some((c) => c.type === DeviceType.Update)).toBe(false)
     expect(page.candidates.find((c) => c.childNativeId === '0x1')?.children ?? []).toEqual([])
+  })
+})
+
+describe('Zigbee2MQTT create guard', () => {
+  it('refuses an Update device: the firmware is a child, never created on its own', () => {
+    expect(() => assertAdoptableType(DeviceType.Update)).toThrow(/firmware is a child/)
+  })
+  it('lets every other type through', () => {
+    expect(() => assertAdoptableType(DeviceType.Sensor)).not.toThrow()
+    expect(() => assertAdoptableType(DeviceType.Gateway)).not.toThrow()
   })
 })

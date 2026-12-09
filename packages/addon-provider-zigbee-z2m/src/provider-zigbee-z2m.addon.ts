@@ -33,6 +33,7 @@ import {
   type SystemEvent,
 } from '@dominevo/types'
 import {
+  assertAdoptableType,
   buildProviderZigbeeZ2mAdoptionProvider,
   type RemoteZigbeeDevice,
 } from './provider-zigbee-z2m-adoption.js'
@@ -410,6 +411,7 @@ export class ProviderZigbeeZ2mAddon extends BaseDeviceProvider {
       create: async ({ integrationId, equipment, type, name, plan }) => {
         const devices = this.ctx.kernel.devices
         if (!devices) throw new Error('provider-zigbee-z2m adopt: kernel.devices unavailable')
+        assertAdoptableType(type)
         const config = {
           equipment,
           integrationId,

@@ -231,6 +231,8 @@ export class ZigbeeDevice extends BaseDevice<typeof zigbeeDeviceSchema> {
    */
   override async onProbe(): Promise<void> {
     await super.onProbe()
+    // Only a device with firmware can have a flat firmware sibling; learning it reprobes.
+    if (!this.firmware) return
     try {
       const rows = await this.ctx.api.deviceManager.listPersistedByAddon.query({
         addonId: this.ctx.deviceMeta.addonId,

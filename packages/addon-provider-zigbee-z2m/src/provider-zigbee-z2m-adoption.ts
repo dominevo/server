@@ -44,6 +44,15 @@ export interface ProviderZigbeeZ2mAdoptionDeps {
   readonly logger: IScopedLogger
 }
 
+/** A firmware Update device is never created on its own: it is a child of its device. */
+export function assertAdoptableType(type: DeviceType): void {
+  if (type === DeviceType.Update) {
+    throw new Error(
+      'provider-zigbee-z2m create: the firmware is a child of its device, not adoptable',
+    )
+  }
+}
+
 /** The firmware the device gets as an accessory child, shown under its candidate (never adopted alone). */
 function firmwarePreview(
   remote: RemoteZigbeeDevice,
