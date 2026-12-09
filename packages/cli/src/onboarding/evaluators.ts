@@ -197,7 +197,7 @@ const agents: StepEvaluator = onHub((hub, facts) => {
   }
   if (measured !== null && measured.capacity !== null && hub.cameras.ok) {
     const cameras = hub.cameras.value.length
-    return cameras > measured.capacity
+    return cameras > plannedCameras(measured.capacity)
       ? {
           status: 'missing',
           detail: `the hub was measured at ${capacityLabel(measured.capacity)} (limited by ${measured.limitedBy ?? 'an unmeasured plane'}) and holds ${cameras}: the rest need an agent`,
@@ -408,9 +408,10 @@ const detection: StepEvaluator = onHub((hub) => {
     }
   }
   const total = nodes.reduce((sum, n) => sum + (n.capacity ?? 0), 0)
+  const plannedTotal = nodes.reduce((sum, n) => sum + plannedCameras(n.capacity ?? 0), 0)
   const held = hub.cameras.ok ? hub.cameras.value.length : null
   const lines = nodes.map((n) => `${n.nodeId} ${capacityLine(n)}`).join(' | ')
-  if (held !== null && held > total) {
+  if (held !== null && held > plannedTotal) {
     return {
       status: 'missing',
       detail: `measured capacity is ${capacityLabelOf(

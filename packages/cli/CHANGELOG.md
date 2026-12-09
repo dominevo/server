@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MCP benchmark flow: setup_benchmark lists nodes whose node benchmark is incomplete, the wizard no longer calls a half-measured hub 'hub only', support_benchmark_run lists the int8 models and says it does not change Auto tune, and a stored cell that held no stream says why
 - New support_node_benchmark_start tool: preview (the hub's own preflight) then confirm to start the node benchmark; setup_benchmark points to it
 - Capacity is shown as two numbers: planned N cameras (what Auto tune puts on the node, with its headroom) and the measured limit M
+- Hub-only vs hub-plus-agents is judged against the planned cameras (Auto tune headroom), not the raw measured limit
 
 ## [0.1.21] - 2026-12-08
 

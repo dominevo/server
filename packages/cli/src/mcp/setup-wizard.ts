@@ -105,7 +105,7 @@ export interface WizardStepDetail {
 export type CapacityVerdict =
   | {
       readonly kind: 'measured'
-      /** Cameras the hub itself carries. */
+      /** Cameras the hub itself carries (raw limit); `answer` is judged against `plannedCameras`. */
       readonly hubCapacity: number
       /** What Auto tune plans on the hub (headroom kept free); `hubCapacity` is the raw measured limit. */
       readonly plannedCameras: number
@@ -258,7 +258,11 @@ function verdictOf(facts: OnboardingFacts): CapacityVerdict | null {
         limitedBy: measured.limitedBy,
         cameras,
         answer:
-          cameras === null ? null : cameras > measured.capacity ? 'hub-plus-agents' : 'hub-only',
+          cameras === null
+            ? null
+            : cameras > plannedCameras(measured.capacity)
+              ? 'hub-plus-agents'
+              : 'hub-only',
       }
     }
   }

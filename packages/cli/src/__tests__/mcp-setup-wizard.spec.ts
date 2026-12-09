@@ -754,6 +754,9 @@ describe('setup_wizard: the capacity verdict', () => {
       plannedCameras: 4,
       label: 'planned 4 camera(s) (measured limit 8)',
     })
+    // 6 cameras held > planned 4: the raw limit 8 would have said hub only
+    expect(answer.state.verdict).toMatchObject({ answer: 'hub-plus-agents' })
+    expect(step(answer, 'agents').status).toBe('missing')
     expect(step(answer, 'agents').detail).toContain('planned 4 camera(s) (measured limit 8)')
   })
 
@@ -762,7 +765,7 @@ describe('setup_wizard: the capacity verdict', () => {
       {
         ...HEALTHY,
         ...alone,
-        'pipelineOrchestrator.getNodeCapacityVerdict': [node('hub', 12, 9)],
+        'pipelineOrchestrator.getNodeCapacityVerdict': [node('hub', 20, 20)],
       },
       {
         extra: {
@@ -776,7 +779,7 @@ describe('setup_wizard: the capacity verdict', () => {
     expect(answer.state.verdict).toMatchObject({
       kind: 'measured',
       answer: 'hub-only',
-      limitedBy: 'detection',
+      limitedBy: 'decode',
     })
     expect(step(answer, 'agents').status).toBe('not-needed')
   })
