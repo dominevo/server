@@ -46,13 +46,15 @@ import {
   kindIcon,
   kindLabelKey,
   kindOptions,
-  RULE_FILTER_CAMERA,
   RULE_FILTER_KIND,
   RULE_FILTER_OWNER,
-  RULE_FILTER_SOURCE,
+  RULE_FILTER_SCOPE,
   RULE_FILTER_STATE,
   RULE_FILTER_TARGET,
   RULE_OWNER_GLOBAL,
+  RULE_SCOPE_CAMERA_PREFIX,
+  RULE_STATE_ON,
+  ruleColumnText,
   switchValue,
   type RuleRow,
   type RuleTableLabels,
@@ -256,8 +258,7 @@ function RulesTable({
       filterKind: t('app.rules.filterBy.kind'),
       filterState: t('app.rules.filterBy.state'),
       filterTarget: t('app.rules.filterBy.target'),
-      filterCamera: t('app.rules.filterBy.camera'),
-      filterSource: t('app.rules.filterBy.source'),
+      filterScope: t('app.rules.filterBy.scope'),
       filterOwner: t('app.rules.filterBy.owner'),
       kindName: (kind) => t(kindLabelKey(kind)),
       scopeText: (row) => scopeText(row, t),
@@ -291,13 +292,14 @@ function RulesTable({
       case RULE_FILTER_KIND:
         return t(kindLabelKey(value))
       case RULE_FILTER_STATE:
-        return t(value === 'true' ? 'app.rules.stateOn' : 'app.rules.stateOff')
+        return t(value === RULE_STATE_ON ? 'app.rules.stateOn' : 'app.rules.stateOff')
       case RULE_FILTER_TARGET:
         return notifiers.find((n) => n.id === value)?.name ?? t('app.rules.targetOther')
-      case RULE_FILTER_CAMERA:
-        return cameras.find((c) => String(c.id) === value)?.name ?? value
-      case RULE_FILTER_SOURCE:
-        return sourceLabels.get(value)
+      case RULE_FILTER_SCOPE:
+        return value.startsWith(RULE_SCOPE_CAMERA_PREFIX)
+          ? (cameras.find((c) => String(c.id) === value.slice(RULE_SCOPE_CAMERA_PREFIX.length))
+              ?.name ?? value.slice(RULE_SCOPE_CAMERA_PREFIX.length))
+          : sourceLabels.get(value)
       case RULE_FILTER_OWNER:
         return t(value === RULE_OWNER_GLOBAL ? 'app.rules.owner.global' : 'app.rules.owner.mine')
       default:
@@ -378,7 +380,13 @@ function RulesTable({
   }
 
   const columns: readonly KitColumn<RuleRow>[] = [
-    { id: 'name', label: labels.name, mobile: 'primary', width: 'flex' },
+    {
+      id: 'name',
+      label: labels.name,
+      mobile: 'primary',
+      width: 'flex',
+      text: (row) => ruleColumnText(labels, 'name', row),
+    },
     {
       id: 'on',
       label: labels.on,
@@ -395,7 +403,13 @@ function RulesTable({
         />
       ),
     },
-    { id: 'kind', label: labels.kind, mobile: 'detail', width: 140 },
+    {
+      id: 'kind',
+      label: labels.kind,
+      mobile: 'detail',
+      width: 140,
+      text: (row) => ruleColumnText(labels, 'kind', row),
+    },
     {
       id: 'scope',
       label: labels.scope,
@@ -404,7 +418,13 @@ function RulesTable({
       text: (row) => (row.cameraIds === null ? null : scopeText(row, t, cameraName)),
       cell: (row) => <ScopeCell row={row} text={scopeText(row, t, cameraName)} />,
     },
-    { id: 'targets', label: labels.targets, mobile: 'detail', width: 110 },
+    {
+      id: 'targets',
+      label: labels.targets,
+      mobile: 'detail',
+      width: 110,
+      text: (row) => ruleColumnText(labels, 'targets', row),
+    },
     ...(isAdmin
       ? [
           {
@@ -422,10 +442,7 @@ function RulesTable({
       label: labels.lastFired,
       mobile: 'hidden',
       width: 110,
-      text: (row) =>
-        row.lastFiredAt === undefined || row.lastFiredAt === 0
-          ? null
-          : new Date(row.lastFiredAt).toLocaleDateString(language),
+      text: (row) => ruleColumnText(labels, 'lastFired', row, language),
     },
     {
       id: 'menu',

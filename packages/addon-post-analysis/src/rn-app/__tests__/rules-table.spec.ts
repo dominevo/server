@@ -12,9 +12,13 @@ import {
   kindLabelKey,
   isNotifyMeRow,
   kindOptions,
-  RULE_FILTER_CAMERA,
   RULE_FILTER_KIND,
-  RULE_FILTER_SOURCE,
+  RULE_FILTER_SCOPE,
+  RULE_FILTER_STATE,
+  RULE_STATE_OFF,
+  RULE_STATE_ON,
+  ruleCameraScope,
+  ruleColumnText,
   RULE_KIND_SUMMARY,
   RULE_KIND_TIMELAPSE,
   switchValue,
@@ -97,8 +101,7 @@ const labels: RuleTableLabels = {
   filterKind: 'Kind',
   filterState: 'State',
   filterTarget: 'Target',
-  filterCamera: 'Camera',
-  filterSource: 'Source',
+  filterScope: 'Scope',
   filterOwner: 'Owner',
   kindName: (kind) => t(kindLabelKey(kind)),
   scopeText: (row) => row.name,
@@ -169,19 +172,41 @@ describe('a rule that is not about cameras', () => {
     expect(rows.find((r) => r.ruleId === 'tl')?.cameraIds).toEqual([7])
   })
 
-  it('the Camera filter matches only camera rules; the Source filter finds the scraper', () => {
+  it('one Scope filter holds the cameras and the sources; each value finds its own rules', () => {
     const definition = buildRuleTable(labels, { isAdmin: true, kinds: kindOptions(rows, true) })
     const base = initialTableState(definition)
+    expect((definition.filters ?? []).map((f) => f.id)).toEqual([
+      RULE_FILTER_KIND,
+      RULE_FILTER_STATE,
+      'target',
+      RULE_FILTER_SCOPE,
+      'owner',
+    ])
     const byCamera = deriveTableModel(definition, rows, {
       ...base,
-      filters: { [RULE_FILTER_CAMERA]: ['7'] },
+      filters: { [RULE_FILTER_SCOPE]: [ruleCameraScope(7)] },
     })
     expect(byCamera.rows.map((r) => r.ruleId).sort()).toEqual(['d', 'tl'])
     const bySource = deriveTableModel(definition, rows, {
       ...base,
-      filters: { [RULE_FILTER_SOURCE]: ['addon:series-scraper'] },
+      filters: { [RULE_FILTER_SCOPE]: ['addon:series-scraper'] },
     })
     expect(bySource.rows.map((r) => r.ruleId)).toEqual(['sc'])
+    const both = deriveTableModel(definition, rows, {
+      ...base,
+      filters: { [RULE_FILTER_SCOPE]: [ruleCameraScope(7), 'addon:series-scraper'] },
+    })
+    expect(both.rows.map((r) => r.ruleId).sort()).toEqual(['d', 'sc', 'tl'])
+  })
+
+  it('State is one multi-select of On / Off, not a pair of negated chips', () => {
+    const definition = buildRuleTable(labels, { isAdmin: true, kinds: kindOptions(rows, true) })
+    const model = deriveTableModel(definition, rows, initialTableState(definition))
+    const state = model.filters.find((f) => f.id === RULE_FILTER_STATE)
+    expect(state?.options.map((o) => [o.value, o.count])).toEqual([
+      [RULE_STATE_ON, 5],
+      [RULE_STATE_OFF, 1],
+    ])
   })
 
   it('the phone fold gets no camera text for it', () => {
@@ -295,5 +320,19 @@ describe('the Rules tab asks the hub for its own scope', () => {
     const source = readFileSync(new URL('../RulesTab.tsx', import.meta.url), 'utf8')
     expect(source).toContain("SCOPE_MANAGE = { scope: 'manage' }")
     expect(source).toContain("useNcAction('nc.listRules', SCOPE_MANAGE")
+  })
+})
+
+describe('the wide (columns) layout draws text for every plain column', () => {
+  const row = allRows()[0] as RuleRow
+  const timelapseRow = allRows().find((r) => r.ruleId === 'tl') as RuleRow
+  it('Name, Kind and Targets are not blank', () => {
+    expect(ruleColumnText(labels, 'name', row)).toBe('Front door')
+    expect(ruleColumnText(labels, 'kind', row)).toBe(labels.kindName('detection'))
+    expect(ruleColumnText(labels, 'targets', row)).toBe('1 targets')
+  })
+  it('Last fired is the date when the rule has one, else a dash', () => {
+    expect(ruleColumnText(labels, 'lastFired', row, 'en')).toBe('\u2014')
+    expect(ruleColumnText(labels, 'lastFired', timelapseRow, 'en')).not.toBe('\u2014')
   })
 })

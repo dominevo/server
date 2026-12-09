@@ -261,8 +261,16 @@ export function kindOptions(rows: readonly RuleRow[], isAdmin: boolean): readonl
 export const RULE_FILTER_KIND = 'kind'
 export const RULE_FILTER_STATE = 'state'
 export const RULE_FILTER_TARGET = 'target'
-export const RULE_FILTER_CAMERA = 'camera'
-export const RULE_FILTER_SOURCE = 'source'
+export const RULE_FILTER_SCOPE = 'scope'
+export const RULE_STATE_ON = 'on'
+export const RULE_STATE_OFF = 'off'
+
+/** The Scope filter value of a camera (a source's own id never starts with this). */
+export const RULE_SCOPE_CAMERA_PREFIX = 'camera:'
+export function ruleCameraScope(id: number): string {
+  return `${RULE_SCOPE_CAMERA_PREFIX}${String(id)}`
+}
+
 export const RULE_FILTER_OWNER = 'owner'
 
 export const RULE_OWNER_MINE = 'mine'
@@ -281,8 +289,7 @@ export interface RuleTableLabels {
   readonly filterKind: string
   readonly filterState: string
   readonly filterTarget: string
-  readonly filterCamera: string
-  readonly filterSource: string
+  readonly filterScope: string
   readonly filterOwner: string
   /** The translated kind name. */
   readonly kindName: (kind: RuleKindId) => string
@@ -375,9 +382,10 @@ export function buildRuleTable(
       },
       {
         id: RULE_FILTER_STATE,
-        kind: 'boolean',
+        kind: 'enum',
         label: labels.filterState,
-        test: (row) => row.enabled,
+        values: (row) => [row.enabled ? RULE_STATE_ON : RULE_STATE_OFF],
+        options: [RULE_STATE_ON, RULE_STATE_OFF],
       },
       {
         id: RULE_FILTER_TARGET,
@@ -386,17 +394,14 @@ export function buildRuleTable(
         values: (row) => row.targetIds,
       },
       {
-        // Only camera rules carry a camera: a non-camera rule matches no camera chip.
-        id: RULE_FILTER_CAMERA,
+        // One Scope: the cameras a camera rule watches, or the source a non-camera rule is raised by.
+        id: RULE_FILTER_SCOPE,
         kind: 'enum',
-        label: labels.filterCamera,
-        values: (row) => (row.cameraIds ?? []).map(String),
-      },
-      {
-        id: RULE_FILTER_SOURCE,
-        kind: 'enum',
-        label: labels.filterSource,
-        values: (row) => row.sources.map((s) => s.id),
+        label: labels.filterScope,
+        values: (row) =>
+          row.cameraIds === null
+            ? row.sources.map((s) => s.id)
+            : row.cameraIds.map(ruleCameraScope),
       },
       ...(options.isAdmin
         ? [
@@ -434,4 +439,29 @@ export function duplicateInput(
   const copy: Record<string, unknown> = { ...stored, name }
   for (const key of SERVER_STAMPED) delete copy[key]
   return copy
+}
+
+/**
+ * The text of a plain column in the wide (columns) layout. The kit draws `text`, else `value`, else an
+ * EMPTY cell for a column with no `cell`, so every plain column of the display list takes its text here.
+ * A rule that has not fired shows a dash, never a blank.
+ */
+export function ruleColumnText(
+  labels: RuleTableLabels,
+  columnId: 'name' | 'kind' | 'targets' | 'lastFired',
+  row: RuleRow,
+  language?: string,
+): string {
+  switch (columnId) {
+    case 'name':
+      return row.name
+    case 'kind':
+      return labels.kindName(row.kind)
+    case 'targets':
+      return labels.targetsText(row.targetIds.length)
+    case 'lastFired':
+      return row.lastFiredAt === undefined || row.lastFiredAt === 0
+        ? '\u2014'
+        : new Date(row.lastFiredAt).toLocaleDateString(language)
+  }
 }
