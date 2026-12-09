@@ -31,6 +31,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The device page's Delete shows what uses the device before you confirm
 
+
+
+
+
+
+
 ## [0.1.84] - 2026-12-08
 
 ### Changed
