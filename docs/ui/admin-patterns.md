@@ -156,6 +156,17 @@ reload or a link with the param shows it. Use `useItemFormUrl({ push: true })` f
 that hands over to another uses `swapTo(otherKey)` (same entry), never close-then-open (the back is
 asynchronous and would undo the push).
 
+Several dialogs on one page share two keys, one value naming the instance: `dlg` for a top-level
+dialog, `sub` for one opened from inside another (a different key, so Back pops only the top
+one). `useModalUrlOpenState(key, id)` is a `useState<boolean>`-shaped `[open, setOpen]` for a
+dialog that already has an `open` prop; `useModalUrlSlot(key, id)` adds `openModal` / `close`.
+Large state (a seed, a target list) stays in React state, only a flag is in the URL.
+
+Two surfaces stay on `useState` on purpose: `AlertBell` (a transient notification popover, not a
+place to link or return to) and `ReauthDialog` (a blocking re-authentication prompt that must not
+be dismissed by Back or reachable by a link). Draft sub-views inside a dialog (the remote template
+editor, the source dialog) and small pickers/popovers are part of their parent's entry.
+
 **Provider entries.** Selection may still use a pill strip; **editing** an
 entry is a full `ItemFormDialog`. Informational fields belong in that
 provider’s config schema inside the modal. **Add** is case-by-case: e.g.

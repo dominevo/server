@@ -29,6 +29,7 @@ import {
   useFaceGalleryRenameIdentity,
   useItemFormUrl,
   type DataColumn,
+  useModalUrlOpenState,
 } from '@dominevo/ui-library'
 import { useQueryClient } from '@tanstack/react-query'
 import { ImagePlus, Loader2, Pencil, Plus, Trash2, UserRound, X } from 'lucide-react'
@@ -358,8 +359,8 @@ export function PeopleList() {
   const confirm = useConfirm()
   const { data: identities, isLoading } = useFaceGalleryListIdentities()
   const deleteIdentity = useFaceGalleryDeleteIdentity()
-  const { state: formUrl, openNew, openEdit, close: closeForm } = useItemFormUrl()
-  const [photoOpen, setPhotoOpen] = useState(false)
+  const { state: formUrl, openNew, openEdit, close: closeForm } = useItemFormUrl({ push: true })
+  const [photoOpen, setPhotoOpen] = useModalUrlOpenState('dlg', 'photo-enroll')
 
   const rows = identities ?? []
   const filter = useDataTableFilter(rows, {

@@ -6,7 +6,7 @@
  * Add actions live on the page header: Pair a device here; Create user, New token and
  * Add connection are joined into it by their section (`PageHeaderActions`).
  */
-import { Button } from '@dominevo/ui-library'
+import { Button, useModalUrlOpenState } from '@dominevo/ui-library'
 import { Lock, Smartphone } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -37,7 +37,7 @@ function pairDeviceAction(onPair: () => void) {
 export function IdentityPage() {
   const { t } = useTranslation()
   const [searchParams] = useSearchParams()
-  const [pairOpen, setPairOpen] = useState(false)
+  const [pairOpen, setPairOpen] = useModalUrlOpenState('dlg', 'pair-device')
   const chrome = navChromeForPath('/system/access', { t, isAdmin: true }) ?? {
     icon: Lock,
     title: t('system.identity', 'Identity & Access'),

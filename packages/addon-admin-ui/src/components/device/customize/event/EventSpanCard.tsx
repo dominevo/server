@@ -12,6 +12,7 @@ import {
   useDeviceNameNouns,
   usePipelineOrchestratorApplyDeviceSettingsPatch,
   usePipelineOrchestratorSetCameraSensors,
+  useModalUrlOpenState,
 } from '@dominevo/ui-library'
 import { Activity } from 'lucide-react'
 import { type ReactNode, useRef, useState } from 'react'
@@ -56,7 +57,7 @@ export function EventSpanCard({
     deviceId: device.id,
     nodeId: 'hub',
   })
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useModalUrlOpenState('dlg', `span:${cap}:${view.id}`)
   const [error, setError] = useState<string | null>(null)
   const inFlight = useRef(false)
   const [holding, setHolding] = useState(false)

@@ -10,7 +10,7 @@
  * `DeviceFleetTable` keeps its implementation so the wiring is exercised end to end.
  */
 import { beforeEach, describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import type { ReactElement } from 'react'
@@ -149,6 +149,17 @@ describe('DevicesPage', () => {
     const narrow = invalidations.find((i) => i.categories.includes('device.online'))
     expect(narrow?.key).toEqual([['deviceManager', 'listAll']])
     expect(narrow?.categories).toContain('device.offline')
+  })
+
+  it('the add modal owns a history entry: Back closes it and stays on the page (planning#1069)', async () => {
+    render(renderPage())
+    fireEvent.click(screen.getByRole('button', { name: /^Add device$/ }))
+    expect(window.location.search).toContain('dlg=add-device')
+    await waitFor(() => expect(screen.getByRole('dialog')).toBeTruthy())
+    act(() => window.history.back())
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(window.location.pathname).toBe('/devices')
+    expect(window.location.search).toBe('')
   })
 
   it('renders the device rows', () => {

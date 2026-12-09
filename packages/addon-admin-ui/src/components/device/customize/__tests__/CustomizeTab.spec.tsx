@@ -7,7 +7,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -479,6 +479,7 @@ const PRESENT: Query = {
 }
 
 beforeEach(() => {
+  window.history.replaceState(null, '', '/')
   triggers.current = 'none'
   device.current = FEEDER
   deviceRead.current = { status: 'success' }
@@ -738,7 +739,7 @@ describe('CustomizeTab — layout (spec §5)', () => {
   ] as const
   it.each(
     ANOTHER_FORMULA,
-  )("the $heading row's another-formula entry opens the formula dialog and leaves the row", ({
+  )("the $heading row's another-formula entry opens the formula dialog and leaves the row", async ({
     heading,
     cap,
     manage,
@@ -760,9 +761,29 @@ describe('CustomizeTab — layout (spec §5)', () => {
     } else {
       fireEvent.click(screen.getByRole('button', { name: `Edit ${heading}` }))
     }
-    expect(screen.getByTestId('formula-dialog')).toBeTruthy()
+    expect(await screen.findByTestId('formula-dialog')).toBeTruthy()
     expect(screen.queryByText('1 · Target')).toBeNull()
     expect(screen.getAllByText(heading).length).toBeGreaterThan(0)
+  })
+
+  it('a customize dialog owns a history entry: Back closes it, the page stays (planning#1069)', async () => {
+    const { heading, cap, feature } =
+      ANOTHER_FORMULA.find((c) => c.manage === null) ?? ANOTHER_FORMULA[0]!
+    const host = cap === 'doorbell' ? CAMERA : FEEDER
+    device.current = host
+    composable.current = { status: 'success', data: { caps: [{ cap }] } }
+    bindings.current = { status: 'success', data: { entries: [] } }
+    customization.current = {
+      ...PRESENT,
+      data: loadedRead({ addonId: host.addonId, stableId: host.stableId }, [feature()]),
+    }
+    renderTab()
+    fireEvent.click(screen.getByRole('button', { name: `Edit ${heading}` }))
+    expect(await screen.findByTestId('formula-dialog')).toBeTruthy()
+    expect(window.location.search).toContain('sub=formula')
+    act(() => window.history.back())
+    await waitFor(() => expect(screen.queryByTestId('formula-dialog')).toBeNull())
+    expect(window.location.search).toBe('')
   })
 })
 

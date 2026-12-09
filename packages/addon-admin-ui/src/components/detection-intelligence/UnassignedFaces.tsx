@@ -23,6 +23,8 @@ import {
   useFaceGalleryListRecentFaces,
   useFaceGalleryUnassignFace,
   useFaceGalleryUnassignFaces,
+  useModalUrlFlag,
+  useModalUrlOpenState,
 } from '@dominevo/ui-library'
 import { useQueryClient } from '@tanstack/react-query'
 import {
@@ -259,9 +261,25 @@ export function UnassignedFaces() {
   const [dateRange, setDateRange] = useState<DateRange>(EMPTY_DATE_RANGE)
   const [selectedCameras, setSelectedCameras] = useState<Set<number>>(new Set())
   const [selected, setSelected] = useState<Set<string>>(new Set())
-  const [assignTargets, setAssignTargets] = useState<readonly string[] | null>(null)
-  const [similarOpen, setSimilarOpen] = useState(false)
-  const [detailFaceId, setDetailFaceId] = useState<string | null>(null)
+  // URL-owned (`?assign=1`, the targets stay in state): Back closes the dialog and the targets go.
+  const assignModal = useModalUrlFlag('assign')
+  const [heldTargets, setHeldTargets] = useState<readonly string[] | null>(null)
+  const assignTargets = assignModal.open ? heldTargets : null
+  const setAssignTargets = (next: readonly string[] | null): void => {
+    if (next === null) assignModal.close()
+    else {
+      setHeldTargets(next)
+      assignModal.openModal()
+    }
+  }
+  const [similarOpen, setSimilarOpen] = useModalUrlOpenState('dlg', 'similar-faces')
+  // URL-owned (`?face=<id>`): Back closes the detail panel.
+  const faceModal = useModalUrlFlag('face')
+  const detailFaceId = faceModal.value
+  const setDetailFaceId = (next: string | null): void => {
+    if (next === null) faceModal.close()
+    else faceModal.openModal(next)
+  }
 
   // Fallback poll when the live face-gallery-changed subscription is
   // unavailable — see useFaceGalleryLiveRefresh (mounted by the DI page).

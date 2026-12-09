@@ -15,7 +15,13 @@ import { scalarCardTargets } from '../../scalar/scalar-targets'
 import { presentState } from '../../kinds/__tests__/customization-fixture'
 import { type CustomizationHandle, type CustomizationSaveOutcome } from '../../use-customization'
 
-vi.mock('@dominevo/ui-library', () => ({
+vi.mock('@dominevo/ui-library', async () => ({
+  useModalUrlFlag: (
+    await vi.importActual<typeof import('@dominevo/ui-library')>('@dominevo/ui-library')
+  ).useModalUrlFlag,
+  useModalUrlOpenState: (
+    await vi.importActual<typeof import('@dominevo/ui-library')>('@dominevo/ui-library')
+  ).useModalUrlOpenState,
   Badge: ({ children }: { readonly children?: ReactNode }) => <span>{children}</span>,
   Button: ({
     children,

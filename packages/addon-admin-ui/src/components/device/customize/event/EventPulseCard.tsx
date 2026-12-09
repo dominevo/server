@@ -17,6 +17,7 @@ import {
   ErrorBox,
   useDeviceLabel,
   type DeviceNameFields,
+  useModalUrlOpenState,
 } from '@dominevo/ui-library'
 import { BellRing } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
@@ -66,7 +67,7 @@ export function EventPulseCard({
 }: EventPulseCardProps): ReactNode {
   const { t, i18n } = useTranslation()
   const confirmRemove = useConfirmRemove()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useModalUrlOpenState('dlg', `pulse:${cap}:${view.id}`)
   const [error, setError] = useState<string | null>(null)
   const current = currentComposition(handle.state)
   const storedFeature = featureOf(current, cap)

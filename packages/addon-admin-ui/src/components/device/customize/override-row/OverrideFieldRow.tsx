@@ -26,6 +26,7 @@ import {
   DropdownContent,
   DropdownItem,
   DropdownTrigger,
+  useModalUrlFlag,
 } from '@dominevo/ui-library'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -82,7 +83,23 @@ export function OverrideFieldRow({
 }: OverrideFieldRowProps): ReactNode {
   const { t, i18n } = useTranslation()
   const confirmRemove = useConfirmRemove()
-  const [dialog, setDialog] = useState<DialogKind>('closed')
+  // URL-owned (`?dlg=override:<cap>:<field>:<kind>`): Back closes the dialog.
+  const dialogModal = useModalUrlFlag('dlg')
+  const dialogPrefix = `override:${cap}:${fieldPath}:`
+  const dialogValue = dialogModal.value
+  const dialogRaw =
+    dialogValue !== null && dialogValue.startsWith(dialogPrefix)
+      ? dialogValue.slice(dialogPrefix.length)
+      : ''
+  const dialog: DialogKind =
+    dialogRaw === 'from' || dialogRaw === 'formula' || dialogRaw === 'convert'
+      ? dialogRaw
+      : 'closed'
+  const setDialog = (next: DialogKind): void => {
+    if (next === 'closed') {
+      if (dialog !== 'closed') dialogModal.close()
+    } else dialogModal.openModal(`${dialogPrefix}${next}`)
+  }
   const current = currentComposition(handle.state)
   const feature = featureOf(current, cap)
   const stored = feature?.fields[fieldPath] ?? null

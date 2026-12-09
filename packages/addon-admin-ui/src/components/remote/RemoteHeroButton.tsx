@@ -24,7 +24,7 @@ import {
 } from '@dominevo/ui-library'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { layoutOf, RemoteGrid, SourceSelectKey } from '@dominevo/ui-library'
+import { layoutOf, RemoteGrid, SourceSelectKey, useModalUrlOpenState } from '@dominevo/ui-library'
 
 export interface RemoteHeroButtonProps {
   readonly deviceId: number
@@ -35,7 +35,7 @@ export function RemoteHeroButton({ deviceId, deviceName }: RemoteHeroButtonProps
   const { t } = useTranslation()
   const presence = useCapabilityPresence('remote')
   const commands = useRemoteListCommands({ deviceId }, { enabled: presence === 'present' })
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useModalUrlOpenState('dlg', `remote-press:${deviceId}`)
   if (presence !== 'present') return null
   if ((commands.data?.commands.length ?? 0) === 0 && (commands.data?.sources.length ?? 0) === 0) {
     return null

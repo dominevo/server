@@ -46,7 +46,7 @@ import {
 } from 'lucide-react'
 import { type KeyboardEvent, type ReactNode, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { APP_BRANDS, appIconKey, resolveAppBrand } from '@dominevo/ui-library'
+import { APP_BRANDS, appIconKey, resolveAppBrand, useModalUrlOpenState } from '@dominevo/ui-library'
 import { ComponentPalette } from './ComponentPalette'
 import { placeComponent } from './layout-components'
 import { arrowStep, type DragItem, nudgeItem } from './layout-drag'
@@ -83,7 +83,7 @@ export function RemoteLayoutEditor({ value, onChange }: RemoteLayoutEditorProps)
   const { t } = useTranslation()
   const [selection, setSelection] = useState<DragItem | null>(null)
   const [refusal, setRefusal] = useState<string | null>(null)
-  const [paletteOpen, setPaletteOpen] = useState(false)
+  const [paletteOpen, setPaletteOpen] = useModalUrlOpenState('sub', 'remote-palette')
   const gridRef = useRef<HTMLDivElement | null>(null)
   const selectedId = selection?.kind === 'button' ? selection.id : null
   const selectedGroupId = selection?.kind === 'group' ? selection.id : null

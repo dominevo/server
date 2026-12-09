@@ -337,7 +337,7 @@ export function VehiclesList() {
   const confirm = useConfirm()
   const { data: vehicles, isLoading } = usePlateGalleryListVehicles()
   const deleteVehicle = usePlateGalleryDeleteVehicle()
-  const { state: formUrl, openNew, openEdit, close: closeForm } = useItemFormUrl()
+  const { state: formUrl, openNew, openEdit, close: closeForm } = useItemFormUrl({ push: true })
 
   const rows = vehicles ?? []
   const filter = useDataTableFilter(rows, {

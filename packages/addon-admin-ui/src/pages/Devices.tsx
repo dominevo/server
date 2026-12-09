@@ -31,6 +31,7 @@ import {
   useDeviceManagerListAll,
   useIntegrationsList,
   useSystem,
+  useModalUrlOpenState,
 } from '@dominevo/ui-library'
 
 import { useEventInvalidation } from '../hooks/useEventInvalidation'
@@ -45,7 +46,7 @@ import { splitOrphanDevices } from './devices-orphan-split'
 export function DevicesPage(): ReactNode {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const [addOpen, setAddOpen] = useState(false)
+  const [addOpen, setAddOpen] = useModalUrlOpenState('dlg', 'add-device')
   const system = useSystem()
   const queryClient = useQueryClient()
 

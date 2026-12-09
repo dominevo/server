@@ -288,8 +288,10 @@ function pressSave(): void {
 }
 
 /** The trigger dialog's Save: it only moves the change into the section's draft. */
-function saveDialog(): void {
+async function saveDialog(): Promise<void> {
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Save$/i }))
+  // The dialog closes by stepping back over its history entry, which lands a tick later.
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 }
 
 function paramsIn(code: string) {
@@ -299,6 +301,8 @@ function paramsIn(code: string) {
 }
 
 beforeEach(() => {
+  // Dialog state lives in the URL (history-owned modals); start every test on a clean one.
+  window.history.replaceState(null, '', '/')
   instances.current = { status: 'success', data: { instances: [LIVE] } }
   // Every device carries `switch` and `event-emitter` here except the thermometer.
   capsOf.current = new Map([
@@ -340,7 +344,7 @@ describe('Triggered by rows', () => {
     expect(offeredNames()).toEqual(['Pulsante ingresso'])
     fireEvent.click(pickRadio(/Pulsante ingresso/))
     fireEvent.click(screen.getByRole('button', { name: 'Short press' }))
-    saveDialog()
+    await saveDialog()
     expect(screen.getByText('Pulsante ingresso')).toBeTruthy()
     expect(create).not.toHaveBeenCalled()
     pressSave()
@@ -464,7 +468,7 @@ describe('Triggered by rows', () => {
     render(wrap(<Harness device={LIGHT} />))
     fireEvent.click(screen.getByRole('button', { name: /Add trigger/i }))
     fireEvent.click(pickRadio(/Pulsante ingresso/))
-    saveDialog()
+    await saveDialog()
     pressSave()
     await waitFor(() => expect(create).toHaveBeenCalledTimes(1))
     expect(paramsIn(create.mock.calls[0]?.[0].block.code ?? '')).toEqual({
@@ -581,7 +585,7 @@ describe('Triggered by rows', () => {
       }),
     )
     fireEvent.click(pickRadio(/Pulsante ingresso/))
-    saveDialog()
+    await saveDialog()
     expect(update).not.toHaveBeenCalled()
     pressSave()
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
@@ -604,19 +608,19 @@ describe('Triggered by rows', () => {
     ])
   })
 
-  it('an edit saved without touching anything is not a change', () => {
+  it('an edit saved without touching anything is not a change', async () => {
     render(wrap(<Harness device={LIGHT} />))
     fireEvent.click(
       screen.getByRole('button', {
         name: /Edit the trigger from .*Pulsante studio/i,
       }),
     )
-    saveDialog()
+    await saveDialog()
     expect(screen.queryByRole('button', { name: /^Save$/i })).toBeNull()
     expect(update).not.toHaveBeenCalled()
   })
 
-  it('Add and Edit open the same single dialog, with the one-device picker inside', () => {
+  it('Add and Edit open the same single dialog, with the one-device picker inside', async () => {
     render(wrap(<Harness device={LIGHT} />))
     fireEvent.click(screen.getByRole('button', { name: /Add trigger/i }))
     expect(screen.getAllByRole('dialog')).toHaveLength(1)
@@ -627,7 +631,7 @@ describe('Triggered by rows', () => {
         name: /^Cancel$/i,
       }),
     )
-    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
     fireEvent.click(
       screen.getByRole('button', {
@@ -720,7 +724,7 @@ describe('Triggered by rows', () => {
       fireEvent.click(within(events).getByRole('button', { name: 'Short press' }))
       const parts = screen.getByRole('group', { name: 'Parts of the device' })
       fireEvent.click(within(parts).getByRole('button', { name: 'Bottom' }))
-      saveDialog()
+      await saveDialog()
       const params = await writtenParams()
       expect(params?.sources).toEqual([
         {
@@ -740,7 +744,7 @@ describe('Triggered by rows', () => {
       fireEvent.click(pickRadio(/Telecamera/))
       const classes = screen.getByRole('group', { name: 'Detected classes' })
       fireEvent.click(within(classes).getByRole('button', { name: 'Vehicle' }))
-      saveDialog()
+      await saveDialog()
       const params = await writtenParams()
       expect(params?.sources).toMatchObject([
         {
@@ -794,7 +798,7 @@ describe('Triggered by rows', () => {
       fireEvent.click(pickRadio(/Pulsante ingresso/))
       fireEvent.click(screen.getByRole('button', { name: 'Short press' }))
       fireEvent.click(screen.getByRole('button', { name: 'set-condition' }))
-      saveDialog()
+      await saveDialog()
       const params = await writtenParams()
       expect(params?.condition).toEqual(NIGHT_AND_SWITCH)
     })
@@ -821,7 +825,7 @@ describe('Triggered by rows', () => {
       fireEvent.click(pickRadio(/Pulsante ingresso/))
       fireEvent.click(screen.getByRole('button', { name: 'Short press' }))
       expect(screen.getByTestId('shown-condition').textContent).toBe('{"kind":"all","children":[]}')
-      saveDialog()
+      await saveDialog()
       const params = await writtenParams()
       expect(params !== null && params !== undefined && 'condition' in params).toBe(false)
     })
@@ -830,7 +834,7 @@ describe('Triggered by rows', () => {
       renderTable()
       openEdit()
       fireEvent.click(screen.getByRole('button', { name: 'set-condition' }))
-      saveDialog()
+      await saveDialog()
       const params = await writtenParams()
       expect(params?.condition).toEqual(NIGHT_AND_SWITCH)
       expect(params?.sources).toEqual(
@@ -848,7 +852,7 @@ describe('Triggered by rows', () => {
       renderTable()
       openEdit()
       fireEvent.click(pickRadio(/Telecamera/))
-      saveDialog()
+      await saveDialog()
       const params = await writtenParams()
       expect(params?.sources).toMatchObject([
         { kind: 'detection', deviceIds: [15], subjects: [{ macro: 'person' }] },
@@ -864,7 +868,7 @@ describe('Triggered by rows', () => {
       const save = within(screen.getByRole('dialog')).getByRole('button', { name: /^Save$/i })
       expect((save as HTMLButtonElement).disabled).toBe(false)
       fireEvent.click(screen.getByRole('button', { name: 'set-condition' }))
-      saveDialog()
+      await saveDialog()
       const params = await writtenParams()
       expect(params?.condition).toEqual(NIGHT_AND_SWITCH)
     })

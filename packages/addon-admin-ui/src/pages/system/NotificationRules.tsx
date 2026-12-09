@@ -17,7 +17,7 @@ import {
  *   4. DELETE — the shared confirm dialog (`useConfirm`, `@dominevo/ui-library`)
  *              → `deleteRule`.
  *
- * Open state is URL-owned via `useItemFormUrl({ editKey: 'rule' })` so deep
+ * Open state is URL-owned via `useItemFormUrl({ editKey: 'rule', push: true })` so deep
  * links stay `?rule=<id>` / `?rule=new` (create uses `openEdit('new')` — one
  * key for both, not `?new=1`). `?editTab=` and `?section=` stay beside it
  * through `useUrlQueryParam` so they share the same replaceState writer.
@@ -75,6 +75,7 @@ import {
   useActionsList,
   useDeviceManagerListAll,
   useItemFormUrl,
+  useModalUrlOpenState,
   useSystem,
   useUrlQueryParam,
 } from '@dominevo/ui-library'
@@ -280,7 +281,7 @@ export function NotificationRulesPage({
   const [sectionParam, setSectionParam] = useUrlQueryParam('section')
   const [editTabParam, setEditTabParam] = useUrlQueryParam('editTab')
   const [editor, setEditor] = useState<EditorState>({ mode: 'closed' })
-  const [typePickerOpen, setTypePickerOpen] = useState(false)
+  const [typePickerOpen, setTypePickerOpen] = useModalUrlOpenState('dlg', 'rule-type')
   // Area is the URL — deep links and the old top-level Summaries /
   // Timelapses tabs land here via `?tab=rules&section=…`. Derived, not
   // mirrored: a useState seeded once left back/forward on a stale strip.

@@ -5,7 +5,7 @@
 import { DeviceType, type Composition, type DeviceInfo } from '@dominevo/types'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { type ReactNode } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../../../../i18n'
 import { presentState } from '../../kinds/__tests__/customization-fixture'
 import type { CustomizationHandle, CustomizationSaveOutcome } from '../../use-customization'
@@ -22,6 +22,8 @@ vi.mock('@dominevo/ui-library', async () => {
     await vi.importActual<typeof import('@dominevo/ui-library')>('@dominevo/ui-library')
   return {
     Input: actual.Input,
+    useModalUrlFlag: actual.useModalUrlFlag,
+    useModalUrlOpenState: actual.useModalUrlOpenState,
     ExpressionInput: actual.ExpressionInput,
     CollapsibleCard: ({
       header,
@@ -180,6 +182,10 @@ function fieldRow(handle: CustomizationHandle, unit: string): ReactNode {
   )
 }
 
+beforeEach(() => {
+  window.history.replaceState(null, '', '/')
+})
+
 describe('numeric override row', () => {
   it('offers from a device, formula, and convert unit, and the row has no text input', () => {
     const { container } = render(fieldRow(handleOf(null), '°C'))
@@ -236,7 +242,7 @@ describe('numeric override row', () => {
     })
   })
 
-  it('round-trips a formula whose source is this device native value', () => {
+  it('round-trips a formula whose source is this device native value', async () => {
     const save = vi.fn(
       async (_next: Composition | null): Promise<CustomizationSaveOutcome> => ({
         kind: 'saved',
@@ -247,7 +253,7 @@ describe('numeric override row', () => {
     const temperature = screen.getByTestId('override-row-temperature-sensor-temperature')
     fireEvent.click(within(temperature).getByTestId('override-add-temperature-sensor-temperature'))
     fireEvent.click(within(temperature).getByRole('menuitem', { name: 'Formula' }))
-    fireEvent.click(screen.getByTestId('formula-self-native'))
+    fireEvent.click(await screen.findByTestId('formula-self-native'))
     const expr = screen.getByRole('textbox')
     fireEvent.change(expr, { target: { value: 'v * 2' } })
     fireEvent.click(screen.getByTestId('formula-dialog-save'))

@@ -22,6 +22,7 @@ import {
   deviceTypeMetaOf,
   useDataTableFilter,
   useUiText,
+  useModalUrlFlag,
 } from '@dominevo/ui-library'
 import { Pencil, SlidersHorizontal } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
@@ -423,7 +424,13 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
   const { actions, devices, cameras, triggers, providers } = props.kinds
   const usedBy = useUsedBy(device)
   const { t, i18n } = useTranslation()
-  const [open, setOpen] = useState<string | null>(null)
+  // One open dialog of the table, URL-owned (`?dlg=<key>`): Back closes it.
+  const dialogModal = useModalUrlFlag('dlg')
+  const open = dialogModal.value
+  const setOpen = (next: string | null): void => {
+    if (next === null) dialogModal.close()
+    else dialogModal.openModal(next)
+  }
   const [error, setError] = useState<string | null>(null)
   const answered = handle.state.kind === 'none' || handle.state.kind === 'present'
   const current = currentComposition(handle.state)

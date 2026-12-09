@@ -2,7 +2,7 @@
  * Opens the formula dialog for one stored field on a cap feature.
  */
 import type { CompositionFieldSource, CompositionFieldsFeature } from '@dominevo/types'
-import { Button, IconButton } from '@dominevo/ui-library'
+import { Button, IconButton, useModalUrlOpenState } from '@dominevo/ui-library'
 import { Pencil } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -40,7 +40,10 @@ export function FormulaEntryButton({
 }: FormulaEntryButtonProps): ReactNode {
   const { t, i18n } = useTranslation()
   const fieldLabel = vocabularyFieldLabel(cap, fieldPath, i18n.language)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useModalUrlOpenState(
+    'sub',
+    `formula:${cap}:${itemKey ?? ''}:${fieldPath}`,
+  )
   const current = currentComposition(handle.state)
   const feature = featureOf(current, cap)
   const source: CompositionFieldSource | undefined =

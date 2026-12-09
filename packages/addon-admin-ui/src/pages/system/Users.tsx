@@ -17,6 +17,7 @@ import {
   TABLE_SCROLL_MAX_H,
   useConfirm,
   useItemFormUrl,
+  useModalUrlOpenState,
   usePrompt,
   useUserManagementCreateUser,
   useUserManagementDeleteUser,
@@ -108,7 +109,7 @@ export function UsersPage() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const { user: currentUser } = useAuth()
-  const { state: formUrl, openNew, openEdit, close: closeForm } = useItemFormUrl()
+  const { state: formUrl, openNew, openEdit, close: closeForm } = useItemFormUrl({ push: true })
   const [draft, setDraft] = useState<UserDraft | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [passwordShown, setPasswordShown] = useState(false)
@@ -129,7 +130,7 @@ export function UsersPage() {
   const setDisabledMutation = useUserManagementSetUserDisabled({ onSuccess: invalidateUsers })
   const setProfileMutation = useUserManagementSetUserProfile()
   const renameMutation = useUserManagementRenameUser()
-  const [transferOpen, setTransferOpen] = useState(false)
+  const [transferOpen, setTransferOpen] = useModalUrlOpenState('dlg', 'transfer-break-glass')
   const [rowError, setRowError] = useState<string | null>(null)
 
   // Active role modal (one user at a time). `null` = closed.

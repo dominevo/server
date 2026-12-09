@@ -21,6 +21,7 @@ import {
   useDeviceManagerGetDevice,
   useDeviceSeriesList,
   useIsPhone,
+  useModalUrlOpenState,
 } from '@dominevo/ui-library'
 import { DeviceFeature, DeviceType } from '@dominevo/types'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -199,12 +200,26 @@ function HeroBody({
 }): ReactNode {
   const { t, i18n } = useTranslation()
   const labels = useHeroLabels()
-  const [historyOpen, setHistoryOpen] = useState(defaultHistoryOpen === true)
+  // URL-owned (`?dlg=history:<deviceId>`): Back closes the dialog. A host that asks for it open by
+  // default (`?tab=history`) opens it without a history entry until it is dismissed.
+  const [urlOpen, setUrlOpen] = useModalUrlOpenState('dlg', `history:${deviceId}`)
+  const [dismissed, setDismissed] = useState(false)
+  const historyOpen = urlOpen || (defaultHistoryOpen === true && !dismissed)
+  const setHistoryOpen = useCallback(
+    (next: boolean): void => {
+      if (next) setUrlOpen(true)
+      else {
+        setDismissed(true)
+        setUrlOpen(false)
+      }
+    },
+    [setUrlOpen],
+  )
   const series = useDeviceSeriesList(deviceId)
   // A host that shows the history itself (the quick-detail tabs) turns the card's off.
   const historyOffered = useDeviceCardHistoryView()
   const hasHistory = historyOffered && historyTabVisible(series.presence, series.list)
-  const openHistory = useCallback(() => setHistoryOpen(true), [])
+  const openHistory = useCallback(() => setHistoryOpen(true), [setHistoryOpen])
   return (
     <>
       <ModelHero

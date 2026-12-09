@@ -39,7 +39,13 @@ import { useSearchParams } from 'react-router-dom'
 
 import { ArrowDownToLine, Network } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Button, NodePicker, useClusterTopology, useSystem } from '@dominevo/ui-library'
+import {
+  Button,
+  NodePicker,
+  useClusterTopology,
+  useModalUrlOpenState,
+  useSystem,
+} from '@dominevo/ui-library'
 import { AdminPage } from '../../components/AdminPage'
 import { ClusterUpdateDialog } from '../../components/cluster/ClusterUpdateDialog'
 import { AgentsFoundSection } from '../../components/cluster/pairing/AgentsFoundSection'
@@ -85,7 +91,7 @@ export function ClusterPage() {
   // this page only follows `getClusterUpdateJob`. A job already running is
   // the resume strip inside `ClusterUpdateDialog`.
   const system = useSystem()
-  const [clusterUpdateOpen, setClusterUpdateOpen] = useState(false)
+  const [clusterUpdateOpen, setClusterUpdateOpen] = useModalUrlOpenState('dlg', 'cluster-update')
 
   // D821 Continue-with-hub: agent unlock screen redirects here with
   // `unlockNode` + `returnTo`; mint a ticket and send the browser back.

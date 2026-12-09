@@ -18,6 +18,8 @@ import {
   useClusterNodes,
   useIntegrationsGetAvailableTypes,
   useNodesClusterAddonStatus,
+  useModalUrlFlag,
+  useModalUrlOpenState,
 } from '@dominevo/ui-library'
 import { AdminPage } from '../../components/AdminPage'
 import { AddonDetailDialog } from '../../components/addons/AddonDetailDialog'
@@ -195,7 +197,13 @@ export function AddonsInstalledPage({ nav }: AddonsInstalledPageProps = {}) {
   )
 
   // ── The detail window: one roster entry, or one component of a bundle ──
-  const [openKey, setOpenKey] = useState<string | null>(null)
+  // URL-owned (`?detail=<rowKey>`): Back closes the detail window.
+  const detailModal = useModalUrlFlag('detail')
+  const openKey = detailModal.value
+  const setOpenKey = (next: string | null): void => {
+    if (next === null) detailModal.close()
+    else detailModal.openModal(next)
+  }
   const [memberId, setMemberId] = useState<string | null>(null)
   // Resolved against the roster the node owns, not the filtered one: an update that moves the row
   // out of `?updatable=1` must not close the window.
@@ -240,9 +248,9 @@ export function AddonsInstalledPage({ nav }: AddonsInstalledPageProps = {}) {
   }
 
   // ── Install ──
-  const [installOpen, setInstallOpen] = useState(false)
-  const [autoUpdateOpen, setAutoUpdateOpen] = useState(false)
-  const [serverUpdateOpen, setServerUpdateOpen] = useState(false)
+  const [installOpen, setInstallOpen] = useModalUrlOpenState('dlg', 'install-addon')
+  const [autoUpdateOpen, setAutoUpdateOpen] = useModalUrlOpenState('dlg', 'auto-updates')
+  const [serverUpdateOpen, setServerUpdateOpen] = useModalUrlOpenState('dlg', 'server-update')
   const [installTarget, setInstallTarget] = useState<InstallAddonTarget | null>(null)
   const [installError, setInstallError] = useState<string | null>(null)
   const openInstall = (target: InstallAddonTarget): void => {

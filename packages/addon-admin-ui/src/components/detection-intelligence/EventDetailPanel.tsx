@@ -88,7 +88,7 @@ import type { TrackFlagsResult } from './use-track-flags.js'
 import { ZoomableImage } from './ZoomableImage.js'
 import { hubOrigin } from '../../lib/mount'
 import { useTranslation } from 'react-i18next'
-import { formatNumeric } from '@dominevo/ui-library'
+import { formatNumeric, useModalUrlOpenState } from '@dominevo/ui-library'
 
 /** Padding around the event window when searching for a covering clip. */
 const CLIP_PAD_MS = 15_000
@@ -446,7 +446,7 @@ export function EventDetailPanel({
   // The filmstrip frame the operator picked (carries its `kind` so the
   // trajectory gating knows whether the shown image is a full frame or a crop).
   const [heroOverride, setHeroOverride] = useState<MediaFileLite | null>(null)
-  const [clipOpen, setClipOpen] = useState(false)
+  const [clipOpen, setClipOpen] = useModalUrlOpenState('dlg', 'event-clip')
 
   // Public tunnel origin (if a network-access tunnel is up) for shareable
   // event-media URLs. `probes` are invisible query drivers rendered below.

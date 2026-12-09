@@ -16,6 +16,7 @@ import {
   useDeviceExtensionListSlots,
   useDeviceExtensionSetSlot,
   useUiText,
+  useModalUrlOpenState,
 } from '@dominevo/ui-library'
 import { useQueryClient } from '@tanstack/react-query'
 import { Sparkles, X } from 'lucide-react'
@@ -107,7 +108,7 @@ export function useLinkedDevices(device: DeviceInfo): LinkedDevicesState {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const confirmRemove = useConfirmRemove()
-  const [picking, setPicking] = useState(false)
+  const [picking, setPicking] = useModalUrlOpenState('dlg', 'linked-devices')
   const [busy, setBusy] = useState(false)
   // The edited list, held until the tab's Save (planning#675); null = what the server holds.
   const [draft, setDraft] = useState<LinkedSlotValue | null>(null)

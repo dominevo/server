@@ -30,6 +30,7 @@ import {
   useDeviceNameIndex,
   useDeviceNameNouns,
   useUiText,
+  useModalUrlFlag,
 } from '@dominevo/ui-library'
 import { type ReactNode, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -128,6 +129,25 @@ type TriggerDialogState =
   | { readonly kind: 'add' }
   | { readonly kind: 'edit'; readonly row: TriggerTableRow }
 
+type TriggerDialogKey =
+  | { readonly kind: 'add' }
+  | { readonly kind: 'edit'; readonly rowKey: string }
+
+const TRIGGER_ADD_VALUE = 'trigger:add'
+const TRIGGER_EDIT_PREFIX = 'trigger:edit:'
+
+function parseTriggerDialogKey(value: string | null): TriggerDialogKey | null {
+  if (value === TRIGGER_ADD_VALUE) return { kind: 'add' }
+  if (value !== null && value.startsWith(TRIGGER_EDIT_PREFIX)) {
+    return { kind: 'edit', rowKey: value.slice(TRIGGER_EDIT_PREFIX.length) }
+  }
+  return null
+}
+
+function triggerDialogValue(state: TriggerDialogState): string {
+  return state.kind === 'add' ? TRIGGER_ADD_VALUE : `${TRIGGER_EDIT_PREFIX}${state.row.key}`
+}
+
 /** What a source device may carry: events it fires, or motion it reports. A camera needs neither. */
 const SOURCE_CAPS: readonly string[] = [EVENT_EMITTER_CAP, MOTION_CAP]
 
@@ -153,7 +173,13 @@ export function useTriggeredBy(device: DeviceInfo): TriggeredByState {
   const nameNouns = useDeviceNameNouns()
   const [draft, setDraft] = useState<TriggerDraft>(EMPTY_DRAFT)
   /** The one dialog: absent, a new trigger, or the row being edited. */
-  const [dialogState, setDialogState] = useState<TriggerDialogState | null>(null)
+  // URL-owned (`?dlg=trigger:add` / `?dlg=trigger:edit:<rowKey>`): Back closes the dialog.
+  const dialogModal = useModalUrlFlag('dlg')
+  const dialogKey = parseTriggerDialogKey(dialogModal.value)
+  const setDialogState = (next: TriggerDialogState | null): void => {
+    if (next === null) dialogModal.close()
+    else dialogModal.openModal(triggerDialogValue(next))
+  }
   const confirmRemove = useConfirmRemove()
   const [busy, setBusy] = useState(false)
   const [refusal, setRefusal] = useState<string | null>(null)
@@ -166,8 +192,8 @@ export function useTriggeredBy(device: DeviceInfo): TriggeredByState {
   const working = workingInstances(stored, draft)
   const read = instances.data === undefined ? null : triggerRows(working)
   const shown = read !== null && (read.rows.length > 0 || read.unreadable.length > 0)
-  const fleet = useCandidateDevices(dialogState !== null || shown)
-  const sourceCaps = useCapIndex(SOURCE_CAPS, dialogState !== null)
+  const fleet = useCandidateDevices(dialogKey !== null || shown)
+  const sourceCaps = useCapIndex(SOURCE_CAPS, dialogKey !== null)
   const create = useCoreBlocksCreate()
   const update = useCoreBlocksUpdate()
   const remove = useCoreBlocksDelete()
@@ -219,10 +245,20 @@ export function useTriggeredBy(device: DeviceInfo): TriggeredByState {
       detail: known === undefined ? null : candidateDetail(known.integration, known.location),
     }
   })
+  const editedRow =
+    dialogKey?.kind === 'edit' ? rows.find((row) => row.key === dialogKey.rowKey) : undefined
+  const dialogState: TriggerDialogState | null =
+    dialogKey === null
+      ? null
+      : dialogKey.kind === 'add'
+        ? { kind: 'add' }
+        : editedRow === undefined
+          ? null
+          : { kind: 'edit', row: editedRow }
   // The devices already a source stay out, except the one being edited: it may keep itself.
   const sourceIds = new Set(
     (read?.rows ?? []).flatMap((r) =>
-      dialogState?.kind === 'edit' && dialogState.row.key === r.key ? [] : [r.deviceId],
+      dialogKey?.kind === 'edit' && dialogKey.rowKey === r.key ? [] : [r.deviceId],
     ),
   )
 

@@ -25,6 +25,7 @@ import {
   usePlateGalleryListVehicles,
   usePlateGalleryUnassignPlate,
   usePlateGalleryUnassignPlates,
+  useModalUrlFlag,
 } from '@dominevo/ui-library'
 import { useQueryClient } from '@tanstack/react-query'
 import {
@@ -269,8 +270,24 @@ export function RecentPlates() {
   const [dateRange, setDateRange] = useState<DateRange>(EMPTY_DATE_RANGE)
   const [selectedCameras, setSelectedCameras] = useState<Set<number>>(new Set())
   const [selected, setSelected] = useState<Set<string>>(new Set())
-  const [assignTargets, setAssignTargets] = useState<readonly string[] | null>(null)
-  const [detailPlateId, setDetailPlateId] = useState<string | null>(null)
+  // URL-owned (`?assign=1`, the targets stay in state): Back closes the dialog and the targets go.
+  const assignModal = useModalUrlFlag('assign')
+  const [heldTargets, setHeldTargets] = useState<readonly string[] | null>(null)
+  const assignTargets = assignModal.open ? heldTargets : null
+  const setAssignTargets = (next: readonly string[] | null): void => {
+    if (next === null) assignModal.close()
+    else {
+      setHeldTargets(next)
+      assignModal.openModal()
+    }
+  }
+  // URL-owned (`?plate=<id>`): Back closes the detail panel.
+  const plateModal = useModalUrlFlag('plate')
+  const detailPlateId = plateModal.value
+  const setDetailPlateId = (next: string | null): void => {
+    if (next === null) plateModal.close()
+    else plateModal.openModal(next)
+  }
 
   // Fallback poll when the live plate-gallery-changed subscription is
   // unavailable — see usePlateGalleryLiveRefresh (mounted by the Plates page).

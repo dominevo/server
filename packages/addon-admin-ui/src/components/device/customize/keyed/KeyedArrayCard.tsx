@@ -20,7 +20,7 @@ import {
   type ScalarSourcePresence,
   withoutKeyedArrayItem,
 } from '@dominevo/types'
-import { Badge, Button, ErrorBox } from '@dominevo/ui-library'
+import { Badge, Button, ErrorBox, useModalUrlFlag } from '@dominevo/ui-library'
 import { Package, type LucideIcon } from 'lucide-react'
 import type { TFunction } from 'i18next'
 import { type ReactNode, useState } from 'react'
@@ -74,7 +74,19 @@ export interface KeyedArrayCardProps {
 export function KeyedArrayCard(props: KeyedArrayCardProps): ReactNode {
   const { t, i18n } = useTranslation()
   const confirmRemove = useConfirmRemove()
-  const [dialog, setDialog] = useState<'add' | string | null>(null)
+  // URL-owned (`?dlg=keyed:<cap>:add|<itemKey>`): Back closes the dialog.
+  const dialogModal = useModalUrlFlag('dlg')
+  const dialogPrefix = `keyed:${props.cap}:`
+  const dialogValue = dialogModal.value
+  const dialog: 'add' | string | null =
+    dialogValue !== null && dialogValue.startsWith(dialogPrefix)
+      ? dialogValue.slice(dialogPrefix.length)
+      : null
+  const setDialog = (next: 'add' | string | null): void => {
+    if (next === null) {
+      if (dialog !== null) dialogModal.close()
+    } else dialogModal.openModal(`${dialogPrefix}${next}`)
+  }
   const [error, setError] = useState<string | null>(null)
   const current = currentComposition(props.handle.state)
   const storedFeature = featureOf(current, props.cap)

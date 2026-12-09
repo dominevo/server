@@ -14,7 +14,7 @@ import type { ReactNode } from 'react'
  * querying the viewport and why.
  */
 
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ClusterPage } from '../Cluster'
@@ -101,6 +101,9 @@ vi.mock('@dominevo/ui-library', async () => ({
   KeyValueList: (
     await vi.importActual<typeof import('@dominevo/ui-library')>('@dominevo/ui-library')
   ).KeyValueList,
+  useModalUrlOpenState: (
+    await vi.importActual<typeof import('@dominevo/ui-library')>('@dominevo/ui-library')
+  ).useModalUrlOpenState,
   useLiveEvent: () => {},
   useClusterTopology: () => ({ nodes: topology.nodes, isLoading: false, isError: false }),
   useNodesRestartAddon: () => ({ mutateAsync: async () => ({ success: true }) }),
@@ -501,5 +504,18 @@ describe('ClusterPage — Update all opens the hub job', () => {
     expect(screen.queryByRole('dialog', { name: 'cluster-update' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /Update all nodes/i }))
     expect(screen.getByRole('dialog', { name: 'cluster-update' })).toBeTruthy()
+  })
+
+  it('pushes a history entry: Back closes the dialog and stays on the page (planning#1069)', async () => {
+    window.history.replaceState(null, '', '/system/nodes')
+    topology.nodes = [node('hub', 'hub', true, true), node('a', 'agent-a', false, true)]
+    renderAt('/system/nodes')
+    fireEvent.click(screen.getByRole('button', { name: /Update all nodes/i }))
+    expect(screen.getByRole('dialog', { name: 'cluster-update' })).toBeTruthy()
+    expect(window.location.search).toContain('dlg=cluster-update')
+    act(() => window.history.back())
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'cluster-update' })).toBeNull())
+    expect(window.location.pathname).toBe('/system/nodes')
+    expect(window.location.search).toBe('')
   })
 })
