@@ -40,6 +40,7 @@ import {
   type AssignmentCandidate,
   type CandidateDevice,
   candidateDetail,
+  candidateFacts,
 } from '../assignments/assignment-candidates'
 import { useCapIndex } from '../assignments/use-cap-index'
 import { useCandidateDevices } from '../assignments/use-source-candidates'
@@ -282,6 +283,7 @@ export function useTriggeredBy(device: DeviceInfo): TriggeredByState {
                 name: labelOf(d),
                 detail: candidateDetail(d.integration, d.location),
                 meta: deviceTypeMetaOf(d.type, uiText).label,
+                ...candidateFacts(d),
                 caps: sourceCaps.value.get(d.id) ?? [],
                 value: null,
               })),

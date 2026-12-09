@@ -8,6 +8,7 @@ import {
   type AssignmentCandidate,
   type CandidateDevice,
   candidateDetail,
+  candidateFacts,
 } from '../device/customize/assignments/assignment-candidates'
 import type { RoomSuggestions } from '../device/customize/assignments/room-suggestions'
 
@@ -40,6 +41,7 @@ export function deviceCandidates(
       name: d.name,
       detail: candidateDetail(d.integration, d.location),
       meta: d.type,
+      ...candidateFacts(d),
       caps: [],
       value: null,
     }))

@@ -9,9 +9,12 @@ import {
   type AddManyItem,
   type AddManySuggestions,
   type DeviceListState,
+  deviceRoleLabel,
+  deviceTypeLabel,
   resolveDeviceLabel,
   useDeviceNameIndex,
   useDeviceNameNouns,
+  useUiText,
 } from '@dominevo/ui-library'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -50,6 +53,7 @@ export function useCandidateListing(
   room: RoomSuggestions | null,
 ): CandidateListing {
   const { t } = useTranslation()
+  const uiText = useUiText()
   const index = useDeviceNameIndex()
   const nouns = useDeviceNameNouns()
   const [filterId, setFilterId] = useState<string | null>(null)
@@ -85,7 +89,14 @@ export function useCandidateListing(
       name,
       ...(detail !== '' ? { detail } : {}),
       ...(group !== undefined ? { group } : {}),
-      ...(c.meta !== null ? { type: c.meta } : {}),
+      // The device's own type; the cap it is read through only when the type is unknown.
+      ...(c.deviceType !== undefined
+        ? { type: deviceTypeLabel(c.deviceType, uiText) }
+        : c.meta !== null
+          ? { type: c.meta }
+          : {}),
+      ...(c.role !== undefined ? { role: deviceRoleLabel(c.role, uiText) } : {}),
+      ...(c.integration !== undefined ? { integration: c.integration } : {}),
     }
   })
 

@@ -34,7 +34,7 @@ export interface SelectionShellItem {
 export interface SelectionShellProps {
   /** The search input. */
   readonly search: ReactNode
-  /** The one "Filters" control. */
+  /** The filter row, drawn under the search. */
   readonly filters?: ReactNode
   /** A line under the header (what the list is limited to). */
   readonly note?: ReactNode
@@ -213,15 +213,15 @@ export function SelectionShell({
     >
       {!showTrayOnly && (
         <div className="flex flex-col gap-2 border-b border-border-subtle p-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="min-w-0 flex-1 basis-48">{search}</div>
-            {filters}
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">{search}</div>
             {note !== undefined && (
               <InfoHint align="end" testId="selection-shell-note">
                 {note}
               </InfoHint>
             )}
           </div>
+          {filters}
         </div>
       )}
 
@@ -260,7 +260,9 @@ export function SelectionShell({
             <ul
               className={cn(
                 expanded && hasTrailing ? 'flex flex-col gap-1.5' : 'flex flex-wrap gap-1',
-                expanded ? 'max-h-48 overflow-y-auto' : 'max-h-7 overflow-hidden',
+                expanded
+                  ? 'max-h-48 overflow-y-auto overscroll-contain'
+                  : 'max-h-7 overflow-hidden',
               )}
             >
               {selected.map((item) =>
@@ -287,7 +289,9 @@ export function SelectionShell({
               <h2 className="text-sm font-semibold text-foreground">{selectedTitle}</h2>
               {clear}
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">{trayBody}</div>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2">
+              {trayBody}
+            </div>
           </aside>
         </div>
       )}
@@ -305,7 +309,9 @@ export function SelectionShell({
               <h2 className={TEXT_SECTION_LABEL}>{selectedTitle}</h2>
               {clear}
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">{trayBody}</div>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2">
+              {trayBody}
+            </div>
           </section>
         ) : (
           list
@@ -317,7 +323,7 @@ export function SelectionShell({
           className="flex items-center gap-2 border-t border-border-subtle p-2"
         >
           <Button
-            variant="outline"
+            variant={trayView ? 'primary' : 'outline'}
             className="flex-1"
             aria-pressed={trayView}
             onClick={() => setTrayView((open) => !open)}

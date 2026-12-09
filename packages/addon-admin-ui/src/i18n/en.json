@@ -12181,7 +12181,7 @@
       "alreadyIn": "Already added",
       "loading": "Loading…",
       "failed": "The hub did not return the list. Try again.",
-      "search": "Search by name, area or type",
+      "search": "Search by name, area, integration, type or role",
       "searchLabel": "Search",
       "emptyTray": "Nothing picked yet. Tick items in the list: they stay here while you scroll.",
       "cancel": "Cancel",
@@ -12196,7 +12196,11 @@
       "area": "Area",
       "any": "All",
       "show": "Show",
-      "noMatch": "No match for the search and filters."
+      "noMatch": "No match for the search and filters.",
+      "groupType": "Device type",
+      "groupIntegration": "Integration",
+      "filterRole": "Device role",
+      "clearFacet": "Clear"
     },
     "recordedCommand": {
       "noPlayer": "There is no live player on this page to play the recording on.",

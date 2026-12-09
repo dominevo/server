@@ -18,6 +18,7 @@ import {
   type AssignmentCandidate,
   type CandidateDevice,
   candidateDetail,
+  candidateFacts,
 } from '../assignments/assignment-candidates'
 import type { QueryLike } from '../known'
 import i18n from '../../../../i18n/index'
@@ -163,6 +164,7 @@ export function linkedCandidates(
         name: c.parentName === null ? c.name : `${c.parentName} · ${c.name}`,
         detail: candidateDetail(device.integration, c.location),
         meta: c.type,
+        ...candidateFacts(device),
         caps: [],
         value: null,
       },

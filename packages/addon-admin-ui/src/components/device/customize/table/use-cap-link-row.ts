@@ -8,7 +8,7 @@ import { DeviceType, type DeviceInfo } from '@dominevo/types'
 import { type CapLinkCellState, useCoreBlocksGetCapLinks } from '@dominevo/ui-library'
 import { useMemo } from 'react'
 import type { AssignmentCandidate, CandidateDevice } from '../assignments/assignment-candidates'
-import { candidateDetail } from '../assignments/assignment-candidates'
+import { candidateDetail, candidateFacts } from '../assignments/assignment-candidates'
 import { useCapIndex } from '../assignments/use-cap-index'
 import { useCandidateDevices } from '../assignments/use-source-candidates'
 import { currentComposition } from '../customization-read'
@@ -37,6 +37,7 @@ export function capLinkCandidates(
         name: device.name,
         detail: candidateDetail(device.integration, device.location),
         meta: cap,
+        ...candidateFacts(device),
         caps: [cap],
         value: null,
       }),
