@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Desktop viewer bridge gains cancelAuthSession; a sign-in timeout reports failed with reason timeout
 
+
+
 ## [0.1.64] - 2026-12-08
 
 ### Added
