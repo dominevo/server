@@ -32,7 +32,7 @@ import {
 } from '@dominevo/types'
 import {
   Button,
-  DeviceEventPicker,
+  DeviceFiredField,
   DeviceValuePicker,
   DurationInput,
   FormField,
@@ -557,7 +557,7 @@ function entriesPicker(
   const max = input.maxItems
   if (input.entry === 'trigger') {
     return (
-      <DeviceEventPicker
+      <DeviceFiredField
         testId={`template-input-${address}`}
         recentKey={`template-input-${input.key}`}
         disabled={disabled}

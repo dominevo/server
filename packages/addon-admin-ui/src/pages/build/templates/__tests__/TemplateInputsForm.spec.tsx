@@ -70,7 +70,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     DeviceValuePicker: (props: { readonly testId?: string }) => (
       <div data-testid={props.testId ?? 'device-picker'} data-picker="shared" />
     ),
-    DeviceEventPicker: (props: FakeEventsProps) => (
+    DeviceFiredField: (props: FakeEventsProps) => (
       <button
         type="button"
         data-testid={props.testId}

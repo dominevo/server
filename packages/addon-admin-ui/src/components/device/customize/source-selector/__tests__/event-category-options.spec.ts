@@ -5,6 +5,7 @@
 import { EventCategory } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import {
+  capsDeclaringEvent,
   declaredEventOptions,
   eventSelectOptions,
   fleetEventOptions,
@@ -61,5 +62,23 @@ describe('eventSelectOptions', () => {
 
   it('adds nothing for an empty stored category', () => {
     expect(eventSelectOptions(declared, '', 'not declared')).toEqual(declared)
+  })
+})
+
+describe('capsDeclaringEvent', () => {
+  it('names the caps whose vocabulary declares the event, so a device search can require them', () => {
+    expect(capsDeclaringEvent('doorbell.onPressed')).toContain('doorbell')
+  })
+
+  it('names no cap for a category nothing declares', () => {
+    expect(capsDeclaringEvent('no.such-category')).toEqual([])
+  })
+
+  it('every cap it names really declares that event for a device bound to it alone', () => {
+    for (const cap of capsDeclaringEvent('doorbell.onPressed')) {
+      expect(declaredEventOptions([cap], undefined, 'en').map((o) => o.value)).toContain(
+        'doorbell.onPressed',
+      )
+    }
   })
 })

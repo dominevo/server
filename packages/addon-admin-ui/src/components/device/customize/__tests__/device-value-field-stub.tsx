@@ -1,4 +1,4 @@
-import type { DeviceValueFieldProps } from '@dominevo/ui-library'
+import type { DeviceValueFieldProps, EventFieldProps } from '@dominevo/ui-library'
 import type { ReactElement } from 'react'
 
 /** One device the stub lists: the fields a row shows and the filters read. */
@@ -97,4 +97,53 @@ function StubBody({ fleet, ...p }: StubBodyProps): ReactElement {
       ) : null}
     </div>
   )
+}
+
+/**
+ * The same stand-in for the library's `EventField`: the fleet minus the host and the
+ * excluded devices (narrowed by `requires`), the picks with their remove buttons, the
+ * event column once a device is picked, and the options.
+ */
+export function eventFieldStub(fleet: readonly StubDevice[]): (p: EventFieldProps) => ReactElement {
+  return function EventFieldStub(p: EventFieldProps): ReactElement {
+    const hidden = new Set([...(p.excludeIds ?? []), p.contextDeviceId])
+    const devices = fleet.filter(
+      (d) =>
+        !hidden.has(d.id) &&
+        !(p.excludeTypes ?? []).includes(String(d.type)) &&
+        meetsRequires(d, p.requires),
+    )
+    return (
+      <div data-testid={p.testId ?? 'event-field'}>
+        {p.suggestions}
+        <div
+          data-testid={p.deviceListTestId}
+          data-value={p.deviceId ?? ''}
+          data-requires={p.requires?.caps?.join(',') ?? ''}
+        >
+          {devices.map((device) => (
+            <button key={device.id} type="button" onClick={() => p.onDeviceChange(device.id)}>
+              {device.name}
+              {device.location !== undefined && device.location !== null
+                ? ` · ${device.location}`
+                : ''}
+            </button>
+          ))}
+        </div>
+        <ul data-testid="source-picked-list">
+          {(p.picks ?? []).map((pick) => (
+            <li key={pick.key}>
+              {pick.label}
+              {pick.extra}
+              <button type="button" onClick={pick.onRemove}>
+                Remove this event
+              </button>
+            </li>
+          ))}
+        </ul>
+        {p.deviceId !== null || p.eventsAlways === true ? <div>{p.events}</div> : null}
+        {p.options}
+      </div>
+    )
+  }
 }

@@ -1,13 +1,15 @@
 /**
  * A device and one event its caps declare — the automation "device event"
- * trigger. Customize's edge, debounce, timeout, cooldown and source mode are
- * a different host (`shape: 'pulse' | 'span'`).
+ * trigger, in the shared event field: device | event, or event | device with the toggle.
+ * Customize's edge, debounce, timeout, cooldown and source mode are a different host
+ * (`shape: 'pulse' | 'span'`) on the same field.
  */
-import { Button, DeviceValueField, Select } from '@dominevo/ui-library'
-import { type ReactNode } from 'react'
+import { EventField, EventOptionList, type EventOrder } from '@dominevo/ui-library'
+import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useDeviceBoundCaps } from '../../../device-do-action/use-device-bound-caps'
 import {
+  capsDeclaringEvent,
   declaredEventOptions,
   type EventOption,
   eventSelectOptions,
@@ -56,98 +58,88 @@ interface EventCategoryColumnProps {
   readonly deviceType: string | undefined
   readonly category: string
   readonly onCategoryChange: (category: string) => void
-  readonly onClearDevice: () => void
 }
 
+/** What the picked device declares (the fleet's events with none), as radio rows. */
 function EventCategoryColumn({
   deviceId,
   deviceType,
   category,
   onCategoryChange,
-  onClearDevice,
 }: EventCategoryColumnProps): ReactNode {
   const { t, i18n } = useTranslation()
   const declared = useDeclaredEvents(deviceId, deviceType, i18n.language)
-  const options =
-    declared.state === 'ready'
-      ? eventSelectOptions(
-          declared.options,
-          category,
-          t('automation.triggerEditor.eventNotDeclared'),
-        )
-      : []
+  if (declared.state === 'pending') {
+    return (
+      <p
+        role="status"
+        className="text-xs text-foreground-subtle"
+        data-testid="trigger-event-loading"
+      >
+        {t('automation.triggerEditor.eventsLoading')}
+      </p>
+    )
+  }
+  if (declared.state === 'failed') {
+    return (
+      <p role="alert" className="text-xs text-danger" data-testid="trigger-event-failed">
+        {t('automation.triggerEditor.eventsFailed')}
+      </p>
+    )
+  }
+  const options = eventSelectOptions(
+    declared.options,
+    category,
+    t('automation.triggerEditor.eventNotDeclared'),
+  )
+  if (options.length === 0) {
+    return (
+      <p className="text-xs text-foreground-subtle" data-testid="trigger-event-none">
+        {t('automation.triggerEditor.eventsNone')}
+      </p>
+    )
+  }
   return (
-    <div className="flex flex-col gap-2">
-      {deviceId !== null && (
-        <Button variant="ghost" size="sm" className="self-start" onClick={onClearDevice}>
-          {t('automation.triggerEditor.anyDevice', 'Any device')}
-        </Button>
-      )}
-      <span className="text-xs text-foreground-subtle">
-        {t('automation.triggerEditor.eventCategory', 'Event category')}
-      </span>
-      {declared.state === 'pending' && (
-        <p
-          role="status"
-          className="text-xs text-foreground-subtle"
-          data-testid="trigger-event-loading"
-        >
-          {t('automation.triggerEditor.eventsLoading')}
-        </p>
-      )}
-      {declared.state === 'failed' && (
-        <p role="alert" className="text-xs text-danger" data-testid="trigger-event-failed">
-          {t('automation.triggerEditor.eventsFailed')}
-        </p>
-      )}
-      {declared.state === 'ready' && options.length === 0 && (
-        <p className="text-xs text-foreground-subtle" data-testid="trigger-event-none">
-          {t('automation.triggerEditor.eventsNone')}
-        </p>
-      )}
-      {declared.state === 'ready' && options.length > 0 && (
-        <Select
-          value={category}
-          onChange={(event) => onCategoryChange(event.target.value)}
-          options={[
-            { value: '', label: t('automation.triggerEditor.selectAnEvent', 'Select an event…') },
-            ...options,
-          ]}
-        />
-      )}
-    </div>
+    <EventOptionList
+      testId="trigger-event-options"
+      name="trigger-event"
+      value={category}
+      onChange={onCategoryChange}
+      options={options.map((option) => ({ value: option.value, label: option.label }))}
+    />
   )
 }
 
 export function EventCategorySource(props: SourceSelectorEventCategoryProps): ReactNode {
   const { t } = useTranslation()
+  const [order, setOrder] = useState<EventOrder>('device-first')
   const known = props.knownDevices.find((row) => row.id === props.deviceId)
+  const requiredCaps = props.category === '' ? [] : capsDeclaringEvent(props.category)
+  const eventFirst = order === 'event-first'
   return (
-    <DeviceValueField
+    <EventField
       testId="source-selector"
       deviceListTestId={props.devicePickerTestId}
       heading={t('automation.triggerEditor.fromDevice', 'From device')}
+      eventHeading={t('automation.triggerEditor.eventCategory', 'Event category')}
       {...(props.excludeTypes === undefined ? {} : { excludeTypes: props.excludeTypes })}
+      {...(eventFirst && requiredCaps.length > 0 ? { requires: { caps: requiredCaps } } : {})}
       deviceId={props.deviceId}
       onDeviceChange={props.onDeviceChange}
       deviceLabel={known?.name ?? null}
-      valuesState="ready"
-      groups={[]}
-      value={null}
-      onValueChange={() => undefined}
-      valueColumn="always"
-      selection="none"
-      valuesOverride={
+      anyDeviceText={t('automation.triggerEditor.anyDevice', 'Any device')}
+      order={order}
+      onOrderChange={setOrder}
+      eventsAlways
+      eventChosen={props.category !== ''}
+      events={
         <EventCategoryColumn
           deviceId={props.deviceId}
           deviceType={known?.type}
           category={props.category}
           onCategoryChange={props.onCategoryChange}
-          onClearDevice={() => props.onDeviceChange(null)}
         />
       }
-      noDeviceText={t('automation.triggerEditor.anyDevice', 'Any device')}
-      noValuesText={t('automation.triggerEditor.eventsNone')}
     />
   )
 }

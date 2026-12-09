@@ -20,7 +20,6 @@ export {
   useActionTargetLabel,
   useDomainChoices,
 } from './action-target-label'
-export { DeviceEventPicker, type DeviceEventPickerProps } from './DeviceEventPicker'
 export {
   describeDeviceEvent,
   type DeviceEventVocabulary,

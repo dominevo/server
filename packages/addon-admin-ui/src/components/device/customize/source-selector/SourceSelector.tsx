@@ -14,6 +14,8 @@ import {
   DeviceName,
   DeviceValueField,
   EmptyState,
+  EventField,
+  type EventFieldPick,
   Input,
   useDeviceManagerGetWireableFields,
   useDeviceManagerListAll,
@@ -266,38 +268,28 @@ function SourceSelectorSingle(props: SingleSelectorProps): ReactNode {
     if (next !== null) eventBinding.onPickedChange(next)
   }, [eventBinding, declared])
   const fillHeight = props.kind === 'formula' && props.fillHeight === true
-  const pickedList =
-    props.kind === 'event' && props.picked.length > 0 ? (
-      <ul data-testid="source-picked-list" className="flex flex-col gap-2">
-        {props.picked.map((row) => (
-          <li
-            key={`${row.addonId}/${row.stableId}/${row.cap}.${row.fieldPath}`}
-            className="flex flex-col gap-1 text-xs"
-          >
-            <span className="text-foreground">
-              {row.deviceName} · {vocabularyFieldLabel(row.cap, row.fieldPath, i18n.language)}
-            </span>
-            {props.shape === 'span' && row.mode !== undefined && (
-              <ModeLine
-                mode={row.mode}
-                modes={props.sourceModes}
-                name={row.stableId}
-                onChange={(mode) =>
-                  props.onPickedChange(updateEventPickMode(props.picked, row, mode))
-                }
-              />
-            )}
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => props.onPickedChange(removeEventPick(props.picked, row))}
-            >
-              {t('customize.event.clear')}
-            </Button>
-          </li>
-        ))}
-      </ul>
-    ) : null
+  const eventPicks: readonly EventFieldPick[] =
+    props.kind === 'event'
+      ? props.picked.map((row) => ({
+          key: `${row.addonId}/${row.stableId}/${row.cap}.${row.fieldPath}`,
+          label: `${row.deviceName} · ${vocabularyFieldLabel(row.cap, row.fieldPath, i18n.language)}`,
+          ...(props.shape === 'span' && row.mode !== undefined
+            ? {
+                extra: (
+                  <ModeLine
+                    mode={row.mode}
+                    modes={props.sourceModes}
+                    name={row.stableId}
+                    onChange={(mode) =>
+                      props.onPickedChange(updateEventPickMode(props.picked, row, mode))
+                    }
+                  />
+                ),
+              }
+            : {}),
+          onRemove: () => props.onPickedChange(removeEventPick(props.picked, row)),
+        }))
+      : []
 
   const eventParams =
     props.kind === 'event' ? (
@@ -365,13 +357,7 @@ function SourceSelectorSingle(props: SingleSelectorProps): ReactNode {
         onChange={props.onTransformChange}
       />
     ) : null
-  const transform =
-    transformControls === null && eventParams === null ? undefined : (
-      <>
-        {transformControls}
-        {eventParams}
-      </>
-    )
+  const transform = transformControls ?? undefined
   const chosen = props.kind === 'event' ? null : props.field
   const chosenRow = groups
     .flatMap((g) => g.rows)
@@ -396,6 +382,48 @@ function SourceSelectorSingle(props: SingleSelectorProps): ReactNode {
       />
     )
   }
+  const suggestionsNode =
+    devices.status !== 'error' && siblings !== null ? (
+      <SuggestedDevices
+        location={siblings.container}
+        devices={siblings.devices.map((row) => ({
+          id: row.id,
+          name: row.name,
+          container: null,
+          detail: null,
+        }))}
+        action="use"
+        onPick={(id) => pickDevice(id)}
+      />
+    ) : undefined
+  if (props.kind === 'event') {
+    return (
+      <EventField
+        testId="source-selector"
+        deviceListTestId={devicePickerTestId}
+        fillHeight={fillHeight}
+        heading={t('customize.sourceSelector.pickDevice', { title: props.destination.title })}
+        {...(search.kind === 'requires' ? { requires: search.requires } : {})}
+        contextDeviceId={props.hostId}
+        suggestions={suggestionsNode}
+        deviceId={props.device?.id ?? null}
+        onDeviceChange={pickDevice}
+        deviceLabel={
+          props.device === null ? null : <DeviceName device={props.device} form="compact" />
+        }
+        picks={eventPicks}
+        eventChosen={props.picked.length > 0}
+        events={
+          <DeclaredEventFields
+            fields={declared === null ? [] : [declared]}
+            language={i18n.language}
+            emptyLabel={t('customize.sourceSelector.noStateField')}
+          />
+        }
+        options={eventParams}
+      />
+    )
+  }
   return (
     <DeviceValueField
       testId="source-selector"
@@ -407,21 +435,7 @@ function SourceSelectorSingle(props: SingleSelectorProps): ReactNode {
       })}
       {...(search.kind === 'requires' ? { requires: search.requires } : {})}
       contextDeviceId={props.hostId}
-      suggestions={
-        devices.status !== 'error' && siblings !== null ? (
-          <SuggestedDevices
-            location={siblings.container}
-            devices={siblings.devices.map((row) => ({
-              id: row.id,
-              name: row.name,
-              container: null,
-              detail: null,
-            }))}
-            action="use"
-            onPick={(id) => pickDevice(id)}
-          />
-        ) : undefined
-      }
+      suggestions={suggestionsNode}
       {...(props.kind === 'formula' && props.excludeTypes !== undefined
         ? { excludeTypes: props.excludeTypes }
         : {})}
@@ -445,7 +459,6 @@ function SourceSelectorSingle(props: SingleSelectorProps): ReactNode {
       rowTestId={(row) => `source-value-${row.cap}.${row.path}`}
       value={chosen}
       onValueChange={(pick) => {
-        if (props.kind === 'event') return
         props.onFieldChange(pick)
         if (props.kind === 'formula') return
         const nextFit = fieldFitForRow(
@@ -458,19 +471,8 @@ function SourceSelectorSingle(props: SingleSelectorProps): ReactNode {
         if (nextFit !== null && nextFit.ok)
           props.onTransformChange(defaultScalarTransform(nextFit, hostDeviceType))
       }}
-      valuesBefore={pickedList}
-      valuesOverride={
-        props.kind === 'event' ? (
-          <DeclaredEventFields
-            fields={declared === null ? [] : [declared]}
-            language={i18n.language}
-            emptyLabel={t('customize.sourceSelector.noStateField')}
-          />
-        ) : undefined
-      }
       transform={transform}
       proposal={props.kind === 'scalar' ? props.proposal : undefined}
-      alwaysShowPreview={props.kind === 'event'}
       preview={preview}
       noDeviceText={t('customize.sourceSelector.noDevice')}
       noValuesText={t('customize.sourceSelector.noStateField')}

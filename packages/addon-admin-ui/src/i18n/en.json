@@ -2607,7 +2607,6 @@
       "lastEdgeAt": "Last edge {{at}}",
       "levelInactive": "Quiet",
       "noEdge": "No edge yet",
-      "clear": "Remove",
       "checking": "Checking…",
       "spanOpen": "Span open",
       "spanQuiet": "Span quiet",
@@ -7067,7 +7066,6 @@
       "heldForS": "Held for (s)",
       "debounceS": "Debounce (s)",
       "eventCategory": "Event category",
-      "selectAnEvent": "Select an event…",
       "fromDevice": "From device",
       "anyDevice": "Any device",
       "cronHint": "Six fields, seconds first. <code>0 30 23 * * *</code> is every night at 23:30.",
@@ -12219,6 +12217,17 @@
     "oneItem": {
       "emptyTray": "Nothing picked yet. Choose one from the list.",
       "failed": "The hub did not return the list. Try again."
+    },
+    "eventField": {
+      "deviceColumn": "Device",
+      "eventColumn": "Event",
+      "optionsColumn": "Options",
+      "pickDevice": "Pick a device to see what it fires.",
+      "orderLabel": "Pick by",
+      "byDevice": "By device",
+      "byEvent": "By event",
+      "remove": "Remove the device",
+      "removePick": "Remove this event"
     }
   },
   "helpers": {

@@ -53,3 +53,13 @@ export function eventSelectOptions(
   if (stored === '' || declared.some((option) => option.value === stored)) return declared
   return [...declared, { value: stored, label: `${stored} (${notDeclaredLabel})` }]
 }
+
+/**
+ * The caps whose vocabulary declares one event: a device is offered for the event only when it
+ * provides one of them (`deviceManager.search` `requires`). Empty when nothing declares it.
+ */
+export function capsDeclaringEvent(category: string): readonly string[] {
+  return Object.keys(CAP_VOCABULARY_BY_NAME).filter((cap) =>
+    declaredEventOptions([cap], undefined, 'en').some((option) => option.value === category),
+  )
+}

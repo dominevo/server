@@ -7,7 +7,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { type ReactNode, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { DeviceFiredEntry } from '../device-event-model'
+import type { DeviceFiredEntry } from '../../device-value-picker/device-event-model'
 
 const source = (id: string) => ({ id, label: `Button ${id}` })
 const VOCABULARY = ['1', '2'].flatMap((id) => [
@@ -19,7 +19,7 @@ const slice = { status: 'success' as 'success' | 'pending', data: undefined as u
 vi.mock('../../../generated/system-hooks', () => ({
   useDeviceStateGetCapSlice: () => ({ status: slice.status, data: slice.data }),
 }))
-vi.mock('../device-value-panel', () => ({
+vi.mock('../../device-value-picker/device-value-panel', () => ({
   DeviceValuePanel: (props: { readonly onSelect: (v: { deviceId: number }) => void }) => (
     <button
       type="button"
@@ -29,7 +29,7 @@ vi.mock('../device-value-panel', () => ({
   ),
 }))
 
-const { DeviceEventPicker } = await import('../DeviceEventPicker')
+const { DeviceFiredField } = await import('../DeviceFiredField')
 const { DeviceFleetProvider } = await import('../../device-name/device-fleet')
 
 const FLEET = [
@@ -47,7 +47,7 @@ function Harness({
   const [value, setValue] = useState(start)
   return (
     <DeviceFleetProvider devices={FLEET}>
-      <DeviceEventPicker
+      <DeviceFiredField
         testId="events"
         value={value}
         onChange={(next) => {
@@ -70,7 +70,7 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-describe('DeviceEventPicker', () => {
+describe('DeviceFiredField', () => {
   it('picks a device, then several of its events, and can go back to the devices', () => {
     const onValue = vi.fn()
     render(<Harness start={[]} onValue={onValue} />)
@@ -101,8 +101,8 @@ describe('DeviceEventPicker', () => {
     expect(leaves[0]?.id).not.toBe(leaves[1]?.id)
     fireEvent.click(first.querySelectorAll('input')[0] ?? document.body)
     expect(onValue.mock.lastCall?.[0]).toEqual([leaves[1]])
-    fireEvent.click(screen.getByRole('button', { name: /back to devices/i }))
-    expect(screen.getByTestId('pick-device')).toBeTruthy()
+    // Each pick is listed above the columns with its own remove button.
+    expect(screen.getAllByTestId('event-field-pick')).toHaveLength(1)
   })
 
   it('reads a pick as "device · part · event", the device named with its parent', () => {

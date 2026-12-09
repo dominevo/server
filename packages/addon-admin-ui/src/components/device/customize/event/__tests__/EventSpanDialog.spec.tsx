@@ -80,9 +80,11 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@dominevo/ui-library')>()
   return {
     ...actual,
-    DeviceValueField: (
-      await import('../../__tests__/device-value-field-stub')
-    ).deviceValueFieldStub([HOST, SENSOR, PARENT]),
+    EventField: (await import('../../__tests__/device-value-field-stub')).eventFieldStub([
+      HOST,
+      SENSOR,
+      PARENT,
+    ]),
     useDeviceManagerListAll: () => ({ status: 'success', data: [HOST, SENSOR, PARENT] }),
     useDeviceManagerGetWireableFields: ({ deviceId }: { deviceId: number }) =>
       deviceId === 301

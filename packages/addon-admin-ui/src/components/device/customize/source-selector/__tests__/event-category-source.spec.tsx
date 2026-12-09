@@ -6,7 +6,7 @@
  */
 import { EventCategory } from '@dominevo/types'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import '../../../../../i18n'
 
@@ -42,6 +42,7 @@ function mount(
   deviceId: number | null,
   category: string,
   onCategoryChange: (category: string) => void = () => undefined,
+  onDeviceChange: (deviceId: number | null) => void = () => undefined,
 ) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
@@ -53,7 +54,7 @@ function mount(
           deviceId={deviceId}
           category={category}
           knownDevices={KNOWN}
-          onDeviceChange={() => undefined}
+          onDeviceChange={onDeviceChange}
           onCategoryChange={onCategoryChange}
         />
       </DeviceSearchTrpc>
@@ -62,8 +63,16 @@ function mount(
 }
 
 function optionLabels(): readonly string[] {
-  fireEvent.click(screen.getByRole('combobox'))
-  return screen.getAllByRole('option').map((o) => o.textContent ?? '')
+  return within(screen.getByTestId('trigger-event-options'))
+    .getAllByRole('radio')
+    .map((o) => o.closest('label')?.textContent ?? '')
+}
+
+function checkedText(): string {
+  const checked = within(screen.getByTestId('trigger-event-options'))
+    .getAllByRole('radio')
+    .find((o) => (o as HTMLInputElement).checked)
+  return checked?.closest('label')?.textContent ?? ''
 }
 
 const labelOf = (category: string): string => {
@@ -91,7 +100,7 @@ describe('event category source — events come from the vocabulary', () => {
     answers.set(402, { status: 'success', data: ['switch'] })
     mount(402, '')
     expect(screen.getByTestId('trigger-event-none')).toBeTruthy()
-    expect(screen.queryByRole('combobox')).toBeNull()
+    expect(screen.queryByTestId('trigger-event-options')).toBeNull()
   })
 
   it('says so while the device’s caps are not answered, and when they failed', () => {
@@ -117,20 +126,53 @@ describe('event category source — a stored category stays', () => {
     answers.set(401, { status: 'success', data: ['doorbell'] })
     const seen: string[] = []
     mount(401, 'doorbell.onPressed', (next) => seen.push(next))
-    expect(screen.getByRole('combobox').textContent).toContain(labelOf('doorbell.onPressed'))
+    expect(checkedText()).toContain(labelOf('doorbell.onPressed'))
     expect(seen).toEqual([])
   })
 
   it('a stored category with no device stays selected', () => {
     mount(null, 'doorbell.onPressed')
-    expect(screen.getByRole('combobox').textContent).toContain(labelOf('doorbell.onPressed'))
+    expect(checkedText()).toContain(labelOf('doorbell.onPressed'))
   })
 
   it('a stored category the device no longer declares stays visible, flagged', () => {
     answers.set(401, { status: 'success', data: ['doorbell'] })
     mount(401, 'motion.on-motion-changed')
-    const text = screen.getByRole('combobox').textContent ?? ''
+    const text = checkedText()
     expect(text).toContain('motion.on-motion-changed')
     expect(text).toMatch(/not declared/i)
+  })
+})
+
+describe('event category source — the event field', () => {
+  it('picking an event row reports its category', () => {
+    const seen: string[] = []
+    mount(null, '', (next) => seen.push(next))
+    const row = screen
+      .getAllByRole('radio')
+      .find((o) => o.closest('label')?.textContent === labelOf('doorbell.onPressed'))
+    if (row === undefined) throw new Error('no doorbell row')
+    fireEvent.click(row)
+    expect(seen).toEqual(['doorbell.onPressed'])
+  })
+
+  it('the picked device can be removed, which means any device', () => {
+    answers.set(401, { status: 'success', data: ['doorbell'] })
+    const seen: (number | null)[] = []
+    mount(
+      401,
+      '',
+      () => undefined,
+      (id) => seen.push(id),
+    )
+    fireEvent.click(screen.getByTestId('source-selector-remove'))
+    expect(seen).toEqual([null])
+  })
+
+  it('offers the by-device / by-event toggle, and by event puts the events first', () => {
+    mount(null, '')
+    expect(screen.getByTestId('source-selector-order')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('source-selector-order-event-first'))
+    expect(screen.getByTestId('source-selector').textContent).toMatch(/1 · Event category/)
   })
 })

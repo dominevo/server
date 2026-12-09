@@ -694,6 +694,12 @@
       "notes": "Backed by `deviceManager.search`: only compatible devices, one generic \"No device provides {capability}\" message (`capabilityLabel`), failed is not empty. A device with several values opens a second level. A form stores the device id string as before; a `deviceFilter`'s clauses all hold (AND). `contextDeviceId` suggests the host's room and never lists the host. `variant=\"embedded\"` keeps the list open in a modal step; `emptyMeansAll` / `savedHadDevices` for an \"every device\" scope. The Customize source column (`DeviceValueField`) is the same panel"
     },
     {
+      "need": "Pick an EVENT: a device and one event it declares (an automation trigger, a Customize pulse / span source, template inputs of `device-fired` leaves)",
+      "admin": "`EventField` (numbered columns device / event / options on `ColumnsShell`; `onOrderChange` draws the device ⇄ event toggle; `picks` lists several removable events), `EventOptionList` for the radio rows; `DeviceFiredField` is the closed field of `device-fired` entries",
+      "viewer": "A device `Select` plus an event `Select`; the removed `DeviceEventPicker`",
+      "notes": "Only devices that can fire the event and events the device declares are offered (unanswered is not empty); a picked device or event is removable; columns scroll inside their own box, a narrow container gets steps. Hosts own what a pick stores"
+    },
+    {
       "need": "A device's name",
       "admin": "`DeviceName` (`compact` in lists, pickers, history, export and alarms; `full` on the page title, breadcrumb, hero and confirms; `nested` under a parent row; `with-location` when the room is not already on the line)",
       "viewer": "`formatDeviceName` in `src/data/device-name.ts` (not yet on screens)",
@@ -6636,69 +6642,6 @@
       ]
     },
     {
-      "name": "DeviceEventPicker",
-      "kind": "component",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-value-picker/DeviceEventPicker.tsx",
-      "summary": "The device picker's event mode: one field picks WHICH events of WHICH devices — the device from the shared panel, then its parts and events on a second page with a way back. Several events, of several devices, are chi…",
-      "props": [
-        {
-          "name": "value",
-          "type": "readonly DeviceFiredEntry[]",
-          "optional": false,
-          "doc": "Whole `device-fired` leaves, as the automation stores them; ids are generated on add and kept."
-        },
-        {
-          "name": "onChange",
-          "type": "(next: readonly DeviceFiredEntry[]) => void",
-          "optional": false,
-          "doc": ""
-        },
-        {
-          "name": "maxItems",
-          "type": "number",
-          "optional": true,
-          "doc": ""
-        },
-        {
-          "name": "disabled",
-          "type": "boolean",
-          "optional": true,
-          "doc": ""
-        },
-        {
-          "name": "placeholder",
-          "type": "string",
-          "optional": true,
-          "doc": ""
-        },
-        {
-          "name": "recentKey",
-          "type": "string",
-          "optional": true,
-          "doc": "Remember what this field picked last (per browser)."
-        },
-        {
-          "name": "id",
-          "type": "string",
-          "optional": true,
-          "doc": ""
-        },
-        {
-          "name": "testId",
-          "type": "string",
-          "optional": true,
-          "doc": ""
-        },
-        {
-          "name": "className",
-          "type": "string",
-          "optional": true,
-          "doc": ""
-        }
-      ]
-    },
-    {
       "name": "deviceEventVocabularyOf",
       "kind": "function",
       "area": "composites",
@@ -6842,6 +6785,69 @@
         {
           "name": "disabled",
           "type": "boolean",
+          "optional": true,
+          "doc": ""
+        }
+      ]
+    },
+    {
+      "name": "DeviceFiredField",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/event-field/DeviceFiredField.tsx",
+      "summary": "The event field for \"which events of which devices\": a closed field whose chips are the picks (each removable), opening the shared — device | event — where several events of several devices are ticked. A pick is a who…",
+      "props": [
+        {
+          "name": "value",
+          "type": "readonly DeviceFiredEntry[]",
+          "optional": false,
+          "doc": "Whole `device-fired` leaves, as the automation stores them; ids are generated on add and kept."
+        },
+        {
+          "name": "onChange",
+          "type": "(next: readonly DeviceFiredEntry[]) => void",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "maxItems",
+          "type": "number",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "placeholder",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "recentKey",
+          "type": "string",
+          "optional": true,
+          "doc": "Remember what this field picked last (per browser)."
+        },
+        {
+          "name": "id",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "testId",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "className",
+          "type": "string",
           "optional": true,
           "doc": ""
         }
@@ -9436,6 +9442,159 @@
       "summary": "The vocabulary as the card lists it: each declared event, including the part of the device it comes from. A token alone is not an identity."
     },
     {
+      "name": "EventField",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/event-field/event-field.tsx",
+      "summary": "An EVENT editor: numbered columns, device | event | options (or event | device | options with the toggle). Each column scrolls inside its own box, never the page; what is picked stays on top with a remove button; a na…",
+      "props": [
+        {
+          "name": "requires",
+          "type": "DeviceSearchRequires | undefined",
+          "optional": true,
+          "doc": "Only devices providing these caps are listed; a device that cannot fire the event is never offered."
+        },
+        {
+          "name": "contextDeviceId",
+          "type": "number",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "excludeIds",
+          "type": "readonly number[]",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "excludeTypes",
+          "type": "readonly string[]",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "fixedTypes",
+          "type": "readonly string[]",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "suggestions",
+          "type": "ReactNode",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "deviceId",
+          "type": "number | null",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "onDeviceChange",
+          "type": "(id: number | null) => void",
+          "optional": false,
+          "doc": "`null` = the picked device was removed from the selection."
+        },
+        {
+          "name": "deviceLabel",
+          "type": "ReactNode",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "events",
+          "type": "ReactNode",
+          "optional": false,
+          "doc": "The event column: what the picked device fires (or the fleet's events when `eventsAlways`)."
+        },
+        {
+          "name": "eventsAlways",
+          "type": "boolean",
+          "optional": true,
+          "doc": "`true`: `events` is the column even when no device is picked."
+        },
+        {
+          "name": "eventChosen",
+          "type": "boolean",
+          "optional": false,
+          "doc": "An event is picked: the steps layout may move on."
+        },
+        {
+          "name": "options",
+          "type": "ReactNode",
+          "optional": true,
+          "doc": "The third column; absent = two columns."
+        },
+        {
+          "name": "picks",
+          "type": "readonly EventFieldPick[]",
+          "optional": true,
+          "doc": "Several picks (a trigger of several events): each a line with its remove. Absent = the device line."
+        },
+        {
+          "name": "anyDeviceText",
+          "type": "string",
+          "optional": true,
+          "doc": "Said in the selection line while no device is picked (an event of any device)."
+        },
+        {
+          "name": "order",
+          "type": "EventOrder",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "onOrderChange",
+          "type": "(order: EventOrder) => void",
+          "optional": true,
+          "doc": "Given: the device ⇄ event toggle is drawn."
+        },
+        {
+          "name": "heading",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "eventHeading",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "optionsHeading",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "deviceListTestId",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "recentKey",
+          "type": "string",
+          "optional": true,
+          "doc": "Remember what this field picked last (per browser); defaults to the list's test id."
+        },
+        {
+          "name": "testId",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "fillHeight",
+          "type": "boolean",
+          "optional": true,
+          "doc": ""
+        }
+      ]
+    },
+    {
       "name": "EventKindGlyph",
       "kind": "component",
       "area": "composites",
@@ -9509,6 +9668,45 @@
       "area": "playback",
       "file": "packages/ui-library/src/playback/playback-status.ts",
       "summary": "Where an event tap / \"go to this moment\" must land: the event timestamp itself, never past the recording floor."
+    },
+    {
+      "name": "EventOptionList",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/event-field/event-field.tsx",
+      "summary": "The events of one device as radio rows; only what the device declares is ever listed.",
+      "props": [
+        {
+          "name": "options",
+          "type": "readonly EventOptionRow[]",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "onChange",
+          "type": "(value: string) => void",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "optional": true,
+          "doc": "One list per screen."
+        },
+        {
+          "name": "testId",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        }
+      ]
     },
     {
       "name": "EventStream",

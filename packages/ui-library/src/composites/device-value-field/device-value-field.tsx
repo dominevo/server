@@ -121,33 +121,19 @@ export function DeviceValueField(props: DeviceValueFieldProps): ReactNode {
       title: props.heading,
       scroll: 'self' as const,
       content: (
-        <div data-testid={`${testId}-devices`} className="flex min-h-0 flex-1 flex-col gap-2 p-1">
-          {props.suggestions}
-          <div
-            data-testid={props.deviceListTestId ?? `${testId}-device-picker`}
-            className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-border"
-          >
-            <DeviceValuePanel
-              requires={props.requires}
-              contextDeviceId={props.contextDeviceId}
-              fixedTypes={props.fixedTypes}
-              excludeIds={[
-                ...(props.excludeIds ?? []),
-                ...(props.contextDeviceId === undefined ? [] : [props.contextDeviceId]),
-              ]}
-              excludeTypes={props.excludeTypes}
-              kind="device"
-              multiple={false}
-              picked={props.deviceId === null ? [] : [{ deviceId: props.deviceId }]}
-              onSelect={(picked) => pickDevice(picked.deviceId)}
-              railFirst={false}
-              filterPlacement="above"
-              recentIds={recents.ids}
-              autoFocus={false}
-              fill
-            />
-          </div>
-        </div>
+        <DeviceListColumn
+          testId={testId}
+          requires={props.requires}
+          contextDeviceId={props.contextDeviceId}
+          fixedTypes={props.fixedTypes}
+          excludeIds={props.excludeIds}
+          excludeTypes={props.excludeTypes}
+          suggestions={props.suggestions}
+          deviceId={props.deviceId}
+          deviceListTestId={props.deviceListTestId}
+          onPick={pickDevice}
+          recentIds={recents.ids}
+        />
       ),
     },
     {
@@ -237,6 +223,53 @@ export function DeviceValueField(props: DeviceValueFieldProps): ReactNode {
           index === 0 ? valuesReachable : props.value !== null || props.alwaysShowPreview === true
         }
       />
+    </div>
+  )
+}
+
+export interface DeviceListColumnProps {
+  readonly testId: string
+  readonly requires?: DeviceSearchRequires | undefined
+  readonly contextDeviceId?: number | undefined
+  readonly fixedTypes?: readonly string[] | undefined
+  readonly excludeIds?: readonly number[] | undefined
+  readonly excludeTypes?: readonly string[] | undefined
+  readonly suggestions?: ReactNode
+  readonly deviceId: number | null
+  readonly deviceListTestId?: string | undefined
+  readonly onPick: (id: number) => void
+  readonly recentIds: readonly number[]
+}
+
+/** The device column of the source and event fields: the searchable device list, scrolling inside its own box. */
+export function DeviceListColumn(props: DeviceListColumnProps): ReactNode {
+  return (
+    <div data-testid={`${props.testId}-devices`} className="flex min-h-0 flex-1 flex-col gap-2 p-1">
+      {props.suggestions}
+      <div
+        data-testid={props.deviceListTestId ?? `${props.testId}-device-picker`}
+        className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-border"
+      >
+        <DeviceValuePanel
+          requires={props.requires}
+          contextDeviceId={props.contextDeviceId}
+          fixedTypes={props.fixedTypes}
+          excludeIds={[
+            ...(props.excludeIds ?? []),
+            ...(props.contextDeviceId === undefined ? [] : [props.contextDeviceId]),
+          ]}
+          excludeTypes={props.excludeTypes}
+          kind="device"
+          multiple={false}
+          picked={props.deviceId === null ? [] : [{ deviceId: props.deviceId }]}
+          onSelect={(picked) => props.onPick(picked.deviceId)}
+          railFirst={false}
+          filterPlacement="above"
+          recentIds={props.recentIds}
+          autoFocus={false}
+          fill
+        />
+      </div>
     </div>
   )
 }
