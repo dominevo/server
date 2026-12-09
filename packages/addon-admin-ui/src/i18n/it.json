@@ -10826,7 +10826,10 @@
       "noValues": "Questo dispositivo non ha valori adatti.",
       "cancel": "Annulla",
       "use": "Usa questo valore",
-      "change": "Cambia"
+      "valueColumn": "Valore",
+      "conversionColumn": "Conversione",
+      "noConversion": "Scegli un valore per vedere come viene usato.",
+      "remove": "Rimuovi la selezione"
     },
     "optimistic": {
       "refusedTitle": "Il dispositivo ha rifiutato la modifica"

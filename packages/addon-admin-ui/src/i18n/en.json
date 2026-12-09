@@ -10804,7 +10804,10 @@
       "noValues": "This device has no value that fits.",
       "cancel": "Cancel",
       "use": "Use this value",
-      "change": "Change"
+      "valueColumn": "Value",
+      "conversionColumn": "Conversion",
+      "noConversion": "Pick a value to see how it is used.",
+      "remove": "Remove the selection"
     },
     "optimistic": {
       "refusedTitle": "The device refused the change"

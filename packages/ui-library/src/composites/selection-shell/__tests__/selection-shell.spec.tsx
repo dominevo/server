@@ -230,6 +230,13 @@ describe('ColumnsShell', () => {
     expect(screen.queryByText('one')).toBeNull()
   })
 
+  it('narrow: Next is not drawn on the last step', () => {
+    render(<ColumnsShell columns={columns} layout="narrow" />)
+    expect(screen.getByRole('button', { name: 'Next' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.queryByRole('button', { name: 'Next' })).toBeNull()
+  })
+
   it('a summary stays above the columns in both layouts', () => {
     render(<ColumnsShell columns={columns} summary={<p>picked thing</p>} />)
     resizeTo(1000)

@@ -122,12 +122,11 @@ export function ColumnsShell({
         <Button variant="outline" disabled={at === 0} onClick={() => setStep(at - 1)}>
           {t('uiLibrary.columnsShell.back', 'Back')}
         </Button>
-        <Button
-          disabled={at === last || canAdvance?.(at) === false}
-          onClick={() => setStep(at + 1)}
-        >
-          {t('uiLibrary.columnsShell.next', 'Next')}
-        </Button>
+        {at < last && (
+          <Button disabled={canAdvance?.(at) === false} onClick={() => setStep(at + 1)}>
+            {t('uiLibrary.columnsShell.next', 'Next')}
+          </Button>
+        )}
       </div>
     </div>
   )
