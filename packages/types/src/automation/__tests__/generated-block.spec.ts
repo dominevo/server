@@ -16,8 +16,8 @@ import { builtinAutomationTemplate } from '../../template/builtin-automation-tem
 import { expandAutomationTemplate } from '../../template/automation-template.js'
 import {
   LINKED_TRIGGER_TEMPLATE_ID,
-  type LinkedTriggerParams,
-  linkedTriggerValues,
+  type LinkedTriggerActionParams,
+  linkedTriggerActionValues,
 } from '../../template/linked-trigger.js'
 import type { TimeSpec, WeekdayKey } from '../../time/time-spec.js'
 import { DeviceType } from '../../device/device-type.js'
@@ -2820,14 +2820,14 @@ describe('linked trigger template (D1086)', () => {
     },
   }
   /** The block the template expands to for these parameters, run for real. */
-  const run = async (params: LinkedTriggerParams) => {
+  const run = async (params: LinkedTriggerActionParams) => {
     const payload = builtinAutomationTemplate(LINKED_TRIGGER_TEMPLATE_ID)?.payload
     if (payload === undefined) throw new Error('linked-trigger is not a shipped built-in')
-    const out = expandAutomationTemplate(payload, linkedTriggerValues(params))
+    const out = expandAutomationTemplate(payload, linkedTriggerActionValues(params))
     if (!out.ok) throw new Error(JSON.stringify(out.problems))
     return start(await load(out.recipe), { slices })
   }
-  const buttonOne: LinkedTriggerParams = {
+  const buttonOne: LinkedTriggerActionParams = {
     targetDeviceId: TARGET,
     action: { actionId: 'switch.toggle' },
     sources: [

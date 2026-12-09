@@ -1,22 +1,23 @@
 import { linkedTriggerValues, type TemplateInstance } from '@dominevo/types'
-import { deviceActions } from '../../../../device-do-action/action-picker-model'
 import { describe, expect, it } from 'vitest'
 import {
   chipIds,
   chipsOff,
-  canHold,
-  defaultActionOf,
+  commandCapOf,
   filterSummary,
   pickedOf,
   newTriggerParams,
+  offeredActions,
   triggerRows,
   withCondition,
+  actionChoiceOf,
+  offeredChoices,
   sourceKindOf,
   rowSourceKindOf,
   withRowAction,
   withRowClasses,
   withRowFilter,
-  withRowHold,
+  withRowOnFor,
   withRowSource,
   withoutRow,
 } from '../linked-triggers-model'
@@ -37,7 +38,7 @@ const live = instance(
   '4864c0cc',
   linkedTriggerValues({
     targetDeviceId: 5767,
-    action: { actionId: 'switch.toggle' },
+    action: 'toggle',
     sources: [
       {
         kind: 'device-fired',
@@ -64,7 +65,8 @@ describe('triggerRows', () => {
         key: '4864c0cc:12',
         blockId: '4864c0cc',
         deviceId: 12,
-        action: { actionId: 'switch.toggle' },
+        action: 'toggle',
+        capability: 'switch',
         onForSeconds: null,
         condition: null,
         enabled: true,
@@ -80,7 +82,7 @@ describe('triggerRows', () => {
         'b',
         linkedTriggerValues({
           targetDeviceId: 1,
-          action: { actionId: 'switch.on' },
+          action: 'on',
           sources: [
             { kind: 'device-fired', deviceId: 7 },
             { kind: 'device-event', deviceId: 8, category: 'doorbell' },
@@ -100,7 +102,7 @@ describe('triggerRows', () => {
         'c',
         linkedTriggerValues({
           targetDeviceId: 1,
-          action: { actionId: 'switch.on' },
+          action: 'on',
           sources: [
             {
               kind: 'device-fired',
@@ -121,7 +123,7 @@ describe('triggerRows', () => {
         'd',
         linkedTriggerValues({
           targetDeviceId: 1,
-          action: { actionId: 'switch.on' },
+          action: 'on',
           sources: [{ kind: 'device-fired', deviceId: 9, kinds: ['press'] }],
         }),
       ),
@@ -138,8 +140,8 @@ describe('triggerRows', () => {
 
 describe('row edits', () => {
   it('changes the action of the instance', () => {
-    const next = withRowAction(live, { actionId: 'switch.off' })
-    expect(next?.action).toEqual({ actionId: 'switch.off' })
+    const next = withRowAction(live, 'off')
+    expect(next?.action).toBe('off')
     expect(next?.sources).toHaveLength(2)
   })
 
@@ -148,7 +150,7 @@ describe('row edits', () => {
       'b',
       linkedTriggerValues({
         targetDeviceId: 1,
-        action: { actionId: 'switch.on' },
+        action: 'on',
         sources: [
           { kind: 'device-fired', deviceId: 7, sourceIds: ['1'] },
           { kind: 'device-fired', deviceId: 8 },
@@ -170,7 +172,7 @@ describe('row edits', () => {
       'b',
       linkedTriggerValues({
         targetDeviceId: 1,
-        action: { actionId: 'switch.on' },
+        action: 'on',
         sources: [
           { kind: 'device-fired', deviceId: 7 },
           { kind: 'device-fired', deviceId: 8 },
@@ -184,38 +186,23 @@ describe('row edits', () => {
   })
 
   it('a new trigger is any event of the picked device, toggling when the cap can', () => {
-    expect(newTriggerParams(5767, 12, { actionId: 'switch.toggle' })).toEqual({
+    expect(newTriggerParams(5767, 12, 'switch')).toEqual({
       targetDeviceId: 5767,
-      action: { actionId: 'switch.toggle' },
+      action: 'toggle',
+      capability: 'switch',
       sources: [{ kind: 'device-fired', deviceId: 12 }],
     })
   })
 })
 
 describe('what a device can be commanded with', () => {
-  const offered = (caps: readonly string[]) => deviceActions({ id: 1, caps })
-
-  it('a switch starts toggled by a button and turned on by a state source', () => {
-    expect(defaultActionOf(offered(['switch']), 'emitter')).toEqual({ actionId: 'switch.toggle' })
-    expect(defaultActionOf(offered(['switch']), 'motion')).toEqual({ actionId: 'switch.on' })
+  it('offers on, off and toggle for a switch', () => {
+    expect(offeredActions('switch')).toEqual(['on', 'off', 'toggle'])
   })
 
-  it('a device that is no switch starts from its first action that asks for nothing', () => {
-    expect(defaultActionOf(offered(['button']), 'emitter')).toEqual({ actionId: 'button.press' })
-    // brightness.set asks for a level: never picked on the operator's behalf
-    expect(defaultActionOf(offered(['brightness']), 'emitter')?.actionId).not.toBe('brightness.set')
-  })
-
-  it('offers nothing to start from when the device offers nothing', () => {
-    expect(defaultActionOf(offered(['motion']), 'emitter')).toBeNull()
-    expect(defaultActionOf([], 'emitter')).toBeNull()
-  })
-
-  it('only switch.on can be held', () => {
-    expect(canHold('switch.on')).toBe(true)
-    expect(['switch.off', 'switch.toggle', 'fan.oscillateOn', 'button.press'].some(canHold)).toBe(
-      false,
-    )
+  it('picks the first commandable cap the device carries, null when none', () => {
+    expect(commandCapOf(['motion', 'switch'])).toBe('switch')
+    expect(commandCapOf(['motion'])).toBeNull()
   })
 })
 
@@ -274,7 +261,7 @@ describe('on for a time, motion and cameras', () => {
     'hall',
     linkedTriggerValues({
       targetDeviceId: 4,
-      action: { actionId: 'switch.on' },
+      action: 'on',
       onForSeconds: 300,
       sources: [MOTION],
     }),
@@ -283,7 +270,7 @@ describe('on for a time, motion and cameras', () => {
     'porch',
     linkedTriggerValues({
       targetDeviceId: 4,
-      action: { actionId: 'switch.on' },
+      action: 'on',
       onForSeconds: 120,
       sources: [
         {
@@ -299,11 +286,12 @@ describe('on for a time, motion and cameras', () => {
     const [row] = triggerRows([held]).rows
     expect(row).toMatchObject({
       deviceId: 8,
-      action: { actionId: 'switch.on' },
+      action: 'on',
       onForSeconds: 300,
       condition: null,
       filter: { kind: 'motion' },
     })
+    expect(row === undefined ? null : actionChoiceOf(row)).toBe('on-for')
   })
 
   it('reads a camera source as one row per camera, with its classes', () => {
@@ -317,7 +305,7 @@ describe('on for a time, motion and cameras', () => {
       'named',
       linkedTriggerValues({
         targetDeviceId: 4,
-        action: { actionId: 'switch.on' },
+        action: 'on',
         sources: [
           {
             kind: 'detection',
@@ -335,36 +323,21 @@ describe('on for a time, motion and cameras', () => {
     expect(triggerRows([named]).rows[0]?.filter).toEqual({ kind: 'custom' })
   })
 
-  it('another held-capable action keeps the time; one that cannot be held drops it', () => {
-    expect(withRowAction(held, { actionId: 'switch.on' })?.onForSeconds).toBe(300)
-    const plain = withRowAction(held, { actionId: 'switch.toggle' })
-    expect(plain?.action).toEqual({ actionId: 'switch.toggle' })
+  it('choosing "on for" keeps the time it had, or starts at five minutes; a plain action drops it', () => {
+    expect(withRowAction(held, 'on-for')?.onForSeconds).toBe(300)
+    expect(withRowAction(live, 'on-for')).toMatchObject({
+      action: 'on',
+      onForSeconds: 300,
+    })
+    const plain = withRowAction(held, 'toggle')
+    expect(plain?.action).toBe('toggle')
     expect(plain === null ? null : 'onForSeconds' in plain).toBe(false)
     // the values the template takes agree: no duration is written for a toggle
     expect(plain === null ? null : 'onFor' in linkedTriggerValues(plain)).toBe(false)
   })
 
-  it('the args of an action travel with it', () => {
-    const next = withRowAction(live, { actionId: 'brightness.set', args: { level: 30 } })
-    expect(next?.action).toEqual({ actionId: 'brightness.set', args: { level: 30 } })
-  })
-
-  it('holds a switch on for a time, or leaves it on; nothing else can be held', () => {
-    const on = instance(
-      'o',
-      linkedTriggerValues({
-        targetDeviceId: 4,
-        action: { actionId: 'switch.on' },
-        sources: [MOTION],
-      }),
-    )
-    expect(withRowHold(on, 120)?.onForSeconds).toBe(120)
-    expect(withRowHold(held, null)).not.toHaveProperty('onForSeconds')
-    expect(withRowHold(live, 120)).toBeNull()
-  })
-
   it('changes the time, the window and the classes of an instance', () => {
-    expect(withRowHold(held, 3_600)?.onForSeconds).toBe(3_600)
+    expect(withRowOnFor(held, 3_600)?.onForSeconds).toBe(3_600)
     const window = { days: ['sat' as const, 'sun' as const] }
     expect(withCondition(held, { kind: 'time-is', ...window })?.condition).toEqual({
       kind: 'time-is',
@@ -375,7 +348,7 @@ describe('on for a time, motion and cameras', () => {
         'w',
         linkedTriggerValues({
           targetDeviceId: 4,
-          action: { actionId: 'switch.on' },
+          action: 'on',
           condition: { kind: 'time-is' as const, ...window },
           sources: [MOTION],
         }),
@@ -403,26 +376,21 @@ describe('on for a time, motion and cameras', () => {
   })
 
   it('a new motion or camera trigger is "on for five minutes"; a button still toggles', () => {
-    const on = { actionId: 'switch.on' }
-    expect(newTriggerParams(4, 8, on, 'motion')).toEqual({
+    expect(newTriggerParams(4, 8, 'switch', 'motion')).toEqual({
       targetDeviceId: 4,
-      action: on,
+      action: 'on',
+      capability: 'switch',
       onForSeconds: 300,
       sources: [MOTION],
     })
-    expect(newTriggerParams(4, 9, on, 'camera')?.sources).toEqual([
+    expect(newTriggerParams(4, 9, 'switch', 'camera')?.sources).toEqual([
       { kind: 'detection', deviceIds: [9], subjects: [{ macro: 'person' }] },
     ])
-    expect(newTriggerParams(4, 12, { actionId: 'switch.toggle' }, 'emitter')?.action).toEqual({
-      actionId: 'switch.toggle',
-    })
-    // an action that cannot be held starts no timer
-    expect(newTriggerParams(4, 8, { actionId: 'button.press' }, 'motion')).not.toHaveProperty(
-      'onForSeconds',
-    )
+    expect(newTriggerParams(4, 12, 'switch', 'emitter')?.action).toBe('toggle')
   })
 
-  it('knows what a picked device is', () => {
+  it('offers "on for" where on can be held, and knows what a picked device is', () => {
+    expect(offeredChoices('switch')).toEqual(['on', 'off', 'toggle', 'on-for'])
     expect(sourceKindOf('camera', ['motion'])).toBe('camera')
     expect(sourceKindOf('sensor', ['motion'])).toBe('motion')
     expect(sourceKindOf('button', ['event-emitter'])).toBe('emitter')
@@ -447,11 +415,7 @@ describe('the condition limit of a row', () => {
   }
   const base = instance(
     'n',
-    linkedTriggerValues({
-      targetDeviceId: 4,
-      action: { actionId: 'switch.on' },
-      sources: [MOTION],
-    }),
+    linkedTriggerValues({ targetDeviceId: 4, action: 'on', sources: [MOTION] }),
   )
   // any tree, whatever its shape: window or state under a NOT, an ANY, nested
   const tree = {
@@ -474,18 +438,14 @@ describe('the condition limit of a row', () => {
     const read = triggerRows([
       instance(
         'n',
-        linkedTriggerValues(
-          limited ?? { targetDeviceId: 4, action: { actionId: 'switch.on' }, sources: [MOTION] },
-        ),
+        linkedTriggerValues(limited ?? { targetDeviceId: 4, action: 'on', sources: [MOTION] }),
       ),
     ])
     expect(read.rows[0]?.condition).toEqual(tree)
     const cleared = withCondition(
       instance(
         'n',
-        linkedTriggerValues(
-          limited ?? { targetDeviceId: 4, action: { actionId: 'switch.on' }, sources: [MOTION] },
-        ),
+        linkedTriggerValues(limited ?? { targetDeviceId: 4, action: 'on', sources: [MOTION] }),
       ),
       undefined,
     )
@@ -502,7 +462,7 @@ describe('moving a row to another source device', () => {
     'pp',
     linkedTriggerValues({
       targetDeviceId: 5767,
-      action: { actionId: 'switch.toggle' },
+      action: 'toggle',
       sources: [
         {
           kind: 'device-fired',
@@ -538,7 +498,7 @@ describe('moving a row to another source device', () => {
       },
       { kind: 'device-fired', deviceId: 30, eventIds: ['PRESS_SHORT'] },
     ])
-    expect(params?.action).toEqual({ actionId: 'switch.toggle' })
+    expect(params?.action).toBe('toggle')
   })
 
   it('a camera keeps its classes and its other cameras', () => {
@@ -546,7 +506,7 @@ describe('moving a row to another source device', () => {
       'cam',
       linkedTriggerValues({
         targetDeviceId: 5767,
-        action: { actionId: 'switch.on' },
+        action: 'on',
         sources: [
           {
             kind: 'detection',

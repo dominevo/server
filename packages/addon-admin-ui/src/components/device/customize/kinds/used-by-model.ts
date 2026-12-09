@@ -100,7 +100,7 @@ export function triggerEntries(
         kind: 'triggered-by',
         blockId: row.blockId,
         ownerName: params === null ? row.blockId : nameOf(params.targetDeviceId),
-        detail: row.action.actionId,
+        detail: `${row.capability}.${row.action}`,
         ...(params === null ? {} : { ownerDeviceId: params.targetDeviceId }),
       }
     })

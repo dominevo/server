@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  linkedTriggerActionParamsOf,
+  linkedTriggerActionValues,
   linkedTriggerParamsOf,
   linkedTriggerValues,
   migrateLinkedTriggerValues,
@@ -9,7 +11,7 @@ describe('linkedTriggerParamsOf', () => {
   it('reads back what linkedTriggerValues wrote', () => {
     const values = linkedTriggerValues({
       targetDeviceId: 5767,
-      action: { actionId: 'switch.toggle' },
+      action: 'toggle',
       sources: [
         {
           kind: 'device-fired',
@@ -27,7 +29,8 @@ describe('linkedTriggerParamsOf', () => {
     })
     expect(linkedTriggerParamsOf(values)).toEqual({
       targetDeviceId: 5767,
-      action: { actionId: 'switch.toggle' },
+      action: 'toggle',
+      capability: 'switch',
       sources: [
         {
           kind: 'device-fired',
@@ -45,60 +48,21 @@ describe('linkedTriggerParamsOf', () => {
     })
   })
 
-  it('carries any vocabulary action with its typed args', () => {
-    const params = {
+  it('keeps a capability whose name has a dot-free id and a non-default cap', () => {
+    const values = linkedTriggerValues({
       targetDeviceId: 1,
-      action: { actionId: 'brightness.set', args: { level: 40 } },
-      sources: [{ kind: 'device-event' as const, deviceId: 3, category: 'doorbell' }],
-    }
-    const values = linkedTriggerValues(params)
-    expect(values['action']).toEqual({ actionId: 'brightness.set', args: { level: 40 } })
-    expect(linkedTriggerParamsOf(values)).toEqual(params)
-  })
-
-  it('refuses an argUnits entry for an arg the action lacks or a unit it does not declare', () => {
-    const base = {
-      targetDeviceId: 1,
-      sources: [{ kind: 'device-event' as const, deviceId: 3, category: 'doorbell' }],
-    }
-    const action = { actionId: 'brightness.set', args: { level: 40 } }
-    expect(() =>
-      linkedTriggerValues({ ...base, action: { ...action, argUnits: { nope: '%' } } }),
-    ).toThrow(/takes no .*nope/)
-    expect(() =>
-      linkedTriggerValues({ ...base, action: { ...action, argUnits: { level: 'furlong' } } }),
-    ).toThrow(/is not picked in .*furlong/)
-  })
-
-  it('refuses an action the vocabulary lacks and args that do not fit it', () => {
-    const base = {
-      targetDeviceId: 1,
-      sources: [{ kind: 'device-event' as const, deviceId: 3, category: 'doorbell' }],
-    }
-    expect(() => linkedTriggerValues({ ...base, action: { actionId: 'nope.go' } })).toThrow(
-      /not a vocabulary action/,
-    )
-    expect(() =>
-      linkedTriggerValues({
-        ...base,
-        action: { actionId: 'brightness.set', args: { level: 400 } },
-      }),
-    ).toThrow(/does not fit/)
-    expect(() => linkedTriggerValues({ ...base, action: { actionId: 'brightness.set' } })).toThrow(
-      /required/,
-    )
-    expect(() =>
-      linkedTriggerValues({
-        ...base,
-        action: { actionId: 'switch.toggle', args: { level: 1 } },
-      }),
-    ).toThrow(/takes no/)
+      action: 'off',
+      capability: 'light',
+      sources: [{ kind: 'device-event', deviceId: 3, category: 'doorbell' }],
+    })
+    expect(linkedTriggerParamsOf(values)?.capability).toBe('light')
+    expect(linkedTriggerParamsOf(values)?.action).toBe('off')
   })
 
   it('carries "on for a time", a state source, a detection source and the time window', () => {
     const params = {
       targetDeviceId: 4,
-      action: { actionId: 'switch.on' },
+      action: 'on' as const,
       onForSeconds: 300,
       condition: {
         kind: 'time-is' as const,
@@ -125,42 +89,30 @@ describe('linkedTriggerParamsOf', () => {
       kind: 'time-is',
       days: ['sat', 'sun'],
     })
-    expect(linkedTriggerParamsOf(values)).toEqual(params)
+    expect(linkedTriggerParamsOf(values)).toEqual({
+      ...params,
+      capability: 'switch',
+    })
   })
 
   it('a plain trigger writes neither a duration nor a window', () => {
     const values = linkedTriggerValues({
       targetDeviceId: 4,
-      action: { actionId: 'switch.on' },
+      action: 'on',
       sources: [{ kind: 'device-event', deviceId: 3, category: 'doorbell' }],
     })
     expect(Object.keys(values).sort()).toEqual(['action', 'target', 'when'])
   })
 
-  it.each([
-    'switch.toggle',
-    'switch.off',
-    'fan.oscillateOn',
-    'button.press',
-  ])('refuses a duration on %s: only switch.on can be held', (actionId) => {
+  it('refuses a duration on anything but "on"', () => {
     expect(() =>
       linkedTriggerValues({
         targetDeviceId: 4,
-        action: { actionId },
+        action: 'toggle',
         onForSeconds: 60,
         sources: [{ kind: 'device-event', deviceId: 3, category: 'doorbell' }],
       }),
     ).toThrow(/can be held for a time/)
-  })
-
-  it('reads what a release before this one stored: the plain action id', () => {
-    expect(
-      linkedTriggerParamsOf({
-        target: 4,
-        action: { actionId: 'switch.toggle' },
-        when: [{ kind: 'device-event', deviceId: 3, category: 'doorbell' }],
-      })?.action,
-    ).toEqual({ actionId: 'switch.toggle' })
   })
 
   it('answers null for values it cannot read rather than guessing', () => {
@@ -192,7 +144,7 @@ describe('the device-state limit ("only while night")', () => {
   }
   const base = {
     targetDeviceId: 4,
-    action: { actionId: 'switch.on' },
+    action: 'on' as const,
     sources: [{ kind: 'device-event' as const, deviceId: 3, category: 'doorbell' }],
   }
 
@@ -275,5 +227,105 @@ describe('migrateLinkedTriggerValues (D1144)', () => {
       status: 'unreadable',
       values,
     })
+  })
+})
+
+describe('the generic action form (planning#1084)', () => {
+  const sources = [{ kind: 'device-event' as const, deviceId: 3, category: 'doorbell' }]
+
+  it('carries any vocabulary action with its typed args and reads it back', () => {
+    const params = {
+      targetDeviceId: 1,
+      action: { actionId: 'brightness.set', args: { level: 40 } },
+      sources,
+    }
+    const values = linkedTriggerActionValues(params)
+    expect(values['action']).toEqual({
+      actionId: 'brightness.set',
+      args: { level: 40 },
+    })
+    expect(linkedTriggerActionParamsOf(values)).toEqual(params)
+  })
+
+  it('reads the plain action id an earlier release stored', () => {
+    const values = linkedTriggerActionValues({
+      targetDeviceId: 1,
+      action: { actionId: 'switch.toggle' },
+      sources,
+    })
+    expect(linkedTriggerActionParamsOf(values)?.action).toEqual({
+      actionId: 'switch.toggle',
+    })
+    expect(linkedTriggerParamsOf(values)?.action).toBe('toggle')
+  })
+
+  it('a generic action the plain form cannot name is unreadable to it, never rewritten', () => {
+    const values = linkedTriggerActionValues({
+      targetDeviceId: 1,
+      action: { actionId: 'brightness.set', args: { level: 40 } },
+      sources,
+    })
+    expect(linkedTriggerParamsOf(values)).toBeNull()
+  })
+
+  it('refuses an argUnits entry for an arg the action lacks or a unit it does not declare', () => {
+    const action = { actionId: 'brightness.set', args: { level: 40 } }
+    expect(() =>
+      linkedTriggerActionValues({
+        targetDeviceId: 1,
+        sources,
+        action: { ...action, argUnits: { nope: '%' } },
+      }),
+    ).toThrow(/takes no .*nope/)
+    expect(() =>
+      linkedTriggerActionValues({
+        targetDeviceId: 1,
+        sources,
+        action: { ...action, argUnits: { level: 'furlong' } },
+      }),
+    ).toThrow(/is not picked in .*furlong/)
+  })
+
+  it('refuses an action the vocabulary lacks and args that do not fit it', () => {
+    const base = { targetDeviceId: 1, sources }
+    expect(() => linkedTriggerActionValues({ ...base, action: { actionId: 'nope.go' } })).toThrow(
+      /not a vocabulary action/,
+    )
+    expect(() =>
+      linkedTriggerActionValues({
+        ...base,
+        action: { actionId: 'brightness.set', args: { level: 400 } },
+      }),
+    ).toThrow(/does not fit/)
+    expect(() =>
+      linkedTriggerActionValues({
+        ...base,
+        action: { actionId: 'brightness.set' },
+      }),
+    ).toThrow(/required/)
+    expect(() =>
+      linkedTriggerActionValues({
+        ...base,
+        action: { actionId: 'switch.toggle', args: { level: 1 } },
+      }),
+    ).toThrow(/takes no/)
+  })
+
+  it('holds for a time only with switch.on', () => {
+    const base = { targetDeviceId: 1, sources, onForSeconds: 30 }
+    expect(
+      linkedTriggerActionParamsOf(
+        linkedTriggerActionValues({
+          ...base,
+          action: { actionId: 'switch.on' },
+        }),
+      )?.onForSeconds,
+    ).toBe(30)
+    expect(() =>
+      linkedTriggerActionValues({
+        ...base,
+        action: { actionId: 'switch.toggle' },
+      }),
+    ).toThrow(/can be held for a time/)
   })
 })

@@ -72,7 +72,7 @@ function linkedTriggerBlock() {
     template.payload,
     linkedTriggerValues({
       targetDeviceId: 5,
-      action: { actionId: 'switch.toggle' },
+      action: 'toggle',
       sources: [{ kind: 'device-fired', deviceId: 7, eventIds: ['PRESS_SHORT'] }],
     }),
     'Plug to light',

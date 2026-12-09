@@ -8,21 +8,22 @@
  * row removes that device from it.
  */
 import {
+  findVocabAction,
   type DetectionSubject,
+  LINKED_TRIGGER_ACTIONS,
+  type LinkedTriggerAction,
   type LinkedTriggerParams,
   type LinkedTriggerSource,
   linkedTriggerParamsOf,
   linkedTriggerValues,
   onForActionOf,
   type AutomationWhen,
-  type ResolvedVocabAction,
-  type TemplateActionValue,
   type TemplateInstance,
 } from '@dominevo/types'
 
-/** The one action that can be held on for a time (planning#1084): only `switch.on` has a way back. */
-export const HOLDABLE_ACTION_ID = 'switch.on'
-const TOGGLE_ACTION_ID = 'switch.toggle'
+/** What the action column offers: the template's actions, plus "on" held for a time. */
+export const ON_FOR_CHOICE = 'on-for'
+export type TriggerActionChoice = LinkedTriggerAction | typeof ON_FOR_CHOICE
 
 /** The time a new "on for" starts with. */
 export const DEFAULT_ON_FOR_SECONDS = 300
@@ -56,9 +57,9 @@ export interface TriggerRow {
   readonly blockId: string
   /** The device whose event commands this one. */
   readonly deviceId: number
-  /** The vocabulary action the target is sent, with the args it opens. */
-  readonly action: TemplateActionValue
-  /** With `switch.on`: held on for this long, then turned off. Null: a plain action. */
+  readonly action: LinkedTriggerAction
+  readonly capability: string
+  /** With `on`: held on for this long, then turned off. Null: a plain action. */
   readonly onForSeconds: number | null
   /** The condition tree that limits when the trigger runs; null: always. It belongs to the whole automation. */
   readonly condition: AutomationWhen | null
@@ -193,6 +194,7 @@ export function triggerRows(instances: readonly TemplateInstance[]): TriggerRows
         blockId: instance.blockId,
         deviceId,
         action: params.action,
+        capability: params.capability,
         onForSeconds: params.onForSeconds ?? null,
         condition: params.condition ?? null,
         enabled: instance.enabled,
@@ -204,34 +206,37 @@ export function triggerRows(instances: readonly TemplateInstance[]): TriggerRows
   return { rows, unreadable }
 }
 
-/** Whether the action can be held on for a time. */
-export function canHold(actionId: string): boolean {
-  return onForActionOf(actionId) !== null
+/** What the action column shows for a row. */
+export function actionChoiceOf(
+  row: Pick<TriggerRow, 'action' | 'onForSeconds'>,
+): TriggerActionChoice {
+  return row.action === 'on' && row.onForSeconds !== null ? ON_FOR_CHOICE : row.action
 }
 
-/** The instance with another action; null when its values cannot be read. An action that cannot be held drops the time. */
+/** The instance with another action; null when its values cannot be read. A plain action drops the time. */
 export function withRowAction(
   instance: TemplateInstance,
-  action: TemplateActionValue,
+  choice: TriggerActionChoice,
 ): LinkedTriggerParams | null {
   const params = linkedTriggerParamsOf(instance.values)
   if (params === null) return null
   const { onForSeconds, ...plain } = params
-  return canHold(action.actionId) && onForSeconds !== undefined
-    ? { ...plain, action, onForSeconds }
-    : { ...plain, action }
+  return choice === ON_FOR_CHOICE
+    ? {
+        ...plain,
+        action: 'on',
+        onForSeconds: onForSeconds ?? DEFAULT_ON_FOR_SECONDS,
+      }
+    : { ...plain, action: choice }
 }
 
-/** The instance held on for a time, or (null) turned on and left; null when it cannot be held. */
-export function withRowHold(
+/** The instance held on for another time. */
+export function withRowOnFor(
   instance: TemplateInstance,
-  seconds: number | null,
+  seconds: number,
 ): LinkedTriggerParams | null {
   const params = linkedTriggerParamsOf(instance.values)
-  if (params === null) return null
-  const { onForSeconds: _dropped, ...plain } = params
-  if (seconds === null) return plain
-  return canHold(params.action.actionId) ? { ...plain, onForSeconds: seconds } : null
+  return params === null ? null : { ...params, action: 'on', onForSeconds: seconds }
 }
 
 /** The instance limited by a condition tree, or with the limit removed (undefined). */
@@ -322,7 +327,7 @@ export function withRowSource(
     })
     return { ...params, sources }
   }
-  const fresh = newTriggerParams(params.targetDeviceId, to, params.action, toKind)
+  const fresh = newTriggerParams(params.targetDeviceId, to, params.capability, toKind)
   const [source] = fresh?.sources ?? []
   if (source === undefined) return null
   const at = params.sources.findIndex((s) => sourceDeviceIds(s).includes(from))
@@ -371,6 +376,14 @@ export function withoutRow(instance: TemplateInstance, deviceId: number): RowRem
     : { kind: 'update', params: { ...params, sources } }
 }
 
+/** The action column's choices: the plain actions, and "on for" when the capability's on can be held. */
+export function offeredChoices(capability: string): readonly TriggerActionChoice[] {
+  const plain = offeredActions(capability)
+  return plain.includes('on') && onForActionOf(`${capability}.on`) !== null
+    ? [...plain, ON_FOR_CHOICE]
+    : plain
+}
+
 /** What a picked device is as a source: a camera detects, a motion sensor reports, the rest fire events. */
 export function sourceKindOf(
   type: string | null,
@@ -381,44 +394,46 @@ export function sourceKindOf(
   return caps.length > 0 ? 'emitter' : null
 }
 
-/** An action with no arg the operator must fill: it can be stored as picked. */
-function needsNoArgs(action: ResolvedVocabAction): boolean {
-  return action.openArgs.every((arg) => arg.optional === true)
+/** The actions the capability's vocabulary declares, in the template's order. */
+export function offeredActions(capability: string): readonly LinkedTriggerAction[] {
+  return LINKED_TRIGGER_ACTIONS.filter(
+    (action) => findVocabAction(`${capability}.${action}`) !== undefined,
+  )
+}
+
+/** Capabilities a linked trigger can command, most specific first. */
+const COMMAND_CAPS: readonly string[] = ['switch']
+
+export const LINKED_TRIGGER_COMMAND_CAPS = COMMAND_CAPS
+
+/** The capability a trigger commands on a device carrying `caps`; null when none can be. */
+export function commandCapOf(caps: readonly string[]): string | null {
+  return COMMAND_CAPS.find((cap) => caps.includes(cap)) ?? null
 }
 
 /**
- * The action a new row starts with, from what the target offers: a switch is
- * toggled (or turned on, for a state source), anything else starts from its
- * first action that asks for nothing. Null when it offers none.
- */
-export function defaultActionOf(
-  offered: readonly ResolvedVocabAction[],
-  sourceKind: TriggerSourceKind,
-): TemplateActionValue | null {
-  const ids = offered.filter(needsNoArgs).map((a) => a.id)
-  const preferred = sourceKind === 'emitter' ? TOGGLE_ACTION_ID : HOLDABLE_ACTION_ID
-  const id = ids.includes(preferred) ? preferred : ids[0]
-  return id === undefined ? null : { actionId: id }
-}
-
-/**
- * A new row. A button sends the target's default action on any of its events.
- * A motion sensor or a camera holds a switch on for a time: what follows
+ * A new row. A button toggles on any of its events. A motion sensor or a camera
+ * holds the device on for a time (when its on can be held): what follows
  * motion is light for a while, not a light left on.
  */
 export function newTriggerParams(
   targetDeviceId: number,
   sourceDeviceId: number,
-  action: TemplateActionValue,
+  capability: string,
   sourceKind: TriggerSourceKind = 'emitter',
 ): LinkedTriggerParams | null {
+  const offered = offeredActions(capability)
   if (sourceKind === 'emitter') {
+    const action = offered.includes('toggle') ? 'toggle' : offered[0]
+    if (action === undefined) return null
     return {
       targetDeviceId,
       action,
+      capability,
       sources: [{ kind: 'device-fired', deviceId: sourceDeviceId }],
     }
   }
+  if (!offered.includes('on')) return null
   const source: LinkedTriggerSource =
     sourceKind === 'motion'
       ? {
@@ -435,8 +450,11 @@ export function newTriggerParams(
         }
   return {
     targetDeviceId,
-    action,
-    ...(canHold(action.actionId) ? { onForSeconds: DEFAULT_ON_FOR_SECONDS } : {}),
+    action: 'on',
+    capability,
+    ...(offeredChoices(capability).includes(ON_FOR_CHOICE)
+      ? { onForSeconds: DEFAULT_ON_FOR_SECONDS }
+      : {}),
     sources: [source],
   }
 }

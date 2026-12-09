@@ -68,9 +68,11 @@ target offers, with its typed args (`switch.toggle`, `button.press`,
 `command` step. "On for a time" is only for `switch.on`, the one action with a
 way back (`onForActionOf`). Stored values did not change: the old shapes were
 already plain action ids, so no migration and no template version bump. The
-Triggered-by row offers the commanded device's own vocabulary (the same picker
-automations use) and starts a new row from its first action that asks for
-nothing. Rejected: keeping the `on | off | toggle` enum and adding a cap field
+types carry both forms: `LinkedTriggerParamsSchema` stays the plain on / off /
+toggle form (a generic action reads as unreadable to it, never rewritten), and
+`LinkedTriggerActionParamsSchema` is the generic one. The Triggered-by editor
+that offers the commanded device's own vocabulary follows in planning#1091.
+Rejected: keeping the `on | off | toggle` enum and adding a cap field
 per kind of device, because every new cap would need a new enum member in the
 types, the template and the row.
 

@@ -22,7 +22,7 @@ function linkedTriggerCode(): string {
     template.payload,
     linkedTriggerValues({
       targetDeviceId: 5767,
-      action: { actionId: 'switch.toggle' },
+      action: 'toggle',
       sources: [{ kind: 'device-fired', deviceId: 12, eventIds: ['PRESS_SHORT'] }],
     }),
     'Button → light',

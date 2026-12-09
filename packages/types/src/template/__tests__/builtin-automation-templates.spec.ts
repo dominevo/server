@@ -14,7 +14,7 @@ import {
 } from '../../index.js'
 import { ConditionMirror, evaluateWhenTree } from '../../automation/condition-eval.js'
 import type { TimeSite } from '../../time/time-spec.js'
-import { linkedTriggerValues } from '../linked-trigger.js'
+import { linkedTriggerActionValues } from '../linked-trigger.js'
 import { BUTTONS_FIXTURE_ID, BUTTONS_FIXTURE_PAYLOAD } from './buttons-fixture.js'
 
 const FIRED = {
@@ -23,7 +23,7 @@ const FIRED = {
   sourceIds: ['1'],
   eventIds: ['press_short'],
 }
-const LINKED_MOTION: TemplateInputValues = linkedTriggerValues({
+const LINKED_MOTION: TemplateInputValues = linkedTriggerActionValues({
   targetDeviceId: 4,
   action: { actionId: 'switch.on' },
   onForSeconds: 300,

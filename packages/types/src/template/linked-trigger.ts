@@ -8,9 +8,9 @@
  * A source is something that HAPPENS: a device that fired (`device-fired`,
  * optionally one part, event, shared kind and payload predicates), a device
  * event of a category, a device field taking a value (`device-becomes`: motion
- * detected), or a camera detecting a class (`detection`). The action is any
- * vocabulary action the target offers, with its typed args (`switch.toggle`,
- * `fan.oscillateOn`, `brightness.set`). `switch.on` may be held for a
+ * detected), or a camera detecting a class (`detection`). The action is a plain
+ * on, off or toggle of one capability of the target, or (the generic form) any
+ * vocabulary action the target offers with its typed args. "On" may be held for a
  * time (`onForSeconds`): the engine turns the target on only if it is off and
  * off again when the time is up, each new event restarting the time
  * (`automation/on-for.ts`). An optional condition tree (time, device states, any mix) limits when it runs. A
@@ -84,12 +84,92 @@ export const LinkedTriggerSourceSchema = z.discriminatedUnion('kind', [
 ])
 export type LinkedTriggerSource = z.infer<typeof LinkedTriggerSourceSchema>
 
+export const LINKED_TRIGGER_ACTIONS = ['on', 'off', 'toggle'] as const
+export const LinkedTriggerActionSchema = z.enum(LINKED_TRIGGER_ACTIONS)
+export type LinkedTriggerAction = z.infer<typeof LinkedTriggerActionSchema>
+
 /** The template input keys of the optional duration and condition. */
 export const LINKED_TRIGGER_ON_FOR_INPUT = 'onFor'
 export const LINKED_TRIGGER_CONDITION_INPUT = 'condition'
 /** The retired inputs the condition replaced (D1144): read only by the migration. */
 const LEGACY_WINDOW_INPUT = 'active'
 const LEGACY_STATE_INPUT = 'activeWhen'
+
+export const LinkedTriggerParamsSchema = z
+  .object({
+    targetDeviceId: deviceId,
+    action: LinkedTriggerActionSchema,
+    /** The capability the action is sent to (`switch.on`); a vocabulary action must exist for it. */
+    capability: z.string().min(1).default('switch'),
+    /** With `on`: on only if it is off, and off again after this long. */
+    onForSeconds: z.number().int().min(1).max(ON_FOR_MAX_SECONDS).optional(),
+    /** Only while this condition tree holds; absent is always active. */
+    condition: TemplateConditionValueSchema.optional(),
+    sources: z.array(LinkedTriggerSourceSchema).min(1).max(LINKED_TRIGGER_SOURCES_MAX),
+  })
+  .superRefine((params, ctx) => {
+    if (params.onForSeconds === undefined) return
+    if (onForActionOf(`${params.capability}.${params.action}`) === null) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'only "on" can be held for a time',
+        path: ['onForSeconds'],
+      })
+    }
+  })
+/**
+ * The recursive condition schema takes `unknown` in, so `z.input` would type
+ * `condition` as unknown: it is named as the tree it is.
+ */
+export type LinkedTriggerParams = Omit<z.input<typeof LinkedTriggerParamsSchema>, 'condition'> & {
+  readonly condition?: AutomationWhen
+}
+
+/** The template input values for the parameters; the template judges them again. */
+export function linkedTriggerValues(params: LinkedTriggerParams): TemplateInputValues {
+  const parsed = LinkedTriggerParamsSchema.parse(params)
+  return {
+    [LINKED_TRIGGER_TARGET_INPUT]: parsed.targetDeviceId,
+    action: { actionId: `${parsed.capability}.${parsed.action}` },
+    when: parsed.sources.map((source) => ({ ...source })),
+    ...(parsed.onForSeconds === undefined
+      ? {}
+      : { [LINKED_TRIGGER_ON_FOR_INPUT]: parsed.onForSeconds }),
+    ...(parsed.condition === undefined
+      ? {}
+      : { [LINKED_TRIGGER_CONDITION_INPUT]: parsed.condition }),
+  }
+}
+
+const ActionValueSchema = z.object({ actionId: z.string().min(1) })
+
+/**
+ * The parameters stored values describe, or null when they are not a linked
+ * trigger this release can read (an unknown action, a source kind it does not
+ * know). The Customize tab shows such an instance as unreadable; it never
+ * rewrites what it could not read.
+ */
+export function linkedTriggerParamsOf(
+  values: TemplateInputValues,
+): z.output<typeof LinkedTriggerParamsSchema> | null {
+  const action = ActionValueSchema.safeParse(values['action'])
+  if (!action.success) return null
+  const dot = action.data.actionId.lastIndexOf('.')
+  if (dot <= 0) return null
+  const parsed = LinkedTriggerParamsSchema.safeParse({
+    targetDeviceId: values[LINKED_TRIGGER_TARGET_INPUT],
+    capability: action.data.actionId.slice(0, dot),
+    action: action.data.actionId.slice(dot + 1),
+    sources: values['when'],
+    ...(values[LINKED_TRIGGER_ON_FOR_INPUT] === undefined
+      ? {}
+      : { onForSeconds: values[LINKED_TRIGGER_ON_FOR_INPUT] }),
+    ...(values[LINKED_TRIGGER_CONDITION_INPUT] === undefined
+      ? {}
+      : { condition: values[LINKED_TRIGGER_CONDITION_INPUT] }),
+  })
+  return parsed.success ? parsed.data : null
+}
 
 /** The units a number arg may be picked in: its own, those of its dimension, those of its quantity. */
 function unitsOfArg(arg: LooseVocabOpenArg): readonly string[] {
@@ -150,7 +230,12 @@ function actionArgsProblem(
   return null
 }
 
-export const LinkedTriggerParamsSchema = z
+/**
+ * The generic form (planning#1084): the action is any vocabulary action the
+ * target offers, with its typed args. `LinkedTriggerParamsSchema` stays the
+ * plain on / off / toggle form earlier releases wrote.
+ */
+export const LinkedTriggerActionParamsSchema = z
   .object({
     targetDeviceId: deviceId,
     /** Any vocabulary action the target offers, with its open args (`switch.toggle`, `fan.oscillateOn`). */
@@ -173,10 +258,18 @@ export const LinkedTriggerParamsSchema = z
     }
     const problem = actionArgsProblem(found.action, params.action.args)
     if (problem !== null)
-      ctx.addIssue({ code: 'custom', message: problem, path: ['action', 'args'] })
+      ctx.addIssue({
+        code: 'custom',
+        message: problem,
+        path: ['action', 'args'],
+      })
     const unitProblem = argUnitsProblem(found.action, params.action.argUnits)
     if (unitProblem !== null)
-      ctx.addIssue({ code: 'custom', message: unitProblem, path: ['action', 'argUnits'] })
+      ctx.addIssue({
+        code: 'custom',
+        message: unitProblem,
+        path: ['action', 'argUnits'],
+      })
     if (params.onForSeconds !== undefined && onForActionOf(params.action.actionId) === null) {
       ctx.addIssue({
         code: 'custom',
@@ -189,13 +282,16 @@ export const LinkedTriggerParamsSchema = z
  * The recursive condition schema takes `unknown` in, so `z.input` would type
  * `condition` as unknown: it is named as the tree it is.
  */
-export type LinkedTriggerParams = Omit<z.input<typeof LinkedTriggerParamsSchema>, 'condition'> & {
+export type LinkedTriggerActionParams = Omit<
+  z.input<typeof LinkedTriggerActionParamsSchema>,
+  'condition'
+> & {
   readonly condition?: AutomationWhen
 }
 
 /** The template input values for the parameters; the template judges them again. */
-export function linkedTriggerValues(params: LinkedTriggerParams): TemplateInputValues {
-  const parsed = LinkedTriggerParamsSchema.parse(params)
+export function linkedTriggerActionValues(params: LinkedTriggerActionParams): TemplateInputValues {
+  const parsed = LinkedTriggerActionParamsSchema.parse(params)
   return {
     [LINKED_TRIGGER_TARGET_INPUT]: parsed.targetDeviceId,
     action: parsed.action,
@@ -216,10 +312,10 @@ export function linkedTriggerValues(params: LinkedTriggerParams): TemplateInputV
  * Customize tab shows such an instance as unreadable; it never rewrites what
  * it could not read.
  */
-export function linkedTriggerParamsOf(
+export function linkedTriggerActionParamsOf(
   values: TemplateInputValues,
-): z.output<typeof LinkedTriggerParamsSchema> | null {
-  const parsed = LinkedTriggerParamsSchema.safeParse({
+): z.output<typeof LinkedTriggerActionParamsSchema> | null {
+  const parsed = LinkedTriggerActionParamsSchema.safeParse({
     targetDeviceId: values[LINKED_TRIGGER_TARGET_INPUT],
     action: values['action'],
     sources: values['when'],

@@ -17,7 +17,6 @@ import {
   linkedTriggerValues,
   ON_FOR_MAX_SECONDS,
   switchRunLimitOf,
-  type TemplateActionValue,
   type TemplateInstance,
 } from '@dominevo/types'
 import {
@@ -43,27 +42,26 @@ import {
   candidateDetail,
 } from '../assignments/assignment-candidates'
 import { useCapIndex } from '../assignments/use-cap-index'
-import { deviceActions } from '../../../device-do-action/action-picker-model'
-import { useDevicesBoundCaps } from '../../../device-do-action/use-device-bound-caps'
-import type { AutomationDevice } from '../../../../pages/build/automation/automation-data'
 import { useCandidateDevices } from '../assignments/use-source-candidates'
 import { useDraftSection } from '../customize-draft'
 import type { Known } from '../known'
 import { useConfirmRemove } from '../use-confirm-remove'
 import {
-  defaultActionOf,
+  commandCapOf,
   editPickOf,
+  LINKED_TRIGGER_COMMAND_CAPS,
   MOTION_CAP,
   newTriggerParams,
   rowSourceKindOf,
   sourceKindOf,
+  type TriggerActionChoice,
   type TriggerRow,
   triggerRows,
   type TriggerSourceKind,
   withConditions,
   withoutRow,
   withRowAction,
-  withRowHold,
+  withRowOnFor,
   withRowSource,
 } from './linked-triggers-model'
 import { TriggerDialog, type TriggerDialogInitial, type TriggerDialogResult } from './TriggerDialog'
@@ -114,11 +112,8 @@ export interface TriggeredByState {
   readonly maxOnForSeconds: number
   readonly openAdd: () => void
   readonly openEdit: (row: TriggerTableRow) => void
-  /** This device as the action picker's target list: the actions offered are the ones it can run. */
-  readonly targetDevices: readonly AutomationDevice[]
-  readonly setAction: (row: TriggerTableRow, action: TemplateActionValue) => void
-  /** Holds the device on for this long; null leaves it on (`switch.on` only). */
-  readonly setHold: (row: TriggerTableRow, seconds: number | null) => void
+  readonly setAction: (row: TriggerTableRow, choice: TriggerActionChoice) => void
+  readonly setOnFor: (row: TriggerTableRow, seconds: number) => void
   readonly setEnabled: (row: TriggerTableRow, enabled: boolean) => void
   /** Asks first, then drops the source from the draft. */
   readonly unlink: (row: TriggerTableRow) => void
@@ -192,7 +187,7 @@ export function useTriggeredBy(device: DeviceInfo): TriggeredByState {
     templateId: LINKED_TRIGGER_TEMPLATE_ID,
     deviceId: device.id,
   })
-  const targetCaps = useDevicesBoundCaps([device.id])
+  const commandCaps = useCapIndex(LINKED_TRIGGER_COMMAND_CAPS, true)
   const stored = instances.data?.instances ?? []
   const working = workingInstances(stored, draft)
   const read = instances.data === undefined ? null : triggerRows(working)
@@ -204,19 +199,8 @@ export function useTriggeredBy(device: DeviceInfo): TriggeredByState {
   const remove = useCoreBlocksDelete()
   const setEnabledMutation = useCoreBlocksSetEnabled()
 
-  // What this device offers, answered by its bindings: not read yet is `null`, never "nothing" (D315).
-  const offered =
-    targetCaps.data === undefined
-      ? null
-      : deviceActions({
-          id: device.id,
-          type: device.type,
-          caps: targetCaps.data.get(device.id) ?? [],
-        })
-  const commandable = offered !== null && offered.length > 0
-  const targetDevices: readonly AutomationDevice[] = [
-    { id: device.id, name: device.name, stableId: device.stableId, type: device.type },
-  ]
+  const capability =
+    commandCaps.kind === 'known' ? commandCapOf(commandCaps.value.get(device.id) ?? []) : null
   const ops = draftOps(stored, draft)
   const saveRef = useRef<() => Promise<string | null>>(async () => null)
   useDraftSection('triggers', {
@@ -405,9 +389,10 @@ export function useTriggeredBy(device: DeviceInfo): TriggeredByState {
 
   /** A new trigger from the dialog: the source's defaults, then what the operator changed. */
   const addTrigger = (result: TriggerDialogResult): void => {
-    const action = offered === null ? null : defaultActionOf(offered, result.kind)
     const fresh =
-      action === null ? null : newTriggerParams(device.id, result.deviceId, action, result.kind)
+      capability === null
+        ? null
+        : newTriggerParams(device.id, result.deviceId, capability, result.kind)
     if (fresh === null) {
       setRefusal(t('customize.triggers.notCommandable'))
       return
@@ -478,7 +463,7 @@ export function useTriggeredBy(device: DeviceInfo): TriggeredByState {
   }
 
   // A device nothing can command lists the section only for triggers it already has.
-  const visible = commandable || shown
+  const visible = capability !== null || shown
   const notices: readonly TriggerTableLine[] = [
     ...(fleet.kind === 'unknown'
       ? [
@@ -521,7 +506,7 @@ export function useTriggeredBy(device: DeviceInfo): TriggeredByState {
             ? [
                 {
                   kind: 'triggerEmpty' as const,
-                  ...(visible && commandable && !busy
+                  ...(visible && capability !== null && !busy
                     ? { onAdd: () => setDialogState({ kind: 'add' }) }
                     : {}),
                 },
@@ -532,7 +517,7 @@ export function useTriggeredBy(device: DeviceInfo): TriggeredByState {
 
   return {
     lines,
-    canAdd: visible && read !== null && commandable && !busy,
+    canAdd: visible && read !== null && capability !== null && !busy,
     busy,
     maxOnForSeconds: Math.min(
       ON_FOR_MAX_SECONDS,
@@ -540,14 +525,13 @@ export function useTriggeredBy(device: DeviceInfo): TriggeredByState {
     ),
     openAdd: () => setDialogState({ kind: 'add' }),
     openEdit: (row) => setDialogState({ kind: 'edit', row }),
-    targetDevices,
-    setAction: (row, action) => {
+    setAction: (row, choice) => {
       const instance = instanceOf(row.blockId)
-      if (instance !== undefined) edit(instance, withRowAction(instance, action))
+      if (instance !== undefined) edit(instance, withRowAction(instance, choice))
     },
-    setHold: (row, seconds) => {
+    setOnFor: (row, seconds) => {
       const instance = instanceOf(row.blockId)
-      if (instance !== undefined) edit(instance, withRowHold(instance, seconds))
+      if (instance !== undefined) edit(instance, withRowOnFor(instance, seconds))
     },
     setEnabled: (row, enabled) => {
       const instance = instanceOf(row.blockId)
