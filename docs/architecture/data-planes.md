@@ -146,6 +146,10 @@ secret lives in the keychain. Same pattern as the snapshot link plane
 ([D720](../decisions/adr-0720-a-cross-origin-web-viewer-paints-a-snapshot-from-its-signed-link-never-with-a-bearer.md));
 decision [D1147](../decisions/adr-1147-a-cross-origin-video-plays-from-an-addon-signed-expiring-item-scoped-link-never-with-a-bearer.md).
 
+A link is a bearer of its own: it stays valid until it expires (2-12 h) even after the user is
+blocked or removed, the same trade-off as D720. A REMOVED item stops serving at once, because the
+delegated file and subtitle handlers look the item up on every request.
+
 ## Streaming
 
 `packages/addon-pipeline/src/stream-broker/` does RTSP read, pre-buffer, WebRTC and

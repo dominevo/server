@@ -49,6 +49,11 @@ A leaked link is a bearer for one item until its expiry; that is the price of a 
 is bounded by item scope, read-only access and the TTL. The viewer's own copy of the player mirrors the
 client half. One new public plane exists, so its handler is the whole gate.
 
+Revocation: a link stays valid until it expires (2-12 h) even after the user is blocked, the same
+trade-off as [D720](adr-0720-a-cross-origin-web-viewer-paints-a-snapshot-from-its-signed-link-never-with-a-bearer.md);
+only minting re-checks the block. A removed item stops serving at once, because the delegated file and
+subtitle handlers look the item up on every request.
+
 Rejected: shell header injection (the Electron shell rewriting `Authorization` onto media requests) works
 only inside that one shell and not for the hosted PWA; MSE or blob streaming (fetch with headers, feed a
 `MediaSource`) re-implements Range, seeking and container handling in JavaScript, fails for Matroska, and
