@@ -1,9 +1,11 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import {
+  cpSync,
   existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   readlinkSync,
   realpathSync,
   rmSync,
@@ -11,7 +13,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 /**
  * scripts/worktree-setup.sh against a throwaway origin + main clone: the one
@@ -19,6 +21,29 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
  */
 const script = join(import.meta.dirname, '../worktree-setup.sh')
 
+/**
+ * Every step here is a real process (bash, git), and what a process costs to
+ * start is the host's to decide: on a contended machine one `git` took 0.05 to
+ * 2.3 s, and the seven the fixture needs took 10.7 and 13.9 s against the
+ * default 10 s hook budget. So the origin + clone pair is built ONCE and each
+ * test gets a plain directory copy of it (about 15 ms, no process at all).
+ *
+ * What remains per test is the script itself, and it is still processes: with
+ * the fixture gone, 20 runs under 36 CPU hogs on an already loaded host had a
+ * slowest single test of 14.5 s (three runs over the default 10 s). The budget
+ * is about four times that, because a spawn that is merely slow is not what
+ * this spec judges.
+ */
+const SPAWN_BUDGET_MS = 60_000
+
+/** No developer or machine git config (hooks path, signing, templates) reaches the fixture. */
+const gitEnv: NodeJS.ProcessEnv = {
+  ...process.env,
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_NOSYSTEM: '1',
+}
+
+let template = ''
 let base = ''
 let main = ''
 
@@ -26,35 +51,55 @@ function git(cwd: string, ...args: string[]): string {
   return execFileSync('git', args, {
     cwd,
     encoding: 'utf8',
+    env: gitEnv,
     stdio: ['ignore', 'pipe', 'pipe'],
   }).trim()
 }
 
 function setup(cwd: string, ...args: string[]): { code: number | null; out: string } {
-  const r = spawnSync('bash', [script, ...args], { cwd, encoding: 'utf8' })
+  const r = spawnSync('bash', [script, ...args], {
+    cwd,
+    encoding: 'utf8',
+    env: gitEnv,
+  })
   return { code: r.status, out: `${r.stdout}${r.stderr}` }
 }
 
+beforeAll(() => {
+  template = realpathSync(mkdtempSync(join(tmpdir(), 'wt-setup-tpl-')))
+  const origin = join(template, 'origin.git')
+  git(template, 'init', '--bare', '--initial-branch=main', origin)
+  const clone = join(template, 'main')
+  git(template, 'clone', '--quiet', origin, clone)
+  git(clone, 'config', 'user.email', 'dev@example.com')
+  git(clone, 'config', 'user.name', 'Dev')
+  writeFileSync(join(clone, 'README'), 'x')
+  git(clone, 'add', 'README')
+  git(clone, 'commit', '--quiet', '-m', 'init')
+  git(clone, 'push', '--quiet', 'origin', 'main')
+  mkdirSync(join(clone, 'node_modules/dep'), { recursive: true })
+}, SPAWN_BUDGET_MS)
+
+afterAll(() => {
+  rmSync(template, { recursive: true, force: true })
+})
+
 beforeEach(() => {
   base = realpathSync(mkdtempSync(join(tmpdir(), 'wt-setup-')))
-  const origin = join(base, 'origin.git')
-  git(base, 'init', '--bare', '--initial-branch=main', origin)
+  cpSync(template, base, { recursive: true })
   main = join(base, 'main')
-  git(base, 'clone', '--quiet', origin, main)
-  git(main, 'config', 'user.email', 'dev@example.com')
-  git(main, 'config', 'user.name', 'Dev')
-  writeFileSync(join(main, 'README'), 'x')
-  git(main, 'add', 'README')
-  git(main, 'commit', '--quiet', '-m', 'init')
-  git(main, 'push', '--quiet', 'origin', 'main')
-  mkdirSync(join(main, 'node_modules/dep'), { recursive: true })
+  // the copied clone still names the template's origin: point it at its own
+  const config = join(main, '.git/config')
+  const text = readFileSync(config, 'utf8')
+  if (!text.includes(template)) throw new Error(`no origin url to rewrite in ${config}`)
+  writeFileSync(config, text.replaceAll(template, base))
 })
 
 afterEach(() => {
   rmSync(base, { recursive: true, force: true })
 })
 
-describe('worktree-setup', () => {
+describe('worktree-setup', { timeout: SPAWN_BUDGET_MS }, () => {
   it('adds a worktree from origin/main with the clone identity and a linked node_modules', () => {
     const r = setup(main, 'feat-x', 'feat-x')
     expect(r.code).toBe(0)
