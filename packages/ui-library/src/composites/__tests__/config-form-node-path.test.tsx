@@ -160,4 +160,11 @@ describe('node-path field without a host source', () => {
     fireEvent.change(box, { target: { value: `${stored}/new` } })
     await waitFor(() => expect(onChange).toHaveBeenCalledWith('folderRoots', `${stored}/new`))
   })
+
+  it('the lines textarea says the format', () => {
+    renderField(lines, { folderRoots: '' }, vi.fn(), null)
+    expect(screen.getByRole('textbox').getAttribute('placeholder')).toBe(
+      'One absolute path per line',
+    )
+  })
 })

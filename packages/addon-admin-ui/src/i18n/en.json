@@ -3678,9 +3678,6 @@
       "closeLocationStateChoices": "Close location state choices"
     },
     "pathBrowser": {
-      "newFolder": "new folder",
-      "create": "Create",
-      "free": "{{free}} free / {{total}}",
       "label": "Folder on the node"
     }
   },
@@ -12270,7 +12267,8 @@
       "browse": "Browse…",
       "title": "Choose a folder",
       "cancel": "Cancel",
-      "select": "Select"
+      "select": "Select",
+      "linesHint": "One absolute path per line"
     }
   },
   "helpers": {

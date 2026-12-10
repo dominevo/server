@@ -69,6 +69,7 @@ export function ConfigNodePathFieldControl({
         onChange={(e) => onChange(encodePathList(e.target.value.split('\n'), storage))}
         disabled={disabled}
         rows={3}
+        placeholder={t('uiLibrary.nodePath.linesHint', 'One absolute path per line')}
         className="font-mono text-caption"
       />
     ) : (
@@ -98,7 +99,7 @@ export function ConfigNodePathFieldControl({
         <ul className="space-y-1">
           {rows.map((row, index) => (
             <li
-              key={row}
+              key={`${index}:${row}`}
               className="flex items-center gap-2 rounded-md border border-border bg-surface px-2 py-1"
             >
               <span className="min-w-0 flex-1 truncate font-mono text-caption">{row}</span>
