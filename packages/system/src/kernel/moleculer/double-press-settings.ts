@@ -1,5 +1,5 @@
 /**
- * The double-press opt-in of an `event-emitter` device (D1147): where it is
+ * The double-press opt-in of an `event-emitter` device (D1150): where it is
  * kept, how it is edited, and what it adds to the device's own surface.
  *
  * - STORED only in the per-device settings store (`ctx.settings`), two keys.

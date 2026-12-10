@@ -149,7 +149,7 @@ export interface WorkerDeviceManagerOptions {
   readonly streamProbe?: IKernelStreamProbe
   /**
    * The per-device settings store of this process (`ctx.settings`). The
-   * double-press opt-in of an `event-emitter` device is kept there (D1147);
+   * double-press opt-in of an `event-emitter` device is kept there (D1150);
    * without it no device can opt in and every press passes through.
    */
   readonly deviceSettings?: {
@@ -683,7 +683,7 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
     // schema to the device's `runtimeState` instance.
     let runtimeStateRef: import('@dominevo/types').IDeviceRuntimeState | null = null
     // The double-press gate sits on the bus this device's driver emits through
-    // (D1147); it holds nothing until the device opts in.
+    // (D1150); it holds nothing until the device opts in.
     const deviceSettings = opts.deviceSettings
     const doublePress = new DoublePressDevice({
       deviceId: id,
@@ -858,14 +858,14 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
           readSlice: () => runtimeStateRef?.getCapState('switch'),
           logger: opts.logger,
         })
-        // The relative actions of `brightness` and `fan-control` (D1146): one
+        // The relative actions of `brightness` and `fan-control` (D1149): one
         // body, reading the cap's own slice.
         const withRelative = withDefaultRelativeActions(cap.name, withToggle, {
           deviceId: id,
           readSlice: () => runtimeStateRef?.getCapState(cap.name),
           logger: opts.logger,
         })
-        // The double-press opt-in of an `event-emitter` (D1147): its two
+        // The double-press opt-in of an `event-emitter` (D1150): its two
         // device-setting methods, and the stored value read back.
         const finalProvider = doublePress.wrapProvider(cap.name, withRelative)
         if (cap.name === 'event-emitter') {

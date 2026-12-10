@@ -1,5 +1,5 @@
 ---
-id: D1146
+id: D1149
 title: A relative action is one kernel default per cap, over the owner's slice and its absolute setter
 status: accepted
 date: 2026-12-09

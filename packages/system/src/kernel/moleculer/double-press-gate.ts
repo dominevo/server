@@ -1,5 +1,5 @@
 /**
- * Double press, synthesised at the source (D1147).
+ * Double press, synthesised at the source (D1150).
  *
  * A device that opted in (a device setting, `double-press-settings.ts`) has
  * its `press` held for the window by the gate this module builds. A second

@@ -1126,10 +1126,10 @@ that rots.
 | D1144 | [A linked trigger is limited by one condition tree, not by two fixed gates](adr-1144-a-linked-trigger-is-limited-by-one-condition-tree.md) | ✅ accepted | 2026-12-08 |
 | D1145 | [A Zigbee device's firmware is its accessory child, not a sibling adoption candidate](adr-1145-a-zigbee-devices-firmware-is-its-accessory-child-not-a-sibling-candidate.md) | ✅ accepted | 2026-12-09 |
 | D1146 | [A selector's presentation is decided by window size, in one function](adr-1146-a-selectors-presentation-is-decided-by-window-size-in-one-function.md) | ✅ accepted | 2026-12-09 |
-| D1146 | [A relative action is one kernel default per cap, over the owner's slice and its absolute setter](adr-1146-relative-actions-in-the-kernel.md) | ✅ accepted | 2026-12-09 |
 | D1147 | [A cross-origin video plays from an addon-signed, expiring, item-scoped link, never with a Bearer](adr-1147-a-cross-origin-video-plays-from-an-addon-signed-expiring-item-scoped-link-never-with-a-bearer.md) | ✅ accepted | 2026-12-10 |
-| D1147 | [A double press is synthesised at the source, opted into per device as a device setting](adr-1147-double-press-is-synthesised-at-the-source-and-opted-into-per-device.md) | ✅ accepted | 2026-12-09 |
 | D1148 | [Promote replays a tested sha on a main that moved only by bot commits on disjoint paths, without a retest](adr-1148-promote-absorbs-bot-only-commits-on-main-without-a-retest.md) | ✅ accepted | 2026-12-10 |
+| D1149 | [A relative action is one kernel default per cap, over the owner's slice and its absolute setter](adr-1149-relative-actions-in-the-kernel.md) | ✅ accepted | 2026-12-09 |
+| D1150 | [A double press is synthesised at the source, opted into per device as a device setting](adr-1150-double-press-is-synthesised-at-the-source-and-opted-into-per-device.md) | ✅ accepted | 2026-12-09 |
 | DNNN | [A rule groups system events that arrive within a few seconds into one summary](adr-DNNN-a-rule-groups-system-events-arriving-together.md) | 💭 proposed | 2026-11-12 |
 
 Conventions, and why the numbering looks the way it does:

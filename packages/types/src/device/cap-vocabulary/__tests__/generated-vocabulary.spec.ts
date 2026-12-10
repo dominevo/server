@@ -83,10 +83,10 @@ const ADDED_ACTIONS: Readonly<Record<string, Readonly<Record<string, string>>>> 
     'fan.verticalAngle': 'setOscillationAxis',
     'fan.verticalSweepFrom': 'setOscillationAxis',
     'fan.verticalSweepTo': 'setOscillationAxis',
-    // planning#1084: the relative toggle, one kernel action (D1146).
+    // planning#1084: the relative toggle, one kernel action (D1149).
     'fan.oscillateToggle': 'toggleOscillating',
   },
-  // planning#1084: relative level actions, one kernel method (D1146).
+  // planning#1084: relative level actions, one kernel method (D1149).
   brightness: {
     'brightness.step': 'stepBrightness',
     'brightness.up': 'stepBrightness',

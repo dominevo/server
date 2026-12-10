@@ -1,5 +1,5 @@
 /**
- * The kernel defaults for the relative actions of a device cap (D1146):
+ * The kernel defaults for the relative actions of a device cap (D1149):
  * `brightness.stepBrightness` and `fan-control.toggleOscillating`.
  *
  * Same site and shape as `switch.toggle` (`switch-toggle.ts`): a native

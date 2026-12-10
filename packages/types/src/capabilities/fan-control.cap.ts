@@ -425,7 +425,7 @@ export const fanControlCapability = {
       },
     ),
     // The kernel installs this at native-cap registration for a provider that
-    // does not write one (D1146): read the `oscillating` slice, call
+    // does not write one (D1149): read the `oscillating` slice, call
     // `setOscillating` with the opposite. An unknown state refuses.
     /** Flip oscillation to the opposite of its current state. */
     toggleOscillating: optionalMethod(

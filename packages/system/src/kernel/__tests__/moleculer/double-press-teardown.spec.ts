@@ -1,5 +1,5 @@
 /**
- * Removing a device ends its double-press gate (D1147): a press the gate still
+ * Removing a device ends its double-press gate (D1150): a press the gate still
  * holds is dropped and logged with the device tag, never emitted for a device
  * that is gone, and the slice subscription is released.
  *
@@ -126,7 +126,7 @@ function pressEvent(seq: number): SystemEvent {
   )
 }
 
-describe('removing a device ends its double-press gate (D1147)', () => {
+describe('removing a device ends its double-press gate (D1150)', () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())
 

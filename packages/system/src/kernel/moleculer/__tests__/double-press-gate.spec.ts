@@ -1,6 +1,6 @@
 /**
  * A device that opted in gets ONE `double-press` event for two presses of the
- * same button inside its window, and no single (D1147). Everything else is
+ * same button inside its window, and no single (D1150). Everything else is
  * untouched: a device that did not opt in emits at once, a different button
  * never pairs, a press that is not a `press` kind passes through.
  */

@@ -1,6 +1,6 @@
 /**
  * `brightness.stepBrightness` and `fan-control.toggleOscillating` are kernel
- * defaults (D1146): they read the owner's own slice, compute the absolute
+ * defaults (D1149): they read the owner's own slice, compute the absolute
  * value and call the provider's absolute setter. An unknown slice refuses and
  * logs the device (D393) — it never guesses.
  */

@@ -1,6 +1,6 @@
 /**
  * `event-emitter` double-press — server-side `ConfigUISchema` builder and
- * form-patch parser (D1147), registered against the `event-double-press`
+ * form-patch parser (D1150), registered against the `event-double-press`
  * builderId in `device-config-contribution.ts`. Same archetype as
  * `day-night-config-schema.ts`: `getOptions` says what the device is set to
  * and may be set to, one `setSettings` applies a partial change.

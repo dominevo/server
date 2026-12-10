@@ -107,7 +107,7 @@ export interface IDeviceRuntimeState {
   /**
    * Put `filter` between a driver's write of `capName` and its commit. One
    * filter per cap; a second install replaces the first. The kernel uses it
-   * to keep a slice field in step with what it has RELEASED (D1147).
+   * to keep a slice field in step with what it has RELEASED (D1150).
    */
   installWriteFilter?(capName: string, filter: RuntimeWriteFilter): void
 }

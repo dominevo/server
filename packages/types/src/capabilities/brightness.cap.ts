@@ -88,7 +88,7 @@ export const brightnessCapability = {
       },
     ),
     // The kernel installs this at native-cap registration for a provider that
-    // does not write one (D1146): read the `level` slice, clamp, call
+    // does not write one (D1149): read the `level` slice, clamp, call
     // `setBrightness`. An unknown level refuses. No effect: the outcome
     // depends on a state the action does not name.
     /** Move the level by a signed number of percentage points, clamped to 0..100. */

@@ -1,5 +1,5 @@
 ---
-id: D1147
+id: D1150
 title: A double press is synthesised at the source, opted into per device as a device setting
 status: accepted
 date: 2026-12-09

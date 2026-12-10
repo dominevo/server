@@ -1,7 +1,7 @@
 /**
  * The double-press opt-in lives only in the per-device settings store, is
  * edited through the two methods the kernel installs, and shows up as a
- * `double-press` twin of each press in the device's vocabulary (D1147).
+ * `double-press` twin of each press in the device's vocabulary (D1150).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {

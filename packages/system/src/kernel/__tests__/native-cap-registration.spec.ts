@@ -194,7 +194,7 @@ describe('registerNativeCap — default switch.toggle', () => {
   })
 })
 
-describe('registerNativeCap — default relative actions (D1146)', () => {
+describe('registerNativeCap — default relative actions (D1149)', () => {
   it('steps a brightness provider that only wrote setBrightness, from the brightness slice', async () => {
     const h = hubContexts()
     const ctx = h.contextFor('addon-a', 5768)

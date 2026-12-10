@@ -46,7 +46,7 @@ export const EventEmitterStatusSchema = z.object({
 })
 export type EventEmitterStatus = z.infer<typeof EventEmitterStatusSchema>
 
-/** The native token of the event the kernel derives from two presses (D1147). */
+/** The native token of the event the kernel derives from two presses (D1150). */
 export const DOUBLE_PRESS_EVENT_ID = 'double-press'
 /** Window a freshly enabled opt-in starts with. */
 export const DOUBLE_PRESS_DEFAULT_WINDOW_MS = 400
@@ -81,7 +81,7 @@ export const eventEmitterCapability = {
   deviceNative: true,
   mode: 'singleton',
   deviceTypes: [DeviceType.EventEmitter],
-  // The double-press opt-in (D1147) is a derived form: the kernel installs both
+  // The double-press opt-in (D1150) is a derived form: the kernel installs both
   // methods at native-cap registration, so no provider writes one.
   deviceConfig: {
     ui: { kind: 'derived-form', builderId: 'event-double-press', tab: 'general' },
