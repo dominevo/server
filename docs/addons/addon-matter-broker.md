@@ -136,3 +136,27 @@ Every event that is dropped is logged on the device with the reason.
 
 Lock and unlock send `lockDoor` / `unlockDoor`. The device shows locking or
 unlocking until the subscription reports the outcome.
+
+## Reading one attribute for diagnosis
+
+`matterReadAttribute` is an admin-only custom action of the addon
+(`packages/addon-matter-broker/src/matter-attribute-read.ts`). It reads one
+endpoint / cluster / attribute off the device now, through the controller's
+cluster read, and answers the decoded value. Ids are decimal; `networkId` is
+the fabric id `meshNetworks` lists and `nodeId` the node id on the network page.
+
+```bash
+node scripts/hub/hub.mjs POST addons.custom \
+  '{"addonId":"matter-broker","action":"matterReadAttribute","input":{"networkId":"<fabric id>","nodeId":"<node id>","endpointId":1,"clusterId":257,"attributeId":48}}'
+# → { ok: true, deviceId, value, readAt, … }
+# → { ok: false, reason, message, available? }
+```
+
+A read that cannot answer never returns an empty value. `reason` is one of
+`unknown-network`, `controller-offline`, `node-not-commissioned`,
+`node-offline` (the node is not dialled), `unknown-endpoint`,
+`unknown-cluster`, `unknown-attribute`, `read-failed`; the three `unknown-*`
+answers for endpoint, cluster and attribute list the ids that do exist in
+`available`. A 64-bit integer too large for a number is a decimal string and
+bytes are hex. Every refusal is logged with the node's `deviceId` tag when the
+node is adopted.

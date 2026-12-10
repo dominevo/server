@@ -3,7 +3,7 @@ import {
   BaseDeviceProvider,
   brokerCapability,
   MeshScanTracker,
-  meshPageActions,
+  type MeshPageNetwork,
   type AddonInitResult,
   type IAddonPageProvider,
   createEvent,
@@ -44,6 +44,12 @@ import {
 import { matterCommands, matterNodes } from './matter-gateway.js'
 import { MESH_REFRESH_INTERVAL_MS, matterMesh } from './matter-mesh.js'
 import { buildMatterMeshPageHandlers } from './matter-mesh-page-actions.js'
+import {
+  buildMatterAttributeReadHandlers,
+  matterActions,
+  type MatterActions,
+  type MatterAttributeReadHandlers,
+} from './matter-attribute-read.js'
 import { MATTER_PAGES } from './mesh-page.js'
 import type { MatterAttributeReport, MatterNodeSnapshot } from './matter-controller.js'
 import {
@@ -113,7 +119,7 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
     super({ ...DEFAULTS })
   }
 
-  protected override async onInitialize(): Promise<AddonInitResult<typeof meshPageActions>> {
+  protected override async onInitialize(): Promise<AddonInitResult<MatterActions>> {
     this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     const regs = this.providerRegistrationsFromSuper(await super.onInitialize())
 
@@ -198,33 +204,52 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
         },
         { capability: addonPagesSourceCapability, provider: this.buildPagesProvider() },
       ],
-      customActions: meshPageActions,
-      actionHandlers: buildMatterMeshPageHandlers({
-        mesh: matterMesh,
-        networks: () =>
-          this.activeBrokers.map((entry) => ({
-            id: entry.id,
-            name: entry.name,
-            connected: this.registry?.get(entry.id)?.status === 'connected',
-          })),
-        scans: new MeshScanTracker(Date.now, (networkId, scan) => {
-          // A scan nobody polls must not fail silently.
-          if (scan.error === null) {
-            this.ctx.logger.info('Matter: network scan finished', {
-              meta: {
-                networkId,
-                readNodes: scan.result?.readNodes ?? null,
-                failedNodes: scan.result?.failedNodes ?? null,
-              },
-            })
-          } else {
-            this.ctx.logger.warn('Matter: network scan failed', {
-              meta: { networkId, error: scan.error },
-            })
-          }
+      customActions: matterActions,
+      actionHandlers: {
+        ...this.buildAttributeReadHandlers(),
+        ...buildMatterMeshPageHandlers({
+          mesh: matterMesh,
+          networks: () => this.meshNetworks(),
+          scans: new MeshScanTracker(Date.now, (networkId, scan) => {
+            // A scan nobody polls must not fail silently.
+            if (scan.error === null) {
+              this.ctx.logger.info('Matter: network scan finished', {
+                meta: {
+                  networkId,
+                  readNodes: scan.result?.readNodes ?? null,
+                  failedNodes: scan.result?.failedNodes ?? null,
+                },
+              })
+            } else {
+              this.ctx.logger.warn('Matter: network scan failed', {
+                meta: { networkId, error: scan.error },
+              })
+            }
+          }),
         }),
-      }),
+      },
     }
+  }
+
+  /** The fabrics this addon holds, with whether each controller is up. */
+  private meshNetworks(): readonly MeshPageNetwork[] {
+    return this.activeBrokers.map((entry) => ({
+      id: entry.id,
+      name: entry.name,
+      connected: this.registry?.get(entry.id)?.status === 'connected',
+    }))
+  }
+
+  /** The admin read of one endpoint/cluster/attribute, over the live controllers. */
+  private buildAttributeReadHandlers(): MatterAttributeReadHandlers {
+    return buildMatterAttributeReadHandlers({
+      networks: () => this.meshNetworks(),
+      nodeOf: (brokerId, nodeId) => matterNodes.getNode(brokerId, nodeId),
+      read: (brokerId, nodeId, requests) =>
+        this.requireRegistry().readAttributes(brokerId, nodeId, requests),
+      deviceIdOf: (nodeId) => matterNodes.deviceIdFor(nodeId),
+      logger: this.ctx.logger,
+    })
   }
 
   /** The Matter network page, mirroring the manifest `pages[]` entry. */
@@ -705,3 +730,6 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
     return this.registry
   }
 }
+
+/** The catalog the addon registers, under the entry module's conventional name. */
+export { matterActions as customActions } from './matter-attribute-read.js'
