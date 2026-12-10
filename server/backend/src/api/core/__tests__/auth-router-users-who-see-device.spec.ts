@@ -9,7 +9,7 @@
 import { CapabilityRegistry, staticJwtSigningKey } from '@dominevo/server/system'
 import type { DeviceScopeLookup } from '@dominevo/server/system'
 import { userManagementCapability } from '@dominevo/types'
-import type { UserScope } from '@dominevo/types'
+import type { IScopedLogger, UserScope } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { AuthService } from '../../../core/auth/auth.service.js'
 import type { AuthenticatedAgent, TrpcContext } from '../../trpc/trpc.context.js'
@@ -36,13 +36,20 @@ const USERS = [
   stored('root', true, []),
 ]
 
-function caller(admin = true) {
-  const registry = new CapabilityRegistry({
+function noopLogger(): IScopedLogger {
+  const logger: IScopedLogger = {
     debug: () => {},
     info: () => {},
     warn: () => {},
     error: () => {},
-  })
+    child: () => logger,
+    withTags: () => logger,
+  }
+  return logger
+}
+
+function caller(admin = true) {
+  const registry = new CapabilityRegistry(noopLogger())
   registry.ready()
   registry.declareCapability(userManagementCapability)
   registry.registerProvider('user-management', 'local-auth', { listUsers: async () => USERS })
