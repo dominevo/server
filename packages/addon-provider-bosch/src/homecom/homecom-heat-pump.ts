@@ -22,7 +22,7 @@ import type {
 } from './homecom-bridge.js'
 
 /**
- * Heat-pump view of a hydronic gateway (D1026), read through the `homecom_alt` bridge.
+ * Heat-pump view of a hydronic gateway (D1152), read through the `homecom_alt` bridge.
  *
  * The resources and their payload shapes are the library's (`HomeComK40.async_update`), read
  * by the library's own device class. A resource the gateway did not answer, or

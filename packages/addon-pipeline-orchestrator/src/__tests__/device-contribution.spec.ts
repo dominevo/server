@@ -180,6 +180,44 @@ describe('PipelineOrchestratorAddon — device-settings contribution', () => {
     expect(contribution!.sections.map((s) => s.id)).not.toContain('detection-sources')
   })
 
+  describe('the device-activity motion source is offered only where it can be raised (#1103)', () => {
+    async function motionOptions(opts: {
+      hasActivitySignal: boolean
+      stored?: readonly string[]
+    }): Promise<readonly { value: string; label: string; description?: string }[]> {
+      const { addon, store } = makeAddon()
+      const internals = addon as unknown as {
+        deviceHasActivitySignalCap: (deviceId: number) => Promise<boolean>
+      }
+      internals.deviceHasActivitySignalCap = async () => opts.hasActivitySignal
+      if (opts.stored) store[CAM_ID] = { motionSources: opts.stored }
+      const contribution = await addon.getDeviceSettingsContribution({ deviceId: CAM_ID })
+      const field = contribution!.sections
+        .flatMap((s) => s.fields)
+        .find((f) => f.key === 'motionSources')
+      return field && 'options' in field ? (field.options ?? []) : []
+    }
+
+    it('an Amcrest-like camera (no recording-signal) is not offered it', async () => {
+      const options = await motionOptions({ hasActivitySignal: false })
+      expect(options.map((o) => o.value)).toEqual(['analyzer', 'onboard'])
+    })
+
+    it('a recording-signal device is offered it, under the clear label', async () => {
+      const options = await motionOptions({ hasActivitySignal: true })
+      expect(options.find((o) => o.value === 'device-activity')?.label).toBe(
+        'While the device is working',
+      )
+    })
+
+    it('a stored pick the device cannot raise stays visible, marked not reported', async () => {
+      const options = await motionOptions({ hasActivitySignal: false, stored: ['device-activity'] })
+      expect(options.find((o) => o.value === 'device-activity')?.description).toBe(
+        'Not reported by this device',
+      )
+    })
+  })
+
   it('an unset camera shows the CLUSTER detection default, not the schema constant (D1104)', async () => {
     const { addon, cluster } = makeAddon()
     cluster.current = { detectionStreamProfile: 'low', detectionFps: 5 }

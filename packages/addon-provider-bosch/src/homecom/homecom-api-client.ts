@@ -85,7 +85,7 @@ export interface HomeComSystemSnapshot {
   readonly dhw: HomeComDhw | null
   readonly deviceType?: string
   readonly family?: HomeComResourceFamily
-  /** The heat-pump view, present when the gateway has a heat pump (D1026). */
+  /** The heat-pump view, present when the gateway has a heat pump (D1152). */
   readonly heatPump?: HomeComHeatPumpReading
   /** The bridge reading this snapshot was built from (k40, k30, icom); its writes use the bridge. */
   readonly bridge?: HomeComBridgeReading
@@ -109,7 +109,7 @@ export interface HomeComApiClient {
   setFanMode(circuitId: string, fanMode: string): Promise<void>
   setSwingVertical(circuitId: string, on: boolean): Promise<void>
   setSwingHorizontal(circuitId: string, on: boolean): Promise<void>
-  /** Sends already validated heat-pump writes through the bridge (D1026). */
+  /** Sends already validated heat-pump writes through the bridge (D1152). */
   writeHeatPump(writes: readonly HomeComBridgeWrite[]): Promise<void>
   /** One raw GET of a resource path, status and body as the gateway answered (diagnostics). */
   readResource(path: string): Promise<HomeComResourceAnswer>

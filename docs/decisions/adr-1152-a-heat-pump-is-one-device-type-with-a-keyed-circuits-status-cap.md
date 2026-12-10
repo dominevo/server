@@ -1,5 +1,5 @@
 ---
-id: D1026
+id: D1152
 title: A heat pump is one device type with one status cap that carries its circuits as a keyed array
 status: accepted
 date: 2026-11-09

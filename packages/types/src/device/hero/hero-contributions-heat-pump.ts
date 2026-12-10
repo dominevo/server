@@ -1,5 +1,5 @@
 /**
- * The heat pump's contribution to a hero (D1026): the compressor scene, every
+ * The heat pump's contribution to a hero (D1152): the compressor scene, every
  * circuit as a row with its own label and icon, the powers as pills (the
  * instantaneous COP is "—" when it cannot be computed) and a "System" group with
  * one selector per mode. Values and their limits come from the slice, which the
@@ -210,7 +210,7 @@ const PROGRAMME = /^hm\d+$/
 /**
  * Holiday is two segments, off / programme. Choosing "programme" keeps the programme
  * that is set, else the first one the gateway allowed, so a write never leaves
- * `allowed`. The full hm1..hm8 pick is not in the hero (D1026). A holiday whose values
+ * `allowed`. The full hm1..hm8 pick is not in the hero (D1152). A holiday whose values
  * are not programmes keeps the plain selector.
  */
 function holidayRow(def: SystemModeDef, setting: HeatPumpOptionSetting): Draft<HeroRow> | null {

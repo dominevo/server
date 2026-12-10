@@ -1826,6 +1826,7 @@ export {
   DetectionSourcesSchema,
   FrameLazyCountersSchema,
   FrameLazyMetricsSchema,
+  DEVICE_ACTIVITY_UNAVAILABLE_DESCRIPTION,
   MOTION_SOURCE_LABELS,
   MotionSourceEnum,
   MotionSourcesSchema,

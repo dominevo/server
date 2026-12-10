@@ -1,5 +1,5 @@
 ---
-id: D1025
+id: D1153
 title: A SingleKey ID sign-in runs in the operator's own browser with a written guide, never through the hub proxy
 status: accepted
 date: 2026-11-09

@@ -9,7 +9,7 @@ applies-to:
   - packages/addon-import-alexa/src/alexa-proxy-login-manager.ts
 ---
 
-> Bosch HomeCom and Home Connect no longer use this proxy (D1025: the SingleKey ID captcha is bound to
+> Bosch HomeCom and Home Connect no longer use this proxy (D1153: the SingleKey ID captcha is bound to
 > SingleKey's domains). Alexa still does.
 
 ## Context
@@ -87,7 +87,7 @@ origin and relies on the reverse proxy forwarding `/addon/…`.
 ## Enforcement
 
 Specs in `packages/types/src/vendor-login-proxy/__tests__` (rewriting, cookies, allow-list,
-replay and expiry), a Bosch login-proxy spec (deleted when D1025 retired the Bosch path) and
+replay and expiry), a Bosch login-proxy spec (deleted when D1153 retired the Bosch path) and
 `packages/addon-import-alexa/src/__tests__/alexa-login-through-hub-proxy.spec.ts`
 (loopback bind asserted on the options alexa-cookie2 receives). No guard; review only for
 a new vendor's host list.

@@ -18,11 +18,11 @@ the operator would still rather take from a dedicated meter (the Enpal heat-pump
 power-meter child). Without electrical power the instant COP, the hero pills and
 the recorded series are empty. Adding `HeatPump` to the power-meter device types
 was rejected: it would show a second card and record the same series twice
-(D1026, "no value is recorded twice").
+(D1152, "no value is recorded twice").
 
 ## Decision
 
-Amends D1026. `heat-pump-status` lists `power.electricalW` and
+Amends D1152. `heat-pump-status` lists `power.electricalW` and
 `energy.electricalKwh` in `customize.overridable`, each with its own scalar
 `replace` target (`electrical-power`, `electrical-energy`; D984, D1034). The
 operator picks the source device by hand (D356); the unit is checked at the

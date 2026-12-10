@@ -251,13 +251,15 @@ eval "$(cat "$SCOPE_FILE")"
 # one-action-block guard (D983, a ~1 s source scan) rides here too: it sat red
 # on main unseen because no stage ran it. So does the undeclared-secret-field
 # guard (D783, a ~5 s source scan): it sat red on main for the same reason
-# (planning#591).
+# (planning#591). The decision-id guard rides here too: two branches took the
+# same D-number and it sat red on main because only Checks ran it (<1 s).
 run_stage testLoadGuards LOAD_GUARDS_RESULT "test-load guards" \
   bash -c 'npx tsx scripts/check-vitest-max-workers.ts \
     && npx tsx scripts/check-no-tsc6-typecheck.ts \
     && npx tsx scripts/check-action-block-importers.ts \
     && npx tsx scripts/check-secret-fields-declared.ts \
-    && npx tsx scripts/check-no-hand-set-features.ts'
+    && npx tsx scripts/check-no-hand-set-features.ts \
+    && npx tsx scripts/check-decision-ids-unique.ts'
 
 # D28 barrel guards, source half (CI: "Runner and addon barrel guards"; the list
 # is scripts/ci/run-barrel-guards.sh, shared with ci.yml). ~1 s.

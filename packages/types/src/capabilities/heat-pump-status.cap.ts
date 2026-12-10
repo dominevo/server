@@ -5,7 +5,7 @@ import { DeviceType } from '../device/device-type.js'
 import { IconKeySchema } from '../device/icon-catalog.js'
 import { readingMeta } from '../units/quantity.js'
 /**
- * Heat pump status (D1026): the one main, READ-ONLY cap of a heat pump. Every
+ * Heat pump status (D1152): the one main, READ-ONLY cap of a heat pump. Every
  * circuit the gateway reports is an entry of `circuits[]` — heating, hot water,
  * cooling or solar, any number — so no circuit needs a device of its own to be
  * seen. The settable parameters are typed methods of `heat-pump-control`; the
@@ -345,7 +345,7 @@ export const heatPumpStatusCapability = {
   customize: heatPumpStatusCustomize,
   /**
    * History (D850, D917): the heat source's own series only. A circuit's
-   * temperature, setpoint and mode are recorded on its CHILD device (D1026 section 5),
+   * temperature, setpoint and mode are recorded on its CHILD device (D1152 section 5),
    * never twice here. The demand is a state (D896); the energy totals and the
    * working time are lifetime counters, the kWh of a period is computed at read
    * time (D944). The COP is never recorded: it derives from the two powers.

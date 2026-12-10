@@ -24,7 +24,7 @@ function reading(patch: (r: HomeComBridgeReading) => HomeComBridgeReading = (r) 
   return heatPumpReadingFrom(patch(k40Reading()))
 }
 
-describe('HomeCom heat pump mapping from the bridge (D1026)', () => {
+describe('HomeCom heat pump mapping from the bridge (D1152)', () => {
   it('maps the heat-source values the K40 answered into the cap fields', () => {
     const status = heatPumpStatusFrom(reading(), 1000)
     expect(HeatPumpStatusSchema.safeParse(status).success).toBe(true)

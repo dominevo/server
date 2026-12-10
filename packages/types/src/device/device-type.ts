@@ -115,7 +115,7 @@ export enum DeviceType {
   Gateway = 'gateway',
   /** A heat pump (any vendor): the compressor unit with its circuits (heating, hot
    *  water, cooling, solar), its system modes and its power. One main read-only
-   *  `heat-pump-status` cap carries all of it; `heat-pump-control` sets it (D1026). */
+   *  `heat-pump-status` cap carries all of it; `heat-pump-control` sets it (D1152). */
   HeatPump = 'heat-pump',
   /** A road vehicle reached through its maker's connected-car account: odometer, range,
    *  openings, tyre warnings and the 12 V battery in one read-only `vehicle` cap; where it

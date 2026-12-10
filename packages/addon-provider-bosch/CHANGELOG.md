@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Internal: code comments cite the renumbered heat pump decision (D1152); no behaviour change.
+
 ## [0.1.7] - 2026-12-06
 
 ### Changed
