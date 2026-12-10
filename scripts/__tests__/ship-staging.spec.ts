@@ -4,7 +4,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 // @ts-expect-error plain .mjs script, no declaration file
-import { classifyRun, isStageGreen, stagingBranchName } from '../ship-staging.mjs'
+import {
+  activeStagingRuns,
+  classifyRun,
+  isStageGreen,
+  stagingBranchName,
+  waitForIdleStaging,
+} from '../ship-staging.mjs'
 
 const promote = join(import.meta.dirname, '../ci/promote-staging.sh')
 
@@ -158,6 +164,11 @@ function setup(): Repo {
 interface NewCommit {
   readonly ref: string
   readonly file: string
+  /** commit author e-mail and subject; default the fixture identity and the file name */
+  readonly authorEmail?: string
+  readonly subject?: string
+  /** parent ref; default the template main */
+  readonly parent?: string
 }
 
 // One `fast-import` writes any number of commits, each a child of the template's
@@ -168,10 +179,11 @@ function commitsOnMain(work: string, commits: readonly NewCommit[]): string[] {
   const stream = commits.flatMap((c, i) => [
     `commit ${c.ref}`,
     `mark :${i + 1}`,
+    `author bot <${c.authorEmail ?? 't@example.com'}> 1700000100 +0000`,
     'committer t <t@example.com> 1700000100 +0000',
-    `data ${Buffer.byteLength(c.file)}`,
-    c.file,
-    'from refs/heads/main',
+    `data ${Buffer.byteLength(c.subject ?? c.file)}`,
+    c.subject ?? c.file,
+    `from ${c.parent ?? 'refs/heads/main'}`,
     `M 100644 inline ${c.file}`,
     `data ${Buffer.byteLength(c.file)}`,
     c.file,
@@ -251,5 +263,191 @@ describe('promote-staging.sh against a real remote', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+
+  describe('main moved only by bot commits (D1147)', () => {
+    const BOT = 'actions@github.com'
+    const VIEWER = 'chore: viewer v0.1.68 (abc1234)'
+    const PUBLISH = 'chore: publish packages (patch) [skip ci]'
+
+    // main = template + the given main-side commits; staging = the tested commit,
+    // based on the TEMPLATE main (it never saw the main-side commits).
+    function movedMain(
+      work: string,
+      mainSide: readonly NewCommit[],
+      tested: NewCommit,
+    ): { sha: string; moved: string } {
+      const made = commitsOnMain(work, [tested, ...mainSide])
+      const sha = made[0] ?? ''
+      // chain the main-side commits so main is a linear history past the template
+      const refs = mainSide.map((c) => c.ref.replace('refs/heads/', ''))
+      git(work, 'push', 'origin', 'tested:refs/heads/staging/x')
+      let moved = ''
+      for (const ref of refs) {
+        git(work, 'push', '-f', 'origin', `${ref}:refs/heads/main`)
+        moved = git(work, 'rev-parse', ref)
+      }
+      return { sha, moved }
+    }
+
+    it('absorbs viewer-pin and publish commits on disjoint paths, without a retest', () => {
+      const { dir, bare, work } = setup()
+      try {
+        const { sha, moved } = movedMain(
+          work,
+          [
+            {
+              ref: 'refs/heads/bot1',
+              file: 'viewer.pin',
+              authorEmail: BOT,
+              subject: VIEWER,
+            },
+          ],
+          { ref: 'refs/heads/tested', file: 'b.txt' },
+        )
+        const r = run(work, sha, 'staging/x')
+        expect(r.code).toBe(0)
+        const main = git(bare, 'rev-parse', 'main')
+        expect(main).not.toBe(sha)
+        expect(main).not.toBe(moved)
+        // main is the bot commit with the tested commit replayed on top
+        expect(git(bare, 'rev-parse', 'main~1')).toBe(moved)
+        expect(git(bare, 'show', 'main:b.txt')).toBe('b.txt')
+        expect(git(bare, 'show', 'main:viewer.pin')).toBe('viewer.pin')
+        expect(git(bare, 'branch', '--list', 'staging/x')).toBe('')
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    })
+
+    it('absorbs two bot commits in a row', () => {
+      const { dir, bare, work } = setup()
+      try {
+        const { sha } = movedMain(
+          work,
+          [
+            {
+              ref: 'refs/heads/bot1',
+              file: 'viewer.pin',
+              authorEmail: BOT,
+              subject: VIEWER,
+            },
+            {
+              ref: 'refs/heads/bot2',
+              file: 'pkg.json',
+              authorEmail: BOT,
+              subject: PUBLISH,
+              parent: 'refs/heads/bot1',
+            },
+          ],
+          { ref: 'refs/heads/tested', file: 'b.txt' },
+        )
+        expect(run(work, sha, 'staging/x').code).toBe(0)
+        expect(git(bare, 'show', 'main:b.txt')).toBe('b.txt')
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    })
+
+    it('refuses when a human commit is on main', () => {
+      const { dir, bare, work } = setup()
+      try {
+        const { sha, moved } = movedMain(work, [{ ref: 'refs/heads/human', file: 'c.txt' }], {
+          ref: 'refs/heads/tested',
+          file: 'b.txt',
+        })
+        const r = run(work, sha, 'staging/x')
+        expect(r.code).toBe(1)
+        expect(r.out).toContain('not a bot commit')
+        expect(git(bare, 'rev-parse', 'main')).toBe(moved)
+        expect(git(bare, 'branch', '--list', 'staging/x')).toContain('staging/x')
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    })
+
+    it('refuses a bot-looking subject from a non-bot author', () => {
+      const { dir, bare, work } = setup()
+      try {
+        const { sha, moved } = movedMain(
+          work,
+          [{ ref: 'refs/heads/fake', file: 'c.txt', subject: VIEWER }],
+          { ref: 'refs/heads/tested', file: 'b.txt' },
+        )
+        expect(run(work, sha, 'staging/x').code).toBe(1)
+        expect(git(bare, 'rev-parse', 'main')).toBe(moved)
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    })
+
+    it('refuses when the bot commit and the tested commit touch the same path', () => {
+      const { dir, bare, work } = setup()
+      try {
+        const { sha, moved } = movedMain(
+          work,
+          [
+            {
+              ref: 'refs/heads/bot1',
+              file: 'same.txt',
+              authorEmail: BOT,
+              subject: VIEWER,
+            },
+          ],
+          { ref: 'refs/heads/tested', file: 'same.txt' },
+        )
+        const r = run(work, sha, 'staging/x')
+        expect(r.code).toBe(1)
+        expect(r.out).toContain('same.txt')
+        expect(git(bare, 'rev-parse', 'main')).toBe(moved)
+        expect(git(bare, 'branch', '--list', 'staging/x')).toContain('staging/x')
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    })
+  })
+})
+
+describe('waiting for staging CI before a viewer pin', () => {
+  const row = (headBranch: string, status: string) => ({
+    headBranch,
+    status,
+    databaseId: 1,
+  })
+
+  it('only a not-completed run on a staging/* branch counts', () => {
+    expect(
+      activeStagingRuns([
+        row('main', 'in_progress'),
+        row('staging/a', 'completed'),
+        row('staging/b', 'in_progress'),
+        row('staging/c', 'queued'),
+      ]).map((r) => r.headBranch),
+    ).toEqual(['staging/b', 'staging/c'])
+  })
+
+  it('waits until the staging run completes', async () => {
+    const polls = [[row('staging/a', 'in_progress')], [row('staging/a', 'in_progress')], []]
+    let slept = 0
+    const idle = await waitForIdleStaging({
+      list: () => polls.shift() ?? [],
+      sleep: async () => {
+        slept++
+      },
+      timeoutMs: 1000,
+      pollMs: 10,
+    })
+    expect(idle).toBe(true)
+    expect(slept).toBe(2)
+  })
+
+  it('gives up after the bound while a staging run is still active', async () => {
+    const idle = await waitForIdleStaging({
+      list: () => [row('staging/a', 'in_progress')],
+      sleep: async () => {},
+      timeoutMs: 50,
+      pollMs: 10,
+    })
+    expect(idle).toBe(false)
   })
 })
