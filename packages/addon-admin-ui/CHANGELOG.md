@@ -20,16 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Customize: explanatory sentences moved from the layout into info tooltips, and linked devices, cameras and triggers get an Add button on their section once they list entries
 - Load-balancing share source, crop ratio, user role and Apple node choices share one segmented control with arrow-key navigation
 - The Triggered by section of a device's Customize tab picks any action the device offers, not only on, off and toggle; holding a switch on for a time is a checkbox on switch.on
-
-
-
-
-
-
-
-
-
 - The device page's Delete shows what uses the device before you confirm
+
+
 
 
 
