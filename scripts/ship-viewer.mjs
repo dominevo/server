@@ -21,6 +21,7 @@
  * previous bundle for hours and nothing said so.
  *
  * Usage:
+ *   node scripts/ship-viewer.mjs --wait-staging  # run BEFORE the release: waits (max 45 min) for staging/* CI runs, exits 1 on timeout
  *   node scripts/ship-viewer.mjs --check   # verify app, bundle and hub agree
  *   node scripts/ship-viewer.mjs           # print the release flow
  */
@@ -28,6 +29,7 @@ import { execFileSync, execSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
+import { waitForIdleStaging } from "./ship-staging.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const VIEWER = path.join(ROOT, "viewer");
@@ -46,6 +48,28 @@ const HUB =
     : "https://<hub-host>:4443");
 
 const CHECK_ONLY = process.argv.includes("--check");
+const WAIT_STAGING = process.argv.includes("--wait-staging");
+const STAGING_WAIT_MS = 45 * 60 * 1000;
+const STAGING_POLL_MS = 30 * 1000;
+
+/** Rows of the ci.yml runs that are not completed (the query ship-staging uses). */
+function listOpenCiRuns() {
+  const out = execFileSync(
+    "gh",
+    [
+      "run",
+      "list",
+      "--workflow",
+      "ci.yml",
+      "--limit",
+      "50",
+      "--json",
+      "status,headBranch,databaseId",
+    ],
+    { cwd: ROOT, encoding: "utf-8" },
+  );
+  return JSON.parse(out || "[]");
+}
 
 function capture(cmd, args, cwd) {
   return execFileSync(cmd, args, { cwd, encoding: "utf-8" }).trim();
@@ -95,9 +119,29 @@ function report() {
   return { app, head, bundle };
 }
 
+if (WAIT_STAGING) {
+  // The viewer pin pushes to main: let a staging run finish first, bounded.
+  const idle = await waitForIdleStaging({
+    list: listOpenCiRuns,
+    sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+    timeoutMs: STAGING_WAIT_MS,
+    pollMs: STAGING_POLL_MS,
+    log: (m) => process.stdout.write(`  ${m}\n`),
+  });
+  if (!idle) {
+    process.stderr.write(
+      "\x1b[31m  ✘ a staging/* CI run is still active after 45 min: not releasing\x1b[0m\n",
+    );
+    process.exit(1);
+  }
+  process.stdout.write("\x1b[32m  ✔ no staging CI run in flight\x1b[0m\n");
+  process.exit(0);
+}
+
 if (!CHECK_ONLY) {
   process.stdout.write(
     "Releasing the viewer is one entry now, CI end to end:\n\n" +
+      "  0. node scripts/ship-viewer.mjs --wait-staging   (no staging CI run in flight)\n" +
       "  1. in viewer/:  npm run release:ota:patch   (or release:native:patch)\n" +
       "  2. the viewer CI ships it and sends repository_dispatch `viewer-released`\n" +
       "  3. viewer-pin.yml pins the submodule, builds the bundle, pushes, and dispatches\n" +

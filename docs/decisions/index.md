@@ -4,7 +4,7 @@
 
 # Decisions
 
-1115 architecture decision records. One file per decision, never
+1116 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1129,6 +1129,7 @@ that rots.
 | D1146 | [A relative action is one kernel default per cap, over the owner's slice and its absolute setter](adr-1146-relative-actions-in-the-kernel.md) | ✅ accepted | 2026-12-09 |
 | D1147 | [A cross-origin video plays from an addon-signed, expiring, item-scoped link, never with a Bearer](adr-1147-a-cross-origin-video-plays-from-an-addon-signed-expiring-item-scoped-link-never-with-a-bearer.md) | ✅ accepted | 2026-12-10 |
 | D1147 | [A double press is synthesised at the source, opted into per device as a device setting](adr-1147-double-press-is-synthesised-at-the-source-and-opted-into-per-device.md) | ✅ accepted | 2026-12-09 |
+| D1148 | [Promote replays a tested sha on a main that moved only by bot commits on disjoint paths, without a retest](adr-1148-promote-absorbs-bot-only-commits-on-main-without-a-retest.md) | ✅ accepted | 2026-12-10 |
 | DNNN | [A rule groups system events that arrive within a few seconds into one summary](adr-DNNN-a-rule-groups-system-events-arriving-together.md) | 💭 proposed | 2026-11-12 |
 
 Conventions, and why the numbering looks the way it does:

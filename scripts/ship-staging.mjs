@@ -15,19 +15,20 @@
  *
  * Usage: npm run ship [-- --no-watch]
  */
-import { spawnSync } from 'node:child_process'
-import { pathToFileURL } from 'node:url'
+import { spawnSync } from "node:child_process";
+import { pathToFileURL } from "node:url";
 
 /** `staging/<branch>`, or `staging/<short sha>` from main / a detached HEAD. */
 export function stagingBranchName(currentBranch, sha) {
-  const branch = (currentBranch ?? '').trim()
-  if (branch.startsWith('staging/')) return branch
-  if (branch === '' || branch === 'HEAD' || branch === 'main') return `staging/${sha.slice(0, 10)}`
+  const branch = (currentBranch ?? "").trim();
+  if (branch.startsWith("staging/")) return branch;
+  if (branch === "" || branch === "HEAD" || branch === "main")
+    return `staging/${sha.slice(0, 10)}`;
   const safe = branch
-    .replace(/[^A-Za-z0-9._/-]+/g, '-')
-    .replace(/\/{2,}/g, '/')
-    .replace(/^[-/]+|[-/.]+$/g, '')
-  return safe === '' ? `staging/${sha.slice(0, 10)}` : `staging/${safe}`
+    .replace(/[^A-Za-z0-9._/-]+/g, "-")
+    .replace(/\/{2,}/g, "/")
+    .replace(/^[-/]+|[-/.]+$/g, "");
+  return safe === "" ? `staging/${sha.slice(0, 10)}` : `staging/${safe}`;
 }
 
 /**
@@ -36,11 +37,11 @@ export function stagingBranchName(currentBranch, sha) {
  */
 export function isStageGreen(output) {
   const verdicts = output
-    .split('\n')
+    .split("\n")
     .map((l) => l.trim())
-    .filter((l) => /^verify:stage (GREEN|RED)\b/.test(l))
-  const last = verdicts[verdicts.length - 1] ?? ''
-  return /^verify:stage GREEN\b/.test(last)
+    .filter((l) => /^verify:stage (GREEN|RED)\b/.test(l));
+  const last = verdicts[verdicts.length - 1] ?? "";
+  return /^verify:stage GREEN\b/.test(last);
 }
 
 /**
@@ -50,109 +51,169 @@ export function isStageGreen(output) {
  */
 export function classifyRun(jobs) {
   const failed = jobs
-    .filter((j) => j.conclusion === 'failure' || j.conclusion === 'timed_out')
-    .map((j) => j.name)
-  const promote = jobs.find((j) => j.name === 'promote')
-  if (promote?.conclusion === 'success') return { kind: 'promoted', failed: [] }
-  const testsFailed = failed.filter((n) => n !== 'promote')
-  if (testsFailed.length > 0) return { kind: 'red', failed: testsFailed }
+    .filter((j) => j.conclusion === "failure" || j.conclusion === "timed_out")
+    .map((j) => j.name);
+  const promote = jobs.find((j) => j.name === "promote");
+  if (promote?.conclusion === "success")
+    return { kind: "promoted", failed: [] };
+  const testsFailed = failed.filter((n) => n !== "promote");
+  if (testsFailed.length > 0) return { kind: "red", failed: testsFailed };
   // A failed promote is usually "main moved", but can also be a refused
   // workflow-file change or a failed branch delete: name it, read the log.
-  if (promote?.conclusion === 'failure') return { kind: 'promote-failed', failed: [] }
-  return { kind: 'unknown', failed }
+  if (promote?.conclusion === "failure")
+    return { kind: "promote-failed", failed: [] };
+  return { kind: "unknown", failed };
+}
+
+/**
+ * Runs of ci.yml on a `staging/*` branch that have not completed. The viewer
+ * pin pushes to main by itself: while one of these is in flight it would move
+ * main under a green run and the promote would have to absorb or refuse it.
+ */
+export function activeStagingRuns(rows) {
+  return rows.filter(
+    (r) => r.status !== "completed" && /^staging\//.test(r.headBranch ?? ""),
+  );
+}
+
+/**
+ * Polls `list()` (rows of `gh run list --json status,headBranch,databaseId`)
+ * until no staging run is active. Resolves true when idle, false on timeout.
+ */
+export async function waitForIdleStaging({
+  list,
+  sleep,
+  timeoutMs,
+  pollMs,
+  log = () => {},
+}) {
+  let waited = 0;
+  for (;;) {
+    const active = activeStagingRuns(list());
+    if (active.length === 0) return true;
+    if (waited >= timeoutMs) return false;
+    log(
+      `staging CI still running: ${active.map((r) => r.headBranch).join(", ")}`,
+    );
+    await sleep(pollMs);
+    waited += pollMs;
+  }
 }
 
 function sh(cmd, args, opts = {}) {
-  return spawnSync(cmd, args, { encoding: 'utf8', ...opts })
+  return spawnSync(cmd, args, { encoding: "utf8", ...opts });
 }
 
 function must(cmd, args, what) {
-  const r = sh(cmd, args, { stdio: ['ignore', 'pipe', 'inherit'] })
+  const r = sh(cmd, args, { stdio: ["ignore", "pipe", "inherit"] });
   if (r.status !== 0) {
-    console.error(`ship: ${what} failed`)
-    process.exit(1)
+    console.error(`ship: ${what} failed`);
+    process.exit(1);
   }
-  return (r.stdout ?? '').trim()
+  return (r.stdout ?? "").trim();
 }
 
 function runVerifyStage() {
-  const r = sh('npm', ['run', 'verify:stage'], {
-    stdio: ['ignore', 'pipe', 'pipe'],
+  const r = sh("npm", ["run", "verify:stage"], {
+    stdio: ["ignore", "pipe", "pipe"],
     maxBuffer: 64 * 1024 * 1024,
-  })
-  const out = `${r.stdout ?? ''}${r.stderr ?? ''}`
-  process.stdout.write(out)
-  return r.status === 0 && isStageGreen(out)
+  });
+  const out = `${r.stdout ?? ""}${r.stderr ?? ""}`;
+  process.stdout.write(out);
+  return r.status === 0 && isStageGreen(out);
 }
 
 function findRun(sha, branch) {
   for (let i = 0; i < 30; i++) {
-    const r = sh('gh', [
-      'run', 'list', '--workflow', 'ci.yml', '--branch', branch, '--commit', sha,
-      '--json', 'databaseId', '--limit', '1',
-    ])
+    const r = sh("gh", [
+      "run",
+      "list",
+      "--workflow",
+      "ci.yml",
+      "--branch",
+      branch,
+      "--commit",
+      sha,
+      "--json",
+      "databaseId",
+      "--limit",
+      "1",
+    ]);
     if (r.status === 0) {
-      const rows = JSON.parse(r.stdout || '[]')
-      if (rows.length > 0) return rows[0].databaseId
+      const rows = JSON.parse(r.stdout || "[]");
+      if (rows.length > 0) return rows[0].databaseId;
     }
-    sh('sleep', ['10'])
+    sh("sleep", ["10"]);
   }
-  return null
+  return null;
 }
 
 function main() {
-  const noWatch = process.argv.includes('--no-watch')
+  const noWatch = process.argv.includes("--no-watch");
   // A harness-made worktree has no per-package node_modules: self-heal the links.
-  sh('bash', ['scripts/worktree-setup.sh', '--link'], { stdio: 'inherit' })
-  if (must('git', ['status', '--porcelain'], 'git status') !== '') {
-    console.error('ship: the working tree is dirty; commit or discard first')
-    process.exit(1)
+  sh("bash", ["scripts/worktree-setup.sh", "--link"], { stdio: "inherit" });
+  if (must("git", ["status", "--porcelain"], "git status") !== "") {
+    console.error("ship: the working tree is dirty; commit or discard first");
+    process.exit(1);
   }
-  must('git', ['fetch', 'origin', 'main', '--quiet'], 'git fetch')
-  const rebase = sh('git', ['rebase', 'origin/main'], { stdio: 'inherit' })
+  must("git", ["fetch", "origin", "main", "--quiet"], "git fetch");
+  const rebase = sh("git", ["rebase", "origin/main"], { stdio: "inherit" });
   if (rebase.status !== 0) {
-    sh('git', ['rebase', '--abort'])
-    console.error('ship: rebase on origin/main conflicts; resolve it by hand, then ship again')
-    process.exit(1)
+    sh("git", ["rebase", "--abort"]);
+    console.error(
+      "ship: rebase on origin/main conflicts; resolve it by hand, then ship again",
+    );
+    process.exit(1);
   }
   if (!runVerifyStage()) {
-    console.error('ship: verify:stage is not GREEN; nothing was pushed')
-    process.exit(1)
+    console.error("ship: verify:stage is not GREEN; nothing was pushed");
+    process.exit(1);
   }
-  const sha = must('git', ['rev-parse', 'HEAD'], 'rev-parse')
-  const branch = stagingBranchName(must('git', ['rev-parse', '--abbrev-ref', 'HEAD'], 'branch'), sha)
+  const sha = must("git", ["rev-parse", "HEAD"], "rev-parse");
+  const branch = stagingBranchName(
+    must("git", ["rev-parse", "--abbrev-ref", "HEAD"], "branch"),
+    sha,
+  );
   // A re-ship of the same change replaces its staging branch; it is the author's own.
-  const push = sh('git', ['push', '--force', 'origin', `${sha}:refs/heads/${branch}`], {
-    stdio: ['ignore', 'inherit', 'inherit'],
-  })
+  const push = sh(
+    "git",
+    ["push", "--force", "origin", `${sha}:refs/heads/${branch}`],
+    {
+      stdio: ["ignore", "inherit", "inherit"],
+    },
+  );
   if (push.status !== 0) {
-    console.error(`ship: push to ${branch} failed`)
-    process.exit(1)
+    console.error(`ship: push to ${branch} failed`);
+    process.exit(1);
   }
-  console.log(`ship: pushed ${sha.slice(0, 10)} to ${branch}`)
-  if (noWatch) return
-  const runId = findRun(sha, branch)
+  console.log(`ship: pushed ${sha.slice(0, 10)} to ${branch}`);
+  if (noWatch) return;
+  const runId = findRun(sha, branch);
   if (runId === null) {
-    console.error('ship: no CI run appeared for that sha; check `gh run list --workflow ci.yml`')
-    process.exit(1)
+    console.error(
+      "ship: no CI run appeared for that sha; check `gh run list --workflow ci.yml`",
+    );
+    process.exit(1);
   }
-  sh('gh', ['run', 'watch', String(runId)], { stdio: 'inherit' })
-  const view = sh('gh', ['run', 'view', String(runId), '--json', 'jobs'])
-  const outcome = classifyRun(JSON.parse(view.stdout || '{"jobs":[]}').jobs)
-  if (outcome.kind === 'promoted') {
-    console.log(`ship: PROMOTED - main is now ${sha.slice(0, 10)}`)
-  } else if (outcome.kind === 'red') {
-    console.error(`ship: RED - failing jobs: ${outcome.failed.join(', ')} (run ${runId})`)
-    process.exit(1)
-  } else if (outcome.kind === 'promote-failed') {
+  sh("gh", ["run", "watch", String(runId)], { stdio: "inherit" });
+  const view = sh("gh", ["run", "view", String(runId), "--json", "jobs"]);
+  const outcome = classifyRun(JSON.parse(view.stdout || '{"jobs":[]}').jobs);
+  if (outcome.kind === "promoted") {
+    console.log(`ship: PROMOTED - main is now ${sha.slice(0, 10)}`);
+  } else if (outcome.kind === "red") {
+    console.error(
+      `ship: RED - failing jobs: ${outcome.failed.join(", ")} (run ${runId})`,
+    );
+    process.exit(1);
+  } else if (outcome.kind === "promote-failed") {
     console.error(
       `ship: tests green but promote failed (run ${runId}): usually main moved - rebase on origin/main and ship again; a workflow-file change must be pushed by hand; read the promote log for the reason`,
-    )
-    process.exit(1)
+    );
+    process.exit(1);
   } else {
-    console.error(`ship: run ${runId} ended without a verdict (cancelled?)`)
-    process.exit(1)
+    console.error(`ship: run ${runId} ended without a verdict (cancelled?)`);
+    process.exit(1);
   }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main()
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) main();
