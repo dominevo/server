@@ -5,6 +5,9 @@ import {
   FormSaveBar,
   Input,
   Select,
+  Selector,
+  type SelectorGroup,
+  type SelectorOption,
   Switch,
   Textarea,
   useDeviceManagerUpdateDeviceField,
@@ -1237,76 +1240,49 @@ interface FlagPickerProps {
 
 function FlagPicker({ id, disabled, catalogue, onPick }: FlagPickerProps): React.ReactElement {
   const { t } = useT()
-  const [open, setOpen] = useState(false)
 
-  // Group catalogue entries by their `group` field.
-  const grouped = useMemo(() => {
-    const out = new Map<MessageKey, FlagSuggestion[]>()
+  // Group catalogue entries by their `group` field, in catalogue order.
+  const groups = useMemo((): readonly SelectorGroup[] => {
+    const out = new Map<MessageKey, SelectorOption[]>()
     for (const s of catalogue) {
       const list = out.get(s.group) ?? []
-      list.push(s)
+      list.push({
+        value: s.label,
+        label: s.label,
+        ...(s.descriptionKey !== undefined ? { detail: t(s.descriptionKey) } : {}),
+      })
       out.set(s.group, list)
     }
-    return out
-  }, [catalogue])
+    return Array.from(out.entries()).map(([group, options]) => ({
+      id: group,
+      title: t(group),
+      options,
+    }))
+  }, [catalogue, t])
 
   return (
-    <div className="relative">
-      <Button
-        variant="unstyled"
-        id={id}
-        type="button"
-        disabled={disabled}
-        onClick={() => setOpen((v) => !v)}
-        className={
-          'inline-flex items-center gap-1 rounded-md border border-border bg-surface-hover ' +
-          'px-2 py-0.5 text-[10px] font-medium text-foreground-subtle hover:bg-surface-hover/70 ' +
-          'disabled:opacity-40 disabled:cursor-not-allowed transition-colors'
-        }
-      >
-        <Plus className="h-3 w-3" />
-        {t('ffmpeg.addFlag')}
-      </Button>
-      {open && !disabled && (
-        <>
-          {/* Click-outside scrim */}
-          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} aria-hidden="true" />
-          <div
-            className={
-              'absolute right-0 top-full z-50 mt-1 max-h-72 w-72 overflow-y-auto rounded-lg ' +
-              'border border-border bg-surface shadow-lg'
-            }
-            role="menu"
-          >
-            {Array.from(grouped.entries()).map(([groupName, entries]) => (
-              <div key={groupName} className="border-b border-border/30 last:border-b-0">
-                <div className="sticky top-0 bg-surface-hover/80 backdrop-blur px-2 py-1 text-[9px] font-semibold uppercase tracking-wider text-foreground-subtle">
-                  {t(groupName)}
-                </div>
-                {entries.map((s) => (
-                  <Button
-                    variant="unstyled"
-                    key={s.label}
-                    type="button"
-                    onClick={() => {
-                      onPick(s)
-                      setOpen(false)
-                    }}
-                    className="w-full text-left px-2 py-1.5 hover:bg-surface-hover transition-colors group"
-                  >
-                    <div className="font-mono text-[11px] text-foreground">{s.label}</div>
-                    {s.descriptionKey !== undefined && (
-                      <div className="text-[10px] text-foreground-subtle leading-snug mt-0.5">
-                        {t(s.descriptionKey)}
-                      </div>
-                    )}
-                  </Button>
-                ))}
-              </div>
-            ))}
-          </div>
-        </>
+    <Selector
+      kind="menu"
+      trigger="chip"
+      label={t('ffmpeg.addFlag')}
+      triggerIcon={<Plus className="h-3 w-3" />}
+      groups={groups}
+      disabled={disabled}
+      testId={id}
+      renderOption={(option) => (
+        <span className="block">
+          <span className="block font-mono text-caption text-foreground">{option.label}</span>
+          {option.detail !== undefined && (
+            <span className="mt-0.5 block text-caption leading-snug text-foreground-subtle">
+              {option.detail}
+            </span>
+          )}
+        </span>
       )}
-    </div>
+      onAction={(value) => {
+        const suggestion = catalogue.find((s) => s.label === value)
+        if (suggestion !== undefined) onPick(suggestion)
+      }}
+    />
   )
 }
