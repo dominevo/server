@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Updating an addon whose install folder had gone missing now installs the new version instead of failing with 'install dir missing'.
 
+
 ## [0.1.106] - 2026-12-10
 
 ### Added
