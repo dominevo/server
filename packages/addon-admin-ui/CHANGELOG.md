@@ -20,6 +20,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Customize: explanatory sentences moved from the layout into info tooltips, and linked devices, cameras and triggers get an Add button on their section once they list entries
 - Load-balancing share source, crop ratio, user role and Apple node choices share one segmented control with arrow-key navigation
 
+
+
+
+
+
+
+
+
 ## [0.1.84] - 2026-12-08
 
 ### Changed
