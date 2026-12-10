@@ -14,6 +14,8 @@ import { useNavigate } from 'react-router-dom'
 import { integrationHubHref } from '../../lib/integration-hub-url'
 import { shouldWarnNoTurn } from './turn-warning-state'
 
+const TURN_QUERY_STALE_MS = 5 * 60 * 1000
+
 export interface TurnMissingNoticeProps {
   /** Show the button to the TURN Servers tab; off on that tab itself. */
   readonly withLink?: boolean
@@ -27,6 +29,9 @@ export function TurnMissingNotice({
   const presence = useCapabilityPresence('turn-provider')
   const servers = useTurnProviderGetTurnServers(undefined, {
     enabled: presence === 'present',
+    // The call may mint fresh short-lived credentials: do not repeat it on tab switches.
+    staleTime: TURN_QUERY_STALE_MS,
+    refetchOnWindowFocus: false,
   })
   if (!shouldWarnNoTurn(presence, servers)) return null
   return (

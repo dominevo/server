@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const h = vi.hoisted(() => ({
+  query: vi.fn(),
   presence: 'present' as 'pending' | 'present' | 'absent' | 'unknown',
   servers: { status: 'success', data: [] } as {
     status: string
@@ -16,7 +17,10 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
   return {
     ...actual,
     useCapabilityPresence: () => h.presence,
-    useTurnProviderGetTurnServers: () => h.servers,
+    useTurnProviderGetTurnServers: (...args: unknown[]) => {
+      h.query(...args)
+      return h.servers
+    },
   }
 })
 
@@ -62,5 +66,22 @@ describe('TurnMissingNotice', () => {
     h.presence = 'pending'
     renderNotice()
     expect(screen.queryByTestId('turn-missing-notice')).toBeNull()
+  })
+
+  it('gates the credential-minting query on the provider being present', () => {
+    for (const presence of ['pending', 'absent', 'present'] as const) {
+      h.query.mockClear()
+      h.presence = presence
+      renderNotice()
+      const options = h.query.mock.calls[0]?.[1] as {
+        enabled: boolean
+        staleTime: number
+        refetchOnWindowFocus: boolean
+      }
+      expect(options.enabled).toBe(presence === 'present')
+      expect(options.staleTime).toBe(5 * 60 * 1000)
+      expect(options.refetchOnWindowFocus).toBe(false)
+      cleanup()
+    }
   })
 })

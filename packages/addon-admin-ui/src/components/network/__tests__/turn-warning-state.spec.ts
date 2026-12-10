@@ -29,6 +29,12 @@ describe('shouldWarnNoTurn', () => {
         data: [{ urls: 'turns:t.example.com:443' }],
       }),
     ).toBe(false)
+    expect(
+      shouldWarnNoTurn('present', {
+        status: 'success',
+        data: [{ urls: 'TURN:t.example.com:3478' }],
+      }),
+    ).toBe(false)
   })
 
   it('stays quiet while the answer is not known (D315)', () => {
