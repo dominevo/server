@@ -96,6 +96,7 @@ describe('VersionPicker same-version reinstall', () => {
         currentVersion="1.0.0"
         installSource="npm"
         onInstall={onInstall}
+        onClose={() => undefined}
       />,
     )
     const row = document.querySelector('[data-value="1.0.0"]')

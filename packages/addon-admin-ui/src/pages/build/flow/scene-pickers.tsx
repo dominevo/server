@@ -13,7 +13,7 @@ import {
   useZonesListZones,
 } from '@dominevo/ui-library'
 import { useTranslation } from 'react-i18next'
-import { useSelectorLabels } from '../../../lib/use-selector-labels'
+import { useSelectorLabels } from '@dominevo/ui-library'
 import type { AutomationDevice } from '../automation/automation-data'
 import { CAMERA_TYPES } from './build-device-filters'
 
@@ -74,7 +74,7 @@ function CameraZones({ device, deviceId, selected, onChange }: CameraZonesProps)
         value={selected.filter((id) => own.has(id))}
         onChange={(next) => onChange([...selected.filter((id) => !own.has(id)), ...next])}
         searchable={false}
-        emptyMessage={t('selector.noOptions')}
+        emptyMessage={labels.noOptions}
         labels={labels}
       />
     </div>

@@ -8,7 +8,7 @@ import {
 import { Download, Loader2, Upload, X } from 'lucide-react'
 import { useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
-import { useSelectorLabels } from '../../lib/use-selector-labels'
+import { useSelectorLabels } from '@dominevo/ui-library'
 import { hiddenOlderVersionCount, isDeprecatedVersion, versionsForPicker } from './visible-versions'
 
 interface VersionPickerProps {

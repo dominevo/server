@@ -13,7 +13,7 @@ import { useMemo, type JSX } from 'react'
 
 import { cn } from '../../lib/cn'
 import { TEXT_HINT } from '../../lib/responsive'
-import { useSelectorLabels } from '../../hooks/use-selector-labels'
+import { useSelectorLabels } from '../../selector/web/use-selector-labels'
 import { Button } from '../../primitives/button'
 import type { SelectorOption } from '../../selector/core/selector-types'
 import { SelectorInlineList } from '../../selector/web/SelectorInlineList'

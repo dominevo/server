@@ -93,10 +93,6 @@ export function SingleDeviceSelector({
         onChange={(next) => onChange(next === NODE_DEFAULT ? null : next)}
         disabled={disabled}
         emptyMessage={t('device.noAccelerators')}
-        labels={{
-          searchPlaceholder: t('selector.searchPlaceholder'),
-          noMatches: t('selector.noMatches'),
-        }}
         renderOption={(option) => (
           <span className="block">
             <span className="flex items-center gap-1.5">

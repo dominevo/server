@@ -6,7 +6,7 @@
  */
 import { FormField, SelectorInlineList, type SelectorOption } from '@dominevo/ui-library'
 import { useTranslation } from 'react-i18next'
-import { useSelectorLabels } from '../../lib/use-selector-labels'
+import { useSelectorLabels } from '@dominevo/ui-library'
 import { formatBytes } from '../../lib/format-size'
 import type { OptionalDataFolder } from './backup-data-folders'
 
@@ -57,7 +57,7 @@ export function BackupDataFolderPicker({
             value={[...checked]}
             onChange={(next) => onChange(new Set(next))}
             searchable={false}
-            emptyMessage={t('selector.noOptions')}
+            emptyMessage={labels.noOptions}
             labels={labels}
             renderOption={(option) => (
               <span className="flex items-start justify-between gap-2">

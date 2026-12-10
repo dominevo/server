@@ -24555,9 +24555,9 @@
     {
       "name": "useSelectorLabels",
       "kind": "hook",
-      "area": "hooks",
-      "file": "packages/ui-library/src/hooks/use-selector-labels.ts",
-      "summary": "The selector's own strings, translated by the host's catalogue (`uiLibrary.selector.*`)."
+      "area": "selector",
+      "file": "packages/ui-library/src/selector/web/use-selector-labels.ts",
+      "summary": "The selector words in the admin's language; English without a host provider."
     },
     {
       "name": "useStationaryOverlay",

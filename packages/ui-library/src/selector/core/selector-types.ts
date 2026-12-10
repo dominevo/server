@@ -50,6 +50,8 @@ export interface SelectorLabels {
   readonly loading: string
   readonly failed: string
   readonly retry: string
+  /** Text of a list that has no rows at all (not the same as no search match). */
+  readonly noOptions: string
 }
 
 /** The header action of a multi selector, named for what an empty selection means. */

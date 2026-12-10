@@ -20,7 +20,7 @@ import { AlertTriangle } from 'lucide-react'
 import type { LocalInterface } from '@dominevo/types'
 import { SelectorInlineList, type SelectorGroup, type SelectorOption } from '@dominevo/ui-library'
 import { useTranslation } from 'react-i18next'
-import { useSelectorLabels } from '../../lib/use-selector-labels'
+import { useSelectorLabels } from '@dominevo/ui-library'
 
 const KIND_ORDER: Array<LocalInterface['kind']> = [
   'lan',

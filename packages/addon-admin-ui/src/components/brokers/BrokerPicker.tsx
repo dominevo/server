@@ -20,7 +20,7 @@ import {
   useBrokerInstances,
   type BrokerInstance,
 } from '@dominevo/ui-library'
-import { useSelectorLabels } from '../../lib/use-selector-labels'
+import { useSelectorLabels } from '@dominevo/ui-library'
 import { InstanceCreateDialog } from '../instances/InstanceCreateDialog'
 
 const STATE_VARIANT: Record<BrokerInstance['state'], 'success' | 'default' | 'danger'> = {

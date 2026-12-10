@@ -242,9 +242,5 @@
     "nothingToApply": "No field has a suggestion, so there is nothing to apply.",
     "loadError": "Could not load the suggestion: {{error}}",
     "loading": "Reading the cluster..."
-  },
-  "selector": {
-    "searchPlaceholder": "Search…",
-    "noMatches": "No matches"
   }
 }

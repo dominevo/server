@@ -1,7 +1,9 @@
 import { ChevronDown, MoreHorizontal } from 'lucide-react'
 import { type JSX, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useUiText } from '../../contexts/ui-text'
 import { useSelectorPresentation } from '../../hooks/use-selector-presentation'
 import { cn } from '../../lib/cn'
+import { Button } from '../../primitives/button'
 import { selectorA11y } from '../core/selector-a11y'
 import {
   isSearchable,
@@ -16,17 +18,12 @@ import type {
   SelectorLabels,
   SelectorOption,
 } from '../core/selector-types'
-import { Button } from '../../primitives/button'
 import { useSelector } from '../core/use-selector'
-import { useUiText } from '../../contexts/ui-text'
 import { SelectorDate } from './SelectorDate'
-import { SelectorList, buildSelectorRows } from './SelectorList'
+import { buildSelectorRows, SelectorList } from './SelectorList'
 import { SelectorSurface } from './SelectorSurface'
-import {
-  DEFAULT_SELECTOR_DATE_LABELS,
-  DEFAULT_SELECTOR_LABELS,
-  type SelectorDateLabels,
-} from './selector-labels'
+import { DEFAULT_SELECTOR_DATE_LABELS, type SelectorDateLabels } from './selector-labels'
+import { useSelectorLabels } from './use-selector-labels'
 
 /** Width of the popover, to flip it to the trigger's right edge when it would leave the window. */
 const POPOVER_WIDTH_PX = 288
@@ -164,14 +161,8 @@ export function Selector(props: SelectorProps): JSX.Element | null {
   const controller = useSelector()
   const open = props.open ?? controller.open
   const uiText = useUiText()
-  const labels = useMemo(
-    () => ({
-      ...DEFAULT_SELECTOR_LABELS,
-      done: uiText('uiLibrary.selector.done', DEFAULT_SELECTOR_LABELS.done),
-      ...props.labels,
-    }),
-    [props.labels, uiText],
-  )
+  const baseLabels = useSelectorLabels()
+  const labels = useMemo(() => ({ ...baseLabels, ...props.labels }), [baseLabels, props.labels])
   const dateLabels = useMemo(
     () => ({
       allDates: uiText('uiLibrary.selector.allDates', DEFAULT_SELECTOR_DATE_LABELS.allDates),

@@ -20,7 +20,7 @@ export {
 export { UnitPreferencesFromServer } from './contexts/unit-preferences-from-server'
 export { InterfaceSizeFromServer } from './contexts/interface-size-from-server'
 export { useAccountInterfaceSize } from './hooks/use-account-interface-size'
-export { useSelectorLabels } from './hooks/use-selector-labels'
+export { useSelectorLabels } from './selector/web/use-selector-labels'
 export type { AccountInterfaceSizeState } from './hooks/use-account-interface-size'
 export {
   INTERFACE_SCALE,

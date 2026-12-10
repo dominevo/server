@@ -6,7 +6,7 @@
  */
 import { useMemo, type JSX } from 'react'
 import { useUiText } from '../../contexts/ui-text'
-import { useSelectorLabels } from '../../hooks/use-selector-labels'
+import { useSelectorLabels } from '../../selector/web/use-selector-labels'
 import { Button } from '../../primitives/button'
 import type { SelectorOption } from '../../selector/core/selector-types'
 import { Selector } from '../../selector/web/Selector'

@@ -12274,7 +12274,8 @@
       "hour": "Hour",
       "minute": "Minute",
       "typeDate": "Type a date",
-      "typeDateTime": "Type a date and time"
+      "typeDateTime": "Type a date and time",
+      "noOptions": "Nothing to choose from."
     }
   },
   "helpers": {
@@ -15388,16 +15389,5 @@
       "cancel": "Cancel",
       "confirm": "Add {{count}}"
     }
-  },
-  "selector": {
-    "all": "All",
-    "clear": "Clear",
-    "done": "Done",
-    "searchPlaceholder": "Search…",
-    "noMatches": "No matches",
-    "loading": "Loading…",
-    "failed": "Could not load",
-    "retry": "Retry",
-    "noOptions": "Nothing to choose from."
   }
 }

@@ -6,7 +6,7 @@
 import { Selector, type SelectorOption } from '@dominevo/ui-library'
 import { Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { useSelectorLabels } from '../../../lib/use-selector-labels'
+import { useSelectorLabels } from '@dominevo/ui-library'
 import type { ActionKind } from './recipe-parts'
 
 /** What the picker hands back: the kind of step to add. */

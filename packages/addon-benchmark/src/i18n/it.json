@@ -242,9 +242,5 @@
     "nothingToApply": "Nessun campo ha un suggerimento: niente da applicare.",
     "loadError": "Impossibile caricare il suggerimento: {{error}}",
     "loading": "Lettura del cluster..."
-  },
-  "selector": {
-    "searchPlaceholder": "Cerca…",
-    "noMatches": "Nessun risultato"
   }
 }

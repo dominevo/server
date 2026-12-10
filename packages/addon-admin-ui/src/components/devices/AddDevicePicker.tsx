@@ -17,7 +17,7 @@ import { Plug } from 'lucide-react'
 import { useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import { useSelectorLabels } from '../../lib/use-selector-labels'
+import { useSelectorLabels } from '@dominevo/ui-library'
 import { BROWSE_INTEGRATIONS_URL } from '../../lib/addon-kind-filter'
 import {
   addDeviceUrl,
@@ -114,7 +114,7 @@ export function AddDevicePicker({ open, onClose }: AddDevicePickerProps): ReactN
               label={t('devices.addDevice.title', 'Add device')}
               options={rows}
               onPick={go}
-              emptyMessage={t('selector.noOptions')}
+              emptyMessage={labels.noOptions}
               labels={labels}
               renderOption={(option) => (
                 <span className="flex items-center justify-between gap-2">

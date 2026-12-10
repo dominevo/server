@@ -14,7 +14,7 @@ import {
   type SelectorOption,
 } from '@dominevo/ui-library'
 import { useTranslation } from 'react-i18next'
-import { useSelectorLabels } from '../../lib/use-selector-labels'
+import { useSelectorLabels } from '@dominevo/ui-library'
 import {
   type AvailableDatabases,
   BACKUP_DATABASE_IDS,
@@ -76,7 +76,7 @@ export function BackupDatabasePicker({
           value={[...selected]}
           onChange={(next) => onChange(new Set(next.filter(isDatabaseId)))}
           searchable={false}
-          emptyMessage={t('selector.noOptions')}
+          emptyMessage={labels.noOptions}
           labels={labels}
         />
       </div>

@@ -16,6 +16,7 @@ export function useSelectorLabels(): SelectorLabels {
       loading: t('uiLibrary.selector.loading', DEFAULT_SELECTOR_LABELS.loading),
       failed: t('uiLibrary.selector.failed', DEFAULT_SELECTOR_LABELS.failed),
       retry: t('uiLibrary.selector.retry', DEFAULT_SELECTOR_LABELS.retry),
+      noOptions: t('uiLibrary.selector.noOptions', DEFAULT_SELECTOR_LABELS.noOptions),
     }),
     [t],
   )

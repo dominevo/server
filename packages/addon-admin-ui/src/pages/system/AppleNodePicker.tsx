@@ -15,7 +15,7 @@ import { Badge, SelectorInlineList, useSystem, type SelectorOption } from '@domi
 import { useQuery } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { useSelectorLabels } from '../../lib/use-selector-labels'
+import { useSelectorLabels } from '@dominevo/ui-library'
 import { describeAppleNode, RUNTIME_NODES_KEY } from './ai-page.helpers'
 
 interface AppleNodePickerProps {

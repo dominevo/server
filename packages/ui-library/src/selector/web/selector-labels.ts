@@ -10,6 +10,7 @@ export const DEFAULT_SELECTOR_LABELS: SelectorLabels = {
   loading: 'Loading…',
   failed: 'Could not load',
   retry: 'Retry',
+  noOptions: 'Nothing to choose from.',
 }
 
 /** Strings of the date and datetime bodies; month and weekday names come from `Intl`. */
