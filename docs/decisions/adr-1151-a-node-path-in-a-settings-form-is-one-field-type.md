@@ -1,5 +1,5 @@
 ---
-id: D1148
+id: D1151
 title: A node path in a settings form is one field type, browsed through a source the host provides
 status: accepted
 date: 2026-12-10

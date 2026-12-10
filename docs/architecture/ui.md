@@ -551,7 +551,7 @@ session are not integration-instance records yet and keep their own switch, list
   `deviceConfig.ui`, so `export-hap`, `export-alexa` and the Home Assistant
   export each build their own section in `getDeviceSettingsContribution`.
 
-### A folder on a node is the `node-path` field ([D1148](../decisions/adr-1148-a-node-path-in-a-settings-form-is-one-field-type.md))
+### A folder on a node is the `node-path` field ([D1151](../decisions/adr-1151-a-node-path-in-a-settings-form-is-one-field-type.md))
 
 A schema field of `type: 'node-path'` renders a folder picker: one path, or a
 `list` (stored as the legacy newline-joined string with `listStorage: 'lines'`,
