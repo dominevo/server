@@ -137,7 +137,7 @@ export interface SystemProxy {
   readonly networkQuality: Pick<InferProvider<typeof networkQualityCapability>, 'getAllStats'>
   readonly nodes: Pick<InferProvider<typeof nodesCapability>, 'topology' | 'directory' | 'deployAddon' | 'undeployAddon' | 'restartAddon' | 'restartProcess' | 'restartNode' | 'shutdownNode' | 'renameNode' | 'clusterAddonStatus' | 'getCapUsageGraph' | 'getNodeAddons' | 'listAddonEventKinds' | 'setProcessLogLevel' | 'executeQuery'>
   readonly notificationOutput: Pick<InferProvider<typeof notificationOutputCapability>, 'listTargetKinds' | 'discoverTargets' | 'probeTargetConfig' | 'send' | 'testTarget'>
-  readonly notificationRules: Pick<InferProvider<typeof notificationRulesCapability>, 'listRules' | 'getRule' | 'createRule' | 'updateRule' | 'deleteRule' | 'setRuleEnabled' | 'listRuleTags' | 'setRuleTags' | 'getClipRetentionAsks' | 'listDeviceMutes' | 'testRule' | 'previewStateSummary' | 'getConditionCatalog' | 'getTemplateCatalog' | 'previewTemplate' | 'getHistory' | 'getRuleLastRuns' | 'resolveArtifactUrl' | 'listSnoozes' | 'createSnooze' | 'cancelSnooze' | 'getAlarmConfig' | 'setAlarmConfig' | 'createAlarmProfile' | 'renameAlarmProfile' | 'deleteAlarmProfile' | 'activateAlarmProfile' | 'getAlarmSensors'>
+  readonly notificationRules: Pick<InferProvider<typeof notificationRulesCapability>, 'listRules' | 'getRule' | 'createRule' | 'updateRule' | 'deleteRule' | 'setRuleEnabled' | 'listRuleTags' | 'setRuleTags' | 'getClipRetentionAsks' | 'listDeviceMutes' | 'testRule' | 'previewStateSummary' | 'getConditionCatalog' | 'getTemplateCatalog' | 'previewTemplate' | 'getHistory' | 'getRuleLastRuns' | 'resolveArtifactUrl' | 'mintDeviceCommandButtons' | 'listSnoozes' | 'createSnooze' | 'cancelSnooze' | 'getAlarmConfig' | 'setAlarmConfig' | 'createAlarmProfile' | 'renameAlarmProfile' | 'deleteAlarmProfile' | 'activateAlarmProfile' | 'getAlarmSensors'>
   readonly osdManager: Pick<InferProvider<typeof osdManagerCapability>, 'getConditionSupport' | 'copyDeviceConfiguration' | 'listTemplates' | 'upsertTemplate' | 'deleteTemplate'>
   readonly permissions: Pick<InferProvider<typeof permissionsCapability>, 'getCatalog' | 'getRoleOverrides' | 'setRoleOverrides'>
   readonly personalDeviceApp: Pick<InferProvider<typeof personalDeviceAppCapability>, 'register' | 'listMine' | 'adopt' | 'report' | 'getPushRelayInfo' | 'registerPush' | 'updatePush' | 'unregisterPush' | 'unregister'>
@@ -826,6 +826,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     getHistory: (input?: unknown) => dispatch('notificationRules', 'getHistory', 'query', input),
     getRuleLastRuns: (input?: unknown) => dispatch('notificationRules', 'getRuleLastRuns', 'query', input),
     resolveArtifactUrl: (input?: unknown) => dispatch('notificationRules', 'resolveArtifactUrl', 'query', input),
+    mintDeviceCommandButtons: (input?: unknown) => dispatch('notificationRules', 'mintDeviceCommandButtons', 'mutation', input),
     listSnoozes: (input?: unknown) => dispatch('notificationRules', 'listSnoozes', 'query', input),
     createSnooze: (input?: unknown) => dispatch('notificationRules', 'createSnooze', 'mutation', input),
     cancelSnooze: (input?: unknown) => dispatch('notificationRules', 'cancelSnooze', 'mutation', input),

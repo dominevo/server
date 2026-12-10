@@ -39,6 +39,8 @@ import { previewTemplate } from './template-preview.js'
 import { NcTextCatalog } from './text-catalog.js'
 import type {
   INotificationRulesProvider,
+  NcMintDeviceCommandButtonsInput,
+  NcMintDeviceCommandButtonsResult,
   IScopedLogger,
   NcAlarmConfig,
   NcAlarmProfilesView,
@@ -203,6 +205,10 @@ export interface RulesProviderHost {
   readonly stateSummary: NcStateSummaryService
   readonly texts: NcTextCatalog
   validateTargetRefs(targetIds: readonly string[]): Promise<void>
+  /** Buttons for a notification sent outside a rule (D1155). */
+  mintDeviceCommandButtons(
+    input: NcMintDeviceCommandButtonsInput,
+  ): Promise<NcMintDeviceCommandButtonsResult>
 }
 
 /** The summary, timelapse and calendar-events stores, as the tags read needs them. */
@@ -415,6 +421,8 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
       defaults: servedTemplateDefaults(host.texts),
     }),
     previewTemplate: async (input) => previewTemplate(host.texts, input),
+    mintDeviceCommandButtons: async ({ targetId, buttons }) =>
+      host.mintDeviceCommandButtons({ targetId, buttons }),
     getHistory: async ({ filter }) => {
       const entries = await host.outbox.queryHistory({
         ...(filter.ruleId !== undefined ? { ruleId: filter.ruleId } : {}),

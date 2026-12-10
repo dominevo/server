@@ -843,6 +843,7 @@
   "notificationRules.listRules": "admin",
   "notificationRules.listRuleTags": "admin",
   "notificationRules.listSnoozes": "protected",
+  "notificationRules.mintDeviceCommandButtons": "admin",
   "notificationRules.previewStateSummary": "admin",
   "notificationRules.previewTemplate": "protected",
   "notificationRules.renameAlarmProfile": "admin",

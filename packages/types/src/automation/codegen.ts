@@ -448,6 +448,7 @@ function emitStepBody(action: Exclude<AutomationAction, { kind: BlockStepKind }>
               exporter: 'automation',
               targetId: input.targetId,
               notification: { body: input.body, ...(input.title === undefined ? {} : { title: input.title }) },
+              ...(input.buttons === undefined ? {} : { buttons: input.buttons }),
             }),
         })`
     case 'probe':

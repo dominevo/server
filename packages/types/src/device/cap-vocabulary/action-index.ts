@@ -46,6 +46,24 @@ export function findVocabAction(actionId: string): IndexedVocabAction | undefine
   return actionIndex().get(actionId)
 }
 
+/** Whether one tap can run an action: it must exist and take no value from the person. */
+export type TapRunnableVocabAction =
+  | { readonly status: 'ok'; readonly found: IndexedVocabAction }
+  | { readonly status: 'unknown-action' }
+  | { readonly status: 'action-needs-values' }
+
+/**
+ * The action a notification button may run. A tap carries no values, so an
+ * action with open args (`cover.position`) is refused; the args the vocabulary
+ * bakes in (`switch.on`) are fine.
+ */
+export function tapRunnableVocabAction(actionId: string): TapRunnableVocabAction {
+  const found = findVocabAction(actionId)
+  if (found === undefined) return { status: 'unknown-action' }
+  if ((found.action.openArgs ?? []).length > 0) return { status: 'action-needs-values' }
+  return { status: 'ok', found }
+}
+
 /**
  * The action id a stored `cap` + `method` (+ args) pair stands for, when
  * exactly ONE vocabulary action matches it: same cap, same method, and every

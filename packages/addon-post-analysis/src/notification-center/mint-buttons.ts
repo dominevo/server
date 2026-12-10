@@ -7,7 +7,7 @@ import type { NcAlarmButtonKind, NcAlarmBypassableInput } from './action-buttons
 import type { ActionStepsOf } from './snooze-exempt.js'
 import { verdictButtonRefusal, verdictButtonSpecs } from './detection-verdict-buttons.js'
 import { buildActionButtons, buildAlarmButtons, buildSnoozeButtons } from './action-buttons.js'
-import type { NcActionGrant, NcVerdictValue } from './action-token.js'
+import type { NcVerdictValue } from './action-token.js'
 import { NcActionTokenRegistry, actionTtlMs } from './action-token.js'
 import {
   buildAlertInvokeAction,
@@ -20,6 +20,12 @@ import {
   climateWindowButtonRefusal,
   CLIMATE_WINDOW_OFF_ACTION,
 } from './climate-window-buttons.js'
+import {
+  deviceCommandDraft,
+  signButtonDraft,
+  type DraftSigner,
+  type NcButtonDraft,
+} from './device-command-buttons.js'
 import { buildDeviceFaultButtons, deviceFaultButtonRefusal } from './device-fault-buttons.js'
 import { addonUpdateButtonRefusal, buildAddonUpdateButtons } from './addon-update-buttons.js'
 import { intrusionDeviceOf } from './alarm/alarm-push-policy.js'
@@ -50,19 +56,7 @@ import type { NcAlarmPanelPort, NotificationCenterDeps } from './index.js'
  * no retry and no history.
  */
 export const NC_ALARM_ANNOUNCE_RULE_ID = 'nc-alarm-announce'
-/**
- * One button on its way to a phone: the id its callback carries, how long that
- * callback lives, and the grant to register once the expiry is known.
- *
- * The grant is a THUNK because the URL is signed over `(id, exp)` and the
- * expiry differs per family — a disarm link outlives its notification by five
- * minutes, a snooze one by an hour.
- */
-export interface NcButtonDraft {
-  readonly id: string
-  readonly ttlMs: number
-  readonly grant: (expiresAt: number) => NcActionGrant
-}
+export type { NcButtonDraft } from './device-command-buttons.js'
 /**
  * Which alarm buttons a notification of this kind should carry, or `null` for
  * every notification that is not about the panel.
@@ -352,21 +346,15 @@ export async function mintButtons(
         recipient: climateRecipient,
         label: host.texts.text({ key: 'button.climate-window.off' }),
         mintUrl: (actionId) => {
-          const id = randomUUID()
-          drafts.push({
-            id,
-            ttlMs: actionTtlMs({ kind: 'device-command' }),
-            grant: (expiresAt) => ({
-              kind: 'device-command',
-              id,
-              vocabActionId: CLIMATE_WINDOW_OFF_ACTION,
-              deviceId: input.deviceId,
-              actionId,
-              targetId: input.targetId,
-              expiresAt,
-            }),
+          // The same draft an authored button gets (`device-command-buttons.ts`).
+          const draft = deviceCommandDraft({
+            deviceId: input.deviceId,
+            vocabActionId: CLIMATE_WINDOW_OFF_ACTION,
+            actionId,
+            targetId: input.targetId,
           })
-          return id
+          drafts.push(draft)
+          return draft.id
         },
       })
   if (
@@ -776,12 +764,12 @@ export async function mintButtons(
   if (out.length === 0) return openActions
 
   const now = host.now()
+  const signer: DraftSigner = { mint, actionTokens: host.actionTokens }
   const resolved: NotificationAction[] = []
   for (const [index, action] of out.entries()) {
     const slot = drafts[index]
     if (slot === undefined) continue
-    const expMs = now + slot.ttlMs
-    const url = await mint({ id: slot.id, expMs })
+    const url = await signButtonDraft(signer, slot, now)
     if (url === null) {
       // Loopback-only: no button on this install can work. Logged once here
       // rather than per button.
@@ -791,20 +779,14 @@ export async function mintButtons(
       })
       return openActions
     }
-    host.actionTokens.put(slot.grant(expMs))
     const unlockSlot = action.unlock === undefined ? undefined : unlockDrafts.get(action.unlock.url)
-    if (action.unlock === undefined || unlockSlot === undefined) {
+    const unlockUrl =
+      unlockSlot === undefined ? null : await signButtonDraft(signer, unlockSlot, now)
+    if (action.unlock === undefined || unlockUrl === null) {
       const { unlock: _unlock, ...plain } = action
       resolved.push({ ...plain, url })
       continue
     }
-    const unlockUrl = await mint({ id: unlockSlot.id, expMs: now + unlockSlot.ttlMs })
-    if (unlockUrl === null) {
-      const { unlock: _unlock, ...plain } = action
-      resolved.push({ ...plain, url })
-      continue
-    }
-    host.actionTokens.put(unlockSlot.grant(now + unlockSlot.ttlMs))
     resolved.push({ ...action, url, unlock: { url: unlockUrl } })
   }
   return [...openActions, ...resolved]

@@ -4,7 +4,10 @@ import { type AlarmArmMode, AlarmArmModeSchema, AlarmStateSchema } from './alarm
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
 import { DeviceErrorSeveritySchema } from './error.cap.js'
 import { MaskPolygonShapeSchema } from './mask-shape.js'
-import { NotificationActionIconSchema } from './notification-output.cap.js'
+import {
+  NotificationActionIconSchema,
+  NotificationActionSchema,
+} from './notification-output.cap.js'
 import { CamProfileSchema } from './schemas/streaming-shared.js'
 import { TagIdsFieldSchema, TagsFieldSchema } from '../tags/tag.js'
 import { TimeSpecSchema } from '../time/time-spec.js'
@@ -2066,6 +2069,52 @@ export const NcTemplatePreviewInputSchema = z.object({
 })
 export type NcTemplatePreviewInput = z.infer<typeof NcTemplatePreviewInputSchema>
 
+/** How many authored device-command buttons one notification may carry. */
+export const NC_DEVICE_COMMAND_BUTTONS_MAX = 3
+/** The longest label a device-command button may carry. */
+export const NC_DEVICE_COMMAND_BUTTON_LABEL_MAX = 40
+
+/**
+ * One button a caller outside the centre (an automation, an Action) asks for:
+ * run ONE vocabulary action (D983) on ONE device when it is tapped.
+ */
+export const NcDeviceCommandButtonSchema = z.object({
+  /** The id the button travels under; unique within the notification. */
+  id: z.string().min(1).max(64),
+  label: z.string().min(1).max(NC_DEVICE_COMMAND_BUTTON_LABEL_MAX),
+  deviceId: z.number().int(),
+  /** The vocabulary action id (`workload.restart`). It must take no open args. */
+  actionId: z.string().min(1),
+})
+export type NcDeviceCommandButton = z.infer<typeof NcDeviceCommandButtonSchema>
+
+export const NcMintDeviceCommandButtonsInputSchema = z.object({
+  /** The notification target the buttons will be delivered to. */
+  targetId: z.string().min(1),
+  buttons: z.array(NcDeviceCommandButtonSchema).min(1).max(NC_DEVICE_COMMAND_BUTTONS_MAX),
+})
+export type NcMintDeviceCommandButtonsInput = z.infer<typeof NcMintDeviceCommandButtonsInputSchema>
+
+/** Why a requested device-command button was not minted. */
+export const NcDeviceCommandButtonDropReasonSchema = z.enum([
+  'unknown-action',
+  'action-needs-values',
+  'no-actuator',
+  'no-public-url',
+  'link-only-target',
+])
+export type NcDeviceCommandButtonDropReason = z.infer<typeof NcDeviceCommandButtonDropReasonSchema>
+
+export const NcMintDeviceCommandButtonsResultSchema = z.object({
+  /** The buttons that were minted, each with its own single-use callback URL. */
+  actions: z.array(NotificationActionSchema),
+  /** The buttons that were not, each with the reason (also logged). */
+  dropped: z.array(z.object({ id: z.string(), reason: NcDeviceCommandButtonDropReasonSchema })),
+})
+export type NcMintDeviceCommandButtonsResult = z.infer<
+  typeof NcMintDeviceCommandButtonsResultSchema
+>
+
 export const NcTemplatePreviewSchema = z.object({
   title: z.string().nullable(),
   body: z.string().nullable(),
@@ -3716,6 +3765,23 @@ export const notificationRulesCapability = {
       z.object({ artifactId: z.string().min(1) }),
       z.object({ url: z.string().nullable() }),
       { auth: 'admin' },
+    ),
+
+    /**
+     * Mint the tap-through buttons a notification sent OUTSIDE a rule carries
+     * (an automation's or an Action's notify step): one vocabulary action on
+     * one device per button, on the same token plane a rule's buttons use
+     * (D47) — a single-use `device-command` grant per button, redeemed by the
+     * centre's own callback route. The caller attaches `actions` to the
+     * notification it sends through `notification-output`.
+     *
+     * A button that cannot be minted is returned in `dropped` with its reason;
+     * it never fails the call, because a button must not cost the notification.
+     */
+    mintDeviceCommandButtons: method(
+      NcMintDeviceCommandButtonsInputSchema,
+      NcMintDeviceCommandButtonsResultSchema,
+      { kind: 'mutation', auth: 'admin' },
     ),
 
     /**

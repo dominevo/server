@@ -228,6 +228,21 @@ function start(block: BlockFn, options: Options = {}): Harness {
           },
         },
       },
+      notificationRules: {
+        mintDeviceCommandButtons: {
+          mutate: async (input: {
+            targetId: string
+            buttons: readonly { id: string; label: string; deviceId: number; actionId: string }[]
+          }) => ({
+            actions: input.buttons.map((button) => ({
+              id: button.id,
+              label: button.label,
+              url: `minted://${input.targetId}/${String(button.deviceId)}/${button.actionId}`,
+            })),
+            dropped: [],
+          }),
+        },
+      },
       actions: {
         run: {
           mutate: async (input: Record<string, unknown>) => {
@@ -2587,6 +2602,37 @@ describe('a notify step and a disabled step', () => {
       targetId: 'zentik-admin',
       addonId: 'addon-zentik',
       notification: { body: 'HB-RF-ETH is down', title: 'CCU 5' },
+    })
+  })
+
+  it('a button on the step is minted by the notification centre and sent as an action', async () => {
+    const withButton: AutomationRecipe = {
+      ...recipe(true),
+      actions: [
+        {
+          kind: 'notify',
+          targetId: 'zentik-admin',
+          body: 'fault still active',
+          buttons: [{ label: 'Riavvia VM CCU', deviceId: 5856, actionId: 'workload.restart' }],
+        },
+      ],
+    }
+    const h = start(await load(withButton), { targets: [TARGET] })
+    await settle()
+    h.emit('motion.on-motion-changed', {}, 5)
+    await settle(2_000)
+    expect(h.notificationSends).toHaveLength(1)
+    expect(h.notificationSends[0]).toMatchObject({
+      notification: {
+        body: 'fault still active',
+        actions: [
+          {
+            id: 'button-1',
+            label: 'Riavvia VM CCU',
+            url: 'minted://zentik-admin/5856/workload.restart',
+          },
+        ],
+      },
     })
   })
 

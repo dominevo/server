@@ -2459,6 +2459,9 @@ export const useNotificationRulesGetRuleLastRuns: typeof trpc.notificationRules.
 /** Generated alias around `trpc.notificationRules.resolveArtifactUrl.useQuery`. */
 export const useNotificationRulesResolveArtifactUrl: typeof trpc.notificationRules.resolveArtifactUrl.useQuery = /*#__PURE__*/ alias(() => trpc.notificationRules.resolveArtifactUrl.useQuery)
 
+/** Generated alias around `trpc.notificationRules.mintDeviceCommandButtons.useMutation`. */
+export const useNotificationRulesMintDeviceCommandButtons: typeof trpc.notificationRules.mintDeviceCommandButtons.useMutation = /*#__PURE__*/ alias(() => trpc.notificationRules.mintDeviceCommandButtons.useMutation)
+
 /** Generated alias around `trpc.notificationRules.listSnoozes.useQuery`. */
 export const useNotificationRulesListSnoozes: typeof trpc.notificationRules.listSnoozes.useQuery = /*#__PURE__*/ alias(() => trpc.notificationRules.listSnoozes.useQuery)
 

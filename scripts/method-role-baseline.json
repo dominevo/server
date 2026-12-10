@@ -913,6 +913,7 @@
   "notificationRules.listRuleTags": "admin",
   "notificationRules.listRules": "admin",
   "notificationRules.listSnoozes": "admin",
+  "notificationRules.mintDeviceCommandButtons": "admin",
   "notificationRules.previewStateSummary": "admin",
   "notificationRules.previewTemplate": "admin",
   "notificationRules.renameAlarmProfile": "admin",

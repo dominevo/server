@@ -29,6 +29,7 @@ export {
 export type {
   ActionEffect,
   IndexedVocabAction,
+  TapRunnableVocabAction,
   VocabActionRefusal,
   VocabCall,
 } from './action-index.js'
@@ -37,6 +38,7 @@ export {
   allVocabActions,
   assertDeviceOffers,
   findVocabAction,
+  tapRunnableVocabAction,
   VocabActionError,
   vocabActionIdFor,
   vocabCall,

@@ -25,7 +25,11 @@
 import { type OnForSpec, OnForSpecSchema, onForActionOf } from './on-for.js'
 import { z } from 'zod'
 import { type QuantityValue } from '../units/quantity-input.js'
-import { findVocabAction } from '../device/cap-vocabulary/action-index.js'
+import { findVocabAction, tapRunnableVocabAction } from '../device/cap-vocabulary/action-index.js'
+import {
+  NC_DEVICE_COMMAND_BUTTONS_MAX,
+  NC_DEVICE_COMMAND_BUTTON_LABEL_MAX,
+} from '../capabilities/notification-rules.cap.js'
 import { ActionTargetSchema, type ActionTarget } from './action-target.js'
 import { AutomationTemplateLinkSchema } from './template-link.js'
 import { LegacyConditionSchema, LegacyTriggerSchema, convertLegacyWhen } from './legacy-recipe.js'
@@ -263,6 +267,33 @@ export const NOTIFY_TITLE_MAX = 200
 export const NOTIFY_BODY_MAX = 2000
 
 /**
+ * One button on an automation's notification: a tap runs ONE vocabulary action
+ * (D983) on ONE device, through the notification centre's own token plane
+ * (D47, D1155). The label may carry `{{vars.x}}` slots.
+ */
+export const AutomationNotifyButtonSchema = z
+  .object({
+    label: z.string().min(1, 'a button needs a label').max(NC_DEVICE_COMMAND_BUTTON_LABEL_MAX),
+    /** The device the tap acts on. */
+    deviceId: z.number().int(),
+    /** The vocabulary action the tap runs (`workload.restart`). */
+    actionId: z.string().min(1, 'pick what the button does'),
+  })
+  .superRefine((button, ctx) => {
+    const runnable = tapRunnableVocabAction(button.actionId)
+    if (runnable.status === 'ok') return
+    ctx.addIssue({
+      code: 'custom',
+      message:
+        runnable.status === 'unknown-action'
+          ? `"${button.actionId}" is not a vocabulary action id`
+          : `"${button.actionId}" needs a value, which a button cannot carry`,
+      path: ['actionId'],
+    })
+  })
+export type AutomationNotifyButton = z.infer<typeof AutomationNotifyButtonSchema>
+
+/**
  * Send a notification through one notification target (the same targets the
  * notification centre addresses). Title and body may carry `{{vars.x}}` slots.
  * Not a device command: a notification target is an instance of the
@@ -275,6 +306,8 @@ export const AutomationNotifyStepSchema = z.object({
   targetId: z.string().min(1, 'pick the notification target'),
   title: z.string().max(NOTIFY_TITLE_MAX).optional(),
   body: z.string().min(1, 'a notification needs a message').max(NOTIFY_BODY_MAX),
+  /** Buttons under the notification; a target that shows none drops them. */
+  buttons: z.array(AutomationNotifyButtonSchema).max(NC_DEVICE_COMMAND_BUTTONS_MAX).optional(),
   ...continueOnErrorShape,
 })
 export type AutomationNotifyStep = z.infer<typeof AutomationNotifyStepSchema>

@@ -32,6 +32,7 @@ interface Sent {
   readonly addonId: string
   readonly body: string
   readonly title?: string
+  readonly actionUrls?: readonly string[]
 }
 
 /** `ctx.api` as the actions runtime reads it: one notifier target, and the `send` that records. */
@@ -46,16 +47,35 @@ function notifierApi(sent: Sent[]): AddonApi {
         mutate: async (input: {
           targetId: string
           addonId: string
-          notification: { body: string; title?: string }
+          notification: { body: string; title?: string; actions?: readonly { url?: string }[] }
         }) => {
           sent.push({
             targetId: input.targetId,
             addonId: input.addonId,
             body: input.notification.body,
             ...(input.notification.title === undefined ? {} : { title: input.notification.title }),
+            ...(input.notification.actions === undefined
+              ? {}
+              : { actionUrls: input.notification.actions.map((action) => action.url ?? '') }),
           })
           return { success: true }
         },
+      },
+    },
+    // The notification centre's mint: one URL per button, naming what it froze.
+    notificationRules: {
+      mintDeviceCommandButtons: {
+        mutate: async (input: {
+          targetId: string
+          buttons: readonly { id: string; label: string; deviceId: number; actionId: string }[]
+        }) => ({
+          actions: input.buttons.map((button) => ({
+            id: button.id,
+            label: button.label,
+            url: `minted://${input.targetId}/${String(button.deviceId)}/${button.actionId}`,
+          })),
+          dropped: [],
+        }),
       },
     },
   }
@@ -103,6 +123,39 @@ describe('a stored Action with a notify step', () => {
     expect(result.outcome).toBe('ran')
     expect(sent).toEqual([
       { targetId: 'tg-1', addonId: 'notifiers', body: 'Watering done', title: 'Garden' },
+    ])
+  })
+
+  it('asks the notification centre for the step buttons and sends them as actions', async () => {
+    const sent: Sent[] = []
+    const { runtime } = await runtimeOver(() => notifierApi(sent))
+    const { action } = await runtime.service.create({
+      action: {
+        name: 'CCU fault',
+        steps: [
+          {
+            kind: 'notify',
+            targetId: 'tg-1',
+            body: 'fault still active',
+            buttons: [{ label: 'Riavvia VM CCU', deviceId: 5856, actionId: 'workload.restart' }],
+          },
+        ],
+      },
+    })
+    const result = await runtime.service.run({
+      actionId: action.id,
+      variables: {},
+      wait: true,
+      caller: ADMIN,
+    })
+    expect(result.outcome).toBe('ran')
+    expect(sent).toEqual([
+      {
+        targetId: 'tg-1',
+        addonId: 'notifiers',
+        body: 'fault still active',
+        actionUrls: ['minted://tg-1/5856/workload.restart'],
+      },
     ])
   })
 

@@ -185,7 +185,7 @@ export function buildActionsRuntime(deps: ActionsRuntimeDeps): ActionsRuntime {
     effects: {
       fetch: globalThis.fetch,
       connect: tcpConnect,
-      sendNotification: async ({ targetId, title, body }) => {
+      sendNotification: async ({ targetId, title, body, buttons }) => {
         const current = deps.api()
         if (current === undefined) {
           return {
@@ -197,6 +197,7 @@ export function buildActionsRuntime(deps: ActionsRuntimeDeps): ActionsRuntime {
           exporter: 'actions',
           targetId,
           notification: { body, ...(title === undefined ? {} : { title }) },
+          ...(buttons === undefined ? {} : { buttons }),
         })
       },
     },

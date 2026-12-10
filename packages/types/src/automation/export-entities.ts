@@ -17,6 +17,10 @@ import type { IScopedLogger } from '../interfaces/logging.js'
 import type { ActionRunResult } from './action.js'
 import type { ExportEntityRef } from '../capabilities/device-export.cap.js'
 import { NotificationSchema, type SendResult } from '../capabilities/notification-output.cap.js'
+import type {
+  NcMintDeviceCommandButtonsInput,
+  NcMintDeviceCommandButtonsResult,
+} from '../capabilities/notification-rules.cap.js'
 import type { InstanceApi } from '../addon/instances-of-cap.js'
 import { listNotificationTargets } from '../addon/notification-targets.js'
 import type { z } from 'zod'
@@ -44,6 +48,16 @@ export interface ExportEntityApi extends InstanceApi {
         readonly addonId: string
         readonly notification: z.output<typeof NotificationSchema>
       }): Promise<SendResult>
+    }
+  }
+  /**
+   * The notification centre's button mint: the one token plane (D47, D1155).
+   * Optional: an exporter that only runs actions never sends a button, and a
+   * send asked for buttons without it drops them (`mint-failed`), logged.
+   */
+  readonly notificationRules?: {
+    readonly mintDeviceCommandButtons: {
+      mutate(input: NcMintDeviceCommandButtonsInput): Promise<NcMintDeviceCommandButtonsResult>
     }
   }
 }
@@ -121,8 +135,21 @@ export async function runExportedAction(
 
 export type ExportTargetRefusalReason = 'target-gone' | 'target-disabled'
 
+/** A button asked for on a notification: one vocabulary action on one device. */
+export interface ExportedTargetButton {
+  readonly label: string
+  readonly deviceId: number
+  readonly actionId: string
+}
+
+/** A button the notification went out without. `mint-failed` = the centre did not answer. */
+export interface DroppedTargetButton {
+  readonly label: string
+  readonly reason: NcMintDeviceCommandButtonsResult['dropped'][number]['reason'] | 'mint-failed'
+}
+
 export type ExportedTargetSend =
-  | { readonly status: 'sent' }
+  | { readonly status: 'sent'; readonly droppedButtons?: readonly DroppedTargetButton[] }
   | { readonly status: 'refused'; readonly reason: ExportTargetRefusalReason }
   | { readonly status: 'failed'; readonly message: string }
 
@@ -130,6 +157,73 @@ export interface SendToExportedTargetInput {
   readonly exporter: string
   readonly targetId: string
   readonly notification: z.input<typeof NotificationSchema>
+  /** Tap-through buttons, minted by the notification centre for THIS delivery. */
+  readonly buttons?: readonly ExportedTargetButton[]
+}
+
+interface MintedTargetButtons {
+  readonly actions: NcMintDeviceCommandButtonsResult['actions']
+  readonly dropped: readonly DroppedTargetButton[]
+}
+
+/**
+ * The buttons of one delivery, minted by the notification centre. A button is
+ * an enhancement: a mint that fails or refuses costs the button and is logged,
+ * never the notification.
+ */
+async function mintTargetButtons(
+  api: ExportEntityApi,
+  log: IScopedLogger,
+  input: SendToExportedTargetInput,
+): Promise<MintedTargetButtons> {
+  const asked = (input.buttons ?? []).map((button, index) => ({
+    id: `button-${String(index + 1)}`,
+    ...button,
+  }))
+  if (asked.length === 0) return { actions: [], dropped: [] }
+  const { exporter, targetId } = input
+  const drop = (
+    button: (typeof asked)[number],
+    reason: DroppedTargetButton['reason'],
+    message?: string,
+  ): DroppedTargetButton => {
+    log.warn(`${exporter}: notification button dropped — ${reason}`, {
+      tags: { deviceId: button.deviceId, targetId },
+      meta: {
+        reason,
+        actionId: button.actionId,
+        buttonId: button.id,
+        ...(message === undefined ? {} : { message }),
+      },
+    })
+    return { label: button.label, reason }
+  }
+  const mint = api.notificationRules?.mintDeviceCommandButtons
+  if (mint === undefined) {
+    return {
+      actions: [],
+      dropped: asked.map((button) => drop(button, 'mint-failed', 'this caller has no button mint')),
+    }
+  }
+  try {
+    const minted = await mint.mutate({
+      targetId,
+      buttons: asked.map(({ id, label, deviceId, actionId }) => ({
+        id,
+        label,
+        deviceId,
+        actionId,
+      })),
+    })
+    const dropped = minted.dropped.flatMap((entry) => {
+      const button = asked.find((b) => b.id === entry.id)
+      return button === undefined ? [] : [drop(button, entry.reason)]
+    })
+    return { actions: minted.actions, dropped }
+  } catch (err) {
+    const message = errorText(err)
+    return { actions: [], dropped: asked.map((button) => drop(button, 'mint-failed', message)) }
+  }
 }
 
 /** Send through one Dominevo notification target on behalf of an exporter. */
@@ -163,10 +257,14 @@ export async function sendToExportedTarget(
       })
       return { status: 'refused', reason: 'target-disabled' }
     }
+    const buttons = await mintTargetButtons(api, log, input)
     const result = await api.notificationOutput.send.mutate({
       targetId,
       addonId: target.addonId,
-      notification: NotificationSchema.parse(input.notification),
+      notification: NotificationSchema.parse({
+        ...input.notification,
+        ...(buttons.actions.length === 0 ? {} : { actions: buttons.actions }),
+      }),
     })
     if (!result.success) {
       const message = result.error ?? 'send failed'
@@ -176,7 +274,9 @@ export async function sendToExportedTarget(
       })
       return { status: 'failed', message }
     }
-    return { status: 'sent' }
+    return buttons.dropped.length === 0
+      ? { status: 'sent' }
+      : { status: 'sent', droppedButtons: buttons.dropped }
   } catch (err) {
     const message = errorText(err)
     log.warn(`${exporter}: exported notifier send failed`, {

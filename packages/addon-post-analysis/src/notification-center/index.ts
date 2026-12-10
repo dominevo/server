@@ -268,6 +268,7 @@ import {
   toStoreQuery,
 } from './own-history.js'
 import type { RulesProviderHost, NcSnoozeCaller } from './rules-provider.js'
+import { mintDeviceCommandButtons as runMintDeviceCommandButtons } from './device-command-buttons.js'
 import {
   buildEntries as runBuildEntries,
   resolveUserTargets as runResolveUserTargets,
@@ -2599,6 +2600,16 @@ export class NotificationCenter implements NcEventConsumer {
         return self.texts
       },
       validateTargetRefs: (targetIds) => self.validateTargetRefs(targetIds),
+      mintDeviceCommandButtons: (input) =>
+        runMintDeviceCommandButtons(
+          {
+            actionTokens: self.actionTokens,
+            deps: self.deps,
+            logger: self.logger,
+            now: self.now,
+          },
+          input,
+        ),
     }
   }
   buildProvider(): INotificationRulesProvider {

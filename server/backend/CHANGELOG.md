@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - media-library: getPlaybackLinks cap method (signed playback links) mounted on the hub API
+- The API serves the notification centre's button mint used by automation notifications (planning#1102).
 
 ## [0.1.105] - 2026-12-09
 

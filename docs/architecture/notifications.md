@@ -2436,6 +2436,24 @@ on an OWNED target, when the node wires `actuate`. Turning the climate back on a
 is the watch's own restore, not a second button. The kind was held back from the served template catalog
 until the viewer mirrored it (`NC_TEMPLATE_HELD_BACK_SYSTEM_EVENT_KINDS`); viewer 0.1.58 does, so it is served.
 
+### A notification sent by an automation carries the buttons its author wrote (planning#1102, D1155)
+
+A `notify` step of an automation or an Action may store `buttons: [{ label, deviceId, actionId }]`, at
+most three. They are not a second mechanism: `sendToExportedTarget` (the send path the Action runtime
+and the generated automation code share) asks the NC for them through
+`notificationRules.mintDeviceCommandButtons({ targetId, buttons })`, and `device-command-buttons.ts`
+registers one `device-command` grant per button on the D47 token plane, the same grant, window (15 min)
+and one-tap rule as the climate button above, which now builds its draft through the same
+`deviceCommandDraft`. A tap is redeemed by the unchanged action plane and actuates the vocabulary action
+(D983) on the frozen device.
+
+A button carries no value: an action with open arguments is refused when the recipe is saved and again
+at mint time. The mint answers `{ actions, dropped }`; a drop names its reason (`unknown-action`,
+`action-needs-values`, `no-actuator`, `no-public-url`, `link-only-target`, or `mint-failed` when the call
+itself failed), is logged with the device id, and appears in the run trace. A dropped button never stops
+the notification. An authored button has no ownership gate: the operator picked the target and the
+command per button.
+
 ### A device fault notification carries a Confirm button (planning#829)
 
 A `device-attention-required` row freezes the fault codes of its episode (`systemEvent.faultCodes`,

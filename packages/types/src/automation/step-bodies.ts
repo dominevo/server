@@ -188,29 +188,58 @@ export async function runWaitUntilBody(
   else scope.markTimedOut(message)
 }
 
+/** A button of a notify step, its label already substituted. */
+export interface NotifyButton {
+  readonly label: string
+  readonly deviceId: number
+  readonly actionId: string
+}
+
+/** A button the notification went out without, and why. */
+export interface DroppedNotifyButton {
+  readonly label: string
+  readonly reason: string
+}
+
 /** What a notification send answered (the shape `sendToExportedTarget` returns). */
 export type NotifySendResult =
-  | { readonly status: 'sent' }
+  | { readonly status: 'sent'; readonly droppedButtons?: readonly DroppedNotifyButton[] }
   | { readonly status: 'refused'; readonly reason: string }
   | { readonly status: 'failed'; readonly message: string }
 
+export interface NotifySendInput {
+  readonly targetId: string
+  readonly title?: string
+  readonly body: string
+  readonly buttons?: readonly NotifyButton[]
+}
+
 export interface NotifyBodyEnv extends BodyEnv {
-  send(input: {
-    readonly targetId: string
-    readonly title?: string
-    readonly body: string
-  }): Promise<NotifySendResult>
+  send(input: NotifySendInput): Promise<NotifySendResult>
 }
 
 /** A notification through one target: the one send path the exporters use. */
 export async function runNotifyBody(step: AutomationNotifyStep, env: NotifyBodyEnv): Promise<void> {
+  const buttons = (step.buttons ?? []).map((button) => ({
+    label: textOf(env, button.label),
+    deviceId: button.deviceId,
+    actionId: button.actionId,
+  }))
   const sent = await env.send({
     targetId: step.targetId,
     body: textOf(env, step.body),
     ...(step.title === undefined ? {} : { title: textOf(env, step.title) }),
+    ...(buttons.length === 0 ? {} : { buttons }),
   })
   if (sent.status === 'refused') throw new Error(`notification target ${sent.reason}`)
   if (sent.status === 'failed') throw new Error(`notification failed: ${sent.message}`)
+  const dropped = sent.droppedButtons ?? []
+  if (dropped.length > 0) {
+    // The notification went out: a missing button is said in the run, not failed on.
+    env.info(`notification sent without ${String(dropped.length)} of its buttons`, {
+      dropped: dropped.map((d) => `${d.label}: ${d.reason}`),
+    })
+  }
 }
 
 /** What a run of another Action answered. */
