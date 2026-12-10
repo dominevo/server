@@ -28,6 +28,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Device adoption refuses an empty integrationId or addonId
+
+## [0.1.65] - 2026-12-10
+
+### Added
+
+- media-library: new getPlaybackLinks method mints signed, expiring links to an item's video and subtitles for players that cannot send a credential
+- Brightness gains stepBrightness (brighter, dimmer, change by) and fan-control gains toggleOscillating; a refused step names the unknown state instead of guessing
+- Internal: code comments cite the renumbered heat pump decision (D1152); no behaviour change.
+- The Motion Sources option for a device that reports it is working now reads "While the device is working"
+- A Send notification step of an automation or an Action can carry up to three buttons, each running one device command on a tap (planning#1102).
+
+### Changed
+
 - Notification rule templates now offer the climate window-open event to the viewer (viewer 0.1.58 understands it).
 - One exported composition, withStoredSystemEventForm, gives a system rule its stored form (recovery classes and delivery modes)
 - ncPackageDeliveryProblem states why a package class on a track delivery can never fire
