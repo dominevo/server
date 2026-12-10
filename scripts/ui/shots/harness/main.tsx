@@ -63,6 +63,9 @@ if (window.location.pathname === '/sso-complete') {
 } else if (window.location.pathname.startsWith('/selector-gallery-preview')) {
   const { SelectorGalleryPreview } = await import('./selector-gallery-preview')
   createRoot(root).render(<SelectorGalleryPreview />)
+} else if (window.location.pathname.startsWith('/selector-w4-preview')) {
+  const { SelectorW4Preview } = await import('./selector-w4-preview')
+  createRoot(root).render(<SelectorW4Preview />)
 } else if (window.location.pathname.startsWith('/command-picker-preview')) {
   const { CommandPickerPreview } = await import('./command-picker-preview')
   createRoot(root).render(<CommandPickerPreview />)

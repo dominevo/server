@@ -2561,6 +2561,13 @@
       "summary": "The player's `RTCConfiguration`, in one place for every connect path."
     },
     {
+      "name": "buildSelectorRows",
+      "kind": "function",
+      "area": "selector",
+      "file": "packages/ui-library/src/selector/web/SelectorList.tsx",
+      "summary": "Rows to draw: filtered, grouped, hierarchical; ticked rows first in a long flat list."
+    },
+    {
       "name": "buildStepTreeFromSchema",
       "kind": "function",
       "area": "composites",
@@ -19516,6 +19523,75 @@
       ]
     },
     {
+      "name": "SelectorInlineList",
+      "kind": "component",
+      "area": "selector",
+      "file": "packages/ui-library/src/selector/web/SelectorInlineList.tsx",
+      "summary": "A selector list that is part of the page (a dialog step, a panel) rather than an overlay: the same rows, search, keyboard and windowing as `Selector`, with no trigger and no popover. The owner keeps the choice.",
+      "props": [
+        {
+          "name": "kind",
+          "type": "'single' | 'menu'",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "optional": false,
+          "doc": "Accessible name of the list."
+        },
+        {
+          "name": "options",
+          "type": "readonly SelectorOption[]",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "groups",
+          "type": "readonly SelectorGroup[]",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "value",
+          "type": "string | null",
+          "optional": true,
+          "doc": "The ticked value, for `single`."
+        },
+        {
+          "name": "onPick",
+          "type": "(value: string) => void",
+          "optional": false,
+          "doc": "A row was chosen (click, Enter, Space)."
+        },
+        {
+          "name": "searchable",
+          "type": "boolean | 'auto'",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "renderOption",
+          "type": "(option: SelectorOption) => ReactNode",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "emptyMessage",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "labels",
+          "type": "Partial<SelectorLabels>",
+          "optional": true,
+          "doc": ""
+        }
+      ]
+    },
+    {
       "name": "SelectorList",
       "kind": "component",
       "area": "selector",
@@ -19635,6 +19711,12 @@
           "type": "string",
           "optional": false,
           "doc": ""
+        },
+        {
+          "name": "hostFocus",
+          "type": "boolean",
+          "optional": true,
+          "doc": "A text field outside the list keeps the keyboard focus (a combobox, as in the tag input): the list takes no focus and handles no keys, the h"
         }
       ]
     },
@@ -19704,6 +19786,12 @@
           "type": "string | undefined",
           "optional": true,
           "doc": ""
+        },
+        {
+          "name": "triggerTitle",
+          "type": "string | undefined",
+          "optional": true,
+          "doc": "Tooltip of the trigger (an icon-only trigger names itself here)."
         },
         {
           "name": "disabled",

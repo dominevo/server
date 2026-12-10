@@ -46,7 +46,9 @@ import {
 import type { LucideIcon } from 'lucide-react'
 import { type JSX, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchFieldHotkey } from '../hotkeys/use-search-field-hotkey'
-import { Popover, PopoverContent, PopoverTrigger } from '../primitives/popover'
+import { useSelectorPresentation } from '../hooks/use-selector-presentation'
+import { Button } from '../primitives/button'
+import { SelectorSurface } from '../selector/web/SelectorSurface'
 import { loadIconGlyphs, useDisplayIconResolver } from './icon-glyphs'
 
 /** The strings this control shows. All of them, so nothing is hardcoded. */
@@ -179,6 +181,7 @@ export function IconPicker({
   const [scrollTop, setScrollTop] = useState(0)
   const scroller = useRef<HTMLDivElement>(null)
   const resolveGlyph = useDisplayIconResolver()
+  const presentation = useSelectorPresentation()
 
   useEffect(() => {
     if (open) loadIconGlyphs().catch(() => undefined)
@@ -223,92 +226,94 @@ export function IconPicker({
   }
 
   return (
-    <Popover open={open} onOpenChange={setOpenAndReset}>
-      <PopoverTrigger
-        disabled={disabled}
-        aria-label={labels.trigger}
-        title={labels.trigger}
-        className="rounded border border-border p-1 text-foreground-muted hover:bg-surface-hover disabled:opacity-50"
-      >
-        <Current className="h-4 w-4" />
-      </PopoverTrigger>
+    <SelectorSurface
+      label={labels.panel}
+      open={open}
+      onOpenChange={setOpenAndReset}
+      presentation={presentation}
+      trigger={<Current className="h-4 w-4" />}
+      triggerClassName="rounded border border-border p-1 text-foreground-muted hover:bg-surface-hover disabled:opacity-50"
+      triggerLabel={labels.trigger}
+      triggerTitle={labels.trigger}
+      disabled={disabled}
+      popupRole="grid"
+      wrapperClassName="inline-block"
+      align="start"
+    >
+      <div className="w-full">
+        <input
+          ref={searchFieldRef}
+          type="search"
+          value={query}
+          autoFocus
+          onChange={(e) => onQuery(e.target.value)}
+          placeholder={labels.searchPlaceholder}
+          aria-label={labels.searchPlaceholder}
+          className="mb-2 w-full rounded border border-border bg-surface px-2 py-1 text-xs text-foreground placeholder:text-foreground-subtle"
+        />
 
-      {/* Portalled by the library `Popover` (a bottom sheet on a phone), so a
-          card with `overflow-hidden` around the trigger cannot clip the list. */}
-      <PopoverContent aria-label={labels.panel} aria-labelledby={undefined} className="w-72 p-2">
-        <div className="w-full">
-          <input
-            ref={searchFieldRef}
-            type="search"
-            value={query}
-            autoFocus
-            onChange={(e) => onQuery(e.target.value)}
-            placeholder={labels.searchPlaceholder}
-            aria-label={labels.searchPlaceholder}
-            className="mb-2 w-full rounded border border-border bg-surface-raised px-2 py-1 text-xs text-foreground placeholder:text-foreground-subtle"
-          />
+        <Button
+          variant="unstyled"
+          type="button"
+          onClick={() => void choose(null)}
+          aria-pressed={value === null}
+          className="mb-2 flex w-full items-center gap-1.5 rounded px-1.5 py-1 text-caption text-foreground-subtle hover:bg-surface-hover"
+        >
+          <Clear className="h-3.5 w-3.5" />
+          {labels.clear}
+        </Button>
 
-          <button
-            type="button"
-            onClick={() => void choose(null)}
-            aria-pressed={value === null}
-            className="mb-2 flex w-full items-center gap-1.5 rounded px-1.5 py-1 text-caption text-foreground-subtle hover:bg-surface-hover"
+        {rows.length === 0 ? (
+          <p className="px-1.5 py-2 text-caption text-foreground-subtle">{labels.noMatches}</p>
+        ) : (
+          <div
+            ref={scroller}
+            onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
+            className="max-h-72 overflow-y-auto"
           >
-            <Clear className="h-3.5 w-3.5" />
-            {labels.clear}
-          </button>
-
-          {rows.length === 0 ? (
-            <p className="px-1.5 py-2 text-caption text-foreground-subtle">{labels.noMatches}</p>
-          ) : (
-            <div
-              ref={scroller}
-              onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
-              className="max-h-72 overflow-y-auto"
-            >
-              {/* ui-check-ok: virtualised list — the spacers ARE the rows not mounted */}
-              <div style={{ paddingTop: visible.padTop, paddingBottom: visible.padBottom }}>
-                {visible.rows.map((row) =>
-                  row.kind === 'header' ? (
-                    <h4
-                      key={row.id}
-                      className="flex h-6 items-center px-1.5 text-caption uppercase tracking-wide text-foreground-subtle"
-                    >
-                      {categoryLabel(row.category)}
-                    </h4>
-                  ) : (
-                    <div key={row.id} className="grid h-8 grid-cols-7 gap-1 pb-1">
-                      {row.keys.map((key) => {
-                        const Glyph = resolveGlyph(key)
-                        // Not loaded yet: hold the tile's place so the grid does not jump.
-                        if (Glyph === undefined) return <span key={key} aria-hidden="true" />
-                        const selected = selectedKey === key
-                        return (
-                          <button
-                            key={key}
-                            type="button"
-                            onClick={() => void choose(key)}
-                            aria-pressed={selected}
-                            aria-label={labelFor?.(key) ?? key}
-                            title={labelFor?.(key) ?? key}
-                            className={
-                              selected
-                                ? 'flex items-center justify-center rounded border border-primary bg-primary/10 text-foreground'
-                                : 'flex items-center justify-center rounded border border-transparent text-foreground-muted hover:bg-surface-hover'
-                            }
-                          >
-                            <Glyph className="h-4 w-4" />
-                          </button>
-                        )
-                      })}
-                    </div>
-                  ),
-                )}
-              </div>
+            {/* ui-check-ok: virtualised list — the spacers ARE the rows not mounted */}
+            <div style={{ paddingTop: visible.padTop, paddingBottom: visible.padBottom }}>
+              {visible.rows.map((row) =>
+                row.kind === 'header' ? (
+                  <h4
+                    key={row.id}
+                    className="flex h-6 items-center px-1.5 text-caption uppercase tracking-wide text-foreground-subtle"
+                  >
+                    {categoryLabel(row.category)}
+                  </h4>
+                ) : (
+                  <div key={row.id} className="grid h-8 grid-cols-7 gap-1 pb-1">
+                    {row.keys.map((key) => {
+                      const Glyph = resolveGlyph(key)
+                      // Not loaded yet: hold the tile's place so the grid does not jump.
+                      if (Glyph === undefined) return <span key={key} aria-hidden="true" />
+                      const selected = selectedKey === key
+                      return (
+                        <Button
+                          variant="unstyled"
+                          key={key}
+                          type="button"
+                          onClick={() => void choose(key)}
+                          aria-pressed={selected}
+                          aria-label={labelFor?.(key) ?? key}
+                          title={labelFor?.(key) ?? key}
+                          className={
+                            selected
+                              ? 'flex items-center justify-center rounded border border-primary bg-primary/10 text-foreground'
+                              : 'flex items-center justify-center rounded border border-transparent text-foreground-muted hover:bg-surface-hover'
+                          }
+                        >
+                          <Glyph className="h-4 w-4" />
+                        </Button>
+                      )
+                    })}
+                  </div>
+                ),
+              )}
             </div>
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
+          </div>
+        )}
+      </div>
+    </SelectorSurface>
   )
 }
