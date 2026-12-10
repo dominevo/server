@@ -315,7 +315,9 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
     // Reading the list is what makes the import load-bearing, and it is the
     // operator-visible proof the declarations ran in THIS process.
     this.ctx.logger.info('log channels declared', {
-      meta: { channels: STREAM_BROKER_LOG_CHANNELS.map((c) => c.descriptor.name) },
+      meta: {
+        channels: STREAM_BROKER_LOG_CHANNELS.map((c) => c.descriptor.name),
+      },
     })
     this.logChannels = createLogChannelsProvider(this.ctx.logger.child('log-channels'))
     const logChannelsRegistration: ProviderRegistration = {
@@ -513,7 +515,10 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
       // cameras whose assignment changed and refuses before a load succeeded.
       const next = new Map<number, ProfileAssignment>()
       for (const [deviceId, assignment] of assignments) {
-        next.set(deviceId, { map: { ...assignment.map }, auto: assignment.auto })
+        next.set(deviceId, {
+          map: { ...assignment.map },
+          auto: assignment.auto,
+        })
       }
       profileMap.replace(next).catch((err: unknown) => {
         this.ctx.logger.warn('Failed to persist profile map', {
@@ -979,28 +984,48 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
     // forwarded to the hub logger (meta.source) so it lands in winston + the
     // admin logs query. Lets us debug the app (live/playback/scrub) from the hub.
     try {
-      const clientLogHandler = createClientLogIngest((entries, source, identity) => {
-        for (const e of entries) {
-          const m = `[${source}:${e.level}:${e.scope}] ${e.msg}`
-          const deviceId = entryDeviceId(e)
-          const opts = {
-            meta: { source, level: e.level, clientTs: e.ts, data: e.data },
-            // `source: 'viewer'` + the authenticated user + the client's own
-            // platform / appVersion / clientSessionId: a tag filter selects the
-            // viewer's lines instead of a text grep on "[app:".
-            tags: {
-              ...clientLogTags(identity),
-              ...(deviceId !== undefined ? { deviceId } : {}),
-            },
+      const clientLogHandler = createClientLogIngest(
+        (entries, source, identity) => {
+          for (const e of entries) {
+            const m = `[${source}:${e.level}:${e.scope}] ${e.msg}`
+            const deviceId = entryDeviceId(e)
+            const opts = {
+              meta: { source, level: e.level, clientTs: e.ts, data: e.data },
+              // `source: 'viewer'` + the authenticated user + the client's own
+              // platform / appVersion / clientSessionId: a tag filter selects the
+              // viewer's lines instead of a text grep on "[app:".
+              tags: {
+                ...clientLogTags(identity),
+                ...(deviceId !== undefined ? { deviceId } : {}),
+              },
+            }
+            // NB: the hub's winston destination drops `debug`, so client `debug`
+            // entries are logged at `info` (the client level is in the message +
+            // meta.level) — otherwise the app's verbose diagnostics never persist.
+            if (e.level === 'error') this.ctx.logger.error(m, opts)
+            else if (e.level === 'warn') this.ctx.logger.warn(m, opts)
+            else this.ctx.logger.info(m, opts)
           }
-          // NB: the hub's winston destination drops `debug`, so client `debug`
-          // entries are logged at `info` (the client level is in the message +
-          // meta.level) — otherwise the app's verbose diagnostics never persist.
-          if (e.level === 'error') this.ctx.logger.error(m, opts)
-          else if (e.level === 'warn') this.ctx.logger.warn(m, opts)
-          else this.ctx.logger.info(m, opts)
-        }
-      })
+        },
+        {
+          // A batch that was not ingested is never silent. The ingest reports a
+          // refusal once per reason and user per minute, with what it kept quiet.
+          onRefusal: (refusal) => {
+            this.ctx.logger.warn('client-log ingest dropped a viewer batch', {
+              meta: {
+                reason: refusal.reason,
+                status: refusal.status,
+                droppedEntries: refusal.droppedEntries,
+                suppressed: refusal.suppressed,
+              },
+              tags: {
+                source: 'viewer',
+                ...(refusal.user !== null ? { user: refusal.user } : {}),
+              },
+            })
+          },
+        },
+      )
       await this.ctx.dataPlane?.serve({
         prefix: 'clientlog',
         access: 'viewer',

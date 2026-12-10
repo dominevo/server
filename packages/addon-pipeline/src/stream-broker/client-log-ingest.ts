@@ -2,27 +2,56 @@
  * Authenticated client-log ingest for the connected viewer app.
  *
  * The mobile/web viewer batches its in-app logs and POSTs them here; each entry
- * is forwarded to the hub logger (with `meta.source`) so it lands in winston and
- * the admin logs query. Hosted on the stream-broker data-plane because it already
- * serves authenticated routes and ships via `dominevo deploy` (no core/hub
- * restart). Best-effort: never throws, bounds the body size, ignores malformed
- * entries. Carries diagnostic strings only — no media, token gated by the hub.
+ * is forwarded to the hub logger so it lands in winston and the admin logs
+ * query. Hosted on the stream-broker data-plane because it already serves
+ * authenticated routes and ships via `dominevo deploy` (no core/hub restart).
+ * Carries diagnostic strings only — no media, token gated by the hub.
+ *
+ * Bounded on every axis (`CLIENT_LOG_LIMITS`) and never silent: a batch that is
+ * not ingested is answered with a status the viewer acts on and a `reason`
+ * (413 too large, 429 too often, 400 malformed), and reported to `onRefusal`.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { CALLER_USERNAME_HEADER } from '@dominevo/types'
 import { z } from 'zod'
+import { createTokenBucket } from './client-log-rate-limit'
 
-const MAX_BODY_BYTES = 512 * 1024
+/** Every bound of the ingest. The viewer half honours the statuses they produce. */
+export const CLIENT_LOG_LIMITS = {
+  /** Whole request body; over it → 413 `body-too-large`. */
+  maxBodyBytes: 512 * 1024,
+  /** Entries in one batch; over it → 413 `too-many-entries`. */
+  maxEntries: 500,
+  /** Characters of one entry's `msg`; the rest is cut and a marker says how much. */
+  maxMessageChars: 4000,
+  /** Characters of one entry's `scope`; the rest is cut. */
+  maxScopeChars: 64,
+  /** Serialized bytes of one entry's `data`; over it the data is replaced by a stub. */
+  maxDataBytes: 8 * 1024,
+  /** Batches one user may send at once; an empty bucket → 429 `rate-limited`. */
+  rateBurst: 30,
+  /** Time for one batch of that budget to come back (30 per minute sustained). */
+  rateRefillMs: 2000,
+  /** A refusal of one kind from one user is reported once per this window. */
+  refusalLogWindowMs: 60_000,
+} as const
 
-export type ClientLogLevel = 'debug' | 'info' | 'warn' | 'error'
+const REFUSAL_LOG_MAX_KEYS = 1000
+/** The rate-limit bucket of a request the gate attributed to no person. */
+const NO_USER_KEY = '\u0000no-user'
 
-export interface ClientLogEntry {
-  readonly ts: number
-  readonly level: ClientLogLevel
-  readonly scope: string
-  readonly msg: string
-  readonly data?: unknown
-}
+const ClientLogLevelSchema = z.enum(['debug', 'info', 'warn', 'error'])
+export type ClientLogLevel = z.infer<typeof ClientLogLevelSchema>
+
+/** One entry as the viewer sends it. Only `level` can make an entry invalid. */
+const ClientLogEntrySchema = z.object({
+  ts: z.number().catch(0),
+  level: ClientLogLevelSchema,
+  scope: z.string().catch('?'),
+  msg: z.string().catch(''),
+  data: z.unknown().optional(),
+})
+export type ClientLogEntry = z.infer<typeof ClientLogEntrySchema>
 
 /** One short token: what a client may say about itself. Anything else is dropped, not trimmed into shape. */
 const ClientToken = z
@@ -43,6 +72,18 @@ export const ClientLogContextSchema = z.object({
   sessionId: ClientToken.optional(),
 })
 
+/** The body: `{ source?, client?, entries }`, or a bare array of entries. */
+const ClientLogBatchSchema = z.union([
+  z.array(z.unknown()),
+  z.object({
+    source: ClientToken.optional().catch(undefined),
+    client: z.unknown().optional(),
+    entries: z.array(z.unknown()),
+  }),
+])
+
+const EntryDeviceSchema = z.object({ deviceId: z.number() })
+
 /** Who shipped a batch: the authenticated user (header) and the client's own account of itself. */
 export interface ClientLogIdentity {
   readonly user: string | null
@@ -51,14 +92,61 @@ export interface ClientLogIdentity {
   readonly sessionId: string | null
 }
 
-/** The typed tags every viewer line carries; an unknown part is omitted, never a placeholder. */
-export function clientLogTags(identity: ClientLogIdentity): {
+/** The typed tags a viewer line carries. */
+export interface ClientLogTags {
   readonly source: 'viewer'
   readonly user?: string
   readonly platform?: string
   readonly appVersion?: string
   readonly clientSessionId?: string
-} {
+}
+
+export type ClientLogRefusalReason =
+  | 'method-not-allowed'
+  | 'rate-limited'
+  | 'body-too-large'
+  | 'too-many-entries'
+  | 'invalid-json'
+  | 'invalid-batch'
+  | 'empty-batch'
+  | 'no-valid-entries'
+  /** Part of an ACCEPTED batch (status 200): the entries that were not valid. */
+  | 'invalid-entries'
+  | 'ingest-failed'
+
+/** Work the ingest dropped, as the addon logs it. */
+export interface ClientLogRefusal {
+  readonly reason: ClientLogRefusalReason
+  /** The HTTP status the request was answered with. */
+  readonly status: number
+  readonly user: string | null
+  /** Entries lost with this refusal; `null` when the body was never parsed. */
+  readonly droppedEntries: number | null
+  /** Same-kind refusals from this user that were not reported since the last report. */
+  readonly suppressed: number
+}
+
+export interface ClientLogIngestOptions {
+  /** Told about dropped work, at most once per reason and user per window. */
+  readonly onRefusal?: (refusal: ClientLogRefusal) => void
+  readonly now?: () => number
+}
+
+export type ClientLogEntriesHandler = (
+  entries: readonly ClientLogEntry[],
+  source: string,
+  identity: ClientLogIdentity,
+) => void
+
+export type ClientLogRequestHandler = (req: IncomingMessage, res: ServerResponse) => void
+
+interface RefusalWindow {
+  readonly reportedAt: number
+  readonly suppressed: number
+}
+
+/** The typed tags every viewer line carries; an unknown part is omitted, never a placeholder. */
+export function clientLogTags(identity: ClientLogIdentity): ClientLogTags {
   return {
     source: 'viewer',
     ...(identity.user !== null ? { user: identity.user } : {}),
@@ -85,91 +173,182 @@ function headerUser(req: IncomingMessage): string | null {
  *  `setLogDeviceTag`). Lifted into `tags.deviceId` by the forwarder so client
  *  log lines resolve at CAMERA level in winston/the admin logs query. */
 export function entryDeviceId(e: ClientLogEntry): number | undefined {
-  if (e.data === null || typeof e.data !== 'object') return undefined
-  const id = (e.data as Record<string, unknown>).deviceId
-  return typeof id === 'number' && Number.isFinite(id) ? id : undefined
+  const parsed = EntryDeviceSchema.safeParse(e.data)
+  return parsed.success && Number.isFinite(parsed.data.deviceId) ? parsed.data.deviceId : undefined
 }
 
-function coerceEntry(v: unknown): ClientLogEntry | null {
-  if (v === null || typeof v !== 'object') return null
-  const o = v as Record<string, unknown>
-  const level = o.level
-  if (level !== 'debug' && level !== 'info' && level !== 'warn' && level !== 'error') return null
+function boundedMessage(msg: string): string {
+  const max = CLIENT_LOG_LIMITS.maxMessageChars
+  return msg.length <= max ? msg : `${msg.slice(0, max)}…[truncated ${msg.length - max} chars]`
+}
+
+/** `data` as given when it fits; else a stub that says so and keeps the camera id. */
+function boundedData(entry: ClientLogEntry): unknown {
+  if (entry.data === undefined) return undefined
+  const bytes = Buffer.byteLength(JSON.stringify(entry.data) ?? '', 'utf8')
+  if (bytes <= CLIENT_LOG_LIMITS.maxDataBytes) return entry.data
+  const deviceId = entryDeviceId(entry)
   return {
-    ts: typeof o.ts === 'number' ? o.ts : 0,
-    level,
-    scope: typeof o.scope === 'string' ? o.scope : '?',
-    msg: typeof o.msg === 'string' ? o.msg : '',
-    data: o.data,
+    truncated: true,
+    bytes,
+    ...(deviceId !== undefined ? { deviceId } : {}),
+  }
+}
+
+function boundedEntry(entry: ClientLogEntry): ClientLogEntry {
+  const data = boundedData(entry)
+  return {
+    ts: entry.ts,
+    level: entry.level,
+    scope: entry.scope.slice(0, CLIENT_LOG_LIMITS.maxScopeChars),
+    msg: boundedMessage(entry.msg),
+    ...(data !== undefined ? { data } : {}),
   }
 }
 
 /** Build a POST handler that parses `{ source?, client?, entries: ClientLogEntry[] }`
- *  (or a bare entries array) and forwards the validated entries, with who shipped
- *  them, to `onEntries`. */
+ *  (or a bare entries array) and forwards the validated, bounded entries, with
+ *  who shipped them, to `onEntries`. */
 export function createClientLogIngest(
-  onEntries: (
-    entries: readonly ClientLogEntry[],
-    source: string,
-    identity: ClientLogIdentity,
-  ) => void,
-): (req: IncomingMessage, res: ServerResponse) => void {
-  return (req, res) => {
-    if (req.method !== 'POST') {
-      res.statusCode = 405
-      res.end()
+  onEntries: ClientLogEntriesHandler,
+  options: ClientLogIngestOptions = {},
+): ClientLogRequestHandler {
+  const now = options.now ?? Date.now
+  const bucket = createTokenBucket({
+    capacity: CLIENT_LOG_LIMITS.rateBurst,
+    refillMs: CLIENT_LOG_LIMITS.rateRefillMs,
+    now,
+  })
+  const refusalWindows = new Map<string, RefusalWindow>()
+
+  const report = (
+    reason: ClientLogRefusalReason,
+    status: number,
+    user: string | null,
+    droppedEntries: number | null,
+  ): void => {
+    const key = `${reason}\u0000${user ?? ''}`
+    const at = now()
+    const window = refusalWindows.get(key)
+    if (window !== undefined && at - window.reportedAt < CLIENT_LOG_LIMITS.refusalLogWindowMs) {
+      refusalWindows.set(key, {
+        reportedAt: window.reportedAt,
+        suppressed: window.suppressed + 1,
+      })
       return
     }
+    if (window === undefined && refusalWindows.size >= REFUSAL_LOG_MAX_KEYS) refusalWindows.clear()
+    refusalWindows.set(key, { reportedAt: at, suppressed: 0 })
+    options.onRefusal?.({
+      reason,
+      status,
+      user,
+      droppedEntries,
+      suppressed: window?.suppressed ?? 0,
+    })
+  }
+
+  return (req, res) => {
+    const user = headerUser(req)
+    let settled = false
+    const answer = (status: number, body: object, headers: Record<string, string> = {}): void => {
+      if (settled) return
+      settled = true
+      res.statusCode = status
+      res.setHeader('content-type', 'application/json')
+      for (const [name, value] of Object.entries(headers)) res.setHeader(name, value)
+      res.end(JSON.stringify(body))
+    }
+    const refuse = (
+      reason: ClientLogRefusalReason,
+      status: number,
+      droppedEntries: number | null,
+      headers: Record<string, string> = {},
+    ): void => {
+      if (settled) return
+      report(reason, status, user, droppedEntries)
+      answer(status, { ok: false, reason }, headers)
+    }
+
     const chunks: Buffer[] = []
     let size = 0
+    // The body is always consumed, never cut: destroying the request also
+    // destroys the answer, and the viewer would see a transport error instead
+    // of the status that tells it what to do.
     req.on('data', (c: Buffer) => {
+      if (settled) return
       size += c.length
-      if (size > MAX_BODY_BYTES) {
-        req.destroy()
+      if (size > CLIENT_LOG_LIMITS.maxBodyBytes) {
+        chunks.length = 0
+        refuse('body-too-large', 413, null)
         return
       }
       chunks.push(c)
     })
+    req.on('error', () => refuse('invalid-batch', 400, null))
+
+    if (req.method !== 'POST') {
+      refuse('method-not-allowed', 405, null)
+      return
+    }
+    const verdict = bucket.take(user ?? NO_USER_KEY)
+    if (!verdict.allowed) {
+      refuse('rate-limited', 429, null, {
+        'retry-after': String(verdict.retryAfterSeconds),
+      })
+      return
+    }
+
     req.on('end', () => {
-      let ingested = 0
+      if (settled) return
+      let parsed: unknown
       try {
-        const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'))
-        const obj =
-          parsed !== null && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null
-        const rawEntries: unknown[] = Array.isArray(parsed)
-          ? parsed
-          : Array.isArray(obj?.entries)
-            ? (obj.entries as unknown[])
-            : []
-        const source = obj && typeof obj.source === 'string' ? obj.source : 'app'
-        const entries: ClientLogEntry[] = []
-        for (const r of rawEntries) {
-          const e = coerceEntry(r)
-          if (e) entries.push(e)
-        }
-        ingested = entries.length
-        const context = ClientLogContextSchema.safeParse(obj?.client)
-        const identity: ClientLogIdentity = {
-          user: headerUser(req),
-          platform: (context.success ? context.data.platform : undefined) ?? null,
-          appVersion: (context.success ? context.data.appVersion : undefined) ?? null,
-          sessionId: (context.success ? context.data.sessionId : undefined) ?? null,
-        }
-        if (entries.length) onEntries(entries, source, identity)
+        parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'))
       } catch {
-        /* malformed — ignore */
+        refuse('invalid-json', 400, null)
+        return
       }
-      res.statusCode = 200
-      res.setHeader('content-type', 'application/json')
-      res.end(JSON.stringify({ ok: true, ingested }))
-    })
-    req.on('error', () => {
+      const batch = ClientLogBatchSchema.safeParse(parsed)
+      if (!batch.success) {
+        refuse('invalid-batch', 400, null)
+        return
+      }
+      const rawEntries = Array.isArray(batch.data) ? batch.data : batch.data.entries
+      if (rawEntries.length === 0) {
+        refuse('empty-batch', 400, 0)
+        return
+      }
+      if (rawEntries.length > CLIENT_LOG_LIMITS.maxEntries) {
+        refuse('too-many-entries', 413, rawEntries.length)
+        return
+      }
+      const entries = rawEntries.flatMap((raw) => {
+        const entry = ClientLogEntrySchema.safeParse(raw)
+        return entry.success ? [boundedEntry(entry.data)] : []
+      })
+      const rejected = rawEntries.length - entries.length
+      if (entries.length === 0) {
+        refuse('no-valid-entries', 400, rejected)
+        return
+      }
+      const source = (Array.isArray(batch.data) ? undefined : batch.data.source) ?? 'app'
+      const context = ClientLogContextSchema.safeParse(
+        Array.isArray(batch.data) ? undefined : batch.data.client,
+      )
+      const identity: ClientLogIdentity = {
+        user,
+        platform: (context.success ? context.data.platform : undefined) ?? null,
+        appVersion: (context.success ? context.data.appVersion : undefined) ?? null,
+        sessionId: (context.success ? context.data.sessionId : undefined) ?? null,
+      }
       try {
-        res.statusCode = 400
-        res.end()
+        onEntries(entries, source, identity)
       } catch {
-        /* noop */
+        refuse('ingest-failed', 500, entries.length)
+        return
       }
+      if (rejected > 0) report('invalid-entries', 200, user, rejected)
+      answer(200, { ok: true, ingested: entries.length, rejected })
     })
   }
 }

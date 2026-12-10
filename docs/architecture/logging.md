@@ -152,3 +152,31 @@ The batch the viewer sends:
   "client": { "platform": "ios|android|web", "appVersion": "1.4.2", "sessionId": "<id minted once per app launch>" },
   "entries": [{ "ts": 1730000000000, "level": "warn", "scope": "live", "msg": "…", "data": { "deviceId": 7 } }] }
 ```
+
+### Limits and answers
+
+The ingest is bounded (`CLIENT_LOG_LIMITS` in `client-log-ingest.ts`) and a
+batch it does not take is answered with a status and `{ "ok": false, "reason" }`,
+never cut and never a silent `200`:
+
+| Status | `reason` | When | What the viewer does |
+| --- | --- | --- | --- |
+| `200` | none (`{ ok: true, ingested, rejected }`) | at least one valid entry; `rejected` counts entries with no valid `level` | nothing |
+| `400` | `invalid-json`, `invalid-batch`, `empty-batch`, `no-valid-entries` | the body is not JSON, not `{ entries: [] }` / a bare array, has no entry, or none with a valid `level` | drop the batch (a retry cannot succeed) |
+| `413` | `body-too-large` | the body is over 512 KiB | split the batch |
+| `413` | `too-many-entries` | more than 500 entries | split the batch |
+| `429` | `rate-limited` (+ `retry-after` seconds) | the user spent its budget: a burst of 30 batches, one back every 2 s | keep the batch, retry after the delay |
+| `500` | `ingest-failed` | forwarding to the logger threw | retry later |
+
+Inside an accepted batch an entry is trimmed, not refused: `msg` over 4000
+characters is cut and ends with `…[truncated N chars]`; `scope` is cut at 64
+characters; `data` over 8 KiB serialized is replaced by
+`{ truncated: true, bytes, deviceId? }` (the camera tag survives).
+
+The rate limit is per user (the gate's `x-dominevo-user`; requests attributed
+to no person share one bucket), an in-memory token bucket in the stream-broker
+process (`client-log-rate-limit.ts`). Every refusal, and the rejected entries
+of an accepted batch, are logged as `client-log ingest dropped a viewer batch`
+(`warn`, tags `source=viewer` + `user`, meta `reason`, `status`,
+`droppedEntries`, `suppressed`), at most once per reason and user per minute,
+`suppressed` carrying how many were kept quiet.
