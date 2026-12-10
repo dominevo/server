@@ -1585,6 +1585,11 @@
       "area": "Area",
       "areaHint": "Click the map to place it, then drag the ring to size it.",
       "areaValue": "{{coordinates}} · radius {{radius}} m"
+    },
+    "turnMissing": {
+      "title": "No TURN server configured",
+      "message": "Remote live view may fail outside your home network (mobile data, an office network). Add a TURN server so those connections can start.",
+      "configure": "Configure TURN"
     }
   },
   "common": {

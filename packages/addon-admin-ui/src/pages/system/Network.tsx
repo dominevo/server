@@ -5,12 +5,14 @@
  * section Tabs. Each section body is embedded (no second page chrome).
  * Integration tabs keep `?integration=` / `?section=` via `ownedParams`.
  */
+import { STACK_GAP } from '@dominevo/ui-library'
 import { Globe } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { AdminSectionedPage } from '../../components/AdminSectionedPage'
 
 import { INTEGRATION_HUB_OWNED_PARAMS, INTEGRATION_HUB_PAGES } from '../../lib/integration-hub-url'
 import { navChromeForPath } from '../../lib/nav-items'
+import { TurnMissingNotice } from '../../components/network/TurnMissingNotice'
 import { RemoteAccessPage } from './RemoteAccess'
 import { TurnServersPage } from './TurnServers'
 import { NetworkAddressesPage } from './NetworkAddresses'
@@ -41,12 +43,22 @@ export function NetworkPage() {
         {
           id: 'addresses',
           label: t('systemPage.network.networkAddresses', 'Network Addresses'),
-          content: <NetworkAddressesPage />,
+          content: (
+            <div className={STACK_GAP}>
+              <TurnMissingNotice />
+              <NetworkAddressesPage />
+            </div>
+          ),
         },
         {
           id: INTEGRATION_HUB_PAGES.remoteAccess.tab,
           label: t('systemPage.network.remoteAccess', 'Remote Access'),
-          content: <RemoteAccessPage />,
+          content: (
+            <div className={STACK_GAP}>
+              <TurnMissingNotice />
+              <RemoteAccessPage />
+            </div>
+          ),
           ownedParams: INTEGRATION_HUB_OWNED_PARAMS,
         },
         {
@@ -58,7 +70,12 @@ export function NetworkPage() {
         {
           id: INTEGRATION_HUB_PAGES.turn.tab,
           label: t('systemPage.network.turnServers', 'TURN Servers'),
-          content: <TurnServersPage />,
+          content: (
+            <div className={STACK_GAP}>
+              <TurnMissingNotice withLink={false} />
+              <TurnServersPage />
+            </div>
+          ),
           ownedParams: INTEGRATION_HUB_OWNED_PARAMS,
         },
         {

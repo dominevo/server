@@ -1585,6 +1585,11 @@
       "area": "Area",
       "areaHint": "Clicca sulla mappa per posizionarlo, poi trascina il cerchio per dimensionarlo.",
       "areaValue": "{{coordinates}} · raggio {{radius}} m"
+    },
+    "turnMissing": {
+      "title": "Nessun server TURN configurato",
+      "message": "La visione live da remoto può non partire fuori dalla rete di casa (dati mobili, rete d'ufficio). Aggiungi un server TURN per permettere queste connessioni.",
+      "configure": "Configura TURN"
     }
   },
   "common": {

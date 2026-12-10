@@ -130,6 +130,7 @@ export default defineFixtures({
   area: 'network',
   description: 'Network addresses: LAN over http and https, public tunnel, app link',
   handlers: {
+    'turnProvider.getTurnServers': [],
     'localNetwork.getAddresses': {
       rows,
       roles: {

@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Accent-coloured text now uses the AA-contrast text token, so links and highlights stay readable in the light theme
 
 - Styles for the Net tools addon page are scanned by the admin UI build
+- Network now warns when no TURN server is configured, since remote live view may fail outside the home network
 
 ## [0.1.85] - 2026-12-10
 
