@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.65] - 2026-12-10
+
+### Added
+
+- media-library: new getPlaybackLinks method mints signed, expiring links to an item's video and subtitles for players that cannot send a credential
+- Brightness gains stepBrightness (brighter, dimmer, change by) and fan-control gains toggleOscillating; a refused step names the unknown state instead of guessing
+- Internal: code comments cite the renumbered heat pump decision (D1152); no behaviour change.
+- The Motion Sources option for a device that reports it is working now reads "While the device is working"
+- A Send notification step of an automation or an Action can carry up to three buttons, each running one device command on a tap (planning#1102).
+
 ### Changed
 
 - Notification rule templates now offer the climate window-open event to the viewer (viewer 0.1.58 understands it).
@@ -23,17 +33,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings forms can declare a node-path field: a folder on a node's disk, picked by browsing it.
 - event-emitter gains the double-press opt-in (getOptions and setSettings, shown as a device setting)
 - Device runtime state accepts a write filter per cap, used to keep a held press out of the event-emitter slice
-
-### Added
-
-- media-library: new getPlaybackLinks method mints signed, expiring links to an item's video and subtitles for players that cannot send a credential
-- Brightness gains stepBrightness (brighter, dimmer, change by) and fan-control gains toggleOscillating; a refused step names the unknown state instead of guessing
-- Internal: code comments cite the renumbered heat pump decision (D1152); no behaviour change.
-- The Motion Sources option for a device that reports it is working now reads "While the device is working"
-- A Send notification step of an automation or an Action can carry up to three buttons, each running one device command on a tap (planning#1102).
-
-
-
 
 ## [0.1.64] - 2026-12-08
 

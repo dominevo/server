@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.85] - 2026-12-10
+
 ### Changed
 
 - The trigger dialog on a device's Customize tab limits a trigger with the same condition editor automations use (any mix of times and device states under all / any / not), and a template's condition input uses it too
@@ -34,21 +36,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notification rule type picker and the AI test chat camera and track pickers use the shared selector list
 - The model field's list of models now uses the shared selector: same rows, keyboard, search on long lists and an empty message.
 - Automations and Actions: a Send notification step has a Buttons block, where each button gets a text and the device command a tap runs (planning#1102).
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 ## [0.1.84] - 2026-12-08
 

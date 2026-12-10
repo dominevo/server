@@ -7,13 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.14] - 2026-12-10
+
 ### Changed
 
 - Node benchmark: the first ramp step settles for as long as the model compile took (at most 10 s) before frames are counted, so compile-time drops no longer fail it; the 1% drop threshold is unchanged
 - A system backup no longer carries the node benchmark frames (bench/).
 - The ffmpeg 'Add flag' menu uses the shared selector, grouped as before
-
-
 
 ## [0.1.13] - 2026-12-08
 
