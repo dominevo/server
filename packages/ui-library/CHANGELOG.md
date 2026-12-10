@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A phone's selector sheets show Done, Search and No matches in the admin language, return focus to the control on close, and a hardware keyboard sees the row Enter will commit.
 - Selector date and datetime accept a typed date (YYYY-MM-DD, with HH:mm for a datetime) as well as the calendar; config-form datetime fields and the history custom window use it instead of the native picker
 - The recording timeline's day picker is the date selector, with typed entry
+- Selector accepts a button trigger and a trigger text; SelectorInlineList takes multi-select
 
 ## [0.1.49] - 2026-12-08
 

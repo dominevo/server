@@ -19612,69 +19612,7 @@
       "kind": "component",
       "area": "selector",
       "file": "packages/ui-library/src/selector/web/SelectorInlineList.tsx",
-      "summary": "A selector list that is part of the page (a dialog step, a panel) rather than an overlay: the same rows, search, keyboard and windowing as `Selector`, with no trigger and no popover. The owner keeps the choice.",
-      "props": [
-        {
-          "name": "kind",
-          "type": "'single' | 'menu'",
-          "optional": false,
-          "doc": ""
-        },
-        {
-          "name": "label",
-          "type": "string",
-          "optional": false,
-          "doc": "Accessible name of the list."
-        },
-        {
-          "name": "options",
-          "type": "readonly SelectorOption[]",
-          "optional": true,
-          "doc": ""
-        },
-        {
-          "name": "groups",
-          "type": "readonly SelectorGroup[]",
-          "optional": true,
-          "doc": ""
-        },
-        {
-          "name": "value",
-          "type": "string | null",
-          "optional": true,
-          "doc": "The ticked value, for `single`."
-        },
-        {
-          "name": "onPick",
-          "type": "(value: string) => void",
-          "optional": false,
-          "doc": "A row was chosen (click, Enter, Space)."
-        },
-        {
-          "name": "searchable",
-          "type": "boolean | 'auto'",
-          "optional": true,
-          "doc": ""
-        },
-        {
-          "name": "renderOption",
-          "type": "(option: SelectorOption) => ReactNode",
-          "optional": true,
-          "doc": ""
-        },
-        {
-          "name": "emptyMessage",
-          "type": "string",
-          "optional": false,
-          "doc": "Shown when there is nothing to pick. Required: this package has no i18n, the caller localises it."
-        },
-        {
-          "name": "labels",
-          "type": "Partial<SelectorLabels> & Pick<SelectorLabels, 'noMatches'>",
-          "optional": false,
-          "doc": "`noMatches` is required for the same reason; the rest fall back to the selector defaults."
-        }
-      ]
+      "summary": "A selector list that is part of the page (a dialog step, a panel) rather than an overlay: the same rows, search, keyboard and windowing as `Selector`, with no trigger and no popover. The owner keeps the choice."
     },
     {
       "name": "SelectorList",

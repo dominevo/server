@@ -31,7 +31,7 @@ import {
 /** Width of the popover, to flip it to the trigger's right edge when it would leave the window. */
 const POPOVER_WIDTH_PX = 288
 
-export type SelectorTrigger = 'field' | 'chip' | 'row' | 'icon' | 'none'
+export type SelectorTrigger = 'field' | 'chip' | 'row' | 'icon' | 'button' | 'none'
 
 interface SelectorBaseProps {
   /** Title of the sheet, accessible name of the popover. */
@@ -53,8 +53,10 @@ interface SelectorBaseProps {
   /** An icon is data: the host maps the id. */
   readonly renderIcon?: (iconId: string) => ReactNode
   readonly footer?: ReactNode
-  /** A glyph before the trigger's text (chip, field and row triggers). */
+  /** A glyph before the trigger's text (chip, field, row and button triggers). */
   readonly triggerIcon?: ReactNode
+  /** The trigger's text when it is not the label (a `menu` opened by a button: "Add step"). */
+  readonly triggerText?: string
   readonly testId?: string
   readonly placeholder?: string
   readonly emptyMessage?: string
@@ -131,6 +133,11 @@ function triggerClass(
       return cn(
         TRIGGER_BASE,
         'min-h-9 w-full justify-between rounded-md px-2 hover:bg-surface-hover',
+        extra,
+      )
+    case 'button':
+      return cn(
+        'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-transparent px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary disabled:pointer-events-none disabled:opacity-50',
         extra,
       )
     case 'icon':
@@ -288,7 +295,7 @@ export function Selector(props: SelectorProps): JSX.Element | null {
   }
 
   // Trigger content.
-  let triggerText: string = props.label
+  let triggerText: string = props.triggerText ?? props.label
   let active = false
   if (props.kind === 'single') {
     const current = props.value !== null ? findLabel(allOptions, props.value) : undefined
@@ -318,7 +325,7 @@ export function Selector(props: SelectorProps): JSX.Element | null {
         <span className={cn('min-w-0 flex-1 truncate', muted && 'text-foreground-muted')}>
           {triggerText}
         </span>
-        {trigger !== 'chip' && (
+        {trigger !== 'chip' && trigger !== 'button' && (
           <ChevronDown className="h-3.5 w-3.5 shrink-0 text-foreground-muted" />
         )}
       </>
