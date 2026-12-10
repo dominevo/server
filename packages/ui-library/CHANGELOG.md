@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tooltips no longer inherit uppercase, bold and wide letter-spacing from the label they sit in (the Customize section hints)
 - Generated hooks for the Net tools capabilities
 - Generated hooks for the network files rename, delete and browse methods
+- ToggleChipRow: a wrap prop lays the chips on several lines instead of one sideways-scrolling row
 
 ### Fixed
 

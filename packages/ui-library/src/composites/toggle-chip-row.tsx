@@ -1,9 +1,12 @@
 /**
- * ToggleChipRow — one horizontally scrolling row of on/off chips, the first
- * of which is "All". Every chip starts on; a tap flips it. "All" turns every
- * chip on, and turns them all off when they already are. Without `allLabel`
- * there is no "All" chip (a pick where "everything" is not an answer). The
- * chips are the same pills as the table filter bar's facets.
+ * ToggleChipRow — a row of on/off chips, the first of which is "All". Every
+ * chip starts on; a tap flips it. "All" turns every chip on, and turns them
+ * all off when they already are. Without `allLabel` there is no "All" chip (a
+ * pick where "everything" is not an answer). The row is one line that scrolls
+ * sideways (a filter strip above a list); `wrap` lays the chips on as many
+ * lines as they need instead (a pick inside a form or a dialog, where every
+ * choice has to be in view). The chips are the same pills as the table filter
+ * bar's facets.
  */
 import type { JSX } from 'react'
 import { CHIP_OFF, CHIP_ON } from './data-table-filter-bar'
@@ -20,6 +23,8 @@ export interface ToggleChipRowProps {
   readonly onChange: (off: ReadonlySet<string>) => void
   /** The label of the "All" chip; omit it to offer no "All". */
   readonly allLabel?: string
+  /** Wrap onto several lines instead of scrolling sideways on one. */
+  readonly wrap?: boolean
   readonly ariaLabel: string
   readonly testId?: string
 }
@@ -29,6 +34,7 @@ export function ToggleChipRow({
   off,
   onChange,
   allLabel,
+  wrap = false,
   ariaLabel,
   testId,
 }: ToggleChipRowProps): JSX.Element {
@@ -44,7 +50,7 @@ export function ToggleChipRow({
       role="group"
       aria-label={ariaLabel}
       data-testid={testId}
-      className="flex gap-1 overflow-x-auto pb-1"
+      className={wrap ? 'flex flex-wrap gap-1' : 'flex gap-1 overflow-x-auto pb-1'}
     >
       {allLabel !== undefined && (
         <button // ui-check-ok: the filter bar's own pill chip (shared CHIP_ON/CHIP_OFF)

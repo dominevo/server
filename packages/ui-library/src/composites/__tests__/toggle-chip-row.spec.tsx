@@ -49,4 +49,20 @@ describe('ToggleChipRow', () => {
     fireEvent.click(screen.getByRole('button', { name: 'All' }))
     expect([...(onChange.mock.calls[0]?.[0] ?? [])]).toEqual(['a', 'b'])
   })
+
+  it('scrolls sideways on one line unless asked to wrap', () => {
+    render(<ToggleChipRow chips={CHIPS} off={new Set()} onChange={vi.fn()} ariaLabel="Metrics" />)
+    const row = screen.getByRole('group', { name: 'Metrics' })
+    expect(row.className).toContain('overflow-x-auto')
+    expect(row.className).not.toContain('flex-wrap')
+  })
+
+  it('wrap lays the chips on as many lines as they need, with no sideways scroll', () => {
+    render(
+      <ToggleChipRow chips={CHIPS} off={new Set()} onChange={vi.fn()} ariaLabel="Metrics" wrap />,
+    )
+    const row = screen.getByRole('group', { name: 'Metrics' })
+    expect(row.className).toContain('flex-wrap')
+    expect(row.className).not.toContain('overflow-x-auto')
+  })
 })
