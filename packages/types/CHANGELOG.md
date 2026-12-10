@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Brightness gains stepBrightness (brighter, dimmer, change by) and fan-control gains toggleOscillating; a refused step names the unknown state instead of guessing
 - Internal: code comments cite the renumbered heat pump decision (D1152); no behaviour change.
 
+
 ## [0.1.64] - 2026-12-08
 
 ### Added
