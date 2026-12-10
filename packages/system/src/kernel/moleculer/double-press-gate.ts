@@ -20,11 +20,13 @@ import {
   EventCategory,
   EventFireSchema,
   createEvent,
-  type EventFire,
-  type EventVocabularyKind,
-  type IEventBus,
-  type IScopedLogger,
-  type SystemEvent,
+} from '@dominevo/types/addon'
+import type {
+  EventFire,
+  EventVocabularyKind,
+  IEventBus,
+  IScopedLogger,
+  SystemEvent,
 } from '@dominevo/types'
 
 /** What an opted-in device runs with. `null` on the gate means "not opted in". */

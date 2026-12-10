@@ -23,13 +23,15 @@ import {
   eventTypesOfVocabulary,
   findVocabularyEntry,
   readEventVocabulary,
-  type DoublePressOptions,
-  type EventFire,
-  type EventVocabularyEntry,
-  type EventVocabularyKind,
-  type IEventBus,
-  type IScopedLogger,
-  type RuntimeWriteFilter,
+} from '@dominevo/types/addon'
+import type {
+  DoublePressOptions,
+  EventFire,
+  EventVocabularyEntry,
+  EventVocabularyKind,
+  IEventBus,
+  IScopedLogger,
+  RuntimeWriteFilter,
 } from '@dominevo/types'
 import { DoublePressGate, gateEventBus, type DoublePressConfig } from './double-press-gate.js'
 
