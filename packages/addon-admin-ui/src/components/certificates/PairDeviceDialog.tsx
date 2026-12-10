@@ -2,6 +2,8 @@
  * "Pair a device" — an admin enrolls a phone for a user. Two steps in one
  * dialog: pick the user and name the device, then show the one-shot
  * enrollment link as a QR code, a copyable link and a countdown to its expiry.
+ * The code step names the device AND the account it signs in as, so a code is
+ * never scanned for the wrong person.
  * The code is returned once and only its hash is kept, so closing the dialog
  * discards it: the fix for a lost QR is a new one.
  */
@@ -50,6 +52,8 @@ export function PairDeviceDialog({
   const [deviceName, setDeviceName] = useState('')
   const effectiveUser = userId !== '' ? userId : (users[0]?.id ?? '')
   const issued = start.data
+  const issuedFor = start.variables
+  const issuedUser = users.find((u) => u.id === issuedFor?.userId)?.username ?? null
 
   const close = (): void => {
     start.reset()
@@ -123,6 +127,8 @@ export function PairDeviceDialog({
         </div>
       ) : (
         <IssuedCode
+          deviceName={issuedFor?.deviceName ?? null}
+          username={issuedUser}
           enrollUrl={issued.enrollUrl}
           expiresAt={issued.expiresAt}
           hubKnown={issued.hubOrigin !== null}
@@ -134,18 +140,39 @@ export function PairDeviceDialog({
 }
 
 interface IssuedCodeProps {
+  /** The name the phone will be listed under; null when it is not known any more. */
+  readonly deviceName: string | null
+  /** The account the phone signs in as; null when the user list does not name it. */
+  readonly username: string | null
   readonly enrollUrl: string
   readonly expiresAt: number
   readonly hubKnown: boolean
   readonly onRestart: () => void
 }
 
-function IssuedCode({ enrollUrl, expiresAt, hubKnown, onRestart }: IssuedCodeProps): ReactNode {
+function IssuedCode({
+  deviceName,
+  username,
+  enrollUrl,
+  expiresAt,
+  hubKnown,
+  onRestart,
+}: IssuedCodeProps): ReactNode {
   const { t } = useTranslation()
   const now = useNow(1000)
   const left = countdown(expiresAt, now)
   return (
     <div className="space-y-3" data-testid="pair-issued">
+      {deviceName !== null && (
+        <p className="text-sm font-medium text-foreground" data-testid="pair-issued-for">
+          {username === null
+            ? deviceName
+            : t('certificates.pairDeviceDialog.deviceForAccount', '{{device}} · account {{user}}', {
+                device: deviceName,
+                user: username,
+              })}
+        </p>
+      )}
       <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-start">
         <div className={left.expired ? 'opacity-30' : undefined}>
           <QrCode

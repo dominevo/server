@@ -8227,7 +8227,8 @@
       "expiredCreateANewCode": "Scaduto: crea un nuovo codice",
       "expiresIn": "Scade tra {{label}}",
       "theHubCouldNotName": "L'hub non ha potuto indicare un indirizzo per questo link, quindi l'app deve già conoscerlo.",
-      "newCode": "Nuovo codice"
+      "newCode": "Nuovo codice",
+      "deviceForAccount": "{{device}} · account {{user}}"
     },
     "queryBody": {
       "couldNotRead": "Impossibile leggere {{what}}",
@@ -12241,7 +12242,8 @@
       "fixAge": "Ultima rilevazione {{age}}",
       "fixUnknown": "Ora della rilevazione sconosciuta",
       "noPlace": "In nessun luogo",
-      "inPlaces": "In"
+      "inPlaces": "In",
+      "titleOwned": "Posizione di {{name}} ({{owner}})"
     },
     "selectionShell": {
       "selected": "Selezionati · {{count}}",
@@ -12301,7 +12303,8 @@
       "locateInsecure": "Il browser condivide la posizione solo su una pagina sicura (HTTPS).",
       "locateDenied": "Accesso alla posizione negato. Consentilo per questo sito nelle impostazioni del browser.",
       "locateUnavailable": "Impossibile determinare la tua posizione.",
-      "locateTimeout": "La ricerca della posizione ha richiesto troppo tempo. Riprova."
+      "locateTimeout": "La ricerca della posizione ha richiesto troppo tempo. Riprova.",
+      "resetView": "Torna alla posizione"
     },
     "oneItem": {
       "emptyTray": "Ancora niente di selezionato. Scegli un elemento dalla lista.",
@@ -12376,6 +12379,15 @@
       "cancel": "Annulla",
       "select": "Seleziona",
       "linesHint": "Un percorso assoluto per riga"
+    },
+    "geoAddress": {
+      "resolving": "Ricerca dell'indirizzo…",
+      "none": "Nessun indirizzo noto per questa posizione.",
+      "failed": "Non è stato possibile trovare l'indirizzo.",
+      "privacy": "Questa posizione viene inviata a {{host}} per trovarne l'indirizzo."
+    },
+    "deviceOwner": {
+      "title": "Account: {{name}}"
     }
   },
   "helpers": {

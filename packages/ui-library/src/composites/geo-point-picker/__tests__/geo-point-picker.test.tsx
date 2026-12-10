@@ -42,6 +42,9 @@ const fake = vi.hoisted(() => {
       this.tooltip = text
       return this
     }
+    getBounds(): { ring: [number, number]; radius: number } {
+      return { ring: this.latlng, radius: this.radius }
+    }
     addTo(group: Group): this {
       group.layers.push(this)
       return this
@@ -64,7 +67,9 @@ const fake = vi.hoisted(() => {
       this.view = { center, zoom }
       return this
     }
-    fitBounds(): this {
+    fitted: unknown = null
+    fitBounds(bounds: unknown): this {
+      this.fitted = bounds
       return this
     }
     panTo(): this {
@@ -364,8 +369,16 @@ describe('GeoPointPicker', () => {
 
     it('is hidden when the browser has no geolocation', () => {
       Reflect.deleteProperty(navigator, 'geolocation')
-      render(<GeoPointPicker {...tile} value={null} />)
+      render(<GeoPointPicker {...tile} value={null} locate />)
       expect(screen.queryByRole('button', { name: 'Use current position' })).toBeNull()
+    })
+
+    it('is not offered unless the caller asks for it: a stored position never asks the browser', () => {
+      const getCurrentPosition = vi.fn()
+      setGeolocation({ getCurrentPosition })
+      render(<GeoPointPicker {...tile} value={{ latitude: 1, longitude: 2, radiusM: 100 }} />)
+      expect(screen.queryByRole('button', { name: 'Use current position' })).toBeNull()
+      expect(getCurrentPosition).not.toHaveBeenCalled()
     })
 
     it('centres the map and sets the point on a fix, asking for one high accuracy read', () => {
@@ -374,7 +387,7 @@ describe('GeoPointPicker', () => {
       )
       setGeolocation({ getCurrentPosition })
       const onChange = vi.fn()
-      render(<GeoPointPicker {...tile} value={null} onChange={onChange} />)
+      render(<GeoPointPicker {...tile} value={null} locate onChange={onChange} />)
       fireEvent.click(screen.getByRole('button', { name: 'Use current position' }))
       expect(onChange).toHaveBeenCalledWith({ latitude: 45.4, longitude: 9.1, radiusM: 150 })
       expect(fake.state.map?.view?.center).toEqual([45.4, 9.1])
@@ -384,15 +397,13 @@ describe('GeoPointPicker', () => {
       })
     })
 
-    it('only centres a read-only map', () => {
-      setGeolocation({
-        getCurrentPosition: (ok: Success) => ok({ coords: { latitude: 1, longitude: 2 } }),
-      })
-      const onChange = vi.fn()
-      render(<GeoPointPicker {...tile} value={null} readOnly onChange={onChange} />)
-      fireEvent.click(screen.getByRole('button', { name: 'Use current position' }))
-      expect(fake.state.map?.view?.center).toEqual([1, 2])
-      expect(onChange).not.toHaveBeenCalled()
+    it('is never offered on a read-only map, even when asked for', () => {
+      const getCurrentPosition = vi.fn()
+      setGeolocation({ getCurrentPosition })
+      render(<GeoPointPicker {...tile} value={null} readOnly locate />)
+      expect(screen.queryByRole('button', { name: 'Use current position' })).toBeNull()
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(getCurrentPosition).not.toHaveBeenCalled()
     })
 
     it.each([
@@ -404,7 +415,7 @@ describe('GeoPointPicker', () => {
         getCurrentPosition: (_ok: Success, fail: Failure) => fail({ code }),
       })
       const onChange = vi.fn()
-      render(<GeoPointPicker {...tile} value={null} onChange={onChange} />)
+      render(<GeoPointPicker {...tile} value={null} locate onChange={onChange} />)
       fireEvent.click(screen.getByRole('button', { name: 'Use current position' }))
       expect(screen.getByRole('alert').textContent).toBe(message)
       expect(onChange).not.toHaveBeenCalled()
@@ -415,13 +426,66 @@ describe('GeoPointPicker', () => {
       setGeolocation({ getCurrentPosition })
       Object.defineProperty(window, 'isSecureContext', { value: false, configurable: true })
       try {
-        render(<GeoPointPicker {...tile} value={null} />)
+        render(<GeoPointPicker {...tile} value={null} locate />)
         fireEvent.click(screen.getByRole('button', { name: 'Use current position' }))
         expect(screen.getByRole('alert').textContent).toContain('HTTPS')
         expect(getCurrentPosition).not.toHaveBeenCalled()
       } finally {
         Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true })
       }
+    })
+  })
+
+  describe('back to the position', () => {
+    const reset = (): HTMLElement => screen.getByRole('button', { name: 'Back to the position' })
+
+    it('recentres and rezooms on a point without a radius after the view moved away', () => {
+      render(
+        <GeoPointPicker {...tile} value={{ latitude: 45, longitude: 9, radiusM: null }} readOnly />,
+      )
+      fake.state.map?.setView([10, 10], 3)
+      fireEvent.click(reset())
+      expect(fake.state.map?.view).toEqual({ center: [45, 9], zoom: 16 })
+    })
+
+    it('frames the whole circle of a point with a radius', () => {
+      render(<GeoPointPicker {...tile} value={{ latitude: 45, longitude: 9, radiusM: 400 }} />)
+      fake.state.map?.setView([10, 10], 3)
+      fireEvent.click(reset())
+      expect(fake.state.map?.fitted).toEqual({ ring: [45, 9], radius: 400 })
+    })
+
+    it('never changes the value', () => {
+      const onChange = vi.fn()
+      render(
+        <GeoPointPicker
+          {...tile}
+          value={{ latitude: 45, longitude: 9, radiusM: 400 }}
+          onChange={onChange}
+        />,
+      )
+      fireEvent.click(reset())
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('frames the markers when there is no point', () => {
+      const markers = [
+        { id: 'a', latitude: 1, longitude: 2, accuracyM: null, label: 'A' },
+        { id: 'b', latitude: 3, longitude: 4, accuracyM: null, label: 'B' },
+      ]
+      render(<GeoPointPicker {...tile} value={null} markers={markers} readOnly />)
+      fireEvent.click(reset())
+      expect(fake.state.map?.fitted).toEqual({
+        points: [
+          [1, 2],
+          [3, 4],
+        ],
+      })
+    })
+
+    it('is not drawn with nothing to go back to', () => {
+      render(<GeoPointPicker {...tile} value={null} />)
+      expect(screen.queryByRole('button', { name: 'Back to the position' })).toBeNull()
     })
   })
 

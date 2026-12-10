@@ -774,3 +774,4 @@ export {
 } from './device-table/device-table-selection'
 export * from './share-dialog'
 export * from './device-location-dialog'
+export * from './device-owner'

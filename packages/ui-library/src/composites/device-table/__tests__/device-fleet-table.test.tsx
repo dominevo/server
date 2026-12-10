@@ -26,6 +26,10 @@ vi.mock('../../../generated/system-hooks', () => ({
     data: { references: [], providers: [] },
   }),
   useAddonsList: () => ({ data: [] }),
+  // The account list the owner badge reads (an admin read).
+  useUserManagementListUsers: (_input: undefined, opts?: { enabled?: boolean }) => ({
+    data: opts?.enabled === false ? undefined : [{ id: 'u-anna', username: 'anna' }],
+  }),
 }))
 
 beforeAll(() => {
@@ -138,6 +142,23 @@ describe('<DeviceFleetTable> rows', () => {
     expect(onNavigate).not.toHaveBeenCalled()
     fireEvent.click(link)
     expect(onNavigate).toHaveBeenCalledExactlyOnceWith(1)
+  })
+
+  it('names the owning account under a device that has one, and nothing under the others', () => {
+    renderTable({
+      devices: [
+        dev(1, { name: 'iPhone', ownerUserId: 'u-anna' }),
+        dev(2, { name: 'Cam Two' }),
+        dev(3, { name: 'Tablet', ownerUserId: 'u-unknown' }),
+      ],
+    })
+    const tags = screen.getAllByTestId('device-owner-tag')
+    expect(tags).toHaveLength(1)
+    expect(tags[0]?.textContent).toBe('anna')
+    const row = tags[0]?.closest('tr')
+    expect(
+      row === null || row === undefined ? null : within(row).getByRole('link').textContent,
+    ).toBe('iPhone')
   })
 
   it('with a quick-detail provider a desktop row click opens it by id, and the name still navigates', () => {

@@ -15,12 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Device pickers: Group by is a dropdown, the filters are always shown with one X to clear them, and the selected items no longer collapse
 - Device pickers (add devices, notification rule scope, source selectors) share one redesigned filter row that works on phone, tablet and desktop
 - The rule dialog's tab list now comes from the model shared with the phone's rule editor (no change to what it shows)
+- Places: Use my position is offered only while creating a place; the editor shows the address of the place. Devices: the owning account is shown beside the name, and a pairing code names its device and account.
 
 ### Fixed
 
 - Accent-coloured text now uses the AA-contrast text token, so links and highlights stay readable in the light theme
 - Network now warns when no TURN server is configured, since remote live view may fail outside the home network
-
 - Styles for the Net tools addon page are scanned by the admin UI build
 
 

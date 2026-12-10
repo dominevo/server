@@ -36,14 +36,23 @@ vi.mock('@dominevo/ui-library', async () => {
     usePlacesUpsert: () => ({ mutate: upsertMutate, isPending: false, error: null }),
     usePlacesRemove: () => ({ mutateAsync: removeMutateAsync, isPending: false }),
     GeoPointPicker: (props: {
+      locate?: boolean
       onChange?: (v: { latitude: number; longitude: number; radiusM: number | null }) => void
     }) => (
       <button
         type="button"
+        data-locate={String(props.locate === true)}
         onClick={() => props.onChange?.({ latitude: 45.1, longitude: 9.2, radiusM: 150 })}
       >
         pick-on-map
       </button>
+    ),
+    GeoAddress: (props: { latitude: number | null; longitude: number | null }) => (
+      <span data-testid="address-probe">
+        {props.latitude === null
+          ? 'no-point'
+          : `${String(props.latitude)},${String(props.longitude)}`}
+      </span>
     ),
   }
 })
@@ -130,6 +139,27 @@ describe('PlacesPage', () => {
       longitude: 9.2,
       radiusM: 150,
     })
+  })
+
+  it('offers the browser position only while creating a place', () => {
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: /add place/i }))
+    const create = screen.getByTestId('place-dialog')
+    expect(within(create).getByText('pick-on-map').getAttribute('data-locate')).toBe('true')
+    cleanup()
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: /^edit$/i }))
+    const edit = screen.getByTestId('place-dialog')
+    expect(within(edit).getByText('pick-on-map').getAttribute('data-locate')).toBe('false')
+  })
+
+  it('shows the address of the place being edited, and of the point just picked', () => {
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: /^edit$/i }))
+    const dialog = screen.getByTestId('place-dialog')
+    expect(within(dialog).getByTestId('address-probe').textContent).toBe('45.46,9.19')
+    fireEvent.click(within(dialog).getByText('pick-on-map'))
+    expect(within(dialog).getByTestId('address-probe').textContent).toBe('45.1,9.2')
   })
 
   it('deletes only after the confirmation', async () => {

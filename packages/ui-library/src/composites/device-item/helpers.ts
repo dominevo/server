@@ -93,6 +93,8 @@ export interface DeviceItemDevice {
    *  conversion) + `displayRoleLabel` / `deviceLeadIcon` (label/icon); `hidden`
    *  filters the row out of list surfaces. Absent ⇒ role/slice defaults. */
   readonly display?: DeviceDisplayOverride
+  /** The account that owns the device. Mirrors `DeviceInfo.ownerUserId`; absent = unowned. */
+  readonly ownerUserId?: string | null
   /** Operator tags (D1054). Mirrors `DeviceInfo.tags`; absent = none. */
   readonly tags?: readonly string[]
   /** Soft-link to another device id. For a CONTAINER device this is the

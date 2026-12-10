@@ -1,9 +1,10 @@
 import * as L from 'leaflet'
-import { LocateFixed } from 'lucide-react'
+import { Crosshair, LocateFixed } from 'lucide-react'
 import { type ReactElement, useEffect, useRef, useState } from 'react'
 import { z } from 'zod'
 import { useUiText, type UiTextFn } from '../../contexts/ui-text'
 import { Button } from '../../primitives/button'
+import { IconButton } from '../../primitives/icon-button'
 import { Input } from '../../primitives/input'
 import { clampRadiusM, DEFAULT_RADIUS_M, distanceM, eastOf } from './geo'
 
@@ -36,6 +37,8 @@ export interface GeoPointPickerLabels {
   locateDenied: string
   locateUnavailable: string
   locateTimeout: string
+  /** The button that brings the map back to the point after a pan or a zoom. */
+  resetView: string
 }
 
 export interface GeoPointPickerProps {
@@ -47,6 +50,12 @@ export interface GeoPointPickerProps {
   attribution: string
   /** Nominatim-style endpoint; the address search is shown only when set. */
   geocoderUrl?: string | null
+  /**
+   * Offer "Use current position", which asks the BROWSER where it is. Off by default: it belongs
+   * to placing something new, never to a position that is already stored (a device's own fix, a
+   * saved place). A read-only map never offers it.
+   */
+  locate?: boolean
   labels?: Partial<GeoPointPickerLabels>
 }
 
@@ -79,6 +88,7 @@ function defaultLabels(t: UiTextFn): GeoPointPickerLabels {
       'uiLibrary.geoPicker.locateTimeout',
       'Finding your position took too long. Try again.',
     ),
+    resetView: t('uiLibrary.geoPicker.resetView', 'Back to the position'),
   }
 }
 
@@ -107,6 +117,7 @@ const NO_MARKERS: readonly GeoMarker[] = Object.freeze([])
 
 const FALLBACK_VIEW: L.LatLngTuple = [20, 0]
 const POINT_ZOOM = 16
+const FRAME_PADDING: L.PointTuple = [24, 24]
 
 /** A theme token as the browser resolves it right now (light or dark). */
 function token(name: string): string {
@@ -269,12 +280,22 @@ function LocateButton(props: {
 }
 
 export function GeoPointPicker(props: GeoPointPickerProps): ReactElement {
-  const { value, readOnly = false, markers = NO_MARKERS, tileUrl, attribution, geocoderUrl } = props
+  const {
+    value,
+    readOnly = false,
+    markers = NO_MARKERS,
+    tileUrl,
+    attribution,
+    geocoderUrl,
+    locate = false,
+  } = props
   const t = useUiText()
   const labels: GeoPointPickerLabels = { ...defaultLabels(t), ...props.labels }
   const hostRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
   const overlayRef = useRef<L.LayerGroup | null>(null)
+  // The value's radius ring, when it has one: the reset button frames it whole.
+  const ringRef = useRef<L.Circle | null>(null)
   // The map handlers outlive a render; they read the latest props through this ref.
   const latest = useRef(props)
   latest.current = props
@@ -314,6 +335,7 @@ export function GeoPointPicker(props: GeoPointPickerProps): ReactElement {
     const overlay = overlayRef.current
     if (map === null || overlay === null) return
     overlay.clearLayers()
+    ringRef.current = null
     const primary = token('primary')
     const info = token('info')
 
@@ -336,6 +358,7 @@ export function GeoPointPicker(props: GeoPointPickerProps): ReactElement {
           fillOpacity: 0.12,
           interactive: false,
         }).addTo(overlay)
+        ringRef.current = ring
         if (!readOnly) {
           const origin = { latitude: value.latitude, longitude: value.longitude }
           const at = eastOf(origin, value.radiusM)
@@ -393,7 +416,7 @@ export function GeoPointPicker(props: GeoPointPickerProps): ReactElement {
     } else if (markers.length > 0) {
       map.fitBounds(L.latLngBounds(markers.map((m): L.LatLngTuple => [m.latitude, m.longitude])), {
         maxZoom: POINT_ZOOM,
-        padding: [24, 24],
+        padding: FRAME_PADDING,
       })
       framed.current = true
     }
@@ -409,16 +432,57 @@ export function GeoPointPicker(props: GeoPointPickerProps): ReactElement {
   }
   const pick = (hit: GeocoderHit): void => goTo(hit.lat, hit.lon)
 
+  // Back to what the map is about, after a pan or a zoom: the point (its whole ring when it has
+  // one), else the markers. It moves the view only; the value is never touched.
+  const canResetView = value !== null || markers.length > 0
+  const resetView = (): void => {
+    const map = mapRef.current
+    if (map === null) return
+    if (value === null) {
+      if (markers.length === 0) return
+      map.fitBounds(L.latLngBounds(markers.map((m): L.LatLngTuple => [m.latitude, m.longitude])), {
+        maxZoom: POINT_ZOOM,
+        padding: FRAME_PADDING,
+      })
+      return
+    }
+    const ring = ringRef.current
+    if (ring === null) map.setView([value.latitude, value.longitude], POINT_ZOOM)
+    else
+      map.fitBounds(ring.getBounds(), {
+        maxZoom: POINT_ZOOM,
+        padding: FRAME_PADDING,
+      })
+  }
+
   return (
     <div className="flex flex-col gap-2">
       {geocoderUrl !== undefined && geocoderUrl !== null && geocoderUrl !== '' && (
         <GeocoderSearch url={geocoderUrl} labels={labels} onPick={pick} />
       )}
-      {geolocationAvailable() && <LocateButton labels={labels} onFix={goTo} />}
-      <div
-        ref={hostRef}
-        className="relative z-0 h-72 w-full overflow-hidden rounded-md border border-border bg-surface"
-      />
+      {locate && !readOnly && geolocationAvailable() && (
+        <LocateButton labels={labels} onFix={goTo} />
+      )}
+      <div className="relative">
+        <div
+          ref={hostRef}
+          className="relative z-0 h-72 w-full overflow-hidden rounded-md border border-border bg-surface"
+        />
+        {canResetView && (
+          <div className="absolute right-2 top-2 z-10">
+            <IconButton
+              type="button"
+              variant="outline"
+              size="sm"
+              icon={Crosshair}
+              aria-label={labels.resetView}
+              className="bg-surface"
+              data-testid="geo-reset-view"
+              onClick={resetView}
+            />
+          </div>
+        )}
+      </div>
     </div>
   )
 }

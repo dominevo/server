@@ -25,6 +25,12 @@ let fix: Fix = {
 let inside: readonly string[] = ['pl_office']
 // `false`: the membership read has not answered (pending, refused for a non-admin, or failed).
 let membershipAnswered = true
+let geocoderUrl: string | null = 'https://geo.test/search'
+let ownerUserId: string | undefined = undefined
+// `false`: the user list is refused (a non-admin) or has not answered.
+let usersAnswered = true
+// `false`: the device read has not answered.
+let deviceAnswered = true
 
 vi.mock('../../../generated/system-hooks', () => ({
   useLocationGetStatus: () => ({ data: fix, isPending: false }),
@@ -57,17 +63,54 @@ vi.mock('../../../generated/system-hooks', () => ({
     data: {
       tileUrl: 'https://tiles.example.com/{z}/{x}/{y}.png',
       attribution: 'x',
-      geocoderUrl: null,
+      geocoderUrl,
     },
     isPending: false,
   }),
+  useDeviceManagerGetDevice: () => ({
+    data: deviceAnswered
+      ? {
+          id: 7,
+          name: 'Car',
+          ...(ownerUserId === undefined ? {} : { ownerUserId }),
+        }
+      : undefined,
+  }),
+  useUserManagementListUsers: () => ({
+    data: usersAnswered
+      ? [
+          { id: 'u1', username: 'gianluca', displayName: null },
+          { id: 'u2', username: 'anna', displayName: 'Anna R.' },
+        ]
+      : undefined,
+  }),
+}))
+
+// The address line is probed too: what matters here is WHICH position it is asked about.
+vi.mock('../../geo-point-picker/GeoAddress', () => ({
+  GeoAddress: (props: {
+    geocoderUrl: string | null | undefined
+    latitude: number | null
+    longitude: number | null
+  }) => (
+    <div
+      data-testid="address-probe"
+      data-geocoder={String(props.geocoderUrl)}
+      data-at={`${String(props.latitude)},${String(props.longitude)}`}
+    />
+  ),
 }))
 
 // Leaflet is not drawn in jsdom: a probe reports what the dialog hands the map.
 vi.mock('../../geo-point-picker/GeoPointPicker', () => ({
-  GeoPointPicker: (props: { value: { latitude: number } | null; readOnly?: boolean }) => (
+  GeoPointPicker: (props: {
+    value: { latitude: number } | null
+    readOnly?: boolean
+    locate?: boolean
+  }) => (
     <div
       data-testid="geo-probe"
+      data-locate={String(props.locate === true)}
       data-readonly={String(props.readOnly === true)}
       data-has-value={String(props.value !== null)}
     />
@@ -76,8 +119,15 @@ vi.mock('../../geo-point-picker/GeoPointPicker', () => ({
 
 import { DeviceLocationDialog } from '../DeviceLocationDialog'
 
-function open(): void {
-  render(<DeviceLocationDialog open onClose={() => undefined} deviceId={7} deviceName="Car" />)
+function open(deviceName: string | null = 'Car'): void {
+  render(
+    <DeviceLocationDialog
+      open
+      onClose={() => undefined}
+      deviceId={7}
+      {...(deviceName === null ? {} : { deviceName })}
+    />,
+  )
 }
 
 describe('DeviceLocationDialog', () => {
@@ -102,6 +152,10 @@ describe('DeviceLocationDialog', () => {
     }
     inside = ['pl_office']
     membershipAnswered = true
+    geocoderUrl = 'https://geo.test/search'
+    ownerUserId = undefined
+    usersAnswered = true
+    deviceAnswered = true
   })
   afterEach(() => {
     cleanup()
@@ -145,5 +199,59 @@ describe('DeviceLocationDialog', () => {
     open()
     expect(screen.getByText('No position yet')).toBeTruthy()
     expect(screen.queryByTestId('geo-probe')).toBeNull()
+    expect(screen.queryByTestId('address-probe')).toBeNull()
+  })
+
+  it('asks the address of the DEVICE fix, with the cluster geocoder', () => {
+    open()
+    const probe = screen.getByTestId('address-probe')
+    expect(probe.getAttribute('data-at')).toBe('45.46,9.19')
+    expect(probe.getAttribute('data-geocoder')).toBe('https://geo.test/search')
+  })
+
+  it('never offers the browser position on a device map', async () => {
+    const getCurrentPosition = vi.fn()
+    Object.defineProperty(navigator, 'geolocation', {
+      value: { getCurrentPosition },
+      configurable: true,
+    })
+    try {
+      open()
+      const probe = await screen.findByTestId('geo-probe')
+      expect(probe.getAttribute('data-locate')).toBe('false')
+      expect(screen.queryByRole('button', { name: 'Use current position' })).toBeNull()
+      expect(getCurrentPosition).not.toHaveBeenCalled()
+    } finally {
+      Reflect.deleteProperty(navigator, 'geolocation')
+    }
+  })
+
+  it('names the owning account beside the device in the title', () => {
+    ownerUserId = 'u2'
+    open('iPhone')
+    expect(screen.getByText('Location of iPhone (Anna R.)')).toBeTruthy()
+  })
+
+  it('names only the device when it has no owner, or the owner is not known', () => {
+    open('iPhone')
+    expect(screen.getByText('Location of iPhone')).toBeTruthy()
+    cleanup()
+    ownerUserId = 'u2'
+    usersAnswered = false
+    open('iPhone')
+    expect(screen.getByText('Location of iPhone')).toBeTruthy()
+  })
+
+  it('names the device it read when the caller passes no name', () => {
+    ownerUserId = 'u2'
+    open(null)
+    expect(screen.getByText('Location of Car (Anna R.)')).toBeTruthy()
+  })
+
+  it('reads "Location" while the device is not known, never a dangling "Location of"', () => {
+    deviceAnswered = false
+    open(null)
+    expect(screen.getByText('Location')).toBeTruthy()
+    expect(screen.queryByText(/Location of/)).toBeNull()
   })
 })

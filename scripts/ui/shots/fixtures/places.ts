@@ -9,6 +9,7 @@ import { defineFixtures } from './_define'
 import sensorCard from './sensor-card'
 
 const sensorDevice = sensorCard.handlers['deviceManager.getDevice']
+const sensorDevices = sensorCard.handlers['deviceManager.listAll']
 
 const USERS = [
   {
@@ -46,7 +47,7 @@ export default defineFixtures({
     'places.getMapSettings': {
       tileUrl: 'https://tiles.example.com/{z}/{x}/{y}.png',
       attribution: 'Example tiles',
-      geocoderUrl: 'https://nominatim.openstreetmap.org/search',
+      geocoderUrl: 'https://geocoder.example.com/search',
     },
     'userManagement.listUsers': USERS,
     'sharing.listGrants': [
@@ -64,6 +65,14 @@ export default defineFixtures({
         ? { ...device, ownerUserId: 'usr_ann' }
         : device
     },
+    // The same owner on the list row, so the Devices table names the account under the name.
+    'deviceManager.listAll': Array.isArray(sensorDevices)
+      ? sensorDevices.map((d: unknown) =>
+          d !== null && typeof d === 'object' && 'id' in d && d.id === 1501
+            ? { ...d, ownerUserId: 'usr_ann' }
+            : d,
+        )
+      : [],
     'deviceManager.setOwner': null,
   },
 })

@@ -16,8 +16,9 @@ const WITHOUT_LOCATION = 976
 /** Has a location binding but no hero model: the host's fallback card is drawn. */
 const FALLBACK_WITH_LOCATION = 977
 
-function vehicle(id: number, name: string) {
+function vehicle(id: number, name: string, ownerUserId?: string) {
   return {
+    ...(ownerUserId === undefined ? {} : { ownerUserId }),
     id,
     stableId: `device_tracker.car_${String(id)}`,
     addonId: ADDON,
@@ -38,7 +39,8 @@ function vehicle(id: number, name: string) {
 }
 
 const DEVICES = [
-  vehicle(WITH_LOCATION, 'Family car'),
+  // Owned by `usr_ann` of the `places` area: the location dialog then names the account.
+  vehicle(WITH_LOCATION, 'Family car', 'usr_ann'),
   vehicle(WITHOUT_LOCATION, 'Spare car'),
   vehicle(FALLBACK_WITH_LOCATION, 'Fallback car'),
 ]
@@ -146,7 +148,7 @@ export default defineFixtures({
     'places.getMapSettings': {
       tileUrl: 'https://tiles.example.com/{z}/{x}/{y}.png',
       attribution: 'Example tiles',
-      geocoderUrl: null,
+      geocoderUrl: 'https://geocoder.example.com/search',
     },
   },
 })

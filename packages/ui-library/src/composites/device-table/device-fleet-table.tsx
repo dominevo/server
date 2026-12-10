@@ -33,6 +33,7 @@ import { Button } from '../../primitives/button'
 import { IconAction } from '../icon-action'
 import { DETACHED_ROW_API, type DataColumn, type DataTableRowApi } from '../data-table'
 import { useDeviceLabel } from '../device-name'
+import { DeviceOwnerTag } from '../device-owner'
 import { DeviceUseSummary } from '../device-use-summary'
 import { DeviceItemActions } from '../device-item/actions'
 import { groupChildrenByLayout } from '../device-item/child-layout'
@@ -207,7 +208,12 @@ function FleetNameCell({ device, cell, tree, accessory }: FleetNameCellProps): J
           href: devicePath(device.id),
           onNavigate: cell.onNavigatePath,
         }}
-        below={<TagChipList tags={device.tags} entries={tagEntries} className="mt-1" />}
+        below={
+          <>
+            <DeviceOwnerTag ownerUserId={device.ownerUserId} className="mt-1" />
+            <TagChipList tags={device.tags} entries={tagEntries} className="mt-1" />
+          </>
+        }
       />
     </div>
   )

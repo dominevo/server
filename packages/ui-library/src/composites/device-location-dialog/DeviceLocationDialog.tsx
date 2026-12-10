@@ -1,14 +1,17 @@
 /**
- * Where a device is, read-only: its last fix on the cluster map, how old the fix is, and the
- * places it is inside. A device with no fix (`latitude` null) shows the empty text and no marker;
- * an unknown position is never drawn at 0,0 (D393). The membership read is admin-only on the
- * server, so for a viewer it simply names no place.
+ * Where a device is, read-only: its last fix on the cluster map, the address of that fix, how old
+ * it is, and the places it is inside. The position is the DEVICE's own (its `location` status, what
+ * a phone reports through the app); the dialog never asks the browser where it is. A device with
+ * no fix (`latitude` null) shows the empty text, no marker and no address; an unknown position is
+ * never drawn at 0,0 (D393). The membership read is admin-only on the server, so for a viewer it
+ * simply names no place. The title names the owning account beside the device, when it is known.
  */
 import { LocationStatusSchema } from '@dominevo/types'
 import { MapPin } from 'lucide-react'
 import { lazy, Suspense, useMemo, type JSX } from 'react'
 import { useUiText } from '../../contexts/ui-text'
 import {
+  useDeviceManagerGetDevice,
   useLocationGetStatus,
   usePlacesGetMapSettings,
   usePlacesGetMembership,
@@ -16,6 +19,9 @@ import {
 } from '../../generated/system-hooks'
 import { formatLastSeen } from '../../lib/format-last-seen'
 import { Skeleton } from '../../primitives'
+import { useDeviceLabelById } from '../device-name'
+import { useDeviceOwnerName } from '../device-owner'
+import { GeoAddress } from '../geo-point-picker/GeoAddress'
 import { ItemFormDialog } from '../item-form-dialog'
 import type { GeoMarker, GeoPointValue } from '../geo-point-picker'
 
@@ -30,7 +36,7 @@ export interface DeviceLocationDialogProps {
   readonly open: boolean
   readonly onClose: () => void
   readonly deviceId: number
-  /** Names the device in the title; absent, the title is just "Location". */
+  /** Names the device in the title; absent, the dialog names the device it read itself. */
   readonly deviceName?: string
 }
 
@@ -45,6 +51,14 @@ export function DeviceLocationDialog({
   const places = usePlacesList({}, { enabled: open })
   const membership = usePlacesGetMembership({ deviceId: String(deviceId) }, { enabled: open })
   const settings = usePlacesGetMapSettings({}, { enabled: open })
+  const device = useDeviceManagerGetDevice({ deviceId }, { enabled: open })
+  const ownerName = useDeviceOwnerName(open ? device.data?.ownerUserId : null)
+  // The hero button passes no name: the title then names the device this dialog read. A bare
+  // `#id` means the device is not known yet, and is not a name worth a title.
+  const readLabel = useDeviceLabelById(deviceId, 'full', device.data?.name)
+  const passedName = deviceName?.trim() ?? ''
+  const titleName =
+    passedName !== '' ? passedName : readLabel === `#${String(deviceId)}` ? '' : readLabel
 
   // The pushed status reaches the hook untyped; the cap's own schema narrows it.
   const parsed = LocationStatusSchema.safeParse(status.data)
@@ -83,9 +97,18 @@ export function DeviceLocationDialog({
       onClose={onClose}
       icon={MapPin}
       testId="device-location-dialog"
-      title={t('uiLibrary.deviceLocation.title', 'Location of {{name}}', {
-        name: deviceName,
-      })}
+      title={
+        titleName === ''
+          ? t('uiLibrary.deviceLocation.button', 'Location')
+          : ownerName === null
+            ? t('uiLibrary.deviceLocation.title', 'Location of {{name}}', {
+                name: titleName,
+              })
+            : t('uiLibrary.deviceLocation.titleOwned', 'Location of {{name}} ({{owner}})', {
+                name: titleName,
+                owner: ownerName,
+              })
+      }
     >
       {status.isPending ? (
         <Skeleton className="h-72 w-full" />
@@ -95,6 +118,11 @@ export function DeviceLocationDialog({
         </p>
       ) : (
         <>
+          <GeoAddress
+            geocoderUrl={settings.data?.geocoderUrl}
+            latitude={fix?.latitude ?? null}
+            longitude={fix?.longitude ?? null}
+          />
           <p className="text-sm text-foreground">
             {age === null
               ? t('uiLibrary.deviceLocation.fixUnknown', 'Fix time unknown')

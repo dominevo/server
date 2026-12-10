@@ -712,6 +712,18 @@
       "notes": "One rule. The stored name stays in search and in the identity editor. Parent names come from one slim fleet list"
     },
     {
+      "need": "Whose device this is (the account that owns it)",
+      "admin": "`DeviceOwnerTag` (`ownerUserId` from the device); `useDeviceOwnerName` for a sentence or a title",
+      "viewer": "—",
+      "notes": "Read from the owner relation, never written into the device's name. Draws nothing for a device without an owner, and nothing while the account is not known (an unanswered or refused user list)"
+    },
+    {
+      "need": "The address of a position (a device's fix, a place)",
+      "admin": "`GeoAddress` (`geocoderUrl` from `places.getMapSettings`, `latitude`, `longitude`)",
+      "viewer": "—",
+      "notes": "Asks the configured address service's reverse lookup and names the host it sends the position to. \"No address here\" and \"the lookup failed\" are different lines. On a map: `GeoPointPicker`; its `locate` prop (the browser's own position) is only for creating something new, never for an existing device or place"
+    },
+    {
       "need": "Pick the device and value that feed a Customize extension, or the members of a group helper",
       "admin": "`SourceSelector` (`components/device/customize/source-selector/SourceSelector.tsx`)",
       "viewer": "—",
@@ -7227,7 +7239,7 @@
       "kind": "component",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-location-dialog/DeviceLocationDialog.tsx",
-      "summary": "Where a device is, read-only: its last fix on the cluster map, how old the fix is, and the places it is inside. A device with no fix (`latitude` null) shows the empty text and no marker; an unknown position is never d…",
+      "summary": "Where a device is, read-only: its last fix on the cluster map, the address of that fix, how old it is, and the places it is inside. The position is the DEVICE's own (its `location` status, what a phone reports through…",
       "props": [
         {
           "name": "open",
@@ -7251,7 +7263,7 @@
           "name": "deviceName",
           "type": "string",
           "optional": true,
-          "doc": "Names the device in the title; absent, the title is just \"Location\"."
+          "doc": "Names the device in the title; absent, the dialog names the device it read itself."
         }
       ]
     },
@@ -7365,6 +7377,34 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-select-filter.ts",
       "summary": "Human label for a device option: `Name (Location)` when a location is set."
+    },
+    {
+      "name": "deviceOwnerLabel",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-owner/DeviceOwnerTag.tsx",
+      "summary": "The account name people recognise: the display name when set, else the login name."
+    },
+    {
+      "name": "DeviceOwnerTag",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-owner/DeviceOwnerTag.tsx",
+      "summary": "A small account badge for a device row or title. Draws nothing without a known owner, and an unowned device asks nothing: a fleet row with no owner mounts no user-list read.",
+      "props": [
+        {
+          "name": "ownerUserId",
+          "type": "string | null | undefined",
+          "optional": false,
+          "doc": "`DeviceInfo.ownerUserId`; absent or null = the device has no owner."
+        },
+        {
+          "name": "className",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        }
+      ]
     },
     {
       "name": "DeviceQuickDetailProvider",
@@ -10922,6 +10962,39 @@
       "area": "playback",
       "file": "packages/ui-library/src/playback/scrub-drag-id.ts",
       "summary": "Per-gesture scrub drag id."
+    },
+    {
+      "name": "GeoAddress",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/geo-point-picker/GeoAddress.tsx",
+      "summary": "The address of a position, in words. It asks the configured geocoder for the address of the coordinates it is given (a device's last reported fix, a place's centre) and says, apart, that it is still asking, the addres…",
+      "props": [
+        {
+          "name": "geocoderUrl",
+          "type": "string | null | undefined",
+          "optional": false,
+          "doc": "Nominatim-style search endpoint (`places.getMapSettings().geocoderUrl`); null = lookups off."
+        },
+        {
+          "name": "latitude",
+          "type": "number | null",
+          "optional": false,
+          "doc": "Null = no position known: nothing is asked and nothing is drawn."
+        },
+        {
+          "name": "longitude",
+          "type": "number | null",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "labels",
+          "type": "Partial<GeoAddressLabels>",
+          "optional": true,
+          "doc": ""
+        }
+      ]
     },
     {
       "name": "GeoPointPicker",
@@ -18047,6 +18120,20 @@
       "summary": "The badge look for a verdict. Pure."
     },
     {
+      "name": "reverseGeocodeHost",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/geo-point-picker/reverse-geocode.ts",
+      "summary": "The host a reverse lookup is sent to, for the privacy note; null when there is no lookup."
+    },
+    {
+      "name": "reverseGeocodeUrl",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/geo-point-picker/reverse-geocode.ts",
+      "summary": "The reverse-lookup URL for a point, or null when this geocoder URL has no reverse sibling."
+    },
+    {
       "name": "rgbCss",
       "kind": "function",
       "area": "composites",
@@ -24151,6 +24238,13 @@
       "summary": "useDeviceNetworkLink — the device's own network link (medium + signal)."
     },
     {
+      "name": "useDeviceOwnerName",
+      "kind": "hook",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-owner/DeviceOwnerTag.tsx",
+      "summary": "The owning account's name, or null while it is not known (no owner, unanswered, refused)."
+    },
+    {
       "name": "useDeviceProxy",
       "kind": "hook",
       "area": "hooks",
@@ -24611,6 +24705,13 @@
       "area": "contexts",
       "file": "packages/ui-library/src/contexts/widget-registry.tsx",
       "summary": "Resolve a `kind:'remote'` `UiContributionRemote` descriptor to a React component. Drives the unified `ContributionRenderer` `kind:'remote'` path — both device-detail contributions and dashboard widgets resolve through…"
+    },
+    {
+      "name": "useResolvedAddress",
+      "kind": "hook",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/geo-point-picker/reverse-geocode.ts",
+      "summary": "The address of `point`. One request per distinct point, spaced apart; a point that changes before its turn is never asked."
     },
     {
       "name": "useRoleDisplayDefaults",

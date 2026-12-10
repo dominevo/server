@@ -1,11 +1,14 @@
 /**
  * Add / edit one place: a name and a circle on the map. The draft lives here and is written once,
- * on Save (`places.upsert`); closing the dialog discards it.
+ * on Save (`places.upsert`); closing the dialog discards it. The address of the picked point is
+ * shown under the map. "Use current position" (the browser's own position) is offered only while
+ * adding a place: a saved place already has its position.
  */
 import type { Place } from '@dominevo/types'
 import {
   Button,
   FormField,
+  GeoAddress,
   GeoPointPicker,
   Input,
   ItemFormDialog,
@@ -122,9 +125,17 @@ export function PlaceDialog({
                 tileUrl={settings.data.tileUrl}
                 attribution={settings.data.attribution}
                 geocoderUrl={settings.data.geocoderUrl}
+                locate={draft.id === undefined}
               />
             </Suspense>
           )}
+          <div className="mt-2">
+            <GeoAddress
+              geocoderUrl={settings.data?.geocoderUrl}
+              latitude={draft.latitude}
+              longitude={draft.longitude}
+            />
+          </div>
         </div>
       </FormField>
     </ItemFormDialog>

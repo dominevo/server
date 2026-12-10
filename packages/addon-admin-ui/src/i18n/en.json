@@ -8152,7 +8152,8 @@
       "expiredCreateANewCode": "Expired - create a new code",
       "expiresIn": "Expires in {{label}}",
       "theHubCouldNotName": "The hub could not name an address for this link, so the app must already know it.",
-      "newCode": "New code"
+      "newCode": "New code",
+      "deviceForAccount": "{{device}} · account {{user}}"
     },
     "queryBody": {
       "couldNotRead": "Could not read {{what}}",
@@ -12219,7 +12220,8 @@
       "fixAge": "Last fix {{age}}",
       "fixUnknown": "Fix time unknown",
       "noPlace": "In no place",
-      "inPlaces": "In"
+      "inPlaces": "In",
+      "titleOwned": "Location of {{name}} ({{owner}})"
     },
     "selectionShell": {
       "selected": "Selected · {{count}}",
@@ -12279,7 +12281,8 @@
       "locateInsecure": "Your browser only shares its position on a secure (HTTPS) page.",
       "locateDenied": "Location access was denied. Allow it for this site in your browser settings.",
       "locateUnavailable": "Your position could not be determined.",
-      "locateTimeout": "Finding your position took too long. Try again."
+      "locateTimeout": "Finding your position took too long. Try again.",
+      "resetView": "Back to the position"
     },
     "oneItem": {
       "emptyTray": "Nothing picked yet. Choose one from the list.",
@@ -12354,6 +12357,15 @@
       "cancel": "Cancel",
       "select": "Select",
       "linesHint": "One absolute path per line"
+    },
+    "geoAddress": {
+      "resolving": "Looking up the address…",
+      "none": "No address is known for this position.",
+      "failed": "The address could not be looked up.",
+      "privacy": "This position is sent to {{host}} to find its address."
+    },
+    "deviceOwner": {
+      "title": "Account: {{name}}"
     }
   },
   "helpers": {

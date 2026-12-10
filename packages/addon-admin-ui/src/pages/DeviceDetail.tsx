@@ -17,6 +17,7 @@ import {
   type ContainerChild,
   DeviceContextProvider,
   DeviceHistoryView,
+  DeviceOwnerTag,
   type DeviceNameFields,
   DishwasherOptionsPanel,
   deviceLeadIcon,
@@ -1025,6 +1026,7 @@ export function DeviceDetailPage() {
               <h1 className="text-sm sm:text-base font-semibold text-foreground truncate">
                 {name}
               </h1>
+              <DeviceOwnerTag ownerUserId={device?.ownerUserId} />
               {isOffline && <StatusBadge status="offline" />}
               <LastSeen lastSeenAt={device?.lastSeenAt} />
               {isBatteryOperated && <BatteryBadge status={batteryStatus} variant="full" />}

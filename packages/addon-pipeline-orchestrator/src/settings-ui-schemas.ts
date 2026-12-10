@@ -509,7 +509,7 @@ export function buildGlobalSettingsSections(options: GlobalSettingsSchemaOptions
           label: 'Address search URL',
           labelKey: 'pipeline-orchestrator:globalSettingsSections.s_places-map.geocoderUrl.label',
           description:
-            'Search endpoint for finding an address on the map. Defaults to OpenStreetMap Nominatim (max one request per second, searched only on submit). Clear the field to turn address search off. The service at this address receives each address you search for.',
+            'Service that finds an address on the map and names the address of a position. Defaults to OpenStreetMap Nominatim (max one request per second). Clear the field to turn both off. The service at this address receives each address you search for, and the position of a place or device whose location you open.',
           descriptionKey:
             'pipeline-orchestrator:globalSettingsSections.s_places-map.geocoderUrl.description',
           default: DEFAULT_GEOCODER_URL,

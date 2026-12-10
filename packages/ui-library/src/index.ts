@@ -108,6 +108,22 @@ export type {
   GeoPointValue,
 } from './composites/geo-point-picker/GeoPointPicker.js'
 
+// The address line and the reverse lookup carry no Leaflet: they are exported eagerly.
+export { GeoAddress } from './composites/geo-point-picker/GeoAddress.js'
+export type {
+  GeoAddressLabels,
+  GeoAddressProps,
+} from './composites/geo-point-picker/GeoAddress.js'
+export {
+  reverseGeocodeHost,
+  reverseGeocodeUrl,
+  useResolvedAddress,
+} from './composites/geo-point-picker/reverse-geocode.js'
+export type {
+  GeoCoordinates,
+  ResolvedAddress,
+} from './composites/geo-point-picker/reverse-geocode.js'
+
 /** Lazy-wrapped `GeoPointPicker` — leaflet stays off the first-paint chunk.
  *  Render inside `<Suspense>` at all call sites. */
 export const GeoPointPicker: LazyExoticComponent<ComponentType<GeoPointPickerProps>> = lazy(() =>
